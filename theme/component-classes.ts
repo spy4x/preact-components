@@ -4,7 +4,7 @@
 
 /**
  * Every Tailwind class the published `@spy4x/preact-*` components can render, separated by
- * spaces, for an app's `@source inline("…")` (1476 classes). See README.md →
+ * spaces, for an app's `@source inline("…")` (1481 classes). See README.md →
  * "Install".
  */
 export const COMPONENT_CLASSES: string = [
@@ -666,6 +666,7 @@ export const COMPONENT_CLASSES: string = [
   "justify-between!",
   "justify-center",
   "justify-end",
+  "justify-self-start",
   "justify-start",
   "justify-start!",
   "last:pb-0",
@@ -1232,6 +1233,7 @@ export const COMPONENT_CLASSES: string = [
   "sm:grid-cols-6",
   "sm:grid-cols-[auto_minmax(0,1fr)_auto_auto]",
   "sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)_minmax(4rem,auto)]",
+  "sm:grid-cols-[minmax(0,1fr)_auto]",
   "sm:grid-cols-[repeat(auto-fill,minmax(7rem,1fr))]",
   "sm:h-8",
   "sm:hidden",
@@ -1251,6 +1253,7 @@ export const COMPONENT_CLASSES: string = [
   "sm:min-w-9",
   "sm:ms-0",
   "sm:ms-auto",
+  "sm:mt-0",
   "sm:mx-6",
   "sm:not-sr-only",
   "sm:order-none",
@@ -1262,6 +1265,8 @@ export const COMPONENT_CLASSES: string = [
   "sm:px-6",
   "sm:py-8",
   "sm:rounded-lg",
+  "sm:row-span-2",
+  "sm:row-start-1",
   "sm:shrink",
   "sm:shrink-0",
   "sm:size-24",
