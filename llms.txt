@@ -606,6 +606,7 @@ ViteOutputFile	type	@spy4x/preact-theme/vite	One file of the bundle `generateBun
 VitePartialResolvedId	type	@spy4x/preact-theme/vite	What `ViteResolveContext.resolve` answers: the id another plugin resolved a module to.
 VitePlugin	type	@spy4x/preact-theme/vite	The shape of a Vite plugin, cut down to the hooks the plugins here implement.
 VitePluginContext	type	@spy4x/preact-theme/vite	The part of Rollup's plugin context the hooks below call.
+ViteRequest	type	@spy4x/preact-theme/vite	The part of a dev-server request a middleware reads.
 ViteResolveContext	type	@spy4x/preact-theme/vite	The plugin context inside `resolveId`.
 ViteResolveIdOptions	type	@spy4x/preact-theme/vite	The options Vite passes as the third argument of `resolveId`.
 ViteResolvedConfig	type	@spy4x/preact-theme/vite	The part of Vite's resolved config the plugins here read.
