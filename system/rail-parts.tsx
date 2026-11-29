@@ -344,9 +344,10 @@ export function entryTip(
 /**
  * The labels variant's key hint under a desktop cell's label: the first of
  * {@link RailItem.keyshortcuts} drawn with `Kbd`, in the cell's text colour (muted at rest, the
- * selected colour on the current entry). Hidden from assistive technology, which hears
- * `aria-keyshortcuts`, and shown only where the main pointer is fine. It spans the cell's 4 px side
- * padding, so "Ctrl + K" stays on one line, and a longer combination wraps inside the cell.
+ * selected colour on the current entry), each key of a combination too. Hidden from assistive
+ * technology, which hears `aria-keyshortcuts`, and shown only where the main pointer is fine. It
+ * spans the cell's 4 px side padding, so "Ctrl + K" stays on one line, and a longer combination
+ * wraps inside the cell.
  */
 function KeyHint(
   { keys, apple, labels }: { keys: string; apple: boolean; labels?: Partial<KbdLabels> },
@@ -355,7 +356,7 @@ function KeyHint(
     <span
       aria-hidden="true"
       data-rail-key-hint=""
-      class="-mx-1 hidden self-stretch justify-center pointer-fine:flex"
+      class="-mx-1 hidden self-stretch justify-center pointer-fine:flex [&_kbd]:text-current"
     >
       <Kbd
         keys={keys}

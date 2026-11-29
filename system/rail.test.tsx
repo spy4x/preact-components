@@ -819,7 +819,7 @@ describe("Rail labels key hint", () => {
     // The column's cell alone: the tab bar holds Writing too, and draws no hint.
     expect(found.length).toBe(1)
     expect(html).toMatch(
-      /Writing<\/span><span aria-hidden="true" data-rail-key-hint class="-mx-1 hidden self-stretch justify-center pointer-fine:flex"><kbd[^>]*>W<\/kbd><\/span>/,
+      /Writing<\/span><span aria-hidden="true" data-rail-key-hint class="-mx-1 hidden self-stretch justify-center pointer-fine:flex \[&amp;_kbd\]:text-current"><kbd[^>]*>W<\/kbd><\/span>/,
     )
     // The name and the announced shortcut stay as they were.
     expect(linkTags(html, "/writing").every((tag) => tag.includes('aria-keyshortcuts="W"')))
