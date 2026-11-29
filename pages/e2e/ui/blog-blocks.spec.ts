@@ -111,6 +111,39 @@ function blogBlockSpecs(): Spec[] {
         return `${wall} in Berlin is ${expected}`
       },
     },
+    ...([390, 1280] as const).map((width): Spec => ({
+      name: `PostList: a 1000×420 cover shows whole in its own shape, uncropped, at ${width} px` +
+        (width >= 640 ? ", 224 px wide beside the text" : ", full width above the text"),
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width, height: 900 })
+        const cover = page.locator(`#demo-PostList img[width="1000"][height="420"]`)
+        await cover.scrollIntoViewIfNeeded()
+        const shown = await cover.evaluate(async (img: HTMLImageElement) => {
+          await img.decode()
+          const box = img.getBoundingClientRect()
+          return {
+            width: box.width,
+            height: box.height,
+            natural: img.naturalWidth / img.naturalHeight,
+            fit: getComputedStyle(img).objectFit,
+          }
+        })
+        const ratio = shown.width / shown.height
+        const said = `${shown.width}×${shown.height}, object-fit ${shown.fit}`
+        if (shown.fit === "cover") throw new Error(`the cover is cropped: ${said}`)
+        if (Math.abs(ratio / (1000 / 420) - 1) > 0.02) {
+          throw new Error(`the cover's box is not 1000:420: ${said}`)
+        }
+        if (Math.abs(ratio / shown.natural - 1) > 0.02) {
+          throw new Error(`the cover's box does not match the image's own shape: ${said}`)
+        }
+        if (width >= 640 && Math.abs(shown.width - 224) > 1) {
+          throw new Error(`the cover is not 224 px wide beside the text: ${said}`)
+        }
+        return said
+      },
+    })),
     ...(["light", "dark"] as const).map((palette): Spec => ({
       name: `Prose, TldrBox, PostList, FactList, ListField and DateTimeField: axe finds no ` +
         `violation, their text's contrast included, ${palette}`,
