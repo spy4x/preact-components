@@ -616,6 +616,7 @@ export {
   type ToggleChipsProps,
   type ToggleChipsSingleProps,
 } from "./toggle-chips.tsx"
+export { type LinkChipOption, LinkChips, type LinkChipsProps } from "./link-chips.tsx"
 export {
   defaultKanbanLabels,
   KanbanBoard,

@@ -4,7 +4,7 @@
 
 /**
  * Every Tailwind class the published `@spy4x/preact-*` components can render, separated by
- * spaces, for an app's `@source inline("…")` (1481 classes). See README.md →
+ * spaces, for an app's `@source inline("…")` (1490 classes). See README.md →
  * "Install".
  */
 export const COMPONENT_CLASSES: string = [
@@ -24,6 +24,7 @@ export const COMPONENT_CLASSES: string = [
   "-ms-3",
   "-ms-px",
   "-mt-6",
+  "-my-1",
   "-my-3",
   "-outline-offset-2",
   "-rotate-45",
@@ -807,6 +808,7 @@ export const COMPONENT_CLASSES: string = [
   "max-sm:inset-x-4",
   "max-sm:items-center",
   "max-sm:justify-center",
+  "max-sm:ltr:[mask-image:linear-gradient(to_left,transparent,#000_2rem)]",
   "max-sm:m-0",
   "max-sm:max-h-[70dvh]",
   "max-sm:max-h-none",
@@ -825,6 +827,7 @@ export const COMPONENT_CLASSES: string = [
   "max-sm:rounded-b-none",
   "max-sm:rounded-none",
   "max-sm:rounded-t-xl",
+  "max-sm:rtl:[mask-image:linear-gradient(to_right,transparent,#000_2rem)]",
   "max-sm:scroll-px-8",
   "max-sm:shadow-[0_0_0_100vmax_var(--color-scrim)]",
   "max-sm:sr-only",
@@ -1059,6 +1062,7 @@ export const COMPONENT_CLASSES: string = [
   "pe-2",
   "pe-3",
   "pe-4",
+  "pe-8",
   "peer-checked:bg-selected-soft",
   "peer-checked:ring-2",
   "peer-checked:ring-current",
@@ -1090,6 +1094,7 @@ export const COMPONENT_CLASSES: string = [
   "pr-2",
   "pr-3",
   "print:hidden",
+  "ps-1",
   "ps-12",
   "ps-2",
   "ps-3",
@@ -1167,6 +1172,8 @@ export const COMPONENT_CLASSES: string = [
   "row-start-1",
   "rtl:-scale-x-100",
   "scroll-mt-16",
+  "scroll-pe-8",
+  "scroll-ps-1",
   "scroll-px-1",
   "scroll-px-8",
   "select-none",
@@ -1257,8 +1264,10 @@ export const COMPONENT_CLASSES: string = [
   "sm:mx-6",
   "sm:not-sr-only",
   "sm:order-none",
+  "sm:overflow-visible",
   "sm:p-6",
   "sm:p-8",
+  "sm:pe-0",
   "sm:pointer-fine:flex",
   "sm:px-3",
   "sm:px-4",
