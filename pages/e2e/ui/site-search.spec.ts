@@ -36,6 +36,60 @@ function siteSearch(page: Page, e2e = "site-search") {
   }
 }
 
+/** The chunk `deno bundle` splits `SiteSearch`'s palette into: it loads on the first interaction. */
+const PALETTE_CHUNK = "**/assets/site-search-palette-*.js"
+
+/**
+ * Holds every request for the palette's chunk until `release` is called, so a spec acts while the
+ * palette has not loaded. `requested` settles when the first request arrives.
+ */
+async function holdPalette(page: Page) {
+  let release = () => {}
+  const released = new Promise<void>((resolve) => release = resolve)
+  let arrived = () => {}
+  const requested = new Promise<void>((resolve) => arrived = resolve)
+  await page.route(PALETTE_CHUNK, async (route) => {
+    arrived()
+    await released
+    await route.continue()
+  })
+  return { requested, release }
+}
+
+/**
+ * The ways to open the field trigger's palette, each tried before its chunk has loaded: what to
+ * do, and the query the field must hold once it opens (`""` for an opening without typing).
+ */
+const EARLY_OPENERS: readonly {
+  name: string
+  open: (page: Page, trigger: ReturnType<typeof siteSearch>["trigger"]) => Promise<void>
+  query: string
+}[] = [
+  { name: "a click", open: (_, trigger) => trigger.click(), query: "" },
+  {
+    // The card's own hotkey: the guide's header search owns `/` and Ctrl+K on this page.
+    name: "its hotkey",
+    open: (page) => page.keyboard.press("ControlOrMeta+Shift+F"),
+    query: "",
+  },
+  {
+    name: "Enter on the focused trigger",
+    open: async (page, trigger) => {
+      await trigger.focus()
+      await page.keyboard.press("Enter")
+    },
+    query: "",
+  },
+  {
+    name: "typing on the focused trigger",
+    open: async (page, trigger) => {
+      await trigger.focus()
+      await page.keyboard.type("pa")
+    },
+    query: "pa",
+  },
+]
+
 /** Throws with every violation axe finds inside `selector`. */
 async function scan(page: Page, selector: string): Promise<void> {
   const { violations } = await new AxeBuilder({ page }).include(selector).analyze()
@@ -49,6 +103,50 @@ async function scan(page: Page, selector: string): Promise<void> {
 }
 
 export const specs: readonly Spec[] = [
+  ...EARLY_OPENERS.map(({ name, open, query }): Spec => ({
+    name: `SiteSearch: ${name} before the palette has loaded opens it once loaded, with focus ` +
+      `in its field${query === "" ? "" : ` holding "${query}"`}, and Escape gives focus back`,
+    pageId: "ui",
+    run: async (page) => {
+      const search = siteSearch(page)
+      const held = await holdPalette(page)
+      const trigger = page.locator(`button[data-e2e="site-search-open"]`)
+      await trigger.scrollIntoViewIfNeeded()
+      await open(page, trigger)
+      await held.requested
+      if (await search.dialog.isVisible()) throw new Error("the palette opened before it loaded")
+      held.release()
+      await search.field.and(page.locator(":focus")).waitFor()
+      const typed = await search.field.inputValue()
+      if (typed !== query) throw new Error(`the field holds "${typed}", not "${query}"`)
+      await page.keyboard.press("Escape")
+      await search.dialog.waitFor({ state: "hidden" })
+      await trigger.and(page.locator(":focus")).waitFor()
+    },
+  })),
+  {
+    // Chromium keeps a failed module fetch for the page's life, so a second `import()` of the
+    // chunk fails at once without a request (seen while writing this spec): a trigger that only
+    // retried would be dead. The opening goes to the search page instead.
+    name:
+      "SiteSearch: after its palette failed to load on hover, a key typed on the trigger goes " +
+      "to the search page with that key as the query",
+    pageId: "ui",
+    run: async (page) => {
+      await page.route(PALETTE_CHUNK, (route) => route.abort())
+      const trigger = page.locator(`button[data-e2e="site-search-open"]`)
+      await trigger.scrollIntoViewIfNeeded()
+      const failed = page.waitForEvent(
+        "requestfailed",
+        (request) => request.url().includes("/site-search-palette-"),
+      )
+      await trigger.hover()
+      await failed
+      await trigger.focus()
+      await page.keyboard.press("p")
+      await page.waitForURL(/\/search\?q=p$/, { waitUntil: "commit" })
+    },
+  },
   {
     name: "SiteSearch: a 500 from the index shows the error, and the next keystroke fetches it " +
       "again and lists results",

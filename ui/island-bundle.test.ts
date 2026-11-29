@@ -51,7 +51,9 @@ const ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   // trigger is until hydration: 61.6 KB (#940).
   // Early answers through `show`, the highlight they keep, and a failure beside the field: 62.1 KB
   // (#1298).
-  "island-command-palette.tsx": 63_000,
+  // The trigger drawn by a component of its own, which `SiteSearch` draws before its palette
+  // loads: 63.1 KB (#1403).
+  "island-command-palette.tsx": 64_000,
   // An article figure: `Explorable`, a `Slider`, stacked `Bars` and a `DotPlot`: 36.0 KB (#958, #524).
   // Eight series colours instead of five, in the chart's palette class: 36.2 KB (#957).
   "island-explorable-bars.tsx": 37_000,

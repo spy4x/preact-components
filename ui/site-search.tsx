@@ -1,23 +1,17 @@
 import type { JSX } from "preact"
 import { useSignal } from "@preact/signals"
-import { useRef } from "preact/hooks"
-import {
-  CommandPalette,
-  type CommandPaletteLabels,
-  type CommandPaletteOption,
-  groupOptions,
-  matchOptions,
+import { useEffect, useRef } from "preact/hooks"
+// Types only: the palette itself loads with `import()` below, on the first interaction.
+import type {
+  CommandPaletteLabels,
+  CommandPaletteOption,
+  CommandPaletteTrigger,
 } from "./command-palette.tsx"
+import { ariaKeyShortcuts, hotkeyActionBinding, useApplePlatform, useHotkeys } from "./hotkeys.ts"
 import { useLabels } from "./i18n.tsx"
 import type { KbdLabels } from "./kbd-keys.tsx"
-import {
-  fetchSiteIndex,
-  orderGroups,
-  reportedQuery,
-  searchSite,
-  type SiteIndex,
-  withFallback,
-} from "./site-search-index.ts"
+import { PALETTE_PLACEHOLDER, PaletteTrigger, typedKey } from "./palette-trigger.tsx"
+import type { SiteSearchPalette } from "./site-search-palette.tsx"
 import { defaultSearchPageLabels, SITE_SEARCH_PAGE } from "./site-search-page.tsx"
 
 export {
@@ -30,9 +24,6 @@ export {
   SITE_SEARCH_PAGE,
   type SiteSearchEntry,
 } from "./site-search-page.tsx"
-
-/** How many results a query lists, besides the commands it matches. */
-const RESULT_ROWS = 10
 
 /** What opens the palette by default: Ctrl/⌘+K first, the one the trigger's hint shows, then `/`. */
 const SITE_SEARCH_HOTKEYS: readonly string[] = ["mod+k", "/"]
@@ -115,172 +106,116 @@ export interface SiteSearchProps {
   class?: string
 }
 
-/** A palette row: an index entry, which has an `href`, or a command, which has a `run`. */
-interface SiteSearchOption extends CommandPaletteOption {
-  href?: string
-}
-
-/** What one palette session has learned so far, for `onSearched`. */
-interface Session {
-  query: string
-  rows: readonly SiteSearchOption[]
-  correction?: "layout" | "typo"
-  /** Whether `rows` are the `fallback`, listed because the query found nothing. */
-  fellBack?: boolean
-  chosen?: SiteSearchOption
-  reported: boolean
-}
-
-/**
- * Opens a result: a heading on this page by its hash, focused so its `:target` tint shows and a
- * keyboard reader goes on from there; any other address in this tab, or in a new one when the
- * reader asked for that.
- */
-function openHref(href: string, newTab: boolean): void {
-  const url = new URL(href, location.href)
-  if (newTab && url.protocol !== "mailto:") {
-    globalThis.open(url.href, "_blank", "noopener")
-    return
-  }
-  const here = url.origin === location.origin && url.pathname === location.pathname &&
-    url.search === location.search
-  if (!here || url.hash === "") return location.assign(url.href)
-  location.hash = url.hash
-  const target = document.getElementById(decodeURIComponent(url.hash.slice(1)))
-  if (target === null) return
-  if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1")
-  target.focus()
-}
-
 /**
  * A website's search: a field-shaped button people notice, and the `CommandPalette` it opens on a
  * click, `/` or Ctrl/⌘+K, over the site's own prebuilt `@spy4x/search` index at `src` and the
- * site's `commands`. The index is fetched when the pointer reaches the trigger, when it takes focus
- * or when the palette opens, then kept; a failed fetch shows the error and the next keystroke tries
- * again. Entries that would link off the site, or to `javascript:`, are never listed. Until the
- * page hydrates the trigger is a link to `/search?q=`, which the site serves.
+ * site's `commands`. A page loads only the trigger and the hotkeys up front: the palette's code
+ * loads with `import()` when the pointer reaches the trigger, when it takes focus or when the reader
+ * opens it, and the click, hotkey or key that asked for it opens it once it has loaded. When the
+ * code fails to load, an opening goes to `/search?q=` with what was typed, as the link does before
+ * hydration, and a failed early load is forgotten. The index is fetched as the palette loads,
+ * then kept; a failed fetch shows the error and the next keystroke tries again. Entries that would
+ * link off the site, or to `javascript:`, are never listed. Until the page hydrates the trigger is
+ * a link to `/search?q=`, which the site serves.
  *
  * @param props See {@link SiteSearchProps}.
  */
 export function SiteSearch(props: SiteSearchProps): JSX.Element {
-  const { src = "/search.json", commands = [], groupOrder = [], trigger = "field" } = props
-  const own = useLabels("SiteSearch", defaultSiteSearchLabels, props.labels, { empty: ["query"] })
-  const query = useSignal("")
-  /** Whether the list shows `fallback`, so the status says nothing matched, not "1 result". */
-  const listsFallback = useSignal(false)
-  const loading = useRef<Promise<SiteIndex> | null>(null)
-  const session = useRef<Session>({ query: "", rows: [], reported: true })
-  const latest = useRef(props)
-  latest.current = props
+  const { trigger = "field" } = props
+  const hotkeys = props.hotkeys ?? SITE_SEARCH_HOTKEYS
+  const { placeholder } = useLabels<Pick<CommandPaletteLabels, "placeholder">>(
+    "CommandPalette",
+    { placeholder: PALETTE_PLACEHOLDER },
+    props.labels,
+  )
+  const apple = useApplePlatform()
+  const button = useRef<HTMLButtonElement>(null)
+  /** The palette, once its module has loaded. */
+  const palette = useSignal<{ Palette: typeof SiteSearchPalette } | null>(null)
+  /** The module's `import()` while it runs; cleared on a failure, so the next reach tries again. */
+  const importing = useRef<Promise<void> | null>(null)
+  /** What the palette handed back: its `open`, and what fetches the index. */
+  const bound = useRef<{ api: CommandPaletteTrigger; warm: () => void } | null>(null)
+  /** An opening asked for before the palette loaded, with the text typed meanwhile. */
+  const pending = useRef<{ query?: string } | null>(null)
 
-  /** The index, fetched once; a failure is forgotten, so the next call fetches again. */
-  const load = () =>
-    loading.current ??= fetchSiteIndex(latest.current.fetch, src, location.href).catch((error) => {
-      loading.current = null
-      throw error
-    })
-
-  /** Tells `onSearched` about the session, once. */
-  const report = () => {
-    const now = session.current
-    if (now.reported) return
-    now.reported = true
-    const position = now.chosen === undefined
-      ? 0
-      : groupOptions(now.rows).flatMap((group) => group.options).indexOf(now.chosen) + 1
-    latest.current.onSearched?.({
-      query: reportedQuery(now.query),
-      results: now.fellBack ? 0 : now.rows.length,
-      chosenPosition: position > 0 ? position : undefined,
-      chosenKind: now.chosen === undefined ? undefined : now.chosen.run ? "command" : "result",
-      correction: now.correction,
-    })
-  }
-
-  /** `command` as a row that tells `onSearched` it was chosen before it runs. */
-  const commandRow = (command: SiteSearchCommand) => {
-    const row: SiteSearchOption = {
-      ...command,
-      run: () => {
-        session.current.chosen = row
-        if (!command.keepOpen) report()
-        command.run()
+  /** Loads the palette module, or once it has loaded fetches the index (again after a failure). */
+  const reach = () => {
+    if (bound.current !== null) return bound.current.warm()
+    importing.current ??= import("./site-search-palette.tsx").then(
+      (module) => {
+        palette.value = { Palette: module.SiteSearchPalette }
       },
-    }
-    return row
-  }
-  const commandRows = commands.map(commandRow)
-  const fallbackRows = (props.fallback ?? []).map(commandRow)
-
-  const search = async (typed: string, signal: AbortSignal): Promise<SiteSearchOption[]> => {
-    const text = typed.trim()
-    query.value = text
-    // A query starting with ">" lists only the commands, as the palette's "> for commands" says.
-    const commandsOnly = text.startsWith(">")
-    let rows: SiteSearchOption[] = matchOptions(
-      commandRows,
-      commandsOnly ? text.slice(1).trim() : text,
+      () => {
+        importing.current = null
+        const asked = pending.current
+        pending.current = null
+        // Chromium keeps a failed module fetch for the page's life: the next `import()` fails at
+        // once, without a request. An opening goes where the link went before hydration instead.
+        if (asked !== null) {
+          location.assign(SITE_SEARCH_PAGE + encodeURIComponent(asked.query ?? ""))
+        }
+      },
     )
-    let correction: Session["correction"]
-    if (text === "") {
-      // Opening the palette fetches the index; the commands show at once.
-      load().catch(() => {})
-    } else if (!commandsOnly) {
-      const hits = searchSite(await load(), text, RESULT_ROWS, location.href)
-      correction = hits.correction
-      rows = [
-        ...hits.entries.map((entry, index) => ({
-          id: entry.id ?? entry.href,
-          label: entry.label,
-          detail: entry.detail ?? hits.snippets[index],
-          hint: hits.aliases[index],
-          group: entry.group,
-          href: entry.href,
-        })),
-        ...rows,
-      ]
-    }
-    const listed = withFallback(rows, fallbackRows, text)
-    const fellBack = listed.fellBack
-    rows = orderGroups(listed.rows, latest.current.groupOrder ?? groupOrder)
-    if (!signal.aborted) {
-      Object.assign(session.current, { query: text, rows, correction, fellBack })
-      listsFallback.value = fellBack
-    }
-    return rows
   }
 
+  /**
+   * Opens the palette with `typed` in the field, or with nothing: at once once it has loaded,
+   * else as soon as it has, with every key typed on the trigger meanwhile.
+   */
+  const open = (typed?: string) => {
+    if (bound.current !== null) return bound.current.api.open(typed)
+    const before = pending.current?.query
+    pending.current = { query: typed === undefined ? before : (before ?? "") + typed }
+    reach()
+  }
+
+  // The palette has mounted and bound its `open`: the opening that loaded it happens now.
+  useEffect(() => {
+    const asked = pending.current
+    if (palette.value === null || asked === null) return
+    pending.current = null
+    bound.current?.api.open(asked.query)
+  }, [palette.value])
+
+  // Until the palette loads, its hotkeys load it; then the palette listens to them itself.
+  useHotkeys(
+    hotkeys.map((keys) => hotkeyActionBinding(keys, () => open(), () => button.current)),
+    { enabled: hotkeys.length > 0 && palette.value === null },
+  )
+
+  const Palette = palette.value?.Palette
   return (
-    <div
-      class="contents"
-      onPointerOver={() => load().catch(() => {})}
-      onFocusIn={() => load().catch(() => {})}
-    >
-      <CommandPalette<SiteSearchOption>
-        search={search}
-        debounce={0}
-        trigger={trigger}
-        triggerHref={SITE_SEARCH_PAGE}
-        hotkeys={props.hotkeys ?? SITE_SEARCH_HOTKEYS}
+    <div class="contents" onPointerOver={reach} onFocusIn={reach}>
+      <PaletteTrigger
+        shape={trigger}
+        placeholder={placeholder}
+        hotkey={hotkeys[0]}
+        shortcuts={hotkeys.length === 0
+          ? undefined
+          : hotkeys.map((keys) => ariaKeyShortcuts(keys, apple)).join(" ")}
+        apple={apple}
         kbdLabels={props.kbdLabels}
         dataE2E={props.dataE2E}
         class={props.class}
-        labels={{
-          ...props.labels,
-          error: own.error,
-          empty: query.value === "" ? "" : own.empty(query.value),
-          ...(listsFallback.value ? { results: () => own.empty(query.value) } : {}),
-        }}
-        onOpenChange={(open) => {
-          if (open) session.current = { query: "", rows: [], reported: false }
-          else report()
-        }}
-        onSelect={(option, { alternative }) => {
-          session.current.chosen = option
-          report()
-          if (option.href !== undefined) openHref(option.href, alternative)
+        href={SITE_SEARCH_PAGE}
+        button={button}
+        onClick={() => open()}
+        onKeyDown={(event) => {
+          const typed = trigger === "field" ? typedKey(event, hotkeys) : undefined
+          if (typed === undefined) return
+          event.preventDefault()
+          open(typed)
         }}
       />
+      {Palette !== undefined && (
+        <Palette
+          {...props}
+          hotkeys={hotkeys}
+          button={button}
+          bind={(api, warm) => bound.current = { api, warm }}
+        />
+      )}
     </div>
   )
 }
