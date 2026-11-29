@@ -192,6 +192,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `TldrBox` (`tldr-box`): `items`, `title?` ("In short"), `headingLevel?` (`2` default), `id?`, `class?` — a named `<section>` in a hairline box; nothing for no items
 - `Toastr` (`toastr`): `toasts` (each may carry an `action`, with its own `dataE2E`), `onDismiss`, `corner`, `label`, `dismissLabel`, `dataE2E`
 - `ToggleChips` (`toggle-chips`): `options`, `value`, `onChange`, `mode?` (`multiple`/`single`), `ariaLabel?` (deprecated `label`), `tone?` (deprecated `color`) — pressable `Badge`-look chips with `aria-pressed`
+- `LinkChips` (`link-chips`): `options` (`{ href, label, count?, current? }[]`), `ariaLabel`, `countUnit?`, `class?` — a `<nav>` of link chips for a server-rendered filter, no JavaScript; the current one has `aria-current="page"`
 - `ToggleField` (`toggle-field`): `id`, `label`, `value`, `onChange` (deprecated `onToggle`), `description?`, `error?`
 - `ToggleSwitch` (`toggle-switch`): `value`, `onChange` (deprecated `onToggle`), `disabled`, `ariaLabel` (deprecated `label`), `aria-invalid?`; no `required`: a switch is never empty
 - `Tooltip` (`tooltip`): `content`, `ariaLabel` (deprecated `label`), `placement`, `focusable`
@@ -2553,6 +2554,33 @@ removes `pressed` and returns the selection in the order of `options`.
 
 `badgeClasses(tone, variant, className)` is `Badge`'s class list without the element, which is how
 the chips share `Badge`'s palette. It still takes an old colour name in place of a tone.
+
+## LinkChips
+
+A filter a server renders, such as a blog index's topics: each chip is an `<a>`, so it works
+without JavaScript. Pick `ToggleChips` instead when an island owns the filter's state.
+
+```tsx
+<LinkChips
+  ariaLabel="Topics"
+  countUnit={(n) => n === 1 ? " post" : " posts"}
+  options={[
+    { href: "/blog", label: "All", count: 24 },
+    { href: "/blog/topics/ai-and-mcp", label: "AI and MCP", count: 9, current: true },
+  ]}
+/>
+```
+
+The row is a `<nav>` named by `ariaLabel`, the chips a list. The current chip has
+`aria-current="page"`, `ToggleChips`' pressed fill and the semibold weight; every other chip has
+`aria-current="false"` and the unpressed look. A `count` follows the label in tabular figures
+(muted on the other chips), and `countUnit(count)` follows it as visually hidden text, so a screen
+reader says "AI and MCP 9 posts". A count of `0` shows; no `count`, no number and no unit. `href`
+and `label` are rendered as given.
+
+Chips are 44 px tall below 640 px, where the row stays on one line, scrolls sideways inside itself
+and fades its inline-end edge with a CSS mask (flipped in right-to-left); the page never scrolls
+sideways. From 640 px the row wraps.
 
 ## KanbanBoard
 

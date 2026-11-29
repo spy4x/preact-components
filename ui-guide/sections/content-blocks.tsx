@@ -1,6 +1,6 @@
 /**
  * The cards of the blocks a blog, a docs site, a changelog and a record's detail page are read
- * in: `Prose` (with `ProseCodeCopy`, which wires its code blocks' copy buttons), `TldrBox`, `PostList`, `DocsNav`, `PrevNext`, `ChangeList`, `SectionHeading` and
+ * in: `Prose` (with `ProseCodeCopy`, which wires its code blocks' copy buttons), `TldrBox`, `PostList`, `LinkChips`, `DocsNav`, `PrevNext`, `ChangeList`, `SectionHeading` and
  * `FactList`. None needs JavaScript; `ProseCodeCopy` adds it to a page that has some. They are spread into the Display section.
  */
 
@@ -8,6 +8,7 @@ import {
   ChangeList,
   DocsNav,
   FactList,
+  LinkChips,
   PostList,
   PrevNext,
   Prose,
@@ -59,6 +60,17 @@ const COVER = {
   height: 900,
   sizes: "(min-width: 640px) 192px, calc(100vw - 32px)",
 }
+
+/** A blog's topics, enough of them to scroll sideways on a phone, "AI and MCP" the one shown. */
+const TOPICS = [
+  { href: "#demo-LinkChips-all", label: "All", count: 24 },
+  { href: "#demo-LinkChips-ai", label: "AI and MCP", count: 9, current: true },
+  { href: "#demo-LinkChips-web", label: "Web standards", count: 6 },
+  { href: "#demo-LinkChips-hosting", label: "Self-hosting", count: 4 },
+  { href: "#demo-LinkChips-freelance", label: "Freelancing", count: 3 },
+  { href: "#demo-LinkChips-design", label: "Design", count: 1 },
+  { href: "#demo-LinkChips-scars", label: "Scars", count: 0 },
+]
 
 const POSTS = [
   {
@@ -226,6 +238,47 @@ import CodeCopy from "../islands/code-copy.tsx"
     ],
     snippet: `<PostList posts={posts.map((post) => ({ ...post, lang: "en" }))} eagerFirst />`,
     render: () => <PostList posts={POSTS} headingLevel={4} label="Recent posts" />,
+  },
+  LinkChips: {
+    summary:
+      "A blog index's topic filter as a row of link chips, each with a count and the current one marked; no JavaScript.",
+    wide: true,
+    props: [
+      {
+        name: "options",
+        type: "{ href, label, count?, current? }[]",
+        description:
+          'One link per chip, `href` and `label` as given. `count` follows the label in tabular figures; `0` shows. The `current` chip has `aria-current="page"`, the pressed fill and the semibold weight; the others `aria-current="false"`.',
+      },
+      {
+        name: "ariaLabel",
+        type: "string",
+        description: "The `<nav>`'s accessible name, such as “Topics”. Required.",
+      },
+      {
+        name: "countUnit",
+        type: "(count: number) => string",
+        description:
+          "Visually hidden text after a count, chosen from the number, so a screen reader says “AI and MCP 9 posts”. Left out, the count is read alone.",
+      },
+    ],
+    snippet: `<LinkChips
+  ariaLabel="Topics"
+  countUnit={(n) => n === 1 ? " post" : " posts"}
+  options={topics.map((topic) => ({
+    href: \`/blog/topics/\${topic.slug}\`,
+    label: topic.name,
+    count: topic.posts,
+    current: topic.slug === currentSlug,
+  }))}
+/>`,
+    render: () => (
+      <LinkChips
+        ariaLabel="Topics"
+        countUnit={(n) => n === 1 ? " post" : " posts"}
+        options={TOPICS}
+      />
+    ),
   },
   DocsNav: {
     summary:

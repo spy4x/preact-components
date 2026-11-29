@@ -120,6 +120,7 @@
     "./inline-edit": "./inline-edit.tsx",
     "./quick-add": "./quick-add.tsx",
     "./toggle-chips": "./toggle-chips.tsx",
+    "./link-chips": "./link-chips.tsx",
     "./kanban-board": "./kanban-board.tsx",
     "./sortable-list": "./sortable-list.tsx",
     "./widget-card": "./widget-card.tsx",
