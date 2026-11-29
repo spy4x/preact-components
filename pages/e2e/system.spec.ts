@@ -169,10 +169,11 @@ interface AccountMenuWidths {
 }
 
 /**
- * Open the `AppShell` card's account menu, print {@link LONG_NAME} in its header and measure it.
+ * Open the `AppShell` card's account menu, print `name` ({@link LONG_NAME} unless given) in its
+ * header and measure it.
  * The admin's "Admin" badge is hidden first, as it would take room the product's name has.
  */
-async function measureAccountMenu(page: Page): Promise<AccountMenuWidths> {
+async function measureAccountMenu(page: Page, name = LONG_NAME): Promise<AccountMenuWidths> {
   const trigger = inCard(page, APP, "account-menu-button")
   await trigger.scrollIntoViewIfNeeded()
   await trigger.click()
@@ -197,7 +198,7 @@ async function measureAccountMenu(page: Page): Promise<AccountMenuWidths> {
         (hint === undefined || inside(hint.left, hint.right, box.left, box.right)),
       hint: hint !== undefined,
     }
-  }, LONG_NAME)
+  }, name)
 }
 
 /**
@@ -1880,9 +1881,9 @@ export const specs: readonly Spec[] = [
     },
   },
   {
-    name: "AppShell at 1440 px: header keys grow the account menu to 384 px, so a long name has " +
-      "at least its room without keys, in English and Arabic; the menu without keys stays 240 " +
-      "px; axe passes on the menu with keys",
+    name: "AppShell at 1440 px: header keys grow the account menu to 448 px, so a long name has " +
+      "at least its room without keys, in English and Arabic; the menu without keys grows to its " +
+      "320 px cap, and shows a 30-character name whole; axe passes on the menu with keys",
     pageId: "system",
     run: async (page) => {
       await page.setViewportSize({ width: 1440, height: 900 })
@@ -1906,13 +1907,19 @@ export const specs: readonly Spec[] = [
         await inCard(page, APP, "app-shell-demo-admin").check()
         const plain = await measureAccountMenu(page)
         await closeAccountMenu(page)
+        const short = await measureAccountMenu(page, "Maximiliana Konstantinopolskay")
+        await closeAccountMenu(page)
         const seen = `${language}: panel ${keys.panel} px and name ${keys.name} px with keys, ` +
-          `panel ${plain.panel} px and name ${plain.name} px without; ${axe}`
+          `panel ${plain.panel} px and name ${plain.name} px without; ` +
+          `a 30-character name in a ${short.panel} px panel; ${axe}`
         if (!keys.hint || plain.hint) throw new Error(`the key hint is misplaced. ${seen}`)
         if (!keys.truncated || !plain.truncated) throw new Error(`the name fits. ${seen}`)
         if (!keys.contained || !plain.contained) throw new Error(`something overflows. ${seen}`)
-        if (plain.panel !== 240) throw new Error(`the plain menu is not 240 px. ${seen}`)
-        if (keys.panel !== 384) throw new Error(`the menu with keys is not 384 px. ${seen}`)
+        if (plain.panel !== 320) throw new Error(`the plain menu is not 320 px. ${seen}`)
+        if (short.truncated || !short.contained) {
+          throw new Error(`the 30-character name is cut or overflows. ${seen}`)
+        }
+        if (keys.panel !== 448) throw new Error(`the menu with keys is not 448 px. ${seen}`)
         if (keys.name < plain.name) throw new Error(`the keys cost the name room. ${seen}`)
         results.push(seen)
       }

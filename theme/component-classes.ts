@@ -847,7 +847,6 @@ export const COMPONENT_CLASSES: string = [
   "max-w-6xl",
   "max-w-7xl",
   "max-w-80",
-  "max-w-96",
   "max-w-[32ch]",
   "max-w-[50%]",
   "max-w-[650px]",

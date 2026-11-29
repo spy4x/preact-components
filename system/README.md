@@ -939,8 +939,8 @@ the first with `Kbd` where the pointer is fine ("G then P"), announces each sing
 `aria-keyshortcuts`, as an item's `keyshortcuts` does, and binds none. A sequence is shown but not
 announced: the attribute has no syntax for one. `AppShell` takes it as
 `account.headerKeyshortcuts` and shows the hint in its sheet's header row too, before the chevron.
-Without `headerHref` it is ignored. `AppShell`'s menu beside the rail is 240 px wide. Given keys, it
-grows to fit its widest row, up to 384 px, so a long name beside a two-press hint such as `g p`
+Without `headerHref` it is ignored. `AppShell`'s menu beside the rail grows to fit its widest row,
+from 240 px up to 320 px. Given keys, it grows up to 448 px, so a long name beside a two-press hint such as `g p`
 keeps at least the room it has without keys. A longer hint, such as `mod+shift+p`, takes more of
 that room.
 

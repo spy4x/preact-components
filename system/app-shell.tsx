@@ -366,8 +366,9 @@ export function AppShell(props: AppShellProps): JSX.Element {
       )
   const themeId = useId()
   const languageOpen = useSignal(false)
-  // The menu draws the keys only on a linked header row. Up to 384 px, a long name beside a
-  // two-press hint such as `g p` keeps at least the room it has in the 240 px menu without keys.
+  // The menu draws the keys only on a linked header row. Without keys the menu fits its content
+  // from 240 up to 320 px, the cap `AccountMenu` sets; with keys up to 448 px, so a long name
+  // beside a two-press hint such as `g p` keeps at least its room in the menu without keys.
   const headerShowsKeys = account.headerHref !== undefined &&
     (account.headerKeyshortcuts?.length ?? 0) > 0
 
@@ -431,7 +432,7 @@ export function AppShell(props: AppShellProps): JSX.Element {
               header
               navigate={navigate}
               triggerClasses={cn(accountTrigger, tag && "h-auto min-h-14 py-2")}
-              panelClasses={cn(accountPanel, headerShowsKeys ? "min-w-60 max-w-96" : "w-60")}
+              panelClasses={cn(accountPanel, "min-w-60", headerShowsKeys ? "max-w-md" : "max-w-80")}
               labels={{ ...labels?.accountMenu, trigger: triggerName }}
             />
           </RailCell>
