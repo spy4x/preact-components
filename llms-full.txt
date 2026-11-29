@@ -7736,8 +7736,12 @@ it opens. A site supplies only its index and its commands.
   `fetch` is the page's own `fetch`, passed in as a port, since no component of this library talks
   to the network by itself. The payload is checked with arktype, and an entry whose `href` is neither a `mailto:` address nor
   on the page's own origin (`javascript:`, `data:`, another site) is never listed.
-- **Loading.** The index is fetched when the pointer reaches the trigger, when it takes focus, and
-  when the palette opens, then kept. A failed fetch shows "Search couldn't load. Check your
+- **Loading.** A page loads only the trigger and the hotkey listener up front. The palette's code,
+  `CommandPalette` and the index code with it, loads with `import()` when the pointer reaches the
+  trigger, when it takes focus, or on the first click, hotkey or key typed on it; that opening
+  happens once the code has loaded, with the keys typed meanwhile in the field. If the code fails
+  to load, an opening goes to `/search?q=` with what was typed. The index is fetched as the
+  palette's code loads, then kept. A failed fetch shows "Search couldn't load. Check your
   connection and type again.", and the next keystroke fetches again. Each query lists at most ten
   entries, then the `commands` it matches; an empty query lists every command, and a query
   starting with ">" lists only the commands, as the "> for commands" hint beside the field says.
