@@ -50,7 +50,7 @@ variables:
 
 steps:
   check:
-    image: denoland/deno:2.9.7
+    image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
     commands:
       - deno task check
 
@@ -58,7 +58,7 @@ steps:
   # own step. The checkout here is clean, so the bare task is enough; a missing return type or a
   # CSS-module export fails this step the same way a red `check` fails the one above.
   publish-dry:
-    image: denoland/deno:2.9.7
+    image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
     depends_on: [check]
     commands:
       - deno task publish:dry
@@ -188,7 +188,7 @@ steps:
   # a tag on a branch that predates this step, or one that removes it, still publishes. A tag build's
   # clone is full but has no `main` ref, which is why the step fetches it.
   on-main:
-    image: alpine/git:2.47.2
+    image: alpine/git:2.47.2@sha256:062a01ad7a0eb17cff382bc5e26086b4d710e56dfdfdf001109a49b6d9bd378c
     depends_on: [publish-dry]
     when:
       event: tag
@@ -203,7 +203,7 @@ steps:
   # failed part-way publishes only what is missing. `$$` stops Woodpecker substituting the variable
   # itself; the shell reads the secret.
   publish:
-    image: denoland/deno:2.9.7
+    image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
     depends_on: [on-main]
     when:
       event: tag
