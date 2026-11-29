@@ -6,8 +6,9 @@
  * 48 px square per destination, names it with visually hidden text and shows the label as a tooltip
  * on hover and keyboard focus. `"labels"`, for a site whose first-time visitors do not know the
  * icons, draws a short label under each icon, marks the current entry with an edge bar as well and
- * has no tooltip, so it needs no script at all; an entry's key shortcut shows under its label there. On a screen with no hover, such as a tablet, the
- * icons variant draws the labels too, because a tooltip cannot appear there.
+ * has no tooltip, so it needs no script at all; an entry's key shortcut shows under its label
+ * there. On a screen with no hover, such as a tablet, the icons variant draws the labels too,
+ * because a tooltip cannot appear there.
  *
  * Props and ports only: items, the current key or path, the primary action and every label arrive
  * from the caller; a button item reaches the app's router through `navigate`, and a link item
