@@ -18,12 +18,21 @@ import {
   type SiteIndex,
   withFallback,
 } from "./site-search-index.ts"
+import { defaultSearchPageLabels, SITE_SEARCH_PAGE } from "./site-search-page.tsx"
+
+export {
+  defaultSearchPageLabels,
+  notFoundMatches,
+  searchPage,
+  type SearchPageLabels,
+  type SearchPageLink,
+  type SearchPageOptions,
+  SITE_SEARCH_PAGE,
+  type SiteSearchEntry,
+} from "./site-search-page.tsx"
 
 /** How many results a query lists, besides the commands it matches. */
 const RESULT_ROWS = 10
-
-/** Where the trigger leads until the page hydrates: the site's own search page. */
-const SEARCH_PAGE = "/search?q="
 
 /** What opens the palette by default: Ctrl/⌘+K first, the one the trigger's hint shows, then `/`. */
 const SITE_SEARCH_HOTKEYS: readonly string[] = ["mod+k", "/"]
@@ -45,7 +54,7 @@ export interface SiteSearchLabels extends Omit<CommandPaletteLabels, "empty"> {
 
 /** English defaults for the {@link SiteSearchLabels} a website's search words its own way. */
 export const defaultSiteSearchLabels: Readonly<Pick<SiteSearchLabels, "empty" | "error">> = {
-  empty: (query) => `Nothing for “${query}”`,
+  empty: defaultSearchPageLabels.empty,
   error: "Search couldn't load. Check your connection and type again.",
 }
 
@@ -251,7 +260,7 @@ export function SiteSearch(props: SiteSearchProps): JSX.Element {
         search={search}
         debounce={0}
         trigger={trigger}
-        triggerHref={SEARCH_PAGE}
+        triggerHref={SITE_SEARCH_PAGE}
         hotkeys={props.hotkeys ?? SITE_SEARCH_HOTKEYS}
         kbdLabels={props.kbdLabels}
         dataE2E={props.dataE2E}

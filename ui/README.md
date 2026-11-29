@@ -2388,8 +2388,17 @@ it opens. A site supplies only its index and its commands.
   alternative (Ctrl/⌘+Enter, a Ctrl/⌘-click, a middle click). An entry that is a heading on the
   current page sets the hash and focuses the heading (`tabindex="-1"`), so the `:target` tint
   shows it. A command runs its `run`.
-- **Without JavaScript.** Until the page hydrates, the trigger is a plain link to `/search?q=`,
-  which the site serves.
+- **Without JavaScript.** Until the page hydrates, the trigger is a plain link to `/search?q=`
+  (`SITE_SEARCH_PAGE`), which the site serves with `searchPage`.
+- **On the server.** Both helpers take the index the palette loads and skip the same entries it
+  does. `searchPage(index, query, { labels?, suggestions? })` renders the `/search?q=` results: a
+  list of links with each entry's detail or snippet, `empty(query)` ("Nothing for “query”") with
+  `suggestions` under "Try instead" when nothing matches, and nothing for an empty query, so the
+  page shows only its own search form. Its defaults are in `defaultSearchPageLabels`.
+  `notFoundMatches(index, pathname, limit = 3)` reads a 404's path as words, each forgiving one
+  typo, and returns the entries that match the most of them, never the one at that path, for the
+  page's "Maybe you were looking for" block. Only the first 200 characters of a query or path, and
+  eight words of a path, are searched.
 - **Words.** `labels` overrides the words one by one: `empty(query)` ("Nothing for “query”") and
   `error`, whose defaults are in `defaultSiteSearchLabels`, and `placeholder` (also the trigger's
   text), `loading`, `search`, `close` and `stateChanged`, whose defaults are `CommandPalette`'s. `groupOrder` lists groups first, in its order. `trigger="icon"` is a magnifier
