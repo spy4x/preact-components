@@ -606,6 +606,7 @@ VitePartialResolvedId	type	@spy4x/preact-theme/vite	What `ViteResolveContext.res
 VitePlugin	type	@spy4x/preact-theme/vite	The shape of a Vite plugin, cut down to the hooks the plugins here implement.
 VitePluginContext	type	@spy4x/preact-theme/vite	The part of Rollup's plugin context the hooks below call.
 ViteResolveContext	type	@spy4x/preact-theme/vite	The plugin context inside `resolveId`.
+ViteResolveIdOptions	type	@spy4x/preact-theme/vite	The options Vite passes as the third argument of `resolveId`.
 ViteResolvedConfig	type	@spy4x/preact-theme/vite	The part of Vite's resolved config the plugins here read.
 ViteServerResponse	type	@spy4x/preact-theme/vite	The part of a Node HTTP response a dev-server middleware writes.
 WebManifest	type	@spy4x/preact-theme/vite	A manifest with every default filled in, as written to the file.

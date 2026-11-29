@@ -59,13 +59,27 @@ export interface ViteEnvironment {
   }
 }
 
+/**
+ * The options Vite passes as the third argument of `resolveId`. A plugin that resolves through
+ * `this.resolve` forwards them, because they carry how the module was imported: a CommonJS
+ * `require()` sets `custom['node-resolve'].isRequire`, which picks a dual package's `require` file.
+ */
+export interface ViteResolveIdOptions {
+  /** Data other plugins attach to the import, such as `node-resolve`'s `isRequire`. */
+  custom?: Record<string, unknown>
+  /** Whether the module is an entry point of the build. */
+  isEntry?: boolean
+  /** Any other option Vite or Rollup adds. */
+  [key: string]: unknown
+}
+
 /** The plugin context inside `resolveId`. */
 export interface ViteResolveContext {
   /** Resolves `source` through every other plugin. */
   resolve(
     source: string,
     importer: string | undefined,
-    options: { skipSelf: boolean },
+    options: ViteResolveIdOptions & { skipSelf: boolean },
   ): Promise<VitePartialResolvedId | null>
   /** The environment the module is resolved for. */
   environment: ViteEnvironment
@@ -147,6 +161,7 @@ export interface VitePlugin {
     this: ViteResolveContext,
     source: string,
     importer: string | undefined,
+    options?: ViteResolveIdOptions,
   ) => Promise<VitePartialResolvedId | null | undefined>
   /**
    * Receives the resolved config: the command (`build` or `serve`), the project root, the public
@@ -394,12 +409,12 @@ export function npmSpecifiers(options: NpmSpecifiersOptions): VitePlugin {
   return {
     name: "npm-specifiers",
     enforce: "pre",
-    async resolveId(source, importer) {
+    async resolveId(source, importer, resolveOptions) {
       const match = /^npm:\/?((?:@[^/@]+\/)?[^/@]+)(?:@([^/]+))?(\/.*)?$/.exec(source)
       if (!match) return
       const [, name, version, subpath = ""] = match
       const bare = `${name}${subpath}`
-      const resolved = await this.resolve(bare, importer, { skipSelf: true })
+      const resolved = await this.resolve(bare, importer, { ...resolveOptions, skipSelf: true })
       if (!resolved || version === undefined) return resolved
       const actual = await resolvedVersion(
         options.readTextFile,
@@ -453,9 +468,9 @@ export function denoModuleIds(): VitePlugin {
   return {
     name: "deno-module-ids",
     enforce: "pre",
-    async resolveId(source, importer) {
+    async resolveId(source, importer, resolveOptions) {
       if (source.startsWith("\0")) return
-      const resolved = await this.resolve(source, importer, { skipSelf: true })
+      const resolved = await this.resolve(source, importer, { ...resolveOptions, skipSelf: true })
       if (!resolved || !resolved.id.startsWith(DENO_ID_PREFIX)) return resolved
       return { ...resolved, id: denoModuleId(resolved.id) }
     },

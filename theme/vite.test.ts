@@ -16,6 +16,7 @@ import {
   type VitePartialResolvedId,
   type VitePluginContext,
   type ViteResolveContext,
+  type ViteResolveIdOptions,
 } from "./vite.ts"
 
 /** A plugin context whose `error` throws, the way Rollup's does. */
@@ -196,6 +197,7 @@ async function resolveId(
   source: string,
   setup: ResolveSetup,
   importer: string | undefined = "/cache/jsr/preact-ui/button.tsx",
+  options?: ViteResolveIdOptions,
 ): Promise<{ result: VitePartialResolvedId | null | undefined; asked: unknown[][] }> {
   const asked: unknown[][] = []
   const context: ViteResolveContext = {
@@ -207,8 +209,14 @@ async function resolveId(
     environment: setup.environment ?? { name: "client" },
   }
   const plugin = npmSpecifiers({ readTextFile: readerOf(setup.files, setup.notFound) })
-  const result = await plugin.resolveId!.call(context, source, importer)
+  const result = await plugin.resolveId!.call(context, source, importer, options)
   return { result, asked }
+}
+
+/** The options Vite passes for a CommonJS `require()`, which pick a dual package's require file. */
+const REQUIRE_OPTIONS: ViteResolveIdOptions = {
+  custom: { "node-resolve": { isRequire: true } },
+  isEntry: false,
 }
 
 const SIGNALS_FILE = "/app/node_modules/@preact/signals/dist/signals.mjs"
@@ -233,6 +241,24 @@ describe("npmSpecifiers", () => {
     expect(result).toEqual({ id: SIGNALS_FILE })
     expect(asked).toEqual([
       ["@preact/signals", "/cache/jsr/preact-ui/button.tsx", { skipSelf: true }],
+    ])
+  })
+
+  it("forwards the resolve options, so a require() still gets the require file", async () => {
+    const { asked } = await resolveId(
+      "npm:@preact/signals@2.5.1",
+      {
+        resolves: { "@preact/signals": SIGNALS_FILE },
+        files: { "/app/node_modules/@preact/signals/package.json": SIGNALS_MANIFEST },
+      },
+      "/app/node_modules/cjs-dep/index.js",
+      REQUIRE_OPTIONS,
+    )
+    expect(asked).toEqual([
+      ["@preact/signals", "/app/node_modules/cjs-dep/index.js", {
+        ...REQUIRE_OPTIONS,
+        skipSelf: true,
+      }],
     ])
   })
 
@@ -487,6 +513,7 @@ const FORMAT_SPECIFIERS = [
 async function resolveDenoId(
   source: string,
   resolves: Record<string, string>,
+  options?: ViteResolveIdOptions,
 ): Promise<{ result: VitePartialResolvedId | null | undefined; asked: unknown[][] }> {
   const asked: unknown[][] = []
   const context: ViteResolveContext = {
@@ -497,7 +524,12 @@ async function resolveDenoId(
     },
     environment: { name: "client" },
   }
-  const result = await denoModuleIds().resolveId!.call(context, source, "/app/src/main.tsx")
+  const result = await denoModuleIds().resolveId!.call(
+    context,
+    source,
+    "/app/src/main.tsx",
+    options,
+  )
   return { result, asked }
 }
 
@@ -516,6 +548,19 @@ describe("denoModuleIds", () => {
     }
     // The id the Deno plugin itself gives the module when it is imported by its URL.
     expect([...ids]).toEqual([denoId("https://jsr.io/@spy4x/preact-ui/6.1.1/format.tsx")])
+  })
+
+  it("forwards the resolve options, so a require() still gets the require file", async () => {
+    const specifier = FORMAT_SPECIFIERS[0]
+    const { asked } = await resolveDenoId(
+      specifier,
+      { [specifier]: denoId(specifier) },
+      REQUIRE_OPTIONS,
+    )
+    expect(asked).toEqual([[specifier, "/app/src/main.tsx", {
+      ...REQUIRE_OPTIONS,
+      skipSelf: true,
+    }]])
   })
 
   it("leaves an id that is already resolved to Vite without asking the other plugins", async () => {
