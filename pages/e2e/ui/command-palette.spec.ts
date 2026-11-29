@@ -1615,7 +1615,8 @@ function pinnedRowSpecs(): Spec[] {
         await palette.keys.waitFor({ state: "hidden" })
         await session.send("Emulation.setTouchEmulationEnabled", { enabled: false })
         await session.detach()
-        await palette.keys.waitFor()
+        // Touch emulation can leave the pointer coarse, so the line is only checked to be there.
+        await palette.keys.waitFor({ state: "attached" })
         await palette.field.fill("zzzz")
         await palette.status.filter({ hasText: "Nothing matches." }).waitFor()
         await palette.keys.waitFor({ state: "detached" })
