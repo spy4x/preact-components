@@ -165,10 +165,16 @@ describe("notFoundMatches", () => {
 
   it("searches at most eight words of a 10 KB path", () => {
     const spy = counted(index)
-    const path = "/blog/stripe-webhook-idempotent/" + "segment-".repeat(1300)
+    const path = "/blog/stripe-webhook-idempotent/" +
+      Array.from({ length: 2000 }, (_, i) => `w${i}`).join(`-`)
     expect(path.length).toBeGreaterThan(10_000)
     expect(notFoundMatches(spy, path)[0]).toBe(STRIPE)
     expect(spy.calls).toBeLessThanOrEqual(8)
+  })
+
+  it("reads a path that starts with two slashes as a path", () => {
+    expect(notFoundMatches(index, `//[x`)).toEqual([])
+    expect(notFoundMatches(index, `/` + STRIPE.href)).not.toContain(STRIPE)
   })
 
   it("never returns an entry that links off the site or to javascript", () => {

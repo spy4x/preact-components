@@ -176,7 +176,8 @@ export function notFoundMatches(
       tally.set(entry, score)
     })
   }
-  const self = new URL(path, SERVER_BASE).pathname
+  // Leading slashes collapse, so `//blog/post` is a path, not the host `blog`, and `//[x` parses.
+  const self = URL.parse(path.replace(/^\/+/, `/`), SERVER_BASE)?.pathname ?? path
   return [...tally]
     .filter(([entry]) => new URL(entry.href, SERVER_BASE).pathname !== self)
     .sort(([, a], [, b]) => b.words - a.words || a.rank - b.rank)
