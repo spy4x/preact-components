@@ -32,10 +32,12 @@ export interface LinkChipsProps {
  * The row: one line below 640 px that scrolls sideways inside itself, its inline-end edge faded by
  * a mask that flips under right-to-left, with end padding so the last chip scrolls clear of the
  * fade; from 640 px it wraps, unfaded. The vertical padding and the start padding (pulled back by a
- * negative margin, so the chips stay aligned) keep the focus ring clear of the scroller's clip.
+ * negative margin, so the chips stay aligned) keep the focus ring clear of the scroller's clip, and
+ * the scroll padding lets Tab bring a chip into view clear of the fade. `relative` keeps the hidden
+ * units (`sr-only`, absolutely positioned) inside the scroller, so they never widen the page.
  */
 const row =
-  "flex flex-nowrap gap-2 overflow-x-auto -my-1 py-1 -ms-1 ps-1 pe-8 max-sm:ltr:[mask-image:linear-gradient(to_left,transparent,#000_2rem)] max-sm:rtl:[mask-image:linear-gradient(to_right,transparent,#000_2rem)] sm:flex-wrap sm:overflow-visible sm:pe-0"
+  "relative flex flex-nowrap gap-2 overflow-x-auto -my-1 py-1 -ms-1 ps-1 pe-8 scroll-ps-1 scroll-pe-8 max-sm:ltr:[mask-image:linear-gradient(to_left,transparent,#000_2rem)] max-sm:rtl:[mask-image:linear-gradient(to_right,transparent,#000_2rem)] sm:flex-wrap sm:overflow-visible sm:pe-0"
 
 /**
  * A row of chips that are links, for a filter a server renders, such as a blog index's topics: it
