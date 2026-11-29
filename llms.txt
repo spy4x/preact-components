@@ -935,7 +935,7 @@ Select	component	@spy4x/preact-ui	Controlled select.
 SelectOption	type	@spy4x/preact-ui	One option of a `Select`.
 SettingGroup	component	@spy4x/preact-ui	A named group of settings, such as Account or Security: a small `h2` over its rows, so the page title stays the one large heading on a settings page.
 SettingList	component	@spy4x/preact-ui	A card of `SettingRow`s, one per line, divided by a rule: the shape of a settings page, where each row names a setting, shows its value and offers one action.
-SettingRow	component	@spy4x/preact-ui	One setting: its name, its current value under it, and an optional action on the right that stays beside the text on a phone.
+SettingRow	component	@spy4x/preact-ui	One setting: its name, its current value under it, and an optional action on the right.
 Shortcut	type	@spy4x/preact-ui	One row of `ShortcutsDialog`.
 ShortcutGroup	type	@spy4x/preact-ui	A heading of `ShortcutsDialog` and the shortcuts under it, in the order given.
 ShortcutsDialog	component	@spy4x/preact-ui	A dialog that lists keyboard shortcuts, each with what it does and its keys, under group headings.
