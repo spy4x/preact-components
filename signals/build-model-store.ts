@@ -92,7 +92,14 @@ export interface ModelStoreState<
 > {
   /** Rows as received. Never reordered, never spliced by a read. */
   list: M[]
-  /** Status of the collection load. `onWs` resolves it; an app-owned loader may too. */
+  /**
+   * Status of the collection load. `onWs` resolves it; an app-owned loader may too.
+   *
+   * The store fetches no list, so it never sets `inProgress` itself: only an app-owned loader can.
+   * Before the first list arrives, `inProgress` is `false` and `result` is `null`, as after
+   * `reset()`; a loaded list, even an empty one, has a `result`. Read `result` to tell "not loaded
+   * yet" from "loaded and empty".
+   */
   listOp: OperationState<M[], RequestError>
   /** Status of the last create. */
   createOp: OperationState<M, CreateError>
@@ -271,6 +278,12 @@ export interface BuildModelStoreConfig<
    * of {@link ModelStoreMessages}' fields. `{issue}` fills `malformedUpdate` and `{detail}` fills
    * `malformedResponse`. A key the catalogs lack keeps its English default, and `messages` still
    * wins over the catalog.
+   *
+   * The store looks every key up when it is built, so the translator's `onMissing` fires then for
+   * each key the catalogs lack. `malformedUpdate` and `malformedResponse` are filled in again each
+   * time their toast shows, so `onMissing` can fire again for those two. The messages stay in the
+   * language of the moment the store was built: to switch language, build the stores again with the
+   * new translator.
    */
   translator?: Translator<string>
   /** Injected `fetch`, so a test never touches the network. Defaults to the global one. */

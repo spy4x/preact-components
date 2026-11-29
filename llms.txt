@@ -17,9 +17,9 @@ DEFAULT_TEXT_COLOR	constant	@spy4x/preact-charts	Axis label and legend text colo
 DEFAULT_TRACK_COLOR	constant	@spy4x/preact-charts	Track colour behind a bar or an empty donut ring.
 DependencyGraph	component	@spy4x/preact-charts	A server-rendered SVG graph of boxes joined by arrows, laid out left to right by `layoutGraph`: what comes first on the left, what waits on it to the right.
 DonutChart	component	@spy4x/preact-charts	Server-rendered donut built from a single CSS `conic-gradient`.
-DonutDatum	type	@spy4x/preact-charts	
-DonutGeometry	type	@spy4x/preact-charts	
-DonutSegment	type	@spy4x/preact-charts	
+DonutDatum	type	@spy4x/preact-charts	One slice of a `DonutChart`: its label, its value and an optional colour and link.
+DonutGeometry	type	@spy4x/preact-charts	What `donutGeometry` returns: the ring's `conic-gradient`, its slices and their total.
+DonutSegment	type	@spy4x/preact-charts	One slice as `donutGeometry` lays it out: its colour, its share and its arc on the ring.
 DotPlot	component	@spy4x/preact-charts	A server-rendered dot plot: one row per item, a dot on a shared scale, and shaded bands.
 DotPlotBand	type	@spy4x/preact-charts	A shaded stretch of the scale behind every row, such as "Typical range".
 DotPlotRow	type	@spy4x/preact-charts	One row of a `DotPlot`: a label, a value and the words around it.
@@ -35,9 +35,9 @@ KpiGrid	component	@spy4x/preact-charts	Responsive grid for `Kpi` cards: two colu
 KpiTone	type	@spy4x/preact-charts	Colour role of a `Kpi` value.
 LineChart	component	@spy4x/preact-charts	The line chart: drawn complete on the server, interactive once it runs in a browser.
 LinePoint	type	@spy4x/preact-charts	One reading of a `LineSeries`: where it sits on the X axis and its value.
-LineSeries	type	@spy4x/preact-charts	
+LineSeries	type	@spy4x/preact-charts	One line of a `LineChart`: its name, its points and how it is drawn.
 LineX	type	@spy4x/preact-charts	A point's place on the X axis: a label, or — on a time axis — an instant.
-NiceScale	type	@spy4x/preact-charts	
+NiceScale	type	@spy4x/preact-charts	What `niceScale` returns: a rounded domain, its tick step and the ticks across it.
 PeriodChange	type	@spy4x/preact-charts	A number in the current period and the same number in the period before it.
 PlacedEdge	type	@spy4x/preact-charts	An edge `layoutGraph` keeps, between two known, different nodes.
 PlacedNode	type	@spy4x/preact-charts	Where `layoutGraph` put one node.
@@ -49,7 +49,7 @@ RankedBars	component	@spy4x/preact-charts	A ranked list with several numbers per
 StackedBarDatum	type	@spy4x/preact-charts	A row drawn as stacked segments instead of one value: its total is the sum of the segments, and each series keeps one colour across every row.
 TIME_FRAMES	constant	@spy4x/preact-charts	The bucket granularities a series can be aggregated at.
 TimeFrame	type	@spy4x/preact-charts	Bucket granularity of a series.
-TimeSeriesPoint	type	@spy4x/preact-charts	
+TimeSeriesPoint	type	@spy4x/preact-charts	One bucket of a time series: when it starts and the value aggregated into it.
 barPercent	helper	@spy4x/preact-charts	Percentage of the longest bar, clamped to `[0, 100]`.
 barTotal	helper	@spy4x/preact-charts	A row's total: its value, or the sum of its segments' finite, positive values.
 changeText	helper	@spy4x/preact-charts	A change as one neutral line of text: `+3 vs previous 7 days`, `−1 vs yesterday`, or `No change vs previous 7 days`.
@@ -66,6 +66,14 @@ ticks	helper	@spy4x/preact-charts	Tick values at multiples of a nice step, kept 
 timeSeriesPointSchema	helper	@spy4x/preact-charts	One bucket of a time series, as it arrives from an API.
 CHART_PALETTE_CLASS	constant	@spy4x/preact-charts/colors	Classes a chart puts on its root so `DEFAULT_CHART_PALETTE` resolves to the light steps, or to the dark ones under a `.dark` ancestor — the theme package's class-based dark mode.
 default	helper	@spy4x/preact-charts/i18n/ar	The `charts` catalog in ar: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-charts/i18n/de	The `charts` catalog in de: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-charts/i18n/en	The `charts` catalog in English, the source every translation is checked against.
+default	helper	@spy4x/preact-charts/i18n/es	The `charts` catalog in es: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-charts/i18n/fr	The `charts` catalog in fr: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-charts/i18n/ja	The `charts` catalog in ja: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-charts/i18n/pt-BR	The `charts` catalog in pt-BR: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-charts/i18n/ru	The `charts` catalog in ru: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-charts/i18n/zh-CN	The `charts` catalog in zh-CN: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
 cn	helper	@spy4x/preact-cn	Join conditional class names and resolve conflicting Tailwind utilities.
 join	helper	@spy4x/preact-cn	Join conditional class names, with no Tailwind conflict resolution.
 ArchiveConfig	type	@spy4x/preact-crud	The archive toggle: a checkbox in the footer that stamps `deletedAt` through the update the form already submits, plus whatever has to be archived first for it to be allowed.
@@ -123,6 +131,14 @@ submitEditor	helper	@spy4x/preact-crud	Route a submit to the store operation the
 toggleArchiveState	helper	@spy4x/preact-crud	The archive toggle's next state.
 typedNumber	helper	@spy4x/preact-crud	The number a keystroke may commit, or `undefined` while the box holds a half-typed value.
 default	helper	@spy4x/preact-crud/i18n/ar	The `crud` catalog in ar: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-crud/i18n/de	The `crud` catalog in de: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-crud/i18n/en	The `crud` catalog in English, the source every translation is checked against.
+default	helper	@spy4x/preact-crud/i18n/es	The `crud` catalog in es: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-crud/i18n/fr	The `crud` catalog in fr: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-crud/i18n/ja	The `crud` catalog in ja: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-crud/i18n/pt-BR	The `crud` catalog in pt-BR: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-crud/i18n/ru	The `crud` catalog in ru: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-crud/i18n/zh-CN	The `crud` catalog in zh-CN: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
 IconAdjustmentsHorizontal	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-2); Heroicons v2's "adjustments-horizontal" (2.2.0), added for the "Interactive" line of `Explorable` in `@spy4x/preact-ui` (#958).
 IconAlertTriangle	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · from template.
 IconArchive	component	@spy4x/preact-icons	Lucide outline (stroke-2); matches Lucide's "archive" exactly, not Heroicons.
@@ -260,6 +276,19 @@ MapCenter	type	@spy4x/preact-map	A point `Map` centres on.
 MapMarker	type	@spy4x/preact-map	One place `Map` shows, on the tile layer and in the plain-text list beside it.
 MapMarkerStatus	type	@spy4x/preact-map	One of the three states `MapMarker` carries a colour for — see `theme/preset.css`'s `.status-on`/`.status-off`/`.status-unknown` rules.
 default	helper	@spy4x/preact-map/i18n/ar	The `map` catalog in ar: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-map/i18n/de	The `map` catalog in de: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-map/i18n/en	The `map` catalog in English, the source every translation is checked against.
+default	helper	@spy4x/preact-map/i18n/es	The `map` catalog in es: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-map/i18n/fr	The `map` catalog in fr: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-map/i18n/ja	The `map` catalog in ja: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-map/i18n/pt-BR	The `map` catalog in pt-BR: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-map/i18n/ru	The `map` catalog in ru: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-map/i18n/zh-CN	The `map` catalog in zh-CN: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+PlaywrightBaseConfig	type	@spy4x/preact-playwright	What `playwrightBaseConfig` returns: a value for Playwright's `defineConfig`.
+PlaywrightBaseOptions	type	@spy4x/preact-playwright	What an app tells `playwrightBaseConfig`.
+PlaywrightBaseUse	type	@spy4x/preact-playwright	The `use` options `playwrightBaseConfig` sets for every app.
+PlaywrightReporter	type	@spy4x/preact-playwright	One reporter: its name, then its options when it takes any.
+playwrightBaseConfig	helper	@spy4x/preact-playwright	Build the Playwright configuration every app shares.
 App	helper	@spy4x/preact-server	The app: middleware, routes and an app wrapper, as Fresh's `App`.
 Assets	type	@spy4x/preact-server	What the build tells the renderer: the stylesheets, the client script and the build id.
 Context	helper	@spy4x/preact-server	The request's context, as Fresh's `Context`.
@@ -398,6 +427,14 @@ filterWrite	helper	@spy4x/preact-signals/use-url-filters	What one field's value 
 readAddress	helper	@spy4x/preact-signals/use-url-filters	Read the address into the filters, and answer with the query string they now agree on.
 restoredAddress	helper	@spy4x/preact-signals/use-url-filters	The address the write should have left behind, or `undefined` when that is already the address.
 default	helper	@spy4x/preact-signals/i18n/ar	The `signals` catalog in ar: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-signals/i18n/de	The `signals` catalog in de: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-signals/i18n/en	The `signals` catalog in English, the source every translation is checked against.
+default	helper	@spy4x/preact-signals/i18n/es	The `signals` catalog in es: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-signals/i18n/fr	The `signals` catalog in fr: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-signals/i18n/ja	The `signals` catalog in ja: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-signals/i18n/pt-BR	The `signals` catalog in pt-BR: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-signals/i18n/ru	The `signals` catalog in ru: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-signals/i18n/zh-CN	The `signals` catalog in zh-CN: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
 AccountMenu	component	@spy4x/preact-system	The account menu: a `Dropdown` whose trigger shows the signed-in person, holding the caller's items, then the theme choice, then "Sign out" after a divider.
 AccountMenuItem	type	@spy4x/preact-system	One entry of `AccountMenuProps.items`: a link (`href`), a form post (`action`), or a button (neither).
 AccountMenuLanguage	type	@spy4x/preact-system	The language choice `AccountMenu` offers: `LanguageDialog`'s props without its open state, which the menu owns.
@@ -527,7 +564,15 @@ playwrightBaseConfig	helper	@spy4x/preact-system/playwright	Build the Playwright
 SystemKey	type	@spy4x/preact-system/i18n	A key of the `system` package's own catalog, `"AuthForm.signIn"`.
 translate	helper	@spy4x/preact-system/i18n	The `system` message `key` from `translator`, or `english` when the translator lacks it: what a component calls for a word that is not a field of its labels.
 default	helper	@spy4x/preact-system/i18n/ar	The `system` catalog in ar: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
-COMPONENT_CLASSES	constant	@spy4x/preact-theme	Every Tailwind class the published `@spy4x/preact-*` components can render, separated by spaces, for an app's `@source inline("…")` (1454 classes).
+default	helper	@spy4x/preact-system/i18n/de	The `system` catalog in de: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-system/i18n/en	The `system` catalog in English, the source every translation is checked against.
+default	helper	@spy4x/preact-system/i18n/es	The `system` catalog in es: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-system/i18n/fr	The `system` catalog in fr: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-system/i18n/ja	The `system` catalog in ja: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-system/i18n/pt-BR	The `system` catalog in pt-BR: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-system/i18n/ru	The `system` catalog in ru: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-system/i18n/zh-CN	The `system` catalog in zh-CN: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+COMPONENT_CLASSES	constant	@spy4x/preact-theme	Every Tailwind class the published `@spy4x/preact-*` components can render, separated by spaces, for an app's `@source inline("…")` (1481 classes).
 INK_CSS	constant	@spy4x/preact-theme	./ink.css's exact contents.
 PRESET_CSS	constant	@spy4x/preact-theme	./preset.css's exact contents.
 THEME_PREVIEW_CSS	constant	@spy4x/preact-theme	./theme-preview.css's exact contents.
@@ -538,7 +583,7 @@ SPACING_STEPS	constant	@spy4x/preact-theme/spacing	Every spacing step a class ma
 SpacingGap	type	@spy4x/preact-theme/spacing	A named gap: a key of `SPACING_GAPS`.
 SpacingStep	type	@spy4x/preact-theme/spacing	One of `SPACING_STEPS`.
 SpacingViolation	type	@spy4x/preact-theme/spacing	One spacing class that breaks the scale, and where it is.
-findOffScaleSpacing	helper	@spy4x/preact-theme/spacing	Finds every spacing class in `source` that uses a step outside `SPACING_STEPS` or an arbitrary value, written in square brackets or as a custom property in parentheses; every arbitrary property that sets padding, margin, a gap or their scroll forms; and every use of Tailwind's spacing function whose argument is not a numeric step.
+findOffScaleSpacing	helper	@spy4x/preact-theme/spacing	Finds every spacing class in `source` that uses a step outside `SPACING_STEPS` or an arbitrary value, written in square brackets or as a custom property in parentheses; every arbitrary property that sets padding, margin, a gap or their scroll forms; and every use of Tailwind's spacing function whose argument is not a numeric step, with or without a `-` sign: a negative step on the scale passes, as `-m-4` does.
 findPhysicalDirection	helper	@spy4x/preact-theme/spacing	Finds every class in `source` that names a physical side, so it stays on the left or right whatever the page's `dir` is: left and right margin and padding and their scroll forms, the `left` and `right` insets, a left or right padding or inset by the `safe` area, left and right text alignment, `float` and `clear`, a radius on a left or right side or corner, and a left or right border.
 DEFAULT_SKIPPED_DIRECTORIES	constant	@spy4x/preact-theme/spacing-runner	Directory names a guard does not descend into by default: installed packages, build output and caches, which hold compiled classes and bundled code rather than source.
 DEFAULT_SPACING_EXTENSIONS	constant	@spy4x/preact-theme/spacing-runner	The file extensions the spacing guard reads by default.
@@ -655,9 +700,10 @@ CommandPaletteOption	type	@spy4x/preact-ui	One result the palette lists.
 CommandPaletteRecent	type	@spy4x/preact-ui	Where a `CommandPalette` keeps its recent picks: its `recent` prop.
 CommandPaletteRemoteProps	type	@spy4x/preact-ui	The remote data mode: the palette asks `search` for the options of each query.
 ComparisonRow	type	@spy4x/preact-ui	One capability of a `ComparisonTable`: a row, with one value per product.
+ComparisonSource	type	@spy4x/preact-ui	The page a `ComparisonRow`'s facts come from, such as a product's own pricing page.
 ComparisonTable	component	@spy4x/preact-ui	A comparison of capabilities across products, for a public page: a legend, a real `<table>` and the method and fit that make it trustworthy.
 ComparisonValue	type	@spy4x/preact-ui	How far a product covers one capability.
-ConfirmDialog	component	@spy4x/preact-ui	Confirmation panel: a title, one question, and two labelled actions.
+ConfirmDialog	component	@spy4x/preact-ui	Confirmation panel: a title, one question, and two labelled actions, or three with `ConfirmDialogProps.secondaryAction`.
 CopyBlock	component	@spy4x/preact-ui	A box of monospace text with a copy control beside it: an install command, an API key, an id.
 CopyButton	component	@spy4x/preact-ui	Copy a string to the clipboard through an injected port or the browser API, and say whether it worked.
 CurrencyField	component	@spy4x/preact-ui	Picks a currency by its code, its name or its symbol: a `Combobox` of `options`.
@@ -700,6 +746,7 @@ DialogActions	component	@spy4x/preact-ui	A dialog's button row: stacked full wid
 DialogRect	type	@spy4x/preact-ui	Rectangle in viewport coordinates: a structural subset of `DOMRect`, so tests need no DOM.
 DialogRole	type	@spy4x/preact-ui	How a `Modal` announces itself to assistive technology.
 DialogTone	type	@spy4x/preact-ui	Visual register of a `Modal`: a plain surface or a destructive one.
+Dock	component	@spy4x/preact-ui	A non-modal panel pinned to the bottom-end corner of every page, for something that waits for the reader wherever they are, such as decisions to answer one at a time.
 DocsNav	component	@spy4x/preact-ui	The side list of a set of guides, grouped under their names, with the guide on screen marked by `aria-current="page"` and a bar on the list's inner edge.
 DocsNavGroup	type	@spy4x/preact-ui	One group of guides of a `DocsNav`, such as "Use" or "Build".
 DocsNavItem	type	@spy4x/preact-ui	One guide of a `DocsNav`.
@@ -802,7 +849,7 @@ MatchableOption	type	@spy4x/preact-ui	What `matchOptions` and `matchOption` read
 Modal	component	@spy4x/preact-ui	Built on the platform's dialog element, in the top layer.
 MoneyDisplay	component	@spy4x/preact-ui	Renders an amount in `currency`'s smallest unit as display text, through `Intl.NumberFormat`, in the person's region format: `<MoneyDisplay amount={123456} currency="EUR" />` is `1.234,56 €` under a `FormatContext` for `de-DE` and `€1,234.56` for `en-US`, whatever language the words around it are in.
 MoneyInput	component	@spy4x/preact-ui	A text field for an amount in `currency`'s smallest unit: `value`/`onChange` carry the integer, exactly the way `MoneyDisplay` renders it.
-MoneyInputBounds	type	@spy4x/preact-ui	
+MoneyInputBounds	type	@spy4x/preact-ui	The bounds a `MoneyInputRangeMessage` reports, in the currency's smallest unit.
 MoneyInputDecimalsMessage	type	@spy4x/preact-ui	A `MoneyInputProps.decimalsMessage` function: `decimals` is how many the currency takes, `0` for one with whole amounts only.
 MoneyInputEdit	type	@spy4x/preact-ui	What one edit of `MoneyInput`'s text resolves to — see `resolveMoneyInputEdit`.
 MoneyInputEditOptions	type	@spy4x/preact-ui	The optional inputs of `resolveMoneyInputEdit`.
@@ -838,7 +885,7 @@ PageRangeItem	type	@spy4x/preact-ui	One item of the range a pagination control r
 PageTitle	component	@spy4x/preact-ui	Page heading with the library's `pc-h1` typography inlined.
 Pagination	component	@spy4x/preact-ui	Page numbers with the long runs collapsed, plus previous/next.
 PasswordInput	component	@spy4x/preact-ui	A password field with an eye button that shows and hides what was typed.
-PeriodStepper	component	@spy4x/preact-ui	Steps a screen through weeks or months: "‹ › November 2026 This month".
+PeriodStepper	component	@spy4x/preact-ui	Steps a screen through weeks or months: "This month ‹ › November 2026".
 PlanCard	component	@spy4x/preact-ui	A plan: the current one, with its status, price and the date it renews or ends, and a "Manage billing" form that posts to the app's billing-portal route; or, with no `status`, a plan on offer, with its price, a second price line, what it includes, a link action and footnotes.
 PlanPrice	type	@spy4x/preact-ui	A price: an amount in the currency's smallest unit, and how often it is charged.
 PostList	component	@spy4x/preact-ui	A list of articles, as a blog's index or its "Read next": per row the day it went live and its reading time, the title as a link, and a description cut to two lines, and an optional cover: above the text on a phone, beside it from 640 px.
@@ -888,7 +935,7 @@ Select	component	@spy4x/preact-ui	Controlled select.
 SelectOption	type	@spy4x/preact-ui	One option of a `Select`.
 SettingGroup	component	@spy4x/preact-ui	A named group of settings, such as Account or Security: a small `h2` over its rows, so the page title stays the one large heading on a settings page.
 SettingList	component	@spy4x/preact-ui	A card of `SettingRow`s, one per line, divided by a rule: the shape of a settings page, where each row names a setting, shows its value and offers one action.
-SettingRow	component	@spy4x/preact-ui	One setting: its name, its current value under it, and an optional action on the right that stays beside the text on a phone.
+SettingRow	component	@spy4x/preact-ui	One setting: its name, its current value under it, and an optional action on the right.
 Shortcut	type	@spy4x/preact-ui	One row of `ShortcutsDialog`.
 ShortcutGroup	type	@spy4x/preact-ui	A heading of `ShortcutsDialog` and the shortcuts under it, in the order given.
 ShortcutsDialog	component	@spy4x/preact-ui	A dialog that lists keyboard shortcuts, each with what it does and its keys, under group headings.
@@ -912,6 +959,7 @@ StoryTile	component	@spy4x/preact-ui	One post of a photo-led blog, made to sit b
 SubscriptionStatus	type	@spy4x/preact-ui	Where a subscription stands.
 SwatchChips	component	@spy4x/preact-ui	A choice of colour drawn as chips with a swatch before each colour's name, on native radios, so it works before, or without, any JavaScript.
 SwatchOption	type	@spy4x/preact-ui	One colour of a `SwatchChips` group.
+TIMELINE_ANNOUNCE_MS	constant	@spy4x/preact-ui	How long a `live` timeline gathers new entries before its live region announces them, so a fast stream is one announcement, not one per entry.
 TOUCH_TARGET	constant	@spy4x/preact-ui	A touch target of 44 px on a phone and the library's own 36 px from `sm` up, for a small button a thumb has to hit.
 TabItem	type	@spy4x/preact-ui	One tab and the panel it controls.
 Table	component	@spy4x/preact-ui	Table shell with header, body and optional footer slots.
@@ -925,12 +973,13 @@ ThemeToggleStore	type	@spy4x/preact-ui	The slice of a theme store `ThemeToggle` 
 TimeRangePreset	type	@spy4x/preact-ui	Every sub-day preset the maths knows.
 Timeline	component	@spy4x/preact-ui	A vertical list of events: a dot per entry on a line that joins them, the title and its time on the first line, and an optional description under them.
 TimelineItem	type	@spy4x/preact-ui	One thing that happened.
+TimelineLiveLabels	type	@spy4x/preact-ui	The words of a `live` `Timeline`'s toolbar, jump button and announcements.
 TimelineTone	type	@spy4x/preact-ui	The colour of an entry's dot.
 TldrBox	component	@spy4x/preact-ui	The few points a reader takes away from an article, before its body: a hairline box with a heading ("In short") and a bulleted list.
 ToastAction	type	@spy4x/preact-ui	A button on a toast, such as "Undo" after a delete.
 ToastCorner	type	@spy4x/preact-ui	The window corner a `Toastr` stack sits in.
 ToastId	type	@spy4x/preact-ui	What identifies one toast in a stack: the type of `ToastItem.id` and of the id `ToastrProps.onDismiss` is called with.
-ToastItem	type	@spy4x/preact-ui	
+ToastItem	type	@spy4x/preact-ui	One toast in a `Toastr` stack: its id, heading, body, kind and optional action.
 ToastVariant	type	@spy4x/preact-ui	Kind of a toast, selecting its colour and glyph.
 Toastr	component	@spy4x/preact-ui	Stack of transient notifications in a corner of the window — top right unless `corner` says otherwise.
 ToggleChangeProps	type	@spy4x/preact-ui	The value port of a toggle: `onChange`, or its deprecated alias `onToggle`.
@@ -968,14 +1017,17 @@ acquireScrollLock	helper	@spy4x/preact-ui	Hold the page's scroll lock until the 
 activeDescendant	helper	@spy4x/preact-ui	`aria-activedescendant` for the combobox input, or `undefined` when nothing is highlighted.
 activeFilterChips	helper	@spy4x/preact-ui	Every active filter as a chip: one per chosen option of each menu, in menu order, then one per pressed toggle.
 activeShortcuts	helper	@spy4x/preact-ui	The shortcuts that work now: all of them, or, while single keys are off, the ones that are not `isSingleKey`.
+addCommandPaletteRecent	helper	@spy4x/preact-ui	Adds `id` to the recent picks a `CommandPalette` keeps under `storageKey`, such as for a record opened from a list outside the palette.
 addTags	helper	@spy4x/preact-ui	Add typed texts to a tag list: each is trimmed, a blank one is skipped, and one the list already holds — compared without regard to case — is left out and reported.
 applyScrollLock	helper	@spy4x/preact-ui	Lock page scrolling without moving the page, and hand back how to undo it.
+ariaKeyShortcutList	helper	@spy4x/preact-ui	The `aria-keyshortcuts` value of a control the app reaches with several keys: each single press through `ariaKeyShortcuts`, separated by spaces, or `undefined` when none is left.
 ariaKeyShortcuts	helper	@spy4x/preact-ui	A combination written the way `useHotkeys` takes it (`"mod+k"`), in the syntax of the `aria-keyshortcuts` attribute (`"Control+K"`): modifiers first, named as `KeyboardEvent.key` names them, joined by `+`.
 attachmentImages	helper	@spy4x/preact-ui	The images of `items` the lightbox can show, in order: ready images with a `src`, named by their file name.
 avatarFace	helper	@spy4x/preact-ui	Pick an avatar's face: the image while it is usable, then the initials, then the generic icon.
 backdropClickDismisses	helper	@spy4x/preact-ui	Whether one click should dismiss the dialog.
 badgeClasses	helper	@spy4x/preact-ui	Compose a badge's class list without rendering one, so a pill that is not a `Badge` — a pressable chip, say — draws from the same palette.
 buttonClasses	helper	@spy4x/preact-ui	Compose the class list of a button without rendering one.
+buttonClassesJoined	helper	@spy4x/preact-ui	Compose the class list of a button with `join`, without `tailwind-merge`, so an island that styles a link or a button this way does not carry the ~28 KB it adds.
 clampProgress	helper	@spy4x/preact-ui	Clamp a progress reading into `0…max` and derive its completion fraction.
 clearCommandPaletteRecent	helper	@spy4x/preact-ui	Forgets the recent picks a `CommandPalette` keeps under `storageKey`, such as on sign-out, so the next person on the device does not see them.
 clickByHotkey	helper	@spy4x/preact-ui	Click an element for a key press, the way a hotkey should: only when the reader could have clicked it themselves.
@@ -1082,6 +1134,7 @@ rowKeyAttribute	helper	@spy4x/preact-ui	Attribute a row's first cell carries so 
 scrollLockPadding	helper	@spy4x/preact-ui	Padding, in pixels, that keeps a scroll-locked page from shifting.
 selectTextareaLine	helper	@spy4x/preact-ui	Focuses a textarea, selects one of its lines and scrolls the textarea so that line sits in the middle of it.
 selectableIndex	helper	@spy4x/preact-ui	Index a freshly opened list should highlight: `preferred` when it is still in the list and taking it is allowed, else the first enabled item, else `-1` when nothing can be highlighted.
+sequenceSteps	helper	@spy4x/preact-ui	The presses of a sequence such as `"g t"`, in order: the text split at whitespace that is not next to a `+`, so `"mod + k"` stays one combination.
 setLayoutHidden	helper	@spy4x/preact-ui	`layout` with the entry `id` hidden or shown; unchanged when `id` is not in it.
 shouldRetargetFocus	helper	@spy4x/preact-ui	Decide whether focus should go back to the element that opened the dialog.
 sliderFraction	helper	@spy4x/preact-ui	Where a value sits along the track, as a fraction from `0` to `1`.
@@ -1116,16 +1169,25 @@ wrapIndex	helper	@spy4x/preact-ui	Move `delta` steps through a sequence of `tota
 failedAfterSrcChange	helper	@spy4x/preact-ui/avatar	Carry an avatar's "this image failed" flag across a change of `src`.
 BillingIntervalValue	type	@spy4x/preact-ui/billing	A billing interval: this package's enum, or the same number from an app's own enum, so an app passes its value without a cast.
 SubscriptionStatusValue	type	@spy4x/preact-ui/billing	A subscription status: this package's enum, or the same number from another package's enum, such as `@spy4x/billing`'s, so an app passes its value without a cast.
+ConfirmDialogSecondaryAction	type	@spy4x/preact-ui/confirm-dialog	The optional third answer of a `ConfirmDialog`, between cancel and confirm.
 CommandPaletteSelectDetails	type	@spy4x/preact-ui/command-palette	What a pick tells `onSelect` and `run` besides the option.
 CommandPaletteTrigger	type	@spy4x/preact-ui/command-palette	What a `CommandPalette`'s `trigger` function gets to draw a trigger of its own, such as an app shell's search button.
 MENU_GROUP	constant	@spy4x/preact-ui/dropdown	The `name` of the exclusive `<details>` group that every library menu drawn as a `<details>` joins: a `Dropdown` before it hydrates, and `SiteHeader`'s mobile menu.
 dropdownOpensUp	helper	@spy4x/preact-ui/dropdown	Whether a `vertical="auto"` menu opens upward.
-enhancedFormMessage	helper	@spy4x/preact-ui/enhanced-form	The live region's text for one status — the one piece of `EnhancedForm`'s behaviour a render-to-string test can assert directly, since the status it runs against never leaves `"idle"` without an effect or an event `preact-render-to-string` does not run.
+enhancedFormMessage	helper	@spy4x/preact-ui/enhanced-form	The live region's text for one status, so a test can assert every message directly.
 FieldLabelFor	type	@spy4x/preact-ui/field	What `Field`'s own label points at through `for`.
 labelTarget	helper	@spy4x/preact-ui/field	The `for` value of `Field`'s label, given the caller's `FieldProps.labelFor`.
 classifyFiles	helper	@spy4x/preact-ui/file-input	Splits `selected` into the files `FileInput` would keep and the files it would refuse, applying `accept`, `maxSize` and `multiple` exactly as `handleFiles` does — extracted so the classification itself (including the `maxSize` boundary) can be unit-tested without a browser.
 resolveLabels	helper	@spy4x/preact-ui/file-input	Fills in every message-building label `FileInputLabels` leaves unset with its default, exported so a caller's override — or the fallback it replaces — can be checked directly, without driving a real file chooser to reach the code that would otherwise call it.
 default	helper	@spy4x/preact-ui/i18n/ar	The `ui` catalog in ar: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-ui/i18n/de	The `ui` catalog in de: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-ui/i18n/en	The `ui` catalog in en: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-ui/i18n/es	The `ui` catalog in es: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-ui/i18n/fr	The `ui` catalog in fr: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-ui/i18n/ja	The `ui` catalog in ja: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-ui/i18n/pt-BR	The `ui` catalog in pt-BR: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-ui/i18n/ru	The `ui` catalog in ru: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-ui/i18n/zh-CN	The `ui` catalog in zh-CN: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
 StripNavigationVariant	type	@spy4x/preact-ui/image-gallery	How the strip's Previous/Next buttons look; see `ImageGalleryProps.navigationVariant`.
 StripScroll	type	@spy4x/preact-ui/image-gallery	Where a strip's row has scrolled to, as `stripPosition` reads it.
 stripNavigationClasses	helper	@spy4x/preact-ui/image-gallery	The full class list of the strip's Previous/Next buttons for a `navigationVariant`.

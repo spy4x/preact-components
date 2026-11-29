@@ -11,50 +11,50 @@ Preact + Tailwind primitives extracted from earlier source applications.
   glyphs come from `@spy4x/preact-icons`.
 - **Server-renderable.** `document`, `navigator` and timers are touched inside effects or event
   handlers only.
-- **A `class` is merged, except on twenty-eight exports.** Components pass a caller's `class`
+- **A `class` is merged, except on the exports listed here.** Components pass a caller's `class`
   through `cn` from `@spy4x/preact-cn`, so a caller's utility replaces the component's own of the
   same group: `<Button class="px-8">` replaces the size's padding. `Button`, `buttonClasses`,
   `Input`, `Textarea`, `Select`, `EnhancedForm` and `CopyButton` merge too since #861, so a browser
-  bundle that renders one of them carries `tailwind-merge`, about 28 KB minified. `ImageGallery`,
-  `Lightbox` (#471), `DemoVideo`, `DialogActions`, `YouTubeVideo`, `ScreenTour`, `PricingTable`,
-  `PlanCard`, `ThemePreview`, `ThemeToggle`, `RadioChips` (its `optionsClass`), `CommandPalette`,
-  `LanguagePicker`, `Combobox` (with its `inputClass` and `listboxClass`), `Modal`, `Toastr`
-  (#943), `Explorable` and `Slider` (#958), `LookTile`, `LookGrid`, `SwatchChips`, `OrderBar` and
-  `LoopVideo` use `join` instead; `ConfirmDialog` and `ShortcutsDialog` hand their `class` to
-  `Modal`, `SiteSearch` hands its to `CommandPalette`, `ZoomableImages` hands its to `Lightbox`, and
-  `Field` puts its `class` on its wrapper unchanged. Their `class` is appended after their own
+  bundle that renders one of them carries `tailwind-merge`, about 28 KB minified.
+  `buttonClassesJoined(variant, size, className)` from `./button-classes` builds the same list
+  with `join`, so an island that styles a link as a button carries none; its `className` is
+  appended, not merged. `Breadcrumbs`,
+  `Combobox` (with its `inputClass` and `listboxClass`), `CommandPalette`, `DecisionCard`,
+  `DemoVideo`, `DialogActions`, `Explorable`, `FactList`, `ImageGallery`, `LanguagePicker`,
+  `Lightbox` (#471), `ListField`, `LookGrid`, `LookTile`, `LoopVideo`, `Modal`, `OrderBar`,
+  `PlanCard`, `PostList`, `PricingTable`, `Prose`, `RadioChips` (its `optionsClass`), `ScreenTour`,
+  `Slider`, `StoryTile`, `ThemePreview`, `ThemeToggle`, `TldrBox`, `Toastr`, `UpgradePrompt` and
+  `YouTubeVideo` use `join` instead; `ConfirmDialog` and `ShortcutsDialog` hand their `class` to
+  `Modal`, `SiteSearch` hands its to `CommandPalette`, `ZoomableImages` hands its to `Lightbox`, `CurrencyField` hands its to `Combobox`, and
+  `SwatchChips` passes `optionsClass` on to `RadioChips`. Their `class` is appended after their own
   classes, and replaces one of them only when it is marked important, `<Lightbox class="p-8!">`.
   Their own classes bring no `tailwind-merge`, but one that renders a `Button` or an `Input` brings
-  it through that. `tailwind-merge` sees `pc-input` and the other theme classes as one opaque class
+  it through that. A component whose element has no classes of its own, such as `Field`,
+  `RadioChips` or `Tabs`, puts `class` there unchanged, so there is nothing to merge.
+  `tailwind-merge` sees `pc-input` and the other theme classes as one opaque class
   each, so `pc-input` stays beside a caller's `h-10`, and the stylesheet's order decides which
   height applies. Every component the library renders keeps one utility per group on an
   element; `ui-guide/class-conflicts.test.tsx` holds that for every card in the guide.
-- **One Preact option hook, for four components' refs.** `./forward-ref.ts`'s hook, installed on
-  Preact's shared `options` object, is what lets `Input`, `Button`, `Checkbox` and `Radio` forward
-  the `ref` each is given to the native element it renders instead of Preact applying it to the
-  component itself. Fifteen of this package's exports load it — counted once, by hand, by walking
-  each subpath's own module graph for `forward-ref.ts`; no check repeats the count: the four
-  components themselves — `./button`'s only other export is `buttonClasses`, so a caller who imports
-  that alone still installs the hook; the package root (`.`), which carries every export;
-  `./confirm-dialog`, `./copy-button`, `./date-range-picker`, `./language-picker`, `./modal`, `./on-off-buttons` and
-  `./pagination`, each of which renders a `Button` of its own; `./dropdown`, which uses
-  `buttonClasses` without ever rendering a `Button`; and `./copy-block` and `./data-table`, which
-  load it transitively — through `./copy-button` and `./pagination` respectively.
-  `@spy4x/preact-crud` loads it too, transitively, through `./dropdown`. It acts only on the four
-  components it forwards refs for; nothing else in this package or a caller's own markup is
-  affected.
+- **One Preact option hook, for the refs of the components that forward one.** `./forward-ref.ts`'s
+  hook, installed on Preact's shared `options` object, is what lets `Button`, `Card`, `Checkbox`,
+  `Input`, `InputButton`, `Radio`, `Select` and `Textarea` forward the `ref` each is given to the
+  native element it renders instead of Preact applying it to the component itself. Any subpath
+  whose module graph reaches one of them loads the hook: the package root (`.`), each of those
+  components' own subpaths (`./button` even when only `buttonClasses` is imported), and every
+  subpath that renders one of them, directly or through another component. `@spy4x/preact-crud`
+  loads it too. To check one subpath, look for `forward-ref.ts` in
+  `deno info ui/<file>.tsx`. It acts only on the components it forwards refs for; nothing else in
+  this package or a caller's own markup is affected.
 
 ## Ledger rows (#257)
 
 A line with no real columns — an outcome sentence, a price line — is not a new component. Apply
 `theme/preset.css`'s own `border-subtle` token directly: `class="border-subtle flex
 items-baseline justify-between gap-4 border-b py-2 last:border-b-0"` on each row, inside whatever
-wraps the list (a `<ul>`, a `<div>`, `Card`'s `CardBody`). This is not what `Table` itself does —
-`Table`'s own row dividers are `divide-gray-200 dark:divide-gray-600` (and `divide-gray-100` in the
-body), literal Tailwind grays that do not read `border-subtle` or any other design token, so they
-do not repaint under `ink` or any other palette. The recipe here is deliberately the token-based
-one `Table` does not use, on markup that is not a table because the content has no columns to be
-one. See #257's own "What I suggest" for the two options this decides between.
+wraps the list (a `<ul>`, a `<div>`, `Card`'s `CardBody`). It is the same token `Table`'s own row
+dividers read through `divide-subtle`, so both repaint under every palette, on markup that is not a
+table because the content has no columns to be one. See #257's own "What I suggest" for the two
+options this decides between.
 
 ## Components
 
@@ -66,7 +66,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `Badge` (`badge`): `text` or `children`, `tone?` (deprecated `color`), `variant?` (deprecated `type`), `href?` (the whole pill becomes a link), `navigate?`
 - `BrandMark` (`brand-mark`): `Icon` (any icon component, such as `IconSprout`), `name` — a tile at `--radius-card` in the accent, then the name; for a public site's header
 - `Breadcrumbs` (`breadcrumbs`): `items` (`{ label, href? }`; the last one without `href` is the current page, `aria-current="page"`), `label?` ("Breadcrumb"), `class?` — a named `<nav>` with an ordered list, chevrons between steps that turn around right to left
-- `Button` (`button`): `variant`, `size` (`"none"` leaves sizing to `class`), `busy`, `busyLabel`, `class` (merged: a caller's utility wins), native button attrs; `href?` and `navigate?` (router port) render a link; `hotkey?`, `hotkeyHint?`, `kbdLabels?`
+- `Button` (`button`): `variant`, `size` (`"none"` leaves sizing to `class`), `busy`, `busyLabel`, `class` (merged: a caller's utility wins), native button attrs; `href?` and `navigate?` (router port) render a link; `hotkey?`, `keyshortcuts?` (keys the app binds itself: shown and announced, never bound), `hotkeyHint?`, `kbdLabels?`
 - `Card` (`card`): `children`, `class` — a bordered surface; forwards `ref` to its `<div>`
 - `CardBody` (`card`): `children`, `class`
 - `CardFooter` (`card`): `children`, `class`
@@ -77,19 +77,20 @@ Each line: the component, its subpath, then its ports and key props.
 - `Cluster` (`layout`): `gap?` (default `sm`), `align?`, `justify?`, `as?`, `class?` — a wrapping row
 - `ColorField` (`color-field`): `value` (`#rrggbb` or `null`), `onChange`, `presets?` (`COLOR_PRESETS`, 16 swatches), `allowNone?`, `noneLabel?`, `legend?`, `hint?`, `error?`, `preview?(color, textColor)`, `labels?` — round swatches on native radios, plus "Custom" with a colour input and a hex field
 - `Combobox` (`combobox`): `items`, `value`, `onChange`, `getLabel?`, `aliasesOf?`, `filter?` (default: `searchEntries` over label and aliases), `groupOf?`, `isGroupLead?`, `onCreate?` (may return a promise), `loading?`, `loadingMessage?`, `ariaLabel?`, `aria-labelledby?`, `id?`, `required?`, `requiredMessage?`, `autoFocus?`
-- `CommandPalette` (`command-palette`): `options` (filtered locally; an option may be a command with `icon`, `kbd`, `state`, `disabledReason`, `run` and `keepOpen`) or `search(query, signal, show?)` (debounced, stale calls aborted; `show(options)` lists an early answer that the final one replaces, keeping the highlighted option), `onSelect(option, { alternative, text? })` (Ctrl/⌘+Enter, a Ctrl/⌘-click or a middle click asks for the alternative, such as a new tab), `onOpenChange?(open)`, `filter?` (default `matchOptions`: typos, word order, the other layout and alphabet, `aliases`), `trigger?` (`"button"`, `"field"`, `"icon"`, or a function drawing a trigger of its own from `CommandPaletteTrigger`), `triggerHref?` (a link until hydration), `defaultQuery?`, `showMatch?`, `matchLabels?`, `recent?` (`{ storageKey, storage }`, the recent picks; `clearCommandPaletteRecent(storageKey, storage)` forgets them), `hotkeys?`, `kbdLabels?`, `debounce?`, `labels?`, `dataE2E?`
-- `ComparisonTable` (`comparison-table`): `caption`, `products` (first is yours, highlighted), `rows` of `{ capability, values, note? }` (`"yes"`, `"partial"`, `"no"`), `checkedOn`, `method`, `fit?`, `locale?`, `timeZone?`, `labels?` — scrolls inside itself, first column held
-- `ConfirmDialog` (`confirm-dialog`): `title`, `message?`, `onConfirm`, `onCancel`, `confirmLabel?`, `cancelLabel?`, `closeLabel?`, `tone?`, `busy?` and `busyLabel?` (no cancel while busy), `confirmDataE2E?`, `cancelDataE2E?`
+- `CommandPalette` (`command-palette`): `options` (filtered locally; an option may be a command with `icon`, `kbd`, `state`, `disabledReason`, `run` and `keepOpen`) or `search(query, signal, show?)` (debounced, stale calls aborted; `show(options)` lists an early answer that the final one replaces, keeping the highlighted option), `onSelect(option, { alternative, text? })` (Ctrl/⌘+Enter, a Ctrl/⌘-click or a middle click asks for the alternative, such as a new tab), `onOpenChange?(open)`, `filter?` (default `matchOptions`: typos, word order, the other layout and alphabet, `aliases`), `trigger?` (`"button"`, `"field"`, `"icon"`, or a function drawing a trigger of its own from `CommandPaletteTrigger`), `triggerHref?` (a link until hydration), `defaultQuery?`, `showMatch?`, `matchLabels?`, `recent?` (`{ storageKey, storage }`, the recent picks; `addCommandPaletteRecent(storageKey, storage, id)` adds a pick made elsewhere, `clearCommandPaletteRecent(storageKey, storage)` forgets them), `hotkeys?`, `kbdLabels?`, `debounce?`, `labels?`, `dataE2E?`
+- `ComparisonTable` (`comparison-table`): `caption`, `products` (first is yours, highlighted), `rows` of `{ capability, values, note?, source? }` (`"yes"`, `"partial"`, `"no"`; `source` is a `{ label, href }` link under the capability), `checkedOn`, `method`, `fit?`, `locale?`, `timeZone?`, `labels?` — scrolls inside itself, first column held
+- `ConfirmDialog` (`confirm-dialog`): `title`, `message?`, `onConfirm`, `onCancel`, `confirmLabel?`, `cancelLabel?`, `closeLabel?`, `tone?`, `busy?` and `busyLabel?` (no cancel while busy), `confirmDataE2E?`, `cancelDataE2E?`, `secondaryAction?` (a third button between cancel and confirm; a blank label draws none) and `busyAction?` (`"confirm"` or `"secondary"`: which button is busy)
 - `CopyBlock` (`copy-block`): `text`, `singleLine?`, `textLabel?` (names `singleLine` text that overflows), `copy?` (clipboard port), `copyLabel?`, `copiedLabel?`, `failedLabel?` — built on `CopyButton`
 - `CopyButton` (`copy-button`): `textToCopy` (string, or function read on click), `text?` (visible text; without it, the icon alone; deprecated `title`), `copy?` (port; `false` or a throw is a failure), `variant?` (`"outline"` or `"primary"`, for a button with `text`), `copiedLabel?`, `failedLabel?`, `data-*`, `hotkey?`
 - `CurrencyField` (`currency-field`): `value` (code or `null`), `onChange`, `options` (ts-libs `currencyOptions`), `recent?`, `id?`, `ariaLabel?` or `aria-labelledby?`, `required?`, `placeholder?`, `autoFocus?`, `optionLabel?`, `emptyMessage?`, `countMessage?`, `clearLabel?`, `requiredMessage?`, `class?`
 - `DashboardGrid` (`widget-card`): `items` (`{ id, size: "stat" | "full", content }[]`), `label`, `minStatWidth?` — consecutive stats share a row
 - `DataTable` (`data-table`): `columns`, `rows`, `rowKey`, `sort`, `onSortChange`, `caption`, `captionHidden?`, `empty?`, `paging?`, `mode?` (`"client"` default, or `"server"` with `paging.total`), `rowDataE2E?`, `cursor?` (`{ onOpen(row), enabled? }`: `j`/`k` highlight a row, Enter opens it, through `useRowCursor`), `class?`
-- `DateRangePicker` (`date-range-picker`): `range`, `onChange`, `timeZone`, `presets` or `withTime`, `labels?` (every key optional)
+- `DateRangePicker` (`date-range-picker`): `range`, `onChange`, `timeZone`, `presets` or `withTime`, `labels?` (every key optional), `keyshortcuts?` (keys the app binds itself: shown on the trigger and announced, never bound), `kbdLabels?`
 - `DateTimeField` (`date-time-field`): `id`, `label`, `value` (ISO instant or `null`), `onChange`, `timeZone` (IANA; the zone and its offset show beside the input), `min?`, `max?`, `hint?`, `error?`, `required?`, `disabled?`, `labels?` — a `datetime-local` read and written as an instant
 - `DecisionCard` (`decision-card`): `title`, `kind?`, `position?`, `meta?`, `context?` (plain text, folded past 6 lines), `options?` (`{ id, label, description?, recommended? }[]`; recommended first, none preselected, `1`–`9`) with `onChoose(option, note)`, `onSend?(text)`, `onDone?(note)` (`e`), `notice?`, `pending?`, `headingLevel?` (`2` default), `autoFocus?`, `hotkeys?` (`true` default), `labels?` — one item of a queue to answer; `n` opens the note
 - `DemoVideo` (`demo-video`): `poster` (`{ src, srcset?, sizes?, width, height, dark? }`), `sources` (`{ src, type }[]`, WebM first; at least one), `title` (names the link "Play video: {title}" and the video), `playLabel?`, `errorLabel?`, `openFileLabel?`, `eager?`, `loop?` (ignored under reduced motion), `class?`, any other attribute (`id`, `data-*`) on the play link
 - `DialogActions` (`dialog-actions`): `children` (Cancel first, the submit last), `class?`, any other attribute — a dialog's button row: stacked full width on a phone with the submit at the bottom, right-aligned in one row from `sm`. `Modal`'s `footer` draws the same row
+- `Dock` (`dock`): `open`, `onOpenChange(open)`, `label` (the toggle text and the region name), `count?` (a badge; the toggle is named "{label}: {count}"), `header?`, `children`, `onFocusWithinChange?(inside)`, `labels?`, `class?` — a non-modal panel pinned to the bottom-end corner, above `RailShell`'s tab bar; Escape collapses it, a page's single keys skip it (`data-hotkey-scope`), and it publishes `--pc-dock-height` for `Toastr` and the page
 - `DocsNav` (`docs-nav`): `groups` (`{ title, items: { href, title }[] }[]`), `current?` (the `href` on screen, `aria-current="page"`), `labels?` — a side list from `lg`, a `<details>` below it; no JavaScript
 - `Dropdown` (`dropdown`): `trigger`, `triggerLabel` or `triggerNamedByContent` (one is required), `menuLabel`, `vertical` (`"auto"` by default), `horizontal` (`"end"` by default; `"start"`, or the aliases `"left"` and `"right"`, all mirroring under `dir="rtl"`)
 - `DropdownItem` (`dropdown`): `href`, `navigate?` (a router port), `onClick`, `type`, `disabled` (dims, drops `danger`'s red), `danger`, `class`, `hotkey?`, `hotkeyHint?`, `kbdLabels?`, `checked?`, `multiple?`, `keepOpen?` — a `role="menuitem"` out of the tab order once hydrated, a plain link or button before
@@ -143,7 +144,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `OnThisPage` (`on-this-page`): `links` (`{ label, href }` plus any anchor attribute, such as `data-*`), `label?` ("On this page"), `openFrom?` (`lg` default, `xl`) — a named `<nav>`: a sticky list in a side column from `openFrom`, a `<details>` below it; nothing for an empty list
 - `OrderBar` (`order-bar`): `message`, `actions` (one or two `{ label, shortLabel?, icon?, href?, name?, value?, attributes? }`), `secondary?`, `status?`, `note?`, `form?`, `labels?` — sticky bar on a phone, sticky panel from `lg`; links or submit buttons
 - `Page` (`layout`): `as?`, `class?` — the content column: max width, page gutter, `xl` between sections
-- `PageAction` (`page-header`): `label` (always its name), `Icon`, `href?` (a link) or `onClick?`, `navigate?`, `variant?`, `disabled?`, `dataE2E?`; the icon alone on a phone; `hotkey?`
+- `PageAction` (`page-header`): `label` (always its name), `Icon`, `href?` (a link) or `onClick?`, `navigate?`, `variant?`, `disabled?`, `dataE2E?`; the icon alone on a phone; `hotkey?`, `keyshortcuts?` (shown and announced, never bound)
 - `PageHeader` (`page-header`): `title` (two lines on a phone, one from `sm`, then an ellipsis), `headingLevel?` (1–6), `heading?` (in place of the title; truncates itself), `subtitle?`, `mark?`, `back?` + `navigate?`, `action?`, `menu?` + `menuLabel?`, `menuDataE2E?`, `titleDataE2E?`, `subtitleDataE2E?`
 - `PageHero` (`page-hero`): `title` (the page's `<h1>`), `eyebrow?`, `lead?`, `children?` (buttons), `author?` (`name`, `href?`), `updated?` (`YYYY-MM-DD`, a `<time datetime>` counted in UTC), `note?` (a caveat under the byline), `labels?` (`by`, `updated`), `class?` (the band's background) — the top band of a public inner page, with a quiet byline under the buttons, no JavaScript
 - `PageTitle` (`page-title`): `children`, `headingLevel?` (default 1), `class`
@@ -171,7 +172,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `ScreenTour` (`screen-tour`): `steps` (`{ id, label, text?, group?, image: { src, alt, width, height, srcset?, sizes? } }[]`), `frame` (`"plain"`, `"browser"`, `"phone"`), `browserUrl?`, `numbered?`, `fetchPriority?`, `onSelect?`, labels, `class?` — tabs beside a framed screenshot that swaps
 - `SettingGroup` (`setting-row`): `title` (its `h2`), `description?`, `children`, `dataE2E?`
 - `SettingList` (`setting-row`): `children` (`SettingRow`s) — a card with a rule between rows
-- `SettingRow` (`setting-row`): `label`, `value`, `action?` (stays beside the text on a phone), `dataE2E?`
+- `SettingRow` (`setting-row`): `label`, `value`, `action?` (stays beside the text on a phone), `stack?` (below `sm`, the action goes on its own line under the text, at the start; for a wide control), `dataE2E?`
 - `ShortcutsDialog` (`shortcuts-dialog`): `open`, `onClose`, `shortcuts`, `title?`, `closeLabel?`, `defaultGroup?`, `apple?`, `kbdLabels?`
 - `SiteSearch` (`site-search`): `fetch` (the page's `fetch`, a port), `src?` (default `/search.json`, a serialised `@spy4x/search` index), `commands?`, `groupOrder?`, `labels?`, `onSearched?({ query, results, chosenPosition?, chosenKind?, correction? })`, `trigger?` (`"field"` or `"icon"`), `hotkeys?`, `kbdLabels?`, `dataE2E?`, `class?` — a website's search, built on `CommandPalette`; a link to `/search?q=` until hydration
 - `Slider` (`slider`): `label`, `value`, `min?`, `max?`, `step?`, `onInput?(value)`, `format?`, `valueText?` (`aria-valuetext`), `marks?` (at most two `{ value, label }`), `hint?`, `disabled?`, `id?`, `name?` — a native `<input type="range">`
@@ -187,7 +188,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `Textarea` (`input`): native textarea attrs, `class`; forwards `ref`
 - `ThemePreview` (`theme-preview`): `children` (the frame's slot), `defaultTheme?` (`dark`), `labels?`, `name?`, `hideLegend?`, `class?`, `frameClass?`, `inputAttributes?` (per radio, by value) — a Dark / Light `RadioChips` pair over a frame drawn in that palette; needs `theme-preview.css`
 - `ThemeToggle` (`theme-toggle`): `store` (a `createThemeStore()` from `@spy4x/preact-signals/theme`), `labels?`, `hintForMs?` — one icon button cycling auto, light and dark; `hotkey?`
-- `Timeline` (`timeline`): `items` (`{ id, title, at, when, description?, tone?, dataE2E? }[]`), `label?`, `empty?` — an ordered list of events joined by a line
+- `Timeline` (`timeline`): `items` (`{ id, title, at, when, description?, tone?, dataE2E? }[]`), `label?`, `empty?`, `live?`, `following?`, `onFollowingChange?`, `labels?` — an ordered list of events joined by a line; `live` follows new events like a log view
 - `TldrBox` (`tldr-box`): `items`, `title?` ("In short"), `headingLevel?` (`2` default), `id?`, `class?` — a named `<section>` in a hairline box; nothing for no items
 - `Toastr` (`toastr`): `toasts` (each may carry an `action`, with its own `dataE2E`), `onDismiss`, `corner`, `label`, `dismissLabel`, `dataE2E`
 - `ToggleChips` (`toggle-chips`): `options`, `value`, `onChange`, `mode?` (`multiple`/`single`), `ariaLabel?` (deprecated `label`), `tone?` (deprecated `color`) — pressable `Badge`-look chips with `aria-pressed`
@@ -1255,6 +1256,29 @@ from `formatTime` in `@spy4x/platform/universal/time`. An empty list renders `em
 />
 ```
 
+`live` follows a stream, such as a running job's steps: pass `items` oldest first and append new
+ones. A toolbar above the list says "Following", with a dot that pulses only when motion is
+allowed, or "Paused", beside a Pause or Follow button. While following with the end of the list on
+screen, a new entry scrolls into view (at once under reduced motion). With the end off screen, or
+paused, nothing moves: a sticky "3 new events" button counts what arrived and jumps to the newest
+without resuming. It sits 1 rem above the bottom of the scroll area, and above `RailShell`'s phone
+tab bar by the theme's `--pc-tab-bar-room`. An entry is new when its `id` was not in the previous
+`items`, so keeping only the latest entries counts right. One polite live region says "3 new
+events" for everything that arrives within `TIMELINE_ANNOUNCE_MS` (3 seconds). `following` with
+`onFollowingChange` hands the state to the caller, such as a `.` hotkey; following again jumps to
+the newest. The words are `labels` (`TimelineLiveLabels`).
+
+```tsx
+const following = useSignal(true)
+<Timeline
+  live
+  label="Build run"
+  items={steps.value}
+  following={following.value}
+  onFollowingChange={(next) => following.value = next}
+/>
+```
+
 ## Pagination
 
 Page numbers with the long runs collapsed, plus previous and next. Controlled: `page` is rendered as
@@ -2111,12 +2135,16 @@ Write the `+` key in a sequence as `plus` (`"g plus"`): `"g +"` reads as an unfi
 The server and the first browser render draw Ctrl, and an effect switches to ⌘ on an Apple
 platform, unless `apple` says which. A glyph such as ⌘ is hidden from screen readers and followed
 by its name in visually hidden text. `keyFaces(keys, apple, labels)` returns the text and the name
-of each key of one combination `Kbd` draws, and `KBD_LABELS` holds the English words it uses,
-which `labels` overrides one by one.
+of each key of one combination `Kbd` draws, `sequenceSteps(keys)` splits a sequence into the
+presses `Kbd` draws, and `KBD_LABELS` holds the English words it uses, which `labels` overrides one
+by one.
 
 `ShortcutsDialog` lists shortcuts under group headings, built on `Modal`.
-`groupShortcuts(shortcuts, defaultGroup)` is its grouping on its own: groups in the order they
-first appear, shortcuts without a description left out.
+A row without `keys` lists only what it does, such as a command a command palette runs, and a
+row's `detail` is a second, muted line under the description, such as the other words that find
+that command. `groupShortcuts(shortcuts, defaultGroup)` is its grouping on its own: groups in the
+order they first appear, shortcuts without a description left out. `activeShortcuts` keeps rows
+without keys.
 
 ### A hotkey on a button
 
@@ -2159,10 +2187,13 @@ ambient global state the component rules forbid.
 
 `ariaKeyShortcuts(keys, apple)` writes a combination in the syntax `aria-keyshortcuts` takes:
 `"mod+k"` becomes `"Control+K"`, or `"Meta+K"` on an Apple platform, `"shift+space"` becomes
-`"Shift+Space"`. `useHotkeyClick(keys, options)` binds a key to any element of your own: it returns
-the ref to put on it. `clickByHotkey(element, event)` is the rule both use on a key press: it clicks
-the element and cancels the press only when the element is connected, enabled, not inert, rendered,
-and inside the dialog the press landed in (or inside the open modal dialog, when one is open).
+`"Shift+Space"`. `ariaKeyShortcutList(keys, apple)` writes a list of them, separated by spaces, for
+a control several keys reach; it leaves out a sequence such as `"g i"`, since the attribute has no
+syntax for one, and returns `undefined` when nothing is left. `useHotkeyClick(keys, options)` binds
+a key to any element of your own: it returns the ref to put on it. `clickByHotkey(element, event)`
+is the rule both use on a key press: it clicks the element and cancels the press only when the
+element is connected, enabled, not inert, rendered, and inside the dialog the press landed in (or
+inside the open modal dialog, when one is open).
 `clickByHotkey(element, event, shown)` asks whether `shown` is rendered instead, for an element
 hidden until it is wanted, such as a closed menu's item, whose trigger is `shown`;
 `hotkeyClickBinding(keys, element, shown)` takes it as a function too.
@@ -2309,6 +2340,9 @@ palette opens and on a pick, never during a render, so the palette renders on a 
 that throws (blocked, full) or holds something else (over 8,192 characters, not a JSON array) only
 means nothing is remembered. `clearCommandPaletteRecent(storageKey, storage)` forgets the picks:
 call it on sign-out, so the next person on the device does not see them.
+`addCommandPaletteRecent(storageKey, storage, id)` adds a pick made outside the palette, such as a
+record opened from a list: the next open lists it first under "Recent" once an option with that id
+is in the answer, an earlier copy of it moved to the front and ten kept.
 
 Once typing pauses for 250 ms, a polite live region says how many results are listed,
 `results(count)` ("5 results", "1 result"); no result is said by `empty`, as before. From `sm`, for
@@ -2734,9 +2768,12 @@ What it cannot do:
 - It needs the Navigation API (`window.navigation`), whose `currententrychange` event comes before
   the router's `popstate`. In a browser without it (Safari before 26.2, Firefox before 147), Back
   and Forward leave at once and the changes are lost.
-- The toolbar's Back button pressed again right after a held step, with no click or key in
-  between, is not verified. Chromium may then skip the entries the app added, the guard's included,
-  and leave the app.
+- After "Stay" chosen with Escape, the toolbar's Back pressed again before any click in the page
+  skips, in Chromium, every entry of the app, the guard's included, and goes to the page the tab
+  showed before the app: only the browser's own `beforeunload` question asks then. After a click
+  on "Stay", the second Back is held and asked again. Cancelling the step with the `navigate` event
+  would not help: in a test page, Chromium sent that second Back as not cancelable, so it could not
+  be stopped.
 - Two forms with changes on one page must share one `leaveGuard`: then one dialog asks for both.
   Without it each guard holds the step on its own, and "Leave" in the first dialog is asked again
   by the second.
@@ -2870,9 +2907,11 @@ shows as a sheet until the target is back on screen, and never points at the wro
 ## Billing
 
 `PricingTable`, `PlanCard` and `UpgradePrompt` take everything as props and fetch nothing, so they
-work with any provider. `SubscriptionStatus` numbers, from 1, the five statuses spy4x/ts-libs#362
-proposes for `@spy4x/billing`, in its order, and adds `Paused` as 6. `status` and `interval` also take the plain numbers, so
-an app passes a same-valued enum of its own, or that package's, without a cast. Amounts are integers
+work with any provider. `SubscriptionStatus` has the same six members and numbers as
+`SubscriptionStatus` in `@spy4x/billing` (spy4x/ts-libs), from `Trialing` as 1 to `Paused` as 6,
+and `BillingInterval`'s `Month` and `Year` match its `BillingPeriod`'s `Monthly` and `Yearly`.
+`status` and `interval` also take the plain numbers, so an app passes a same-valued enum of its
+own, or that package's, without a cast. Amounts are integers
 in the currency's smallest unit, formatted with `formatMoney` from `@spy4x/platform`.
 
 `PricingTable` lists each price as its own plan: a plan sold monthly and yearly is two entries with
@@ -2986,6 +3025,10 @@ components and tests means exactly that: nothing outside this package should bui
 - `defaultComparisonTableLabels` holds the English words of a `ComparisonTable`: the three value
   labels and what each means in the legend, the column and "Ours" words, the method and fit terms
   and the "Checked on" sentence. A translation replaces any of them through `labels`.
+- `ComparisonSource` is a row's optional `source`: `{ label, href }`, the page its facts were
+  checked against. It is linked under the capability and its note, underlined, in the same tab;
+  `label` is the link's whole text, so name whose page it is and when it was read. A row without
+  one renders as before.
 
 ### ConfirmDialog (`./confirm-dialog`)
 

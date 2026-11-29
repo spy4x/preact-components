@@ -1,8 +1,33 @@
 /** Playwright specs for `system/` components, on the guide's system page. */
 import { AxeBuilder } from "@axe-core/playwright"
 import type { Locator, Page } from "playwright-core"
+import { axeCleanIn } from "./axe-clean.ts"
 import type { Spec } from "./runner.ts"
 import { scrollRegionSpec } from "./scroll-region.ts"
+
+/** The `InstallPrompt` card, and the words its cases show when an action failed. */
+const INSTALL_DEMO = "#demo-InstallPrompt"
+const INSTALL_FAILED = "That didn't work. Try again."
+
+/** The `ConflictChooser` card, its inline chooser, and the words a failed choice shows. */
+const CONFLICT_DEMO = "#demo-ConflictChooser"
+const CONFLICT_INLINE = `${CONFLICT_DEMO} [data-e2e="conflict-inline"] > section`
+const CONFLICT_FAILED = "Couldn't save your choice. Try again."
+
+/** The button labelled `label` in conflict `id` of `chooser`. */
+const conflictButton = (chooser: Locator, id: string, label: string) =>
+  chooser.locator(`[data-conflict-id="${id}"]`).getByRole("button", { name: label, exact: true })
+
+/** The focused conflict button as `<item id>:<label>`, or the focused element's tag name. */
+function focusedConflictButton(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const active = document.activeElement
+    const item = active?.closest("[data-conflict-id]")
+    return item
+      ? `${item.getAttribute("data-conflict-id")}:${active?.textContent?.trim()}`
+      : active?.tagName ?? ""
+  })
+}
 
 /** The `SavedCopyNotice` card and the live region of the notice mounted in it. */
 const SAVED_COPY = "#demo-SavedCopyNotice"
@@ -127,6 +152,63 @@ async function appShellAdmin(page: Page): Promise<void> {
   await inCard(page, APP, "app-shell-demo-admin").check()
   await inCard(page, APP, "app-shell-demo-connection").selectOption("reconnecting")
   await inCard(page, APP, "app-shell-connection").waitFor({ state: "attached" })
+}
+
+/** A name longer than any account menu is wide. */
+const LONG_NAME = "Maximiliana Konstantinopolskaya-Vandenberghe of Northumberland"
+
+/** What {@link measureAccountMenu} reads off the open menu, in CSS pixels. */
+interface AccountMenuWidths {
+  panel: number
+  name: number
+  /** Whether the name is cut off, and so drawn as wide as the row lets it. */
+  truncated: boolean
+  /** Whether the panel lies inside the window, and the key hint, if any, inside the panel. */
+  contained: boolean
+  hint: boolean
+}
+
+/**
+ * Open the `AppShell` card's account menu, print {@link LONG_NAME} in its header and measure it.
+ * The admin's "Admin" badge is hidden first, as it would take room the product's name has.
+ */
+async function measureAccountMenu(page: Page): Promise<AccountMenuWidths> {
+  const trigger = inCard(page, APP, "account-menu-button")
+  await trigger.scrollIntoViewIfNeeded()
+  await trigger.click()
+  const header = inCard(page, APP, "account-menu-header")
+  await header.waitFor({ state: "visible" })
+  return await header.evaluate((row, name) => {
+    const panel = row.closest(`[role="menu"]`)
+    const label = row.querySelector<HTMLElement>("span.truncate")
+    if (panel === null || label === null) throw new Error("the account header is not drawn")
+    label.textContent = name
+    const badge = label.nextElementSibling as HTMLElement | null
+    if (badge !== null) badge.style.display = "none"
+    const box = panel.getBoundingClientRect()
+    const hint = row.querySelector("[data-hotkey-hint]")?.getBoundingClientRect()
+    const inside = (left: number, right: number, start: number, end: number) =>
+      left >= start && right <= end
+    return {
+      panel: box.width,
+      name: label.getBoundingClientRect().width,
+      truncated: label.scrollWidth > label.clientWidth,
+      contained: inside(box.left, box.right, 0, innerWidth) &&
+        (hint === undefined || inside(hint.left, hint.right, box.left, box.right)),
+      hint: hint !== undefined,
+    }
+  }, LONG_NAME)
+}
+
+/**
+ * Close the open account menu with Escape and wait for focus back on the account button. Waits for
+ * focus to enter the menu first, as an Escape before that loses focus (#1399).
+ */
+async function closeAccountMenu(page: Page): Promise<void> {
+  await page.locator(`${APP} [role="menu"] :focus`).waitFor()
+  await page.keyboard.press("Escape")
+  await inCard(page, APP, "account-menu-header").waitFor({ state: "hidden" })
+  await inCard(page, APP, "account-menu-button").and(page.locator(":focus")).waitFor()
 }
 
 /** The four frames {@link frameAxeSpecs} measures: a card, and how its demo is set before. */
@@ -869,10 +951,11 @@ export const specs: readonly Spec[] = [
       await page.setViewportSize({ width: 390, height: 844 })
       const bar = page.locator(`#demo-RailShell [data-e2e="rail-shell-tabbar"]`)
       const target = page.locator(`[data-e2e="rail-shell-demo-focus-target"]`)
-      const checkbox = page.locator(`[data-e2e="rail-shell-demo-route-links"]`)
+      const before = page.locator(`[data-e2e="rail-shell-demo-focus-before"]`)
       // The demo scrolls inside a 600 px box; an app's shell scrolls the window. Lift the box's
       // bounds so the window scrolls the shell, and add the last control of the page after its
-      // last line, as a form's last button or a "Danger zone" would sit.
+      // last line, as a form's last button or a "Danger zone" would sit, with a control right
+      // before it to Tab from.
       await page.evaluate(() => {
         const frame = document.querySelector<HTMLElement>(`[data-e2e="rail-shell-demo"]`)
         if (!frame) throw new Error("the RailShell demo frame is missing")
@@ -894,11 +977,16 @@ export const specs: readonly Spec[] = [
         button.type = "button"
         button.textContent = "Last control"
         button.setAttribute("data-e2e", "rail-shell-demo-focus-target")
-        document.querySelector(`[data-e2e="rail-shell-demo-last-line"]`)?.after(button)
+        const previous = document.createElement("button")
+        previous.type = "button"
+        previous.textContent = "Previous control"
+        previous.setAttribute("data-e2e", "rail-shell-demo-focus-before")
+        document.querySelector(`[data-e2e="rail-shell-demo-last-line"]`)?.after(previous, button)
       })
-      await checkbox.focus()
+      await before.focus()
       // Scroll the window so the control's bottom edge sits 10 px above the window's, which is
-      // behind the 65 px bar, then reach it from the checkbox with Tab as a keyboard user would.
+      // behind the 65 px bar, then reach it with Tab from the control before it, as a keyboard
+      // user would.
       await target.evaluate((element) => {
         const { bottom } = element.getBoundingClientRect()
         globalThis.scrollBy({ top: bottom - (globalThis.innerHeight - 10), behavior: "instant" })
@@ -1792,6 +1880,46 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "AppShell at 1440 px: header keys grow the account menu to 384 px, so a long name has " +
+      "at least its room without keys, in English and Arabic; the menu without keys stays 240 " +
+      "px; axe passes on the menu with keys",
+    pageId: "system",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      const results: string[] = []
+      for (const language of ["English", "Arabic"] as const) {
+        await inCard(page, APP, "app-shell-demo-product").check()
+        if (language === "Arabic") {
+          await inCard(page, APP, "account-menu-button").click()
+          await inCard(page, APP, "account-menu-language").click()
+          const dialog = page.locator(`dialog[data-e2e="language-dialog"]`)
+          await dialog.getByRole("radio", { name: "العربية", exact: true }).click()
+          await dialog.getByRole("heading", { name: "اللغة" }).waitFor()
+          await dialog.locator(`[data-e2e="language-dialog-done"]`).click()
+          await dialog.waitFor({ state: "detached" })
+          await inCard(page, APP, "account-menu-button").and(page.locator(":focus")).waitFor()
+          await page.locator(`${APP} [lang="ar"][dir="rtl"] [data-e2e="app-shell-demo"]`).waitFor()
+        }
+        const keys = await measureAccountMenu(page)
+        const axe = await expectAxeClean(page, `${APP} [role="menu"]`)
+        await closeAccountMenu(page)
+        await inCard(page, APP, "app-shell-demo-admin").check()
+        const plain = await measureAccountMenu(page)
+        await closeAccountMenu(page)
+        const seen = `${language}: panel ${keys.panel} px and name ${keys.name} px with keys, ` +
+          `panel ${plain.panel} px and name ${plain.name} px without; ${axe}`
+        if (!keys.hint || plain.hint) throw new Error(`the key hint is misplaced. ${seen}`)
+        if (!keys.truncated || !plain.truncated) throw new Error(`the name fits. ${seen}`)
+        if (!keys.contained || !plain.contained) throw new Error(`something overflows. ${seen}`)
+        if (plain.panel !== 240) throw new Error(`the plain menu is not 240 px. ${seen}`)
+        if (keys.panel !== 384) throw new Error(`the menu with keys is not 384 px. ${seen}`)
+        if (keys.name < plain.name) throw new Error(`the keys cost the name room. ${seen}`)
+        results.push(seen)
+      }
+      return results.join(" | ")
+    },
+  },
+  {
     name: 'AppShell admin: a neutral "Admin" badge under the avatar, spoken in the account ' +
       "button's name and printed as the phone's last tab",
     pageId: "system",
@@ -2218,6 +2346,101 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "InstallPrompt: when the install dialog fails to open, the card stays and says it did " +
+      "not work, focus stays on Install, and nothing is left uncaught",
+    pageId: "system",
+    run: async (page) => {
+      const errors: string[] = []
+      page.on("pageerror", (error) => errors.push(error.message))
+      const part = page.locator(`${INSTALL_DEMO} [data-e2e="install-prompt"]`)
+      await part.locator('[data-e2e="install-offer-broken"]').click()
+      const card = part.getByRole("region", { name: "Install this app" })
+      await card.getByRole("button", { name: "Install" }).press("Enter")
+      await card.locator(".text-danger", { hasText: INSTALL_FAILED }).waitFor()
+      await part.locator('[data-e2e="install-mode"]', { hasText: "mode: unavailable" }).waitFor()
+      const seen = await card.evaluate((element) => ({
+        status: element.querySelector('[role="status"]')?.textContent,
+        focus: document.activeElement?.textContent?.trim(),
+        inCard: element.contains(document.activeElement),
+      }))
+      if (seen.status !== INSTALL_FAILED || seen.focus !== "Install" || !seen.inCard) {
+        throw new Error(`after the failed dialog: ${JSON.stringify(seen)}`)
+      }
+      if (errors.length > 0) throw new Error(`uncaught: ${errors.join("; ")}`)
+      const axe = await axeCleanIn(page, `${INSTALL_DEMO} [data-e2e="install-prompt"] section`)
+      return `card kept with "${seen.status}", focus on Install, mode unavailable; axe: ${axe}`
+    },
+  },
+  {
+    name: "InstallPrompt: a Not now whose stored flag throws at once keeps the steps and says it " +
+      "did not work, with nothing uncaught",
+    pageId: "system",
+    run: async (page) => {
+      const errors: string[] = []
+      page.on("pageerror", (error) => errors.push(error.message))
+      const part = page.locator(`${INSTALL_DEMO} [data-e2e="install-ios"]`)
+      await part.locator('[data-e2e="install-throw-next"]').click()
+      const card = part.getByRole("region", { name: "Install this app" })
+      await card.getByRole("button", { name: "Not now" }).press("Enter")
+      await card.locator(".text-danger", { hasText: INSTALL_FAILED }).waitFor()
+      const state = await part.locator('[data-e2e="install-mode"]').textContent()
+      if (state !== "mode: ios, dismissed: false") throw new Error(`state line: ${state}`)
+      if (errors.length > 0) throw new Error(`uncaught: ${errors.join("; ")}`)
+      return `the steps stay with "${INSTALL_FAILED}", ${state}`
+    },
+  },
+  {
+    name: "ConflictChooser: when the page hands over a new list while Keep mine saves, focus " +
+      "still moves to the next conflict once the item leaves",
+    pageId: "system",
+    run: async (page) => {
+      const chooser = page.locator(CONFLICT_INLINE)
+      await page.locator(`${CONFLICT_DEMO} [data-e2e="conflict-slow-next"]`).click()
+      await conflictButton(chooser, "1", "Keep mine").press("Enter")
+      await chooser.locator('[data-conflict-id="1"]').waitFor({ state: "detached" })
+      const focus = await focusedConflictButton(page)
+      if (focus !== "2:Discard mine") throw new Error(`focus after the slow save: ${focus}`)
+      const axe = await axeCleanIn(page, CONFLICT_INLINE)
+      return `focus on ${focus}; axe: ${axe}`
+    },
+  },
+  {
+    name: "ConflictChooser: a failed choice keeps the item and says so under it, and a second " +
+      "item's failure puts new text in the live region, led by that item's label",
+    pageId: "system",
+    run: async (page) => {
+      const errors: string[] = []
+      page.on("pageerror", (error) => errors.push(error.message))
+      const chooser = page.locator(CONFLICT_INLINE)
+      const region = chooser.locator('[role="status"]')
+      const failNext = page.locator(`${CONFLICT_DEMO} [data-e2e="conflict-fail-next"]`)
+      const said: string[] = []
+      for (
+        const [id, button, label] of [
+          ["1", "Keep mine", "Buy milk"],
+          ["2", "Discard mine", "Call the plumber"],
+        ]
+      ) {
+        await failNext.click()
+        await conflictButton(chooser, id, button).press("Enter")
+        const under = chooser.locator(`[data-conflict-id="${id}"] .text-danger`)
+        await under.filter({ hasText: CONFLICT_FAILED }).waitFor()
+        await region.filter({ hasText: `${label}: ${CONFLICT_FAILED}` }).waitFor()
+        said.push(await region.textContent() ?? "")
+        const focus = await focusedConflictButton(page)
+        if (focus !== `${id}:${button}`) throw new Error(`focus after failing ${id}: ${focus}`)
+      }
+      const items = await chooser.locator("[data-conflict-id]").count()
+      const messages = await chooser.locator("[data-conflict-id] .text-danger").count()
+      if (items !== 3 || messages !== 1 || said[0] === said[1]) {
+        throw new Error(`items ${items}, messages ${messages}, said ${JSON.stringify(said)}`)
+      }
+      if (errors.length > 0) throw new Error(`uncaught: ${errors.join("; ")}`)
+      const axe = await axeCleanIn(page, CONFLICT_INLINE)
+      return `the region said ${JSON.stringify(said)}; axe: ${axe}`
+    },
+  },
+  {
     name: "Calendar right to left: ArrowLeft moves to the next day and ArrowRight to the day " +
       "before, as the grid's columns run",
     pageId: "system",
@@ -2387,6 +2610,31 @@ export const specs: readonly Spec[] = [
         }
       }
       return `ltr both times; the toggle starts ${hidden.toggleStart} px into the right padding`
+    },
+  },
+  {
+    name: "SiteHeader without links, at 390 and 1280 px: the brand and the action show, with no " +
+      "navigation and no menu button, and axe passes",
+    pageId: "system",
+    run: async (page) => {
+      const bare = `#demo-SiteHeader [data-e2e="site-header-bare-demo"]`
+      const header = page.locator(bare)
+      for (const width of [390, 1280]) {
+        await page.setViewportSize({ width, height: 844 })
+        await header.scrollIntoViewIfNeeded()
+        const shown = await Promise.all([
+          header.locator(`[data-e2e="site-header-bare-brand"]`).isVisible(),
+          header.locator(`[data-e2e="site-header-bare-cta"]`).isVisible(),
+        ])
+        const navs = await header.locator("nav").count()
+        const menus = await header.locator(`[data-e2e="site-header-menu-button"], details`).count()
+        if (shown.includes(false) || navs > 0 || menus > 0) {
+          throw new Error(
+            `at ${width} px: brand and action shown ${shown}, ${navs} nav, ${menus} menu`,
+          )
+        }
+      }
+      return await expectAxeClean(page, bare)
     },
   },
   {

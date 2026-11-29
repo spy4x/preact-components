@@ -100,6 +100,7 @@ import { contentBlockDemos } from "./content-blocks.tsx"
 import { pageNavigationDemos } from "./page-navigation.tsx"
 import { storefrontDemos } from "./storefront.tsx"
 import { attachmentDemos } from "./attachments.tsx"
+import { LiveTimelineDemo } from "./timeline-live.tsx"
 import { ZoomableImages } from "@spy4x/preact-ui/zoomable-images"
 import { KanbanBoard, type KanbanItem, moveKanbanItem } from "@spy4x/preact-ui/kanban-board"
 import { type SortableItem, SortableList } from "@spy4x/preact-ui/sortable-list"
@@ -1686,6 +1687,11 @@ function ShortcutsDialogDemo() {
   const listed: Shortcut[] = [
     ...bindings,
     { keys: "g t", description: "A two-key sequence, listed only", group: "This demo" },
+    {
+      description: "Export the counts",
+      detail: "A command without keys. Also found by: download, save",
+      group: "This demo",
+    },
   ]
   return (
     <Stack>
@@ -2670,6 +2676,30 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         default: '"Nothing yet."',
         description: "What shows when there are no entries.",
       },
+      {
+        name: "live",
+        type: "boolean",
+        default: "false",
+        description:
+          'Follows new entries added at the end, oldest first: a Pause or Follow toolbar, the newest scrolled into view while the end is on screen, a "3 new events" jump button otherwise, and one polite announcement per few seconds.',
+      },
+      {
+        name: "following",
+        type: "boolean",
+        description:
+          "Whether a live timeline follows, for a caller that drives it, such as with a hotkey. Left out, the timeline keeps its own state, starting on.",
+      },
+      {
+        name: "onFollowingChange",
+        type: "(following: boolean) => void",
+        description: "Called with the new state when Pause or Follow is pressed.",
+      },
+      {
+        name: "labels",
+        type: "Partial<TimelineLiveLabels>",
+        description:
+          '`following`, `paused`, `pause`, `follow` and `newEvents(count)`; default "Following", "Paused", "Pause", "Follow" and "3 new events".',
+      },
     ],
     snippet: `<Timeline
   label="Activity"
@@ -2678,8 +2708,16 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
     { id: 2, title: "Sessions ended", at: "2026-03-03T18:40:00Z", when: "yesterday", tone: "warning" },
     { id: 1, title: "Signed in", at: "2026-03-03T08:00:00Z", when: "yesterday" },
   ]}
-/>`,
-    render: () => <Timeline label="Activity" items={TIMELINE_ITEMS} />,
+/>
+
+// A run that is still going: oldest first, new steps appended.
+<Timeline live label="Build run" items={steps.value} />`,
+    render: () => (
+      <Stack>
+        <Timeline label="Activity" items={TIMELINE_ITEMS} />
+        <LiveTimelineDemo />
+      </Stack>
+    ),
   },
   Isolated: {
     summary:
@@ -2737,7 +2775,7 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         name: "shortcuts",
         type: "Shortcut[]",
         description:
-          "`{ keys, description, group? }` rows; the same array `useHotkeys` takes. `keys` may be a sequence such as `g t`.",
+          "`{ keys?, description, detail?, group? }` rows; the same array `useHotkeys` takes. `keys` may be a sequence such as `g t`; a row without keys lists only what it does, such as a command-palette command. `detail` is a second, muted line under the description, such as the other words that find that command.",
       },
       {
         name: "title",
@@ -2759,7 +2797,12 @@ const bindings = [
 ]
 useHotkeys(bindings)
 // A sequence row, bound by a sequence matcher of your own
-const rows = [...bindings, { keys: "g t", description: "Go to Today", group: "Navigation" }]
+const rows = [
+  ...bindings,
+  { keys: "g t", description: "Go to Today", group: "Navigation" },
+  // A command without keys, with the other words that find it
+  { description: "Export data", detail: "Also: download, backup", group: "Commands" },
+]
 
 <ShortcutsDialog
   open={open.value}
@@ -2965,7 +3008,7 @@ const rows = [...bindings, { keys: "g t", description: "Go to Today", group: "Na
         name: "recent",
         type: "{ storageKey, storage: () => KeyValueStore }",
         description:
-          "Keeps the last 10 top-level picks under `storageKey` in `storage()`, such as `() => localStorage`, and lists up to 5 under “Recent” on the empty query, skipping ids no option has now. Blocked storage only forgets. Call `clearCommandPaletteRecent(storageKey, storage)` on sign-out.",
+          "Keeps the last 10 top-level picks under `storageKey` in `storage()`, such as `() => localStorage`, and lists up to 5 under “Recent” on the empty query, skipping ids no option has now. Blocked storage only forgets. `addCommandPaletteRecent(storageKey, storage, id)` adds a pick made elsewhere. Call `clearCommandPaletteRecent(storageKey, storage)` on sign-out.",
       },
       {
         name: "hotkeys",
@@ -3029,6 +3072,8 @@ const rows = [...bindings, { keys: "g t", description: "Go to Today", group: "Na
 
 const recent = { storageKey: "app-palette", storage: () => localStorage }
 <CommandPalette options={options} recent={recent} onSelect={(option) => run(option.id)} />
+// A record opened from a list outside the palette:
+addCommandPaletteRecent(recent.storageKey, recent.storage, record.id)
 // On sign-out:
 clearCommandPaletteRecent(recent.storageKey, recent.storage)
 
@@ -3347,8 +3392,8 @@ const paletteLongFruit = {
 
 /**
  * The pretend server behind the remote demo: a one-letter query answers slowly and a longer one
- * quickly, so a stale answer arrives after the fresh one; `slow` takes twenty seconds, long enough to
- * look at the loading state; and `boom` fails. It answers even after
+ * quickly, so a stale answer arrives after the fresh one; `slow` never answers, so the loading state
+ * stays as long as anyone looks at it; and `boom` fails. Every other query answers even after
  * `signal` aborts, so the palette alone has to drop the stale answer, and it reports each aborted
  * query through `onAbort`.
  */
@@ -3358,10 +3403,11 @@ function paletteFruitSearch(
   onAbort: (query: string) => void,
 ): Promise<CommandPaletteOption[]> {
   const needle = query.trim().toLowerCase()
-  const delay = needle === "slow" ? 20_000 : needle.length === 1 ? 900 : 100
-  // Answers even after an abort, so the palette has to ignore the stale answer on its own; it only
-  // records which queries were aborted.
+  const delay = needle.length === 1 ? 900 : 100
+  // Every query but `slow` answers even after an abort, so the palette has to ignore the stale
+  // answer on its own; this only records which queries were aborted.
   signal.addEventListener("abort", () => onAbort(query), { once: true })
+  if (needle === "slow") return new Promise(() => {})
   return new Promise((resolve, reject) =>
     setTimeout(() => {
       if (needle === "boom") return reject(new Error("The pretend server failed"))
@@ -3560,9 +3606,9 @@ function CommandPaletteDemo() {
         <span data-e2e="palette-forgiving-picked">{pickedForgiving.value}</span>; theme{" "}
         <span data-e2e="palette-commands-theme">{theme.value}</span>; ran{" "}
         <span ref={log} tabIndex={-1} data-e2e="palette-commands-ran">{ran.value}</span>. One letter
-        answers slowly, longer queries quickly, “slow” takes twenty seconds, “dragon” finds a long
-        name, and “boom” fails. The field above opens on “combobx”; try “ещфые” or “календарь”. In
-        the commands, Ctrl+Shift+P opens them, “Commands only” opens them with “{">"}” typed, which
+        answers slowly, longer queries quickly, “slow” never answers, “dragon” finds a long name,
+        and “boom” fails. The field above opens on “combobx”; try “ещфые” or “календарь”. In the
+        commands, Ctrl+Shift+P opens them, “Commands only” opens them with “{">"}” typed, which
         lists only commands, Tab enters Account or Add a task, Backspace goes back, PageDown jumps a
         group, and Ctrl+Enter picks the alternative way. “dark” pins Theme as the best match. The
         last palette remembers its picks across reloads and lists them on the empty query.

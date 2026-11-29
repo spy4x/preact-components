@@ -1,6 +1,6 @@
 {
   "name": "@spy4x/preact-ui",
-  "version": "14.11.0",
+  "version": "16.8.0",
   "exports": {
     ".": "./+index.ts",
     "./attachment-list": "./attachment-list.tsx",
@@ -11,6 +11,7 @@
     "./brand-mark": "./brand-mark.tsx",
     "./breadcrumbs": "./breadcrumbs.tsx",
     "./button": "./button.tsx",
+    "./button-classes": "./button-classes.ts",
     "./card": "./card.tsx",
     "./change-list": "./change-list.tsx",
     "./checkbox": "./checkbox.tsx",
@@ -31,6 +32,7 @@
     "./demo-video": "./demo-video.tsx",
     "./docs-nav": "./docs-nav.tsx",
     "./dialog-actions": "./dialog-actions.tsx",
+    "./dock": "./dock.tsx",
     "./dropdown": "./dropdown.tsx",
     "./empty-state": "./empty-state.tsx",
     "./enhanced-form": "./enhanced-form.tsx",

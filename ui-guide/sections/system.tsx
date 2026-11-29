@@ -104,6 +104,8 @@ import {
   Modal,
   Select,
   Stack,
+  Timeline,
+  type TimelineItem,
 } from "@spy4x/preact-ui"
 import { makeStorage } from "@spy4x/platform/browser/storage"
 import { useSignal } from "@preact/signals"
@@ -1350,6 +1352,29 @@ function SiteHeaderLanguageDemo() {
 }
 
 /**
+ * `SiteHeader` for a single-page tool: `brand` and one action, no `links`. The bar draws no
+ * navigation and no menu button at any width.
+ */
+function SiteHeaderBareDemo() {
+  return (
+    <div data-e2e="site-header-bare-demo">
+      <SiteHeader
+        brand={
+          <span data-e2e="site-header-bare-brand" class="text-lg font-semibold text-foreground">
+            Unit converter
+          </span>
+        }
+        actions={
+          <Button size="sm" variant="secondary" data-e2e="site-header-bare-cta">
+            Source code
+          </Button>
+        }
+      />
+    </div>
+  )
+}
+
+/**
  * `SiteFooter` with every slot filled: a brand, three link groups (one link external), a newsletter
  * blurb in `aside` and a copyright line in `bottom`. Below `lg` the groups wrap two to a row and the
  * blurb moves under them; resize the browser window to see it.
@@ -1602,6 +1627,7 @@ function AccountMenuDemo() {
         <AccountMenu
           user={railShellUser}
           headerHref="#account-you"
+          headerKeyshortcuts={["g p"]}
           items={[
             { label: "Profile", href: "#account-profile" },
             {
@@ -1767,7 +1793,9 @@ function RailShellDemoAccount(
  * checkbox takes the port away, and the links are ordinary links again. The primary action has no
  * `href`, so it is a button through `navigate`. The frame scrolls the shell, so it takes the tab
  * bar's scroll padding itself and takes it off the root, as the component's doc asks of such a
- * caller.
+ * caller. A live `Timeline` of the page's activity, ending below the frame's bottom edge, gains an
+ * entry per press of "Add an event"; scrolled up, its "1 new event" button sits above the phone tab
+ * bar. Only two paragraphs follow it, so little of the page sits out of view for axe.
  */
 function RailShellDemo() {
   const current = useSignal("home")
@@ -1775,6 +1803,7 @@ function RailShellDemo() {
   const routeLinks = useSignal(true)
   const workspace = useSignal("acme")
   const theme = useSignal<AccountMenuTheme>("system")
+  const activity = useSignal(Array.from({ length: 11 }, (_, index) => railShellEvent(index)))
   const unread = 3
   return (
     <div
@@ -1840,8 +1869,25 @@ function RailShellDemo() {
             Workspace: <strong>{workspace.value}</strong>, theme:{" "}
             <strong data-e2e="rail-shell-demo-theme">{theme.value}</strong>
           </p>
+          <Button
+            variant="outline"
+            size="sm"
+            class="self-start"
+            data-e2e="rail-shell-demo-add-event"
+            onClick={() => {
+              activity.value = [...activity.value, railShellEvent(activity.value.length)]
+            }}
+          >
+            Add an event
+          </Button>
+          <Timeline
+            live
+            label="Activity"
+            items={activity.value}
+            dataE2E="rail-shell-demo-timeline"
+          />
           {Array.from(
-            { length: 12 },
+            { length: 2 },
             (_, index) => (
               <p key={index} class="text-muted">
                 Paragraph {index + 1}{" "}
@@ -1855,6 +1901,18 @@ function RailShellDemo() {
       </RailShell>
     </div>
   )
+}
+
+/** Entry `index` of the `RailShell` demo's activity, a minute after the one before it. */
+function railShellEvent(index: number): TimelineItem {
+  const titles = ["Edited a draft", "Published a post", "Replied to a comment", "Invited a member"]
+  const clock = `09:${String(index % 60).padStart(2, "0")}`
+  return {
+    id: index,
+    title: titles[index % titles.length],
+    at: `2026-03-04T${clock}:00Z`,
+    when: clock,
+  }
 }
 
 /** The rail demo's destinations: a personal site's, read by first-time visitors. */
@@ -2000,6 +2058,8 @@ const appShellConnections: readonly AppShellConnection[] = [
  * either way. Every link goes through `navigate`, which moves the current marker. The button opens
  * a page inside the second section, whose entry then reads as the current section, not the page.
  * The account's Language row, in the menu and the phone sheet, switches the whole card's language.
+ * The product's account header links to the account and shows its keys, so its menu grows to fit
+ * them; the admin's header is plain, so its menu stays 240 px wide.
  */
 function AppShellDemo() {
   const app = useSignal<"product" | "admin">("product")
@@ -2021,10 +2081,16 @@ function AppShellDemo() {
           items={items}
           currentPath={current.value}
           navigate={(href) => current.value = href}
-          notifications={{ href: "#app-notifications", unread: admin ? 0 : 3 }}
+          notifications={{
+            href: "#app-notifications",
+            unread: admin ? 0 : 3,
+            keyshortcuts: ["g i"],
+          }}
           account={{
             user: railShellUser,
             tag: admin ? "Admin" : undefined,
+            headerHref: admin ? undefined : "#app-account",
+            headerKeyshortcuts: admin ? undefined : ["g p"],
             items: [{ label: "Profile", href: "#app-profile" }],
             theme: theme.value,
             onThemeChange: (value) => theme.value = value,
@@ -2261,7 +2327,8 @@ const sampleConflicts: ConflictItem[] = [
 /**
  * `ConflictChooser` inline and in a dialog. A choice removes the item and logs which callback ran,
  * the way an app removes an entry once its outbox settled it. "Fail the next choice" makes the next
- * callback return a rejected promise, as a failed outbox write would. The last chooser starts with
+ * callback return a rejected promise, as a failed outbox write would; "Save the next choice slowly"
+ * hands over a new list while the next choice saves, then removes the item. The last chooser starts with
  * nothing to resolve, as an app shows it before any conflict arrives.
  */
 function ConflictChooserDemo() {
@@ -2269,6 +2336,7 @@ function ConflictChooserDemo() {
   const log = useSignal<string[]>([])
   const dialog = useSignal(false)
   const failNext = useSignal(false)
+  const slowNext = useSignal(false)
   const settle = (choice: string) => (id: string) => {
     const item = conflicts.value.find((entry) => entry.id === id)
     if (failNext.value) {
@@ -2276,8 +2344,21 @@ function ConflictChooserDemo() {
       log.value = [...log.value, `failed: ${item?.label}`]
       return Promise.reject(new Error("The demo refused this choice"))
     }
-    log.value = [...log.value, `${choice}: ${item?.label}`]
-    conflicts.value = conflicts.value.filter((entry) => entry.id !== id)
+    const remove = () => {
+      log.value = [...log.value, `${choice}: ${item?.label}`]
+      conflicts.value = conflicts.value.filter((entry) => entry.id !== id)
+    }
+    if (!slowNext.value) return remove()
+    slowNext.value = false
+    // The same items in a new array at once, as an app that renders again mid-save hands over,
+    // and the item leaves a moment later.
+    conflicts.value = [...conflicts.value]
+    return new Promise<void>((resolve) =>
+      setTimeout(() => {
+        remove()
+        resolve()
+      }, 300)
+    )
   }
   const chooser = (headingLevel: 2 | 3) => (
     <ConflictChooser
@@ -2318,6 +2399,15 @@ function ConflictChooserDemo() {
           onClick={() => (failNext.value = !failNext.value)}
         >
           Fail the next choice
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          data-e2e="conflict-slow-next"
+          aria-pressed={slowNext.value}
+          onClick={() => (slowNext.value = !slowNext.value)}
+        >
+          Save the next choice slowly
         </Button>
       </Cluster>
       <Modal
@@ -2474,7 +2564,8 @@ function fakeInstallWindow() {
 
 /**
  * One `createInstallPrompt` store on fake ports, and the card it draws. Focus returns to the state
- * line when the card leaves. "Fail the next Not now" makes the stored flag's next write reject.
+ * line when the card leaves. "Fail the next Not now" makes the stored flag's next write reject, and
+ * "Block storage on the next Not now" makes it throw at once, as blocked `localStorage` does.
  * With `unmountKey`, pressing U inside the card makes the caller unmount it rather than hide it.
  */
 function InstallCase(
@@ -2489,6 +2580,7 @@ function InstallCase(
 ) {
   const fake = useRef(fakeInstallWindow()).current
   const failNext = useSignal(false)
+  const throwNext = useSignal(false)
   const mounted = useSignal(true)
   const stateLine = useRef<HTMLParagraphElement>(null)
   const store = useRef(
@@ -2499,6 +2591,10 @@ function InstallCase(
       dismissed: {
         read: () => false,
         write: () => {
+          if (throwNext.value) {
+            throwNext.value = false
+            throw new Error("The demo's storage is blocked")
+          }
           if (!failNext.value) return
           failNext.value = false
           return Promise.reject(new Error("The demo could not store the flag"))
@@ -2582,6 +2678,19 @@ function InstallCase(
                   onClick={() => (failNext.value = !failNext.value)}
                 >
                   Fail the next Not now
+                </Button>
+              )
+              : null}
+            {failToggle
+              ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  data-e2e="install-throw-next"
+                  aria-pressed={throwNext.value}
+                  onClick={() => (throwNext.value = !throwNext.value)}
+                >
+                  Block storage on the next Not now
                 </Button>
               )
               : null}
@@ -2819,12 +2928,13 @@ useEffect(() => {
         name: "account",
         type: "AppShellAccount",
         description:
-          'The signed-in person, the menu\'s items, the `language` (`AccountMenuLanguage`: a Language row in the menu and the phone sheet, opening `LanguageDialog`), the theme, **Sign out**, and an optional `tag` such as `"Admin"`, drawn as a neutral badge.',
+          "The signed-in person, the header row's `headerHref` and `headerKeyshortcuts` (the first shown as `Kbd`, each single press announced), the menu's items, the `language` (`AccountMenuLanguage`: a Language row in the menu and the phone sheet, opening `LanguageDialog`), the theme, **Sign out**, and an optional `tag` such as `\"Admin\"`, drawn as a neutral badge.",
       },
       {
         name: "notifications",
         type: "AppShellNotifications",
-        description: "The bell's `href` and `unread` count, spoken in its name.",
+        description:
+          "The bell's `href` and `unread` count, spoken in its name. `keyshortcuts` names the keys the app binds to it, as an item's do: the first in its tooltip, such as \"Notifications (G I)\", and each single press announced; a sequence is not announced.",
       },
       {
         name: "connection",
@@ -2861,9 +2971,11 @@ useEffect(() => {
   ]}
   currentPath={location.pathname}
   navigate={(href) => router.go(href)}
-  notifications={{ href: "/notifications", unread }}
+  notifications={{ href: "/notifications", unread, keyshortcuts: ["g i"] }}
   account={{
     user: { name: session.name, email: session.email },
+    headerHref: "/profile",
+    headerKeyshortcuts: ["g p"],
     tag: isAdminApp ? "Admin" : undefined,
     items: [{ label: "Profile", href: "/profile" }],
     language: { languages: ["en", "de", "ar"], current: language, onSelect: switchLanguage },
@@ -3025,9 +3137,17 @@ useEffect(() => {
         type: `"up" | "down" | "auto"`,
         description: "Which way the menu opens; `up` by default, for the foot of a sidebar.",
       },
+      {
+        name: "headerHref / headerKeyshortcuts",
+        type: "string / string[]",
+        description:
+          'Makes the header row (avatar, name, e-mail) the first item, a link such as to the profile. `headerKeyshortcuts` shows the first key the app binds to it at its right and announces each single press; a sequence such as `"g p"` is shown, not announced.',
+      },
     ],
     snippet: `<AccountMenu
   user={{ name: "Uma Lee", email: "uma@example.com" }}
+  headerHref="/profile"
+  headerKeyshortcuts={["g p"]}
   items={[
     { label: "Profile", href: "/profile" },
     // The app binds "?" itself; the item announces it and shows it
@@ -3078,6 +3198,7 @@ useEffect(() => {
       <Stack gap="md">
         <SiteHeaderDemo />
         <SiteHeaderLanguageDemo />
+        <SiteHeaderBareDemo />
       </Stack>
     ),
   },
@@ -3573,6 +3694,12 @@ const tags = seoHeadTags(head)`,
         type: "ConflictChooserLabelOverrides",
         description: "Replaces any of the words, per reason for the buttons.",
       },
+      {
+        name: "headingLevel",
+        type: "2 | 3 | 4 | 5 | 6",
+        default: "2",
+        description: "The heading's level, to fit the page or the dialog around it.",
+      },
     ],
     snippet: `<ConflictChooser
   conflicts={entries.filter((e) => e.conflict).map((e) => ({
@@ -3726,12 +3853,17 @@ const tags = seoHeadTags(head)`,
       {
         name: "onInstall",
         type: "() => void | Promise",
-        description: "Opens the browser's install dialog.",
+        description: "Opens the browser's install dialog; a failure shows in the card.",
       },
       {
         name: "onDismiss",
-        type: "() => void",
+        type: "() => void | Promise",
         description: "Hides the offer; the store remembers it through its port.",
+      },
+      {
+        name: "returnFocus",
+        type: "() => HTMLElement | null",
+        description: "Where focus goes when the card leaves with focus inside it.",
       },
     ],
     snippet: `const install = createInstallPrompt({ dismissed: localFlag("install-dismissed") })

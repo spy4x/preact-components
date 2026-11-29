@@ -71,6 +71,13 @@ export interface AppShellNotifications {
   href: string
   /** Drawn as a badge on the bell and the account tab; "99+" past 99. */
   unread?: number
+  /**
+   * The keys the app binds to the bell, such as `["g i"]`, as {@link RailItem.keyshortcuts}: the
+   * rail cell's tooltip shows the first, such as "Notifications (G I)", and the bell announces each
+   * single press in `aria-keyshortcuts` in the rail and the phone sheet; a sequence is shown, not
+   * announced. It binds none of them.
+   */
+  keyshortcuts?: readonly string[]
 }
 
 /** {@link AppShellProps.account}: the signed-in person and what their menu offers. */
@@ -86,6 +93,14 @@ export interface AppShellAccount {
    * page. Left out, it is plain text.
    */
   headerHref?: string
+  /**
+   * The keys the app binds to the header row's link, such as `["g p"]`: the row shows the first
+   * with `Kbd` where the pointer is fine, in the rail's menu and in the phone sheet (before the
+   * chevron), and announces each single press in `aria-keyshortcuts`, as
+   * `AccountMenuProps.headerKeyshortcuts` does; a sequence is shown, not announced. It binds none
+   * of them. Ignored without {@link headerHref}.
+   */
+  headerKeyshortcuts?: readonly string[]
   /** The menu's own items, first, such as "Profile". */
   items?: readonly AccountMenuItem[]
   /**
@@ -208,10 +223,9 @@ const accountTrigger = cn(
 
 /**
  * The account menu beside the rail: its bottom on the avatar's, its start edge 8 px past the rail's
- * border (the cell ends 12 px before it), 240 px wide.
+ * border (the cell ends 12 px before it). `AppShell` sets its width.
  */
-const accountPanel =
-  "bottom-0 start-[calc(100%+1.25rem)] mb-0 w-60 rounded-[var(--radius-card,0.75rem)]"
+const accountPanel = "bottom-0 start-[calc(100%+1.25rem)] mb-0 rounded-[var(--radius-card,0.75rem)]"
 
 /** A row of the sheet's account section. */
 const sheetRow = cn(
@@ -237,11 +251,13 @@ function PendingAvatar({ size }: { size: "size-6" | "size-8" }): JSX.Element {
 /**
  * The control of one row of the sheet's account section, for `AccountEntry`: a link through the
  * router, or a button. A button closes the sheet through `data-rail-close`; `Rail` closes it on a
- * link's plain click itself, and leaves it open on a modified one.
+ * link's plain click itself, and leaves it open on a modified one. `after` follows the key hint,
+ * so a trailing mark such as the header row's chevron stays last.
  */
 function SheetControl(
-  { href, navigate, onClick, type = "button", keyshortcuts, dataE2E, children }:
-    AccountControlProps,
+  { href, navigate, onClick, type = "button", keyshortcuts, dataE2E, children, after }:
+    & AccountControlProps
+    & { after?: ComponentChildren },
 ): JSX.Element {
   const apple = useApplePlatform()
   const shortcuts = entryKeyShortcuts(keyshortcuts, apple)
@@ -270,6 +286,7 @@ function SheetControl(
       >
         {children}
         {hint}
+        {after}
       </a>
     )
   }
@@ -284,6 +301,7 @@ function SheetControl(
     >
       {children}
       {hint}
+      {after}
     </button>
   )
 }
@@ -348,6 +366,10 @@ export function AppShell(props: AppShellProps): JSX.Element {
       )
   const themeId = useId()
   const languageOpen = useSignal(false)
+  // The menu draws the keys only on a linked header row. Up to 384 px, a long name beside a
+  // two-press hint such as `g p` keeps at least the room it has in the 240 px menu without keys.
+  const headerShowsKeys = account.headerHref !== undefined &&
+    (account.headerKeyshortcuts?.length ?? 0) > 0
 
   const bell: AppShellItem | undefined = notifications && {
     key: "notifications",
@@ -355,10 +377,17 @@ export function AppShell(props: AppShellProps): JSX.Element {
     href: notifications.href,
     Icon: IconBell,
     counter: notifications.unread,
+    keyshortcuts: notifications.keyshortcuts,
   }
   const bellCurrent = bell && currentStates([bell], undefined, currentPath).get(bell)
   const navigateLink = navigate && ((_key: string, href: string) => navigate(href))
-  const entryPorts = { navigateLink, counterWords, variant: "icons" as const, primary: false }
+  const entryPorts = {
+    navigateLink,
+    counterWords,
+    variant: "icons" as const,
+    primary: false,
+    kbdLabels: labels?.kbd,
+  }
   const themes: readonly [AccountMenuTheme, string][] = [
     [
       "system",
@@ -391,6 +420,7 @@ export function AppShell(props: AppShellProps): JSX.Element {
             <AccountMenu
               user={user}
               headerHref={account.headerHref}
+              headerKeyshortcuts={account.headerKeyshortcuts}
               items={account.items}
               language={account.language}
               theme={account.theme}
@@ -401,7 +431,7 @@ export function AppShell(props: AppShellProps): JSX.Element {
               header
               navigate={navigate}
               triggerClasses={cn(accountTrigger, tag && "h-auto min-h-14 py-2")}
-              panelClasses={accountPanel}
+              panelClasses={cn(accountPanel, headerShowsKeys ? "min-w-60 max-w-96" : "w-60")}
               labels={{ ...labels?.accountMenu, trigger: triggerName }}
             />
           </RailCell>
@@ -436,10 +466,11 @@ export function AppShell(props: AppShellProps): JSX.Element {
               <SheetControl
                 href={account.headerHref}
                 navigate={navigate}
+                keyshortcuts={account.headerKeyshortcuts}
                 dataE2E="app-shell-sheet-account-header"
+                after={<IconChevronRight class="size-4 shrink-0 text-muted" />}
               >
                 <AccountIdentity user={user} tag={tag} />
-                <IconChevronRight class="size-4 shrink-0 text-muted" />
               </SheetControl>
             )}
           {(account.items ?? []).map((item, index) => (

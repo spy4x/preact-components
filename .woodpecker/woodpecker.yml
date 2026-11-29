@@ -6,13 +6,47 @@
 # still runs on every PR into `main` — from a fork or a feature branch — and on
 # a push to `main` itself. A `v*` tag gets its own entry, because a tag build has
 # no branch to match `main` against: it runs the same checks and then publishes to
-# JSR. Releases and PR-metadata edits are excluded: `pull_request_metadata` fires
-# on a title or label edit, which cannot change a check result.
+# JSR. Releases are excluded.
+#
+# A pull request whose title starts with `[WIP]` runs `wip.yml` (only `check`) instead of this
+# workflow, so a draft's pushes cost one quick step. Branch protection requires this workflow's
+# context, `ci/woodpecker/pr/woodpecker`, so a `[WIP]` head cannot merge. Removing `[WIP]` from
+# the title is a `pull_request_metadata` event with reason `edited` (Woodpecker sets
+# `CI_COMMIT_MESSAGE` to the title on pull request events), and it starts this workflow without a
+# new push. Other metadata events (labels, review requests) run nothing. Every step condition that
+# names `pull_request` also names `pull_request_metadata`, or a title-edit run would skip it and
+# still report green. The `[WIP]` conditions here are the exact negation of `wip.yml`'s, which
+# `infra/scripts/woodpecker-wip.test.ts` checks.
 when:
-  - event: [push, pull_request]
+  - event: push
     branch: main
+  - event: pull_request
+    branch: main
+    evaluate: 'not (CI_COMMIT_MESSAGE startsWith "[WIP]")'
+  # `CI_PIPELINE_EVENT_REASON` joins the reasons with commas; GitHub sends one per event.
+  - event: pull_request_metadata
+    branch: main
+    evaluate: 'CI_PIPELINE_EVENT_REASON contains "edited" && not (CI_COMMIT_MESSAGE startsWith "[WIP]")'
   - event: tag
     ref: refs/tags/v*
+  # The nightly run on `main`: a Woodpecker cron named `nightly`, created once in the repository's
+  # settings ("Crons"). It runs every step but the publishing ones and pushes to ntfy when one fails.
+  - event: cron
+    cron: nightly
+
+# The browser steps (`pages-build` and the six `verify-*`) run on a ready pull request and on the
+# nightly run, never on a push to `main`: the same commit's pull request already ran them, and a red
+# step after the merge stops nothing. The nightly run still catches a break that shows only on
+# `main` within a day. A pull request that changes only Markdown skips them too; `check` and
+# `publish-dry` still run, so the workflow still reports its status. A pull request whose changed
+# files Woodpecker does not know runs them.
+variables:
+  - &browser_when
+    - event: [pull_request, pull_request_metadata]
+      path:
+        exclude: ["*.md", "**/*.md"]
+    - event: cron
+      cron: nightly
 
 steps:
   check:
@@ -35,11 +69,10 @@ steps:
   # checked against the checksum published beside it
   # (`deno-x86_64-unknown-linux-gnu.zip.sha256sum`), into `/woodpecker`: every step of the
   # pipeline shares that folder, and it lies outside the checkout. Change the version and the
-  # checksum together. Not on a tag: a tag is on `main`, whose push build already ran these.
+  # checksum together. Not on a tag: a tag is on `main`, whose pull request already ran these.
   pages-build:
     image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
-    when:
-      event: [push, pull_request]
+    when: *browser_when
     environment:
       DENO_DIR: /woodpecker/deno-dir
     commands:
@@ -65,8 +98,7 @@ steps:
   # one it reports.
   verify-ui:
     image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
-    when:
-      event: [push, pull_request]
+    when: *browser_when
     environment:
       DENO_DIR: /woodpecker/deno-dir
     commands:
@@ -76,8 +108,7 @@ steps:
 
   verify-e2e-1:
     image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
-    when:
-      event: [push, pull_request]
+    when: *browser_when
     environment:
       DENO_DIR: /woodpecker/deno-dir
     commands:
@@ -87,8 +118,7 @@ steps:
 
   verify-e2e-2:
     image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
-    when:
-      event: [push, pull_request]
+    when: *browser_when
     environment:
       DENO_DIR: /woodpecker/deno-dir
     commands:
@@ -98,8 +128,7 @@ steps:
 
   verify-e2e-3:
     image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
-    when:
-      event: [push, pull_request]
+    when: *browser_when
     environment:
       DENO_DIR: /woodpecker/deno-dir
     commands:
@@ -109,8 +138,7 @@ steps:
 
   verify-e2e-4:
     image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
-    when:
-      event: [push, pull_request]
+    when: *browser_when
     environment:
       DENO_DIR: /woodpecker/deno-dir
     commands:
@@ -120,8 +148,7 @@ steps:
 
   verify-rest:
     image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
-    when:
-      event: [push, pull_request]
+    when: *browser_when
     environment:
       DENO_DIR: /woodpecker/deno-dir
     commands:
@@ -129,10 +156,36 @@ steps:
       - deno task --cwd pages verify --except=ui,e2e
     depends_on: [pages-build]
 
+  # A red nightly run blocks nothing, so this pushes the pipeline's link to ntfy instead. It runs
+  # only on the nightly cron and only when an earlier step failed; a skipped step still counts as
+  # finished for `depends_on`. The repository's `ntfy_url`, `ntfy_topic` and `ntfy_token` secrets must
+  # allow the `cron` event. `$$` stops Woodpecker substituting the variables itself.
+  notify-nightly:
+    image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
+    depends_on: [publish-dry, verify-e2e-3, verify-e2e-4]
+    when:
+      event: cron
+      cron: nightly
+      status: [failure]
+    environment:
+      NTFY_URL:
+        from_secret: ntfy_url
+      NTFY_TOPIC:
+        from_secret: ntfy_topic
+      NTFY_TOKEN:
+        from_secret: ntfy_token
+    commands:
+      - >-
+          deno eval 'const e = (k) => Deno.env.get(k);
+          const r = await fetch(e("NTFY_URL").replace(/[/]$$/, "") + "/" + e("NTFY_TOPIC"),
+          { method: "POST", headers: { Title: "preact-components: nightly CI failed", Authorization: "Bearer " + e("NTFY_TOKEN") },
+          body: e("CI_PIPELINE_URL") });
+          if (!r.ok) throw new Error(r.status + " " + r.statusText)'
+
   # Guards against an accidental release: a `v*` tag publishes to JSR with the global token, so
   # this step fails the build unless the tagged commit is already on `main` (reviewed, green CI).
-  # It is not access control: Woodpecker runs the tagged commit's own `.woodpecker.yml`, so a tag
-  # on a branch that predates this step, or one that removes it, still publishes. A tag build's
+  # It is not access control: Woodpecker runs the tagged commit's own `.woodpecker/` workflows, so
+  # a tag on a branch that predates this step, or one that removes it, still publishes. A tag build's
   # clone is full but has no `main` ref, which is why the step fetches it.
   on-main:
     image: alpine/git:2.47.2
@@ -163,14 +216,16 @@ steps:
       # version bump would go green and publish nothing; this refuses any tag that is not `v` plus
       # the one version every package declares.
       - deno run --allow-read --allow-env=CI_COMMIT_TAG infra/scripts/release-tag.ts
-      # A stalled upload is retried (#868): each attempt gets 10 minutes, and a version already
-      # on JSR is skipped, so a retry publishes only what is missing. Each attempt logs its start,
-      # end and exit code, so a stall shows whether the time went to the upload or to JSR.
+      # A stalled upload is retried (#868): each attempt gets 10 minutes, then SIGTERM, then SIGKILL
+      # 30 seconds later if it ignores that (#841), and a version already on JSR is skipped, so a
+      # retry publishes only what is missing. Each attempt logs its start, end and exit code, so a
+      # stall shows whether the time went to the upload or to JSR. The loop's `exit 0` ends the
+      # whole step script, so nothing may be added after the loop: it would never run.
       - |
           for attempt in 1 2 3; do
             echo "publish attempt $${attempt} started $$(date -u +%H:%M:%S)"
             rc=0
-            timeout 600 deno publish --token "$${JSR_TOKEN}" || rc=$$?
+            timeout -k 30 600 deno publish --token "$${JSR_TOKEN}" || rc=$$?
             echo "publish attempt $${attempt} ended $$(date -u +%H:%M:%S), exit code $${rc}"
             if [ "$${rc}" -eq 0 ]; then exit 0; fi
           done

@@ -22,6 +22,12 @@ deno task --cwd pages verify --component=<name>   # one ui component's browser c
 
 A few test files need more permissions; the `test` task in `deno.jsonc` lists them.
 
+**Mutations.** Prove each `Mutation:` line with the narrowest run that guards it. A unit-tested
+decision: the one-file command above, no build (about 2 s). A browser-checked one: one `build` per
+mutated source file, then `verify --grep="<spec name>"` or `--component=<name>`, never the full
+`verify`. A mutation in `pages/e2e/`, `pages/checks/`, `pages/verify.ts` or `playwright/` needs no
+rebuild: the build fingerprint skips them. Run the full `deno task check` once, at the end.
+
 ## What belongs here
 
 A component belongs here when a future project can reuse it, even if one app uses it today.
@@ -44,7 +50,8 @@ Business wording, one app's data model, or a renamed copy of something generic d
   and `pages` have one.
 - Add the directory to `packageIds` or `helperPackageIds` (`ui-guide/registry-ids.ts`), or to
   `EXCLUDED_PACKAGES` (`ui-guide/coverage.ts`) with a reason, to `PUBLISHED_PACKAGES`
-  (`infra/scripts/private-names.ts`) and to `WORKSPACE_DIRECTORIES` (`pages/build-fingerprint.ts`).
+  (`infra/scripts/private-names.ts`) and to `WORKSPACE_DIRECTORIES` (`pages/build-fingerprint.ts`;
+  its test checks it against `deno.jsonc`).
 - Add a row to the "Scope" table in `docs/maintaining.md`, a `deno add` line in `docs/usage.md`, a
   link in the README's "Packages" table and, for a package in `packageIds`, a complete list of its
   components in its own README; `infra/scripts/export-lists.test.ts` checks all four.
@@ -75,11 +82,13 @@ one `needs-decision` issue, so they do not hold back the rest of their area.
 - **Behaviour needs a browser check.** String-render tests never run an effect, a ref, a key press,
   a focus change or a timer. A new browser check, or one you edit, is a Playwright spec in
   `pages/e2e/<package>.spec.ts` with axe-core; untouched ones stay in `pages/checks/`. Read
-  [`pages/README.md`](./pages/README.md), "Writing a browser check", first. Always `build` before
-  `verify`; `--static` and `--only` are not full runs. On a busy machine run the full run in parts
+  [`pages/README.md`](./pages/README.md), "Writing a browser check", first. `build` before
+  `verify` after any change outside the verify-only files ("Mutations" above); `--static` and
+  `--only` are not full runs. On a busy machine run the full run in parts
   (same file, "Running a full run in parts").
 - CI: Woodpecker runs `check`, `publish:dry`, the build and the browser checks (`e2e` in four
-  shards) on every PR and every push to `main`. GitHub Actions only deploys `main` to Pages.
+  shards) on every PR and every push to `main`; a PR whose title starts with `[WIP]` runs only
+  `check` (`.woodpecker/wip.yml`). GitHub Actions only deploys `main` to Pages.
 
 ## Releases
 
@@ -140,13 +149,14 @@ are accurate.
 ## Dependencies
 
 **Pin exactly: never `^`, `~` or a floating tag.** A version bump is its own `deps` commit. The
-exception: `preact`, `preact/`, `@preact/signals` and `@preact/signals-core` in the root
+exception: `preact`, `preact/`, `@preact/signals`, `@preact/signals-core` and the `spy4x/ts-libs`
+packages (`@spy4x/platform`, `@spy4x/time`, `@spy4x/validation`, `@spy4x/search`) in the root
 `deno.jsonc` are caret ranges, because `deno publish` copies import-map values into published
 imports and an exact pin made apps load a second copy. This must print nothing:
 
 ```bash
 grep -rnoE '"(npm|jsr):[^"]*[\^~]' --include='deno.json' --include='deno.jsonc' . |
-  grep -vE '^(\./)?deno\.jsonc:[0-9]+:"npm:/?(preact|@preact/signals|@preact/signals-core)@\^$'
+  grep -vE '^(\./)?deno\.jsonc:[0-9]+:"(npm:/?(preact|@preact/signals|@preact/signals-core)|jsr:/?@spy4x/(platform|time|validation|search))@\^$'
 ```
 
 Pins live in the root import map and in the `imports` blocks of `theme`, `system`, `map` and

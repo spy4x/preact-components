@@ -27,6 +27,34 @@ function stepper(props: Partial<Parameters<typeof PeriodStepper>[0]> = {}): stri
   )
 }
 
+/** The markup of the button back to the current period: the `<button>` holding `name`. */
+function returnButton(html: string, name = "This month"): string {
+  const button = html.match(new RegExp(`<button[^>]*>${name}.*?</button>`))?.[0]
+  if (!button) throw new Error(`no "${name}" button in ${html}`)
+  return button
+}
+
+/** The cell holding the period's name: its unseen sizers, then the live region. */
+function nameCell(html: string): string {
+  const cell = html.match(/<span class="grid[^"]*">.*?<span aria-live="polite".*?<\/span><\/span>/)
+    ?.[0]
+  if (!cell) throw new Error(`no name cell in ${html}`)
+  return cell
+}
+
+/** The names stacked unseen in the name's cell, in order. */
+function sizers(html: string): string[] {
+  return [
+    ...nameCell(html).matchAll(/<span aria-hidden="true" class="invisible[^"]*">(.*?)<\/span>/g),
+  ]
+    .map((match) => match[1])
+}
+
+/** Whether a button is hidden with `invisible`, keeping its place. */
+function isHidden(button: string): boolean {
+  return /class="[^"]*\binvisible\b/.test(button)
+}
+
 describe("PeriodStepper", () => {
   it("names the group by its unit and puts the period's name in a polite live region", () => {
     const html = stepper()
@@ -34,11 +62,88 @@ describe("PeriodStepper", () => {
     expect(html).toMatch(/aria-live="polite" aria-atomic="true"[^>]*>November 2026</)
   })
 
-  it("shows the return button only while another period is on screen", () => {
-    expect(stepper()).not.toContain(">This month<")
-    const august = stepper({ period: AUGUST })
-    expect(august).toContain("August 2026")
-    expect(august).toContain("This month")
+  it("puts the period's name on its own line below sm, from the line's start, whatever its length", () => {
+    const name = nameCell(stepper()).match(/^<span[^>]*>/)?.[0] ?? ""
+    expect(name).toMatch(/class="[^"]*\bbasis-full\b/)
+    expect(name).toMatch(/class="[^"]*\bsm:basis-auto\b/)
+    // `pc-num` aligns right, so on a full-width line the name's start would follow its length.
+    expect(name).not.toContain("pc-num")
+  })
+
+  it("sizes the name's cell by the 12 months of the year shown, unseen and unread", () => {
+    const html = stepper({ period: AUGUST })
+    expect(sizers(html)).toEqual([
+      "January 2026",
+      "February 2026",
+      "March 2026",
+      "April 2026",
+      "May 2026",
+      "June 2026",
+      "July 2026",
+      "August 2026",
+      "September 2026",
+      "October 2026",
+      "November 2026",
+      "December 2026",
+    ])
+    expect(sizers(stepper({ period: periodOf(PeriodUnit.Month, "2027-03-01", {}) }))[0])
+      .toBe("January 2027")
+  })
+
+  it("puts only the current period's name in the live region", () => {
+    const live = stepper({ period: AUGUST }).match(/<span aria-live="polite"[^>]*>(.*?)<\/span>/)
+    expect(live?.[1]).toBe("August 2026")
+  })
+
+  it("sizes a week's name by every week that starts in its year, laid out from its first weekday", () => {
+    const monday = sizers(stepper({ period: periodOf(PeriodUnit.Week, "2026-10-12", {}) }))
+    // 2026 has 52 Mondays, the first on 5 January and the last on 28 December.
+    expect(monday).toHaveLength(52)
+    expect(monday[0]).toBe("5–11 Jan 2026")
+    expect(monday.at(-1)).toBe("28 Dec 2026 – 3 Jan 2027")
+    const sunday = sizers(
+      stepper({
+        period: periodOf(PeriodUnit.Week, "2026-10-12", { firstWeekday: 7 }),
+        options: { firstWeekday: 7 },
+      }),
+    )
+    expect(sunday[0]).toBe("4–10 Jan 2026")
+  })
+
+  it("names the sizers in the locale prop over the translator's language", () => {
+    const german = createTranslator({ language: "de", catalogs: [{ source: en, translation: de }] })
+    const html = (locale?: string) =>
+      render(
+        <I18nContext.Provider value={german}>
+          <PeriodStepper
+            period={AUGUST}
+            onChange={() => {}}
+            now={NOW}
+            timeZone={ZONE}
+            locale={locale}
+          />
+        </I18nContext.Provider>,
+      )
+    expect(sizers(html())[2]).toBe("März 2026")
+    expect(sizers(html("en-GB"))[2]).toBe("March 2026")
+  })
+
+  it("hides the return button on the current period, keeping its key hint but binding no key", () => {
+    const november = returnButton(stepper())
+    expect(november).toContain("This month")
+    expect(isHidden(november)).toBe(true)
+    expect(november).not.toContain("aria-keyshortcuts")
+    expect(november).toMatch(/<kbd[^>]*>T<\/kbd>/)
+    const august = returnButton(stepper({ period: AUGUST }))
+    expect(isHidden(august)).toBe(false)
+    expect(august).toContain(`aria-keyshortcuts="T"`)
+  })
+
+  it("puts the return button before the arrows, so it sits on the start side in both directions", () => {
+    const html = stepper({ period: AUGUST })
+    const back = html.indexOf(">This month<")
+    expect(back).toBeGreaterThan(-1)
+    expect(back).toBeLessThan(html.indexOf(`aria-label="Previous month"`))
   })
 
   it("binds [, ] and t, and says so in aria-keyshortcuts", () => {
@@ -71,9 +176,11 @@ describe("PeriodStepper", () => {
   })
 
   it("binds no key and shows no key hint with singleKeys off", () => {
-    const html = stepper({ period: AUGUST, singleKeys: false })
-    expect(html).not.toContain("aria-keyshortcuts")
-    expect(html).not.toContain("<kbd")
+    for (const period of [AUGUST, NOVEMBER]) {
+      const html = stepper({ period, singleKeys: false })
+      expect(html).not.toContain("aria-keyshortcuts")
+      expect(html).not.toContain("<kbd")
+    }
   })
 
   it("names its buttons by the week when it steps through weeks", () => {
@@ -87,10 +194,9 @@ describe("PeriodStepper", () => {
 
   it("finds today's week by the first weekday it is given", () => {
     const sundayWeek = periodOf(PeriodUnit.Week, "2026-11-01", { firstWeekday: 7 })
-    expect(stepper({ period: sundayWeek, options: { firstWeekday: 7 } })).not.toContain(
-      "This week",
-    )
-    expect(stepper({ period: sundayWeek })).toContain("This week")
+    const sundayFirst = stepper({ period: sundayWeek, options: { firstWeekday: 7 } })
+    expect(isHidden(returnButton(sundayFirst, "This week"))).toBe(true)
+    expect(isHidden(returnButton(stepper({ period: sundayWeek }), "This week"))).toBe(false)
   })
 
   it("speaks the catalog's language when one is provided", () => {

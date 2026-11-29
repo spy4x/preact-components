@@ -93,10 +93,31 @@ const opensDownSpec: Spec = {
     }
     await bar.tags.click()
     await bar.tagsMenu.waitFor()
-    const [trigger, menu] = await Promise.all(
-      [bar.tags, bar.tagsMenu].map((el) => el.boundingBox()),
-    )
-    if (!trigger || !menu) throw new Error("the trigger or the menu is not drawn")
+    // The page scrolls smoothly to show the menu. Two separate reads can straddle a scroll step
+    // and put the menu above the trigger (#1267), so wait until both boxes stay still for two
+    // frames, and read both in that same frame.
+    const menuElement = await bar.tagsMenu.elementHandle()
+    const { trigger, menu } = await page.evaluate(async ([triggerEl, menuEl]) => {
+      if (!triggerEl || !menuEl) throw new Error("the trigger or the menu is not drawn")
+      const read = () => {
+        const t = triggerEl.getBoundingClientRect()
+        const m = menuEl.getBoundingClientRect()
+        return { trigger: { y: t.y, height: t.height }, menu: { y: m.y, height: m.height } }
+      }
+      const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+      const deadline = performance.now() + 5_000
+      let last = ""
+      let still = 0
+      while (performance.now() < deadline) {
+        await frame()
+        const now = read()
+        const key = JSON.stringify(now)
+        still = key === last ? still + 1 : 0
+        last = key
+        if (still >= 2) return now
+      }
+      throw new Error(`the trigger and the menu never stopped moving: ${last}`)
+    }, [await bar.tags.elementHandle(), menuElement] as const)
     if (menu.height + 8 <= below || menu.height + 8 <= before.y) {
       throw new Error(
         `the ${menu.height} px menu fits on one side (above ${before.y}, below ${below}), ` +
@@ -106,8 +127,7 @@ const opensDownSpec: Spec = {
     if (menu.y < trigger.y + trigger.height) {
       throw new Error(`the menu opened up: trigger at y ${trigger.y}, menu at y ${menu.y}`)
     }
-    // The page scrolls smoothly, so wait for the scroll to bring the menu's bottom into the window.
-    const menuElement = await bar.tagsMenu.elementHandle()
+    // The scroll has settled, so the menu's bottom must already be in the window.
     await page.waitForFunction(
       (el) => el !== null && el.getBoundingClientRect().bottom <= globalThis.innerHeight + 1,
       menuElement,
@@ -272,6 +292,65 @@ export const specs: readonly Spec[] = [
   opensDownSpec,
   flipsUpSpec,
   ...dangerItemContrastSpecs(),
+  {
+    name:
+      "DropdownItem: in a menu capped at 240 px a 30-character label wraps onto a second line " +
+      "and its two-key hint stays whole inside the menu",
+    pageId: "ui",
+    run: async (page) => {
+      const card = page.locator("#demo-DropdownItem")
+      await card.locator(`[data-e2e="dropdown-long-label-trigger"]`).click()
+      const menu = card.getByRole("menu", { name: "Long label", exact: true })
+      const item = menu.locator(`[data-e2e="dropdown-long-label-item"]`)
+      await item.waitFor()
+      const seen = await item.evaluate((element) => {
+        const box = (node: Element) => node.getBoundingClientRect().toJSON() as DOMRect
+        const hint = element.querySelector("[data-hotkey-hint]")
+        const lineHeight = parseFloat(getComputedStyle(element).lineHeight)
+        return {
+          panel: box(element.closest('[role="menu"]')!),
+          hint: hint === null ? null : box(hint),
+          hintText: hint?.textContent,
+          item: box(element),
+          lineHeight,
+        }
+      })
+      const { panel, hint, item: row, lineHeight } = seen
+      const inside = hint !== null && hint.width > 0 && hint.left >= panel.left &&
+        hint.right <= panel.right && hint.top >= panel.top && hint.bottom <= panel.bottom
+      // One line of text plus the row's padding is under two line heights; a wrapped label is over.
+      const wrapped = row.height > 2 * lineHeight
+      if (Math.round(panel.width) !== 240 || !inside || !wrapped) {
+        throw new Error(`menu, hint and item boxes: ${JSON.stringify(seen)}`)
+      }
+      return `hint "${seen.hintText}" ends ${Math.round(panel.right - hint.right)} px inside ` +
+        `the menu; item ${Math.round(row.height)} px tall`
+    },
+  },
+  {
+    name:
+      "Dropdown: a menu with no width cap opened from an icon trigger keeps every item on one " +
+      "line",
+    pageId: "ui",
+    run: async (page) => {
+      const card = page.locator("#demo-Dropdown")
+      await card.getByRole("button", { name: "Row actions", exact: true }).first().click()
+      const menu = card.getByRole("menu", { name: "Row actions", exact: true })
+      await menu.getByRole("menuitem").first().waitFor()
+      const rows = await menu.getByRole("menuitem").evaluateAll((items) =>
+        items.map((element) => ({
+          text: element.textContent?.trim(),
+          height: element.getBoundingClientRect().height,
+          lineHeight: parseFloat(getComputedStyle(element).lineHeight),
+        }))
+      )
+      const wrapped = rows.filter((row) => row.height > 2 * row.lineHeight)
+      if (rows.length === 0 || wrapped.length > 0) {
+        throw new Error(`wrapped items: ${JSON.stringify(wrapped.length ? wrapped : rows)}`)
+      }
+      return `${rows.length} items, each on one line`
+    },
+  },
   {
     name:
       "DropdownItem: the arrow keys reach an unchecked group of a switcher, Enter chooses it, " +

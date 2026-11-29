@@ -71,6 +71,7 @@ export {
   type ButtonSize,
   type ButtonVariant,
 } from "./button.tsx"
+export { buttonClassesJoined } from "./button-classes.ts"
 export { Checkbox, type CheckboxProps, type CheckboxShape } from "./checkbox.tsx"
 export {
   COLOR_PRESETS,
@@ -180,6 +181,7 @@ export {
 export { LoopVideo, type LoopVideoProps } from "./loop-video.tsx"
 export { YouTubeVideo, type YouTubeVideoProps } from "./youtube-video.tsx"
 export { DialogActions, type DialogActionsProps } from "./dialog-actions.tsx"
+export { Dock, type DockLabels, type DockProps } from "./dock.tsx"
 export {
   type DateRangePreset,
   dateRangePresets,
@@ -464,6 +466,7 @@ export {
 } from "./setting-row.tsx"
 export {
   type ComparisonRow,
+  type ComparisonSource,
   ComparisonTable,
   type ComparisonTableLabels,
   type ComparisonTableProps,
@@ -471,7 +474,14 @@ export {
   defaultComparisonTableLabels,
 } from "./comparison-table.tsx"
 export { StatusMark, type StatusMarkProps, type StatusMarkStatus } from "./status-mark.tsx"
-export { Timeline, type TimelineItem, type TimelineProps, type TimelineTone } from "./timeline.tsx"
+export {
+  Timeline,
+  TIMELINE_ANNOUNCE_MS,
+  type TimelineItem,
+  type TimelineLiveLabels,
+  type TimelineProps,
+  type TimelineTone,
+} from "./timeline.tsx"
 export { Table, type TableProps } from "./table.tsx"
 export { nextTabIndex, type TabItem, Tabs, type TabsProps } from "./tabs.tsx"
 export {
@@ -509,6 +519,7 @@ export {
 } from "./zoomable-images.tsx"
 export {
   activeShortcuts,
+  ariaKeyShortcutList,
   ariaKeyShortcuts,
   clickByHotkey,
   createHotkeyListener,
@@ -543,7 +554,15 @@ export {
   useFocusAfterRemoval,
   useFocusFallback,
 } from "./use-focus-after-removal.ts"
-export { Kbd, KBD_LABELS, type KbdLabels, type KbdProps, type KeyFace, keyFaces } from "./kbd.tsx"
+export {
+  Kbd,
+  KBD_LABELS,
+  type KbdLabels,
+  type KbdProps,
+  type KeyFace,
+  keyFaces,
+  sequenceSteps,
+} from "./kbd.tsx"
 export {
   groupShortcuts,
   type Shortcut,
@@ -552,6 +571,7 @@ export {
   type ShortcutsDialogProps,
 } from "./shortcuts-dialog.tsx"
 export {
+  addCommandPaletteRecent,
   clearCommandPaletteRecent,
   CommandPalette,
   type CommandPaletteBaseProps,

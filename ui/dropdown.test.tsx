@@ -284,8 +284,30 @@ describe("DropdownItem", () => {
     ) {
       expect(attrOf(html, /<(a|button)\b[^>]*>/, "aria-keyshortcuts")).toBe("Control+E")
       expect(html).toMatch(
-        /Edit<span aria-hidden="true" data-hotkey-hint class="hidden pointer-fine:inline-flex ms-auto ps-4"><kbd[^>]*><kbd[^>]*>Ctrl<\/kbd>/,
+        /Edit<span aria-hidden="true" data-hotkey-hint class="hidden pointer-fine:inline-flex ms-auto shrink-0 whitespace-nowrap ps-4"><kbd[^>]*><kbd[^>]*>Ctrl<\/kbd>/,
       )
+    }
+  })
+
+  /** A link item and a button item, each with a two-key hint. */
+  const hintedItems = () => [
+    render(<DropdownItem href="/export" keyshortcuts={["g e"]}>Export everything</DropdownItem>),
+    render(
+      <DropdownItem onClick={() => {}} keyshortcuts={["g e"]}>Export everything</DropdownItem>,
+    ),
+  ]
+
+  it("lets a link or button item's label wrap inside a menu that keeps its text on one line", () => {
+    for (const html of hintedItems()) {
+      const item = attrOf(html, /<(a|button)\b[^>]*>/, "class")?.split(" ")
+      expect(item).toContain("whitespace-normal")
+    }
+  })
+
+  it("keeps a link or button item's hint on one line at its full width", () => {
+    for (const html of hintedItems()) {
+      const hint = attrOf(html, /<span aria-hidden="true" data-hotkey-hint[^>]*>/, "class")
+      expect(hint?.split(" ")).toEqual(expect.arrayContaining(["shrink-0", "whitespace-nowrap"]))
     }
   })
 
@@ -419,6 +441,16 @@ describe("DropdownItem", () => {
     const both = render(<DropdownItem hotkey="mod+e" keyshortcuts={["e"]}>Edit</DropdownItem>)
     expect(attrOf(both, /<button\b[^>]*>/, "aria-keyshortcuts")).toBe("Control+E E")
     expect(both).toMatch(/data-hotkey-hint[^>]*><kbd[^>]*><kbd[^>]*>Ctrl<\/kbd>/)
+  })
+
+  it("shows a key sequence as its hint and announces none of it", () => {
+    const html = render(<DropdownItem href="/profile" keyshortcuts={["g p"]}>Profile</DropdownItem>)
+    expect(html).not.toContain("aria-keyshortcuts")
+    expect(html).toMatch(
+      /Profile<span aria-hidden="true" data-hotkey-hint[^>]*><kbd class="text-xs text-muted"><kbd[^>]*>G<\/kbd> then <kbd[^>]*>P<\/kbd><\/kbd><\/span>/,
+    )
+    const mixed = render(<DropdownItem keyshortcuts={["mod+k", "g s"]}>Search</DropdownItem>)
+    expect(attrOf(mixed, /<button\b[^>]*>/, "aria-keyshortcuts")).toBe("Control+K")
   })
 
   it("has no hint and no aria-keyshortcuts without a hotkey", () => {

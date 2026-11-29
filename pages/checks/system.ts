@@ -1765,6 +1765,22 @@ async function reloadAndWaitForLoad(devtools: Devtools, timeoutMs = 20_000): Pro
 }
 
 /**
+ * Wait until the shared page has hydrated again, after a no-script check re-enabled script.
+ *
+ * Bounded by the session's call budget: 15 s, multiplied by `--cpu-throttle`. A fixed 10 s failed
+ * the check after Shell's no-script keyboard check under a throttle of 4 on a loaded machine (#1231).
+ *
+ * @param devtools The connected session.
+ * @returns Whether the page hydrated in time.
+ */
+function rehydrates(devtools: Devtools): Promise<boolean> {
+  return poll(
+    () => read(devtools, `document.documentElement?.dataset.hydrated === "true"`, false),
+    devtools.callTimeoutMs,
+  )
+}
+
+/**
  * Wait until `scrollY` has held the same value for a full second, bounded.
  *
  * Written for `authFormNoScriptChecks`'s restoring reload specifically: the guide shell's
@@ -1955,10 +1971,7 @@ async function authFormNoScriptChecks(devtools: Devtools): Promise<void> {
         (settled ? "" : " (the submit never finished loading a page)"),
   )
 
-  const rehydrated = await poll(
-    () => read(devtools, `document.documentElement?.dataset.hydrated === "true"`, false),
-    10_000,
-  )
+  const rehydrated = await rehydrates(devtools)
   check(
     "the page rehydrates once script execution is re-enabled again",
     rehydrated,
@@ -4908,10 +4921,7 @@ async function siteHeaderNoScriptCheck(devtools: Devtools): Promise<void> {
       : `the <details> opened and all ${linkCount} links now have a rendered height`,
   )
 
-  const rehydrated = await poll(
-    () => read(devtools, `document.documentElement?.dataset.hydrated === "true"`, false),
-    10_000,
-  )
+  const rehydrated = await rehydrates(devtools)
   check(
     "the page rehydrates once script execution is re-enabled again",
     rehydrated,
@@ -5015,10 +5025,7 @@ async function siteHeaderHydrationSyncChecks(devtools: Devtools): Promise<void> 
       requestId = undefined
       await devtools.send("Fetch.disable")
 
-      rehydrated = await poll(
-        () => read(devtools, `document.documentElement?.dataset.hydrated === "true"`, false),
-        10_000,
-      )
+      rehydrated = await rehydrates(devtools)
       syncedAfterHydration = await poll(
         () =>
           read(
@@ -6750,10 +6757,7 @@ async function shellUserMenuNoScriptKeyboardCheck(devtools: Devtools): Promise<v
     await devtools.send("Emulation.setScriptExecutionDisabled", { value: false }).catch(() => {})
     await devtools.send("Page.reload", { ignoreCache: true }).catch(() => {})
     await waitForLoad(devtools)
-    const rehydrated = await poll(
-      () => read(devtools, `document.documentElement?.dataset.hydrated === "true"`, false),
-      10_000,
-    )
+    const rehydrated = await rehydrates(devtools)
     const scrollSettled = await waitForScrollSettle(devtools)
     check(
       "the page rehydrates and holds still after Shell's no-script keyboard check",
@@ -6840,6 +6844,10 @@ async function shellCollapseChecks(devtools: Devtools): Promise<void> {
     { id: "shell-collapse-frame", src: pageHref("system"), label: "Shell collapse" },
     async (frame) => {
       const doc = `${frame}?.contentDocument`
+      // A fresh load of the whole guide in the frame outlasted a fixed 15 s under
+      // `--cpu-throttle=4` on a loaded machine (#1231). The session's call budget is 15 s and
+      // grows with the throttle, so a slower page is not reported as wrong.
+      const started = Date.now()
       const restored = await poll(async () => {
         const hydrated = await read(
           devtools,
@@ -6849,12 +6857,13 @@ async function shellCollapseChecks(devtools: Devtools): Promise<void> {
         if (!hydrated) return false
         const state = await readShellCollapse(devtools, doc)
         return state.found && state.expanded === "false" && !state.sidebarShown
-      }, 15_000)
+      }, devtools.callTimeoutMs)
+      const waited = Date.now() - started
       const state = await readShellCollapse(devtools, doc)
       check(
         "a fresh load of the guide draws Shell's sidebar collapsed, as the card remembered it",
         restored,
-        JSON.stringify(state),
+        `${JSON.stringify(state)} after ${waited} ms`,
       )
     },
   )
@@ -7744,10 +7753,7 @@ async function railShellNoScriptCheck(devtools: Devtools): Promise<void> {
       : "the dialog opened on More and closed on the close button with no script running",
   )
 
-  const rehydrated = await poll(
-    () => read(devtools, `document.documentElement?.dataset.hydrated === "true"`, false),
-    10_000,
-  )
+  const rehydrated = await rehydrates(devtools)
   check(
     "the page rehydrates after RailShell's no-script check re-enables script execution",
     rehydrated,
@@ -8329,22 +8335,12 @@ async function conflictChooserChecks(devtools: Devtools): Promise<void> {
     JSON.stringify(first),
   )
 
-  await countUnhandledRejections(devtools)
+  // A failed choice first, so the next check proves a retry clears its message. What the failure
+  // shows and says is the spec in `e2e/system.spec.ts`.
   await click(devtools, `${CONFLICT} [data-e2e="conflict-fail-next"]`)
-  const focusedFailing = await focusConflictButton(devtools, "1", "Keep mine")
+  await focusConflictButton(devtools, "1", "Keep mine")
   await pressKey(devtools, "Enter")
   await poll(async () => Boolean((await readConflicts(devtools)).failures["1"]), 2_000)
-  const failed = await readConflicts(devtools)
-  const uncaught = await unhandledRejections(devtools)
-  check(
-    "a choice whose promise rejects keeps the item, says so under it and in the live region, and leaves nothing uncaught",
-    focusedFailing && failed.items.length === 3 &&
-      failed.failures["1"] === "Couldn't save your choice. Try again." &&
-      failed.announced === "Couldn't save your choice. Try again." &&
-      failed.log.join("|") === "failed: Buy milk" && failed.focus === "1:Keep mine" &&
-      uncaught === 0,
-    JSON.stringify({ failed, uncaught }),
-  )
 
   const focusedMine = await focusConflictButton(devtools, "1", "Keep mine")
   await pressKey(devtools, "Enter")
@@ -8510,21 +8506,7 @@ async function installPromptChecks(devtools: Devtools): Promise<void> {
     JSON.stringify({ before, offered }),
   )
 
-  // An event whose dialog fails to open replaces the good one.
-  await click(devtools, `${INSTALL_CARD} [data-e2e="install-offer-broken"]`)
-  await countUnhandledRejections(devtools)
-  const focusedBroken = await focusInstallButton(devtools, "prompt", "Install")
-  await pressKey(devtools, "Enter")
-  await poll(async () => (await readInstall(devtools, "prompt")).shown === "", 2_000)
-  const broken = await readInstall(devtools, "prompt")
-  const uncaughtInstall = await unhandledRejections(devtools)
-  check(
-    "a dialog that fails to open ends the offer, moves focus to returnFocus, and leaves nothing uncaught",
-    focusedBroken && broken.shown === "" && broken.state.startsWith("mode: unavailable") &&
-      broken.focus === "state" && uncaughtInstall === 0,
-    JSON.stringify({ broken, uncaughtInstall }),
-  )
-
+  // A dialog that fails to open: the spec in `e2e/system.spec.ts`.
   await click(devtools, `${INSTALL_CARD} [data-e2e="install-offer"]`)
   await poll(async () => (await readInstall(devtools, "prompt")).shown === "prompt", 2_000)
   const focused = await focusInstallButton(devtools, "prompt", "Install")

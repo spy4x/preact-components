@@ -62,10 +62,11 @@ registerBoundaryTests({
 - **A guard that walks nothing fails.** The test fails when a directory does not exist, when it
   holds no file with a checked extension, and when a file under `requiredFiles` was not found. Name
   one file per app under `requiredFiles` that the app cannot lose.
-- **A symbolic link fails the test.** A link, or another special file, whose name has a checked
-  extension is neither read nor skipped: the test fails and names it. Put the file itself in the
-  folder, or leave its folder out with `skipDirectories`. A link with any other name, a test file's
-  name included, is passed over like any other file the guard does not read.
+- **A symbolic link fails the test.** The guard never follows a link, since a linked directory can
+  loop, count files twice or point outside the root. Any link, or another special file, below a
+  walked directory fails the test, which names it: a linked folder of sources, a linked file of any
+  extension, a test file's name included. Put the real directory or file there, or list the link's
+  name in `skipDirectories` (with the defaults, since that list replaces them).
 - **An unreadable file fails the test** too, and so does an empty `directories` list.
 - **Left out:** test files (`*.test.ts`, `*.test.tsx`), which spell out classes and forbidden
   imports to assert on, and the directories `node_modules`, `dist`, `build`, `.vite` and `_fresh`
@@ -156,6 +157,8 @@ through Playwright, so they are known to load. What to know about the setup:
   packages in `deno.lock` (the other packages of this library, `@spy4x/platform` and what it needs),
   `nodemailer` where the app had none, and 15 to 17 MB in `node_modules`. Nothing loads them. Only
   `playwright.config.ts` imports the npm name; every other file keeps `@spy4x/preact-system`.
+  From the next release the function also comes from `@spy4x/preact-playwright` (npm
+  `@jsr/spy4x__preact-playwright`), which has no dependencies.
 - **The `exclude` entry covers more than this package.** The pattern also lifts the one-day rule
   for the `@spy4x` ts-libs packages that come along under their npm names, such as
   `@jsr/spy4x__time`.

@@ -44,6 +44,7 @@ import {
   type ToastCorner,
   Toastr,
   type ToastVariant,
+  Tooltip,
   UnsavedGuard,
   useFocusAfterRemoval,
   useFreshError,
@@ -53,9 +54,16 @@ import type { DateRange } from "@spy4x/time/date"
 import { useSignal } from "@preact/signals"
 import { render } from "preact"
 import { useEffect, useMemo, useRef, useState } from "preact/hooks"
-import { IconFolder, IconPlus, IconTrashBin } from "@spy4x/preact-icons"
+import {
+  IconChevronRight,
+  IconFolder,
+  IconInformationCircle,
+  IconPlus,
+  IconTrashBin,
+} from "@spy4x/preact-icons"
 import { entries } from "../record.ts"
 import { decisionCardDemos } from "./decision-card.tsx"
+import { dockDemos } from "./dock.tsx"
 import { DemoNote } from "./demo-note.tsx"
 import { onboardingDemos } from "./onboarding.tsx"
 import type { DemoFragment } from "../registry.ts"
@@ -585,7 +593,8 @@ function HelpPopoverDemo() {
 /**
  * A dialog around a form whose fields each open a popup: a `Combobox` list, a `TagInput` suggestion
  * list and a `DateRangePicker` panel. Escape with one of them open closes only that popup, so the
- * form's draft survives; the next Escape closes the dialog.
+ * form's draft survives; the next Escape closes the dialog. The City and Tags fields and an info
+ * button carry a `Tooltip`, whose shown hint takes one Escape of its own before the dialog's.
  */
 function ModalFormDialog({ onClose }: { onClose: () => void }) {
   const city = useSignal<string | null>(null)
@@ -602,22 +611,47 @@ function ModalFormDialog({ onClose }: { onClose: () => void }) {
       footer={<Button onClick={onClose}>Save</Button>}
     >
       <Stack gap="sm">
-        <p class="text-sm text-muted">
-          Open a list or the date panel, then press Escape: only that closes. Press it again to
-          close the dialog.
-        </p>
-        <Combobox
-          items={formCities}
-          value={city.value}
-          onChange={(next) => city.value = next}
+        <div class="flex items-start gap-2">
+          <p class="flex-1 text-sm text-muted">
+            Open a list or the date panel, then press Escape: only that closes. A hint shown on a
+            field or the info button goes the same way. Press Escape again to close the dialog.
+          </p>
+          <Tooltip
+            ariaLabel="About Escape"
+            content="Escape hides this hint first; the next Escape closes the dialog"
+            placement="start"
+            class="min-h-11 min-w-11 shrink-0 items-center justify-center text-muted sm:min-h-9 sm:min-w-9"
+            contentClass="max-w-48"
+          >
+            <IconInformationCircle class="size-5" />
+          </Tooltip>
+        </div>
+        <Tooltip
           ariaLabel="City"
-        />
-        <TagInput
-          label="Tags"
-          value={tags.value}
-          onChange={(next) => tags.value = next}
-          suggestions={formTags}
-        />
+          content="Where the trip starts"
+          focusable={false}
+          class="flex w-full flex-col"
+        >
+          <Combobox
+            items={formCities}
+            value={city.value}
+            onChange={(next) => city.value = next}
+            ariaLabel="City"
+          />
+        </Tooltip>
+        <Tooltip
+          ariaLabel="Tags"
+          content="Pick from the list or type your own"
+          focusable={false}
+          class="flex w-full flex-col"
+        >
+          <TagInput
+            label="Tags"
+            value={tags.value}
+            onChange={(next) => tags.value = next}
+            suggestions={formTags}
+          />
+        </Tooltip>
         <DateRangePicker
           range={range.value}
           onChange={(next) => range.value = next}
@@ -637,12 +671,15 @@ function ModalFormDialog({ onClose }: { onClose: () => void }) {
  * `onConfirm` writes the sentence a real handler would produce, and the panel does **not** close
  * itself — the port clears the flag that mounts it, which is the shape that keeps a failed request
  * from discarding the panel. The third trigger's `onCancel` returns `false`, so that dialog stays open.
+ * The fourth has three answers: its second action, "Stop now", is the one that turns busy.
  */
 function ConfirmDialogDemo() {
   const target = useSignal<string | null>(null)
   const outcome = useSignal("nothing confirmed yet")
   // The delete "request" takes two seconds, so the busy state stays on screen long enough to see.
   const deleting = useSignal(false)
+  // "Stop now" is busy for two seconds too, on its own button rather than on confirm.
+  const stopping = useSignal(false)
 
   return (
     <Stack gap="sm">
@@ -657,6 +694,9 @@ function ConfirmDialogDemo() {
         <Button size="sm" onClick={() => target.value = "default"}>Archive invoice</Button>
         <Button variant="outline" size="sm" onClick={() => target.value = "refusing-cancel"}>
           Leave page
+        </Button>
+        <Button variant="secondary" size="sm" onClick={() => target.value = "three-way"}>
+          Stop sync
         </Button>
       </Cluster>
       <DemoNote e2e="controlled-value">Outcome: {outcome.value}</DemoNote>
@@ -717,6 +757,37 @@ function ConfirmDialogDemo() {
           onCancel={() => {
             outcome.value = "cancel refused, the panel stays open"
             return false
+          }}
+        />
+      )}
+
+      {target.value === "three-way" && (
+        <ConfirmDialog
+          title="Stop the sync?"
+          message="Finish and stop lets the current file finish first. Stop now cuts it off."
+          confirmLabel="Finish and stop"
+          cancelLabel="Keep syncing"
+          busy={stopping.value}
+          busyAction="secondary"
+          busyLabel="Stopping…"
+          secondaryAction={{
+            label: "Stop now",
+            variant: "danger",
+            onClick: () => {
+              stopping.value = true
+              setTimeout(() => {
+                stopping.value = false
+                outcome.value = "stopped at once"
+                target.value = null
+              }, 2000)
+            },
+          }}
+          onConfirm={() => {
+            outcome.value = "stopping after the current file"
+            target.value = null
+          }}
+          onCancel={() => {
+            target.value = null
           }}
         />
       )}
@@ -983,6 +1054,7 @@ const removalLeads = {
   link: "A link, and the hook is told to focus the button",
   field: "A hidden field",
   unseen: "A button that is not shown, in the last row only",
+  disabled: "A button that cannot be pressed",
 } as const
 
 /** One key of {@link removalLeads}. */
@@ -1018,15 +1090,18 @@ function DismissibleNoticeDemo() {
 }
 
 /**
- * A list whose rows are removed behind a confirmation, with a pretend request that the first
- * checkbox makes fail. It shows `ErrorState` with `focusOnAppear` (the refusal in the dialog takes
+ * A list whose rows are removed behind a confirmation, with a pretend request that "Refuse the next
+ * removal" makes fail. It shows `ErrorState` with `focusOnAppear` (the refusal in the dialog takes
  * focus), `useFreshError` (the dialog opens again without it) and `useFocusAfterRemoval` (a removed
- * row hands focus to its neighbour, or to "Bring everyone back").
+ * row hands focus to its neighbour, or to "Bring everyone back", the hook's fallback).
  *
- * The other controls are there for `pages/e2e/ui.spec.ts`, which drives every one: a removal that
- * takes the row at once and ends by hand, a person who leaves with no removal running, and rows
- * that start with something other than their button. The last line is written from an effect that
- * runs after the hook's, so a check that reads it knows the hook has finished with that state.
+ * The rest sits in a collapsed "Test controls" disclosure, for `pages/e2e/ui/removal.spec.ts`,
+ * which drives every one: a removal that takes the row at once and ends by hand, a person who
+ * leaves with no removal running, and rows that start with something other than their button. The
+ * status line there is written from an effect that runs after the hook's, so a check that reads it
+ * knows the hook has finished with that state. The disclosure is a `group/code`, the name the
+ * card's own Code disclosure uses, so its chevron needs no class outside the theme's class list;
+ * the nearest `group/code` to that chevron is this disclosure.
  */
 function RemovalDemo() {
   const [people, setPeople] = useState(REMOVAL_PEOPLE)
@@ -1065,33 +1140,12 @@ function RemovalDemo() {
   }
   return (
     <Stack data-e2e="removal-demo">
-      <Cluster>
-        <Checkbox
-          checked={refuse}
-          onChange={(event) => setRefuse(event.currentTarget.checked)}
-        >
-          Refuse the next removal
-        </Checkbox>
-        <Checkbox
-          checked={skipEarlier}
-          onChange={(event) => setSkipEarlier(event.currentTarget.checked)}
-        >
-          Skip earlier rows
-        </Checkbox>
-        <Checkbox
-          checked={atOnce}
-          onChange={(event) => setAtOnce(event.currentTarget.checked)}
-        >
-          Take the row at once, and end the request by hand
-        </Checkbox>
-      </Cluster>
-      <RadioGroup
-        legend="Each row starts with"
-        name="guide-removal-lead"
-        options={entries(removalLeads).map(([value, label]) => ({ value, label }))}
-        value={lead}
-        onChange={(value) => setLead(value as RemovalLead)}
-      />
+      <Checkbox
+        checked={refuse}
+        onChange={(event) => setRefuse(event.currentTarget.checked)}
+      >
+        Refuse the next removal
+      </Checkbox>
       <ul ref={list} class="flex flex-col gap-2">
         {people.map((name) => (
           <RemovalRow
@@ -1113,14 +1167,45 @@ function RemovalDemo() {
         >
           Bring everyone back
         </Button>
-        <Button variant="outline" data-e2e="removal-leave" onClick={() => leave("Grace")}>
-          Grace leaves by herself
-        </Button>
-        <Button variant="outline" data-e2e="removal-end" onClick={() => setRemovingId(null)}>
-          End the request
-        </Button>
       </Cluster>
-      <DemoNote e2e="removal-settled">{settled}</DemoNote>
+      <details class="group/code" data-e2e="removal-test-controls">
+        <summary class="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md text-sm font-medium text-muted select-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-hidden sm:min-h-9 [&::-webkit-details-marker]:hidden">
+          <IconChevronRight class="size-4 shrink-0 transition-transform group-open/code:rotate-90 group-open/code:[&:dir(rtl)]:-rotate-90" />
+          Test controls
+        </summary>
+        <Stack class="pt-2">
+          <Cluster>
+            <Checkbox
+              checked={skipEarlier}
+              onChange={(event) => setSkipEarlier(event.currentTarget.checked)}
+            >
+              Skip earlier rows
+            </Checkbox>
+            <Checkbox
+              checked={atOnce}
+              onChange={(event) => setAtOnce(event.currentTarget.checked)}
+            >
+              Take the row at once, and end the request by hand
+            </Checkbox>
+          </Cluster>
+          <RadioGroup
+            legend="Each row starts with"
+            name="guide-removal-lead"
+            options={entries(removalLeads).map(([value, label]) => ({ value, label }))}
+            value={lead}
+            onChange={(value) => setLead(value as RemovalLead)}
+          />
+          <Cluster>
+            <Button variant="outline" data-e2e="removal-leave" onClick={() => leave("Grace")}>
+              Grace leaves by herself
+            </Button>
+            <Button variant="outline" data-e2e="removal-end" onClick={() => setRemovingId(null)}>
+              End the request
+            </Button>
+          </Cluster>
+          <DemoNote e2e="removal-settled">{settled}</DemoNote>
+        </Stack>
+      </details>
     </Stack>
   )
 }
@@ -1148,6 +1233,11 @@ function RemovalRow(
       {lead === "link" && <a href="#demo-ErrorState" class="text-sm underline">About {name}</a>}
       {lead === "field" && <input type="hidden" name="person" value={name} />}
       {lead === "unseen" && <button type="button" hidden>Not shown</button>}
+      {lead === "disabled" && (
+        <Button variant="outline" size="sm" disabled>
+          Archive {name}
+        </Button>
+      )}
       <Button
         variant="outline"
         size="sm"
@@ -1726,7 +1816,8 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
     ),
   },
   ConfirmDialog: {
-    summary: "Asks the user to confirm an action before it happens, with two labelled buttons.",
+    summary:
+      "Asks the user to confirm an action before it happens, with two labelled buttons, or three when the decision has a second answer.",
     wide: true,
     props: [
       { name: "title", type: "ComponentChildren", description: "The question." },
@@ -1773,6 +1864,19 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
         default: "false",
         description:
           "While the confirmed work runs: a spinner and the busy label on confirm, presses ignored, and no way to cancel.",
+      },
+      {
+        name: "secondaryAction",
+        type: `{ label, onClick, variant?: "secondary" | "danger", dataE2E? }`,
+        description:
+          "A third button between cancel and confirm, such as Stop now. Its variant defaults to `secondary` and its `data-e2e` to `confirm-dialog-secondary`; like confirm, it does not close the dialog. A blank label draws no button.",
+      },
+      {
+        name: "busyAction",
+        type: `"confirm" | "secondary"`,
+        default: `"confirm"`,
+        description:
+          "Which button shows the spinner while `busy`; the other is disabled. `secondary` without a second action counts as `confirm`.",
       },
       {
         name: "confirmDataE2E / cancelDataE2E",
@@ -1976,4 +2080,5 @@ export const leaveGuard = createLeaveGuard()
   },
   // After ResendButton, so the narrow cards above keep their columns.
   ...decisionCardDemos,
+  ...dockDemos,
 } satisfies DemoFragment

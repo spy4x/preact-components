@@ -25,7 +25,7 @@ import { useBackdropPress } from "./backdrop-press.ts"
 import type { KeyValueStore } from "@spy4x/platform/universal/key-value-store"
 import { addRecent, bestMatch, readRecent, recentOptions, writeRecent } from "./palette-pins.ts"
 
-export { clearCommandPaletteRecent } from "./palette-pins.ts"
+export { addCommandPaletteRecent, clearCommandPaletteRecent } from "./palette-pins.ts"
 
 /** One result the palette lists. Extend it with whatever `onSelect` needs, such as an `href`. */
 export interface CommandPaletteOption {
@@ -206,7 +206,8 @@ export interface CommandPaletteRecent {
    * Where they are kept: pass `() => localStorage`, since reading `localStorage` itself throws
    * where a browser blocks site data. Called when the palette opens and on a pick, never during a
    * render, and always inside a guard: storage that throws, or holds something else, only means
-   * nothing is remembered. On sign-out call {@link clearCommandPaletteRecent} with the same two.
+   * nothing is remembered. On sign-out call {@link clearCommandPaletteRecent} with the same two;
+   * {@link addCommandPaletteRecent} adds a pick made outside the palette.
    */
   storage: () => KeyValueStore
 }
@@ -238,9 +239,13 @@ export interface CommandPaletteTrigger {
 /** Props every {@link CommandPalette} takes, whichever data mode it uses. */
 export interface CommandPaletteBaseProps<T extends CommandPaletteOption> {
   /**
-   * Called with the option the reader picked, after the palette has closed. An option with `run`
-   * runs that instead, and a disabled one (`disabledReason`) neither. `details` says whether the
-   * pick was the alternative one and carries a `takesText` option's text.
+   * Called with the option the reader picked, right after the palette's dialog is told to close:
+   * the browser has already put focus back where it was before the palette opened, but the
+   * palette's own close handling, which focuses the trigger, runs later, as a separate task. Focus
+   * `onSelect` moves to an element outside the palette other than the trigger and the element
+   * focused before it stays there. An option with `run` runs that instead, and a disabled one
+   * (`disabledReason`) neither. `details` says whether the pick was the alternative one and carries
+   * a `takesText` option's text.
    */
   onSelect: (option: T, details: CommandPaletteSelectDetails) => void
   /** Called with `true` when the palette opens and with `false` when it closes. */

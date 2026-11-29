@@ -41,6 +41,7 @@ import { specs as themePreview } from "./ui/theme-preview.spec.ts"
 import { specs as quickAdd } from "./ui/quick-add.spec.ts"
 import { specs as confirmDialog } from "./ui/confirm-dialog.spec.ts"
 import { specs as decisionCard } from "./ui/decision-card.spec.ts"
+import { specs as dock } from "./ui/dock.spec.ts"
 import { specs as removal } from "./ui/removal.spec.ts"
 import { specs as focusHook } from "./ui/focus-hook.spec.ts"
 import { specs as toastr } from "./ui/toastr.spec.ts"
@@ -53,6 +54,7 @@ import { specs as storefront } from "./ui/storefront.spec.ts"
 import { specs as file } from "./ui/file.spec.ts"
 import { specs as statusMark } from "./ui/status-mark.spec.ts"
 import { specs as elapsed } from "./ui/elapsed.spec.ts"
+import { specs as timeline } from "./ui/timeline.spec.ts"
 import { specs as rowCursor } from "./ui/row-cursor.spec.ts"
 import { specs as screenTour } from "./ui/screen-tour.spec.ts"
 import { specs as avatar } from "./ui/avatar.spec.ts"
@@ -75,10 +77,12 @@ import { specs as inlineEdit } from "./ui/inline-edit.spec.ts"
 import { specs as copyButton } from "./ui/copy-button.spec.ts"
 import { specs as helpPopover } from "./ui/help-popover.spec.ts"
 import { specs as enhancedForm } from "./ui/enhanced-form.spec.ts"
+import { specs as keyshortcuts } from "./ui/keyshortcuts.spec.ts"
 
 /** Each file's specs, by its name under `e2e/ui/` without `.spec.ts`. */
 export const specsByFile: Readonly<Record<string, readonly Spec[]>> = {
   "dialog-row": dialogRow,
+  keyshortcuts,
   "filter-bar": filterBar,
   dropdown,
   dashboard,
@@ -116,6 +120,7 @@ export const specsByFile: Readonly<Record<string, readonly Spec[]>> = {
   "quick-add": quickAdd,
   "confirm-dialog": confirmDialog,
   "decision-card": decisionCard,
+  dock,
   removal,
   "focus-hook": focusHook,
   toastr,
@@ -148,6 +153,7 @@ export const specsByFile: Readonly<Record<string, readonly Spec[]>> = {
   "help-popover": helpPopover,
   "status-mark": statusMark,
   elapsed,
+  timeline,
   "row-cursor": rowCursor,
   "enhanced-form": enhancedForm,
 }
