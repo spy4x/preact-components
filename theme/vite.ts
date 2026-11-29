@@ -123,9 +123,24 @@ export interface ViteServerResponse {
   end(body: string): unknown
 }
 
+/**
+ * The part of a dev-server request a middleware reads.
+ *
+ * `originalUrl` is the one field Vite's own `Connect.IncomingMessage` declares, so Vite's request
+ * shares it even when Node's `http` types resolve without `url` (as in a Deno app whose
+ * `compilerOptions` set `lib`). With `url` alone, TypeScript refuses the request as having "no
+ * properties in common", and with it every plugin here.
+ */
+export interface ViteRequest {
+  /** The request's path and query, which Vite strips of the base path. */
+  url?: string
+  /** The path and query as the browser sent them. */
+  originalUrl?: string
+}
+
 /** A Connect middleware: answers the request, or passes it on with `next()`. */
 export type ViteMiddleware = (
-  request: { url?: string },
+  request: ViteRequest,
   response: ViteServerResponse,
   next: (error?: unknown) => void,
 ) => void
@@ -140,8 +155,8 @@ export interface ViteDevServer {
  * The shape of a Vite plugin, cut down to the hooks the plugins here implement.
  *
  * Each field is a subset of the one Vite declares, so a value of this type goes into Vite's
- * `plugins` array as it is (checked by hand against `vite@7.3.6`'s own `Plugin` type; no test here
- * repeats that, because this package takes no `vite` dependency).
+ * `plugins` array as it is, with no cast. `vite-plugin-types.test.ts` holds every plugin here to
+ * `vite@7.3.6`'s own `Plugin` type; the package itself still takes no `vite` dependency.
  */
 export interface VitePlugin {
   /** The plugin's name, shown in Vite's errors and warnings. */

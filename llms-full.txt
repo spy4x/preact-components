@@ -4540,7 +4540,7 @@ and its `src/app.css` keeps the `@import` lines of the recipe above:
   itself. In an app with a client and a server build, run it on the client build only, as above.
 
 The plugins are typed structurally, so this package does not depend on `vite`; an object they
-return is accepted by Vite's `plugins` array as it is.
+return is accepted by Vite's `plugins` array as it is, with no cast.
 
 Scanning the installed library does not work for a Deno app. JSR packages are not in
 `node_modules`: Deno keeps them in its own cache under hashed file names. Pointing `@source` at
