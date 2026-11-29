@@ -1511,7 +1511,8 @@ function pinnedRowSpecs(): Spec[] {
     },
     {
       name: 'CommandPalette best match: "dark" pins Theme, by its alias, under Best match on ' +
-        "top, highlighted and listed once; a query no command starts pins nothing",
+        'top, highlighted and listed once; "s" skips the disabled Sync now for Sign out; a ' +
+        "query no command starts pins nothing",
       pageId: "ui",
       run: async (page) => {
         const palette = await openPinnedPalette(page, "palette-commands")
@@ -1525,6 +1526,9 @@ function pinnedRowSpecs(): Spec[] {
         await page.keyboard.press("Enter")
         await palette.dialog.getByRole("option", { name: "Theme" }).locator(`[id$="-state"]`)
           .filter({ hasText: /^Dark$/ }).waitFor()
+        await palette.field.fill("")
+        await page.keyboard.type("s")
+        await palette.firstGroupIs("Best match", ["Sign out"])
         await palette.field.fill("")
         await page.keyboard.type("billing")
         await palette.status.filter({ hasText: "Nothing matches." }).waitFor()
@@ -1584,7 +1588,8 @@ function pinnedRowSpecs(): Spec[] {
     },
     {
       name: "CommandPalette key hints: the line under the list shows at 1440 px for a fine " +
-        "pointer, hides at 390 px and for a touch screen, and is hidden from screen readers",
+        "pointer, hides at 390 px and for a touch screen, is hidden from screen readers, and " +
+        "leaves when nothing matches",
       pageId: "ui",
       run: async (page) => {
         const palette = await openPinnedPalette(page, "palette-commands", 1440)
@@ -1610,6 +1615,10 @@ function pinnedRowSpecs(): Spec[] {
         await palette.keys.waitFor({ state: "hidden" })
         await session.send("Emulation.setTouchEmulationEnabled", { enabled: false })
         await session.detach()
+        await palette.keys.waitFor()
+        await palette.field.fill("zzzz")
+        await palette.status.filter({ hasText: "Nothing matches." }).waitFor()
+        await palette.keys.waitFor({ state: "detached" })
       },
     },
     ...(["light", "dark"] as const).flatMap((colorScheme) =>
