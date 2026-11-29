@@ -41,19 +41,37 @@ const PALETTE_CHUNK = "**/assets/site-search-palette-*.js"
 
 /**
  * Holds every request for the palette's chunk until `release` is called, so a spec acts while the
- * palette has not loaded. `requested` settles when the first request arrives.
+ * palette has not loaded. `requested` settles when the first request arrives; `release(true)`
+ * fails the held requests instead of serving them.
  */
 async function holdPalette(page: Page) {
-  let release = () => {}
-  const released = new Promise<void>((resolve) => release = resolve)
+  let release: (fail?: boolean) => void = () => {}
+  const released = new Promise<boolean>((resolve) => release = (fail = false) => resolve(fail))
   let arrived = () => {}
   const requested = new Promise<void>((resolve) => arrived = resolve)
   await page.route(PALETTE_CHUNK, async (route) => {
     arrived()
-    await released
-    await route.continue()
+    await (await released ? route.abort() : route.continue())
   })
   return { requested, release }
+}
+
+/** The card's own hotkey: the guide's header search owns `/` and Ctrl+K on this page. */
+const CARD_HOTKEY = "ControlOrMeta+Shift+F"
+
+/**
+ * Records, in the page, whether each keydown that reaches `document` in the bubble phase was taken
+ * from the page; `taken` reads the list.
+ */
+async function watchKeys(page: Page) {
+  await page.evaluate(() => {
+    const seen: boolean[] = []
+    Object.assign(globalThis, { keysTaken: seen })
+    document.addEventListener("keydown", (event) => seen.push(event.defaultPrevented))
+  })
+  return {
+    taken: () => page.evaluate(() => (globalThis as unknown as { keysTaken: boolean[] }).keysTaken),
+  }
 }
 
 /**
@@ -67,10 +85,35 @@ const EARLY_OPENERS: readonly {
 }[] = [
   { name: "a click", open: (_, trigger) => trigger.click(), query: "" },
   {
-    // The card's own hotkey: the guide's header search owns `/` and Ctrl+K on this page.
-    name: "its hotkey",
-    open: (page) => page.keyboard.press("ControlOrMeta+Shift+F"),
-    query: "",
+    // The keys land on the focused trigger: each is kept once, not by both listeners.
+    name: "a click, then typing at once",
+    open: async (page, trigger) => {
+      await trigger.click()
+      await page.keyboard.type("pa")
+    },
+    query: "pa",
+  },
+  { name: "its hotkey", open: (page) => page.keyboard.press(CARD_HOTKEY), query: "" },
+  {
+    // Focus stays on the page after a hotkey, so the keys reach no trigger (#1456).
+    name: "its hotkey, then typing at once on the page",
+    open: async (page) => {
+      await page.keyboard.press(CARD_HOTKEY)
+      await page.keyboard.type("stripe docs")
+    },
+    query: "stripe docs",
+  },
+  {
+    name: "its hotkey, then typing with chords and lone modifiers between the keys",
+    open: async (page) => {
+      await page.keyboard.press(CARD_HOTKEY)
+      await page.keyboard.type("str")
+      await page.keyboard.press("Shift")
+      await page.keyboard.press("Control+b")
+      await page.keyboard.press("Alt+x")
+      await page.keyboard.type("ipe")
+    },
+    query: "stripe",
   },
   {
     name: "Enter on the focused trigger",
@@ -145,6 +188,69 @@ export const specs: readonly Spec[] = [
       await trigger.focus()
       await page.keyboard.press("p")
       await page.waitForURL(/\/search\?q=p$/, { waitUntil: "commit" })
+    },
+  },
+  {
+    name: "SiteSearch: when its palette fails to load after its hotkey, the keys typed on the " +
+      "page meanwhile go to the search page as the query",
+    pageId: "ui",
+    run: async (page) => {
+      const held = await holdPalette(page)
+      await page.keyboard.press(CARD_HOTKEY)
+      await held.requested
+      await page.keyboard.type("pa")
+      held.release(true)
+      await page.waitForURL(/\/search\?q=pa$/, { waitUntil: "commit" })
+    },
+  },
+  {
+    name: "SiteSearch: while its palette loads without an opening, keys typed on the page stay " +
+      "the page's, and the palette opened next holds none of them",
+    pageId: "ui",
+    run: async (page) => {
+      const search = siteSearch(page)
+      const held = await holdPalette(page)
+      const trigger = page.locator(`button[data-e2e="site-search-open"]`)
+      await trigger.scrollIntoViewIfNeeded()
+      const keys = await watchKeys(page)
+      await trigger.hover()
+      await held.requested
+      await page.mouse.move(0, 0)
+      await page.keyboard.type("xy")
+      const taken = await keys.taken()
+      if (taken.length !== 2 || taken.some(Boolean)) {
+        throw new Error(`the page's keys were taken: ${JSON.stringify(taken)}`)
+      }
+      held.release()
+      await trigger.click()
+      await search.field.and(page.locator(":focus")).waitFor()
+      const typed = await search.field.inputValue()
+      if (typed !== "") throw new Error(`the field holds "${typed}", not ""`)
+    },
+  },
+  {
+    name: "SiteSearch: once its palette has opened and closed, keys typed on the page stay the " +
+      "page's",
+    pageId: "ui",
+    run: async (page) => {
+      const search = siteSearch(page)
+      const trigger = page.locator(`button[data-e2e="site-search-open"]`)
+      await trigger.scrollIntoViewIfNeeded()
+      await page.keyboard.press(CARD_HOTKEY)
+      await search.field.and(page.locator(":focus")).waitFor()
+      await page.keyboard.press("Escape")
+      await search.dialog.waitFor({ state: "hidden" })
+      await page.locator("body").evaluate((body) => {
+        ;(document.activeElement as HTMLElement | null)?.blur()
+        body.focus()
+      })
+      const keys = await watchKeys(page)
+      await page.keyboard.type("xy")
+      const taken = await keys.taken()
+      if (taken.length !== 2 || taken.some(Boolean)) {
+        throw new Error(`the page's keys were taken: ${JSON.stringify(taken)}`)
+      }
+      if (await search.dialog.isVisible()) throw new Error("typing on the page opened the palette")
     },
   },
   {
