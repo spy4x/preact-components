@@ -1,7 +1,7 @@
 import { cn } from "@spy4x/preact-cn"
 import { IconCheck } from "@spy4x/preact-icons"
 import type { JSX } from "preact"
-import { isHexColor, readableTextColor } from "@spy4x/platform/universal/color"
+import { isHexColor, readableTextColor } from "@spy4x/platform/universal/color-core"
 import { badgeClasses, type BadgeColor, type BadgeTone } from "./badge.tsx"
 import { translate, useT } from "./i18n.tsx"
 import { CHIP as chip, CHIP_UNPRESSED as unpressed } from "./plain-classes.ts"

@@ -77,6 +77,23 @@ const MERGING_ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   "island-modal-combobox.tsx": 83_000,
 }
 
+/**
+ * A string arktype's minified code carries: the property its nodes and errors are tagged with.
+ * arktype is about 150 KB minified, so a component that checks a colour or an amount imports the
+ * `color-core` or `money-core` subpath, never the arktype modules beside them (#1198).
+ */
+const ARKTYPE_MARKER = "arkKind"
+
+/**
+ * Islands that must carry no arktype, each with a ceiling about 3 KB over its size when #1198
+ * moved them to `color-core`: `ColorField` 58.3 KB (212 KB with arktype) and `ToggleChips` 44.9
+ * KB (199 KB). Both carry `tailwind-merge`.
+ */
+const ARKTYPE_FREE_ISLAND_CEILINGS: Readonly<Record<string, number>> = {
+  "island-color-field.tsx": 61_000,
+  "island-toggle-chips.tsx": 48_000,
+}
+
 const REPOSITORY_ROOT = fromFileUrl(new URL("../", import.meta.url))
 
 /**
@@ -132,6 +149,18 @@ describe("a browser bundle of a library component", () => {
       expect(new TextEncoder().encode(code).length).toBeLessThan(
         ISLAND_CEILINGS[fixture] ?? ISLAND_CEILING_BYTES,
       )
+    })
+  }
+
+  it("carries arktype when it imports an arktype module, so the marker is real", async () => {
+    expect(await bundle("island-arktype.ts")).toContain(ARKTYPE_MARKER)
+  })
+
+  for (const [fixture, ceiling] of Object.entries(ARKTYPE_FREE_ISLAND_CEILINGS)) {
+    it(`carries no arktype, and stays under its ceiling, for ${fixture}`, async () => {
+      const code = await bundle(fixture)
+      expect(code).not.toContain(ARKTYPE_MARKER)
+      expect(new TextEncoder().encode(code).length).toBeLessThan(ceiling)
     })
   }
 
