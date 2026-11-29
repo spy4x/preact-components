@@ -6,7 +6,7 @@
  * 48 px square per destination, names it with visually hidden text and shows the label as a tooltip
  * on hover and keyboard focus. `"labels"`, for a site whose first-time visitors do not know the
  * icons, draws a short label under each icon, marks the current entry with an edge bar as well and
- * has no tooltip, so it needs no script at all. On a screen with no hover, such as a tablet, the
+ * has no tooltip, so it needs no script at all; an entry's key shortcut shows under its label there. On a screen with no hover, such as a tablet, the
  * icons variant draws the labels too, because a tooltip cannot appear there.
  *
  * Props and ports only: items, the current key or path, the primary action and every label arrive
@@ -99,8 +99,10 @@ export interface RailItem {
    * the app does. The entry announces them all in `aria-keyshortcuts`, and the icons variant's
    * tooltip shows the first one after the label as the platform writes it: "Search (Ctrl K)", or
    * "Search (⌘K)" on Apple platforms. A sequence such as `"g x"` is shown, "Transactions (G X)",
-   * but not announced: the attribute has no syntax for one. The phone's tab and sheet row show no
-   * hint, since a touch screen has no keys to press.
+   * but not announced: the attribute has no syntax for one. The labels variant's column draws the
+   * first under the label with `Kbd` instead, only where the main pointer is fine, and hidden from
+   * screen readers. The phone's tab and sheet row show no hint, since a touch screen has no keys to
+   * press.
    */
   keyshortcuts?: readonly string[]
 }

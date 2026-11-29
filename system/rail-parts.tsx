@@ -12,7 +12,7 @@
 
 import { cn } from "@spy4x/preact-cn"
 import { ariaKeyShortcutList, useApplePlatform } from "@spy4x/preact-ui/hotkeys"
-import { KBD_LABELS, type KbdLabels, keyFaces, sequenceSteps } from "@spy4x/preact-ui/kbd"
+import { Kbd, KBD_LABELS, type KbdLabels, keyFaces, sequenceSteps } from "@spy4x/preact-ui/kbd"
 import { followLinkClick, isPlainClick } from "@spy4x/preact-ui/link"
 import { type ComponentChildren, createContext, type JSX } from "preact"
 import { useContext } from "preact/hooks"
@@ -342,6 +342,32 @@ export function entryTip(
 }
 
 /**
+ * The labels variant's key hint under a desktop cell's label: the first of
+ * {@link RailItem.keyshortcuts} drawn with `Kbd`, in the cell's text colour (muted at rest, the
+ * selected colour on the current entry). Hidden from assistive technology, which hears
+ * `aria-keyshortcuts`, and shown only where the main pointer is fine. It spans the cell's 4 px side
+ * padding, so "Ctrl + K" stays on one line, and a longer combination wraps inside the cell.
+ */
+function KeyHint(
+  { keys, apple, labels }: { keys: string; apple: boolean; labels?: Partial<KbdLabels> },
+): JSX.Element {
+  return (
+    <span
+      aria-hidden="true"
+      data-rail-key-hint=""
+      class="-mx-1 hidden self-stretch justify-center pointer-fine:flex"
+    >
+      <Kbd
+        keys={keys}
+        apple={apple}
+        labels={labels}
+        class="flex-wrap justify-center text-current"
+      />
+    </span>
+  )
+}
+
+/**
  * One entry: a link when it has an `href`, followed through `navigateLink` on a plain click when
  * that port is given, and a button through `navigate` otherwise. In the desktop column it is
  * wrapped in its cell, with the tooltip beside the control rather than inside it, so the control's
@@ -360,6 +386,8 @@ export function Entry(props: EntryProps): JSX.Element {
     primary ? entryPrimary : current ? entryCurrent : entryIdle,
   )
   const barred = current !== undefined && !primary && variant === "labels" && place !== "sheet"
+  // Only the labels column prints a hint: the icons variant has its tooltip, a phone no keys.
+  const hint = place === "rail" && variant === "labels" ? keyshortcuts?.[0] : undefined
   const content = (
     <>
       {barred && <CurrentBar place={place} />}
@@ -369,6 +397,7 @@ export function Entry(props: EntryProps): JSX.Element {
         </span>
       )}
       <span class={labelClasses(place, variant, Icon !== undefined)}>{label}</span>
+      {hint !== undefined && <KeyHint keys={hint} apple={apple} labels={props.kbdLabels} />}
       {hasCount(counter) && <CounterBadge count={counter} place={place} variant={variant} />}
     </>
   )
