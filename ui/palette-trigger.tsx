@@ -50,7 +50,7 @@ export interface PaletteTriggerProps {
  * composing, or one of `hotkeys` (it opens the palette the hotkey's way).
  */
 export function typedKey(
-  event: JSX.TargetedKeyboardEvent<HTMLElement>,
+  event: KeyboardEvent,
   hotkeys: readonly string[],
 ): string | undefined {
   if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return undefined
