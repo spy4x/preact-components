@@ -108,7 +108,7 @@ export const ALLOWANCE_MARGIN = 0.004
 const HUES = Array.from({ length: 120 }, (_, index) => index * 3)
 
 /** Linear sRGB of an OKLCH colour (Björn Ottosson's OKLab matrices). */
-function linearSrgb(l: number, c: number, h: number): [number, number, number] {
+export function linearSrgb(l: number, c: number, h: number): [number, number, number] {
   const a = c * Math.cos(h * Math.PI / 180)
   const b = c * Math.sin(h * Math.PI / 180)
   const l_ = (l + 0.3963377774 * a + 0.2158037573 * b) ** 3
