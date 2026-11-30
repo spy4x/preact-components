@@ -23,9 +23,9 @@ const config = {
 }
 
 /**
- * The extended merge, built on the first `cn` call rather than when the module loads: a call at load
- * time is a side effect the bundler must keep, so every module that imports `cn` without calling it
- * would still ship `tailwind-merge`.
+ * The extended merge, built on the first `cn` call rather than when the module loads: a call at
+ * load time is a side effect the bundler must keep, so every module that imports `cn` without
+ * calling it would still ship `tailwind-merge`.
  */
 let merge: ReturnType<typeof extendTailwindMerge> | undefined
 
@@ -49,7 +49,7 @@ let merge: ReturnType<typeof extendTailwindMerge> | undefined
  * passed to `cn` are both kept — `cn("btn-primary", "btn-danger")` is `"btn-primary btn-danger"` —
  * `cn` resolves conflicts between Tailwind utilities only.
  *
- * `tailwind-merge` is about 28 KB minified, and every browser bundle that imports `cn` carries it.
+ * `tailwind-merge` is about 28 KB minified, and every browser bundle that calls `cn` carries it.
  * Where the inputs cannot conflict, {@link join} does the same join without it.
  *
  * @param inputs Class names. Use `condition && "class"` to include a name

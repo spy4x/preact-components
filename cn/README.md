@@ -22,7 +22,7 @@ the theme shadow, though it does not tint it: the theme shadows set their own co
 
 ## `join`: the same join, without `tailwind-merge`
 
-`tailwind-merge` is about 28 KB minified, and every browser bundle that imports `cn` carries it,
+`tailwind-merge` is about 28 KB minified, and every browser bundle that calls `cn` carries it,
 whatever the class strings are. `join` drops falsy inputs and joins the rest with one space, in
 order, and merges nothing — `join("p-2", "p-4")` is `"p-2 p-4"` — so a bundle that imports it
 alone carries none of that:
