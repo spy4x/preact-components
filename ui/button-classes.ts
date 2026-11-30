@@ -47,16 +47,17 @@ const variantClasses: Record<ButtonVariant, string> = {
 const sizeClasses: Record<ButtonSize | "none", string> = {
   none: "",
   sm: "px-2 py-2 text-xs",
-  // 44 px tall on a phone, 36 px from `sm` up: the tap target of the house design language.
+  // At least 44 px tall on a phone, the tap target of the house design language; from `sm` up,
+  // `md` is 36 px and `lg` keeps its natural 40 px.
   md: "min-h-11 px-3 py-2 text-sm sm:min-h-9",
-  lg: "px-4 py-2 text-base",
+  lg: "min-h-11 px-4 py-2 text-base sm:min-h-0",
 }
 
 const iconSizeClasses: Record<ButtonSize | "none", string> = {
   none: "",
   sm: "size-8",
   md: "size-11 sm:size-9",
-  lg: "size-10",
+  lg: "size-11 sm:size-10",
 }
 
 /**

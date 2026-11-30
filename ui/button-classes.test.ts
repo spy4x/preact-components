@@ -20,10 +20,10 @@ const CALLER_CLASSES = [undefined, "mt-2", "px-8", "size-12 text-lg"]
 /**
  * SHA-256 of `buttonClasses` for every variant, size and caller class above, one per line, as
  * `ui/button.tsx` composed them before the tables moved to `button-classes.ts` (#1367), recomputed
- * for the 44 px phone height of the md size (#757). Recompute it only for a deliberate change to a
+ * for the 44 px phone height of the md and lg sizes (#757). Recompute it only for a deliberate change to a
  * button's look.
  */
-const CLASSES_BEFORE_THE_MOVE = "89e57ed404558cc641eda28d20dee3e7c8530bc9adb4fbdd1476253b331818f7"
+const CLASSES_BEFORE_THE_MOVE = "d2712f292e22f9c19b3672dfec343d2d687f370141cf4edcf2f011bc4c2fea13"
 
 describe("buttonClasses", () => {
   it("composes every variant, size and caller class as it did before the move", async () => {
@@ -72,11 +72,18 @@ describe("buttonClassesJoined", () => {
     expect(classes).not.toContain("min-h-11")
   })
 
-  it("keeps the sm and lg sizes without a minimum height", () => {
+  it("makes an lg button at least 44 px on a phone and its natural 40 px from sm", () => {
+    expect(buttonClassesJoined("primary", "lg").split(" ")).toEqual(
+      expect.arrayContaining(["min-h-11", "sm:min-h-0"]),
+    )
+    expect(buttonClassesJoined("icon", "lg").split(" ")).toEqual(
+      expect.arrayContaining(["size-11", "sm:size-10"]),
+    )
+  })
+
+  it("keeps the sm size without a minimum height", () => {
     for (const variant of VARIANTS) {
-      for (const size of ["sm", "lg"] as const) {
-        expect(buttonClassesJoined(variant, size)).not.toMatch(/min-h-|size-11|sm:size-9/)
-      }
+      expect(buttonClassesJoined(variant, "sm")).not.toMatch(/min-h-|size-11|sm:size-9/)
     }
   })
 
