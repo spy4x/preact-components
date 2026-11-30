@@ -1,6 +1,6 @@
 import { join } from "@spy4x/preact-cn/join"
 import { IconCheck } from "@spy4x/preact-icons"
-import { isHexColor, readableTextColor } from "@spy4x/platform/universal/color"
+import { isHexColor, readableTextColor } from "@spy4x/platform/universal/color-core"
 import { useSignal } from "@preact/signals"
 import type { ComponentChildren, JSX } from "preact"
 import { useId, useLayoutEffect, useRef } from "preact/hooks"

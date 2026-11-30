@@ -295,7 +295,7 @@ export const pageHeaderDemos = {
   },
   SettingRow: {
     summary:
-      "One setting: its name, its value under it, and one action that stays beside them on a phone.",
+      "One setting: its name, its value under it, and one action that stays beside them on a phone, or moves under them with `stack`.",
     wide: false,
     props: [
       { name: "label", type: "string", description: "The setting's name." },
@@ -304,6 +304,12 @@ export const pageHeaderDemos = {
         name: "action",
         type: "ComponentChildren",
         description: "One control on the right; name it after the setting.",
+      },
+      {
+        name: "stack",
+        type: "boolean",
+        description:
+          "Below `sm`, the action goes on its own line under the text, at the start: for a wide control such as a `NumberStepper`. Off by default.",
       },
     ],
     snippet: `<SettingRow

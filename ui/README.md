@@ -106,7 +106,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `FeatureCard` (`feature-card`): `id` (heading id), `title`, `children`, `Icon?`, `href?`, `linkLabel?` ("Learn more", described by the heading), `media?` (a picture to the edges), `wide?` (two columns from `lg`), `headingLevel?` (`2`, `3`), `class?` — a feature on a public site, no JavaScript
 - `Field` (`field`): `id`, `label?`, `children`, `hint?`, `error?`, `required?` (hands `required` to the control, which enforces it; the `*` also shows for a control that is `required` itself), `suffix?`, `labelFor?`
 - `FileInput` (`file-input`): `id`, `accept?`, `multiple?`, `maxSize?`, `name?`, `onFiles?`, `onReject?`, `label?`, `error?`, `previews?`, `labels?`, `appearance?` (`"button"`: one button, no list), `buttonVariant?`, `busy?`, `busyLabel?`
-- `FilterBar` (`filter-bar`): `search?` (`value`, `onChange`, `label?`, `hotkeyHint?`), `filters?` (menus: `id`, `label`, `options`, `value`, `onChange`, `multiple?`, `chipLabel?`, `anyLabel?`, `header?`), `toggles?`, `sort?`, `count?`, `onClear?`, labels — a `search` landmark with removable filter chips
+- `FilterBar` (`filter-bar`): `search?` (`value`, `onChange`, `label?`, `hotkeyHint?`, `delay?`), `filters?` (menus: `id`, `label`, `options`, `value`, `onChange`, `multiple?`, `chipLabel?`, `anyLabel?`, `header?`), `toggles?`, `sort?`, `count?`, `onClear?`, labels — a `search` landmark with removable filter chips
 - `FormatContext` (`format`): Preact context: `<FormatContext.Provider value={createFormatters(settings)}>`; `When`, `OnDay` and `useFormat()` read it; without a provider, this device's format
 - `Grid` (`layout`): `gap?` (default `md`), `minColumnWidth?` (`sm`/`md`/`lg`), `as?`, `class?` — equal columns that fill the row
 - `HelpPopover` (`help-popover`): `label` (the trigger's text), `title`, `children`, `closeLabel?`, `id?`, `class?`, `dataE2E?` — a ghost help button opening a native `popover` panel; Escape, a click outside and the close button close it; no JavaScript
@@ -152,7 +152,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `PasswordInput` (`password-input`): native input attrs except `type`, `labels?` (`show`, `hide`; English in `defaultPasswordInputLabels`), `toggleDataE2E?` — an `Input` with an eye button that shows and hides the password; the button is `type="button"`, `aria-pressed`, and never submits
 - `PeriodStepper` (`period-stepper`): `period`, `onChange`, `now`, `timeZone`, `options?` (first weekday), `labels?`, `locale?`, `currentHotkey?`, `singleKeys?` — steps through weeks or months with `[`, `]` and `t`; the period maths is `@spy4x/time/period`
 - `PlanCard` (`billing`): `planName`, `status` (`SubscriptionStatusValue`), `price?`, `periodEnd?`, `cancelAtPeriodEnd?`, `manageAction` (a form posts there), `onSubmit?`, `pending?`, `locale?`, `timeZone?` (default `"UTC"`), `labels?`
-- `PostList` (`post-list`): `posts` (`{ href, title, description?, publishedAt, readMinutes?, lang?, dir?, image? }[]`; `lang` sets the title's and description's language, `dir="auto"` unless `dir` is given; `image` is a decorative `{ src, width, height, srcset?, sizes? }` cover, above the text on a phone and 192×108 beside it from 640 px), `headingLevel?` (`2` default), `label?`, `labels?`, `eagerFirst?` (the first cover loads eagerly) — the whole row is the link's target; dates in UTC; no JavaScript
+- `PostList` (`post-list`): `posts` (`{ href, title, description?, publishedAt, readMinutes?, meta?, lang?, dir?, image? }[]`; `meta` adds plain-text entries to the muted line; `lang` sets the title's and description's language, `dir="auto"` unless `dir` is given; `image` is a decorative `{ src, width, height, srcset?, sizes? }` cover, uncropped in its own shape, above the text on a phone and 224 px wide beside it from 640 px), `headingLevel?` (`2` default), `label?`, `labels?`, `eagerFirst?` (the first cover loads eagerly) — the whole row is the link's target; dates in UTC; no JavaScript
 - `PrevNext` (`prev-next`): `previous?`, `next?` (`{ href, title }`), `labels?` — two whole-card links at a guide's end, next on the end side; no JavaScript
 - `PricingTable` (`billing`): `plans` (`PricingPlan[]`, smallest-unit amounts, `unit?`), `onChoose?`, `pending?`, `action?`, `fieldName?` (default `"planId"`), `defaultInterval?`, `locale?`, `labels?` — one posting form per plan
 - `Progress` (`progress`): `value`, `max`, and a name: `label` with `id` (a caption), or `ariaLabel` (no caption)
@@ -172,7 +172,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `ScreenTour` (`screen-tour`): `steps` (`{ id, label, text?, group?, image: { src, alt, width, height, srcset?, sizes? } }[]`), `frame` (`"plain"`, `"browser"`, `"phone"`), `browserUrl?`, `numbered?`, `fetchPriority?`, `onSelect?`, labels, `class?` — tabs beside a framed screenshot that swaps
 - `SettingGroup` (`setting-row`): `title` (its `h2`), `description?`, `children`, `dataE2E?`
 - `SettingList` (`setting-row`): `children` (`SettingRow`s) — a card with a rule between rows
-- `SettingRow` (`setting-row`): `label`, `value`, `action?` (stays beside the text on a phone), `dataE2E?`
+- `SettingRow` (`setting-row`): `label`, `value`, `action?` (stays beside the text on a phone), `stack?` (below `sm`, the action goes on its own line under the text, at the start; for a wide control), `dataE2E?`
 - `ShortcutsDialog` (`shortcuts-dialog`): `open`, `onClose`, `shortcuts`, `title?`, `closeLabel?`, `defaultGroup?`, `apple?`, `kbdLabels?`
 - `SiteSearch` (`site-search`): `fetch` (the page's `fetch`, a port), `src?` (default `/search.json`, a serialised `@spy4x/search` index), `commands?`, `groupOrder?`, `labels?`, `onSearched?({ query, results, chosenPosition?, chosenKind?, correction? })`, `trigger?` (`"field"` or `"icon"`), `hotkeys?`, `kbdLabels?`, `dataE2E?`, `class?` — a website's search, built on `CommandPalette`; a link to `/search?q=` until hydration
 - `Slider` (`slider`): `label`, `value`, `min?`, `max?`, `step?`, `onInput?(value)`, `format?`, `valueText?` (`aria-valuetext`), `marks?` (at most two `{ value, label }`), `hint?`, `disabled?`, `id?`, `name?` — a native `<input type="range">`
@@ -192,6 +192,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `TldrBox` (`tldr-box`): `items`, `title?` ("In short"), `headingLevel?` (`2` default), `id?`, `class?` — a named `<section>` in a hairline box; nothing for no items
 - `Toastr` (`toastr`): `toasts` (each may carry an `action`, with its own `dataE2E`), `onDismiss`, `corner`, `label`, `dismissLabel`, `dataE2E`
 - `ToggleChips` (`toggle-chips`): `options`, `value`, `onChange`, `mode?` (`multiple`/`single`), `ariaLabel?` (deprecated `label`), `tone?` (deprecated `color`) — pressable `Badge`-look chips with `aria-pressed`
+- `LinkChips` (`link-chips`): `options` (`{ href, label, count?, current? }[]`), `ariaLabel`, `countUnit?`, `class?` — a `<nav>` of link chips for a server-rendered filter, no JavaScript; the current one has `aria-current="page"`
 - `ToggleField` (`toggle-field`): `id`, `label`, `value`, `onChange` (deprecated `onToggle`), `description?`, `error?`
 - `ToggleSwitch` (`toggle-switch`): `value`, `onChange` (deprecated `onToggle`), `disabled`, `ariaLabel` (deprecated `label`), `aria-invalid?`; no `required`: a switch is never empty
 - `Tooltip` (`tooltip`): `content`, `ariaLabel` (deprecated `label`), `placement`, `focusable`
@@ -482,7 +483,9 @@ the URL with `useUrlFilters` from `@spy4x/preact-signals`.
 - The bar is a `search` landmark named by `label`. The search field is a labelled
   `type="search"` input; while it holds text a "Clear search" button empties it and hands focus
   back to the field. `hotkeyHint` shows a key the app already binds (such as `/`) while the field
-  is empty, and announces it in `aria-keyshortcuts`; the bar binds no key itself.
+  is empty, and announces it in `aria-keyshortcuts`; the bar binds no key itself. For a list the
+  server searches, `delay` (such as `300` ms) calls `onChange` once the typing pauses, and at once
+  on Enter or the clear button; the field keeps what was typed meanwhile.
 - Each menu is a `Dropdown` with a chip trigger that shows its `label`. While something is
   chosen the trigger adds a count badge ("Tags 2") and the chips' soft tint with an outline, so it
   keeps its width and never takes the accent fill of the page's primary button; its accessible
@@ -1118,8 +1121,11 @@ draws the `h1`.
 `PostList` reads each `publishedAt` as its UTC day, through the nearest `FormatContext`, so a post
 shows the same date to every reader and on the server.
 
-A post with an `image` gets a cover: above its text on a phone, beside it at 192×108 from 640 px.
-It is decorative (`alt=""`), since the title already names the row, and every cover loads lazily
+A post's `meta` adds plain-text entries to its muted line after the reading time, such as "For
+founders" or "With video"; pass them in the page's language, as the date is.
+
+A post with an `image` gets a cover, shown whole in the shape its `width` and `height` give: full
+width above its text on a phone, 224 px wide beside it from 640 px. It is decorative (`alt=""`), since the title already names the row, and every cover loads lazily
 unless the list is on the first screen and passes `eagerFirst`, which loads the first one at once.
 
 A docs site adds `anchors` to `Prose`, so every `h2` and `h3` gets a "Link to this section" link,
@@ -2377,8 +2383,12 @@ it opens. A site supplies only its index and its commands.
   `fetch` is the page's own `fetch`, passed in as a port, since no component of this library talks
   to the network by itself. The payload is checked with arktype, and an entry whose `href` is neither a `mailto:` address nor
   on the page's own origin (`javascript:`, `data:`, another site) is never listed.
-- **Loading.** The index is fetched when the pointer reaches the trigger, when it takes focus, and
-  when the palette opens, then kept. A failed fetch shows "Search couldn't load. Check your
+- **Loading.** A page loads only the trigger and the hotkey listener up front. The palette's code,
+  `CommandPalette` and the index code with it, loads with `import()` when the pointer reaches the
+  trigger, when it takes focus, or on the first click, hotkey or key typed on it; that opening
+  happens once the code has loaded, with the keys typed meanwhile in the field. If the code fails
+  to load, an opening goes to `/search?q=` with what was typed. The index is fetched as the
+  palette's code loads, then kept. A failed fetch shows "Search couldn't load. Check your
   connection and type again.", and the next keystroke fetches again. Each query lists at most ten
   entries, then the `commands` it matches; an empty query lists every command, and a query
   starting with ">" lists only the commands, as the "> for commands" hint beside the field says.
@@ -2386,8 +2396,17 @@ it opens. A site supplies only its index and its commands.
   alternative (Ctrl/⌘+Enter, a Ctrl/⌘-click, a middle click). An entry that is a heading on the
   current page sets the hash and focuses the heading (`tabindex="-1"`), so the `:target` tint
   shows it. A command runs its `run`.
-- **Without JavaScript.** Until the page hydrates, the trigger is a plain link to `/search?q=`,
-  which the site serves.
+- **Without JavaScript.** Until the page hydrates, the trigger is a plain link to `/search?q=`
+  (`SITE_SEARCH_PAGE`), which the site serves with `searchPage`.
+- **On the server.** Both helpers take the index the palette loads and skip the same entries it
+  does. `searchPage(index, query, { labels?, suggestions? })` renders the `/search?q=` results: a
+  list of links with each entry's detail or snippet, `empty(query)` ("Nothing for “query”") with
+  `suggestions` under "Try instead" when nothing matches, and nothing for an empty query, so the
+  page shows only its own search form. Its defaults are in `defaultSearchPageLabels`.
+  `notFoundMatches(index, pathname, limit = 3)` reads a 404's path as words, each forgiving one
+  typo, and returns the entries that match the most of them, never the one at that path, for the
+  page's "Maybe you were looking for" block. Only the first 200 characters of a query or path, and
+  eight words of a path, are searched.
 - **Words.** `labels` overrides the words one by one: `empty(query)` ("Nothing for “query”") and
   `error`, whose defaults are in `defaultSiteSearchLabels`, and `placeholder` (also the trigger's
   text), `loading`, `search`, `close` and `stateChanged`, whose defaults are `CommandPalette`'s. `groupOrder` lists groups first, in its order. `trigger="icon"` is a magnifier
@@ -2554,6 +2573,33 @@ removes `pressed` and returns the selection in the order of `options`.
 
 `badgeClasses(tone, variant, className)` is `Badge`'s class list without the element, which is how
 the chips share `Badge`'s palette. It still takes an old colour name in place of a tone.
+
+## LinkChips
+
+A filter a server renders, such as a blog index's topics: each chip is an `<a>`, so it works
+without JavaScript. Pick `ToggleChips` instead when an island owns the filter's state.
+
+```tsx
+<LinkChips
+  ariaLabel="Topics"
+  countUnit={(n) => n === 1 ? " post" : " posts"}
+  options={[
+    { href: "/blog", label: "All", count: 24 },
+    { href: "/blog/topics/ai-and-mcp", label: "AI and MCP", count: 9, current: true },
+  ]}
+/>
+```
+
+The row is a `<nav>` named by `ariaLabel`, the chips a list. The current chip has
+`aria-current="page"`, `ToggleChips`' pressed fill and the semibold weight; every other chip has
+`aria-current="false"` and the unpressed look. A `count` follows the label in tabular figures
+(muted on the other chips), and `countUnit(count)` follows it as visually hidden text, so a screen
+reader says "AI and MCP 9 posts". A count of `0` shows; no `count`, no number and no unit. `href`
+and `label` are rendered as given.
+
+Chips are 44 px tall below 640 px, where the row stays on one line, scrolls sideways inside itself
+and fades its inline-end edge with a CSS mask (flipped in right-to-left); the page never scrolls
+sideways. From 640 px the row wraps.
 
 ## KanbanBoard
 

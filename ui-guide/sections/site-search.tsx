@@ -118,7 +118,7 @@ export const siteSearchDemos = {
         type: `"field" | "icon"`,
         default: `"field"`,
         description:
-          "The field-shaped button with the placeholder and hotkey hint, or a magnifier whose tooltip shows both. A link to `/search?q=` until hydration.",
+          "The field-shaped button with the placeholder and hotkey hint, or a magnifier whose tooltip shows both. A link to `/search?q=` until hydration, which the site serves with `searchPage(index, query)`; a 404 page lists `notFoundMatches(index, pathname)`.",
       },
       {
         name: "hotkeys",
@@ -143,7 +143,11 @@ export const siteSearchDemos = {
   onSearched={(event) => analytics.track("search", event)}
 />
 
-<SiteSearch fetch={fetch} trigger="icon" />`,
+<SiteSearch fetch={fetch} trigger="icon" />
+
+// On the server: the no-JavaScript results page and a 404's guesses.
+searchPage(index, url.searchParams.get("q") ?? "", { suggestions: [{ label: "All posts", href: "/blog" }] })
+notFoundMatches(index, url.pathname)`,
     render: () => <SiteSearchDemo />,
   },
 } satisfies DemoFragment

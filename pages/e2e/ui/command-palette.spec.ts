@@ -266,6 +266,59 @@ async function openEarlyPalette(page: Page) {
   }
 }
 
+/** One moment the early palette showed "Searching…": the rows listed and the field's description. */
+interface EarlySearching {
+  rows: string
+  describedBy: string | null
+}
+
+/** Where {@link recordEarlySearching} keeps its moments in the page. */
+const EARLY_SEARCHING_KEY = "e2eEarlySearching"
+
+/**
+ * Records, from inside the page, every render in which the early palette's open dialog shows
+ * "Searching…", with its rows and the field's `aria-describedby` then. The label shows only
+ * between the palette's 300 ms slow mark and the notes' answer 1.5 s in, a window the steps of a
+ * spec on a loaded host can outlast, so a locator waiting for it could miss it. Call it before
+ * opening the palette; read the moments with {@link earlySearchingSeen}.
+ */
+async function recordEarlySearching(page: Page): Promise<void> {
+  await page.evaluate((key) => {
+    const seen: EarlySearching[] = []
+    const observer = new MutationObserver(() => {
+      const dialog = document.querySelector(`dialog[data-e2e="palette-early"]`)
+      const searching = dialog?.querySelector(`[data-e2e="palette-early-searching"]`)
+      if (!dialog || !searching?.checkVisibility()) return
+      seen.push({
+        rows: [...dialog.querySelectorAll(`[role="option"]`)]
+          .map((option) => option.querySelector("span span")?.textContent ?? "")
+          .join("|"),
+        describedBy: dialog.querySelector(`[role="combobox"]`)?.getAttribute("aria-describedby") ??
+          null,
+      })
+    })
+    observer.observe(document.documentElement, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["open", "aria-describedby"],
+    })
+    Object.assign(globalThis, { [key]: { seen, observer } })
+  }, EARLY_SEARCHING_KEY)
+}
+
+/** Stops {@link recordEarlySearching} and returns the moments it recorded, in order. */
+function earlySearchingSeen(page: Page): Promise<EarlySearching[]> {
+  return page.evaluate((key) => {
+    const record = (globalThis as unknown as Record<
+      string,
+      { seen: EarlySearching[]; observer: MutationObserver }
+    >)[key]
+    record.observer.disconnect()
+    return record.seen
+  }, EARLY_SEARCHING_KEY)
+}
+
 /** Specs for early answers that the remote `CommandPalette`'s `search` lists through `show`. */
 function earlyAnswerSpecs(): Spec[] {
   const commands = ["New note", "Open settings", "Sign out"]
@@ -280,17 +333,22 @@ function earlyAnswerSpecs(): Spec[] {
         const before = Number(
           await page.locator(`[data-e2e="palette-early-answered"]`).textContent(),
         )
+        await recordEarlySearching(page)
         const palette = await openEarlyPalette(page)
         await palette.rowsAre(commands)
         const early = await palette.answered()
         if (early !== before) throw new Error(`the commands waited for ${early - before} answers`)
-        // "Searching…" takes the hint's place while the notes load, then the hint comes back.
-        await palette.dialog.locator(`[data-e2e="palette-early-searching"]`).waitFor()
-        const whileSearching = await palette.field.getAttribute("aria-describedby")
-        if (whileSearching !== null) {
-          throw new Error(`while searching, the field is described by ${whileSearching}`)
-        }
         await palette.rowsAre([...notes, ...commands])
+        // "Searching…" takes the hint's place while the notes load, then the hint comes back.
+        const searching = await earlySearchingSeen(page)
+        if (searching.length === 0) throw new Error(`"Searching…" never showed`)
+        if (searching[0].rows !== commands.join("|")) {
+          throw new Error(`"Searching…" first showed over the rows ${searching[0].rows}`)
+        }
+        const hinted = searching.find(({ describedBy }) => describedBy !== null)
+        if (hinted) {
+          throw new Error(`while searching, the field is described by ${hinted.describedBy}`)
+        }
         const hint = await palette.field.getAttribute("aria-describedby")
         const words = hint === null ? "" : await page.locator(`[id="${hint}"]`).textContent()
         if (words !== "> for commands") throw new Error(`the field is described by "${words}"`)
@@ -1150,6 +1208,62 @@ function commandPaletteSpecs(): Spec[] {
         },
       }))
     ),
+    ...(["light", "dark", "ink"] as const).map((scheme): Spec => ({
+      name: `CommandPalette highlighted detail in the ${scheme} palette: axe finds no ` +
+        "violation, colour contrast included, on a highlighted row with a detail, with the " +
+        "default accent and a darker blue one (#1288)",
+      pageId: "ui",
+      colorScheme: scheme === "light" ? "light" : "dark",
+      run: async (page) => {
+        // Ink is the near-black dark palette, drawn by `data-theme="ink"` on the dark page.
+        if (scheme === "ink") {
+          await page.evaluate(() => document.documentElement.setAttribute("data-theme", "ink"))
+        }
+        const palette = await openCommandsPalette(page, 1440)
+        await page.keyboard.type("account")
+        await palette.activeIs("Account")
+        await page.keyboard.press("Tab")
+        await palette.row("Billing").waitFor()
+        await page.keyboard.press("ArrowDown")
+        await palette.activeIs("Billing")
+        const ratios: string[] = []
+        // The default accent, then Financy's, a darker blue, set on the root as its brand
+        // stylesheet does; the scale derives from it.
+        for (const accent of [undefined, "oklch(0.48 0.19 262)"]) {
+          await page.evaluate((value) => {
+            const root = document.documentElement.style
+            if (value === undefined) root.removeProperty("--color-accent")
+            else root.setProperty("--color-accent", value)
+          }, accent)
+          const { violations, passes } = await new AxeBuilder({ page })
+            .include(`dialog[data-e2e="palette-commands"]`)
+            .analyze()
+          // Each failing element carries its ratio, so a red run says by how much it fell short.
+          if (violations.length > 0) {
+            throw new Error(
+              `with the ${accent ?? "default"} accent: ` +
+                violations.map(({ id, nodes }) =>
+                  `${id}: ${
+                    nodes.map(({ target, any }) =>
+                      `${target.join(" ")} ${any[0]?.data?.contrastRatio ?? ""}`
+                    ).join(", ")
+                  }`
+                ).join(" | "),
+            )
+          }
+          const measured = passes.find(({ id }) => id === "color-contrast")?.nodes
+            .filter(({ target }) => /result-billing-(label|detail)$/.test(target.join(" ")))
+            .map(({ target, any }) =>
+              `${target.join(" ").replace(/.*-/, "")} ${any[0]?.data?.contrastRatio}`
+            )
+          if (measured?.length !== 2) {
+            throw new Error(`axe measured ${measured?.length ?? 0} of Billing's label and detail`)
+          }
+          ratios.push(`${accent ?? "default"}: ${measured.join(", ")}`)
+        }
+        return ratios.join("; ")
+      },
+    })),
   ]
 }
 
