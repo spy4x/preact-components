@@ -116,6 +116,8 @@ function RunStepRow({ step, labels }: { step: RunStep; labels: RunStepsLabels })
               : "text-muted",
           )}
         >
+          {/* A done value stands in for the word "Done" on screen; a screen reader still hears it. */}
+          {shown !== labels[step.state] && <span class="sr-only">{`${labels[step.state]}: `}</span>}
           {shown}
         </span>
         {step.state === "done" && step.verdict && (
