@@ -58,7 +58,16 @@ const COVER = {
     "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1600' height='900'%3E%3Crect width='1600' height='900' fill='%2394a3b8'/%3E%3C/svg%3E",
   width: 1600,
   height: 900,
-  sizes: "(min-width: 640px) 192px, calc(100vw - 32px)",
+  sizes: "(min-width: 640px) 224px, calc(100vw - 32px)",
+}
+
+/** A flat 1000×420 cover, wider than 16:9, which the list shows whole. */
+const WIDE_COVER = {
+  src:
+    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1000' height='420'%3E%3Crect width='1000' height='420' fill='%2364748b'/%3E%3C/svg%3E",
+  width: 1000,
+  height: 420,
+  sizes: "(min-width: 640px) 224px, calc(100vw - 32px)",
 }
 
 /** A blog's topics, enough of them to scroll sideways on a phone, "AI and MCP" the one shown. */
@@ -80,6 +89,7 @@ const POSTS = [
       "A Jobs page in the admin panel lists every run, its attempts and its last error, and runs a failed one again with one click.",
     publishedAt: "2026-10-23T09:00:00.000Z",
     readMinutes: 6,
+    meta: ["For founders", "With video"],
     lang: "en",
     image: COVER,
   },
@@ -90,6 +100,7 @@ const POSTS = [
     publishedAt: "2026-10-02T09:00:00.000Z",
     readMinutes: 4,
     lang: "en",
+    image: WIDE_COVER,
   },
 ]
 
@@ -208,14 +219,15 @@ import CodeCopy from "../islands/code-copy.tsx"
   },
   PostList: {
     summary:
-      "A blog's index or its “Read next”: each post's day and reading time, its title as a link and two lines of description.",
+      "A blog's index or its “Read next”: each post's day, reading time and extra entries, its title as a link and two lines of description.",
     wide: true,
     props: [
       {
         name: "posts",
-        type: "{ href, title, description?, publishedAt, readMinutes?, lang?, dir?, image? }[]",
+        type:
+          "{ href, title, description?, publishedAt, readMinutes?, meta?, lang?, dir?, image? }[]",
         description:
-          'The posts, newest first. `publishedAt` is shown as its UTC day. An empty list renders nothing. `lang` marks the title and description, such as an English post on an Arabic page, with `dir="auto"` unless `dir` is given. `image` (`{ src, width, height, srcset?, sizes? }`) is a decorative cover: full width and 16:9 above the text on a phone, 192×108 beside it from 640 px; a post without one stays text only.',
+          'The posts, newest first. `publishedAt` is shown as its UTC day. An empty list renders nothing. `meta` (`string[]`) adds plain-text entries to the muted line after the reading time, in the page\'s language, such as "For founders". `lang` marks the title and description, such as an English post on an Arabic page, with `dir="auto"` unless `dir` is given. `image` (`{ src, width, height, srcset?, sizes? }`) is a decorative cover shown whole in the shape its `width` and `height` give, never cropped: full width above the text on a phone, 224 px wide beside it from 640 px; a post without one stays text only.',
       },
       {
         name: "eagerFirst",
