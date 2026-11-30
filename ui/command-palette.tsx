@@ -12,7 +12,7 @@ import { useCallback, useEffect, useId, useRef } from "preact/hooks"
 import { matchEntry, type SearchMatchKind } from "@spy4x/platform/universal/text"
 import { comboboxKey, comboboxKeyAction, fold } from "./combobox.tsx"
 import { HotkeyHint } from "./hotkey-hint.tsx"
-import { TooltipCore } from "./tooltip-core.tsx"
+import { PALETTE_PLACEHOLDER, PaletteTrigger, typedKey } from "./palette-trigger.tsx"
 import { useLabels } from "./i18n.tsx"
 import { focusBefore, focusOnClose } from "./palette-focus.ts"
 import { ariaKeyShortcuts, hotkeyActionBinding, useApplePlatform, useHotkeys } from "./hotkeys.ts"
@@ -165,7 +165,7 @@ export interface CommandPaletteLabels {
 /** English defaults for every {@link CommandPaletteLabels} entry. */
 export const defaultCommandPaletteLabels: Readonly<CommandPaletteLabels> = {
   search: "Search",
-  placeholder: "Search…",
+  placeholder: PALETTE_PLACEHOLDER,
   close: "Close the search",
   empty: "Nothing matches.",
   loading: "Searching…",
@@ -574,14 +574,9 @@ export function CommandPalette<T extends CommandPaletteOption>(
     defaultCommandPaletteMatchLabels,
     props.matchLabels,
   )
-  const field = triggerShape === "field"
-  const iconOnly = triggerShape === "icon"
   const dialog = useRef<HTMLDialogElement>(null)
   const input = useRef<HTMLInputElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
-  // The link the trigger is until hydration, under `triggerHref`.
-  const link = useRef<HTMLAnchorElement>(null)
-  const hydrated = useSignal(false)
   // A custom trigger's element, from the ref its function was handed.
   const custom = useRef<HTMLElement | null>(null)
   const attachCustom = useCallback((element: HTMLElement | null) => {
@@ -764,12 +759,6 @@ export function CommandPalette<T extends CommandPaletteOption>(
   }
 
   useEffect(() => {
-    // The link becomes the button; focus on the link moves to the button with it.
-    if (link.current !== null) {
-      const focused = document.activeElement === link.current
-      hydrated.value = true
-      if (focused) requestAnimationFrame(() => trigger.current?.focus())
-    }
     return () => {
       cancel()
       unlock()
@@ -813,11 +802,10 @@ export function CommandPalette<T extends CommandPaletteOption>(
 
   /** A printable key on a focused field-shaped trigger opens the palette with that key typed. */
   const onTriggerKeyDown = (event: JSX.TargetedKeyboardEvent<HTMLButtonElement>) => {
-    if (!field || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return
-    // A space presses the button, and a hotkey opens the palette the hotkey's way.
-    if ([...event.key].length !== 1 || event.key === " " || hotkeys.includes(event.key)) return
+    const typed = triggerShape === "field" ? typedKey(event, hotkeys) : undefined
+    if (typed === undefined) return
     event.preventDefault()
-    open(event.key)
+    open(typed)
   }
   const close = () => dialog.current?.close()
 
@@ -1110,7 +1098,12 @@ export function CommandPalette<T extends CommandPaletteOption>(
           {second !== undefined && (
             <span
               id={`${rowId}-detail`}
-              class="line-clamp-1 text-xs text-muted [overflow-wrap:anywhere]"
+              class={join(
+                "line-clamp-1 text-xs [overflow-wrap:anywhere]",
+                // On the highlighted row the detail takes the label's colour, as the icon does: the
+                // muted tone fell under 4.5:1 on that fill in a dark palette with a darker accent.
+                isActive && !disabled ? "text-selected" : "text-muted",
+              )}
             >
               {second}
             </span>
@@ -1162,107 +1155,28 @@ export function CommandPalette<T extends CommandPaletteOption>(
     )
   }
 
-  const triggerClass = join(
-    field
-      // A field-shaped button at every width, as wide as its container.
-      ? "flex h-9 w-full items-center gap-2 rounded-lg border border-subtle bg-surface px-3 text-sm text-muted hover:border-control hover:text-foreground max-sm:min-h-11"
-      : iconOnly
-      // An icon button at every width: 36 px square, 44 px on a phone. Its own cursor, so it does
-      // not take the tooltip wrapper's help cursor.
-      ? "flex size-9 shrink-0 cursor-default items-center justify-center rounded-lg text-muted hover:bg-hover hover:text-foreground max-sm:min-h-11 max-sm:min-w-11"
-      // An icon button on a phone; a field-shaped button with its placeholder and hotkey from `sm`.
-      : "flex h-9 items-center gap-2 rounded-lg border border-transparent px-2 text-sm text-muted hover:text-foreground max-sm:min-h-11 max-sm:min-w-11 max-sm:justify-center sm:w-56 sm:border-subtle sm:bg-surface sm:px-3 sm:hover:border-control lg:w-72",
-    // The library's focus ring, as on the chips, never the browser's outline; a phone gets a
-    // 44 px touch target either way.
-    "focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus focus-visible:outline-hidden",
-    className,
-  )
-  // The same inside for the button and for the link it is until hydration.
-  const triggerBody = (
-    <>
-      <IconSearch
-        class={field ? "size-4 shrink-0" : iconOnly ? "size-5" : "size-5 shrink-0 sm:size-4"}
-      />
-      {!iconOnly && (
-        <span
-          class={field
-            ? "min-w-0 flex-1 truncate text-start"
-            : "hidden flex-1 text-start sm:inline"}
-        >
-          {labels.placeholder}
-        </span>
-      )}
-      {firstHotkey !== undefined && !iconOnly && (
-        // The hint is a button hotkey's own, which shows only for a fine pointer; the wrapper
-        // also keeps it off the icon-only trigger a narrow screen gets.
-        <span class={field ? "contents" : "hidden sm:contents"}>
-          <HotkeyHint keys={firstHotkey} apple={apple} labels={kbdLabels} />
-        </span>
-      )}
-    </>
-  )
-
-  // A link to `triggerHref` until hydration, then the button.
-  const asLink = props.triggerHref !== undefined && !hydrated.value
-  const ownTrigger = asLink
-    ? (
-      <a
-        ref={link}
-        href={props.triggerHref}
-        aria-label={labels.placeholder}
-        data-e2e={dataE2E === undefined ? undefined : `${dataE2E}-open`}
-        class={triggerClass}
-      >
-        {triggerBody}
-      </a>
-    )
-    : (
-      <button
-        ref={trigger}
-        type="button"
-        onClick={() => open()}
-        onKeyDown={onTriggerKeyDown}
-        aria-haspopup="dialog"
-        aria-label={labels.placeholder}
-        aria-keyshortcuts={shortcuts}
-        data-e2e={dataE2E === undefined ? undefined : `${dataE2E}-open`}
-        class={triggerClass}
-      >
-        {triggerBody}
-      </button>
-    )
-
   let index = 0
   /** Whether a row of `group` has an icon, so that every row of it keeps the icon's space. */
   const hasIcon = (group: CommandPaletteGroup<T>) =>
     group.options.some((option) => option.icon !== undefined)
   return (
     <>
-      {typeof triggerShape === "function" ? triggerShape(triggerApi) : iconOnly
-        ? (
-          // The magnifier alone gets the house tooltip, its name and hotkey, below it since a
-          // header holds it. `join`, not `cn`, keeps tailwind-merge out of the bundle. Keyed on the
-          // link-to-button swap, so the description moves to the button that replaces the link.
-          <TooltipCore
-            merge={join}
-            key={asLink ? "link" : "button"}
-            ariaLabel={labels.placeholder}
-            content={
-              <span class="inline-flex items-center gap-2 whitespace-nowrap">
-                {labels.placeholder}
-                {firstHotkey !== undefined && (
-                  <HotkeyHint keys={firstHotkey} apple={apple} labels={kbdLabels} />
-                )}
-              </span>
-            }
-            focusable={false}
-            placement="bottom"
-            class="w-fit shrink-0"
-          >
-            {ownTrigger}
-          </TooltipCore>
-        )
-        : ownTrigger}
+      {typeof triggerShape === "function" ? triggerShape(triggerApi) : (
+        <PaletteTrigger
+          shape={triggerShape}
+          placeholder={labels.placeholder}
+          hotkey={firstHotkey}
+          shortcuts={shortcuts}
+          apple={apple}
+          kbdLabels={kbdLabels}
+          dataE2E={dataE2E}
+          class={className}
+          href={props.triggerHref}
+          button={trigger}
+          onClick={() => open()}
+          onKeyDown={onTriggerKeyDown}
+        />
+      )}
       <dialog
         ref={dialog}
         aria-label={labels.search}

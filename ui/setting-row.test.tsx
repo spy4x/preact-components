@@ -47,6 +47,37 @@ describe("SettingRow", () => {
     expect(html).toContain("grid-cols-[minmax(0,1fr)_auto]")
     expect(html).toMatch(/<dd class="[^"]*\bmin-w-0\b[^"]*">Ada<\/dd>/)
   })
+
+  it("keeps the action beside the text at every width without stack", () => {
+    const action = <button type="button">Edit name</button>
+    const expected = `<div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 ` +
+      `gap-y-1 px-4 py-4 sm:px-6"><dt class="col-start-1 text-sm font-medium text-foreground">` +
+      `Name</dt><dd class="col-start-1 min-w-0 text-sm text-muted">Ada</dd>` +
+      `<dd class="col-start-2 row-span-2 row-start-1 flex items-center">` +
+      `<button type="button">Edit name</button></dd></div>`
+    expect(render(<SettingRow label="Name" value="Ada" action={action} />)).toBe(expected)
+    expect(render(<SettingRow label="Name" value="Ada" action={action} stack={false} />))
+      .toBe(expected)
+  })
+
+  it("stacks the action under the text below sm, at the start, and beside it from sm up", () => {
+    const html = render(
+      <SettingRow label="Name" value="Ada" stack action={<button type="button">Edit</button>} />,
+    )
+    const row = html.match(/^<div class="([^"]+)"/)?.[1].split(" ") ?? []
+    expect(row).toContain("grid-cols-1")
+    expect(row).toContain("sm:grid-cols-[minmax(0,1fr)_auto]")
+    expect(row).not.toContain("grid-cols-[minmax(0,1fr)_auto]")
+    const cell = html.match(/<dd class="([^"]+)"><button/)?.[1].split(" ") ?? []
+    expect(cell).toEqual(expect.arrayContaining(["col-start-1", "justify-self-start", "mt-2"]))
+    expect(cell).toEqual(
+      expect.arrayContaining(["sm:mt-0", "sm:col-start-2", "sm:row-span-2", "sm:row-start-1"]),
+    )
+    expect(cell).not.toContain("col-start-2")
+    expect(cell).not.toContain("row-start-1")
+    const order = ["Name", "Ada", "Edit"].map((text) => html.indexOf(text))
+    expect(order).toEqual([...order].sort((a, b) => a - b))
+  })
 })
 
 describe("SettingGroup", () => {

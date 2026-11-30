@@ -1,6 +1,6 @@
 /**
  * The cards of the blocks a blog, a docs site, a changelog and a record's detail page are read
- * in: `Prose` (with `ProseCodeCopy`, which wires its code blocks' copy buttons), `TldrBox`, `PostList`, `DocsNav`, `PrevNext`, `ChangeList`, `SectionHeading` and
+ * in: `Prose` (with `ProseCodeCopy`, which wires its code blocks' copy buttons), `TldrBox`, `PostList`, `LinkChips`, `DocsNav`, `PrevNext`, `ChangeList`, `SectionHeading` and
  * `FactList`. None needs JavaScript; `ProseCodeCopy` adds it to a page that has some. They are spread into the Display section.
  */
 
@@ -8,6 +8,7 @@ import {
   ChangeList,
   DocsNav,
   FactList,
+  LinkChips,
   PostList,
   PrevNext,
   Prose,
@@ -57,8 +58,28 @@ const COVER = {
     "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1600' height='900'%3E%3Crect width='1600' height='900' fill='%2394a3b8'/%3E%3C/svg%3E",
   width: 1600,
   height: 900,
-  sizes: "(min-width: 640px) 192px, calc(100vw - 32px)",
+  sizes: "(min-width: 640px) 224px, calc(100vw - 32px)",
 }
+
+/** A flat 1000×420 cover, wider than 16:9, which the list shows whole. */
+const WIDE_COVER = {
+  src:
+    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1000' height='420'%3E%3Crect width='1000' height='420' fill='%2364748b'/%3E%3C/svg%3E",
+  width: 1000,
+  height: 420,
+  sizes: "(min-width: 640px) 224px, calc(100vw - 32px)",
+}
+
+/** A blog's topics, enough of them to scroll sideways on a phone, "AI and MCP" the one shown. */
+const TOPICS = [
+  { href: "#demo-LinkChips-all", label: "All", count: 24 },
+  { href: "#demo-LinkChips-ai", label: "AI and MCP", count: 9, current: true },
+  { href: "#demo-LinkChips-web", label: "Web standards", count: 6 },
+  { href: "#demo-LinkChips-hosting", label: "Self-hosting", count: 4 },
+  { href: "#demo-LinkChips-freelance", label: "Freelancing", count: 3 },
+  { href: "#demo-LinkChips-design", label: "Design", count: 1 },
+  { href: "#demo-LinkChips-scars", label: "Scars", count: 0 },
+]
 
 const POSTS = [
   {
@@ -68,6 +89,7 @@ const POSTS = [
       "A Jobs page in the admin panel lists every run, its attempts and its last error, and runs a failed one again with one click.",
     publishedAt: "2026-10-23T09:00:00.000Z",
     readMinutes: 6,
+    meta: ["For founders", "With video"],
     lang: "en",
     image: COVER,
   },
@@ -78,6 +100,7 @@ const POSTS = [
     publishedAt: "2026-10-02T09:00:00.000Z",
     readMinutes: 4,
     lang: "en",
+    image: WIDE_COVER,
   },
 ]
 
@@ -196,14 +219,15 @@ import CodeCopy from "../islands/code-copy.tsx"
   },
   PostList: {
     summary:
-      "A blog's index or its “Read next”: each post's day and reading time, its title as a link and two lines of description.",
+      "A blog's index or its “Read next”: each post's day, reading time and extra entries, its title as a link and two lines of description.",
     wide: true,
     props: [
       {
         name: "posts",
-        type: "{ href, title, description?, publishedAt, readMinutes?, lang?, dir?, image? }[]",
+        type:
+          "{ href, title, description?, publishedAt, readMinutes?, meta?, lang?, dir?, image? }[]",
         description:
-          'The posts, newest first. `publishedAt` is shown as its UTC day. An empty list renders nothing. `lang` marks the title and description, such as an English post on an Arabic page, with `dir="auto"` unless `dir` is given. `image` (`{ src, width, height, srcset?, sizes? }`) is a decorative cover: full width and 16:9 above the text on a phone, 192×108 beside it from 640 px; a post without one stays text only.',
+          'The posts, newest first. `publishedAt` is shown as its UTC day. An empty list renders nothing. `meta` (`string[]`) adds plain-text entries to the muted line after the reading time, in the page\'s language, such as "For founders". `lang` marks the title and description, such as an English post on an Arabic page, with `dir="auto"` unless `dir` is given. `image` (`{ src, width, height, srcset?, sizes? }`) is a decorative cover shown whole in the shape its `width` and `height` give, never cropped: full width above the text on a phone, 224 px wide beside it from 640 px; a post without one stays text only.',
       },
       {
         name: "eagerFirst",
@@ -226,6 +250,47 @@ import CodeCopy from "../islands/code-copy.tsx"
     ],
     snippet: `<PostList posts={posts.map((post) => ({ ...post, lang: "en" }))} eagerFirst />`,
     render: () => <PostList posts={POSTS} headingLevel={4} label="Recent posts" />,
+  },
+  LinkChips: {
+    summary:
+      "A blog index's topic filter as a row of link chips, each with a count and the current one marked; no JavaScript.",
+    wide: true,
+    props: [
+      {
+        name: "options",
+        type: "{ href, label, count?, current? }[]",
+        description:
+          'One link per chip, `href` and `label` as given. `count` follows the label in tabular figures; `0` shows. The `current` chip has `aria-current="page"`, the pressed fill and the semibold weight; the others `aria-current="false"`.',
+      },
+      {
+        name: "ariaLabel",
+        type: "string",
+        description: "The `<nav>`'s accessible name, such as “Topics”. Required.",
+      },
+      {
+        name: "countUnit",
+        type: "(count: number) => string",
+        description:
+          "Visually hidden text after a count, chosen from the number, so a screen reader says “AI and MCP 9 posts”. Left out, the count is read alone.",
+      },
+    ],
+    snippet: `<LinkChips
+  ariaLabel="Topics"
+  countUnit={(n) => n === 1 ? " post" : " posts"}
+  options={topics.map((topic) => ({
+    href: \`/blog/topics/\${topic.slug}\`,
+    label: topic.name,
+    count: topic.posts,
+    current: topic.slug === currentSlug,
+  }))}
+/>`,
+    render: () => (
+      <LinkChips
+        ariaLabel="Topics"
+        countUnit={(n) => n === 1 ? " post" : " posts"}
+        options={TOPICS}
+      />
+    ),
   },
   DocsNav: {
     summary:

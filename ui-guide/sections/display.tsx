@@ -2985,7 +2985,7 @@ const rows = [
         name: "triggerHref",
         type: "string",
         description:
-          "The trigger is a link to this address until the page hydrates, so a reader without JavaScript reaches a search page. `SiteSearch` shows it.",
+          "The trigger is a link to this address until the page hydrates, so a reader without JavaScript reaches a search page. `SiteSearch` shows it, and `searchPage` renders that page on the server.",
       },
       {
         name: "defaultQuery",

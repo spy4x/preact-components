@@ -592,9 +592,17 @@ export {
   rankOptions,
 } from "./command-palette.tsx"
 export {
+  defaultSearchPageLabels,
   defaultSiteSearchLabels,
+  notFoundMatches,
+  searchPage,
+  type SearchPageLabels,
+  type SearchPageLink,
+  type SearchPageOptions,
+  SITE_SEARCH_PAGE,
   SiteSearch,
   type SiteSearchCommand,
+  type SiteSearchEntry,
   type SiteSearchEvent,
   type SiteSearchLabels,
   type SiteSearchProps,
@@ -616,6 +624,7 @@ export {
   type ToggleChipsProps,
   type ToggleChipsSingleProps,
 } from "./toggle-chips.tsx"
+export { type LinkChipOption, LinkChips, type LinkChipsProps } from "./link-chips.tsx"
 export {
   defaultKanbanLabels,
   KanbanBoard,
