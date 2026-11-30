@@ -148,6 +148,12 @@ describe("requireComponentCss", () => {
       .toThrow(`The built CSS lacks the library's classes: .lg\\:w-64, .focus\\:not-sr-only`)
   })
 
+  it("fails the build when the CSS has one required selector but lacks the other", () => {
+    expect(() =>
+      generateBundle([{ fileName: "assets/app.css", type: "asset", source: `.lg\\:w-64{}` }])
+    ).toThrow(`The built CSS lacks the library's classes: .focus\\:not-sr-only`)
+  })
+
   it("does not count the selectors when only a script or a non-CSS asset holds them", () => {
     expect(() =>
       generateBundle([
