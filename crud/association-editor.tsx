@@ -72,7 +72,7 @@ export interface CrudAssociationStore<M extends CrudRow, T = M> extends CrudEdit
 
 /** The two writes an association editor performs outside the form's own submit. */
 export interface AssociationActions<M extends CrudRow> {
-  /** End the row for good. */
+  /** Remove the row; `restore` can bring it back. */
   remove: (id: number) => Promise<OperationResult<M>>
   /** Bring a removed row back. */
   restore: (id: number) => Promise<OperationResult<M>>
