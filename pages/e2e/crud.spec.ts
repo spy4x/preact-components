@@ -93,8 +93,12 @@ export const specs: readonly Spec[] = [
       await card.locator(`[data-e2e="edit-association"]`).click()
       await rows.filter({ hasText: "1 of them removed" }).waitFor()
 
-      // Cancel: the dialog opens with its question, and leaving it removes nothing.
+      // Cancel: the dialog opens with its question, and leaving it removes nothing. The edit form
+      // keeps its fieldset disabled until the row is loaded into it, and a disabled Delete ignores
+      // `focus()`, so the Enter after it would land nowhere: wait for the loaded, enabled button.
+      await remove.and(page.locator(":enabled")).waitFor()
       await remove.focus()
+      await remove.and(focused).waitFor()
       await page.keyboard.press("Enter")
       await dialog.filter({ hasText: "It can be attached again later." }).waitFor()
       await page.keyboard.press("Tab")

@@ -178,11 +178,13 @@ export async function copyButtonStatusChecks(devtools: Devtools): Promise<void> 
 
   try {
     // A failing clipboard: both buttons, so the cross and the label can be measured together.
+    // Pressed and measured in one evaluate, without awaiting anything between the failure showing
+    // and the last reading: the failure clears on a 1.5 s timer, which a loaded host used to
+    // outlast between the press and the dark reading, leaving the label and cross detached (an
+    // empty colour, 1.00:1). Transitions are switched off for the readings, so each computed
+    // colour is the palette's own at once, and no timer can run inside the synchronous part.
     await setClipboard(false)
-    await click("icon")
-    await click("titled")
     await pointerToCorner(devtools)
-    await poll(async () => (await read("titled")).region === "Couldn't copy", 1_000)
     const contrast = await devtools.evaluate<
       { light: CopyFailureContrast; dark: CopyFailureContrast } | null
     >(`(async () => {
@@ -191,14 +193,29 @@ export async function copyButtonStatusChecks(devtools: Devtools): Promise<void> 
       const wasDark = root.classList.contains("dark")
       const titled = document.querySelector('[data-check-copy="titled"]')
       const icon = document.querySelector('[data-check-copy="icon"]')
+      const failed = () =>
+        titled.querySelector("span.text-danger") !== null &&
+        icon.querySelector("svg path")?.getAttribute("d") === "${COPY_BUTTON_CROSS}"
+      const shown = new Promise((resolve) => {
+        const observer = new MutationObserver(() => {
+          if (!failed()) return
+          observer.disconnect()
+          resolve(true)
+        })
+        observer.observe(titled.closest("#demo-CopyButton"), {
+          subtree: true, childList: true, attributes: true, characterData: true,
+        })
+        setTimeout(() => (observer.disconnect(), resolve(false)), 1_000)
+      })
+      icon.click()
+      titled.click()
+      if (!(await shown)) return null
       const label = titled.querySelector("span.text-danger")
       const cross = icon.querySelector("svg")
-      if (!label || !cross) return null
-      const settle = () => Promise.all(
-        [titled, icon, label, cross].flatMap((element) =>
-          element.getAnimations().map((animation) => animation.finished.catch(() => {}))
-        ),
-      )
+      const still = document.createElement("style")
+      // Page-wide: the cross is measured on whatever its ancestors paint behind it.
+      still.textContent = "*, *::before, *::after { transition: none !important; }"
+      document.head.append(still)
       const measure = () => ({
         label: seenRatio(label),
         cross: seenRatio(cross),
@@ -206,13 +223,12 @@ export async function copyButtonStatusChecks(devtools: Devtools): Promise<void> 
       })
       try {
         root.classList.remove("dark")
-        await settle()
         const light = measure()
         root.classList.add("dark")
-        await settle()
         const dark = measure()
         return { light, dark }
       } finally {
+        still.remove()
         root.classList.toggle("dark", wasDark)
       }
     })()`)
@@ -227,6 +243,18 @@ export async function copyButtonStatusChecks(devtools: Devtools): Promise<void> 
           `${contrast.dark.label.toFixed(2)}:1 dark (${contrast.dark.labelColor}); cross ` +
           `${contrast.light.cross.toFixed(2)}:1 light, ${contrast.dark.cross.toFixed(2)}:1 dark`,
     )
+
+    // The window is timed on presses of its own: the readings above restyle the whole page, which
+    // holds back the next paint, and the effect that starts the timer runs after that paint.
+    await poll(
+      async () => (await atRest("icon", null)) && (await atRest("titled", "Copy number")),
+      3_000,
+    )
+    await devtools.evaluate<null>(`(globalThis.__copyRegionLog.length = 0, null)`)
+    await click("icon")
+    await click("titled")
+    await pointerToCorner(devtools)
+    await poll(async () => (await read("titled")).region === "Couldn't copy", 1_000)
 
     const failureCleared = await poll(
       async () => (await atRest("icon", null)) && (await atRest("titled", "Copy number")),

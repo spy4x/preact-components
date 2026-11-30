@@ -166,22 +166,34 @@ function demoVideoSpecs(): Spec[] {
         await page.mouse.move(0, 0)
         await link.focus()
         await page.keyboard.press("Shift+Tab")
-        // A strip across the left edge, inside the box, where an inset ring is drawn. Scrolled to and
-        // measured before each shot, since Shift+Tab and Tab may scroll the page.
+        // A strip across the left edge, inside the box, where an inset ring is drawn. Cut from a
+        // shot of the link itself, which Playwright takes in page coordinates: a box measured in
+        // window coordinates went stale when the guide's smooth scroll after Shift+Tab or Tab
+        // moved the page, and a clip from it fell outside the window.
         const edge = async () => {
-          await link.scrollIntoViewIfNeeded()
-          const box = await link.boundingBox()
-          if (box === null) throw new Error("the play link has no box")
-          return page.screenshot({
-            animations: "disabled",
-            clip: { x: box.x, y: box.y + box.height / 2 - 8, width: 4, height: 16 },
-          })
+          const shot = (await link.screenshot({ animations: "disabled" })).toString("base64")
+          return page.evaluate(async (png) => {
+            const bytes = Uint8Array.from(atob(png), (character) => character.charCodeAt(0))
+            const image = await createImageBitmap(new Blob([bytes], { type: "image/png" }))
+            const scale = globalThis.devicePixelRatio
+            const canvas = new OffscreenCanvas(image.width, image.height)
+            const context = canvas.getContext("2d")
+            if (context === null) throw new Error("no 2D canvas to read the shot")
+            context.drawImage(image, 0, 0)
+            const strip = context.getImageData(
+              0,
+              Math.round(image.height / 2 - 8 * scale),
+              Math.round(4 * scale),
+              Math.round(16 * scale),
+            )
+            return strip.data.join(",")
+          }, shot)
         }
         const rest = await edge()
         await page.keyboard.press("Tab")
         await link.and(page.locator(":focus-visible")).waitFor()
         const focused = await edge()
-        if (rest.equals(focused)) {
+        if (rest === focused) {
           throw new Error("the poster's edge looks the same focused and at rest")
         }
       },
@@ -259,26 +271,32 @@ function demoVideoSpecs(): Spec[] {
         })
         const firstVideo = card.locator("video[aria-label='A test pattern']")
         const secondVideo = card.locator("video[aria-label='A second test pattern']")
-        /** Waits until the video has played past `after` seconds and is still playing. */
-        const playedPast = (video: typeof firstVideo, after: number) =>
-          video.evaluate((element, seconds) =>
+        /**
+         * Waits until the video plays and its time has moved: past `after` seconds, or, with
+         * `away`, to anything but `after`, since a looping clip paused near its end wraps to 0
+         * rather than passing that time.
+         */
+        const playedPast = (video: typeof firstVideo, after: number, away = false) =>
+          video.evaluate((element, { seconds, away }) =>
             new Promise<void>((resolve, reject) => {
               const played = element as HTMLVideoElement
               const timer = setTimeout(() =>
                 reject(
                   new Error(
-                    `not past ${seconds}s: paused ${played.paused}, at ${played.currentTime}s`,
+                    `not ${away ? "away from" : "past"} ${seconds}s: paused ${played.paused}, ` +
+                      `at ${played.currentTime}s`,
                   ),
                 ), 10_000)
               const check = () => {
-                if (played.paused || played.currentTime <= seconds) return
+                const moved = away ? played.currentTime !== seconds : played.currentTime > seconds
+                if (played.paused || !moved) return
                 clearTimeout(timer)
                 played.removeEventListener("timeupdate", check)
                 resolve()
               }
               played.addEventListener("timeupdate", check)
               check()
-            }), after)
+            }), { seconds: after, away })
         const state = (video: typeof firstVideo) =>
           video.evaluate((element) => {
             const played = element as HTMLVideoElement
@@ -288,17 +306,36 @@ function demoVideoSpecs(): Spec[] {
         await link.click()
         await firstVideo.waitFor()
         await playedPast(firstVideo, 0.5)
+        // The clip loops every four seconds, so on a loaded host it can wrap round to 0, or sit at
+        // its end, by the second press. "Where it was" is the time the pause event saw, kept on the
+        // element itself, and nothing may move the clip once it is paused: a seek while paused, a
+        // time that changed since the pause, or a fresh element with no pause on it fails below.
+        await firstVideo.evaluate((element) => {
+          const video = element as HTMLVideoElement
+          video.addEventListener("pause", () => {
+            video.dataset.e2ePausedAt = String(video.currentTime)
+          }, { once: true })
+          video.addEventListener("seeking", () => {
+            if (video.paused) video.dataset.e2eSeekedPaused = String(video.currentTime)
+          })
+        })
         await second.scrollIntoViewIfNeeded()
         await second.click()
         await secondVideo.waitFor()
         await playedPast(secondVideo, 0)
         const first = await state(firstVideo)
         if (!first.paused) throw new Error("the first clip still plays beside the second")
-        if (first.time < 0.5) throw new Error(`the first clip went back to ${first.time}s`)
+        const pausedAt = Number(await firstVideo.getAttribute("data-e2e-paused-at") ?? Number.NaN)
+        const seeked = await firstVideo.getAttribute("data-e2e-seeked-paused")
+        if (!Number.isFinite(pausedAt)) throw new Error("the first clip sent no pause event")
+        if (seeked !== null) throw new Error(`the paused first clip was moved to ${seeked}s`)
+        if (Math.abs(first.time - pausedAt) > 0.01) {
+          throw new Error(`the first clip paused at ${pausedAt}s and is now at ${first.time}s`)
+        }
 
         // The video's own play, as its native controls start it, not the poster's press.
         await firstVideo.evaluate((element) => (element as HTMLVideoElement).play())
-        await playedPast(firstVideo, first.time)
+        await playedPast(firstVideo, first.time, true)
         if (!(await state(secondVideo)).paused) {
           throw new Error("the second clip still plays after the first started again")
         }
