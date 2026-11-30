@@ -1090,6 +1090,62 @@ function commandPaletteSpecs(): Spec[] {
         },
       }))
     ),
+    ...(["light", "dark", "ink"] as const).map((scheme): Spec => ({
+      name: `CommandPalette highlighted detail in the ${scheme} palette: axe finds no ` +
+        "violation, colour contrast included, on a highlighted row with a detail, with the " +
+        "default accent and a darker blue one (#1288)",
+      pageId: "ui",
+      colorScheme: scheme === "light" ? "light" : "dark",
+      run: async (page) => {
+        // Ink is the near-black dark palette, drawn by `data-theme="ink"` on the dark page.
+        if (scheme === "ink") {
+          await page.evaluate(() => document.documentElement.setAttribute("data-theme", "ink"))
+        }
+        const palette = await openCommandsPalette(page, 1440)
+        await page.keyboard.type("account")
+        await palette.activeIs("Account")
+        await page.keyboard.press("Tab")
+        await palette.row("Billing").waitFor()
+        await page.keyboard.press("ArrowDown")
+        await palette.activeIs("Billing")
+        const ratios: string[] = []
+        // The default accent, then Financy's, a darker blue, set on the root as its brand
+        // stylesheet does; the scale derives from it.
+        for (const accent of [undefined, "oklch(0.48 0.19 262)"]) {
+          await page.evaluate((value) => {
+            const root = document.documentElement.style
+            if (value === undefined) root.removeProperty("--color-accent")
+            else root.setProperty("--color-accent", value)
+          }, accent)
+          const { violations, passes } = await new AxeBuilder({ page })
+            .include(`dialog[data-e2e="palette-commands"]`)
+            .analyze()
+          // Each failing element carries its ratio, so a red run says by how much it fell short.
+          if (violations.length > 0) {
+            throw new Error(
+              `with the ${accent ?? "default"} accent: ` +
+                violations.map(({ id, nodes }) =>
+                  `${id}: ${
+                    nodes.map(({ target, any }) =>
+                      `${target.join(" ")} ${any[0]?.data?.contrastRatio ?? ""}`
+                    ).join(", ")
+                  }`
+                ).join(" | "),
+            )
+          }
+          const measured = passes.find(({ id }) => id === "color-contrast")?.nodes
+            .filter(({ target }) => /result-billing-(label|detail)$/.test(target.join(" ")))
+            .map(({ target, any }) =>
+              `${target.join(" ").replace(/.*-/, "")} ${any[0]?.data?.contrastRatio}`
+            )
+          if (measured?.length !== 2) {
+            throw new Error(`axe measured ${measured?.length ?? 0} of Billing's label and detail`)
+          }
+          ratios.push(`${accent ?? "default"}: ${measured.join(", ")}`)
+        }
+        return ratios.join("; ")
+      },
+    })),
   ]
 }
 
