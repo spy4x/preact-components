@@ -793,15 +793,15 @@ describe("Rail for a site: RailEntry, sheet-only items, footer", () => {
     // The column's cell and the sheet's row; the server render writes Ctrl, as off Apple.
     expect(buttons.map((match) => match[1])).toEqual(["Control+K /", "Control+K /"])
     const tips = [...html.matchAll(/data-e2e="rail-shell-tooltip"><span[^>]*>([^<]*)</g)]
-    expect(tips.map((match) => match[1]).sort()).toEqual(["Search (Ctrl K)", "Work"])
+    expect(tips.map((match) => match[1]).sort()).toEqual(["Search (Ctrl+K)", "Work"])
     // An entry with none announces none.
     expect(linkTags(html, "/work").every((tag) => !tag.includes("aria-keyshortcuts"))).toBe(true)
   })
 
   it("writes the tooltip's shortcut as the platform does, in the words labels.kbd gives", () => {
-    expect(entryTip("Search", ["mod+k"], false)).toBe("Search (Ctrl K)")
+    expect(entryTip("Search", ["mod+k"], false)).toBe("Search (Ctrl+K)")
     expect(entryTip("Search", ["mod+k"], true)).toBe("Search (⌘K)")
-    expect(entryTip("Search", ["mod+k"], false, { ctrl: "Strg" })).toBe("Search (Strg K)")
+    expect(entryTip("Search", ["mod+k"], false, { ctrl: "Strg" })).toBe("Search (Strg+K)")
     expect(entryTip("Search", undefined, false)).toBe("Search")
     expect(entryKeyShortcuts(["mod+k", "/"], true)).toBe("Meta+K /")
     expect(entryKeyShortcuts([], false)).toBeUndefined()
@@ -819,7 +819,7 @@ describe("Rail for a site: RailEntry, sheet-only items, footer", () => {
         page
       </Rail>,
     )
-    expect(html).toMatch(/data-e2e="rail-shell-tooltip"><span[^>]*>Find \(Strg K\)</)
+    expect(html).toMatch(/data-e2e="rail-shell-tooltip"><span[^>]*>Find \(Strg\+K\)</)
   })
 
   it("shows a key sequence in the tooltip and leaves it out of aria-keyshortcuts", () => {
@@ -841,7 +841,7 @@ describe("Rail for a site: RailEntry, sheet-only items, footer", () => {
     // Presses are spaced on Apple platforms too; the keys of one press are not.
     expect(entryTip("Transactions", ["g x"], true)).toBe("Transactions (G X)")
     expect(entryTip("Settings", ["mod+g s"], true)).toBe("Settings (⌘G S)")
-    expect(entryTip("Settings", ["mod+g s"], false)).toBe("Settings (Ctrl G S)")
+    expect(entryTip("Settings", ["mod+g s"], false)).toBe("Settings (Ctrl+G S)")
     expect(entryKeyShortcuts(["mod+k", "g s"], false)).toBe("Control+K")
     expect(entryKeyShortcuts(["g s"], false)).toBeUndefined()
   })
