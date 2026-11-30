@@ -1,13 +1,54 @@
 import { AxeBuilder } from "@axe-core/playwright"
-import type { Page } from "playwright-core"
+import type { Locator, Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
 import { axePasses } from "./shared.ts"
 
 /**
- * `LanguageDialog` and `LanguagePicker`: a radio group with one tab stop that the arrow keys move
- * and choose in, a page that switches language while the dialog stays open with focus on the
- * chosen row, a live region that says the new language in that language, Left and Right swapped in
- * Arabic, rows at least 44 px, and the offline and failure states.
+ * Starts recording every row of the list inside `root` that becomes selected or busy, which is
+ * what a choice does to the demo at once (its load takes 700 ms after). The returned function
+ * waits two frames, so a render a key press set off has landed, and hands over the rows recorded
+ * since the last call, in order.
+ */
+async function recordChoices(root: Locator): Promise<() => Promise<string[]>> {
+  await root.evaluate((element) => {
+    const log: string[] = []
+    ;(element as HTMLElement & { choices?: string[] }).choices = log
+    new MutationObserver((records) => {
+      for (const { target } of records) {
+        const row = target as HTMLElement
+        if (row.getAttribute("aria-selected") === "true" || row.hasAttribute("aria-busy")) {
+          log.push(row.dataset.value ?? "")
+        }
+      }
+    }).observe(element, {
+      subtree: true,
+      attributeFilter: ["aria-selected", "aria-busy"],
+    })
+  })
+  return () =>
+    root.evaluate((element) =>
+      new Promise<string[]>((resolve) =>
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() =>
+            resolve((element as HTMLElement & { choices: string[] }).choices.splice(0))
+          )
+        )
+      )
+    )
+}
+
+/** Throws unless the list chose nothing since the recording started or was last read. */
+async function choseNothing(read: () => Promise<string[]>, after: string): Promise<void> {
+  const chosen = await read()
+  if (chosen.length > 0) throw new Error(`${after} chose ${chosen.join(", ")}`)
+}
+
+/**
+ * `LanguageDialog` and `LanguagePicker`: a listbox with one tab stop in which the arrow keys move
+ * focus only, wrapping at both ends, and Enter chooses; a page that switches language while the
+ * dialog stays open with focus on the chosen row; a live region that says the new language in that
+ * language; Left and Right swapped in Arabic; rows at least 44 px; and the offline and failure
+ * states.
  */
 function languagePickerSpecs(): Spec[] {
   /** The open dialog of the LanguageDialog card, and the parts a spec drives. */
@@ -23,58 +64,90 @@ function languagePickerSpecs(): Spec[] {
       opener,
       dialog,
       focused,
-      /** The row named `name`, checked or not. */
-      radio: (name: string | RegExp, checked?: boolean) =>
-        dialog.getByRole("radio", { name, checked, exact: typeof name === "string" }),
+      /** The row named `name`, selected or not. */
+      option: (name: string | RegExp, selected?: boolean) =>
+        dialog.getByRole("option", { name, selected, exact: typeof name === "string" }),
+      /** The "Automatic" row, whatever language its name is in. */
+      automatic: dialog.locator(`[role="option"][data-value="automatic"]`),
     }
   }
   return [
     {
       name:
-        "LanguageDialog: opens on the chosen row; the arrow keys move and choose within one tab stop; the dialog stays open in the new language with focus on the chosen row; the live region says the language in itself; Escape returns focus to the opener",
+        "LanguageDialog: opens on the chosen row; ArrowDown three times moves focus and changes no language; Enter chooses the focused row and the dialog stays open in it with focus on that row; the live region says the language in itself",
       pageId: "ui",
       run: async (page) => {
         await page.setViewportSize({ width: 390, height: 900 })
-        const { opener, dialog, focused, radio } = await openDialog(page)
-        await radio(/^Automatic: .+, like this device/, true).and(focused).waitFor()
+        const { dialog, focused, option } = await openDialog(page)
+        await option(/^Automatic: .+, like this device/, true).and(focused).waitFor()
 
-        for (const row of await dialog.getByRole("radio").all()) {
+        for (const row of await dialog.getByRole("option").all()) {
           const box = await row.boundingBox()
           if (box === null || box.height < 44) throw new Error(`a row is ${box?.height} px tall`)
         }
 
-        await page.keyboard.press("ArrowDown")
-        await radio("English", true).and(focused).waitFor()
-        await page.keyboard.press("ArrowDown")
-        await radio("Deutsch", true).and(focused).waitFor()
-        // Loading, then the whole card in German, the dialog still open, focus still on the row.
-        await dialog.getByRole("heading", { name: "Sprache" }).waitFor()
-        await radio("Deutsch", true).and(focused).waitFor()
-        await dialog.locator(`[role="status"] [lang="de"]`).filter({ hasText: "Deutsch" }).waitFor()
+        const choices = await recordChoices(dialog)
+        for (let press = 0; press < 3; press++) await page.keyboard.press("ArrowDown")
+        await option("Español", false).and(focused).waitFor()
+        await choseNothing(choices, "ArrowDown three times")
+        await option(/^Automatic/, true).waitFor()
+        await dialog.getByRole("heading", { name: "Language" }).waitFor()
 
+        await page.keyboard.press("Enter")
+        // Loading, then the whole card in Spanish, the dialog still open, focus still on the row.
+        await dialog.getByRole("heading", { name: "Idioma" }).waitFor()
+        await option("Español", true).and(focused).waitFor()
+        await dialog.locator(`[role="status"] [lang="es"]`).filter({ hasText: "Español" }).waitFor()
+        const chosen = await choices()
+        if (chosen.some((row) => row !== "es")) throw new Error(`the list chose ${chosen}`)
+        return "three ArrowDowns chose nothing; Enter chose Español"
+      },
+    },
+    {
+      name:
+        "LanguageDialog: the arrow keys wrap from the first row to the last and back, and Home, End and Right in Arabic move focus without choosing; Tab leaves the list from the focused row and Shift+Tab returns to it; Escape returns focus to the opener",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 390, height: 900 })
+        const { opener, dialog, focused, option, automatic } = await openDialog(page)
+        await automatic.and(focused).waitFor()
+        const choices = await recordChoices(dialog)
+
+        // Up from the first row lands on the last; down from the last on the first.
+        await page.keyboard.press("ArrowUp")
+        await option("العربية", false).and(focused).waitFor()
+        await page.keyboard.press("ArrowDown")
+        await automatic.and(focused).waitFor()
+        await page.keyboard.press("End")
+        await option("العربية", false).and(focused).waitFor()
+        await page.keyboard.press("Home")
+        await automatic.and(focused).waitFor()
+        await choseNothing(choices, "ArrowUp, ArrowDown, End and Home")
+        await dialog.getByRole("heading", { name: "Language" }).waitFor()
+
+        // Choose Arabic, then Right goes back up the list in a right-to-left page.
+        await page.keyboard.press("End")
+        await page.keyboard.press("Enter")
+        await dialog.getByRole("heading", { name: "اللغة" }).waitFor()
+        await option("العربية", true).and(focused).waitFor()
+        const direction = await dialog.evaluate((element) => getComputedStyle(element).direction)
+        if (direction !== "rtl") throw new Error(`the Arabic dialog runs ${direction}`)
+        await choices()
+        await page.keyboard.press("ArrowRight")
+        await option(/^(简体中文|中文)/, false).and(focused).waitFor()
+        await choseNothing(choices, "ArrowRight in Arabic")
+        await option("العربية", true).waitFor()
+
+        // The row focus moved to is the list's one tab stop.
         await page.keyboard.press("Tab")
         await dialog.locator(`[data-e2e="language-dialog-done"]`).and(focused).waitFor()
         await page.keyboard.press("Shift+Tab")
-        await radio("Deutsch", true).and(focused).waitFor()
-
-        await page.keyboard.press("End")
-        await dialog.getByRole("heading", { name: "اللغة" }).waitFor()
-        await radio("العربية", true).and(focused).waitFor()
-        const direction = await dialog.evaluate((element) => getComputedStyle(element).direction)
-        if (direction !== "rtl") throw new Error(`the Arabic dialog runs ${direction}`)
-        // Right goes back up the list in a right-to-left page, to the Chinese row before Arabic.
-        await page.keyboard.press("ArrowRight")
-        await radio(/^(简体中文|中文)/, true).and(focused).waitFor()
-        await dialog.getByRole("heading", { name: "语言" }).waitFor()
-
-        await page.keyboard.press("Home")
-        await dialog.getByRole("heading", { name: "Language" }).waitFor()
-        await radio(/^Automatic/, true).and(focused).waitFor()
+        await option(/^(简体中文|中文)/, false).and(focused).waitFor()
 
         await page.keyboard.press("Escape")
         await dialog.waitFor({ state: "detached" })
         await opener.and(focused).waitFor()
-        return "Automatic → English → Deutsch → العربية → 简体中文 → Automatic, Escape back to the opener"
+        return "Automatic ↔ العربية wrapped, Right in Arabic moved focus only, Escape back to the opener"
       },
     },
     ...(["light", "dark"] as const).map((colorScheme): Spec => ({
@@ -83,9 +156,9 @@ function languagePickerSpecs(): Spec[] {
       pageId: "ui",
       colorScheme,
       run: async (page) => {
-        const { dialog, radio } = await openDialog(page)
+        const { dialog, option } = await openDialog(page)
         const english = await axePasses(page, [`dialog[data-e2e="language-dialog"]`])
-        await radio("العربية").click()
+        await option("العربية").click()
         await dialog.getByRole("heading", { name: "اللغة" }).waitFor()
         await axePasses(page, [`dialog[data-e2e="language-dialog"]`])
         return english
@@ -109,17 +182,18 @@ function languagePickerSpecs(): Spec[] {
 
         await button("Language English").focus()
         await page.keyboard.press("Enter")
-        await dialog.getByRole("radio", { name: /^Automatic/, checked: true }).and(focused)
+        await dialog.getByRole("option", { name: /^Automatic/, selected: true }).and(focused)
           .waitFor()
         await page.keyboard.press("ArrowDown")
         await page.keyboard.press("ArrowDown")
+        await page.keyboard.press("Enter")
         await dialog.getByRole("heading", { name: "Sprache" }).waitFor()
         await page.keyboard.press("Escape")
         await dialog.waitFor({ state: "detached" })
         await button("Sprache Deutsch").and(focused).waitFor()
 
         await button("Sprache Deutsch").click()
-        await dialog.getByRole("radio", { name: "العربية" }).click()
+        await dialog.getByRole("option", { name: "العربية" }).click()
         await dialog.getByRole("heading", { name: "اللغة" }).waitFor()
         await dialog.locator(`[data-e2e="language-dialog-done"]`).click()
         await dialog.waitFor({ state: "detached" })
@@ -170,7 +244,7 @@ function languagePickerSpecs(): Spec[] {
         const english = await axePasses(page, [`#demo-LanguageButton [data-e2e="language-button"]`])
         await opener.click()
         const dialog = page.locator(`dialog[data-e2e="language-dialog"]`)
-        await dialog.getByRole("radio", { name: "العربية" }).click()
+        await dialog.getByRole("option", { name: "العربية" }).click()
         await dialog.getByRole("heading", { name: "اللغة" }).waitFor()
         await page.keyboard.press("Escape")
         await dialog.waitFor({ state: "detached" })
@@ -180,39 +254,47 @@ function languagePickerSpecs(): Spec[] {
     })),
     {
       name:
-        "LanguagePicker: offline, the arrow keys skip the languages that cannot load; a failed load names the language in an alert, keeps the old one checked and leaves the live region empty",
+        "LanguagePicker: offline, the arrow keys skip the languages that cannot load, both ways, and choose nothing; a failed load names the language in an alert, keeps the old one selected and leaves the live region empty",
       pageId: "ui",
       run: async (page) => {
         const card = page.locator("#demo-LanguagePicker")
         const focused = page.locator(":focus")
-        const radio = (name: string | RegExp, checked?: boolean) =>
-          card.getByRole("radio", { name, checked, exact: typeof name === "string" })
+        const option = (name: string | RegExp, selected?: boolean) =>
+          card.getByRole("option", { name, selected, exact: typeof name === "string" })
         await card.scrollIntoViewIfNeeded()
         await card.getByRole("button", { name: "Offline" }).click()
-        await radio(/^Español/).and(page.locator(":disabled")).waitFor()
+        await option(/^Español/).and(page.locator(":disabled")).waitFor()
         await card.getByText("Needs a connection").first().waitFor()
 
-        // English loads, and the live region says so.
-        await radio(/^Automatic/, true).focus()
+        // English loads on Enter, and the live region says so.
+        await option(/^Automatic/, true).focus()
         await page.keyboard.press("ArrowDown")
-        await radio("English", true).and(focused).waitFor()
+        await option("English", false).and(focused).waitFor()
+        await page.keyboard.press("Enter")
+        await option("English", true).and(focused).waitFor()
         await card.locator(`[role="status"] [lang="en"]`).filter({ hasText: "English" }).waitFor()
 
-        // Deutsch fails: an alert names it, English stays checked, focus stays on Deutsch.
+        // Deutsch fails: an alert names it, English stays selected, focus stays on Deutsch.
         await card.getByRole("button", { name: "Loading fails" }).click()
-        await radio("English", true).focus()
+        await option("English", true).focus()
         await page.keyboard.press("ArrowDown")
+        await page.keyboard.press("Enter")
         await card.getByRole("alert").filter({
           hasText: "Couldn't load Deutsch. Check your connection and try again.",
         }).waitFor()
-        await radio("English", true).waitFor()
+        await option("English", true).waitFor()
         // The live region was cleared when Deutsch began to load, so "English" is not said again.
         await card.locator(`p[role="status"]:empty`).waitFor({ state: "attached" })
-        await radio("Deutsch", false).and(focused).waitFor()
-        // The next row down is Русский: Español and Português (Brasil) are skipped.
+        await option("Deutsch", false).and(focused).waitFor()
+        // The next row down is Русский and back up is Deutsch: Español and Português (Brasil) are
+        // skipped, and neither step chooses.
+        const choices = await recordChoices(card.getByRole("listbox"))
         await page.keyboard.press("ArrowDown")
-        await radio("Русский").and(focused).waitFor()
-        return "Español and Português (Brasil) skipped; Deutsch failed and English stayed"
+        await option("Русский", false).and(focused).waitFor()
+        await page.keyboard.press("ArrowUp")
+        await option("Deutsch", false).and(focused).waitFor()
+        await choseNothing(choices, "ArrowDown and ArrowUp past the offline rows")
+        return "Español and Português (Brasil) skipped both ways; Deutsch failed and English stayed"
       },
     },
     {
@@ -271,7 +353,7 @@ function languagePickerSpecs(): Spec[] {
         const english = await axePasses(page, [root])
         await page.keyboard.press("Escape")
 
-        await card.getByRole("radio", { name: "العربية" }).click()
+        await card.getByRole("option", { name: "العربية" }).click()
         const globe = card.getByRole("button", { name: "اللغة: العربية", exact: true })
         await globe.click()
         await menu.getByRole("menuitemradio", { name: "العربية", checked: true }).waitFor()
