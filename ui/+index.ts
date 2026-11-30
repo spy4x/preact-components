@@ -181,6 +181,7 @@ export {
 export { LoopVideo, type LoopVideoProps } from "./loop-video.tsx"
 export { YouTubeVideo, type YouTubeVideoProps } from "./youtube-video.tsx"
 export { DialogActions, type DialogActionsProps } from "./dialog-actions.tsx"
+export { Dock, type DockLabels, type DockProps } from "./dock.tsx"
 export {
   type DateRangePreset,
   dateRangePresets,
@@ -570,6 +571,7 @@ export {
   type ShortcutsDialogProps,
 } from "./shortcuts-dialog.tsx"
 export {
+  addCommandPaletteRecent,
   clearCommandPaletteRecent,
   CommandPalette,
   type CommandPaletteBaseProps,
@@ -590,9 +592,17 @@ export {
   rankOptions,
 } from "./command-palette.tsx"
 export {
+  defaultSearchPageLabels,
   defaultSiteSearchLabels,
+  notFoundMatches,
+  searchPage,
+  type SearchPageLabels,
+  type SearchPageLink,
+  type SearchPageOptions,
+  SITE_SEARCH_PAGE,
   SiteSearch,
   type SiteSearchCommand,
+  type SiteSearchEntry,
   type SiteSearchEvent,
   type SiteSearchLabels,
   type SiteSearchProps,
@@ -614,6 +624,7 @@ export {
   type ToggleChipsProps,
   type ToggleChipsSingleProps,
 } from "./toggle-chips.tsx"
+export { type LinkChipOption, LinkChips, type LinkChipsProps } from "./link-chips.tsx"
 export {
   defaultKanbanLabels,
   KanbanBoard,

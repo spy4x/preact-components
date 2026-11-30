@@ -184,7 +184,7 @@ and its `src/app.css` keeps the `@import` lines of the recipe above:
   itself. In an app with a client and a server build, run it on the client build only, as above.
 
 The plugins are typed structurally, so this package does not depend on `vite`; an object they
-return is accepted by Vite's `plugins` array as it is.
+return is accepted by Vite's `plugins` array as it is, with no cast.
 
 Scanning the installed library does not work for a Deno app. JSR packages are not in
 `node_modules`: Deno keeps them in its own cache under hashed file names. Pointing `@source` at
@@ -355,7 +355,8 @@ classes keep their names: no app writes them as ordinary words.
 - **Map** — `map-marker` inside a `status-on` / `status-off` / `status-unknown` container, used by
   `@spy4x/preact-map`'s `Map` component and its plain-text list of markers.
 - **Spacing** — `pb-safe` (bottom padding that clears a phone's home indicator), `pb-safe-3`
-  (step 3 plus that inset) and `ps-safe` (inline-start padding that clears a landscape phone's notch, from the left or right inset as `dir` says). The inset is the device's, not a step, so it gets a name here instead
+  (step 3 plus that inset), `pb-dock` (bottom padding that clears a `Dock`, by the
+  `--pc-dock-height` it publishes; `RailShell`'s page carries it) and `ps-safe` (inline-start padding that clears a landscape phone's notch, from the left or right inset as `dir` says). The inset is the device's, not a step, so it gets a name here instead
   of an arbitrary value in a component. `pc-scroll-pb-tab-bar`, which `RailShell` puts on the root
   element below `md`, gives the scroll padding that keeps a focused control above its phone tab bar
   and sets the same room as `--pc-tab-bar-room`; anything sticky at the bottom of the window offsets
@@ -846,8 +847,8 @@ const entry = `
 `ink.css`'s position among the three imports does not matter: `.dark[data-theme="ink"]` is more
 specific than `:root` and `.dark`, so its declarations win wherever both match. It repaints the
 same custom properties `tokens.css` declares, so `preset.css`'s rules pick the ink values up
-through their `var(--token, <default>)` reads; the three focus rules noted below are the only
-preset changes. An app that skips importing `ink.css` gets the default palette only, exactly as
+through their `var(--token, <default>)` reads; the three focus rules and the table header fill
+noted below are the only preset changes. An app that skips importing `ink.css` gets the default palette only, exactly as
 before this file existed.
 
 Ink applies to an element carrying **both** `.dark` and `data-theme="ink"` — the selector is
@@ -875,7 +876,10 @@ so focus states and a rail's current item do not use the accent. `--color-nav-ac
 background — the background a rail paints behind its current item is `--color-surface-active`
 above, a separate token. A hovered row or ghost button takes that same surface: ink sets
 `--color-hover` to `--color-surface-active`, where its muted text reads 4.73:1 (on the default dark
-palette's gray-700 it read 3.58:1). `--color-focus-ring` is read by three focus rules in `preset.css`:
+palette's gray-700 it read 3.58:1). So does a plain `<thead>` under `.theme-base`: ink sets
+`--color-table-header`, which only that fill reads, to `--color-surface-active`, where muted header
+text reads 4.73:1 (on `--color-border-subtle`, the default dark fill, it read 4.08:1).
+`--color-focus-ring` is read by three focus rules in `preset.css`:
 `.btn`'s ring under any `.dark`, and the `.pc-input`/`.pc-select`/`.pc-textarea` outline. Each falls back to
 the accent, `--color-primary-muted`, where the token is not set, which is everywhere but ink. So the
 form fields draw the rings they drew before, and a focused `.btn` in default dark draws purple-400

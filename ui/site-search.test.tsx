@@ -190,6 +190,33 @@ describe("SiteSearch", () => {
     expect(hint).not.toContain(">/</kbd>")
   })
 
+  it("renders on the server the trigger CommandPalette draws, and no palette yet", () => {
+    // What `SiteSearch` rendered before its palette moved behind `import()`: the same trigger,
+    // drawn by `CommandPalette`, followed by its closed dialog. The trigger must stay the same
+    // markup, so hydration matches and nothing moves.
+    for (const trigger of ["field", "icon"] as const) {
+      const labels = { placeholder: "Search posts…" }
+      const html = render(<SiteSearch fetch={noFetch} trigger={trigger} labels={labels} />)
+      const before = render(
+        <div class="contents">
+          <CommandPalette
+            search={() => Promise.resolve([])}
+            onSelect={() => {}}
+            trigger={trigger}
+            triggerHref="/search?q="
+            hotkeys={["mod+k", "/"]}
+            labels={labels}
+          />
+        </div>,
+      )
+      // `useId` counts differently once `CommandPalette` no longer draws the trigger: the tooltip's
+      // id is the one difference, and server and client agree on it either way.
+      const ids = (text: string) => text.replaceAll(/P\d+-\d+/g, "P-id")
+      expect(ids(html)).toBe(ids(before).replace(/<dialog.*<\/dialog>/s, ""))
+      expect(html).not.toContain("<dialog")
+    }
+  })
+
   it("says what failed and what to do in its default error", () => {
     expect(defaultSiteSearchLabels.error).toBe(
       "Search couldn't load. Check your connection and type again.",

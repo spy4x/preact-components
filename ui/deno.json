@@ -1,6 +1,6 @@
 {
   "name": "@spy4x/preact-ui",
-  "version": "16.5.0",
+  "version": "16.12.0",
   "exports": {
     ".": "./+index.ts",
     "./attachment-list": "./attachment-list.tsx",
@@ -32,6 +32,7 @@
     "./demo-video": "./demo-video.tsx",
     "./docs-nav": "./docs-nav.tsx",
     "./dialog-actions": "./dialog-actions.tsx",
+    "./dock": "./dock.tsx",
     "./dropdown": "./dropdown.tsx",
     "./empty-state": "./empty-state.tsx",
     "./enhanced-form": "./enhanced-form.tsx",
@@ -119,6 +120,7 @@
     "./inline-edit": "./inline-edit.tsx",
     "./quick-add": "./quick-add.tsx",
     "./toggle-chips": "./toggle-chips.tsx",
+    "./link-chips": "./link-chips.tsx",
     "./kanban-board": "./kanban-board.tsx",
     "./sortable-list": "./sortable-list.tsx",
     "./widget-card": "./widget-card.tsx",
