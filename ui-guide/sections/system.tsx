@@ -2059,7 +2059,7 @@ const appShellConnections: readonly AppShellConnection[] = [
  * a page inside the second section, whose entry then reads as the current section, not the page.
  * The account's Language row, in the menu and the phone sheet, switches the whole card's language.
  * The product's account header links to the account and shows its keys, so its menu grows to fit
- * them; the admin's header is plain, so its menu stays 240 px wide.
+ * them; the admin's header is plain, so its menu grows to 320 px at most.
  */
 function AppShellDemo() {
   const app = useSignal<"product" | "admin">("product")

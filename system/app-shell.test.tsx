@@ -277,27 +277,33 @@ describe("AppShell", () => {
   it("lets the account menu grow past 240 px when the linked header row shows keys", () => {
     const panel = accountPanelClasses({ headerHref: "/profile", headerKeyshortcuts: ["g p"] })
     expect(panel).toContain("min-w-60")
-    expect(panel).toContain("max-w-96")
+    expect(panel).toContain("max-w-md")
     expect(panel).not.toContain("max-w-80")
     expect(panel).not.toContain(" w-60")
   })
 
-  it("keeps the account menu 240 px wide without keys", () => {
+  it("lets the account menu grow from 240 to 320 px without keys", () => {
     const panel = accountPanelClasses({})
-    expect(panel).toContain(" w-60")
-    expect(panel).not.toContain("min-w-60")
+    expect(panel).toContain("min-w-60")
+    expect(panel).toContain("max-w-80")
+    expect(panel).not.toContain("max-w-md")
+    expect(panel).not.toContain(" w-60")
   })
 
-  it("keeps the account menu 240 px wide with an empty list of keys", () => {
+  it("caps the account menu at 320 px with an empty list of keys", () => {
     const panel = accountPanelClasses({ headerHref: "/profile", headerKeyshortcuts: [] })
-    expect(panel).toContain(" w-60")
-    expect(panel).not.toContain("min-w-60")
+    expect(panel).toContain("min-w-60")
+    expect(panel).toContain("max-w-80")
+    expect(panel).not.toContain("max-w-md")
+    expect(panel).not.toContain(" w-60")
   })
 
-  it("keeps the account menu 240 px wide when keys have no header link to show them", () => {
+  it("caps the account menu at 320 px when keys have no header link to show them", () => {
     const panel = accountPanelClasses({ headerKeyshortcuts: ["g p"] })
-    expect(panel).toContain(" w-60")
-    expect(panel).not.toContain("min-w-60")
+    expect(panel).toContain("min-w-60")
+    expect(panel).toContain("max-w-80")
+    expect(panel).not.toContain("max-w-md")
+    expect(panel).not.toContain(" w-60")
   })
 
   it("draws a plain placeholder and no menu while the person is unknown", () => {
