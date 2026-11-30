@@ -125,7 +125,7 @@ describe("isRestorable", () => {
 })
 
 describe("associationActions", () => {
-  it("removes a junction row through delete, not an archiving update", async () => {
+  it("removes a junction row through delete, not undelete", async () => {
     const fake = fakeStore()
     await associationActions(fake.store).remove(4)
 
