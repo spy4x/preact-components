@@ -16,8 +16,9 @@ export interface RadioOption {
  * Radio choice with its own label.
  *
  * A real `<input type="radio">` inside its `<label>`, so the box and the text are one hit area and
- * the accessible name needs no `for`/`id` pair. Give it an `id` only when something outside the
- * label has to reference it.
+ * the accessible name needs no `for`/`id` pair. The label is at least 44 px tall on a phone and
+ * 36 px from `sm`, so the whole row is the tap target. Give it an `id` only when something outside
+ * the label has to reference it.
  */
 export interface RadioProps
   extends Omit<JSX.InputHTMLAttributes<HTMLInputElement>, "class" | "type" | "children"> {
@@ -72,7 +73,7 @@ export const Radio: (
   ref,
 ) {
   return (
-    <label class={cn("pc-label", "gap-2 items-center", labelClass)}>
+    <label class={cn("pc-label", "min-h-11 sm:min-h-9 gap-2 items-center", labelClass)}>
       <input {...rest} ref={ref} type="radio" class={cn("pc-radio", className)} />
       {children}
     </label>
@@ -110,7 +111,8 @@ export function RadioGroup(
   return (
     <fieldset {...rest} class={cn(className)}>
       <legend class="pc-label mb-2">{legend}</legend>
-      <div class="flex flex-col gap-2">
+      {/* No gap: each row is its own 44 px (36 px from `sm`) hit area, which spaces the labels. */}
+      <div class="flex flex-col">
         {options.map((option, index) => (
           <Radio
             key={String(option.value)}
