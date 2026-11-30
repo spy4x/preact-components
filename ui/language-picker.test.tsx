@@ -10,9 +10,9 @@ import { LanguageButton, languageName, LanguagePicker } from "./language-picker.
 
 const LANGUAGES = ["en", "de", "es", "pt-BR", "ru", "ar"]
 
-/** Each radio row's opening tag, in order. */
+/** Each option row's opening tag, in order. */
 function rows(html: string): string[] {
-  return html.match(/<button[^>]*role="radio"[^>]*>/g) ?? []
+  return html.match(/<button[^>]*role="option"[^>]*>/g) ?? []
 }
 
 /** The `disabled` attribute, not the `disabled:` variant in a class. */
@@ -124,12 +124,12 @@ describe("LanguagePicker menu mode", () => {
 })
 
 describe("LanguagePicker list mode", () => {
-  it("is a radio group with one tab stop, on the checked row", () => {
+  it("is a listbox with one tab stop, on the selected row", () => {
     const html = render(<LanguagePicker languages={LANGUAGES} current="ru" onSelect={() => {}} />)
-    expect(html).toContain(`role="radiogroup" aria-label="Language"`)
-    const radios = rows(html)
-    expect(radios.length).toBe(6)
-    expect(radios.map((row) => row.includes(`aria-checked="true"`))).toEqual([
+    expect(html).toContain(`role="listbox" aria-label="Language"`)
+    const options = rows(html)
+    expect(options.length).toBe(6)
+    expect(options.map((row) => row.includes(`aria-selected="true"`))).toEqual([
       false,
       false,
       false,
@@ -137,7 +137,7 @@ describe("LanguagePicker list mode", () => {
       true,
       false,
     ])
-    expect(radios.map((row) => row.includes(`tabindex="0"`))).toEqual([
+    expect(options.map((row) => row.includes(`tabindex="0"`))).toEqual([
       false,
       false,
       false,
@@ -147,27 +147,27 @@ describe("LanguagePicker list mode", () => {
     ])
   })
 
-  it("starts with the Automatic row, checked when current is null, naming the device language in itself", () => {
+  it("starts with the Automatic row, selected when current is null, naming the device language in itself", () => {
     const html = render(
       <LanguagePicker languages={LANGUAGES} current={null} automatic="de" onSelect={() => {}} />,
     )
-    const radios = rows(html)
-    expect(radios.length).toBe(7)
-    expect(radios[0]).toContain(`aria-checked="true"`)
-    expect(radios[0]).toContain(`data-value="automatic"`)
+    const options = rows(html)
+    expect(options.length).toBe(7)
+    expect(options[0]).toContain(`aria-selected="true"`)
+    expect(options[0]).toContain(`data-value="automatic"`)
     expect(html).toContain(
       `Automatic: <span lang="de" dir="ltr" class="notranslate">Deutsch</span>, like this device`,
     )
   })
 
-  it("moves the check and a spinner to the pending row", () => {
+  it("moves the selection, its check and a spinner to the pending row", () => {
     const html = render(
       <LanguagePicker languages={LANGUAGES} current="en" pending="ar" onSelect={() => {}} />,
     )
-    const radios = rows(html)
-    expect(radios[0]).toContain(`aria-checked="false"`)
-    expect(radios[5]).toContain(`aria-checked="true"`)
-    expect(radios[5]).toContain(`aria-busy="true"`)
+    const options = rows(html)
+    expect(options[0]).toContain(`aria-selected="false"`)
+    expect(options[5]).toContain(`aria-selected="true"`)
+    expect(options[5]).toContain(`aria-busy="true"`)
     expect(html).toContain(`aria-live="polite" class="sr-only">Loading العربية…</p>`)
   })
 
@@ -180,9 +180,9 @@ describe("LanguagePicker list mode", () => {
         onSelect={() => {}}
       />,
     )
-    const radios = rows(html)
-    expect(radios[1]).not.toMatch(DISABLED)
-    expect(radios[4]).toMatch(DISABLED)
+    const options = rows(html)
+    expect(options[1]).not.toMatch(DISABLED)
+    expect(options[4]).toMatch(DISABLED)
     expect(html.match(/Needs a connection/g)?.length).toBe(1)
   })
 

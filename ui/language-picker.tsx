@@ -2,9 +2,9 @@
  * `LanguagePicker` and `LanguageDialog`: how a person chooses the interface language.
  *
  * Every language is named in itself (Deutsch, Русский, العربية), from `Intl.DisplayNames`, so a
- * person who landed in a language they cannot read still finds their own. The picker is a radio
- * group for an app's dialog, plain links for a website's footer, or a globe menu of links for a
- * website's header; the dialog wraps the group in a `Modal` and applies each choice at once.
+ * person who landed in a language they cannot read still finds their own. The picker is a listbox
+ * for an app's dialog, plain links for a website's footer, or a globe menu of links for a
+ * website's header; the dialog wraps the list in a `Modal` and applies each choice at once.
  *
  * @module
  */
@@ -83,7 +83,7 @@ export interface LanguagePickerProps {
   /** The language in use, or `null` when it follows the device ({@link automatic}). */
   current: string | null
   /**
-   * `"list"`, the default, is a radio group for an app; `"links"` is a row of plain links for a
+   * `"list"`, the default, is a listbox for an app; `"links"` is a row of plain links for a
    * website's footer; `"menu"` is a globe button opening those links, for a website's header. Both
    * link modes work with no JavaScript and need {@link href}.
    */
@@ -133,12 +133,14 @@ function Name({ tag }: { tag: string }): JSX.Element {
 }
 
 /**
- * The language picker: every language by its own name, as a radio group (`mode="list"`) or as
- * links (`mode="links"`).
+ * The language picker: every language by its own name, as a listbox (`mode="list"`) or as links
+ * (`mode="links"`).
  *
- * **List.** A `role="radiogroup"` of buttons with `role="radio"` and `aria-checked`, one tab stop on
- * the chosen row. The arrow keys move to the next or previous enabled row and choose it, as a
- * radio group does (Left and Right swap in a right-to-left page); Home and End go to the ends.
+ * **List.** A `role="listbox"` of buttons with `role="option"` and `aria-selected`, one tab stop:
+ * the chosen row, then the row focus last moved to. The arrow keys move focus to the next or
+ * previous enabled row, wrapping at the ends, and choose nothing (Left and Right swap in a
+ * right-to-left page); Home and End go to the ends. Enter, Space or a click chooses the focused
+ * row, so walking the list never switches the interface through every language on the way.
  * Choosing calls `onSelect` and keeps focus on the row. The chosen row is the `pending` one while
  * it loads, with a spinner, and a live region says "Loading …", then the new language's name in
  * that language. A language in `unavailable` is disabled with "Needs a connection" under it; a
@@ -177,6 +179,9 @@ export function LanguagePicker(
 ): JSX.Element {
   const labels = useLabels("LanguagePicker", DEFAULT_LABELS, labelsProp, LABEL_PARAMS)
   const announced = useSignal<string | null>(null)
+  // The `data-value` of the row focus last moved to: the tab stop, so Tab back into the list lands
+  // on it rather than on the chosen row the arrows walked away from.
+  const active = useSignal<string | undefined>(undefined)
   const previous = useRef(current)
   const errorId = useId()
 
@@ -232,7 +237,8 @@ export function LanguagePicker(
   const chosen = pending !== undefined ? pending : current
   const enabled = (tag: string | null) =>
     tag === null || tag === current || !unavailable.includes(tag)
-  const tabStop = options.find((tag) => tag === chosen && enabled(tag)) ??
+  const tabStop = options.find((tag) => (tag ?? AUTOMATIC) === active.value && enabled(tag)) ??
+    options.find((tag) => tag === chosen && enabled(tag)) ??
     options.find(enabled)
 
   const choose = (tag: string | null, row: HTMLButtonElement) => {
@@ -242,7 +248,7 @@ export function LanguagePicker(
 
   const onKeyDown = (event: JSX.TargetedKeyboardEvent<HTMLDivElement>) => {
     const group = event.currentTarget
-    const rows = [...group.querySelectorAll<HTMLButtonElement>(`[role="radio"]:not(:disabled)`)]
+    const rows = [...group.querySelectorAll<HTMLButtonElement>(`[role="option"]:not(:disabled)`)]
     const index = rows.indexOf(event.target as HTMLButtonElement)
     if (index < 0) return
     const rtl = getComputedStyle(group).direction === "rtl"
@@ -258,8 +264,8 @@ export function LanguagePicker(
     else if (event.key === "End") next = rows.length - 1
     else return
     event.preventDefault()
-    const row = rows[next]
-    choose(valueOf(row), row)
+    // Focus only: Enter, Space or a click chooses, through the row's own `click`.
+    rows[next].focus()
   }
 
   const nameOf = (tag: string | null) => tag ?? automatic ?? ""
@@ -268,7 +274,7 @@ export function LanguagePicker(
   return (
     <div class={join("flex flex-col gap-3", className)}>
       <div
-        role="radiogroup"
+        role="listbox"
         aria-labelledby={labelledBy}
         aria-label={labelledBy ? undefined : labels.label}
         aria-describedby={failed ? errorId : undefined}
@@ -283,14 +289,15 @@ export function LanguagePicker(
             <button
               key={tag ?? ""}
               type="button"
-              role="radio"
-              aria-checked={checked ? "true" : "false"}
+              role="option"
+              aria-selected={checked ? "true" : "false"}
               aria-busy={checked && loading ? "true" : undefined}
               data-value={tag ?? AUTOMATIC}
               disabled={disabled}
               tabIndex={isTabStop ? 0 : -1}
               autofocus={autoFocus && isTabStop}
               class={join(ROW, checked && "font-medium")}
+              onFocus={() => active.value = tag ?? AUTOMATIC}
               onClick={(event) => choose(tag, event.currentTarget)}
             >
               {checked
@@ -415,12 +422,6 @@ function LanguageMenu(
 
 /** `data-value` of the "Automatic" row: nine letters, so never a language tag. */
 const AUTOMATIC = "automatic"
-
-/** The value a row stands for: its language tag, or `null` for "Automatic". */
-function valueOf(row: HTMLElement): string | null {
-  const value = row.dataset.value
-  return value === undefined || value === AUTOMATIC ? null : value
-}
 
 /** The marker the "Automatic" text is filled with, to find where the language's name goes. */
 const NAME_SLOT = "\u0001"

@@ -1826,7 +1826,7 @@ export const inputDemos = {
   },
   LanguagePicker: {
     summary:
-      "Every language by its own name: a radio group for an app's settings, or plain links that work without JavaScript, in a row for a website's footer or behind a globe menu for its header.",
+      "Every language by its own name: a list for an app's settings, or plain links that work without JavaScript, in a row for a website's footer or behind a globe menu for its header.",
     wide: false,
     props: [
       {
@@ -1840,7 +1840,7 @@ export const inputDemos = {
         type: `"list" | "links" | "menu"`,
         default: `"list"`,
         description:
-          '`list` is a radio group: one tab stop, arrow keys move and choose. `links` is a `<nav>` of `<a href hreflang lang>`. `menu` puts those links behind a globe `Dropdown` named "Language: <name>", showing the name from `xl`.',
+          '`list` is a listbox: one tab stop, the arrow keys move focus only, Enter or Space chooses. `links` is a `<nav>` of `<a href hreflang lang>`. `menu` puts those links behind a globe `Dropdown` named "Language: <name>", showing the name from `xl`.',
       },
       {
         name: "onSelect / href",
