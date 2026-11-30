@@ -1530,9 +1530,9 @@ async function pixelAtCentre(devtools: Devtools, element: string): Promise<numbe
 }
 
 /**
- * The dark palette's native controls and accent fill (#347, #358), and how Checkbox and Radio sit
- * beside their labels. Runs after {@link themeChecks}, on the UI page, and leaves the palette as it
- * found it.
+ * The dark palette's native controls and accent fill (#347, #358). Runs after {@link themeChecks},
+ * on the UI page, and leaves the palette as it found it. How Checkbox and Radio sit beside their
+ * labels, and the RadioGroup rhythm, are checked in `e2e/ui/radio.spec.ts`.
  *
  * @param devtools The connected session, on a hydrated page.
  */
@@ -1591,46 +1591,6 @@ export async function darkControlsChecks(devtools: Devtools): Promise<void> {
       `document.documentElement.classList.toggle("dark", ${wasDark})`,
     )
   }
-
-  const layout = await devtools.evaluate<{ rows: string[]; bad: string[]; group: string }>(`(() => {
-    const rows = []
-    const bad = []
-    for (const label of document.querySelectorAll(
-      "#demo-Checkbox label, #demo-Radio label, #demo-RadioGroup label",
-    )) {
-      const control = label.querySelector("input.pc-checkbox, input.pc-radio")
-      if (!control) continue
-      const range = document.createRange()
-      range.setStartAfter(control)
-      range.setEndAfter(label.lastChild)
-      const text = range.getBoundingClientRect()
-      const box = control.getBoundingClientRect()
-      const offCentre = (text.top + text.height / 2) - (box.top + box.height / 2)
-      const gap = text.left - box.right
-      const row = label.closest("[id^=demo-]").id + " " + label.textContent.trim() + ": " +
-        "centre " + offCentre.toFixed(1) + "px, gap " + gap.toFixed(1) + "px"
-      rows.push(row)
-      if (Math.abs(offCentre) > 1 || Math.abs(gap - 8) > 0.5) bad.push(row)
-    }
-    const fieldset = document.querySelector("#demo-RadioGroup fieldset")
-    const legend = fieldset.querySelector("legend").getBoundingClientRect()
-    const options = [...fieldset.querySelectorAll("label")].map((label) =>
-      label.getBoundingClientRect()
-    )
-    const gaps = [options[0].top - legend.bottom].concat(
-      options.slice(1).map((option, index) => option.top - options[index].bottom),
-    )
-    const group = "legend to first option, then between options: " +
-      gaps.map((gap) => gap.toFixed(1)).join(", ") + "px"
-    if (gaps.some((gap) => Math.abs(gap - 8) > 0.5)) bad.push(group)
-    return { rows, bad, group }
-  })()`)
-  check(
-    "Checkbox and Radio centre their label on the control, 8px (the sm gap) from it, and a " +
-      "RadioGroup spaces its legend and options by the same gap",
-    layout.rows.length >= 4 && layout.bad.length === 0,
-    layout.bad.length > 0 ? layout.bad.join("; ") : `${layout.rows.join("; ")}; ${layout.group}`,
-  )
 }
 
 /**
