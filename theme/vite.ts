@@ -59,13 +59,27 @@ export interface ViteEnvironment {
   }
 }
 
+/**
+ * The options Vite passes as the third argument of `resolveId`. A plugin that resolves through
+ * `this.resolve` forwards them, because they carry how the module was imported: a CommonJS
+ * `require()` sets `custom['node-resolve'].isRequire`, which picks a dual package's `require` file.
+ */
+export interface ViteResolveIdOptions {
+  /** Data other plugins attach to the import, such as `node-resolve`'s `isRequire`. */
+  custom?: Record<string, unknown>
+  /** Whether the module is an entry point of the build. */
+  isEntry?: boolean
+  /** Any other option Vite or Rollup adds. */
+  [key: string]: unknown
+}
+
 /** The plugin context inside `resolveId`. */
 export interface ViteResolveContext {
   /** Resolves `source` through every other plugin. */
   resolve(
     source: string,
     importer: string | undefined,
-    options: { skipSelf: boolean },
+    options: ViteResolveIdOptions & { skipSelf: boolean },
   ): Promise<VitePartialResolvedId | null>
   /** The environment the module is resolved for. */
   environment: ViteEnvironment
@@ -109,9 +123,24 @@ export interface ViteServerResponse {
   end(body: string): unknown
 }
 
+/**
+ * The part of a dev-server request a middleware reads.
+ *
+ * `originalUrl` is the one field Vite's own `Connect.IncomingMessage` declares, so Vite's request
+ * shares it even when Node's `http` types resolve without `url` (as in a Deno app whose
+ * `compilerOptions` set `lib`). With `url` alone, TypeScript refuses the request as having "no
+ * properties in common", and with it every plugin here.
+ */
+export interface ViteRequest {
+  /** The request's path and query, which Vite strips of the base path. */
+  url?: string
+  /** The path and query as the browser sent them. */
+  originalUrl?: string
+}
+
 /** A Connect middleware: answers the request, or passes it on with `next()`. */
 export type ViteMiddleware = (
-  request: { url?: string },
+  request: ViteRequest,
   response: ViteServerResponse,
   next: (error?: unknown) => void,
 ) => void
@@ -126,8 +155,8 @@ export interface ViteDevServer {
  * The shape of a Vite plugin, cut down to the hooks the plugins here implement.
  *
  * Each field is a subset of the one Vite declares, so a value of this type goes into Vite's
- * `plugins` array as it is (checked by hand against `vite@7.3.6`'s own `Plugin` type; no test here
- * repeats that, because this package takes no `vite` dependency).
+ * `plugins` array as it is, with no cast. `vite-plugin-types.test.ts` holds every plugin here to
+ * `vite@7.3.6`'s own `Plugin` type; the package itself still takes no `vite` dependency.
  */
 export interface VitePlugin {
   /** The plugin's name, shown in Vite's errors and warnings. */
@@ -147,6 +176,7 @@ export interface VitePlugin {
     this: ViteResolveContext,
     source: string,
     importer: string | undefined,
+    options?: ViteResolveIdOptions,
   ) => Promise<VitePartialResolvedId | null | undefined>
   /**
    * Receives the resolved config: the command (`build` or `serve`), the project root, the public
@@ -394,12 +424,12 @@ export function npmSpecifiers(options: NpmSpecifiersOptions): VitePlugin {
   return {
     name: "npm-specifiers",
     enforce: "pre",
-    async resolveId(source, importer) {
+    async resolveId(source, importer, resolveOptions) {
       const match = /^npm:\/?((?:@[^/@]+\/)?[^/@]+)(?:@([^/]+))?(\/.*)?$/.exec(source)
       if (!match) return
       const [, name, version, subpath = ""] = match
       const bare = `${name}${subpath}`
-      const resolved = await this.resolve(bare, importer, { skipSelf: true })
+      const resolved = await this.resolve(bare, importer, { ...resolveOptions, skipSelf: true })
       if (!resolved || version === undefined) return resolved
       const actual = await resolvedVersion(
         options.readTextFile,
@@ -453,9 +483,9 @@ export function denoModuleIds(): VitePlugin {
   return {
     name: "deno-module-ids",
     enforce: "pre",
-    async resolveId(source, importer) {
+    async resolveId(source, importer, resolveOptions) {
       if (source.startsWith("\0")) return
-      const resolved = await this.resolve(source, importer, { skipSelf: true })
+      const resolved = await this.resolve(source, importer, { ...resolveOptions, skipSelf: true })
       if (!resolved || !resolved.id.startsWith(DENO_ID_PREFIX)) return resolved
       return { ...resolved, id: denoModuleId(resolved.id) }
     },

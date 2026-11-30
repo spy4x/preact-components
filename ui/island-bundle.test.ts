@@ -51,7 +51,9 @@ const ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   // trigger is until hydration: 61.6 KB (#940).
   // Early answers through `show`, the highlight they keep, and a failure beside the field: 62.1 KB
   // (#1298).
-  "island-command-palette.tsx": 63_000,
+  // The trigger drawn by a component of its own, which `SiteSearch` draws before its palette
+  // loads: 63.1 KB (#1403).
+  "island-command-palette.tsx": 64_000,
   // An article figure: `Explorable`, a `Slider`, stacked `Bars` and a `DotPlot`: 36.0 KB (#958, #524).
   // Eight series colours instead of five, in the chart's palette class: 36.2 KB (#957).
   "island-explorable-bars.tsx": 37_000,
@@ -75,6 +77,23 @@ const MERGING_ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   "island-pricing-table.tsx": 67_000,
   "island-screen-tour.tsx": 76_000,
   "island-modal-combobox.tsx": 83_000,
+}
+
+/**
+ * A string arktype's minified code carries: the property its nodes and errors are tagged with.
+ * arktype is about 150 KB minified, so a component that checks a colour or an amount imports the
+ * `color-core` or `money-core` subpath, never the arktype modules beside them (#1198).
+ */
+const ARKTYPE_MARKER = "arkKind"
+
+/**
+ * Islands that must carry no arktype, each with a ceiling about 3 KB over its size when #1198
+ * moved them to `color-core`: `ColorField` 58.3 KB (212 KB with arktype) and `ToggleChips` 44.9
+ * KB (199 KB). Both carry `tailwind-merge`.
+ */
+const ARKTYPE_FREE_ISLAND_CEILINGS: Readonly<Record<string, number>> = {
+  "island-color-field.tsx": 61_000,
+  "island-toggle-chips.tsx": 48_000,
 }
 
 const REPOSITORY_ROOT = fromFileUrl(new URL("../", import.meta.url))
@@ -132,6 +151,18 @@ describe("a browser bundle of a library component", () => {
       expect(new TextEncoder().encode(code).length).toBeLessThan(
         ISLAND_CEILINGS[fixture] ?? ISLAND_CEILING_BYTES,
       )
+    })
+  }
+
+  it("carries arktype when it imports an arktype module, so the marker is real", async () => {
+    expect(await bundle("island-arktype.ts")).toContain(ARKTYPE_MARKER)
+  })
+
+  for (const [fixture, ceiling] of Object.entries(ARKTYPE_FREE_ISLAND_CEILINGS)) {
+    it(`carries no arktype, and stays under its ceiling, for ${fixture}`, async () => {
+      const code = await bundle(fixture)
+      expect(code).not.toContain(ARKTYPE_MARKER)
+      expect(new TextEncoder().encode(code).length).toBeLessThan(ceiling)
     })
   }
 

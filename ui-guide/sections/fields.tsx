@@ -94,9 +94,15 @@ function FieldDemo() {
         </Field>
       </Grid>
 
-      <Field id="guide-notes" label="Notes">
+      <Field
+        id="guide-notes"
+        label="Notes"
+        hint="Two lines at most."
+        count={{ value: notes.value.length, max: 40 }}
+      >
         <Textarea
           rows={3}
+          maxLength={40}
           value={notes.value}
           onInput={(event) => notes.value = event.currentTarget.value}
         />

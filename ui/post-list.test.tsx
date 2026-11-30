@@ -19,7 +19,7 @@ const POSTS: PostListItem[] = [
 const COVER = {
   src: "/covers/second.webp",
   srcset: "/covers/second-640.webp 640w, /covers/second.webp 1600w",
-  sizes: "(min-width: 640px) 192px, calc(100vw - 32px)",
+  sizes: "(min-width: 640px) 224px, calc(100vw - 32px)",
   width: 1600,
   height: 900,
 }
@@ -72,6 +72,35 @@ describe("PostList", () => {
     expect(html).not.toContain("line-clamp-2")
   })
 
+  it("shows a post's extra entries after its reading time, in order, each after a dot", () => {
+    const html = renderList(
+      <PostList posts={[{ ...POSTS[0], meta: ["For founders", "With video"] }]} />,
+    )
+    expect(html).toContain("2026</time> · 6 min read · For founders · With video</p>")
+  })
+
+  it("puts a post's extra entries right after its date when it has no reading time", () => {
+    const html = renderList(<PostList posts={[{ ...POSTS[1], meta: ["For founders"] }]} />)
+    expect(html).toContain("2026</time> · For founders</p>")
+  })
+
+  it("leaves the muted line as it was when a post's extra entries are empty", () => {
+    const empty = renderList(<PostList posts={[{ ...POSTS[0], meta: [] }, POSTS[1]]} />)
+    expect(empty).toBe(renderList(<PostList posts={POSTS} />))
+    expect(empty).toContain("2026</time> · 6 min read</p>")
+  })
+
+  it("shows a cover whole, in its own shape, without cropping it to 16:9", () => {
+    const html = renderList(
+      <PostList posts={[{ ...POSTS[0], image: { ...COVER, width: 1000, height: 420 } }]} />,
+    )
+    const img = html.match(/<img [^>]*>/)?.[0] ?? ""
+    expect(img).toContain('width="1000"')
+    expect(img).toContain('height="420"')
+    expect(img).not.toContain("aspect-")
+    expect(img).not.toContain("object-")
+  })
+
   it("makes the whole row the link's target with a stretched link", () => {
     const html = renderList(<PostList posts={POSTS} />)
     expect(html).toContain('<li class="relative')
@@ -97,7 +126,7 @@ describe("PostList", () => {
     const img = html.match(/<img [^>]*>/)?.[0] ?? ""
     expect(img).toContain('src="/covers/second.webp"')
     expect(img).toContain('srcset="/covers/second-640.webp 640w, /covers/second.webp 1600w"')
-    expect(img).toContain('sizes="(min-width: 640px) 192px, calc(100vw - 32px)"')
+    expect(img).toContain('sizes="(min-width: 640px) 224px, calc(100vw - 32px)"')
     expect(img).toContain('width="1600"')
     expect(img).toContain('height="900"')
     // `preact-render-to-string` writes `alt=""` as the bare attribute `alt`.
@@ -105,8 +134,8 @@ describe("PostList", () => {
     expect(img).toContain('loading="lazy"')
     expect(img).toContain('decoding="async"')
     expect(img).not.toContain("fetchpriority")
-    expect(img).toContain("order-first aspect-video")
-    expect(img).toContain("sm:order-none sm:w-48")
+    expect(img).toContain("order-first h-auto w-full")
+    expect(img).toContain("sm:order-none sm:w-56")
     expect(img).toContain("rounded-card border border-subtle bg-surface")
     expect(html).toContain('<li class="relative flex flex-col gap-4')
     expect(html.match(/<img /g)?.length).toBe(1)

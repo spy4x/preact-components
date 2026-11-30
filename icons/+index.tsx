@@ -613,6 +613,17 @@ export function IconEyeOff(props: IconProps): JSX.Element {
   )
 }
 
+/** Lucide outline (stroke-2); matches Lucide's "rss" (lucide-static@1.47.0) exactly: a feed (RSS, Atom) link. */
+export function IconFeed(props: IconProps): JSX.Element {
+  return svgIcon(
+    props,
+    { stroke: "2", round: true },
+    <path d="M4 11a9 9 0 0 1 9 9" />,
+    <path d="M4 4a16 16 0 0 1 16 16" />,
+    <circle cx="5" cy="19" r="1" />,
+  )
+}
+
 /** Heroicons v2 outline (stroke-1.5) · "fire" from heroicons@2.2.0 (#233). */
 export function IconFire(props: IconProps): JSX.Element {
   return svgIcon(

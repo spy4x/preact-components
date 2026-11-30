@@ -1,6 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import { isHexColor } from "@spy4x/platform/universal/color"
+import { isHexColor } from "@spy4x/platform/universal/color-core"
 import { render } from "preact-render-to-string"
 import { COLOR_PRESETS, ColorField } from "./color-field.tsx"
 
