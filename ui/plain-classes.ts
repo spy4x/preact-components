@@ -19,6 +19,20 @@ export const BADGE_FILLED_GRAY = "border-subtle bg-track text-foreground"
 /** A filled accent badge's colours, `purple` by default. */
 export const BADGE_FILLED_ACCENT = "border-transparent bg-selected text-selected-foreground"
 
+/**
+ * Every `ToggleChips` and `LinkChips` chip, laid over a badge's classes: a 44 px touch target on a
+ * phone, 32 px (`min-h-8`) from `sm` up, with room for the pressed chip's check.
+ */
+export const CHIP =
+  "normal-case gap-1 min-h-11 sm:min-h-8 px-3 cursor-pointer transition-colors focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50"
+
+/**
+ * A chip that is not pressed or current: the surface with full-strength text and a quiet border, so
+ * it reads as a live control rather than a disabled one. Its text is the foreground token on the
+ * surface token, and on the hover token under the pointer, in both palettes.
+ */
+export const CHIP_UNPRESSED = "bg-surface text-foreground border-subtle hover:bg-hover"
+
 /** A `Grid`'s columns at `minColumnWidth="md"`: as many 16 rem columns as fit. */
 export const GRID_COLUMNS_MD = "grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))]"
 
