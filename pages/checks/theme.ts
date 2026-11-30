@@ -2025,24 +2025,34 @@ async function accentChecks(devtools: Devtools): Promise<void> {
   // every fill that carries the primary Button's white label keeps it at 4.5:1 (#387's second
   // review: lightening the dark steps had dropped it to 3:1). Read as rendered pixels: each
   // computed colour is drawn on a 1x1 canvas and read back, because a computed colour string says
-  // nothing about clipping.
-  const gamut = await devtools.evaluate<{
-    offGamut: string[]
-    worst: string
-    lowContrast: string[]
-    lowest: string
-  }>(`(async () => {
-    ${ACCENT_HELPERS}
-    ${OKLAB_HELPERS}
-    const root = document.documentElement
-    const wasDark = root.classList.contains("dark")
-    const accents = ${JSON.stringify(GAMUT_ACCENTS)}
-    const style = document.createElement("style")
-    document.head.append(style)
-    const offGamut = []
-    let worst = { distance: 0, label: "" }
-    for (const [name, color] of Object.entries(accents)) {
-      style.textContent = ":root { --color-primary: " + color + "; --color-accent: " + color + "; }"
+  // nothing about clipping. One evaluate per accent, and the Button read with its transition off
+  // instead of waiting frames for it: all four accents in one call, each restyling the whole `ui`
+  // page and waiting four frames, outlasted the 15 s call deadline on a loaded CI agent.
+  const gamut = {
+    offGamut: [] as string[],
+    worst: { distance: 0, label: "" },
+    lowContrast: [] as string[],
+    lowest: { ratio: Infinity, label: "" },
+  }
+  for (const [name, color] of Object.entries(GAMUT_ACCENTS)) {
+    const accent = await devtools.evaluate<{
+      offGamut: string[]
+      worst: { distance: number; label: string }
+      lowContrast: string[]
+      lowest: { ratio: number; label: string }
+    }>(`(async () => {
+      ${ACCENT_HELPERS}
+      ${OKLAB_HELPERS}
+      const root = document.documentElement
+      const wasDark = root.classList.contains("dark")
+      const name = ${JSON.stringify(name)}
+      const color = ${JSON.stringify(color)}
+      const style = document.createElement("style")
+      document.head.append(style)
+      style.textContent = ":root { --color-primary: " + color + "; --color-accent: " + color +
+        "; } #demo-Button button { transition: none !important; }"
+      const offGamut = []
+      let worst = { distance: 0, label: "" }
       for (const step of [50, 100, 200, 300, 400, 500, 600, 700, 800, 950]) {
         const specified = resolve("var(--color-accent-" + step + ")")
         const distance = oklabDistance(oklabOfComputed(specified), oklabOfPixel(specified))
@@ -2050,19 +2060,15 @@ async function accentChecks(devtools: Devtools): Promise<void> {
         if (distance > worst.distance) worst = { distance, label }
         if (!(distance < 0.02)) offGamut.push(label)
       }
-    }
-    // The primary Button's white label sits on step 900 (light fill), 800 (light hover), 600
-    // (dark fill) and 700 (dark hover). The resting fills are read off the Button card itself; the
-    // hover steps are read as token colours, since no pointer rests on the button here.
-    // primaryButtonFillCheck in ui.ts hovers the real button for the default accent.
-    const button = document.querySelector("#demo-Button button")
-    const lowContrast = []
-    let lowest = { ratio: Infinity, label: "" }
-    for (const [name, color] of Object.entries(accents)) {
-      style.textContent = ":root { --color-primary: " + color + "; --color-accent: " + color + "; }"
+      // The primary Button's white label sits on step 900 (light fill), 800 (light hover), 600
+      // (dark fill) and 700 (dark hover). The resting fills are read off the Button card itself;
+      // the hover steps are read as token colours, since no pointer rests on the button here.
+      // primaryButtonFillCheck in ui.ts hovers the real button for the default accent.
+      const button = document.querySelector("#demo-Button button")
+      const lowContrast = []
+      let lowest = { ratio: Infinity, label: "" }
       for (const dark of [false, true]) {
         root.classList.toggle("dark", dark)
-        await settle(button)
         const fills = {
           [dark ? "dark fill" : "light fill"]: getComputedStyle(button).backgroundColor,
           [dark ? "dark hover step 700" : "light hover step 800"]: resolve(
@@ -2076,17 +2082,21 @@ async function accentChecks(devtools: Devtools): Promise<void> {
           if (!(ratio >= 4.5)) lowContrast.push(label)
         }
       }
-    }
-    style.remove()
-    root.classList.toggle("dark", wasDark)
-    await settle(button)
-    return { offGamut, worst: worst.label, lowContrast, lowest: lowest.label }
-  })()`)
+      style.remove()
+      root.classList.toggle("dark", wasDark)
+      await settle(button)
+      return { offGamut, worst, lowContrast, lowest }
+    })()`)
+    gamut.offGamut.push(...accent.offGamut)
+    gamut.lowContrast.push(...accent.lowContrast)
+    if (accent.worst.distance > gamut.worst.distance) gamut.worst = accent.worst
+    if (accent.lowest.ratio < gamut.lowest.ratio) gamut.lowest = accent.lowest
+  }
   check(
     "a warm, a rose, a blue and a green accent render every derived step as the colour it names",
     gamut.offGamut.length === 0,
     gamut.offGamut.length === 0
-      ? `worst step ${gamut.worst} (OKLab, drawn and read back)`
+      ? `worst step ${gamut.worst.label} (OKLab, drawn and read back)`
       : `clipped by more than 0.02 OKLab: ${gamut.offGamut.join("; ")}`,
   )
   check(
@@ -2094,7 +2104,7 @@ async function accentChecks(devtools: Devtools): Promise<void> {
       "accent steps its hover uses, light and dark",
     gamut.lowContrast.length === 0,
     gamut.lowContrast.length === 0
-      ? `lowest ${gamut.lowest} (drawn and read back)`
+      ? `lowest ${gamut.lowest.label} (drawn and read back)`
       : `below 4.5:1: ${gamut.lowContrast.join("; ")}`,
   )
 
