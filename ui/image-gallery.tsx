@@ -31,7 +31,7 @@ import { join } from "@spy4x/preact-cn/join"
 import { IconChevronLeft, IconChevronRight } from "@spy4x/preact-icons"
 import type { JSX } from "preact"
 import { useEffect, useRef, useState } from "preact/hooks"
-import { buttonClasses } from "./button.tsx"
+import { buttonClassesJoined } from "./button-classes.ts"
 import { isRightToLeft } from "./direction.ts"
 import { describedImages, Lightbox, type LightboxImage, type LightboxProps } from "./lightbox.tsx"
 import { translate, useLabels, useT } from "./i18n.tsx"
@@ -198,8 +198,8 @@ export type StripNavigationVariant = "outline" | "ghost"
  */
 export function stripNavigationClasses(variant: StripNavigationVariant = "outline"): string {
   return variant === "ghost"
-    ? buttonClasses("ghost", "none", join("border border-control", navButtonClass))
-    : buttonClasses("outline", "none", navButtonClass)
+    ? buttonClassesJoined("ghost", "none", join("border border-control", navButtonClass))
+    : buttonClassesJoined("outline", "none", navButtonClass)
 }
 const stripButtonClass = join(thumbButtonClass, "w-full")
 /**

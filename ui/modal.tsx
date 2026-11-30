@@ -2,7 +2,7 @@ import { join } from "@spy4x/preact-cn/join"
 import { IconXMark } from "@spy4x/preact-icons"
 import type { ComponentChildren, JSX } from "preact"
 import { useEffect, useId, useRef, useState } from "preact/hooks"
-import { Button } from "./button.tsx"
+import { buttonClassesJoined } from "./button-classes.ts"
 import { useBackdropPress } from "./backdrop-press.ts"
 import { DIALOG_ACTIONS } from "./plain-classes.ts"
 import { acquireScrollLock } from "./scroll-lock.ts"
@@ -472,15 +472,17 @@ export function Modal(
             <h2 id={headingId} class="text-lg font-semibold">{title}</h2>
             {cancelLabel
               ? (
-                <Button
-                  variant="icon"
-                  size="sm"
+                // A plain `<button>` with `Button`'s icon classes, joined: `Button` merges through
+                // `cn`, which would put tailwind-merge into every island with a dialog (#1477).
+                <button
+                  type="button"
+                  class={buttonClassesJoined("icon", "sm")}
                   aria-label={cancelLabel}
                   title={cancelLabel}
                   onClick={handleHeaderClose}
                 >
                   <IconXMark class="size-4" />
-                </Button>
+                </button>
               )
               : null}
           </header>

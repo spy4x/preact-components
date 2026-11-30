@@ -191,9 +191,9 @@ describe("ScreenTour", () => {
 
   it("appends viewFullSizeClass to View full size, after its own classes", () => {
     const link = render(
-      <ScreenTour steps={steps} frame="browser" viewFullSizeClass="rounded-full" />,
+      <ScreenTour steps={steps} frame="browser" viewFullSizeClass="rounded-full!" />,
     ).match(/<a href[^>]*>/)![0]
-    expect(link).toMatch(/class="[^"]*\bsm:min-h-9 rounded-full"/)
+    expect(link).toMatch(/class="[^"]*\bsm:min-h-9 rounded-full!"/)
     expect(link).toContain("data-screen-tour-full-size")
   })
 
