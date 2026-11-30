@@ -7,11 +7,12 @@
  * (#943) compose their own classes with `join` instead, so an island that renders only them must
  * not carry it. `Button`, `Input`, `Textarea`, `Select` and `EnhancedForm` merge a caller's `class`
  * through `cn` since #861 (the owner's pick: a caller's class always wins, and islands carry
- * `tailwind-merge`), so every island that renders one of them — `ImageGallery`, `Lightbox`, `Field`,
- * `PricingTable`, `ScreenTour` and the modal over a combobox, through `Button` or `Input` — carries
- * it, under a ceiling of its own. `buttonClassesJoined` (#1367) composes `Button`'s classes with
- * `join`, so an island that styles a link as a button through it carries neither `tailwind-merge`
- * nor `Button`'s own code. Each fixture under `testdata/` is such an island, and is bundled
+ * `tailwind-merge`), so every island that renders one of them — `Field` and `PricingTable`, through
+ * `Button` or `Input` — carries it, under a ceiling of its own. `buttonClassesJoined` (#1367)
+ * composes `Button`'s classes with `join`, so an island that styles a link as a button through it
+ * carries neither `tailwind-merge` nor `Button`'s own code; `ImageGallery`, `ScreenTour` and
+ * `Modal`'s close button use it since #1477, so they, `Lightbox` (through `Modal`) and the modal
+ * over a combobox carry neither. Each fixture under `testdata/` is such an island, and is bundled
  * here the way an app's build bundles one: `deno bundle --platform browser --minify`.
  *
  * `tailwind-merge`'s minified code keeps its class-group names as strings, so its presence is read
@@ -59,24 +60,39 @@ const ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   "island-explorable-bars.tsx": 37_000,
   // Below the default: a docs page's only island, Preact and the clipboard helper alone. 14.1 KB.
   "island-prose-code-copy.tsx": 16_000,
+  // Tabs, the frame chrome, a lightbox and signals, after `buttonClassesJoined`: 36.3 KB (#1477).
+  "island-screen-tour.tsx": 38_000,
+  // A modal around a combobox, after the modal's close button stopped rendering `Button`: 44.0 KB
+  // (#1477).
+  "island-modal-combobox.tsx": 46_000,
 }
+
+/**
+ * Islands whose own buttons once reached `cn` through `Button` (#1477), each of them a component
+ * an app renders on a light page: none may carry `Button`'s code again, which brings
+ * `tailwind-merge` along with it.
+ */
+const JOINED_BUTTON_ISLANDS = [
+  // 26.6 KB.
+  "island-image-gallery.tsx",
+  // 20.3 KB, the modal's helpers included.
+  "island-lightbox.tsx",
+  "island-screen-tour.tsx",
+  // 20.0 KB, its close button shown.
+  "island-modal.tsx",
+  "island-modal-combobox.tsx",
+]
 
 /**
  * Islands that carry `tailwind-merge` since #861, each with a ceiling about 3 KB over what it
  * bundled then: its size before #861 plus the ~27.5 KB `tailwind-merge` added. Measured when #861
- * merged: `Button` 53.5 KB, `ImageGallery` 63.5 KB, `Lightbox` 59.0 KB, `Field` 41.6 KB,
- * `EnhancedForm` 44.8 KB, `PricingTable` 64.8 KB, `ScreenTour` 73.9 KB (`Lightbox` and signals, 45.8
- * KB before) and the modal over a combobox 80.8 KB (the modal's `Button`, 53.0 KB before).
+ * merged: `Button` 53.5 KB, `Field` 41.6 KB, `EnhancedForm` 44.8 KB and `PricingTable` 64.8 KB.
  */
 const MERGING_ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   "island-button.tsx": 56_000,
-  "island-image-gallery.tsx": 66_000,
-  "island-lightbox.tsx": 62_000,
   "island-field.tsx": 45_000,
   "island-enhanced-form.tsx": 47_000,
   "island-pricing-table.tsx": 67_000,
-  "island-screen-tour.tsx": 76_000,
-  "island-modal-combobox.tsx": 83_000,
 }
 
 /**
@@ -143,6 +159,7 @@ describe("a browser bundle of a library component", () => {
       "island-prose-code-copy.tsx",
       // A link styled as a button: 12.1 KB, Preact and the class tables alone (#1367).
       "island-button-classes-joined.tsx",
+      ...JOINED_BUTTON_ISLANDS,
     ]
   ) {
     it(`carries no tailwind-merge, and stays under the ceiling, for ${fixture}`, async () => {
@@ -184,4 +201,12 @@ describe("a browser bundle of a library component", () => {
     // hotkeys and, through `cn`, `tailwind-merge` (#1367).
     expect(await bundle("island-button-classes-joined.tsx")).not.toContain(BUTTON_HOTKEY_MARKER)
   })
+
+  for (const fixture of JOINED_BUTTON_ISLANDS) {
+    it(`carries none of Button's code for ${fixture}, whose buttons join their classes`, async () => {
+      // The component styles its own buttons through `buttonClassesJoined` (#1477); importing
+      // `button.tsx` again would bring its hotkeys and, through `cn`, `tailwind-merge`.
+      expect(await bundle(fixture)).not.toContain(BUTTON_HOTKEY_MARKER)
+    })
+  }
 })
