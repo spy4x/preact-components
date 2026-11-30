@@ -126,7 +126,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `ListField` (`list-field`): `id`, `label` (the `<legend>`), `value` (`string[]`), `onChange`, `max?`, `maxLength?`, `name?`, `placeholder?`, `hint?`, `error?`, `disabled?`, `labels?` — Enter adds a line, Backspace in an empty one removes it
 - `LanguageButton` (`language-picker`): The `LanguageDialog` props without `open` and `onClose`, plus `buttonDataE2E?` — a ghost button with `IconGlobe` and the language in use named in itself, opening the dialog; focus returns to it on close
 - `LanguageDialog` (`language-picker`): `open`, `onClose`, `languages`, `current`, `onSelect`, `pending?`, `unavailable?`, `failed?`, `automatic?`, `labels?`, `pickerLabels?` — a `Modal` holding the list; a choice applies at once and the dialog stays open
-- `LanguagePicker` (`language-picker`): `languages` (tags), `current` (`null` = automatic), `mode?` (`"list"` radio group or `"links"`), `href?` (links), `onSelect?` (list), `pending?`, `unavailable?`, `failed?`, `automatic?`, `labels?` — each language by its own name; links work without JavaScript
+- `LanguagePicker` (`language-picker`): `languages` (tags), `current` (`null` = automatic), `mode?` (`"list"` listbox or `"links"`), `href?` (links), `onSelect?` (list), `pending?`, `unavailable?`, `failed?`, `automatic?`, `labels?` — each language by its own name; links work without JavaScript
 - `LoadingSkeleton` (`loading-skeleton`): `rows`; `fields` draws a form's fields instead, with no card, for inside a card; the pulse stops under reduced motion
 - `LoadingSpinner` (`loading-spinner`): `label`, `loadingLabel?` (hidden word without a `label`, default `"Loading"`), `size`; stands still under reduced motion
 - `LookGrid` (`look-grid`): `children` (the looks), `label?` — aligned columns: one on a phone, two from `md`, three from `lg`; a child with `lead` (a lead `StoryTile`) spans two from `lg`; no JavaScript
@@ -2529,8 +2529,10 @@ Every language is named in itself, from `Intl.DisplayNames`, with its first lett
 way that language does it ("русский" becomes "Русский") and `lang` and `dir` on the name, so a
 person who landed in a language they cannot read still finds their own.
 
-`mode="list"` is a radio group for an app: one tab stop on the chosen row, the arrow keys move and
-choose (Left and Right swap in a right-to-left page), Home and End go to the ends. `onSelect` gets
+`mode="list"` is a listbox for an app: one tab stop, on the chosen row until focus moves. The arrow
+keys move focus only, wrapping at the ends and skipping disabled rows (Left and Right swap in a
+right-to-left page), Home and End go to the ends, and Enter, Space or a click chooses, so walking
+the list never switches the interface through every language on the way. `onSelect` gets
 the tag, or `null` for the "Automatic" row that `automatic` (the device's language) adds first.
 While the app loads a language, `pending` puts a spinner on its row and a live region says
 "Loading …"; once `current` changes, the region says the new language's name in that language.
