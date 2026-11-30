@@ -846,3 +846,72 @@ describe("Rail for a site: RailEntry, sheet-only items, footer", () => {
     expect(entryKeyShortcuts(["g s"], false)).toBeUndefined()
   })
 })
+
+describe("Rail labels key hint", () => {
+  const writing: RailItem = {
+    key: "writing",
+    label: "Writing",
+    href: "/writing",
+    Icon: IconHome,
+    keyshortcuts: ["w"],
+  }
+  const hints = (html: string) => [
+    ...html.matchAll(/data-rail-key-hint[ >][^>]*>(.*?)<\/kbd><\/span>/g),
+  ]
+
+  it("draws the first shortcut under the label, hidden from screen readers, on a fine pointer", () => {
+    const html = render(<Rail variant="labels" items={[writing]}>page</Rail>)
+    const found = hints(html)
+    // The column's cell alone: the tab bar holds Writing too, and draws no hint.
+    expect(found.length).toBe(1)
+    expect(html).toMatch(
+      /Writing<\/span><span aria-hidden="true" data-rail-key-hint class="-mx-1 hidden self-stretch justify-center pointer-fine:flex \[&amp;_kbd\]:text-current"><kbd[^>]*>W<\/kbd><\/span>/,
+    )
+    // The name and the announced shortcut stay as they were.
+    expect(linkTags(html, "/writing").every((tag) => tag.includes('aria-keyshortcuts="W"')))
+      .toBe(true)
+  })
+
+  it("draws no hint for an entry without a shortcut", () => {
+    const html = render(
+      <Rail variant="labels" items={[{ ...writing, keyshortcuts: undefined }]}>page</Rail>,
+    )
+    expect(hints(html).length).toBe(0)
+  })
+
+  it("draws a sequence as Kbd does, in the words labels.kbd gives", () => {
+    const html = render(
+      <Rail
+        variant="labels"
+        items={[
+          { ...writing, keyshortcuts: ["g i"] },
+          { key: "find", label: "Find", href: "/find", Icon: IconHome, keyshortcuts: ["mod+k"] },
+        ]}
+        labels={{ kbd: { then: "dann", ctrl: "Strg" } }}
+      >
+        page
+      </Rail>,
+    )
+    const found = hints(html).map((match) => match[1].replace(/<[^>]*>/g, ""))
+    expect(found).toEqual(["G dann I", "Strg+K"])
+  })
+
+  it("draws no hint in the phone sheet or tab bar", () => {
+    const items = [...itemsOf(6), writing]
+    const html = render(<Rail variant="labels" items={items}>page</Rail>)
+    // Writing, seventh, is a sheet row; only its column cell has a hint.
+    expect(hints(html).length).toBe(1)
+    // A caller's slot entry in the sheet draws none either.
+    expect(render(<RailEntry item={writing} place="sheet" variant="labels" />))
+      .not.toContain("data-rail-key-hint")
+    // Writing, first of five, is a tab and a cell: one hint, the cell's.
+    expect(hints(render(<Rail variant="labels" items={[writing, ...itemsOf(4)]}>page</Rail>)))
+      .toHaveLength(1)
+  })
+
+  it("draws no hint in the icons variant, whose tooltip shows the shortcut", () => {
+    const html = render(<Rail items={[writing]}>page</Rail>)
+    expect(hints(html).length).toBe(0)
+    expect(html).toMatch(/data-e2e="rail-shell-tooltip"><span[^>]*>Writing \(W\)</)
+  })
+})
