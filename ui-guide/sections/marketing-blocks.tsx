@@ -809,7 +809,7 @@ export const marketingBlockDemos: DemoFragment = {
         name: "viewFullSizeClass",
         type: "string",
         description:
-          "Extra utilities for View full size, appended after its secondary-button classes, for an app's own button look.",
+          "Extra utilities for View full size, appended after its secondary-button classes and not merged, for an app's own button look. A trailing `!` replaces one of its own: `rounded-full!`.",
       },
       {
         name: "closeLabel",
@@ -838,7 +838,7 @@ export const marketingBlockDemos: DemoFragment = {
     },
   ]}
 />
-<ScreenTour frame="phone" numbered steps={steps} viewFullSizeClass="rounded-full" />`,
+<ScreenTour frame="phone" numbered steps={steps} viewFullSizeClass="rounded-full!" />`,
     render: () => <ScreenTourDemo />,
   },
   WindowFrame: {

@@ -14,7 +14,7 @@ import { join } from "@spy4x/preact-cn/join"
 import type { ComponentChildren, JSX } from "preact"
 import { useEffect, useRef } from "preact/hooks"
 import { isRightToLeft } from "./direction.ts"
-import { buttonClasses } from "./button.tsx"
+import { buttonClassesJoined } from "./button-classes.ts"
 import { FrameChrome } from "./frame-chrome.tsx"
 import { Lightbox } from "./lightbox.tsx"
 import { nextTabIndex } from "./tabs.tsx"
@@ -83,7 +83,8 @@ export interface ScreenTourProps {
   viewFullSizeLabel?: string
   /**
    * Extra utilities for "View full size", appended after its secondary-button classes and not merged
-   * into them, so an app can give it its own button look.
+   * into them, so an app can give it its own button look. To replace one of its own utilities, such
+   * as `rounded-md`, mark the replacement important with a trailing `!`: `rounded-full!`.
    */
   viewFullSizeClass?: string
   /** The lightbox's close control. Defaults to `"Close"`. */
@@ -390,7 +391,7 @@ export function ScreenTour(
         </div>
         <a
           href={current.image.src}
-          class={buttonClasses(
+          class={buttonClassesJoined(
             "secondary",
             "md",
             join("min-h-11 self-start sm:min-h-9", viewFullSizeClass),
