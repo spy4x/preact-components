@@ -8,31 +8,90 @@ const ROW_HEIGHTS = [
   { width: 1024, least: 36 },
 ] as const
 
+/** What {@link readLayout} measures on the guide page. */
+interface Layout {
+  /** One line per Checkbox, Radio and RadioGroup label: its text's offset and gap from the box. */
+  rows: string[]
+  /** The lines of `rows` that break the rule, plus the group line when it does. */
+  bad: string[]
+  /** The RadioGroup's legend-to-first-option space and the space between options. */
+  group: string
+  /** Each RadioGroup row's height, in px. */
+  heights: number[]
+}
+
 /**
- * `RadioGroup`: every row is a tap target at least 44 px tall on a phone and 36 px from `sm`, a
- * click on the label's text picks the choice, and axe passes on the card in both palettes.
+ * Reads how Checkbox, Radio and RadioGroup lay out: each label's text centred on its control and
+ * 8 px (the `sm` gap) from it, the group's first option 8 px under the legend, the options touching
+ * (no gap, each row's padding spaces them), and each group row at least `least` px tall.
+ */
+function readLayout(page: Page, least: number): Promise<Layout> {
+  return page.evaluate((least) => {
+    const rows: string[] = []
+    const bad: string[] = []
+    for (
+      const label of document.querySelectorAll(
+        "#demo-Checkbox label, #demo-Radio label, #demo-RadioGroup label",
+      )
+    ) {
+      const control = label.querySelector("input.pc-checkbox, input.pc-radio")
+      if (!control || !label.lastChild) continue
+      const range = document.createRange()
+      range.setStartAfter(control)
+      range.setEndAfter(label.lastChild)
+      const text = range.getBoundingClientRect()
+      const box = control.getBoundingClientRect()
+      const offCentre = (text.top + text.height / 2) - (box.top + box.height / 2)
+      const gap = text.left - box.right
+      const row = `${label.closest("[id^=demo-]")?.id} ${label.textContent?.trim()}: ` +
+        `centre ${offCentre.toFixed(1)}px, gap ${gap.toFixed(1)}px`
+      rows.push(row)
+      if (Math.abs(offCentre) > 1 || Math.abs(gap - 8) > 0.5) bad.push(row)
+    }
+    const fieldset = document.querySelector("#demo-RadioGroup fieldset")
+    const legend = fieldset?.querySelector("legend")?.getBoundingClientRect()
+    if (!fieldset || !legend) throw new Error("the RadioGroup card has no fieldset with a legend")
+    const options = [...fieldset.querySelectorAll("label")].map((label) =>
+      label.getBoundingClientRect()
+    )
+    const between = options.slice(1).map((option, index) => option.top - options[index].bottom)
+    const first = options[0].top - legend.bottom
+    const heights = options.map((option) => option.height)
+    const group = `legend to first option ${first.toFixed(1)}px, between options ` +
+      `${between.map((gap) => gap.toFixed(1)).join(", ")}px, rows ${heights.join(", ")}px`
+    if (
+      Math.abs(first - 8) > 0.5 || between.some((gap) => Math.abs(gap) > 0.5) ||
+      heights.length !== 3 || heights.some((height) => height < least)
+    ) bad.push(group)
+    return { rows, bad, group, heights }
+  }, least)
+}
+
+/**
+ * `RadioGroup` and its `Radio` rows: every row is a tap target at least 44 px tall on a phone and
+ * 36 px from `sm`, the rows touch with the first 8 px under the legend, Checkbox and Radio centre
+ * their label on the control 8 px from it, a click on the label text picks the choice, and axe
+ * passes on the card in both palettes.
  */
 function radioSpecs(): Spec[] {
   const card = (page: Page) => page.locator("#demo-RadioGroup")
   return [
     ...ROW_HEIGHTS.map(({ width, least }): Spec => ({
       name:
-        `RadioGroup: each row is at least ${least} px tall at ${width} px, and a click on its label text picks it`,
+        `RadioGroup: at ${width} px each row is at least ${least} px tall, the rows touch 8 px under the legend, Checkbox and Radio centre their label 8 px from the control, and a click on the label text picks it`,
       pageId: "ui",
       run: async (page) => {
         await page.setViewportSize({ width, height: 900 })
         const group = card(page).getByRole("group", { name: "Notification method" })
         await group.getByRole("radio", { name: "Email", checked: true }).waitFor()
-        const heights = await group.locator("label").evaluateAll((labels) =>
-          labels.map((label) => label.getBoundingClientRect().height)
-        )
-        if (heights.length !== 3 || heights.some((height) => height < least)) {
-          throw new Error(`row heights ${heights.join(", ")} px; each must be at least ${least}`)
+        const layout = await readLayout(page, least)
+        if (layout.rows.length < 4 || layout.bad.length > 0) {
+          throw new Error(layout.bad.join("; ") || `only ${layout.rows.length} labels found`)
         }
 
         await group.getByText("Phone (SMS)").click()
         await group.getByRole("radio", { name: "Phone (SMS)", checked: true }).waitFor()
-        return `row heights ${heights.join(", ")} px`
+        return layout.group
       },
     })),
     ...(["light", "dark"] as const).map((colorScheme): Spec => ({
