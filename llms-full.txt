@@ -7698,10 +7698,11 @@ then each group in the order it first appears. `defaultCommandPaletteLabels` hol
 words, which `labels` overrides one by one.
 
 An option can be a command. `run` is called on Enter or a click in place of `onSelect`, after the
-palette closes. With `keepOpen` the palette stays open instead, the same row stays highlighted and
-the list is neither filtered nor sorted again: re-render with the option's new `state` and its
-badge changes in place, and the status region says `stateChanged(label, state)` ("Theme: Dark")
-once the state has really changed. `icon` is an icon component drawn at `size-4` before the label;
+palette closes. With `keepOpen` the palette stays open instead: re-render with the option's new
+`state` and its badge changes in place, and the status region says `stateChanged(label, state)`
+("Theme: Dark") once the state has really changed. The list is filtered again on that render; the
+default filter never reads `state`, so the order and the highlighted row stay put, while a custom
+`filter` that reads `state` can move them. `icon` is an icon component drawn at `size-4` before the label;
 when one row of a group has one, every row of that group keeps the space. `state` is one short word
 in a grey badge. `kbd` is the command's shortcut, one combination as `useHotkeys` takes it: the row
 shows its keys from `sm` for a fine pointer and announces it in `aria-keyshortcuts`, and the caller

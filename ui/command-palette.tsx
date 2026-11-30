@@ -83,9 +83,11 @@ export interface CommandPaletteOption {
    */
   children?: readonly this[]
   /**
-   * Keeps the palette open after `run`, with the same row highlighted and the list neither filtered
-   * nor sorted again, for a toggle such as a theme switch. Re-render with the option's new `state`
-   * and its badge changes in place; the status region then says `stateChanged(label, state)`.
+   * Keeps the palette open after `run`, for a toggle such as a theme switch. Re-render with the
+   * option's new `state` and its badge changes in place; the status region then says
+   * `stateChanged(label, state)`. The list is filtered again on that render; the default filter
+   * never reads `state`, so the order and the highlighted row stay put. A custom `filter` that
+   * reads `state` can move them.
    */
   keepOpen?: boolean
 }
