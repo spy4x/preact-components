@@ -111,7 +111,8 @@ export interface SiteSearchProps {
  * click, `/` or Ctrl/⌘+K, over the site's own prebuilt `@spy4x/search` index at `src` and the
  * site's `commands`. A page loads only the trigger and the hotkeys up front: the palette's code
  * loads with `import()` when the pointer reaches the trigger, when it takes focus or when the reader
- * opens it, and the click, hotkey or key that asked for it opens it once it has loaded. When the
+ * opens it, and the click, hotkey or key that asked for it opens it once it has loaded, with every
+ * key typed on the page meanwhile in its field. When the
  * code fails to load, an opening goes to `/search?q=` with what was typed, as the link does before
  * hydration, and a failed early load is forgotten. The index is fetched as the palette loads,
  * then kept; a failed fetch shows the error and the next keystroke tries again. Entries that would
@@ -138,6 +139,37 @@ export function SiteSearch(props: SiteSearchProps): JSX.Element {
   const bound = useRef<{ api: CommandPaletteTrigger; warm: () => void } | null>(null)
   /** An opening asked for before the palette loaded, with the text typed meanwhile. */
   const pending = useRef<{ query?: string } | null>(null)
+  /** Removes the page-wide key listener {@link keepKeys} added, while an opening waits. */
+  const stopKeeping = useRef<(() => void) | null>(null)
+
+  /** Stops keeping the keys typed on the page: the opening happened, failed, or the trigger left. */
+  const stopKeepingKeys = () => {
+    stopKeeping.current?.()
+    stopKeeping.current = null
+  }
+
+  /**
+   * While an opening waits for the palette, keeps every key typed anywhere on the page, by the
+   * trigger's rule plus spaces: after a hotkey, focus is still on the page, so those keys reach no trigger.
+   * Listens in the capture phase and takes the key from the page; the trigger then skips it.
+   */
+  const keepKeys = () => {
+    if (stopKeeping.current !== null) return
+    const keep = (event: KeyboardEvent) => {
+      // A space types too, unlike on the trigger, which it presses: queries have words.
+      const space = event.key === " " && !event.ctrlKey && !event.metaKey && !event.altKey &&
+        !event.isComposing
+      const typed = space ? " " : typedKey(event, hotkeys)
+      if (typed === undefined) return
+      event.preventDefault()
+      open(typed)
+    }
+    document.addEventListener("keydown", keep, true)
+    stopKeeping.current = () => document.removeEventListener("keydown", keep, true)
+  }
+
+  // A trigger that leaves the page while an opening waits leaves no listener behind.
+  useEffect(() => stopKeepingKeys, [])
 
   /** Loads the palette module, or once it has loaded fetches the index (again after a failure). */
   const reach = () => {
@@ -148,6 +180,7 @@ export function SiteSearch(props: SiteSearchProps): JSX.Element {
       },
       () => {
         importing.current = null
+        stopKeepingKeys()
         const asked = pending.current
         pending.current = null
         // Chromium keeps a failed module fetch for the page's life: the next `import()` fails at
@@ -161,12 +194,13 @@ export function SiteSearch(props: SiteSearchProps): JSX.Element {
 
   /**
    * Opens the palette with `typed` in the field, or with nothing: at once once it has loaded,
-   * else as soon as it has, with every key typed on the trigger meanwhile.
+   * else as soon as it has, with every key typed on the page meanwhile.
    */
   const open = (typed?: string) => {
     if (bound.current !== null) return bound.current.api.open(typed)
     const before = pending.current?.query
     pending.current = { query: typed === undefined ? before : (before ?? "") + typed }
+    keepKeys()
     reach()
   }
 
@@ -174,6 +208,7 @@ export function SiteSearch(props: SiteSearchProps): JSX.Element {
   useEffect(() => {
     const asked = pending.current
     if (palette.value === null || asked === null) return
+    stopKeepingKeys()
     pending.current = null
     bound.current?.api.open(asked.query)
   }, [palette.value])
@@ -202,6 +237,8 @@ export function SiteSearch(props: SiteSearchProps): JSX.Element {
         button={button}
         onClick={() => open()}
         onKeyDown={(event) => {
+          // Already kept by the page-wide listener while an opening waits.
+          if (event.defaultPrevented) return
           const typed = trigger === "field" ? typedKey(event, hotkeys) : undefined
           if (typed === undefined) return
           event.preventDefault()
