@@ -355,6 +355,12 @@ Falsy inputs (`false`, `null`, `undefined`) are dropped. The rest is passed thro
 `cn("p-2", "p-4")` is `"p-4"` — instead of both reaching the DOM and leaving the winner to CSS
 source order.
 
+The theme's own shadow, radius and padding utilities (`shadow-raised`, `shadow-popover`,
+`rounded-card`, `rounded-control`, `rounded-primary`, `pb-safe`, `pb-safe-3`, `pb-dock`,
+`ps-safe`) are taught to `tailwind-merge`, so a caller's `class="shadow-none"` replaces a
+component's `shadow-raised`. A shadow colour (`shadow-black/20`) no longer removes
+the theme shadow, though it does not tint it: the theme shadows set their own colours.
+
 ## `join`: the same join, without `tailwind-merge`
 
 `tailwind-merge` is about 28 KB minified, and every browser bundle that imports `cn` carries it,
