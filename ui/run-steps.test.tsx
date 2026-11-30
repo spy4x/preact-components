@@ -60,6 +60,14 @@ describe("RunSteps", () => {
     expect(rowOf(html, "Scroll the list")).toMatch(/border-red-700[^"]*">Over budget<\/span>/)
   })
 
+  it("keeps the word Done in a done row's accessible text next to its value", () => {
+    const html = render(<RunSteps steps={steps} />)
+    expect(rowOf(html, "Download the group")).toContain(
+      '<span class="sr-only">Done: </span>2.4 s</span>',
+    )
+    expect(rowOf(html, "Save to this device")).not.toContain("sr-only")
+  })
+
   it("shows the state word, not a value or verdict, until a step is done", () => {
     const html = render(<RunSteps steps={steps} />)
     expect(rowOf(html, "Save to this device")).toContain(">Running</span>")
