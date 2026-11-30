@@ -5,7 +5,7 @@
  */
 
 import { SettingsLayout, type SettingsSection } from "@spy4x/preact-system/settings-layout"
-import { Avatar, Button, SettingList, SettingRow, Stack } from "@spy4x/preact-ui"
+import { Avatar, Button, NumberStepper, SettingList, SettingRow, Stack } from "@spy4x/preact-ui"
 import { useSignal } from "@preact/signals"
 import type { ComponentChildren } from "preact"
 import type { DemoFragment } from "../registry.ts"
@@ -37,6 +37,13 @@ const CONTENT: Record<string, () => ComponentChildren> = {
     <SettingList>
       <SettingRow label="Name" value="Ada Lovelace" action={<Edit name="name" />} />
       <SettingRow label="E-mail" value="ada@example.com" action={<Edit name="e-mail" />} />
+      <SettingRow
+        label="Devices signed in at once"
+        value="Signing in on one more device signs out the oldest."
+        stack
+        dataE2E="settings-layout-stacked-row"
+        action={<DeviceLimit />}
+      />
     </SettingList>
   ),
   security: () => (
@@ -75,6 +82,22 @@ const CONTENT: Record<string, () => ComponentChildren> = {
 /** An Edit button named after its setting. */
 function Edit({ name }: { name: string }) {
   return <Button variant="outline" size="sm" aria-label={`Edit ${name}`}>Edit</Button>
+}
+
+/** A wide control for the stacked row: on a phone it goes under the text instead of beside it. */
+function DeviceLimit() {
+  const devices = useSignal(3)
+  return (
+    <NumberStepper
+      value={devices.value}
+      onChange={(next) => {
+        devices.value = next
+      }}
+      min={1}
+      max={10}
+      label="Devices signed in at once"
+    />
+  )
 }
 
 /**

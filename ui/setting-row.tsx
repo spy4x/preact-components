@@ -30,26 +30,41 @@ export interface SettingRowProps {
   value: ComponentChildren
   /** One control on the right, such as an Edit button. Name it after the setting. */
   action?: ComponentChildren
+  /**
+   * Below `sm`, puts the action on its own line under the name and value, at the start of the row;
+   * from `sm` up it sits on the right as usual. For a wide control, such as a `NumberStepper`,
+   * that would squeeze the text into a narrow column on a phone. Defaults to `false`.
+   */
+  stack?: boolean
   /** `data-e2e` of the row. */
   dataE2E?: string
 }
 
 /**
- * One setting: its name, its current value under it, and an optional action on the right that
- * stays beside the text on a phone. A row of a {@link SettingList}.
+ * One setting: its name, its current value under it, and an optional action on the right. On a
+ * phone the action stays beside the text, or moves under it with `stack`. A row of a
+ * {@link SettingList}.
  *
  * @param props See {@link SettingRowProps}.
  */
-export function SettingRow({ label, value, action, dataE2E }: SettingRowProps): JSX.Element {
+export function SettingRow(
+  { label, value, action, stack = false, dataE2E }: SettingRowProps,
+): JSX.Element {
+  const columns = stack
+    ? "grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto]"
+    : "grid-cols-[minmax(0,1fr)_auto]"
+  const actionPlace = stack
+    ? "col-start-1 justify-self-start mt-2 sm:mt-0 sm:col-start-2 sm:row-span-2 sm:row-start-1"
+    : "col-start-2 row-span-2 row-start-1"
   return (
     <div
-      class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-4 sm:px-6"
+      class={`grid ${columns} items-center gap-x-4 gap-y-1 px-4 py-4 sm:px-6`}
       data-e2e={dataE2E}
     >
       {/* Name, value, action in reading order; the grid draws the action on the right. */}
       <dt class="col-start-1 text-sm font-medium text-foreground">{label}</dt>
       <dd class="col-start-1 min-w-0 text-sm text-muted">{value}</dd>
-      {action && <dd class="col-start-2 row-span-2 row-start-1 flex items-center">{action}</dd>}
+      {action && <dd class={`${actionPlace} flex items-center`}>{action}</dd>}
     </div>
   )
 }

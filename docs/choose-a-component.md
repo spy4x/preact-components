@@ -74,6 +74,11 @@ Need → component → where to see it used. `ui/` is `@spy4x/preact-ui`, `syste
   `ui/table.tsx`). Example: `ui-guide/sections/display.tsx`.
 - Search and filters over a list → `FilterBar` (`ui/filter-bar.tsx`). Example:
   `ui-guide/sections/filter-bar.tsx`.
+- A row of filter chips: an island owns the state → `ToggleChips` (`ui/toggle-chips.tsx`); one
+  choice that must work without JavaScript, in a form → `RadioChips` (`ui/radio-chips.tsx`); each
+  chip leads to its own page or URL, such as a blog index's topics with counts → `LinkChips`
+  (`ui/link-chips.tsx`), no JavaScript. Example: `ui-guide/sections/fields.tsx`,
+  `ui-guide/sections/content-blocks.tsx`.
 - A list a person reorders → `SortableList` (`ui/sortable-list.tsx`). Example:
   `ui-guide/sections/display.tsx`.
 - Nothing to show yet → `EmptyState` (`ui/empty-state.tsx`). Example:

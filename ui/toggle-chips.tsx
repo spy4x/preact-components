@@ -1,9 +1,10 @@
 import { cn } from "@spy4x/preact-cn"
 import { IconCheck } from "@spy4x/preact-icons"
 import type { JSX } from "preact"
-import { isHexColor, readableTextColor } from "@spy4x/platform/universal/color"
+import { isHexColor, readableTextColor } from "@spy4x/platform/universal/color-core"
 import { badgeClasses, type BadgeColor, type BadgeTone } from "./badge.tsx"
 import { translate, useT } from "./i18n.tsx"
+import { CHIP as chip, CHIP_UNPRESSED as unpressed } from "./plain-classes.ts"
 
 /** One chip of a {@link ToggleChips} group. */
 export interface ToggleChipOption {
@@ -78,20 +79,6 @@ export function toggleChipSelection(
   else next.add(pressed)
   return options.map((option) => option.value).filter((value) => next.has(value))
 }
-
-/**
- * Every chip: a 44 px touch target on a phone, 32 px (`min-h-8`) from `sm` up, with room for
- * the pressed chip's check.
- */
-const chip =
-  "normal-case gap-1 min-h-11 sm:min-h-8 px-3 cursor-pointer transition-colors focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50"
-
-/**
- * The unpressed chip: the surface with full-strength text and a quiet border, so it reads as a
- * live control rather than a disabled one. Its text is the foreground token on the surface token,
- * and on the hover token under the pointer, in both palettes.
- */
-const unpressed = "bg-surface text-foreground border-subtle hover:bg-hover"
 
 /**
  * A group of pressable chips for filtering a list — the clickable counterpart of `Badge`, which
