@@ -1100,7 +1100,12 @@ export function CommandPalette<T extends CommandPaletteOption>(
           {second !== undefined && (
             <span
               id={`${rowId}-detail`}
-              class="line-clamp-1 text-xs text-muted [overflow-wrap:anywhere]"
+              class={join(
+                "line-clamp-1 text-xs [overflow-wrap:anywhere]",
+                // On the highlighted row the detail takes the label's colour, as the icon does: the
+                // muted tone fell under 4.5:1 on that fill in a dark palette with a darker accent.
+                isActive && !disabled ? "text-selected" : "text-muted",
+              )}
             >
               {second}
             </span>

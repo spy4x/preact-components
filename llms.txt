@@ -573,7 +573,7 @@ default	helper	@spy4x/preact-system/i18n/ja	The `system` catalog in ja: `createT
 default	helper	@spy4x/preact-system/i18n/pt-BR	The `system` catalog in pt-BR: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
 default	helper	@spy4x/preact-system/i18n/ru	The `system` catalog in ru: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
 default	helper	@spy4x/preact-system/i18n/zh-CN	The `system` catalog in zh-CN: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
-COMPONENT_CLASSES	constant	@spy4x/preact-theme	Every Tailwind class the published `@spy4x/preact-*` components can render, separated by spaces, for an app's `@source inline("…")` (1490 classes).
+COMPONENT_CLASSES	constant	@spy4x/preact-theme	Every Tailwind class the published `@spy4x/preact-*` components can render, separated by spaces, for an app's `@source inline("…")` (1488 classes).
 INK_CSS	constant	@spy4x/preact-theme	./ink.css's exact contents.
 PRESET_CSS	constant	@spy4x/preact-theme	./preset.css's exact contents.
 THEME_PREVIEW_CSS	constant	@spy4x/preact-theme	./theme-preview.css's exact contents.
@@ -893,7 +893,7 @@ PasswordInput	component	@spy4x/preact-ui	A password field with an eye button tha
 PeriodStepper	component	@spy4x/preact-ui	Steps a screen through weeks or months: "This month ‹ › November 2026".
 PlanCard	component	@spy4x/preact-ui	A plan: the current one, with its status, price and the date it renews or ends, and a "Manage billing" form that posts to the app's billing-portal route; or, with no `status`, a plan on offer, with its price, a second price line, what it includes, a link action and footnotes.
 PlanPrice	type	@spy4x/preact-ui	A price: an amount in the currency's smallest unit, and how often it is charged.
-PostList	component	@spy4x/preact-ui	A list of articles, as a blog's index or its "Read next": per row the day it went live and its reading time, the title as a link, and a description cut to two lines, and an optional cover: above the text on a phone, beside it from 640 px.
+PostList	component	@spy4x/preact-ui	A list of articles, as a blog's index or its "Read next": per row the day it went live, its reading time and any extra entries in one muted line, the title as a link, a description cut to two lines, and an optional cover in its own shape, uncropped: full width above the text on a phone, 224 px wide beside it from 640 px.
 PostListImage	type	@spy4x/preact-ui	The cover of a `PostListItem`.
 PostListItem	type	@spy4x/preact-ui	One post of a `PostList`.
 PrevNext	component	@spy4x/preact-ui	Two cards at the end of a guide: the previous one and the next one, each a whole-card link with a muted "Previous" or "Next" over the title.

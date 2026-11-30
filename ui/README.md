@@ -152,7 +152,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `PasswordInput` (`password-input`): native input attrs except `type`, `labels?` (`show`, `hide`; English in `defaultPasswordInputLabels`), `toggleDataE2E?` — an `Input` with an eye button that shows and hides the password; the button is `type="button"`, `aria-pressed`, and never submits
 - `PeriodStepper` (`period-stepper`): `period`, `onChange`, `now`, `timeZone`, `options?` (first weekday), `labels?`, `locale?`, `currentHotkey?`, `singleKeys?` — steps through weeks or months with `[`, `]` and `t`; the period maths is `@spy4x/time/period`
 - `PlanCard` (`billing`): `planName`, `status` (`SubscriptionStatusValue`), `price?`, `periodEnd?`, `cancelAtPeriodEnd?`, `manageAction` (a form posts there), `onSubmit?`, `pending?`, `locale?`, `timeZone?` (default `"UTC"`), `labels?`
-- `PostList` (`post-list`): `posts` (`{ href, title, description?, publishedAt, readMinutes?, lang?, dir?, image? }[]`; `lang` sets the title's and description's language, `dir="auto"` unless `dir` is given; `image` is a decorative `{ src, width, height, srcset?, sizes? }` cover, above the text on a phone and 192×108 beside it from 640 px), `headingLevel?` (`2` default), `label?`, `labels?`, `eagerFirst?` (the first cover loads eagerly) — the whole row is the link's target; dates in UTC; no JavaScript
+- `PostList` (`post-list`): `posts` (`{ href, title, description?, publishedAt, readMinutes?, meta?, lang?, dir?, image? }[]`; `meta` adds plain-text entries to the muted line; `lang` sets the title's and description's language, `dir="auto"` unless `dir` is given; `image` is a decorative `{ src, width, height, srcset?, sizes? }` cover, uncropped in its own shape, above the text on a phone and 224 px wide beside it from 640 px), `headingLevel?` (`2` default), `label?`, `labels?`, `eagerFirst?` (the first cover loads eagerly) — the whole row is the link's target; dates in UTC; no JavaScript
 - `PrevNext` (`prev-next`): `previous?`, `next?` (`{ href, title }`), `labels?` — two whole-card links at a guide's end, next on the end side; no JavaScript
 - `PricingTable` (`billing`): `plans` (`PricingPlan[]`, smallest-unit amounts, `unit?`), `onChoose?`, `pending?`, `action?`, `fieldName?` (default `"planId"`), `defaultInterval?`, `locale?`, `labels?` — one posting form per plan
 - `Progress` (`progress`): `value`, `max`, and a name: `label` with `id` (a caption), or `ariaLabel` (no caption)
@@ -1121,8 +1121,11 @@ draws the `h1`.
 `PostList` reads each `publishedAt` as its UTC day, through the nearest `FormatContext`, so a post
 shows the same date to every reader and on the server.
 
-A post with an `image` gets a cover: above its text on a phone, beside it at 192×108 from 640 px.
-It is decorative (`alt=""`), since the title already names the row, and every cover loads lazily
+A post's `meta` adds plain-text entries to its muted line after the reading time, such as "For
+founders" or "With video"; pass them in the page's language, as the date is.
+
+A post with an `image` gets a cover, shown whole in the shape its `width` and `height` give: full
+width above its text on a phone, 224 px wide beside it from 640 px. It is decorative (`alt=""`), since the title already names the row, and every cover loads lazily
 unless the list is on the first screen and passes `eagerFirst`, which loads the first one at once.
 
 A docs site adds `anchors` to `Prose`, so every `h2` and `h3` gets a "Link to this section" link,
