@@ -48,9 +48,9 @@ const sizeClasses: Record<ButtonSize | "none", string> = {
   none: "",
   sm: "px-2 py-2 text-xs",
   // At least 44 px tall on a phone, the tap target of the house design language; from `sm` up,
-  // `md` is 36 px and `lg` keeps its natural 40 px.
+  // `md` is 36 px and `lg` keeps its natural height (40 px, 42 with a border).
   md: "min-h-11 px-3 py-2 text-sm sm:min-h-9",
-  lg: "min-h-11 px-4 py-2 text-base sm:min-h-0",
+  lg: "min-h-11 px-4 py-2 text-base sm:min-h-auto",
 }
 
 const iconSizeClasses: Record<ButtonSize | "none", string> = {
@@ -70,8 +70,8 @@ const iconSizeClasses: Record<ButtonSize | "none", string> = {
  *
  * @param variant Visual role, defaults to `"primary"`.
  * @param size Control height, defaults to `"md"`, which is at least 44 px on a phone and 36 px
- *   from `sm` up. The `icon` variant maps it to a square box. `"none"` adds no padding, gap, text
- *   size or box size.
+ *   from `sm` up; `"lg"` is at least 44 px on a phone and 40 px from `sm`. The `icon` variant
+ *   maps it to a square box. `"none"` adds no padding, gap, text size or box size.
  * @param className Extra utilities supplied by the caller, appended last.
  * @returns The `class` attribute value.
  */

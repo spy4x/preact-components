@@ -76,7 +76,7 @@ describe("Button", () => {
   it("renders a square box for the icon variant", () => {
     const html = render(<Button variant="icon" size="lg" aria-label="Close" />)
 
-    expect(html).toContain("size-10")
+    expect(html).toContain("size-11 sm:size-10")
     expect(html).toContain('aria-label="Close"')
     expect(html).not.toContain("px-4")
   })
