@@ -1561,6 +1561,46 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "Rail labels: an entry's key shortcut shows under its label inside the cell on a fine " +
+      "pointer, keeps contrast on the current entry, and hides on a coarse pointer",
+    pageId: "system",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await inCard(page, RAIL_CARD, "rail-demo-variant-labels").check()
+      const column = inCard(page, RAIL_CARD, "rail-shell-column")
+      await column.scrollIntoViewIfNeeded()
+      const writing = column.getByRole("link", { name: "Writing", exact: true })
+      const hint = writing.locator("[data-rail-key-hint]")
+      if (!(await page.evaluate(() => matchMedia("(pointer: fine)").matches))) {
+        throw new Error("the browser's main pointer is not fine")
+      }
+      // Current, so the hint sits on the selected fill, where its contrast is closest.
+      await writing.click()
+      await column.locator(`a[aria-current="page"]`).filter({ hasText: "Writing" }).waitFor()
+      await hint.waitFor({ state: "visible" })
+      const text = (await hint.textContent())?.trim()
+      if (text !== "W") throw new Error(`the hint reads ${text}, not W`)
+      const [cell, label, key] = await Promise.all([
+        writing.boundingBox(),
+        writing.getByText("Writing", { exact: true }).boundingBox(),
+        hint.locator("kbd").boundingBox(),
+      ])
+      if (!cell || !label || !key) throw new Error("the cell, label or hint has no box")
+      if (key.y < label.y + label.height) throw new Error("the hint is not under the label")
+      if (key.x < cell.x || key.x + key.width > cell.x + cell.width) {
+        throw new Error(`the hint spans x ${key.x}–${key.x + key.width}, past the cell`)
+      }
+      const axe = await axeCleanIn(page, `${RAIL_CARD} [data-e2e="rail-shell-column"]`)
+      const session = await page.context().newCDPSession(page)
+      await session.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 })
+      if (!(await page.evaluate(() => matchMedia("(pointer: coarse)").matches))) {
+        throw new Error("touch emulation did not make the pointer coarse")
+      }
+      await hint.waitFor({ state: "hidden" })
+      return `hint "${text}" under the label inside the cell; ${axe}; hidden on a coarse pointer`
+    },
+  },
+  {
     name: "Rail: a backdrop tap closes the sheet with no script, through closedby alone",
     pageId: "system",
     run: async (page) => {

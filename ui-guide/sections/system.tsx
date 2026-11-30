@@ -2846,7 +2846,7 @@ useEffect(() => {
         name: "items",
         type: "RailItem[]",
         description:
-          "The destinations. An item's `counter` draws a badge and joins its name; `attributes` passes `data-*` attributes to its link; `sheetOnly` draws it only as a row of the phone sheet, which then marks More current while it is; `keyshortcuts` names the keys the app binds to it, announced in `aria-keyshortcuts` and shown in the icons variant's tooltip, such as \"Search (Ctrl K)\".",
+          "The destinations. An item's `counter` draws a badge and joins its name; `attributes` passes `data-*` attributes to its link; `sheetOnly` draws it only as a row of the phone sheet, which then marks More current while it is; `keyshortcuts` names the keys the app binds to it, announced in `aria-keyshortcuts` and shown in the icons variant's tooltip, such as \"Search (Ctrl K)\", or under the label in the labels variant, where the pointer is fine.",
       },
       {
         name: "primary",
@@ -2895,7 +2895,7 @@ useEffect(() => {
   variant="labels"
   items={[
     { key: "work", label: "Work", href: "/work", Icon: IconBriefcase },
-    // The app binds W itself; the entry announces it and shows it in its tooltip.
+    // The app binds W itself; the entry announces it and shows it under its label.
     { key: "writing", label: "Writing", href: "/writing", Icon: IconDocumentText, keyshortcuts: ["w"] },
     // Phone sheet only: the column reaches Home through the portrait.
     { key: "home", label: "Home", href: "/", Icon: IconHome, sheetOnly: true },
