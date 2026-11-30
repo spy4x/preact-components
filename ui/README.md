@@ -2335,9 +2335,11 @@ nothing, keeps the palette open and says the reason. A row's accessible name is 
 detail or reason, match words, state and hint describe it. A destructive command opens its usual
 confirmation, never acts at once.
 
-A command whose label or one of whose `aliases` starts with the query is pinned on top under "Best
-match" (`labels.bestMatch`), moved out of its own group so it is listed once: "dark" pins a Theme
-command whose alias is "dark mode". With `recent={{ storageKey, storage: () => localStorage }}`, the palette keeps the
+The first enabled command whose label or one of whose `aliases` starts with the query is pinned on
+top under "Best match" (`labels.bestMatch`), moved out of its own group so it is listed once: "dark"
+pins a Theme command whose alias is "dark mode". A command with a `disabledReason` is skipped, so
+Enter on the pinned row always runs something; when every candidate is disabled, nothing is pinned.
+With `recent={{ storageKey, storage: () => localStorage }}`, the palette keeps the
 last 10 top-level picks under `storageKey` and lists up to 5 of them under "Recent"
 (`labels.recent`) on the empty query, newest first, skipping any id no option has now. Storage is a
 port, as the library's components never reach for `localStorage` themselves; it is called when the
@@ -2353,7 +2355,7 @@ Once typing pauses for 250 ms, a polite live region says how many results are li
 `results(count)` ("5 results", "1 result"); no result is said by `empty`, as before. From `sm`, for
 a fine pointer, a line under the list shows the keys: ↑ ↓ move, Enter open, and Ctrl+Enter (⌘Enter on
 a Mac) the alternative pick, in the words of `keysMove`, `keysOpen` and `keysAlternative`. It is
-hidden from screen readers, which know a listbox's keys.
+hidden from screen readers, which know a listbox's keys, and left out when nothing is listed.
 
 `onSelect` gets a second argument, `{ alternative, text? }`: `alternative` is `true` when the
 reader pressed Ctrl+Enter (⌘Enter on Apple platforms), clicked with Ctrl or ⌘ held, or

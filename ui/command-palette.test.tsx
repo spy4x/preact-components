@@ -581,6 +581,23 @@ describe("CommandPalette best match", () => {
     expect(html.match(/<li id="[^"]+-result-Theme"/g)?.length).toBe(1)
   })
 
+  const syncNow = option("Sync now", { run: () => {}, disabledReason: "Needs a connection" })
+  const signOut = option("Sign out", { run: () => {} })
+
+  it("skips a disabled command and pins the next enabled one", () => {
+    expect(bestMatch([syncNow, signOut], "s")?.label).toBe("Sign out")
+    const html = render(
+      <CommandPalette options={[syncNow, signOut]} defaultQuery="s" onSelect={() => {}} />,
+    )
+    const pinned = html.match(/>Best match<.*?<\/ul>/)?.[0] ?? ""
+    expect(pinned).toContain("-result-Sign%20out")
+    expect(pinned).not.toContain("-result-Sync%20now")
+  })
+
+  it("picks none when every matching command is disabled", () => {
+    expect(bestMatch([syncNow], "s")).toBeUndefined()
+  })
+
   it("pins nothing when no command starts with the query", () => {
     const html = render(
       <CommandPalette options={[options[0], theme]} defaultQuery="patt" onSelect={() => {}} />,
@@ -616,5 +633,19 @@ describe("CommandPalette count and key hints", () => {
     for (const word of [">bouger<", ">ouvrir<", ">autre<", "Down arrow", "Ctrl"]) {
       expect(keys).toContain(word)
     }
+  })
+
+  it("leaves the key hints out when nothing is listed", () => {
+    const palette = (query: string) =>
+      render(
+        <CommandPalette
+          options={[option("Home")]}
+          dataE2E="palette"
+          defaultQuery={query}
+          onSelect={() => {}}
+        />,
+      )
+    expect(palette("zzzz")).not.toContain(`data-e2e="palette-keys"`)
+    expect(palette("ho")).toContain(`data-e2e="palette-keys"`)
   })
 })

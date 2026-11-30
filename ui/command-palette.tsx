@@ -560,10 +560,10 @@ interface Remote<T> {
  * starts with ">" lists only commands. A pick that moves focus, such as a command opening a dialog,
  * keeps it there once the palette closes.
  *
- * A command whose name or alias starts with the query is pinned on top under "Best match". With
- * `recent` the empty query lists the last picks under "Recent". Once typing pauses for 250 ms,
- * a polite live region says how many results there are. From `sm`, for a fine pointer, a line
- * under the list shows the keys.
+ * The first enabled command whose name or alias starts with the query is pinned on top under "Best
+ * match"; a disabled one is never pinned. With `recent` the empty query lists the last picks under
+ * "Recent". Once typing pauses for 250 ms, a polite live region says how many results there are.
+ * From `sm`, for a fine pointer, a line under a non-empty list shows the keys.
  *
  * @param props See {@link CommandPaletteProps}.
  */
@@ -1391,27 +1391,30 @@ export function CommandPalette<T extends CommandPaletteOption>(
         </div>
         {
           /* The keys, for a reader with a mouse and a keyboard: from `sm`, where the main pointer
-          is fine. Hidden from screen readers, which hear the listbox's own keys. */
+          is fine, and only while a row is listed. Hidden from screen readers, which hear the
+          listbox's own keys. */
         }
-        <div
-          aria-hidden="true"
-          data-e2e={dataE2E === undefined ? undefined : `${dataE2E}-keys`}
-          class="hidden flex-wrap items-center gap-x-4 gap-y-1 border-t border-subtle px-4 py-2 text-xs text-muted sm:pointer-fine:flex"
-        >
-          <span class="inline-flex items-center gap-1">
-            <HotkeyHint keys="arrowup" apple={apple} labels={kbdLabels} />
-            <HotkeyHint keys="arrowdown" apple={apple} labels={kbdLabels} />
-            {labels.keysMove}
-          </span>
-          <span class="inline-flex items-center gap-1">
-            <HotkeyHint keys="enter" apple={apple} labels={kbdLabels} />
-            {labels.keysOpen}
-          </span>
-          <span class="inline-flex items-center gap-1">
-            <HotkeyHint keys="mod+enter" apple={apple} labels={kbdLabels} />
-            {labels.keysAlternative}
-          </span>
-        </div>
+        {flat.length > 0 && (
+          <div
+            aria-hidden="true"
+            data-e2e={dataE2E === undefined ? undefined : `${dataE2E}-keys`}
+            class="hidden flex-wrap items-center gap-x-4 gap-y-1 border-t border-subtle px-4 py-2 text-xs text-muted sm:pointer-fine:flex"
+          >
+            <span class="inline-flex items-center gap-1">
+              <HotkeyHint keys="arrowup" apple={apple} labels={kbdLabels} />
+              <HotkeyHint keys="arrowdown" apple={apple} labels={kbdLabels} />
+              {labels.keysMove}
+            </span>
+            <span class="inline-flex items-center gap-1">
+              <HotkeyHint keys="enter" apple={apple} labels={kbdLabels} />
+              {labels.keysOpen}
+            </span>
+            <span class="inline-flex items-center gap-1">
+              <HotkeyHint keys="mod+enter" apple={apple} labels={kbdLabels} />
+              {labels.keysAlternative}
+            </span>
+          </div>
+        )}
       </dialog>
     </>
   )
