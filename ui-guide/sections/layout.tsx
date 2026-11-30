@@ -64,7 +64,8 @@ export const layoutDemos = {
     ),
   },
   Cluster: {
-    summary: "Puts its children in a row that wraps: a toolbar, a row of buttons, a list of tags.",
+    summary:
+      "Puts its children in a row that wraps, such as a toolbar or a list of tags; a dialog's buttons use `DialogActions` instead, which stacks them on a phone.",
     wide: false,
     props: [
       {
@@ -107,10 +108,6 @@ export const layoutDemos = {
           {["paid", "overdue", "draft", "refunded"].map((tag) => (
             <Badge key={tag} text={tag} tone="neutral" />
           ))}
-        </Cluster>
-        <Cluster justify="end">
-          <Button variant="outline">Cancel</Button>
-          <Button>Save</Button>
         </Cluster>
       </Stack>
     ),
