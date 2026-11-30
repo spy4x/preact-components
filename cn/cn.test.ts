@@ -59,7 +59,7 @@ describe("cn", () => {
     expect(cn("ps-safe", "ps-2")).toBe("ps-2")
   })
 
-  it("keeps a theme shadow next to the shadow colour that tints it", () => {
+  it("keeps a theme shadow next to a shadow colour", () => {
     expect(cn("shadow-raised", "shadow-black/20")).toBe("shadow-raised shadow-black/20")
   })
 

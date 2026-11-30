@@ -32,8 +32,8 @@ const merge = extendTailwindMerge({
  * The theme's shadow, radius and padding utilities (`shadow-raised`, `shadow-popover`,
  * `rounded-card`, `rounded-control`, `rounded-primary`, `pb-safe`, `pb-safe-3`, `pb-dock`,
  * `ps-safe`) join their Tailwind groups: `cn("shadow-raised", "shadow-none")` is `"shadow-none"`,
- * and a shadow colour such as `shadow-black/20` no longer removes the theme shadow (it does not tint
- * it either: the theme shadows set their own colours).
+ * and a shadow colour such as `shadow-black/20` no longer removes the theme shadow (it does not
+ * tint it either: the theme shadows set their own colours).
  *
  * `tailwind-merge` knows no other theme class — it does not know this repository's theme
  * component classes (`btn-*`, `pc-input`, `badge-*`, …), and it is not taught them here, because that
