@@ -49,12 +49,15 @@ const KNOWN_VIOLATIONS: Record<GuidePageId, Readonly<Record<string, KnownCount>>
   // nested, and five in all. `AuthForm` names its `<form>` after its mode, and its card mounts it several times in the
   // same two modes. The components are right, and a card cannot take a landmark off what it
   // mounts, so these stay until the owner decides whether the shells may render a `div` in place
-  // of `<main>` and `AuthForm` may take a form name of its own.
+  // of `<main>` and `AuthForm` may take a form name of its own. `InstallPrompt` names its section
+  // after its title, and its card mounts it twice on an iPhone, Safari and an app's own browser;
+  // that pair stays, since both cards show the default title.
   system: {
     "landmark-main-is-top-level": [4, 4],
     "landmark-no-duplicate-main": [1, 1],
-    // The unnamed `<main>` regions as one group, then the forms named "Sign in" and "Sign up".
-    "landmark-unique": [3, 3],
+    // The unnamed `<main>` regions as one group, the forms named "Sign in" and "Sign up", and the
+    // two iPhone install cards named "Install this app".
+    "landmark-unique": [4, 4],
   },
   crud: {},
 }
