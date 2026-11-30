@@ -3,7 +3,7 @@
  *
  * Falsy inputs are dropped and the rest are joined with one space, in order. Nothing is merged:
  * `join("p-2", "p-4")` is `"p-2 p-4"`. That is what keeps it small — `cn` resolves conflicts
- * through `tailwind-merge`, about 28 KB minified, and every browser bundle that imports `cn` carries
+ * through `tailwind-merge`, about 28 KB minified, and every browser bundle that calls `cn` carries
  * it. The library's own components compose their classes with `join`, so an island that renders
  * them does not.
  *

@@ -160,6 +160,9 @@ describe("a browser bundle of a library component", () => {
       // A link styled as a button: 12.1 KB, Preact and the class tables alone (#1367).
       "island-button-classes-joined.tsx",
       ...JOINED_BUTTON_ISLANDS,
+      // `cn`'s module imported but `cn` never called: its merge function is built on first call, so
+      // the bundler drops it (#1471 built it at load time, which kept it in every importer).
+      "island-cn-unused.tsx",
     ]
   ) {
     it(`carries no tailwind-merge, and stays under the ceiling, for ${fixture}`, async () => {
