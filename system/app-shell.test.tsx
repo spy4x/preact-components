@@ -238,7 +238,7 @@ describe("AppShell", () => {
       notifications: { href: "/notifications", keyshortcuts: ["shift+i"] },
       labels: { kbd: { shift: "Umschalt" } },
     })
-    expect(relabelled).toContain(">Notifications (Umschalt I)<")
+    expect(relabelled).toContain(">Notifications (Umschalt+I)<")
     const sheet = whole(html, "rail-shell-dialog", "dialog")
     expect(sheet).toMatch(/<a href="\/notifications"[^>]*aria-keyshortcuts="Control\+I"/)
     const plain = shell()
