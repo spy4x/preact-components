@@ -323,7 +323,7 @@ export function entryKeyShortcuts(
 
 /**
  * A cell's tooltip words: the label, and the first of {@link RailItem.keyshortcuts} in brackets as
- * the platform writes it, such as "Search (Ctrl K)" or "Search (⌘K)". A sequence's presses are
+ * the platform writes it, such as "Search (Ctrl+K)" or "Search (⌘K)". A sequence's presses are
  * separated by a space on every platform: "Transactions (G X)".
  */
 export function entryTip(
@@ -336,7 +336,7 @@ export function entryTip(
   if (first === undefined) return label
   const words = { ...KBD_LABELS, ...kbdLabels }
   const presses = sequenceSteps(first).map((press) =>
-    keyFaces(press, apple, words).map((face) => face.text).join(apple ? "" : " ")
+    keyFaces(press, apple, words).map((face) => face.text).join(apple ? "" : "+")
   )
   return `${label} (${presses.join(" ")})`
 }

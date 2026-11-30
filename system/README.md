@@ -1448,7 +1448,7 @@ no `href` carries `data-rail-close`, so choosing it closes the sheet.
 combinations or sequences the app binds to what the entry does, written the way `useHotkeys` takes
 them. The rail binds nothing: the entry announces every combination in `aria-keyshortcuts`, in
 every place, and the icons variant's tooltip shows the first after the label as the platform writes
-it, "Search (Ctrl K)" or "Search (⌘K)", with a space between a sequence's presses, "Transactions
+it, "Search (Ctrl+K)" or "Search (⌘K)", with a space between a sequence's presses, "Transactions
 (G X)". A sequence is shown but not announced, since the attribute has no syntax for one; an entry
 with only sequences has no `aria-keyshortcuts`. `labels.kbd` overrides the words, such as "Ctrl".
 The phone's tab and sheet row show no hint.

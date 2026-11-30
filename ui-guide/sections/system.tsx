@@ -2837,7 +2837,7 @@ useEffect(() => {
         name: "items",
         type: "RailItem[]",
         description:
-          "The destinations. An item's `counter` draws a badge and joins its name; `attributes` passes `data-*` attributes to its link; `sheetOnly` draws it only as a row of the phone sheet, which then marks More current while it is; `keyshortcuts` names the keys the app binds to it, announced in `aria-keyshortcuts` and shown in the icons variant's tooltip, such as \"Search (Ctrl K)\".",
+          "The destinations. An item's `counter` draws a badge and joins its name; `attributes` passes `data-*` attributes to its link; `sheetOnly` draws it only as a row of the phone sheet, which then marks More current while it is; `keyshortcuts` names the keys the app binds to it, announced in `aria-keyshortcuts` and shown in the icons variant's tooltip, such as \"Search (Ctrl+K)\".",
       },
       {
         name: "primary",
