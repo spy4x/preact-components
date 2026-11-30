@@ -35,6 +35,16 @@ describe("When", () => {
     expect(text(3 * 86_400_000)).toContain(">3 days ago</time>")
   })
 
+  it("says a future moment as future in English", () => {
+    const at = (ms: number) => new Date(NOW + ms).toISOString()
+    const text = (ms: number) => inZone(utc, <When at={at(ms)} now={NOW} />)
+    expect(text(3 * 3_600_000)).toContain(">in 3 hours</time>")
+    expect(text(30 * 3_600_000)).toContain(">tomorrow</time>")
+    expect(text(30_000)).toContain(">in 30 seconds</time>")
+    expect(text(1)).toContain(">now</time>")
+    expect(text(0)).toContain(">a moment ago</time>")
+  })
+
   it("keeps its English words under an English translator", () => {
     const english = createTranslator({ language: "en-GB", catalogs: [] })
     const html = render(
