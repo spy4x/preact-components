@@ -411,7 +411,7 @@ export function Overview(
               copy={copy}
               textLabel={labels.themeInstallText}
               copyLabel={labels.copyThemeInstall}
-              class="bg-canvas max-sm:[&_code]:text-xs"
+              class="bg-canvas max-sm:gap-1 max-sm:py-1 max-sm:pr-1 max-sm:[&_code]:text-xs"
             />
           </Step>
           <Step number={2} title={labels.startUse} body={labels.startUseBody}>

@@ -19,10 +19,11 @@ const CALLER_CLASSES = [undefined, "mt-2", "px-8", "size-12 text-lg"]
 
 /**
  * SHA-256 of `buttonClasses` for every variant, size and caller class above, one per line, as
- * `ui/button.tsx` composed them before the tables moved to `button-classes.ts` (#1367). Recompute it
- * only for a deliberate change to a button's look.
+ * `ui/button.tsx` composed them before the tables moved to `button-classes.ts` (#1367), recomputed
+ * for the 44 px phone height of the md and lg sizes (#757). Recompute it only for a deliberate
+ * change to a button's look.
  */
-const CLASSES_BEFORE_THE_MOVE = "74547b9c972c183c3472213bc4fc1b02e05c0083a8565eb5b8d5e4b13c99a8ba"
+const CLASSES_BEFORE_THE_MOVE = "8a0cf7d0acf5119abe3848d057213fe00be8ca42ba74d10329d869959d8d5dba"
 
 describe("buttonClasses", () => {
   it("composes every variant, size and caller class as it did before the move", async () => {
@@ -59,6 +60,33 @@ describe("buttonClassesJoined", () => {
     )
   })
 
+  it("makes a text md button at least 44 px tall on a phone and 36 px from sm", () => {
+    expect(buttonClassesJoined("primary", "md").split(" ")).toEqual(
+      expect.arrayContaining(["min-h-11", "sm:min-h-9"]),
+    )
+  })
+
+  it("makes an icon md button a 44 px square on a phone and 36 px from sm", () => {
+    const classes = buttonClassesJoined("icon", "md").split(" ")
+    expect(classes).toEqual(expect.arrayContaining(["size-11", "sm:size-9"]))
+    expect(classes).not.toContain("min-h-11")
+  })
+
+  it("makes an lg button at least 44 px on a phone and its natural 40 px from sm", () => {
+    expect(buttonClassesJoined("primary", "lg").split(" ")).toEqual(
+      expect.arrayContaining(["min-h-11", "sm:min-h-auto"]),
+    )
+    expect(buttonClassesJoined("icon", "lg").split(" ")).toEqual(
+      expect.arrayContaining(["size-11", "sm:size-10"]),
+    )
+  })
+
+  it("keeps the sm size without a minimum height", () => {
+    for (const variant of VARIANTS) {
+      expect(buttonClassesJoined(variant, "sm")).not.toMatch(/min-h-|size-11|sm:size-9/)
+    }
+  })
+
   it("gives the icon variant a square box instead of padding", () => {
     const classes = buttonClassesJoined("icon", "sm").split(" ")
     expect(classes).toContain("size-8")
@@ -68,7 +96,19 @@ describe("buttonClassesJoined", () => {
   it("adds no gap, padding, text size or box size at the none size", () => {
     for (const variant of ["primary", "icon"] as const) {
       const classes = buttonClassesJoined(variant, "none").split(" ")
-      for (const absent of ["gap-2", "px-3", "py-2", "text-sm", "size-9"]) {
+      for (
+        const absent of [
+          "gap-2",
+          "px-3",
+          "py-2",
+          "text-sm",
+          "size-9",
+          "min-h-11",
+          "sm:min-h-9",
+          "size-11",
+          "sm:size-9",
+        ]
+      ) {
         expect(classes).not.toContain(absent)
       }
     }
