@@ -9,7 +9,7 @@ export { join } from "./join.ts"
  * importing the preset's text into every bundle that carries `cn` costs far more than it saves;
  * `cn.test.ts` reads `theme/preset.css` and fails when one is missing here.
  */
-const merge = extendTailwindMerge({
+const config = {
   extend: {
     theme: {
       shadow: ["raised", "popover"],
@@ -20,7 +20,14 @@ const merge = extendTailwindMerge({
       ps: [{ ps: ["safe"] }],
     },
   },
-})
+}
+
+/**
+ * The extended merge, built on the first `cn` call rather than when the module loads: a call at load
+ * time is a side effect the bundler must keep, so every module that imports `cn` without calling it
+ * would still ship `tailwind-merge`.
+ */
+let merge: ReturnType<typeof extendTailwindMerge> | undefined
 
 /**
  * Join conditional class names and resolve conflicting Tailwind utilities.
@@ -50,5 +57,6 @@ const merge = extendTailwindMerge({
  * @returns One space-separated class string, `""` when nothing survives.
  */
 export function cn(...inputs: Array<string | false | null | undefined>): string {
+  merge ??= extendTailwindMerge(config)
   return merge(inputs.filter(Boolean).join(" "))
 }
