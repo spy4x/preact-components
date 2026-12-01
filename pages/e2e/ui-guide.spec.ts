@@ -503,6 +503,7 @@ export const specs: readonly Spec[] = [
   drawerNavigationFocusSpec(),
   cardRowHeightsSpec(),
   headerNameSpec(),
+  headerTapTargetsSpec(),
   lazyRetrySpec(),
 ]
 
@@ -577,6 +578,65 @@ function headerNameSpec(): Spec {
         })
         if (problem) throw new Error(`at ${width}px ${problem}`)
       }
+    },
+  }
+}
+
+/**
+ * Every control in the guide's header, and the phone drawer's close button, is at least 44 × 44 px
+ * at 390 px, the tap target the guide itself teaches
+ * (https://github.com/spy4x/preact-components/issues/1488). The controls are the buttons, the
+ * selects and the icon links; the title link is text and is not measured. From `sm` up the header
+ * keeps its look: the theme toggle is still 36 px tall at 1280 px.
+ */
+function headerTapTargetsSpec(): Spec {
+  return {
+    name: "Guide shell: every header control and the drawer's close button is 44 px on a phone",
+    pageId: "overview",
+    run: async (page) => {
+      /** Each visible control under `root`, named by its `data-e2e` or its label, and its size. */
+      const measure = (root: string) =>
+        page.locator(root).evaluate((element) =>
+          [...element.querySelectorAll<HTMLElement>(
+            `button, select, a[href]:not([data-e2e="ui-guide-title"])`,
+          )]
+            .filter((control) => control.checkVisibility())
+            .map((control) => {
+              const { width, height } = control.getBoundingClientRect()
+              const name = control.dataset.e2e ?? control.getAttribute("aria-label") ??
+                control.outerHTML.slice(0, 80)
+              return { name, width: Math.round(width), height: Math.round(height) }
+            })
+        )
+
+      await page.setViewportSize({ width: 390, height: 800 })
+      const controls = await measure(".ui-guide > header")
+      await page.locator(`[data-e2e="ui-guide-nav-open"]`).click()
+      const dialog = `dialog[data-e2e="ui-guide-nav-dialog"]`
+      await page.locator(dialog).and(page.locator(":modal")).waitFor()
+      controls.push(...await measure(`${dialog} > div:first-child`))
+      // A control that is not drawn at all would pass the size test unseen.
+      const expected = [
+        "ui-guide-nav-open",
+        "ui-guide-search-open",
+        "ui-guide-repository",
+        "theme-toggle",
+        "accent-switch",
+        "Close the guide navigation",
+      ]
+      const missing = expected.filter((name) => !controls.some((control) => control.name === name))
+      if (missing.length > 0) throw new Error(`at 390px no visible ${missing.join(", ")}`)
+      const problems = controls
+        .filter(({ width, height }) => width < 44 || height < 44)
+        .map(({ name, width, height }) => `${name} is ${width} × ${height} px`)
+      if (problems.length > 0) throw new Error(`at 390px ${problems.join(", ")}`)
+      await page.keyboard.press("Escape")
+      await page.locator(dialog).and(page.locator(":modal")).waitFor({ state: "detached" })
+
+      await page.setViewportSize({ width: 1280, height: 800 })
+      const box = await page.locator(`.ui-guide > header [data-e2e="theme-toggle"]`).boundingBox()
+      const height = Math.round(box?.height ?? 0)
+      if (height !== 36) throw new Error(`at 1280px the theme toggle is ${height} px tall, not 36`)
     },
   }
 }
