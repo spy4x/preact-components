@@ -6,7 +6,12 @@ import type { ComponentChildren, JSX } from "preact"
 import { useEffect, useId, useRef } from "preact/hooks"
 import { isComposingInput, useComposedQuery } from "./composed-query.ts"
 import { isImeKeyPress } from "./ime.ts"
-import { listboxClasses, listboxHeadingClasses, listboxOptionClass } from "./listbox-parts.tsx"
+import {
+  listboxClasses,
+  listboxHeadingClasses,
+  listboxOptionClass,
+  listboxPanelClasses,
+} from "./listbox-parts.tsx"
 import { useDismiss } from "./use-dismiss.ts"
 import { useLabels } from "./i18n.tsx"
 
@@ -859,6 +864,8 @@ export function Combobox<T>({
   const rootRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  /** `true` while the clear button moves focus back to the input, which then opens nothing. */
+  const quietFocus = useRef(false)
   /** Whether the last render had nothing to show, so the next one can tell arrival from a change. */
   const wasEmpty = useRef(true)
   const draftQuery = useSignal("")
@@ -1120,9 +1127,17 @@ export function Combobox<T>({
     close()
   }
 
-  const handleKeyDown = (event: KeyboardEvent) => {
+  /** Whether a key types one character into a closed field that shows the selection's label. */
+  const replacesLabel = (event: JSX.TargetedKeyboardEvent<HTMLInputElement>) =>
+    event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey &&
+    !isOpen.value && createError.value === null && hasSelection
+
+  const handleKeyDown = (event: JSX.TargetedKeyboardEvent<HTMLInputElement>) => {
     // An input method confirms or cancels a word with Enter and Escape; the word is not finished.
     if (isImeKeyPress(event)) return
+    // A closed field shows the chosen item's label, which is not a query. The first character
+    // typed into it replaces that label, as in the native pattern, instead of appending to it.
+    if (replacesLabel(event)) event.currentTarget.select()
     const key = comboboxKey(event)
     if (key === undefined) return
     const action = comboboxKeyAction(key, {
@@ -1188,6 +1203,15 @@ export function Combobox<T>({
   // Closed and not being searched: the input shows the selection. Open or mid-query: it shows the
   // query, because that is what those characters are for.
   // A failed create keeps its query on show, so the error under the field names what is in it.
+  // An open list with no row to draw shows its message in the panel the rows would fill, so "No
+  // matches" and "Loading…" look like the list's other states. The empty listbox is hidden then,
+  // else its border drew a bare line under the field.
+  const messageInPanel = isOpen.value && rowCount === 0
+  const messageClass = join(
+    "px-3 py-2 text-center text-sm text-muted",
+    messageInPanel && listboxPanelClasses,
+  )
+
   const inputValue = isOpen.value || createError.value !== null
     ? draft
     : hasSelection
@@ -1249,7 +1273,7 @@ export function Combobox<T>({
           onFocus={() => {
             // Focus opens the list with the same starting highlight, which is what makes a click on
             // the input behave like the ARIA combobox pattern expects.
-            openList()
+            if (!quietFocus.current) openList()
           }}
           onClick={() => {
             // A second click while the input already has focus fires no `onFocus`, so reopening has
@@ -1276,6 +1300,11 @@ export function Combobox<T>({
                 // Clearing is asked for, so it empties a controlled query too; closing would not.
                 setQuery("")
                 if (isOpen.value) close()
+                // The button goes with the selection, so focus would fall to the page. It returns
+                // to the input, without opening the list: this render still holds the old choice.
+                quietFocus.current = true
+                inputRef.current?.focus()
+                quietFocus.current = false
               }}
             >
               <IconXMark class="size-4" />
@@ -1292,7 +1321,7 @@ export function Combobox<T>({
         aria-labelledby={named === "aria-labelledby" ? ariaLabelledBy : undefined}
         // The `hidden` attribute, not a `hidden` utility: the popup then disappears on markup alone,
         // without the stylesheet, and cannot be shown by a utility the caller adds.
-        hidden={!isOpen.value}
+        hidden={!isOpen.value || messageInPanel}
         // Out of the Tab order. Chrome makes a box that scrolls a tab stop, so a list longer than
         // its `max-h-60` took the `Tab` meant for the next control; closing on that blur hid the
         // list, and focus fell to the page body. Focus stays on the input, as the pattern wants.
@@ -1383,16 +1412,8 @@ export function Combobox<T>({
       */
       }
       <div id={statusId} role="status" aria-live="polite" aria-atomic="true">
-        {answersLoading && (
-          <p class="px-3 py-2 text-center text-sm text-muted">
-            {loadingMessage}
-          </p>
-        )}
-        {answersEmpty && (
-          <p class="px-3 py-2 text-center text-sm text-muted">
-            {content.emptyMessage}
-          </p>
-        )}
+        {answersLoading && <p class={messageClass}>{loadingMessage}</p>}
+        {answersEmpty && <p class={messageClass}>{content.emptyMessage}</p>}
         {announcesCount && <span class="sr-only">{countMessage(visible.length)}</span>}
         {answersCreateOnly && <span class="sr-only">{text.createOnly(trimmedQuery)}</span>}
       </div>

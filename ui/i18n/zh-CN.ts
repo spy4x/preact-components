@@ -381,7 +381,7 @@ export default {
   "LookTile.soldOut": "已售罄",
   "LoopVideo.pauseLabel": "暂停动画",
   "LoopVideo.playLabel": "播放动画",
-  "MoneyInput.currency": "货币：{name}（{code}）",
+  "MoneyInput.currency": "货币：{name}",
   "MoneyInput.decimalsMax": {
     "other": "{code} 最多支持 {count} 位小数",
   },

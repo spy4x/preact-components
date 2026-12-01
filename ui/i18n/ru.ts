@@ -421,7 +421,7 @@ export default {
   "LookTile.soldOut": "Нет в наличии",
   "LoopVideo.pauseLabel": "Приостановить анимацию",
   "LoopVideo.playLabel": "Запустить анимацию",
-  "MoneyInput.currency": "Валюта: {name} ({code})",
+  "MoneyInput.currency": "Валюта: {name}",
   "MoneyInput.decimalsMax": {
     "one": "{code}: не больше {count} знака после запятой",
     "few": "{code}: не больше {count} знаков после запятой",

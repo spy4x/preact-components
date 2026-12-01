@@ -280,8 +280,8 @@ function currencyName(currency: string, language: string): string | undefined {
  * **The field always says which currency it is in.** The code (`EUR`, not `€`, which names a dozen
  * currencies) sits at the inline end of one bordered box, muted and never truncated; the input
  * shrinks instead. It describes the input through `aria-describedby`, with the currency's name for
- * a screen reader when `Intl` knows it ("Currency: Euro (EUR)"). It is not a Tab stop; a click on
- * it focuses the input.
+ * a screen reader when `Intl` knows it ("Currency: Euro", so the code is not read twice). It is
+ * not a Tab stop; a click on it focuses the input.
  *
  * **Typing something that does not parse — a letter, a second decimal mark, more fraction digits
  * than the currency allows — leaves `value` exactly where it was** and shows `invalidMessage`
@@ -292,8 +292,9 @@ function currencyName(currency: string, language: string): string | undefined {
  * commonly not announced at all, only a *change* to a region already being watched is.
  *
  * **A message on screen also blocks a real form submit**, through the visible `<input>`'s own
- * `setCustomValidity`: the browser refuses to submit a form with an invalid control and shows the
- * message itself, the same way a missing `required` value does. The typed text and the message
+ * `setCustomValidity`: the browser refuses to submit a form with an invalid control, the same way a
+ * missing `required` value does. The message shows under the field in a `Field` error's look, and
+ * the browser's own bubble is held back so it does not cover it. The typed text and the message
  * both stay exactly as they are when the field loses focus while one stands — blur does *not*
  * silently revert to the last committed amount and drop the message, which would let a person tab
  * past a rejected `20,00` in a field capped at `10.00` and never learn their entry was thrown away.
@@ -365,8 +366,8 @@ export function MoneyInput(
   const mounted = useSignal(false)
 
   // Keeps the browser's own constraint validation in sync with `message`: while a message stands,
-  // a real form submit through this control is refused and the message itself is what the browser
-  // shows, the same way a missing `required` value is. An effect, not set inline during render,
+  // a real form submit through this control is refused, the same way a missing `required` value
+  // is. An effect, not set inline during render,
   // because `inputRef.current` is not attached to the DOM node yet on the render that first sets
   // `message`.
   useEffect(() => {
@@ -489,6 +490,12 @@ export function MoneyInput(
           onInput={handleInput}
           onFocus={handleFocus}
           onBlur={handleBlur}
+          // The message under the field already says what is wrong; the browser's own bubble
+          // would only cover it. Submit stays refused. An empty `required` field has no message
+          // of its own, so the browser still says that one.
+          onInvalid={(event) => {
+            if (message.value !== undefined) event.preventDefault()
+          }}
         />
         <span
           id={currencyId}
@@ -507,7 +514,7 @@ export function MoneyInput(
                 {translate(
                   translator,
                   "MoneyInput.currency",
-                  `Currency: ${currencyLabel} (${currency})`,
+                  `Currency: ${currencyLabel}`,
                   { name: currencyLabel, code: currency },
                 )}
               </span>
@@ -523,7 +530,14 @@ export function MoneyInput(
           disabled={!mounted.value}
         />
       )}
-      <span id={statusId} role="status" aria-live="polite" aria-atomic="true">
+      {/* While it holds a message, the region looks like a `Field` error. */}
+      <span
+        id={statusId}
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        class={message.value ? "mt-2 block text-sm text-danger" : undefined}
+      >
         {message.value ?? ""}
       </span>
     </>

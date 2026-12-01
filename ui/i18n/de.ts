@@ -399,7 +399,7 @@ export default {
   "LookTile.soldOut": "Ausverkauft",
   "LoopVideo.pauseLabel": "Animation anhalten",
   "LoopVideo.playLabel": "Animation abspielen",
-  "MoneyInput.currency": "Währung: {name} ({code})",
+  "MoneyInput.currency": "Währung: {name}",
   "MoneyInput.decimalsMax": {
     "one": "{code} erlaubt höchstens {count} Nachkommastelle",
     "other": "{code} erlaubt höchstens {count} Nachkommastellen",

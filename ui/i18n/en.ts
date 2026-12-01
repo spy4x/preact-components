@@ -394,7 +394,7 @@ export default {
   "LookTile.soldOut": "Sold out",
   "LoopVideo.pauseLabel": "Pause animation",
   "LoopVideo.playLabel": "Play animation",
-  "MoneyInput.currency": "Currency: {name} ({code})",
+  "MoneyInput.currency": "Currency: {name}",
   "MoneyInput.decimalsMax": {
     "one": "{code} takes up to {count} decimal place",
     "other": "{code} takes up to {count} decimal places",
