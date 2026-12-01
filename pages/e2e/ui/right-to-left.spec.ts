@@ -56,33 +56,79 @@ async function headerLines(card: Locator, title: string, subtitle: string): Prom
 }
 
 /**
- * Puts `text` into the long-titled header's title and subtitle in `card` and tells, for each,
- * whether the two-line clamp draws its ellipsis inside the box. The ellipsis is not in the DOM and
- * hides the letters it covers without moving them, so it is found by its pixels: the box is shot as
- * clamped and again with the clamp lifted and the height held, which draws the same lines with no
- * ellipsis. Identical shots mean the ellipsis fell outside the box.
+ * Puts `text` into the long-titled header's title in `card` and tells whether the two-line clamp
+ * draws its ellipsis inside the box. The ellipsis is not in the DOM and hides the letters it covers
+ * without moving them, so it is found by its pixels: the box is shot as clamped and again with the
+ * clamp lifted and the height held, which draws the same lines with no ellipsis. Identical shots
+ * mean the ellipsis fell outside the box.
  */
-async function ellipsisDrawn(card: Locator, text: string): Promise<boolean[]> {
+async function ellipsisDrawn(card: Locator, text: string): Promise<boolean> {
   await card.scrollIntoViewIfNeeded()
-  const heading = card.locator(`[data-e2e="page-header-long-title"]`)
-  const lines = [heading.locator(`span`), heading.locator(`xpath=..`).locator(`p`)]
-  const drawn: boolean[] = []
-  for (const line of lines) {
-    const height = await line.evaluate((element, words) => {
-      element.textContent = words
-      if (element.scrollHeight <= element.clientHeight) throw new Error(`"${words}" is not cut`)
-      return element.clientHeight
-    }, text)
-    const clamped = await line.screenshot({ animations: "disabled" })
-    await line.evaluate((element, height) => {
-      element.style.cssText = `-webkit-line-clamp: none; line-clamp: none; max-height: ${height}px`
-      if (element.clientHeight !== height) throw new Error(`lifting the clamp resized the box`)
-    }, height)
-    const lifted = await line.screenshot({ animations: "disabled" })
-    await line.evaluate((element) => element.removeAttribute("style"))
-    drawn.push(!Buffer.from(clamped).equals(Buffer.from(lifted)))
-  }
-  return drawn
+  const line = card.locator(`[data-e2e="page-header-long-title"] > span`)
+  const height = await line.evaluate((element, words) => {
+    element.textContent = words
+    if (element.scrollHeight <= element.clientHeight) throw new Error(`"${words}" is not cut`)
+    return element.clientHeight
+  }, text)
+  const clamped = await line.screenshot({ animations: "disabled" })
+  await line.evaluate((element, height) => {
+    element.style.cssText = `-webkit-line-clamp: none; line-clamp: none; max-height: ${height}px`
+    if (element.clientHeight !== height) throw new Error(`lifting the clamp resized the box`)
+  }, height)
+  const lifted = await line.screenshot({ animations: "disabled" })
+  await line.evaluate((element) => element.removeAttribute("style"))
+  return !Buffer.from(clamped).equals(Buffer.from(lifted))
+}
+
+/** How the long-titled header's subtitle draws a text that takes several lines. */
+interface DrawnSubtitle {
+  /** How many lines the text takes. */
+  lines: number
+  /** Whether the text runs past the box down or sideways. */
+  cut: boolean
+  /** How far each line's page-start edge sits from the box's, in pixels. */
+  offsets: number[]
+}
+
+/**
+ * Puts `text` into the long-titled header's subtitle in `card` and reads how it is drawn: its
+ * lines, whether any of it is cut off, and how far each line starts from the page's start edge,
+ * the right one when `card` is laid out right to left.
+ */
+async function subtitleDrawn(card: Locator, text: string): Promise<DrawnSubtitle> {
+  const line = card.locator(`[data-e2e="page-header-long-title"]`).locator(`xpath=..`)
+    .locator(`p`)
+  return await line.evaluate((element, words) => {
+    element.textContent = words
+    const box = element.getBoundingClientRect()
+    // The `<p>` takes the direction of its own words; the page's is its column's.
+    const column = element.parentElement
+    if (!column) throw new Error("the subtitle has no column")
+    const rightToLeft = getComputedStyle(column).direction === "rtl"
+    const range = document.createRange()
+    range.selectNodeContents(element)
+    // Runs of Arabic and Latin letters on one line can have boxes of different heights, so each
+    // box is put on the line its middle falls in.
+    const lineHeight = parseFloat(getComputedStyle(element).lineHeight)
+    const rows = new Map<number, { left: number; right: number }>()
+    for (const rect of range.getClientRects()) {
+      if (rect.width === 0) continue
+      const index = Math.floor((rect.top + rect.height / 2 - box.top) / lineHeight)
+      const row = rows.get(index) ?? { left: rect.left, right: rect.right }
+      rows.set(index, {
+        left: Math.min(row.left, rect.left),
+        right: Math.max(row.right, rect.right),
+      })
+    }
+    return {
+      lines: Math.round(box.height / lineHeight),
+      cut: element.scrollHeight > element.clientHeight ||
+        element.scrollWidth > element.clientWidth,
+      offsets: [...rows.values()].map((row) =>
+        Math.round(rightToLeft ? box.right - row.right : row.left - box.left)
+      ),
+    }
+  }, text)
 }
 
 /**
@@ -236,9 +282,9 @@ function rightToLeftSpecs(): Spec[] {
       },
     },
     {
-      name:
-        "PageHeader at 390 px: a long title and subtitle cut at two lines show their ellipsis " +
-        "in both page directions, Latin and Arabic alike",
+      name: "PageHeader at 390 px: a long title cut at two lines shows its ellipsis and a long " +
+        "subtitle shows in full, every line at the page's start, in both page directions, " +
+        "Latin and Arabic alike",
       pageId: "ui",
       run: async (page) => {
         await page.setViewportSize({ width: 390, height: 844 })
@@ -251,14 +297,27 @@ function rightToLeftSpecs(): Spec[] {
         for (const direction of ["ltr", "rtl"]) {
           await card.evaluate((element, dir) => element.setAttribute("dir", dir), direction)
           for (const [script, text] of Object.entries(texts)) {
-            const [title, subtitle] = await ellipsisDrawn(card, text)
             const where = `${script} in a ${direction} page`
-            if (!title) throw new Error(`the cut ${where} title shows no ellipsis`)
-            if (!subtitle) throw new Error(`the cut ${where} subtitle shows no ellipsis`)
-            seen.push(where)
+            if (!await ellipsisDrawn(card, text)) {
+              throw new Error(`the cut ${where} title shows no ellipsis`)
+            }
+            const subtitle = await subtitleDrawn(card, text)
+            if (subtitle.lines <= 2 || subtitle.cut) {
+              throw new Error(
+                `the ${where} subtitle is not drawn in full: ` +
+                  JSON.stringify(subtitle),
+              )
+            }
+            if (subtitle.offsets.some((offset) => Math.abs(offset) > 1)) {
+              throw new Error(
+                `a line of the ${where} subtitle starts away from the page's ` +
+                  `start: ${JSON.stringify(subtitle.offsets)}`,
+              )
+            }
+            seen.push(`${where} (subtitle ${subtitle.lines} lines)`)
           }
         }
-        return `ellipsis drawn: ${seen.join(", ")}`
+        return `title ellipsis drawn, subtitle in full at the page's start: ${seen.join(", ")}`
       },
     },
     {

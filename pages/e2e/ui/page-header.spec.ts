@@ -73,21 +73,25 @@ function expectThat(what: string, ok: boolean, seen: unknown): void {
 }
 
 /**
- * The `PageHeader` card's long title and subtitle at `width` (#579, #1260): each is cut short with
- * an ellipsis after `lines` lines, and the primary action with the More actions menu stay on the
- * title's row, right of it, inside the window.
+ * The `PageHeader` card's long title and subtitle at `width` (#579, #1260, #1274): the title is cut
+ * short with an ellipsis after `lines` lines, the subtitle is drawn in full on more lines than that,
+ * and the primary action with the More actions menu stay on the title's row, right of it, inside
+ * the window.
  */
 async function measure(page: Page, width: number, lines: number): Promise<PageHeaderLayout> {
   await page.setViewportSize({ width, height: 900 })
   await page.locator(`#demo-PageHeader`).scrollIntoViewIfNeeded()
   const layout = await pageHeaderLayout(page)
-  for (const part of ["title", "subtitle"] as const) {
-    expectThat(
-      `the long ${part} is cut after ${lines} line(s)`,
-      layout[part].lines === lines && layout[part].cut,
-      layout[part],
-    )
-  }
+  expectThat(
+    `at ${width} px the long title is cut after ${lines} line(s)`,
+    layout.title.lines === lines && layout.title.cut,
+    layout.title,
+  )
+  expectThat(
+    `at ${width} px the long subtitle is drawn in full on more than ${lines} line(s)`,
+    layout.subtitle.lines > lines && !layout.subtitle.cut,
+    layout.subtitle,
+  )
   expectThat(
     "the actions stay on the title's row, right of it, inside the window",
     layout.actionsOnTitleRow && layout.actionsRightOfTitle && layout.pastViewport <= 0,
@@ -98,10 +102,12 @@ async function measure(page: Page, width: number, lines: number): Promise<PageHe
 
 export const specs: readonly Spec[] = [
   {
-    name: "PageHeader at 375 px: a long title and subtitle each take two lines, cut short, " +
-      "the actions stay beside them as 44 px icon buttons, and the card passes axe",
+    name: "PageHeader at 390 and 375 px: a long title takes two lines, cut short, a long " +
+      "subtitle shows in full, the actions stay beside the title as 44 px icon buttons, and the " +
+      "card passes axe",
     pageId: "ui",
     run: async (page) => {
+      await measure(page, 390, 2)
       const layout = await measure(page, 375, 2)
       expectThat("every control is a 44 px touch target", layout.smallestTarget >= 44, layout)
       expectThat(
@@ -116,13 +122,13 @@ export const specs: readonly Spec[] = [
     },
   },
   {
-    name: "PageHeader at 1440 px: a long title and subtitle each keep to one line, cut short, " +
-      "with the action's label beside its icon",
+    name: "PageHeader at 1440 px: a long title keeps to one line, cut short, a long subtitle " +
+      "shows in full, with the action's label beside its icon",
     pageId: "ui",
     run: async (page) => {
       const layout = await measure(page, 1440, 1)
       expectThat("the primary action shows its label", layout.labelWidth > 1, layout)
-      return `title ${layout.title.lines} line, subtitle ${layout.subtitle.lines} line, ` +
+      return `title ${layout.title.lines} line, subtitle ${layout.subtitle.lines} lines, ` +
         `label ${Math.round(layout.labelWidth)} px wide`
     },
   },
