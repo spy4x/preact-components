@@ -557,7 +557,12 @@ export function UIGuide(
               aria-expanded={navOpen.value}
               aria-controls={dialogId}
               onClick={openNav}
-              class={buttonClasses("ghost", "sm", "lg:hidden")}
+              // On a phone a 44 px target, its icon on the page's 16 px edge, so the name keeps room.
+              class={buttonClasses(
+                "ghost",
+                "sm",
+                "lg:hidden max-sm:-ms-3 max-sm:min-h-11 max-sm:min-w-11",
+              )}
               data-e2e="ui-guide-nav-open"
             >
               <IconBars3 class="size-5" />
@@ -579,7 +584,8 @@ export function UIGuide(
                 )
                 : null}
             </a>
-            <div class="ml-auto flex items-center gap-1 sm:gap-2">
+            {/* No gap on a phone: each 44 px target already holds its icon's spacing. */}
+            <div class="ml-auto flex items-center sm:gap-2">
               <GuideSearch entries={entries} labels={labels} go={go} />
               {author
                 ? (
@@ -600,7 +606,7 @@ export function UIGuide(
                     rel="noreferrer"
                     aria-label={labels.repository}
                     title={labels.repository}
-                    class={buttonClasses("ghost", "sm")}
+                    class={buttonClasses("ghost", "sm", "max-sm:min-h-11 max-sm:min-w-11")}
                     data-e2e="ui-guide-repository"
                   >
                     <IconGitHub class="size-5" />
@@ -656,7 +662,7 @@ export function UIGuide(
                 type="button"
                 aria-label={labels.closeNav}
                 onClick={closeNav}
-                class={buttonClasses("ghost", "sm")}
+                class={buttonClasses("ghost", "sm", "max-sm:min-h-11 max-sm:min-w-11")}
               >
                 <IconXMark class="size-5" />
               </button>
@@ -754,7 +760,7 @@ function ThemeSwitch({ scheme, labels }: { scheme: ColorSchemePort; labels: Labe
       onClick={scheme.toggle}
       aria-label={name}
       title={name}
-      class={buttonClasses("ghost", "sm")}
+      class={buttonClasses("ghost", "sm", "max-sm:min-h-11 max-sm:min-w-11")}
       data-e2e="theme-toggle"
     >
       {scheme.dark ? <IconSun class="size-5" /> : <IconMoon class="size-5" />}
