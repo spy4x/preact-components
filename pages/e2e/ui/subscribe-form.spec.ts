@@ -1,0 +1,264 @@
+import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
+import type { Locator, Page } from "playwright-core"
+import { axeCleanIn } from "../axe-clean.ts"
+import type { Spec } from "../runner.ts"
+
+const CARD = "#demo-SubscribeForm"
+const STATES = ["Idle", "Sending", "Sent", "Invalid", "Failed", "Already"] as const
+const INVALID = "Enter an email address like name@example.com."
+const FAILED = "We couldn't subscribe you. Check your connection and try again."
+
+/** The card's inline or stacked form, the state switch and the count of `onSubmit` calls. */
+function demo(page: Page, layout: "inline" | "stacked" = "inline") {
+  const card = page.locator(CARD)
+  const form = card.locator(`[data-e2e="subscribe-${layout}"] form`)
+  return {
+    card,
+    form,
+    email: form.locator(`#guide-subscribe-${layout}`),
+    error: form.locator(`#guide-subscribe-${layout}-error`),
+    button: form.locator(`button[type="submit"]`),
+    region: form.locator(`[role="status"]`),
+    reset: form.getByRole("link", { name: "Use a different email" }),
+    privacy: form.getByRole("link", { name: "Privacy policy" }),
+    honeypot: form.locator(`input[name="${HONEYPOT_FIELD_NAME}"]`),
+    count: card.locator(`[data-e2e="subscribe-form-subscribes"]`),
+    /** Renders both forms as the server would answer with `state`. */
+    show: (state: typeof STATES[number]) =>
+      card.getByRole("radio", { name: state, exact: true }).check(),
+  }
+}
+
+/** Throws unless the count under the card reads `subscribes: <count>`. */
+async function subscribed(count: Locator, expected: number) {
+  const text = (await count.textContent())?.trim()
+  if (text !== `subscribes: ${expected}`) throw new Error(`the count reads "${text}"`)
+}
+
+/** The element's box, or a thrown error naming it. */
+async function box(locator: Locator, what: string) {
+  const found = await locator.boundingBox()
+  if (found === null) throw new Error(`${what} has no box`)
+  return found
+}
+
+/** Runs axe on the card in every state the switch offers. */
+async function axeEveryState(page: Page) {
+  const form = demo(page)
+  for (const state of STATES) {
+    await form.show(state)
+    await form.card.locator(`[data-e2e="subscribe-inline"] form`).waitFor()
+    await axeCleanIn(page, CARD)
+  }
+}
+
+export const specs: Spec[] = [
+  {
+    name:
+      "SubscribeForm without JavaScript: the browser blocks an empty submit, and a valid one posts to action",
+    pageId: "ui",
+    run: async (page) => {
+      const browser = page.context().browser()
+      if (browser === null) throw new Error("the page has no browser")
+      const context = await browser.newContext({ javaScriptEnabled: false })
+      try {
+        const bare = await context.newPage()
+        await bare.goto(page.url(), { waitUntil: "load" })
+        const form = demo(bare)
+        await form.button.click()
+        await form.email.and(bare.locator(":invalid")).waitFor()
+        if (bare.url() !== page.url()) throw new Error(`an empty submit went to ${bare.url()}`)
+        await form.email.fill("ada@example.com")
+        await Promise.all([bare.waitForURL(/form-demo\/$/), form.button.click()])
+      } finally {
+        await context.close()
+      }
+    },
+  },
+  {
+    name:
+      "SubscribeForm rendered invalid by the server: the error is tied to the input, which is marked, autofocused and keeps the address",
+    pageId: "ui",
+    run: async (page) => {
+      const form = demo(page)
+      await form.show("Invalid")
+      await form.error.filter({ hasText: INVALID }).waitFor()
+      await form.email.and(page.locator(`[aria-invalid="true"][autofocus]`)).waitFor()
+      const describedBy = await form.email.getAttribute("aria-describedby")
+      if (!describedBy?.split(" ").includes("guide-subscribe-inline-error")) {
+        throw new Error(`aria-describedby is "${describedBy}"`)
+      }
+      const value = await form.email.inputValue()
+      if (value !== "ana@example") throw new Error(`the input holds "${value}"`)
+    },
+  },
+  {
+    name:
+      "SubscribeForm with JavaScript: a refused address takes focus, the error clears while sending, and a repeat takes focus again",
+    pageId: "ui",
+    run: async (page) => {
+      const form = demo(page)
+      await form.email.fill("ana@example")
+      await form.button.click()
+      await form.error.filter({ hasText: INVALID }).waitFor()
+      await form.email.and(page.locator(":focus")).waitFor()
+      await form.email.press("Enter")
+      await form.button.filter({ hasText: "Subscribing…" }).waitFor()
+      if (await form.error.count() !== 0) throw new Error("the error stayed while sending")
+      await form.error.filter({ hasText: INVALID }).waitFor()
+      await form.email.and(page.locator(`:focus[aria-invalid="true"]`)).waitFor()
+      await subscribed(form.count, 2)
+    },
+  },
+  {
+    name:
+      "SubscribeForm pending: the fieldset is disabled, the button keeps its width, and a double click subscribes once",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      const form = demo(page)
+      const idle = await box(form.button, "the idle button")
+      await form.show("Sending")
+      await form.form.locator("fieldset[disabled]").waitFor()
+      await form.button.filter({ hasText: "Subscribing…" }).waitFor()
+      const pending = await box(form.button, "the pending button")
+      if (Math.abs(idle.width - pending.width) > 0.5) {
+        throw new Error(`the button is ${idle.width} px idle and ${pending.width} px pending`)
+      }
+      await form.show("Idle")
+      await form.email.fill("ada@example.com")
+      await form.button.dblclick()
+      await form.form.getByText("Check your inbox", { exact: true }).waitFor()
+      await subscribed(form.count, 1)
+    },
+  },
+  {
+    name:
+      "SubscribeForm sent: the message names the address, and Use a different email brings the form back with it, focused",
+    pageId: "ui",
+    run: async (page) => {
+      const form = demo(page)
+      await form.email.fill("ada@example.com")
+      await form.button.click()
+      await form.reset.waitFor()
+      await form.form.getByText("We sent a link to ada@example.com. Open it to confirm.").waitFor()
+      const said = await form.region.textContent()
+      if (!said?.startsWith("Check your inbox. We sent a link to ada@example.com.")) {
+        throw new Error(`the region says "${said}"`)
+      }
+      await axeCleanIn(page, CARD)
+      await form.reset.click()
+      await form.email.and(page.locator(":focus")).waitFor()
+      const value = await form.email.inputValue()
+      if (value !== "ada@example.com") throw new Error(`the input holds "${value}"`)
+      if (!page.url().includes("#")) throw new Error(`the reset link navigated to ${page.url()}`)
+    },
+  },
+  {
+    name:
+      "SubscribeForm failed: a rejected promise and a thrown error both show the message under the form, keep the address and enable the button",
+    pageId: "ui",
+    run: async (page) => {
+      const form = demo(page)
+      for (const [address, count] of [["fail@example.com", 1], ["throw@example.com", 2]] as const) {
+        await form.email.fill(address)
+        await form.button.click()
+        await form.region.filter({ hasText: FAILED }).waitFor()
+        await form.button.and(page.locator(":enabled")).waitFor()
+        await subscribed(form.count, count)
+        const value = await form.email.inputValue()
+        if (value !== address) throw new Error(`after ${address} the input holds "${value}"`)
+        const region = await box(form.region, "the failure")
+        const fields = await box(form.form.locator("fieldset"), "the fields")
+        if (region.y < fields.y + fields.height) {
+          throw new Error("the failure is not under the form")
+        }
+      }
+    },
+  },
+  {
+    name:
+      "SubscribeForm honeypot: out of the tab order and the accessibility tree, and a filled one shows sent without calling onSubmit",
+    pageId: "ui",
+    run: async (page) => {
+      const form = demo(page)
+      if (await form.honeypot.getAttribute("tabindex") !== "-1") {
+        throw new Error("the honeypot is in the tab order")
+      }
+      const textboxes = await form.form.getByRole("textbox").count()
+      if (textboxes !== 1) throw new Error(`the form exposes ${textboxes} text boxes`)
+      await form.honeypot.evaluate((input) => (input as HTMLInputElement).value = "bot")
+      await form.email.fill("ada@example.com")
+      await form.button.click()
+      await form.reset.waitFor()
+      await subscribed(form.count, 0)
+    },
+  },
+  {
+    name:
+      "SubscribeForm layout: inline at 1440 px the input and button share a row an error does not move; at 390 px they stack, full width",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      const form = demo(page)
+      const input = await box(form.email, "the input")
+      const button = await box(form.button, "the button")
+      if (Math.abs(input.y - button.y) > 0.5 || Math.abs(input.height - button.height) > 0.5) {
+        throw new Error(`input ${JSON.stringify(input)}, button ${JSON.stringify(button)}`)
+      }
+      await form.show("Invalid")
+      await form.error.waitFor()
+      const moved = await box(form.button, "the button beside an error")
+      if (Math.abs(moved.x - button.x) > 0.5 || Math.abs(moved.y - button.y) > 0.5) {
+        throw new Error(
+          `the error moved the button from ${button.x},${button.y} to ${moved.x},${moved.y}`,
+        )
+      }
+
+      await page.setViewportSize({ width: 390, height: 844 })
+      await form.show("Idle")
+      for (const layout of ["inline", "stacked"] as const) {
+        const narrow = demo(page, layout)
+        const field = await box(narrow.email, `the ${layout} input`)
+        const press = await box(narrow.button, `the ${layout} button`)
+        if (press.y < field.y + field.height) throw new Error(`the ${layout} button is not below`)
+        if (Math.abs(press.width - field.width) > 0.5) {
+          throw new Error(`the ${layout} button is ${press.width} px, the input ${field.width} px`)
+        }
+        if (press.height < 44) throw new Error(`the ${layout} button is ${press.height} px tall`)
+      }
+      const sideways = await page.evaluate(() =>
+        document.documentElement.scrollWidth - document.documentElement.clientWidth
+      )
+      if (sideways > 0) throw new Error(`the page scrolls ${sideways} px sideways`)
+    },
+  },
+  {
+    name:
+      "SubscribeForm keyboard: Tab goes input, button, privacy link, and Enter in the input submits",
+    pageId: "ui",
+    run: async (page) => {
+      const form = demo(page)
+      await form.email.focus()
+      await page.keyboard.press("Tab")
+      await form.button.and(page.locator(":focus")).waitFor()
+      await page.keyboard.press("Tab")
+      await form.privacy.and(page.locator(":focus")).waitFor()
+      await form.email.fill("ada@example.com")
+      await form.email.press("Enter")
+      await form.reset.waitFor()
+      await subscribed(form.count, 1)
+    },
+  },
+  {
+    name: "SubscribeForm passes axe in every state, light palette",
+    pageId: "ui",
+    run: axeEveryState,
+  },
+  {
+    name: "SubscribeForm passes axe in every state, dark palette",
+    pageId: "ui",
+    colorScheme: "dark",
+    run: axeEveryState,
+  },
+]
