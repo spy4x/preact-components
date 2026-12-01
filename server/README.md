@@ -98,7 +98,9 @@ export default defineConfig({
 - `Head` — its children go into the page's `<head>`: a `<title>`, or a `<meta>` with the same
   name, replaces the wrapper's, the rest go at the end, after the stylesheets.
 - `asset(path)` — `path` with the build id (`?__v=…`), so it can be cached for a year. Every
-  `<img>` and `<source>` on this site gets it on its own.
+  `<img>` and `<source>` on this site gets it on its own, and so does a
+  `<link rel="preload" as="image">` in its `href` and `imagesrcset`, so the preload and the image
+  ask for the same URL.
 - `setAssets(assets)` — the stylesheets, the client script, the preload chunks and the build id;
   the server entry calls it once.
 - `registerIslands(modules)` — every function these modules export becomes an island: its HTML is
