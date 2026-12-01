@@ -26,8 +26,8 @@ export interface PageHeaderProps {
    */
   heading?: ComponentChildren
   /**
-   * Quiet text under the title, such as the group a list belongs to. Like the title, it wraps to at
-   * most two lines on a phone and keeps to one from `sm` up, ending in an ellipsis when cut.
+   * Quiet text under the title, such as what the page is for. Unlike the title it is never cut: it
+   * wraps in full at every width, and a long word breaks rather than overflows.
    */
   subtitle?: ComponentChildren
   /** A small picture before the title, such as a group's mark. Decoration: name it in `title`. */
@@ -64,7 +64,8 @@ const PAGE_HEADER_LABELS: Required<Pick<PageHeaderProps, "menuLabel">> = {
  *
  * On a phone the title wraps to at most two lines and the actions stay beside it, so a long title
  * never pushes them under it; from `sm` up it keeps to one line. A cut title ends in an ellipsis.
- * The root carries no margin: the space under it is the parent's gap.
+ * The subtitle is never cut: it wraps in full under the title at every width, and the back arrow
+ * and the actions stay at the top, beside the title, however many lines it takes. The root carries no margin: the space under it is the parent's gap.
  *
  * @param props See {@link PageHeaderProps}.
  */
@@ -92,7 +93,7 @@ export function PageHeader(
   )
   const Heading = `h${headingLevel}` as "h1"
   return (
-    <header class="flex min-w-0 items-center gap-3" data-e2e="page-header">
+    <header class="flex min-w-0 items-start gap-3" data-e2e="page-header">
       {back && (
         <Button
           href={back.href}
@@ -107,7 +108,7 @@ export function PageHeader(
         </Button>
       )}
       {mark}
-      <div class="flex min-w-0 flex-1 flex-col gap-1 [text-align-last:left] [&:dir(rtl)]:[text-align-last:right]">
+      <div class="flex min-w-0 flex-1 min-h-11 flex-col justify-center gap-1 text-left sm:min-h-9 [text-align-last:left] [&:dir(rtl)]:text-right [&:dir(rtl)]:[text-align-last:right]">
         {
           /* The plain title is cut short in its own span: clipping on the heading would clip the focus
             ring of whatever the heading slot puts there. `dir="auto"` gives the span the direction
@@ -117,7 +118,13 @@ export function PageHeader(
             end edge, as aligning it to the page's start does when the words run the other way,
             leaves no room there and the ellipsis is clipped away. This column's `text-align-last`
             sets the last line, so a short title's only one, at the page's start, left or right;
-            the clamp's last visible line is not the text's last, so it keeps its own start. */
+            the clamp's last visible line is not the text's last, so it keeps its own start.
+            The subtitle is never cut, so it has no ellipsis to keep in view: the column's
+            `text-align`, a side rather than a start, sets every one of its lines at the page's
+            start, as `text-align-last` sets its last. (`match-parent` would say the same, but
+            Chromium ignores it unprefixed.) The column is at least as tall as the controls and
+            centres a short title on them; a taller one starts at the top beside them, since the
+            header lines its items up at the top so a long subtitle never pushes them down. */
         }
         <Heading
           class="min-w-0 text-xl font-semibold text-foreground sm:text-2xl"
@@ -127,7 +134,7 @@ export function PageHeader(
           {heading ?? <span dir="auto" class={OWN_DIRECTION}>{title}</span>}
         </Heading>
         {subtitle && (
-          <p dir="auto" class={`${OWN_DIRECTION} text-sm text-muted`} data-e2e={subtitleDataE2E}>
+          <p dir="auto" class={`${WRAPS_IN_FULL} text-sm text-muted`} data-e2e={subtitleDataE2E}>
             {subtitle}
           </p>
         )}
@@ -156,13 +163,21 @@ export interface MoreMenuProps {
 }
 
 /**
- * Text in its own direction, set from its own start and cut short at its own end with an ellipsis:
- * at most two lines on a phone, where a long word breaks rather than overflows, and one line from
- * `sm` up, where `white-space: nowrap` leaves the clamp nothing to clamp. Its last line follows the
- * header column's `text-align-last`, the page's start: a short text lines up with the page, and so
- * does the second line of one that runs against the page's direction and fits in two lines uncut.
+ * The title's text in its own direction, set from its own start and cut short at its own end with
+ * an ellipsis: at most two lines on a phone, where a long word breaks rather than overflows, and one
+ * line from `sm` up, where `white-space: nowrap` leaves the clamp nothing to clamp. Its last line
+ * follows the header column's `text-align-last`, the page's start: a short title lines up with the
+ * page, and so does the second line of one that runs against the page's direction and fits in two
+ * lines uncut.
  */
 const OWN_DIRECTION = "line-clamp-2 break-words text-start sm:block sm:truncate"
+
+/**
+ * The subtitle's text, never cut: it wraps in full and a long word breaks rather than overflows.
+ * Every line starts at the page's start, whichever way its own words run, through the column's
+ * `text-left` or `text-right`, which it inherits as a side, not as its own start.
+ */
+const WRAPS_IN_FULL = "break-words"
 
 /**
  * A three-dots button that opens a menu of `DropdownItem`s: the overflow menu of a page header or

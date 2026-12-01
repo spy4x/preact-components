@@ -4,9 +4,9 @@
  * right after `PageTitle`.
  *
  * What only a browser shows is checked there: `pages/e2e/ui/page-header.spec.ts` measures the title
- * and subtitle cut short at two lines with the actions beside them at 375 px and at one line at
- * 1440 px, and the 44 px touch targets; `pages/checks/ui.ts` checks the accessible name of every
- * icon button.
+ * cut short at two lines with the actions beside it at 375 and 390 px and at one line at 1440 px,
+ * the subtitle drawn in full at each of those widths, and the 44 px touch targets;
+ * `pages/checks/ui.ts` checks the accessible name of every icon button.
  */
 
 import {
@@ -32,8 +32,8 @@ import type { DemoFragment } from "../registry.ts"
 export const LONG_PAGE_TITLE = "Groceries for the long weekend at the lake house with everyone"
 
 /**
- * The long subtitle the checks cut short: more than two lines at 375 px, more than one at 1440 in
- * any font, since CI's narrower font fit a shorter one on one line at 1440.
+ * The long subtitle the checks see drawn in full: more than two lines at 375 px, more than one at
+ * 1440 in any font, since CI's narrower font fit a shorter one on one line at 1440.
  */
 const LONG_PAGE_SUBTITLE =
   "Personal, shared with Ada, Grace, Linus, Margaret and Edsger, restocked every Friday before " +
@@ -171,7 +171,7 @@ export const pageHeaderDemos = {
       {
         name: "subtitle",
         type: "ComponentChildren",
-        description: "Quiet text under it, cut short like the title.",
+        description: "Quiet text under it, never cut: it wraps in full at every width.",
       },
       {
         name: "back",
