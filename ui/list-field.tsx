@@ -70,8 +70,9 @@ type FocusTarget = { index: number; atEnd: boolean } | "add" | null
  * the end of the line before. Removing a line with its button moves focus to the line that took its
  * place, else the one before, else the add button, so focus never falls to the page.
  *
- * A `<fieldset>` named by its `<legend>`; each input is named by its position, and the error and the
- * hint are tied to the group and to each input with `aria-describedby`. Controlled: it keeps no copy of the lines.
+ * A `<fieldset>` named by its `<legend>`; each input is named by its position, and the error
+ * and the hint are tied to the group and to each input with `aria-describedby`. Controlled: it
+ * keeps no copy of the lines.
  *
  * @param props The lines and options, see {@link ListFieldProps}.
  */

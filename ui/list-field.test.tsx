@@ -49,7 +49,7 @@ describe("ListField", () => {
     expect(html).toContain("Add item")
   })
 
-  it("ties the error and the hint to the group and marks every line invalid", () => {
+  it("ties the error and the hint to the group and each line, and marks every line invalid", () => {
     const html = render(
       <ListField
         id="p"
