@@ -25,8 +25,8 @@ interface Layout {
 /**
  * Reads how Checkbox, Radio and RadioGroup lay out: each label's text centred on its control and
  * 8 px (the `sm` gap) from it, the group's first option 8 px under the legend, the options touching
- * (no gap, each row's padding spaces them), and each group row and each labelled Checkbox row at
- * least `least` px tall.
+ * (no gap, each row's padding spaces them), each group row at least `least` px tall, and each
+ * one-line labelled Checkbox row exactly `least` px tall.
  */
 function readLayout(page: Page, least: number): Promise<Layout> {
   return page.evaluate((least) => {
@@ -69,7 +69,12 @@ function readLayout(page: Page, least: number): Promise<Layout> {
     const checkboxHeights = [...document.querySelectorAll("#demo-Checkbox label")]
       .filter((label) => label.querySelector("input[type=checkbox]") && label.textContent?.trim())
       .map((label) => label.getBoundingClientRect().height)
-    if (checkboxHeights.length !== 4 || checkboxHeights.some((height) => height < least)) {
+    // Exactly `least`: each demo label is one line, and a phone's 44 px padding kept past `sm`
+    // would still pass an "at least 36 px" test.
+    if (
+      checkboxHeights.length !== 4 ||
+      checkboxHeights.some((height) => Math.abs(height - least) > 0.5)
+    ) {
       bad.push(`Checkbox rows ${checkboxHeights.join(", ")}px`)
     }
     return { rows, bad, group, heights, checkboxHeights }
@@ -77,8 +82,9 @@ function readLayout(page: Page, least: number): Promise<Layout> {
 }
 
 /**
- * `RadioGroup` and its `Radio` rows, and the labelled `Checkbox` rows: every row is a tap target at
- * least 44 px tall on a phone and 36 px from `sm`, the radio rows touch with the first 8 px under
+ * `RadioGroup` and its `Radio` rows, and the labelled `Checkbox` rows: every row is a tap target,
+ * a radio row at least and a one-line Checkbox row exactly 44 px tall on a phone and 36 px from
+ * `sm`, the radio rows touch with the first 8 px under
  * the legend, Checkbox and Radio centre their label on the control 8 px from it, a click on the
  * label text picks the choice, a click in a Checkbox row's bottom padding toggles it, and axe
  * passes on the RadioGroup card in both palettes.
@@ -88,7 +94,7 @@ function radioSpecs(): Spec[] {
   return [
     ...ROW_HEIGHTS.map(({ width, least }): Spec => ({
       name:
-        `RadioGroup and Checkbox: at ${width} px each RadioGroup and labelled Checkbox row is at least ${least} px tall, the radio rows touch 8 px under the legend, Checkbox and Radio centre their label 8 px from the control, a click on the radio label text picks it, and a click in a Checkbox row's bottom padding toggles it`,
+        `RadioGroup and Checkbox: at ${width} px each RadioGroup row is at least ${least} px tall and each labelled Checkbox row exactly ${least} px, the radio rows touch 8 px under the legend, Checkbox and Radio centre their label 8 px from the control, a click on the radio label text picks it, and a click in a Checkbox row's bottom padding toggles it`,
       pageId: "ui",
       run: async (page) => {
         await page.setViewportSize({ width, height: 900 })
