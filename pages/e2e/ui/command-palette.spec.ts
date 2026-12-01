@@ -1227,7 +1227,7 @@ function commandPaletteSpecs(): Spec[] {
         await page.keyboard.press("ArrowDown")
         await palette.activeIs("Billing")
         const ratios: string[] = []
-        // The default accent, then Financy's, a darker blue, set on the root as its brand
+        // The default accent, then Pursekin's, a darker blue, set on the root as its brand
         // stylesheet does; the scale derives from it.
         for (const accent of [undefined, "oklch(0.48 0.19 262)"]) {
           await page.evaluate((value) => {
