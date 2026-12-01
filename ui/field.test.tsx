@@ -508,7 +508,9 @@ describe("Field around a self-labelling control", () => {
     // the control is named once, by the label that wraps it, and `Field`'s label is a visual heading
     // that claims nothing.
     expect(labelAssociations(html, "archive")).toEqual([0, 1])
-    expect(html).toContain('<label class="pc-label py-3 sm:py-2 gap-2 items-center"><input id="archive"')
+    expect(html).toContain(
+      '<label class="pc-label py-3 sm:py-2 gap-2 items-center"><input id="archive"',
+    )
     expect(html).toContain('aria-describedby="archive-hint"')
   })
 
