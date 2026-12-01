@@ -2168,7 +2168,7 @@ export const inputDemos = {
         name: "checked",
         type: "boolean",
         description:
-          'Makes it one choice of a set: a `menuitemradio` with `aria-checked`, a check before its text when `true` and an empty space as wide when `false`. Without JavaScript a checked link says `aria-current="page"`.',
+          'Makes it one choice of a set: a `menuitemradio` with `aria-checked`, a check before its text when `true` and an empty space as wide when `false`. Without JavaScript a checked link says `aria-current="page"` and an unchecked one `"false"`.',
       },
       { name: "class", type: "string", description: "Extra classes, merged over its own." },
     ],

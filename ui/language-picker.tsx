@@ -148,14 +148,15 @@ function Name({ tag }: { tag: string }): JSX.Element {
  *
  * **Links.** A `<nav>` with one `<a href hreflang lang>` per language and `aria-current="page"` on
  * the current one, whose link is this very page: no script, so a website's footer works with
- * JavaScript off.
+ * JavaScript off. Every other link says `aria-current="false"`, so a framework that marks links to
+ * a parent section (`/` is one of `/fr`) leaves them alone.
  *
  * **Menu.** A `Dropdown` for a website's header: a globe, then the current language's own name from
  * `xl` up, then a chevron. Below `xl` the globe stands alone, a 44 px target (36 px from `sm`) with
  * a hint under it. The trigger is named "Language: English" at every width, from `labels.label`.
  * The panel holds the same links as `"links"`, one `DropdownItem` per language in the order given,
  * the current one checked. Without JavaScript it is a `<details>` of plain links, the current one
- * `aria-current="page"`; once hydrated it is a menu that Escape, a press outside and the arrow keys
+ * `aria-current="page"` and the others `"false"`; once hydrated it is a menu that Escape, a press outside and the arrow keys
  * work, as `Dropdown` says. Below `sm` the panel opens under the globe and spans its nearest
  * positioned ancestor, such as `SiteHeader`'s bar, 16 px in from each side, so it stays on a 320 px
  * screen wherever the globe sits in the bar, in either direction.
@@ -212,7 +213,7 @@ export function LanguagePicker(
                 hreflang={tag}
                 lang={tag}
                 dir={textDirection(tag)}
-                aria-current={tag === current ? "page" : undefined}
+                aria-current={tag === current ? "page" : "false"}
                 class={join(
                   "notranslate inline-flex items-center gap-1 rounded-sm underline-offset-4 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus",
                   tag === current ? "font-medium text-foreground" : "text-muted",
