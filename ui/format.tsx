@@ -41,7 +41,8 @@ export interface DateTextLabels {
 export interface WhenLabels extends DateTextLabels {
   /**
    * The distance from `now` (epoch milliseconds) to `at`. Default in English, with or without an
-   * `I18nContext` provider: `WHEN_LABELS.relative`, `"a moment ago"`, `"3 days ago"`. Under a
+   * `I18nContext` provider: `WHEN_LABELS.relative`, `"a moment ago"`, `"3 days ago"` for the
+   * past, and `Intl`'s English words for the future, `"in 3 hours"`, `"tomorrow"`. Under a
    * provider of another language: `Intl`'s words in that language, `"vor 3 Tagen"`.
    */
   relative: (at: Date, now: number) => string
@@ -54,7 +55,11 @@ export interface WhenLabels extends DateTextLabels {
 export const WHEN_LABELS: WhenLabels = {
   missing: "-",
   title: (exact) => exact,
-  relative: (at, now) => new TimeFormatter({ clock: { now: () => now } }).ago(at),
+  // `TimeFormatter.ago` reads every future moment as "a moment ago", so the future takes `Intl`'s.
+  relative: (at, now) =>
+    at.getTime() > now
+      ? createFormatters({ locale: "en" }, { now: () => now }).relative(at)
+      : new TimeFormatter({ clock: { now: () => now } }).ago(at),
 }
 
 /** Props of `When`. */

@@ -1950,8 +1950,8 @@ Both render a `<time>` whose `datetime` is the instant in ISO form and whose `ti
 instant to the second in the person's zone, so hovering answers "when exactly". A missing or
 unreadable date renders `labels.missing` (`-`) in a plain `<span>`, with no `<time>`.
 
-The distance is English (`a moment ago`, `3 days ago`, from `WHEN_LABELS.relative`) without an
-`I18nContext` provider and under an English one. Under a provider of another language it is
+The distance is English (`a moment ago`, `3 days ago`, from `WHEN_LABELS.relative`; a future
+moment reads `in 3 hours`, `tomorrow`) without an `I18nContext` provider and under an English one. Under a provider of another language it is
 `Intl`'s words in that language (`vor 3 Tagen`), in the person's zone. The region format alone
 never changes the language. `labels.relative(at, now)` replaces the distance text.
 `now` fixes the present for a render whose text must not depend on the clock (a test, a demo).
