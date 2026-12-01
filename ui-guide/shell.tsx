@@ -561,7 +561,7 @@ export function UIGuide(
               class={buttonClasses(
                 "ghost",
                 "sm",
-                "lg:hidden max-sm:-ml-3 max-sm:min-h-11 max-sm:min-w-11",
+                "lg:hidden max-sm:-ms-3 max-sm:min-h-11 max-sm:min-w-11",
               )}
               data-e2e="ui-guide-nav-open"
             >
