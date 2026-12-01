@@ -31,6 +31,11 @@ export interface LoopVideoProps {
   pauseLabel?: string
   /** The button's first words while it is stopped. Defaults to `"Play animation"`. */
   playLabel?: string
+  /**
+   * The poster is on the first screen: it loads with `loading="eager"` and `fetchpriority="high"`.
+   * Defaults to `false`, a lazy poster.
+   */
+  eager?: boolean
   /** Utilities for the root, appended to its own and merged with none of them. */
   class?: string
 }
@@ -68,7 +73,7 @@ const fillClass = "block h-full w-full object-cover"
  * visitor holds for the rest of the visit, also when the clip scrolls back into view; nothing is
  * stored. Under `prefers-reduced-motion: reduce` the clip never starts by itself; a press plays it
  * once and it stops on its last frame. When no source can play, the poster stays and the button
- * goes away. `class` is joined, not merged, so an island that renders it carries no
+ * goes away. The poster is lazy unless `eager` puts it on the first screen. `class` is joined, not merged, so an island that renders it carries no
  * `tailwind-merge`. It fits inside `WindowFrame variant="plain"`.
  *
  * @param props The poster, the sources and the names, see {@link LoopVideoProps}.
@@ -84,6 +89,7 @@ export function LoopVideo(
     name,
     pauseLabel: pauseLabelProp,
     playLabel: playLabelProp,
+    eager = false,
     class: className,
   }: LoopVideoProps,
 ): JSX.Element {
@@ -153,7 +159,7 @@ export function LoopVideo(
   return (
     <div ref={aspectRef(poster)} class={join(frameClass, className)}>
       {/* Named until the clip, which carries the name from then on, takes its place. */}
-      <PosterPicture poster={poster} eager={false} class={fillClass} alt={live ? "" : title} />
+      <PosterPicture poster={poster} eager={eager} class={fillClass} alt={live ? "" : title} />
       {live && (
         <>
           <video
