@@ -426,7 +426,7 @@ Hues assigned (most apps have not moved to theirs yet):
 | App                            | Hue                     | Light accent                       |
 | ------------------------------ | ----------------------- | ---------------------------------- |
 | Seed (template) and this guide | purple, 305°            | `oklch(0.381 0.176 305)` `#59168b` |
-| financy                        | blue, 262°              | `oklch(0.48 0.19 262)` `#1853c6`   |
+| pursekin                       | blue, 262°              | `oklch(0.48 0.19 262)` `#1853c6`   |
 | oko                            | azure, 228°             | `oklch(0.5 0.095 228)` `#0a6d8e`   |
 | mig                            | teal, 178°              | `oklch(0.5 0.09 178)` `#097463`    |
 | caldav-tasks-web               | raspberry, 350°         | `oklch(0.5 0.19 350)` `#ab1d72`    |
