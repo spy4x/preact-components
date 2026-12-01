@@ -147,7 +147,9 @@ export const specs: Spec[] = [
       await form.email.fill("ada@example.com")
       await form.button.click()
       await form.reset.waitFor()
-      await form.form.getByText("We sent a link to ada@example.com. Open it to confirm.").waitFor()
+      await form.form.getByText("We sent a link to ada@example.com. Open it to confirm.", {
+        exact: true,
+      }).waitFor()
       const said = await form.region.textContent()
       if (!said?.startsWith("Check your inbox. We sent a link to ada@example.com.")) {
         throw new Error(`the region says "${said}"`)
@@ -215,12 +217,14 @@ export const specs: Spec[] = [
       }
       await form.show("Invalid")
       await form.error.waitFor()
+      // Boxes are viewport-relative and the chip click scrolls, so compare within the row.
+      const field = await box(form.email, "the input beside an error")
       const moved = await box(form.button, "the button beside an error")
-      if (Math.abs(moved.x - button.x) > 0.5 || Math.abs(moved.y - button.y) > 0.5) {
-        throw new Error(
-          `the error moved the button from ${button.x},${button.y} to ${moved.x},${moved.y}`,
-        )
+      const message = await box(form.error, "the error")
+      if (Math.abs(moved.y - field.y) > 0.5 || Math.abs(moved.height - field.height) > 0.5) {
+        throw new Error(`the error moved the button off the input's row`)
       }
+      if (message.y < moved.y + moved.height) throw new Error("the error is not under the row")
 
       await page.setViewportSize({ width: 390, height: 844 })
       await form.show("Idle")
