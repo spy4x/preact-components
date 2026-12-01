@@ -18,12 +18,15 @@ interface Layout {
   group: string
   /** Each RadioGroup row's height, in px. */
   heights: number[]
+  /** Each labelled Checkbox row's height on the Checkbox card, round boxes included, in px. */
+  checkboxHeights: number[]
 }
 
 /**
  * Reads how Checkbox, Radio and RadioGroup lay out: each label's text centred on its control and
  * 8 px (the `sm` gap) from it, the group's first option 8 px under the legend, the options touching
- * (no gap, each row's padding spaces them), and each group row at least `least` px tall.
+ * (no gap, each row's padding spaces them), and each group row and each labelled Checkbox row at
+ * least `least` px tall.
  */
 function readLayout(page: Page, least: number): Promise<Layout> {
   return page.evaluate((least) => {
@@ -63,22 +66,29 @@ function readLayout(page: Page, least: number): Promise<Layout> {
       Math.abs(first - 8) > 0.5 || between.some((gap) => Math.abs(gap) > 0.5) ||
       heights.length !== 3 || heights.some((height) => height < least)
     ) bad.push(group)
-    return { rows, bad, group, heights }
+    const checkboxHeights = [...document.querySelectorAll("#demo-Checkbox label")]
+      .filter((label) => label.querySelector("input[type=checkbox]") && label.textContent?.trim())
+      .map((label) => label.getBoundingClientRect().height)
+    if (checkboxHeights.length !== 4 || checkboxHeights.some((height) => height < least)) {
+      bad.push(`Checkbox rows ${checkboxHeights.join(", ")}px`)
+    }
+    return { rows, bad, group, heights, checkboxHeights }
   }, least)
 }
 
 /**
- * `RadioGroup` and its `Radio` rows: every row is a tap target at least 44 px tall on a phone and
- * 36 px from `sm`, the rows touch with the first 8 px under the legend, Checkbox and Radio centre
- * their label on the control 8 px from it, a click on the label text picks the choice, and axe
- * passes on the card in both palettes.
+ * `RadioGroup` and its `Radio` rows, and the labelled `Checkbox` rows: every row is a tap target at
+ * least 44 px tall on a phone and 36 px from `sm`, the radio rows touch with the first 8 px under
+ * the legend, Checkbox and Radio centre their label on the control 8 px from it, a click on the
+ * label text picks the choice, a click in a Checkbox row's bottom padding toggles it, and axe
+ * passes on the RadioGroup card in both palettes.
  */
 function radioSpecs(): Spec[] {
   const card = (page: Page) => page.locator("#demo-RadioGroup")
   return [
     ...ROW_HEIGHTS.map(({ width, least }): Spec => ({
       name:
-        `RadioGroup: at ${width} px each row is at least ${least} px tall, the rows touch 8 px under the legend, Checkbox and Radio centre their label 8 px from the control, and a click on the label text picks it`,
+        `RadioGroup and Checkbox: at ${width} px each RadioGroup and labelled Checkbox row is at least ${least} px tall, the radio rows touch 8 px under the legend, Checkbox and Radio centre their label 8 px from the control, a click on the radio label text picks it, and a click in a Checkbox row's bottom padding toggles it`,
       pageId: "ui",
       run: async (page) => {
         await page.setViewportSize({ width, height: 900 })
@@ -91,7 +101,18 @@ function radioSpecs(): Spec[] {
 
         await group.getByText("Phone (SMS)").click()
         await group.getByRole("radio", { name: "Phone (SMS)", checked: true }).waitFor()
-        return layout.group
+
+        // 2 px above the row's bottom edge: inside the label's padding, below the text and the box.
+        const checkboxCard = page.locator("#demo-Checkbox")
+        const row = checkboxCard.locator("label", { hasText: "Show archived rows" })
+        const rowBox = await row.boundingBox()
+        if (!rowBox) throw new Error("the Checkbox card has no Show archived rows label")
+        const box = checkboxCard.getByRole("checkbox", { name: "Show archived rows" })
+        const before = await box.isChecked()
+        await row.click({ position: { x: 40, y: rowBox.height - 2 } })
+        await checkboxCard.getByRole("checkbox", { name: "Show archived rows", checked: !before })
+          .waitFor()
+        return `${layout.group}; Checkbox rows ${layout.checkboxHeights.join(", ")}px`
       },
     })),
     ...(["light", "dark"] as const).map((colorScheme): Spec => ({
