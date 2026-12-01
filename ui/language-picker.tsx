@@ -156,8 +156,8 @@ function Name({ tag }: { tag: string }): JSX.Element {
  * a hint under it. The trigger is named "Language: English" at every width, from `labels.label`.
  * The panel holds the same links as `"links"`, one `DropdownItem` per language in the order given,
  * the current one checked. Without JavaScript it is a `<details>` of plain links, the current one
- * `aria-current="page"` and the others `"false"`; once hydrated it is a menu that Escape, a press outside and the arrow keys
- * work, as `Dropdown` says. Below `sm` the panel opens under the globe and spans its nearest
+ * `aria-current="page"` and the others `"false"`; once hydrated it is a menu that Escape, a press
+ * outside and the arrow keys work, as `Dropdown` says. Below `sm` the panel opens under the globe and spans its nearest
  * positioned ancestor, such as `SiteHeader`'s bar, 16 px in from each side, so it stays on a 320 px
  * screen wherever the globe sits in the bar, in either direction.
  */
