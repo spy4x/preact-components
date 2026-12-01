@@ -12,7 +12,11 @@ async function homeHero(page: Page, media: HeroMedia, placement: "Below" | "Side
   // The radio is visually hidden under its chip, so the chip takes the click.
   for (const name of ["Home", media, placement]) {
     const radio = card.getByRole("radio", { name, exact: true })
-    await card.locator("label").filter({ has: radio }).click()
+    // `has` is searched inside each label, so it must be rooted at the page, not the card.
+    const chip = card.locator("label").filter({
+      has: page.getByRole("radio", { name, exact: true }),
+    })
+    await chip.click()
     await radio.and(page.locator(":checked")).waitFor()
   }
   const hero = card.locator(`[data-e2e="page-hero"]`)

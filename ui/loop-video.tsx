@@ -73,8 +73,8 @@ const fillClass = "block h-full w-full object-cover"
  * visitor holds for the rest of the visit, also when the clip scrolls back into view; nothing is
  * stored. Under `prefers-reduced-motion: reduce` the clip never starts by itself; a press plays it
  * once and it stops on its last frame. When no source can play, the poster stays and the button
- * goes away. The poster is lazy unless `eager` puts it on the first screen. `class` is joined, not merged, so an island that renders it carries no
- * `tailwind-merge`. It fits inside `WindowFrame variant="plain"`.
+ * goes away. The poster is lazy unless `eager` puts it on the first screen. `class` is joined,
+ * not merged, so an island that renders it carries no `tailwind-merge`. It fits inside `WindowFrame variant="plain"`.
  *
  * @param props The poster, the sources and the names, see {@link LoopVideoProps}.
  * @returns The box with the poster, and after hydration the clip and its button.
