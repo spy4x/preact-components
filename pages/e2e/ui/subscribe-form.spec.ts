@@ -23,9 +23,12 @@ function demo(page: Page, layout: "inline" | "stacked" = "inline") {
     privacy: form.getByRole("link", { name: "Privacy policy" }),
     honeypot: form.locator(`input[name="${HONEYPOT_FIELD_NAME}"]`),
     count: card.locator(`[data-e2e="subscribe-form-subscribes"]`),
-    /** Renders both forms as the server would answer with `state`. */
-    show: (state: typeof STATES[number]) =>
-      card.getByRole("radio", { name: state, exact: true }).check(),
+    /** Renders both forms as the server would answer with `state`, by clicking its chip. */
+    show: async (state: typeof STATES[number]) => {
+      const radio = page.getByRole("radio", { name: state, exact: true })
+      await card.locator("label").filter({ has: radio }).click()
+      await card.getByRole("radio", { name: state, exact: true, checked: true }).waitFor()
+    },
   }
 }
 
@@ -112,7 +115,7 @@ export const specs: Spec[] = [
   },
   {
     name:
-      "SubscribeForm pending: the fieldset is disabled, the button keeps its width, and a double click subscribes once",
+      "SubscribeForm pending: the fieldset is disabled, only the button says Subscribing… on screen and keeps its width, and a double click subscribes once",
     pageId: "ui",
     run: async (page) => {
       await page.setViewportSize({ width: 1440, height: 900 })
@@ -121,6 +124,9 @@ export const specs: Spec[] = [
       await form.show("Sending")
       await form.form.locator("fieldset[disabled]").waitFor()
       await form.button.filter({ hasText: "Subscribing…" }).waitFor()
+      await form.region.filter({ hasText: "Subscribing…" }).waitFor({ state: "attached" })
+      const said = await box(form.region, "the status line")
+      if (said.width > 1) throw new Error("the status line repeats Subscribing… on screen")
       const pending = await box(form.button, "the pending button")
       if (Math.abs(idle.width - pending.width) > 0.5) {
         throw new Error(`the button is ${idle.width} px idle and ${pending.width} px pending`)
@@ -147,11 +153,12 @@ export const specs: Spec[] = [
         throw new Error(`the region says "${said}"`)
       }
       await axeCleanIn(page, CARD)
+      const before = page.url()
       await form.reset.click()
       await form.email.and(page.locator(":focus")).waitFor()
       const value = await form.email.inputValue()
       if (value !== "ada@example.com") throw new Error(`the input holds "${value}"`)
-      if (!page.url().includes("#")) throw new Error(`the reset link navigated to ${page.url()}`)
+      if (page.url() !== before) throw new Error(`the reset link navigated to ${page.url()}`)
     },
   },
   {
