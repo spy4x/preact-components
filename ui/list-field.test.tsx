@@ -60,7 +60,8 @@ describe("ListField", () => {
         hint="Up to five."
       />,
     )
-    expect(html).toContain('aria-describedby="p-error p-hint"')
+    // The fieldset and both inputs: a screen reader on one input reads why it was refused.
+    expect(html.match(/aria-describedby="p-error p-hint"/g)?.length).toBe(3)
     expect(html).toContain('<p id="p-error"')
     expect(html).toContain('<p id="p-hint"')
     expect(html.match(/aria-invalid="true"/g)?.length).toBe(2)
