@@ -173,8 +173,10 @@ const EXPECTED_DARK_TOKENS: Record<string, string> = {
   "--color-border-strong": `oklch(0.551 0.027 264.364)`,
   "--color-border-button": `var(--color-border-strong)`,
   "--color-border-frame": `var(--color-border-subtle)`,
-  // #434: the selected fill and the focus ring stand off the dark page.
-  "--color-selected": `var(--color-accent-600)`,
+  // #434, #1487: the selected fill and the focus ring stand off the dark page and the dark card.
+  "--color-selected": `var(--color-accent-500)`,
+  "--color-selected-foreground": `oklch(0.1 0 0)`,
+  "--color-selected-hover": `var(--color-accent-400)`,
   "--color-ring": `var(--color-accent-400)`,
   "--color-selected-soft": `color-mix(in oklab, var(--color-accent-900) 30%, transparent)`,
   "--color-selected-text": `var(--color-accent-400)`,

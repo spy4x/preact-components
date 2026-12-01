@@ -129,11 +129,7 @@ const PAIRS: Pair[] = [
  * Pairs that fail on `main` today, as `palette front on back`. The test checks this list exactly,
  * so fixing one or breaking another both turn it red.
  */
-const KNOWN_FAILURES: string[] = [
-  // accent-600 reads 3.21:1 on the canvas, as `tokens.css` claims, but 2.65:1 on the surface, so a
-  // checked control or an on switch inside a card falls below 3:1.
-  "dark --color-selected on --color-surface",
-]
+const KNOWN_FAILURES: string[] = []
 
 describe("colour token contrast", () => {
   it("holds every listed pair to its minimum in both palettes, apart from the known failures", () => {
