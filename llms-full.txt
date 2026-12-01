@@ -1795,7 +1795,7 @@ export default defineConfig({
   `<script id="__islands">`, and the page loads the client script with a `Link: rel=modulepreload`
   header for its chunks. A page with no island loads no script. A prop JSON cannot carry, such as
   a function, fails the render.
-- A link to the current page gets `aria-current="page"`, one to an ancestor `aria-current="true"`.
+- A link to the current page gets `aria-current="page"`, one to an ancestor `aria-current="true"`. A link with a `#fragment` is left unmarked.
 
 ## Static files
 
