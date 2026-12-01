@@ -457,30 +457,33 @@ function CheckboxDemo() {
   }, [])
   return (
     <Stack gap="sm">
-      <Checkbox
-        ref={archivedRef}
-        name="guide-checkbox"
-        checked={archived.value}
-        onChange={(event) => archived.value = event.currentTarget.checked}
-        data-e2e="ref-target"
-      >
-        Show archived rows
-      </Checkbox>
-      <Checkbox
-        shape="round"
-        name="guide-checkbox-round"
-        checked={done.value}
-        onChange={(event) => done.value = event.currentTarget.checked}
-        data-e2e="round-check"
-      >
-        Water the plants
-      </Checkbox>
-      <Checkbox ref={mixedRef} shape="round" data-e2e="round-mixed">
-        Some subtasks done
-      </Checkbox>
-      <Checkbox shape="round" checked disabled data-e2e="round-disabled">
-        Done, locked
-      </Checkbox>
+      {/* No gap: each row's padding makes it a 44 px (36 px from `sm`) hit area that spaces the labels. */}
+      <div class="flex flex-col">
+        <Checkbox
+          ref={archivedRef}
+          name="guide-checkbox"
+          checked={archived.value}
+          onChange={(event) => archived.value = event.currentTarget.checked}
+          data-e2e="ref-target"
+        >
+          Show archived rows
+        </Checkbox>
+        <Checkbox
+          shape="round"
+          name="guide-checkbox-round"
+          checked={done.value}
+          onChange={(event) => done.value = event.currentTarget.checked}
+          data-e2e="round-check"
+        >
+          Water the plants
+        </Checkbox>
+        <Checkbox ref={mixedRef} shape="round" data-e2e="round-mixed">
+          Some subtasks done
+        </Checkbox>
+        <Checkbox shape="round" checked disabled data-e2e="round-disabled">
+          Done, locked
+        </Checkbox>
+      </div>
       <p class="text-xs text-muted" data-e2e="controlled-value">
         archived: {archived.value ? "on" : "off"} · plants: {done.value ? "done" : "to do"}
       </p>
