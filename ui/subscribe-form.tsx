@@ -291,7 +291,12 @@ export function SubscribeForm(
           </p>
         </div>
       }
-      class={cn("w-full max-w-md space-y-3", className)}
+      class={cn(
+        "w-full max-w-md space-y-3",
+        // The button already reads "Subscribing…": the status line says it to a screen reader only.
+        current === "sending" && "[&>[role=status]]:sr-only",
+        className,
+      )}
     >
       <div class="flex flex-col gap-3">
         {layout === "inline"
@@ -316,7 +321,18 @@ export function SubscribeForm(
           : (
             <div class="flex flex-col gap-2">
               <Field id={id} label={copy.email} error={fieldError}>
-                <Input {...inputProps} />
+                {(wiring) => (
+                  // Field draws `*` when the element it gets is `required`; the wrapper keeps the
+                  // one field of this form unmarked, as the inline row does.
+                  <div>
+                    <Input
+                      {...inputProps}
+                      id={wiring.id}
+                      aria-describedby={wiring["aria-describedby"]}
+                      aria-invalid={fieldError ? true : undefined}
+                    />
+                  </div>
+                )}
               </Field>
               {button}
             </div>

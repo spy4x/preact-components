@@ -62,16 +62,24 @@ describe("SubscribeForm", () => {
     expect(markup.indexOf('id="news-error"')).toBeGreaterThan(button)
   })
 
+  it("shows no required asterisk on the one field, in either layout", () => {
+    for (const layout of ["inline", "stacked"] as const) {
+      expect(html({ layout })).not.toContain(">*</span>")
+    }
+  })
+
   it("stacks the field and a full-width button in the stacked layout", () => {
     const markup = html({ layout: "stacked" })
     expect(markup).not.toContain("sm:flex-row")
     expect(markup).not.toContain("sm:w-auto")
   })
 
-  it("disables the fields and names the button Subscribing while sending", () => {
+  it("disables the fields, names the button Subscribing and keeps the status line for screen readers while sending", () => {
     const markup = html({ status: "sending" })
     expect(markup).toMatch(/<fieldset[^>]*disabled/)
     expect(markup).toContain(`>${SUBSCRIBE_FORM_LABELS.sending}</button>`)
+    expect(markup).toMatch(/<form [^>]*class="[^"]*\[&amp;>\[role=status\]\]:sr-only/)
+    expect(html()).not.toContain("[role=status]]:sr-only")
   })
 
   it("replaces the form with the sent message, naming the address, and a reset link", () => {
