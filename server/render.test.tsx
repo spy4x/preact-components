@@ -99,6 +99,45 @@ describe("asset", () => {
     expect(html).toContain(`srcset="/a.webp?__v=b1 1x, /b.webp?__v=b1 2x"`)
     expect(html).toContain(`src="/a.png?__v=b1"`)
   })
+
+  it("gives an image preload the same URLs as the image it preloads", async () => {
+    setAssets({ ...DEV, buildId: "b1" })
+    const srcset = "/hero-1x.webp 1x, /hero-2x.webp 2x"
+    const html = await (await render(
+      <>
+        <Head>
+          <link rel="preload" as="image" href="/hero.webp" imageSrcSet={srcset} />
+          <link rel="preload" as="image" href="/alt.webp" {...{ imagesrcset: "/alt.webp 1x" }} />
+        </Head>
+        <img src="/hero.webp" srcset={srcset} alt="" />
+      </>,
+    )).text()
+    const hashed = "/hero-1x.webp?__v=b1 1x, /hero-2x.webp?__v=b1 2x"
+    expect(html).toContain(`href="/hero.webp?__v=b1" imageSrcSet="${hashed}"`)
+    expect(html).toContain(`src="/hero.webp?__v=b1" srcset="${hashed}"`)
+    expect(html).toContain(`imagesrcset="/alt.webp?__v=b1 1x"`)
+  })
+
+  it("leaves other links and external preload URLs alone", async () => {
+    setAssets({ ...DEV, buildId: "b1" })
+    const html = await (await render(
+      <Head>
+        <link rel="preload" as="font" href="/font.woff2" />
+        <link rel="stylesheet" href="/extra.css" />
+        <link
+          rel="preload"
+          as="image"
+          href="https://cdn.example/hero.webp"
+          imageSrcSet="https://cdn.example/hero.webp 1x"
+        />
+      </Head>,
+    )).text()
+    expect(html).toContain(`href="/font.woff2"`)
+    expect(html).toContain(`href="/extra.css"`)
+    expect(html).toContain(`href="https://cdn.example/hero.webp"`)
+    expect(html).toContain(`imageSrcSet="https://cdn.example/hero.webp 1x"`)
+    expect(html).not.toContain("cdn.example/hero.webp?__v")
+  })
 })
 
 describe("active links", () => {
