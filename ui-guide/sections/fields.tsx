@@ -1808,7 +1808,7 @@ export const fieldDemos = {
       {
         name: "hint / error / disabled / name / placeholder",
         type: "ComponentChildren / string / boolean / string / string",
-        description: "Messages tied to the group, and attributes on every line.",
+        description: "Messages tied to the group and to every line, and attributes on every line.",
       },
       {
         name: "labels",
