@@ -19,9 +19,13 @@ import {
   Grid,
   honeypotField,
   Input,
+  RadioChips,
   RadioGroup,
   Select,
   Stack,
+  SubscribeForm,
+  type SubscribeResult,
+  type SubscribeStatus,
   TagInput,
   Textarea,
   useFocusOnChange,
@@ -132,13 +136,7 @@ function EnhancedFormDemo() {
   )
 }
 
-/** Every result a demo form below announces, the copy the browser checks wait for. */
-const signUpLabels = {
-  sending: "Sending…",
-  done: "You're subscribed. Check your inbox to confirm.",
-  failed: "Something went wrong. Try again.",
-}
-
+/** Every result the contact form announces, the copy the browser checks wait for. */
 const contactLabels = {
   sending: "Sending…",
   done: "Thanks — your message is on its way. We'll be in touch.",
@@ -146,42 +144,8 @@ const contactLabels = {
 }
 
 /**
- * A one-field sign-up form an app writes itself from `EnhancedForm`, `Field`, `Input` and
- * `Button`. With `honeypot`, a submit whose off-screen trap field carries a value resolves as if it
- * had succeeded and never reaches `onSubmit`: telling a bot it was caught only teaches it which
- * field to leave alone next time.
- */
-function SignUpForm(
-  { id, honeypot = false, onSubmit }: {
-    id: string
-    honeypot?: boolean
-    onSubmit: (email: string) => Promise<void>
-  },
-) {
-  return (
-    <EnhancedForm
-      action={FORM_DEMO_ACTION}
-      onSubmit={(data) => {
-        if (honeypot && honeypotFilled(data)) return
-        return onSubmit(String(data.get("email") ?? ""))
-      }}
-      labels={signUpLabels}
-      done={<p class="text-sm text-muted">{signUpLabels.done}</p>}
-    >
-      <Cluster align="end">
-        <Field id={id} label="Email" required class="min-w-0 flex-1">
-          <Input type="email" name="email" autocomplete="email" required />
-        </Field>
-        <Button type="submit">Subscribe</Button>
-      </Cluster>
-      {honeypot && honeypotField(HONEYPOT_FIELD_NAME, "Leave this field blank")}
-    </EnhancedForm>
-  )
-}
-
-/**
- * A name, email and message form an app writes itself, with the same honeypot as
- * {@link SignUpForm}.
+ * A name, email and message form an app writes itself, with the same honeypot `SubscribeForm`
+ * carries: a filled one resolves as if it succeeded and never reaches `onSubmit`.
  */
 function ContactDemoForm(
   { id, onSubmit }: { id: string; onSubmit: () => Promise<void> },
@@ -229,10 +193,11 @@ function StartOver({ e2e, onPress }: { e2e: string; onPress: () => void }) {
 }
 
 /**
- * One sign-up form, with the honeypot on. Every sign-up check in `pages/checks/ui.ts` starts by
- * pressing "Start over", which remounts the form through `key` and zeroes the counter: a real
- * double click, two `form.requestSubmit()` calls in one turn, focus moved elsewhere while sending,
- * a blur to the page while sending, and a filled honeypot.
+ * `SubscribeForm`, which `EnhancedForm` drives, as the sign-up form. Every sign-up check in
+ * `pages/checks/ui.ts` starts by pressing "Start over", which remounts the form through `key` and
+ * zeroes the counter: a real double click, two `form.requestSubmit()` calls in one turn, focus moved
+ * elsewhere while sending, a blur to the page while sending, and a filled honeypot. Those checks
+ * wait for an announcement starting "You're subscribed", which the `sentTitle` label gives.
  */
 function SignUpDemo() {
   const subscribes = useSignal(0)
@@ -240,14 +205,16 @@ function SignUpDemo() {
 
   return (
     <Stack gap="sm" class="max-w-md" data-e2e="signup-form">
-      <SignUpForm
+      <SubscribeForm
         key={mount.value}
         id="guide-signup-email"
-        honeypot
+        action={FORM_DEMO_ACTION}
+        labels={{ sentTitle: "You're subscribed" }}
         onSubmit={async () => {
           subscribes.value++
           // Long enough that a double click's second press, a focus move or a blur lands mid-send.
           await delay(300)
+          return { status: "sent" }
         }}
       />
       <Cluster justify="between">
@@ -525,8 +492,8 @@ function RequiredDemo() {
 
 /**
  * The card: the raw building block first, then the two forms an app most often builds from it — a
- * sign-up and a contact form — written here from `Field`, `Input` and `Button` rather than shipped
- * as components.
+ * sign-up form, shipped as `SubscribeForm`, and a contact form written here from `Field`, `Input`
+ * and `Button`.
  */
 function EnhancedFormCard() {
   return (
@@ -554,11 +521,11 @@ function EnhancedFormCard() {
       </Stack>
       <Grid minColumnWidth="md" gap="xl">
         <Stack gap="md">
-          <DemoNote>A sign-up form built from Field, Input and Button.</DemoNote>
+          <DemoNote>SubscribeForm, the sign-up form built on EnhancedForm.</DemoNote>
           <SignUpDemo />
         </Stack>
         <Stack gap="md">
-          <DemoNote>A contact form built the same way.</DemoNote>
+          <DemoNote>A contact form an app builds from Field, Input and Button.</DemoNote>
           <ContactDemo />
         </Stack>
       </Grid>
@@ -566,7 +533,141 @@ function EnhancedFormCard() {
   )
 }
 
+/** Every state a server can render, in the order the switch offers them. */
+const SUBSCRIBE_STATES: readonly SubscribeStatus[] = [
+  "idle",
+  "sending",
+  "sent",
+  "invalid",
+  "failed",
+  "already",
+]
+
+/** The address a server echoes back in each previewed state. */
+function previewEmail(state: SubscribeStatus): string | undefined {
+  if (state === "idle") return undefined
+  return state === "invalid" ? "ana@example" : "ana@example.com"
+}
+
+/**
+ * The demo's subscribe call: an address with no dot after the `@` is refused, `throw@…` throws
+ * before any promise exists, `fail@…` rejects, and anything else is sent after a moment, long
+ * enough for a second click to land while sending.
+ */
+function demoSubscribe(data: FormData): Promise<SubscribeResult> {
+  const email = String(data.get("email") ?? "")
+  if (email.startsWith("throw@")) throw new SimulatedFailure("The demo threw on purpose.")
+  return delay(400).then(() => {
+    if (email.startsWith("fail@")) throw new SimulatedFailure("The demo failed on purpose.")
+    return { status: email.split("@")[1]?.includes(".") ? "sent" : "invalid" }
+  })
+}
+
+/**
+ * Both layouts of `SubscribeForm`, and a switch that renders them in each state a server can
+ * answer with. Switching remounts both forms, as a new page would.
+ */
+function SubscribeFormDemo() {
+  const state = useSignal<SubscribeStatus>("idle")
+  const subscribes = useSignal(0)
+  useQuietSimulatedFailures()
+  const onSubmit = (data: FormData) => {
+    subscribes.value++
+    return demoSubscribe(data)
+  }
+
+  return (
+    <Stack gap="xl" data-e2e="subscribe-form">
+      <Stack gap="sm">
+        <RadioChips
+          legend="State the server rendered"
+          name="guide-subscribe-state"
+          options={SUBSCRIBE_STATES.map((value) => ({
+            value,
+            label: value[0].toUpperCase() + value.slice(1),
+          }))}
+          value={state.value}
+          onChange={(value) => state.value = value as SubscribeStatus}
+        />
+        <DemoNote>
+          Or submit: an address with no dot after the @ is refused, fail@example.com fails and
+          throw@example.com throws.
+        </DemoNote>
+      </Stack>
+      {(["inline", "stacked"] as const).map((layout) => (
+        <Stack gap="sm" key={layout} data-e2e={`subscribe-${layout}`}>
+          <DemoNote>{layout === "inline" ? "Inline, the default" : "Stacked"}</DemoNote>
+          <SubscribeForm
+            key={state.value}
+            id={`guide-subscribe-${layout}`}
+            action={FORM_DEMO_ACTION}
+            layout={layout}
+            status={state.value}
+            email={previewEmail(state.value)}
+            privacyHref="https://example.com/privacy"
+            onSubmit={onSubmit}
+          />
+        </Stack>
+      ))}
+      <Count e2e="subscribe-form-subscribes">subscribes: {subscribes.value}</Count>
+    </Stack>
+  )
+}
+
 export const enhancedFormDemos = {
+  SubscribeForm: {
+    summary:
+      "An email sign-up for a public page: one field and a Subscribe button that post without a script, and show the result in place once one runs.",
+    wide: true,
+    props: [
+      { name: "id", type: "string", description: "The email input's id." },
+      { name: "action", type: "string", description: "Where the form posts without a script." },
+      {
+        name: "onSubmit",
+        type: "(data: FormData) => Promise<SubscribeResult>",
+        description:
+          "Subscribes once the script runs. A rejection or a throw shows `failed`; a filled honeypot shows `sent` without calling it.",
+      },
+      {
+        name: "status",
+        type: `"idle" | "sending" | "sent" | "invalid" | "failed" | "already"`,
+        default: `"idle"`,
+        description:
+          "The result the server rendered after a post. Answer `already` only to a person who proved they own the address, else `sent`.",
+      },
+      {
+        name: "email / error",
+        type: "string",
+        description:
+          "The address the server echoes back, and its field message for `invalid`. Never put the address in a URL.",
+      },
+      {
+        name: "layout",
+        type: `"inline" | "stacked"`,
+        default: `"inline"`,
+        description: "`inline` puts the field and the button on one row from `sm`.",
+      },
+      {
+        name: "privacyHref / consent",
+        type: "string / ComponentChildren",
+        description: "Adds the privacy link to the consent line, or replaces the whole line.",
+      },
+      {
+        name: "labels",
+        type: "Partial<SubscribeFormLabels>",
+        description: "Every word, including the sent and already messages, which take the address.",
+      },
+    ],
+    snippet: `<SubscribeForm
+  id="newsletter-email"
+  action="/subscribe"
+  status={result?.status}
+  email={result?.email}
+  privacyHref="/privacy"
+  onSubmit={(data) => api.subscribe(data)}
+/>`,
+    render: () => <SubscribeFormDemo />,
+  },
   EnhancedForm: {
     summary:
       "A form that posts like a plain HTML form before its script loads, and afterwards sends through `onSubmit` and stays on the page.",
