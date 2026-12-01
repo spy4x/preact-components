@@ -4,7 +4,7 @@
 
 /**
  * Every Tailwind class the published `@spy4x/preact-*` components can render, separated by
- * spaces, for an app's `@source inline("…")` (1505 classes). See README.md →
+ * spaces, for an app's `@source inline("…")` (1510 classes). See README.md →
  * "Install".
  */
 export const COMPONENT_CLASSES: string = [
@@ -120,6 +120,7 @@ export const COMPONENT_CLASSES: string = [
   "[--chart-8:#6b7a00]",
   "[--pc-slider-fill:calc(0.625rem+(100%-1.25rem)*attr(data-fill_type(<number>)))]",
   "[--rail-height:600px]",
+  "[--title-line:calc(var(--text-xl)*var(--text-xl--line-height))]",
   "[--toastr-far:1rem]",
   "[--toastr-gap:1rem]",
   "[--toastr-max:none]",
@@ -571,6 +572,7 @@ export const COMPONENT_CLASSES: string = [
   "group-open:block",
   "group-open:hidden",
   "grow",
+  "h-(--title-line)",
   "h-0",
   "h-0.5",
   "h-1",
@@ -987,6 +989,7 @@ export const COMPONENT_CLASSES: string = [
   "mt-2",
   "mt-3",
   "mt-4",
+  "mt-[max(0px,(var(--spacing)*11_-_var(--title-line))/2)]",
   "mt-auto",
   "mx-0",
   "mx-4",
@@ -1226,6 +1229,7 @@ export const COMPONENT_CLASSES: string = [
   "sm:-me-2",
   "sm:-my-2",
   "sm:[&>button]:text-2xl",
+  "sm:[--title-line:calc(var(--text-2xl)*var(--text-2xl--line-height))]",
   "sm:[--toastr-far:auto]",
   "sm:[--toastr-gap:2rem]",
   "sm:[--toastr-max:20rem]",
@@ -1274,6 +1278,7 @@ export const COMPONENT_CLASSES: string = [
   "sm:ms-0",
   "sm:ms-auto",
   "sm:mt-0",
+  "sm:mt-[max(0px,(var(--spacing)*9_-_var(--title-line))/2)]",
   "sm:mx-6",
   "sm:not-sr-only",
   "sm:order-none",
