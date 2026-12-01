@@ -50,6 +50,7 @@ import { specs as toastr } from "./ui/toastr.spec.ts"
 import { specs as coachmark } from "./ui/coachmark.spec.ts"
 import { specs as onboardingChecklist } from "./ui/onboarding-checklist.spec.ts"
 import { specs as marketingBlocks } from "./ui/marketing-blocks.spec.ts"
+import { specs as pageHero } from "./ui/page-hero.spec.ts"
 import { specs as blogBlocks } from "./ui/blog-blocks.spec.ts"
 import { specs as docsBlocks } from "./ui/docs-blocks.spec.ts"
 import { specs as storefront } from "./ui/storefront.spec.ts"
@@ -131,6 +132,7 @@ export const specsByFile: Readonly<Record<string, readonly Spec[]>> = {
   coachmark,
   "onboarding-checklist": onboardingChecklist,
   "marketing-blocks": marketingBlocks,
+  "page-hero": pageHero,
   "blog-blocks": blogBlocks,
   "docs-blocks": docsBlocks,
   storefront,
