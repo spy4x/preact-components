@@ -72,6 +72,15 @@ describe("Prose", () => {
       .toContain('<pre dir="rtl" tabindex="0"><code>x</code></pre>')
   })
 
+  it("lays inline code out left to right unless it names its own dir, and leaves a block's code to its block", () => {
+    const html = render(
+      <Prose html='<p>ثبّت <code>@spy4x/billing</code> ثم <code class="x" dir="auto">POST /api/call/&lt;name&gt;</code></p><pre><code>deno task check</code></pre>' />,
+    )
+    expect(html).toContain('<code dir="ltr">@spy4x/billing</code>')
+    expect(html).toContain('<code class="x" dir="auto">POST')
+    expect(html).toContain('<pre dir="ltr" tabindex="0"><code>deno task check</code></pre>')
+  })
+
   it("draws no copy button without copyCode", () => {
     const html = render(<Prose html="<pre><code>deno task check</code></pre>" />)
     expect(html).not.toContain("data-prose-copy")
