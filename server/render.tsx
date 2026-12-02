@@ -157,6 +157,7 @@ function patch(state: RenderState, vnode: VNode): void {
   if (typeof type !== "string") return
   if (type === "a") setActiveUrl(props, state.url)
   if (type === "img" || type === "source") hashAssets(props)
+  if (type === "link" && props.rel === "preload" && props.as === "image") hashPreload(props)
   if (type === "head") {
     state.renderedHead = true
     props.children = [props.children, h(HeadEnd, {})]
@@ -263,14 +264,28 @@ function islandProps(island: IslandRef, props: Record<string, unknown>): Record<
 function hashAssets(props: Record<string, unknown>): void {
   if (props["data-fresh-disable-lock"]) return
   if (typeof props.src === "string") props.src = asset(props.src)
-  if (typeof props.srcset === "string" && !props.srcset.includes("(")) {
-    props.srcset = props.srcset.split(",").map((part) => {
-      const trimmed = part.trimStart()
-      const end = trimmed.indexOf(" ") === -1 ? trimmed.length : trimmed.indexOf(" ")
-      return part.slice(0, part.length - trimmed.length) + asset(trimmed.slice(0, end)) +
-        trimmed.slice(end)
-    }).join(",")
+  if (typeof props.srcset === "string") props.srcset = hashSrcset(props.srcset)
+}
+
+/** An image preload's `href` and `imagesrcset`, rewritten like an `<img>`'s `src` and `srcset`. */
+function hashPreload(props: Record<string, unknown>): void {
+  if (props["data-fresh-disable-lock"]) return
+  if (typeof props.href === "string") props.href = asset(props.href)
+  for (const name of ["imagesrcset", "imageSrcSet"]) {
+    const value = props[name]
+    if (typeof value === "string") props[name] = hashSrcset(value)
   }
+}
+
+/** Every URL in a srcset with the build id; left alone when it holds a `(`. */
+function hashSrcset(srcset: string): string {
+  if (srcset.includes("(")) return srcset
+  return srcset.split(",").map((part) => {
+    const trimmed = part.trimStart()
+    const end = trimmed.indexOf(" ") === -1 ? trimmed.length : trimmed.indexOf(" ")
+    return part.slice(0, part.length - trimmed.length) + asset(trimmed.slice(0, end)) +
+      trimmed.slice(end)
+  }).join(",")
 }
 
 /** The query key that marks an address with the build id. */
