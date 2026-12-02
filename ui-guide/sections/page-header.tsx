@@ -96,6 +96,7 @@ function PageHeaderDemo() {
         }
         menuLabel="List actions"
         menu={<DropdownItem onClick={() => last.value = "Archive"}>Archive</DropdownItem>}
+        titleDataE2E="page-header-slot"
       />
       <PageHeader
         title="Errands"

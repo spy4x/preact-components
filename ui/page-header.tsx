@@ -93,9 +93,14 @@ export function PageHeader(
     { menuLabel: menuLabelProp },
   )
   const Heading = `h${headingLevel}` as "h1"
-  const lineUp = back || action || menu ? LINE_UP_WITH_CONTROLS : ""
+  // A heading slot (an `InlineEdit`) is a control's height itself, so its row centres as before.
+  const slot = heading !== undefined
+  const lineUp = !slot && (back || action || menu) ? LINE_UP_WITH_CONTROLS : ""
   return (
-    <header class={`flex min-w-0 items-start gap-3 ${TITLE_LINE}`} data-e2e="page-header">
+    <header
+      class={`flex min-w-0 ${slot ? "items-center" : "items-start"} gap-3 ${TITLE_LINE}`}
+      data-e2e="page-header"
+    >
       {back && (
         <Button
           href={back.href}

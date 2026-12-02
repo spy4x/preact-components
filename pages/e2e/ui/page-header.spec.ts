@@ -123,8 +123,21 @@ async function expectLinedUp(page: Page, width: number): Promise<string> {
     Math.abs(plain.height - plain.titleLine) <= 0.5 && Math.abs(plain.offsets.mark ?? 99) <= 1,
     plain,
   )
+  const slot = await page.locator(`#demo-PageHeader [data-e2e="page-header-slot"]`)
+    .evaluate((h1) => {
+      const centre = (box: DOMRect) => box.top + box.height / 2
+      const edit = h1.querySelector("button")?.getBoundingClientRect()
+      const menu = h1.closest("header")?.querySelector(`button[aria-haspopup="menu"]`)
+        ?.getBoundingClientRect()
+      return edit && menu ? Math.round((centre(menu) - centre(edit)) * 10) / 10 : 99
+    })
+  expectThat(
+    `at ${width} px the menu is centred on the heading slot's button`,
+    Math.abs(slot) <= 1,
+    slot,
+  )
   return `${width} px: offsets ${JSON.stringify(marked.offsets)}, header without controls ` +
-    `${plain.height} px`
+    `${plain.height} px, heading slot ${slot} px`
 }
 
 /**
