@@ -3138,7 +3138,7 @@ useEffect(() => {
         name: "items",
         type: "AccountMenuItem[]",
         description:
-          "The caller's entries first: a link, a form post (`action`) or a button. `keyshortcuts` announces the keys the app binds to the same action and shows the first at the item's right.",
+          "The caller's entries first: a link, a form post (`action`) or a button. `reload: true` on a link leaves its click to the browser, which loads the page, past `navigate`. `keyshortcuts` announces the keys the app binds to the same action and shows the first at the item's right.",
       },
       {
         name: "language",
