@@ -2,7 +2,7 @@
  * `PushSettings` — the block in an app's settings that answers "will this device notify me?" and
  * turns notifications on or off for this device.
  *
- * It takes the state and three callbacks and touches no browser API, so it renders from
+ * It takes the state and three callbacks and calls no push or permission API, so it renders from
  * `usePushSubscription` in `@spy4x/preact-signals` or from anything else that knows the same
  * states. It never asks for permission by itself: the caller does, from `onEnable`.
  */
@@ -13,6 +13,7 @@ import { useFocusFallback } from "@spy4x/preact-ui/use-focus-after-removal"
 import { useSignal } from "@preact/signals"
 import type { JSX } from "preact"
 import { useEffect, useId, useRef } from "preact/hooks"
+import { useLabels } from "@spy4x/preact-ui/i18n"
 
 /**
  * What the block shows.
@@ -79,20 +80,20 @@ export interface PushSettingsLabels {
 export const DEFAULT_PUSH_SETTINGS_LABELS: PushSettingsLabels = {
   title: "Notifications",
   checking: "Checking this device…",
-  unsupported: "This browser cannot show notifications.",
+  unsupported: "This browser can't show notifications.",
   needsInstall:
     "On an iPhone or iPad, notifications work once the app is on your home screen. Tap Share, then Add to Home Screen, and open the app from there.",
-  unavailable: "Notifications are not set up on this server.",
+  unavailable: "Notifications aren't set up for this app yet.",
   blocked:
-    "Notifications are blocked for this app. To allow them, open your browser's settings for this site, or your device's notification settings for this app, set Notifications to Allow, then come back here.",
+    "Notifications are blocked for this app. To allow them, open your browser's settings for this site (or your device's notification settings), set Notifications to Allow, and come back here.",
   off: "Notifications are off on this device.",
   on: "Notifications are on for this device.",
   enable: "Turn on notifications",
   disable: "Turn off notifications",
   test: "Send a test notification",
-  enableFailed: "Notifications could not be turned on. Try again.",
-  disableFailed: "Notifications could not be turned off. Try again.",
-  testFailed: "The test notification could not be sent. Try again.",
+  enableFailed: "Couldn't turn on notifications. Try again.",
+  disableFailed: "Couldn't turn off notifications. Try again.",
+  testFailed: "Couldn't send the test notification. Try again.",
   testSent: "Test notification sent. It should arrive in a moment.",
   turnedOn: "Notifications turned on.",
   turnedOff: "Notifications turned off.",
@@ -153,7 +154,7 @@ export function PushSettings(
   { status, busy, failed, sent, onEnable, onDisable, onTest, labels, class: className }:
     PushSettingsProps,
 ): JSX.Element {
-  const words = { ...DEFAULT_PUSH_SETTINGS_LABELS, ...labels }
+  const words = useLabels("PushSettings", DEFAULT_PUSH_SETTINGS_LABELS, labels)
   const block = useRef<HTMLDivElement>(null)
   const description = useRef<HTMLParagraphElement>(null)
   const titleId = useId()

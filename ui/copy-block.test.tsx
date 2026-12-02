@@ -70,6 +70,11 @@ describe("CopyBlock", () => {
       .toContain('aria-label="Install command"')
   })
 
+  it("lays the text out left to right, wrapping or on one line, so a command keeps its order", () => {
+    expect(codeTag(render(<CopyBlock text={command} />))).toContain('dir="ltr"')
+    expect(codeTag(render(<CopyBlock text={command} singleLine />))).toContain('dir="ltr"')
+  })
+
   it("gives a wrapping block's text no Tab stop, role or name", () => {
     const tag = codeTag(render(<CopyBlock text={command} textLabel="Install command" />))
     expect(tag).not.toContain("tabindex")

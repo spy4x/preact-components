@@ -3,6 +3,9 @@ import { useSignal } from "@preact/signals"
 import type { JSX } from "preact"
 import { useEffect, useId, useRef } from "preact/hooks"
 import { Button, buttonClasses } from "./button.tsx"
+import { HotkeyHint } from "./hotkey-hint.tsx"
+import { ariaKeyShortcutList, useApplePlatform } from "./hotkeys.ts"
+import type { KbdLabels } from "./kbd-keys.tsx"
 import { useDismiss } from "./use-dismiss.ts"
 import { type DateRange, isValidDateRange } from "@spy4x/time/date"
 import {
@@ -21,6 +24,8 @@ import {
   type WallClockOccurrence,
 } from "./date-range.ts"
 import { tzOffsetMinutes, WallClockKind } from "@spy4x/time/tz"
+import type { Translator } from "@spy4x/platform/universal/i18n"
+import { ENGLISH, translate, useLabels, useT } from "./i18n.tsx"
 
 /** One option of the preset list: the maths identifier plus the caller's label for it. */
 export interface DateRangePresetOption {
@@ -97,9 +102,19 @@ const defaultLabels: Required<DateRangePickerLabels> = {
   repeatedTime: "This time happens twice that day",
   earlierOccurrence: "First, before the clocks go back",
   laterOccurrence: "Second, after the clocks go back",
-  skippedTime: (readsAs) =>
-    `The clocks skip this time that day, so it is read as ${readsAs.replace("T", " ")}.`,
-  outOfOrder: "From comes after To, so there is nothing to apply.",
+  skippedTime: (readsAs) => skippedTime(ENGLISH, readsAs),
+  outOfOrder: "The From date is after the To date. Change one of them to apply.",
+}
+
+/** The note under a skipped time, with the `T` of the value it is read as shown as a space. */
+function skippedTime(translator: Translator<string>, readsAs: string): string {
+  const time = readsAs.replace("T", " ")
+  return translate(
+    translator,
+    "DateRangePicker.skippedTime",
+    `The clocks skip this time that day, so we'll use ${time}.`,
+    { time },
+  )
 }
 
 /** Props shared by both of {@link AnyDateRangePickerProps}'s two shapes. */
@@ -114,6 +129,15 @@ interface DateRangePickerSharedProps {
   class?: string
   /** Sets `data-e2e` on the trigger. */
   dataE2E?: string
+  /**
+   * Combinations the app binds itself that also open this picker, such as `["d"]`. They are
+   * announced in the trigger's `aria-keyshortcuts` and the first shows as a hint before its arrow,
+   * but the picker binds none of them. A sequence such as `"g d"` is shown, "G then D", but not
+   * announced: the attribute has no syntax for one.
+   */
+  keyshortcuts?: readonly string[]
+  /** The words the hint shows for a key; see `KBD_LABELS`. */
+  kbdLabels?: Partial<KbdLabels>
 }
 
 /**
@@ -132,14 +156,23 @@ export interface DateRangePickerProps extends DateRangePickerSharedProps {
   withTime?: false
   /** Controlled value; `null` until the caller has a range. */
   range: DateRange | null
-  /** Called with the new inclusive range when a preset or the custom panel commits. */
-  onChange: (range: DateRange) => void
+  /**
+   * Called with the new inclusive range when a preset or the custom panel commits, and the preset
+   * that produced it (`"custom"` from the panel), so a caller can keep the person's choice without
+   * deriving it from the range.
+   */
+  onChange: (range: DateRange, preset: DateRangePreset) => void
   /** Preset list in render order, each with the caller's label. Include `"custom"` to show the fields. */
   presets: readonly DateRangePresetOption[]
   /** Preset to highlight, e.g. from {@link presetForRange}. */
   selectedPreset?: DateRangePreset
   /** Renders the chosen range in the trigger. Defaults to `from → to` (ISO). */
   formatRange?: (range: DateRange) => string
+  /**
+   * The week's first day for `"this-week"` and `"last-week"`, `1` = Monday … `7` = Sunday. Default:
+   * Monday. Pass the same value to {@link presetForRange} so the week the picker applied is found.
+   */
+  firstWeekday?: number
 }
 
 /**
@@ -273,7 +306,9 @@ function rangeText<R extends { from: string; to: string }>(
  * @param props See {@link AnyDateRangePickerProps}.
  */
 export function DateRangePicker(props: AnyDateRangePickerProps): JSX.Element {
-  const { timeZone, labels, now, class: className, dataE2E } = props
+  const { timeZone, labels, now, class: className, dataE2E, keyshortcuts = [], kbdLabels } = props
+  const apple = useApplePlatform()
+  const showsKey = keyshortcuts.length > 0
   const isOpen = useSignal(false)
   const usingCustom = useSignal(false)
   const draftFrom = useSignal(props.range?.from ?? "")
@@ -293,22 +328,12 @@ export function DateRangePicker(props: AnyDateRangePickerProps): JSX.Element {
   const fromId = `${id}-from`
   const toId = `${id}-to`
 
-  // Read entry by entry rather than with a spread, so a caller that passes `{ from: undefined }`
-  // gets the English default for that key instead of nothing at all.
+  // `useLabels` skips a key the caller set to `undefined`, so `{ from: undefined }` keeps the
+  // default for that key instead of nothing at all.
+  const translator = useT()
   const text: Required<DateRangePickerLabels> = {
-    menuLabel: labels?.menuLabel ?? defaultLabels.menuLabel,
-    placeholder: labels?.placeholder ?? defaultLabels.placeholder,
-    from: labels?.from ?? defaultLabels.from,
-    to: labels?.to ?? defaultLabels.to,
-    apply: labels?.apply ?? defaultLabels.apply,
-    cancel: labels?.cancel ?? defaultLabels.cancel,
-    lastHour: labels?.lastHour ?? defaultLabels.lastHour,
-    last24Hours: labels?.last24Hours ?? defaultLabels.last24Hours,
-    repeatedTime: labels?.repeatedTime ?? defaultLabels.repeatedTime,
-    earlierOccurrence: labels?.earlierOccurrence ?? defaultLabels.earlierOccurrence,
-    laterOccurrence: labels?.laterOccurrence ?? defaultLabels.laterOccurrence,
-    skippedTime: labels?.skippedTime ?? defaultLabels.skippedTime,
-    outOfOrder: labels?.outOfOrder ?? defaultLabels.outOfOrder,
+    ...useLabels("DateRangePicker", defaultLabels, labels),
+    skippedTime: labels?.skippedTime ?? ((readsAs) => skippedTime(translator, readsAs)),
   }
 
   // Time mode has no caller-supplied preset list — see `DateRangePickerTimeProps` — so its custom
@@ -482,7 +507,10 @@ export function DateRangePicker(props: AnyDateRangePickerProps): JSX.Element {
       return
     }
     usingCustom.value = false
-    props.onChange(rangeForPreset(preset, { now: instant(), timeZone }))
+    props.onChange(
+      rangeForPreset(preset, { now: instant(), timeZone, firstWeekday: props.firstWeekday }),
+      preset,
+    )
     closePanel(true)
   }
 
@@ -504,7 +532,10 @@ export function DateRangePicker(props: AnyDateRangePickerProps): JSX.Element {
     if (props.withTime) {
       if (exactDraft !== null) props.onChange(exactDraft)
     } else {
-      props.onChange(rangeForPreset("custom", { now: instant(), timeZone, custom: draft }))
+      props.onChange(
+        rangeForPreset("custom", { now: instant(), timeZone, custom: draft }),
+        "custom",
+      )
     }
     closePanel(true)
   }
@@ -531,7 +562,7 @@ export function DateRangePicker(props: AnyDateRangePickerProps): JSX.Element {
 
   return (
     <div
-      class={cn("relative inline-flex text-left", className)}
+      class={cn("relative inline-flex text-start", showsKey && "max-w-full", className)}
       ref={rootRef}
       onFocusOut={handleFocusOut}
       onKeyDown={handleKeyDown}
@@ -543,9 +574,19 @@ export function DateRangePicker(props: AnyDateRangePickerProps): JSX.Element {
         onClick={togglePanel}
         aria-expanded={isOpen.value}
         aria-controls={panelId}
+        aria-keyshortcuts={ariaKeyShortcutList(keyshortcuts, apple)}
         data-e2e={dataE2E}
       >
-        <span>{triggerText}</span>
+        {/* Only the text gives way in a narrow column, so the hint and the arrow stay visible. */}
+        <span class={showsKey ? "min-w-0 truncate" : undefined}>{triggerText}</span>
+        {showsKey && (
+          <HotkeyHint
+            keys={keyshortcuts[0]}
+            apple={apple}
+            labels={kbdLabels}
+            class="ms-auto shrink-0"
+          />
+        )}
         <span aria-hidden="true">▾</span>
       </button>
       <div

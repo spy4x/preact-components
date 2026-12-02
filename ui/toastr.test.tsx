@@ -96,8 +96,8 @@ describe("Toastr", () => {
         "fixed",
         "z-50",
         "top-(--toastr-gap)",
-        "right-(--toastr-gap)",
-        "left-(--toastr-far)",
+        "end-(--toastr-gap)",
+        "start-(--toastr-far)",
       ]),
     )
     expect(stackClasses(html).filter((name) => name.startsWith("bottom-"))).toEqual([])
@@ -111,20 +111,25 @@ describe("Toastr", () => {
     )
   })
 
-  it("puts the stack a gutter from its corner's two edges and lets the far side go", () => {
+  it("puts the stack a gutter from its corner's two edges, a bottom one above the tab bar and dock", () => {
     for (const corner of ["top-left", "top-right", "bottom-left", "bottom-right"] as const) {
       const classes = stackClasses(
         render(<Toastr toasts={[]} onDismiss={() => {}} corner={corner} />),
       )
-      const [vertical, horizontal] = corner.split("-")
+      // The corner names a left-to-right page's side; the classes are logical, so they mirror.
+      const [vertical, side] = corner.split("-")
+      const horizontal = side === "left" ? "start" : "end"
       const [otherVertical, otherHorizontal] = [
         vertical === "top" ? "bottom" : "top",
-        horizontal === "left" ? "right" : "left",
+        horizontal === "start" ? "end" : "start",
       ]
 
-      expect(classes.filter((name) => /^(top|right|bottom|left)-/.test(name)).sort(), corner)
+      expect(classes.filter((name) => /^(top|end|bottom|start)-/.test(name)).sort(), corner)
         .toEqual([
-          `${vertical}-(--toastr-gap)`,
+          vertical === "top"
+            ? "top-(--toastr-gap)"
+            // A bottom corner stands above the phone tab bar and a dock, when the page has them.
+            : "bottom-[calc(var(--toastr-gap)+var(--pc-tab-bar-room,0px)+var(--pc-dock-height,0px))]",
           `${horizontal}-(--toastr-gap)`,
           `${otherHorizontal}-(--toastr-far)`,
         ].sort())
@@ -150,28 +155,18 @@ describe("Toastr", () => {
     ]))
   })
 
-  it("lets a caller's own unprefixed offsets and widths replace the stack's at every width", () => {
-    const own = ["top-20", "right-4", "bottom-auto", "left-4", "w-auto", "max-w-sm"]
+  it("appends a caller's classes after the stack's own, unmerged", () => {
+    const own = ["top-20!", "end-4!", "bottom-auto!", "start-4!", "w-auto!", "max-w-sm!"]
     for (const corner of ["top-left", "top-right", "bottom-left", "bottom-right"] as const) {
       const classes = stackClasses(
         render(<Toastr toasts={[]} onDismiss={() => {}} corner={corner} class={own.join(" ")} />),
       )
-      // No offset or width of the stack's own is left, under any breakpoint, to win over these.
-      const placing = classes.filter((name) =>
-        /^([a-z-]+:)?(top|right|bottom|left|inset|w|max-w)-/.test(name)
-      )
 
-      expect(placing.sort(), corner).toEqual([...own].sort())
+      // The caller's classes come last, in their order, and the stack keeps its own width: an
+      // important caller class wins by `!`, not by removing the stack's.
+      expect(classes.slice(-own.length), corner).toEqual(own)
+      expect(classes, corner).toEqual(expect.arrayContaining(["w-(--toastr-width)"]))
     }
-  })
-
-  it("keeps the stack's other offsets when a caller moves one", () => {
-    const classes = stackClasses(render(<Toastr toasts={[]} onDismiss={() => {}} class="top-20" />))
-
-    expect(classes).toEqual(
-      expect.arrayContaining(["top-20", "right-(--toastr-gap)", "left-(--toastr-far)"]),
-    )
-    expect(classes).not.toContain("top-(--toastr-gap)")
   })
 
   it("slides a toast in from the right in a right corner and from the left in a left one", () => {

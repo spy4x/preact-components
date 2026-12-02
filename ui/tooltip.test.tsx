@@ -2,6 +2,7 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { render } from "preact-render-to-string"
 import { Tooltip, type TooltipPlacement } from "./tooltip.tsx"
+import { hidesHint } from "./tooltip-core.tsx"
 
 /**
  * What a rendered string can and cannot say about this component.
@@ -30,7 +31,7 @@ function tooltipSurface(html: string): string {
 describe("Tooltip", () => {
   it("describes the trigger with the tooltip it renders", () => {
     const html = render(
-      <Tooltip label="Copy API key" content="Copies it to the clipboard">key</Tooltip>,
+      <Tooltip ariaLabel="Copy API key" content="Copies it to the clipboard">key</Tooltip>,
     )
     const id = tooltipId(html)
 
@@ -39,7 +40,7 @@ describe("Tooltip", () => {
   })
 
   it("carries the tooltip id on exactly one element", () => {
-    const html = render(<Tooltip label="Copy API key" content="Copies it">key</Tooltip>)
+    const html = render(<Tooltip ariaLabel="Copy API key" content="Copies it">key</Tooltip>)
     const id = tooltipId(html)
 
     expect(html.split(`id="${id}"`)).toHaveLength(2)
@@ -47,7 +48,7 @@ describe("Tooltip", () => {
   })
 
   it("hangs the name and the description on a button, an element that may carry both", () => {
-    const html = render(<Tooltip label="Copy API key" content="Copies it">key</Tooltip>)
+    const html = render(<Tooltip ariaLabel="Copy API key" content="Copies it">key</Tooltip>)
 
     // The defect this pins: the name and the description used to sit on a `<span tabindex="0">`
     // with no role, and `aria-label` on a role-less element is not guaranteed to reach the
@@ -59,7 +60,7 @@ describe("Tooltip", () => {
   })
 
   it("keeps its own accessible name, so the tooltip stays supplementary", () => {
-    const html = render(<Tooltip label="Copy API key" content="Copies it">key</Tooltip>)
+    const html = render(<Tooltip ariaLabel="Copy API key" content="Copies it">key</Tooltip>)
 
     expect(html).toContain('aria-label="Copy API key"')
     expect(html).not.toContain("aria-labelledby")
@@ -68,9 +69,21 @@ describe("Tooltip", () => {
     expect(html).toContain(">key<span id=")
   })
 
+  it("still takes the trigger's name from the deprecated label", () => {
+    const html = render(<Tooltip label="Copy API key" content="Copies it">key</Tooltip>)
+
+    expect(html).toContain('aria-label="Copy API key"')
+  })
+
+  it("does not type-check without a name for the trigger", () => {
+    // @ts-expect-error: a trigger needs `ariaLabel` (or the deprecated `label`).
+    const nameless = <Tooltip content="Copies it">key</Tooltip>
+    expect(nameless).toBeDefined()
+  })
+
   it("renders the tooltip text outside the trigger's own content", () => {
     const html = render(
-      <Tooltip label="Retry" content="Retries the last sync">
+      <Tooltip ariaLabel="Retry" content="Retries the last sync">
         <span data-e2e="icon">x</span>
       </Tooltip>,
     )
@@ -80,7 +93,7 @@ describe("Tooltip", () => {
   })
 
   it("reveals on keyboard focus, not only hover", () => {
-    const html = render(<Tooltip label="Retry" content="Retries">x</Tooltip>)
+    const html = render(<Tooltip ariaLabel="Retry" content="Retries">x</Tooltip>)
 
     expect(html).toContain("group-focus-within:opacity-100")
     expect(html).toContain("group-hover:opacity-100")
@@ -89,7 +102,7 @@ describe("Tooltip", () => {
   })
 
   it("starts with the surface hidden, and marks no hint as dismissed", () => {
-    const html = render(<Tooltip label="Retry" content="Retries">x</Tooltip>)
+    const html = render(<Tooltip ariaLabel="Retry" content="Retries">x</Tooltip>)
     const surface = tooltipSurface(html)
 
     expect(surface).toContain("opacity-0")
@@ -102,7 +115,7 @@ describe("Tooltip", () => {
   })
 
   it("lets the pointer rest on the surface, so the hint can be read", () => {
-    const html = render(<Tooltip label="Retry" content="Retries">x</Tooltip>)
+    const html = render(<Tooltip ariaLabel="Retry" content="Retries">x</Tooltip>)
 
     // `pointer-events-none` made the hint vanish the moment the pointer reached it, and reading a
     // hint by pointing at it is how anyone magnifying the screen reads one at all.
@@ -114,23 +127,25 @@ describe("Tooltip", () => {
     // the pointer arrives. The padding belongs to the surface, so the two boxes touch.
     const bridges: Record<TooltipPlacement, string> = {
       top: "pb-2",
-      right: "pl-2",
+      end: "ps-2",
       bottom: "pt-2",
-      left: "pr-2",
+      start: "pe-2",
+      right: "ps-2",
+      left: "pe-2",
     }
     for (const [placement, bridge] of Object.entries(bridges)) {
       const html = render(
-        <Tooltip label="a" content="c" placement={placement as TooltipPlacement}>x</Tooltip>,
+        <Tooltip ariaLabel="a" content="c" placement={placement as TooltipPlacement}>x</Tooltip>,
       )
       const surface = tooltipSurface(html)
 
       expect(surface, `${placement} bridges the gap with ${bridge}`).toContain(bridge)
-      expect(surface.match(/class="([^"]*)"/)?.[1]).not.toMatch(/\bm[btlr]-\d/)
+      expect(surface.match(/class="([^"]*)"/)?.[1]).not.toMatch(/\bm[btlrse]-\d/)
     }
   })
 
   it("paints the hint on a bubble inside the surface, not on the surface itself", () => {
-    const html = render(<Tooltip label="Retry" content="Retries">x</Tooltip>)
+    const html = render(<Tooltip ariaLabel="Retry" content="Retries">x</Tooltip>)
     const surface = tooltipSurface(html)
     const surfaceClasses = surface.match(/class="([^"]*)"/)?.[1] ?? ""
 
@@ -143,7 +158,7 @@ describe("Tooltip", () => {
   })
 
   it("never traps focus: the surface is not focusable", () => {
-    const html = render(<Tooltip label="Retry" content="Retries">x</Tooltip>)
+    const html = render(<Tooltip ariaLabel="Retry" content="Retries">x</Tooltip>)
     const surface = html.slice(html.indexOf('role="tooltip"'))
 
     expect(surface).not.toContain("tabindex")
@@ -151,7 +166,7 @@ describe("Tooltip", () => {
 
   it("groups an interactive trigger instead of nesting a button inside a button", () => {
     const html = render(
-      <Tooltip label="Retry" content="Retries" focusable={false}>
+      <Tooltip ariaLabel="Retry" content="Retries" focusable={false}>
         <button type="button">Retry</button>
       </Tooltip>,
     )
@@ -166,7 +181,7 @@ describe("Tooltip", () => {
 
   it("leaves the description off the group, for the control inside it to carry", () => {
     const html = render(
-      <Tooltip label="Retry" content="Retries" focusable={false}>
+      <Tooltip ariaLabel="Retry" content="Retries" focusable={false}>
         <button type="button">Retry</button>
       </Tooltip>,
     )
@@ -176,23 +191,33 @@ describe("Tooltip", () => {
   })
 
   it("anchors above the trigger by default", () => {
-    const html = render(<Tooltip label="Retry" content="Retries">x</Tooltip>)
+    const html = render(<Tooltip ariaLabel="Retry" content="Retries">x</Tooltip>)
 
-    expect(html).toContain("bottom-full left-1/2")
-    expect(html).toContain("-translate-x-1/2")
+    expect(html).toContain(
+      "bottom-full start-1/2 -translate-x-1/2 [&amp;:dir(rtl)]:translate-x-1/2",
+    )
   })
 
-  it("anchors to each requested side", () => {
-    expect(render(<Tooltip label="a" content="c" placement="right">x</Tooltip>))
-      .toContain("top-1/2 left-full -translate-y-1/2 pl-2")
-    expect(render(<Tooltip label="a" content="c" placement="bottom">x</Tooltip>))
-      .toContain("top-full left-1/2 -translate-x-1/2 pt-2")
-    expect(render(<Tooltip label="a" content="c" placement="left">x</Tooltip>))
-      .toContain("top-1/2 right-full -translate-y-1/2 pr-2")
+  it("anchors to each requested side, by the line's start and end", () => {
+    const end = "top-1/2 start-full -translate-y-1/2 ps-2"
+    const start = "top-1/2 end-full -translate-y-1/2 pe-2"
+    expect(render(<Tooltip ariaLabel="a" content="c" placement="end">x</Tooltip>)).toContain(end)
+    expect(render(<Tooltip ariaLabel="a" content="c" placement="bottom">x</Tooltip>))
+      .toContain("top-full start-1/2 -translate-x-1/2 [&amp;:dir(rtl)]:translate-x-1/2 pt-2")
+    expect(render(<Tooltip ariaLabel="a" content="c" placement="start">x</Tooltip>)).toContain(
+      start,
+    )
+  })
+
+  it("treats right and left as the old names of end and start", () => {
+    expect(render(<Tooltip ariaLabel="a" content="c" placement="right">x</Tooltip>))
+      .toContain("top-1/2 start-full -translate-y-1/2 ps-2")
+    expect(render(<Tooltip ariaLabel="a" content="c" placement="left">x</Tooltip>))
+      .toContain("top-1/2 end-full -translate-y-1/2 pe-2")
   })
 
   it("positions the wrapper so the surface has an anchor", () => {
-    const html = render(<Tooltip label="a" content="c">x</Tooltip>)
+    const html = render(<Tooltip ariaLabel="a" content="c">x</Tooltip>)
 
     expect(html).toContain("relative inline-flex")
     expect(html).toContain("absolute z-50")
@@ -200,10 +225,36 @@ describe("Tooltip", () => {
 
   it("appends caller classes to wrapper and surface", () => {
     const html = render(
-      <Tooltip label="a" content="c" class="ml-2" contentClass="max-w-sm">x</Tooltip>,
+      <Tooltip ariaLabel="a" content="c" class="ml-2" contentClass="max-w-sm">x</Tooltip>,
     )
 
     expect(html).toContain("ml-2")
     expect(html).toContain("max-w-sm")
+  })
+})
+
+/**
+ * The decision behind each Escape: whether this press hides the hint, which is also whether the
+ * trigger stops it. Whether the stop keeps a real `Modal` open is proven in
+ * `pages/e2e/ui/modal.spec.ts`.
+ */
+describe("hidesHint", () => {
+  const escape = { key: "Escape", isComposing: false, keyCode: 27 }
+
+  it("hides a shown hint on Escape, so the trigger claims that press", () => {
+    expect(hidesHint(escape, true)).toBe(true)
+  })
+
+  it("leaves an Escape alone once the hint is already gone, so it reaches the dialog", () => {
+    expect(hidesHint(escape, false)).toBe(false)
+  })
+
+  it("leaves an Escape the input method takes alone, however the hint stands", () => {
+    expect(hidesHint({ ...escape, isComposing: true }, true)).toBe(false)
+    expect(hidesHint({ ...escape, keyCode: 229 }, true)).toBe(false)
+  })
+
+  it("ignores every key but Escape", () => {
+    expect(hidesHint({ key: "Enter", isComposing: false, keyCode: 13 }, true)).toBe(false)
   })
 })

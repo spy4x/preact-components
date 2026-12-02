@@ -1,6 +1,6 @@
 {
   "name": "@spy4x/preact-theme",
-  "version": "8.10.0",
+  "version": "17.0.0",
   "exports": {
     // JSR refuses a CSS file as an export ("Expected a JavaScript or TypeScript module, but
     // identified a Css module"), and a JSR-installed module cannot read a sibling file by a
@@ -18,13 +18,20 @@
     // walk the boundary runner in `system/` shares. Apart from `./spacing` because it reads files.
     "./spacing-runner": "./spacing-runner.ts",
     // Build-time Vite plugins for an app that imports these packages; see `vite.ts`.
-    "./vite": "./vite.ts"
+    "./vite": "./vite.ts",
+    // The `deno lint` plugin with the `ui-text/no-literal` rule; an app lists this subpath under
+    // `lint.plugins` in its own `deno.json` (README → "Untranslated text").
+    "./lint": "./lint.ts"
   },
   "imports": {
     // Tailwind's Rust class scanner, at the version the root `tailwindcss` pin resolves to, and the
     // same pin `pages/deno.json` holds. Only `generate-classes.ts` and its test import it; neither
     // is published, so no consumer of this package resolves it.
-    "@tailwindcss/oxide": "npm:@tailwindcss/oxide@4.1.12"
+    "@tailwindcss/oxide": "npm:@tailwindcss/oxide@4.1.12",
+    // Vite's own types, for `vite-plugin-types.test.ts` alone: it holds every plugin in `vite.ts`,
+    // `service-worker.ts` and `web-manifest.ts` to Vite's `Plugin`. Only that unpublished test
+    // imports it, and only its types, so no consumer of this package resolves Vite.
+    "vite": "npm:vite@7.3.6"
   },
   "publish": {
     // Dev-only: `smoke.test.ts` and `load-stylesheet.test.ts` compile the shipped CSS with the

@@ -74,6 +74,7 @@ import {
 import { Shell } from "@spy4x/preact-system/shell"
 import { SiteFooter } from "@spy4x/preact-system/site-footer"
 import { SiteHeader } from "@spy4x/preact-system/site-header"
+import { LanguagePicker } from "@spy4x/preact-ui/language-picker"
 import { readStateInit, StateInit } from "@spy4x/preact-system/state-init"
 import {
   type ContainerLike,
@@ -84,6 +85,7 @@ import {
 } from "@spy4x/preact-system/sw-updater"
 import { ConflictChooser, type ConflictItem } from "@spy4x/preact-system/conflict-chooser"
 import { InstallPrompt } from "@spy4x/preact-system/install-prompt"
+import { MailedCodeStep } from "@spy4x/preact-system/mailed-code-step"
 import { SyncStatus } from "@spy4x/preact-system/sync-status"
 import { SavedCopyNotice } from "@spy4x/preact-system/saved-copy-notice"
 import {
@@ -102,6 +104,8 @@ import {
   Modal,
   Select,
   Stack,
+  Timeline,
+  type TimelineItem,
 } from "@spy4x/preact-ui"
 import { makeStorage } from "@spy4x/platform/browser/storage"
 import { useSignal } from "@preact/signals"
@@ -110,6 +114,8 @@ import { type } from "arktype"
 import type { ComponentChildren } from "preact"
 import { useEffect, useRef } from "preact/hooks"
 import type { DemoFragment } from "../registry.ts"
+import { ArabicSwitch } from "./arabic-demo.tsx"
+import { DEMO_LANGUAGES, InDemoLanguage, useDemoLanguage } from "./language-demo.tsx"
 
 /** One captioned part of a card whose demo shows several things side by side. */
 function Part({ title, children }: { title: string; children: ComponentChildren }) {
@@ -1014,6 +1020,36 @@ function AuthFormModeLinkDemo() {
   )
 }
 
+/**
+ * One instance that opens with a login handed back through `defaultLogin` and reports the login
+ * as typed through `onLoginInput`, the way a page offers "Email me a sign-in link" once the field
+ * holds an address. The line below shows the last value reported, and that the password never is.
+ */
+function AuthFormLoginInputDemo() {
+  const login = useSignal("ana@example.com")
+  const reports = useSignal(0)
+
+  return (
+    <Stack gap="sm" class="max-w-sm" data-e2e="auth-form-login-input-demo">
+      <AuthForm
+        mode="sign-in"
+        step="credentials"
+        action="/auth/sign-in"
+        defaultLogin="ana@example.com"
+        onLoginInput={(typed) => {
+          login.value = typed
+          reports.value += 1
+        }}
+      />
+      <p class={NOTE}>
+        login as typed: <span data-e2e="auth-form-login-input-value">{login.value}</span>, reports:
+        {" "}
+        <span data-e2e="auth-form-login-input-reports">{reports.value}</span>
+      </p>
+    </Stack>
+  )
+}
+
 /** The two errors this card's buttons can set, kept next to each other for that reason. */
 const FORM_ERROR = "Wrong login or password"
 const FIELD_ERROR: AuthFormError = { message: "No account with that login", field: "login" }
@@ -1136,6 +1172,116 @@ function AuthFormInteractiveDemo() {
 }
 
 /**
+ * A sign-in with a pretend server: a submit turns `busy` on, and a moment later the answer turns it
+ * off with an error, as an app's own round trip would. The login `nobody` gets a field error on the
+ * login, anything else the form-level one, so a check can see where focus lands after each.
+ */
+function AuthFormRoundTripDemo() {
+  const busy = useSignal(false)
+  const error = useSignal<string | AuthFormError | null>(null)
+  return (
+    <div class="max-w-sm" data-e2e="auth-form-round-trip">
+      <AuthForm
+        mode="sign-in"
+        step="credentials"
+        busy={busy.value}
+        error={error.value}
+        onSignIn={({ login }) => {
+          error.value = null
+          busy.value = true
+          setTimeout(() => {
+            busy.value = false
+            error.value = login === "nobody" ? FIELD_ERROR : FORM_ERROR
+          }, 300)
+        }}
+      />
+    </div>
+  )
+}
+
+/**
+ * `MailedCodeStep` with a pretend server, mounted only after "Email me a code" is pressed, as an
+ * app shows it once the mail went out: mounted with the page, it would take the page's focus. The
+ * code `K7Q-2XM` is accepted and any other well-formed one (three letters, digits or `_`, a dash,
+ * three more) is refused 300 ms later; a new code goes out 300 ms after the press, with a 30-second
+ * cooldown. The codes `onSubmit` received are listed, so a check can see what reached it. "Use a
+ * different one" closes the step and puts focus back on the button that opened it.
+ */
+function MailedCodeStepDemo() {
+  const open = useSignal(false)
+  const busy = useSignal(false)
+  const error = useSignal<string | null>(null)
+  const resending = useSignal(false)
+  const readyAt = useSignal<number | undefined>(undefined)
+  const received = useSignal<string[]>([])
+  const accepted = useSignal(false)
+  // Back from the step, focus returns to the button that opened it, as an app's address step
+  // would take it in its address field.
+  const opener = useRef<HTMLButtonElement>(null)
+  const returning = useRef(false)
+  useEffect(() => {
+    if (open.value || !returning.current) return
+    returning.current = false
+    opener.current?.focus()
+  }, [open.value])
+  return (
+    <div class="flex max-w-md flex-col gap-4" data-e2e="mailed-code-step-demo">
+      {open.value
+        ? (
+          <MailedCodeStep
+            sentence={
+              <>
+                We sent a code to <strong class="wrap-anywhere">ana@example.com</strong>.
+              </>
+            }
+            minutes={15}
+            pattern={/^\w{3}-\w{3}$/}
+            busy={busy.value}
+            error={error.value}
+            resending={resending.value}
+            readyAt={readyAt.value}
+            onSubmit={(code) => {
+              received.value = [...received.value, code]
+              error.value = null
+              busy.value = true
+              setTimeout(() => {
+                busy.value = false
+                accepted.value = code === "K7Q-2XM"
+                error.value = accepted.value ? null : "That code is wrong or has expired."
+              }, 300)
+            }}
+            onResend={() => {
+              resending.value = true
+              setTimeout(() => {
+                resending.value = false
+                readyAt.value = Date.now() + 30_000
+              }, 300)
+            }}
+            onChangeEmail={() => {
+              returning.current = true
+              open.value = false
+            }}
+          />
+        )
+        : (
+          <Button
+            ref={opener}
+            type="button"
+            class="self-start"
+            onClick={() => (open.value = true)}
+          >
+            Email me a code
+          </Button>
+        )}
+      <p class="text-sm text-muted" data-e2e="mailed-code-step-demo-received">
+        {accepted.value ? "Accepted. " : ""}onSubmit received:{" "}
+        {received.value.join(", ") || "nothing yet"}
+      </p>
+    </div>
+  )
+}
+
+/**
  * `SiteHeader`, at the guide's own width.
  *
  * The links below `lg` (1024px) collapse into the `<details>` menu the component builds them
@@ -1167,6 +1313,60 @@ function SiteHeaderDemo() {
         actions={
           <Button size="sm" data-e2e="site-header-cta">
             Get started
+          </Button>
+        }
+      />
+    </div>
+  )
+}
+
+/**
+ * `SiteHeader` as a multilingual site draws it: a `LanguagePicker` menu beside the call to action.
+ * Below `sm` the language panel spans the bar 16 px in from each side, under the globe; opening it
+ * closes the links' menu and the other way round, with or without JavaScript.
+ */
+function SiteHeaderLanguageDemo() {
+  return (
+    <div data-e2e="site-header-language-demo">
+      <SiteHeader
+        brand={<span class="text-lg font-semibold text-foreground">Acme</span>}
+        links={[
+          { label: "Product", href: "/product" },
+          { label: "Pricing", href: "/pricing" },
+        ]}
+        labels={{ nav: "Navigation, with a language menu" }}
+        actions={
+          <>
+            <LanguagePicker
+              mode="menu"
+              languages={["en", "de", "fr", "ar"]}
+              current="de"
+              href={(tag) => `#language-${tag}`}
+            />
+            <Button size="sm">Try demo</Button>
+          </>
+        }
+      />
+    </div>
+  )
+}
+
+/**
+ * `SiteHeader` for a single-page tool: `brand` and one action, no `links`. The bar draws no
+ * navigation and no menu button at any width.
+ */
+function SiteHeaderBareDemo() {
+  return (
+    <div data-e2e="site-header-bare-demo">
+      <SiteHeader
+        brand={
+          <span data-e2e="site-header-bare-brand" class="text-lg font-semibold text-foreground">
+            Unit converter
+          </span>
+        }
+        actions={
+          <Button size="sm" variant="secondary" data-e2e="site-header-bare-cta">
+            Source code
           </Button>
         }
       />
@@ -1411,23 +1611,45 @@ const railShellItems: RailShellItem[] = [
 /**
  * `AccountMenu` at the foot of a sidebar-width column, opening upward, with the chosen theme and the
  * last address `navigate` took printed under it, so a choice and a routed "Profile" click show.
+ * "Keyboard shortcuts" shows its `?` at the right and prints "shortcuts" as the route when chosen.
+ * "Language" opens `LanguageDialog`, and a choice there switches the menu's own words.
  */
 function AccountMenuDemo() {
   const theme = useSignal<AccountMenuTheme>("system")
   const route = useSignal("none")
+  const language = useDemoLanguage()
   return (
     <div
       class="flex min-h-96 w-60 max-w-full flex-col justify-end gap-4"
       data-e2e="account-menu-demo"
     >
-      <AccountMenu
-        user={railShellUser}
-        items={[{ label: "Profile", href: "#account-profile" }]}
-        navigate={(href) => route.value = href}
-        theme={theme.value}
-        onThemeChange={(value) => theme.value = value}
-        signOut={{ label: "Sign out", action: "#account-sign-out", onClick: () => undefined }}
-      />
+      <InDemoLanguage language={language}>
+        <AccountMenu
+          user={railShellUser}
+          headerHref="#account-you"
+          headerKeyshortcuts={["g p"]}
+          items={[
+            { label: "Profile", href: "#account-profile" },
+            {
+              label: "Keyboard shortcuts",
+              onClick: () => route.value = "shortcuts",
+              keyshortcuts: ["?"],
+              dataE2E: "account-menu-demo-shortcuts",
+            },
+          ]}
+          navigate={(href) => route.value = href}
+          language={{
+            languages: DEMO_LANGUAGES,
+            current: language.current,
+            automatic: language.automatic,
+            pending: language.pending,
+            onSelect: language.select,
+          }}
+          theme={theme.value}
+          onThemeChange={(value) => theme.value = value}
+          signOut={{ label: "Sign out", action: "#account-sign-out", onClick: () => undefined }}
+        />
+      </InDemoLanguage>
       <p class="text-sm text-muted">
         Theme: <strong data-e2e="account-menu-demo-theme">{theme.value}</strong>
       </p>
@@ -1475,7 +1697,7 @@ function RailShellDemoSwitcher(
       trigger={compact ? mark : (
         <>
           {mark}
-          <span class="flex min-w-0 flex-1 flex-col text-left">
+          <span class="flex min-w-0 flex-1 flex-col text-start">
             <span class="truncate text-sm font-medium text-foreground">{workspace.name}</span>
             <span class="truncate text-xs text-muted">{workspace.role}</span>
           </span>
@@ -1535,7 +1757,7 @@ function RailShellDemoAccount(
         <span class={compact ? "sr-only" : "min-w-0 flex-1 truncate"}>Notifications</span>
         <span
           class={compact
-            ? "absolute top-1 left-1/2 ml-2 h-5 min-w-5 rounded-full bg-primary px-1 text-center text-xs leading-5 font-semibold text-primary-foreground"
+            ? "absolute top-1 start-1/2 ms-2 h-5 min-w-5 rounded-full bg-primary px-1 text-center text-xs leading-5 font-semibold text-primary-foreground"
             : "h-5 min-w-5 rounded-full bg-primary px-1 text-center text-xs leading-5 font-semibold text-primary-foreground"}
           aria-hidden="true"
         >
@@ -1571,7 +1793,9 @@ function RailShellDemoAccount(
  * checkbox takes the port away, and the links are ordinary links again. The primary action has no
  * `href`, so it is a button through `navigate`. The frame scrolls the shell, so it takes the tab
  * bar's scroll padding itself and takes it off the root, as the component's doc asks of such a
- * caller.
+ * caller. A live `Timeline` of the page's activity, ending below the frame's bottom edge, gains an
+ * entry per press of "Add an event"; scrolled up, its "1 new event" button sits above the phone tab
+ * bar. Only two paragraphs follow it, so little of the page sits out of view for axe.
  */
 function RailShellDemo() {
   const current = useSignal("home")
@@ -1579,6 +1803,7 @@ function RailShellDemo() {
   const routeLinks = useSignal(true)
   const workspace = useSignal("acme")
   const theme = useSignal<AccountMenuTheme>("system")
+  const activity = useSignal(Array.from({ length: 11 }, (_, index) => railShellEvent(index)))
   const unread = 3
   return (
     <div
@@ -1644,8 +1869,25 @@ function RailShellDemo() {
             Workspace: <strong>{workspace.value}</strong>, theme:{" "}
             <strong data-e2e="rail-shell-demo-theme">{theme.value}</strong>
           </p>
+          <Button
+            variant="outline"
+            size="sm"
+            class="self-start"
+            data-e2e="rail-shell-demo-add-event"
+            onClick={() => {
+              activity.value = [...activity.value, railShellEvent(activity.value.length)]
+            }}
+          >
+            Add an event
+          </Button>
+          <Timeline
+            live
+            label="Activity"
+            items={activity.value}
+            dataE2E="rail-shell-demo-timeline"
+          />
           {Array.from(
-            { length: 12 },
+            { length: 2 },
             (_, index) => (
               <p key={index} class="text-muted">
                 Paragraph {index + 1}{" "}
@@ -1659,6 +1901,18 @@ function RailShellDemo() {
       </RailShell>
     </div>
   )
+}
+
+/** Entry `index` of the `RailShell` demo's activity, a minute after the one before it. */
+function railShellEvent(index: number): TimelineItem {
+  const titles = ["Edited a draft", "Published a post", "Replied to a comment", "Invited a member"]
+  const clock = `09:${String(index % 60).padStart(2, "0")}`
+  return {
+    id: index,
+    title: titles[index % titles.length],
+    at: `2026-03-04T${clock}:00Z`,
+    when: clock,
+  }
 }
 
 /** The rail demo's destinations: a personal site's, read by first-time visitors. */
@@ -1803,6 +2057,9 @@ const appShellConnections: readonly AppShellConnection[] = [
  * shows a warning cell and a phone shows a strip above the tab bar, and the live region speaks it
  * either way. Every link goes through `navigate`, which moves the current marker. The button opens
  * a page inside the second section, whose entry then reads as the current section, not the page.
+ * The account's Language row, in the menu and the phone sheet, switches the whole card's language.
+ * The product's account header links to the account and shows its keys, so its menu grows to fit
+ * them; the admin's header is plain, so its menu grows to 320 px at most.
  */
 function AppShellDemo() {
   const app = useSignal<"product" | "admin">("product")
@@ -1811,82 +2068,100 @@ function AppShellDemo() {
   const items = appShellApps[app.value]
   const current = useSignal(items[0].href)
   const admin = app.value === "admin"
+  const language = useDemoLanguage()
   return (
-    <div
-      class="h-[600px] overflow-y-auto [--rail-height:600px] max-md:pc-scroll-pb-tab-bar max-md:[:root:has(&)]:scroll-pb-0!"
-      data-e2e="app-shell-demo"
-    >
-      <AppShell
-        class="min-h-full"
-        labels={{ nav: "AppShell demo navigation", sidebar: "AppShell demo sidebar" }}
-        items={items}
-        currentPath={current.value}
-        navigate={(href) => current.value = href}
-        notifications={{ href: "#app-notifications", unread: admin ? 0 : 3 }}
-        account={{
-          user: railShellUser,
-          tag: admin ? "Admin" : undefined,
-          items: [{ label: "Profile", href: "#app-profile" }],
-          theme: theme.value,
-          onThemeChange: (value) => theme.value = value,
-          signOut: { label: "Sign out", action: "#app-sign-out", onClick: () => undefined },
-        }}
-        connection={connection.value}
-        width={admin ? "wide" : "default"}
+    <InDemoLanguage language={language}>
+      <div
+        class="h-[600px] overflow-y-auto [--rail-height:600px] max-md:pc-scroll-pb-tab-bar max-md:[:root:has(&)]:scroll-pb-0!"
+        data-e2e="app-shell-demo"
       >
-        <div class="flex flex-col gap-4 text-sm">
-          <fieldset class="flex flex-wrap gap-4">
-            <legend class="mb-2 font-medium">App</legend>
-            {(["product", "admin"] as const).map((value) => (
-              <label key={value} class="flex items-center gap-2">
-                <input
-                  type="radio"
-                  name="app-shell-demo-app"
-                  checked={app.value === value}
-                  onChange={() => {
-                    app.value = value
-                    current.value = appShellApps[value][0].href
-                  }}
-                  data-e2e={`app-shell-demo-${value}`}
-                />
-                {value === "product" ? "Product" : "Admin panel"}
-              </label>
-            ))}
-          </fieldset>
-          <label class="flex flex-col gap-1">
-            Connection
-            <select
-              class="w-48 rounded-md border border-subtle bg-surface px-2 py-1"
-              value={connection.value}
-              onChange={(event) =>
-                connection.value = event.currentTarget.value as AppShellConnection}
-              data-e2e="app-shell-demo-connection"
-            >
-              {appShellConnections.map((value) => <option key={value} value={value}>{value}
-              </option>)}
-            </select>
-          </label>
-          <p>
-            Current: <strong data-e2e="app-shell-demo-current">{current.value}</strong>, theme:{" "}
-            <strong>{theme.value}</strong>
-          </p>
-          <p>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => current.value = `${items[1].href}/42`}
-              data-e2e="app-shell-demo-inside"
-            >
-              Open a page inside {items[1].label}
-            </Button>
-          </p>
-          <p class="text-muted">
-            The page starts here, in a column centred in the space beside the rail:{" "}
-            {admin ? "64 rem wide, for tables" : "48 rem wide by default"}.
-          </p>
-        </div>
-      </AppShell>
-    </div>
+        <AppShell
+          class="min-h-full"
+          labels={{ nav: "AppShell demo navigation", sidebar: "AppShell demo sidebar" }}
+          items={items}
+          currentPath={current.value}
+          navigate={(href) => current.value = href}
+          notifications={{
+            href: "#app-notifications",
+            unread: admin ? 0 : 3,
+            keyshortcuts: ["g i"],
+          }}
+          account={{
+            user: railShellUser,
+            tag: admin ? "Admin" : undefined,
+            headerHref: admin ? undefined : "#app-account",
+            headerKeyshortcuts: admin ? undefined : ["g p"],
+            items: [{ label: "Profile", href: "#app-profile" }],
+            theme: theme.value,
+            onThemeChange: (value) => theme.value = value,
+            language: {
+              languages: DEMO_LANGUAGES,
+              current: language.current,
+              automatic: language.automatic,
+              pending: language.pending,
+              onSelect: language.select,
+            },
+            signOut: { label: "Sign out", action: "#app-sign-out", onClick: () => undefined },
+          }}
+          connection={connection.value}
+          width={admin ? "wide" : "default"}
+        >
+          <div class="flex flex-col gap-4 text-sm">
+            <fieldset class="flex flex-wrap gap-4">
+              <legend class="mb-2 font-medium">App</legend>
+              {(["product", "admin"] as const).map((value) => (
+                <label key={value} class="flex items-center gap-2">
+                  <input
+                    type="radio"
+                    name="app-shell-demo-app"
+                    checked={app.value === value}
+                    onChange={() => {
+                      app.value = value
+                      current.value = appShellApps[value][0].href
+                    }}
+                    data-e2e={`app-shell-demo-${value}`}
+                  />
+                  {value === "product" ? "Product" : "Admin panel"}
+                </label>
+              ))}
+            </fieldset>
+            <label class="flex flex-col gap-1">
+              Connection
+              <select
+                class="w-48 rounded-md border border-subtle bg-surface px-2 py-1"
+                value={connection.value}
+                onChange={(event) =>
+                  connection.value = event.currentTarget.value as AppShellConnection}
+                data-e2e="app-shell-demo-connection"
+              >
+                {appShellConnections.map((value) => (
+                  <option key={value} value={value}>{value}</option>
+                ))}
+              </select>
+            </label>
+            <p>
+              Current: <strong data-e2e="app-shell-demo-current">{current.value}</strong>, theme:
+              {" "}
+              <strong>{theme.value}</strong>
+            </p>
+            <p>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => current.value = `${items[1].href}/42`}
+                data-e2e="app-shell-demo-inside"
+              >
+                Open a page inside {items[1].label}
+              </Button>
+            </p>
+            <p class="text-muted">
+              The page starts here, in a column centred in the space beside the rail:{" "}
+              {admin ? "64 rem wide, for tables" : "48 rem wide by default"}.
+            </p>
+          </div>
+        </AppShell>
+      </div>
+    </InDemoLanguage>
   )
 }
 
@@ -1988,7 +2263,7 @@ function SavedCopyNoticeDemo() {
         formatTime={(time) =>
           renders.value === 0 ? clock(time) : `${clock(time)}, render ${renders.value}`}
       />
-      <ul class="list-disc pl-6 text-sm">
+      <ul class="list-disc ps-6 text-sm">
         <li>Laptop, signed in on 3 October</li>
         <li>Phone, signed in on 9 October</li>
       </ul>
@@ -2052,7 +2327,8 @@ const sampleConflicts: ConflictItem[] = [
 /**
  * `ConflictChooser` inline and in a dialog. A choice removes the item and logs which callback ran,
  * the way an app removes an entry once its outbox settled it. "Fail the next choice" makes the next
- * callback return a rejected promise, as a failed outbox write would. The last chooser starts with
+ * callback return a rejected promise, as a failed outbox write would; "Save the next choice slowly"
+ * hands over a new list while the next choice saves, then removes the item. The last chooser starts with
  * nothing to resolve, as an app shows it before any conflict arrives.
  */
 function ConflictChooserDemo() {
@@ -2060,6 +2336,7 @@ function ConflictChooserDemo() {
   const log = useSignal<string[]>([])
   const dialog = useSignal(false)
   const failNext = useSignal(false)
+  const slowNext = useSignal(false)
   const settle = (choice: string) => (id: string) => {
     const item = conflicts.value.find((entry) => entry.id === id)
     if (failNext.value) {
@@ -2067,8 +2344,21 @@ function ConflictChooserDemo() {
       log.value = [...log.value, `failed: ${item?.label}`]
       return Promise.reject(new Error("The demo refused this choice"))
     }
-    log.value = [...log.value, `${choice}: ${item?.label}`]
-    conflicts.value = conflicts.value.filter((entry) => entry.id !== id)
+    const remove = () => {
+      log.value = [...log.value, `${choice}: ${item?.label}`]
+      conflicts.value = conflicts.value.filter((entry) => entry.id !== id)
+    }
+    if (!slowNext.value) return remove()
+    slowNext.value = false
+    // The same items in a new array at once, as an app that renders again mid-save hands over,
+    // and the item leaves a moment later.
+    conflicts.value = [...conflicts.value]
+    return new Promise<void>((resolve) =>
+      setTimeout(() => {
+        remove()
+        resolve()
+      }, 300)
+    )
   }
   const chooser = (headingLevel: 2 | 3) => (
     <ConflictChooser
@@ -2109,6 +2399,15 @@ function ConflictChooserDemo() {
           onClick={() => (failNext.value = !failNext.value)}
         >
           Fail the next choice
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          data-e2e="conflict-slow-next"
+          aria-pressed={slowNext.value}
+          onClick={() => (slowNext.value = !slowNext.value)}
+        >
+          Save the next choice slowly
         </Button>
       </Cluster>
       <Modal
@@ -2231,6 +2530,10 @@ function UnsentChangesDialogDemo() {
 const IPHONE = {
   userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Version/18.0 Safari/604.1",
 }
+/** Instagram's browser on an iPhone: it names the app, and has no Add to Home Screen. */
+const IPHONE_IN_APP = {
+  userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile/15E148 Instagram 309.0",
+}
 const DESKTOP = { userAgent: "Mozilla/5.0 (X11; Linux x86_64) Chrome/130.0 Safari/537.36" }
 
 /**
@@ -2265,7 +2568,8 @@ function fakeInstallWindow() {
 
 /**
  * One `createInstallPrompt` store on fake ports, and the card it draws. Focus returns to the state
- * line when the card leaves. "Fail the next Not now" makes the stored flag's next write reject.
+ * line when the card leaves. "Fail the next Not now" makes the stored flag's next write reject, and
+ * "Block storage on the next Not now" makes it throw at once, as blocked `localStorage` does.
  * With `unmountKey`, pressing U inside the card makes the caller unmount it rather than hide it.
  */
 function InstallCase(
@@ -2280,6 +2584,7 @@ function InstallCase(
 ) {
   const fake = useRef(fakeInstallWindow()).current
   const failNext = useSignal(false)
+  const throwNext = useSignal(false)
   const mounted = useSignal(true)
   const stateLine = useRef<HTMLParagraphElement>(null)
   const store = useRef(
@@ -2290,6 +2595,10 @@ function InstallCase(
       dismissed: {
         read: () => false,
         write: () => {
+          if (throwNext.value) {
+            throwNext.value = false
+            throw new Error("The demo's storage is blocked")
+          }
           if (!failNext.value) return
           failNext.value = false
           return Promise.reject(new Error("The demo could not store the flag"))
@@ -2376,6 +2685,19 @@ function InstallCase(
                 </Button>
               )
               : null}
+            {failToggle
+              ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  data-e2e="install-throw-next"
+                  aria-pressed={throwNext.value}
+                  onClick={() => (throwNext.value = !throwNext.value)}
+                >
+                  Block storage on the next Not now
+                </Button>
+              )
+              : null}
           </Cluster>
         )
         : null}
@@ -2383,7 +2705,7 @@ function InstallCase(
   )
 }
 
-/** The three cases `createInstallPrompt` tells apart, each on its own fake browser. */
+/** The four cases `createInstallPrompt` tells apart, each on its own fake browser. */
 function InstallPromptDemo() {
   return (
     <Stack gap="xl">
@@ -2392,6 +2714,11 @@ function InstallPromptDemo() {
       </Part>
       <Part title="iPhone: no dialog, so the steps">
         <InstallCase name="ios" navigator={IPHONE} standalone={false} failToggle />
+      </Part>
+      <Part title="iPhone, in an app's own browser: open Safari first">
+        <ArabicSwitch name="install-ios-in-app">
+          <InstallCase name="ios-in-app" navigator={IPHONE_IN_APP} standalone={false} />
+        </ArabicSwitch>
       </Part>
       <Part title="Already running installed: nothing to offer">
         <InstallCase name="installed" navigator={IPHONE} standalone />
@@ -2498,7 +2825,11 @@ useEffect(() => {
 >
   <PageContent />
 </Shell>`,
-    render: () => <ShellDemo />,
+    render: () => (
+      <ArabicSwitch name="shell">
+        <ShellDemo />
+      </ArabicSwitch>
+    ),
   },
   Rail: {
     summary:
@@ -2515,7 +2846,7 @@ useEffect(() => {
         name: "items",
         type: "RailItem[]",
         description:
-          "The destinations. An item's `counter` draws a badge and joins its name; `attributes` passes `data-*` attributes to its link; `sheetOnly` draws it only as a row of the phone sheet, which then marks More current while it is; `keyshortcuts` names the keys the app binds to it, announced in `aria-keyshortcuts` and shown in the icons variant's tooltip, such as \"Search (Ctrl K)\".",
+          "The destinations. An item's `counter` draws a badge and joins its name; `attributes` passes `data-*` attributes to its link; `sheetOnly` draws it only as a row of the phone sheet, which then marks More current while it is; `keyshortcuts` names the keys the app binds to it, announced in `aria-keyshortcuts` and shown in the icons variant's tooltip, such as \"Search (Ctrl+K)\", or under the label in the labels variant, where the pointer is fine.",
       },
       {
         name: "primary",
@@ -2564,7 +2895,7 @@ useEffect(() => {
   variant="labels"
   items={[
     { key: "work", label: "Work", href: "/work", Icon: IconBriefcase },
-    // The app binds W itself; the entry announces it and shows it in its tooltip.
+    // The app binds W itself; the entry announces it and shows it under its label.
     { key: "writing", label: "Writing", href: "/writing", Icon: IconDocumentText, keyshortcuts: ["w"] },
     // Phone sheet only: the column reaches Home through the portrait.
     { key: "home", label: "Home", href: "/", Icon: IconHome, sheetOnly: true },
@@ -2585,7 +2916,11 @@ useEffect(() => {
 >
   <Page />
 </Rail>`,
-    render: () => <RailDemo />,
+    render: () => (
+      <ArabicSwitch name="rail">
+        <RailDemo />
+      </ArabicSwitch>
+    ),
   },
   AppShell: {
     summary:
@@ -2602,12 +2937,13 @@ useEffect(() => {
         name: "account",
         type: "AppShellAccount",
         description:
-          'The signed-in person, the menu\'s items, the theme, **Sign out**, and an optional `tag` such as `"Admin"`, drawn as a neutral badge.',
+          "The signed-in person, the header row's `headerHref` and `headerKeyshortcuts` (the first shown as `Kbd`, each single press announced), the menu's items, the `language` (`AccountMenuLanguage`: a Language row in the menu and the phone sheet, opening `LanguageDialog`), the theme, **Sign out**, and an optional `tag` such as `\"Admin\"`, drawn as a neutral badge.",
       },
       {
         name: "notifications",
         type: "AppShellNotifications",
-        description: "The bell's `href` and `unread` count, spoken in its name.",
+        description:
+          "The bell's `href` and `unread` count, spoken in its name. `keyshortcuts` names the keys the app binds to it, as an item's do: the first in its tooltip, such as \"Notifications (G I)\", and each single press announced; a sequence is not announced.",
       },
       {
         name: "connection",
@@ -2644,11 +2980,14 @@ useEffect(() => {
   ]}
   currentPath={location.pathname}
   navigate={(href) => router.go(href)}
-  notifications={{ href: "/notifications", unread }}
+  notifications={{ href: "/notifications", unread, keyshortcuts: ["g i"] }}
   account={{
     user: { name: session.name, email: session.email },
+    headerHref: "/profile",
+    headerKeyshortcuts: ["g p"],
     tag: isAdminApp ? "Admin" : undefined,
     items: [{ label: "Profile", href: "/profile" }],
+    language: { languages: ["en", "de", "ar"], current: language, onSelect: switchLanguage },
     theme,
     onThemeChange: setTheme,
     signOut: { label: "Sign out", action: "/sign-out" },
@@ -2751,11 +3090,15 @@ useEffect(() => {
 >
   <Page />
 </RailShell>`,
-    render: () => <RailShellDemo />,
+    render: () => (
+      <ArabicSwitch name="rail-shell">
+        <RailShellDemo />
+      </ArabicSwitch>
+    ),
   },
   AccountMenu: {
     summary:
-      "The signed-in person's menu: who is signed in on the trigger, then the caller's items, a theme choice and **Sign out**.",
+      "The signed-in person's menu: who is signed in on the trigger, then the caller's items, a Language item, a theme choice and **Sign out**.",
     wide: true,
     props: [
       {
@@ -2766,7 +3109,14 @@ useEffect(() => {
       {
         name: "items",
         type: "AccountMenuItem[]",
-        description: "The caller's entries first: a link, a form post (`action`) or a button.",
+        description:
+          "The caller's entries first: a link, a form post (`action`) or a button. `keyshortcuts` announces the keys the app binds to the same action and shows the first at the item's right.",
+      },
+      {
+        name: "language",
+        type: "AccountMenuLanguage",
+        description:
+          "`LanguageDialog`'s props without `open` and `onClose`. Given, a Language item with the language in use, named in itself, opens that dialog.",
       },
       {
         name: "theme / onThemeChange",
@@ -2796,11 +3146,24 @@ useEffect(() => {
         type: `"up" | "down" | "auto"`,
         description: "Which way the menu opens; `up` by default, for the foot of a sidebar.",
       },
+      {
+        name: "headerHref / headerKeyshortcuts",
+        type: "string / string[]",
+        description:
+          'Makes the header row (avatar, name, e-mail) the first item, a link such as to the profile. `headerKeyshortcuts` shows the first key the app binds to it at its right and announces each single press; a sequence such as `"g p"` is shown, not announced.',
+      },
     ],
     snippet: `<AccountMenu
   user={{ name: "Uma Lee", email: "uma@example.com" }}
-  items={[{ label: "Profile", href: "/profile" }]}
+  headerHref="/profile"
+  headerKeyshortcuts={["g p"]}
+  items={[
+    { label: "Profile", href: "/profile" },
+    // The app binds "?" itself; the item announces it and shows it
+    { label: "Keyboard shortcuts", onClick: openShortcuts, keyshortcuts: ["?"] },
+  ]}
   navigate={(href) => router.navigate(href)}
+  language={{ languages: ["en", "de", "ar"], current: language, onSelect: switchLanguage }}
   theme={theme}
   onThemeChange={setTheme}
   signOut={{ label: "Sign out", action: "/sign-out" }}
@@ -2816,7 +3179,7 @@ useEffect(() => {
         name: "links",
         type: "SiteHeaderLink[]",
         description:
-          "The links, each a label, an `href` and an optional icon. With none, the bar has no navigation and no menu button.",
+          "The links, each a label, an `href`, an optional icon and an optional `external` mark. With none, the bar has no navigation and no menu button.",
       },
       {
         name: "currentPath",
@@ -2840,7 +3203,13 @@ useEffect(() => {
   ]}
   actions={<Button size="sm" onClick={() => navigate("/get-started")}>Get started</Button>}
 />`,
-    render: () => <SiteHeaderDemo />,
+    render: () => (
+      <Stack gap="md">
+        <SiteHeaderDemo />
+        <SiteHeaderLanguageDemo />
+        <SiteHeaderBareDemo />
+      </Stack>
+    ),
   },
   SiteFooter: {
     summary:
@@ -2925,6 +3294,32 @@ useEffect(() => {
         description: "Where the form posts when no script is running.",
       },
       {
+        name: "passkeyAutofill",
+        type: "boolean",
+        default: "false",
+        description:
+          'On sign-in, the login field\'s autofill also offers saved passkeys (autocomplete "username webauthn"). Your page starts the conditional WebAuthn request.',
+      },
+      {
+        name: "defaultLogin",
+        type: "string",
+        description:
+          "The login field's starting value, so a page that sends a person back can hand their address back. Typing replaces it.",
+      },
+      {
+        name: "onLoginInput",
+        type: "(login: string) => void",
+        description:
+          'Called on every input of the login field with its value as typed, for an action that needs the address first, such as "Email me a sign-in link". Never the password.',
+      },
+      {
+        name: "submitVariant",
+        type: "ButtonVariant",
+        default: `"primary"`,
+        description:
+          'The credentials submit\'s variant. `"secondary"` when the page\'s one primary action is outside the form, such as "Try it now" above sign-up. The code step stays primary.',
+      },
+      {
         name: "footer",
         type: "ComponentChildren",
         description: "Shown below the form, inside it: a link back to sign-in, for instance.",
@@ -2932,7 +3327,8 @@ useEffect(() => {
     ],
     snippet: `// End-to-end tests find each control by a fixed data-e2e, whatever the labels say:
 // auth-form (the form), auth-form-login, auth-form-password, auth-form-password-toggle,
-// auth-form-code, auth-form-submit and auth-form-mode-switch.
+// auth-form-code, auth-form-submit, auth-form-mode-switch and auth-form-error (a message).
+// When busy ends, the focus the disabled submit dropped goes to the error the answer brought.
 <AuthForm
   mode={mode}
   step={step}
@@ -2944,34 +3340,64 @@ useEffect(() => {
   busy={pending}
   error={error} // string, or { message, field: "login" | "password" | "code" }
   names={{ login: "username", code: "otp" }} // what a post without script sends
+  defaultLogin={address} // handed back by a page that sent the person here
+  onLoginInput={(login) => typedLogin = login} // the login as typed, never the password
   action="/auth/sign-in"
   footer={<a class="pc-link" href="/sign-in">Back to sign in</a>}
-/>`,
+/>
+
+// The page's one primary action is above the form, so the form's submit steps down:
+<Button onClick={tryAsGuest}>Try it now</Button>
+<AuthForm mode="sign-up" step="credentials" onSignUp={signUp} submitVariant="secondary" />`,
     render: () => (
-      <Stack gap="xl">
-        <Part title="Sign in and sign up, side by side">
-          <AuthFormAutofillDemo />
-        </Part>
-        <Part title="Driven by buttons in place of a server">
-          <AuthFormInteractiveDemo />
-        </Part>
-        <Part title="With the field names your API expects">
-          <AuthFormNamesDemo />
-        </Part>
-        <Part title="With the mode switch as a link">
-          <AuthFormModeLinkDemo />
-        </Part>
-        <Part title="With a link below the form">
-          <div class="max-w-sm" data-e2e="auth-form-footer-demo">
-            <AuthForm
-              mode="sign-up"
-              step="credentials"
-              action="/auth/sign-up"
-              footer={<a class="pc-link" href="#system">Back to sign in</a>}
-            />
-          </div>
-        </Part>
-      </Stack>
+      <ArabicSwitch name="auth-form">
+        <Stack gap="xl">
+          <Part title="Sign in and sign up, side by side">
+            <AuthFormAutofillDemo />
+          </Part>
+          <Part title="Driven by buttons in place of a server">
+            <AuthFormInteractiveDemo />
+          </Part>
+          <Part title="After a refused submit, focus goes to the error">
+            <AuthFormRoundTripDemo />
+          </Part>
+          <Part title="With the field names your API expects">
+            <AuthFormNamesDemo />
+          </Part>
+          <Part title="With the mode switch as a link">
+            <AuthFormModeLinkDemo />
+          </Part>
+          <Part title="With a login handed back, and reported as typed">
+            <AuthFormLoginInputDemo />
+          </Part>
+          <Part title="With passkeys offered in the login field's autofill">
+            <div class="max-w-sm" data-e2e="auth-form-passkey-demo">
+              <AuthForm mode="sign-in" step="credentials" action="/auth/sign-in" passkeyAutofill />
+            </div>
+          </Part>
+          <Part title="With a secondary submit, under the page's one primary action">
+            <div class="flex max-w-sm flex-col gap-4" data-e2e="auth-form-submit-variant-demo">
+              <Button type="button" class="w-full">Try it now</Button>
+              <AuthForm
+                mode="sign-up"
+                step="credentials"
+                action="/auth/sign-up"
+                submitVariant="secondary"
+              />
+            </div>
+          </Part>
+          <Part title="With a link below the form">
+            <div class="max-w-sm" data-e2e="auth-form-footer-demo">
+              <AuthForm
+                mode="sign-up"
+                step="credentials"
+                action="/auth/sign-up"
+                footer={<a class="pc-link" href="#system">Back to sign in</a>}
+              />
+            </div>
+          </Part>
+        </Stack>
+      </ArabicSwitch>
     ),
   },
   Calendar: {
@@ -3028,20 +3454,22 @@ useEffect(() => {
   onSelectDate={(date) => picked.value = date}
 />`,
     render: () => (
-      <Grid minColumnWidth="md" gap="lg" class="sm:grid-cols-2">
-        <Part title="Links, in three locales">
-          <CalendarLocaleDemo />
-        </Part>
-        <Part title="Buttons and the keyboard">
-          <CalendarInteractiveDemo />
-        </Part>
-        <Part title="An owner that refuses every month">
-          <CalendarRefusingDemo />
-        </Part>
-        <Part title="An owner that answers late">
-          <CalendarLateDemo />
-        </Part>
-      </Grid>
+      <ArabicSwitch name="calendar">
+        <Grid minColumnWidth="md" gap="lg" class="sm:grid-cols-2">
+          <Part title="Links, in three locales">
+            <CalendarLocaleDemo />
+          </Part>
+          <Part title="Buttons and the keyboard">
+            <CalendarInteractiveDemo />
+          </Part>
+          <Part title="An owner that refuses every month">
+            <CalendarRefusingDemo />
+          </Part>
+          <Part title="An owner that answers late">
+            <CalendarLateDemo />
+          </Part>
+        </Grid>
+      </ArabicSwitch>
     ),
   },
   StateInit: {
@@ -3137,7 +3565,7 @@ const tags = seoHeadTags(head)`,
       {
         name: "message",
         type: "string",
-        default: '"New version available"',
+        default: '"A new version is ready"',
         description: "The bar's text.",
       },
       {
@@ -3162,17 +3590,19 @@ const tags = seoHeadTags(head)`,
 // Only when the worker speaks another dialect — the default is { action: "skipWaiting" }:
 <SWUpdater scriptUrl="/sw.js" updateMessage={{ type: "SKIP_WAITING" }} />`,
     render: () => (
-      <Stack gap="xl">
-        <Part title="Mounted with nothing waiting">
-          <SwUpdaterQuietDemo />
-        </Part>
-        <Part title="The function underneath, on a fake registration">
-          <SwUpdaterDemo />
-        </Part>
-        <Part title="Against a real service worker">
-          <SwUpdaterLiveDemo />
-        </Part>
-      </Stack>
+      <ArabicSwitch name="sw-updater">
+        <Stack gap="xl">
+          <Part title="Mounted with nothing waiting">
+            <SwUpdaterQuietDemo />
+          </Part>
+          <Part title="The function underneath, on a fake registration">
+            <SwUpdaterDemo />
+          </Part>
+          <Part title="Against a real service worker">
+            <SwUpdaterLiveDemo />
+          </Part>
+        </Stack>
+      </ArabicSwitch>
     ),
   },
   SyncStatus: {
@@ -3273,6 +3703,12 @@ const tags = seoHeadTags(head)`,
         type: "ConflictChooserLabelOverrides",
         description: "Replaces any of the words, per reason for the buttons.",
       },
+      {
+        name: "headingLevel",
+        type: "2 | 3 | 4 | 5 | 6",
+        default: "2",
+        description: "The heading's level, to fit the page or the dialog around it.",
+      },
     ],
     snippet: `<ConflictChooser
   conflicts={entries.filter((e) => e.conflict).map((e) => ({
@@ -3336,25 +3772,107 @@ const tags = seoHeadTags(head)`,
 )}`,
     render: () => <UnsentChangesDialogDemo />,
   },
+  MailedCodeStep: {
+    summary:
+      "The step after an app mailed a code: Check your inbox, type the code, Continue, with a resend and the way back to another address.",
+    wide: true,
+    props: [
+      {
+        name: "sentence",
+        type: "ComponentChildren",
+        description: "Where the code went, with the address in bold.",
+      },
+      { name: "minutes", type: "number", description: "How long the code works, said under it." },
+      {
+        name: "onSubmit",
+        type: "(code: string) => void",
+        description: "Gets the code without whitespace; dashes and underscores stay.",
+      },
+      { name: "onResend", type: "() => void", description: "Sends a new code." },
+      {
+        name: "onChangeEmail",
+        type: "() => void",
+        description: "Goes back to the step that asks for the address.",
+      },
+      {
+        name: "busy",
+        type: "boolean",
+        default: "false",
+        description: "The code is being checked; a second submit is ignored.",
+      },
+      {
+        name: "error",
+        type: "string | null",
+        description: "Why the code was refused; the field takes focus with its text selected.",
+      },
+      {
+        name: "pattern",
+        type: "RegExp",
+        description:
+          "A whole code's shape. A refused code never reaches onSubmit; a paste or autofill it accepts submits at once.",
+      },
+      {
+        name: "readyAt",
+        type: "number",
+        description: "When a new code may be sent, for ResendButton's countdown.",
+      },
+      {
+        name: "resending",
+        type: "boolean",
+        default: "false",
+        description: "A new code is being sent.",
+      },
+      {
+        name: "headingLevel",
+        type: "1 | 2 | 3",
+        default: "2",
+        description: "The heading's level; 1 when the step is the page's main content.",
+      },
+    ],
+    snippet: `// data-e2e: mailed-code-step, mailed-code-step-code, mailed-code-step-submit,
+// mailed-code-step-change-email, plus ResendButton's resend-button-*.
+<MailedCodeStep
+  sentence={<>We sent a code to <strong>{email}</strong>.</>}
+  minutes={15}
+  pattern={/^\w{3}-\w{3}$/} // a paste that matches submits at once
+  busy={checking}
+  error={error} // "That code is wrong or has expired."
+  readyAt={sentAt + 60_000}
+  resending={resending}
+  onSubmit={(code) => auth.verify(email, code)}
+  onResend={() => auth.sendCode(email)}
+  onChangeEmail={() => setStep("email")}
+/>`,
+    render: () => (
+      <ArabicSwitch name="mailed-code-step">
+        <MailedCodeStepDemo />
+      </ArabicSwitch>
+    ),
+  },
   InstallPrompt: {
     summary:
-      "A dismissible offer to install the app: an Install button where the browser has a dialog, and the Share steps on iPhone and iPad.",
+      'A dismissible offer to install the app: an Install button where the browser has a dialog, the Share steps on iPhone and iPad, and "open in Safari first" in an iOS in-app browser.',
     wide: true,
     props: [
       {
         name: "mode",
-        type: '"prompt" | "ios" | "installed" | "unavailable"',
+        type: '"prompt" | "ios" | "ios-in-app" | "installed" | "unavailable"',
         description: "What to offer; `createInstallPrompt().mode` from preact-signals fits.",
       },
       {
         name: "onInstall",
         type: "() => void | Promise",
-        description: "Opens the browser's install dialog.",
+        description: "Opens the browser's install dialog; a failure shows in the card.",
       },
       {
         name: "onDismiss",
-        type: "() => void",
+        type: "() => void | Promise",
         description: "Hides the offer; the store remembers it through its port.",
+      },
+      {
+        name: "returnFocus",
+        type: "() => HTMLElement | null",
+        description: "Where focus goes when the card leaves with focus inside it.",
       },
     ],
     snippet: `const install = createInstallPrompt({ dismissed: localFlag("install-dismissed") })

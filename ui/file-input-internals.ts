@@ -6,44 +6,45 @@
  * @module
  */
 import { formatBytes } from "@spy4x/platform/universal/format-number"
+import type { Translator } from "@spy4x/platform/universal/i18n"
+import { ENGLISH, translate } from "./i18n.tsx"
 import type { FileInputLabels, FileRejection } from "./file-input.tsx"
-
-/** Default {@link FileInputLabels.removeFile}. */
-function defaultRemoveFileLabel(name: string): string {
-  return `Remove ${name}`
-}
-
-/** Default {@link FileInputLabels.tooLarge}. */
-function defaultTooLarge(name: string, maxSize: number): string {
-  return `${name} is larger than ${formatBytes(maxSize)}`
-}
-
-/** Default {@link FileInputLabels.wrongType}. */
-function defaultWrongType(name: string): string {
-  return `${name} is not an accepted file type`
-}
-
-/** Default {@link FileInputLabels.tooMany}. */
-function defaultTooMany(name: string): string {
-  return `${name} was not chosen — only one file is allowed`
-}
 
 /**
  * Fills in every message-building label {@link FileInputLabels} leaves unset with its default,
  * exported so a caller's override — or the fallback it replaces — can be checked directly, without
  * driving a real file chooser to reach the code that would otherwise call it.
  */
-export function resolveLabels(labels: FileInputLabels): {
+export function resolveLabels(labels: FileInputLabels, translator: Translator<string> = ENGLISH): {
   removeFile: (name: string) => string
   tooLarge: (name: string, maxSize: number) => string
   wrongType: (name: string) => string
   tooMany: (name: string) => string
 } {
   return {
-    removeFile: labels.removeFile ?? defaultRemoveFileLabel,
-    tooLarge: labels.tooLarge ?? defaultTooLarge,
-    wrongType: labels.wrongType ?? defaultWrongType,
-    tooMany: labels.tooMany ?? defaultTooMany,
+    removeFile: labels.removeFile ??
+      ((name) => translate(translator, "FileInput.removeFile", `Remove ${name}`, { name })),
+    tooLarge: labels.tooLarge ??
+      ((name, maxSize) =>
+        translate(
+          translator,
+          "FileInput.tooLarge",
+          `${name} is over the ${formatBytes(maxSize)} limit`,
+          { name, size: formatBytes(maxSize, translator.language) },
+        )),
+    wrongType: labels.wrongType ??
+      ((name) =>
+        translate(translator, "FileInput.wrongType", `${name} isn't a file type you can add here`, {
+          name,
+        })),
+    tooMany: labels.tooMany ??
+      ((name) =>
+        translate(
+          translator,
+          "FileInput.tooMany",
+          `${name} wasn't added — you can choose only one file`,
+          { name },
+        )),
   }
 }
 

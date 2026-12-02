@@ -56,7 +56,7 @@ export function ErrorState(
       class={cn(
         "mx-auto max-w-[650px] rounded-lg border border-danger bg-danger-soft p-4 text-center text-danger",
         focusOnAppear &&
-          "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus",
+          "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus",
         className,
       )}
     >

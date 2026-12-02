@@ -28,10 +28,18 @@ describe("Radio", () => {
   it("binds the choice to its label by wrapping it", () => {
     const html = render(<Radio name="m" value="email">Email</Radio>)
 
-    expect(html).toContain('<label class="pc-label gap-2 items-center"')
+    expect(html).toContain('<label class="pc-label py-3 sm:py-2 gap-2 items-center"')
     expect(html.indexOf("<input")).toBeLessThan(html.indexOf("Email"))
     expect(html.indexOf("Email")).toBeLessThan(html.indexOf("</label>"))
     expect(html).not.toContain("for=")
+  })
+
+  it("pads the label into a 44 px tap row on a phone and 36 px from sm, with the 16 px radio", () => {
+    const html = render(<Radio name="m" value="email">Email</Radio>)
+
+    // 12 px above and below a 20 px line is 44 px; 8 px from `sm` is 36 px.
+    expect(html).toMatch(/<label class="[^"]*\bpy-3 sm:py-2\b/)
+    expect(html).toContain('class="pc-radio"')
   })
 
   it("renders the checked state from the prop, not from the option", () => {
@@ -43,11 +51,17 @@ describe("Radio", () => {
     const html = render(<Radio class="size-5" labelClass="mt-4">Email</Radio>)
 
     expect(html).toContain("pc-radio size-5")
-    expect(html).toContain("pc-label gap-2 items-center mt-4")
+    expect(html).toContain("pc-label py-3 sm:py-2 gap-2 items-center mt-4")
   })
 })
 
 describe("RadioGroup", () => {
+  it("stacks its rows with no gap, since each row is its own tap height", () => {
+    const html = render(<RadioGroup legend="Method" name="m" options={methods} />)
+
+    expect(html).toContain('<div class="flex flex-col"><label')
+  })
+
   it("names the group with a legend on a fieldset", () => {
     const html = render(
       <RadioGroup legend="Notification method" name="notification-method" options={methods} />,
@@ -227,7 +241,7 @@ describe("RadioGroup", () => {
     expect(labelsNaming(html, "notification-method-0")).toBe(1)
     expect(html.match(/<legend/g)?.length).toBe(1)
     expect(html).toContain(
-      '<label class="pc-label gap-2 items-center"><input id="notification-method-0"',
+      '<label class="pc-label py-3 sm:py-2 gap-2 items-center"><input id="notification-method-0"',
     )
   })
 

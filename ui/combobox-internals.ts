@@ -13,9 +13,8 @@ import type { ComboboxKey, ComboboxState } from "./combobox.tsx"
  * Whether a focus change **out of the input** closes the popup.
  *
  * The containment test has to mean "focus is still on the input", not "focus is still somewhere in the
- * component". Two descendants are reachable by one `Tab` in Chrome: the clear button, and — when the
- * option list overflows its `max-h-60` — the popup `<ul>` itself, which is a scrollable box and so a
- * tab stop with `tabIndex === -1`. A root-containment test keeps the list open in both cases, which is
+ * component". The clear button is reachable by one `Tab`, and a click can focus the popup `<ul>`,
+ * which carries `tabIndex={-1}`. A root-containment test keeps the list open in both cases, which is
  * a defect, not a design choice.
  *
  * A `relatedTarget` of `null` is *not* a leave: clicking an option (unfocusable `<li>`) or anything
