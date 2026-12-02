@@ -382,9 +382,9 @@ export function AppShell(props: AppShellProps): JSX.Element {
     keyshortcuts: notifications.keyshortcuts,
   }
   const bellCurrent = bell && currentStates([bell], undefined, currentPath).get(bell)
-  const navigateLink = navigate && ((_key: string, href: string) => navigate(href))
+  // Every entry here has an `href`, so `navigate` only ever receives one.
   const entryPorts = {
-    navigateLink,
+    navigate,
     counterWords,
     variant: "icons" as const,
     primary: false,
@@ -548,7 +548,7 @@ export function AppShell(props: AppShellProps): JSX.Element {
         items={items}
         currentKey={currentKey}
         currentPath={currentPath}
-        navigateLink={navigateLink}
+        navigate={navigate}
         top={switcher}
         bottom={(place) => place === "rail" ? railBottom : sheetBottom}
         moreTab={{
