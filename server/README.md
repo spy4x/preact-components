@@ -98,7 +98,9 @@ export default defineConfig({
 - `Head` — its children go into the page's `<head>`: a `<title>`, or a `<meta>` with the same
   name, replaces the wrapper's, the rest go at the end, after the stylesheets.
 - `asset(path)` — `path` with the build id (`?__v=…`), so it can be cached for a year. Every
-  `<img>` and `<source>` on this site gets it on its own.
+  `<img>` and `<source>` on this site gets it on its own, and so does a
+  `<link rel="preload" as="image">` in its `href` and `imagesrcset`, so the preload and the image
+  ask for the same URL.
 - `setAssets(assets)` — the stylesheets, the client script, the preload chunks and the build id;
   the server entry calls it once.
 - `registerIslands(modules)` — every function these modules export becomes an island: its HTML is
@@ -106,7 +108,7 @@ export default defineConfig({
   `<script id="__islands">`, and the page loads the client script with a `Link: rel=modulepreload`
   header for its chunks. A page with no island loads no script. A prop JSON cannot carry, such as
   a function, fails the render.
-- A link to the current page gets `aria-current="page"`, one to an ancestor `aria-current="true"`.
+- A link to the current page gets `aria-current="page"`, one to an ancestor `aria-current="true"`. A link with a `#fragment` is left unmarked.
 
 ## Static files
 

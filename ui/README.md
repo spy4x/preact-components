@@ -105,7 +105,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `FaqList` (`faq-list`): `items` of `{ question, answer, id? }`, `headingLevel?` (`2`–`4`, `3` default), `name?` (exclusive open where supported), `class?` — native `<details>`, no JavaScript
 - `FeatureCard` (`feature-card`): `id` (heading id), `title`, `children`, `Icon?`, `href?`, `linkLabel?` ("Learn more", described by the heading), `media?` (a picture to the edges), `wide?` (two columns from `lg`), `headingLevel?` (`2`, `3`), `class?` — a feature on a public site, no JavaScript
 - `Field` (`field`): `id`, `label?`, `children`, `hint?`, `error?`, `required?` (hands `required` to the control, which enforces it; the `*` also shows for a control that is `required` itself), `suffix?`, `labelFor?`
-- `FileInput` (`file-input`): `id`, `accept?`, `multiple?`, `maxSize?`, `name?`, `onFiles?`, `onReject?`, `label?`, `error?`, `previews?`, `labels?`, `appearance?` (`"button"`: one button, no list), `buttonVariant?`, `busy?`, `busyLabel?`
+- `FileInput` (`file-input`): `id`, `accept?`, `multiple?`, `maxSize?`, `name?`, `onFiles?`, `onReject?`, `previews?`, `labels?`, `appearance?` (`"button"`: one button, no list), `buttonVariant?`, `busy?`, `busyLabel?`; inside `Field` (its own `hint?` and `error?` are deprecated; `label?` is the button's text)
 - `FilterBar` (`filter-bar`): `search?` (`value`, `onChange`, `label?`, `hotkeyHint?`, `delay?`), `filters?` (menus: `id`, `label`, `options`, `value`, `onChange`, `multiple?`, `chipLabel?`, `anyLabel?`, `header?`), `toggles?`, `sort?`, `count?`, `onClear?`, labels — a `search` landmark with removable filter chips
 - `FormatContext` (`format`): Preact context: `<FormatContext.Provider value={createFormatters(settings)}>`; `When`, `OnDay` and `useFormat()` read it; without a provider, this device's format
 - `Grid` (`layout`): `gap?` (default `md`), `minColumnWidth?` (`sm`/`md`/`lg`), `as?`, `class?` — equal columns that fill the row
@@ -145,7 +145,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `OrderBar` (`order-bar`): `message`, `actions` (one or two `{ label, shortLabel?, icon?, href?, name?, value?, attributes? }`), `secondary?`, `status?`, `note?`, `form?`, `labels?` — sticky bar on a phone, sticky panel from `lg`; links or submit buttons
 - `Page` (`layout`): `as?`, `class?` — the content column: max width, page gutter, `xl` between sections
 - `PageAction` (`page-header`): `label` (always its name), `Icon`, `href?` (a link) or `onClick?`, `navigate?`, `variant?`, `disabled?`, `dataE2E?`; the icon alone on a phone; `hotkey?`, `keyshortcuts?` (shown and announced, never bound)
-- `PageHeader` (`page-header`): `title` (two lines on a phone, one from `sm`, then an ellipsis), `headingLevel?` (1–6), `heading?` (in place of the title; truncates itself), `subtitle?`, `mark?`, `back?` + `navigate?`, `action?`, `menu?` + `menuLabel?`, `menuDataE2E?`, `titleDataE2E?`, `subtitleDataE2E?`
+- `PageHeader` (`page-header`): `title` (two lines on a phone, one from `sm`, then an ellipsis), `headingLevel?` (1–6), `heading?` (in place of the title; truncates itself), `subtitle?` (wraps in full, never cut), `mark?`, `back?` + `navigate?`, `action?`, `menu?` + `menuLabel?`, `menuDataE2E?`, `titleDataE2E?`, `subtitleDataE2E?`
 - `PageHero` (`page-hero`): `title` (the page's `<h1>`), `eyebrow?`, `lead?`, `children?` (buttons), `author?` (`name`, `href?`), `updated?` (`YYYY-MM-DD`, a `<time datetime>` counted in UTC), `note?` (a caveat under the byline), `labels?` (`by`, `updated`), `size?` (`"page"` or `"home"`, the marketing hero `h1`), `media?` (product media after the text), `mediaPlacement?` (`"below"` or `"side"` from `lg`), `class?` (the band's background) — the top band of a public page, with a quiet byline under the buttons, or a home page hero with the product's media, no JavaScript
 - `PageTitle` (`page-title`): `children`, `headingLevel?` (default 1), `class`
 - `Pagination` (`pagination`): `page`, `pageCount`, `onChange`, `label`, `previousLabel`, `nextLabel`, `pageLabel`
@@ -185,7 +185,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `SwatchChips` (`swatch-chips`): `legend`, `name`, `options` (`{ value, name, color, disabled?, id? }[]`), `defaultValue?` or `value?`, `onChange?` — `RadioChips` with a colour swatch before each name; works without JavaScript
 - `Table` (`table`): `headerSlot`, `bodySlots`, `bodyKeys?` (one identity per row; position when omitted), `footerSlot`, `caption?`, `captionClass?`, `rowDataE2E`, `rowProps?` (props per body row, such as `useRowCursor`'s)
 - `Tabs` (`tabs`): `tabs`, `active`, `onChange`, `lazy`, `hotkey` per tab, `hotkeyHint?`, `kbdLabels?`
-- `TagInput` (`tag-input`): `value`, `onChange`, `suggestions?`, `label?` or `ariaLabel?`, `error?`, `required?`, `requiredMessage?`, `disabled?`, `removeLabel?` — several tags typed or picked, each a removable chip
+- `TagInput` (`tag-input`): `value`, `onChange`, `suggestions?`, `ariaLabel?`, a `Field` around it (its own `label?` and `error?` are deprecated), `required?`, `requiredMessage?`, `disabled?`, `removeLabel?` — several tags typed or picked, each a removable chip
 - `Textarea` (`input`): native textarea attrs, `class`; forwards `ref`
 - `ThemePreview` (`theme-preview`): `children` (the frame's slot), `defaultTheme?` (`dark`), `labels?`, `name?`, `hideLegend?`, `class?`, `frameClass?`, `inputAttributes?` (per radio, by value) — a Dark / Light `RadioChips` pair over a frame drawn in that palette; needs `theme-preview.css`
 - `ThemeToggle` (`theme-toggle`): `store` (a `createThemeStore()` from `@spy4x/preact-signals/theme`), `labels?`, `hintForMs?` — one icon button cycling auto, light and dark; `hotkey?`
@@ -201,7 +201,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `UpgradePrompt` (`billing`): `href`, `navigate?` (router port), `labels?` (`title`, `message`, `action`) — draws no box, so it sits inside a card
 - `UnsavedGuard` (`unsaved-guard`): `when`, `navigate` (router port), `owns(url)` (which addresses the router handles), `onDiscard?`, `labels?`, `leaveGuard?` (guards navigation started from code) — asks before leaving with unsaved changes, by a link, from code, by Back or Forward, or by closing the tab
 - `UsageMeter` (`usage-meter`): `used`, `limit`, `format`, `label`, `warnAt?` (80), `labels?`, `locale?` — the figures, a bar and a line saying what is left or how far over; `role="meter"`
-- `When` (`format`): `at`, `now?` (epoch milliseconds; default the time of the render), `labels?` (`relative`, `missing`, `title`), `class?` — `3 days ago` in a `<time datetime>` titled with the exact instant
+- `When` (`format`): `at`, `now?` (epoch milliseconds; default the time of the render, so an app that renders on the server passes the same `now` to the server and the browser render, or the two can disagree by a minute), `labels?` (`relative`, `missing`, `title`), `class?` — `3 days ago` in a `<time datetime>` titled with the exact instant
 - `WidgetCard` (`widget-card`): `title`, `status` (`loading`/`error`/`empty`/`ready`), `size?`, `loadingLabel`, `caption?`, `menu?`, `href?`, `errorMessage?`, `onRetry?`, `emptyLabel?`, `skeletonDelay?`
 - `WidgetStat` (`widget-card`): `value`, `valueLabel?`, `lines?`
 - `WindowFrame` (`window-frame`): `variant` (`"plain"`, `"browser"`, `"terminal"`, `"phone"`), `title?` (address or terminal title; names the terminal's output), `children`, `caption?` (a `<figcaption>`), `class?`
@@ -344,8 +344,7 @@ under a field called `timeout` that this component never read, so both clocks ra
 whichever was **shorter** — a delay longer than five seconds was cut down to five, and a delay of
 `0`, documented as keeping the toast until somebody dismisses it, lost it after five
 ([#174](https://github.com/spy4x/preact-components/issues/174)). One field name, `duration`, on
-both sides now; `timeout` is still accepted by the store for one release, and `duration` wins when
-both are given.
+both sides now; the store no longer reads `timeout`.
 
 An application that renders toasts some other way gets no auto-dismiss from that store and
 schedules its own removals — two lines, in `signals/README.md`. There is deliberately no opt-in
@@ -438,7 +437,7 @@ It opens without JavaScript. The server renders a `<details>` whose `<summary>` 
 before hydration, or with scripts off, a click, Enter or Space opens the panel, Tab walks its items,
 and links and form posts inside it work. Hydration swaps that for the menu button before the
 browser paints: the hydrated markup, keyboard handling and roles are the menu's alone. A panel the
-visitor opened before hydration stays open, with focus on its first item, and a trigger that had
+visitor opened before hydration stays open, with focus on its first item or its checked choice, and a trigger that had
 focus keeps it. The fallback has no Escape and no arrow keys, and it does not close when focus or a
 click leaves it. So it announces no menu either (#537): until its `Dropdown` hydrates, the panel
 has no `role="menu"`, `aria-orientation` or `menuLabel` name, and a `DropdownItem` is a plain link
@@ -473,7 +472,10 @@ it closes the menu. Add `multiple` for a set where any number can be on, such as
 a `menuitemcheckbox`, draws a box (filled, with a check, when on) and leaves the menu open, so the
 reader can pick several in one visit. `keepOpen` leaves the menu open for any other item, such as a
 mode switch drawn above the choices. The arrow keys reach all three kinds, and skip an item that is
-not drawn at the current width. Before hydration a
+not drawn at the current width. Opening the menu focuses its checked `menuitemradio`, so the
+keyboard starts on the current choice; a menu with none drawn, or with only checked boxes, opens on
+its first item. Rows are 44 px tall below `sm`, a touch target, and 36 px from `sm` up. Before
+hydration a
 `multiple` item is a plain button with `aria-pressed`.
 
 ## FilterBar
@@ -1313,13 +1315,11 @@ control, so nobody's focus is on one at that moment.
 **The window keeps two pages on each side of the current one.** The first and last page are always
 shown, the window slides back inside the range rather than shrinking when it reaches an end, and a
 `…` always stands for at least two pages: where a mark would have hidden a single page, that page is
-written out instead, because the mark takes the same room and says less. `pageRange(page, pageCount,
-size)` is that rule on its own, exported and unit-tested; `size` says how long a range may be before
-it collapses at all, and the collapsed window's width does not depend on it. What bounds the
-collapsed form is the two-page rule instead: at most nine items, being the five-page window plus, at
+written out instead, because the mark takes the same room and says less. `pageRange(page, pageCount)`
+is that rule on its own, exported and unit-tested; a range of up to seven pages is listed in full.
+What bounds the collapsed form is the two-page rule: at most nine items, being the five-page window plus, at
 each end, either that end's page and a `…` or the two pages the window swallowed in place of that
-`…`. The unit suite walks every page of every total up to sixty across a dozen values of `size`, so
-nine is a measured ceiling rather than an estimate — and it checks that nine is reached, because a
+`…`. The unit suite walks every page of every total up to sixty, so nine is a measured ceiling rather than an estimate — and it checks that nine is reached, because a
 bound nobody reaches is a bound nobody has tested.
 
 ```
@@ -1604,8 +1604,8 @@ which is exactly what Left and Right need, since they must work only while the l
 listener on `Modal`'s own children would only ever see a key that bubbled up from whatever is
 focused inside it, one step removed from the dialog itself for no reason a caller of `Modal`
 controls. A native `<dialog>` with its own `ref` has neither problem. What does carry over from
-`Modal` is reuse, not composition: its exported `shouldRetargetFocus`/`restoreFocus` pair, the same
-one it uses for its own focus restore.
+`Modal` is reuse, not composition: the `shouldRetargetFocus`/`restoreFocus` pair in
+`ui/modal-internals.ts`, the same one it uses for its own focus restore.
 
 **Left and Right are attached once, on mount, directly on the `<dialog>` element**, reading `open`,
 the current position and the total from a ref updated every render — the same shape
@@ -1739,7 +1739,10 @@ images, each most of the row's width, that scrolls sideways and snaps each image
 row's start (CSS scroll snapping, no script). The strip shows each image's full `src`; `thumbSrc` is
 for the grid. Every image is still a real button, so Tab moves through them and scrolls the focused
 one fully into view, and Enter or Space opens it in `Lightbox`. The row has no smooth scrolling, so
-there is no motion for the reduced-motion preference to stop.
+there is no motion for the reduced-motion preference to stop. The props are a union on `layout`
+(`ImageGalleryGridProps | ImageGalleryStripProps`): the nine strip-only props (`hero`, `lazy`, `captions`,
+`navigation`, `navigationVariant`, `snap`, `slideWidth`, `stripPreviousLabel`, `stripNextLabel`)
+are a type error on a grid instead of being ignored there.
 
 Give each strip image its intrinsic pixel size in `width` and `height`. The strip renders both on
 the `<img>`, so the browser reserves the image's height before it loads and nothing below a hero
@@ -1864,7 +1867,7 @@ the danger colour, and zero gets neither. `colorNegative` still works as `tone="
 other style is the caller's `class`.
 
 `MoneyInput` shows the currency code inside its bordered box, after the amount, tied to the input by
-`aria-describedby` with a hidden "Currency: Euro (EUR)" when `Intl` knows the name. `class` styles
+`aria-describedby` with a hidden "Currency: Euro" when `Intl` knows the name. `class` styles
 that box. An amount with more decimals than the currency takes is refused with its own message,
 "EUR takes up to 2 decimal places" or "JPY takes whole amounts only"; `decimalsMessage` replaces it.
 
@@ -1880,8 +1883,9 @@ all, only a _change_ to a region already being watched is. `inputmode="decimal"`
 numeric keyboard on a phone.
 
 While that message stands, the visible control's own `setCustomValidity` is set to it, so a real
-form submit is refused by the browser and the message is what the browser shows — the same way a
-missing `required` value is. The typed text and the message both stay exactly as they are when the
+form submit is refused by the browser — the same way a missing `required` value is. The message
+shows under the field in the small red text of a `Field` error, and the browser's own bubble is
+held back so the two never overlap. The typed text and the message both stay exactly as they are when the
 field loses focus with a message standing: blur does not silently revert to the last committed
 amount and drop the message, which would otherwise let someone tab past a rejected entry and never
 learn it was thrown away. Blur only reformats the shown text, to `locale`'s canonical form, when the
@@ -2024,7 +2028,10 @@ Chosen files are listed, each with a remove button named after the file it remov
 `URL.createObjectURL` thumbnail next to it; the preview is revoked the instant its file leaves the
 list, and every preview still outstanding is revoked on unmount.
 
-`FileInput` also works nested inside `Field`, unmodified: the native `<input type="file">` is a
+Wrap `FileInput` in `Field`: `Field` is the only labelled wrapper. `FileInput`'s own `hint`
+and `error` still render this major but are deprecated, and go in the next; its `label` is for
+`appearance="button"`, where it is the button's text. It works nested inside
+`Field` unmodified: the native `<input type="file">` is a
 labelable element, so `Field`'s ordinary element-child clone (`id`, `aria-describedby`,
 `aria-invalid`) applies the same way it does to a plain `<input>`.
 
@@ -2527,6 +2534,9 @@ arrow key chose a suggestion first. Escape on an open list closes it and drops t
 As in `Combobox`, the suggestions wait for a word an input method is still composing, and a comma
 inside it adds no tag until the word is finished.
 
+Put the visible label and the error on a `Field` around it, as with any control. `TagInput`'s own
+`label` and `error` still render this major but are deprecated, and go in the next.
+
 Each chip's remove button is named `"Remove tag <name>"` and is 44 px square, and so is the text
 field's height. After a removal focus goes back to the text field. Additions, removals and refused
 duplicates are announced through one polite live region rendered with the field, the same message
@@ -2570,8 +2580,9 @@ While the app loads a language, `pending` puts a spinner on its row and a live r
 `failed` names one that could not load under the list. Rows are at least 44 px and wrap.
 
 `mode="links"` is a `<nav>` of plain `<a href hreflang lang>` links, `href(tag)` giving each
-address, with `aria-current="page"` on the current one: a website's footer, working with JavaScript
-off.
+address, with `aria-current="page"` on the current one and `aria-current="false"` on the others,
+so a framework that marks links to a parent section (`/` is one of `/fr`) leaves them alone: a
+website's footer, working with JavaScript off.
 
 `LanguageDialog` puts the list in a `Modal`. A choice applies at once and the dialog stays open in
 the new language, so a wrong tap is undone with one more; Done closes it. It opens with focus on
@@ -3134,14 +3145,8 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
 
 - `backdropDismissesByDefault` is `true`: a click on the backdrop dismisses a `Modal` whose
   `closeOnBackdrop` is left out.
-- `isBackdropClick({ target, dialog }, rect, x, y)` answers whether a click landed on a modal
-  `<dialog>`'s backdrop: the target is the dialog itself and the point lies outside its rect.
-  `backdropClickDismisses(event, rect, dialog, closeOnBackdrop)` applies the caller's policy first
-  and then asks the same question. Use them for a dialog you build yourself.
-- `supportsClosedBy(dialogPrototype)` answers whether a dialog implementation knows the `closedby`
-  attribute. Pass `HTMLDialogElement.prototype`; no shipping WebKit does.
-- `clientWidthWithoutScrollbar(host)`, `scrollLockPadding(before, locked)` and
-  `applyScrollLock(document, padding)` are the scroll lock in three steps: measure the layout width
+- From the package root (`@spy4x/preact-ui`), not `./modal`: `clientWidthWithoutScrollbar(host)`,
+  `scrollLockPadding(before, locked)` and `applyScrollLock(document, padding)` are the scroll lock in three steps: measure the layout width
   with the scrollbar hidden, turn the two widths into the right padding that keeps the page from
   shifting, then lock scrolling and get back a `release()` that restores the previous inline styles.
   Use them to lock some other document behind an overlay of your own.
@@ -3150,15 +3155,9 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
   or style already does, and the last to release restores the page's styles, in whatever order the
   overlays close. Call it when an overlay of your own opens on the page, and release it when that
   overlay closes. Releasing one holder twice counts once.
-- `DISMISS_KEY` (`"Escape"`), `isDismissKey(event, open)`, `escapeCloseStrategy(closedBySupported)`,
-  `bindEscapeClose(target, strategy, handlers)` and `platformCloseHandler(deps)` are exported for
-  the package's own components and tests: they decide which event carries Escape on a platform and
-  wire the matching listener.
-- `dialogHeldFocus(dialog, activeElement)` answers whether focus is inside the dialog, given
-  `document.activeElement`; `null` gives `false`. Call it at close time to report or assert where
-  focus was. `Modal` itself does not use it to decide where focus goes back to.
-- `dialogTitleId(base)` is exported for the package's own components and tests: the id of the
-  dialog's title element.
+- The decision helpers behind `Modal` and `Lightbox` (the backdrop hit-test, which event carries
+  Escape on a platform, where focus goes back to on close, the title's id) live in
+  `ui/modal-internals.ts`, which is not an entry point: they change without a major.
 
 ### Combobox (`./combobox`)
 
@@ -3173,16 +3172,15 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
   matching items in their original order. Use them to filter a list the way `Combobox` does.
 - `defaultGetLabel(item)` is `String(item)`, the text rule `Combobox` uses when no `getLabel` is
   given; a `getLabel` of your own can fall back to it.
-- `comboboxKey(event)` maps a keyboard event to a key the combobox acts on, or `undefined` for one
-  it leaves alone. `nextComboboxState(state, key, count)` says what that key does to the highlight
+- `nextComboboxState(state, key, count)` says what that key does to the highlight
   and the open state, wrapping at both ends, and `comboboxKeyAction(key, state, count)` adds whether
   to call `preventDefault()` and which option `Enter` selects. Together they are the whole keyboard
-  table, for a search field that should behave like a `Combobox`; `CommandPalette` uses them.
-- `typingState`, `openingState`, `selectableIndex`, `listboxContent`, `leavesCombobox`, `naming`,
-  `activeDescendant`, `comboboxListboxId` and `comboboxOptionId` are exported for the package's own
-  components and tests: the highlight a new query or a fresh open starts on, the empty message,
-  when a focus change closes the popup, which prop names the input, and the ids the ARIA
-  attributes point at.
+  table, for a search field that should behave like a `Combobox`; `CommandPalette` uses them. The
+  key is a `ComboboxKey`: the event's `key`, with `"Alt+"` in front for Alt with an arrow.
+- `listboxContent`, `activeDescendant`, `comboboxListboxId` and `comboboxOptionId` are exported for
+  the package's own components and tests: the empty message and the ids the ARIA attributes point
+  at. Where the highlight starts, when a focus change closes the popup, which prop names the input
+  and which key an event is live in `ui/combobox-internals.ts`, which is not an entry point.
 
 ### DateRangePicker (`./date-range`)
 
@@ -3217,11 +3215,8 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
 - `matchesAccept(file, accept)` answers whether a file matches an `accept` list of extensions
   (`.png`), MIME types (`image/png`) and MIME wildcards (`image/*`), ignoring case; an empty list
   matches everything. Use it to check a dropped file the way the browser's chooser would.
-- `classifyFiles(selected, { accept, maxSize, multiple })` splits offered files into the ones a
-  `FileInput` keeps and the ones it refuses, each refusal with its reason: `"too-large"`,
-  `"wrong-type"` or, without `multiple`, `"too-many"` for every accepted file after the first.
-- `resolveLabels(labels)` is exported for the package's own components and tests: it fills every
-  message label a `FileInput` was not given with its English default.
+- Which offered files a `FileInput` keeps, and the English defaults of its message labels, live in
+  `ui/file-input-internals.ts`, which is not an entry point.
 
 ### I18n (`./i18n`)
 
@@ -3385,11 +3380,10 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
 
 ### Pagination (`./pagination`)
 
-- `pageRange(page, pageCount, size)` collapses a page range into the items a pagination control
-  renders: `{ page }` for a number and `{ gap: "gap" }` for a `…`. A range of up to `size` pages
-  (default `7`) is listed in full; a longer one keeps the first page, the last page and the current
-  page with its neighbours. A `size` below `5` counts as `5`. Use it to draw pagination in markup of
-  your own.
+- `pageRange(page, pageCount)` collapses a page range into the items a pagination control
+  renders: `{ page }` for a number and `{ gap: "gap" }` for a `…`. A range of up to seven pages is
+  listed in full; a longer one keeps the first page, the last page and the current page with its
+  neighbours. Use it to draw pagination in markup of your own.
 
 ### PeriodStepper (`./period-stepper`)
 

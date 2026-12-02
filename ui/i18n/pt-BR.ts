@@ -415,7 +415,7 @@ export default {
   "LookTile.soldOut": "Esgotado",
   "LoopVideo.pauseLabel": "Pausar animação",
   "LoopVideo.playLabel": "Reproduzir animação",
-  "MoneyInput.currency": "Moeda: {name} ({code})",
+  "MoneyInput.currency": "Moeda: {name}",
   "MoneyInput.decimalsMax": {
     "one": "{code} aceita até {count} casa decimal",
     "many": "{code} aceita até {count} casas decimais",

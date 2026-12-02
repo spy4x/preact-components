@@ -29,10 +29,12 @@ export interface EmptyStateProps {
  * Container geometry is deliberately identical to `ErrorState` — same max width, radius and
  * padding, and no outer margin: the space around it is the parent's gap — so a page can swap one
  * state for the other without a layout jump. The dashed border and the muted palette are the only
- * difference, and `LoadingSkeleton`'s card utilities supply most of them.
+ * difference, and `LoadingSkeleton`'s card utilities supply most of them. The dashed edge is
+ * `border-button`, the one border token that reaches 3:1 against both `bg-surface` and the canvas
+ * in both themes (`theme/contrast.test.ts`): `border-subtle` all but vanishes on white.
  */
 const box =
-  "mx-auto max-w-[650px] rounded-lg border border-dashed border-subtle bg-surface pc-focus-offset-surface p-4 text-center"
+  "mx-auto max-w-[650px] rounded-lg border border-dashed border-button bg-surface pc-focus-offset-surface p-4 text-center"
 
 /*
  * The `inset` container: the copy and the action centred in `CardBody`'s padding (`pc-card-body`

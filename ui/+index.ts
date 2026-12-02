@@ -114,7 +114,6 @@ export {
   Combobox,
   type ComboboxGroup,
   type ComboboxKey,
-  comboboxKey,
   type ComboboxKeyAction,
   comboboxKeyAction,
   type ComboboxKeyResult,
@@ -130,14 +129,9 @@ export {
   defaultGetLabel,
   filterItems,
   fold,
-  leavesCombobox,
   listboxContent,
   matchesQuery,
-  naming,
   nextComboboxState,
-  openingState,
-  selectableIndex,
-  typingState,
 } from "./combobox.tsx"
 export {
   DataTable,
@@ -256,6 +250,14 @@ export {
 } from "./format.tsx"
 export { HelpPopover, type HelpPopoverProps } from "./help-popover.tsx"
 export { honeypotField } from "./honeypot.tsx"
+export {
+  ImageGallery,
+  type ImageGalleryBaseProps,
+  type ImageGalleryGridProps,
+  type ImageGalleryImage,
+  type ImageGalleryProps,
+  type ImageGalleryStripProps,
+} from "./image-gallery.tsx"
 export { IconPicker, type IconPickerLabels, type IconPickerProps } from "./icon-picker.tsx"
 export {
   ENGLISH,
@@ -269,7 +271,6 @@ export {
   useLabels,
   useT,
 } from "./i18n.tsx"
-export { ImageGallery, type ImageGalleryImage, type ImageGalleryProps } from "./image-gallery.tsx"
 export {
   type ColumnMap,
   defaultImportMapperLabels,
@@ -340,23 +341,7 @@ export {
 } from "./language-picker.tsx"
 export { LoadingSkeleton, type LoadingSkeletonProps } from "./loading-skeleton.tsx"
 export { LoadingSpinner, type LoadingSpinnerProps, type SpinnerSize } from "./loading-spinner.tsx"
-export {
-  backdropClickDismisses,
-  type BackdropHitTarget,
-  dialogHeldFocus,
-  type DialogRect,
-  type DialogRole,
-  dialogTitleId,
-  type DialogTone,
-  DISMISS_KEY,
-  type FocusableElement,
-  isBackdropClick,
-  isDismissKey,
-  Modal,
-  type ModalProps,
-  restoreFocus,
-  shouldRetargetFocus,
-} from "./modal.tsx"
+export { type DialogRole, type DialogTone, Modal, type ModalProps } from "./modal.tsx"
 export { MoneyDisplay, type MoneyDisplayProps, type MoneyTone } from "./money-display.tsx"
 export {
   MoneyInput,

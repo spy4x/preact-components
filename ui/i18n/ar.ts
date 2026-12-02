@@ -447,7 +447,7 @@ export default {
   "LookTile.soldOut": "نفدت الكمية",
   "LoopVideo.pauseLabel": "إيقاف الرسوم المتحركة مؤقتًا",
   "LoopVideo.playLabel": "تشغيل الرسوم المتحركة",
-  "MoneyInput.currency": "العملة: {name} ({code})",
+  "MoneyInput.currency": "العملة: {name}",
   "MoneyInput.decimalsMax": {
     "zero": "{code} يقبل المبالغ الصحيحة فقط",
     "one": "{code} يقبل منزلة عشرية واحدة كحد أقصى",

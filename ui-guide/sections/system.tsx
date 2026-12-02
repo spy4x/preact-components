@@ -37,6 +37,7 @@ import {
   IconFolder,
   IconGlobe,
   IconHome,
+  IconMail,
   IconPencilSquare,
   IconSearch,
   IconShieldCheck,
@@ -373,7 +374,7 @@ function SwUpdaterQuietDemo() {
       {/* Block flow on purpose: in a flex or grid parent the empty region would still cost a gap. */}
       <SWUpdater
         container={rig.current.container}
-        message={QUIET_MESSAGE}
+        labels={{ message: QUIET_MESSAGE }}
         reload={() => reloads.value++}
         class="static mt-4 shadow-none"
       />
@@ -1788,10 +1789,12 @@ function RailShellDemoAccount(
  * count. `sidebarTop` holds a workspace switcher; `sidebarBottom` holds a notifications link and
  * `AccountMenu`, each compact in the rail and full in the overlay.
  *
- * Every item is a link followed through the `navigateLink` port, so a plain click moves the
- * current marker and prints the key and `href` it was handed instead of following the link; the
+ * Every item is a link followed through the deprecated `navigateLink` port, so a plain click moves
+ * the current marker and prints the key and `href` it was handed instead of following the link; the
  * checkbox takes the port away, and the links are ordinary links again. The primary action has no
- * `href`, so it is a button through `navigate`. The frame scrolls the shell, so it takes the tab
+ * `href`, so it is a button reported through `onSelect`. The card keeps the old link port on
+ * purpose: the browser checks of `pages/checks/system.ts` prove it through this card until the
+ * next major removes it. The frame scrolls the shell, so it takes the tab
  * bar's scroll padding itself and takes it off the root, as the component's doc asks of such a
  * caller. A live `Timeline` of the page's activity, ending below the frame's bottom edge, gains an
  * entry per press of "Add an event"; scrolled up, its "1 new event" button sits above the phone tab
@@ -1822,9 +1825,12 @@ function RailShellDemo() {
         items={railShellItems}
         currentKey={current.value}
         primary={{ key: "compose", label: "Write", Icon: IconPencilSquare }}
-        navigate={(key) => {
+        onSelect={(key) => {
+          // Links report here too; the card prints only the button's choice, as the links print
+          // theirs through `navigateLink`, so a link the checkbox leaves ordinary changes nothing.
+          if (key !== "compose") return
           current.value = key
-          via.value = "navigate"
+          via.value = "onSelect"
         }}
         navigateLink={routeLinks.value
           ? (key, href) => {
@@ -1924,7 +1930,6 @@ const railItems: RailItem[] = [
   { key: "work", label: "Work", href: "#rail-demo-work", Icon: IconBriefcase },
   { key: "services", label: "Services", href: "#rail-demo-services", Icon: IconCheckCircle },
   { key: "tools", label: "Tools", href: "#rail-demo-tools", Icon: IconWrench },
-  { key: "how", label: "How I work", href: "#rail-demo-how", Icon: IconBookOpen },
   // W goes to Writing: the demo binds the key, and the entry announces it and shows it in its
   // tooltip in the icons variant.
   {
@@ -1934,6 +1939,9 @@ const railItems: RailItem[] = [
     Icon: IconDocumentText,
     keyshortcuts: ["w"],
   },
+  // Last, so a phone's tab bar ends at Writing and this longer label waits in the sheet: the
+  // column has room for it, a 360 px tab cut it to "How I w…".
+  { key: "how", label: "How I work", href: "#rail-demo-how", Icon: IconBookOpen },
 ]
 
 /** The demo site's portrait as an entry's icon: any element, here an avatar standing in a photo. */
@@ -1941,14 +1949,31 @@ function RailDemoPortrait() {
   return <Avatar name="Uma Lee" size="sm" alt="" />
 }
 
+/** The demo site's contact page: an ordinary entry in the bottom zone, never the primary action. */
+const railContact: RailItem = {
+  key: "contact",
+  label: "Contact",
+  href: "#rail-demo-contact",
+  Icon: IconMail,
+}
+
 /**
- * `Rail` in a bounded frame, as a personal site draws it: a portrait linking home in the top zone,
- * drawn as a `RailEntry`, "Book" pinned first as the primary action, Home and About only in the
- * phone sheet, a footer under the page, and the variant chosen with two radio buttons. The labels
- * variant prints each destination's name under its icon, for visitors who do not know the icons
- * yet; the icons variant names them in tooltips. On a phone the primary action takes the tab bar's
- * centre slot, and "More" is current while Home or About is. The frame sizes the column through
- * `--rail-height`, as the `RailShell` card's. W goes to Writing, whose tooltip says so.
+ * The Rail card's `navigate`: it takes a plain click on the card's `#rail-demo-*` links and routes
+ * nowhere, so the guide's own address, which picks the page, stays as it is.
+ */
+function keepAddress(_href: string): void {}
+
+/**
+ * `Rail` in a bounded frame, as a personal site draws it: a portrait linking home in the top zone
+ * and "Contact" in the bottom zone, both drawn as a `RailEntry` like every other entry, Home and
+ * About only in the phone sheet, a footer under the page, and the variant chosen with two radio
+ * buttons. Navigation carries no primary action. The labels variant prints each destination's name
+ * under its icon, for visitors who do not know the icons yet; the icons variant names them in
+ * tooltips. On a phone the tab bar holds four destinations and "More" last; Contact is a row of the
+ * sheet's last section, and "More" is current while Home or About is. The frame sizes the column
+ * through `--rail-height`, as the `RailShell` card's. W goes to Writing, whose tooltip says so. A plain
+ * click on an entry goes through `navigate`, which keeps the guide's address, and `onSelect` moves
+ * the current marker.
  */
 function RailDemo() {
   const variant = useSignal<RailVariant>("labels")
@@ -1965,8 +1990,8 @@ function RailDemo() {
         labels={{ nav: "Rail demo navigation", sidebar: "Rail demo sidebar" }}
         items={railItems}
         currentKey={current.value}
-        primary={{ key: "book", label: "Book", href: "#rail-demo-book", Icon: IconCalendar }}
-        navigateLink={(key) => current.value = key}
+        navigate={keepAddress}
+        onSelect={(key) => current.value = key}
         top={(place) =>
           place === "rail" && (
             <RailEntry
@@ -1980,9 +2005,20 @@ function RailDemo() {
               place="rail"
               variant={variant.value}
               current={current.value === "home" ? "page" : undefined}
-              navigateLink={(key) => current.value = key}
+              navigate={keepAddress}
+              onSelect={(key) => current.value = key}
             />
           )}
+        bottom={(place) => (
+          <RailEntry
+            item={railContact}
+            place={place}
+            variant={variant.value}
+            current={current.value === "contact" ? "page" : undefined}
+            navigate={keepAddress}
+            onSelect={(key) => current.value = key}
+          />
+        )}
         footer={
           <footer
             class="border-t border-subtle px-4 py-6 text-sm text-muted"
@@ -2733,7 +2769,7 @@ function InstallPromptDemo() {
 export const systemDemos = {
   Shell: {
     summary:
-      "The frame of a signed-in app: a header with the brand and a user menu, a sidebar from `lg` up, and the same navigation in a drawer below it.",
+      "Deprecated: draw `AppShell`; `Shell` is removed in the next major, and the boundary rule fails a test that imports it. The frame of a signed-in app: a header with the brand and a user menu, a sidebar from `lg` up, and the same navigation in a drawer below it.",
     wide: true,
     props: [
       {
@@ -2852,7 +2888,7 @@ useEffect(() => {
         name: "primary",
         type: "RailItem",
         description:
-          "The one accent-filled action, pinned first in the column and in the tab bar's centre slot.",
+          "The one accent-filled action, pinned first in the column and in the tab bar's centre slot. A personal site leaves it out: its contact page is an ordinary entry in `bottom`.",
       },
       {
         name: "currentPath",
@@ -2861,10 +2897,22 @@ useEffect(() => {
           'Marks an exact `href` match with `aria-current="page"`, and the item whose `href` is the longest section prefix with `aria-current="true"`. `currentKey` marks by key.',
       },
       {
+        name: "navigate",
+        type: "(href: string) => void",
+        description:
+          "The client router: called with the `href` on a plain left click on an item's same-origin link, instead of following it.",
+      },
+      {
+        name: "onSelect",
+        type: "(key: string) => void",
+        description:
+          "Which entry was chosen: every click of an item with no `href`, and a plain left click of a link.",
+      },
+      {
         name: "navigateLink",
         type: "(key: string, href: string) => void",
         description:
-          "Called on a plain left click on an item's same-origin link, instead of following it.",
+          "Deprecated: use `navigate` and `onSelect`. Given, it takes a link's plain click in place of `navigate`.",
       },
       {
         name: "top",
@@ -2902,7 +2950,6 @@ useEffect(() => {
     { key: "about", label: "About", href: "/about", Icon: IconUsers, sheetOnly: true },
   ]}
   currentPath={url.pathname}
-  primary={{ key: "book", label: "Book", href: "/book", Icon: IconCalendar }}
   top={(place) =>
     place === "rail" && (
       <RailEntry
@@ -2912,6 +2959,15 @@ useEffect(() => {
         current={url.pathname === "/" ? "page" : undefined}
       />
     )}
+  // Contact is an ordinary entry, never a primary action: a personal site's nav carries none.
+  bottom={(place) => (
+    <RailEntry
+      item={{ key: "contact", label: "Contact", href: "/contact", Icon: IconMail }}
+      place={place}
+      variant="labels"
+      current={url.pathname === "/contact" ? "page" : undefined}
+    />
+  )}
   footer={<SiteFooter groups={groups} />}
 >
   <Page />
@@ -3035,14 +3091,21 @@ useEffect(() => {
       },
       {
         name: "navigate",
+        type: "(href: string) => void",
+        description:
+          "Called with the `href` on a plain left click on an item's same-origin link, instead of following it; a modified or middle click stays the browser's.",
+      },
+      {
+        name: "onSelect",
         type: "(key: string) => void",
-        description: "Called for an item with no `href`, instead of following a link.",
+        description:
+          "Which entry was chosen, such as **Write**, which has no `href`: every click of a button item, and a plain left click of a link.",
       },
       {
         name: "navigateLink",
         type: "(key: string, href: string) => void",
         description:
-          "Called on a plain left click on an item's same-origin link, instead of following it; a modified or middle click stays the browser's.",
+          "Deprecated: use `navigate` and `onSelect`. Given, it takes a link's plain click in place of `navigate`. This card still passes it, so the old port stays proven in a browser.",
       },
       {
         name: "sidebarTop",
@@ -3071,7 +3134,7 @@ useEffect(() => {
   ]}
   currentPath={location.pathname}
   primary={{ key: "compose", label: "Write", href: "/new", Icon: IconPencilSquare }}
-  navigateLink={(key, href) => navigate(href)}
+  navigate={(href) => router.navigate(href)}
   sidebarTop={(place) => <WorkspaceSwitcher compact={place === "rail"} />}
   sidebarBottom={(place) => (
     <>
@@ -3110,7 +3173,7 @@ useEffect(() => {
         name: "items",
         type: "AccountMenuItem[]",
         description:
-          "The caller's entries first: a link, a form post (`action`) or a button. `keyshortcuts` announces the keys the app binds to the same action and shows the first at the item's right.",
+          "The caller's entries first: a link, a form post (`action`) or a button. `reload: true` on a link leaves its click to the browser, which loads the page, past `navigate`. `keyshortcuts` announces the keys the app binds to the same action and shows the first at the item's right.",
       },
       {
         name: "language",
@@ -3563,10 +3626,11 @@ const tags = seoHeadTags(head)`,
         description: "Runs once the new version has taken over.",
       },
       {
-        name: "message",
-        type: "string",
-        default: '"A new version is ready"',
-        description: "The bar's text.",
+        name: "labels",
+        type: "Partial<SWUpdaterLabels>",
+        default: "DEFAULT_SW_UPDATER_LABELS",
+        description:
+          'The bar\'s words: `message` ("A new version is ready"), `reload` ("Reload") and `dismiss` ("Dismiss"). The props `message`, `reloadLabel` and `dismissLabel` are deprecated aliases that win over them.',
       },
       {
         name: "updateMessage",

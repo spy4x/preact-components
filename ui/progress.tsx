@@ -60,7 +60,9 @@ const toneClasses: Record<ProgressTone, string> = {
  * `bg-hover`, so it keeps that.
  */
 const track = "h-2 w-full overflow-hidden rounded-full bg-track dark:bg-hover"
-const fill = "h-full rounded-full transition-[width] duration-300 ease-out"
+/** The width change animates, except for a person who asked for reduced motion. */
+const fill =
+  "h-full rounded-full transition-[width] duration-300 ease-out motion-reduce:transition-none"
 
 /**
  * Clamp a progress reading into `0…max` and derive its completion fraction.

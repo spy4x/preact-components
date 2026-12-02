@@ -560,7 +560,7 @@ const DROPDOWN_TRIGGERS_PER_CARD: Record<string, number> = {
   // AccountMenu in the rail; the phone sheet lists the account's entries without a dropdown.
   "demo-AppShell": 1,
   "demo-AccountMenu": 1,
-  "demo-PageHeader": 2,
+  "demo-PageHeader": 3,
   "demo-MoreMenu": 1,
   "demo-DropdownItem": 3,
   // The widget's "Actions for …" menu.
