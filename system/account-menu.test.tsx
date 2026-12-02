@@ -1,9 +1,59 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { options, type VNode } from "preact"
 import { render } from "preact-render-to-string"
-import { AccountMenu } from "./account-menu.tsx"
+import { AccountMenu, type AccountMenuItem } from "./account-menu.tsx"
 
 const user = { name: "Ada Lovelace", email: "ada@example.com" }
+
+/**
+ * Render the menu with a recording `navigate` port, then plainly left-click the `<a>` whose `href`
+ * is `href`, on a page at `https://app.example.com/home`. A server render has no click, so the
+ * handler is taken from the anchor's props as Preact creates it. Reports what `navigate` got and
+ * whether the click cancelled the browser's own navigation.
+ */
+function clickLink(
+  href: string,
+  props: { items?: AccountMenuItem[]; signOut?: AccountMenuItem },
+): { calls: string[]; cancelled: boolean } {
+  const calls: string[] = []
+  let handler: ((event: unknown) => void) | undefined
+  const before = options.vnode
+  options.vnode = (vnode: VNode) => {
+    const given = vnode.props as { href?: string; onClick?: (event: unknown) => void }
+    if (vnode.type === "a" && given.href === href) handler = given.onClick
+    before?.(vnode)
+  }
+  try {
+    render(<AccountMenu user={user} navigate={(to) => calls.push(to)} {...props} />)
+  } finally {
+    options.vnode = before
+  }
+  if (!handler) throw new Error(`the menu rendered no link to ${href}`)
+  const event = {
+    button: 0,
+    ctrlKey: false,
+    metaKey: false,
+    shiftKey: false,
+    altKey: false,
+    defaultPrevented: false,
+    preventDefault() {
+      event.defaultPrevented = true
+    },
+  }
+  const location = Object.getOwnPropertyDescriptor(globalThis, "location")
+  Object.defineProperty(globalThis, "location", {
+    value: new URL("https://app.example.com/home"),
+    configurable: true,
+  })
+  try {
+    handler(event)
+  } finally {
+    if (location) Object.defineProperty(globalThis, "location", location)
+    else delete (globalThis as { location?: unknown }).location
+  }
+  return { calls, cancelled: event.defaultPrevented }
+}
 
 /** The trigger's opening tag, found by its `data-e2e`. */
 function triggerTag(html: string, e2e = "account-menu-button"): string {
@@ -233,6 +283,21 @@ describe("AccountMenu", () => {
     const unlinked = render(<AccountMenu user={user} header headerKeyshortcuts={["g p"]} />)
     expect(unlinked).not.toContain("aria-keyshortcuts")
     expect(unlinked).not.toContain("data-hotkey-hint")
+  })
+
+  it("routes a plain click on a link item through navigate and cancels the page load", () => {
+    const result = clickLink("/profile", { items: [{ label: "Profile", href: "/profile" }] })
+    expect(result).toEqual({ calls: ["/profile"], cancelled: true })
+  })
+
+  it("leaves a plain click on a reload link item to the browser, past navigate", () => {
+    const items = [{ label: "Export", href: "/export", reload: true }]
+    expect(clickLink("/export", { items })).toEqual({ calls: [], cancelled: false })
+  })
+
+  it("leaves a plain click on a reload sign-out link to the browser, past navigate", () => {
+    const signOut = { label: "Sign out", href: "/sign-out", reload: true }
+    expect(clickLink("/sign-out", { signOut })).toEqual({ calls: [], cancelled: false })
   })
 
   it("merges the caller's trigger and panel classes over its own", () => {
