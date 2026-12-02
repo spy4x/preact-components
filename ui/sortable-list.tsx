@@ -169,7 +169,7 @@ const rowClass =
 const rowSlideClass = "transition-transform duration-150 motion-reduce:transition-none"
 const rowHeldClass = "z-10 shadow-popover ring-2 ring-(--color-selected-text)"
 const handleClass =
-  "inline-flex size-11 shrink-0 cursor-grab touch-none select-none items-center justify-center rounded-md text-muted hover:bg-canvas hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus"
+  "inline-flex size-11 shrink-0 cursor-grab touch-none select-none items-center justify-center rounded-md text-muted hover:bg-canvas hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus"
 const bodyClass = "min-w-0 flex-1"
 
 /** The items' ids in order, as one string to compare. */

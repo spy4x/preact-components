@@ -248,7 +248,7 @@ const headingClass =
 const countClass = "text-xs font-normal text-muted"
 const listClass = "flex min-h-16 flex-col gap-2"
 const cardClass =
-  "cursor-grab select-none rounded-md border border-subtle bg-surface p-3 text-sm text-foreground shadow-raised transition-shadow focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus"
+  "cursor-grab select-none rounded-md border border-subtle bg-surface p-3 text-sm text-foreground shadow-raised transition-shadow focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus"
 // An outline, not a ring: `shadow-popover` sets the whole box-shadow, which would drop a ring.
 const cardLiftedClass = "shadow-popover outline-2 outline-(--color-selected-text)"
 /** The card left in place while its copy is dragged: it marks where the card came from. */
