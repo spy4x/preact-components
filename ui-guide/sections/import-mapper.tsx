@@ -4,9 +4,12 @@
  * The demo is a bank statement of 20 columns, already split into strings the way a CSV reader
  * hands them over. Everything the app owns is faked here in a few lines: reading a date by the
  * chosen format, reading an amount by the chosen decimal mark, the row errors, and a re-read that
- * takes 1.5 s after a setting changes. What only a browser shows (the keyboard order, focus from
- * the summary, the delayed placeholders, no sideways page scroll at 390 px, axe in both palettes)
- * is driven by `pages/e2e/import-mapper.spec.ts`.
+ * takes 1.5 s after a setting changes. Separator on Comma leaves one column, so the separator's
+ * error leads the preview. Date on Value date, Amount on Not in this file and Money out and Money in
+ * on Balance after give a preview with no problem. What only a browser shows (the keyboard order,
+ * focus from the summary and the separator's hint, the delayed placeholders, the announced field
+ * error, no sideways page scroll at 390 px, axe in both palettes) is driven by
+ * `pages/e2e/import-mapper.spec.ts`.
  */
 
 import { useSignal } from "@preact/signals"
@@ -69,7 +72,10 @@ const ROWS = [
   row("04.11.2026", "Transfer", "SALARY NOVEMBER", "2.450,00", "4.895,80", "RF18 0002"),
   row("05.11.2026", "Direct debit", "<b>x</b> MARKET HALL", "-56,13", "4.839,67", "=SUM(A1)"),
   row("05.11.2026", "Transfer", "TO SAVINGS", "n/a", "4.839,67"),
-  row("31.02.2026", "Card payment", "BAKERY 12", "-3,20", "4.836,47"),
+  // A booking date that doesn't exist beside a value date that does: Date on Value date reads it.
+  Object.assign(row("31.02.2026", "Card payment", "BAKERY 12", "-3,20", "4.836,47"), {
+    1: "06.11.2026",
+  }),
   row(
     "07.11.2026",
     "Card payment",

@@ -1,6 +1,11 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { createTranslator } from "@spy4x/platform/universal/i18n"
 import { render } from "preact-render-to-string"
+import { I18nContext } from "./i18n.tsx"
+import ar from "./i18n/ar.ts"
+import en from "./i18n/en.ts"
+import ru from "./i18n/ru.ts"
 import { type ImportField, ImportMapper, type ImportMapperProps } from "./import-mapper.tsx"
 
 const FIELDS: ImportField[] = [
@@ -190,6 +195,141 @@ describe("ImportMapper", () => {
   it("says there are no problems above a clean preview", () => {
     expect(draw()).toContain('<p class="text-sm text-muted">No problems in this row.</p>')
   })
+
+  it("says no problems only when no row, field or setting has an error", () => {
+    const separator = {
+      key: "separator",
+      label: "Separator",
+      value: ",",
+      options: [{ value: ",", label: "Comma" }],
+    }
+    const cases: [string, Partial<ImportMapperProps>][] = [
+      ["a row error", { preview: [{ line: 2, values: {}, errors: ["Bad date."] }] }],
+      ["a required field on Not in this file", { value: { date: null, amount: 1, payee: 2 } }],
+      ["an app's field error", { errors: { payee: "Payees must be one column." } }],
+      ["a setting error", { settings: [{ ...separator, error: "Only one column found." }] }],
+    ]
+    for (const [name, props] of cases) {
+      if (draw(props).includes("No problems in")) throw new Error(`"No problems" beside ${name}`)
+    }
+    expect(draw({ settings: [separator] })).toContain("No problems in this row.")
+  })
+
+  it("puts a setting's error first in the preview, with a button that names the setting", () => {
+    const html = draw({
+      preview: [{ line: 2, values: {}, errors: ["Bad date."] }],
+      settings: [{
+        key: "separator",
+        label: "Separator",
+        value: ",",
+        options: [{ value: ",", label: "Comma" }],
+        error: "Only one column found. Try another separator.",
+      }],
+    })
+    const hint = html.indexOf('data-e2e="import-mapper-setting-hint"')
+    expect(hint).toBeGreaterThan(html.indexOf('data-e2e="import-mapper-status"'))
+    expect(hint).toBeLessThan(html.indexOf("rows has a problem"))
+    const notice = html.slice(hint, html.indexOf("rows has a problem"))
+    expect(notice).toContain("border-danger")
+    expect(notice).toContain(">Separator</p>")
+    expect(notice).toContain("Only one column found. Try another separator.")
+    expect(notice).toMatch(/<button[^>]*>Change Separator<\/button>/)
+    expect(draw()).not.toContain("import-mapper-setting-hint")
+  })
+
+  it("lists rows with the same message once, named by the first row and how many more", () => {
+    const html = draw({
+      preview: [
+        { line: 2, values: {}, errors: ["Bad date."] },
+        { line: 3, values: {}, errors: ["Bad amount."] },
+        { line: 4, values: {}, errors: ["Bad date."] },
+        { line: 5, values: {}, errors: ["Bad date."] },
+        { line: 6, values: {}, errors: ["Bad amount."] },
+        { line: 7, values: {}, errors: ["Bad payee."] },
+      ],
+    })
+    const rows = [...html.matchAll(/<button[^>]*>(Line [^<]*)<\/button><span[^>]*>([^<]*)</g)]
+      .map(([, label, message]) => `${label}: ${message}`)
+    expect(rows).toEqual([
+      "Line 2 and 2 more: Bad date.",
+      "Line 3 and 1 more: Bad amount.",
+      "Line 7: Bad payee.",
+    ])
+    expect(html).toContain(">6 of 6 rows have a problem</p>")
+  })
+
+  it("lets a long text cell keep up to 32 characters a line before it wraps", () => {
+    const html = draw()
+    expect(html).toContain(
+      '<td><bdi class="block max-w-[32ch] break-words w-max">Coffee</bdi></td>',
+    )
+  })
+
+  it("draws the settings one to a row on a phone, so a long choice is not cut", () => {
+    const html = draw({
+      settings: [{ key: "s", label: "S", value: "a", options: [{ value: "a", label: "A" }] }],
+    })
+    expect(html).toContain('class="mt-4 grid gap-4 sm:grid-cols-2 md:grid-cols-4"')
+  })
+
+  for (
+    const [language, catalog, expected] of [
+      ["ru", ru, {
+        1: ["В 1 строке проблем нет.", "Проблемы в 1 строке из 1", "1 строка из начала файла"],
+        2: ["В 2 строках проблем нет.", "Проблемы в 2 строках из 2", "2 строки из начала файла"],
+        5: ["В 5 строках проблем нет.", "Проблемы в 5 строках из 5", "5 строк из начала файла"],
+        21: ["В 21 строке проблем нет.", "Проблемы в 21 строке из 21", "21 строка из начала файла"],
+      }],
+      ["ar", ar, {
+        1: ["لا مشكلات في هذا الصف.", "صف واحد من أصل 1 فيه مشكلة", "الصف الأول، كما سيُستورد."],
+        2: ["لا مشكلات في هذين الصفّين.", "صفّان من أصل 2 فيهما مشكلة", "أول صفّين، كما سيُستوردان."],
+        5: [
+          "لا مشكلات في هذه الصفوف الـ5.",
+          "5 صفوف من أصل 5 فيها مشكلة",
+          "أول 5 صفوف، كما ستُستورد.",
+        ],
+        21: [
+          "لا مشكلات في هذه الصفوف الـ21.",
+          "21 صفًا من أصل 21 فيها مشكلة",
+          "أول 21 صفًا، كما ستُستورد.",
+        ],
+      }],
+    ] as const
+  ) {
+    it(`counts rows with the ${language} plural form for 1, 2, 5 and 21`, () => {
+      const translator = createTranslator({
+        language,
+        catalogs: [{ source: en, translation: catalog }],
+      })
+      for (const [count, [clean, problems, help]] of Object.entries(expected)) {
+        const rows = Array.from(
+          { length: Number(count) },
+          (_, index) => ({ line: index + 2, values: {} }),
+        )
+        const drawIn = (preview: ImportMapperProps["preview"]) =>
+          render(
+            <I18nContext.Provider value={translator}>
+              <ImportMapper
+                id="imp"
+                header={["A"]}
+                sample={[["1"]]}
+                fields={FIELDS}
+                value={{ date: 0 }}
+                onChange={noop}
+                preview={preview}
+              />
+            </I18nContext.Provider>,
+          )
+        const cleanHtml = drawIn(rows)
+        expect(cleanHtml).toContain(clean)
+        expect(cleanHtml).toContain(help)
+        // Each row its own message, so the summary counts every row.
+        expect(drawIn(rows.map((row) => ({ ...row, errors: [`Bad ${row.line}.`] })))).toContain(
+          problems,
+        )
+      }
+    })
+  }
 
   it("renders cell text literally, never as markup or a formula", () => {
     const html = draw({

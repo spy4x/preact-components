@@ -977,6 +977,7 @@ function RadioChipsDemo() {
     <div class="flex flex-col gap-3 [&:has(#radio-chips-read-only:checked)_[data-tool=delete]]:hidden">
       <RadioChips
         legend="Which tools the server offers"
+        hint="Read only hides the tools that change data."
         name="demo-radio-chips-mode"
         defaultValue="all"
         options={[
@@ -1698,6 +1699,12 @@ export const fieldDemos = {
         description: "Keep the legend for screen readers only, or replace its classes.",
       },
       {
+        name: "hint",
+        type: "ComponentChildren",
+        description:
+          "Help text under the legend, also the group's description. Stays visible with `hideLegend`.",
+      },
+      {
         name: "name",
         type: "string",
         description: "Shared by every radio: one tab stop, arrow keys, and the submitted field.",
@@ -1726,6 +1733,7 @@ export const fieldDemos = {
     ],
     snippet: `<RadioChips
   legend="Which tools the server offers"
+  hint="Read only hides the tools that change data."
   name="mode"
   defaultValue="all"
   options={[

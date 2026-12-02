@@ -18,6 +18,8 @@ export interface ScrollRegion {
   role?: "group" | "region"
   /** The viewport's width in pixels, for an area that scrolls only on a narrow screen. */
   width?: number
+  /** Selects a disclosure's `<summary>` clicked first, for an area inside a closed `<details>`. */
+  open?: string
 }
 
 /**
@@ -28,13 +30,14 @@ export interface ScrollRegion {
  * @returns The spec.
  */
 export function scrollRegionSpec(
-  { what, pageId, selector, name, key, role = "group", width }: ScrollRegion,
+  { what, pageId, selector, name, key, role = "group", width, open }: ScrollRegion,
 ): Spec {
   return {
     name: `${what}: Tab reaches the scrolling area, which is named, and an arrow key scrolls it`,
     pageId,
     run: async (page) => {
       if (width !== undefined) await page.setViewportSize({ width, height: 800 })
+      if (open !== undefined) await page.locator(open).click()
       const region = page.locator(selector).and(page.getByRole(role, { name, exact: true }))
       await region.waitFor()
       const horizontal = key === "ArrowRight"

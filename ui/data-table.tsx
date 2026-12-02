@@ -100,7 +100,11 @@ function columnId<T, K extends Extract<keyof T, string>>(column: DataTableColumn
  */
 export type DataTableMode = "client" | "server"
 
-/** What both paging shapes share: the caller-owned page, its size, and the pager's labels. */
+/**
+ * What both paging shapes share: the caller-owned page, its size, and the pager's labels. The pager
+ * is hidden while everything fits on one page; in server mode it still shows on a `page` past 1, so
+ * a set that shrank under the person keeps a way back to page 1.
+ */
 export interface DataTablePagingBase {
   /** Current page, `1`-based. Clamped into `1…pageCount` the same way `Pagination` clamps its own. */
   page: number
@@ -431,10 +435,14 @@ export function DataTable<T, K extends Extract<keyof T, string>>(
   let visible = ordered
   let currentPage: number | undefined
   let pageCount: number | undefined
+  let pagerShown = false
   if (paging) {
     const total = props.mode === "server" && props.paging ? props.paging.total : ordered.length
     pageCount = Math.ceil(total / paging.pageSize)
     currentPage = Math.max(1, Math.min(Math.max(pageCount, 1), Math.round(paging.page)))
+    // One page needs no pager, except on a server page past a set that shrank under it: the
+    // pager is then the only way back to page 1. Client mode clamps and shows page 1 itself.
+    pagerShown = pageCount > 1 || (server && Math.round(paging.page) > 1)
     if (!server) {
       visible = ordered.slice((currentPage - 1) * paging.pageSize, currentPage * paging.pageSize)
     }
@@ -475,7 +483,7 @@ export function DataTable<T, K extends Extract<keyof T, string>>(
   return (
     <Stack class={className}>
       {cursor ? <CursorTable {...table} rows={visible} cursor={cursor} /> : <Table {...table} />}
-      {paging && (
+      {paging && pagerShown && (
         <Pagination
           page={currentPage ?? 1}
           pageCount={pageCount ?? 0}

@@ -442,7 +442,53 @@ function rightToLeftSpecs(): Spec[] {
         return "ArrowLeft → Doing"
       },
     },
+    {
+      name: "CopyBlock in a right-to-left page: every block's text reads left to right, from the " +
+        "box's left edge",
+      pageId: "ui",
+      run: async (page) => {
+        const card = await rightToLeft(page, "CopyBlock")
+        return (await codeStarts(card.locator(`[data-card-part="demo"] code`))).join(", ")
+      },
+    },
+    {
+      name: "Prose in a right-to-left page: inline code and code blocks read left to right, from " +
+        "their left edge",
+      pageId: "ui",
+      run: async (page) => {
+        const card = await rightToLeft(page, "Prose")
+        const inline = await codeStarts(card.locator("[data-prose] code:not(pre code)").first())
+        const block = await codeStarts(card.locator("[data-prose] pre").first())
+        return `inline ${inline}, block ${block}`
+      },
+    },
   ]
+}
+
+/**
+ * Throws unless each element of `code` is laid out left to right with its first character drawn
+ * at its left edge, where a command starts; returns each one's first character's offset from it.
+ */
+async function codeStarts(code: Locator): Promise<string[]> {
+  const starts = await code.evaluateAll((elements) =>
+    elements.map((element) => {
+      const text = document.createTreeWalker(element, NodeFilter.SHOW_TEXT).nextNode()
+      if (!text?.textContent) return { direction: "", offset: NaN }
+      const range = document.createRange()
+      range.setStart(text, 0)
+      range.setEnd(text, 1)
+      const style = getComputedStyle(element)
+      const left = element.getBoundingClientRect().left + parseFloat(style.borderLeftWidth) +
+        parseFloat(style.paddingLeft)
+      return { direction: style.direction, offset: range.getBoundingClientRect().left - left }
+    })
+  )
+  if (starts.length === 0) throw new Error("no code element to measure")
+  for (const { direction, offset } of starts) {
+    if (direction !== "ltr") throw new Error(`a code element is laid out ${direction || "empty"}`)
+    nearly("the first character's offset from the left edge", Math.round(offset), 0)
+  }
+  return starts.map(({ offset }) => `${Math.round(offset)}px`)
 }
 
 export const specs: readonly Spec[] = [

@@ -27,7 +27,8 @@ const baseLook =
  * shows the pointer, and sits below 3:1 on the canvas only while the pointer is on it.
  *
  * The secondary fill is the hover step, which in light is the canvas itself, so its edge is a
- * `--color-border-button` border that stands 3:1 off the page and a card in every palette.
+ * `--color-border-button` border that stands 3:1 off the page and a card in every palette. The
+ * outline variant draws the same edge.
  *
  * The quiet danger text is `--color-danger`, and its hover the `--color-danger-soft` tint: in
  * light red-700 reads 5.8:1 or better on the canvas, a card and the tint; in dark red-400 reads
@@ -37,7 +38,7 @@ const variantClasses: Record<ButtonVariant, string> = {
   primary:
     "bg-accent-900 text-accent-foreground hover:bg-accent-800 dark:bg-accent-600 dark:hover:bg-accent-700",
   secondary: "border border-button bg-hover text-foreground hover:bg-track",
-  outline: "border border-control bg-surface text-foreground hover:bg-hover",
+  outline: "border border-button bg-surface text-foreground hover:bg-hover",
   ghost: "bg-transparent text-foreground hover:bg-hover",
   icon: "bg-transparent text-muted hover:bg-hover hover:text-foreground",
   danger: "bg-danger-fill text-danger-fill-foreground hover:bg-danger-fill-hover",
@@ -46,11 +47,13 @@ const variantClasses: Record<ButtonVariant, string> = {
 
 const sizeClasses: Record<ButtonSize | "none", string> = {
   none: "",
-  sm: "px-2 py-2 text-xs",
-  // At least 44 px tall on a phone, the tap target of the house design language; from `sm` up,
-  // `md` is 36 px and `lg` keeps its natural height (40 px, 42 with a border).
-  md: "min-h-11 px-3 py-2 text-sm sm:min-h-9",
-  lg: "min-h-11 px-4 py-2 text-base sm:min-h-auto",
+  // The minimum height sets each size, a secondary or outline border included, so every variant
+  // is one height (#825): `sm` is 32 px; `md` and `lg` are at least 44 px on a phone, the tap
+  // target of the house design language, and 36 and 40 px from the `sm` breakpoint up. The
+  // padding only spaces text that wraps past that height.
+  sm: "min-h-8 px-2 py-1 text-xs",
+  md: "min-h-11 px-3 py-1 text-sm sm:min-h-9",
+  lg: "min-h-11 px-4 py-1 text-base sm:min-h-10",
 }
 
 const iconSizeClasses: Record<ButtonSize | "none", string> = {
@@ -70,8 +73,9 @@ const iconSizeClasses: Record<ButtonSize | "none", string> = {
  *
  * @param variant Visual role, defaults to `"primary"`.
  * @param size Control height, defaults to `"md"`, which is at least 44 px on a phone and 36 px
- *   from `sm` up; `"lg"` is at least 44 px on a phone and 40 px from `sm`. The `icon` variant
- *   maps it to a square box. `"none"` adds no padding, gap, text size or box size.
+ *   from `sm` up; `"lg"` is at least 44 px on a phone and 40 px from `sm`; `"sm"` is 32 px. Every
+ *   variant is the same height at a size. The `icon` variant maps it to a square box. `"none"` adds
+ *   no padding, gap, text size, minimum height or box size.
  * @param className Extra utilities supplied by the caller, appended last.
  * @returns The `class` attribute value.
  */

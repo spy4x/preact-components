@@ -42,7 +42,7 @@ describe("OrderBar", () => {
     const [first, second, third] = controls(html)
     expect(html.match(/bg-accent-900/g)?.length).toBe(1)
     expect(first).toContain("bg-accent-900")
-    expect(second).toContain("border-control")
+    expect(second).toContain("border-button")
     expect(third).toContain("bg-transparent")
   })
 

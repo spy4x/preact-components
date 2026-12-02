@@ -37,8 +37,8 @@
 
 @layer theme.preact-tokens {
   :root {
-    /* Primary — buttons, links, focus rings, active nav. --color-primary-muted is the focus ring of
-       form fields, and of `.btn` under `.dark`; an app sets --color-focus-ring to move both off it. */
+    /* Primary — buttons, links, focus rings, active nav. --color-primary-muted is the focused border of
+       form fields, and the ring of `.btn` under `.dark`; an app sets --color-focus-ring to move both off it. */
     --color-primary: oklch(0.381 0.176 304.987); /* purple-900 */
     --color-primary-foreground: oklch(0.977 0.014 308.299); /* purple-50 */
     /* The link tone, from the accent (#752): step 600 at its white-label lightness, so it reads at
@@ -68,8 +68,8 @@
     --color-selected-soft-hover: var(--color-accent-100); /* the quiet background under the pointer */
 
     /* Focus — the preset's own rings (`.pc-input`, `.pc-select`, `.pc-textarea`, `.btn` under
-       `.dark`) read --color-focus-ring, which is not declared here: they draw --color-primary-muted
-       until an app sets it. The components draw --color-ring through `ring-focus`, set off by --color-focus-offset
+       `.dark`) read --color-focus-ring, which is not declared here: until an app sets it, the fields
+       draw --color-ring and `.btn` --color-primary-muted. The components draw --color-ring through `ring-focus`, set off by --color-focus-offset
        (`ring-offset-focus`): the offset is the page colour, so the gap looks like the page. A card
        (`.pc-card`) and any container carrying `pc-focus-offset-surface` set it to the surface
        instead, so a ring inside them has a gap in the surface colour. */

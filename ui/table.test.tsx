@@ -91,6 +91,12 @@ describe("Table", () => {
     expect(render(<Table headerSlot={header} bodySlots={[]} />)).toContain("overflow-x-auto")
   })
 
+  it("sets no minimum height, so a short table ends under its last row", () => {
+    const html = render(<Table headerSlot={header} bodySlots={[]} />)
+
+    expect(html).not.toMatch(/class="[^"]*\bmin-h-/)
+  })
+
   it("appends a caller class to the wrapper", () => {
     const html = render(<Table headerSlot={header} bodySlots={[]} class="mt-8" />)
 

@@ -169,6 +169,11 @@ export interface UIGuideLabels {
   startUseBody?: string
   /** The usage snippet's copy control. Defaults to `"Copy the usage example"`. */
   copyUsage?: string
+  /**
+   * The usage snippet's name, announced when the keyboard reaches it to scroll it. Defaults to
+   * `"Usage example"`.
+   */
+  usageText?: string
   /** The third step's title: the documentation. Defaults to `"Read on"`. */
   startRead?: string
   /** The third step's sentence, in inline Markdown. */
@@ -214,7 +219,7 @@ const DEFAULT_LABELS:
   & {
     navGroups: Record<NavGroupId, string>
     searchKinds: SearchKindWords
-    card: DemoCardLabels
+    card: Required<DemoCardLabels>
     why: Record<WhyFactId, WhyFact>
   } = {
     title: "preact-components",
@@ -268,6 +273,7 @@ const DEFAULT_LABELS:
     startUseBody:
       "Import it, pass props. It renders on the server and hydrates in the browser like any Preact component.",
     copyUsage: "Copy the usage example",
+    usageText: "Usage example",
     startRead: "Read on",
     startReadBody:
       "Each package's README lists every component and helper it exports, with its props.",
@@ -606,7 +612,11 @@ export function UIGuide(
                     rel="noreferrer"
                     aria-label={labels.repository}
                     title={labels.repository}
-                    class={buttonClasses("ghost", "sm", "max-sm:min-h-11 max-sm:min-w-11")}
+                    class={buttonClasses(
+                      "ghost",
+                      "sm",
+                      "max-sm:min-h-11 max-sm:min-w-11 sm:min-h-9",
+                    )}
                     data-e2e="ui-guide-repository"
                   >
                     <IconGitHub class="size-5" />
@@ -662,7 +672,7 @@ export function UIGuide(
                 type="button"
                 aria-label={labels.closeNav}
                 onClick={closeNav}
-                class={buttonClasses("ghost", "sm", "max-sm:min-h-11 max-sm:min-w-11")}
+                class={buttonClasses("ghost", "sm", "max-sm:min-h-11 max-sm:min-w-11 sm:min-h-9")}
               >
                 <IconXMark class="size-5" />
               </button>
@@ -760,7 +770,7 @@ function ThemeSwitch({ scheme, labels }: { scheme: ColorSchemePort; labels: Labe
       onClick={scheme.toggle}
       aria-label={name}
       title={name}
-      class={buttonClasses("ghost", "sm", "max-sm:min-h-11 max-sm:min-w-11")}
+      class={buttonClasses("ghost", "sm", "max-sm:min-h-11 max-sm:min-w-11 sm:min-h-9")}
       data-e2e="theme-toggle"
     >
       {scheme.dark ? <IconSun class="size-5" /> : <IconMoon class="size-5" />}

@@ -12,7 +12,7 @@ demo site and the browser checks, and is not published.
 ## Commands
 
 ```bash
-deno task check   # fmt:check, lint, ts:check, test; all must pass
+deno task check   # check:all (fmt:check, lint, ts:check, test) in a heavy.sh slot; all must pass
 deno task fix     # lint --fix, then fmt
 deno test --no-prompt --allow-read --allow-env ui/button.test.tsx   # one test file
 deno task llms    # rewrite llms.txt and llms-full.txt after an export, JSDoc or README change
@@ -79,6 +79,9 @@ one `needs-decision` issue, so they do not hold back the rest of their area.
   READMEs; never hand-edit them. Every export needs a JSDoc summary sentence. A test fails when they
   are stale.
 - `publish:dry` refuses a dirty tree, so it is not in `check`; CI runs it after `check`.
+- Heavy tasks (`check`, `pages` `verify` and `screenshots`, `demo-video`) go through
+  `infra/scripts/heavy.sh`: they wait for a slot of the machine-wide limiter when the machine has
+  one, and run plainly elsewhere (CI).
 - **Behaviour needs a browser check.** String-render tests never run an effect, a ref, a key press,
   a focus change or a timer. A new browser check, or one you edit, is a Playwright spec in
   `pages/e2e/<package>.spec.ts` with axe-core; untouched ones stay in `pages/checks/`. Read

@@ -20,10 +20,10 @@ const CALLER_CLASSES = [undefined, "mt-2", "px-8", "size-12 text-lg"]
 /**
  * SHA-256 of `buttonClasses` for every variant, size and caller class above, one per line, as
  * `ui/button.tsx` composed them before the tables moved to `button-classes.ts` (#1367), recomputed
- * for the 44 px phone height of the md and lg sizes (#757). Recompute it only for a deliberate
- * change to a button's look.
+ * for the 44 px phone height of the md and lg sizes (#757) and for one height across variants
+ * (#825). Recompute it only for a deliberate change to a button's look.
  */
-const CLASSES_BEFORE_THE_MOVE = "8a0cf7d0acf5119abe3848d057213fe00be8ca42ba74d10329d869959d8d5dba"
+const CLASSES_BEFORE_THE_MOVE = "8f6ffbca628f4b57869e375390491f89cb5a93bf33ed622f40415da546ef8e98"
 
 describe("buttonClasses", () => {
   it("composes every variant, size and caller class as it did before the move", async () => {
@@ -72,19 +72,25 @@ describe("buttonClassesJoined", () => {
     expect(classes).not.toContain("min-h-11")
   })
 
-  it("makes an lg button at least 44 px on a phone and its natural 40 px from sm", () => {
+  it("makes an lg button at least 44 px on a phone and 40 px from sm", () => {
     expect(buttonClassesJoined("primary", "lg").split(" ")).toEqual(
-      expect.arrayContaining(["min-h-11", "sm:min-h-auto"]),
+      expect.arrayContaining(["min-h-11", "sm:min-h-10"]),
     )
     expect(buttonClassesJoined("icon", "lg").split(" ")).toEqual(
       expect.arrayContaining(["size-11", "sm:size-10"]),
     )
   })
 
-  it("keeps the sm size without a minimum height", () => {
-    for (const variant of VARIANTS) {
-      expect(buttonClassesJoined(variant, "sm")).not.toMatch(/min-h-|size-11|sm:size-9/)
-    }
+  it("makes an sm text button 32 px on every screen", () => {
+    const classes = buttonClassesJoined("primary", "sm").split(" ")
+    expect(classes).toContain("min-h-8")
+    expect(buttonClassesJoined("primary", "sm")).not.toMatch(/min-h-11|sm:min-h|size-11|sm:size-9/)
+  })
+
+  it("draws the outline variant's edge in the button border token, 3:1 off the page and a card", () => {
+    const classes = buttonClassesJoined("outline", "md").split(" ")
+    expect(classes).toContain("border-button")
+    expect(classes).not.toContain("border-control")
   })
 
   it("gives the icon variant a square box instead of padding", () => {
@@ -100,8 +106,9 @@ describe("buttonClassesJoined", () => {
         const absent of [
           "gap-2",
           "px-3",
-          "py-2",
+          "py-1",
           "text-sm",
+          "min-h-8",
           "size-9",
           "min-h-11",
           "sm:min-h-9",
