@@ -1,6 +1,5 @@
 import type { Locator, Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
-
 /** A field in the Modal card's form dialog that opens a popup, and how a spec opens it. */
 interface PopupField {
   /** The component, in the spec's name. */
@@ -175,8 +174,59 @@ const pointerOnlyHintSpec: Spec = {
   },
 }
 
+/**
+ * On a 390 px phone the dialog keeps a 16 px gutter on each side and its header close button is a
+ * 44 px target, which closes the dialog and hands focus back to the opener.
+ */
+const phoneLayoutSpec: Spec = {
+  name: "Modal at 390 px: a 16 px gutter each side, a 44 px close button that returns focus",
+  pageId: "ui",
+  run: async (page: Page) => {
+    await page.setViewportSize({ width: 390, height: 800 })
+    const dialog = await openFormDialog(page)
+    const box = await dialog.evaluate((element) => {
+      const rect = element.getBoundingClientRect()
+      return { left: rect.left, right: rect.right }
+    })
+    if (box.left < 16 || box.right > 374) {
+      throw new Error(`the dialog spans ${box.left}…${box.right}, wanted 16…374`)
+    }
+    const close = dialog.getByRole("button", { name: "Close", exact: true })
+    const size = await close.evaluate((element) => {
+      const rect = element.getBoundingClientRect()
+      return { width: rect.width, height: rect.height }
+    })
+    if (size.width < 44 || size.height < 44) {
+      throw new Error(`the close button is ${size.width}×${size.height}, wanted at least 44×44`)
+    }
+    await close.click()
+    await dialog.waitFor({ state: "detached" })
+    await page.locator(`#demo-Modal [data-e2e="modal-form-open"]:focus`).waitFor()
+  },
+}
+
+/** From the `sm` breakpoint the close button is the 36 px icon size. */
+const desktopCloseSpec: Spec = {
+  name: "Modal at 1024 px: the close button is 36 px",
+  pageId: "ui",
+  run: async (page: Page) => {
+    await page.setViewportSize({ width: 1024, height: 800 })
+    const dialog = await openFormDialog(page)
+    const size = await dialog.getByRole("button", { name: "Close", exact: true })
+      .evaluate((element) => {
+        const rect = element.getBoundingClientRect()
+        return { width: rect.width, height: rect.height }
+      })
+    if (size.width !== 36 || size.height !== 36) {
+      throw new Error(`the close button is ${size.width}×${size.height}, wanted 36×36`)
+    }
+  },
+}
+
 export const specs: readonly Spec[] = [
   ...escapeInsideModalSpecs(),
   ...focusedHintSpecs(),
   pointerOnlyHintSpec,
+  phoneLayoutSpec,
+  desktopCloseSpec,
 ]
