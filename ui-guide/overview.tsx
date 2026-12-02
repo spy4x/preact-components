@@ -25,7 +25,7 @@ import { CopyBlock } from "@spy4x/preact-ui/copy-block"
 import { CopyButton } from "@spy4x/preact-ui/copy-button"
 import { Cluster, Grid, Section, Stack } from "@spy4x/preact-ui/layout"
 import type { ComponentType, JSX } from "preact"
-import { DemoCard } from "./card.tsx"
+import { DemoCard, SNIPPET_STOP_CLASS } from "./card.tsx"
 import { iconNames } from "./icons.tsx"
 import { CatalogInstructions } from "./instructions.tsx"
 import { InlineMarkdown } from "./markdown.tsx"
@@ -258,6 +258,7 @@ export interface OverviewLabels {
   startUse: string
   startUseBody: string
   copyUsage: string
+  usageText: string
   startRead: string
   startReadBody: string
   usageDoc: string
@@ -428,7 +429,13 @@ export function Overview(
                   class="text-on-scrim-muted! hover:bg-on-scrim! hover:text-scrim-foreground!"
                 />
               </div>
-              <pre class="overflow-x-auto p-4 text-xs leading-relaxed"><code>{USAGE_SNIPPET}</code></pre>
+              <pre
+                dir="ltr"
+                role="group"
+                aria-label={labels.usageText}
+                tabIndex={0}
+                class={cn("overflow-x-auto p-4 text-xs leading-relaxed", SNIPPET_STOP_CLASS)}
+              ><code>{USAGE_SNIPPET}</code></pre>
             </div>
           </Step>
           <Step number={3} title={labels.startRead} body={labels.startReadBody}>

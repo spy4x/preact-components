@@ -514,9 +514,11 @@ async function staticPhase(): Promise<void> {
     match[0]
   )
   const withoutSnippet = cards.filter((card) =>
-    !/data-e2e="usage"><details[^>]*><summary[^>]*>[\s\S]*?Code<\/summary><pre[^>]*><code>/.test(
-      card,
-    )
+    // The `<pre>`'s name quotes the card's label, `<Button /> snippet`, so a `>` can sit in a value.
+    !/data-e2e="usage"><details[^>]*><summary[^>]*>[\s\S]*?Code<\/summary><pre(?:[^>"]|"[^"]*")*><code>/
+      .test(
+        card,
+      )
   )
   const withoutCopy = cards.filter((card) =>
     !/data-e2e="usage"[\s\S]*?aria-label="Copy the [^"]+ snippet"/.test(card)

@@ -1589,7 +1589,7 @@ const kbdCombos = ["mod+k", "mod+shift+p", "alt+up", "?", "esc", "g t"]
 function IsolatedDemo() {
   return (
     <Stack>
-      <p>
+      <p lang="en" dir="ltr">
         <Isolated message={(name) => `Delete ${name}?`} value="report-v2.pdf" />
       </p>
       <p lang="ar" dir="rtl">

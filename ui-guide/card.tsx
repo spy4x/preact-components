@@ -28,6 +28,11 @@ export interface DemoCardLabels {
   propDescription: string
   /** The copy control's name. Defaults to `"Copy the <label> snippet"`. */
   copySnippet: (label: string) => string
+  /**
+   * The snippet's name, announced when the keyboard reaches it to scroll it. Defaults to
+   * `"<label> snippet"`.
+   */
+  snippet: (label: string) => string
 }
 
 /** The card's English words. */
@@ -39,7 +44,16 @@ export const DEFAULT_CARD_LABELS: DemoCardLabels = {
   propType: "Type and default",
   propDescription: "What it does",
   copySnippet: (label) => `Copy the ${label} snippet`,
+  snippet: (label) => `${label} snippet`,
 }
+
+/**
+ * A snippet's `<pre>`: a named Tab stop with a focus ring, so a line wider than a phone's column
+ * can be scrolled from the keyboard. Always, not only while it overflows: measuring it needs a
+ * resize observer per card for one Tab stop, the trade `Prose` makes for its code blocks too.
+ */
+export const SNIPPET_STOP_CLASS =
+  "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus"
 
 /** Props of one catalogue card: its identity, the port, and the live example as children. */
 export interface DemoCardProps {
@@ -189,7 +203,13 @@ export function DemoCard(
           </summary>
           <pre
             dir="ltr"
-            class="mx-4 mb-4 overflow-x-auto rounded-lg bg-scrim-strong p-4 text-xs leading-relaxed text-scrim-foreground sm:mx-6 sm:mb-6"
+            role="group"
+            aria-label={labels.snippet(label)}
+            tabIndex={0}
+            class={cn(
+              "mx-4 mb-4 overflow-x-auto rounded-lg bg-scrim-strong p-4 text-xs leading-relaxed text-scrim-foreground sm:mx-6 sm:mb-6",
+              SNIPPET_STOP_CLASS,
+            )}
           >
             <code>{snippet}</code>
           </pre>
