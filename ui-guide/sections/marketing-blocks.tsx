@@ -16,6 +16,7 @@ import {
   BrandMark,
   Button,
   Checkbox,
+  Cluster,
   DemoVideo,
   Explorable,
   FaqList,
@@ -24,6 +25,7 @@ import {
   Input,
   LoopVideo,
   PageHero,
+  RadioChips,
   ScreenTour,
   type ScreenTourStep,
   Slider,
@@ -434,6 +436,12 @@ export const marketingBlockDemos: DemoFragment = {
         type: "string",
         default: `"Play animation"`,
         description: "The button's first words while it is stopped.",
+      },
+      {
+        name: "eager",
+        type: "boolean",
+        default: "false",
+        description: "Load the poster at once, at high priority, for a loop on the first screen.",
       },
       {
         name: "class",
@@ -903,12 +911,13 @@ export const marketingBlockDemos: DemoFragment = {
  * The hero's title is the page's `<h1>`, as on a site's own page. Every card title is an `<h3>`, so
  * a card after this one would follow an `<h1>` with an `<h3>`, and axe's `heading-order` rule fails
  * on that skipped level. The registry puts this card last on the UI page, where the next heading is
- * the page's own `<h2>`.
+ * the page's own `<h2>`. The page and home heroes share the card, behind a switch, so the page
+ * never draws two `<h1>`s.
  */
 export const pageHeroDemo: DemoFragment = {
   PageHero: {
     summary:
-      "The top band of a public site's inner page: an eyebrow, the page's heading, a lead, its buttons and a quiet byline with the updated day, in the marketing column.",
+      "The top band of a public page: an eyebrow, the page's heading, a lead, its buttons and a quiet byline with the updated day, in the marketing column, or with `size=\"home\"` a home page hero with the product's media below or beside the text.",
     wide: true,
     props: [
       { name: "title", type: "ComponentChildren", description: "The page's `<h1>`." },
@@ -936,6 +945,26 @@ export const pageHeroDemo: DemoFragment = {
         type: "Partial<PageHeroLabels>",
         description: "The meta line's words: `by` (`By`) and `updated` (`Updated`).",
       },
+      {
+        name: "size",
+        type: `"page" | "home"`,
+        default: `"page"`,
+        description:
+          "`home` sets the title at the marketing hero size, weight 700, and spaces the text wider, for a home page.",
+      },
+      {
+        name: "media",
+        type: "ComponentChildren",
+        description:
+          "Product media after the text: a plain `WindowFrame` holding a `DemoVideo`, a `LoopVideo` or an `<img>` with its width and height. Load its poster eagerly.",
+      },
+      {
+        name: "mediaPlacement",
+        type: `"below" | "side"`,
+        default: `"below"`,
+        description:
+          "Below the text, or beside it from `lg` for square or portrait media; always below on a phone.",
+      },
       { name: "class", type: "string", description: "The band's background, such as a glow." },
     ],
     snippet: `<PageHero
@@ -947,20 +976,139 @@ export const pageHeroDemo: DemoFragment = {
   note="Prices in euros, before VAT."
 >
   <Button href="/sign-up">Start free</Button>
+</PageHero>
+
+<PageHero
+  size="home"
+  title="Every record in one calm place"
+  lead="Track, share and export your records, from any device."
+  note="Free and open source. No card needed."
+  media={
+    <WindowFrame variant="plain">
+      <DemoVideo eager title="A tour of the app" poster={poster} sources={sources} />
+    </WindowFrame>
+  }
+>
+  <Cluster>
+    <Button href="/sign-up" size="lg">Start free</Button>
+    <Button href="#demo" variant="secondary" size="lg">Watch the demo</Button>
+  </Cluster>
 </PageHero>`,
-    render: () => (
-      <PageHero
-        eyebrow="Pricing"
-        title="One price per seat"
-        lead="Every feature on every plan. Pay monthly, cancel any time."
-        author={{ name: "Anton Shubin", href: "#demo-PageHero" }}
-        updated="2026-10-19"
-        note="Prices in euros, before VAT."
-      >
-        <div>
-          <Button href="#demo-PageHero">Start free</Button>
-        </div>
-      </PageHero>
-    ),
+    render: () => <PageHeroDemo />,
   },
+}
+
+/** The media the home hero demo can hold. */
+const HERO_MEDIA = {
+  clip: () => (
+    <WindowFrame variant="plain">
+      <DemoVideo
+        eager
+        title="A test pattern"
+        poster={DEMO_CLIP.poster}
+        sources={DEMO_CLIP.sources}
+      />
+    </WindowFrame>
+  ),
+  loop: () => (
+    <WindowFrame variant="plain">
+      <LoopVideo
+        eager
+        name="Test loop"
+        title="A square crosses a card while a bar fills under it."
+        poster={DEMO_LOOP.poster}
+        sources={DEMO_LOOP.sources}
+        darkSources={DEMO_LOOP.darkSources}
+      />
+    </WindowFrame>
+  ),
+  image: () => (
+    <WindowFrame variant="plain">
+      <img
+        src={DEMO_CLIP.poster.src}
+        width={DEMO_CLIP.poster.width}
+        height={DEMO_CLIP.poster.height}
+        alt="A test pattern of colour bars."
+        loading="eager"
+        fetchpriority="high"
+        class="block h-auto w-full"
+      />
+    </WindowFrame>
+  ),
+}
+
+/** One hero at a time, page or home, so the guide page keeps a single `<h1>`. */
+function PageHeroDemo() {
+  const size = useSignal<"page" | "home">("page")
+  const placement = useSignal<"below" | "side">("below")
+  const media = useSignal<keyof typeof HERO_MEDIA>("clip")
+  return (
+    <div class="flex flex-col gap-6">
+      <Cluster gap="md">
+        <RadioChips
+          legend="Hero"
+          name="page-hero-size"
+          value={size.value}
+          onChange={(value) => size.value = value === "home" ? "home" : "page"}
+          options={[{ value: "page", label: "Page" }, { value: "home", label: "Home" }]}
+        />
+        {size.value === "home" && (
+          <>
+            <RadioChips
+              legend="Media"
+              name="page-hero-media"
+              value={media.value}
+              onChange={(value) =>
+                media.value = value === "loop" || value === "image" ? value : "clip"}
+              options={[
+                { value: "clip", label: "Demo video" },
+                { value: "loop", label: "Loop" },
+                { value: "image", label: "Screenshot" },
+              ]}
+            />
+            <RadioChips
+              legend="Placement"
+              name="page-hero-placement"
+              value={placement.value}
+              onChange={(value) => placement.value = value === "side" ? "side" : "below"}
+              options={[{ value: "below", label: "Below" }, { value: "side", label: "Side" }]}
+            />
+          </>
+        )}
+      </Cluster>
+      {size.value === "home"
+        ? (
+          <PageHero
+            size="home"
+            eyebrow="Product"
+            title="Every record in one calm place"
+            lead="Track, share and export your records, from any device, with no setup."
+            note="Free and open source. No card needed."
+            media={HERO_MEDIA[media.value]()}
+            mediaPlacement={placement.value}
+          >
+            <Cluster>
+              <Button href="#demo-PageHero" size="lg">Start free</Button>
+              <Button href="#demo-PageHero" variant="secondary" size="lg">
+                Watch the demo
+              </Button>
+            </Cluster>
+          </PageHero>
+        )
+        : (
+          <PageHero
+            eyebrow="Pricing"
+            title="One price per seat"
+            lead="Every feature on every plan. Pay monthly, cancel any time."
+            author={{ name: "Anton Shubin", href: "#demo-PageHero" }}
+            updated="2026-10-19"
+            note="Prices in euros, before VAT."
+          >
+            <div>
+              <Button href="#demo-PageHero">Start free</Button>
+            </div>
+          </PageHero>
+        )}
+    </div>
+  )
 }

@@ -65,9 +65,27 @@ export interface PageHeroProps {
   note?: ComponentChildren
   /** The meta line's words; see {@link PAGE_HERO_LABELS}. */
   labels?: Partial<PageHeroLabels>
+  /**
+   * `"page"`, the default, sets the title as a marketing page `h1`. `"home"` sets it as the
+   * marketing hero `h1` and spaces the text in two groups, for a public site's home page.
+   */
+  size?: "page" | "home"
+  /**
+   * Product media after the text, such as `WindowFrame variant="plain"` holding a `DemoVideo`, a
+   * `LoopVideo` or an `<img>` with its `width` and `height`.
+   */
+  media?: ComponentChildren
+  /**
+   * Where `media` sits: `"below"` the text, the default, or `"side"`, beside it from `lg` (the
+   * start side is the text's, so it mirrors in right-to-left). On a phone it is always below.
+   */
+  mediaPlacement?: "below" | "side"
   /** Utilities merged over the band's own, such as a background. */
   class?: string
 }
+
+/** The band's column: the marketing width, its gutters and its padding. */
+const COLUMN = "mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16"
 
 /**
  * The top band of an inner page on a public site: an eyebrow, the page's `<h1>`, a lead and its
@@ -82,6 +100,13 @@ export interface PageHeroProps {
  * phone: the byline and the "Updated" date a reader and a search engine look for on an article.
  * `note` adds a caveat right under that line, in the same block.
  *
+ * `size="home"` makes it a home page hero: the marketing hero `h1` (`text-4xl`, `text-6xl` from
+ * `lg`, weight 700), the eyebrow, title and lead `gap-4` apart, and the buttons and note `gap-3`
+ * apart, `gap-8` below them. `media` comes after the text in every layout, `gap-12` from it:
+ * below by default, or beside it from `lg` with `mediaPlacement="side"`. Its wrapper is `min-w-0`
+ * and crops nothing, so media that reserves its box (a poster with `width` and `height`) moves
+ * nothing when it loads. The hero adds no motion of its own.
+ *
  * The band is a `<div>`, not a `<header>`: a page that places it outside `<main>` would otherwise
  * gain a second banner landmark beside its site header.
  *
@@ -89,58 +114,106 @@ export interface PageHeroProps {
  * @returns The band.
  */
 export function PageHero(
-  { eyebrow, title, lead, children, author, updated, note, labels, class: className }:
-    PageHeroProps,
+  {
+    eyebrow,
+    title,
+    lead,
+    children,
+    author,
+    updated,
+    note,
+    labels,
+    size = "page",
+    media,
+    mediaPlacement = "below",
+    class: className,
+  }: PageHeroProps,
 ): JSX.Element {
   const format = useFormat()
   if (updated !== undefined && !isCalendarDay(updated)) {
     throw new Error(`PageHero: updated must be a calendar day, YYYY-MM-DD, got "${updated}"`)
   }
   const words = useLabels("PageHero", PAGE_HERO_LABELS, labels)
-  return (
-    <div class={cn("border-b border-subtle", className)} data-e2e="page-hero">
-      <div class="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
-        {eyebrow && <p class="font-mono text-sm font-medium text-primary">{eyebrow}</p>}
-        <h1 class="max-w-3xl text-3xl font-semibold tracking-tight text-balance text-foreground lg:text-5xl">
-          {title}
-        </h1>
-        {lead && <p class="max-w-2xl text-lg text-muted text-pretty lg:text-xl">{lead}</p>}
-        {children}
-        {(author || updated || note) && (
-          <div class="flex flex-col gap-1">
-            {(author || updated) && (
-              <p
-                class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted"
-                data-e2e="page-hero-meta"
-              >
-                {author && (
-                  <span>
-                    {words.by} {author.href
-                      ? (
-                        <a
-                          class={AUTHOR_LINK}
-                          href={author.href}
-                        >
-                          {author.name}
-                        </a>
-                      )
-                      : <span class="font-medium text-foreground">{author.name}</span>}
-                  </span>
-                )}
-                {updated && (
-                  <span>
-                    {words.updated} <time dateTime={updated}>{format.utc().date(updated)}</time>
-                  </span>
-                )}
-              </p>
-            )}
-            {note && (
-              <p class="max-w-2xl text-sm text-muted text-pretty" data-e2e="page-hero-note">
-                {note}
-              </p>
-            )}
+  const home = size === "home"
+  const hasMedia = media !== undefined && media !== null && media !== false
+  const head = (
+    <>
+      {eyebrow && <p class="font-mono text-sm font-medium text-primary">{eyebrow}</p>}
+      <h1
+        class={home
+          ? "max-w-3xl text-4xl font-bold tracking-tight text-balance text-foreground lg:text-6xl"
+          : "max-w-3xl text-3xl font-semibold tracking-tight text-balance text-foreground lg:text-5xl"}
+      >
+        {title}
+      </h1>
+      {lead && <p class="max-w-2xl text-lg text-muted text-pretty lg:text-xl">{lead}</p>}
+    </>
+  )
+  const meta = (author || updated || note) && (
+    <div class="flex flex-col gap-1">
+      {(author || updated) && (
+        <p
+          class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted"
+          data-e2e="page-hero-meta"
+        >
+          {author && (
+            <span>
+              {words.by} {author.href
+                ? (
+                  <a
+                    class={AUTHOR_LINK}
+                    href={author.href}
+                  >
+                    {author.name}
+                  </a>
+                )
+                : <span class="font-medium text-foreground">{author.name}</span>}
+            </span>
+          )}
+          {updated && (
+            <span>
+              {words.updated} <time dateTime={updated}>{format.utc().date(updated)}</time>
+            </span>
+          )}
+        </p>
+      )}
+      {note && (
+        <p class="max-w-2xl text-sm text-muted text-pretty" data-e2e="page-hero-note">
+          {note}
+        </p>
+      )}
+    </div>
+  )
+  const text = home
+    ? (
+      <div class="flex min-w-0 flex-col gap-8">
+        <div class="flex flex-col gap-4">{head}</div>
+        {(children || meta) && (
+          <div class="flex flex-col gap-3">
+            {children}
+            {meta}
           </div>
         )}
+      </div>
+    )
+    : (
+      <>
+        {head}
+        {children}
+        {meta}
+      </>
+    )
+  // Without media a page hero is one column `gap-4`, as it always was; media gets the wide gap.
+  const layout = !hasMedia
+    ? (home ? "flex flex-col gap-12" : "flex flex-col gap-4")
+    : mediaPlacement === "side"
+    ? "grid gap-12 lg:grid-cols-2 lg:items-center"
+    : "flex flex-col gap-12"
+  return (
+    <div class={cn("border-b border-subtle", className)} data-e2e="page-hero">
+      <div class={`${COLUMN} ${layout}`}>
+        {hasMedia && !home ? <div class="flex min-w-0 flex-col gap-4">{text}</div> : text}
+        {hasMedia && <div class="min-w-0" data-e2e="page-hero-media">{media}</div>}
       </div>
     </div>
   )

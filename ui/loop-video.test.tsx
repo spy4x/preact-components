@@ -53,6 +53,15 @@ describe("LoopVideo", () => {
     expect(html).not.toMatch(/\sstyle=/)
   })
 
+  it("loads the poster lazily by default and eagerly, at high priority, with eager", () => {
+    const lazy = render(<LoopVideo {...PROPS} />)
+    expect(lazy).toContain('loading="lazy"')
+    expect(lazy).not.toContain("fetchpriority")
+    const eager = render(<LoopVideo {...PROPS} eager />)
+    expect(eager).toContain('loading="eager"')
+    expect(eager).toContain('fetchpriority="high"')
+  })
+
   it("throws without a source", () => {
     expect(() => render(<LoopVideo {...PROPS} sources={[]} />)).toThrow(
       "LoopVideo needs at least one source",

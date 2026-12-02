@@ -738,6 +738,7 @@ export const COMPONENT_CLASSES: string = [
   "lg:sticky",
   "lg:text-3xl",
   "lg:text-5xl",
+  "lg:text-6xl",
   "lg:text-6xl/tight",
   "lg:text-9xl",
   "lg:text-lg",
