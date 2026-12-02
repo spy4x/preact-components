@@ -3,11 +3,14 @@ import { IconXMark } from "@spy4x/preact-icons"
 import type { ComponentChildren, JSX } from "preact"
 import { useEffect, useRef, useState } from "preact/hooks"
 import { formatBytes } from "@spy4x/platform/universal/format-number"
-import type { Translator } from "@spy4x/platform/universal/i18n"
 import { Button, type ButtonVariant } from "./button.tsx"
-import { ENGLISH, translate, useT } from "./i18n.tsx"
+import { translate, useT } from "./i18n.tsx"
 import { TOUCH_TARGET } from "./touch-target.ts"
 import { isolate } from "./bdi.tsx"
+import { classifyFiles, matchesAccept, resolveLabels } from "./file-input-internals.ts"
+import { fieldErrorClass, fieldHintClass } from "./field-internals.ts"
+
+export { matchesAccept }
 
 /**
  * One file a {@link FileInput} refused, and why.
@@ -93,13 +96,21 @@ export interface FileInputProps {
    * Visible label text, above the drop zone; with `appearance="button"`, the button's text.
    * Nested inside `Field`, `Field` supplies the association and this may be left out. Standalone,
    * it is the input's only accessible name — pass one, or the control reaches assistive tech with
-   * none.
+   * none. For a zone, wrap `FileInput` in `Field` instead and pass `label` to `Field`.
    */
   label?: ComponentChildren
-  /** Helper text under the file list. */
+  /**
+   * Helper text under the file list.
+   *
+   * @deprecated Wrap `FileInput` in `Field` and pass `hint` to `Field`. Removed in the next major.
+   */
   hint?: ComponentChildren
-  /** Message to show under the control. Empty, `null` or `undefined` renders nothing and wires nothing —
-   * the same rule `Field` and `ToggleField` use. */
+  /**
+   * Message to show under the control. Empty, `null` or `undefined` renders nothing and wires
+   * nothing — the same rule `Field` and `ToggleField` use.
+   *
+   * @deprecated Wrap `FileInput` in `Field` and pass `error` to `Field`. Removed in the next major.
+   */
   error?: string | null
   /** Adds `required` on the input and a `*` after the label. */
   required?: boolean
@@ -152,8 +163,6 @@ const dropZoneBase = cn(
 const dropZoneInteractive = "cursor-pointer hover:border-strong"
 const dropZoneDragging = "border-info bg-info-soft"
 const dropZoneDisabled = "cursor-not-allowed opacity-50"
-const errorText = "mt-2 text-sm text-danger"
-const hintText = "mt-2 text-sm text-muted"
 
 /**
  * File picker built on a real `<input type="file">`, with a drop zone and a keyboard/screen-reader
@@ -513,89 +522,15 @@ export function FileInput(
           ))}
         </ul>
       )}
-      <p id={rejectionId} role="status" aria-live="polite" class={errorText}>
+      <p id={rejectionId} role="status" aria-live="polite" class={fieldErrorClass}>
         {rejectionMessage}
       </p>
-      {message !== undefined && <p id={errorId} class={errorText} aria-live="polite">{message}</p>}
-      {hintId !== undefined && <p id={hintId} class={hintText}>{hint}</p>}
+      {message !== undefined && (
+        <p id={errorId} class={fieldErrorClass} aria-live="polite">{message}</p>
+      )}
+      {hintId !== undefined && <p id={hintId} class={fieldHintClass}>{hint}</p>}
     </div>
   )
-}
-
-/**
- * Fills in every message-building label {@link FileInputLabels} leaves unset with its default,
- * exported so a caller's override — or the fallback it replaces — can be checked directly, without
- * driving a real file chooser to reach the code that would otherwise call it.
- */
-export function resolveLabels(labels: FileInputLabels, translator: Translator<string> = ENGLISH): {
-  removeFile: (name: string) => string
-  tooLarge: (name: string, maxSize: number) => string
-  wrongType: (name: string) => string
-  tooMany: (name: string) => string
-} {
-  return {
-    removeFile: labels.removeFile ??
-      ((name) => translate(translator, "FileInput.removeFile", `Remove ${name}`, { name })),
-    tooLarge: labels.tooLarge ??
-      ((name, maxSize) =>
-        translate(
-          translator,
-          "FileInput.tooLarge",
-          `${name} is over the ${formatBytes(maxSize)} limit`,
-          { name, size: formatBytes(maxSize, translator.language) },
-        )),
-    wrongType: labels.wrongType ??
-      ((name) =>
-        translate(translator, "FileInput.wrongType", `${name} isn't a file type you can add here`, {
-          name,
-        })),
-    tooMany: labels.tooMany ??
-      ((name) =>
-        translate(
-          translator,
-          "FileInput.tooMany",
-          `${name} wasn't added — you can choose only one file`,
-          { name },
-        )),
-  }
-}
-
-/**
- * Splits `selected` into the files {@link FileInput} would keep and the files it would refuse,
- * applying `accept`, `maxSize` and `multiple` exactly as `handleFiles` does — extracted so the
- * classification itself (including the `maxSize` boundary) can be unit-tested without a browser.
- *
- * @param selected The files a chooser or drop just offered.
- * @param options `accept`/`maxSize`/`multiple`, read the same way {@link FileInputProps} does.
- */
-export function classifyFiles(
-  selected: File[],
-  options: { accept?: string; maxSize?: number; multiple?: boolean },
-): { accepted: File[]; rejected: FileRejection[] } {
-  const accepted: File[] = []
-  const rejected: FileRejection[] = []
-  for (const file of selected) {
-    if (options.maxSize !== undefined && file.size > options.maxSize) {
-      rejected.push({ file, reason: "too-large" })
-      continue
-    }
-    if (!matchesAccept(file, options.accept)) {
-      rejected.push({ file, reason: "wrong-type" })
-      continue
-    }
-    accepted.push(file)
-  }
-
-  // Without `multiple`, only the first accepted file has a slot: the rest are refused with
-  // `"too-many"` rather than silently dropped, since a silent drop gives no reason a caller's
-  // `onReject` — or the live region — could ever surface.
-  let keep = accepted
-  if (!options.multiple && accepted.length > 1) {
-    keep = accepted.slice(0, 1)
-    for (const file of accepted.slice(1)) rejected.push({ file, reason: "too-many" })
-  }
-
-  return { accepted: keep, rejected }
 }
 
 /**
@@ -618,30 +553,6 @@ function dedupeFiles(files: File[]): File[] {
     result.push(file)
   }
   return result
-}
-
-/**
- * Whether `file` matches an `<input accept>`-style pattern list: comma-separated extensions
- * (`.png`), MIME types (`image/png`) and MIME wildcards (`image/*`) — exactly the three shapes the
- * browser's own file chooser filters by. Case-insensitive, since neither a file extension nor a MIME
- * type is. An empty or missing `accept` matches everything, the same as the attribute's own absence.
- *
- * @param file The file to check.
- * @param accept The `accept` pattern list, or `undefined` for "anything".
- */
-export function matchesAccept(file: File, accept: string | undefined): boolean {
-  const patterns = (accept ?? "").split(",").map((pattern) => pattern.trim().toLowerCase())
-    .filter((pattern) => pattern.length > 0)
-  if (patterns.length === 0) return true
-
-  const name = file.name.toLowerCase()
-  const type = file.type.toLowerCase()
-
-  return patterns.some((pattern) => {
-    if (pattern.startsWith(".")) return name.endsWith(pattern)
-    if (pattern.endsWith("/*")) return type.startsWith(pattern.slice(0, -1))
-    return type === pattern
-  })
 }
 
 function UploadIcon(): JSX.Element {

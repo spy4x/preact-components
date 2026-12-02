@@ -633,7 +633,6 @@ AvatarGroup	component	@spy4x/preact-ui	Overlapping avatar stack for a handful of
 AvatarMember	type	@spy4x/preact-ui	One member of an `AvatarGroup`.
 AvatarSize	type	@spy4x/preact-ui	Square box of an `Avatar` or an `AvatarGroup`.
 BADGE_TONE_OF_COLOR	constant	@spy4x/preact-ui	The tone each deprecated colour name draws: `red` is `danger`, `orange` `warning`, `green` `success`, `gray` `neutral`, `blue` `info`, `purple` `primary` and `purpleNav` `primaryStrong`.
-BackdropHitTarget	type	@spy4x/preact-ui	The two identities a backdrop hit-test compares.
 Badge	component	@spy4x/preact-ui	Small status pill: a text label, or element content such as a `StatusMark`, in a `span` — or in an `<a>` when `href` is given, so the whole pill is the link, which hands plain clicks to `navigate` when one is given.
 BadgeColor	type	@spy4x/preact-ui	Deprecated: Use `BadgeTone`; `BADGE_TONE_OF_COLOR` maps each name. The palette names a `Badge` took before `tone`.
 BadgeElementProps	type	@spy4x/preact-ui	A `Badge` with element content in place of `text` — a `StatusMark` beside a word, say, or a link inside the pill.
@@ -706,7 +705,6 @@ CopyBlock	component	@spy4x/preact-ui	A box of monospace text with a copy control
 CopyButton	component	@spy4x/preact-ui	Copy a string to the clipboard through an injected port or the browser API, and say whether it worked.
 CurrencyField	component	@spy4x/preact-ui	Picks a currency by its code, its name or its symbol: a `Combobox` of `options`.
 DATE_TIME_FIELD_LABELS	constant	@spy4x/preact-ui	The English words `DateTimeField` shows when the caller passes none.
-DISMISS_KEY	constant	@spy4x/preact-ui	The key that asks a `Modal` to close.
 DOCS_NAV_LABELS	constant	@spy4x/preact-ui	The English words `DocsNav` shows when the caller passes none.
 DashboardGrid	component	@spy4x/preact-ui	Lays widgets out in their order: consecutive stats share one row that fills the width (two columns on a phone, as many as fit wider), and a full widget takes a row of its own.
 DashboardItem	type	@spy4x/preact-ui	One widget placed by `DashboardGrid`.
@@ -741,7 +739,6 @@ DemoVideoDarkPoster	type	@spy4x/preact-ui	The dark variant of a poster, drawn wh
 DemoVideoPoster	type	@spy4x/preact-ui	The still frame a `DemoVideo` or `LoopVideo` shows before its clip.
 DemoVideoSource	type	@spy4x/preact-ui	One file of the clip, rendered as a `<source>`.
 DialogActions	component	@spy4x/preact-ui	A dialog's button row: stacked full width on a phone, right-aligned in one row from `sm`.
-DialogRect	type	@spy4x/preact-ui	Rectangle in viewport coordinates: a structural subset of `DOMRect`, so tests need no DOM.
 DialogRole	type	@spy4x/preact-ui	How a `Modal` announces itself to assistive technology.
 DialogTone	type	@spy4x/preact-ui	Visual register of a `Modal`: a plain surface or a destructive one.
 Dock	component	@spy4x/preact-ui	A non-modal panel pinned to the bottom-end corner of every page, for something that waits for the reader wherever they are, such as decisions to answer one at a time.
@@ -787,7 +784,6 @@ FilterBarSort	type	@spy4x/preact-ui	The sort menu of a `FilterBar`.
 FilterBarSortOption	type	@spy4x/preact-ui	One order of a `FilterBarSort`.
 FilterBarToggle	type	@spy4x/preact-ui	A one-tap filter of a `FilterBar`, such as "Created by me".
 FocusAfterRemovalOptions	type	@spy4x/preact-ui	Options of `useFocusAfterRemoval`.
-FocusableElement	type	@spy4x/preact-ui	Anything the browser can move focus to.
 FormatContext	component	@spy4x/preact-ui	The formatter the components read.
 Grid	component	@spy4x/preact-ui	Equal columns that fill the width: as many as fit at `minColumnWidth`, a named `gap` apart.
 GridColumnWidth	type	@spy4x/preact-ui	The narrowest a `Grid` column may get before the grid drops a column.
@@ -800,7 +796,10 @@ I18nContext	component	@spy4x/preact-ui	The translator the components read.
 IconPicker	component	@spy4x/preact-ui	An icon picker: a search box over a grid of icons, one of which a person chooses for a category, a list or a folder.
 ImageElementLike	type	@spy4x/preact-ui	The view of a clicked element this component needs.
 ImageGallery	component	@spy4x/preact-ui	Thumbnails that open the shared `Lightbox` on the one pressed: a wrapping grid by default, or a sideways-scrolling, snapping row of large images with `layout="strip"`.
+ImageGalleryBaseProps	type	@spy4x/preact-ui	The props every `ImageGallery` takes, whatever its layout.
+ImageGalleryGridProps	type	@spy4x/preact-ui	`ImageGallery`'s props for the default grid of small square thumbnails.
 ImageGalleryImage	type	@spy4x/preact-ui	One image a gallery's strip can show, and hand to the lightbox it opens.
+ImageGalleryStripProps	type	@spy4x/preact-ui	`ImageGallery`'s props for `layout="strip"`: one row of large images that scrolls sideways.
 ImportField	type	@spy4x/preact-ui	One thing the app reads from each row of a file, such as a date or an amount.
 ImportMapper	component	@spy4x/preact-ui	The step of an import where a person says which column of their file holds what, checked against the first rows as the app read them.
 ImportPreviewRow	type	@spy4x/preact-ui	One row of the file as the app read it.
@@ -1027,7 +1026,6 @@ ariaKeyShortcutList	helper	@spy4x/preact-ui	The `aria-keyshortcuts` value of a c
 ariaKeyShortcuts	helper	@spy4x/preact-ui	A combination written the way `useHotkeys` takes it (`"mod+k"`), in the syntax of the `aria-keyshortcuts` attribute (`"Control+K"`): modifiers first, named as `KeyboardEvent.key` names them, joined by `+`.
 attachmentImages	helper	@spy4x/preact-ui	The images of `items` the lightbox can show, in order: ready images with a `src`, named by their file name.
 avatarFace	helper	@spy4x/preact-ui	Pick an avatar's face: the image while it is usable, then the initials, then the generic icon.
-backdropClickDismisses	helper	@spy4x/preact-ui	Whether one click should dismiss the dialog.
 badgeClasses	helper	@spy4x/preact-ui	Compose a badge's class list without rendering one, so a pill that is not a `Badge` — a pressable chip, say — draws from the same palette.
 buttonClasses	helper	@spy4x/preact-ui	Compose the class list of a button without rendering one.
 buttonClassesJoined	helper	@spy4x/preact-ui	Compose the class list of a button with `join`, without `tailwind-merge`, so an island that styles a link or a button this way does not carry the ~28 KB it adds.
@@ -1035,7 +1033,6 @@ clampProgress	helper	@spy4x/preact-ui	Clamp a progress reading into `0…max` an
 clearCommandPaletteRecent	helper	@spy4x/preact-ui	Forgets the recent picks a `CommandPalette` keeps under `storageKey`, such as on sign-out, so the next person on the device does not see them.
 clickByHotkey	helper	@spy4x/preact-ui	Click an element for a key press, the way a hotkey should: only when the reader could have clicked it themselves.
 clientWidthWithoutScrollbar	helper	@spy4x/preact-ui	Read the layout width once the scrollbar clamping is in place.
-comboboxKey	helper	@spy4x/preact-ui	Map a DOM keyboard event onto a `ComboboxKey`.
 comboboxKeyAction	helper	@spy4x/preact-ui	The whole key decision table of the combobox: state, `preventDefault` and selection, decided purely from the key, the current state and the length of the filtered list.
 comboboxListboxId	helper	@spy4x/preact-ui	`id` of the popup listbox of the combobox whose base id is `id`.
 comboboxOptionId	helper	@spy4x/preact-ui	`id` of one option, which is also what `aria-activedescendant` points at.
@@ -1066,8 +1063,6 @@ defaultToastDuration	helper	@spy4x/preact-ui	How long a toast that names no dura
 defaultUnsavedGuardLabels	helper	@spy4x/preact-ui	The English words of `UnsavedGuard`'s dialog.
 defaultUpgradePromptLabels	helper	@spy4x/preact-ui	The English words `UpgradePrompt` uses when a caller passes none.
 describedImages	helper	@spy4x/preact-ui	Keep only the images with a real description.
-dialogHeldFocus	helper	@spy4x/preact-ui	Whether the dialog still holds the focused element.
-dialogTitleId	helper	@spy4x/preact-ui	Build the id of a dialog's title element.
 edgeScrollStep	helper	@spy4x/preact-ui	How far to scroll in one animation frame while a held item is dragged near an edge.
 enhanceChecklist	helper	@spy4x/preact-ui	Wire the checkboxes a server rendered inside `root` into a checklist whose ticks survive a reload: restore the ticks from storage, save them on every change and follow another tab's changes through the `storage` event.
 enhanceCodeCopy	helper	@spy4x/preact-ui	Reveal and wire every code block's copy button that `Prose` rendered with `copyCode` inside `root`: a press copies the block's text as it reads, without its final newline, so a pasted command waits for Enter.
@@ -1089,8 +1084,6 @@ honeypotField	helper	@spy4x/preact-ui	A field simple bots fill in and people nev
 hotkeyActionBinding	helper	@spy4x/preact-ui	The `useHotkeys` binding that runs `action` directly, by the rules of `hotkeyClickBinding` but with no element that has to be rendered: the same chords fire in a text field, and the field keeps its editing chords.
 hotkeyClickBinding	helper	@spy4x/preact-ui	The `useHotkeys` binding that clicks an element through `clickByHotkey`.
 inlineEditCommit	helper	@spy4x/preact-ui	What an edit saves: the trimmed draft, or `null` when there is nothing to save because the draft is empty or matches the current value.
-isBackdropClick	helper	@spy4x/preact-ui	Whether a click landed on the dialog's backdrop rather than on the dialog's content.
-isDismissKey	helper	@spy4x/preact-ui	Whether a keyboard event is a request to dismiss the dialog.
 isPlainClick	helper	@spy4x/preact-ui	Whether a click is one the page may take over: the primary button with no modifier.
 isSingleKey	helper	@spy4x/preact-ui	Whether a switch for single-key shortcuts turns these keys off: every press types a character, such as `"?"`, `"n"`, `"shift+n"`, `"space"` or `"g i"`.
 isValidDateTimeRange	helper	@spy4x/preact-ui	Whether a `DateTimeRange` is two well-formed wall-clock values, in order — not necessarily two real ones: nothing here checks whether a named local time actually occurs in any zone, since this function is not handed one.
@@ -1099,7 +1092,6 @@ keyFaces	helper	@spy4x/preact-ui	The faces of every key in a combination, modifi
 labelOr	helper	@spy4x/preact-ui	The caller's label, or the library's English default.
 labelsFrom	helper	@spy4x/preact-ui	`useLabels` for a given translator, outside a component.
 languageName	helper	@spy4x/preact-ui	The name of a language in that language, first letter capitalised the way the language does it: `languageName("ru")` is `"Русский"`, `languageName("pt-BR")` `"Português (Brasil)"`.
-leavesCombobox	helper	@spy4x/preact-ui	Whether a focus change **out of the input** closes the popup.
 listboxContent	helper	@spy4x/preact-ui	Split a filtered list into "options to render" and "message to announce".
 matchOption	helper	@spy4x/preact-ui	How `query` matched one option, or `undefined` when it did not or the query is empty: what `matchEntry` from `@spy4x/platform/universal/text` says of its `label` and `aliases`, else `"detail"` when its `detail` holds the query.
 matchOptions	helper	@spy4x/preact-ui	The options that match `query`, best first, at most `limit` of them: the palette's default filter.
@@ -1108,7 +1100,6 @@ matchesQuery	helper	@spy4x/preact-ui	Whether one item matches a query, by the fo
 mergeLayout	helper	@spy4x/preact-ui	A saved layout made valid for the parts that exist now, in the saved order.
 moveKanbanItem	helper	@spy4x/preact-ui	Apply a reported move to an array of items, returning a new array.
 moveLayoutEntry	helper	@spy4x/preact-ui	`layout` with the entry at `from` moved to `to`, as `SortableList`'s `onMove` reports it.
-naming	helper	@spy4x/preact-ui	Whether the combobox has a usable accessible name, and which channel carries it.
 nextComboboxState	helper	@spy4x/preact-ui	Decide what one key press does to the active option and the open state.
 nextKanbanSlot	helper	@spy4x/preact-ui	Where an arrow key sends a picked-up card.
 nextMenuIndex	helper	@spy4x/preact-ui	Index the open menu moves focus to for `key`, or `undefined` for a key the menu does not own.
@@ -1117,7 +1108,6 @@ notFoundMatches	helper	@spy4x/preact-ui	The entries a 404 page offers under "May
 numberStepperKey	helper	@spy4x/preact-ui	The value a key press on a `NumberStepper` moves `value` to, or `undefined` for a key the stepper leaves alone.
 numberStepperLabels	helper	@spy4x/preact-ui	The English words of `NumberStepper`, the same as the `NumberStepper.*` keys of `i18n/en.ts`.
 occurrenceOf	helper	@spy4x/preact-ui	Which pass of its wall clock an instant is: `"later"` when `value` is a repeated time in `timeZone` and `instant` is its second occurrence, `"earlier"` otherwise — including when either argument cannot be resolved.
-openingState	helper	@spy4x/preact-ui	The state a fresh list opens into: open, highlighting the selected item when the filter kept it, else the first enabled one.
 pageRange	helper	@spy4x/preact-ui	Collapse a page range into the items a pagination control renders.
 periodStepperLabels	helper	@spy4x/preact-ui	The English words of `PeriodStepper`, the same as the `PeriodStepper.*` keys of `i18n/en.ts`.
 pickHotkey	helper	@spy4x/preact-ui	The binding a key press runs, or `undefined`: the first binding whose combination matches and that may fire where the press landed.
@@ -1133,16 +1123,13 @@ resolveDateTime	helper	@spy4x/preact-ui	Whether a `YYYY-MM-DDTHH:mm` wall-clock 
 resolveDuration	helper	@spy4x/preact-ui	How long one toast has, in milliseconds: what it asked for, or `defaultToastDuration` (`defaultToastActionDuration` for a toast with an action).
 resolveImage	helper	@spy4x/preact-ui	Turn an event target into a lightbox image, or `null` when the event missed an image.
 resolveMoneyInputEdit	helper	@spy4x/preact-ui	The whole decision one edit of `MoneyInput`'s text makes, as a pure function with no signal, ref or DOM in it — everything `MoneyInput` itself does with an edit is call this and apply the result.
-restoreFocus	helper	@spy4x/preact-ui	Move focus back to a captured element.
 rowCursorClass	helper	@spy4x/preact-ui	How the highlighted row looks: a quiet selected background inside a selected outline.
 rowKeyAttribute	helper	@spy4x/preact-ui	Attribute a row's first cell carries so a page — or a browser check — can find that row by the identity `DataTableProps.rowKey` gives it, without depending on rendered cell text.
 scrollLockPadding	helper	@spy4x/preact-ui	Padding, in pixels, that keeps a scroll-locked page from shifting.
 searchPage	helper	@spy4x/preact-ui	The site's search page for `query`, as the server renders it at `/search?q=` (see `SITE_SEARCH_PAGE`): a list of the best entries, each a link with its detail or snippet; `empty(query)` and `suggestions` under "Try instead" when nothing matches; nothing at all for an empty query, so the page shows only its own search form.
 selectTextareaLine	helper	@spy4x/preact-ui	Focuses a textarea, selects one of its lines and scrolls the textarea so that line sits in the middle of it.
-selectableIndex	helper	@spy4x/preact-ui	Index a freshly opened list should highlight: `preferred` when it is still in the list and taking it is allowed, else the first enabled item, else `-1` when nothing can be highlighted.
 sequenceSteps	helper	@spy4x/preact-ui	The presses of a sequence such as `"g t"`, in order: the text split at whitespace that is not next to a `+`, so `"mod + k"` stays one combination.
 setLayoutHidden	helper	@spy4x/preact-ui	`layout` with the entry `id` hidden or shown; unchanged when `id` is not in it.
-shouldRetargetFocus	helper	@spy4x/preact-ui	Decide whether focus should go back to the element that opened the dialog.
 sliderFraction	helper	@spy4x/preact-ui	Where a value sits along the track, as a fraction from `0` to `1`.
 sortableOffsets	helper	@spy4x/preact-ui	How far each row is shifted while the item at `from` is shown at `to`.
 sortableTarget	helper	@spy4x/preact-ui	The index a held item would drop at, from where its middle is now.
@@ -1155,7 +1142,6 @@ textLineRange	helper	@spy4x/preact-ui	Where a 1-based line starts and ends in a 
 timeRangePresets	helper	@spy4x/preact-ui	Canonical presentation order — the `TimeRangePreset` counterpart of `dateRangePresets`.
 toggleChipSelection	helper	@spy4x/preact-ui	The selection after one chip is pressed, in multiple mode: the chip is added or removed, and the result keeps the order of `options` rather than the order of presses.
 translate	helper	@spy4x/preact-ui	The `ui` message `key` from `translator`, or `english` when the translator lacks it: what a component calls for a word that is not a field of its labels, such as one that switches on a case.
-typingState	helper	@spy4x/preact-ui	The state a keystroke leaves behind after the caller has re-filtered for the new query.
 usageMeterLabels	helper	@spy4x/preact-ui	The English words of `UsageMeter`, the same as the `UsageMeter.*` keys of `i18n/en.ts`.
 usageReading	helper	@spy4x/preact-ui	Work out where `used` stands against `limit`.
 useApplePlatform	hook	@spy4x/preact-ui	Whether this browser is an Apple platform, for drawing or announcing `mod` as Command.
@@ -1184,8 +1170,6 @@ enhancedFormMessage	helper	@spy4x/preact-ui/enhanced-form	The live region's text
 FieldCount	type	@spy4x/preact-ui/field	The character count of a `Field` whose text has a limit: "1,850 / 2,000" at the hint row's inline end, shown only near the limit so a short text stays quiet.
 FieldLabelFor	type	@spy4x/preact-ui/field	What `Field`'s own label points at through `for`.
 labelTarget	helper	@spy4x/preact-ui/field	The `for` value of `Field`'s label, given the caller's `FieldProps.labelFor`.
-classifyFiles	helper	@spy4x/preact-ui/file-input	Splits `selected` into the files `FileInput` would keep and the files it would refuse, applying `accept`, `maxSize` and `multiple` exactly as `handleFiles` does — extracted so the classification itself (including the `maxSize` boundary) can be unit-tested without a browser.
-resolveLabels	helper	@spy4x/preact-ui/file-input	Fills in every message-building label `FileInputLabels` leaves unset with its default, exported so a caller's override — or the fallback it replaces — can be checked directly, without driving a real file chooser to reach the code that would otherwise call it.
 default	helper	@spy4x/preact-ui/i18n/ar	The `ui` catalog in ar: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
 default	helper	@spy4x/preact-ui/i18n/de	The `ui` catalog in de: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
 default	helper	@spy4x/preact-ui/i18n/en	The `ui` catalog in en: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
@@ -1195,20 +1179,12 @@ default	helper	@spy4x/preact-ui/i18n/ja	The `ui` catalog in ja: `createTranslato
 default	helper	@spy4x/preact-ui/i18n/pt-BR	The `ui` catalog in pt-BR: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
 default	helper	@spy4x/preact-ui/i18n/ru	The `ui` catalog in ru: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
 default	helper	@spy4x/preact-ui/i18n/zh-CN	The `ui` catalog in zh-CN: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
-StripNavigationVariant	type	@spy4x/preact-ui/image-gallery	How the strip's Previous/Next buttons look; see `ImageGalleryProps.navigationVariant`.
+StripNavigationVariant	type	@spy4x/preact-ui/image-gallery	How the strip's Previous/Next buttons look; see `ImageGalleryStripProps.navigationVariant`.
 StripScroll	type	@spy4x/preact-ui/image-gallery	Where a strip's row has scrolled to, as `stripPosition` reads it.
 stripNavigationClasses	helper	@spy4x/preact-ui/image-gallery	The full class list of the strip's Previous/Next buttons for a `navigationVariant`.
 stripPosition	helper	@spy4x/preact-ui/image-gallery	The slide a strip's counter names, `0`-based, for where its row has scrolled to.
 thumbnailKey	helper	@spy4x/preact-ui/image-gallery	A stable key for the thumbnail at `index`: its `src`, plus how many times that `src` already appeared earlier in `images`.
-EscapeCloseHandlers	type	@spy4x/preact-ui/modal	The two handlers an `EscapeCloseStrategy` can ask for, keyed by the event they belong to.
-EscapeCloseStrategy	type	@spy4x/preact-ui/modal	How Escape is handled on a platform, given whether it honours `closedby`.
-EscapeCloseTarget	type	@spy4x/preact-ui/modal	The listener surface `bindEscapeClose` needs: a structural subset of `HTMLDialogElement`.
-PlatformCloseDeps	type	@spy4x/preact-ui/modal	What `platformCloseHandler` needs: the strategy's verdict, the port and the state setter.
 backdropDismissesByDefault	helper	@spy4x/preact-ui/modal	Whether a click on the backdrop dismisses a `Modal` that says nothing about the policy.
-bindEscapeClose	helper	@spy4x/preact-ui/modal	Register the one Escape listener a strategy asks for, and hand back how to undo it.
-escapeCloseStrategy	helper	@spy4x/preact-ui/modal	Choose the Escape plan for a platform.
-platformCloseHandler	helper	@spy4x/preact-ui/modal	Build the handler for a close the platform performs itself: Escape where `closedby` is ignored.
-supportsClosedBy	helper	@spy4x/preact-ui/modal	Whether a dialog implementation knows the `closedby` attribute.
 editableText	helper	@spy4x/preact-ui/money-input	The text a person edits: the amount's digits and decimal mark in `locale`, with no currency symbol and no grouping — grouping separators would have to be re-parsed back out on every keystroke for no benefit, since `parseMoney` already understands them being absent.
 ImageSequence	type	@spy4x/preact-ui/zoomable-images	What `collectSequence` hands back: the lightbox's whole sequence, and where it opened.
 collectSequence	helper	@spy4x/preact-ui/zoomable-images	Build the sequence a lightbox pages through, and the position of the image that was opened.
