@@ -558,6 +558,41 @@ function focusedAndSelected(field: Locator): Promise<boolean> {
   )
 }
 
+/** One month arrow as drawn: its tag, its size, and the edges its header row must keep apart. */
+interface ArrowBox {
+  kind: string
+  width: number
+  height: number
+  left: number
+  right: number
+  headingRight: number
+  cardRight: number
+}
+
+/**
+ * Measures every month arrow of the guide's Calendar card: the link, button and inert ones of all
+ * its demos. Throws when the card draws fewer than eight, so a renamed header cannot pass empty.
+ */
+async function calendarArrowBoxes(page: Page): Promise<ArrowBox[]> {
+  const arrows = page.locator(`#demo-Calendar h3 + div > *`)
+  await arrows.nth(7).waitFor()
+  return await arrows.evaluateAll((elements) =>
+    elements.map((element) => {
+      const box = element.getBoundingClientRect()
+      const row = element.parentElement!.parentElement!
+      return {
+        kind: element.tagName.toLowerCase(),
+        width: box.width,
+        height: box.height,
+        left: box.left,
+        right: box.right,
+        headingRight: row.querySelector("h3")!.getBoundingClientRect().right,
+        cardRight: row.getBoundingClientRect().right,
+      }
+    })
+  )
+}
+
 export const specs: readonly Spec[] = [
   {
     name: "AuthForm: the login starts as defaultLogin, onLoginInput reports each value typed " +
@@ -2572,6 +2607,36 @@ export const specs: readonly Spec[] = [
         throw new Error(`390 px: ${JSON.stringify(phone)}; 1440 px: ${JSON.stringify(desktop)}`)
       }
       return `390 px: ${letters.join(" ")}; 1440 px: ${desktop.map((h) => h.text).join(" ")}`
+    },
+  },
+  {
+    name:
+      "Calendar month arrows at 390 px: every arrow, button, link or inert, is at least 44 by " +
+      "44 px, the month name still fits beside them, and axe finds nothing",
+    pageId: "system",
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 900 })
+      const boxes = await calendarArrowBoxes(page)
+      const small = boxes.filter((box) => box.width < 44 || box.height < 44)
+      if (small.length > 0) throw new Error(`arrows under 44 px: ${JSON.stringify(small)}`)
+      const crowded = boxes.filter((box) =>
+        box.headingRight > box.left || box.cardRight < box.right
+      )
+      if (crowded.length > 0) throw new Error(`header row overflows: ${JSON.stringify(crowded)}`)
+      const axe = await axeCleanIn(page, "#demo-Calendar")
+      return `${boxes.length} arrows, ${boxes.map((box) => box.kind).join(" ")}, all 44 px or ` +
+        `more; ${axe}`
+    },
+  },
+  {
+    name: "Calendar month arrows at 1024 px: every arrow is 32 by 32 px",
+    pageId: "system",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1024, height: 900 })
+      const boxes = await calendarArrowBoxes(page)
+      const wrong = boxes.filter((box) => box.width !== 32 || box.height !== 32)
+      if (wrong.length > 0) throw new Error(`arrows not 32 px: ${JSON.stringify(wrong)}`)
+      return `${boxes.length} arrows, all 32 by 32 px`
     },
   },
   {
