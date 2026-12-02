@@ -197,9 +197,11 @@ const DropdownTrigger = createContext<RefObject<HTMLButtonElement> | null>(null)
  * too long for a capped menu wraps onto a second line instead of pushing the key hint past the
  * menu's edge (#1381). The panel's `w-max` keeps an uncapped menu as wide as its unwrapped text:
  * without it, the absolute panel shrinks to the trigger's narrow wrapper and short labels wrap.
+ *
+ * A row is 44 px tall on a phone, a touch target a finger hits, and 36 px from `sm` up (#1417).
  */
 const itemClasses =
-  "flex w-full items-center gap-2 whitespace-normal px-4 py-2 text-start text-sm text-foreground hover:bg-hover focus:bg-hover disabled:pointer-events-none disabled:opacity-50"
+  "flex min-h-11 w-full items-center gap-2 whitespace-normal px-4 py-2 text-start text-sm sm:min-h-9 text-foreground hover:bg-hover focus:bg-hover disabled:pointer-events-none disabled:opacity-50"
 /** The key hint keeps its width and stays on one line, so a wrapping label never squeezes it. */
 const hintClasses = "ms-auto shrink-0 whitespace-nowrap ps-4"
 /**
@@ -456,6 +458,9 @@ function CheckBoxMark({ checked }: { checked: boolean }): JSX.Element {
  */
 const MENU_ITEM = `[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]`
 
+/** The current choice of a single-choice menu: the item an opening menu focuses. */
+const CHECKED_RADIO = `[role="menuitemradio"][aria-checked="true"]`
+
 /** An open member of {@link MENU_GROUP}. */
 const GROUP_OPEN = `details[name="${MENU_GROUP}"][open]`
 
@@ -595,9 +600,14 @@ export function Dropdown(props: DropdownProps): JSX.Element {
     }
   }, [open])
 
+  // A single-choice menu opens on its current choice, so the keyboard starts where the check mark
+  // is (#1417); any other menu, or one whose choice is hidden at this width, on its first item. A
+  // checked box is no current choice: a menu of boxes still opens at the top.
   useEffect(() => {
     if (!open) return
-    menuItems(panelRef.current)[0]?.focus()
+    const items = menuItems(panelRef.current)
+    const checked = items.find((item) => item.matches(CHECKED_RADIO))
+    ;(checked ?? items[0])?.focus()
   }, [open])
 
   // A hydrated menu is no `<details>`, so the browser's exclusive group no longer closes the

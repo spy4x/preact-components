@@ -5870,7 +5870,7 @@ It opens without JavaScript. The server renders a `<details>` whose `<summary>` 
 before hydration, or with scripts off, a click, Enter or Space opens the panel, Tab walks its items,
 and links and form posts inside it work. Hydration swaps that for the menu button before the
 browser paints: the hydrated markup, keyboard handling and roles are the menu's alone. A panel the
-visitor opened before hydration stays open, with focus on its first item, and a trigger that had
+visitor opened before hydration stays open, with focus on its first item or its checked choice, and a trigger that had
 focus keeps it. The fallback has no Escape and no arrow keys, and it does not close when focus or a
 click leaves it. So it announces no menu either (#537): until its `Dropdown` hydrates, the panel
 has no `role="menu"`, `aria-orientation` or `menuLabel` name, and a `DropdownItem` is a plain link
@@ -5905,7 +5905,10 @@ it closes the menu. Add `multiple` for a set where any number can be on, such as
 a `menuitemcheckbox`, draws a box (filled, with a check, when on) and leaves the menu open, so the
 reader can pick several in one visit. `keepOpen` leaves the menu open for any other item, such as a
 mode switch drawn above the choices. The arrow keys reach all three kinds, and skip an item that is
-not drawn at the current width. Before hydration a
+not drawn at the current width. Opening the menu focuses its checked `menuitemradio`, so the
+keyboard starts on the current choice; a menu with none drawn, or with only checked boxes, opens on
+its first item. Rows are 44 px tall below `sm`, a touch target, and 36 px from `sm` up. Before
+hydration a
 `multiple` item is a plain button with `aria-pressed`.
 
 ## FilterBar
