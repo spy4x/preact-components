@@ -426,6 +426,17 @@ describe("Rail", () => {
     expect(barIn(tabbar("/i1"), moreButton)).toEqual([])
   })
 
+  it("draws no edge bar on the labels variant's primary action while it is current", () => {
+    const html = render(
+      <Rail variant="labels" items={itemsOf(3)} primary={primary} currentKey="new">page</Rail>,
+    )
+    for (const [e2e, tag] of [["rail-shell-rail", "nav"], ["rail-shell-tabbar", "nav"]]) {
+      const zone = region(html, e2e, tag)
+      expect(linkTags(zone, "/new")[0]).toContain('aria-current="page"')
+      expect(barIn(zone, link("/new"))).toEqual([])
+    }
+  })
+
   it("keeps the icons variant's current cell and tab to the fill alone, with no edge bar", () => {
     const items: RailItem[] = [
       ...itemsOf(2),
