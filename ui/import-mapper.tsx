@@ -4,10 +4,12 @@ import type { JSX } from "preact"
 import { useEffect, useId, useRef } from "preact/hooks"
 import { Isolated } from "./bdi.tsx"
 import { EmptyState } from "./empty-state.tsx"
+import { Button } from "./button.tsx"
 import { ErrorSummary, type ErrorSummaryItem } from "./error-summary.tsx"
 import { Field } from "./field.tsx"
 import { useLabels } from "./i18n.tsx"
 import { Select, type SelectOption } from "./input.tsx"
+import { Notice } from "./notice.tsx"
 import { StatusMark } from "./status-mark.tsx"
 import { Table } from "./table.tsx"
 
@@ -82,13 +84,20 @@ export interface ImportMapperLabels {
   line: string
   /** The summary's button for a row, given its line. */
   lineNumber: (line: number) => string
+  /**
+   * The summary's button for rows that share one message, given the first row's line and how many
+   * more rows have it.
+   */
+  lineAndMore: (line: number, count: number) => string
+  /** The button in the hint above the preview that moves focus to a setting, given its name. */
+  changeSetting: (setting: string) => string
   /** The word beside a row the app cannot import. */
   problem: string
   /** What an empty preview cell shows. */
   emptyCell: string
   /** The summary's title, given the rows with a problem and the rows shown. */
   summaryProblems: (count: number, total: number) => string
-  /** The line above the preview when no row has a problem. */
+  /** The line above the preview when no row, field or setting has a problem. */
   summaryClean: (count: number) => string
   /** Announced while the app reads the file again. */
   pending: string
@@ -123,6 +132,9 @@ export const defaultImportMapperLabels: ImportMapperLabels = {
       : `The first ${count} of ${total} rows, as they will be imported.`,
   line: "Line",
   lineNumber: (line) => `Line ${line}`,
+  lineAndMore: (line, count) =>
+    count === 1 ? `Line ${line} and 1 more` : `Line ${line} and ${count} more`,
+  changeSetting: (setting) => `Change ${setting}`,
   problem: "Problem",
   emptyCell: "Empty",
   summaryProblems: (count, total) =>
@@ -185,11 +197,16 @@ const SAMPLE_VALUES = 3
  * chosen, one native select per field listing the file's columns with "Not in this file" first,
  * and a preview of the first rows. Under each select, the chosen column's first values. A row the
  * app cannot import shows its line, an icon and the word "Problem", and its errors in words under
- * it; a summary above the preview lists those rows, and its buttons move focus to them.
+ * it; a summary above the preview lists those rows, rows with the same message as one item, and
+ * its buttons move focus to the first row of each. A setting with an `error` comes first, above
+ * that summary, with a button that moves focus to its select: on a phone the fix stays in sight
+ * of the rows it breaks. "No problems in these N rows." shows only when no row, field or setting
+ * has an error.
  *
  * It never reads a file: the app parses it, guesses, and passes text in, and every cell renders
  * as text. A required field on "Not in this file" shows "Choose the column that holds this." unless
- * `errors` holds a message for it.
+ * `errors` holds a message for it. A field error that appears or changes after the first render is
+ * announced in the polite status line, as `<field>: <error>`.
  *
  * @param props The file's text, the fields, the map and the preview, see {@link ImportMapperProps}.
  * @returns The settings, the columns and the preview.
@@ -220,40 +237,88 @@ export function ImportMapper(
     previewHelp: ["count"],
     previewHelpOf: ["count", "total"],
     lineNumber: ["line"],
+    lineAndMore: ["line", "count"],
+    changeSetting: ["setting"],
     summaryProblems: ["count", "total"],
     summaryClean: ["count"],
   })
   const generatedId = useId()
   const id = idProp ?? generatedId
   const slow = useSignal(false)
+  // What the status line says after a re-read or a field error; set only in effects.
+  const news = useSignal("")
   // Whether a re-read has started, so the first render announces nothing.
   const reread = useRef(false)
-  if (pending) reread.current = true
+  // Each field's error at the last render, so only a new or changed one is announced.
+  const shownErrors = useRef<Record<string, string> | null>(null)
+
+  const options = columnOptions(header, sample, words)
+  const columnOf = (key: string) => value[key] ?? null
+  const fieldError = (field: ImportField) =>
+    errors?.[field.key] ||
+    (field.required && columnOf(field.key) === null ? words.requiredMissing : undefined)
+  const fieldErrors: Record<string, string> = {}
+  for (const field of fields) {
+    const error = fieldError(field)
+    if (error) fieldErrors[field.key] = error
+  }
+  const brokenSettings = settings.filter((setting) => setting.error)
+  const mapped = fields.filter((field) => columnOf(field.key) !== null)
+  const problems = preview.filter((row) => (row.errors?.length ?? 0) > 0)
+  const lineId = (line: number) => `${id}-line-${line}`
+  const skeleton = pending && slow.value
+  const clean = problems.length === 0 && Object.keys(fieldErrors).length === 0 &&
+    brokenSettings.length === 0 && !skeleton
 
   useEffect(() => {
     if (!pending) {
       slow.value = false
+      if (reread.current) news.value = words.updated
       return
     }
+    reread.current = true
     const timer = setTimeout(() => slow.value = true, SKELETON_DELAY_MS)
     return () => clearTimeout(timer)
   }, [pending])
 
-  const options = columnOptions(header, sample, words)
-  const columnOf = (key: string) => value[key] ?? null
-  const mapped = fields.filter((field) => columnOf(field.key) !== null)
-  const problems = preview.filter((row) => (row.errors?.length ?? 0) > 0)
-  const lineId = (line: number) => `${id}-line-${line}`
+  // Declared after the re-read effect, so a field error that a re-read brings wins over
+  // "Preview updated.". A live region inserted with its text is not announced, so the error goes
+  // through the status line that is always there.
+  const errorsKey = JSON.stringify(fieldErrors)
+  useEffect(() => {
+    const before = shownErrors.current
+    shownErrors.current = fieldErrors
+    if (!before) return
+    const changed = fields.filter((field) =>
+      fieldErrors[field.key] && fieldErrors[field.key] !== before[field.key]
+    )
+    if (changed.length > 0) {
+      news.value = changed.map((field) => `${field.label}: ${fieldErrors[field.key]}`).join(" ")
+    } else if (
+      news.value !== words.updated && Object.keys(before).some((key) => !fieldErrors[key])
+    ) {
+      // An error went away: clear its line, so the same error coming back is heard again.
+      news.value = ""
+    }
+  }, [errorsKey])
 
-  const summaryItems: ErrorSummaryItem[] = problems.map((row) => ({
-    key: String(row.line),
-    label: words.lineNumber(row.line),
-    message: row.errors!.join(" "),
+  // Rows with the same message are one item, named by the first row and how many more share it.
+  const groups = new Map<string, ImportPreviewRow[]>()
+  for (const row of problems) {
+    const message = row.errors!.join(" ")
+    groups.set(message, [...groups.get(message) ?? [], row])
+  }
+  const summaryItems: ErrorSummaryItem[] = [...groups].map(([message, rows]) => ({
+    key: String(rows[0].line),
+    label: rows.length === 1
+      ? words.lineNumber(rows[0].line)
+      : words.lineAndMore(rows[0].line, rows.length - 1),
+    message,
   }))
 
   const bodySlots: JSX.Element[] = []
   const bodyKeys: string[] = []
-  if (pending && slow.value) {
+  if (skeleton) {
     for (let index = 0; index < (preview.length || 3); index++) {
       bodyKeys.push(`skeleton-${index}`)
       bodySlots.push(
@@ -288,11 +353,15 @@ export function ImportMapper(
             return (
               <td
                 key={field.key}
-                class={field.numeric ? "text-end tabular-nums whitespace-nowrap" : "min-w-[16ch]"}
+                class={field.numeric ? "text-end tabular-nums whitespace-nowrap" : undefined}
               >
-                {text === ""
-                  ? <span class="text-muted">{words.emptyCell}</span>
-                  : <bdi class="block max-w-[32ch] break-words">{text}</bdi>}
+                {text === "" ? <span class="text-muted">{words.emptyCell}</span> : (
+                  // `w-max` makes the text's own width, up to 32ch, the narrowest the column may
+                  // get, so a squeezed table scrolls sideways instead of wrapping at a few words.
+                  <bdi class={cn("block max-w-[32ch] break-words", !field.numeric && "w-max")}>
+                    {text}
+                  </bdi>
+                )}
               </td>
             )
           })}
@@ -316,7 +385,7 @@ export function ImportMapper(
   const previewLine = rowCount !== undefined && rowCount > preview.length
     ? words.previewHelpOf(preview.length, rowCount)
     : words.previewHelp(preview.length)
-  const live = pending ? words.pending : reread.current ? words.updated : ""
+  const live = pending ? words.pending : news.value
 
   return (
     <div id={id} class={cn("flex flex-col gap-8", className)}>
@@ -324,7 +393,8 @@ export function ImportMapper(
         <fieldset class="min-w-0">
           <legend class="text-sm font-medium text-foreground">{words.settingsHeading}</legend>
           <p class="mt-1 text-sm text-muted">{words.settingsHelp}</p>
-          <div class="mt-4 grid grid-cols-2 gap-4 md:grid-cols-4">
+          {/* One column on a phone: a native select cuts a long choice ("Day.month.year (03.11.2026)") at half a phone's width. */}
+          <div class="mt-4 grid gap-4 sm:grid-cols-2 md:grid-cols-4">
             {settings.map((setting) => (
               <Field
                 key={setting.key}
@@ -350,8 +420,7 @@ export function ImportMapper(
           {fields.map((field) => {
             const selectId = `${id}-${field.key}`
             const column = columnOf(field.key)
-            const error = errors?.[field.key] ||
-              (field.required && column === null ? words.requiredMissing : undefined)
+            const error = fieldErrors[field.key]
             const sharing = column === null
               ? []
               : fields.filter((other) => other !== field && columnOf(other.key) === column)
@@ -384,13 +453,7 @@ export function ImportMapper(
                   }}
                 />
                 {errorId && (
-                  <p
-                    id={errorId}
-                    class="mt-2 text-sm text-danger md:col-start-2"
-                    aria-live="polite"
-                  >
-                    {error}
-                  </p>
+                  <p id={errorId} class="mt-2 text-sm text-danger md:col-start-2">{error}</p>
                 )}
                 {duplicateId && (
                   <p id={duplicateId} class="mt-2 text-sm text-muted md:col-start-2">
@@ -415,6 +478,31 @@ export function ImportMapper(
 
       <div class="flex min-w-0 flex-col gap-4">
         <p role="status" class="sr-only" data-e2e="import-mapper-status">{live}</p>
+        {brokenSettings.map((setting) => (
+          <Notice
+            key={setting.key}
+            tone="danger"
+            live={false}
+            title={setting.label}
+            data-e2e="import-mapper-setting-hint"
+            action={
+              <Button
+                variant="outline"
+                size="sm"
+                class="max-sm:min-h-11"
+                onClick={() => {
+                  const select = document.getElementById(`${id}-setting-${setting.key}`)
+                  select?.focus()
+                  select?.scrollIntoView({ block: "nearest" })
+                }}
+              >
+                {words.changeSetting(setting.label)}
+              </Button>
+            }
+          >
+            {setting.error}
+          </Notice>
+        ))}
         {preview.length === 0 && !pending
           ? (
             <EmptyState
@@ -434,9 +522,7 @@ export function ImportMapper(
                   cell?.scrollIntoView({ block: "nearest", inline: "start" })
                 }}
               />
-              {problems.length === 0 && !pending && (
-                <p class="text-sm text-muted">{words.summaryClean(preview.length)}</p>
-              )}
+              {clean && <p class="text-sm text-muted">{words.summaryClean(preview.length)}</p>}
               <div aria-busy={pending ? "true" : undefined} class="@container min-w-0">
                 <p class="text-sm font-medium text-foreground" aria-hidden="true">
                   {words.previewHeading}

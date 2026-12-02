@@ -149,6 +149,121 @@ export const specs: readonly Spec[] = [
       return "every summary message and preview note wraps inside its box"
     },
   },
+  {
+    name: "ImportMapper at 390×844: with the separator on Comma and the preview scrolled to its " +
+      "top, the separator's hint is in view, and its button moves focus to the separator",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      await page.locator("#guide-import-setting-separator").selectOption(",")
+      await page.locator(`${CARD} [aria-busy="true"]`).waitFor({ state: "detached" })
+      const hint = page.locator(`${CARD} [data-e2e="import-mapper-setting-hint"]`)
+      const box = await hint.evaluate((node) => {
+        node.parentElement!.scrollIntoView({ block: "start", behavior: "instant" })
+        const { top, bottom } = node.getBoundingClientRect()
+        return { top: Math.round(top), bottom: Math.round(bottom), height: innerHeight }
+      })
+      if (box.top < 0 || box.bottom > box.height) {
+        throw new Error(`the hint is at ${box.top}..${box.bottom} in a ${box.height}px viewport`)
+      }
+      await hint.getByRole("button", { name: "Change Separator" }).click()
+      await page.locator("#guide-import-setting-separator:focus").waitFor()
+      return `hint at ${box.top}..${box.bottom} of ${box.height}px; focus on the separator`
+    },
+  },
+  {
+    name: "ImportMapper: a required field put on Not in this file is announced in the status " +
+      "line as its name and its error",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      const status = page.locator(`${CARD} [data-e2e="import-mapper-status"]`)
+      await page.locator("#guide-import-description").selectOption({ value: "" })
+      await status.filter({ hasText: /^Description: Choose the column that holds this\.$/ })
+        .waitFor()
+      if (await page.locator("#guide-import-description-error[aria-live]").count()) {
+        throw new Error("the error paragraph is a live region of its own")
+      }
+      return `status: "${await status.textContent()}"`
+    },
+  },
+  {
+    name: "ImportMapper: with no problem left, a re-read keeps No problems for its first 300 ms, " +
+      "hides it while placeholders show, and shows it again after",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      const clean = page.locator(`${CARD} p`).filter({ hasText: /^No problems in these 6 rows\.$/ })
+      // Value date reads every row's date, and Balance after every amount.
+      await page.locator("#guide-import-date").selectOption("1")
+      await page.locator("#guide-import-amount").selectOption({ value: "" })
+      await page.locator("#guide-import-debit").selectOption("9")
+      await page.locator("#guide-import-credit").selectOption("9")
+      await clean.waitFor()
+      // Two changes that end where they started: a re-read that finds the same file.
+      const early = await page.evaluate(async () => {
+        const select = document.querySelector<HTMLSelectElement>(
+          "#guide-import-setting-decimal",
+        )!
+        const started = performance.now()
+        for (const value of [".", ","]) {
+          select.value = value
+          select.dispatchEvent(new Event("change", { bubbles: true }))
+        }
+        const card = document.querySelector("#demo-ImportMapper")!
+        while (!card.querySelector('[aria-busy="true"]') && performance.now() - started < 2000) {
+          await new Promise(requestAnimationFrame)
+        }
+        const shown = [...card.querySelectorAll("p")]
+          .some((p) => p.textContent === "No problems in these 6 rows.")
+        return { shown, after: Math.round(performance.now() - started) }
+      })
+      // Read past 300 ms, the line may have gone for a good reason: the check says so, loudly.
+      if (early.after >= 300) {
+        throw new Error(`the busy preview was seen only after ${early.after}ms`)
+      }
+      if (!early.shown) throw new Error(`No problems was gone ${early.after}ms into the re-read`)
+      await page.locator(`${CARD} tbody .animate-pulse`).first().waitFor()
+      if (await clean.count()) throw new Error("No problems shows beside the placeholders")
+      await page.locator(`${CARD} [aria-busy="true"]`).waitFor({ state: "detached" })
+      await clean.waitFor()
+      return `shown ${early.after}ms into the re-read, hidden under placeholders, back after`
+    },
+  },
+  {
+    name: "ImportMapper at 390 px: every setting's chosen text fits its select, and a long " +
+      "description runs to its full 32ch before it wraps",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      await page.locator("#guide-import-reference").waitFor()
+      const faults = await page.locator(CARD).evaluate((card) => {
+        const found: string[] = []
+        for (const select of card.querySelectorAll<HTMLSelectElement>('select[id*="-setting-"]')) {
+          const probe = document.createElement("span")
+          const style = getComputedStyle(select)
+          probe.style.cssText = `font:${style.font};position:absolute;white-space:nowrap`
+          probe.textContent = select.selectedOptions[0]?.text ?? ""
+          document.body.append(probe)
+          const room = select.clientWidth - parseFloat(style.paddingInlineStart) -
+            parseFloat(style.paddingInlineEnd)
+          if (probe.offsetWidth > room) {
+            found.push(`"${probe.textContent}" is ${probe.offsetWidth}px in ${room}px`)
+          }
+          probe.remove()
+        }
+        const long = [...card.querySelectorAll("tbody bdi")]
+          .find((bdi) => bdi.textContent?.startsWith("HARDWARE STORE"))!
+        const full = parseFloat(getComputedStyle(long).maxWidth)
+        if (long.clientWidth < full - 1) {
+          found.push(`the description is ${long.clientWidth}px wide of its ${full}px`)
+        }
+        return found
+      })
+      if (faults.length) throw new Error(faults.join(", "))
+      return "every setting's text fits; the long description is 32ch wide"
+    },
+  },
   ...(["light", "dark"] as const).flatMap((colorScheme) =>
     [390, 1440].map((width): Spec => ({
       name: `ImportMapper at ${width} px in ${colorScheme}: axe finds no violation`,
