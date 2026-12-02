@@ -421,8 +421,10 @@ with `role="link"` and `aria-disabled="true"`, dimmed like a disabled button. Wi
 leaves the tab order and a click goes nowhere, as a disabled `<button>` does, and a screen reader
 still reads it as an unavailable link.
 
-`size="none"` sets no padding, gap or text size (and no box size on the `icon` variant), so the
-caller sizes the button through `class`. The other sizes render the same classes as before.
+`size="none"` sets no padding, gap, text size or minimum height (and no box size on the `icon`
+variant), so the caller sizes the button through `class`. Every other size sets a minimum height
+that every variant shares: `sm` is 32 px; `md` and `lg` are at least 44 px below the `sm`
+breakpoint, and 36 and 40 px from `sm` up.
 
 ```tsx
 <Button href="/reports" navigate={router.navigate}>Reports</Button>

@@ -21,9 +21,9 @@ export interface ButtonProps
   /**
    * Control height, defaults to `"md"`: at least 44 px tall on a phone (the `icon` variant a
    * 44 px square) and 36 px from the `sm` breakpoint up; `"lg"` is at least 44 px on a phone too
-   * and 40 px from `sm`. `"none"` sets no padding, gap or text
-   * size (and, on the `icon` variant, no box size), so the caller sizes the button with its own
-   * `class`.
+   * and 40 px from `sm`; `"sm"` is 32 px. Every variant is the same height at a size. `"none"` sets
+   * no padding, gap, text size or minimum height (and, on the `icon` variant, no box size), so the
+   * caller sizes the button with its own `class`.
    */
   size?: ButtonSize | "none"
   /**
@@ -92,9 +92,9 @@ export interface ButtonLinkProps extends
   /**
    * Control height, defaults to `"md"`: at least 44 px tall on a phone (the `icon` variant a
    * 44 px square) and 36 px from the `sm` breakpoint up; `"lg"` is at least 44 px on a phone too
-   * and 40 px from `sm`. `"none"` sets no padding, gap or text
-   * size (and, on the `icon` variant, no box size), so the caller sizes the button with its own
-   * `class`.
+   * and 40 px from `sm`; `"sm"` is 32 px. Every variant is the same height at a size. `"none"` sets
+   * no padding, gap, text size or minimum height (and, on the `icon` variant, no box size), so the
+   * caller sizes the button with its own `class`.
    */
   size?: ButtonSize | "none"
   /** Utilities merged into the button's own; see {@link ButtonProps.class}. */

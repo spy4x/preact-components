@@ -190,7 +190,7 @@ export type StripNavigationVariant = "outline" | "ghost"
  *
  * Exported so an app that lists the classes this library renders (for its own stylesheet, or a test
  * that every class has a rule) can import the list instead of copying it. `"ghost"` is `Button`'s
- * ghost variant plus the outline's `border border-control`, so the transparent button keeps its
+ * ghost variant plus the outline's `border border-button`, so the transparent button keeps its
  * edge and `Button`'s `hover:bg-hover`.
  *
  * @param variant Defaults to `"outline"`, what the strip renders when no variant is given.
@@ -198,7 +198,7 @@ export type StripNavigationVariant = "outline" | "ghost"
  */
 export function stripNavigationClasses(variant: StripNavigationVariant = "outline"): string {
   return variant === "ghost"
-    ? buttonClassesJoined("ghost", "none", join("border border-control", navButtonClass))
+    ? buttonClassesJoined("ghost", "none", join("border border-button", navButtonClass))
     : buttonClassesJoined("outline", "none", navButtonClass)
 }
 const stripButtonClass = join(thumbButtonClass, "w-full")
