@@ -780,7 +780,13 @@ function youTubeVideoSpecs(): Spec[] {
           const cancelled: boolean[] = []
           Object.assign(globalThis, { linkClicks: cancelled })
           globalThis.addEventListener("click", (event) => {
-            if (!(event.target as Element).closest("#demo-YouTubeVideo a")) return
+            // Read from the event's path, which the browser fixed when the click began: a click
+            // that plays has already swapped the link for the player, so it has left the card.
+            const path = event.composedPath()
+            const inCard = path.some((node) =>
+              node instanceof Element && node.id === "demo-YouTubeVideo"
+            )
+            if (!inCard || !path.some((node) => node instanceof HTMLAnchorElement)) return
             cancelled.push(event.defaultPrevented)
             event.preventDefault()
           })
@@ -791,13 +797,16 @@ function youTubeVideoSpecs(): Spec[] {
         for (const [index, modifier] of (["Control", "Shift"] as const).entries()) {
           await link.click({ modifiers: [modifier] })
           const seen = await clicks()
-          if (seen.length !== index + 1) throw new Error(`the ${modifier}-click never reached the page`)
+          if (seen.length !== index + 1) {
+            throw new Error(`the ${modifier}-click never reached the page`)
+          }
           if (seen[index]) throw new Error(`the card took the ${modifier}-click itself`)
           if (await player.count() > 0) throw new Error(`${modifier}-click also played in place`)
           if (page.url() !== before) throw new Error(`${modifier}-click navigated to ${page.url()}`)
         }
         await link.click()
         await focusInPlayer(page)
+        if ((await clicks())[2] !== true) throw new Error("the card left the plain click alone")
       },
     },
     ...(["Enter", " "] as const).map((key): Spec => ({
