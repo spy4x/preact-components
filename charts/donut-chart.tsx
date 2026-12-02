@@ -12,15 +12,36 @@ import {
 import { stepIndex } from "./keys.ts"
 import { positionTooltip, TOOLTIP_TEXT_COLOR } from "./tooltip.ts"
 import { formatDecimal } from "@spy4x/platform/universal/format-number"
+import { useLabels } from "@spy4x/preact-ui/i18n"
 
+/** One slice of a `DonutChart`: its label, its value and an optional colour and link. */
 export interface DonutDatum {
   label: string
   value: number
   /** Overrides the palette entry for this slice. */
   color?: string
+  /**
+   * Makes the legend row a link. Only a relative URL, a `#fragment`, or an `http:`, `https:` or
+   * `mailto:` URL is linked; any other scheme, such as `javascript:` or `data:`, leaves the row as
+   * plain text.
+   */
   href?: string
 }
 
+/** Schemes a legend row may link to; a relative URL resolves against an `https:` base. */
+const SAFE_PROTOCOLS = new Set(["http:", "https:", "mailto:"])
+
+/** Whether `href` is a relative URL or uses an allowed scheme, so it can go into a link. */
+function isSafeHref(href: string | undefined): href is string {
+  if (!href) return false
+  try {
+    return SAFE_PROTOCOLS.has(new URL(href, "https://example.invalid").protocol)
+  } catch {
+    return false
+  }
+}
+
+/** One slice as `donutGeometry` lays it out: its colour, its share and its arc on the ring. */
 export interface DonutSegment {
   label: string
   value: number
@@ -35,6 +56,7 @@ export interface DonutSegment {
   endPercent: number
 }
 
+/** What `donutGeometry` returns: the ring's `conic-gradient`, its slices and their total. */
 export interface DonutGeometry {
   /** A ready-to-use `conic-gradient(…)` value. */
   gradient: string
@@ -121,6 +143,9 @@ export interface DonutChartProps {
   trackColor?: string
   textColor?: string
   surfaceColor?: string
+  /** The tooltip's border, as `LineChart`'s `axisColor` borders its own. Defaults to the control
+   * border token, so it follows the theme. */
+  axisColor?: string
   /** Defaults to `true`. */
   showLegend?: boolean
   emptyLabel?: string
@@ -135,6 +160,13 @@ export interface DonutChartProps {
 
 /** The hole's radius as a share of the ring's: the centre is inset 15% on every side. */
 const HOLE = 0.7
+
+/** The chart's English words, each a key `DonutChart.<field>` of the catalog. */
+const DONUT_LABELS = {
+  emptyLabel: "No data",
+  keyboardHint: "Use the arrow keys to move between slices.",
+  chartLabel: (count: number) => `Donut chart of ${count} slices`,
+}
 
 /**
  * Server-rendered donut built from a single CSS `conic-gradient`.
@@ -155,13 +187,20 @@ export function DonutChart({
   trackColor = DEFAULT_TRACK_COLOR,
   textColor = DEFAULT_TEXT_COLOR,
   surfaceColor = DEFAULT_SURFACE_COLOR,
+  axisColor = DEFAULT_AXIS_COLOR,
   showLegend = true,
-  emptyLabel = "No data",
+  emptyLabel: emptyLabelProp,
   ariaLabel,
   valueFormat = String,
-  keyboardHint = "Arrow keys step through the slices.",
+  keyboardHint: keyboardHintProp,
   class: className,
 }: DonutChartProps): JSX.Element {
+  const { emptyLabel, keyboardHint, chartLabel } = useLabels(
+    "DonutChart",
+    DONUT_LABELS,
+    { emptyLabel: emptyLabelProp, keyboardHint: keyboardHintProp },
+    { chartLabel: ["count"] },
+  )
   const rootRef = useRef<HTMLDivElement>(null)
   const ringRef = useRef<HTMLDivElement>(null)
   const tooltipRef = useRef<HTMLDivElement>(null)
@@ -227,7 +266,7 @@ export function DonutChart({
     setActive(order === null ? null : slices[order])
   }
 
-  const label = ariaLabel ?? title ?? `Donut chart of ${data.length} slices`
+  const label = ariaLabel ?? title ?? chartLabel(data.length)
   const activeSegment = active === null ? undefined : geometry.segments[active]
 
   return (
@@ -281,14 +320,12 @@ export function DonutChart({
                 </>
               )
 
+              const href = data[index].href
               return (
                 <li key={`${segment.label}-${index}`} class="flex items-center gap-2">
-                  {data[index].href
+                  {isSafeHref(href)
                     ? (
-                      <a
-                        class="flex flex-1 items-center gap-2 hover:underline"
-                        href={data[index].href}
-                      >
+                      <a class="flex flex-1 items-center gap-2 hover:underline" href={href}>
                         {body}
                       </a>
                     )
@@ -306,7 +343,7 @@ export function DonutChart({
           : "pointer-events-none invisible absolute top-0 left-0 z-10 flex max-w-64 flex-col gap-1 rounded-md border px-2 py-1 text-xs shadow-sm"}
         style={{
           background: surfaceColor,
-          borderColor: DEFAULT_AXIS_COLOR,
+          borderColor: axisColor,
           color: TOOLTIP_TEXT_COLOR,
         }}
         role="status"

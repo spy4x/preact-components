@@ -108,6 +108,38 @@ describe("DonutChart", () => {
     expect(html).toContain('href="/products"')
   })
 
+  it("links a legend entry whose href is relative, a fragment, http(s) or mailto", () => {
+    const hrefs = [
+      "/path",
+      "?source=referral",
+      "#x",
+      "https://example.com/a",
+      "mailto:a@example.com",
+    ]
+    for (const href of hrefs) {
+      const html = render(<DonutChart data={[{ label: "slice", value: 1, href }]} />)
+
+      expect(html).toContain(`href="${href}"`)
+    }
+  })
+
+  it("renders a legend entry as plain text when its href has an unsafe scheme or does not parse", () => {
+    const hrefs = [
+      "javascript:alert(1)",
+      "data:text/html,<b>x</b>",
+      " JaVaScRiPt:alert(1)",
+      "\tjava\nscript:alert(1)",
+      "vbscript:x",
+      "http://[::1",
+    ]
+    for (const href of hrefs) {
+      const html = render(<DonutChart data={[{ label: "slice", value: 1, href }]} />)
+
+      expect(html).not.toContain("<a ")
+      expect(html).toContain(">slice</span>")
+    }
+  })
+
   it("drops the legend on request", () => {
     const html = render(<DonutChart data={data} showLegend={false} />)
 
@@ -157,6 +189,16 @@ describe("DonutChart", () => {
 
     expect(html).toContain("#999999 0% 100%")
     expect(html).toContain("background:#888888")
+  })
+
+  it("borders its tooltip with axisColor, and with the theme's control border by default", () => {
+    const tooltipStyle = (html: string) =>
+      html.match(/style="([^"]*)" role="status" data-chart-tooltip/)?.[1] ?? ""
+
+    expect(tooltipStyle(render(<DonutChart data={data} axisColor="#777777" />)))
+      .toContain("border-color:#777777")
+    expect(tooltipStyle(render(<DonutChart data={data} />)))
+      .toContain("border-color:var(--color-border-control")
   })
 
   it("serves an empty, hidden tooltip and no focus stop, which the browser adds", () => {

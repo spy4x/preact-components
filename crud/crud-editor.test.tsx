@@ -249,7 +249,7 @@ describe("CrudEditor header", () => {
 
     expect(html.indexOf(`data-e2e="page-header"`)).toBeLessThan(html.indexOf("<form"))
     expect(html).toMatch(
-      /<h1[^>]*title="Add region"><span class="block truncate">Add region<\/span>/,
+      /<h1[^>]*title="Add region"><span[^>]*>Add region<\/span>/,
     )
   })
 
@@ -303,14 +303,14 @@ describe("CrudEditor header", () => {
         </CrudEditor>,
       )
 
-    expect(archived()).toContain("Is archived?")
+    expect(archived()).toContain("Archived")
     expect(archived("Retired")).toContain("Retired")
-    expect(archived("Retired")).not.toContain("Is archived?")
+    expect(archived("Retired")).not.toContain("Archived")
   })
 
   it("puts a string title in the header as its title", () => {
     expect(editor("New region")).toMatch(
-      /<h1[^>]*title="New region"><span class="block truncate">New region<\/span>/,
+      /<h1[^>]*title="New region"><span[^>]*>New region<\/span>/,
     )
   })
 

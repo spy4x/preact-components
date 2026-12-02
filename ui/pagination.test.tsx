@@ -421,9 +421,10 @@ describe("Pagination", () => {
     const html = render(<Pagination page={2} pageCount={3} onChange={() => {}} />)
 
     // The two palettes meet in this markup: `secondary` on the active page, `outline` on the rest.
-    // A bare `bg-hover` is secondary's own fill; the outline buttons only have `hover:bg-hover`.
+    // A bare `bg-hover` is secondary's own fill; the outline buttons only have `hover:bg-hover`,
+    // and `bg-surface` is the outline's own fill.
     expect(html).toMatch(/(?<![:\w-])bg-hover(?![\w-])/)
-    expect(html).toContain("border-control")
+    expect(html).toContain("bg-surface")
   })
 
   it("marks the current page with a heavier weight, not only a fill a hover repeats", () => {

@@ -91,6 +91,12 @@ describe("Table", () => {
     expect(render(<Table headerSlot={header} bodySlots={[]} />)).toContain("overflow-x-auto")
   })
 
+  it("sets no minimum height, so a short table ends under its last row", () => {
+    const html = render(<Table headerSlot={header} bodySlots={[]} />)
+
+    expect(html).not.toMatch(/class="[^"]*\bmin-h-/)
+  })
+
   it("appends a caller class to the wrapper", () => {
     const html = render(<Table headerSlot={header} bodySlots={[]} class="mt-8" />)
 
@@ -178,6 +184,24 @@ describe("Table", () => {
 
     expect(render(<Table headerSlot={header} bodySlots={bodySlots} bodyKeys={["g", "a"]} />))
       .toBe(render(<Table headerSlot={header} bodySlots={bodySlots} />))
+  })
+
+  it("spreads rowProps on each body row and adds its class to the row's own", () => {
+    const html = render(
+      <Table
+        headerSlot={header}
+        bodySlots={cells("Grace", "Ada")}
+        rowProps={(index) => ({
+          "aria-current": index === 1 ? "true" : undefined,
+          class: index === 1 ? "bg-selected-soft" : undefined,
+          ref: () => {},
+        })}
+      />,
+    )
+    expect(html).toContain('<tr class="text-sm *:px-6 *:py-4 hover:bg-hover"><td>Grace</td>')
+    expect(html).toContain(
+      '<tr aria-current="true" class="text-sm *:px-6 *:py-4 hover:bg-hover bg-selected-soft"><td>Ada',
+    )
   })
 
   it("throws when bodyKeys does not give every body row exactly one key", () => {

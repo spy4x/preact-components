@@ -4,6 +4,7 @@ import type { JSX } from "preact"
 import { useEffect, useRef } from "preact/hooks"
 import { CopyButton } from "./copy-button.tsx"
 import type { CopyPort } from "./copy-button-body.tsx"
+import { useLabels } from "./i18n.tsx"
 
 /** Props of `CopyBlock`, the one block of copyable text this package ships. */
 export interface CopyBlockProps {
@@ -11,8 +12,8 @@ export interface CopyBlockProps {
   text: string
   /**
    * Keep the text on one line, scrolling sideways inside its own box when it is wider than the box.
-   * Left out, the text wraps inside the box instead, breaking anywhere a line has to. Neither
-   * clips.
+   * Left out, the text wraps inside the box instead: at a space or a hyphen where it can, and
+   * inside a word only when the word is wider than the box. Neither clips.
    */
   singleLine?: boolean
   /**
@@ -36,7 +37,7 @@ export interface CopyBlockProps {
    * `"Copy command"` + `"ed"` is not the confirmation anybody wants to hear.
    */
   copiedLabel?: string
-  /** What a copy that failed is announced as. Defaults to `"Copy failed"`. */
+  /** What a copy that failed is announced as. Defaults to `"Couldn't copy"`. */
   failedLabel?: string
   /** Milliseconds the confirmation is shown and announced for. Defaults to 1500. */
   copiedForMs?: number
@@ -82,6 +83,7 @@ function OneLineText({ text, label }: { text: string; label: string }): JSX.Elem
     <code
       ref={box}
       {...(fits.value ? {} : { role: "group", "aria-label": label, tabIndex: 0 })}
+      dir="ltr"
       class={cn(
         TEXT_CLASS,
         "overflow-x-auto whitespace-pre",
@@ -94,11 +96,19 @@ function OneLineText({ text, label }: { text: string; label: string }): JSX.Elem
   )
 }
 
+/** The English words of `CopyBlock`, each one a prop of its own. */
+const COPY_BLOCK_LABELS: Required<Pick<CopyBlockProps, "textLabel" | "copyLabel">> = {
+  textLabel: "Text to copy",
+  copyLabel: "Copy",
+}
+
 /**
  * A box of monospace text with a copy control beside it: an install command, an API key, an id.
  *
- * The text is never clipped. By default it wraps inside the box, breaking anywhere a line has to;
- * `singleLine` keeps it on one line and lets it scroll sideways inside its own box instead. When
+ * The text is never clipped. By default it wraps inside the box, at a space or a hyphen where it
+ * can and inside a word only when the word is wider than the box; `singleLine` keeps it on one
+ * line and lets it scroll sideways inside its own box instead. Either way it reads left to right,
+ * so a command keeps its order on a right-to-left page. When
  * the text overflows that box, the box is a Tab stop named `textLabel`, so the arrow keys scroll
  * it: a group, not a landmark, so several blocks on one page do not fill the landmark list. Text
  * that fits is plain text with no Tab stop.
@@ -114,15 +124,20 @@ export function CopyBlock(
   {
     text,
     singleLine = false,
-    textLabel = "Text to copy",
+    textLabel: textLabelProp,
     copy,
-    copyLabel = "Copy",
+    copyLabel: copyLabelProp,
     copiedLabel,
     failedLabel,
     copiedForMs,
     class: className,
   }: CopyBlockProps,
 ): JSX.Element {
+  const { textLabel, copyLabel } = useLabels(
+    "CopyBlock",
+    COPY_BLOCK_LABELS,
+    { textLabel: textLabelProp, copyLabel: copyLabelProp },
+  )
   return (
     <div
       class={cn(
@@ -133,7 +148,7 @@ export function CopyBlock(
       {singleLine
         ? <OneLineText text={text} label={textLabel} />
         : (
-          <code class={cn(TEXT_CLASS, "whitespace-pre-wrap wrap-anywhere")}>
+          <code dir="ltr" class={cn(TEXT_CLASS, "whitespace-pre-wrap wrap-anywhere")}>
             {text}
           </code>
         )}

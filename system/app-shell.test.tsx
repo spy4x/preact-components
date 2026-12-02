@@ -49,6 +49,14 @@ function whole(html: string, e2e: string, tag: string): string {
   return html.slice(start, html.lastIndexOf(`</${tag}>`))
 }
 
+/** The class list of the rail's account menu panel, for a person with this header row. */
+function accountPanelClasses(header: Partial<AppShellProps["account"]>): string {
+  const html = shell({ account: { user, ...header } })
+  const panels = [...html.matchAll(/class="([^"]*start-\[calc\(100%\+1\.25rem\)\][^"]*)"/g)]
+  if (panels.length !== 1) throw new Error(`expected one account panel, found ${panels.length}`)
+  return ` ${panels[0][1]} `
+}
+
 describe("AppShell", () => {
   it("names the bell with its unread count and hides the badge", () => {
     const column = whole(shell(), "rail-shell-column", "aside")
@@ -75,6 +83,24 @@ describe("AppShell", () => {
     expect(region(html, "app-shell-sheet-account-header", "div")).not.toBe("")
     expect(whole(html, "app-shell-sheet-account", "dialog")).toMatch(/bg-track[^"]*">Admin</)
     expect(html).not.toMatch(/bg-selected[^"]*">Admin</)
+  })
+
+  it("links the account header to headerHref in the rail's menu and in the phone sheet", () => {
+    const html = shell({ account: { user, headerHref: "/profile/account" } })
+    expect(html).toMatch(/<a [^>]*href="\/profile\/account"[^>]*data-e2e="account-menu-header"/)
+    expect(html).toMatch(
+      /<a [^>]*href="\/profile\/account"[^>]*data-e2e="app-shell-sheet-account-header"/,
+    )
+    const plain = shell()
+    expect(plain).toMatch(/<div [^>]*data-e2e="app-shell-sheet-account-header"/)
+    expect(plain).not.toContain('href="/profile/account"')
+  })
+
+  it("ends the phone sheet's linked name row with a chevron, and only a linked one", () => {
+    const chevron = 'd="m9 18 6-6-6-6"'
+    const linked = shell({ account: { user, headerHref: "/profile/account" } })
+    expect(region(linked, "app-shell-sheet-account-header", "a")).toContain(chevron)
+    expect(region(shell(), "app-shell-sheet-account-header", "div")).not.toContain(chevron)
   })
 
   it("keeps one live region outside the rail, present and empty with no connection", () => {
@@ -142,6 +168,142 @@ describe("AppShell", () => {
       /<input type="radio"(?![^>]* checked)[^>]*data-e2e="app-shell-theme-dark"/,
     )
     expect(sheet).toMatch(/<button type="submit"[^>]*data-rail-close[^>]*>Sign out</)
+  })
+
+  it("passes account.language to the rail's menu and draws the same Language row in the sheet", () => {
+    const language = { languages: ["en", "ar"], current: "ar", onSelect: () => {} }
+    const html = shell({ account: { user, items: [{ label: "Profile" }], language } })
+    const name =
+      `<span class="notranslate ms-auto ps-4 text-muted" lang="ar" dir="rtl">العربية</span>`
+    expect(html).toMatch(
+      new RegExp(`data-e2e="account-menu-language"[^>]*>(?:(?!</button>).)*Language</span>${name}`),
+    )
+    const sheet = whole(html, "app-shell-sheet-account", "dialog")
+    expect(sheet).toMatch(
+      new RegExp(
+        `<button type="button"[^>]*data-rail-close[^>]*data-e2e="app-shell-sheet-language">(?:(?!</button>).)*<span>Language</span>${name}</button>`,
+      ),
+    )
+    expect(sheet.indexOf("app-shell-sheet-language")).toBeGreaterThan(sheet.indexOf(">Profile<"))
+  })
+
+  it("draws no Language row without account.language", () => {
+    const html = shell()
+    expect(html).not.toContain("account-menu-language")
+    expect(html).not.toContain("app-shell-sheet-language")
+  })
+
+  it("announces an account item's keyshortcuts in the sheet and hints the first on a fine pointer", () => {
+    const html = shell({
+      account: {
+        user,
+        items: [
+          { label: "Profile", href: "/profile" },
+          { label: "Keyboard shortcuts", onClick: () => {}, keyshortcuts: ["?"] },
+        ],
+      },
+    })
+    const sheet = whole(html, "app-shell-sheet-account", "dialog")
+    expect(sheet).toMatch(
+      /<button type="button"[^>]*aria-keyshortcuts="\?"[^>]*>Keyboard shortcuts<span aria-hidden="true" data-account-key-hint class="ms-auto hidden pointer-fine:inline-flex"><kbd[^>]*>\?<\/kbd>/,
+    )
+    expect(sheet).toMatch(/<a href="\/profile"(?![^>]*aria-keyshortcuts)[^>]*>Profile<\/a>/)
+  })
+
+  it("shows an account item's key sequence in the menu and the sheet and announces none of it", () => {
+    const html = shell({
+      account: { user, items: [{ label: "Transactions", href: "/tx", keyshortcuts: ["g x"] }] },
+    })
+    expect(html).not.toContain("aria-keyshortcuts")
+    const sheet = whole(html, "app-shell-sheet-account", "dialog")
+    expect(sheet).toMatch(
+      /Transactions<span aria-hidden="true" data-account-key-hint[^>]*><kbd[^>]*><kbd[^>]*>G<\/kbd> then <kbd[^>]*>X<\/kbd>/,
+    )
+    expect(html).toMatch(
+      /Transactions<span aria-hidden="true" data-hotkey-hint[^>]*><kbd[^>]*><kbd[^>]*>G<\/kbd> then <kbd[^>]*>X<\/kbd>/,
+    )
+  })
+
+  it("announces the bell's single keys in the rail and the sheet and shows its first key in the tooltip", () => {
+    const html = shell({
+      notifications: { href: "/notifications", keyshortcuts: ["g i", "mod+i"] },
+    })
+    const column = whole(html, "rail-shell-column", "aside")
+    expect(column).toMatch(/<a href="\/notifications"[^>]*aria-keyshortcuts="Control\+I"/)
+    expect(column).toContain(">Notifications (G I)<")
+    const sequence = shell({ notifications: { href: "/notifications", keyshortcuts: ["g i"] } })
+    expect(sequence).not.toContain("aria-keyshortcuts")
+    expect(sequence).toContain(">Notifications (G I)<")
+    const relabelled = shell({
+      notifications: { href: "/notifications", keyshortcuts: ["shift+i"] },
+      labels: { kbd: { shift: "Umschalt" } },
+    })
+    expect(relabelled).toContain(">Notifications (Umschalt+I)<")
+    const sheet = whole(html, "rail-shell-dialog", "dialog")
+    expect(sheet).toMatch(/<a href="\/notifications"[^>]*aria-keyshortcuts="Control\+I"/)
+    const plain = shell()
+    expect(plain).not.toContain("aria-keyshortcuts")
+    expect(whole(plain, "rail-shell-column", "aside")).toContain(">Notifications<")
+  })
+
+  it("announces the header's single keys in the menu and the sheet and shows its first key before the chevron", () => {
+    const html = shell({
+      account: { user, headerHref: "/profile", headerKeyshortcuts: ["g p", "mod+p"] },
+    })
+    expect(html).toMatch(
+      /<a [^>]*href="\/profile"[^>]*aria-keyshortcuts="Control\+P"[^>]*data-e2e="account-menu-header"/,
+    )
+    expect(region(html, "account-menu-header", "a")).toMatch(
+      /data-hotkey-hint[^>]*><kbd[^>]*><kbd[^>]*>G<\/kbd> then <kbd[^>]*>P<\/kbd>/,
+    )
+    const header = region(html, "app-shell-sheet-account-header", "a")
+    expect(html).toMatch(
+      /<a href="\/profile"[^>]*aria-keyshortcuts="Control\+P"[^>]*data-e2e="app-shell-sheet-account-header"/,
+    )
+    expect(header).toMatch(
+      /data-account-key-hint class="ms-auto hidden pointer-fine:inline-flex"><kbd[^>]*><kbd[^>]*>G<\/kbd> then <kbd[^>]*>P<\/kbd><\/kbd><\/span><svg[^>]*><path d="m9 18 6-6-6-6"/,
+    )
+    const sequence = shell({
+      account: { user, headerHref: "/profile", headerKeyshortcuts: ["g p"] },
+    })
+    expect(sequence).not.toContain("aria-keyshortcuts")
+    expect(region(sequence, "account-menu-header", "a")).toContain("data-hotkey-hint")
+    const plain = shell({ account: { user, headerHref: "/profile" } })
+    expect(plain).not.toContain("aria-keyshortcuts")
+    expect(plain).not.toContain("data-account-key-hint")
+    expect(region(plain, "account-menu-header", "a")).not.toContain("data-hotkey-hint")
+  })
+
+  it("lets the account menu grow past 240 px when the linked header row shows keys", () => {
+    const panel = accountPanelClasses({ headerHref: "/profile", headerKeyshortcuts: ["g p"] })
+    expect(panel).toContain("min-w-60")
+    expect(panel).toContain("max-w-md")
+    expect(panel).not.toContain("max-w-80")
+    expect(panel).not.toContain(" w-60")
+  })
+
+  it("lets the account menu grow from 240 to 320 px without keys", () => {
+    const panel = accountPanelClasses({})
+    expect(panel).toContain("min-w-60")
+    expect(panel).toContain("max-w-80")
+    expect(panel).not.toContain("max-w-md")
+    expect(panel).not.toContain(" w-60")
+  })
+
+  it("caps the account menu at 320 px with an empty list of keys", () => {
+    const panel = accountPanelClasses({ headerHref: "/profile", headerKeyshortcuts: [] })
+    expect(panel).toContain("min-w-60")
+    expect(panel).toContain("max-w-80")
+    expect(panel).not.toContain("max-w-md")
+    expect(panel).not.toContain(" w-60")
+  })
+
+  it("caps the account menu at 320 px when keys have no header link to show them", () => {
+    const panel = accountPanelClasses({ headerKeyshortcuts: ["g p"] })
+    expect(panel).toContain("min-w-60")
+    expect(panel).toContain("max-w-80")
+    expect(panel).not.toContain("max-w-md")
+    expect(panel).not.toContain(" w-60")
   })
 
   it("draws a plain placeholder and no menu while the person is unknown", () => {

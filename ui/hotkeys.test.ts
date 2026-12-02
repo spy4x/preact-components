@@ -3,12 +3,17 @@ import { describe, it } from "@std/testing/bdd"
 import { h } from "preact"
 import { render } from "preact-render-to-string"
 import {
+  activeShortcuts,
+  ariaKeyShortcutList,
   ariaKeyShortcuts,
   clickByHotkey,
+  createHotkeyListener,
   firesInFields,
+  hotkeyActionBinding,
   type HotkeyBinding,
   hotkeyClickBinding,
   type HotkeyPress,
+  isSingleKey,
   pickHotkey,
   useHotkeys,
 } from "./hotkeys.ts"
@@ -60,18 +65,280 @@ describe("pickHotkey", () => {
     expect(pickHotkey([opted], press("?", { inDialog: true }), false)).toBe(opted)
   })
 
+  it("skips a sequence, which needs the presses before this one", () => {
+    expect(pickHotkey([binding("g i")], press("i"), false)).toBeUndefined()
+  })
+
   it("throws on a binding whose combination cannot be read", () => {
-    expect(() => pickHotkey([binding("g i")], press("g"), false)).toThrow("sequence")
+    expect(() => pickHotkey([binding("ctrl+")], press("g"), false)).toThrow("empty part")
   })
 })
 
 describe("useHotkeys", () => {
+  it("renders with a sequence, and throws on a sequence with a press it cannot read", () => {
+    const Bound = ({ keys }: { keys: string }) => {
+      useHotkeys([binding(keys)])
+      return null
+    }
+    expect(render(h(Bound, { keys: "g i" }))).toBe("")
+    expect(() => render(h(Bound, { keys: "g ctrl+" }))).toThrow("empty part")
+  })
+
   it("throws during render on a combination it cannot read, before any key is pressed", () => {
     function Page() {
-      useHotkeys([binding("mod+k"), binding("g i")])
+      useHotkeys([binding("mod+k"), binding("ctrl+")])
       return h("p", null, "page")
     }
-    expect(() => render(h(Page, null))).toThrow('The hotkey "g i" holds a sequence')
+    expect(() => render(h(Page, null))).toThrow("empty part")
+  })
+})
+
+/** A press for {@link createHotkeyListener}, with what it ran and whether it was cancelled. */
+interface ListenerPress {
+  key: string
+  isComposing?: boolean
+  ctrlKey?: boolean
+  target?: unknown
+  timeStamp?: number
+  defaultPrevented?: boolean
+}
+
+/**
+ * A listener over `bindings`, each recording its keys when it runs. `press` sends one key press and
+ * returns whether the listener cancelled it.
+ */
+function listen(bindings: HotkeyBinding[]) {
+  const ran: string[] = []
+  let current = bindings.map((b) => ({ ...b, handler: () => void ran.push(b.keys) }))
+  const listener = createHotkeyListener(() => current, false)
+  const send = (
+    {
+      key,
+      ctrlKey = false,
+      target = null,
+      timeStamp = 0,
+      defaultPrevented = false,
+      isComposing = false,
+    }: ListenerPress,
+  ): boolean => {
+    let cancelled = false
+    listener({
+      key,
+      code: "",
+      ctrlKey,
+      metaKey: false,
+      altKey: false,
+      shiftKey: false,
+      isComposing,
+      keyCode: 0,
+      target,
+      timeStamp,
+      defaultPrevented,
+      preventDefault: () => void (cancelled = true),
+    } as unknown as KeyboardEvent)
+    return cancelled
+  }
+  const replace = (next: HotkeyBinding[]) => {
+    current = next.map((b) => ({ ...b, handler: () => void ran.push(b.keys) }))
+  }
+  return { ran, send, replace }
+}
+
+/** A target inside an element that `selector`-matching `closest` reports for `part`. */
+function inside(part: string): unknown {
+  return { closest: (selector: string) => selector.includes(part) ? {} : null }
+}
+
+describe("createHotkeyListener", () => {
+  it("runs a single key and cancels its default action", () => {
+    const { ran, send } = listen([binding("n")])
+    expect(send({ key: "n" })).toBe(true)
+    expect(send({ key: "x" })).toBe(false)
+    expect(ran).toEqual(["n"])
+  })
+
+  it("runs a sequence on its second key, and its first key alone runs nothing", () => {
+    const { ran, send } = listen([binding("g i")])
+    expect(send({ key: "g", timeStamp: 0 })).toBe(false)
+    expect(ran).toEqual([])
+    expect(send({ key: "i", timeStamp: 500 })).toBe(true)
+    expect(ran).toEqual(["g i"])
+    expect(send({ key: "i", timeStamp: 600 })).toBe(false)
+    expect(ran).toEqual(["g i"])
+  })
+
+  it("drops a first key the second one follows more than a second later", () => {
+    const { ran, send } = listen([binding("g i")])
+    send({ key: "g", timeStamp: 0 })
+    send({ key: "i", timeStamp: 1500 })
+    expect(ran).toEqual([])
+  })
+
+  it("lets a completed sequence win over a binding of its last key", () => {
+    const { ran, send } = listen([binding("i"), binding("g i")])
+    send({ key: "g", timeStamp: 0 })
+    send({ key: "i", timeStamp: 100 })
+    send({ key: "i", timeStamp: 200 })
+    expect(ran).toEqual(["g i", "i"])
+  })
+
+  it("runs no sequence while the reader types in a field, even with inFields", () => {
+    const field = { tagName: "INPUT", type: "text", closest: () => null }
+    const { ran, send } = listen([binding("g i", { inFields: true })])
+    send({ key: "g", target: field })
+    send({ key: "i", target: field, timeStamp: 100 })
+    expect(ran).toEqual([])
+  })
+
+  it("runs nothing inside a menu unless the binding opts in, sequences never", () => {
+    const menu = inside("[role='menu']")
+    const { ran, send } = listen([
+      binding("n"),
+      binding("g i", { inDialogs: true }),
+      binding("?", { inDialogs: true }),
+    ])
+    send({ key: "n", target: menu })
+    send({ key: "g", target: menu })
+    send({ key: "i", target: menu, timeStamp: 100 })
+    send({ key: "?", target: menu })
+    expect(ran).toEqual(["?"])
+  })
+
+  it("runs no single key inside a hotkey scope unless the binding opts in; chords and Escape run", () => {
+    const dock = inside("[data-hotkey-scope]")
+    const { ran, send } = listen([
+      binding("n"),
+      binding("g i"),
+      binding("mod+k"),
+      binding("esc"),
+      binding("?", { inDialogs: true }),
+    ])
+    send({ key: "n", target: dock })
+    send({ key: "g", target: dock })
+    send({ key: "i", target: dock, timeStamp: 100 })
+    send({ key: "k", ctrlKey: true, target: dock })
+    send({ key: "Escape", target: dock })
+    send({ key: "?", target: dock })
+    send({ key: "n" })
+    expect(ran).toEqual(["mod+k", "esc", "?", "n"])
+  })
+
+  it("runs nothing while a modal dialog is open unless the binding opts in", () => {
+    const own = Object.getOwnPropertyDescriptor(globalThis, "document")
+    Object.defineProperty(globalThis, "document", {
+      configurable: true,
+      value: { querySelector: (selector: string) => selector === "dialog:modal" ? {} : null },
+    })
+    try {
+      const { ran, send } = listen([
+        binding("n"),
+        binding("g i"),
+        binding("?", { inDialogs: true }),
+      ])
+      send({ key: "n" })
+      send({ key: "g" })
+      send({ key: "i", timeStamp: 100 })
+      send({ key: "?" })
+      expect(ran).toEqual(["?"])
+    } finally {
+      if (own) Object.defineProperty(globalThis, "document", own)
+      else delete (globalThis as { document?: unknown }).document
+    }
+  })
+
+  it("leaves a press another handler cancelled alone", () => {
+    const { ran, send } = listen([binding("n")])
+    send({ key: "n", defaultPrevented: true })
+    expect(ran).toEqual([])
+  })
+
+  it("runs the sequence's own handler when a single key is added in front of it between presses", () => {
+    const { ran, send, replace } = listen([binding("g i")])
+    send({ key: "g", timeStamp: 0 })
+    replace([binding("?"), binding("g i")])
+    send({ key: "i", timeStamp: 100 })
+    expect(ran).toEqual(["g i"])
+  })
+
+  it("still runs the sequence when a single key in front of it is removed between presses", () => {
+    const { ran, send, replace } = listen([binding("?"), binding("g i")])
+    send({ key: "g", timeStamp: 0 })
+    replace([binding("g i")])
+    send({ key: "i", timeStamp: 100 })
+    expect(ran).toEqual(["g i"])
+  })
+
+  it("drops a waiting first key on a press an input method takes", () => {
+    const { ran, send } = listen([binding("g i")])
+    send({ key: "g", timeStamp: 0 })
+    send({ key: "i", timeStamp: 50, isComposing: true })
+    send({ key: "i", timeStamp: 100 })
+    expect(ran).toEqual([])
+  })
+
+  it("lets a single key win over a sequence it starts, which then never fires", () => {
+    const { ran, send } = listen([binding("g"), binding("g i")])
+    send({ key: "g", timeStamp: 0 })
+    send({ key: "i", timeStamp: 100 })
+    expect(ran).toEqual(["g"])
+  })
+
+  it("reads the latest bindings on each press, sequences included", () => {
+    const { ran, send, replace } = listen([binding("g i")])
+    send({ key: "x", timeStamp: 0 })
+    replace([binding("g t")])
+    send({ key: "g", timeStamp: 100 })
+    send({ key: "i", timeStamp: 200 })
+    expect(ran).toEqual([])
+    send({ key: "g", timeStamp: 300 })
+    send({ key: "t", timeStamp: 400 })
+    expect(ran).toEqual(["g t"])
+  })
+})
+
+describe("isSingleKey", () => {
+  it("is true for keys that type a character, and sequences of them", () => {
+    expect(["?", "/", "n", "shift+n", "space", "g i"].map(isSingleKey)).toEqual([
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+    ])
+  })
+
+  it("is false for named keys, which type nothing: Tab, an arrow, F1, Delete, Home", () => {
+    expect(["tab", "up", "f1", "delete", "home", "g up"].map(isSingleKey))
+      .toEqual([false, false, false, false, false, false])
+  })
+
+  it("is false for Control, Command, mod or Alt, and for Escape and Enter", () => {
+    expect(["mod+k", "ctrl+g", "meta+g", "alt+n", "esc", "enter", "g mod+i"].map(isSingleKey))
+      .toEqual([false, false, false, false, false, false, false])
+  })
+})
+
+describe("activeShortcuts", () => {
+  const rows = [{ keys: "?" }, { keys: "mod+k" }, { keys: "g i" }, { keys: "esc" }]
+
+  it("keeps every shortcut while single keys are on", () => {
+    expect(activeShortcuts(rows, true)).toEqual(rows)
+  })
+
+  it("drops the single keys while they are off", () => {
+    expect(activeShortcuts(rows, false)).toEqual([{ keys: "mod+k" }, { keys: "esc" }])
+  })
+
+  it("keeps rows without keys while single keys are off", () => {
+    const listed = [{ keys: "n" }, { description: "Export data" }, {
+      keys: "",
+      description: "Help",
+    }]
+    expect(activeShortcuts(listed, false)).toEqual([
+      { description: "Export data" },
+      { keys: "", description: "Help" },
+    ])
   })
 })
 
@@ -107,6 +374,18 @@ describe("ariaKeyShortcuts", () => {
 
   it("throws on a combination useHotkeys could not read either", () => {
     expect(() => ariaKeyShortcuts("g i", false)).toThrow("sequence")
+  })
+})
+
+describe("ariaKeyShortcutList", () => {
+  it("announces every single press, separated by spaces", () => {
+    expect(ariaKeyShortcutList(["mod+k", "/"], true)).toBe("Meta+K /")
+  })
+
+  it("leaves out a sequence, and returns undefined when nothing is left", () => {
+    expect(ariaKeyShortcutList(["mod+k", "g s"], false)).toBe("Control+K")
+    expect(ariaKeyShortcutList(["g i"], false)).toBeUndefined()
+    expect(ariaKeyShortcutList([], false)).toBeUndefined()
   })
 })
 
@@ -228,6 +507,30 @@ describe("clickByHotkey", () => {
     expect([outside.clicks, inside.clicks]).toEqual([0, 1])
   })
 
+  it("clicks for a typed key only a button in the hotkey scope the press landed in", () => {
+    const dock = {}
+    /** A target or a button whose hotkey scope is `scope`. */
+    const within = <T extends object>(node: T, scope: object | null): T =>
+      Object.assign(node, {
+        closest: (selector: string) => selector === "[data-hotkey-scope]" ? scope : null,
+      })
+    const inDock = fakeButton()
+    const onPage = fakeButton()
+    within(inDock.element, dock)
+    within(onPage.element, null)
+    const press = (target: unknown, key: string, ctrlKey = false) =>
+      Object.assign(keyEvent(target), { key, ctrlKey })
+    const fromDock = within({}, dock)
+    const fromPage = within({}, null)
+    expect(clickByHotkey(inDock.element, press(fromDock, "n"))).toBe(true)
+    expect(clickByHotkey(onPage.element, press(fromDock, "n"))).toBe(false)
+    expect(clickByHotkey(inDock.element, press(fromPage, "n"))).toBe(false)
+    expect(clickByHotkey(onPage.element, press(fromPage, "n"))).toBe(true)
+    // A chord is no typed key, so it reaches the page from inside the scope.
+    expect(clickByHotkey(onPage.element, press(fromDock, "k", true))).toBe(true)
+    expect([inDock.clicks, onPage.clicks]).toEqual([1, 2])
+  })
+
   it("does nothing for a button outside the dialog the key was pressed in", () => {
     const button = fakeButton()
     const dialog = { contains: () => false }
@@ -312,5 +615,77 @@ describe("hotkeyClickBinding", () => {
       .handler(keyEvent())
     hotkeyClickBinding("n", () => item.element, () => trigger.element).handler(keyEvent())
     expect(item.clicks).toBe(1)
+  })
+})
+
+describe("hotkeyActionBinding", () => {
+  /** A binding that counts its runs, its home read from `home`. */
+  const counted = (keys: string, home: () => Element | null = () => null) => {
+    const runs = { count: 0 }
+    return { runs, bound: hotkeyActionBinding(keys, () => void runs.count++, home) }
+  }
+
+  it("runs for a press on the page with no home, or a home that is not rendered", () => {
+    for (const home of [null, fakeButton({ rendered: false }).element]) {
+      const { runs, bound } = counted("mod+k", () => home)
+      const event = keyEvent()
+      bound.handler(event)
+      expect([runs.count, event.prevented]).toEqual([1, true])
+    }
+  })
+
+  it("fires in a text field by the rules of hotkeyClickBinding", () => {
+    for (
+      const [keys, key, ctrlKey, inField] of [
+        ["mod+k", "k", true, true],
+        ["mod+z", "z", true, false],
+        ["/", "/", false, false],
+      ] as const
+    ) {
+      const { bound } = counted(keys)
+      const picked = pickHotkey([bound], press(key, { typing: true, ctrlKey }), false)
+      expect([keys, picked === bound]).toEqual([keys, inField])
+      expect(pickHotkey([bound], press(key, { ctrlKey, inDialog: true }), false)).toBe(bound)
+    }
+  })
+
+  it("does nothing inside a dialog that does not hold its home, or while its home is inert", () => {
+    const dialog = { contains: () => false }
+    for (const home of [null, fakeButton().element]) {
+      const { runs, bound } = counted("mod+k", () => home)
+      const event = keyEvent({ closest: () => dialog })
+      bound.handler(event)
+      expect([runs.count, event.prevented]).toEqual([0, false])
+    }
+    const { runs, bound } = counted("mod+k", () => fakeButton({ inert: true }).element)
+    bound.handler(keyEvent())
+    expect(runs.count).toBe(0)
+  })
+
+  it("runs inside the dialog that holds its home, and not while a modal without it is open", () => {
+    const home = fakeButton().element
+    const holder = { contains: (node: unknown) => node === home }
+    const inside = counted("mod+k", () => home)
+    inside.bound.handler(keyEvent({ closest: () => holder }))
+    const saved = Object.getOwnPropertyDescriptor(globalThis, "document")
+    Object.defineProperty(globalThis, "document", {
+      configurable: true,
+      value: { querySelector: (selector: string) => selector === "dialog:modal" ? holder : null },
+    })
+    const outside = counted("mod+k")
+    try {
+      outside.bound.handler(keyEvent({ closest: () => null }))
+    } finally {
+      if (saved === undefined) delete (globalThis as { document?: unknown }).document
+      else Object.defineProperty(globalThis, "document", saved)
+    }
+    expect([inside.runs.count, outside.runs.count]).toEqual([1, 0])
+  })
+
+  it("cancels a held key's repeat without running again", () => {
+    const { runs, bound } = counted("mod+k")
+    const event = keyEvent(null, true)
+    bound.handler(event)
+    expect([runs.count, event.prevented]).toEqual([0, true])
   })
 })

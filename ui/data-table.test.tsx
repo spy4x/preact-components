@@ -530,7 +530,7 @@ describe("DataTable", () => {
       />,
     )
 
-    expect(html).toContain("No rows")
+    expect(html).toContain("Nothing to show")
     expect(html).toContain('role="status"')
     expect(html).not.toContain(rowKeyAttribute)
   })
@@ -549,7 +549,7 @@ describe("DataTable", () => {
     )
 
     expect(html).toContain("Nothing filed yet")
-    expect(html).not.toContain("No rows")
+    expect(html).not.toContain("Nothing to show")
   })
 
   it("renders no pager at all when paging is omitted", () => {
@@ -649,7 +649,7 @@ describe("DataTable", () => {
     )
 
     expect(order(html)).toEqual(["INV-G"])
-    expect(html).not.toContain("No rows")
+    expect(html).not.toContain("Nothing to show")
     expect(html).toContain('aria-current="page"')
     expect(html).toContain(">3</button>")
   })
@@ -670,6 +670,57 @@ describe("DataTable", () => {
 
       expect(order(html)).toEqual(["INV-A", "INV-B", "INV-C"])
     }
+  })
+
+  it("renders no pager when there are no rows", () => {
+    const html = render(
+      <DataTable
+        columns={columns}
+        rows={[]}
+        rowKey={(row) => row.id}
+        sort={[]}
+        onSortChange={noop}
+        caption="Invoices"
+        paging={{ page: 1, pageSize: 3, onChange: noop }}
+      />,
+    )
+
+    expect(html).toContain("Nothing to show")
+    expect(html).not.toContain("<nav")
+  })
+
+  it("renders no pager when every row fits on one page", () => {
+    const html = render(
+      <DataTable
+        columns={columns}
+        rows={rows}
+        rowKey={(row) => row.id}
+        sort={[]}
+        onSortChange={noop}
+        caption="Invoices"
+        paging={{ page: 1, pageSize: 3, onChange: noop }}
+      />,
+    )
+
+    expect(order(html)).toEqual(["INV-1", "INV-2", "INV-3"])
+    expect(html).not.toContain("<nav")
+  })
+
+  it("renders no pager for a stale page of a one-page set, showing page 1 instead", () => {
+    const html = render(
+      <DataTable
+        columns={columns}
+        rows={rows}
+        rowKey={(row) => row.id}
+        sort={[]}
+        onSortChange={noop}
+        caption="Invoices"
+        paging={{ page: 5, pageSize: 3, onChange: noop }}
+      />,
+    )
+
+    expect(order(html)).toEqual(["INV-1", "INV-2", "INV-3"])
+    expect(html).not.toContain("<nav")
   })
 
   describe("server mode", () => {
@@ -819,7 +870,46 @@ describe("DataTable", () => {
         />,
       )
 
-      expect(html).toContain("No rows")
+      expect(html).toContain("Nothing to show")
+      expect(html).not.toContain("<nav")
+    })
+
+    it("renders no pager when the whole set fits on page 1", () => {
+      const html = render(
+        <DataTable
+          mode="server"
+          columns={columns}
+          rows={rows}
+          rowKey={(row) => row.id}
+          sort={[]}
+          onSortChange={noop}
+          caption="Invoices"
+          paging={{ page: 1, pageSize: 3, total: 3, onChange: noop }}
+        />,
+      )
+
+      expect(order(html)).toEqual(["INV-1", "INV-2", "INV-3"])
+      expect(html).not.toContain("<nav")
+    })
+
+    it("keeps the pager on page 2 of a set that shrank to one page, as the way back", () => {
+      // The server answered page 2 with no rows: the set now fits on page 1.
+      const html = render(
+        <DataTable
+          mode="server"
+          columns={columns}
+          rows={[]}
+          rowKey={(row) => row.id}
+          sort={[]}
+          onSortChange={noop}
+          caption="Invoices"
+          paging={{ page: 2, pageSize: 3, total: 3, onChange: noop, label: "Invoice pages" }}
+        />,
+      )
+
+      expect(html).toContain("Nothing to show")
+      expect(html).toContain('aria-label="Invoice pages"')
+      expect(html).toContain('aria-label="Page 1"')
     })
 
     it("rejects total in client mode, and server paging without one", () => {
@@ -852,6 +942,50 @@ describe("DataTable", () => {
 
       expect(typeof clientPaging).toBe("object")
       expect(typeof serverPaging).toBe("object")
+    })
+  })
+
+  describe("cursor", () => {
+    it("draws every row unhighlighted on the server, before any key", () => {
+      const html = render(
+        <DataTable
+          columns={columns}
+          rows={rows}
+          rowKey={(row) => row.id}
+          sort={[]}
+          onSortChange={noop}
+          caption="Invoices"
+          cursor={{ onOpen: noop }}
+        />,
+      )
+      expect(html).not.toContain("aria-current")
+      expect(html.match(/<tr /g)?.length).toBe(rows.length + 1)
+    })
+    it("renders the same markup with a cursor as without", () => {
+      const props = {
+        columns,
+        rows,
+        rowKey: (row: Invoice) => row.id,
+        sort: [],
+        onSortChange: noop,
+        caption: "Invoices",
+      }
+      expect(render(<DataTable {...props} cursor={{ onOpen: noop }} />))
+        .toBe(render(<DataTable {...props} />))
+    })
+    it("draws the empty state with a cursor, since there is no row to move over", () => {
+      const html = render(
+        <DataTable
+          columns={columns}
+          rows={[]}
+          rowKey={(row) => row.id}
+          sort={[]}
+          onSortChange={noop}
+          caption="Invoices"
+          cursor={{ onOpen: noop }}
+        />,
+      )
+      expect(html).toContain("Nothing to show")
     })
   })
 })

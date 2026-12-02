@@ -136,7 +136,7 @@ describe("isRestorable", () => {
 })
 
 describe("associationActions", () => {
-  it("removes a junction row for good rather than archiving it", async () => {
+  it("removes a junction row through delete, not undelete", async () => {
     const fake = fakeStore()
     await associationActions(fake.store).remove(4)
 
@@ -237,7 +237,7 @@ describe("AssociationEditor", () => {
       </AssociationEditor>,
     )
 
-    expect(html).toContain("Restoring it keeps the record that was there before")
+    expect(html).toContain("Restore it to bring back the original")
 
     const live = fakeStore([row({ id: 5, zoneId: 0 })]).store
     expect(
@@ -246,7 +246,7 @@ describe("AssociationEditor", () => {
           {({ vm, vl }) => <TextField vm={vm} vl={vl} name="zoneId" label="Zone" />}
         </AssociationEditor>,
       ),
-    ).not.toContain("Restoring it keeps the record")
+    ).not.toContain("Restore it to bring back the original")
   })
 
   it("words Save, Cancel, the removed line and the restore hint as the app asks", () => {
@@ -284,7 +284,7 @@ describe("AssociationEditor", () => {
     )
 
     expect(add).toContain("Bring the old one back instead.")
-    expect(add).not.toContain("Restoring it keeps the record")
+    expect(add).not.toContain("Restore it to bring back the original")
   })
 
   it("heads the form with an h1, or with the level the page asks for", () => {
@@ -300,8 +300,8 @@ describe("AssociationEditor", () => {
         </AssociationEditor>,
       )
 
-    expect(at()).toMatch(/<h1[^>]*><span class="block truncate">Add association<\/span><\/h1>/)
-    expect(at(2)).toMatch(/<h2[^>]*><span class="block truncate">Add association<\/span><\/h2>/)
+    expect(at()).toMatch(/<h1[^>]*><span[^>]*>Add association<\/span><\/h1>/)
+    expect(at(2)).toMatch(/<h2[^>]*><span[^>]*>Add association<\/span><\/h2>/)
     expect(at(2)).not.toContain("<h1")
   })
 

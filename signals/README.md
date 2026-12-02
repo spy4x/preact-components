@@ -21,21 +21,21 @@ writes, so they now live in spy4x/ts-libs: import them from `@spy4x/platform/uni
 
 ## What is in the box
 
-| Module              | Exports                                                                                                                                                                                                                                                                                        |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `build-model-store` | `buildModelStore` — CRUD over one REST collection, arktype-validated                                                                                                                                                                                                                           |
-| `theme`             | `createThemeStore` — light/dark/system, persistence, `matchMedia`; `ThemeValue`, the choice; `themeBootstrapScript` — the inline `<head>` script that paints it before the first paint; `syncThemeWithSettings` — the theme follows a `settings` store across devices                          |
-| `settings`          | `createSettingsStore` — one person's versioned settings from the server, saved optimistically, with conflicts rolled back to the record that won                                                                                                                                               |
-| `toast`             | `createToastStore` — the list behind `Toastr`; runs no timers                                                                                                                                                                                                                                  |
-| `clipboard`         | `createClipboard` — `navigator.clipboard` plus a feedback port; `CLIPBOARD_UNAVAILABLE`                                                                                                                                                                                                        |
-| `online`            | `createOnlineStatus` — `navigator.onLine` on a read-only signal, kept current by the `online` and `offline` events                                                                                                                                                                             |
-| `install-prompt`    | `createInstallPrompt` — whether the app can be installed here (`prompt`, `ios`, `installed`, `unavailable`), the captured `beforeinstallprompt`, and a stored dismissed flag; `createStoredInstallPrompt` — the same store with the flag kept in `localStorage`; `isIosDevice`, `isStandalone` |
-| `push-subscription` | `usePushSubscription` / `createPushSubscription` — whether this device gets push notifications, and turning them on and off against the browser and the server                                                                                                                                 |
-| `onboarding`        | `createOnboardingState` — whether to show onboarding, its next step, all done and progress, from the app's step facts and a stored dismissed flag                                                                                                                                              |
-| `now`               | `useNow` / `createNow` — the current time on a signal that moves at each midnight in a given zone and when the page becomes visible again                                                                                                                                                      |
-| `map-entry`         | `setMapEntry` / `deleteMapEntry` — immutable `Map` writes                                                                                                                                                                                                                                      |
-| `patch-signal`      | `patchSignal` — merge a partial object into a signal's value                                                                                                                                                                                                                                   |
-| `use-url-filters`   | `useUrlFilters` — two-way binding between URL params and signals                                                                                                                                                                                                                               |
+| Module              | Exports                                                                                                                                                                                                                                                                                                                           |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `build-model-store` | `buildModelStore` — CRUD over one REST collection, arktype-validated                                                                                                                                                                                                                                                              |
+| `theme`             | `createThemeStore` — light/dark/system, persistence, `matchMedia`; `ThemeValue`, the choice; `themeBootstrapScript` — the inline `<head>` script that paints it before the first paint; `syncThemeWithSettings` — the theme follows a `settings` store across devices                                                             |
+| `settings`          | `createSettingsStore` — one person's versioned settings from the server, saved optimistically, with conflicts rolled back to the record that won                                                                                                                                                                                  |
+| `toast`             | `createToastStore` — the list behind `Toastr`; runs no timers                                                                                                                                                                                                                                                                     |
+| `clipboard`         | `createClipboard` — `navigator.clipboard` plus a feedback port; `CLIPBOARD_UNAVAILABLE`                                                                                                                                                                                                                                           |
+| `online`            | `createOnlineStatus` — `navigator.onLine` on a read-only signal, kept current by the `online` and `offline` events                                                                                                                                                                                                                |
+| `install-prompt`    | `createInstallPrompt` — whether the app can be installed here (`prompt`, `ios`, `ios-in-app`, `installed`, `unavailable`), the captured `beforeinstallprompt`, and a stored dismissed flag; `createStoredInstallPrompt` — the same store with the flag kept in `localStorage`; `isIosDevice`, `isIosInAppBrowser`, `isStandalone` |
+| `push-subscription` | `usePushSubscription` / `createPushSubscription` — whether this device gets push notifications, and turning them on and off against the browser and the server                                                                                                                                                                    |
+| `onboarding`        | `createOnboardingState` — whether to show onboarding, its next step, all done and progress, from the app's step facts and a stored dismissed flag                                                                                                                                                                                 |
+| `now`               | `useNow` / `createNow` — the current time on a signal that moves at each midnight in a given zone and when the page becomes visible again                                                                                                                                                                                         |
+| `map-entry`         | `setMapEntry` / `deleteMapEntry` — immutable `Map` writes                                                                                                                                                                                                                                                                         |
+| `patch-signal`      | `patchSignal` — merge a partial object into a signal's value                                                                                                                                                                                                                                                                      |
+| `use-url-filters`   | `useUrlFilters` — two-way binding between URL params and signals                                                                                                                                                                                                                                                                  |
 
 A toast in the store carries an `id`, a `title`, a `body`, a `type` and an optional `duration`;
 `Toastr` in `@spy4x/preact-ui` shows the title in bold above the body. A message that names no
@@ -133,7 +133,10 @@ export const zone = buildModelStore({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ isOn }),
       }, zoneSchema)
-      if (outcome.error) return false
+      if (outcome.error) {
+        setUpdateOp(id, { inProgress: false, error: outcome.error, result: null })
+        return false
+      }
       setUpdateOp(id, { inProgress: false, error: null, result: outcome.result })
       return true
     },
@@ -340,9 +343,11 @@ failures, and input validation (`Provided data doesn't seem valid…`, from `@sp
   `context.generation()` before the request, and write nothing when
   `context.isCurrentGeneration(captured)` comes back false. That is also how an app-owned collection
   loader should be written — the store has no `fetch` of its own for the list, so `listOp` is
-  resolved either by a remote event or by such a loader. And the clock: a domain operation that
-  writes a row into the list through `patch` writes it whatever the list is holding, so compare the
-  two yourself — with the same `isNewer` you gave the store — before you do.
+  resolved either by a remote event or by such a loader. Nothing else sets `listOp.inProgress`, so
+  before the first list arrives it reads `false` with a `null` result: read `result`, not
+  `inProgress`, to tell a list still loading from an empty one. And the clock: a domain operation
+  that writes a row into the list through `patch` writes it whatever the list is holding, so compare
+  the two yourself — with the same `isNewer` you gave the store — before you do.
 - `selectors(context)` — derived signals, merged the same way. `extraOps` wins a key collision.
 - `session` — a signal or getter. `init()` watches it: when it goes falsy after having been truthy,
   the store resets (and `onReset` runs, for state the app owns). It calls `reset()` rather than
@@ -388,8 +393,8 @@ toast.info({ body: "Read this one", duration: 20_000 })
   whole delay again. Now `Toastr` keeps the replaced toast's remaining time unless the re-push
   changes `duration`, which refills it in full — to extend a toast, push it again with a new
   `duration`.
-- **`timeout` is the old name for `duration`** and still works for one release. When both are
-  given, `duration` wins.
+- **`timeout` is the old name for `duration`.** It is deprecated and still read, and the next
+  major release removes it. When both are given, `duration` wins.
 - **`remove` is `Toastr`'s `onDismiss` as it stands.** Both take `ToastId` (`string | number`),
   exported from this package and from `@spy4x/preact-ui`. This store's own ids are strings, and a
   number is matched by its string form.
@@ -435,8 +440,10 @@ steps as a signal of `{ id, done }` (the checklist's own steps fit) and a `dismi
 - `progress`: `{ done, total }`.
 - `dismiss()` and `reset()`: write `true` or `false` through the port and change `visible`.
 
-The port's `read()` is synchronous: an app that keeps the flag on the server loads it before it
-creates the store. Its `write()` may be either:
+The port's `read()` is synchronous: an app that keeps the flag on the server loads it before the
+store first needs it. The store calls it once, on first use rather than when it is created, so a
+store created at module level reads nothing on a server until a render asks for `visible`. Its
+`write()` may be either:
 
 - **Synchronous**, such as `localStorage`. The write runs first and `visible` changes after it, so a
   write that throws leaves `visible` as it was, and the error reaches the caller of `dismiss()`.
@@ -468,19 +475,36 @@ const onboarding = createOnboardingState({ steps, dismissed: settingsPort })
 `createInstallPrompt(ports)` captures `beforeinstallprompt` (and cancels the browser's own mini
 info bar), so `install()` can open the browser's dialog later from a button. Its `mode` is
 `prompt` once the event fired, `ios` on an iPhone or iPad, where no browser fires it and the
-person installs through Share, then Add to Home Screen, `installed` when the app already runs
-standalone or `appinstalled` fired, and `unavailable` otherwise. `visible` is `true` for `prompt`
-and `ios` until `dismiss()` stores the flag through `dismissed`, the same `{ read, write }` port
-`createOnboardingState` takes; left out, the flag lives in memory. Call `watch()` early in the
-client entry point: the event can fire before the app renders. `isIosDevice(navigator)` and
-`isStandalone(navigator, matchMedia)` are the two checks it starts from. `InstallPrompt` in
+person installs through Share, then Add to Home Screen, `ios-in-app` in an app's own browser on
+iOS (a link opened from Instagram or Gmail), which has no Add to Home Screen, so the person opens
+the page in Safari first, `installed` when the app already runs standalone or `appinstalled`
+fired, and `unavailable` otherwise. `visible` is `true` for `prompt`, `ios` and `ios-in-app` until `dismiss()` stores the flag through `dismissed`, the same `{ read, write }` port
+`createOnboardingState` takes, read once on first use; left out, the flag lives in memory. Call `watch()` early in the
+client entry point: the event can fire before the app renders. `isIosDevice(navigator)`,
+`isIosInAppBrowser(navigator)` and `isStandalone(navigator, matchMedia)` are the checks it starts
+from; `isIosInAppBrowser` is a user-agent guess: an iOS device whose user agent has no `Safari/`
+token, or names a known app (Facebook, Instagram, Line, the Google app, WeChat, X, Telegram).
+`InstallPrompt` in
 `@spy4x/preact-system` draws it.
 
 ```ts
 const install = createInstallPrompt({
   dismissed: {
-    read: () => localStorage.getItem("install-dismissed") === "1",
-    write: (value) => localStorage.setItem("install-dismissed", value ? "1" : "0"),
+    // Storage throws in some private windows and when the person blocks it: guard both calls.
+    read: () => {
+      try {
+        return localStorage.getItem("install-dismissed") === "1"
+      } catch {
+        return false
+      }
+    },
+    write: (value) => {
+      try {
+        localStorage.setItem("install-dismissed", value ? "1" : "0")
+      } catch {
+        // Not kept: the offer stays hidden until the page is loaded again.
+      }
+    },
   },
 })
 install.watch()
@@ -682,6 +706,15 @@ socket.on(`settings`, (record) => settings.apply(record))
   five, and a key pressed in that time was typed onto the older value: "hello" could arrive as
   "helo". Back, forward, a link and a push still win over any filter the reader has not changed
   within the last frame.
+- **A link clicked in the same task as a key press wins.** The key press wakes the write for the
+  next frame, and by then the link has moved the address. Writing anyway put every filter's old
+  value over the link's: a letter typed while `?status=open` was clicked left `?q=x`. A write that
+  finds an address someone else moved and the hook has not read yet now waits for that read, which
+  loads the link's filters and keeps the typed letter, then writes both: `?status=open&q=x`.
+- **Other code that replaces the address straight after the hook's write is not always followed.**
+  When it puts back the address the router last reported before the router re-renders, the router
+  reports no change and nothing is read, so the filters keep what the hook wrote while the address
+  shows the other code's; the next filter change writes as usual.
 - **Filters that have not changed never write.** The write decides by comparing the filters with
   what they held at the last read, not with the address the router last reported, which can be a
   frame ahead of that read. The older comparison pushed the address a second time when the address
@@ -704,6 +737,18 @@ socket.on(`settings`, (record) => settings.apply(record))
   the first letter in another field; and the first letter after Back, Forward or a link moved the
   address, so the entry the reader returned to is never overwritten. `pages/e2e/signals.spec.ts`
   holds each of these in a browser.
+- **Chromium ignores `pushState` and `replaceState` past 200 calls in 10 seconds on one page.**
+  Each letter typed into a bound field costs one of them, and a second when the address has a
+  fragment to put back, so a browser test that types into a filter field fast or many times on one
+  page can run past the limit. The filters and the list they drive still follow the field, but
+  the address stops moving, and a test that asserts the address fails for no fault of the app.
+  Use `fill` (one `input` event, one write) where the letters do not matter, open a fresh page
+  every few runs as `pages/e2e/signals.spec.ts` does, or assert on what the filters drive.
+- **A `number | null` filter needs a `parser`.** Without one, only a field whose `initialValue` is
+  a number is parsed with `parseInt`; any other, one that starts as `null` included, gets the
+  parameter as a string, so `?zone=5` gives `"5"` and `zone === row.zoneId` is never true.
+  `parser: (value) => /^\d+$/.test(value) ? Number(value) : null` reads it. A parser is called
+  only with a parameter the address has; an absent one means `initialValue`.
 - **`useUrlFilters` needs a DOM and a wouter router**, so what can be tested here is what it does to
   a query string: `resolveFilterValue`, `shouldPersistFilter`, `filterWrite`, `filterSearch`,
   `readAddress`, `restoredAddress` and `clearFilterFields` — which between them hold the rules for
@@ -889,3 +934,24 @@ whether somebody else changed the row through the feed while that request was ou
 and its own header says what it does not cover, how many of its cases reach each of those shapes,
 and how to reproduce a failure from the number it prints. It is not a description of the store: read
 the named tests for that.
+
+## Translations
+
+Nothing here renders, so the stores take the app's translator as an option instead of reading
+`I18nContext`. `createToastStore({ translator })` titles each kind from `Toast.info`,
+`Toast.success`, `Toast.error` and `Toast.warning` in this package's catalog,
+`@spy4x/preact-signals/i18n/<language>`, in `ar`, `de`, `en`, `es`, `pt-BR` and `ru`. Each language
+subpath, `./i18n/de` and the rest, has one `default` export: that language's catalog. An app whose
+language can change after the store is made passes a function instead,
+`translator: () => current`, and each toast takes the language in use when it is shown.
+
+`buildModelStore({ model: "note", translator })` takes each toast from the app's own catalog, one
+full message per model and event: `note.created`, `note.createFailed` and the rest of
+`ModelStoreMessages`' fields, with `{issue}` in `note.malformedUpdate` and `{detail}` in
+`note.malformedResponse`. A translation is then a whole sentence, never "{model}" glued into one. An
+event the app's catalog lacks keeps its English default, and `messages` still wins over the catalog.
+The model store looks every key up when it is built: the translator's `onMissing` fires then for
+each key the catalog lacks, and the messages stay in that language. The `malformedUpdate` and
+`malformedResponse` messages are filled in again each time their toast shows, so `onMissing` can
+fire again for those two keys. To switch language, build the model stores again with the new
+translator. Without a translator both stores say exactly what they always have.

@@ -46,6 +46,7 @@ import { RemoteEvent } from "@spy4x/preact-signals/types"
 import type { ComponentChildren, JSX } from "preact"
 import { useMemo } from "preact/hooks"
 import type { DemoFragment, DemoProp } from "../registry.ts"
+import { ArabicSwitch } from "./arabic-demo.tsx"
 
 /** The row every editor in this section edits. */
 interface Team extends CrudRow {
@@ -410,9 +411,9 @@ function CrudEditorDemo() {
           </p>
         )}
         footerSlot={() => (
-          // `footerSlot` renders first in the component's footer row; `mr-auto` pushes the buttons
+          // `footerSlot` renders first in the component's footer row; `me-auto` pushes the buttons
           // to the far end, as the footer's own layout expects.
-          <span class="mr-auto text-xs text-muted">
+          <span class="me-auto text-xs text-muted">
             <code>footerSlot</code> sits before Cancel and Save
           </span>
         )}
@@ -498,9 +499,9 @@ function CrudUuidDemo() {
         class="w-full"
         header={
           <>
-            <th scope="col" class="text-left">Name</th>
-            <th scope="col" class="text-left">Members</th>
-            <th scope="col" class="hidden text-left sm:table-cell">Id</th>
+            <th scope="col" class="text-start">Name</th>
+            <th scope="col" class="text-start">Members</th>
+            <th scope="col" class="hidden text-start sm:table-cell">Id</th>
           </>
         }
         row={(row) => (
@@ -782,6 +783,7 @@ function AssociationEditorDemo() {
               confirmRestoreTitle="Attach this supplier again?"
               confirmRestore="It comes back as it was."
               confirmCancelLabel="Keep it as it is"
+              confirmCloseLabel="Close the question"
               restoreErrorLabel="The supplier was not attached again"
               removedLabel={(ago) => `Detached ${ago}`}
             />
@@ -848,6 +850,8 @@ function DeletionValidationDemo() {
         dependencies={blocked.value ? dependencies : []}
         model="Team"
         label={worded.value ? "This team is still used by:" : undefined}
+        // Under this card's own `<h3>`.
+        headingLevel={4}
       />
       <Caption>
         {blocked.value ? "" : "An empty list shows nothing. "}Re-rendered {renders.value}{" "}
@@ -917,8 +921,8 @@ function CrudListDemo() {
         canAdd={() => true}
         header={
           <>
-            <th scope="col" class="text-left">Name</th>
-            <th scope="col" class="text-left">Members</th>
+            <th scope="col" class="text-start">Name</th>
+            <th scope="col" class="text-start">Members</th>
           </>
         }
         row={(row) => (
@@ -1136,7 +1140,11 @@ export const crudDemos = {
     </Dropdown>
   )}
 />`,
-    render: () => <CrudListDemo />,
+    render: () => (
+      <ArabicSwitch name="crud-list">
+        <CrudListDemo />
+      </ArabicSwitch>
+    ),
   },
   CrudEditor: {
     summary:
@@ -1174,7 +1182,7 @@ export const crudDemos = {
       {
         name: "saveErrorLabel",
         type: "string",
-        default: `"Could not save"`,
+        default: `"Couldn't save"`,
         description: "What a failed save is introduced with, before the store's own message.",
       },
       {
@@ -1186,7 +1194,7 @@ export const crudDemos = {
       {
         name: "notFoundLabel",
         type: "string",
-        default: "`<entity> not found`",
+        default: "`Couldn't find this <entity>`",
         description: 'Shown when `mode="edit"` names a row the store does not hold.',
       },
       {
@@ -1234,11 +1242,13 @@ export const crudDemos = {
   {({ vm, vl }) => <TextField vm={vm} vl={vl} name="name" label="Name" />}
 </CrudEditor>`,
     render: () => (
-      <Stack gap="lg">
-        <CrudEditorDemo />
-        <CrudEditorArchiveDemo />
-        <CrudUuidDemo />
-      </Stack>
+      <ArabicSwitch name="crud-editor">
+        <Stack gap="lg">
+          <CrudEditorDemo />
+          <CrudEditorArchiveDemo />
+          <CrudUuidDemo />
+        </Stack>
+      </ArabicSwitch>
     ),
   },
   AssociationEditor: {
@@ -1313,7 +1323,7 @@ export const crudDemos = {
       {
         name: "deleteErrorLabel",
         type: "string",
-        default: `"Could not delete"`,
+        default: `"Couldn't delete"`,
         description:
           "What a refused Delete is introduced with in its dialog, before the store's own message; `restoreErrorLabel` is its twin.",
       },
@@ -1339,6 +1349,7 @@ export const crudDemos = {
   confirmDeleteTitle="Detach this supplier?"
   confirmDelete="It can be attached again later."
   confirmCancelLabel="Keep it as it is"
+  confirmCloseLabel="Close the question"
   deleteErrorLabel="The supplier was not detached"
   conflictField="supplierId"
   conflict={(row, all) => all.find((entry) => entry.supplierId === row.supplierId)}
@@ -1347,7 +1358,11 @@ export const crudDemos = {
 >
   {({ vm, vl }) => <SelectField vm={vm} vl={vl} name="supplierId" label="Supplier" options={…} />}
 </AssociationEditor>`,
-    render: () => <AssociationEditorDemo />,
+    render: () => (
+      <ArabicSwitch name="association-editor">
+        <AssociationEditorDemo />
+      </ArabicSwitch>
+    ),
   },
   TextField: {
     summary:
@@ -1424,8 +1439,15 @@ export const crudDemos = {
       {
         name: "label",
         type: "string",
-        default: "`To archive this <model>, please first archive:`",
+        default: "`Archive these first, then you can archive this <model>:`",
         description: "The sentence above the list, in the app's own words.",
+      },
+      {
+        name: "headingLevel",
+        type: "2 | 3 | 4 | 5 | 6",
+        default: "`3`",
+        description:
+          "The level of the sentence's heading; one under the section it sits in. `CrudEditor` passes one under its title.",
       },
     ],
     snippet: `<DeletionValidation
@@ -1434,7 +1456,12 @@ export const crudDemos = {
   ]}
   model="Team"
   label="This team is still used by:"
+  headingLevel={4}
 />`,
-    render: () => <DeletionValidationDemo />,
+    render: () => (
+      <ArabicSwitch name="deletion-validation">
+        <DeletionValidationDemo />
+      </ArabicSwitch>
+    ),
   },
 } satisfies DemoFragment
