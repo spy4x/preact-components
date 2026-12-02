@@ -19,7 +19,10 @@ import {
   Grid,
   honeypotField,
   Input,
+  RadioGroup,
+  Select,
   Stack,
+  TagInput,
   Textarea,
   useFocusOnChange,
   useFocusOnError,
@@ -115,12 +118,14 @@ function EnhancedFormDemo() {
         }
         done={<p class="text-sm text-muted">Done.</p>}
       >
-        <Field id="guide-enhanced-form-note" label="A note, any note">
-          <Input name="note" placeholder="Anything" />
-        </Field>
-        <Cluster>
-          <Button type="submit">Submit</Button>
-        </Cluster>
+        <Stack gap="md">
+          <Field id="guide-enhanced-form-note" label="A note, any note">
+            <Input name="note" placeholder="Anything" />
+          </Field>
+          <Cluster>
+            <Button type="submit">Submit</Button>
+          </Cluster>
+        </Stack>
       </EnhancedForm>
       <Count e2e="enhanced-form-submits">submits: {submits.value}</Count>
     </Stack>
@@ -131,13 +136,13 @@ function EnhancedFormDemo() {
 const signUpLabels = {
   sending: "Sending…",
   done: "You're subscribed. Check your inbox to confirm.",
-  failed: "Something went wrong. Please try again.",
+  failed: "Something went wrong. Try again.",
 }
 
 const contactLabels = {
   sending: "Sending…",
   done: "Thanks — your message is on its way. We'll be in touch.",
-  failed: "Something went wrong. Please try again.",
+  failed: "Something went wrong. Try again.",
 }
 
 /**
@@ -188,21 +193,23 @@ function ContactDemoForm(
       labels={contactLabels}
       done={<p class="text-sm text-muted">{contactLabels.done}</p>}
     >
-      <Grid minColumnWidth="sm" gap="md">
-        <Field id={`${id}-name`} label="Name" required>
-          <Input name="name" autocomplete="name" required />
+      <Stack gap="md">
+        <Grid minColumnWidth="sm" gap="md">
+          <Field id={`${id}-name`} label="Name" required>
+            <Input name="name" autocomplete="name" required />
+          </Field>
+          <Field id={`${id}-email`} label="Email" required>
+            <Input type="email" name="email" autocomplete="email" required />
+          </Field>
+        </Grid>
+        <Field id={`${id}-message`} label="Message" required>
+          <Textarea name="message" rows={4} required />
         </Field>
-        <Field id={`${id}-email`} label="Email" required>
-          <Input type="email" name="email" autocomplete="email" required />
-        </Field>
-      </Grid>
-      <Field id={`${id}-message`} label="Message" required>
-        <Textarea name="message" rows={4} required />
-      </Field>
-      {honeypotField(HONEYPOT_FIELD_NAME, "Leave this field blank")}
-      <Cluster>
-        <Button type="submit">Send</Button>
-      </Cluster>
+        {honeypotField(HONEYPOT_FIELD_NAME, "Leave this field blank")}
+        <Cluster>
+          <Button type="submit">Send</Button>
+        </Cluster>
+      </Stack>
     </EnhancedForm>
   )
 }
@@ -347,12 +354,14 @@ function ControlledDemo() {
           setTimeout(() => status.value = shouldFail.value ? "failed" : "done", 600)
         }}
       >
-        <Field id="guide-controlled-form-note" label="A note, any note">
-          <Input name="note" placeholder="Anything" />
-        </Field>
-        <Cluster>
-          <Button type="submit">Submit</Button>
-        </Cluster>
+        <Stack gap="md">
+          <Field id="guide-controlled-form-note" label="A note, any note">
+            <Input name="note" placeholder="Anything" />
+          </Field>
+          <Cluster>
+            <Button type="submit">Submit</Button>
+          </Cluster>
+        </Stack>
       </EnhancedForm>
       <p
         class={status.value === "failed" ? "text-sm text-danger" : "text-sm text-muted"}
@@ -425,18 +434,20 @@ function FocusDemo() {
             if (!error.value) step.value = "sent"
           }}
         >
-          <Field id="guide-focus-demo-email" label="Email" error={error.value}>
-            <Input
-              ref={field}
-              name="email"
-              value={email.value}
-              onInput={(event) => email.value = event.currentTarget.value}
-              data-e2e="focus-demo-email"
-            />
-          </Field>
-          <Cluster>
-            <Button type="submit" data-e2e="focus-demo-submit">Send the link</Button>
-          </Cluster>
+          <Stack gap="md">
+            <Field id="guide-focus-demo-email" label="Email" error={error.value}>
+              <Input
+                ref={field}
+                name="email"
+                value={email.value}
+                onInput={(event) => email.value = event.currentTarget.value}
+                data-e2e="focus-demo-email"
+              />
+            </Field>
+            <Cluster>
+              <Button type="submit" data-e2e="focus-demo-submit">Send the link</Button>
+            </Cluster>
+          </Stack>
         </EnhancedForm>
       )}
       <Cluster justify="between">
@@ -453,6 +464,61 @@ function FocusDemo() {
           }}
         />
       </Cluster>
+    </Stack>
+  )
+}
+
+/**
+ * One required control of each kind `EnhancedForm` words its own message for: a field, a checkbox,
+ * a radio group and a `<select>`, plus a `TagInput`, which sets its own message and keeps it. The
+ * count only moves once every control holds a value.
+ */
+function RequiredDemo() {
+  const plan = useSignal<string | null>(null)
+  const size = useSignal("")
+  const tags = useSignal<string[]>([])
+  const submits = useSignal(0)
+  return (
+    <Stack gap="md" class="max-w-md" data-e2e="required-enhanced-form">
+      <EnhancedForm action={FORM_DEMO_ACTION} onSubmit={() => void submits.value++}>
+        <Stack gap="md">
+          <Field id="guide-required-enhanced-email" label="Email" required>
+            <Input type="email" name="email" required />
+          </Field>
+          <Field id="guide-required-enhanced-plan" labelFor={false} required>
+            <RadioGroup
+              legend="Plan"
+              name="plan"
+              value={plan.value}
+              onChange={(value) => plan.value = value}
+              options={[
+                { value: "free", label: "Free" },
+                { value: "team", label: "Team" },
+              ]}
+            />
+          </Field>
+          <Field id="guide-required-enhanced-size" label="Team size" required>
+            <Select
+              name="size"
+              required
+              placeholder="Pick one"
+              value={size.value}
+              onChange={(event) => size.value = event.currentTarget.value}
+              options={[{ value: "small", label: "1–10" }, { value: "large", label: "11 or more" }]}
+            />
+          </Field>
+          <Field id="guide-required-enhanced-tags" label="Tags" required>
+            <TagInput value={tags.value} onChange={(next) => tags.value = next} />
+          </Field>
+          <Checkbox name="terms" required data-e2e="required-enhanced-terms">
+            I accept the terms
+          </Checkbox>
+          <Cluster>
+            <Button type="submit">Create account</Button>
+          </Cluster>
+        </Stack>
+      </EnhancedForm>
+      <Count e2e="required-enhanced-submits">submits: {submits.value}</Count>
     </Stack>
   )
 }
@@ -478,6 +544,13 @@ function EnhancedFormCard() {
           accepted one on the next step's line.
         </DemoNote>
         <FocusDemo />
+      </Stack>
+      <Stack gap="md">
+        <DemoNote>
+          Submit with fields left empty: each says what it needs in the app's language, not the
+          browser's.
+        </DemoNote>
+        <RequiredDemo />
       </Stack>
       <Grid minColumnWidth="md" gap="xl">
         <Stack gap="md">
@@ -523,15 +596,16 @@ export const enhancedFormDemos = {
       },
       {
         name: "labels",
-        type: "{ sending?, done?, failed? }",
-        description: 'What the form announces; `""` for a key says nothing in that state.',
+        type: "{ sending?, done?, failed?, requiredField?, requiredCheckbox?, requiredChoice? }",
+        description:
+          'What the form announces, and what an empty required field, checkbox or choice says; `""` for a status says nothing, for a required key keeps the browser\'s message.',
       },
       {
         name: "class",
         type: "string",
         description:
-          "Extra classes for the form. The failure text carries `enhanced-form-error`, a hook " +
-          "for styling it.",
+          "Utilities merged into the form's own `space-y-4`: `space-y-6` replaces it. The " +
+          "failure text carries `enhanced-form-error`, a hook for styling it.",
       },
       {
         name: "method",
@@ -545,10 +619,14 @@ export const enhancedFormDemos = {
   onSubmit={async (data) => api.subscribe(data.get("email"))}
   done={<p>Thanks.</p>}
 >
-  <Field id="email" label="Email">
-    <Input type="email" name="email" required />
-  </Field>
-  <Button type="submit">Subscribe</Button>
+  <Stack gap="md">
+    <Field id="email" label="Email">
+      <Input type="email" name="email" required />
+    </Field>
+    <Cluster>
+      <Button type="submit">Subscribe</Button>
+    </Cluster>
+  </Stack>
 </EnhancedForm>`,
     render: () => <EnhancedFormCard />,
   },

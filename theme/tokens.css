@@ -37,11 +37,14 @@
 
 @layer theme.preact-tokens {
   :root {
-    /* Primary — buttons, links, focus rings, active nav. --color-primary-muted is the focus ring of
-       form fields, and of `.btn` under `.dark`; an app sets --color-focus-ring to move both off it. */
+    /* Primary — buttons, links, focus rings, active nav. --color-primary-muted is the focused border of
+       form fields, and the ring of `.btn` under `.dark`; an app sets --color-focus-ring to move both off it. */
     --color-primary: oklch(0.381 0.176 304.987); /* purple-900 */
     --color-primary-foreground: oklch(0.977 0.014 308.299); /* purple-50 */
-    --color-primary-muted: oklch(0.558 0.288 302.321); /* purple-600 */
+    /* The link tone, from the accent (#752): step 600 at its white-label lightness, so it reads at
+       4.5:1 on white even for a light accent. Worked out in the block at the end of this file; a
+       browser that skips that block keeps this fallback, purple-600, the default accent's tone. */
+    --color-primary-muted: var(--accent-link-tone, oklch(0.558 0.288 302.321));
 
     /* Accent — the colour the components draw their fills, marks and focus rings in. Step 900 of the
        scale below is this colour, and in the light palette it is --color-primary: setting
@@ -65,8 +68,8 @@
     --color-selected-soft-hover: var(--color-accent-100); /* the quiet background under the pointer */
 
     /* Focus — the preset's own rings (`.pc-input`, `.pc-select`, `.pc-textarea`, `.btn` under
-       `.dark`) read --color-focus-ring, which is not declared here: they draw --color-primary-muted
-       until an app sets it. The components draw --color-ring through `ring-focus`, set off by --color-focus-offset
+       `.dark`) read --color-focus-ring, which is not declared here: until an app sets it, the fields
+       draw --color-ring and `.btn` --color-primary-muted. The components draw --color-ring through `ring-focus`, set off by --color-focus-offset
        (`ring-offset-focus`): the offset is the page colour, so the gap looks like the page. A card
        (`.pc-card`) and any container carrying `pc-focus-offset-surface` set it to the surface
        instead, so a ring inside them has a gap in the surface colour. */
@@ -94,6 +97,9 @@
     /* A secondary button's edge: gray-500, 4.84:1 on white and 4.39:1 on the canvas. gray-400 reads
        only 2.36:1 on the canvas, below the 3:1 a control's boundary needs (spy4x/seed#172). */
     --color-border-button: oklch(0.551 0.027 264.364); /* gray-500 */
+    /* The edge of `WindowFrame`'s plain and browser frames: none in light, where a large shadow
+       sets the frame off the page; the subtle border in dark, where that shadow does not show. */
+    --color-border-frame: transparent;
 
     /* Text — base, secondary, placeholder. */
     --color-foreground: oklch(0.13 0.028 261.692); /* gray-950 */
@@ -154,7 +160,9 @@
        recolours the dark palette sets --color-accent here, or on `:root` for both palettes. */
     --color-accent: oklch(0.381 0.176 304.987); /* purple-900 */
     --color-primary-foreground: oklch(0.977 0.014 308.299);
-    --color-primary-muted: oklch(0.714 0.203 305.504); /* purple-400 */
+    /* Step 400 of the accent (#752), as the ring and the selected text below. A browser that skips
+       the accent scale keeps the fallback, purple-400. */
+    --color-primary-muted: var(--color-accent-400, oklch(0.714 0.203 305.504));
 
     --color-surface: oklch(0.278 0.033 256.848); /* gray-800 */
     --color-canvas: oklch(0.21 0.034 264.665); /* gray-900 */
@@ -168,6 +176,7 @@
     /* The strong border, so ink's own strong step follows: 3.67:1 on the canvas, 3.04:1 on the
        surface; ink's reads 4.06:1 and 3.20:1. */
     --color-border-button: var(--color-border-strong);
+    --color-border-frame: var(--color-border-subtle);
 
     --color-foreground: oklch(0.985 0.002 247.839); /* gray-50 */
     /* A step lighter than gray-400, which read 3.96:1 on the gray-700 of a hovered row and of a
@@ -214,7 +223,7 @@
       --color-primary: oklch(0.21 0.006 285.885);
       --color-accent: oklch(0.381 0.176 304.987);
       --color-primary-foreground: oklch(0.977 0.014 308.299);
-      --color-primary-muted: oklch(0.714 0.203 305.504);
+      --color-primary-muted: var(--color-accent-400, oklch(0.714 0.203 305.504));
       --color-surface: oklch(0.278 0.033 256.848);
       --color-canvas: oklch(0.21 0.034 264.665);
       --color-hover: oklch(0.373 0.034 259.733);
@@ -223,6 +232,7 @@
       --color-border-control: oklch(0.446 0.03 256.802);
       --color-border-strong: oklch(0.551 0.027 264.364);
       --color-border-button: var(--color-border-strong);
+      --color-border-frame: var(--color-border-subtle);
       --color-foreground: oklch(0.985 0.002 247.839);
       --color-muted-foreground: oklch(0.75 0.022 261.325);
       --color-placeholder: oklch(0.707 0.022 261.325);
@@ -289,7 +299,9 @@
    * white or near-black, whichever has more contrast on the accent (its relative luminance, worked out
    * here with `pow()`, decides at 0.18). For an accent that takes the dark label, steps 600-800 are
    * the accent or lighter, so the hovers keep the label at 4.5:1; `pages/checks/theme.ts` sweeps
-   * seven hues and eight lightnesses through it. `accent-scale.ts` has the reasons.
+   * seven hues and eight lightnesses through it. `accent-scale.ts` has the reasons. The light
+   * palette's link tone, --accent-link-tone, is step 600 with the white-label lightness for every
+   * accent, so it reads on white where step 600 of a light accent would not.
    *
    * Declared on `:root` only, so the scale is worked out once from the root's --color-accent and
    * inherited as colours: set --color-primary or --color-accent on `:root`, not on a subtree. A
@@ -400,6 +412,15 @@
           (0.193 + 0.0403 * cos(h * 1deg) - 0.02 * sin(h * 1deg) - 0.0001 * cos(h * 2deg) - 0.0435 * sin(h * 2deg) + 0.0037 * cos(h * 3deg) + 0.019 * sin(h * 3deg)) * max(0, min((l * 0.291 / 0.381) / (0.7432 - 0.128 * cos(h * 1deg) + 0.1234 * sin(h * 1deg) + 0.0365 * cos(h * 2deg) - 0.0114 * sin(h * 2deg) + 0.0153 * cos(h * 3deg) - 0.0628 * sin(h * 3deg)), (1 - (l * 0.291 / 0.381)) / (1 - (0.7432 - 0.128 * cos(h * 1deg) + 0.1234 * sin(h * 1deg) + 0.0365 * cos(h * 2deg) - 0.0114 * sin(h * 2deg) + 0.0153 * cos(h * 3deg) - 0.0628 * sin(h * 3deg))))) + 0.017 * max(0, (cos((h - 304.987) * 1deg) - 0.98) * 50)
         )
         calc(h - 2.27)
+      );
+      --accent-link-tone: oklch(
+        from var(--color-accent)
+        min(0.545 + 0.013 * max(0, (cos((h - 304.987) * 1deg) - 0.98) * 50), l * 0.558 / 0.381)
+        min(
+          c * (1 + 0.636364 * max(0, (cos((h - 304.987) * 1deg) - 0.98) * 50)),
+          (0.193 + 0.0403 * cos(h * 1deg) - 0.02 * sin(h * 1deg) - 0.0001 * cos(h * 2deg) - 0.0435 * sin(h * 2deg) + 0.0037 * cos(h * 3deg) + 0.019 * sin(h * 3deg)) * max(0, min(min(0.545 + 0.013 * max(0, (cos((h - 304.987) * 1deg) - 0.98) * 50), l * 0.558 / 0.381) / (0.7432 - 0.128 * cos(h * 1deg) + 0.1234 * sin(h * 1deg) + 0.0365 * cos(h * 2deg) - 0.0114 * sin(h * 2deg) + 0.0153 * cos(h * 3deg) - 0.0628 * sin(h * 3deg)), (1 - min(0.545 + 0.013 * max(0, (cos((h - 304.987) * 1deg) - 0.98) * 50), l * 0.558 / 0.381)) / (1 - (0.7432 - 0.128 * cos(h * 1deg) + 0.1234 * sin(h * 1deg) + 0.0365 * cos(h * 2deg) - 0.0114 * sin(h * 2deg) + 0.0153 * cos(h * 3deg) - 0.0628 * sin(h * 3deg))))) + 0.032 * max(0, (cos((h - 304.987) * 1deg) - 0.98) * 50)
+        )
+        calc(h - 2.666)
       );
     }
   }

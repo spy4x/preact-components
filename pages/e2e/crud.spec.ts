@@ -93,8 +93,12 @@ export const specs: readonly Spec[] = [
       await card.locator(`[data-e2e="edit-association"]`).click()
       await rows.filter({ hasText: "1 of them removed" }).waitFor()
 
-      // Cancel: the dialog opens with its question, and leaving it removes nothing.
+      // Cancel: the dialog opens with its question, and leaving it removes nothing. The edit form
+      // keeps its fieldset disabled until the row is loaded into it, and a disabled Delete ignores
+      // `focus()`, so the Enter after it would land nowhere: wait for the loaded, enabled button.
+      await remove.and(page.locator(":enabled")).waitFor()
       await remove.focus()
+      await remove.and(focused).waitFor()
       await page.keyboard.press("Enter")
       await dialog.filter({ hasText: "It can be attached again later." }).waitFor()
       await page.keyboard.press("Tab")
@@ -175,7 +179,7 @@ export const specs: readonly Spec[] = [
 
       await restore.click()
       await dialog
-        .filter({ hasText: "Are you sure you want to restore this supplier association?" })
+        .filter({ hasText: "This supplier association comes back as it was." })
         .waitFor()
       await dialog.locator(`[data-e2e="confirm-dialog-cancel"]`).filter({ hasText: "Cancel" })
         .click()
@@ -460,7 +464,7 @@ export const specs: readonly Spec[] = [
       await remove.click()
       await confirm.click()
       await dialog.getByRole("alert")
-        .filter({ hasText: "Could not delete: the server refused the change" })
+        .filter({ hasText: "Couldn't delete: the server refused the change" })
         .and(focused).waitFor()
       await dialog.filter({ hasText: "It can be attached again later." }).waitFor()
       await rows.filter({ hasText: "1 of them removed" }).waitFor()
@@ -476,6 +480,36 @@ export const specs: readonly Spec[] = [
       await restore.and(focused).waitFor()
       await remove.waitFor({ state: "detached" })
       await card.getByText(/^Detached .+ ago$/).waitFor()
+    },
+  },
+  {
+    name:
+      "AssociationEditor: the Delete and the Restore dialogs both name their cancel and corner " +
+      "close actions in the app's words",
+    pageId: "crud",
+    run: async (page) => {
+      const card = page.locator("#demo-AssociationEditor")
+      const restore = card.getByRole("button", { name: "Restore", exact: true })
+
+      await card.locator(`[data-e2e="edit-association"]`).click()
+      for (
+        const [action, title] of [
+          ["Delete", "Detach this supplier?"],
+          ["Restore", "Attach this supplier again?"],
+        ]
+      ) {
+        if (action === "Restore") {
+          // The Restore dialog belongs to a removed row: remove it first.
+          await card.getByRole("button", { name: "Delete", exact: true }).click()
+          await page.locator(`[data-e2e="confirm-dialog-confirm"]`).click()
+          await restore.waitFor()
+        }
+        await card.getByRole("button", { name: action, exact: true }).click()
+        const dialog = page.getByRole("alertdialog", { name: title })
+        await dialog.getByRole("button", { name: "Keep it as it is", exact: true }).waitFor()
+        await dialog.getByRole("button", { name: "Close the question", exact: true }).click()
+        await dialog.waitFor({ state: "detached" })
+      }
     },
   },
   {
@@ -528,7 +562,7 @@ export const specs: readonly Spec[] = [
       await field.fill("Ink supplier")
       await page.keyboard.press("Tab")
       await card.getByText(
-        "Restoring it keeps the record that was there before instead of creating a second one.",
+        "Restore it to bring back the original instead of adding a copy.",
       ).waitFor()
       await refuse.click()
       await refuse.and(page.locator(`[aria-pressed="true"]`)).waitFor()
@@ -536,7 +570,7 @@ export const specs: readonly Spec[] = [
       await restore.click()
       await confirm.click()
       await dialog.getByRole("alert")
-        .filter({ hasText: "Could not restore: the server refused the change" })
+        .filter({ hasText: "Couldn't restore: the server refused the change" })
         .and(focused).waitFor()
       await rows.filter({ hasText: "1 of them removed" }).waitFor()
 
@@ -647,7 +681,7 @@ export const specs: readonly Spec[] = [
       const dialog = page.getByRole("alertdialog", { name: "Detach this supplier?" })
       const confirm = dialog.locator(`[data-e2e="confirm-dialog-confirm"]`)
       const refusal = dialog.getByRole("alert")
-        .filter({ hasText: "Could not delete: the server refused the change" })
+        .filter({ hasText: "Couldn't delete: the server refused the change" })
         .and(page.locator(":focus"))
 
       await card.locator(`[data-e2e="edit-association"]`).click()
@@ -682,25 +716,30 @@ export const specs: readonly Spec[] = [
       await dialog.locator(`[data-e2e="confirm-dialog-confirm"]`).click()
       await calls.filter({ hasText: "asked to delete 1 times" }).waitFor()
       await dialog.getByRole("alert")
-        .filter({ hasText: "Could not delete: the connection dropped" })
+        .filter({ hasText: "Couldn't delete: the connection dropped" })
         .and(page.locator(":focus")).waitFor()
       await rows.filter({ hasText: "1 of them removed" }).waitFor()
     },
   },
   {
     name:
-      "CrudEditor: the sentence above what blocks an archive is the app's own when it gives one",
+      "CrudEditor: the sentence above what blocks an archive is the app's own when it gives one, " +
+      "and heads the block one level under the editor's title",
     pageId: "crud",
     run: async (page) => {
       const demo = page.locator(`#demo-CrudEditor [data-e2e="archive-demo"]`)
       const block = demo.getByRole("alert")
 
       await demo.getByRole("checkbox").check()
-      await block.filter({ hasText: "To archive this Team, please first archive:" }).waitFor()
+      // The demo heads the editor at level 4.
+      await block.getByRole("heading", {
+        name: "Archive these first, then you can archive this Team:",
+        level: 5,
+      }).waitFor()
 
       await demo.locator(`[data-e2e="word-block"]`).click()
       await block.filter({ hasText: "Move these out of the team first:" }).waitFor()
-      await block.filter({ hasText: "please first archive" }).waitFor({ state: "detached" })
+      await block.filter({ hasText: "Archive these first" }).waitFor({ state: "detached" })
     },
   },
   {
@@ -805,8 +844,9 @@ export const specs: readonly Spec[] = [
       await waitForValue(page, name, "Design")
       await demo.locator(`[data-e2e="hold-list"]`).click()
       await demo.locator(`[data-e2e="other-row"]`).click()
-      // The form drops row 1 in the same render that would say "not found".
-      await waitForValue(page, name, "")
+      // The form drops row 1 in the same render that would say "not found"; its fields give way to
+      // the loading skeleton.
+      await name.waitFor({ state: "detached" })
       const shown = await notFound.count()
       if (shown !== 0) throw new Error(`"Team not found" shown while the list loads (${shown})`)
 
@@ -815,4 +855,145 @@ export const specs: readonly Spec[] = [
       if (await notFound.count() !== 0) throw new Error(`"Team not found" shown after the load`)
     },
   },
+  ...loadingAndNarrowSpecs(),
+  {
+    name: "CrudList right to left: the Search button sits at the search box's left end, inside " +
+      "its padding",
+    pageId: "crud",
+    run: async (page) => {
+      await page.locator(`[data-e2e="crud-list-arabic"]`).check()
+      const card = page.locator(`[data-e2e="crud-list-direction"][dir="rtl"]`)
+      const form = card.locator(`form:has(button[type="submit"] svg)`).first()
+      const input = form.locator(`input.pc-input`)
+      const button = form.locator(`button[type="submit"]`)
+      await input.scrollIntoViewIfNeeded()
+      const [inputBox, buttonBox, padding] = await Promise.all([
+        input.boundingBox(),
+        button.boundingBox(),
+        input.evaluate((element) => parseFloat(getComputedStyle(element).paddingLeft)),
+      ])
+      if (!inputBox || !buttonBox) throw new Error("the search box is not drawn")
+      const buttonEnd = buttonBox.x + buttonBox.width
+      if (padding < 40 || buttonBox.x < inputBox.x || buttonEnd > inputBox.x + padding) {
+        throw new Error(
+          `the button spans ${buttonBox.x}–${buttonEnd}; the box starts at ${inputBox.x} with ` +
+            `${padding} px of left padding`,
+        )
+      }
+      return `button at ${buttonBox.x}–${buttonEnd}, inside ${padding} px of left padding`
+    },
+  },
 ]
+
+/**
+ * A `CrudEditor` whose list is still loading shows a skeleton and takes no input, one whose row is
+ * missing shows an alert and Cancel in place of the form, and a `CrudList` toolbar rendered without JavaScript on a 390 px
+ * screen keeps its Status select readable (#874).
+ */
+function loadingAndNarrowSpecs(): Spec[] {
+  return [
+    {
+      name:
+        "CrudEditor: while the list loads, a card-less skeleton with one bar per field stands " +
+        "in for the fields, the form is busy and takes no input, and the loaded row's fields take " +
+        "input",
+      pageId: "crud",
+      run: async (page) => {
+        const demo = page.locator(`#demo-CrudEditor [data-e2e="archive-demo"]`)
+        const form = demo.locator("form").first()
+        const name = demo.getByLabel("Name", { exact: true })
+        const skeleton = form.locator(`[aria-hidden="true"]:has(.animate-pulse)`)
+
+        await waitForValue(page, name, "Design")
+        await demo.locator(`[data-e2e="hold-list"]`).click()
+        await demo.locator(`[data-e2e="other-row"]`).click()
+        await name.waitFor({ state: "detached" })
+        await skeleton.first().waitFor()
+        await form.locator("fieldset[disabled]").first().waitFor()
+        await form.and(page.locator(`[aria-busy="true"]`)).waitFor()
+        const fields = await form.locator("input:not([type=checkbox]), select, textarea").count()
+        if (fields !== 0) throw new Error(`${fields} fields are on the loading form`)
+        // Shaped like the form it stands in for: one field bar per field row (Name and Members),
+        // and no card of its own inside the form's card.
+        const bars = await skeleton.first().locator(".h-12").count()
+        if (bars !== 2) throw new Error(`the skeleton draws ${bars} field bars for 2 fields`)
+        const boxes = await skeleton.first().locator("[class*=border]").count()
+        if (boxes !== 0) {
+          throw new Error(`the skeleton draws ${boxes} bordered boxes inside the card`)
+        }
+
+        await demo.locator(`[data-e2e="hold-list"]`).click()
+        await waitForValue(page, name, "Support")
+        await skeleton.first().waitFor({ state: "detached" })
+        await form.and(page.locator(":not([aria-busy])")).waitFor()
+        if (!await name.isEditable()) throw new Error("the loaded form's Name field takes no input")
+      },
+    },
+    {
+      name:
+        "CrudEditor at 390 px: a row the store does not hold is announced in an alert, with no " +
+        "form under it, and Cancel on screen as the way back",
+      pageId: "crud",
+      run: async (page) => {
+        await page.setViewportSize({ width: 390, height: 844 })
+        const demo = page.locator(`#demo-CrudEditor [data-e2e="archive-demo"]`)
+        const name = demo.getByLabel("Name", { exact: true })
+
+        await waitForValue(page, name, "Design")
+        await demo.locator(`[data-e2e="missing-row"]`).click()
+        // The demo words "not found" through `notFoundLabel`.
+        await demo.getByRole("alert").filter({ hasText: "That team is no longer here" }).waitFor()
+        await demo.locator("form").waitFor({ state: "detached" })
+        const cancel = demo.getByRole("link", { name: "Cancel", exact: true })
+        if (await cancel.getAttribute("href") !== "#crud") {
+          throw new Error("Cancel does not lead back to where the demo's cancelHref points")
+        }
+        const box = await cancel.boundingBox()
+        if (box === null || box.x < 0 || box.x + box.width > 390) {
+          throw new Error(`Cancel is not on the 390 px screen: ${JSON.stringify(box)}`)
+        }
+      },
+    },
+    {
+      name:
+        "CrudList without JavaScript at 390 px: the Status select is wide enough for its options",
+      pageId: "crud",
+      run: async (page) => {
+        const browser = page.context().browser()
+        if (browser === null) throw new Error("the spec's page has no browser to open a context in")
+        const context = await browser.newContext({
+          javaScriptEnabled: false,
+          viewport: { width: 390, height: 844 },
+        })
+        try {
+          const noScript = await context.newPage()
+          await noScript.goto(page.url().split("#")[0])
+          const select = noScript.locator("#demo-CrudList select").first()
+          const room = await select.evaluate((element) => {
+            const field = element as HTMLSelectElement
+            // The widest option's text, set in the select's own font, plus its arrow's padding.
+            const probe = document.createElement("span")
+            probe.style.font = getComputedStyle(field).font
+            probe.style.position = "absolute"
+            probe.style.whiteSpace = "nowrap"
+            document.body.append(probe)
+            const widest = Math.max(...[...field.options].map((option) => {
+              probe.textContent = option.text
+              return probe.getBoundingClientRect().width
+            }))
+            probe.remove()
+            return { box: field.getBoundingClientRect().width, widest }
+          })
+          if (room.box < room.widest) {
+            throw new Error(
+              `the select is ${room.box} px wide, its widest option ${room.widest} px`,
+            )
+          }
+          return `select ${Math.round(room.box)} px, widest option ${Math.round(room.widest)} px`
+        } finally {
+          await context.close()
+        }
+      },
+    },
+  ]
+}

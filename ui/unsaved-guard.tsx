@@ -21,6 +21,7 @@ import {
   type LeaveGuard,
   leaveGuardInternals,
 } from "./unsaved-guard-internals.ts"
+import { useLabels } from "./i18n.tsx"
 
 /** The parts of a click that decide whether the browser would follow a link in this tab. */
 export interface UnsavedClick extends ClickModifiers {
@@ -77,7 +78,7 @@ export function guardedHref(
 export interface UnsavedGuardLabels {
   /** The dialog's title. Defaults to `"Leave without saving?"`. */
   title: string
-  /** The sentence under it. Defaults to `"Your changes have not been saved. If you leave, they are lost."`. */
+  /** The sentence under it. Defaults to `"You have unsaved changes. If you leave now, you'll lose them."`. */
   message: string
   /** The button that leaves. Defaults to `"Leave"`. */
   leave: string
@@ -90,7 +91,7 @@ export interface UnsavedGuardLabels {
 /** The English words of {@link UnsavedGuard}'s dialog. */
 export const defaultUnsavedGuardLabels: UnsavedGuardLabels = {
   title: "Leave without saving?",
-  message: "Your changes have not been saved. If you leave, they are lost.",
+  message: "You have unsaved changes. If you leave now, you'll lose them.",
   leave: "Leave",
   stay: "Stay",
 }
@@ -162,9 +163,10 @@ export interface UnsavedGuardProps {
  * - It needs the Navigation API (`window.navigation`) to hear of the step before the router does.
  *   In a browser without it (Safari before 26.2, Firefox before 147), Back and Forward leave at
  *   once and the changes are lost.
- * - The toolbar's Back button pressed again right after a held step, with no click or key in
- *   between, is not verified. Chromium may then skip the entries the app added, the guard's
- *   included, and leave the app.
+ * - After "Stay" chosen with Escape, the toolbar's Back pressed again before any click in the
+ *   page skips, in Chromium, every entry of the app, the guard's included, and goes to the page
+ *   the tab showed before the app: only `beforeunload` asks then. After a click on "Stay", the
+ *   second Back is held and asked again.
  * - Two forms with changes on one page must share one `leaveGuard`: then one dialog asks for
  *   both. Without it each guard holds the step on its own, and "Leave" in the first dialog is
  *   asked again by the second.
@@ -180,7 +182,7 @@ export interface UnsavedGuardProps {
 export function UnsavedGuard(
   { when, navigate, owns, onDiscard, labels, leaveGuard }: UnsavedGuardProps,
 ): JSX.Element | null {
-  const words = { ...defaultUnsavedGuardLabels, ...labels }
+  const words = useLabels("UnsavedGuard", defaultUnsavedGuardLabels, labels)
   const own = useMemo(createLeaveGuard, [])
   const guard = leaveGuard ?? own
   const asking = leaveGuardInternals(guard)

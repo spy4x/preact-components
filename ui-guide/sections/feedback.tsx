@@ -19,10 +19,15 @@ import {
   DateRangePicker,
   defaultToastActionDuration,
   defaultToastDuration,
+  DialogActions,
   type DialogTone,
   EmptyState,
   ErrorBoundary,
   ErrorState,
+  ErrorSummary,
+  type ErrorSummaryItem,
+  Field,
+  HelpPopover,
   Input,
   LoadingSkeleton,
   LoadingSpinner,
@@ -30,12 +35,16 @@ import {
   Notice,
   type NoticeTone,
   RadioGroup,
+  ResendButton,
+  selectTextareaLine,
   type SpinnerSize,
   Stack,
   TagInput,
+  Textarea,
   type ToastCorner,
   Toastr,
   type ToastVariant,
+  Tooltip,
   UnsavedGuard,
   useFocusAfterRemoval,
   useFreshError,
@@ -45,8 +54,16 @@ import type { DateRange } from "@spy4x/time/date"
 import { useSignal } from "@preact/signals"
 import { render } from "preact"
 import { useEffect, useMemo, useRef, useState } from "preact/hooks"
-import { IconFolder, IconPlus, IconTrashBin } from "@spy4x/preact-icons"
+import {
+  IconChevronRight,
+  IconFolder,
+  IconInformationCircle,
+  IconPlus,
+  IconTrashBin,
+} from "@spy4x/preact-icons"
 import { entries } from "../record.ts"
+import { decisionCardDemos } from "./decision-card.tsx"
+import { dockDemos } from "./dock.tsx"
 import { DemoNote } from "./demo-note.tsx"
 import { onboardingDemos } from "./onboarding.tsx"
 import type { DemoFragment } from "../registry.ts"
@@ -365,7 +382,7 @@ function ToastrDemo() {
         onDismiss={store.remove}
         dataE2E="guide-toastr"
         {...(placement.value === "card"
-          ? { class: "static max-w-sm" }
+          ? { class: "static! max-w-sm!" }
           : { corner: placement.value })}
       />
     </Stack>
@@ -546,9 +563,38 @@ const formPresets = [
 const formNow = new Date("2026-02-15T12:00:00Z")
 
 /**
+ * A settings page's help, with worked examples: the panel holds a paragraph and a short list.
+ * `pages/e2e/ui/help-popover.spec.ts` opens it by its `data-e2e`.
+ */
+function HelpPopoverDemo() {
+  return (
+    <Stack gap="sm" class="items-start">
+      <HelpPopover
+        label="How sorting works"
+        title="How sorting works"
+        id="guide-help-popover"
+        dataE2E="help-popover-demo"
+      >
+        <p>
+          The list is sorted by due date, earliest first. Items with the same date are sorted by
+          name.
+        </p>
+        <ul class="flex list-disc flex-col gap-1 ps-4">
+          <li>Due 3 March comes before due 9 March.</li>
+          <li>Two items due 3 March: "Invoice" comes before "Report".</li>
+          <li>An item with no due date goes last.</li>
+        </ul>
+      </HelpPopover>
+      <DemoNote>Opens, closes and returns focus without JavaScript.</DemoNote>
+    </Stack>
+  )
+}
+
+/**
  * A dialog around a form whose fields each open a popup: a `Combobox` list, a `TagInput` suggestion
  * list and a `DateRangePicker` panel. Escape with one of them open closes only that popup, so the
- * form's draft survives; the next Escape closes the dialog.
+ * form's draft survives; the next Escape closes the dialog. The City and Tags fields and an info
+ * button carry a `Tooltip`, whose shown hint takes one Escape of its own before the dialog's.
  */
 function ModalFormDialog({ onClose }: { onClose: () => void }) {
   const city = useSignal<string | null>(null)
@@ -565,22 +611,47 @@ function ModalFormDialog({ onClose }: { onClose: () => void }) {
       footer={<Button onClick={onClose}>Save</Button>}
     >
       <Stack gap="sm">
-        <p class="text-sm text-muted">
-          Open a list or the date panel, then press Escape: only that closes. Press it again to
-          close the dialog.
-        </p>
-        <Combobox
-          items={formCities}
-          value={city.value}
-          onChange={(next) => city.value = next}
+        <div class="flex items-start gap-2">
+          <p class="flex-1 text-sm text-muted">
+            Open a list or the date panel, then press Escape: only that closes. A hint shown on a
+            field or the info button goes the same way. Press Escape again to close the dialog.
+          </p>
+          <Tooltip
+            ariaLabel="About Escape"
+            content="Escape hides this hint first; the next Escape closes the dialog"
+            placement="start"
+            class="min-h-11 min-w-11 shrink-0 items-center justify-center text-muted sm:min-h-9 sm:min-w-9"
+            contentClass="max-w-48"
+          >
+            <IconInformationCircle class="size-5" />
+          </Tooltip>
+        </div>
+        <Tooltip
           ariaLabel="City"
-        />
-        <TagInput
-          label="Tags"
-          value={tags.value}
-          onChange={(next) => tags.value = next}
-          suggestions={formTags}
-        />
+          content="Where the trip starts"
+          focusable={false}
+          class="flex w-full flex-col"
+        >
+          <Combobox
+            items={formCities}
+            value={city.value}
+            onChange={(next) => city.value = next}
+            ariaLabel="City"
+          />
+        </Tooltip>
+        <Tooltip
+          ariaLabel="Tags"
+          content="Pick from the list or type your own"
+          focusable={false}
+          class="flex w-full flex-col"
+        >
+          <TagInput
+            label="Tags"
+            value={tags.value}
+            onChange={(next) => tags.value = next}
+            suggestions={formTags}
+          />
+        </Tooltip>
         <DateRangePicker
           range={range.value}
           onChange={(next) => range.value = next}
@@ -600,12 +671,15 @@ function ModalFormDialog({ onClose }: { onClose: () => void }) {
  * `onConfirm` writes the sentence a real handler would produce, and the panel does **not** close
  * itself — the port clears the flag that mounts it, which is the shape that keeps a failed request
  * from discarding the panel. The third trigger's `onCancel` returns `false`, so that dialog stays open.
+ * The fourth has three answers: its second action, "Stop now", is the one that turns busy.
  */
 function ConfirmDialogDemo() {
   const target = useSignal<string | null>(null)
   const outcome = useSignal("nothing confirmed yet")
   // The delete "request" takes two seconds, so the busy state stays on screen long enough to see.
   const deleting = useSignal(false)
+  // "Stop now" is busy for two seconds too, on its own button rather than on confirm.
+  const stopping = useSignal(false)
 
   return (
     <Stack gap="sm">
@@ -620,6 +694,9 @@ function ConfirmDialogDemo() {
         <Button size="sm" onClick={() => target.value = "default"}>Archive invoice</Button>
         <Button variant="outline" size="sm" onClick={() => target.value = "refusing-cancel"}>
           Leave page
+        </Button>
+        <Button variant="secondary" size="sm" onClick={() => target.value = "three-way"}>
+          Stop sync
         </Button>
       </Cluster>
       <DemoNote e2e="controlled-value">Outcome: {outcome.value}</DemoNote>
@@ -680,6 +757,37 @@ function ConfirmDialogDemo() {
           onCancel={() => {
             outcome.value = "cancel refused, the panel stays open"
             return false
+          }}
+        />
+      )}
+
+      {target.value === "three-way" && (
+        <ConfirmDialog
+          title="Stop the sync?"
+          message="Finish and stop lets the current file finish first. Stop now cuts it off."
+          confirmLabel="Finish and stop"
+          cancelLabel="Keep syncing"
+          busy={stopping.value}
+          busyAction="secondary"
+          busyLabel="Stopping…"
+          secondaryAction={{
+            label: "Stop now",
+            variant: "danger",
+            onClick: () => {
+              stopping.value = true
+              setTimeout(() => {
+                stopping.value = false
+                outcome.value = "stopped at once"
+                target.value = null
+              }, 2000)
+            },
+          }}
+          onConfirm={() => {
+            outcome.value = "stopping after the current file"
+            target.value = null
+          }}
+          onCancel={() => {
+            target.value = null
           }}
         />
       )}
@@ -946,21 +1054,54 @@ const removalLeads = {
   link: "A link, and the hook is told to focus the button",
   field: "A hidden field",
   unseen: "A button that is not shown, in the last row only",
+  disabled: "A button that cannot be pressed",
 } as const
 
 /** One key of {@link removalLeads}. */
 type RemovalLead = keyof typeof removalLeads
 
 /**
- * A list whose rows are removed behind a confirmation, with a pretend request that the first
- * checkbox makes fail. It shows `ErrorState` with `focusOnAppear` (the refusal in the dialog takes
+ * A `Notice` the reader can close, and a button that brings it back, so the browser check can
+ * press the close button and see the caller hide it.
+ */
+function DismissibleNoticeDemo() {
+  const shown = useSignal(true)
+  return shown.value
+    ? (
+      <Notice
+        data-e2e="notice-dismissible"
+        onDismiss={() => shown.value = false}
+        dismissLabel="Hide this message"
+        action={<Button size="sm" variant="outline">Keep your account</Button>}
+      >
+        This account lives only in this browser. Add a sign-in method to keep it.
+      </Notice>
+    )
+    : (
+      <Button
+        size="sm"
+        variant="outline"
+        data-e2e="notice-show-again"
+        onClick={() => shown.value = true}
+      >
+        Show the notice again
+      </Button>
+    )
+}
+
+/**
+ * A list whose rows are removed behind a confirmation, with a pretend request that "Refuse the next
+ * removal" makes fail. It shows `ErrorState` with `focusOnAppear` (the refusal in the dialog takes
  * focus), `useFreshError` (the dialog opens again without it) and `useFocusAfterRemoval` (a removed
- * row hands focus to its neighbour, or to "Bring everyone back").
+ * row hands focus to its neighbour, or to "Bring everyone back", the hook's fallback).
  *
- * The other controls are there for `pages/e2e/ui.spec.ts`, which drives every one: a removal that
- * takes the row at once and ends by hand, a person who leaves with no removal running, and rows
- * that start with something other than their button. The last line is written from an effect that
- * runs after the hook's, so a check that reads it knows the hook has finished with that state.
+ * The rest sits in a collapsed "Test controls" disclosure, for `pages/e2e/ui/removal.spec.ts`,
+ * which drives every one: a removal that takes the row at once and ends by hand, a person who
+ * leaves with no removal running, and rows that start with something other than their button. The
+ * status line there is written from an effect that runs after the hook's, so a check that reads it
+ * knows the hook has finished with that state. The disclosure is a `group/code`, the name the
+ * card's own Code disclosure uses, so its chevron needs no class outside the theme's class list;
+ * the nearest `group/code` to that chevron is this disclosure.
  */
 function RemovalDemo() {
   const [people, setPeople] = useState(REMOVAL_PEOPLE)
@@ -999,33 +1140,12 @@ function RemovalDemo() {
   }
   return (
     <Stack data-e2e="removal-demo">
-      <Cluster>
-        <Checkbox
-          checked={refuse}
-          onChange={(event) => setRefuse(event.currentTarget.checked)}
-        >
-          Refuse the next removal
-        </Checkbox>
-        <Checkbox
-          checked={skipEarlier}
-          onChange={(event) => setSkipEarlier(event.currentTarget.checked)}
-        >
-          Skip earlier rows
-        </Checkbox>
-        <Checkbox
-          checked={atOnce}
-          onChange={(event) => setAtOnce(event.currentTarget.checked)}
-        >
-          Take the row at once, and end the request by hand
-        </Checkbox>
-      </Cluster>
-      <RadioGroup
-        legend="Each row starts with"
-        name="guide-removal-lead"
-        options={entries(removalLeads).map(([value, label]) => ({ value, label }))}
-        value={lead}
-        onChange={(value) => setLead(value as RemovalLead)}
-      />
+      <Checkbox
+        checked={refuse}
+        onChange={(event) => setRefuse(event.currentTarget.checked)}
+      >
+        Refuse the next removal
+      </Checkbox>
       <ul ref={list} class="flex flex-col gap-2">
         {people.map((name) => (
           <RemovalRow
@@ -1047,14 +1167,45 @@ function RemovalDemo() {
         >
           Bring everyone back
         </Button>
-        <Button variant="outline" data-e2e="removal-leave" onClick={() => leave("Grace")}>
-          Grace leaves by herself
-        </Button>
-        <Button variant="outline" data-e2e="removal-end" onClick={() => setRemovingId(null)}>
-          End the request
-        </Button>
       </Cluster>
-      <DemoNote e2e="removal-settled">{settled}</DemoNote>
+      <details class="group/code" data-e2e="removal-test-controls">
+        <summary class="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md text-sm font-medium text-muted select-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-hidden sm:min-h-9 [&::-webkit-details-marker]:hidden">
+          <IconChevronRight class="size-4 shrink-0 transition-transform group-open/code:rotate-90 group-open/code:[&:dir(rtl)]:-rotate-90" />
+          Test controls
+        </summary>
+        <Stack class="pt-2">
+          <Cluster>
+            <Checkbox
+              checked={skipEarlier}
+              onChange={(event) => setSkipEarlier(event.currentTarget.checked)}
+            >
+              Skip earlier rows
+            </Checkbox>
+            <Checkbox
+              checked={atOnce}
+              onChange={(event) => setAtOnce(event.currentTarget.checked)}
+            >
+              Take the row at once, and end the request by hand
+            </Checkbox>
+          </Cluster>
+          <RadioGroup
+            legend="Each row starts with"
+            name="guide-removal-lead"
+            options={entries(removalLeads).map(([value, label]) => ({ value, label }))}
+            value={lead}
+            onChange={(value) => setLead(value as RemovalLead)}
+          />
+          <Cluster>
+            <Button variant="outline" data-e2e="removal-leave" onClick={() => leave("Grace")}>
+              Grace leaves by herself
+            </Button>
+            <Button variant="outline" data-e2e="removal-end" onClick={() => setRemovingId(null)}>
+              End the request
+            </Button>
+          </Cluster>
+          <DemoNote e2e="removal-settled">{settled}</DemoNote>
+        </Stack>
+      </details>
     </Stack>
   )
 }
@@ -1082,6 +1233,11 @@ function RemovalRow(
       {lead === "link" && <a href="#demo-ErrorState" class="text-sm underline">About {name}</a>}
       {lead === "field" && <input type="hidden" name="person" value={name} />}
       {lead === "unseen" && <button type="button" hidden>Not shown</button>}
+      {lead === "disabled" && (
+        <Button variant="outline" size="sm" disabled>
+          Archive {name}
+        </Button>
+      )}
       <Button
         variant="outline"
         size="sm"
@@ -1112,6 +1268,128 @@ function RemovalRow(
         </ConfirmDialog>
       )}
     </li>
+  )
+}
+
+/** The cooldown in the `ResendButton` demo: short, so a reader sees the button come back. */
+const RESEND_DEMO_COOLDOWN_MS = 5_000
+/** How long the demo's pretend resend takes. */
+const RESEND_DEMO_SEND_MS = 800
+
+/**
+ * A "Check your inbox" card that opens with the button ready. A press is busy for a moment, then
+ * starts a 5-second cooldown, as a caller's server round trip would, and the line counts down
+ * until the button comes back; the line under the card counts the resends.
+ * `pages/e2e/ui.spec.ts` drives it.
+ *
+ * It opens ready, not counting down, so the card never changes height on its own: a card that
+ * grew a few seconds after load moved every card below it while the page checks scrolled to them.
+ */
+function ResendButtonDemo() {
+  const readyAt = useSignal<number | undefined>(undefined)
+  const busy = useSignal(false)
+  const resends = useSignal(0)
+
+  return (
+    <Stack gap="sm" class="max-w-sm" data-e2e="resend-button-demo">
+      <Card>
+        <Stack gap="sm">
+          <p class="text-lg font-semibold">Check your inbox</p>
+          <p class="text-sm">
+            We sent a sign-in link to{" "}
+            <strong>ana@example.com</strong>. It works once, for 15 minutes.
+          </p>
+          <ResendButton
+            label="Send a new link"
+            waitingText={(seconds) =>
+              `Not there? Check your spam folder. You can send a new link in ${seconds} ${
+                seconds === 1 ? "second" : "seconds"
+              }.`}
+            sentText="A new link is on its way. Earlier links still work until one is used."
+            busy={busy.value}
+            readyAt={readyAt.value}
+            onResend={() => {
+              busy.value = true
+              setTimeout(() => {
+                readyAt.value = Date.now() + RESEND_DEMO_COOLDOWN_MS
+                busy.value = false
+                resends.value += 1
+              }, RESEND_DEMO_SEND_MS)
+            }}
+          />
+        </Stack>
+      </Card>
+      <DemoNote>
+        resends: <span data-e2e="resend-button-demo-count">{resends.value}</span>
+      </DemoNote>
+    </Stack>
+  )
+}
+
+/** The draft the `ErrorSummary` card starts from: two tags the demo's check calls broken. */
+const ERROR_SUMMARY_DRAFT = `# Pricing, explained
+
+Every plan starts free.
+
+<CostCalc users={500} />
+
+What you pay grows with use.
+
+<Chart year={2026} />
+
+- <Gauge level={3} />
+`
+
+/**
+ * The demo's own check: a line holding a tag other than `<Chart>` is a problem. A real editor asks
+ * its server.
+ */
+function draftProblems(draft: string): ErrorSummaryItem[] {
+  return draft.split("\n").flatMap((text, index) => {
+    const tag = /<([A-Z][A-Za-z]*)/.exec(text)?.[1]
+    if (!tag || tag === "Chart") return []
+    const line = index + 1
+    return [{
+      key: `${line}:${tag}`,
+      label: `Line ${line}`,
+      message: `There's no component called ${tag}.`,
+    }]
+  })
+}
+
+/**
+ * A Markdown draft over its problems: a row's button selects its line in the textarea, and fixing
+ * the last line empties the list, which the status line says.
+ */
+function ErrorSummaryDemo() {
+  const draft = useSignal(ERROR_SUMMARY_DRAFT)
+  const textarea = useRef<HTMLTextAreaElement>(null)
+  const items = draftProblems(draft.value)
+  return (
+    <Stack>
+      <Field id="guide-error-summary-draft" label="Post">
+        <Textarea
+          ref={textarea}
+          rows={12}
+          class="font-mono"
+          data-e2e="error-summary-draft"
+          value={draft.value}
+          onInput={(event) => draft.value = event.currentTarget.value}
+        />
+      </Field>
+      <ErrorSummary
+        data-e2e="error-summary"
+        title={items.length === 1
+          ? "1 problem in this post"
+          : `${items.length} problems in this post`}
+        items={items}
+        onSelect={(item) => {
+          if (textarea.current) selectTextareaLine(textarea.current, Number(item.key.split(":")[0]))
+        }}
+      >
+        Readers won't see these lines. The rest of the post shows as written.
+      </ErrorSummary>
+    </Stack>
   )
 }
 
@@ -1225,6 +1503,48 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
       </Stack>
     ),
   },
+  ErrorSummary: {
+    summary:
+      "A titled list of problems in what the reader is editing, each row a button that takes them to it.",
+    wide: true,
+    props: [
+      { name: "title", type: "string", description: "The panel's title; it names the region." },
+      { name: "children", type: "ComponentChildren", description: "One line under the title." },
+      {
+        name: "items",
+        type: "readonly ErrorSummaryItem[]",
+        description:
+          "`{ key, label, message }` per problem: the row's button and what is wrong. With none, only the status line is drawn.",
+      },
+      {
+        name: "onSelect",
+        type: "(item: ErrorSummaryItem, index: number) => void",
+        description: "Takes the reader to the problem, such as with `selectTextareaLine`.",
+      },
+      {
+        name: "countMessage",
+        type: "(count: number) => string",
+        default: `"2 problems"`,
+        description: "The polite status line's text while there are problems.",
+      },
+      {
+        name: "noneMessage",
+        type: "string",
+        default: `"No problems left"`,
+        description: "The status line's text once the last problem is gone.",
+      },
+    ],
+    snippet: `const textarea = useRef<HTMLTextAreaElement>(null)
+
+<ErrorSummary
+  title="2 problems in this post"
+  items={problems.map((p) => ({ key: \`\${p.line}\`, label: \`Line \${p.line}\`, message: p.message }))}
+  onSelect={(_, index) => selectTextareaLine(textarea.current!, problems[index].line)}
+>
+  Readers won't see these lines. The rest of the post shows as written.
+</ErrorSummary>`,
+    render: () => <ErrorSummaryDemo />,
+  },
   Notice: {
     summary: "A page-wide banner: a trial that ends soon, a change that saved, a failed payment.",
     wide: true,
@@ -1251,6 +1571,18 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
         description:
           'A polite status (`role="status"`) that a screen reader reads out when it appears. `false` drops the role, for standing instructions that the reader should find while reading.',
       },
+      {
+        name: "onDismiss",
+        type: "() => void",
+        description:
+          "Draws a close button in the top-right corner and calls this when it is pressed. The caller hides the notice.",
+      },
+      {
+        name: "dismissLabel",
+        type: "string",
+        default: `"Dismiss"`,
+        description: "The close button's accessible name.",
+      },
     ],
     snippet: `<Notice
   tone="warning"
@@ -1273,7 +1605,18 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
 // Standing instructions that arrive after a fetch, found while reading:
 <Notice live={false} title="Public demo">
   Anyone can sign in with this account.
-</Notice>`,
+</Notice>
+
+// One the reader can close; the caller hides it and remembers that:
+{shown.value && (
+  <Notice
+    onDismiss={() => shown.value = false}
+    dismissLabel="Hide this message"
+    action={<Button size="sm" variant="outline" href="/keep">Keep your account</Button>}
+  >
+    This account lives only in this browser. Add a sign-in method to keep it.
+  </Notice>
+)}`,
     render: () => (
       <Stack>
         {entries(noticeTones).map(([tone, { title, body, action, href }]) => (
@@ -1290,6 +1633,7 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
             {body}
           </Notice>
         ))}
+        <DismissibleNoticeDemo />
       </Stack>
     ),
   },
@@ -1337,10 +1681,26 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
   },
   LoadingSkeleton: {
     summary:
-      "Grey placeholder cards that hold a page's shape while its content loads, and stop pulsing when the system asks for reduced motion.",
+      "Grey placeholder cards that hold a page's shape while its content loads, or a form's fields inside a card, and stop pulsing when the system asks for reduced motion.",
     wide: false,
-    snippet: `<LoadingSkeleton rows={1} />`,
-    render: () => <LoadingSkeleton rows={1} />,
+    snippet: `<LoadingSkeleton rows={1} />
+
+// Inside a card, in place of a form's fields: no card of its own.
+<LoadingSkeleton fields={2} />`,
+    render: () => (
+      <Stack gap="lg">
+        <LoadingSkeleton rows={1} />
+        <div class="pc-card">
+          <div class="pc-card-body">
+            <LoadingSkeleton fields={2} />
+          </div>
+        </div>
+        <DemoNote>
+          With fields, a form's shape and no card of its own, for a card body whose form is on its
+          way.
+        </DemoNote>
+      </Stack>
+    ),
   },
   Modal: {
     summary: "A dialog that holds focus until it is closed, on the browser's own `<dialog>`.",
@@ -1363,7 +1723,11 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
         type: "string",
         description: "The close button's name; without it there is no close button.",
       },
-      { name: "footer", type: "ComponentChildren", description: "The row of buttons at the end." },
+      {
+        name: "footer",
+        type: "ComponentChildren",
+        description: "The buttons at the end, laid out as `DialogActions` lays them out.",
+      },
       {
         name: "tone",
         type: `"default" | "danger"`,
@@ -1382,8 +1746,78 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
 </Modal>`,
     render: () => <ModalDemo />,
   },
+  HelpPopover: {
+    summary:
+      "A help button that opens a short explanation in a panel, on the browser's own `popover`: it opens, closes on Escape or a click outside, and returns focus with no JavaScript.",
+    wide: false,
+    props: [
+      {
+        name: "label",
+        type: "string",
+        description: "The trigger's visible text, and its name.",
+      },
+      {
+        name: "title",
+        type: "ComponentChildren",
+        description: "The panel's heading, and its name.",
+      },
+      { name: "children", type: "ComponentChildren", description: "The explanation." },
+      {
+        name: "closeLabel",
+        type: "string",
+        default: `"Close"`,
+        description: "The close button's name.",
+      },
+      {
+        name: "id",
+        type: "string",
+        description: "The panel's id; pass one when the page is rendered in separate pieces.",
+      },
+    ],
+    snippet: `<HelpPopover label="How sorting works" title="How sorting works">
+  <p>The list is sorted by due date, earliest first.</p>
+</HelpPopover>`,
+    render: () => <HelpPopoverDemo />,
+  },
+  DialogActions: {
+    summary:
+      "A dialog's button row: Cancel then the submit, stacked full width on a phone with the submit at the bottom, right-aligned from `sm`.",
+    wide: false,
+    props: [
+      {
+        name: "class",
+        type: "string",
+        description: "Utilities added after the row's own, for anything that is not its layout.",
+      },
+    ],
+    snippet: `<form onSubmit={rename}>
+  <Stack>
+    <Input aria-label="List name" value={name} />
+    <DialogActions>
+      <Button variant="outline" onClick={close}>Cancel</Button>
+      <Button type="submit">Rename</Button>
+    </DialogActions>
+  </Stack>
+</form>`,
+    render: () => (
+      <form
+        class="rounded-lg border border-subtle bg-surface p-6"
+        data-e2e="dialog-actions-demo"
+        onSubmit={(event) => event.preventDefault()}
+      >
+        <Stack>
+          <Input aria-label="List name" value="Groceries" />
+          <DialogActions data-e2e="dialog-actions-row">
+            <Button variant="outline" type="button">Cancel</Button>
+            <Button type="submit">Rename</Button>
+          </DialogActions>
+        </Stack>
+      </form>
+    ),
+  },
   ConfirmDialog: {
-    summary: "Asks the user to confirm an action before it happens, with two labelled buttons.",
+    summary:
+      "Asks the user to confirm an action before it happens, with two labelled buttons, or three when the decision has a second answer.",
     wide: true,
     props: [
       { name: "title", type: "ComponentChildren", description: "The question." },
@@ -1430,6 +1864,19 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
         default: "false",
         description:
           "While the confirmed work runs: a spinner and the busy label on confirm, presses ignored, and no way to cancel.",
+      },
+      {
+        name: "secondaryAction",
+        type: `{ label, onClick, variant?: "secondary" | "danger", dataE2E? }`,
+        description:
+          "A third button between cancel and confirm, such as Stop now. Its variant defaults to `secondary` and its `data-e2e` to `confirm-dialog-secondary`; like confirm, it does not close the dialog. A blank label draws no button.",
+      },
+      {
+        name: "busyAction",
+        type: `"confirm" | "secondary"`,
+        default: `"confirm"`,
+        description:
+          "Which button shows the spinner while `busy`; the other is disabled. `secondary` without a second action counts as `confirm`.",
       },
       {
         name: "confirmDataE2E / cancelDataE2E",
@@ -1561,4 +2008,77 @@ export const leaveGuard = createLeaveGuard()
     render: () => <ToastrDemo />,
   },
   ...onboardingDemos,
+  // Last in the section: a narrow card placed before the onboarding cards moves each of them to
+  // the other column, and the Coachmark spec needs its card in the left column at 1280 px.
+  ResendButton: {
+    summary:
+      'The "Not there?" line under "Check your inbox": a countdown sentence, then a button that sends the mail again.',
+    wide: false,
+    props: [
+      {
+        name: "onResend",
+        type: "() => void",
+        description: "Called on a press. The caller sends the mail again.",
+      },
+      {
+        name: "busy",
+        type: "boolean",
+        default: `false`,
+        description:
+          "The resend is running: the button shows `busyLabel` and keeps focus. Set the new `readyAt` no later than the render that clears it.",
+      },
+      {
+        name: "readyAt",
+        type: "number",
+        description:
+          "When the button may be pressed again, in milliseconds since the epoch. Until then a sentence counts down, kept out of live regions. Left out, the button shows at once.",
+      },
+      {
+        name: "label",
+        type: "string",
+        default: `"Send it again"`,
+        description: "The button's text.",
+      },
+      {
+        name: "busyLabel",
+        type: "string",
+        default: `"Sending…"`,
+        description: "The button's text while `busy`.",
+      },
+      {
+        name: "waitingText",
+        type: "(seconds: number) => ComponentChildren",
+        description:
+          'The countdown sentence, given the whole seconds left. Defaults to "Not there? Check your spam folder. You can send it again in 45 seconds."',
+      },
+      {
+        name: "readyText",
+        type: "ComponentChildren",
+        default: `"Not there? Check your spam folder, or"`,
+        description: "The words before the button.",
+      },
+      {
+        name: "sentText",
+        type: "ComponentChildren",
+        default: `"Sent again. Check your inbox."`,
+        description:
+          'The `role="status"` line that takes focus once a resend went out, since the button is gone.',
+      },
+    ],
+    snippet: `<ResendButton
+  label="Send a new link"
+  readyAt={sentAt + 60_000} // a sentence counts down until then
+  busy={sending}
+  onResend={async () => {
+    sending = true
+    await api.sendLink(address)
+    sentAt = Date.now() // set it before clearing busy
+    sending = false
+  }}
+/>`,
+    render: () => <ResendButtonDemo />,
+  },
+  // After ResendButton, so the narrow cards above keep their columns.
+  ...decisionCardDemos,
+  ...dockDemos,
 } satisfies DemoFragment

@@ -55,7 +55,7 @@ export function AccentSwitch() {
         value={accent}
         aria-label="Accent colour"
         data-e2e="accent-switch"
-        class="rounded-md border border-gray-300 bg-white px-2 py-1 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"
+        class="rounded-md border border-gray-300 bg-white px-2 py-1 text-sm max-sm:min-h-11 text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"
         onChange={(event) => {
           const next = event.currentTarget.value
           setAccent(next)

@@ -448,7 +448,18 @@ export async function themeChecks(devtools: Devtools): Promise<void> {
         modifiers: 8,
       })
     }
-    await probeFocused(true)
+    // Focus can land before the browser applies the :focus-visible styles, so on a loaded machine
+    // an immediate read saw outline-style none (#1352). Wait for both; on a timeout the read below
+    // still reports which of the two never happened.
+    await poll(
+      () =>
+        devtools.evaluate<boolean>(`(() => {
+          const button = document.getElementById("ink-focus-ring-probe")
+          return document.activeElement === button && button.matches(":focus-visible") &&
+            getComputedStyle(button).outlineStyle !== "none"
+        })()`),
+      3_000,
+    )
     const focusRing = await devtools.evaluate<{
       outlineColor: string
       pageBackground: string
@@ -1519,9 +1530,9 @@ async function pixelAtCentre(devtools: Devtools, element: string): Promise<numbe
 }
 
 /**
- * The dark palette's native controls and accent fill (#347, #358), and how Checkbox and Radio sit
- * beside their labels. Runs after {@link themeChecks}, on the UI page, and leaves the palette as it
- * found it.
+ * The dark palette's native controls and accent fill (#347, #358). Runs after {@link themeChecks},
+ * on the UI page, and leaves the palette as it found it. How Checkbox and Radio sit beside their
+ * labels, and the RadioGroup rhythm, are checked in `e2e/ui/radio.spec.ts`.
  *
  * @param devtools The connected session, on a hydrated page.
  */
@@ -1580,46 +1591,6 @@ export async function darkControlsChecks(devtools: Devtools): Promise<void> {
       `document.documentElement.classList.toggle("dark", ${wasDark})`,
     )
   }
-
-  const layout = await devtools.evaluate<{ rows: string[]; bad: string[]; group: string }>(`(() => {
-    const rows = []
-    const bad = []
-    for (const label of document.querySelectorAll(
-      "#demo-Checkbox label, #demo-Radio label, #demo-RadioGroup label",
-    )) {
-      const control = label.querySelector("input.pc-checkbox, input.pc-radio")
-      if (!control) continue
-      const range = document.createRange()
-      range.setStartAfter(control)
-      range.setEndAfter(label.lastChild)
-      const text = range.getBoundingClientRect()
-      const box = control.getBoundingClientRect()
-      const offCentre = (text.top + text.height / 2) - (box.top + box.height / 2)
-      const gap = text.left - box.right
-      const row = label.closest("[id^=demo-]").id + " " + label.textContent.trim() + ": " +
-        "centre " + offCentre.toFixed(1) + "px, gap " + gap.toFixed(1) + "px"
-      rows.push(row)
-      if (Math.abs(offCentre) > 1 || Math.abs(gap - 8) > 0.5) bad.push(row)
-    }
-    const fieldset = document.querySelector("#demo-RadioGroup fieldset")
-    const legend = fieldset.querySelector("legend").getBoundingClientRect()
-    const options = [...fieldset.querySelectorAll("label")].map((label) =>
-      label.getBoundingClientRect()
-    )
-    const gaps = [options[0].top - legend.bottom].concat(
-      options.slice(1).map((option, index) => option.top - options[index].bottom),
-    )
-    const group = "legend to first option, then between options: " +
-      gaps.map((gap) => gap.toFixed(1)).join(", ") + "px"
-    if (gaps.some((gap) => Math.abs(gap - 8) > 0.5)) bad.push(group)
-    return { rows, bad, group }
-  })()`)
-  check(
-    "Checkbox and Radio centre their label on the control, 8px (the sm gap) from it, and a " +
-      "RadioGroup spaces its legend and options by the same gap",
-    layout.rows.length >= 4 && layout.bad.length === 0,
-    layout.bad.length > 0 ? layout.bad.join("; ") : `${layout.rows.join("; ")}; ${layout.group}`,
-  )
 }
 
 /**
@@ -2014,24 +1985,34 @@ async function accentChecks(devtools: Devtools): Promise<void> {
   // every fill that carries the primary Button's white label keeps it at 4.5:1 (#387's second
   // review: lightening the dark steps had dropped it to 3:1). Read as rendered pixels: each
   // computed colour is drawn on a 1x1 canvas and read back, because a computed colour string says
-  // nothing about clipping.
-  const gamut = await devtools.evaluate<{
-    offGamut: string[]
-    worst: string
-    lowContrast: string[]
-    lowest: string
-  }>(`(async () => {
-    ${ACCENT_HELPERS}
-    ${OKLAB_HELPERS}
-    const root = document.documentElement
-    const wasDark = root.classList.contains("dark")
-    const accents = ${JSON.stringify(GAMUT_ACCENTS)}
-    const style = document.createElement("style")
-    document.head.append(style)
-    const offGamut = []
-    let worst = { distance: 0, label: "" }
-    for (const [name, color] of Object.entries(accents)) {
-      style.textContent = ":root { --color-primary: " + color + "; --color-accent: " + color + "; }"
+  // nothing about clipping. One evaluate per accent, and the Button read with its transition off
+  // instead of waiting frames for it: all four accents in one call, each restyling the whole `ui`
+  // page and waiting four frames, outlasted the 15 s call deadline on a loaded CI agent.
+  const gamut = {
+    offGamut: [] as string[],
+    worst: { distance: 0, label: "" },
+    lowContrast: [] as string[],
+    lowest: { ratio: Infinity, label: "" },
+  }
+  for (const [name, color] of Object.entries(GAMUT_ACCENTS)) {
+    const accent = await devtools.evaluate<{
+      offGamut: string[]
+      worst: { distance: number; label: string }
+      lowContrast: string[]
+      lowest: { ratio: number; label: string }
+    }>(`(async () => {
+      ${ACCENT_HELPERS}
+      ${OKLAB_HELPERS}
+      const root = document.documentElement
+      const wasDark = root.classList.contains("dark")
+      const name = ${JSON.stringify(name)}
+      const color = ${JSON.stringify(color)}
+      const style = document.createElement("style")
+      document.head.append(style)
+      style.textContent = ":root { --color-primary: " + color + "; --color-accent: " + color +
+        "; } #demo-Button button { transition: none !important; }"
+      const offGamut = []
+      let worst = { distance: 0, label: "" }
       for (const step of [50, 100, 200, 300, 400, 500, 600, 700, 800, 950]) {
         const specified = resolve("var(--color-accent-" + step + ")")
         const distance = oklabDistance(oklabOfComputed(specified), oklabOfPixel(specified))
@@ -2039,19 +2020,15 @@ async function accentChecks(devtools: Devtools): Promise<void> {
         if (distance > worst.distance) worst = { distance, label }
         if (!(distance < 0.02)) offGamut.push(label)
       }
-    }
-    // The primary Button's white label sits on step 900 (light fill), 800 (light hover), 600
-    // (dark fill) and 700 (dark hover). The resting fills are read off the Button card itself; the
-    // hover steps are read as token colours, since no pointer rests on the button here.
-    // primaryButtonFillCheck in ui.ts hovers the real button for the default accent.
-    const button = document.querySelector("#demo-Button button")
-    const lowContrast = []
-    let lowest = { ratio: Infinity, label: "" }
-    for (const [name, color] of Object.entries(accents)) {
-      style.textContent = ":root { --color-primary: " + color + "; --color-accent: " + color + "; }"
+      // The primary Button's white label sits on step 900 (light fill), 800 (light hover), 600
+      // (dark fill) and 700 (dark hover). The resting fills are read off the Button card itself;
+      // the hover steps are read as token colours, since no pointer rests on the button here.
+      // primaryButtonFillCheck in ui.ts hovers the real button for the default accent.
+      const button = document.querySelector("#demo-Button button")
+      const lowContrast = []
+      let lowest = { ratio: Infinity, label: "" }
       for (const dark of [false, true]) {
         root.classList.toggle("dark", dark)
-        await settle(button)
         const fills = {
           [dark ? "dark fill" : "light fill"]: getComputedStyle(button).backgroundColor,
           [dark ? "dark hover step 700" : "light hover step 800"]: resolve(
@@ -2065,17 +2042,21 @@ async function accentChecks(devtools: Devtools): Promise<void> {
           if (!(ratio >= 4.5)) lowContrast.push(label)
         }
       }
-    }
-    style.remove()
-    root.classList.toggle("dark", wasDark)
-    await settle(button)
-    return { offGamut, worst: worst.label, lowContrast, lowest: lowest.label }
-  })()`)
+      style.remove()
+      root.classList.toggle("dark", wasDark)
+      await settle(button)
+      return { offGamut, worst, lowContrast, lowest }
+    })()`)
+    gamut.offGamut.push(...accent.offGamut)
+    gamut.lowContrast.push(...accent.lowContrast)
+    if (accent.worst.distance > gamut.worst.distance) gamut.worst = accent.worst
+    if (accent.lowest.ratio < gamut.lowest.ratio) gamut.lowest = accent.lowest
+  }
   check(
     "a warm, a rose, a blue and a green accent render every derived step as the colour it names",
     gamut.offGamut.length === 0,
     gamut.offGamut.length === 0
-      ? `worst step ${gamut.worst} (OKLab, drawn and read back)`
+      ? `worst step ${gamut.worst.label} (OKLab, drawn and read back)`
       : `clipped by more than 0.02 OKLab: ${gamut.offGamut.join("; ")}`,
   )
   check(
@@ -2083,7 +2064,7 @@ async function accentChecks(devtools: Devtools): Promise<void> {
       "accent steps its hover uses, light and dark",
     gamut.lowContrast.length === 0,
     gamut.lowContrast.length === 0
-      ? `lowest ${gamut.lowest} (drawn and read back)`
+      ? `lowest ${gamut.lowest.label} (drawn and read back)`
       : `below 4.5:1: ${gamut.lowContrast.join("; ")}`,
   )
 

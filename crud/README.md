@@ -20,7 +20,7 @@ import { search } from "@spy4x/platform/universal/text"
 | `CheckboxField`      | `field`               | `vm`, `vl`, `name`, `label`, `hint?`, `span?`, `renderIssue?`                   |
 | `CrudEditor`         | `crud-editor`         | `mode`, `store`, `editId?`, `validate?`, `archive?`, `canChange?`, `onCreated?` |
 | `CrudList`           | `crud-list`           | `store` or `rows`, `title`, `match`, `header`, `row`, `actions?`, `addHref?`    |
-| `DeletionValidation` | `deletion-validation` | `dependencies`, `model`, `label?` — the entities that block an archive          |
+| `DeletionValidation` | `deletion-validation` | `dependencies`, `model`, `label?`, `headingLevel?` — what blocks an archive     |
 | `FieldIssues`        | `field`               | `vl`, `name`, `renderIssue?` — one field's issues                               |
 | `NumberField`        | `field`               | as `TextField`; commits `0` for an empty box                                    |
 | `SelectField`        | `field`               | as `TextField`, plus `options`                                                  |
@@ -219,7 +219,9 @@ The harness is the six parts, once:
    A row that has not arrived yet re-runs the effect when it does. A new `editId` or `mode` on the
    same mounted editor drops the form and loads again, so a router that keeps the component between
    rows needs no `key`. "Not found" waits until the store's `op.list` has settled, so a cold edit
-   link shows no error while the list is still loading.
+   link shows no error while the list is still loading. While the row is on its way, the form is
+   `aria-busy` and its fields give way to a `LoadingSkeleton` with one field bar per field row and no card of its own, shown after 300 ms; a row that is not
+   found leaves the fields disabled. Either way nothing typed into a blank form is lost.
 2. **Validate on every change** with arktype, plus the caller's own checks through `validate`, which
    runs after the schema and may read signals — that is how a check against a not-yet-loaded
    collection fixes itself. A rule that compares two fields, or a value arktype rejects before it
@@ -233,10 +235,12 @@ The harness is the six parts, once:
    and is listed by `DeletionValidation`.
 5. **Submit**: an add calls `create` and hands the new row to `onCreated` (navigate from there); an
    edit calls `update` and reloads the row from the store. A save the store refuses, or one that
-   throws, is shown above Save in an `ErrorState` (a `role="alert"`) as `Could not save: <the store's message>`
+   throws, is shown above Save in an `ErrorState` (a `role="alert"`) as `Couldn't save: <the store's message>`
    (`saveErrorLabel` replaces the first part) and stays until the next save.
 6. **Chrome**: page title, error line, card, footer with the archive toggle, Cancel and Save, and the
-   dependency block. A viewer `canChange` refuses gets the fields disabled and a footer with Cancel
+   dependency block. The error line is an `ErrorState` (a `role="alert"`) saying `notFoundLabel`
+   when `editId` names a row the store does not hold; the card then gives way to Cancel alone, so
+   there is no empty form under the message and still a way back. A viewer `canChange` refuses gets the fields disabled and a footer with Cancel
    alone, so there is still a way back. Save is live only when the form is initialised, valid, idle and unblocked. Any
    `FORM_FIELD` message from part 2 renders as a live region above Save — present on every
    render, empty until such an issue arrives, and named by Save's `aria-describedby` at all times, so
@@ -251,23 +255,23 @@ The harness is the six parts, once:
    This package no longer re-exports them (#359): `formatTimestamp` was `formatTime` under this
    package's name.
 
-| Prop             | Default              | Notes                                                             |
-| ---------------- | -------------------- | ----------------------------------------------------------------- |
-| `blank`          | —                    | the add-mode row; the row type is inferred from it                |
-| `schema`         | —                    | arktype schema validated on every change; omit if there is none   |
-| `entity`         | —                    | "Add **Region**", "Region not found", dependency sentence         |
-| `title`          | `Add/Edit <entity>`  | full title override                                               |
-| `canChange`      | `true`               | a port, because the library has no auth; `false` leaves Cancel    |
-| `archive`        | no toggle            | `{}` turns the toggle on; `{ label, dependencies, blockedLabel }` |
-| `onCreated`      | —                    | navigate where the created row belongs                            |
-| `validate`       | —                    | extra checks after the schema                                     |
-| `cancelHref`     | —                    | where Cancel points                                               |
-| `saveErrorLabel` | `"Could not save"`   | what a failed save is introduced with                             |
-| `saveLabel`      | `"Save"`             | label of the Save button; `cancelLabel` is Cancel's               |
-| `notFoundLabel`  | `<entity> not found` | shown when `editId` names a row the store does not hold           |
-| `headingLevel`   | `1`                  | level of the title's heading, for a page that has its `<h1>`      |
-| `notice`         | —                    | slot between the field grid and the footer                        |
-| `footerSlot`     | —                    | slot at the start of the footer                                   |
+| Prop             | Default                       | Notes                                                              |
+| ---------------- | ----------------------------- | ------------------------------------------------------------------ |
+| `blank`          | —                             | the add-mode row; the row type is inferred from it                 |
+| `schema`         | —                             | arktype schema validated on every change; omit if there is none    |
+| `entity`         | —                             | "Add **Region**", "Couldn't find this Region", dependency sentence |
+| `title`          | `Add/Edit <entity>`           | full title override                                                |
+| `canChange`      | `true`                        | a port, because the library has no auth; `false` leaves Cancel     |
+| `archive`        | no toggle                     | `{}` turns the toggle on; `{ label, dependencies, blockedLabel }`  |
+| `onCreated`      | —                             | navigate where the created row belongs                             |
+| `validate`       | —                             | extra checks after the schema                                      |
+| `cancelHref`     | —                             | where Cancel points                                                |
+| `saveErrorLabel` | `"Couldn't save"`             | what a failed save is introduced with                              |
+| `saveLabel`      | `"Save"`                      | label of the Save button; `cancelLabel` is Cancel's                |
+| `notFoundLabel`  | `Couldn't find this <entity>` | shown when `editId` names a row the store does not hold            |
+| `headingLevel`   | `1`                           | level of the title's heading, for a page that has its `<h1>`       |
+| `notice`         | —                             | slot between the field grid and the footer                         |
+| `footerSlot`     | —                             | slot at the start of the footer                                    |
 
 ## Field rows
 
@@ -278,7 +282,8 @@ The harness is the six parts, once:
 A row is `@spy4x/preact-ui`'s `Field` around `ui`'s own control — `Input`, `Textarea`, `Select` or
 `Checkbox` — so the label, the hint and their id wiring are `Field`'s, and a fix there reaches every
 editor. What a row adds is the validation model: it binds the control to one field of `vm`, commits
-as you type (trimmed on blur), and renders that field's issues under `Field`, where the control's `aria-describedby`
+as you type (trimmed on blur), names the control by the model key (`name`, so autofill and password
+managers can tell the fields apart), and renders that field's issues under `Field`, where the control's `aria-describedby`
 points at them and `aria-invalid` is set while there are any. `CheckboxField`'s label is the
 `Checkbox`'s own, after the box, so `Field` renders none of its own there.
 
@@ -315,8 +320,9 @@ Four behaviours the copies got wrong, now in one place:
 ## `DeletionValidation`
 
 `DeletionValidation` renders the entities that block an archive, under the heading
-`To archive this <model>, please first archive:`, which `label` replaces (`archive.blockedLabel` on
-`CrudEditor`). It lives here rather than in `ui/`
+`Archive these first, then you can archive this <model>:`, which `label` replaces (`archive.blockedLabel` on
+`CrudEditor`). The heading is an `<h3>` unless `headingLevel` (2 to 6) names another level;
+`CrudEditor` passes one level under its own title. It lives here rather than in `ui/`
 because only the CRUD scaffold produces a `DeletionDependency`. Its `role="alert"` region is on the
 page on every render — even with an empty list, as a zero-height node rather than nothing at all —
 empty until `dependencies` is non-empty, the pattern `ui/`'s toasts and combobox use, so a screen
@@ -443,7 +449,7 @@ differs from a validated form in three ways, and each one is a slot or a port on
   `confirmCancelLabel` the cancelling one and `confirmCloseLabel` the cross in the corner. All have
   English defaults. While the store has not
   answered, the confirming button is busy and the dialog stays. When the store refuses, or throws,
-  the dialog stays open and shows `Could not delete: <the store's message>` in an `ErrorState` (a
+  the dialog stays open and shows `Couldn't delete: <the store's message>` in an `ErrorState` (a
   `role="alert"`) that takes focus, so the person can try again or leave; `deleteErrorLabel` and
   `restoreErrorLabel` replace the first part, and a store that throws is logged with
   `console.error` as well. When it succeeds, the form's own copy of the row takes the new
@@ -563,3 +569,19 @@ rendered to real markup (`field.test.tsx`), the list's status switch, count, err
 actions column, empty state (on the real `buildModelStore` too) and paging (`crud-list.test.tsx`), the two structural interfaces satisfied by the real
 `buildModelStore` (`store.test.ts`), and the ported regions resource
 (`examples/regions.test.tsx`). No network, no timers left running.
+
+## Translations
+
+Every word the list and the editors show comes from this package's catalog,
+`@spy4x/preact-crud/i18n/<language>`, in `ar`, `de`, `en`, `es`, `pt-BR` and `ru`. It is read from
+the same `I18nContext` as the `ui` components (see "Translations" in `@spy4x/preact-ui`), so an app
+adds it beside the `ui` catalog in one `createTranslator`. Each language subpath, `./i18n/de` and
+the rest, has one `default` export: that language's catalog.
+
+Each key is `<Component>.<field>`: `CrudList.emptyTitle`, `CrudEditor.saveLabel`. A sentence that
+names the entity is one message with `{entity}` (`CrudEditor.addTitle`, "Add {entity}"), so a
+translation puts the caller's word where its grammar needs it. A word the app passes as a prop still
+wins over the catalog, and without a provider every component renders the English it always has.
+How long ago a row was archived or removed is in the translator's language too ("vor 5 Tagen"),
+and in the old English words when that language is English. The entity name, the column headers and
+the rows are the app's words, not the catalog's.

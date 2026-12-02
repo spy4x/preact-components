@@ -11,7 +11,7 @@
  * no package exports, or when its allow-list has gone stale.
  *
  * Prop vocabulary is guarded one level down, per component: a demo iterates a `Record<Union, …>`
- * keyed by a prop's own union type (`ButtonVariant`, `BadgeColor`, `SpinnerSize`, …) through
+ * keyed by a prop's own union type (`ButtonVariant`, `BadgeTone`, `SpinnerSize`, …) through
  * `record.ts`'s `entries()`, so adding a variant to a component fails `deno check` until the
  * catalogue shows it.
  *
@@ -43,6 +43,7 @@ import { inputDemos } from "./sections/inputs.tsx"
 import { layoutDemos } from "./sections/layout.tsx"
 import { mapDemos } from "./sections/map.tsx"
 import { pushSettingsDemos } from "./sections/push-settings.tsx"
+import { settingsLayoutDemos } from "./sections/settings-layout.tsx"
 import { surfaceDemos } from "./sections/surfaces.tsx"
 import { systemDemos } from "./sections/system.tsx"
 
@@ -71,8 +72,7 @@ export interface DemoProp {
 export interface Demo {
   /**
    * One plain sentence on what the component is for, as text. Inline Markdown code spans
-   * (`` `name` ``) render as code, so no literal backtick reaches the page. It is also what the
-   * search reads when {@link Demo.description} is JSX.
+   * (`` `name` ``) render as code, so no literal backtick reaches the page.
    */
   summary: string
   /**
@@ -227,7 +227,7 @@ export type SectionId =
   | "map"
 
 /** The System section's cards: the section file's own, then the cards kept in their own files. */
-const systemSectionDemos = { ...systemDemos, ...pushSettingsDemos }
+const systemSectionDemos = { ...systemDemos, ...pushSettingsDemos, ...settingsLayoutDemos }
 
 /**
  * The Billing section's cards, then `PageHero`'s. Billing is the UI page's last section, so the hero's

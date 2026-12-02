@@ -1,13 +1,11 @@
 import type { JSX } from "preact"
-import { copyToClipboard } from "@spy4x/platform/browser/clipboard"
+import { IconCheck, IconXMark } from "@spy4x/preact-icons"
 import { Button } from "./button.tsx"
 import type { HotkeyProps } from "./hotkeys.ts"
+import { useLabels } from "./i18n.tsx"
+import type { CopyPort } from "./copy-text.ts"
 
-/**
- * A clipboard port. It fails by throwing, by rejecting or by returning `false`; anything else,
- * `undefined` included, counts as a copy that worked.
- */
-export type CopyPort = (text: string) => void | boolean | Promise<void | boolean>
+export { type CopyPort, copyText, DEFAULT_COPIED_FOR_MS } from "./copy-text.ts"
 
 /** What a {@link CopyButton} shows: nothing yet, a copy that worked, or one that did not. */
 export type CopyStatus = "idle" | "copied" | "failed"
@@ -25,10 +23,22 @@ export interface CopyButtonProps extends
    */
   textToCopy: string | (() => string)
   /**
-   * Visible label. Without it the button renders icon-only. While a confirmation is showing, the
-   * label is replaced by `copiedLabel` or `failedLabel`.
+   * Visible text. Without it the button renders icon-only. While a confirmation is showing, the
+   * text is replaced by `copiedLabel` or `failedLabel`.
+   */
+  text?: string
+  /**
+   * Visible text, under its old name; `text` wins when both are given. It is not the HTML `title`:
+   * the button's `title` is `copyLabel`.
+   *
+   * @deprecated Use `text`. From the next major, `title` is the HTML `title` attribute.
    */
   title?: string
+  /**
+   * Look of a button with visible `text`: `"outline"` (the default) or `"primary"`, for a page
+   * whose main action is the copy. A button without text stays icon-only.
+   */
+  variant?: "outline" | "primary"
   /**
    * Injected clipboard port, e.g. the host app's `clipboard.copy`. It reports a failure by
    * throwing, rejecting or returning `false`.
@@ -44,16 +54,13 @@ export interface CopyButtonProps extends
   copyLabel?: string
   /** Shown and announced after a copy that worked. Defaults to `"Copied"`. */
   copiedLabel?: string
-  /** Shown and announced after a copy that failed. Defaults to `"Copy failed"`. */
+  /** Shown and announced after a copy that failed. Defaults to `"Couldn't copy"`. */
   failedLabel?: string
   /** Milliseconds a confirmation, of either kind, stays visible. Defaults to 1500. */
   copiedForMs?: number
   /** Runs first on every click, before the copy starts — for analytics, say. */
   onClick?: (event: JSX.TargetedMouseEvent<HTMLButtonElement>) => void
-  /**
-   * Utilities for the button, appended to `Button`'s own and merged with none of them: mark a
-   * replacement important with a trailing `!`.
-   */
+  /** Utilities for the button, merged into `Button`'s own: a caller's utility wins its group. */
   class?: string
 }
 
@@ -65,61 +72,34 @@ export interface CopyButtonBodyProps extends Omit<CopyButtonProps, "copy" | "cop
   onPress: () => void
 }
 
-/** Default milliseconds a confirmation stays visible. */
-export const DEFAULT_COPIED_FOR_MS = 1500
-
-/**
- * Copy `text` through `copy`, or the browser clipboard when there is none, and say whether it
- * worked. Never throws: a text function or a port that throws, or a port that rejects, is a failed
- * copy.
- *
- * @param text What to copy, or a function that returns it now.
- * @param copy The caller's clipboard port, if any.
- * @returns `true` when the copy worked.
- */
-export async function copyText(
-  text: string | (() => string),
-  copy?: CopyPort,
-): Promise<boolean> {
-  try {
-    if (typeof text === "function") text = text()
-    const result = await (copy ? copy(text) : copyToClipboard(text))
-    return result !== false
-  } catch {
-    return false
-  }
-}
-
 /** The glyph for each status: a clipboard, a checkmark, a cross. */
-function StatusIcon({ status }: { status: CopyStatus }): JSX.Element {
-  const shared = {
-    viewBox: "0 0 24 24",
-    fill: "none",
-    stroke: "currentColor",
-    "stroke-linecap": "round",
-    "stroke-linejoin": "round",
-    "aria-hidden": "true",
-  } as const
-  if (status === "copied") {
-    return (
-      <svg class="size-4 shrink-0" stroke-width="2" {...shared}>
-        <path d="m5 13 4 4L19 7" />
-      </svg>
-    )
-  }
-  if (status === "failed") {
-    return (
-      <svg class="size-4 shrink-0 text-danger" stroke-width="2" {...shared}>
-        <path d="M18 6 6 18M6 6l12 12" />
-      </svg>
-    )
-  }
+function StatusIcon({ status, danger }: { status: CopyStatus; danger: string }): JSX.Element {
+  if (status === "copied") return <IconCheck class="size-4" />
+  if (status === "failed") return <IconXMark class={`size-4 ${danger}`.trim()} />
   return (
-    <svg class="size-4 shrink-0" stroke-width="1.5" {...shared}>
+    <svg
+      class="size-4 shrink-0"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.5"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
       <rect x="9" y="9" width="11" height="11" rx="2" />
       <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
     </svg>
   )
+}
+
+/** The English words of `CopyButton`, each one a prop of its own. */
+const COPY_BUTTON_LABELS: Required<
+  Pick<CopyButtonBodyProps, "copyLabel" | "copiedLabel" | "failedLabel">
+> = {
+  copyLabel: "Copy",
+  copiedLabel: "Copied",
+  failedLabel: "Couldn't copy",
 }
 
 /**
@@ -138,10 +118,12 @@ function StatusIcon({ status }: { status: CopyStatus }): JSX.Element {
 export function CopyButtonBody(
   {
     textToCopy: _textToCopy,
+    text: visibleText,
     title,
-    copyLabel = "Copy",
-    copiedLabel = "Copied",
-    failedLabel = "Copy failed",
+    variant = "outline",
+    copyLabel: copyLabelProp,
+    copiedLabel: copiedLabelProp,
+    failedLabel: failedLabelProp,
     onClick,
     class: className,
     status,
@@ -150,27 +132,35 @@ export function CopyButtonBody(
     ...rest
   }: CopyButtonBodyProps,
 ): JSX.Element {
+  const { copyLabel, copiedLabel, failedLabel } = useLabels(
+    "CopyButton",
+    COPY_BUTTON_LABELS,
+    { copyLabel: copyLabelProp, copiedLabel: copiedLabelProp, failedLabel: failedLabelProp },
+  )
   const message = status === "copied" ? copiedLabel : status === "failed" ? failedLabel : ""
+  const text = visibleText ?? title
+  // The danger colour has no contrast on the primary fill: there the cross alone marks a failure.
+  const danger = text && variant === "primary" ? "" : "text-danger"
   return (
     <>
       <Button
         {...rest}
         type="button"
-        variant={title ? "outline" : "icon"}
+        variant={text ? variant : "icon"}
         class={className}
         title={copyLabel}
-        aria-label={ariaLabel ?? (title ? undefined : copyLabel)}
+        aria-label={ariaLabel ?? (text ? undefined : copyLabel)}
         onClick={(event) => {
           onClick?.(event)
           onPress()
         }}
       >
-        <StatusIcon status={status} />
-        {title === undefined
+        <StatusIcon status={status} danger={danger} />
+        {text === undefined
           ? null
           : status === "failed"
-          ? <span class="text-danger">{failedLabel}</span>
-          : message || title}
+          ? <span class={danger || undefined}>{failedLabel}</span>
+          : message || text}
       </Button>
       <span role="status" aria-live="polite" class="sr-only">{message}</span>
     </>

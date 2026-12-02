@@ -2,7 +2,7 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { render } from "preact-render-to-string"
 import type { VNode } from "preact"
-import { Button, buttonClasses, type ButtonProps } from "./button.tsx"
+import { Button, buttonClasses, type ButtonLinkProps, type ButtonProps } from "./button.tsx"
 import { onAppPage } from "./testdata/page-at.ts"
 
 /** The `class` attribute of the first element in `html`. */
@@ -48,10 +48,22 @@ describe("Button", () => {
 
   it("swaps the palette per variant", () => {
     expect(render(<Button variant="outline">Cancel</Button>)).toContain(
-      "border-control",
+      "border-button",
     )
     expect(render(<Button variant="danger">Delete</Button>)).toContain("bg-danger-fill")
     expect(render(<Button variant="ghost">More</Button>)).toContain("bg-transparent")
+  })
+
+  it("draws the danger-ghost variant transparent in the danger text colour with a danger-tinted hover", () => {
+    const classes = classOf(render(<Button variant="danger-ghost">Remove limit</Button>)).split(
+      " ",
+    )
+
+    expect(classes).toContain("bg-transparent")
+    expect(classes).toContain("text-danger")
+    expect(classes).toContain("hover:bg-danger-soft")
+    expect(classes, "no body-text colour to fight the danger one").not.toContain("text-foreground")
+    expect(classes, "ghost's padding at the default size").toContain("px-3")
   })
 
   it("draws the secondary variant's edge in the button border token, since its fill can match the page", () => {
@@ -64,7 +76,7 @@ describe("Button", () => {
   it("renders a square box for the icon variant", () => {
     const html = render(<Button variant="icon" size="lg" aria-label="Close" />)
 
-    expect(html).toContain("size-10")
+    expect(html).toContain("size-11 sm:size-10")
     expect(html).toContain('aria-label="Close"')
     expect(html).not.toContain("px-4")
   })
@@ -93,7 +105,7 @@ describe("Button", () => {
         "font-medium transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-focus " +
         "focus-visible:ring-offset-2 focus-visible:ring-offset-focus focus-visible:outline-hidden " +
         "disabled:pointer-events-none disabled:opacity-50 bg-accent-900 text-accent-foreground " +
-        "hover:bg-accent-800 dark:bg-accent-600 dark:hover:bg-accent-700 px-3 py-2 text-sm" +
+        "hover:bg-accent-800 dark:bg-accent-600 dark:hover:bg-accent-700 min-h-11 px-3 py-1 text-sm sm:min-h-9" +
         '">Save</button>',
     )
   })
@@ -110,6 +122,13 @@ describe("Button", () => {
 
     expect(html).toContain("w-full")
     expect(html).toContain("bg-accent-900")
+  })
+
+  it("lets a caller's conflicting class win over the size's padding", () => {
+    const classes = classOf(render(<Button class="px-8">Wide</Button>)).split(" ")
+
+    expect(classes).toContain("px-8")
+    expect(classes).not.toContain("px-3")
   })
 })
 
@@ -216,6 +235,13 @@ describe("Button as a link", () => {
     expect(html).toContain('href="/reports"')
   })
 
+  it("accepts data-* attributes inline on a ButtonLinkProps object", () => {
+    const action: ButtonLinkProps = { href: "/", children: "x", "data-umami-event": "a" }
+    const html = render(<Button {...action} />)
+
+    expect(html).toContain('data-umami-event="a"')
+  })
+
   it("refuses busy on a link at the type level", () => {
     // @ts-expect-error A link starts no work of its own, so it takes no `busy`.
     const html = render(<Button href="/reports" busy>Reports</Button>)
@@ -319,14 +345,124 @@ describe("Button hotkey", () => {
   })
 })
 
-describe("buttonClasses", () => {
-  it("appends a caller's classes after its own, merging nothing", () => {
-    // Two utilities of the groups the variant and size already set: a merge would drop those.
-    const classes = buttonClasses("outline", "md", "rounded-full px-8")
+describe("Button keyshortcuts", () => {
+  /** The text of the hint in `html`, with its tags removed. */
+  const hintOf = (html: string) =>
+    /data-hotkey-hint(?: class="[^"]*")?>(.*?)<\/span><\/(?:button|a)>/.exec(html)?.[1].replace(
+      /<[^>]+>/g,
+      "",
+    ) ??
+      "no hint"
 
-    expect(classes.endsWith(" rounded-full px-8")).toBe(true)
-    expect(classes.split(" ")).toContain("rounded-md")
-    expect(classes.split(" ")).toContain("px-3")
+  it("announces every key and shows the first as the hint on a button", () => {
+    const html = render(<Button keyshortcuts={["n", "mod+k"]}>New note</Button>)
+
+    expect(html).toContain('aria-keyshortcuts="N Control+K"')
+    expect(hintOf(html)).toBe("N")
+  })
+
+  it("announces every key and shows the first as the hint on a link", () => {
+    const html = render(<Button href="/new" keyshortcuts={["n", "mod+k"]}>New note</Button>)
+
+    expect(html).toContain('aria-keyshortcuts="N Control+K"')
+    expect(hintOf(html)).toBe("N")
+  })
+
+  it("puts hotkey first in the announcement and the hint", () => {
+    const html = render(<Button hotkey="p" keyshortcuts={["n"]}>New note</Button>)
+
+    expect(html).toContain('aria-keyshortcuts="P N"')
+    expect(hintOf(html)).toBe("P")
+  })
+
+  it("shows a sequence but leaves it out of the announcement", () => {
+    const alone = render(<Button keyshortcuts={["g p"]}>Projects</Button>)
+    const mixed = render(<Button keyshortcuts={["g p", "n"]}>Projects</Button>)
+
+    expect(alone).not.toContain("aria-keyshortcuts")
+    expect(hintOf(alone)).toBe("G then P")
+    expect(mixed).toContain('aria-keyshortcuts="N"')
+    expect(hintOf(mixed)).toBe("G then P")
+  })
+
+  it("draws a sequence's then in the button's own text colour", () => {
+    const html = render(<Button keyshortcuts={["g p"]}>Projects</Button>)
+
+    expect(html).toContain('<kbd class="text-xs"><kbd')
+    expect(html).not.toContain("text-muted")
+  })
+
+  it("leaves the hint out when hotkeyHint is false, and keeps the announcement", () => {
+    const html = render(<Button keyshortcuts={["n"]} hotkeyHint={false}>New note</Button>)
+
+    expect(html).toContain('aria-keyshortcuts="N"')
+    expect(html).not.toContain("data-hotkey-hint")
+  })
+
+  it("draws no hint on an icon button unless hotkeyHint asks for one", () => {
+    const plain = render(<Button variant="icon" keyshortcuts={["n"]} aria-label="New">+</Button>)
+    const asked = render(
+      <Button variant="icon" keyshortcuts={["n"]} hotkeyHint aria-label="New">+</Button>,
+    )
+
+    expect(plain).toContain('aria-keyshortcuts="N"')
+    expect(plain).not.toContain("data-hotkey-hint")
+    expect(asked).toContain("data-hotkey-hint")
+  })
+
+  it("writes the hint with kbdLabels", () => {
+    const html = render(<Button keyshortcuts={["ctrl+n"]} kbdLabels={{ ctrl: "Strg" }}>Neu</Button>)
+
+    expect(html).toContain("Strg")
+  })
+
+  it("renders an empty list exactly as if the prop were left out", () => {
+    expect(render(<Button keyshortcuts={[]}>Save</Button>)).toBe(render(<Button>Save</Button>))
+    expect(render(<Button href="/a" keyshortcuts={[]}>Save</Button>))
+      .toBe(render(<Button href="/a">Save</Button>))
+  })
+
+  it("runs no hook when there is no key to show", () => {
+    /** What `Button` returns, before Preact renders it: an element, or the component with hooks. */
+    const typeOf = (props: ButtonProps | ButtonLinkProps) =>
+      (Button as unknown as (props: ButtonProps | ButtonLinkProps) => VNode)(props).type
+
+    expect(typeOf({})).toBe("button")
+    expect(typeOf({ keyshortcuts: [] })).toBe("button")
+    expect(typeOf({ href: "/a", keyshortcuts: [] })).toBe("a")
+    expect(typeof typeOf({ keyshortcuts: ["n"] })).toBe("function")
+  })
+
+  it("puts no keyshortcuts attribute on a button or a link", () => {
+    for (
+      const html of [
+        render(<Button keyshortcuts={["n"]}>New</Button>),
+        render(<Button keyshortcuts={[]}>New</Button>),
+        render(<Button href="/new" keyshortcuts={["n"]}>New</Button>),
+        render(<Button href="/new" keyshortcuts={[]}>New</Button>),
+      ]
+    ) {
+      expect(html).not.toMatch(/\skeyshortcuts=/i)
+    }
+  })
+
+  it("lets a caller's own aria-keyshortcuts win", () => {
+    const html = render(<Button keyshortcuts={["n"]} aria-keyshortcuts="Alt+N">New</Button>)
+
+    expect(html).toContain('aria-keyshortcuts="Alt+N"')
+    expect(html).not.toContain('aria-keyshortcuts="N"')
+  })
+})
+
+describe("buttonClasses", () => {
+  it("lets a caller's conflicting classes win over its own", () => {
+    // Two utilities of the groups the base and the size already set: `cn` drops those (#861).
+    const classes = buttonClasses("outline", "md", "rounded-full px-8").split(" ")
+
+    expect(classes).toContain("rounded-full")
+    expect(classes).toContain("px-8")
+    expect(classes).not.toContain("rounded-md")
+    expect(classes).not.toContain("px-3")
   })
 
   it("keeps utilities from other groups", () => {

@@ -1,4 +1,7 @@
 import { type ReadonlySignal, signal } from "@preact/signals"
+import type { Translator } from "@spy4x/platform/universal/i18n"
+import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import { catalogText } from "./catalog-text.ts"
 import type { ToastAction, ToastId, ToastMessage, ToastVariant } from "./types.ts"
 
 // Re-exported so `@spy4x/preact-signals/toast` alone types the id `remove` takes and the action a
@@ -90,7 +93,7 @@ export interface ToastStore {
 
 /** Injected collaborators and labels, all optional. */
 export interface ToastOptions {
-  /** Id source. Defaults to a random base-36 string. */
+  /** Id source. Defaults to a UUID version 7, so no two toasts share an id by chance. */
   nextId?: () => string
   /**
    * The title a toast gets when its message names none, per kind. Each kind left out keeps its
@@ -102,6 +105,14 @@ export interface ToastOptions {
    * no title on its success toasts, so they carry this default.
    */
   titles?: Partial<Record<ToastVariant, string>>
+  /**
+   * The app's translator: each kind's default title comes from the catalog key `Toast.<kind>`
+   * (`@spy4x/preact-signals/i18n/<language>`), unless `titles` names it. Without a translator, or
+   * for a key its catalogs lack, the title stays English. Pass a function returning the current
+   * translator when the language can change while the app runs: it is called for every toast it
+   * titles, so each takes the language in use when it is shown.
+   */
+  translator?: Translator<string> | (() => Translator<string> | undefined)
 }
 
 /** English default titles, one per kind. */
@@ -110,10 +121,6 @@ const defaultTitles: Record<ToastVariant, string> = {
   success: "Success",
   error: "Error",
   warning: "Warning",
-}
-
-function defaultNextId(): string {
-  return Math.random().toString(36).substring(7)
 }
 
 /**
@@ -128,7 +135,12 @@ function defaultNextId(): string {
  * ```
  */
 export function createToastStore(options: ToastOptions = {}): ToastStore {
-  const nextId = options.nextId ?? defaultNextId
+  const nextId = options.nextId ?? uuidV7
+  const translator = options.translator
+  const titleFor = (kind: ToastVariant): string =>
+    options.titles?.[kind] ??
+      catalogText(typeof translator === "function" ? translator() : translator, `Toast.${kind}`) ??
+      defaultTitles[kind]
 
   const list = signal<ToastEntry[]>([])
 
@@ -149,7 +161,7 @@ export function createToastStore(options: ToastOptions = {}): ToastStore {
     const entry: ToastEntry = {
       id,
       // `??`, so an explicit empty title — no heading — is kept rather than replaced by the default.
-      title: message.title ?? options.titles?.[type] ?? defaultTitles[type],
+      title: message.title ?? titleFor(type),
       body: message.body,
       type,
       // Copied as given, so an explicit `0` — keep this toast until it is dismissed — is carried

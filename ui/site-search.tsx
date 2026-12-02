@@ -1,0 +1,258 @@
+import type { JSX } from "preact"
+import { useSignal } from "@preact/signals"
+import { useEffect, useRef } from "preact/hooks"
+// Types only: the palette itself loads with `import()` below, on the first interaction.
+import type {
+  CommandPaletteLabels,
+  CommandPaletteOption,
+  CommandPaletteTrigger,
+} from "./command-palette.tsx"
+import { ariaKeyShortcuts, hotkeyActionBinding, useApplePlatform, useHotkeys } from "./hotkeys.ts"
+import { useLabels } from "./i18n.tsx"
+import type { KbdLabels } from "./kbd-keys.tsx"
+import { PALETTE_PLACEHOLDER, PaletteTrigger, typedKey } from "./palette-trigger.tsx"
+import type { SiteSearchPalette } from "./site-search-palette.tsx"
+import { defaultSearchPageLabels, SITE_SEARCH_PAGE } from "./site-search-page.tsx"
+
+export {
+  defaultSearchPageLabels,
+  notFoundMatches,
+  searchPage,
+  type SearchPageLabels,
+  type SearchPageLink,
+  type SearchPageOptions,
+  SITE_SEARCH_PAGE,
+  type SiteSearchEntry,
+} from "./site-search-page.tsx"
+
+/** What opens the palette by default: Ctrl/⌘+K first, the one the trigger's hint shows, then `/`. */
+const SITE_SEARCH_HOTKEYS: readonly string[] = ["mod+k", "/"]
+
+/** A client-side command, such as "Copy email" or "Toggle theme": a palette option that runs. */
+export interface SiteSearchCommand extends CommandPaletteOption {
+  run: () => void
+}
+
+/**
+ * The words of {@link SiteSearch}: `CommandPalette`'s, with `empty` naming the query. `empty` and
+ * `error` have their English defaults in {@link defaultSiteSearchLabels}, the rest in
+ * `defaultCommandPaletteLabels`.
+ */
+export interface SiteSearchLabels extends Omit<CommandPaletteLabels, "empty"> {
+  /** What the list says when nothing matches `query`. */
+  empty: (query: string) => string
+}
+
+/** English defaults for the {@link SiteSearchLabels} a website's search words its own way. */
+export const defaultSiteSearchLabels: Readonly<Pick<SiteSearchLabels, "empty" | "error">> = {
+  empty: defaultSearchPageLabels.empty,
+  error: "Search couldn't load. Check your connection and type again.",
+}
+
+/** What {@link SiteSearch} tells `onSearched` once per palette session. */
+export interface SiteSearchEvent {
+  /** The last query, trimmed and cut to 64 characters; `""` when nothing was typed. */
+  query: string
+  /** How many rows the last query listed, results and commands; `0` when it listed `fallback`. */
+  results: number
+  /** The chosen row's place in the list, from 1; absent when the reader chose nothing. */
+  chosenPosition?: number
+  /** Whether the chosen row was an index entry or one of `commands`. */
+  chosenKind?: "result" | "command"
+  /** `"layout"` or `"typo"` when the index answered a corrected query. */
+  correction?: "layout" | "typo"
+}
+
+/** Props of {@link SiteSearch}. */
+export interface SiteSearchProps {
+  /** The site's prebuilt index, `JSON.stringify` of an `@spy4x/search` index. */
+  src?: string
+  /**
+   * How the index is fetched: pass the page's own `fetch`. A port, because no component of this
+   * library talks to the network by itself.
+   */
+  fetch: (src: string) => Promise<Response>
+  /** Commands listed with the results, filtered by the query, all of them on an empty query. */
+  commands?: readonly SiteSearchCommand[]
+  /**
+   * Commands listed instead of the empty message when a typed query finds no result and matches
+   * no command: a way forward, such as "Read the docs". Unset, the palette says only `empty`.
+   */
+  fallback?: readonly SiteSearchCommand[]
+  /** Group names listed first, in this order; other groups follow as they come. */
+  groupOrder?: readonly string[]
+  /** Overrides for the words; see {@link defaultSiteSearchLabels}. */
+  labels?: Partial<SiteSearchLabels>
+  /**
+   * Called once per palette session, when a result is chosen or the palette closes. Nothing is
+   * sent anywhere by the component itself.
+   */
+  onSearched?: (event: SiteSearchEvent) => void
+  /**
+   * `"field"`, the default, reads the placeholder with the hotkey hint; `"icon"` is a magnifier
+   * whose tooltip shows both.
+   */
+  trigger?: "field" | "icon"
+  /**
+   * What opens the palette; see `CommandPalette`'s `hotkeys`. Defaults to `["mod+k", "/"]`:
+   * Ctrl/⌘+K first, so the trigger's hint shows it, then `/`.
+   */
+  hotkeys?: readonly string[]
+  /** The words the hotkey hint shows for a key; see `KBD_LABELS`. */
+  kbdLabels?: Partial<KbdLabels>
+  /** The dialog's `data-e2e`; see `CommandPalette`. */
+  dataE2E?: string
+  /** Extra classes for the trigger; see `CommandPalette`. */
+  class?: string
+}
+
+/**
+ * A website's search: a field-shaped button people notice, and the `CommandPalette` it opens on a
+ * click, `/` or Ctrl/⌘+K, over the site's own prebuilt `@spy4x/search` index at `src` and the
+ * site's `commands`. A page loads only the trigger and the hotkeys up front: the palette's code
+ * loads with `import()` when the pointer reaches the trigger, when it takes focus or when the reader
+ * opens it, and the click, hotkey or key that asked for it opens it once it has loaded, with every
+ * key typed on the page meanwhile in its field. When the
+ * code fails to load, an opening goes to `/search?q=` with what was typed, as the link does before
+ * hydration, and a failed early load is forgotten. The index is fetched as the palette loads,
+ * then kept; a failed fetch shows the error and the next keystroke tries again. Entries that would
+ * link off the site, or to `javascript:`, are never listed. Until the page hydrates the trigger is
+ * a link to `/search?q=`, which the site serves.
+ *
+ * @param props See {@link SiteSearchProps}.
+ */
+export function SiteSearch(props: SiteSearchProps): JSX.Element {
+  const { trigger = "field" } = props
+  const hotkeys = props.hotkeys ?? SITE_SEARCH_HOTKEYS
+  const { placeholder } = useLabels<Pick<CommandPaletteLabels, "placeholder">>(
+    "CommandPalette",
+    { placeholder: PALETTE_PLACEHOLDER },
+    props.labels,
+  )
+  const apple = useApplePlatform()
+  const button = useRef<HTMLButtonElement>(null)
+  /** The palette, once its module has loaded. */
+  const palette = useSignal<{ Palette: typeof SiteSearchPalette } | null>(null)
+  /** The module's `import()` while it runs; cleared on a failure, so the next reach tries again. */
+  const importing = useRef<Promise<void> | null>(null)
+  /** What the palette handed back: its `open`, and what fetches the index. */
+  const bound = useRef<{ api: CommandPaletteTrigger; warm: () => void } | null>(null)
+  /** An opening asked for before the palette loaded, with the text typed meanwhile. */
+  const pending = useRef<{ query?: string } | null>(null)
+  /** Removes the page-wide key listener {@link keepKeys} added, while an opening waits. */
+  const stopKeeping = useRef<(() => void) | null>(null)
+
+  /** Stops keeping the keys typed on the page: the opening happened, failed, or the trigger left. */
+  const stopKeepingKeys = () => {
+    stopKeeping.current?.()
+    stopKeeping.current = null
+  }
+
+  /**
+   * While an opening waits for the palette, keeps every key typed anywhere on the page, by the
+   * trigger's rule plus spaces: after a hotkey, focus is still on the page, so those keys reach no trigger.
+   * Listens in the capture phase and takes the key from the page; the trigger then skips it.
+   */
+  const keepKeys = () => {
+    if (stopKeeping.current !== null) return
+    const keep = (event: KeyboardEvent) => {
+      // A space types too, unlike on the trigger, which it presses: queries have words.
+      const space = event.key === " " && !event.ctrlKey && !event.metaKey && !event.altKey &&
+        !event.isComposing
+      const typed = space ? " " : typedKey(event, hotkeys)
+      if (typed === undefined) return
+      event.preventDefault()
+      open(typed)
+    }
+    document.addEventListener("keydown", keep, true)
+    stopKeeping.current = () => document.removeEventListener("keydown", keep, true)
+  }
+
+  // A trigger that leaves the page while an opening waits leaves no listener behind.
+  useEffect(() => stopKeepingKeys, [])
+
+  /** Loads the palette module, or once it has loaded fetches the index (again after a failure). */
+  const reach = () => {
+    if (bound.current !== null) return bound.current.warm()
+    importing.current ??= import("./site-search-palette.tsx").then(
+      (module) => {
+        palette.value = { Palette: module.SiteSearchPalette }
+      },
+      () => {
+        importing.current = null
+        stopKeepingKeys()
+        const asked = pending.current
+        pending.current = null
+        // Chromium keeps a failed module fetch for the page's life: the next `import()` fails at
+        // once, without a request. An opening goes where the link went before hydration instead.
+        if (asked !== null) {
+          location.assign(SITE_SEARCH_PAGE + encodeURIComponent(asked.query ?? ""))
+        }
+      },
+    )
+  }
+
+  /**
+   * Opens the palette with `typed` in the field, or with nothing: at once once it has loaded,
+   * else as soon as it has, with every key typed on the page meanwhile.
+   */
+  const open = (typed?: string) => {
+    if (bound.current !== null) return bound.current.api.open(typed)
+    const before = pending.current?.query
+    pending.current = { query: typed === undefined ? before : (before ?? "") + typed }
+    keepKeys()
+    reach()
+  }
+
+  // The palette has mounted and bound its `open`: the opening that loaded it happens now.
+  useEffect(() => {
+    const asked = pending.current
+    if (palette.value === null || asked === null) return
+    stopKeepingKeys()
+    pending.current = null
+    bound.current?.api.open(asked.query)
+  }, [palette.value])
+
+  // Until the palette loads, its hotkeys load it; then the palette listens to them itself.
+  useHotkeys(
+    hotkeys.map((keys) => hotkeyActionBinding(keys, () => open(), () => button.current)),
+    { enabled: hotkeys.length > 0 && palette.value === null },
+  )
+
+  const Palette = palette.value?.Palette
+  return (
+    <div class="contents" onPointerOver={reach} onFocusIn={reach}>
+      <PaletteTrigger
+        shape={trigger}
+        placeholder={placeholder}
+        hotkey={hotkeys[0]}
+        shortcuts={hotkeys.length === 0
+          ? undefined
+          : hotkeys.map((keys) => ariaKeyShortcuts(keys, apple)).join(" ")}
+        apple={apple}
+        kbdLabels={props.kbdLabels}
+        dataE2E={props.dataE2E}
+        class={props.class}
+        href={SITE_SEARCH_PAGE}
+        button={button}
+        onClick={() => open()}
+        onKeyDown={(event) => {
+          // Already kept by the page-wide listener while an opening waits.
+          if (event.defaultPrevented) return
+          const typed = trigger === "field" ? typedKey(event, hotkeys) : undefined
+          if (typed === undefined) return
+          event.preventDefault()
+          open(typed)
+        }}
+      />
+      {Palette !== undefined && (
+        <Palette
+          {...props}
+          hotkeys={hotkeys}
+          button={button}
+          bind={(api, warm) => bound.current = { api, warm }}
+        />
+      )}
+    </div>
+  )
+}

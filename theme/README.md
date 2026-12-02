@@ -184,7 +184,7 @@ and its `src/app.css` keeps the `@import` lines of the recipe above:
   itself. In an app with a client and a server build, run it on the client build only, as above.
 
 The plugins are typed structurally, so this package does not depend on `vite`; an object they
-return is accepted by Vite's `plugins` array as it is.
+return is accepted by Vite's `plugins` array as it is, with no cast.
 
 Scanning the installed library does not work for a Deno app. JSR packages are not in
 `node_modules`: Deno keeps them in its own cache under hashed file names. Pointing `@source` at
@@ -316,10 +316,12 @@ classes keep their names: no app writes them as ordinary words.
 - **Colour atoms** — `text-primary`, `bg-primary`, `bg-primary-muted` (the accent as a fill,
   which stays visible in dark where `bg-primary` is near-black chrome), `border-primary`,
   `rounded-primary`, `text-muted`, `bg-canvas`, `bg-surface`, `border-subtle`,
-  `border-control`, `bg-danger`, `bg-warning`, `bg-success` and the `text-*`
-  status tones.
+  `border-control`, `border-frame` (`WindowFrame`'s edge: `--color-border-frame`, none in light
+  and the subtle border in dark, or the subtle border in every theme for an app that never sets
+  the token), `bg-danger`, `bg-warning`, `bg-success` and the `text-*` status tones.
 - **Type** — `pc-h1`–`pc-h5`, `pc-link`, `page-layout` (deprecated: use `Page` from
-  `@spy4x/preact-ui/layout`), `list-ul`, plus `theme-base` for
+  `@spy4x/preact-ui/layout`), `list-ul`, `pc-prose` (an article's rendered Markdown, which
+  `Prose` from `@spy4x/preact-ui` puts on its wrapper), plus `theme-base` for
   the document-level font, colour and canvas. Nothing is applied to the host
   page by importing the preset; `theme-base` is put on `<body>` when wanted, and
   every rule that would otherwise restyle the host is gated behind it — the
@@ -347,11 +349,18 @@ classes keep their names: no app writes them as ordinary words.
 - **Surfaces** — `pc-card`, `pc-card-header`, `pc-card-body`, `pc-card-footer`, `pc-scrollbar`,
   `pc-focus-offset-surface`.
 - **Data display** — `pc-num`, `pc-kpi`, `pc-kpi-label`, `pc-kpi-value`, `pc-bar`.
+- **Print** — Tailwind's `print:hidden` on anything that means nothing on paper: navigation, menus,
+  buttons. `SiteHeader` and `SiteFooter` carry it on their root, so a public page prints as its
+  content alone; a page adds it to its own controls.
 - **Map** — `map-marker` inside a `status-on` / `status-off` / `status-unknown` container, used by
   `@spy4x/preact-map`'s `Map` component and its plain-text list of markers.
 - **Spacing** — `pb-safe` (bottom padding that clears a phone's home indicator), `pb-safe-3`
-  (step 3 plus that inset) and `pl-safe` (left padding that clears a landscape phone's notch). The inset is the device's, not a step, so it gets a name here instead
-  of an arbitrary value in a component.
+  (step 3 plus that inset), `pb-dock` (bottom padding that clears a `Dock`, by the
+  `--pc-dock-height` it publishes; `RailShell`'s page carries it) and `ps-safe` (inline-start padding that clears a landscape phone's notch, from the left or right inset as `dir` says). The inset is the device's, not a step, so it gets a name here instead
+  of an arbitrary value in a component. `pc-scroll-pb-tab-bar`, which `RailShell` puts on the root
+  element below `md`, gives the scroll padding that keeps a focused control above its phone tab bar
+  and sets the same room as `--pc-tab-bar-room`; anything sticky at the bottom of the window offsets
+  by `var(--pc-tab-bar-room, 0px)`, as the live `Timeline`'s new-events button does.
 
 ## Spacing
 
@@ -360,16 +369,17 @@ Padding, margin, gap, `space-x`/`space-y` and scroll margin/padding use one fixe
 the named gaps, the no-outer-margin rule and a page built from the layout components — is in
 [`docs/spacing.md`](../docs/spacing.md).
 
-| Export                        | What it is                                                                                                |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `SPACING_STEPS`               | `0 px 1 2 3 4 6 8 12 16`: every step a spacing class may use                                              |
-| `SPACING_GAPS`                | the named gaps of the layout components: `none xs sm md lg xl 2xl` → `0 1 2 4 6 8 12`                     |
-| `findOffScaleSpacing(source)` | every off-scale or arbitrary spacing class, spacing arbitrary property and `--spacing()` call in `source` |
+| Export                          | What it is                                                                                                |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `SPACING_STEPS`                 | `0 px 1 2 3 4 6 8 12 16`: every step a spacing class may use                                              |
+| `SPACING_GAPS`                  | the named gaps of the layout components: `none xs sm md lg xl 2xl` → `0 1 2 4 6 8 12`                     |
+| `findOffScaleSpacing(source)`   | every off-scale or arbitrary spacing class, spacing arbitrary property and `--spacing()` call in `source` |
+| `findPhysicalDirection(source)` | every class in `source` that names a physical side, with the logical class to write instead               |
 
 `findOffScaleSpacing` returns one `{ line, column, className, reason }` per finding, with the
 variant prefix and any `-` kept in `className` (`sm:-mt-4`). Besides spacing classes it reports an
 arbitrary property that sets padding, margin or a gap (`[padding:…]`) and a `--spacing()` call whose
-argument is not a numeric step. It cannot see a raw CSS declaration (`padding: 10px`), an inline
+argument, without its sign, is not a numeric step. It cannot see a raw CSS declaration (`padding: 10px`), an inline
 `style`, a class name built at run time or Tailwind's legacy `theme()` function, so it is a floor
 that review builds on, not a proof. It reads any file's text — TypeScript, TSX,
 CSS with `@apply`, HTML — and uses no Deno API, so an app can call it from its own test. This is
@@ -398,16 +408,80 @@ imports no test framework: you pass your own `test` function, and a failure is a
 - `guardFiles(options)` is the walk on its own: the files under each directory with one of
   `extensions`, as sorted paths relative to the root. It leaves out test files and
   `skipDirectories`, and throws for an empty `directories` list, a missing or empty directory, a
-  symbolic link with a checked extension and a file under `requiredFiles` it did not find.
+  symbolic link or other special file whose name is not in `skipDirectories` (it never follows a
+  link) and a file under `requiredFiles` it did not find.
 - `guardRoot(root)` turns a path or a `file:` URL into a path with no trailing separator.
 - `DEFAULT_SKIPPED_DIRECTORIES` is `node_modules`, `dist`, `build`, `.vite` and `_fresh`;
   `DEFAULT_SPACING_EXTENSIONS` is `.ts`, `.tsx`, `.css` and `.html`.
 - `SpacingRunnerOptions` and `GuardWalkOptions` type the options, `GuardTest` the test function and
   `GuardFileSystem` the reader passed as `fs` (Deno's file system by default).
 
+### Logical sides
+
+A class that names a left or right side stays there when the page is right to left (`dir="rtl"`,
+for Arabic or Hebrew). Write the logical class instead; under `dir="ltr"` it draws exactly the same:
+
+| Physical                                      | Logical                                |
+| --------------------------------------------- | -------------------------------------- |
+| `ml-` `mr-` `pl-` `pr-` (and `scroll-` forms) | `ms-` `me-` `ps-` `pe-`                |
+| `left-` `right-`                              | `start-` `end-`                        |
+| `text-left` `text-right`                      | `text-start` `text-end`                |
+| `float-left`, `clear-right` and the like      | `float-start`, `clear-end`             |
+| `rounded-l` `rounded-r` `rounded-tl` …        | `rounded-s` `rounded-e` `rounded-ss` … |
+| `border-l` `border-r`                         | `border-s` `border-e`                  |
+
+`findPhysicalDirection(source)` returns one `{ line, column, className, logical, reason }` per
+physical class (`DirectionViolation`), reading text the way `findOffScaleSpacing` does. A class
+behind an `rtl:` or `ltr:` variant is not reported: it already says which direction it is for.
+`registerSpacingTests({ ..., logicalDirection: true })` registers a second test that fails on each
+one; it is off by default, because an app that only ever renders left to right loses nothing.
+
+This repository holds its own packages to it in `infra/scripts/spacing-scale.test.ts`, with a list
+of the files that still have physical classes until #876 converts them.
+
 Leave test files out: they spell out classes to assert on. Comments are read, because Tailwind's
 own scanner reads them and emits CSS for a class it finds there; a word counts only when it has the
 exact shape of a spacing class, so "a gap-free layout" or "top-5 results" is never reported.
+
+## Untranslated text
+
+`@spy4x/preact-theme/lint` exports a `deno lint` plugin as its `default`, named `ui-text`, with one rule, `no-literal`, for an
+app that translates its UI. It flags text a person reads or hears that is written into the JSX
+instead of taken from the app's translations:
+
+- JSX text with a letter in it, in any script (`<p>Saved</p>`), and a string or template literal
+  written as a child (`<p>{"Saved"}</p>`);
+- a literal `aria-label`, `title`, `placeholder`, `alt` or `label` attribute with a letter in it,
+  on an element or a component (`<Field label="Email" />`). `TRANSLATED_ATTRIBUTES` lists them.
+
+Spaces, punctuation, digits and symbols alone are never flagged, and neither is the code inside
+`<style>` and `<script>`. A literal may stay in two cases only:
+
+- **`translate="no"`** on the element or an ancestor, for text no language changes: a brand, a
+  code, a key name. Browsers' page translators skip it too.
+- **An ignore comment** on the line before: `// deno-lint-ignore ui-text/no-literal`, or inside
+  JSX `{/* deno-lint-ignore ui-text/no-literal */}`, which also works earlier on the same line.
+
+An app lists the subpath under `lint.plugins` in its `deno.json`, at the version its import of
+`@spy4x/preact-theme` uses. `deno lint` resolves a plugin by its full specifier and does not read
+the import map, so the version is written out here:
+
+```json
+{
+  "lint": {
+    "plugins": ["jsr:@spy4x/preact-theme@^10.11.0/lint"]
+  }
+}
+```
+
+A file the app has yet to translate starts with `// deno-lint-ignore-file ui-text/no-literal`.
+That keeps every other lint rule on the file, unlike `lint.exclude`, and once the file has no
+literal left, `deno lint` reports the comment as unused (`ban-unused-ignore`), so the list of
+untranslated files can only shrink.
+
+The plugin runs on `deno lint` with no flag; this repository checks it on Deno 2.9.7. This
+repository does not turn it on for itself: the guide's demos and the tests spell out their sample
+text in English on purpose.
 
 ## Theming
 
@@ -513,6 +587,13 @@ accent `Kpi` and the components' focus rings — from an accent scale, not from 
   An app with a light accent points the `--color-selected-*` tokens (below) at its own text colours,
   and keeps the accent `Badge` for dark accents. For an accent lighter than about 0.5, the tints and
   steps 400 and 500 also come out of order.
+- **Links and form-field borders follow the accent too.** `--color-primary-muted`, the link tone and
+  the border of a focused form field, is derived from the accent in every palette (#752). In dark it
+  is step 400, as the components' rings are. In light it is step 600 at the lightness a white label
+  takes, whatever label the accent takes, so it reads at 4.5:1 or better on white even for a light
+  accent such as yellow, where step 600 itself is the accent or lighter. With no token set it is
+  purple-600 in light and purple-400 in dark. An app that sets `--color-primary-muted` on `:root`
+  keeps its own.
 - The scale's block in `tokens.css` is written by `accent-scale.ts`, which holds the purple steps,
   the caps and the weights, and fits the cusp itself. `accent-scale.test.ts` fails when
   `tokens.css` differs from its output, and `deno task --cwd theme generate` runs it.
@@ -529,7 +610,7 @@ accent `Kpi` and the components' focus rings — from an accent scale, not from 
   the block, and every step except 900 draws the literal purple fallback `preset.css` carries,
   which is also what an app that skips `tokens.css` gets. Step 900 is declared outside the block,
   so it still follows the accent. In such a browser a blue-branded app gets a blue fill with a
-  purple hover, a purple dark fill and purple dark rings.
+  purple hover, a purple dark fill, purple dark rings and purple links.
 - The components' focus rings read `ring-accent-*`, not `--color-focus-ring`: that token moves the
   preset's own rings (below), and under ink the components' rings keep the accent.
 - Ink sets no accent token, so under ink the components keep the default dark accent, as before.
@@ -549,9 +630,10 @@ stands off the page without a heavy border. Muted text is `gray-600`, which
 keeps WCAG AA contrast (4.5:1) on that canvas as well as on a card; `gray-500`
 does not (4.4:1).
 
-Focus rings follow the accent. A focused `.pc-input`, `.pc-select` or `.pc-textarea` draws its outline in
-`--color-primary-muted`, and so does a focused `.btn` under `.dark`; in the light palette a `.btn`
-keeps the browser's own ring. To give focus rings a colour of their own, set `--color-focus-ring`:
+Focus rings follow the accent. A focused `.pc-input`, `.pc-select` or `.pc-textarea` turns its
+border `--color-primary-muted` and draws the components' ring around it, a 2px outline in
+`--color-ring` with a 2px gap, as `Button` does. A focused `.btn` under `.dark` draws its outline in
+`--color-primary-muted`; in the light palette a `.btn` keeps the browser's own ring. To give focus rings a colour of their own, set `--color-focus-ring`:
 every one of those rules reads it first. The tone buttons (`.btn-danger`, `.btn-warning`,
 `.btn-success` and their `-outline` forms) draw their own tone's ring and read neither token.
 A `.pc-checkbox` reached with the keyboard draws the components' ring instead, a 2px outline in
@@ -571,6 +653,13 @@ won over an app's own `@theme --font-sans` (#470). An app that wants that font s
   --font-sans: "Poppins", ui-sans-serif, system-ui, sans-serif;
 }
 ```
+
+**Arabic.** Under `:lang(ar)`, inside `.theme-base`, the preset sets letter-spacing to 0 (every
+`tracking-*` step reads 0 there), gives each `text-*` size a line about a quarter rem taller and the
+body 1.75rem, and keeps `em`, `i` and `italic` upright. The face is the app's to self-host, like
+Geist: [`docs/design-language.md`](../docs/design-language.md) → "Type" has the `@font-face` with
+its `unicode-range`, so a page without an Arabic letter never downloads it. The guide does the same
+in `pages/styles.css`, and `pages/e2e/theme.spec.ts` checks it on `pages/src/type-page.ts`'s pages.
 
 ### Headings, weights, shapes and shadows
 
@@ -766,8 +855,8 @@ const entry = `
 `ink.css`'s position among the three imports does not matter: `.dark[data-theme="ink"]` is more
 specific than `:root` and `.dark`, so its declarations win wherever both match. It repaints the
 same custom properties `tokens.css` declares, so `preset.css`'s rules pick the ink values up
-through their `var(--token, <default>)` reads; the three focus rules noted below are the only
-preset changes. An app that skips importing `ink.css` gets the default palette only, exactly as
+through their `var(--token, <default>)` reads; the three focus rules and the table header fill
+noted below are the only preset changes. An app that skips importing `ink.css` gets the default palette only, exactly as
 before this file existed.
 
 Ink applies to an element carrying **both** `.dark` and `data-theme="ink"` — the selector is
@@ -779,10 +868,10 @@ Ink applies to an element carrying **both** `.dark` and `data-theme="ink"` — t
 
 Ink paints no brand colour of its own: it leaves `--color-primary`, `--color-primary-foreground` and
 `--color-accent` to the app's `:root` (or, when the app sets none, to the default dark palette), so
-an app on ink keeps its brand hue in dark mode. The one accent token it sets is
-`--color-primary-muted`, the link and heading tone, to `var(--color-accent-400)`: the app's accent at
-step 400, as the default dark palette draws its rings and selected text. That declaration sits in
-the tokens' cascade layer, so an app that sets `--color-primary-muted` on `:root` still wins.
+an app on ink keeps its brand hue in dark mode: ink follows the app's accent. It sets no accent
+token at all. `--color-primary-muted`, the link and heading tone, is the default dark palette's:
+step 400 of the app's accent, derived from the accent as in every palette (#752). So under ink a
+link and a `.btn-primary` render in the same hue.
 
 Beyond repainting `--color-surface`, `--color-canvas` and the rest of the neutral tokens above, ink
 adds a handful its own: a four-step surface scale for a navigation rail
@@ -790,16 +879,21 @@ adds a handful its own: a four-step surface scale for a navigation rail
 a hairline rule colour (`--color-hairline`), two named text tones (`--color-text`,
 `--color-text-muted`), and — the reason ink exists as a second selector rather than a copy of the
 default dark palette — `--color-nav-active` and `--color-focus-ring`, split off `--color-primary`
-so focus states and a rail's current item do not use the accent. `--color-nav-active` is a
+so the preset's own focus rings and a rail's current item do not use the accent (the components'
+rings, `ring-focus`, keep it). `--color-nav-active` is a
 **foreground/indicator** colour: a rail draws its current item's icon or text in it, not its
 background — the background a rail paints behind its current item is `--color-surface-active`
 above, a separate token. A hovered row or ghost button takes that same surface: ink sets
 `--color-hover` to `--color-surface-active`, where its muted text reads 4.73:1 (on the default dark
-palette's gray-700 it read 3.58:1). `--color-focus-ring` is read by three focus rules in `preset.css`:
-`.btn`'s ring under any `.dark`, and the `.pc-input`/`.pc-select`/`.pc-textarea` outline. Each falls back to
-the accent, `--color-primary-muted`, where the token is not set, which is everywhere but ink. So the
-form fields draw the rings they drew before, and a focused `.btn` in default dark draws purple-400
-instead of the browser's near-black ring (#297). The default palette's `--color-primary` stays
+palette's gray-700 it read 3.58:1). So does a plain `<thead>` under `.theme-base`: ink sets
+`--color-table-header`, which only that fill reads, to `--color-surface-active`, where muted header
+text reads 4.73:1 (on `--color-border-subtle`, the default dark fill, it read 4.08:1).
+`--color-focus-ring` is read by three focus rules in `preset.css`:
+`.btn`'s ring under any `.dark`, and the `.pc-input`/`.pc-select`/`.pc-textarea` border and outline.
+Each falls back to the accent where the token is not set, which is everywhere but ink: the fields'
+outline to `--color-ring`, the components' ring, and the rest to `--color-primary-muted`. So a
+focused field draws the ring `Button` draws, and a focused `.btn` in default dark draws the accent's
+step 400 (purple-400 by default) instead of the browser's near-black ring (#297). The default palette's `--color-primary` stays
 documented as covering buttons, links, focus rings and active nav all at once — ink is the one
 palette that splits focus rings and a rail's active indicator off it, onto their own tokens. Everything else that reads
 `--color-primary` or `--color-primary-muted` in `preset.css` still carries the accent under ink:
