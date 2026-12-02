@@ -138,14 +138,15 @@ describe("Rail", () => {
     expect(html).toContain(`<h2 id="${headingId}"`)
   })
 
-  it("highlights More when the current page is behind it, and only then", () => {
+  it("highlights More and tells screen readers when the current page is behind it, and only then", () => {
     const moreTag = (html: string) =>
       html.match(/<button[^>]*data-e2e="rail-shell-more"[^>]*>/)?.[0] ?? ""
     const behind = render(<Rail items={itemsOf(7)} currentKey="i6">page</Rail>)
     expect(moreTag(behind)).toContain("font-semibold")
-    expect(moreTag(behind)).not.toContain("aria-current")
+    expect(moreTag(behind)).toContain('aria-current="true"')
     const inBar = render(<Rail items={itemsOf(7)} currentKey="i2">page</Rail>)
     expect(moreTag(inBar)).not.toContain("font-semibold")
+    expect(moreTag(inBar)).not.toContain("aria-current")
   })
 
   it("prints English defaults for every label", () => {

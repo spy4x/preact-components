@@ -7,6 +7,7 @@
  * @module
  */
 
+import { cn } from "@spy4x/preact-cn"
 import { IconGlobe } from "@spy4x/preact-icons"
 import { Avatar } from "@spy4x/preact-ui/avatar"
 import { Badge } from "@spy4x/preact-ui/badge"
@@ -29,10 +30,12 @@ export function AccountTag({ tag }: { tag: string }): JSX.Element {
 /**
  * Who is signed in, on one row: the decorative avatar (`alt=""`, as the name is printed beside it),
  * then the name with the tag after it, and the e-mail under them. A fragment, so the caller's own
- * flex row (a trigger, a menu header, the sheet's header) lays it out.
+ * flex row (a trigger, a menu header, the sheet's header) lays it out. With `wrap`, as in a menu's
+ * or the sheet's header, a long e-mail breaks onto more lines instead of ending in an ellipsis,
+ * so the whole address can be read; a trigger keeps it on one line.
  */
 export function AccountIdentity(
-  { user, tag }: { user: AccountMenuUser; tag?: string },
+  { user, tag, wrap = false }: { user: AccountMenuUser; tag?: string; wrap?: boolean },
 ): JSX.Element {
   return (
     <>
@@ -42,7 +45,11 @@ export function AccountIdentity(
           <span class="truncate text-sm font-medium text-foreground">{user.name}</span>
           {tag && <AccountTag tag={tag} />}
         </span>
-        {user.email && <span class="truncate text-xs text-muted">{user.email}</span>}
+        {user.email && (
+          <span class={cn("text-xs text-muted", wrap ? "break-all" : "truncate")}>
+            {user.email}
+          </span>
+        )}
       </span>
     </>
   )
