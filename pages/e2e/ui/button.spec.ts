@@ -69,16 +69,32 @@ function drawnEdge(element: Element): DrawnEdge {
 }
 
 /**
- * Specs proving the guide's secondary `Button` shows where it ends, in the light, dark and ink
- * palettes: its border or its fill stands 3:1 or more off the stage behind it and off a card's
- * surface (WCAG 1.4.11, spy4x/seed#172). axe has no rule for a control's boundary, so the spec
- * measures it.
+ * Specs proving the guide's secondary and outline `Button`s show where they end, in the light,
+ * dark and ink palettes: the border or the fill stands 3:1 or more off the stage behind it and off
+ * a card's surface (WCAG 1.4.11, spy4x/seed#172, #825). axe has no rule for a control's boundary,
+ * so the spec measures it.
  *
- * @returns One spec per palette.
+ * @returns One spec per variant and palette.
  */
-function secondaryEdgeSpecs(): Spec[] {
-  return RING_PALETTES.map((palette): Spec => ({
-    name: `Button secondary: its edge stands 3:1 or more off the page and a card, ${palette}`,
+function edgeSpecs(): Spec[] {
+  return (["secondary", "outline"] as const).flatMap((variant) =>
+    RING_PALETTES.map((palette) => edgeSpec(variant, palette))
+  )
+}
+
+/**
+ * The spec for one bordered variant in one palette; see {@link edgeSpecs}.
+ *
+ * @param variant The bordered `Button` variant measured.
+ * @param palette The palette the guide is drawn in.
+ * @returns The spec.
+ */
+function edgeSpec(
+  variant: "secondary" | "outline",
+  palette: (typeof RING_PALETTES)[number],
+): Spec {
+  return {
+    name: `Button ${variant}: its edge stands 3:1 or more off the page and a card, ${palette}`,
     pageId: "ui",
     colorScheme: palette === "light" ? "light" : "dark",
     run: async (page) => {
@@ -86,7 +102,7 @@ function secondaryEdgeSpecs(): Spec[] {
         await page.evaluate(() => document.documentElement.setAttribute("data-theme", "ink"))
         await page.locator(`html.dark[data-theme="ink"]`).waitFor({ state: "attached" })
       }
-      const button = page.locator(`#demo-Button button[title="secondary md"]`)
+      const button = page.locator(`#demo-Button button[title="${variant} md"]`)
       const drawn = await button.evaluate(drawnEdge)
       const evidence = `border ${drawn.borderWidth} ${drawn.border}, fill ${drawn.fill}: ` +
         `${drawn.onStage.toFixed(2)}:1 on ${drawn.behind}, ` +
@@ -94,16 +110,20 @@ function secondaryEdgeSpecs(): Spec[] {
       if (drawn.onStage < 3 || drawn.onSurface < 3) throw new Error(`${evidence}; wanted 3:1`)
       return evidence
     },
-  }))
+  }
 }
 
+/** The text variants, bordered or not, that must share one height at each size (#825). */
+const TEXT_VARIANTS = ["primary", "secondary", "outline", "ghost", "danger", "danger-ghost"]
+
 /**
- * Specs proving the `md` size is a 44 px tap target on a phone and 36 px from `sm` up, as the
- * guide's text and icon buttons draw it (#757).
+ * Specs proving every text variant is one height at each size: at least 44 px on a phone for
+ * `md` and `lg`, and 32, 36 and 40 px for `sm`, `md` and `lg` from `sm` up, a transparent border
+ * matching a secondary or outline one (#757, #825). The icon specs prove the `md` square.
  *
  * @returns One spec per kind and width.
  */
-function mdHeightSpecs(): Spec[] {
+function heightSpecs(): Spec[] {
   const box = async (page: Page, title: string) => {
     const box = await page.locator(`#demo-Button button[title="${title}"]`).boundingBox()
     if (box === null) throw new Error(`the "${title}" button is not drawn`)
@@ -111,29 +131,35 @@ function mdHeightSpecs(): Spec[] {
   }
   return [
     {
-      name: "Button md at 390 px: a text button is at least 44 px tall",
+      name: "Button md and lg at 390 px: every text variant is at least 44 px tall",
       pageId: "ui",
       run: async (page) => {
         await page.setViewportSize({ width: 390, height: 900 })
         const heights = []
-        for (const title of ["primary md", "secondary md"]) {
-          const { height } = await box(page, title)
-          if (height < 44) throw new Error(`"${title}" is ${height} px tall; wanted 44 or more`)
-          heights.push(`${title} ${height} px`)
+        for (const size of ["md", "lg"]) {
+          for (const variant of TEXT_VARIANTS) {
+            const title = `${variant} ${size}`
+            const { height } = await box(page, title)
+            if (height < 44) throw new Error(`"${title}" is ${height} px tall; wanted 44 or more`)
+            heights.push(`${title} ${height} px`)
+          }
         }
         return heights.join(", ")
       },
     },
     {
-      name: "Button md at 1024 px: a text button is 36 px tall, 38 with the secondary's border",
+      name: "Button at 1024 px: every text variant is 32, 36 and 40 px tall at sm, md and lg",
       pageId: "ui",
       run: async (page) => {
         await page.setViewportSize({ width: 1024, height: 900 })
         const heights = []
-        for (const [title, wanted] of [["primary md", 36], ["secondary md", 38]] as const) {
-          const { height } = await box(page, title)
-          if (height !== wanted) throw new Error(`"${title}" is ${height} px; wanted ${wanted}`)
-          heights.push(`${title} ${height} px`)
+        for (const [size, wanted] of [["sm", 32], ["md", 36], ["lg", 40]] as const) {
+          for (const variant of TEXT_VARIANTS) {
+            const title = `${variant} ${size}`
+            const { height } = await box(page, title)
+            if (height !== wanted) throw new Error(`"${title}" is ${height} px; wanted ${wanted}`)
+          }
+          heights.push(`${size} ${wanted} px for ${TEXT_VARIANTS.length} variants`)
         }
         return heights.join(", ")
       },
@@ -162,6 +188,6 @@ function mdHeightSpecs(): Spec[] {
 }
 
 export const specs: readonly Spec[] = [
-  ...secondaryEdgeSpecs(),
-  ...mdHeightSpecs(),
+  ...edgeSpecs(),
+  ...heightSpecs(),
 ]
