@@ -25,7 +25,7 @@ import { CopyBlock } from "@spy4x/preact-ui/copy-block"
 import { CopyButton } from "@spy4x/preact-ui/copy-button"
 import { Cluster, Grid, Section, Stack } from "@spy4x/preact-ui/layout"
 import type { ComponentType, JSX } from "preact"
-import { DemoCard, SNIPPET_STOP_CLASS } from "./card.tsx"
+import { DemoCard } from "./card.tsx"
 import { iconNames } from "./icons.tsx"
 import { CatalogInstructions } from "./instructions.tsx"
 import { InlineMarkdown } from "./markdown.tsx"
@@ -434,7 +434,8 @@ export function Overview(
                 role="group"
                 aria-label={labels.usageText}
                 tabIndex={0}
-                class={cn("overflow-x-auto p-4 text-xs leading-relaxed", SNIPPET_STOP_CLASS)}
+                // An inset ring: the rounded box around the snippet clips anything drawn outside it.
+                class="overflow-x-auto p-4 text-xs leading-relaxed focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
               ><code>{USAGE_SNIPPET}</code></pre>
             </div>
           </Step>

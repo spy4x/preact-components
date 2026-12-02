@@ -52,7 +52,7 @@ export const DEFAULT_CARD_LABELS: DemoCardLabels = {
  * can be scrolled from the keyboard. Always, not only while it overflows: measuring it needs a
  * resize observer per card for one Tab stop, the trade `Prose` makes for its code blocks too.
  */
-export const SNIPPET_STOP_CLASS =
+const SNIPPET_STOP_CLASS =
   "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus"
 
 /** Props of one catalogue card: its identity, the port, and the live example as children. */
