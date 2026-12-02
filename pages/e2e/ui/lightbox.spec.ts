@@ -121,7 +121,7 @@ export const specs: readonly Spec[] = [
     run: async (page) => {
       await page.locator("#demo-Lightbox").evaluate((element) => element.setAttribute("dir", "rtl"))
       const dialog = await openLightbox(page, `Open "A purple rectangle"`, 1440, 900)
-      const chip = dialog.locator("p[aria-hidden=true]", { hasText: "1 of 3" })
+      const chip = dialog.locator("p", { hasText: "1 of 3" })
       const direction = await chip.evaluate((element) => getComputedStyle(element).direction)
       if (direction !== "ltr") throw new Error(`the counter "1 of 3" lays out ${direction}`)
       return "ltr inside a rtl card"
