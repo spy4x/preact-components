@@ -118,8 +118,8 @@ const TEXT_VARIANTS = ["primary", "secondary", "outline", "ghost", "danger", "da
 
 /**
  * Specs proving every text variant is one height at each size: at least 44 px on a phone for
- * `md` and `lg`, and 32, 36 and 40 px for `sm`, `md` and `lg` from `sm` up, a transparent border
- * matching a secondary or outline one (#757, #825). The icon specs prove the `md` square.
+ * `md` and `lg`, and 32, 36 and 40 px for `sm`, `md` and `lg` from `sm` up, a secondary or outline
+ * border included (#757, #825). The icon specs prove the `md` square.
  *
  * @returns One spec per kind and width.
  */

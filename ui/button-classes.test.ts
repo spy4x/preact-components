@@ -23,7 +23,7 @@ const CALLER_CLASSES = [undefined, "mt-2", "px-8", "size-12 text-lg"]
  * for the 44 px phone height of the md and lg sizes (#757) and for one height across variants
  * (#825). Recompute it only for a deliberate change to a button's look.
  */
-const CLASSES_BEFORE_THE_MOVE = "df5d0ce8138d71661ed41007e5d4ac010b6c99a0c840e65afc238d83a9db6236"
+const CLASSES_BEFORE_THE_MOVE = "8f6ffbca628f4b57869e375390491f89cb5a93bf33ed622f40415da546ef8e98"
 
 describe("buttonClasses", () => {
   it("composes every variant, size and caller class as it did before the move", async () => {
@@ -87,32 +87,10 @@ describe("buttonClassesJoined", () => {
     expect(buttonClassesJoined("primary", "sm")).not.toMatch(/min-h-11|sm:min-h|size-11|sm:size-9/)
   })
 
-  it("gives every text variant a 1 px border at a set size, so all are one height", () => {
-    for (const variant of VARIANTS.filter((variant) => variant !== "icon")) {
-      for (const size of ["sm", "md", "lg"] as const) {
-        expect(buttonClassesJoined(variant, size).split(" "), `${variant} ${size}`).toContain(
-          "border",
-        )
-      }
-    }
-    for (const variant of ["primary", "ghost", "danger", "danger-ghost"] as const) {
-      expect(buttonClassesJoined(variant, "md").split(" "), variant).toContain(
-        "border-transparent",
-      )
-    }
-  })
-
   it("draws the outline variant's edge in the button border token, 3:1 off the page and a card", () => {
     const classes = buttonClassesJoined("outline", "md").split(" ")
     expect(classes).toContain("border-button")
     expect(classes).not.toContain("border-control")
-    expect(classes).not.toContain("border-transparent")
-  })
-
-  it("adds no border at the none size to a variant without an edge of its own", () => {
-    for (const variant of ["primary", "ghost", "icon", "danger", "danger-ghost"] as const) {
-      expect(buttonClassesJoined(variant, "none"), variant).not.toMatch(/(^| )border/)
-    }
   })
 
   it("gives the icon variant a square box instead of padding", () => {
