@@ -603,6 +603,35 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "AuthForm: a refused sign-in with a login error prints the message once, under the " +
+      "login, and puts focus on the login",
+    pageId: "system",
+    run: async (page) => {
+      const demo = page.locator(`[data-e2e="auth-form-round-trip"]`)
+      const login = demo.locator(`[data-e2e="auth-form-login"]`)
+      await login.scrollIntoViewIfNeeded()
+      await login.fill("nobody")
+      await demo.locator(`[data-e2e="auth-form-password"]`).fill("hunter2")
+      await demo.locator(`[data-e2e="auth-form-submit"]`).focus()
+      await page.keyboard.press("Enter")
+      await login.and(page.locator(":focus")).waitFor()
+      // Playwright counts a 1×1 `sr-only` box as visible, so "printed" is judged by size here.
+      const printed = await demo.getByText("No account with that login", { exact: true })
+        .evaluateAll((all) =>
+          all.filter((el) => {
+            const box = el.getBoundingClientRect()
+            return box.width > 1 && box.height > 1
+          }).map((el) => el.id)
+        )
+      const describedBy = (await login.getAttribute("aria-describedby")) ?? ""
+      if (printed.length !== 1 || !printed[0] || !describedBy.split(" ").includes(printed[0])) {
+        throw new Error(
+          `printed copies (ids): ${JSON.stringify(printed)}, login describedby: ${describedBy}`,
+        )
+      }
+    },
+  },
+  {
     name:
       "MailedCodeStep: opens with focus in the field and passes axe; a typed code with spaces " +
       "reaches onSubmit without them, dashes and underscores kept, only on Continue; a refused code puts focus back " +
