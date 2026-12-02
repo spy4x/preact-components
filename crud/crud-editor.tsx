@@ -1,4 +1,4 @@
-import { IconLoading } from "@spy4x/preact-icons"
+import { IconSpinner } from "@spy4x/preact-icons"
 import { cn } from "@spy4x/preact-cn"
 import { Checkbox } from "@spy4x/preact-ui/checkbox"
 import { ErrorState } from "@spy4x/preact-ui/error-state"
@@ -217,7 +217,8 @@ export interface CrudEditorBaseProps<M extends CrudRow> {
   entity: string
   /**
    * Full page title. Defaults to `Add <entity>` or `Edit <entity>` in sentence case (`Edit team`;
-   * an acronym such as `API key` keeps its capitals). A string is the `PageHeader`
+   * an acronym such as `API key` keeps its capitals; a language other than English keeps `entity`
+   * as written). A string is the `PageHeader`
    * title; anything else is drawn as its `heading`, with the default text as the tooltip.
    */
   title?: ComponentChildren
@@ -670,7 +671,7 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
                     aria-describedby={formIssueId}
                     disabled={!state.saveEnabled}
                   >
-                    {state.busy && <IconLoading />}
+                    {state.busy && <IconSpinner />}
                     {words.saveLabel}
                   </button>
                 )}

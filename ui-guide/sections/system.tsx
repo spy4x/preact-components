@@ -2949,8 +2949,6 @@ useEffect(() => {
     { key: "about", label: "About", href: "/about", Icon: IconUsers, sheetOnly: true },
   ]}
   currentPath={url.pathname}
-        navigate={keepAddress}
-        onSelect={(key) => current.value = key}
   top={(place) =>
     place === "rail" && (
       <RailEntry

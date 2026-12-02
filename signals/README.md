@@ -389,8 +389,6 @@ toast.info({ body: "Read this one", duration: 20_000 })
   whole delay again. Now `Toastr` keeps the replaced toast's remaining time unless the re-push
   changes `duration`, which refills it in full — to extend a toast, push it again with a new
   `duration`.
-- **`timeout` is the old name for `duration`.** It is deprecated and still read, and the next
-  major release removes it. When both are given, `duration` wins.
 - **`remove` is `Toastr`'s `onDismiss` as it stands.** Both take `ToastId` (`string | number`),
   exported from this package and from `@spy4x/preact-ui`. This store's own ids are strings, and a
   number is matched by its string form.
