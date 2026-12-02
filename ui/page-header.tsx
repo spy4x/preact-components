@@ -66,6 +66,7 @@ const PAGE_HEADER_LABELS: Required<Pick<PageHeaderProps, "menuLabel">> = {
  * never pushes them under it; from `sm` up it keeps to one line. A cut title ends in an ellipsis.
  * The subtitle is never cut: it wraps in full under the title at every width, and the back arrow,
  * the mark and the actions stay centred on the title's first line however many lines it takes.
+ * With the `heading` slot set, the row centres its items on the whole column instead, as before.
  * The root carries no margin: the space under it is the parent's gap.
  *
  * @param props See {@link PageHeaderProps}.
@@ -133,7 +134,8 @@ export function PageHeader(
             page's start, as `text-align-last` sets its last. (`match-parent` would say the same,
             but Chromium ignores it unprefixed.) The header lines its items up at the top, so a
             long subtitle never pushes the controls down; with controls, the column and the mark
-            move down until the title's first line is centred on them. */
+            move down until the title's first line is centred on them. A `heading` slot is a
+            control's height itself: that row centres its items and takes no margin. */
         }
         <Heading
           class="min-w-0 text-xl font-semibold text-foreground sm:text-2xl"
