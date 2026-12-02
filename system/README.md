@@ -905,7 +905,10 @@ closes the dialog on Done, Escape or its close control, focus going back to the 
 ordinary link and choosing it loads the page. With it, a plain left click on a link item (an `href`
 and no `action`) calls `navigate(href)` and cancels the browser's own navigation, so "Profile" does
 not reload the app. A click with Ctrl, Meta, Shift or Alt held, a click with another button, and a
-link to another origin are left to the browser. Form posts and buttons never call it.
+link to another origin are left to the browser. Form posts and buttons never call it, and neither
+does a link item with `reload: true`, whose click always loads the page: the flag is for a route
+the client router does not know, such as a server-only sign-out or export (#1426). `AppShell`'s
+sheet passes its account items through the same rule.
 
 **Two triggers.** `display="full"`, the default, is one wide button with the avatar, the name and
 the e-mail, named by that text (the avatar is `alt=""`, since the name is printed beside it); its

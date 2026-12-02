@@ -166,7 +166,8 @@ export interface AppShellProps {
   currentPath?: string
   /**
    * Port to the app's router: a plain left click on any shell link calls it with the link's `href`
-   * instead of loading the page. Modified clicks stay the browser's.
+   * instead of loading the page. Modified clicks, and account items with `reload`, stay the
+   * browser's.
    */
   navigate?: (href: string) => void
   /**
