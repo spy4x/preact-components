@@ -196,6 +196,8 @@ export const specs: readonly Spec[] = [
     pageId: "ui",
     run: async (page) => {
       const held = await holdPalette(page)
+      // The hotkey listens once the card has rendered, which a slow machine does after the load.
+      await page.locator(`button[data-e2e="site-search-open"]`).scrollIntoViewIfNeeded()
       await page.keyboard.press(CARD_HOTKEY)
       await held.requested
       await page.keyboard.type("pa")
