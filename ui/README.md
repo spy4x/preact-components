@@ -160,7 +160,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `ProseCodeCopy` (`prose-copy`): `copy?` (clipboard port) — renders nothing; reveals and wires the copy buttons of `Prose` with `copyCode`, as a Fresh page's one island
 - `QuickAdd` (`quick-add`): `onAdd` (gets the parsed line), `zone?`, `now?`, `label?`, `placeholder?`, `hint?` (text or a function of the parsed line), `busy?`, `labels?`, `dueLabel?`, `dataE2E?` — a one-line "add" field with a live preview of what it understood
 - `Radio` (`radio`): `children` (the label), `labelClass`, native radio attrs; forwards `ref`
-- `RadioChips` (`radio-chips`): `legend`, `name`, `options` (`id?`, `inputAttributes?` each), `defaultValue?` or `value?`, `onChange?`, `hideLegend?` — `ToggleChips`' look on native radios; works without JavaScript
+- `RadioChips` (`radio-chips`): `legend`, `name`, `options` (`id?`, `inputAttributes?` each), `defaultValue?` or `value?`, `onChange?`, `hideLegend?`, `hint?` — `ToggleChips`' look on native radios; works without JavaScript
 - `RadioGroup` (`radio`): `legend`, `name`, `options`, `value?`, `onChange?`, `required?` (on every radio)
 - `ResendButton` (`resend-button`): `onResend`, `readyAt?` (ms since the epoch), `busy?`, `label?`, `busyLabel?`, `waitingText?` (seconds → text), `readyText?`, `sentText?` — the "Not there?" line under "Check your inbox": a countdown sentence out of live regions, then a ghost button; focus goes to a status line after a resend
 - `RunSteps` (`run-steps`): `steps` (`{ id, label, state, hint?, value?, verdict?, progress?, detail? }`; state is `pending`, `running`, `done`, `failed`, `unavailable` or `stopped`), `labels?` (the state words), `aria-labelledby?` — a fixed list of a run's steps that fills in as it goes
@@ -2528,7 +2528,9 @@ and per option a `<label>` around a visually hidden `<input type="radio">`. The 
 the pressed chip's accent fill and check from `:checked`, and the focus ring from `:focus-visible`,
 so the markup works server-rendered with JavaScript off. `defaultValue` checks an option in that
 markup; an island can pass `value` and `onChange` instead. An option's `id` lets page CSS read
-`:has(#id:checked)`, and its `inputAttributes` (analytics `data-*`, say) go on the radio.
+`:has(#id:checked)`, and its `inputAttributes` (analytics `data-*`, say) go on the radio. A `hint`
+sits under the legend, stays visible with `hideLegend`, and describes the group through
+`aria-describedby`; `""`, `true` and `false` render none, as in `Field`.
 
 ## LanguagePicker, LanguageDialog and LanguageButton
 
