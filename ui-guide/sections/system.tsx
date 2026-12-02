@@ -37,6 +37,7 @@ import {
   IconFolder,
   IconGlobe,
   IconHome,
+  IconMail,
   IconPencilSquare,
   IconSearch,
   IconShieldCheck,
@@ -1924,7 +1925,6 @@ const railItems: RailItem[] = [
   { key: "work", label: "Work", href: "#rail-demo-work", Icon: IconBriefcase },
   { key: "services", label: "Services", href: "#rail-demo-services", Icon: IconCheckCircle },
   { key: "tools", label: "Tools", href: "#rail-demo-tools", Icon: IconWrench },
-  { key: "how", label: "How I work", href: "#rail-demo-how", Icon: IconBookOpen },
   // W goes to Writing: the demo binds the key, and the entry announces it and shows it in its
   // tooltip in the icons variant.
   {
@@ -1934,6 +1934,9 @@ const railItems: RailItem[] = [
     Icon: IconDocumentText,
     keyshortcuts: ["w"],
   },
+  // Last, so a phone's tab bar ends at Writing and this longer label waits in the sheet: the
+  // column has room for it, a 360 px tab cut it to "How I w…".
+  { key: "how", label: "How I work", href: "#rail-demo-how", Icon: IconBookOpen },
 ]
 
 /** The demo site's portrait as an entry's icon: any element, here an avatar standing in a photo. */
@@ -1941,14 +1944,23 @@ function RailDemoPortrait() {
   return <Avatar name="Uma Lee" size="sm" alt="" />
 }
 
+/** The demo site's contact page: an ordinary entry in the bottom zone, never the primary action. */
+const railContact: RailItem = {
+  key: "contact",
+  label: "Contact",
+  href: "#rail-demo-contact",
+  Icon: IconMail,
+}
+
 /**
- * `Rail` in a bounded frame, as a personal site draws it: a portrait linking home in the top zone,
- * drawn as a `RailEntry`, "Book" pinned first as the primary action, Home and About only in the
- * phone sheet, a footer under the page, and the variant chosen with two radio buttons. The labels
- * variant prints each destination's name under its icon, for visitors who do not know the icons
- * yet; the icons variant names them in tooltips. On a phone the primary action takes the tab bar's
- * centre slot, and "More" is current while Home or About is. The frame sizes the column through
- * `--rail-height`, as the `RailShell` card's. W goes to Writing, whose tooltip says so.
+ * `Rail` in a bounded frame, as a personal site draws it: a portrait linking home in the top zone
+ * and "Contact" in the bottom zone, both drawn as a `RailEntry` like every other entry, Home and
+ * About only in the phone sheet, a footer under the page, and the variant chosen with two radio
+ * buttons. Navigation carries no primary action. The labels variant prints each destination's name
+ * under its icon, for visitors who do not know the icons yet; the icons variant names them in
+ * tooltips. On a phone the tab bar holds four destinations and "More" last; Contact is a row of the
+ * sheet's last section, and "More" is current while Home or About is. The frame sizes the column
+ * through `--rail-height`, as the `RailShell` card's. W goes to Writing, whose tooltip says so.
  */
 function RailDemo() {
   const variant = useSignal<RailVariant>("labels")
@@ -1965,7 +1977,6 @@ function RailDemo() {
         labels={{ nav: "Rail demo navigation", sidebar: "Rail demo sidebar" }}
         items={railItems}
         currentKey={current.value}
-        primary={{ key: "book", label: "Book", href: "#rail-demo-book", Icon: IconCalendar }}
         navigateLink={(key) => current.value = key}
         top={(place) =>
           place === "rail" && (
@@ -1983,6 +1994,15 @@ function RailDemo() {
               navigateLink={(key) => current.value = key}
             />
           )}
+        bottom={(place) => (
+          <RailEntry
+            item={railContact}
+            place={place}
+            variant={variant.value}
+            current={current.value === "contact" ? "page" : undefined}
+            navigateLink={(key) => current.value = key}
+          />
+        )}
         footer={
           <footer
             class="border-t border-subtle px-4 py-6 text-sm text-muted"
@@ -2852,7 +2872,7 @@ useEffect(() => {
         name: "primary",
         type: "RailItem",
         description:
-          "The one accent-filled action, pinned first in the column and in the tab bar's centre slot.",
+          "The one accent-filled action, pinned first in the column and in the tab bar's centre slot. A personal site leaves it out: its contact page is an ordinary entry in `bottom`.",
       },
       {
         name: "currentPath",
@@ -2902,7 +2922,6 @@ useEffect(() => {
     { key: "about", label: "About", href: "/about", Icon: IconUsers, sheetOnly: true },
   ]}
   currentPath={url.pathname}
-  primary={{ key: "book", label: "Book", href: "/book", Icon: IconCalendar }}
   top={(place) =>
     place === "rail" && (
       <RailEntry
@@ -2912,6 +2931,15 @@ useEffect(() => {
         current={url.pathname === "/" ? "page" : undefined}
       />
     )}
+  // Contact is an ordinary entry, never a primary action: a personal site's nav carries none.
+  bottom={(place) => (
+    <RailEntry
+      item={{ key: "contact", label: "Contact", href: "/contact", Icon: IconMail }}
+      place={place}
+      variant="labels"
+      current={url.pathname === "/contact" ? "page" : undefined}
+    />
+  )}
   footer={<SiteFooter groups={groups} />}
 >
   <Page />

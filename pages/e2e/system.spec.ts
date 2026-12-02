@@ -1855,23 +1855,36 @@ export const specs: readonly Spec[] = [
       return `label at y ${label.y}, icon ends at y ${icon.y + icon.height}`
     },
   },
-  {
-    name: "Rail below md: the primary action takes the tab bar's centre slot and More the last",
+  // #955: a personal site's navigation carries no primary action, so the centre slot is checked
+  // on the app's rail, which has one.
+  ...([
+    [
+      "Rail below md: the primary action takes the tab bar's centre slot and More the last",
+      RAIL,
+      ["Dashboard", "Projects", "Write", "Notes, 3 unread", "Account, 3 unread"],
+    ],
+    [
+      "Rail below md: a personal site's tab bar holds four destinations and More last, with no " +
+      "primary action",
+      RAIL_CARD,
+      ["Work", "Services", "Tools", "Writing", "More"],
+    ],
+  ] as const).map(([name, card, wanted]): Spec => ({
+    name,
     pageId: "system",
     run: async (page) => {
       await page.setViewportSize({ width: 390, height: 844 })
-      const bar = inCard(page, RAIL_CARD, "rail-shell-tabbar")
+      const bar = inCard(page, card, "rail-shell-tabbar")
       await bar.scrollIntoViewIfNeeded()
       const names = await bar.locator(`li > :is(a, button)`).evaluateAll((tabs) =>
         tabs.map((tab) => tab.getAttribute("aria-label") ?? tab.textContent?.trim() ?? "")
       )
-      const wanted = ["Work", "Services", "Book", "Tools", "More"]
       if (JSON.stringify(names) !== JSON.stringify(wanted)) {
         throw new Error(`the bar is ${JSON.stringify(names)}, not ${JSON.stringify(wanted)}`)
       }
       return names.join(", ")
     },
-  },
+  })),
   {
     name: 'AppShell: a destination\'s own page is aria-current="page", and a page inside its ' +
       'section makes it aria-current="true" without claiming the page',
