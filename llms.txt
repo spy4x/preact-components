@@ -331,10 +331,6 @@ WebsiteNodeRequest	type	@spy4x/preact-server/vite	Node's request, as Vite's dev 
 WebsiteNodeResponse	type	@spy4x/preact-server/vite	Node's response, as Vite's dev server hands it to a middleware.
 WebsitePlugin	type	@spy4x/preact-server/vite	The shape of the Vite plugin `website` returns, cut down to the hooks it implements.
 website	helper	@spy4x/preact-server/vite	The plugins that build and serve the website.
-CLIPBOARD_UNAVAILABLE	constant	@spy4x/preact-signals	Reason reported when the runtime has no clipboard at all (an insecure origin, a server render).
-ClipboardPort	type	@spy4x/preact-signals	Write port.
-ClipboardStore	type	@spy4x/preact-signals	A clipboard helper.
-CopyFeedback	type	@spy4x/preact-signals	What to do about the outcome.
 DEFAULT_MODEL_STORE_MESSAGES	constant	@spy4x/preact-signals	English defaults of `ModelStoreMessages`.
 FilterField	type	@spy4x/preact-signals	One filter, bound to one URL parameter.
 INSTALL_DISMISSED_KEY	constant	@spy4x/preact-signals	The storage key `createStoredInstallPrompt` keeps the "dismissed" flag under.
@@ -403,7 +399,6 @@ ToastStore	type	@spy4x/preact-signals	A toast store.
 ToastVariant	type	@spy4x/preact-signals	Kind of a toast, selecting its colour and glyph.
 UrlFilters	type	@spy4x/preact-signals	Result of `useUrlFilters`.
 buildModelStore	helper	@spy4x/preact-signals	Build a CRUD store for one collection.
-createClipboard	helper	@spy4x/preact-signals	Create a clipboard helper.
 createInstallPrompt	helper	@spy4x/preact-signals	Create an install prompt store.
 createNow	helper	@spy4x/preact-signals	Create a store holding the current time.
 createOnboardingState	helper	@spy4x/preact-signals	Create an onboarding store over the app's step facts and a port for the dismissed flag.
@@ -426,13 +421,6 @@ themeBootstrapScript	helper	@spy4x/preact-signals	The source of an inline `<head
 useNow	hook	@spy4x/preact-signals	The current time, on a signal that changes at each midnight in `zone` and whenever the page becomes visible again.
 usePushSubscription	hook	@spy4x/preact-signals	The push state of this device for one component, ready to spread into `PushSettings` from `@spy4x/preact-system`.
 useUrlFilters	hook	@spy4x/preact-signals	Bind filter signals to URL parameters.
-AddressParts	type	@spy4x/preact-signals/use-url-filters	An address as `location` reports it, in the four pieces this hook has to read.
-FilterWrite	type	@spy4x/preact-signals/use-url-filters	What one filter does to its own query parameter: set it, or — with no `value` — remove it.
-clearFilterFields	helper	@spy4x/preact-signals/use-url-filters	Take every field back to its default, as **one** change.
-filterSearch	helper	@spy4x/preact-signals/use-url-filters	The query string a set of filter values implies, starting from the one the address already has.
-filterWrite	helper	@spy4x/preact-signals/use-url-filters	What one field's value means for its parameter.
-readAddress	helper	@spy4x/preact-signals/use-url-filters	Read the address into the filters, and answer with the query string they now agree on.
-restoredAddress	helper	@spy4x/preact-signals/use-url-filters	The address the write should have left behind, or `undefined` when that is already the address.
 default	helper	@spy4x/preact-signals/i18n/ar	The `signals` catalog in ar: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
 default	helper	@spy4x/preact-signals/i18n/de	The `signals` catalog in de: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
 default	helper	@spy4x/preact-signals/i18n/en	The `signals` catalog in English, the source every translation is checked against.
