@@ -84,7 +84,8 @@ export interface AccountControlProps {
 
 /**
  * One account item: a form post when it has an `action`, the given control as a link or a button
- * otherwise. The menu's control is `DropdownItem`, the sheet's a row of its own.
+ * otherwise. The menu's control is `DropdownItem`, the sheet's a row of its own. A link with
+ * `reload` gets no `navigate`, so its click loads the page.
  *
  * The form carries `role="none"`, so the accessibility tree keeps the submit button as the item
  * itself, the way `Dropdown` expects its items to sit in a wrapper with no role of its own (#535,
@@ -97,12 +98,12 @@ export function AccountEntry(
     Control: ComponentType<AccountControlProps>
   },
 ): JSX.Element {
-  const { label, href, action, method = "post", onClick, keyshortcuts, dataE2E } = item
+  const { label, href, action, method = "post", onClick, reload, keyshortcuts, dataE2E } = item
   if (action === undefined) {
     return (
       <Control
         href={href}
-        navigate={navigate}
+        navigate={reload ? undefined : navigate}
         onClick={onClick}
         keyshortcuts={keyshortcuts}
         dataE2E={dataE2E}

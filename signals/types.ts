@@ -20,7 +20,11 @@
  * structure, so a narrowly typed field would reject every parsing schema.
  */
 export interface Model {
-  id: number
+  /**
+   * A version 7 UUID string or a number. Ids are compared with `===` and never converted, so `"7"`
+   * and `7` are two different rows.
+   */
+  id: string | number
   [key: string]: unknown
 }
 
@@ -87,12 +91,6 @@ export interface ToastMessage {
    * Omitting it leaves the delay to whatever renders the toast; `Toastr` uses five seconds.
    */
   duration?: number
-  /**
-   * @deprecated Renamed to `duration`, which is what `Toastr` reads. Still accepted, so a caller
-   * written against the old name keeps working, until the next major release removes it; when
-   * both are given, `duration` wins.
-   */
-  timeout?: number
   /**
    * Test hook: `Toastr` in `@spy4x/preact-ui` puts it on this toast's own element as `data-e2e`,
    * so a test can wait for this one message. Omitted, the toast carries no such attribute.

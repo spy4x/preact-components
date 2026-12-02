@@ -10,9 +10,12 @@ import { join } from "@spy4x/preact-cn/join"
  */
 const optionClasses = "flex min-h-11 items-center gap-2 py-2 text-sm break-words"
 
+/** The popup panel under the field: where it sits and how it is drawn, without its scrolling. */
+export const listboxPanelClasses =
+  "absolute z-50 mt-1 w-full rounded-md border border-control bg-surface shadow-popover"
+
 /** Classes of the popup listbox itself, before the caller's own. */
-export const listboxClasses =
-  "absolute z-50 mt-1 max-h-60 sm:max-h-80 w-full overflow-y-auto rounded-md border border-control bg-surface shadow-popover"
+export const listboxClasses = `${listboxPanelClasses} max-h-60 sm:max-h-80 overflow-y-auto`
 
 /** Which states one option row is drawn in. */
 export interface ListboxOptionLook {

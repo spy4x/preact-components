@@ -144,6 +144,49 @@ function blogBlockSpecs(): Spec[] {
         return said
       },
     })),
+    ...([360, 390] as const).flatMap((width) =>
+      (["ltr", "rtl"] as const).map((dir): Spec => ({
+        name: `PostList: at ${width} px, ${dir === "rtl" ? "right-to-left" : "left-to-right"}, ` +
+          `the muted line wraps only between entries and no line ends on a dot`,
+        pageId: "ui",
+        run: async (page) => {
+          await page.setViewportSize({ width, height: 900 })
+          const card = page.locator("#demo-PostList")
+          if (dir === "rtl") await card.evaluate((element) => element.setAttribute("dir", "rtl"))
+          const line = card.locator("p:has(> time)").filter({ hasText: "With video" })
+          await line.scrollIntoViewIfNeeded()
+          const shown = await line.evaluate((p) => ({
+            lines: Math.round(
+              p.getBoundingClientRect().height /
+                parseFloat(getComputedStyle(p).lineHeight),
+            ),
+            parts: [...p.children].map((part) => ({
+              tag: part.tagName.toLowerCase(),
+              text: part.textContent ?? "",
+              // Chromium gives a box per text node, so the lines a part spans are its boxes' tops.
+              lines: new Set([...part.getClientRects()].map((box) => Math.round(box.top))).size,
+            })),
+          }))
+          const said = shown.parts.map((part) => `"${part.text}" on ${part.lines} line(s)`)
+            .join(", ")
+          // A line that never wraps proves nothing; the guide's line wraps at both widths.
+          if (shown.lines < 2) {
+            throw new Error(`the line does not wrap at ${width} px: nothing to prove; ${said}`)
+          }
+          const [date, ...entries] = shown.parts
+          if (date?.tag !== "time" || entries.length !== 3) {
+            throw new Error(`the line is not a date and three entries: ${said}`)
+          }
+          if (shown.parts.some((part) => part.lines !== 1)) {
+            throw new Error(`an entry breaks across lines: ${said}`)
+          }
+          if (entries.some((entry) => !entry.text.startsWith("· "))) {
+            throw new Error(`an entry does not start with its dot: ${said}`)
+          }
+          return `${shown.lines} lines: ${said}`
+        },
+      }))
+    ),
     ...(["light", "dark"] as const).map((palette): Spec => ({
       name: `Prose, TldrBox, PostList, FactList, ListField and DateTimeField: axe finds no ` +
         `violation, their text's contrast included, ${palette}`,

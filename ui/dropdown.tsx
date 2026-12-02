@@ -197,9 +197,11 @@ const DropdownTrigger = createContext<RefObject<HTMLButtonElement> | null>(null)
  * too long for a capped menu wraps onto a second line instead of pushing the key hint past the
  * menu's edge (#1381). The panel's `w-max` keeps an uncapped menu as wide as its unwrapped text:
  * without it, the absolute panel shrinks to the trigger's narrow wrapper and short labels wrap.
+ *
+ * A row is 44 px tall on a phone, a touch target a finger hits, and 36 px from `sm` up (#1417).
  */
 const itemClasses =
-  "flex w-full items-center gap-2 whitespace-normal px-4 py-2 text-start text-sm text-foreground hover:bg-hover focus:bg-hover disabled:pointer-events-none disabled:opacity-50"
+  "flex min-h-11 w-full items-center gap-2 whitespace-normal px-4 py-2 text-start text-sm sm:min-h-9 text-foreground hover:bg-hover focus:bg-hover disabled:pointer-events-none disabled:opacity-50"
 /** The key hint keeps its width and stays on one line, so a wrapping label never squeezes it. */
 const hintClasses = "ms-auto shrink-0 whitespace-nowrap ps-4"
 /**
@@ -267,8 +269,8 @@ export interface DropdownItemProps extends HotkeyProps {
    * item is a `menuitemradio` with `aria-checked`, and draws a check before its text when `true`
    * and an empty space of the same width when `false`, so the names of a set line up. Left out,
    * the item is a plain `menuitem` with no space before its text. Before its dropdown hydrates, a
-   * checked link says `aria-current="page"`, since it leads to this very page, and a checked button
-   * `aria-current="true"`.
+   * checked link says `aria-current="page"`, since it leads to this very page, a checked button
+   * `aria-current="true"`, and an unchecked link `aria-current="false"`.
    */
   checked?: boolean
   /**
@@ -364,11 +366,16 @@ export function DropdownItem(
   const tabindex = enhanced ? -1 : undefined
   // The no-JavaScript fallback is a plain link or button, where `aria-checked` means nothing, so a
   // checked item there says it is the current one instead (a link: the current page), and a box
-  // says it is pressed.
+  // says it is pressed. An unchecked link says "false", so a framework that marks links to a
+  // parent section (`/` is one of `/fr`) leaves it alone.
   const ariaChecked = enhanced && choice ? checked : undefined
-  const ariaCurrent = !enhanced && checked === true && !box
+  const ariaCurrent = enhanced || !choice || box
+    ? undefined
+    : checked
     ? (href === undefined ? "true" : "page")
-    : undefined
+    : href === undefined
+    ? undefined
+    : "false"
   const ariaPressed = !enhanced && box ? checked : undefined
   const mark = box
     ? <CheckBoxMark checked={checked === true} />
@@ -450,6 +457,9 @@ function CheckBoxMark({ checked }: { checked: boolean }): JSX.Element {
  * menu unless the item carries `data-keep-open`.
  */
 const MENU_ITEM = `[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]`
+
+/** The current choice of a single-choice menu: the item an opening menu focuses. */
+const CHECKED_RADIO = `[role="menuitemradio"][aria-checked="true"]`
 
 /** An open member of {@link MENU_GROUP}. */
 const GROUP_OPEN = `details[name="${MENU_GROUP}"][open]`
@@ -590,9 +600,14 @@ export function Dropdown(props: DropdownProps): JSX.Element {
     }
   }, [open])
 
+  // A single-choice menu opens on its current choice, so the keyboard starts where the check mark
+  // is (#1417); any other menu, or one whose choice is hidden at this width, on its first item. A
+  // checked box is no current choice: a menu of boxes still opens at the top.
   useEffect(() => {
     if (!open) return
-    menuItems(panelRef.current)[0]?.focus()
+    const items = menuItems(panelRef.current)
+    const checked = items.find((item) => item.matches(CHECKED_RADIO))
+    ;(checked ?? items[0])?.focus()
   }, [open])
 
   // A hydrated menu is no `<details>`, so the browser's exclusive group no longer closes the

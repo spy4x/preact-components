@@ -306,7 +306,7 @@ describe("MoneyInput", () => {
     expect(html).toMatch(/<div class="[^"]*border-control[^"]*max-w-xs"><input/)
   })
 
-  it("shows the currency code in the field and describes the input with it and its name", () => {
+  it("shows the currency code and describes the input with the currency's name alone", () => {
     const html = render(
       <MoneyInput value={1250} currency="EUR" id="price" onChange={() => {}} />,
     )
@@ -314,7 +314,14 @@ describe("MoneyInput", () => {
     expect(visibleInput).toContain('aria-describedby="price-currency"')
     expect(html).toContain('id="price-currency"')
     expect(html).toContain('<span aria-hidden="true">EUR</span>')
-    expect(html).toContain('<span class="sr-only">Currency: Euro (EUR)</span>')
+    // The code is shown but hidden from a screen reader, so the description names it once.
+    expect(html).toContain('<span class="sr-only">Currency: Euro</span>')
+  })
+
+  it("renders the empty status region without the error look", () => {
+    const html = render(<MoneyInput value={1250} currency="EUR" id="price" onChange={() => {}} />)
+    expect(html).toContain('<span id="price-status" role="status" aria-live="polite"')
+    expect(html).not.toContain("text-danger")
   })
 
   it("describes a code Intl has no name for with the code alone", () => {
