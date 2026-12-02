@@ -4,7 +4,7 @@
 
 /**
  * Every Tailwind class the published `@spy4x/preact-*` components can render, separated by
- * spaces, for an app's `@source inline("…")` (1504 classes). See README.md →
+ * spaces, for an app's `@source inline("…")` (1505 classes). See README.md →
  * "Install".
  */
 export const COMPONENT_CLASSES: string = [
@@ -632,11 +632,11 @@ export const COMPONENT_CLASSES: string = [
   "hover:decoration-accent-700",
   "hover:decoration-control",
   "hover:opacity-90",
+  "hover:ring-(--color-scrim-foreground)",
   "hover:shadow-xs",
   "hover:text-(--color-warning-foreground)",
   "hover:text-foreground",
   "hover:text-muted",
-  "hover:text-scrim-foreground",
   "hover:text-scrim-foreground!",
   "hover:text-selected",
   "hover:underline",
@@ -769,7 +769,6 @@ export const COMPONENT_CLASSES: string = [
   "max-h-72",
   "max-h-96",
   "max-h-[80dvh]",
-  "max-h-[90vh]",
   "max-h-[calc(100%-2rem)]",
   "max-h-[calc(100dvh-4rem)]",
   "max-h-full",
@@ -1145,6 +1144,7 @@ export const COMPONENT_CLASSES: string = [
   "right-1",
   "right-4!",
   "ring",
+  "ring-(--color-scrim-foreground)/40",
   "ring-(--color-selected-text)",
   "ring-0",
   "ring-1",
