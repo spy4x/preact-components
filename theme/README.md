@@ -587,8 +587,8 @@ accent `Kpi` and the components' focus rings — from an accent scale, not from 
   An app with a light accent points the `--color-selected-*` tokens (below) at its own text colours,
   and keeps the accent `Badge` for dark accents. For an accent lighter than about 0.5, the tints and
   steps 400 and 500 also come out of order.
-- **Links and form-field rings follow the accent too.** `--color-primary-muted`, the link tone and
-  the ring of a focused form field, is derived from the accent in every palette (#752). In dark it
+- **Links and form-field borders follow the accent too.** `--color-primary-muted`, the link tone and
+  the border of a focused form field, is derived from the accent in every palette (#752). In dark it
   is step 400, as the components' rings are. In light it is step 600 at the lightness a white label
   takes, whatever label the accent takes, so it reads at 4.5:1 or better on white even for a light
   accent such as yellow, where step 600 itself is the accent or lighter. With no token set it is
@@ -630,9 +630,10 @@ stands off the page without a heavy border. Muted text is `gray-600`, which
 keeps WCAG AA contrast (4.5:1) on that canvas as well as on a card; `gray-500`
 does not (4.4:1).
 
-Focus rings follow the accent. A focused `.pc-input`, `.pc-select` or `.pc-textarea` draws its outline in
-`--color-primary-muted`, and so does a focused `.btn` under `.dark`; in the light palette a `.btn`
-keeps the browser's own ring. To give focus rings a colour of their own, set `--color-focus-ring`:
+Focus rings follow the accent. A focused `.pc-input`, `.pc-select` or `.pc-textarea` turns its
+border `--color-primary-muted` and draws the components' ring around it, a 2px outline in
+`--color-ring` with a 2px gap, as `Button` does. A focused `.btn` under `.dark` draws its outline in
+`--color-primary-muted`; in the light palette a `.btn` keeps the browser's own ring. To give focus rings a colour of their own, set `--color-focus-ring`:
 every one of those rules reads it first. The tone buttons (`.btn-danger`, `.btn-warning`,
 `.btn-success` and their `-outline` forms) draw their own tone's ring and read neither token.
 A `.pc-checkbox` reached with the keyboard draws the components' ring instead, a 2px outline in
@@ -888,9 +889,10 @@ palette's gray-700 it read 3.58:1). So does a plain `<thead>` under `.theme-base
 `--color-table-header`, which only that fill reads, to `--color-surface-active`, where muted header
 text reads 4.73:1 (on `--color-border-subtle`, the default dark fill, it read 4.08:1).
 `--color-focus-ring` is read by three focus rules in `preset.css`:
-`.btn`'s ring under any `.dark`, and the `.pc-input`/`.pc-select`/`.pc-textarea` outline. Each falls back to
-the accent, `--color-primary-muted`, where the token is not set, which is everywhere but ink. So the
-form fields draw the rings they drew before, and a focused `.btn` in default dark draws the accent's
+`.btn`'s ring under any `.dark`, and the `.pc-input`/`.pc-select`/`.pc-textarea` border and outline.
+Each falls back to the accent where the token is not set, which is everywhere but ink: the fields'
+outline to `--color-ring`, the components' ring, and the rest to `--color-primary-muted`. So a
+focused field draws the ring `Button` draws, and a focused `.btn` in default dark draws the accent's
 step 400 (purple-400 by default) instead of the browser's near-black ring (#297). The default palette's `--color-primary` stays
 documented as covering buttons, links, focus rings and active nav all at once — ink is the one
 palette that splits focus rings and a rail's active indicator off it, onto their own tokens. Everything else that reads

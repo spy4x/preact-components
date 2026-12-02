@@ -4,7 +4,7 @@
 
 /**
  * Every Tailwind class the published `@spy4x/preact-*` components can render, separated by
- * spaces, for an app's `@source inline("…")` (1503 classes). See README.md →
+ * spaces, for an app's `@source inline("…")` (1504 classes). See README.md →
  * "Install".
  */
 export const COMPONENT_CLASSES: string = [
@@ -462,6 +462,8 @@ export const COMPONENT_CLASSES: string = [
   "focus-visible:z-10",
   "focus-within:ring-2",
   "focus-within:ring-focus",
+  "focus-within:ring-offset-2",
+  "focus-within:ring-offset-focus",
   "focus:absolute",
   "focus:bg-[var(--color-surface,oklch(1_0_0))]",
   "focus:bg-hover",

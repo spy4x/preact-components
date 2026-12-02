@@ -1569,11 +1569,23 @@ describe("theme preset", () => {
       )
       const focus = declarationsOf(rule, '&[aria-invalid="true"]:focus')
       expect(focus).toContain("outline-color: var(--color-danger, oklch(0.505 0.213 27.518))")
-      // Twice the resting border's width, so focus still shows on a border already in danger.
-      expect(focus).toContain("outline-width: 2px")
-      expect(focus).toContain("outline-offset: -2px")
+      // Only the colour: the ring keeps the width and gap the focus rule gives every field.
+      expect(focus).not.toContain("outline-width")
+      expect(focus).not.toContain("outline-offset")
       // After the focus rule, so on focus the danger colour wins over the focus ring.
       expect(rule.indexOf('&[aria-invalid="true"]')).toBeGreaterThan(rule.indexOf("&:focus {"))
+    })
+
+    it(`rings a focused .${field} like Button: 2px of --color-ring, 2px out from the border`, async () => {
+      const css = await preset()
+      const start = css.indexOf(`.${field} {`)
+      const rule = css.slice(start, css.indexOf("\n}", start))
+      const focus = declarationsOf(rule, "&:focus")
+      expect(focus).toContain(
+        "outline: 2px solid var(--color-focus-ring, var(--color-ring, var(--color-accent-900, oklch(0.381 0.176 304.987))))",
+      )
+      expect(focus).toContain("outline-offset: 2px")
+      expect(focus).toContain("box-shadow: none")
     })
   }
 
