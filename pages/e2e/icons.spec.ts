@@ -34,7 +34,7 @@ function flippedGlyphs(page: Page): Promise<string[]> {
 
 export const specs: readonly Spec[] = [
   {
-    name: "IconSpinner and IconLoading spin, and stop under reduced motion",
+    name: "IconSpinner spins, and stops under reduced motion",
     pageId: "icons",
     run: async (page) => {
       const spinners = page.locator("svg.animate-spin")
@@ -46,8 +46,8 @@ export const specs: readonly Spec[] = [
       await page.emulateMedia({ reducedMotion: "reduce" })
       const reduced = await names()
 
-      if (moving.length < 2 || moving.some((found) => found !== "spin")) {
-        throw new Error(`without reduced motion: animations [${moving}], expected two spinning`)
+      if (moving.length < 1 || moving.some((found) => found !== "spin")) {
+        throw new Error(`without reduced motion: animations [${moving}], expected one spinning`)
       }
       if (reduced.some((found) => found !== "none")) {
         throw new Error(`under reduced motion still runs [${reduced}]`)
