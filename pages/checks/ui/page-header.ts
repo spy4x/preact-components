@@ -18,6 +18,8 @@ export async function pageHeaderNameCheck(devtools: Devtools): Promise<void> {
     "More actions",
     "Edit Packing list",
     "List actions",
+    "Back to lists",
+    "Errands actions",
     "New task",
     "Export",
     "Actions for Ada Lovelace",

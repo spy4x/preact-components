@@ -1,5 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { options, type VNode } from "preact"
 import { render } from "preact-render-to-string"
 import { IconHome } from "@spy4x/preact-icons"
 import { AppShell, type AppShellItem, type AppShellProps } from "./app-shell.tsx"
@@ -217,6 +218,55 @@ describe("AppShell", () => {
       /<button type="button"[^>]*aria-keyshortcuts="\?"[^>]*>Keyboard shortcuts<span aria-hidden="true" data-account-key-hint class="ms-auto hidden pointer-fine:inline-flex"><kbd[^>]*>\?<\/kbd>/,
     )
     expect(sheet).toMatch(/<a href="\/profile"(?![^>]*aria-keyshortcuts)[^>]*>Profile<\/a>/)
+  })
+
+  it("leaves a plain click on a reload account item to the browser in the menu and the sheet", () => {
+    const calls: string[] = []
+    const handlers: ((event: unknown) => void)[] = []
+    const before = options.vnode
+    options.vnode = (vnode: VNode) => {
+      const given = vnode.props as { href?: string; onClick?: (event: unknown) => void }
+      if (vnode.type === "a" && given.href === "/export" && given.onClick) {
+        handlers.push(given.onClick)
+      }
+      before?.(vnode)
+    }
+    try {
+      shell({
+        navigate: (href) => calls.push(href),
+        account: { user, items: [{ label: "Export", href: "/export", reload: true }] },
+      })
+    } finally {
+      options.vnode = before
+    }
+    // One link in the rail's AccountMenu, one row in the phone sheet's account section.
+    expect(handlers.length).toBe(2)
+    const location = Object.getOwnPropertyDescriptor(globalThis, "location")
+    Object.defineProperty(globalThis, "location", {
+      value: new URL("https://app.example.com/home"),
+      configurable: true,
+    })
+    try {
+      for (const handler of handlers) {
+        const event = {
+          button: 0,
+          ctrlKey: false,
+          metaKey: false,
+          shiftKey: false,
+          altKey: false,
+          defaultPrevented: false,
+          preventDefault() {
+            event.defaultPrevented = true
+          },
+        }
+        handler(event)
+        expect(event.defaultPrevented).toBe(false)
+      }
+    } finally {
+      if (location) Object.defineProperty(globalThis, "location", location)
+      else delete (globalThis as { location?: unknown }).location
+    }
+    expect(calls).toEqual([])
   })
 
   it("shows an account item's key sequence in the menu and the sheet and announces none of it", () => {

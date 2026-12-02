@@ -37,11 +37,16 @@ describe("ToggleSwitch", () => {
     expect(html).toContain("shadow-raised")
   })
 
-  it("keeps the knob light on the dark track", () => {
-    const html = render(<ToggleSwitch value onChange={() => {}} />)
+  it("darkens the knob of an on switch in dark mode and keeps an off one light", () => {
+    const on = knobClass(render(<ToggleSwitch value onChange={() => {}} />))
+    const off = knobClass(render(<ToggleSwitch value={false} onChange={() => {}} />))
 
-    expect(html).toContain("bg-surface")
-    expect(html).toContain("dark:bg-foreground")
+    expect(on).toContain("bg-surface")
+    expect(on).toContain("dark:bg-(--color-selected-foreground)")
+    expect(on).not.toContain("dark:bg-foreground")
+    expect(off).toContain("bg-surface")
+    expect(off).toContain("dark:bg-foreground")
+    expect(off).not.toContain("selected-foreground")
   })
 
   it("hides the knob from assistive tech", () => {
@@ -137,4 +142,17 @@ function onClickOf(vnode: VNode): () => void {
   const handler = (vnode.props as { onClick?: () => void }).onClick
   if (handler === undefined) throw new TypeError("the switch has no click handler")
   return handler
+}
+
+/**
+ * The knob's class list in a rendered switch.
+ *
+ * @param html The switch rendered to a string.
+ * @returns The `class` of the `<span>` inside the button.
+ * @throws When there is no knob, so a missing one cannot pass as a knob without the class.
+ */
+function knobClass(html: string): string {
+  const knob = html.match(/<span[^>]*class="([^"]*)"/)?.[1]
+  if (knob === undefined) throw new TypeError("the switch has no knob")
+  return knob
 }

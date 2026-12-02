@@ -2,6 +2,7 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { render } from "preact-render-to-string"
 import { createTranslator } from "@spy4x/platform/universal/i18n"
+import { App } from "@spy4x/preact-server"
 import type { VNode } from "preact"
 import en from "./i18n/en.ts"
 import de from "./i18n/de.ts"
@@ -68,6 +69,11 @@ describe("LanguagePicker links mode", () => {
     expect(html).toContain(">Deutsch<svg")
   })
 
+  it("marks every other language's link aria-current false", () => {
+    const others = links(html).filter((_, index) => index !== 1)
+    for (const tag of others) expect(tag).toContain(`aria-current="false"`)
+  })
+
   it("refuses links mode without href", () => {
     expect(() => render(<LanguagePicker mode="links" languages={LANGUAGES} current="en" />))
       .toThrow(`"links" mode needs href`)
@@ -99,6 +105,11 @@ describe("LanguagePicker menu mode", () => {
     expect(html).not.toContain(`aria-current="true"`)
   })
 
+  it("marks every other language's link aria-current false", () => {
+    const others = links(html).filter((_, index) => index !== 1)
+    for (const tag of others) expect(tag).toContain(`aria-current="false"`)
+  })
+
   it("names the trigger with the label and the current language's own name", () => {
     expect(html).toMatch(/<summary [^>]*aria-label="Language: Deutsch"/)
     expect(inGerman(
@@ -121,6 +132,32 @@ describe("LanguagePicker menu mode", () => {
     expect(() => render(<LanguagePicker mode="menu" languages={LANGUAGES} current="en" />))
       .toThrow(`"menu" mode needs href`)
   })
+})
+
+describe("LanguagePicker under preact-server's active links", () => {
+  /** The page at `/fr`, rendered by `@spy4x/preact-server`, which marks links to a parent path. */
+  async function onFrench(mode: "links" | "menu"): Promise<string> {
+    const page = () => (
+      <LanguagePicker
+        mode={mode}
+        languages={["en", "fr", "de"]}
+        current="fr"
+        href={(tag) => tag === "en" ? "/" : `/${tag}`}
+      />
+    )
+    const app = new App().route("*", { default: page })
+    return await (await app.handler()(new Request("https://example.test/fr"))).text()
+  }
+
+  for (const mode of ["links", "menu"] as const) {
+    it(`marks only Français as current on /fr in ${mode} mode, not English at /`, async () => {
+      const tags = links(await onFrench(mode))
+      expect(tags.length).toBe(3)
+      const current = tags.filter((tag) => /aria-current="(page|true)"/.test(tag))
+      expect(current.length).toBe(1)
+      expect(current[0]).toContain(`hreflang="fr"`)
+    })
+  }
 })
 
 describe("LanguagePicker list mode", () => {

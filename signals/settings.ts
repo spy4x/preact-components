@@ -71,6 +71,9 @@ export interface SettingsSignals<T> {
    *   (it was made on a value the person no longer sees), and {@link conflict} holds that record.
    * - Invalid or too large (checked here first, then by the server): only this change is dropped.
    * - Failed (the transport rejected): this change is dropped and {@link record} stays as it was.
+   *
+   * Only a conflict has a signal that says so ({@link conflict}). Any other failure shows only in
+   * the returned outcome, so the caller shows it from there.
    */
   save(patch: Partial<T>): Promise<SettingsSaveOutcome<T>>
   /**

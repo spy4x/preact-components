@@ -558,6 +558,41 @@ function focusedAndSelected(field: Locator): Promise<boolean> {
   )
 }
 
+/** One month arrow as drawn: its tag, its size, and the edges its header row must keep apart. */
+interface ArrowBox {
+  kind: string
+  width: number
+  height: number
+  left: number
+  right: number
+  headingRight: number
+  cardRight: number
+}
+
+/**
+ * Measures every month arrow of the guide's Calendar card: the link, button and inert ones of all
+ * its demos. Throws when the card draws fewer than eight, so a renamed header cannot pass empty.
+ */
+async function calendarArrowBoxes(page: Page): Promise<ArrowBox[]> {
+  const arrows = page.locator(`#demo-Calendar h3 + div > *`)
+  await arrows.nth(7).waitFor()
+  return await arrows.evaluateAll((elements) =>
+    elements.map((element) => {
+      const box = element.getBoundingClientRect()
+      const row = element.parentElement!.parentElement!
+      return {
+        kind: element.tagName.toLowerCase(),
+        width: box.width,
+        height: box.height,
+        left: box.left,
+        right: box.right,
+        headingRight: row.querySelector("h3")!.getBoundingClientRect().right,
+        cardRight: row.getBoundingClientRect().right,
+      }
+    })
+  )
+}
+
 export const specs: readonly Spec[] = [
   {
     name: "AuthForm: the login starts as defaultLogin, onLoginInput reports each value typed " +
@@ -600,6 +635,35 @@ export const specs: readonly Spec[] = [
       await submit.focus()
       await page.keyboard.press("Enter")
       await login.and(page.locator(":focus")).waitFor()
+    },
+  },
+  {
+    name: "AuthForm: a refused sign-in with a login error prints the message once, under the " +
+      "login, and puts focus on the login",
+    pageId: "system",
+    run: async (page) => {
+      const demo = page.locator(`[data-e2e="auth-form-round-trip"]`)
+      const login = demo.locator(`[data-e2e="auth-form-login"]`)
+      await login.scrollIntoViewIfNeeded()
+      await login.fill("nobody")
+      await demo.locator(`[data-e2e="auth-form-password"]`).fill("hunter2")
+      await demo.locator(`[data-e2e="auth-form-submit"]`).focus()
+      await page.keyboard.press("Enter")
+      await login.and(page.locator(":focus")).waitFor()
+      // Playwright counts a 1×1 `sr-only` box as visible, so "printed" is judged by size here.
+      const printed = await demo.getByText("No account with that login", { exact: true })
+        .evaluateAll((all) =>
+          all.filter((el) => {
+            const box = el.getBoundingClientRect()
+            return box.width > 1 && box.height > 1
+          }).map((el) => el.id)
+        )
+      const describedBy = (await login.getAttribute("aria-describedby")) ?? ""
+      if (printed.length !== 1 || !printed[0] || !describedBy.split(" ").includes(printed[0])) {
+        throw new Error(
+          `printed copies (ids): ${JSON.stringify(printed)}, login describedby: ${describedBy}`,
+        )
+      }
     },
   },
   {
@@ -1860,23 +1924,36 @@ export const specs: readonly Spec[] = [
       return `label at y ${label.y}, icon ends at y ${icon.y + icon.height}`
     },
   },
-  {
-    name: "Rail below md: the primary action takes the tab bar's centre slot and More the last",
+  // #955: a personal site's navigation carries no primary action, so the centre slot is checked
+  // on the app's rail, which has one.
+  ...([
+    [
+      "Rail below md: the primary action takes the tab bar's centre slot and More the last",
+      RAIL,
+      ["Dashboard", "Projects", "Write", "Notes, 3 unread", "Account, 3 unread"],
+    ],
+    [
+      "Rail below md: a personal site's tab bar holds four destinations and More last, with no " +
+      "primary action",
+      RAIL_CARD,
+      ["Work", "Services", "Tools", "Writing", "More"],
+    ],
+  ] as const).map(([name, card, wanted]): Spec => ({
+    name,
     pageId: "system",
     run: async (page) => {
       await page.setViewportSize({ width: 390, height: 844 })
-      const bar = inCard(page, RAIL_CARD, "rail-shell-tabbar")
+      const bar = inCard(page, card, "rail-shell-tabbar")
       await bar.scrollIntoViewIfNeeded()
       const names = await bar.locator(`li > :is(a, button)`).evaluateAll((tabs) =>
         tabs.map((tab) => tab.getAttribute("aria-label") ?? tab.textContent?.trim() ?? "")
       )
-      const wanted = ["Work", "Services", "Book", "Tools", "More"]
       if (JSON.stringify(names) !== JSON.stringify(wanted)) {
         throw new Error(`the bar is ${JSON.stringify(names)}, not ${JSON.stringify(wanted)}`)
       }
       return names.join(", ")
     },
-  },
+  })),
   {
     name: 'AppShell: a destination\'s own page is aria-current="page", and a page inside its ' +
       'section makes it aria-current="true" without claiming the page',
@@ -2471,6 +2548,26 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "Rail: a plain click on a link goes through navigate and onSelect, and the page's " +
+      "address stays",
+    pageId: "system",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      const column = inCard(page, RAIL_CARD, "rail-shell-column")
+      await column.scrollIntoViewIfNeeded()
+      const current = inCard(page, RAIL_CARD, "rail-demo-current")
+      const before = page.url()
+      await column.getByRole("link", { name: "Services", exact: true }).click()
+      await current.filter({ hasText: /^services$/ }).waitFor()
+      await column.getByRole("link", { name: "Contact", exact: true }).click()
+      await current.filter({ hasText: /^contact$/ }).waitFor()
+      if (page.url() !== before) {
+        throw new Error(`the address moved from ${before} to ${page.url()}`)
+      }
+      return "Services, then Contact, chosen through onSelect; the address stayed"
+    },
+  },
+  {
     name: "InstallPrompt: when the install dialog fails to open, the card stays and says it did " +
       "not work, focus stays on Install, and nothing is left uncaught",
     pageId: "system",
@@ -2646,6 +2743,36 @@ export const specs: readonly Spec[] = [
         throw new Error(`390 px: ${JSON.stringify(phone)}; 1440 px: ${JSON.stringify(desktop)}`)
       }
       return `390 px: ${letters.join(" ")}; 1440 px: ${desktop.map((h) => h.text).join(" ")}`
+    },
+  },
+  {
+    name:
+      "Calendar month arrows at 390 px: every arrow, button, link or inert, is at least 44 by " +
+      "44 px, the month name still fits beside them, and axe finds nothing",
+    pageId: "system",
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 900 })
+      const boxes = await calendarArrowBoxes(page)
+      const small = boxes.filter((box) => box.width < 44 || box.height < 44)
+      if (small.length > 0) throw new Error(`arrows under 44 px: ${JSON.stringify(small)}`)
+      const crowded = boxes.filter((box) =>
+        box.headingRight > box.left || box.cardRight < box.right
+      )
+      if (crowded.length > 0) throw new Error(`header row overflows: ${JSON.stringify(crowded)}`)
+      const axe = await axeCleanIn(page, "#demo-Calendar")
+      return `${boxes.length} arrows, ${boxes.map((box) => box.kind).join(" ")}, all 44 px or ` +
+        `more; ${axe}`
+    },
+  },
+  {
+    name: "Calendar month arrows at 1024 px: every arrow is 32 by 32 px",
+    pageId: "system",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1024, height: 900 })
+      const boxes = await calendarArrowBoxes(page)
+      const wrong = boxes.filter((box) => box.width !== 32 || box.height !== 32)
+      if (wrong.length > 0) throw new Error(`arrows not 32 px: ${JSON.stringify(wrong)}`)
+      return `${boxes.length} arrows, all 32 by 32 px`
     },
   },
   {

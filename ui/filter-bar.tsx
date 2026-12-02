@@ -7,7 +7,7 @@ import {
   IconXMark,
 } from "@spy4x/preact-icons"
 import type { ComponentChildren, JSX } from "preact"
-import { useEffect, useId, useRef, useState } from "preact/hooks"
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "preact/hooks"
 import { badgeClasses } from "./badge.tsx"
 import { Dropdown, DropdownItem } from "./dropdown.tsx"
 import { HotkeyHint } from "./hotkey-hint.tsx"
@@ -538,8 +538,9 @@ export function FilterBar(props: FilterBarProps): JSX.Element {
 
   // After a chip went, focus the chip that took its place (or the one before it, when it was the
   // last), else the start of the bar. A removal the caller refused leaves the chips as they were,
-  // and then nothing moves.
-  useEffect(() => {
+  // and then nothing moves. A layout effect, because an earlier render's `useEffect` can still be
+  // waiting when the person clicks, and would then drop the pending move with its old chip count.
+  useLayoutEffect(() => {
     const pending = refocus.current
     if (pending === null) return
     refocus.current = null

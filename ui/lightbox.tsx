@@ -83,7 +83,7 @@ import { join } from "@spy4x/preact-cn/join"
 import { IconChevronLeft, IconChevronRight, IconXMark } from "@spy4x/preact-icons"
 import type { JSX } from "preact"
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks"
-import { type FocusableElement, restoreFocus, shouldRetargetFocus } from "./modal.tsx"
+import { type FocusableElement, restoreFocus, shouldRetargetFocus } from "./modal-internals.ts"
 import { translate, useLabels, useT } from "./i18n.tsx"
 import { inlineStep, isRightToLeft } from "./direction.ts"
 

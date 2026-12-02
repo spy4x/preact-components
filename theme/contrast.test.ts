@@ -82,7 +82,12 @@ const PAIRS: Pair[] = [
     { front: "--color-info", back, minimum: TEXT, use: "`text-info`" },
     { front: "--color-selected-text", back, minimum: TEXT, use: "the active tab's text" },
     { front: "--color-ring", back, minimum: NON_TEXT, use: "`ring-focus`, the focus ring" },
-    { front: "--color-border-button", back, minimum: NON_TEXT, use: "a secondary button's edge" },
+    {
+      front: "--color-border-button",
+      back,
+      minimum: NON_TEXT,
+      use: "a secondary button's edge, an EmptyState's dashed edge",
+    },
     { front: "--color-selected", back, minimum: NON_TEXT, use: "a checked control, an on switch" },
   ]),
   {
@@ -129,11 +134,7 @@ const PAIRS: Pair[] = [
  * Pairs that fail on `main` today, as `palette front on back`. The test checks this list exactly,
  * so fixing one or breaking another both turn it red.
  */
-const KNOWN_FAILURES: string[] = [
-  // accent-600 reads 3.21:1 on the canvas, as `tokens.css` claims, but 2.65:1 on the surface, so a
-  // checked control or an on switch inside a card falls below 3:1.
-  "dark --color-selected on --color-surface",
-]
+const KNOWN_FAILURES: string[] = []
 
 describe("colour token contrast", () => {
   it("holds every listed pair to its minimum in both palettes, apart from the known failures", () => {

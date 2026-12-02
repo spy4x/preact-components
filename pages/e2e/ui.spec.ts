@@ -21,6 +21,7 @@ import { specs as resendButton } from "./ui/resend-button.spec.ts"
 import { specs as errorSummary } from "./ui/error-summary.spec.ts"
 import { specs as notice } from "./ui/notice.spec.ts"
 import { specs as toggleField } from "./ui/toggle-field.spec.ts"
+import { specs as toggleSwitch } from "./ui/toggle-switch.spec.ts"
 import { specs as copyBlock } from "./ui/copy-block.spec.ts"
 import { specs as prose } from "./ui/prose.spec.ts"
 import { specs as checklist } from "./ui/checklist.spec.ts"
@@ -104,6 +105,7 @@ export const specsByFile: Readonly<Record<string, readonly Spec[]>> = {
   "error-summary": errorSummary,
   notice,
   "toggle-field": toggleField,
+  "toggle-switch": toggleSwitch,
   "copy-block": copyBlock,
   prose,
   checklist,
