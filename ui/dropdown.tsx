@@ -267,8 +267,8 @@ export interface DropdownItemProps extends HotkeyProps {
    * item is a `menuitemradio` with `aria-checked`, and draws a check before its text when `true`
    * and an empty space of the same width when `false`, so the names of a set line up. Left out,
    * the item is a plain `menuitem` with no space before its text. Before its dropdown hydrates, a
-   * checked link says `aria-current="page"`, since it leads to this very page, and a checked button
-   * `aria-current="true"`.
+   * checked link says `aria-current="page"`, since it leads to this very page, a checked button
+   * `aria-current="true"`, and an unchecked link `aria-current="false"`.
    */
   checked?: boolean
   /**
@@ -364,11 +364,16 @@ export function DropdownItem(
   const tabindex = enhanced ? -1 : undefined
   // The no-JavaScript fallback is a plain link or button, where `aria-checked` means nothing, so a
   // checked item there says it is the current one instead (a link: the current page), and a box
-  // says it is pressed.
+  // says it is pressed. An unchecked link says "false", so a framework that marks links to a
+  // parent section (`/` is one of `/fr`) leaves it alone.
   const ariaChecked = enhanced && choice ? checked : undefined
-  const ariaCurrent = !enhanced && checked === true && !box
+  const ariaCurrent = enhanced || !choice || box
+    ? undefined
+    : checked
     ? (href === undefined ? "true" : "page")
-    : undefined
+    : href === undefined
+    ? undefined
+    : "false"
   const ariaPressed = !enhanced && box ? checked : undefined
   const mark = box
     ? <CheckBoxMark checked={checked === true} />

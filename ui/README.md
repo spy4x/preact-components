@@ -2551,8 +2551,9 @@ While the app loads a language, `pending` puts a spinner on its row and a live r
 `failed` names one that could not load under the list. Rows are at least 44 px and wrap.
 
 `mode="links"` is a `<nav>` of plain `<a href hreflang lang>` links, `href(tag)` giving each
-address, with `aria-current="page"` on the current one: a website's footer, working with JavaScript
-off.
+address, with `aria-current="page"` on the current one and `aria-current="false"` on the others,
+so a framework that marks links to a parent section (`/` is one of `/fr`) leaves them alone: a
+website's footer, working with JavaScript off.
 
 `LanguageDialog` puts the list in a `Modal`. A choice applies at once and the dialog stays open in
 the new language, so a wrong tap is undone with one more; Done closes it. It opens with focus on
