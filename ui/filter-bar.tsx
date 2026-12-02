@@ -418,6 +418,8 @@ interface Refocus {
   /** The removed chip's index, or `-1` for "Clear filters". */
   index: number
   chips: number
+  /** The bar's render count when the chip went: only a later render shows the result. */
+  after: number
 }
 
 /** The English words of `FilterBar`, each one a prop of its own. */
@@ -529,6 +531,8 @@ export function FilterBar(props: FilterBarProps): JSX.Element {
   const rootRef = useRef<HTMLDivElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
   const refocus = useRef<Refocus | null>(null)
+  const renders = useRef(0)
+  const render = ++renders.current
   const searchId = useId()
   const searchText = useSearchText(search)
   const apple = useApplePlatform()
@@ -538,10 +542,12 @@ export function FilterBar(props: FilterBarProps): JSX.Element {
 
   // After a chip went, focus the chip that took its place (or the one before it, when it was the
   // last), else the start of the bar. A removal the caller refused leaves the chips as they were,
-  // and then nothing moves.
+  // and then nothing moves. Preact runs a render's effects late, and at the latest just before the
+  // next render, so the effect of a render from before the removal can run after it, on a slow
+  // device: it leaves the removal to the render that shows it.
   useEffect(() => {
     const pending = refocus.current
-    if (pending === null) return
+    if (pending === null || render <= pending.after) return
     refocus.current = null
     const root = rootRef.current
     if (!root || chips.length >= pending.chips) return
@@ -555,7 +561,7 @@ export function FilterBar(props: FilterBarProps): JSX.Element {
   })
 
   const clearAll = () => {
-    refocus.current = { index: -1, chips: chips.length }
+    refocus.current = { index: -1, chips: chips.length, after: renders.current }
     if (onClear) onClear()
     else clearEach(filters, toggles)
   }
@@ -768,7 +774,11 @@ export function FilterBar(props: FilterBarProps): JSX.Element {
                           aria-label={removeLabel(chip)}
                           class="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full hover:bg-selected-soft-hover focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus sm:size-8"
                           onClick={() => {
-                            refocus.current = { index, chips: chips.length }
+                            refocus.current = {
+                              index,
+                              chips: chips.length,
+                              after: renders.current,
+                            }
                             chip.remove()
                           }}
                         >

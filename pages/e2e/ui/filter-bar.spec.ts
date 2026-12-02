@@ -160,6 +160,27 @@ function filterBarSpecs(): Spec[] {
       },
     },
     {
+      // On a slow device Preact runs a render's effects late, and at the latest just before the
+      // next render. A paused clock holds them back the same way: they wait for a frame or a timer.
+      name: "FilterBar: Clear filters clicked right after typing, before the typing's render has " +
+        "run its effects, still focuses the search field",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 1280, height: 900 })
+        const bar = filterBarCard(page)
+        await bar.author.click()
+        await page.getByRole("menuitemradio", { name: "Maya Chen" }).click()
+        await bar.stateHas("author: maya")
+        await page.clock.install()
+        await page.clock.pauseAt(Date.now() + 60_000)
+        await bar.search.fill("kept")
+        await bar.card.getByRole("button", { name: "Clear filters" }).click()
+        await page.clock.runFor(1_000)
+        await bar.stateHas("author: (anyone)")
+        await bar.focusIsOn(bar.search)
+      },
+    },
+    {
       name: "FilterBar: Clear search empties the field and hands it focus",
       pageId: "ui",
       run: async (page) => {
