@@ -2109,8 +2109,8 @@ function AppShellDemoSwitcher(
         triggerDataE2E="app-shell-demo-switcher"
         menuLabel="Switch workspace"
         vertical="down"
-        horizontal="left"
-        panelClasses="z-30 w-60"
+        horizontal="start"
+        panelClasses="z-30 w-60 top-0 start-[calc(100%+1.25rem)] mt-0 rounded-[var(--radius-card,0.75rem)]"
       >
         {failed
           ? <DropdownItem onClick={onRetry}>Try again</DropdownItem>

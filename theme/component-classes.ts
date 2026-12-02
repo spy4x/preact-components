@@ -4,7 +4,7 @@
 
 /**
  * Every Tailwind class the published `@spy4x/preact-*` components can render, separated by
- * spaces, for an app's `@source inline("…")` (1517 classes). See README.md →
+ * spaces, for an app's `@source inline("…")` (1518 classes). See README.md →
  * "Install".
  */
 export const COMPONENT_CLASSES: string = [
@@ -995,6 +995,7 @@ export const COMPONENT_CLASSES: string = [
   "ms-3",
   "ms-4",
   "ms-auto",
+  "mt-0",
   "mt-1",
   "mt-2",
   "mt-3",
