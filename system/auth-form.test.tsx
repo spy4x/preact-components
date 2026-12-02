@@ -33,6 +33,38 @@ function attr(tag: string, name: string): string | undefined {
   return tag.match(new RegExp(`${name}="([^"]*)"`))?.[1]
 }
 
+/** How many times `text` occurs in `html`. */
+function count(html: string, text: string): number {
+  return html.split(text).length - 1
+}
+
+/**
+ * The message in the always-present alert region, or `undefined` when it is empty. `printed` is
+ * false when the paragraph is visually hidden (`sr-only`) and true when it carries the danger text.
+ */
+function alertMessage(html: string): { text: string; printed: boolean } | undefined {
+  const match = html.match(
+    /<div role="alert" aria-live="assertive" aria-atomic="true"><p[^>]*class="([^"]*)"[^>]*>([^<]*)<\/p><\/div>/,
+  )
+  if (!match) return undefined
+  const classes = match[1].split(" ")
+  if (classes.includes("sr-only") === classes.includes("text-danger")) {
+    throw new Error(`alert message is neither clearly printed nor hidden: ${match[1]}`)
+  }
+  return { text: match[2], printed: classes.includes("text-danger") }
+}
+
+/** The text of the paragraph the named input's `aria-describedby` points at, or `undefined`. */
+function underField(html: string, name: string): string | undefined {
+  const ids = attr(inputTag(html, name), "aria-describedby")?.split(" ") ?? []
+  for (const id of ids) {
+    const paragraph = [...html.matchAll(/<p id="([^"]*)"[^>]*>([^<]*)<\/p>/g)]
+      .find((match) => match[1] === id)
+    if (paragraph) return paragraph[2]
+  }
+  return undefined
+}
+
 /** The submit `<button>`'s opening tag, or `""`. */
 function submitButtonTag(html: string): string {
   return [...html.matchAll(/<button[^>]*>/g)].find((match) => match[0].includes('type="submit"'))
@@ -152,17 +184,75 @@ describe("AuthForm", () => {
     expect(html).toContain("Enter the code we sent you.")
   })
 
-  it("renders an empty, always-present alert region when there is no error", () => {
-    const html = render(<AuthForm {...base} />)
-    expect(html).toMatch(/<div role="alert" aria-live="assertive" aria-atomic="true"><\/div>/)
-  })
+  describe("error states: a message is printed once, at the top or under its field", () => {
+    it("renders an empty, always-present alert region and no field error without an error", () => {
+      const html = render(<AuthForm {...base} />)
+      expect(alertMessage(html)).toBeUndefined()
+      expect(html).toMatch(/<div role="alert" aria-live="assertive" aria-atomic="true"><\/div>/)
+      expect(html).not.toContain("-error")
+      expect(html).not.toContain("aria-invalid")
+    })
 
-  it("puts a form-level error, given as a plain string, in the alert region", () => {
-    const html = render(<AuthForm {...base} error="Wrong login or password" />)
-    expect(html).toMatch(
-      /<div role="alert" aria-live="assertive" aria-atomic="true"><p[^>]*>Wrong login or password<\/p><\/div>/,
-    )
-    expect(html).not.toContain("aria-invalid")
+    it("prints a plain-string error at the top, and nowhere else", () => {
+      const html = render(<AuthForm {...base} error="Wrong login or password" />)
+      expect(alertMessage(html)).toEqual({ text: "Wrong login or password", printed: true })
+      expect(count(html, "Wrong login or password")).toBe(1)
+      expect(html).not.toContain("aria-invalid")
+    })
+
+    it("prints a { message } error with no field at the top, and nowhere else", () => {
+      const html = render(<AuthForm {...base} error={{ message: "Account locked" }} />)
+      expect(alertMessage(html)).toEqual({ text: "Account locked", printed: true })
+      expect(count(html, "Account locked")).toBe(1)
+      expect(html).not.toContain("aria-invalid")
+    })
+
+    it("prints a login error under the login only, the top copy visually hidden", () => {
+      const html = render(
+        <AuthForm {...base} error={{ message: "No account with that login", field: "login" }} />,
+      )
+      expect(alertMessage(html)).toEqual({ text: "No account with that login", printed: false })
+      expect(underField(html, "login")).toBe("No account with that login")
+      expect(count(html, "No account with that login")).toBe(2)
+      expect(attr(inputTag(html, "login"), "aria-invalid")).toBe("true")
+      expect(attr(inputTag(html, "password"), "aria-invalid")).toBeUndefined()
+    })
+
+    it("prints a password error under the password only, the top copy visually hidden", () => {
+      const html = render(
+        <AuthForm {...base} error={{ message: "That password is too short", field: "password" }} />,
+      )
+      expect(alertMessage(html)).toEqual({ text: "That password is too short", printed: false })
+      expect(underField(html, "password")).toBe("That password is too short")
+      expect(attr(inputTag(html, "password"), "aria-invalid")).toBe("true")
+      expect(attr(inputTag(html, "login"), "aria-invalid")).toBeUndefined()
+    })
+
+    it("prints a code error under the code field only, the top copy visually hidden", () => {
+      const html = render(
+        <AuthForm
+          {...base}
+          step="one-time-code"
+          error={{ message: "That code has expired", field: "code" }}
+        />,
+      )
+      expect(alertMessage(html)).toEqual({ text: "That code has expired", printed: false })
+      expect(underField(html, "code")).toBe("That code has expired")
+      expect(attr(inputTag(html, "code"), "aria-invalid")).toBe("true")
+    })
+
+    it("prints at the top an error naming a field the current step does not show", () => {
+      const code = render(<AuthForm {...base} error={{ message: "Bad code", field: "code" }} />)
+      expect(alertMessage(code)).toEqual({ text: "Bad code", printed: true })
+      const login = render(
+        <AuthForm
+          {...base}
+          step="one-time-code"
+          error={{ message: "Bad login", field: "login" }}
+        />,
+      )
+      expect(alertMessage(login)).toEqual({ text: "Bad login", printed: true })
+    })
   })
 
   it("draws the error message with the danger token, not a fixed red (#526)", () => {
@@ -171,36 +261,6 @@ describe("AuthForm", () => {
       /<p[^>]*class="[^"]*\btext-danger\b[^"]*"[^>]*>Wrong login or password<\/p>/,
     )
     expect(html).not.toMatch(/text-red-\d/)
-  })
-
-  it("links a field-level error to its field, and marks the field aria-invalid", () => {
-    const html = render(
-      <AuthForm {...base} error={{ message: "No account with that login", field: "login" }} />,
-    )
-    // In the always-present region, for the same reason a form-level one is.
-    expect(html).toContain("No account with that login")
-    // And on the field itself: Field's own message, plus aria-invalid on the control.
-    expect(html).toMatch(/<input[^>]*name="login"[^>]*aria-invalid="true"/)
-    expect(html).not.toMatch(/<input[^>]*name="password"[^>]*aria-invalid/)
-  })
-
-  it("marks the password field aria-invalid for a password-named error, and no other field", () => {
-    const html = render(
-      <AuthForm {...base} error={{ message: "That password is too short", field: "password" }} />,
-    )
-    expect(attr(inputTag(html, "password"), "aria-invalid")).toBe("true")
-    expect(attr(inputTag(html, "login"), "aria-invalid")).toBeUndefined()
-  })
-
-  it("marks the code field aria-invalid for a code-named error, and no other field", () => {
-    const html = render(
-      <AuthForm
-        {...base}
-        step="one-time-code"
-        error={{ message: "That code has expired", field: "code" }}
-      />,
-    )
-    expect(attr(inputTag(html, "code"), "aria-invalid")).toBe("true")
   })
 
   it("treats an empty string error the same as no error", () => {
