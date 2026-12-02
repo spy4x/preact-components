@@ -2423,6 +2423,11 @@ works; when its socket delivers a record another device saved, it calls `apply(r
 - A save refused as a conflict rolls back to the record that won, drops every change still waiting
   and puts that record in `conflict`, so a UI can say "Updated on another device". A save the
   transport could not deliver is dropped and `record` stays as it was.
+- When a save fails for any reason other than a conflict (no network, invalid, too large), no
+  signal says it failed: `value` goes back and `saving` turns false, just as after a success, so
+  the person may not notice. The promise `save()` returns is the only place that says so, so an
+  app shows that failure from it:
+  `const outcome = await settings.save(patch); if (!outcome.ok) showError(outcome)`.
 - `apply` and `load` ignore a record no newer than the one held, so the echo of a device's own save
   changes nothing. `reset()` is for sign-out: defaults, not loaded, and late answers ignored.
 
