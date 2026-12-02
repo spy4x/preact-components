@@ -521,7 +521,7 @@ export const surfaceDemos = {
       "text-muted",
     ],
     summary:
-      "Gives any element a heading size, a bulleted list style or a link style, whatever its tag. A focused `pc-link`, and under `.theme-base` a plain link, draws the components' focus ring.",
+      "Gives any element a heading size, a bulleted list style or a link style, whatever its tag, with the components' focus ring on a `pc-link` and on a plain link under `.theme-base`.",
     wide: false,
     snippet: `<div class="page-layout">
   <p class="pc-h2">Section</p>
