@@ -52,7 +52,9 @@ export const specs: readonly Spec[] = [
         )
       }
       await inline.waitFor()
-      await axeCleanIn(page, "#demo-Prose")
+      // The article without its tables: at this width their far cells sit scrolled out of their
+      // region, where axe cannot read a colour; the table regions have their own specs.
+      await axeCleanIn(page, "#demo-Prose .pc-prose > :not([data-prose-table])")
       return `block ${seen.block}, chip ${seen.chip}, canvas ${seen.canvas}, one line that scrolls`
     },
   })),
