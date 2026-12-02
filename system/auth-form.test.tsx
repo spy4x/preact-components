@@ -359,7 +359,7 @@ describe("AuthForm", () => {
     expect(toggle?.[0]).toContain('aria-label="Show password"')
     expect(toggle?.[1]).toMatch(/^<svg/)
     expect(toggle?.[1]).not.toContain("Show password")
-    expect(toggle?.[0]).toContain("size-8")
+    expect(toggle?.[0]).toContain("size-11 sm:size-9")
     expect(inputTag(html, "password")).toContain("pe-12")
   })
 
