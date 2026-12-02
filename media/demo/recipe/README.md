@@ -16,7 +16,8 @@ files at a pinned commit; they never record their own.
 
 1. From the repository root, run `deno task demo-video`. It builds the guide (`pages/dist`), serves
    it on a local port, records a take in headless Chromium, and encodes the four outputs. Two to
-   three minutes, most of it the one-minute recording.
+   three minutes, most of it the one-minute recording. It first waits for a slot of the
+   machine-wide heavy-task limiter (`infra/scripts/heavy.sh`) when the machine has one.
 2. Read what it prints. Every step of the tour starts at a fixed second (`STEPS` in `record.ts`), and
    a step that ran past the next one's start is printed as `late`. A late step puts the captions out
    of step with the picture: record again, or lengthen the slot in `STEPS` and move the times in

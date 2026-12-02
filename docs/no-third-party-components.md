@@ -194,8 +194,8 @@ holds.
 
 ### Nothing in CI checks the allowlist
 
-Woodpecker (`.woodpecker/woodpecker.yml`) runs `deno task check`, which is exactly `fmt:check`, `lint`,
-`ts:check` and `test`, then `deno task publish:dry`, `deno task --cwd pages build` and
+Woodpecker (`.woodpecker/woodpecker.yml`) runs `deno task check`, which runs `check:all`: exactly `fmt:check`,
+`lint`, `ts:check` and `test`, then `deno task publish:dry`, `deno task --cwd pages build` and
 `deno task --cwd pages verify` as their own steps, on every ready pull request into `main` and on
 the nightly cron run; a push to `main` runs only `check` and `publish:dry`. The GitHub workflow
 (`.github/workflows/pages.yml`) only builds and deploys the demo once that push build is green. Not one of those looks at a dependency: `publish:dry` simulates a JSR

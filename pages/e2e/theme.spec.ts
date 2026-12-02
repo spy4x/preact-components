@@ -332,6 +332,8 @@ export const specs: readonly Spec[] = [
   }),
   focusRingSpec("a square `.pc-checkbox`", "#demo-class-checkbox input.pc-checkbox"),
   focusRingSpec("a `.pc-radio`", "#demo-class-radio input.pc-radio"),
+  focusRingSpec("a `.pc-input`", "#demo-class-input input.pc-input"),
+  focusRingSpec("a `.pc-select`", "#demo-class-select select.pc-select"),
   invalidFieldSpec("a `.pc-input`", "#demo-class-input input.pc-input", "light"),
   invalidFieldSpec("a `.pc-input`", "#demo-class-input input.pc-input", "dark"),
   invalidFieldSpec("a `.pc-select`", "#demo-class-select select.pc-select", "dark"),
@@ -609,7 +611,7 @@ const hueGap = (a: number, b: number) => Math.min(Math.abs(a - b), 360 - Math.ab
 const rgb = (bytes: number[]) => `rgb(${bytes.slice(0, 3).join(" ")})`
 
 /**
- * `--color-primary-muted`, the link and form-ring tone, follows the app's accent in every palette
+ * `--color-primary-muted`, the link and focused-field border tone, follows the app's accent in every palette
  * (#752): one spec per state, each reading the computed colour in Chromium.
  */
 function primaryMutedSpecs(): Spec[] {

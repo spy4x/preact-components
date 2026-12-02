@@ -270,12 +270,14 @@ IconPicker.none	27d54c9f84b9e7c0
 IconPicker.search	9a6b4e9be2f35696
 ImageGallery.nextLabel	a4903f732746e9e1
 ImageGallery.previousLabel	f0a859a7ecd77183
+ImportMapper.changeSetting	d3adbae08e461310
 ImportMapper.column	e9a03bca31e4f537
 ImportMapper.columnNamed	58a99121aa267726
 ImportMapper.columnsHeading	53aade77cd69a77b
 ImportMapper.duplicate	8ac6bf58583c4c67
 ImportMapper.emptyCell	c6c094bc0054f9cb
 ImportMapper.line	d7852cd0d2453e8c
+ImportMapper.lineAndMore	551e037f1e096d90
 ImportMapper.lineNumber	d801ea2e56ca807b
 ImportMapper.noRows	f93e6232f9161748
 ImportMapper.noRowsHelp	9608516513d1ea63

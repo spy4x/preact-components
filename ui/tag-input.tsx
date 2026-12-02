@@ -246,11 +246,11 @@ export interface TagInputProps {
 }
 
 const fieldClasses =
-  "flex min-h-12 w-full flex-wrap items-center gap-1 rounded-primary border border-control bg-surface p-1 focus-within:ring-2 focus-within:ring-focus"
+  "flex min-h-12 w-full flex-wrap items-center gap-1 rounded-primary border border-control bg-surface p-1 focus-within:ring-2 focus-within:ring-focus focus-within:ring-offset-2 focus-within:ring-offset-focus"
 const chipClasses =
   "inline-flex min-w-0 max-w-full items-center rounded-full bg-selected-soft ps-3 text-sm text-selected"
 const removeClasses =
-  "inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full hover:bg-selected-soft-hover focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed"
+  "inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full hover:bg-selected-soft-hover focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus disabled:cursor-not-allowed"
 const inputClasses =
   "h-11 min-w-32 flex-1 bg-transparent px-2 text-foreground outline-none placeholder:text-placeholder disabled:cursor-not-allowed"
 

@@ -131,7 +131,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `LoadingSpinner` (`loading-spinner`): `label`, `loadingLabel?` (hidden word without a `label`, default `"Loading"`), `size`; stands still under reduced motion
 - `LookGrid` (`look-grid`): `children` (the looks), `label?` — aligned columns: one on a phone, two from `md`, three from `lg`; a child with `lead` (a lead `StoryTile`) spans two from `lg`; no JavaScript
 - `LookTile` (`look-tile`): `href`, `name`, `price`, `photo` (`{ variants, alt, sizes? }`), `sizes?` (`{ label, soldOut? }[]`), `chosenSize?`, `colors?`, `soldOut?`, `viewTransitionName?`, `priority?`, `headingLevel?`, `labels?` — a 3:4 photo as the card, one link; no JavaScript
-- `LoopVideo` (`loop-video`): `poster` (`{ src, srcset?, sizes?, width, height, dark? }`), `sources` and `darkSources?` (`{ src, type }[]`, WebM first), `title` (the video's name), `name` (the button says "Pause animation: {name}"), `pauseLabel?`, `playLabel?`, `class?` — a silent loop that plays while half of it is in view
+- `LoopVideo` (`loop-video`): `poster` (`{ src, srcset?, sizes?, width, height, dark? }`), `sources` and `darkSources?` (`{ src, type }[]`, WebM first), `title` (the video's name), `name` (the button says "Pause animation: {name}"), `pauseLabel?`, `playLabel?`, `eager?` (a first-screen poster), `class?` — a silent loop that plays while half of it is in view
 - `Modal` (`modal`): `open?` or `defaultOpen?`, `onClose?`, `title?` or `ariaLabel?`, `children`, `footer?` (laid out as `DialogActions`), `cancelLabel?`
 - `MoneyDisplay` (`money-display`): `amount` (smallest unit), `currency`, `locale?` (default: the region of `FormatContext`), `decimals?`, `tone?` (`"plain"`, `"negative"`, `"signed"`), `colorNegative?` (deprecated), `class?`
 - `MoneyInput` (`money-input`): `value` (smallest unit or `null`), `onChange`, `currency`, `locale?` (default: the region of `FormatContext`), `decimals?`, `min?`, `max?`, `name?`, `id?`, `invalidMessage?`, `rangeMessage?`, `decimalsMessage?`, `required?`, `autoFocus?`, `class?` (the bordered box)
@@ -146,7 +146,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `Page` (`layout`): `as?`, `class?` — the content column: max width, page gutter, `xl` between sections
 - `PageAction` (`page-header`): `label` (always its name), `Icon`, `href?` (a link) or `onClick?`, `navigate?`, `variant?`, `disabled?`, `dataE2E?`; the icon alone on a phone; `hotkey?`, `keyshortcuts?` (shown and announced, never bound)
 - `PageHeader` (`page-header`): `title` (two lines on a phone, one from `sm`, then an ellipsis), `headingLevel?` (1–6), `heading?` (in place of the title; truncates itself), `subtitle?`, `mark?`, `back?` + `navigate?`, `action?`, `menu?` + `menuLabel?`, `menuDataE2E?`, `titleDataE2E?`, `subtitleDataE2E?`
-- `PageHero` (`page-hero`): `title` (the page's `<h1>`), `eyebrow?`, `lead?`, `children?` (buttons), `author?` (`name`, `href?`), `updated?` (`YYYY-MM-DD`, a `<time datetime>` counted in UTC), `note?` (a caveat under the byline), `labels?` (`by`, `updated`), `class?` (the band's background) — the top band of a public inner page, with a quiet byline under the buttons, no JavaScript
+- `PageHero` (`page-hero`): `title` (the page's `<h1>`), `eyebrow?`, `lead?`, `children?` (buttons), `author?` (`name`, `href?`), `updated?` (`YYYY-MM-DD`, a `<time datetime>` counted in UTC), `note?` (a caveat under the byline), `labels?` (`by`, `updated`), `size?` (`"page"` or `"home"`, the marketing hero `h1`), `media?` (product media after the text), `mediaPlacement?` (`"below"` or `"side"` from `lg`), `class?` (the band's background) — the top band of a public page, with a quiet byline under the buttons, or a home page hero with the product's media, no JavaScript
 - `PageTitle` (`page-title`): `children`, `headingLevel?` (default 1), `class`
 - `Pagination` (`pagination`): `page`, `pageCount`, `onChange`, `label`, `previousLabel`, `nextLabel`, `pageLabel`
 - `PasswordInput` (`password-input`): native input attrs except `type`, `labels?` (`show`, `hide`; English in `defaultPasswordInputLabels`), `toggleDataE2E?` — an `Input` with an eye button that shows and hides the password; the button is `type="button"`, `aria-pressed`, and never submits
@@ -156,11 +156,11 @@ Each line: the component, its subpath, then its ports and key props.
 - `PrevNext` (`prev-next`): `previous?`, `next?` (`{ href, title }`), `labels?` — two whole-card links at a guide's end, next on the end side; no JavaScript
 - `PricingTable` (`billing`): `plans` (`PricingPlan[]`, smallest-unit amounts, `unit?`), `onChoose?`, `pending?`, `action?`, `fieldName?` (default `"planId"`), `defaultInterval?`, `locale?`, `labels?` — one posting form per plan
 - `Progress` (`progress`): `value`, `max`, and a name: `label` with `id` (a caption), or `ariaLabel` (no caption)
-- `Prose` (`prose`): `html` (already safe rendered Markdown) or `children`, `as?` (`"div"`/`"article"`), `anchors?` (a link beside each `h2` and `h3` with an `id`), `copyCode?` (a hidden copy button beside each `<pre>`, wired by `ProseCodeCopy`), `labels?`, `class?` — article type from the tokens at about 65 characters a line; each table of `html` in a focusable scroll region named after the heading before it; code blocks scroll sideways and are Tab stops; no JavaScript
+- `Prose` (`prose`): `html` (already safe rendered Markdown) or `children`, `as?` (`"div"`/`"article"`), `anchors?` (a link beside each `h2` and `h3` with an `id`), `copyCode?` (a hidden copy button beside each `<pre>`, wired by `ProseCodeCopy`), `labels?`, `class?` — article type from the tokens at about 65 characters a line; each table of `html` in a focusable scroll region named after the heading before it; code blocks scroll sideways and are Tab stops; code, inline or in a block, reads left to right on a right-to-left page unless it names its own `dir`; no JavaScript
 - `ProseCodeCopy` (`prose-copy`): `copy?` (clipboard port) — renders nothing; reveals and wires the copy buttons of `Prose` with `copyCode`, as a Fresh page's one island
 - `QuickAdd` (`quick-add`): `onAdd` (gets the parsed line), `zone?`, `now?`, `label?`, `placeholder?`, `hint?` (text or a function of the parsed line), `busy?`, `labels?`, `dueLabel?`, `dataE2E?` — a one-line "add" field with a live preview of what it understood
 - `Radio` (`radio`): `children` (the label), `labelClass`, native radio attrs; forwards `ref`
-- `RadioChips` (`radio-chips`): `legend`, `name`, `options` (`id?`, `inputAttributes?` each), `defaultValue?` or `value?`, `onChange?`, `hideLegend?` — `ToggleChips`' look on native radios; works without JavaScript
+- `RadioChips` (`radio-chips`): `legend`, `name`, `options` (`id?`, `inputAttributes?` each), `defaultValue?` or `value?`, `onChange?`, `hideLegend?`, `hint?` — `ToggleChips`' look on native radios; works without JavaScript
 - `RadioGroup` (`radio`): `legend`, `name`, `options`, `value?`, `onChange?`, `required?` (on every radio)
 - `ResendButton` (`resend-button`): `onResend`, `readyAt?` (ms since the epoch), `busy?`, `label?`, `busyLabel?`, `waitingText?` (seconds → text), `readyText?`, `sentText?` — the "Not there?" line under "Check your inbox": a countdown sentence out of live regions, then a ghost button; focus goes to a status line after a resend
 - `RunSteps` (`run-steps`): `steps` (`{ id, label, state, hint?, value?, verdict?, progress?, detail? }`; state is `pending`, `running`, `done`, `failed`, `unavailable` or `stopped`), `labels?` (the state words), `aria-labelledby?` — a fixed list of a run's steps that fills in as it goes
@@ -422,8 +422,10 @@ with `role="link"` and `aria-disabled="true"`, dimmed like a disabled button. Wi
 leaves the tab order and a click goes nowhere, as a disabled `<button>` does, and a screen reader
 still reads it as an unavailable link.
 
-`size="none"` sets no padding, gap or text size (and no box size on the `icon` variant), so the
-caller sizes the button through `class`. The other sizes render the same classes as before.
+`size="none"` sets no padding, gap, text size or minimum height (and no box size on the `icon`
+variant), so the caller sizes the button through `class`. Every other size sets a minimum height
+that every variant shares: `sm` is 32 px; `md` and `lg` are at least 44 px below the `sm`
+breakpoint, and 36 and 40 px from `sm` up.
 
 ```tsx
 <Button href="/reports" navigate={router.navigate}>Reports</Button>
@@ -996,7 +998,9 @@ the first words), and shows the same words in a hint on hover and focus, which E
 pause by the visitor holds for the rest of the visit, also when the clip scrolls back into view;
 nothing is stored. Under `prefers-reduced-motion: reduce` the clip never starts by itself: a press
 plays it once, and it stops on its last frame. When no source can play, the poster stays and the
-button goes away. `class` is joined, not merged. It fits inside `WindowFrame variant="plain"`.
+button goes away. The poster is lazy unless `eager` makes it load at once with
+`fetchpriority="high"`, for a loop on the first screen such as a home hero's. `class` is joined,
+not merged. It fits inside `WindowFrame variant="plain"`.
 
 ```tsx
 <LoopVideo
@@ -1471,8 +1475,9 @@ browser check can point at a specific row without depending on its rendered text
 **Paging is optional and minimal**: `page`, `pageSize` and `onChange` — plus `total` in server
 mode — mirroring `Pagination`'s own prop names because most of them pass straight through to it. In
 client mode `DataTable` computes `pageCount` from the full, sorted row count and slices the visible
-page itself; in server mode it computes `pageCount` from `total` and slices nothing. Omit `paging`
-entirely for every row on one page. `page` is clamped into `1…pageCount` the same way `Pagination` clamps its own, before
+page itself; in server mode it computes `pageCount` from `total` and slices nothing. The pager is
+hidden while everything fits on one page, except on a server `page` past 1, where it is the way
+back to page 1. Omit `paging` entirely for every row on one page. `page` is clamped into `1…pageCount` the same way `Pagination` clamps its own, before
 it is used for the pager and, in client mode, the slice — a page a filter has shrunk past, or `0` or a negative
 number, renders the nearest real page instead of an empty body beside a pager that disagrees with
 it.
@@ -1809,9 +1814,13 @@ text, so `<b>x</b>` or `=SUM(A1)` shows as written.
 - A field's select has the id `${id}-${field.key}` and a setting's `${id}-setting-${setting.key}`,
   so a page can focus the first one with an error. `id` defaults to `useId()`.
 - A required field left on "Not in this file" shows "Choose the column that holds this."; an entry
-  in `errors` replaces it. A column chosen for two fields gets a muted note under both.
-- Rows with `errors` are listed in an `ErrorSummary` above the preview; its "Line N" button moves
-  focus to that row. After 300 ms of `pending` the preview body becomes skeleton bars.
+  in `errors` replaces it, and a field error that appears later is announced in the status line.
+  A column chosen for two fields gets a muted note under both.
+- A setting with an `error` opens the preview with its message and a button to its select.
+- Rows with `errors` are listed in an `ErrorSummary` above the preview, rows with the same message
+  as one "Line N and K more" item; its button moves focus to the first row. After 300 ms of
+  `pending` the preview body becomes skeleton bars.
+- "No problems in these N rows." shows only when no row, field or setting has an error.
 - `defaultImportMapperLabels` holds the English words `labels` overrides.
 
 ```tsx
@@ -2540,7 +2549,9 @@ and per option a `<label>` around a visually hidden `<input type="radio">`. The 
 the pressed chip's accent fill and check from `:checked`, and the focus ring from `:focus-visible`,
 so the markup works server-rendered with JavaScript off. `defaultValue` checks an option in that
 markup; an island can pass `value` and `onChange` instead. An option's `id` lets page CSS read
-`:has(#id:checked)`, and its `inputAttributes` (analytics `data-*`, say) go on the radio.
+`:has(#id:checked)`, and its `inputAttributes` (analytics `data-*`, say) go on the radio. A `hint`
+sits under the legend, stays visible with `hideLegend`, and describes the group through
+`aria-describedby`; `""`, `true` and `false` render none, as in `Field`.
 
 ## LanguagePicker, LanguageDialog and LanguageButton
 

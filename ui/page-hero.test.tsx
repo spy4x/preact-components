@@ -116,6 +116,64 @@ describe("PageHero", () => {
     expect(() => render(<PageHero title="Features" updated="2026-13-01" />)).toThrow("2026-13-01")
   })
 
+  it("sets a home hero's title at the marketing hero size, weight 700, and a page's at 600", () => {
+    const home = render(<PageHero size="home" title="Know where every euro goes" />)
+    expect(home).toMatch(/<h1 class="[^"]*\btext-4xl\b[^"]*\bfont-bold\b[^"]*\blg:text-6xl\b/)
+    expect(home).not.toMatch(/\btext-3xl\b|\bfont-semibold\b|\blg:text-5xl\b/)
+    expect(render(<PageHero title="Features" />)).not.toMatch(/\btext-4xl\b|\bfont-bold\b/)
+  })
+
+  it("groups a home hero's text: eyebrow, title and lead, then the buttons with the note", () => {
+    const html = render(
+      <PageHero size="home" eyebrow="Product" title="Know" lead="Calm." note="Free.">
+        <a href="/sign-up">Start free</a>
+      </PageHero>,
+    )
+    expect(html).toContain(
+      `<div class="flex min-w-0 flex-col gap-8"><div class="flex flex-col gap-4">`,
+    )
+    expect(html).toMatch(
+      /<div class="flex flex-col gap-4"><p[^>]*>Product<\/p><h1[^>]*>Know<\/h1><p[^>]*>Calm\.<\/p><\/div>/,
+    )
+    expect(html).toMatch(
+      /<div class="flex flex-col gap-3"><a href="\/sign-up">Start free<\/a><div class="flex flex-col gap-1"><p [^>]*data-e2e="page-hero-note">Free\.<\/p>/,
+    )
+  })
+
+  it("puts the media after the text and its buttons, in an uncropped min-w-0 wrapper", () => {
+    for (const size of ["home", "page"] as const) {
+      const html = render(
+        <PageHero
+          size={size}
+          title="Know"
+          media={<img src="/shot.webp" width={1280} height={720} />}
+        >
+          <a href="/sign-up">Start free</a>
+        </PageHero>,
+      )
+      expect(html.indexOf("Start free")).toBeLessThan(html.indexOf("/shot.webp"))
+      expect(html).toContain(
+        `<div class="min-w-0" data-e2e="page-hero-media"><img src="/shot.webp"`,
+      )
+      expect(html).not.toContain("overflow-hidden")
+    }
+  })
+
+  it("stacks the media below by default and puts it beside the text from lg with side", () => {
+    const shot = <img src="/shot.webp" width={800} height={800} />
+    const below = render(<PageHero size="home" title="Know" media={shot} />)
+    expect(below).toMatch(/max-w-6xl[^"]*\bflex flex-col gap-12"/)
+    expect(below).not.toContain("lg:grid-cols-2")
+    const side = render(<PageHero size="home" title="Know" media={shot} mediaPlacement="side" />)
+    expect(side).toMatch(/max-w-6xl[^"]*\bgrid gap-12 lg:grid-cols-2 lg:items-center"/)
+  })
+
+  it("draws no media wrapper without media, even with a placement", () => {
+    const html = render(<PageHero size="home" title="Know" mediaPlacement="side" />)
+    expect(html).not.toContain("page-hero-media")
+    expect(html).not.toContain("grid")
+  })
+
   it("gives the author link the library's focus ring classes, not the browser's outline", () => {
     const html = render(<PageHero title="Features" author={{ name: "Anton Shubin", href: "/a" }} />)
     expect(html).toMatch(

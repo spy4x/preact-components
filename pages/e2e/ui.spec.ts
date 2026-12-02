@@ -36,6 +36,7 @@ import { specs as linkChips } from "./ui/link-chips.spec.ts"
 import { specs as radio } from "./ui/radio.spec.ts"
 import { specs as radioChips } from "./ui/radio-chips.spec.ts"
 import { specs as subscribeForm } from "./ui/subscribe-form.spec.ts"
+import { specs as sortableList } from "./ui/sortable-list.spec.ts"
 import { specs as languagePicker } from "./ui/language-picker.spec.ts"
 import { specs as colorField } from "./ui/color-field.spec.ts"
 import { specs as iconPicker } from "./ui/icon-picker.spec.ts"
@@ -51,6 +52,7 @@ import { specs as toastr } from "./ui/toastr.spec.ts"
 import { specs as coachmark } from "./ui/coachmark.spec.ts"
 import { specs as onboardingChecklist } from "./ui/onboarding-checklist.spec.ts"
 import { specs as marketingBlocks } from "./ui/marketing-blocks.spec.ts"
+import { specs as pageHero } from "./ui/page-hero.spec.ts"
 import { specs as blogBlocks } from "./ui/blog-blocks.spec.ts"
 import { specs as docsBlocks } from "./ui/docs-blocks.spec.ts"
 import { specs as storefront } from "./ui/storefront.spec.ts"
@@ -118,6 +120,7 @@ export const specsByFile: Readonly<Record<string, readonly Spec[]>> = {
   radio,
   "radio-chips": radioChips,
   "subscribe-form": subscribeForm,
+  "sortable-list": sortableList,
   "language-picker": languagePicker,
   "color-field": colorField,
   "icon-picker": iconPicker,
@@ -133,6 +136,7 @@ export const specsByFile: Readonly<Record<string, readonly Spec[]>> = {
   coachmark,
   "onboarding-checklist": onboardingChecklist,
   "marketing-blocks": marketingBlocks,
+  "page-hero": pageHero,
   "blog-blocks": blogBlocks,
   "docs-blocks": docsBlocks,
   storefront,

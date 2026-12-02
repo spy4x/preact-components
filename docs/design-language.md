@@ -82,21 +82,21 @@ language fixes both: the apps feel related, and the work of making one look good
 
 - **Scale.** Tailwind's own sizes only, never an arbitrary `text-[17px]`:
 
-  | Role                                | Phone       | From `lg`   | Weight and tracking     |
-  | ----------------------------------- | ----------- | ----------- | ----------------------- |
-  | Storefront display `h1`             | `text-6xl`  | `text-9xl`  | 800, `tracking-tighter` |
-  | Storefront item name                | `text-4xl`  | `text-4xl`  | 800, `tracking-tighter` |
-  | Marketing hero `h1`                 | `text-4xl`  | `text-6xl`  | 700, `tracking-tight`   |
-  | Marketing page `h1`                 | `text-3xl`  | `text-5xl`  | 600, `tracking-tight`   |
-  | Marketing section `h2`              | `text-2xl`  | `text-4xl`  | 600, `tracking-tight`   |
-  | App page title (`PageHeader`)       | `text-xl`   | `text-2xl`  | 500                     |
-  | App section title (`Section`, card) | `text-base` | `text-lg`   | 500                     |
-  | Lead paragraph                      | `text-lg`   | `text-xl`   | 400, muted              |
-  | Body                                | `text-base` | `text-base` | 400                     |
-  | Secondary, table cell               | `text-sm`   | `text-sm`   | 400, muted where quiet  |
-  | Rail and tab bar label              | `text-xs`   | `text-xs`   | 500                     |
-  | Eyebrow above a marketing `h2`      | `text-sm`   | `text-sm`   | 500, mono, accent text  |
-  | Code                                | `text-sm`   | `text-sm`   | Geist Mono 400          |
+  | Role                                         | Phone       | From `lg`   | Weight and tracking     |
+  | -------------------------------------------- | ----------- | ----------- | ----------------------- |
+  | Storefront display `h1`                      | `text-6xl`  | `text-9xl`  | 800, `tracking-tighter` |
+  | Storefront item name                         | `text-4xl`  | `text-4xl`  | 800, `tracking-tighter` |
+  | Marketing hero `h1` (`PageHero size="home"`) | `text-4xl`  | `text-6xl`  | 700, `tracking-tight`   |
+  | Marketing page `h1`                          | `text-3xl`  | `text-5xl`  | 600, `tracking-tight`   |
+  | Marketing section `h2`                       | `text-2xl`  | `text-4xl`  | 600, `tracking-tight`   |
+  | App page title (`PageHeader`)                | `text-xl`   | `text-2xl`  | 500                     |
+  | App section title (`Section`, card)          | `text-base` | `text-lg`   | 500                     |
+  | Lead paragraph                               | `text-lg`   | `text-xl`   | 400, muted              |
+  | Body                                         | `text-base` | `text-base` | 400                     |
+  | Secondary, table cell                        | `text-sm`   | `text-sm`   | 400, muted where quiet  |
+  | Rail and tab bar label                       | `text-xs`   | `text-xs`   | 500                     |
+  | Eyebrow above a marketing `h2`               | `text-sm`   | `text-sm`   | 500, mono, accent text  |
+  | Code                                         | `text-sm`   | `text-sm`   | Geist Mono 400          |
 
 - **Measure.** Paragraphs at most `max-w-2xl` (about 65 characters). Headings use `text-balance`,
   paragraphs `text-pretty`.
@@ -272,6 +272,7 @@ An app chooses only its brand hue, its destinations and its content.
 | Help on how a page or setting works             | `HelpPopover`: a ghost button with an info icon and a label that says what it explains ("How sorting works"), opening a centred panel with a title, the explanation and worked examples, and a close button. It works without JavaScript on the browser's `popover`; Escape and a click outside close it. A form or a decision goes in a `Modal`; one short hint on a control is a `Tooltip`; a value that needs explaining in a `FactList` gets its `hint`.                                                                                                                                                                                                                                                                                                                                                                                                           |
 | Create or edit a record                         | Its editor page at `/<entity>/new` and `/<entity>/:id`, one component for both.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | Author and date on a public page                | `PageHero`'s `author` and `updated`: one muted `text-sm` line under the buttons, "By" with the name linked to the author's page, "Updated" with the day as a `<time datetime>`. Never above the title.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| A public site's home page hero                  | `PageHero size="home"`: an optional eyebrow, the `h1` at the marketing hero size (`text-4xl`, `text-6xl` from `lg`, weight 700), one lead sentence, one primary and one secondary large button, and an optional `note` such as "Free and open source." The product goes in `media`, in a plain `WindowFrame`: a `DemoVideo` the visitor starts, a muted `LoopVideo`, or a screenshot with its width and height. Media sits below the text by default and beside it from `lg` only when it is square or portrait (`mediaPlacement="side"`). Text comes first in every layout. The poster loads eagerly. Nothing in the hero animates, and nothing moves when media loads.                                                                                                                                                                                               |
 | Status                                          | `Badge` with a word, or `StatusMark` with icon and word. Never a coloured dot alone.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | A job or queue status                           | `StatusMark` with a job status (`running`, `done`, `failed`, `out-of-time` and the rest): each has its own shape and word, none is the brand colour, and only `running` pulses, holding still under reduced motion.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | A queue of items to answer                      | `DecisionCard`, one item at a time in a focused panel (a `Modal` on a desktop, a page on a phone): the recommended option first and marked in text, never preselected, never bigger or brighter; `1`–`9`, `n` and `e` answer from the keyboard. An answer applies at once and focus moves to the next item; Mark done has Undo in a toast, no confirmation.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
@@ -427,7 +428,7 @@ Hues assigned (most apps have not moved to theirs yet):
 | App                            | Hue                     | Light accent                       |
 | ------------------------------ | ----------------------- | ---------------------------------- |
 | Seed (template) and this guide | purple, 305°            | `oklch(0.381 0.176 305)` `#59168b` |
-| financy                        | blue, 262°              | `oklch(0.48 0.19 262)` `#1853c6`   |
+| pursekin                       | blue, 262°              | `oklch(0.48 0.19 262)` `#1853c6`   |
 | oko                            | azure, 228°             | `oklch(0.5 0.095 228)` `#0a6d8e`   |
 | mig                            | teal, 178°              | `oklch(0.5 0.09 178)` `#097463`    |
 | caldav-tasks-web               | raspberry, 350°         | `oklch(0.5 0.19 350)` `#ab1d72`    |

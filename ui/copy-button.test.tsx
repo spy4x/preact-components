@@ -21,7 +21,7 @@ describe("CopyButton", () => {
   it("renders an outlined button with the label text when a text is given", () => {
     const html = render(<CopyButton textToCopy="abc" text="Copy link" />)
 
-    expect(html).toContain("border-control")
+    expect(html).toContain("border-button")
     expect(html).toContain("Copy link")
     expect(html).not.toContain('aria-label="Copy"')
   })
@@ -37,7 +37,7 @@ describe("CopyButton", () => {
     const html = render(<CopyButton textToCopy="abc" text="Copy results" variant="primary" />)
 
     expect(html).toContain("bg-accent-900")
-    expect(html).not.toContain("border-control")
+    expect(html).not.toContain("border-button")
     expect(html).toContain("Copy results")
   })
 

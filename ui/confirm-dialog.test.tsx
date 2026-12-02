@@ -189,7 +189,7 @@ describe("ConfirmDialog", () => {
     const html = render(dialog({ tone: "danger" }))
     const cancel = html.split("<button").find((part) => part.includes(">Keep it</button>"))
 
-    expect(cancel).toContain("border-control")
+    expect(cancel).toContain("border-button")
   })
 
   it("mounts a dialog the client can make modal", () => {

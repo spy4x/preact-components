@@ -4,7 +4,7 @@
 
 /**
  * Every Tailwind class the published `@spy4x/preact-*` components can render, separated by
- * spaces, for an app's `@source inline("…")` (1506 classes). See README.md →
+ * spaces, for an app's `@source inline("…")` (1508 classes). See README.md →
  * "Install".
  */
 export const COMPONENT_CLASSES: string = [
@@ -462,6 +462,8 @@ export const COMPONENT_CLASSES: string = [
   "focus-visible:z-10",
   "focus-within:ring-2",
   "focus-within:ring-focus",
+  "focus-within:ring-offset-2",
+  "focus-within:ring-offset-focus",
   "focus:absolute",
   "focus:bg-[var(--color-surface,oklch(1_0_0))]",
   "focus:bg-hover",
@@ -737,6 +739,7 @@ export const COMPONENT_CLASSES: string = [
   "lg:sticky",
   "lg:text-3xl",
   "lg:text-5xl",
+  "lg:text-6xl",
   "lg:text-6xl/tight",
   "lg:text-9xl",
   "lg:text-lg",
@@ -792,6 +795,7 @@ export const COMPONENT_CLASSES: string = [
   "max-md:rounded-card",
   "max-md:sr-only",
   "max-md:text-foreground",
+  "max-sm:-ms-3",
   "max-sm:[&_a]:min-h-11",
   "max-sm:[&_button]:min-h-11",
   "max-sm:[&_code]:text-xs",
@@ -935,7 +939,6 @@ export const COMPONENT_CLASSES: string = [
   "min-h-8",
   "min-h-9",
   "min-h-96",
-  "min-h-[300px]",
   "min-h-dvh",
   "min-h-full",
   "min-h-screen",
@@ -951,7 +954,6 @@ export const COMPONENT_CLASSES: string = [
   "min-w-56",
   "min-w-6",
   "min-w-60",
-  "min-w-[16ch]",
   "min-w-[200px]",
   "min-w-[4.5rem]",
   "min-w-[4ch]",
@@ -1265,9 +1267,9 @@ export const COMPONENT_CLASSES: string = [
   "sm:max-h-80",
   "sm:max-w-xs",
   "sm:mb-6",
+  "sm:min-h-10",
   "sm:min-h-8",
   "sm:min-h-9",
-  "sm:min-h-auto",
   "sm:min-w-32",
   "sm:min-w-56",
   "sm:min-w-64",
