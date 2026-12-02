@@ -118,6 +118,23 @@ function feedbackComponentSpecs(): Spec[] {
       },
     },
     {
+      name: "Progress: with reduced motion the fill does not animate its width",
+      pageId: "ui",
+      run: async (page) => {
+        await page.emulateMedia({ reducedMotion: "reduce" })
+        const fills = page.locator(`#demo-Progress [role="progressbar"] > div`)
+        await fills.first().waitFor()
+        // Tailwind's `transition-none` clears the property list and leaves the duration, so the
+        // property is what says nothing animates.
+        const properties = await fills.evaluateAll((elements) =>
+          elements.map((element) => getComputedStyle(element).transitionProperty)
+        )
+        if (properties.length === 0 || properties.some((property) => property !== "none")) {
+          throw new Error(`fill transition properties: ${properties.join(", ")}, wanted none`)
+        }
+      },
+    },
+    {
       name: "ZoomableImages: a second [data-lightbox] container zooms, and a parent re-render " +
         "leaves the focused image focused and its marks untouched",
       pageId: "ui",

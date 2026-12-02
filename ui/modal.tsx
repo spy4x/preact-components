@@ -451,8 +451,10 @@ export function Modal(
       aria-modal="true"
       aria-describedby={ariaDescribedBy}
       {...labelAttributes}
+      // `w-[calc(100%-2rem)]` keeps a 16 px gutter on each side of a phone screen, and still does
+      // when a caller widens the cap with `max-w-2xl!`.
       class={join(
-        "m-auto w-full max-w-md rounded-lg border bg-surface pc-focus-offset-surface p-0 text-foreground shadow-popover backdrop:bg-scrim backdrop:backdrop-blur-xs open:flex open:flex-col",
+        "m-auto w-[calc(100%-2rem)] max-w-md rounded-lg border bg-surface pc-focus-offset-surface p-0 text-foreground shadow-popover backdrop:bg-scrim backdrop:backdrop-blur-xs open:flex open:flex-col",
         tone === "danger" ? "border-red-300 dark:border-red-800" : "border-subtle",
         className,
       )}
@@ -474,9 +476,13 @@ export function Modal(
               ? (
                 // A plain `<button>` with `Button`'s icon classes, joined: `Button` merges through
                 // `cn`, which would put tailwind-merge into every island with a dialog (#1477).
+                // The `md` icon size is a 44 px target on a phone and 36 px from `sm`; the negative
+                // block margin lets it overhang the row, so it stays centred on the title's first
+                // line (28 px in Latin script) and does not make the header taller than the
+                // title. `shrink-0` keeps the full square when a long title wraps.
                 <button
                   type="button"
-                  class={buttonClassesJoined("icon", "sm")}
+                  class={buttonClassesJoined("icon", "md", "-my-2 shrink-0 sm:-my-1")}
                   aria-label={cancelLabel}
                   title={cancelLabel}
                   onClick={handleHeaderClose}

@@ -166,6 +166,22 @@ describe("Modal", () => {
     expect(render(<Modal open title="Delete" />)).not.toContain("<svg")
   })
 
+  it("sizes the header dismiss control as a 44 px target on a phone and 36 px from sm", () => {
+    const html = render(<Modal open title="Delete" cancelLabel="Cancel" />)
+    const button = /<button[^>]*class="([^"]*)"/.exec(html)?.[1].split(" ") ?? []
+
+    expect(button).toEqual(expect.arrayContaining(["size-11", "sm:size-9", "shrink-0"]))
+    expect(button).not.toContain("size-8")
+  })
+
+  it("keeps a 16 px side gutter instead of spanning the full width", () => {
+    const html = render(<Modal open title="Delete" />)
+    const dialog = /<dialog[^>]*class="([^"]*)"/.exec(html)?.[1].split(" ") ?? []
+
+    expect(dialog).toContain("w-[calc(100%-2rem)]")
+    expect(dialog).not.toContain("w-full")
+  })
+
   it("draws its title row and button row as no landmarks, so a header around it stays one banner", () => {
     const html = render(<Modal open title="Delete" footer={<span>actions</span>} />)
 
