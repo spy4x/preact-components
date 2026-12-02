@@ -2015,7 +2015,8 @@ function RailDemo() {
             place={place}
             variant={variant.value}
             current={current.value === "contact" ? "page" : undefined}
-            navigateLink={(key) => current.value = key}
+            navigate={keepAddress}
+            onSelect={(key) => current.value = key}
           />
         )}
         footer={
