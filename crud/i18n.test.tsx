@@ -33,7 +33,7 @@ const idle: OperationState = { inProgress: false, result: null, error: null }
 
 /** A junction store that holds `rows` and never writes. */
 function linkStore(rows: Link[]): CrudAssociationStore<Link> {
-  const done = (id: number) =>
+  const done = (id: string | number) =>
     Promise.resolve({ error: null, result: { id, zoneId: 0, deletedAt: null } as Link } as const)
   return {
     list: { all: signal(rows) },
