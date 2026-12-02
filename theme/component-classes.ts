@@ -4,7 +4,7 @@
 
 /**
  * Every Tailwind class the published `@spy4x/preact-*` components can render, separated by
- * spaces, for an app's `@source inline("…")` (1503 classes). See README.md →
+ * spaces, for an app's `@source inline("…")` (1506 classes). See README.md →
  * "Install".
  */
 export const COMPONENT_CLASSES: string = [
@@ -634,6 +634,7 @@ export const COMPONENT_CLASSES: string = [
   "hover:text-(--color-warning-foreground)",
   "hover:text-foreground",
   "hover:text-muted",
+  "hover:text-primary",
   "hover:text-scrim-foreground",
   "hover:text-scrim-foreground!",
   "hover:text-selected",
@@ -1238,6 +1239,7 @@ export const COMPONENT_CLASSES: string = [
   "sm:contents",
   "sm:end-2",
   "sm:end-4",
+  "sm:flex-1",
   "sm:flex-row",
   "sm:flex-wrap",
   "sm:gap-2",
@@ -1266,6 +1268,7 @@ export const COMPONENT_CLASSES: string = [
   "sm:min-h-8",
   "sm:min-h-9",
   "sm:min-h-auto",
+  "sm:min-w-32",
   "sm:min-w-56",
   "sm:min-w-64",
   "sm:min-w-9",
