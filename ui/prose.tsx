@@ -68,6 +68,17 @@ const PRE = /<pre\b([^>]*)>([\s\S]*?)<\/pre>/g
 const TABINDEX = /\btabindex=/i
 /** A `dir` attribute among an opening tag's attributes. */
 const DIR = /\bdir=/i
+/** A whole `<pre>` element, or else the attributes of a `<code>` opening tag outside one. */
+const INLINE_CODE = /<pre\b[\s\S]*?<\/pre>|<code((?:\s[^>]*)?)>/g
+
+/** `html` with each inline `<code>` laid out left to right, unless it names its own `dir`. */
+function ltrInlineCode(html: string): string {
+  return html.replace(
+    INLINE_CODE,
+    (match: string, attributes?: string) =>
+      attributes === undefined || DIR.test(attributes) ? match : `<code${attributes} dir="ltr">`,
+  )
+}
 
 /** The copy button's three glyphs, rendered once: at rest, after a copy, after a failure. */
 let glyphs: string | undefined
@@ -145,8 +156,10 @@ function enhanceCode(html: string, copy: boolean, words: ProseLabels): string {
  *
  * A code block keeps its lines: a line wider than the block scrolls inside it, so a copied command
  * stays one line, and each `<pre>` of `html` is a Tab stop so the keyboard can scroll it and reads
- * left to right on a right-to-left page, unless it names its own `dir`. With
- * `copyCode`, each one also gets a copy button, rendered `hidden` with its labels, and a polite
+ * left to right on a right-to-left page, unless it names its own `dir`. Inline `<code>` reads left
+ * to right too, unless it names its own `dir`, so `@scope/name` keeps its order inside an Arabic
+ * sentence; code inside a `<pre>` takes the block's direction. With `copyCode`, each block also
+ * gets a copy button, rendered `hidden` with its labels, and a polite
  * live region. Nothing shows without JavaScript; one island wires every button on the page:
  *
  * ```tsx
@@ -174,7 +187,7 @@ export function Prose(
         class={classes}
         data-prose=""
         dangerouslySetInnerHTML={{
-          __html: enhanceCode(enhance(html, anchors, words), copyCode, words),
+          __html: enhanceCode(ltrInlineCode(enhance(html, anchors, words)), copyCode, words),
         }}
       />
     )

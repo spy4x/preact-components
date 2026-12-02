@@ -22,6 +22,7 @@ import {
 } from "./page-parts.ts"
 import { CONTRAST, CONTRAST_PARTS, GLYPH, OBSCURED, OVERLAPPED, SHORT } from "./ui-guide-parts.ts"
 import type { Spec } from "./runner.ts"
+import { scrollRegionSpec } from "./scroll-region.ts"
 
 /**
  * How many elements break each axe rule on each page today, per palette. They were found when axe
@@ -505,6 +506,23 @@ export const specs: readonly Spec[] = [
   headerNameSpec(),
   headerTapTargetsSpec(),
   lazyRetrySpec(),
+  scrollRegionSpec({
+    what: "A card's code at 390 px",
+    pageId: "ui",
+    selector: `#demo-Button [data-e2e="usage"] pre`,
+    name: "<Button /> snippet",
+    key: "ArrowRight",
+    width: 390,
+    open: `#demo-Button [data-e2e="usage"] summary`,
+  }),
+  scrollRegionSpec({
+    what: "The overview's usage snippet at 360 px",
+    pageId: "overview",
+    selector: `[data-e2e="ui-guide-usage"] pre`,
+    name: "Usage example",
+    key: "ArrowRight",
+    width: 360,
+  }),
 ]
 
 /**

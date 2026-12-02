@@ -264,6 +264,21 @@ describe("the overview's and the footer's links", () => {
   })
 })
 
+describe("the usage snippet", () => {
+  it("is a Tab stop named Usage example, or by the host, with a focus ring, laid out left to right", () => {
+    const tag = (labels?: UIGuideLabels) =>
+      render(<UIGuide hash="#/" labels={labels} />)
+        .match(/data-e2e="ui-guide-usage"[\s\S]*?(<pre\b[^>]*>)/)?.[1] ?? ""
+
+    expect(tag()).toContain('dir="ltr"')
+    expect(tag()).toContain('role="group"')
+    expect(tag()).toContain('aria-label="Usage example"')
+    expect(tag()).toContain('tabindex="0"')
+    expect(tag()).toContain("focus-visible:ring-2")
+    expect(tag({ usageText: "Beispiel" })).toContain('aria-label="Beispiel"')
+  })
+})
+
 describe("the live mini app", () => {
   it("renders every starting row on the server, with no toast and no dialog open", () => {
     const html = render(<UIGuide hash="#/" />)

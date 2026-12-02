@@ -169,6 +169,11 @@ export interface UIGuideLabels {
   startUseBody?: string
   /** The usage snippet's copy control. Defaults to `"Copy the usage example"`. */
   copyUsage?: string
+  /**
+   * The usage snippet's name, announced when the keyboard reaches it to scroll it. Defaults to
+   * `"Usage example"`.
+   */
+  usageText?: string
   /** The third step's title: the documentation. Defaults to `"Read on"`. */
   startRead?: string
   /** The third step's sentence, in inline Markdown. */
@@ -214,7 +219,7 @@ const DEFAULT_LABELS:
   & {
     navGroups: Record<NavGroupId, string>
     searchKinds: SearchKindWords
-    card: DemoCardLabels
+    card: Required<DemoCardLabels>
     why: Record<WhyFactId, WhyFact>
   } = {
     title: "preact-components",
@@ -268,6 +273,7 @@ const DEFAULT_LABELS:
     startUseBody:
       "Import it, pass props. It renders on the server and hydrates in the browser like any Preact component.",
     copyUsage: "Copy the usage example",
+    usageText: "Usage example",
     startRead: "Read on",
     startReadBody:
       "Each package's README lists every component and helper it exports, with its props.",
