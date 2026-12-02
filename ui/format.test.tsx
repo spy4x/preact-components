@@ -131,6 +131,12 @@ describe("OnDay", () => {
     expect(html).toContain(`class="text-muted"`)
   })
 
+  it("writes epoch milliseconds or a Date as an ISO datetime", () => {
+    const epoch = Date.parse(LATE_EVENING_UTC)
+    expect(inZone(utc, <OnDay at={epoch} />)).toContain(`datetime="${LATE_EVENING_UTC}"`)
+    expect(inZone(utc, <OnDay at={new Date(epoch)} />)).toContain(`datetime="${LATE_EVENING_UTC}"`)
+  })
+
   it("shows the caller's missing label for a missing date", () => {
     expect(inZone(utc, <OnDay at="" labels={{ missing: "never" }} />)).toBe("<span>never</span>")
   })
