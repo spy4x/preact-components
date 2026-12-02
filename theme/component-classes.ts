@@ -4,7 +4,7 @@
 
 /**
  * Every Tailwind class the published `@spy4x/preact-*` components can render, separated by
- * spaces, for an app's `@source inline("…")` (1504 classes). See README.md →
+ * spaces, for an app's `@source inline("…")` (1517 classes). See README.md →
  * "Install".
  */
 export const COMPONENT_CLASSES: string = [
@@ -123,16 +123,20 @@ export const COMPONENT_CLASSES: string = [
   "[--toastr-gap:1rem]",
   "[--toastr-max:none]",
   "[--toastr-width:auto]",
+  "[@media(hover:hover)]:sr-only",
+  "[@media(hover:none)]:-mx-1",
   "[@media(hover:none)]:flex-col",
   "[@media(hover:none)]:gap-1",
   "[@media(hover:none)]:h-auto",
   "[@media(hover:none)]:hidden",
+  "[@media(hover:none)]:max-w-none",
   "[@media(hover:none)]:min-h-14",
   "[@media(hover:none)]:not-sr-only",
   "[@media(hover:none)]:opacity-100",
   "[@media(hover:none)]:px-0",
   "[@media(hover:none)]:px-1",
   "[@media(hover:none)]:py-2",
+  "[@media(hover:none)]:self-stretch",
   "[@media(hover:none)]:w-16",
   "[@media(scripting:enabled)]:absolute",
   "[@media(scripting:enabled)]:grid",
@@ -140,7 +144,8 @@ export const COMPONENT_CLASSES: string = [
   "[@media(scripting:enabled)]:invisible",
   "[@media(scripting:enabled)]:opacity-0",
   "[@media(scripting:enabled)]:top-0",
-  "[[data-theme=ink]_&]:hover:bg-(--color-surface-card)",
+  "[[data-theme=ink]_&]:dark:bg-(--color-track)",
+  "[[data-theme=ink]_&]:hover:bg-canvas",
   "[counter-increment:step]",
   "[counter-reset:step]",
   "[details[open]_&]:hidden",
@@ -301,6 +306,7 @@ export const COMPONENT_CLASSES: string = [
   "bottom-[max(0px,calc(var(--pc-tab-bar-room,0px)-(--spacing(8))))]",
   "bottom-auto",
   "bottom-full",
+  "break-all",
   "break-normal",
   "break-words",
   "btn",
@@ -548,12 +554,16 @@ export const COMPONENT_CLASSES: string = [
   "group-has-[:checked]/chip:ring-current",
   "group-has-[:checked]/option:block",
   "group-has-[:focus-visible]/cell:delay-0",
+  "group-has-[:focus-visible]/cell:motion-safe:duration-150",
+  "group-has-[:focus-visible]/cell:motion-safe:transition-[opacity,visibility]",
   "group-has-[:focus-visible]/cell:opacity-100",
   "group-has-[:focus-visible]/cell:visible",
   "group-has-[[aria-expanded=true]]/cell:hidden",
   "group-has-[[data-pricing-interval=month]:checked]/pricing:hidden",
   "group-has-[[data-pricing-interval=year]:checked]/pricing:hidden",
   "group-hover/cell:delay-300",
+  "group-hover/cell:motion-safe:duration-150",
+  "group-hover/cell:motion-safe:transition-[opacity,visibility]",
   "group-hover/cell:opacity-100",
   "group-hover/cell:visible",
   "group-hover/heading:opacity-100",
@@ -973,6 +983,8 @@ export const COMPONENT_CLASSES: string = [
   "motion-safe:starting:opacity-0",
   "motion-safe:starting:translate-x-8",
   "motion-safe:starting:translate-y-4",
+  "motion-safe:transition-[color,background-color,border-color]",
+  "motion-safe:transition-[color,background-color]",
   "motion-safe:transition-[opacity,visibility]",
   "motion-safe:transition-[width]",
   "motion-safe:transition-colors",
