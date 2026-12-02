@@ -15,7 +15,7 @@
   "tasks": {
     "build": "deno run -A build.ts",
     "preview": "deno run -A serve.ts",
-    "verify": "deno run -A verify.ts",
-    "screenshots": "deno run -A screenshots.ts"
+    "verify": "bash ../infra/scripts/heavy.sh deno run -A verify.ts",
+    "screenshots": "bash ../infra/scripts/heavy.sh deno run -A screenshots.ts"
   }
 }

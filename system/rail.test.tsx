@@ -97,6 +97,12 @@ describe("Rail", () => {
     expect(region(html, "rail-shell-content", "main")).toContain("page body")
   })
 
+  it("pads the page beneath a dock, so its last row scrolls above it", () => {
+    const html = render(<Rail items={itemsOf(3)}>page body</Rail>)
+    const main = html.match(/<main [^>]*>/)?.[0] ?? ""
+    expect(main.match(/class="([^"]*)"/)?.[1].split(" ")).toContain("pb-dock")
+  })
+
   it("marks the item matching currentKey as the current page in the rail and the tab bar", () => {
     const html = render(<Rail items={itemsOf(3)} currentKey="i2">page</Rail>)
     const current = linkTags(html, "/i2")
@@ -248,6 +254,20 @@ describe("Rail", () => {
     expect(region(html, "rail-shell-dialog", "dialog")).not.toContain("href=")
   })
 
+  it("draws five phone slots, not six, for five items and a slot", () => {
+    const html = render(<Rail items={itemsOf(5)} top={() => <span>portrait</span>}>page</Rail>)
+    expect(tabLabels(html)).toEqual(["Item 1", "Item 2", "Item 3", "Item 4", "More"])
+  })
+
+  it("draws five phone slots, not six, for five column items and a sheet-only one", () => {
+    const items: RailItem[] = [
+      ...itemsOf(5),
+      { key: "about", label: "About", href: "/about", sheetOnly: true },
+    ]
+    const html = render(<Rail items={items}>page</Rail>)
+    expect(tabLabels(html)).toEqual(["Item 1", "Item 2", "Item 3", "Item 4", "More"])
+  })
+
   it("draws an item's counter as a hidden badge and speaks it in the entry's name", () => {
     const items: RailItem[] = [
       { key: "inbox", label: "Inbox", href: "/inbox", Icon: IconHome, counter: 3 },
@@ -312,6 +332,19 @@ describe("Rail", () => {
     for (const tag of linkTags(inTag, "/notes")) expect(tag).toContain(`aria-current="false"`)
   })
 
+  it("never lets / claim a section, even for a path no other entry holds", () => {
+    const items: RailItem[] = [
+      { key: "home", label: "Home", href: "/" },
+      { key: "notes", label: "Notes", href: "/notes" },
+    ]
+    // `/` plus `/` prefixes only a path like `//x`, which a URL such as `http://h//x` yields.
+    for (const path of ["/settings/x", "//x"]) {
+      const html = render(<Rail items={items} currentPath={path}>page</Rail>)
+      expect(linkTags(html, "/")).not.toEqual([])
+      for (const tag of linkTags(html, "/")) expect(tag).toContain(`aria-current="false"`)
+    }
+  })
+
   it("lets an exact match be the only current entry", () => {
     const items: RailItem[] = [
       { key: "notes", label: "Notes", href: "/notes" },
@@ -328,6 +361,99 @@ describe("Rail", () => {
     expect(railTag).toContain("bg-[var(--color-surface-active")
     expect(railTag).toContain("forced-colors:outline-[CanvasText]")
     expect(html).not.toContain("before:w-1")
+  })
+
+  const barColour = "bg-[var(--color-nav-active,var(--color-selected-text))]"
+  const columnBar = ["absolute", "start-0", "w-[3px]", barColour]
+  const tabBar = ["absolute", "top-0", "h-[3px]", barColour]
+
+  /**
+   * The classes of the edge bar inside the first control in `html` whose opening tag `open`
+   * matches, or `[]` when it has none. The bar is an `aria-hidden` span of its own, never a
+   * pseudo-element, so axe can decide the label's contrast.
+   */
+  function barIn(html: string, open: RegExp): string[] {
+    const start = html.search(open)
+    if (start < 0) throw new Error(`no control matches ${open}`)
+    const control = html.slice(start, start + html.slice(start).search(/<\/(?:a|button)>/))
+    expect(controlClass(control)).not.toContain("before:")
+    const bar = control.match(/<span [^>]*data-current-bar[^>]*>/)?.[0]
+    if (bar === undefined) return []
+    expect(bar).toContain('aria-hidden="true"')
+    return bar.match(/class="([^"]*)"/)?.[1].split(" ") ?? []
+  }
+  const link = (href: string) => new RegExp(`<a [^>]*href="${href}"`)
+  const moreButton = /<button [^>]*data-e2e="rail-shell-more"/
+
+  it("adds a 3 px start-edge bar to the labels variant's current cell, a RailEntry's included", () => {
+    const html = render(
+      <Rail
+        variant="labels"
+        items={itemsOf(3)}
+        currentKey="i2"
+        top={(place) =>
+          place === "rail" && (
+            <RailEntry
+              item={{ key: "home", label: "Home", href: "/" }}
+              place="rail"
+              variant="labels"
+              current="page"
+            />
+          )}
+      >
+        page
+      </Rail>,
+    )
+    const column = region(html, "rail-shell-rail", "nav")
+    const top = region(html, "rail-shell-top", "div")
+    for (const [zone, href] of [[column, "/i2"], [top, "/"]]) {
+      const bar = barIn(zone, link(href))
+      for (const name of columnBar) expect(bar).toContain(name)
+      const classes = controlClass(linkTags(zone, href)[0]).split(" ")
+      expect(classes).toContain("bg-[var(--color-surface-active,var(--color-accent-100))]")
+      expect(classes).toContain("font-semibold")
+      expect(classes).toContain("forced-colors:outline-[CanvasText]")
+    }
+    expect(barIn(column, link("/i1"))).toEqual([])
+  })
+
+  it("adds a 3 px top-edge bar to the labels variant's current tab, More included", () => {
+    const items: RailItem[] = [
+      ...itemsOf(2),
+      { key: "about", label: "About", href: "/about", sheetOnly: true },
+    ]
+    const tabbar = (path: string) =>
+      region(
+        render(<Rail variant="labels" items={items} currentPath={path}>page</Rail>),
+        "rail-shell-tabbar",
+        "nav",
+      )
+    for (const name of tabBar) expect(barIn(tabbar("/i2"), link("/i2"))).toContain(name)
+    expect(barIn(tabbar("/i2"), link("/i1"))).toEqual([])
+    for (const name of tabBar) expect(barIn(tabbar("/about"), moreButton)).toContain(name)
+    expect(barIn(tabbar("/i1"), moreButton)).toEqual([])
+  })
+
+  it("keeps the icons variant's current cell and tab to the fill alone, with no edge bar", () => {
+    const items: RailItem[] = [
+      ...itemsOf(2),
+      { key: "about", label: "About", href: "/about", sheetOnly: true },
+    ]
+    const html = render(<Rail items={items} currentKey="i2">page</Rail>)
+    for (const [e2e, tag] of [["rail-shell-rail", "nav"], ["rail-shell-tabbar", "nav"]]) {
+      const zone = region(html, e2e, tag)
+      expect(linkTags(zone, "/i2")[0]).toContain("bg-[var(--color-surface-active")
+      expect(barIn(zone, link("/i2"))).toEqual([])
+    }
+    const more = region(
+      render(<Rail items={items} currentPath="/about">page</Rail>),
+      "rail-shell-tabbar",
+      "nav",
+    )
+    expect(more.match(/<button [^>]*data-e2e="rail-shell-more"[^>]*>/)?.[0]).toContain(
+      "bg-[var(--color-surface-active",
+    )
+    expect(barIn(more, moreButton)).toEqual([])
   })
 
   it("names an icon cell by hidden text and keeps its aria-hidden tooltip outside the control", () => {
@@ -393,10 +519,10 @@ describe("Rail", () => {
     expect(html).toContain('data-rail-variant="labels"')
   })
 
-  it("keeps the icons variant's column 72 px at every desktop width, its cells 48 px squares that take a 64 px labelled shape with no hover, and pads it by the left safe-area inset", () => {
+  it("keeps the icons variant's column 72 px at every desktop width, its cells 48 px squares that take a 64 px labelled shape with no hover, and pads it by the inline-start safe-area inset", () => {
     const html = render(<Rail items={itemsOf(3)}>page</Rail>)
     const aside = html.match(/<aside[^>]*>/)?.[0] ?? ""
-    expect(aside).toContain("pl-safe")
+    expect(aside).toContain("ps-safe")
     const column = columnClasses(html)
     expect(column).toContain("w-18")
     expect(column).not.toContain("w-22")
@@ -532,7 +658,7 @@ describe("Rail for a site: RailEntry, sheet-only items, footer", () => {
     expect(sheetTop).toMatch(/<button data-rail-close type="button"/)
     // A button centres its text by default; its label starts at the left like a link row's.
     const [buttonRow] = sheetTop.match(/<button data-rail-close[^>]*>/) ?? [``]
-    expect(controlClass(buttonRow).split(` `)).toContain(`text-left`)
+    expect(controlClass(buttonRow).split(` `)).toContain(`text-start`)
   })
 
   it("draws sheet-only items as sheet rows alone, never in the column or as tabs", () => {
@@ -573,6 +699,17 @@ describe("Rail for a site: RailEntry, sheet-only items, footer", () => {
     expect(moreTag("/work")).not.toBe("")
   })
 
+  it("marks a sheet-only row as the current page in the sheet", () => {
+    const items: RailItem[] = [
+      { key: "work", label: "Work", href: "/work" },
+      { key: "about", label: "About", href: "/about", sheetOnly: true },
+    ]
+    const html = render(<Rail variant="labels" items={items} currentPath="/about">page</Rail>)
+    const rows = linkTags(region(html, "rail-shell-dialog", "dialog"), "/about")
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toContain(`aria-current="page"`)
+  })
+
   it("draws no tooltip on a RailCell in the labels variant, and keeps it in the icons variant", () => {
     const cell = (place: string) =>
       place === "rail" && (
@@ -599,6 +736,29 @@ describe("Rail for a site: RailEntry, sheet-only items, footer", () => {
     expect(footer).toBeGreaterThan(mainEnd)
     expect(footer).toBeLessThan(html.indexOf('data-e2e="rail-shell-dock"'))
     expect(render(<Rail items={itemsOf(2)}>page</Rail>)).not.toContain("rail-shell-page")
+  })
+
+  it("draws no page wrapper for a footer that renders nothing", () => {
+    for (const footer of [null, false, ""]) {
+      const html = render(<Rail items={itemsOf(2)} footer={footer}>page</Rail>)
+      expect(html).toContain("</main>")
+      expect(html).not.toContain("rail-shell-page")
+    }
+  })
+
+  it("opens the dock with a 24 px fade band above the notice and the tab bar", () => {
+    const html = render(
+      <Rail items={itemsOf(2)} tabBarNotice={<p data-e2e="notice">offline</p>}>page</Rail>,
+    )
+    const dock = html.slice(html.indexOf('data-e2e="rail-shell-dock"'))
+    const band = dock.match(/<div[^>]*data-e2e="rail-shell-dock-fade"[^>]*>/)?.[0] ?? ""
+    // The bar's own surface class, faded in by a mask.
+    expect(band).toContain('class="h-6 [mask-image:linear-gradient(transparent,#000)] bg-surface"')
+    expect(band).toContain('aria-hidden="true"')
+    expect(dock.indexOf(band)).toBeLessThan(dock.indexOf('data-e2e="notice"'))
+    expect(dock.indexOf('data-e2e="notice"')).toBeLessThan(
+      dock.indexOf('data-e2e="rail-shell-tabbar"'),
+    )
   })
 
   it("lets a backdrop tap close the sheet with no script", () => {
@@ -641,15 +801,15 @@ describe("Rail for a site: RailEntry, sheet-only items, footer", () => {
     // The column's cell and the sheet's row; the server render writes Ctrl, as off Apple.
     expect(buttons.map((match) => match[1])).toEqual(["Control+K /", "Control+K /"])
     const tips = [...html.matchAll(/data-e2e="rail-shell-tooltip"><span[^>]*>([^<]*)</g)]
-    expect(tips.map((match) => match[1]).sort()).toEqual(["Search (Ctrl K)", "Work"])
+    expect(tips.map((match) => match[1]).sort()).toEqual(["Search (Ctrl+K)", "Work"])
     // An entry with none announces none.
     expect(linkTags(html, "/work").every((tag) => !tag.includes("aria-keyshortcuts"))).toBe(true)
   })
 
   it("writes the tooltip's shortcut as the platform does, in the words labels.kbd gives", () => {
-    expect(entryTip("Search", ["mod+k"], false)).toBe("Search (Ctrl K)")
+    expect(entryTip("Search", ["mod+k"], false)).toBe("Search (Ctrl+K)")
     expect(entryTip("Search", ["mod+k"], true)).toBe("Search (⌘K)")
-    expect(entryTip("Search", ["mod+k"], false, { ctrl: "Strg" })).toBe("Search (Strg K)")
+    expect(entryTip("Search", ["mod+k"], false, { ctrl: "Strg" })).toBe("Search (Strg+K)")
     expect(entryTip("Search", undefined, false)).toBe("Search")
     expect(entryKeyShortcuts(["mod+k", "/"], true)).toBe("Meta+K /")
     expect(entryKeyShortcuts([], false)).toBeUndefined()
@@ -667,7 +827,100 @@ describe("Rail for a site: RailEntry, sheet-only items, footer", () => {
         page
       </Rail>,
     )
-    expect(html).toMatch(/data-e2e="rail-shell-tooltip"><span[^>]*>Find \(Strg K\)</)
+    expect(html).toMatch(/data-e2e="rail-shell-tooltip"><span[^>]*>Find \(Strg\+K\)</)
+  })
+
+  it("shows a key sequence in the tooltip and leaves it out of aria-keyshortcuts", () => {
+    const html = render(
+      <Rail
+        items={[{
+          key: "tx",
+          label: "Transactions",
+          href: "/tx",
+          Icon: IconHome,
+          keyshortcuts: ["g x"],
+        }]}
+      >
+        page
+      </Rail>,
+    )
+    expect(html).toMatch(/data-e2e="rail-shell-tooltip"><span[^>]*>Transactions \(G X\)</)
+    expect(html).not.toContain("aria-keyshortcuts")
+    // Presses are spaced on Apple platforms too; the keys of one press are not.
+    expect(entryTip("Transactions", ["g x"], true)).toBe("Transactions (G X)")
+    expect(entryTip("Settings", ["mod+g s"], true)).toBe("Settings (⌘G S)")
+    expect(entryTip("Settings", ["mod+g s"], false)).toBe("Settings (Ctrl+G S)")
+    expect(entryKeyShortcuts(["mod+k", "g s"], false)).toBe("Control+K")
+    expect(entryKeyShortcuts(["g s"], false)).toBeUndefined()
+  })
+})
+
+describe("Rail labels key hint", () => {
+  const writing: RailItem = {
+    key: "writing",
+    label: "Writing",
+    href: "/writing",
+    Icon: IconHome,
+    keyshortcuts: ["w"],
+  }
+  const hints = (html: string) => [
+    ...html.matchAll(/data-rail-key-hint[ >][^>]*>(.*?)<\/kbd><\/span>/g),
+  ]
+
+  it("draws the first shortcut under the label, hidden from screen readers, on a fine pointer", () => {
+    const html = render(<Rail variant="labels" items={[writing]}>page</Rail>)
+    const found = hints(html)
+    // The column's cell alone: the tab bar holds Writing too, and draws no hint.
+    expect(found.length).toBe(1)
+    expect(html).toMatch(
+      /Writing<\/span><span aria-hidden="true" data-rail-key-hint class="-mx-1 hidden self-stretch justify-center pointer-fine:flex \[&amp;_kbd\]:text-current"><kbd[^>]*>W<\/kbd><\/span>/,
+    )
+    // The name and the announced shortcut stay as they were.
+    expect(linkTags(html, "/writing").every((tag) => tag.includes('aria-keyshortcuts="W"')))
+      .toBe(true)
+  })
+
+  it("draws no hint for an entry without a shortcut", () => {
+    const html = render(
+      <Rail variant="labels" items={[{ ...writing, keyshortcuts: undefined }]}>page</Rail>,
+    )
+    expect(hints(html).length).toBe(0)
+  })
+
+  it("draws a sequence as Kbd does, in the words labels.kbd gives", () => {
+    const html = render(
+      <Rail
+        variant="labels"
+        items={[
+          { ...writing, keyshortcuts: ["g i"] },
+          { key: "find", label: "Find", href: "/find", Icon: IconHome, keyshortcuts: ["mod+k"] },
+        ]}
+        labels={{ kbd: { then: "dann", ctrl: "Strg" } }}
+      >
+        page
+      </Rail>,
+    )
+    const found = hints(html).map((match) => match[1].replace(/<[^>]*>/g, ""))
+    expect(found).toEqual(["G dann I", "Strg+K"])
+  })
+
+  it("draws no hint in the phone sheet or tab bar", () => {
+    const items = [...itemsOf(6), writing]
+    const html = render(<Rail variant="labels" items={items}>page</Rail>)
+    // Writing, seventh, is a sheet row; only its column cell has a hint.
+    expect(hints(html).length).toBe(1)
+    // A caller's slot entry in the sheet draws none either.
+    expect(render(<RailEntry item={writing} place="sheet" variant="labels" />))
+      .not.toContain("data-rail-key-hint")
+    // Writing, first of five, is a tab and a cell: one hint, the cell's.
+    expect(hints(render(<Rail variant="labels" items={[writing, ...itemsOf(4)]}>page</Rail>)))
+      .toHaveLength(1)
+  })
+
+  it("draws no hint in the icons variant, whose tooltip shows the shortcut", () => {
+    const html = render(<Rail items={[writing]}>page</Rail>)
+    expect(hints(html).length).toBe(0)
+    expect(html).toMatch(/data-e2e="rail-shell-tooltip"><span[^>]*>Writing \(W\)</)
   })
 })
 

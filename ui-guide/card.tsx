@@ -28,10 +28,15 @@ export interface DemoCardLabels {
   propDescription: string
   /** The copy control's name. Defaults to `"Copy the <label> snippet"`. */
   copySnippet: (label: string) => string
+  /**
+   * The snippet's name, announced when the keyboard reaches it to scroll it. Defaults to
+   * `"<label> snippet"`.
+   */
+  snippet?: (label: string) => string
 }
 
 /** The card's English words. */
-export const DEFAULT_CARD_LABELS: DemoCardLabels = {
+export const DEFAULT_CARD_LABELS: Required<DemoCardLabels> = {
   code: "Code",
   props: "Props",
   classes: "Classes",
@@ -39,7 +44,16 @@ export const DEFAULT_CARD_LABELS: DemoCardLabels = {
   propType: "Type and default",
   propDescription: "What it does",
   copySnippet: (label) => `Copy the ${label} snippet`,
+  snippet: (label) => `${label} snippet`,
 }
+
+/**
+ * A snippet's `<pre>`: a named Tab stop with a focus ring, so a line wider than a phone's column
+ * can be scrolled from the keyboard. Always, not only while it overflows: measuring it needs a
+ * resize observer per card for one Tab stop, the trade `Prose` makes for its code blocks too.
+ */
+const SNIPPET_STOP_CLASS =
+  "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus"
 
 /** Props of one catalogue card: its identity, the port, and the live example as children. */
 export interface DemoCardProps {
@@ -184,10 +198,19 @@ export function DemoCard(
       <div class="relative" data-e2e="usage">
         <details class="group/code min-w-0">
           <summary class="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-medium text-muted select-none hover:text-foreground sm:px-6 [&::-webkit-details-marker]:hidden">
-            <IconChevronRight class="size-4 shrink-0 transition-transform group-open/code:rotate-90" />
+            <IconChevronRight class="size-4 shrink-0 transition-transform group-open/code:rotate-90 group-open/code:[&:dir(rtl)]:-rotate-90" />
             {labels.code}
           </summary>
-          <pre class="mx-4 mb-4 overflow-x-auto rounded-lg bg-scrim-strong p-4 text-xs leading-relaxed text-scrim-foreground sm:mx-6 sm:mb-6">
+          <pre
+            dir="ltr"
+            role="group"
+            aria-label={labels.snippet(label)}
+            tabIndex={0}
+            class={cn(
+              "mx-4 mb-4 overflow-x-auto rounded-lg bg-scrim-strong p-4 text-xs leading-relaxed text-scrim-foreground sm:mx-6 sm:mb-6",
+              SNIPPET_STOP_CLASS,
+            )}
+          >
             <code>{snippet}</code>
           </pre>
         </details>
@@ -195,7 +218,7 @@ export function DemoCard(
           textToCopy={snippet}
           copy={copy}
           copyLabel={copyLabel ?? labels.copySnippet(label)}
-          class="absolute top-1 right-2 sm:right-4"
+          class="absolute top-1 end-2 sm:end-4"
         />
       </div>
     </article>
@@ -204,7 +227,7 @@ export function DemoCard(
 
 /** The props summary: one row per prop, its type, its default and one sentence. */
 function PropsSummary(
-  { props, labels }: { props: readonly DemoProp[]; labels: DemoCardLabels },
+  { props, labels }: { props: readonly DemoProp[]; labels: Required<DemoCardLabels> },
 ): JSX.Element {
   return (
     <div class="@container overflow-x-auto border-b border-subtle px-4 py-4 sm:px-6">
@@ -221,8 +244,8 @@ function PropsSummary(
         `bg-transparent`: the preset paints a table in the dark palette with the surface colour
         (`theme/preset.css`, "Chrome the popup is painted by"), which would box the summary. */
       }
-      <table class="w-full bg-transparent text-left text-sm">
-        <caption class="pb-2 text-left text-xs font-semibold tracking-wide text-muted uppercase">
+      <table class="w-full bg-transparent text-start text-sm">
+        <caption class="pb-2 text-start text-xs font-semibold tracking-wide text-muted uppercase">
           {labels.props}
         </caption>
         <thead class="sr-only">
@@ -240,15 +263,20 @@ function PropsSummary(
             >
               <th
                 scope="row"
-                class="py-2 pr-4 font-mono text-xs font-semibold break-words text-foreground @max-md:min-w-0"
+                class="py-2 pe-4 font-mono text-xs font-semibold break-words text-foreground @max-md:min-w-0"
               >
                 <NameWithBreaks name={prop.name} />
               </th>
-              <td class="py-2 pr-4 font-mono text-xs break-words text-accent-800 @max-md:min-w-0 @max-md:pr-0 dark:text-accent-200">
-                {prop.type}
+              <td class="py-2 pe-4 font-mono text-xs break-words text-accent-800 @max-md:min-w-0 @max-md:pe-0 dark:text-accent-200">
+                {/* Code reads left to right in any page; `dir` isolates it from an Arabic one. */}
+                <span dir="ltr">{prop.type}</span>
                 {prop.default === undefined
                   ? null
-                  : <span class="block text-muted">= {prop.default}</span>}
+                  : (
+                    <span dir="ltr" class="block text-muted [text-align:match-parent]">
+                      = {prop.default}
+                    </span>
+                  )}
               </td>
               <td class="py-2 text-muted @max-md:col-span-2 @max-md:pt-0">
                 <InlineMarkdown text={prop.description} />
@@ -263,7 +291,9 @@ function PropsSummary(
 
 /**
  * A prop name with a `<wbr>` before every camel-case hump, so a name too long for its column wraps
- * where a reader sees a word end (`conflict`/`Removed`/`Message`) rather than mid-word (#400).
+ * where a reader sees a word end (`conflict`/`Removed`/`Message`) rather than mid-word (#400). A
+ * hyphenated word (`aria-labelledby`) stays on one line: the browser would break it after the
+ * hyphen.
  *
  * @param props The name.
  */
@@ -274,7 +304,9 @@ function NameWithBreaks({ name }: { name: string }): JSX.Element {
       {parts.map((part, index) => (
         <Fragment key={index}>
           {index > 0 ? <wbr /> : null}
-          {part}
+          {part.split(/(\s+)/).map((word, at) =>
+            word.includes("-") ? <span key={at} class="whitespace-nowrap">{word}</span> : word
+          )}
         </Fragment>
       ))}
     </>

@@ -25,29 +25,31 @@ Extracted from earlier source applications.
 
 ## Components
 
-| Component             | Subpath                 | Ports / key props                                                                                                                                                                                                  |
-| --------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `AccountMenu`         | `account-menu`          | `user`, `items?`, `theme?`, `onThemeChange?`, `signOut?`, `display?`, `tag?`, `header?`, `vertical?`, `horizontal?`, `navigate?`, `triggerClasses?`, `panelClasses?`, `dataE2E?`, `labels?`                        |
-| `AccountTag`          | `account-menu`          | `tag` — the neutral role badge `AccountMenu` and `AppShell` draw for `tag`                                                                                                                                         |
-| `AppShell`            | `app-shell`             | `items`, `account`, `currentKey?`, `currentPath?`, `navigate?`, `switcher?`, `notifications?`, `connection?`, `banner?`, `width?`, `children`, `labels?`, `class?`                                                 |
-| `AuthForm`            | `auth-form`             | `mode`, `step`, `onModeChange?`, `modeHrefs?`, `onSignIn?`, `onSignUp?`, `onOneTimeCode?`, `busy?`, `error?`, `labels?`, `names?`, `action?`, `footer?`                                                            |
-| `SEOHead`             | `seo-head`              | `title`, `description`, `canonical`, `crumbs?`, `ogImage?`, `imageAlt?`, `imageWidth?`, `imageHeight?`, `jsonLd?`, `noindex?`, `twitterCard?`, `twitterCreator?`                                                   |
-| `SWUpdater`           | `sw-updater`            | `scriptUrl?`, `container?`, `labels?`, `updateMessage?`, `reload?`, `onUpdate?`                                                                                                                                    |
-| `Calendar`            | `calendar`              | `monthAnchor`, `minDate`, `maxDate`, `availableByDate`, `onSelectDate?`                                                                                                                                            |
-| `SiteHeader`          | `site-header`           | `links?`, `currentPath?`, `brand`, `actions?`, `labels?`                                                                                                                                                           |
-| `SiteFooter`          | `site-footer`           | `groups`, `brand?`, `aside?`, `bottom?`, `class?`                                                                                                                                                                  |
-| `Shell` (deprecated)  | `shell`                 | `navItems`, `currentPath?`, `brand`, `user`, `userMenuItems?`, `status?`, `navigate?`, `sidebarTop?`, `sidebarBottom?`, `collapsed?`, `onCollapsedChange?`, `children`, `labels?`, `class?`                        |
-| `StateInit`           | `state-init`            | `data`, `id?` — paired with `readStateInit(id?, source?)`                                                                                                                                                          |
-| `Rail`                | `rail`                  | `variant?`, `items`, `currentKey?`, `currentPath?`, `primary?`, `navigate?`, `onSelect?`, `navigateLink?` (deprecated), `top?`, `bottom?`, `moreTab?`, `tabBarNotice?`, `children`, `footer?`, `labels?`, `class?` |
-| `RailCell`            | `rail`                  | `tip`, `children`, `dataE2E?` — a slot's control with the rail's tooltip; `railFocusRing` is its ring                                                                                                              |
-| `RailEntry`           | `rail`                  | `item`, `place`, `variant?`, `current?`, `navigate?`, `onSelect?`, `navigateLink?` (deprecated), `counterWords?` — a slot's link drawn exactly as a rail entry                                                     |
-| `RailShell`           | `rail-shell`            | `items`, `currentKey?`, `currentPath?`, `primary?`, `navigate?`, `onSelect?`, `navigateLink?` (deprecated), `sidebarTop?`, `sidebarBottom?`, `moreTab?`, `children`, `labels?`, `class?`                           |
-| `SyncStatus`          | `sync-status`           | `online`, `pending`, `syncing?`, `failed?`, `onRetry?`, `labels?`, `class?`                                                                                                                                        |
-| `SavedCopyNotice`     | `saved-copy-notice`     | `savedAt`, `formatTime?`, `labels?`, `class?`, other `<div>` attributes                                                                                                                                            |
-| `ConflictChooser`     | `conflict-chooser`      | `conflicts`, `onKeepMine`, `onUseTheirs`, `labels?`, `class?`                                                                                                                                                      |
-| `UnsentChangesDialog` | `unsent-changes-dialog` | `unsent`, `conflicts?`, `sent?`, `state?`, `onSend`, `onSignOut`, `onCancel`, `onReview`, `labels?`, `class?`                                                                                                      |
-| `InstallPrompt`       | `install-prompt`        | `mode`, `onInstall`, `onDismiss`, `labels?`, `class?`                                                                                                                                                              |
-| `PushSettings`        | `push-settings`         | `status`, `busy?`, `failed?`, `sent?`, `onEnable`, `onDisable`, `onTest?`, `labels?`, `class?`                                                                                                                     |
+| Component             | Subpath                 | Ports / key props                                                                                                                                                                                                                              |
+| --------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AccountMenu`         | `account-menu`          | `user`, `items?`, `language?`, `theme?`, `onThemeChange?`, `signOut?`, `display?`, `tag?`, `header?`, `headerHref?`, `headerKeyshortcuts?`, `vertical?`, `horizontal?`, `navigate?`, `triggerClasses?`, `panelClasses?`, `dataE2E?`, `labels?` |
+| `AccountTag`          | `account-menu`          | `tag` — the neutral role badge `AccountMenu` and `AppShell` draw for `tag`                                                                                                                                                                     |
+| `AppShell`            | `app-shell`             | `items`, `account`, `currentKey?`, `currentPath?`, `navigate?`, `switcher?`, `notifications?`, `connection?`, `banner?`, `width?`, `children`, `labels?`, `class?`                                                                             |
+| `AuthForm`            | `auth-form`             | `mode`, `step`, `onModeChange?`, `modeHrefs?`, `onSignIn?`, `onSignUp?`, `onOneTimeCode?`, `busy?`, `error?`, `labels?`, `names?`, `action?`, `passkeyAutofill?`, `footer?`                                                                    |
+| `MailedCodeStep`      | `mailed-code-step`      | `sentence`, `minutes?`, `onSubmit`, `onResend`, `onChangeEmail`, `busy?`, `error?`, `pattern?`, `readyAt?`, `resending?`, `headingLevel?`, `labels?`, `class?`                                                                                 |
+| `SEOHead`             | `seo-head`              | `title`, `description`, `canonical`, `alternates?`, `crumbs?`, `ogImage?`, `imageAlt?`, `imageWidth?`, `imageHeight?`, `jsonLd?`, `noindex?`, `twitterCard?`, `twitterCreator?`                                                                |
+| `SWUpdater`           | `sw-updater`            | `scriptUrl?`, `container?`, `labels?`, `updateMessage?`, `reload?`, `onUpdate?`                                                                                                                                                                |
+| `Calendar`            | `calendar`              | `monthAnchor`, `minDate`, `maxDate`, `availableByDate`, `onSelectDate?`                                                                                                                                                                        |
+| `SiteHeader`          | `site-header`           | `links?`, `currentPath?`, `brand`, `actions?`, `labels?`                                                                                                                                                                                       |
+| `SiteFooter`          | `site-footer`           | `groups`, `brand?`, `aside?`, `bottom?`, `class?`                                                                                                                                                                                              |
+| `Shell` (deprecated)  | `shell`                 | `navItems`, `currentPath?`, `brand`, `user`, `userMenuItems?`, `status?`, `navigate?`, `sidebarTop?`, `sidebarBottom?`, `collapsed?`, `onCollapsedChange?`, `children`, `labels?`, `class?`                                                    |
+| `StateInit`           | `state-init`            | `data`, `id?` — paired with `readStateInit(id?, source?)`                                                                                                                                                                                      |
+| `Rail`                | `rail`                  | `variant?`, `items`, `currentKey?`, `currentPath?`, `primary?`, `navigate?`, `onSelect?`, `navigateLink?` (deprecated), `top?`, `bottom?`, `moreTab?`, `tabBarNotice?`, `children`, `footer?`, `labels?`, `class?`                             |
+| `RailCell`            | `rail`                  | `tip`, `children`, `dataE2E?` — a slot's control with the rail's tooltip; `railFocusRing` is its ring                                                                                                                                          |
+| `RailEntry`           | `rail`                  | `item`, `place`, `variant?`, `current?`, `navigate?`, `onSelect?`, `navigateLink?` (deprecated), `counterWords?` — a slot's link drawn exactly as a rail entry                                                                                 |
+| `RailShell`           | `rail-shell`            | `items`, `currentKey?`, `currentPath?`, `primary?`, `navigate?`, `onSelect?`, `navigateLink?` (deprecated), `sidebarTop?`, `sidebarBottom?`, `moreTab?`, `children`, `labels?`, `class?`                                                       |
+| `SyncStatus`          | `sync-status`           | `online`, `pending`, `syncing?`, `failed?`, `onRetry?`, `labels?`, `class?`                                                                                                                                                                    |
+| `SavedCopyNotice`     | `saved-copy-notice`     | `savedAt`, `formatTime?`, `labels?`, `class?`, other `<div>` attributes                                                                                                                                                                        |
+| `ConflictChooser`     | `conflict-chooser`      | `conflicts`, `onKeepMine`, `onUseTheirs`, `labels?`, `headingLevel?`, `class?`                                                                                                                                                                 |
+| `UnsentChangesDialog` | `unsent-changes-dialog` | `unsent`, `conflicts?`, `sent?`, `state?`, `onSend`, `onSignOut`, `onCancel`, `onReview`, `labels?`, `class?`                                                                                                                                  |
+| `InstallPrompt`       | `install-prompt`        | `mode`, `onInstall`, `onDismiss`, `returnFocus?`, `labels?`, `class?`                                                                                                                                                                          |
+| `PushSettings`        | `push-settings`         | `status`, `busy?`, `failed?`, `sent?`, `onEnable`, `onDisable`, `onTest?`, `labels?`, `class?`                                                                                                                                                 |
+| `SettingsLayout`      | `settings-layout`       | `title`, `href`, `sections`, `current`, `defaultSection?`, `navigate?`, `headingLevel?`, `intro?`, `children?`, `labels?`                                                                                                                      |
 
 `head.ts` exports `createHeadStore`, a factory that builds a fresh signal-backed store on every
 call — see below. The pure address and breadcrumb helpers `SEOHead` runs (`normalizeCanonical`,
@@ -91,6 +93,16 @@ with an `ogImage`. `twitterCreator` publishes the author's handle as
 `twitter:creator`, right after `twitter:site`. Every tag in the set has its own `name`, `property`
 or `rel`, so Fresh's `<Head>`, which identifies an unkeyed tag by those attributes, prints each one
 once.
+
+`alternates` lists the page in every language it is published in, the page itself and
+`x-default` included, as `{ lang, url }` entries: the shape of ts-libs' `SitemapEntry.alternates`,
+so a site hands the same list to its head and its sitemap. Each entry becomes one
+`<link rel="alternate" hreflang="…" href="…">` right after the canonical link, its address cleaned
+like the canonical one below. When `locale` is set, every other language also becomes an
+`og:locale:alternate`, written with `_` (`pt-BR` → `pt_BR`); the entry pointing at this page,
+`x-default` and the page's own `locale` are left out. Those meta tags share their attributes and
+differ only in `content`, so each carries a `key` named after its value, which keeps Fresh's
+`<Head>` from merging them and cannot equal another block's index key.
 
 Every string the component prints came in as a prop — the title, the description, the site name,
 each crumb's name. It has no user-visible string of its own and therefore no label to default or
@@ -266,6 +278,11 @@ The whole grid is one Tab stop, and the focus moves inside it:
 | Home / End          | the first and last day of the week on screen, clipped to the month |
 | Page Up / Page Down | the neighbouring month, through `onSelectMonth`, same day number   |
 
+The grid's columns run the way the page reads, and the arrows follow them: on a right-to-left page
+(`dir="rtl"` on the page or any ancestor) the left arrow moves a day on and the right arrow a day
+back. Below the `sm` width, a locale whose one-letter weekday names all differ (Arabic, Persian,
+Hebrew) shows those in the header instead of its abbreviations, which are whole words there.
+
 Every key the grid answers is cancelled, so paging a month does not scroll the page. Without
 `onSelectMonth`, Page Up and Page Down do nothing: in link mode the month lives in the URL, and the
 arrows are links that Tab reaches.
@@ -393,10 +410,11 @@ by finding a region that arrived carrying text.
 
 ## The service-worker contract
 
-`SWUpdater` registers the worker and shows one bar: "New version available", with Reload and
+`SWUpdater` registers the worker and shows one bar: "A new version is ready", with Reload and
 Dismiss. Its words are `labels` (`message`, `reload`, `dismiss`) over `DEFAULT_SW_UPDATER_LABELS`,
 as every other system component takes them; the props `message`, `reloadLabel` and `dismissLabel`
-are deprecated aliases that win over the matching label until the next major. Four things about it are the host's business rather than this package's.
+are deprecated aliases that win over the matching label until the next major. Four things
+about it are the host's business rather than this package's.
 
 **The live region is always there; the bar is not.** The component renders one unstyled
 `role="status"` element with `aria-live="polite"` and `aria-atomic="true"` on every render, on the
@@ -486,6 +504,12 @@ without a key press behind it. The effect fires on `step` becoming `"one-time-co
 other render, whether that transition comes from a real round trip through an app's server or from
 a caller flipping the prop in a demo.
 
+**When `busy` ends, focus the submit button lost is handed on.** `busy` disables the submit button,
+and a disabled button drops the focus of the reader who pressed it to the page body. So when `busy`
+turns off while focus is on the body or still on that button, it moves to the error the answer
+brought: the named field for a field error, the message (`auth-form-error`) for a form-level one,
+and back to the submit button when there is no error. Focus the reader put anywhere else stays.
+
 **`error` accepts a plain string or `{ message, field? }`.** Most auth errors — a wrong password, a
 network the app could not reach — are not more about one field than the other, so a string is the
 ordinary case. Naming a `field` is for the error that really is about one, an unregistered login
@@ -511,6 +535,13 @@ no modifier key) calls `onModeChange` and cancels the navigation when that callb
 Ctrl-, Meta-, Shift- or Alt-click is left to the browser, so the page opens in a new tab or window
 as a reader expects of any link. The plain-click rule is the one `Shell` uses for its links.
 
+**`passkeyAutofill` offers passkeys in the login field.** In sign-in mode it sets the login field's
+`autocomplete` to `username webauthn`, the token a browser needs to list saved passkeys in that
+field's autofill while a conditional WebAuthn request (`navigator.credentials.get` with
+`mediation: "conditional"`) is pending. The component starts no request itself: the page does, since
+that needs the server's challenge. Sign-up mode ignores the prop, because a passkey cannot sign a
+person up, and it is off by default, so an app without passkeys keeps plain `username`.
+
 **`names` renames the inputs without changing the callbacks.** By default the inputs are named
 `login`, `password` and `code`. An app whose action validates other field names — `username` and
 `otp`, say — passes `names={{ login: "username", code: "otp" }}`, and the native post then sends the
@@ -524,10 +555,10 @@ not otherwise normalised. `FormData` hands back the input's raw string and this 
 straight through; an app's own auth code, with the rules of its account store behind it, is better
 placed to decide whether a login is trimmed than a component that has never seen that store.
 
-**`Field`'s `required` does not yet put `required` on the control it wraps (#116)**, so every field
-here passes `required` to both: to `Field`, for the visible `*`, and to the `Input` directly, for
-the native constraint validation a password manager and a browser's own "please fill this in" both
-rely on.
+**Every field passes `required` to both `Field` and its control.** `Field` draws the `*` and hands
+`required` to an element child, but a function child, such as the password's, sets it on its
+control itself. Passing it to the control too keeps the native constraint validation a password
+manager and a browser's own "please fill this in" rely on, however the child is passed.
 
 **The show/hide password control is a real, named button.** It is an eye icon, not a word: a
 32 px square sits inside the field's on-scale `pr-12`, while a "Show password" label was 105 px
@@ -546,12 +577,39 @@ an integer back into a string.
 
 **Tests find a control by its fixed `data-e2e`, not by a prop.** Every control carries one value
 that never changes: `auth-form` on the form, `auth-form-login`, `auth-form-password`,
-`auth-form-password-toggle`, `auth-form-code`, `auth-form-submit` (in both steps) and
-`auth-form-mode-switch`. This is how `Shell` marks its own parts (`shell-menu-button`,
+`auth-form-password-toggle`, `auth-form-code`, `auth-form-submit` (in both steps),
+`auth-form-mode-switch` and `auth-form-error` on a shown message. This is how `Shell` marks its own parts (`shell-menu-button`,
 `shell-sidebar`), and it holds whatever language the labels are in, which a lookup by label does
 not. A prop for test attributes was not added: nothing varies per caller, and a page with two
 forms tells them apart by the form's accessible name (`Sign in`, `Sign up`). Finding a field by
 its label still works, since every field has a real `<label for>`.
+
+## The `MailedCodeStep` contract
+
+The step after an app e-mailed a code, for sign-up, sign-in and a password reset alike: "Check your
+inbox", the sentence the app passes (the address in bold), how long the code works when `minutes`
+is given, a code field with Continue as the one primary action and a `ResendButton`, all in one card, with
+"Wrong email? Use a different one" centred under the card, so an app places the whole step as it
+is. A code, unlike a mailed link, works in whichever browser the person types it
+into. `DEFAULT_MAILED_CODE_STEP_LABELS` holds its English words.
+
+- **The code leaves without whitespace, and nothing else is removed.** A code copied from a mail
+  carries spaces or a line break; a `-` or `_` may be part of it, so the app's check decides.
+- **`pattern` is the code's shape**, tested after whitespace is removed. A code it refuses shows
+  `labels.invalid` under the field and never reaches `onSubmit`; a new code going out clears it.
+  A paste, a picked suggestion or an autofill (an input event whose `inputType` is
+  `insertFromPaste`, `insertReplacementText` or missing) submits by itself when `pattern` accepts
+  the result, also over a refused code's selected text; typing never does. Without `pattern`,
+  nothing submits by itself. While `busy`, nothing is submitted a second time.
+- **Focus** goes to the field when the step opens, to the field with its text selected after a
+  refused code (once `busy` is off, so the same message twice still moves it), and to the field
+  after a new code went out: `ResendButton` focuses its "on its way" line, a `role="status"`
+  region that is announced, and the step hands focus on to the field. Tab order: the code,
+  Continue, Send a new code, Use a different one.
+- **The form posts with `method="post"`**, so a submit before the script has loaded never puts the
+  code in the address bar.
+- **Fixed `data-e2e` hooks**, as on `AuthForm`: `mailed-code-step`, `mailed-code-step-code`,
+  `mailed-code-step-submit`, `mailed-code-step-change-email`, plus `ResendButton`'s own.
 
 ## The `SiteHeader` contract
 
@@ -562,15 +620,21 @@ shell's side navigation (#135) — that one is a signed-in app's frame, this one
 top bar — and the two share the mobile-panel open/close behaviour rather than each writing their
 own; see `mobile-panel.ts` below.
 
+**One menu open at a time.** The menu's `<details>` joins `Dropdown`'s exclusive `MENU_GROUP`
+group, so a `LanguagePicker` menu or any other `Dropdown` in `actions` closes as the links' menu
+opens, and the other way round, with or without JavaScript.
+
 **No links, no navigation.** With `links` empty or left out, the bar draws neither `<nav>` nor the
 menu button, because a button that opens an empty panel is a dead control. What remains is `brand`
 on the left and `actions` on the right: the top bar of a single-page tool, in the design language's
 shell table.
 
-**Every link, and every word of `brand`, is the caller's.** `links` is `{ label, href, Icon? }`, and
+**Every link, and every word of `brand`, is the caller's.** `links` is `{ label, href, Icon?, external?, externalHint? }`, and
 nothing here writes a `href`, a label or a brand string of its own — `brand` is rendered exactly as
 given, with no anchor of this component's own wrapped around it, because inventing one would mean
 inventing the `href` it points at.
+`external` and `externalHint` work as on `SiteFooter`'s links: an icon after the label, and the
+hint as screen-reader-only text.
 
 **`actions` is rendered once, `links` is redrawn.** A caller's own element can only ever be mounted
 in one place — Preact tracks it by identity, and a second placement would move it rather than copy
@@ -677,6 +741,8 @@ server-only page and with scripts off.
 **Each group is its own landmark.** A group is `{ title, links }` and renders as
 `<nav aria-label={title}>` holding an `<h2>` with the title and a `<ul>` of plain `<a href>` links.
 A link with `external: true` gets an `IconExternalLink`, hidden from assistive tech, after its label.
+Its `externalHint` ("(opens example.com)") follows as screen-reader-only text, since the icon says
+nothing to a screen reader.
 It still opens in the same tab: leaving the page is the visitor's choice.
 
 **Layout.** On a phone the groups sit two to a row and `aside` takes the full width below them;
@@ -832,8 +898,13 @@ Escape-scoping proof and the Shell-vs-Dropdown one testing the same code path.
 `AccountMenu` (#756) is the signed-in person's menu, taken out of `Shell` so `AppShell`'s rail
 carries the same one at its foot. It is `ui/`'s `Dropdown`, so the keyboard, the no-JavaScript
 fallback and the focus moves are that component's. The menu holds, in order: the caller's `items`
-(a link, a button, or a form post through `action`), the theme choice when `onThemeChange` is
-given, and `signOut` after a divider.
+(a link, a button, or a form post through `action`), the language item when `language` is given,
+the theme choice when `onThemeChange` is given, and `signOut` after a divider.
+
+**The language item opens `LanguageDialog`** (`ui/`), because a submenu does not fit a phone. It
+shows `IconGlobe`, "Language" and the language in use, named in itself ("Deutsch"), at the row's
+end. `language` takes the dialog's props without `open` and `onClose`: the menu owns those, and
+closes the dialog on Done, Escape or its close control, focus going back to the trigger.
 
 **`navigate` is the client-router port, as on `DropdownItem`.** Without it, a link item is an
 ordinary link and choosing it loads the page. With it, a plain left click on a link item (an `href`
@@ -863,9 +934,53 @@ already says who is signed in. `triggerClasses` and `panelClasses` are merged ov
 and the panel's own classes, so a frame such as `AppShell` can size the trigger to its cell and open
 the panel beside its column.
 
+**`headerHref` makes that row a link,** such as to the profile, because a row that shows who is
+signed in reads as a way to their settings. Given, the row is the menu's first item, drawn whether
+or not `header` is set, named by its text and followed through `navigate` like the other link
+items. `AppShell` passes `account.headerHref` on, and links its phone sheet's header row the same
+way. Without it the row stays hidden from assistive technology and does nothing.
+`headerKeyshortcuts`, such as `["g p"]`, names the keys the app binds to that link: the row shows
+the first with `Kbd` where the pointer is fine ("G then P"), announces each single press in
+`aria-keyshortcuts`, as an item's `keyshortcuts` does, and binds none. A sequence is shown but not
+announced: the attribute has no syntax for one. `AppShell` takes it as
+`account.headerKeyshortcuts` and shows the hint in its sheet's header row too, before the chevron.
+Without `headerHref` it is ignored. `AppShell`'s menu beside the rail grows to fit its widest row,
+from 240 px up to 320 px. Given keys, it grows up to 448 px, so a long name beside a two-press hint such as `g p`
+keeps at least the room it has without keys. A longer hint, such as `mod+shift+p`, takes more of
+that room.
+
 **The panel sits at `z-30`,** above `Shell`'s drawer (`z-20`) and `Rail`'s tab bar (`z-10`).
 Inside an `overflow` container, such as the phone overlay, the panel can be clipped; a caller that
 puts `AccountMenu` in a scrolling overlay leaves room below or above it.
+
+## The `SettingsLayout` contract
+
+`SettingsLayout` (#932) is a settings page split into sub-pages, such as a profile with Account,
+Sign-in and security, and Delete account. It draws the page's `PageHeader`, a sub-navigation and
+the open section's heading; the section's content is `children`.
+
+**From `md` up** a 200 px sticky nav sits left of a `max-w-2xl` section column. The current item
+has `aria-current="page"` and the accent tint the rail's current cell wears. Sections with
+`tone: "danger"` come last, after a divider, in danger text, wherever they are in `sections`.
+
+**Below `md` the list comes first, then one section.** With `current` set to `null` the nav is the
+page: 44 px rows in a card, each with a chevron and its optional muted `value` ("Two-factor off").
+With a section open, only that section shows, under a "Back to {title}" link to `href`
+(`labels.back` replaces the words). The title stays in the document as screen-reader text. From
+`md` up, `null` shows the nav and `children` with no section heading and no current item, so an
+app draws an overview there, or names a section in `defaultSection`: from `md` up its heading tops
+`children` and its item wears the current look, by `md:` classes alone, while a phone still shows
+the list. That item gets no `aria-current`, since on a phone the address is the list. An id there
+that names no section throws.
+
+**Focus follows the change of section.** When `current` becomes a section, focus moves to its
+heading (`tabindex="-1"`); when it goes back to `null`, to the nav item of the section that was
+open. The first render moves nothing. `useRouteAnnouncer` runs after this, in the app's layout, and
+moves focus on to the page's `<h1>` unless the app passes it `keepPageFocus: true`.
+
+**Pure.** Every item is a real link through the `navigate` port, so the page works before any
+script and a modified click opens a new tab. It reads no `location`; the app maps its route to
+`current`. An id in `current` that names no section throws.
 
 ## The `StateInit` contract
 
@@ -944,7 +1059,9 @@ the app's own code, or that reads `fetch`, `window`, `document` or another brows
   `@spy4x/preact-signals`, `wouter-preact`); a subpath, a version or a `jsr:`/`npm:` prefix of one
   is forbidden too. `forbiddenGlobals` defaults to `DEFAULT_FORBIDDEN_GLOBALS` (`fetch`,
   `XMLHttpRequest`, `WebSocket`, `EventSource`, `window`, `document`, `location`, `history`,
-  `navigator`, `localStorage`, `sessionStorage`). `appAliases` (import prefixes such as `"@api/"`)
+  `navigator`, `localStorage`, `sessionStorage`). A name the module declares itself, such as a
+  `location` prop, parameter or variable, is not the global: only its reads off `globalThis` or
+  `self` are reported then, anywhere in that module. `appAliases` (import prefixes such as `"@api/"`)
   and `appDirectories` (directory names such as `"apps"` that a relative import must not resolve
   into) default to none, because only the app knows them.
 - `forbiddenNames` lists exports an app must not import by name, each with the package it comes
@@ -991,39 +1108,10 @@ signal and touch `document` inside an effect, which "Component rules" in `AGENTS
 
 ## The Playwright base configuration
 
-`@spy4x/preact-system/playwright` is a development tool too: the Playwright options every app
-shares, so an app's `playwright.config.ts` holds only its own values.
-
-- `playwrightBaseConfig(options)` takes the app's `baseURL`, whether the run is in CI (`ci`), the
-  device from the app's own Playwright (`chromium: devices["Desktop Chrome"]`) and optional extra
-  `use` options. It returns `testDir` (`./e2e`), `testMatch` (any `*.e2e.ts`), `outputDir`, the CI
-  switches (`forbidOnly`, two `retries`), one worker, the timeouts, the HTML and list reporters, a
-  trace kept for each failed test, `data-e2e` as the test id attribute and one `chromium` project.
-- `PlaywrightBaseOptions`, `PlaywrightBaseConfig`, `PlaywrightBaseUse` and `PlaywrightReporter` type
-  what goes in and what comes out.
-
-```ts
-// playwright.config.ts
-import { defineConfig, devices } from "@playwright/test"
-import { playwrightBaseConfig } from "@jsr/spy4x__preact-system/playwright"
-
-export default defineConfig({
-  ...playwrightBaseConfig({
-    baseURL: "http://app.localhost",
-    ci: !!Deno.env.get("CI"),
-    chromium: devices["Desktop Chrome"],
-  }),
-  webServer: { command: "deno task start", url: "http://app.localhost/health" },
-})
-```
-
-The import is the package's npm name, `@jsr/spy4x__preact-system`: Playwright loads its
-configuration file itself and finds only packages in `node_modules`, so the JSR name fails there
-with `Cannot find module`. [`docs/app-checks.md`](../docs/app-checks.md) has the one-time setup (two lines
-in `deno.jsonc`), lists every shared value, says how to override one, and has
-the CI step that installs Deno into the Playwright image.
-
-The module imports nothing, `@playwright/test` included, so this package pins no Playwright version.
+`playwrightBaseConfig(options)`, the Playwright options every app shares, now lives in
+[`@spy4x/preact-playwright`](../playwright/README.md), a package with no dependencies.
+`@spy4x/preact-system/playwright` re-exports it and its types, so an app that imports it from here
+keeps working; a new app imports the new package instead.
 
 ## Not in this package
 
@@ -1039,15 +1127,15 @@ Components for an offline-first app. None of them imports a queue or a store: th
 plain values and callbacks, so they work with any outbox and ship on their own.
 
 - **`SyncStatus`** is one compact line for a header or a status bar: offline, "3 changes waiting
-  to sync", syncing, "Sync failed" with a Retry button, or "All changes synced" (`labels.synced: ""`
+  to sync", syncing, "Couldn't sync" with a Retry button, or "All changes synced" (`labels.synced: ""`
   hides that one). The words sit in a `role="status"` region that is always in the page, so every
   change is announced politely, and the component never moves focus on its own. A shape beside the
   words tells the states apart without colour. `syncState(input)` is the precedence it uses, most
   urgent first: offline, failed, syncing, waiting, synced. `DEFAULT_SYNC_STATUS_LABELS` holds its
   English words.
 - **`SavedCopyNotice`** is the banner above a list that says the list is a copy saved on this
-  device, and when: "The server is out of reach. This copy was saved on this device: 12/10/2026
-  14:05." `SyncStatus` says whether this person's changes went out; this says how old what they are
+  device, and when: "Can't reach the server. You're seeing the copy saved on this device at
+  12/10/2026 14:05." `SyncStatus` says whether this person's changes went out; this says how old what they are
   reading is, and an app often shows both. Render it always and pass `savedAt` (a `Date` or epoch
   milliseconds) only while a saved copy is on screen: with `null` it is an empty `role="status"`
   region that takes no room, so the notice is announced when the copy arrives. It is announced
@@ -1074,13 +1162,17 @@ plain values and callbacks, so they work with any outbox and ship on their own.
   focus, focus moves to the next item, or to the heading once none is left. "All conflicts
   resolved" is said once: by that heading taking focus, or else by a polite live region. A
   callback may return a promise: its item's buttons stay busy until it settles, and a rejection
-  shows `labels.failed` under the item and announces it, with nothing left uncaught.
+  shows `labels.failed` under the item and announces it after the item's label, so a second
+  item's failure is announced too, with nothing left uncaught. Focus follows the chosen item by its
+  `id`, so a parent that hands over a new `conflicts` array while the choice saves still gets the
+  focus move once the item leaves.
   `DEFAULT_CONFLICT_CHOOSER_LABELS` holds its English words; `labels` replaces any of them, per
   reason inside the records.
 - **`UnsentChangesDialog`** asks before a person signs out while changes wait to reach the
   server: "Send, then sign out" (the one primary action, focused on open), "Sign out anyway", or
   "Cancel" (also Escape, the close control and the backdrop). Mount it to open it, as
-  `ConfirmDialog`. The caller owns the waiting: on `onSend` it starts sending and passes `state`
+  `ConfirmDialog`. Its `class` goes to `Modal`, which appends it after its own classes instead of
+  merging it, so a replacement must be marked important (`max-w-lg!`). The caller owns the waiting: on `onSend` it starts sending and passes `state`
   (`sending`, `offline` or `retrying`) and the counts as they drop, then signs out itself once
   nothing sendable is left. The same dialog shows the wait: the primary stays focused and busy, and
   one polite `role="status"` line with a progress bar ("1 of 3 sent") changes only when the state
@@ -1093,19 +1185,23 @@ plain values and callbacks, so they work with any outbox and ship on their own.
   `unsent-wait`, `unsent-review`, `unsent-sign-out-anyway`, `unsent-cancel`, `unsent-status`).
 - **`InstallPrompt`** offers to install the app: an Install button where the browser has an
   install dialog (`mode: "prompt"`), and "Tap Share, then Add to Home Screen" on an iPhone or iPad
-  (`mode: "ios"`). It renders nothing for `installed` and `unavailable`. `createInstallPrompt` in
+  (`mode: "ios"`). In an app's own browser on iOS (`mode: "ios-in-app"`), which has no Add to Home
+  Screen, it asks the person to open the page in Safari first (`labels.iosInApp`), with no Install
+  button. It renders nothing for `installed` and `unavailable`. `createInstallPrompt` in
   `@spy4x/preact-signals` supplies the mode and remembers a dismissal through a port. When the card
   leaves while focus is inside it, after "Not now" or an accepted install, focus moves to the
   element `returnFocus` returns, which must be focusable: a button, or an element with
   `tabIndex={-1}`; `pageHeading` from the `route-announcer` subpath is the page's heading, for a
-  card above the page. Without one, focus falls to the page body. A rejected `onInstall` shows `labels.failed` in the card.
+  card above the page. Without one, focus falls to the page body. An `onInstall` or `onDismiss`
+  that rejects or throws shows `labels.failed` in the card; when the install dialog fails to open
+  and the store turns `unavailable`, the card stays to say so, with focus on Install.
   `DEFAULT_INSTALL_PROMPT_LABELS` holds its English words.
 - **`PushSettings`** is the block in an app's settings that says whether this device gets
   notifications and turns them on or off. It shows one state: `checking`, `unsupported`,
   `needs-install` (an iPhone or iPad in a browser tab: add the app to the home screen first),
   `unavailable` (the server has no keys), `blocked` (how to allow them, in words that hold in a
   browser tab and in an installed app, and no button, because none could work), `off` (Turn on) or `on` (Turn off and, with `onTest`, Send a
-  test notification). It touches no browser API and never asks for permission: `onEnable` does,
+  test notification). It calls no push or permission API and never asks for permission: `onEnable` does,
   so the browser's prompt opens only after the press. `usePushSubscription` in
   `@spy4x/preact-signals` returns exactly these props. `busy` names the action whose button shows
   a spinner, and `failed` the one whose message shows under the buttons. An always-present
@@ -1308,8 +1404,12 @@ draw `AppShell`, which builds on it; a site whose first-time visitors do not kno
 `Rail` with `variant="labels"` itself. `Shell` (a header, a sidebar and a `<details>` drawer) and
 `SiteHeader` (a public site's top bar) are different in kind: neither has a rail or a tab bar.
 
+**It follows the page's direction.** The column stands on the inline-start edge: the left, or the
+right under `dir="rtl"` on the page or an ancestor. Its tooltips open toward the page, the current
+entry's bar sits on the column cell's start edge, and the skip link shows at the start corner.
+
 **Two variants, two widths.** The column is 72 px (`w-18`) in the icons variant and 88 px
-(`w-22`) in the labels variant, plus the device's left safe-area inset (`pl-safe`), so a landscape
+(`w-22`) in the labels variant, plus the device's safe-area inset on its start side (`ps-safe`), so a landscape
 phone's notch never covers a cell. The page beside it is the rest of the row, so it follows either
 width. `"icons"`, the default, draws a 48 px square per destination with the label as visually
 hidden text. `"labels"` draws an 80 × 56 px cell with 4 px of side padding and a `text-xs` label
@@ -1351,12 +1451,15 @@ the same fill, hover, focus ring and `aria-current`. `current` is the caller's a
 The `Icon` may draw any element, such as a site's portrait photo. In the sheet, a `RailEntry` with
 no `href` carries `data-rail-close`, so choosing it closes the sheet.
 
-**Key shortcuts.** An item's `keyshortcuts`, such as `["mod+k", "/"]`, names the combinations the
-app binds to what the entry does, written the way `useHotkeys` takes them. The rail binds nothing:
-the entry announces every combination in `aria-keyshortcuts`, in every place, and the icons
-variant's tooltip shows the first after the label as the platform writes it, "Search (Ctrl K)" or
-"Search (⌘K)". `labels.kbd` overrides the words, such as "Ctrl". The phone's tab and sheet row show
-no hint.
+**Key shortcuts.** An item's `keyshortcuts`, such as `["mod+k", "/"]` or `["g x"]`, names the
+combinations or sequences the app binds to what the entry does, written the way `useHotkeys` takes
+them. The rail binds nothing: the entry announces every combination in `aria-keyshortcuts`, in
+every place, and the icons variant's tooltip shows the first after the label as the platform writes
+it, "Search (Ctrl+K)" or "Search (⌘K)", with a space between a sequence's presses, "Transactions
+(G X)". The labels variant's column draws the first under the label with `Kbd` instead, only where
+the main pointer is fine, and hidden from screen readers. A sequence is shown but not announced,
+since the attribute has no syntax for one; an entry with only sequences has no `aria-keyshortcuts`.
+`labels.kbd` overrides the words, such as "Ctrl". The phone's tab and sheet row show no hint.
 
 **Sheet-only items.** An item with `sheetOnly: true` is drawn only as a row of the phone sheet,
 never in the column or as a tab, such as a site's Home, which the column reaches through the
@@ -1370,7 +1473,8 @@ sheet, so no empty `<div>` takes a margin. A component that renders `null` is no
 
 **`footer`** is drawn after `<main>` and outside it, under the page in the content column at every
 width, such as a site's `<footer>`, which keeps its `contentinfo` landmark there. With a footer,
-`<main>` and the footer share one column wrapper (`data-e2e="rail-shell-page"`).
+`<main>` and the footer share one column wrapper (`data-e2e="rail-shell-page"`). A footer that
+renders nothing, as a slot can, draws no wrapper.
 
 **The current entry is a filled cell.** It is tinted with the accent and drawn in the selected text
 colour; there is no bar on its edge. Under forced colours, where a fill disappears, a 2 px outline
@@ -1388,7 +1492,9 @@ five or fewer and there is nothing else for the sheet. Past five, or with `top` 
 given, the last slot opens the sheet, and the first items fill the rest. The sheet then
 holds `top("sheet")`, the items that did not fit and `bottom("sheet")`, with a hairline between
 them. `moreTab` sets the last slot's `icon` and `counter`; its words are `labels.more`.
-`tabBarSlots(items, primary, reserveMore)` is that rule as a pure function.
+`tabBarSlots(items, primary, reserveMore)` is that rule as a pure function. It knows nothing of
+`sheetOnly`: filter sheet-only items out first and pass `reserveMore` when there were any, as
+`Rail` does.
 
 **The sheet is a modal `<dialog>`,** for Escape, an inert page and the top layer from the browser.
 `showModal()` moves focus to the close button. Escape closes it natively. A backdrop click closes
@@ -1408,9 +1514,13 @@ the badge shows "99+" and the name keeps the exact count. A counter of 0 draws n
 **Nothing covers the page.** The column is a column in the layout. The tab bar sticks to the bottom
 but keeps its place in the flow, pads itself by the bottom safe-area inset, and below `md` gives the
 root element the tab bar's scroll padding, so a control tabbed to near the bottom scrolls into view
-above it. `tabBarNotice` is drawn right above the bar, such as an offline strip. Inside a bounded,
-scrolling container, pass `class="min-h-full"` in place of the default `min-h-dvh`, and that
-container becomes what both stick to.
+above it. A 24 px band above the bar, the bar's own surface faded in, takes taps for neither the
+page nor a tab, so a page link half under the dock's top edge is never a tap away from a tab, as
+axe's `target-size` rule asks. One case stays open: a link peeking out under the bar's last pixels,
+past the window's foot, still fails that rule where the device reports no bottom inset.
+`tabBarNotice` is drawn right above the bar, such as an offline strip. Inside a bounded, scrolling
+container, pass `class="min-h-full"` in place of the default `min-h-dvh`, and that container becomes
+what both stick to.
 
 **Links reach a client router through `navigate(href)`; `onSelect(key)` says which entry was
 chosen.** An entry with an `href` is a real link. With `navigate`, a plain left click on a
@@ -1442,7 +1552,8 @@ key, by exact path and by section, the fill and the forced-colours outline, the 
 tooltip beside the cell, both variants' cells, the column's width and inset, the attributes, the
 labels and their overrides, the counter's badge and name, `RailEntry` matching an entry's cell and
 sheet row, sheet-only items and the current More slot, `RailCell` without a tooltip in the labels
-variant, the footer after `<main>`, `closedby` on the sheet and no wrapper for an empty slot. A
+variant, the footer after `<main>`, `closedby` on the sheet and no wrapper for an empty slot or
+footer. A
 backdrop tap closing the sheet with no script is proven in `pages/e2e/system.spec.ts`. The
 tooltip's delay, focus and
 Escape, the sheet's focus return, the centre slot on a phone and axe in light and dark at 390 and
@@ -1458,7 +1569,9 @@ the connection and the page. It is `Rail`'s icons variant with the bottom zone f
 draws no brand mark and no top bar: the page starts with its own `PageHeader`.
 
 - **The bottom zone,** in order: the connection while it is news (`"idle"`, `"closed"` or `"reconnecting"`), a
-  warning cell with a tooltip; the bell, a link named with its count ("Notifications, 3 unread");
+  warning cell with a tooltip; the bell, a link named with its count ("Notifications, 3 unread"),
+  with `notifications.keyshortcuts` treated like an item's `keyshortcuts`: announced in the rail
+  and the sheet, the first in its tooltip ("Notifications (G I)"), never bound;
   and the account, `AccountMenu` drawn as the avatar with its `header` row, opening beside the
   column. While `account.user` is unknown, a plain placeholder stands in its place and no menu is
   drawn; it fades in only after 300 ms, so a fast load shows nothing.
@@ -1471,19 +1584,23 @@ draws no brand mark and no top bar: the page starts with its own `PageHeader`.
   once.
 - **The phone.** At most four destinations reach the tab bar; the last slot is the account, the
   avatar with the unread count, opening a sheet with the switcher, the destinations that did not
-  fit, Notifications, then the account: the header row, the menu's items, the theme as three
-  pressed buttons, and **Sign out** last. While the connection is news, a strip above the tab bar
-  shows it.
+  fit, Notifications, then the account: the header row, the menu's items, the language, the theme as
+  three pressed buttons, and **Sign out** last. While the connection is news, a strip above the tab
+  bar shows it.
+- **The language.** `account.language` (`AccountMenuLanguage`) draws the Language row, with the
+  language in use named in itself, in the rail's menu (`AccountMenu`'s own item) and in the phone
+  sheet. The sheet's row closes the sheet and opens `LanguageDialog`; closing it returns focus to
+  the account tab. Left out, neither draws the row.
 - **The page column** is centred in the space beside the rail, `px-4 md:px-8` and `py-6 sm:py-8`
   outside it: 48 rem by default, 64 rem with `width="wide"`, for tables. `banner` sits above the
   page in the same column. Nothing else sets a width.
 - **Ports:** `navigate(href)` receives a plain click on any shell link, the destinations, the bell
   and the account's links. Every label has an English default and an override in `labels`.
 
-`app-shell.test.tsx` proves the bell's name, the account's name with and without a tag, the badge's
+`app-shell.test.tsx` proves the bell's name, the bell's and the header row's keys, the account's name with and without a tag, the badge's
 neutral colour in the column, the tab and the sheet, the one live region, the connection cell and
 strip, the bottom zone's order, the column widths and the banner, the phone split and the sheet's
-order, the theme buttons, the placeholder, the absence of a top bar, and every label's override.
+order, the language row in the menu and the sheet, the theme buttons, the placeholder, the absence of a top bar, and every label's override.
 
 ## `RailShell`, kept for the move
 
@@ -1494,3 +1611,30 @@ keep working; it has no `header` slot and no `rail-shell-header` hook, and its h
 `--rail-height`. `tabBarSlots` keeps the primary action in the tab bar's centre slot, and the items
 give way when they overflow. App code draws `AppShell`; the boundary rule fails a
 test that imports `RailShell` (see "The screen boundary rule").
+
+## Translations
+
+Every word a component here shows comes from this package's catalog,
+`@spy4x/preact-system/i18n/<language>`, in `ar`, `de`, `en`, `es`, `pt-BR` and `ru`, read from the
+same `I18nContext` as the `ui` components (see "Translations" in `@spy4x/preact-ui`). An app adds
+the catalog beside the `ui` one:
+
+```ts
+import systemDe from "@spy4x/preact-system/i18n/de"
+import systemEn from "@spy4x/preact-system/i18n/en"
+
+createTranslator({
+  language: "de",
+  catalogs: [{ source: uiEn, translation: uiDe }, { source: systemEn, translation: systemDe }],
+})
+```
+
+Each language subpath, `./i18n/de` and the rest, has one `default` export: that language's catalog.
+Each key is `<Component>.<field>`. A label that is a function of a number is a plural message with
+`{count}`, and a label that picks between sentences is one key per sentence: `Calendar.day.past`,
+`Calendar.day.availableCount` and the rest for each day's name, `SyncStatus.offline` and
+`SyncStatus.offlineWaiting` for the offline line. Without a provider every component renders the
+English it always has, and a word passed in `labels` still wins. The calendar's month, weekday and
+day names follow its `locale`, not the translator. Error messages meant for a developer stay in
+English. `translate` and `SystemKey` from `@spy4x/preact-system/i18n` are what the components use to
+read a word that is not a field of their labels.

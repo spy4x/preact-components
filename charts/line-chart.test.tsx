@@ -16,6 +16,16 @@ function linePaths(html: string): string[] {
   return [...html.matchAll(/<path d="([^"]+)"(?![^>]*data-chart-bridge)[^>]*>/g)].map(([, d]) => d)
 }
 
+/** Fails when a path has a Y coordinate above or below the 0…1000 plot. */
+function expectInsidePlot(paths: string[]): void {
+  for (const path of paths) {
+    for (const [, y] of path.matchAll(/[ML][-\d.]+,([-\d.]+)/g)) {
+      expect(Number(y)).toBeGreaterThanOrEqual(0)
+      expect(Number(y)).toBeLessThanOrEqual(1000)
+    }
+  }
+}
+
 /** The `left` of every X label, with its text. */
 function xLabels(html: string): string[] {
   const row = html.slice(html.lastIndexOf(`class="absolute inset-y-0 inset-x-3"`))
@@ -30,6 +40,49 @@ describe("LineChart", () => {
 
     expect(linePaths(html)).toEqual(["M0.0,1000.0 L1000.0,0.0"])
     expect(html).toContain(`preserveAspectRatio="none"`)
+  })
+
+  it("keeps a fixed Y domain exactly when every value fits in it", () => {
+    const html = render(<LineChart series={twoPoints} yDomain={[0, 25]} yTicks={2} />)
+
+    // Rounded outward to its ticks the domain would end at 30 and draw 10 at 666.7, not 600.
+    expect(linePaths(html)).toEqual(["M0.0,1000.0 L1000.0,600.0"])
+  })
+
+  it("grows a fixed Y domain to hold a value above it", () => {
+    const series: LineSeries[] = [{
+      name: "Runs",
+      points: [{ x: "Jan", y: 0 }, { x: "Feb", y: 50 }],
+    }]
+    const html = render(<LineChart series={series} yDomain={[0, 10]} />)
+
+    expect(linePaths(html)).toEqual(["M0.0,1000.0 L1000.0,0.0"])
+    expectInsidePlot(linePaths(html))
+    expect(html).toContain(">50<")
+  })
+
+  it("grows a fixed Y domain to hold a value below it", () => {
+    const series: LineSeries[] = [{
+      name: "Runs",
+      points: [{ x: "Jan", y: -30 }, { x: "Feb", y: 5 }],
+    }]
+    const html = render(<LineChart series={series} yDomain={[0, 10]} />)
+
+    expect(linePaths(html)).toEqual(["M0.0,1000.0 L1000.0,125.0"])
+    expectInsidePlot(linePaths(html))
+    expect(html).toContain(">-30<")
+  })
+
+  it("grows a fixed Y domain to hold a reference value outside it", () => {
+    const html = render(
+      <LineChart series={twoPoints} yDomain={[0, 10]} referenceValue={90} referenceLabel="Goal" />,
+    )
+
+    const top = Number(html.match(/style="top:([-\d.]+)%;[^"]*" data-chart-reference/)?.[1])
+    expect(top).toBeGreaterThanOrEqual(0)
+    expect(top).toBeLessThanOrEqual(100)
+    expect(top).toBe(10)
+    expectInsidePlot(linePaths(html))
   })
 
   it("draws one dot per point whose native tooltip names the series, the X and the value", () => {
@@ -101,7 +154,7 @@ describe("LineChart", () => {
       "M1000.0,0.0 L1000.0,0.0",
     ])
     expect(html).toMatch(/<path d="M333.3,500.0 L1000.0,0.0"[^>]*stroke-dasharray="2 3"/)
-    expect(html).toContain("Dashed grey segments bridge missing values.")
+    expect(html).toContain("Dashed grey lines mark gaps in the data.")
   })
 
   it("treats a zero as missing when asked to ignore zeroes", () => {
@@ -188,7 +241,47 @@ describe("LineChart", () => {
 
     expect(html).toMatch(/<path d="[^"]+"[^>]*stroke-dasharray="6 4"/)
     expect(count(html, 'stroke-dasharray="6 4"')).toBe(1)
-    expect(html).toContain("inline-block w-3 border-t-2 border-dashed")
+    expect(html).toContain("inline-block w-6 border-t-2 border-dashed")
+  })
+
+  it("draws a dashed series' legend swatch 24 px wide so its dash shows, a solid one 12 px", () => {
+    const series: LineSeries[] = [twoPoints[0], {
+      ...twoPoints[0],
+      name: "Last year",
+      dashed: true,
+    }]
+    const swatches = [
+      ...render(<LineChart series={series} />).matchAll(
+        /<span class="(inline-block [^"]*border-t-2[^"]*)"/g,
+      ),
+    ].map(([, classes]) => classes)
+
+    expect(swatches).toEqual([
+      "inline-block w-3 border-t-2",
+      "inline-block w-6 border-t-2 border-dashed",
+    ])
+  })
+
+  it("draws a point marked hollow as an unfilled ring in the series colour, with the same tooltip", () => {
+    const series: LineSeries[] = [{
+      name: "Runs",
+      color: "teal",
+      points: [{ x: "Jan", y: 0 }, { x: "Feb", y: 10, hollow: true }],
+    }]
+    const html = render(<LineChart series={series} />)
+    const dots = [
+      ...html.matchAll(/<span class="([^"]*)" style="([^"]*)" title="([^"]*)"([^>]*)>/g),
+    ]
+      .map(([, classes, style, title, rest]) => ({ classes, style, title, rest }))
+
+    expect(dots.map((dot) => dot.title)).toEqual(["Runs Jan: 0", "Runs Feb: 10"])
+    expect(dots[0].style).toContain("background:teal")
+    expect(dots[0].classes).not.toContain("border-2")
+    expect(dots[0].rest).not.toContain("data-chart-hollow")
+    expect(dots[1].style).toContain("border-color:teal")
+    expect(dots[1].style).toContain("background:none")
+    expect(dots[1].classes).toContain("border-2")
+    expect(dots[1].rest).toContain("data-chart-hollow")
   })
 
   it("draws the reference line inside the Y domain even above every value", () => {
@@ -260,11 +353,28 @@ describe("LineChart", () => {
     expect(html).toContain("color:plum")
   })
 
-  it("prints Y values through yFormat, and by default with no trailing zeros", () => {
-    expect(render(<LineChart series={twoPoints} yFormat={(value) => `${value} km`} />))
+  it("prints Y values through valueFormat, and by default with no trailing zeros", () => {
+    expect(render(<LineChart series={twoPoints} valueFormat={(value) => `${value} km`} />))
       .toContain(`title="Runs Feb: 10 km"`)
     const html = render(<LineChart series={[{ name: "R", points: [{ x: "a", y: 1 / 3 }] }]} />)
     expect(html).toContain(`title="R a: 0.33"`)
+  })
+
+  it("still prints Y values through the deprecated yFormat prop", () => {
+    expect(render(<LineChart series={twoPoints} yFormat={(value) => `${value} km`} />))
+      .toContain(`title="Runs Feb: 10 km"`)
+  })
+
+  it("prefers valueFormat when yFormat is passed too", () => {
+    const html = render(
+      <LineChart
+        series={twoPoints}
+        valueFormat={(value) => `${value} km`}
+        yFormat={(value) => `${value} miles`}
+      />,
+    )
+    expect(html).toContain(`title="Runs Feb: 10 km"`)
+    expect(html).not.toContain("miles")
   })
 
   it("draws a single point in the middle without NaN", () => {
@@ -295,5 +405,53 @@ describe("LineChart", () => {
 
     expect(html).toMatch(/^<div class="[^"]*\bgap-4\b/)
     expect(html).not.toMatch(/^<div class="[^"]*\bgap-2\b/)
+  })
+
+  it("prints every point in a hidden table, one column per series, with a dash for a gap", () => {
+    const html = render(
+      <LineChart
+        ariaLabel="Notes each day"
+        xLabel="Day"
+        series={[
+          { name: "This period", points: [{ x: "Mon", y: 3 }, { x: "Tue", y: null }] },
+          { name: "Previous", dashed: true, points: [{ x: "Mon", y: 1 }, { x: "Tue", y: 2 }] },
+        ]}
+      />,
+    )
+    expect(html).toContain(
+      '<div class="sr-only" data-chart-table><table><caption>Notes each day</caption>',
+    )
+    expect(html).toContain(
+      '<th scope="col">Day</th><th scope="col">This period</th><th scope="col">Previous</th>',
+    )
+    expect(html).toContain('<tr><th scope="row">Mon</th><td>3</td><td>1</td></tr>')
+    expect(html).toContain('<tr><th scope="row">Tue</th><td>–</td><td>2</td></tr>')
+  })
+
+  it("prints the hidden table's values through yFormat", () => {
+    const html = render(
+      <LineChart
+        yFormat={(value) => `${value} km`}
+        series={[{ name: "Run", points: [{ x: "Mon", y: 3 }] }]}
+      />,
+    )
+    expect(html).toContain('<tr><th scope="row">Mon</th><td>3 km</td></tr>')
+  })
+
+  it("prints a zero as missing in the hidden table when the chart ignores zeroes", () => {
+    const html = render(
+      <LineChart
+        ignoreZeroes
+        series={[{ name: "Reading", points: [{ x: "Mon", y: 0 }, { x: "Tue", y: 4 }] }]}
+      />,
+    )
+    expect(html).toContain('<tr><th scope="row">Mon</th><td>–</td></tr>')
+  })
+
+  it("leaves the hidden table out when asked to", () => {
+    const html = render(
+      <LineChart dataTable={false} series={[{ name: "A", points: [{ x: "a", y: 1 }] }]} />,
+    )
+    expect(html).not.toContain("<table")
   })
 })

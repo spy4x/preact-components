@@ -15,6 +15,7 @@ export { niceStep, ticks }
 /** Domain returned when the caller passes values that cannot be plotted. */
 const FALLBACK_DOMAIN: readonly [number, number] = [0, 1]
 
+/** What `niceScale` returns: a rounded domain, its tick step and the ticks across it. */
 export interface NiceScale {
   /** Lower bound, rounded outward to a multiple of {@link NiceScale.step}. */
   min: number
@@ -45,7 +46,14 @@ export function extent(values: readonly number[]): readonly [number, number] | n
   return min <= max ? [min, max] : null
 }
 
-/** Pad a domain by a fraction of its span, so points never sit on the axis frame. */
+/**
+ * Pad a domain by a fraction of its span, so points never sit on the axis frame.
+ *
+ * Padding never crosses zero: data whose smallest value is zero or more is not padded below zero,
+ * and data whose largest value is zero or less is not padded above zero, so a revenue axis never
+ * shows a negative tick. A series of zeros still gets a span, upward: `paddedDomain(0, 0)` is
+ * `{ min: 0, max: 1 }`.
+ */
 export function paddedDomain(
   min: number,
   max: number,
@@ -61,6 +69,8 @@ export function paddedDomain(
   // A single value has no span to pad, so it falls back to 10% of its own magnitude (or 1).
   const pad = span > 0 ? span * ratio : Math.abs(high) * ratio || 1
 
+  if (low >= 0) return { min: Math.max(0, low - pad), max: high + pad }
+  if (high <= 0) return { min: low - pad, max: Math.min(0, high + pad) }
   return { min: low - pad, max: high + pad }
 }
 
@@ -71,11 +81,12 @@ export function paddedDomain(
  * domain whose bounds are multiples of {@link NiceScale.step} together with the matching ticks. A
  * single-value series still produces a usable, non-degenerate domain.
  *
- * Rounding and ticks come from `stepAxis`, so they follow its rules: every tick is an exact multiple
- * of the step, even a step like `2.5` (`niceScale(0, 10, { target: 4 })` starts at `-2.5`); a padded
- * domain that overflows to `±Infinity` has no ticks; `Infinity` is never a tick or a bound that a
- * finite domain rounds up to; and a step too fine for the domain leaves the bounds unrounded
- * instead of turning them into `Infinity`. A step `niceStep` cannot produce falls back to `1`.
+ * Like {@link paddedDomain}, it never pads across zero: `niceScale(0, 100)` starts at `0`, not
+ * `-20`. Rounding and ticks come from `stepAxis`, so they follow its rules: every tick is an exact
+ * multiple of the step, even a step like `2.5` (`niceScale(-1, 10, { target: 4 })` starts at
+ * `-2.5`); a padded domain that overflows to `±Infinity` has no ticks; `Infinity` is never a tick
+ * or a bound that a finite domain rounds up to; and a step too fine for the domain leaves the bounds
+ * unrounded instead of turning them into `Infinity`. A step `niceStep` cannot produce falls back to `1`.
  */
 export function niceScale(min: number, max: number, options: NiceScaleOptions = {}): NiceScale {
   const padded = paddedDomain(min, max, options.padRatio)
@@ -84,42 +95,4 @@ export function niceScale(min: number, max: number, options: NiceScaleOptions = 
   const step = Number.isFinite(nice) && nice > 0 ? nice : 1
   const axis = stepAxis(padded.min, padded.max, step)
   return { min: axis.min, max: axis.max, step, ticks: axis.ticks }
-}
-
-/**
- * Map a domain onto a pixel range.
- *
- * A degenerate domain — one value, or non-finite input — maps everything to the middle of the
- * range, so a single-point series renders instead of producing `NaN` coordinates. Reversed ranges
- * are supported on purpose: that is how a Y axis is flipped (`[0, 10] → [height, 0]`).
- */
-export function linearScale(
-  domain: readonly [number, number],
-  range: readonly [number, number],
-): (value: number) => number {
-  const [domainStart, domainEnd] = domain
-  const [rangeStart, rangeEnd] = range
-  const middle = (rangeStart + rangeEnd) / 2
-
-  if (
-    !Number.isFinite(domainStart) || !Number.isFinite(domainEnd) ||
-    !Number.isFinite(rangeStart) || !Number.isFinite(rangeEnd) ||
-    domainStart === domainEnd
-  ) {
-    return () => middle
-  }
-
-  const factor = (rangeEnd - rangeStart) / (domainEnd - domainStart)
-  return (value) => Number.isFinite(value) ? rangeStart + (value - domainStart) * factor : middle
-}
-
-/**
- * Draw every `stride`-th X label and always the last one, so a dense axis keeps a readable label
- * count without dropping the right-hand end. It counts labels, not the space they need: `LineChart`
- * picks its labels from the axis width instead.
- */
-export function xLabelStride(count: number, maxLabels = 8): number {
-  const limit = Number.isFinite(maxLabels) && maxLabels >= 1 ? Math.floor(maxLabels) : 8
-  if (!Number.isFinite(count) || count <= 1) return 1
-  return Math.max(1, Math.ceil(count / limit))
 }

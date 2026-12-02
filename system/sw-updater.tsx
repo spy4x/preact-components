@@ -22,6 +22,8 @@
 import { cn } from "@spy4x/preact-cn"
 import type { JSX } from "preact"
 import { useEffect, useRef, useState } from "preact/hooks"
+import { useT } from "@spy4x/preact-ui/i18n"
+import { translate } from "./i18n.ts"
 import { swUpdaterWords } from "./sw-updater-internals.ts"
 
 /** The slice of `ServiceWorker` this package uses. */
@@ -249,7 +251,7 @@ export function startUpdates(
 
 /** Every word {@link SWUpdater} shows. */
 export interface SWUpdaterLabels {
-  /** The bar's sentence. Defaults to `"New version available"`. */
+  /** The bar's sentence. Defaults to `"A new version is ready"`. */
   message: string
   /** The Reload button. Defaults to `"Reload"`. */
   reload: string
@@ -259,7 +261,7 @@ export interface SWUpdaterLabels {
 
 /** The English words {@link SWUpdater} shows when the caller passes none. */
 export const DEFAULT_SW_UPDATER_LABELS: SWUpdaterLabels = {
-  message: "New version available",
+  message: "A new version is ready",
   reload: "Reload",
   dismiss: "Dismiss",
 }
@@ -277,7 +279,7 @@ export interface SWUpdaterProps {
    * its own registration hands over the container it already has.
    */
   container?: ContainerLike
-  /** The bar's words, each over {@link DEFAULT_SW_UPDATER_LABELS}. */
+  /** The bar's words, each over the translated {@link DEFAULT_SW_UPDATER_LABELS}. */
   labels?: Partial<SWUpdaterLabels>
   /**
    * The bar's sentence; wins over `labels.message`.
@@ -315,9 +317,9 @@ export interface SWUpdaterProps {
 }
 
 const barClass =
-  "fixed top-0 right-0 left-0 z-50 flex items-center gap-3 bg-warning px-4 py-3 text-(--color-warning-foreground) shadow-popover sm:top-4 sm:right-4 sm:left-auto sm:w-auto sm:rounded-lg"
+  "fixed top-0 end-0 start-0 z-50 flex items-center gap-3 bg-warning px-4 py-3 text-(--color-warning-foreground) shadow-popover sm:top-4 sm:end-4 sm:start-auto sm:w-auto sm:rounded-lg"
 const reloadButtonClass =
-  "ml-auto cursor-pointer rounded bg-(--color-scrim-foreground) px-3 py-1 text-sm font-semibold text-foreground transition-colors hover:bg-orange-100 focus-visible:ring-2 focus-visible:ring-(--color-scrim-foreground) dark:text-canvas focus-visible:outline-hidden sm:ml-0"
+  "ms-auto cursor-pointer rounded bg-(--color-scrim-foreground) px-3 py-1 text-sm font-semibold text-foreground transition-colors hover:bg-orange-100 focus-visible:ring-2 focus-visible:ring-(--color-scrim-foreground) dark:text-canvas focus-visible:outline-hidden sm:ms-0"
 const dismissButtonClass =
   "cursor-pointer rounded px-2 py-1 text-sm font-medium text-(--color-warning-foreground) transition-colors hover:bg-on-scrim-strong hover:text-(--color-warning-foreground) focus-visible:ring-2 focus-visible:ring-(--color-scrim-foreground) focus-visible:outline-hidden"
 
@@ -368,7 +370,12 @@ export function SWUpdater(
     class: className,
   }: SWUpdaterProps,
 ): JSX.Element {
-  const words = swUpdaterWords({ labels, message, reloadLabel, dismissLabel })
+  const translator = useT()
+  const words = swUpdaterWords({ labels, message, reloadLabel, dismissLabel }, {
+    message: translate(translator, "SWUpdater.message", DEFAULT_SW_UPDATER_LABELS.message),
+    reload: translate(translator, "SWUpdater.reloadLabel", DEFAULT_SW_UPDATER_LABELS.reload),
+    dismiss: translate(translator, "SWUpdater.dismissLabel", DEFAULT_SW_UPDATER_LABELS.dismiss),
+  })
   const [available, setAvailable] = useState(false)
   const [dismissed, setDismissed] = useState(false)
   const [registration, setRegistration] = useState<RegistrationLike | null>(null)

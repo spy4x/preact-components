@@ -304,6 +304,25 @@ describe('ImageGallery with layout="strip" and hero', () => {
   })
 })
 
+describe('ImageGallery with layout="strip" and lazy', () => {
+  it("loads every strip image lazily, the first included, with no priority", () => {
+    const imgs = stripImgs(render(<ImageGallery images={IMAGES} layout="strip" lazy />))
+
+    expect(imgs).toHaveLength(3)
+    for (const img of imgs) {
+      expect(img).toContain('loading="lazy"')
+      expect(img).not.toContain("fetchpriority=")
+    }
+  })
+
+  it("lets hero win over lazy, so a hero strip still loads its first image eagerly", () => {
+    const imgs = stripImgs(render(<ImageGallery images={IMAGES} layout="strip" hero lazy />))
+
+    expect(imgs[0]).toContain('loading="eager"')
+    expect(imgs[0]).toContain('fetchpriority="high"')
+  })
+})
+
 describe("ImageGallery strip image attribute order", () => {
   it("writes src before loading on every strip image, so a page-level lazy count can match it", () => {
     const imgs = stripImgs(render(<ImageGallery images={IMAGES} layout="strip" hero />))
@@ -421,25 +440,26 @@ describe("stripNavigationClasses", () => {
   const base =
     "inline-flex items-center justify-center rounded-md font-medium transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50"
 
-  it("keeps the outline buttons' classes exactly as they were before the variant existed", () => {
+  it("keeps the outline buttons' classes as they were before the variant existed", () => {
     // Rendered from the component at 3.4.0, before `navigationVariant`: the strip's buttons were
-    // `<Button variant="outline" size="none">` with this class list.
-    const before = `${base} border border-control bg-surface text-foreground hover:bg-hover ` +
+    // `<Button variant="outline" size="none">` with this class list, its edge since moved to the
+    // button border token (#825).
+    const before = `${base} border border-button bg-surface text-foreground hover:bg-hover ` +
       "size-10 aria-disabled:pointer-events-none aria-disabled:opacity-50"
 
     expect(stripNavigationClasses()).toBe(before)
     expect(stripNavigationClasses("outline")).toBe(before)
   })
 
-  it("gives the ghost buttons a transparent fill, a control border and a hover fill", () => {
+  it("gives the ghost buttons a transparent fill, the outline's border and a hover fill", () => {
     const classes = stripNavigationClasses("ghost").split(" ")
 
     expect(classes).toEqual(
-      expect.arrayContaining(["bg-transparent", "border", "border-control", "hover:bg-hover"]),
+      expect.arrayContaining(["bg-transparent", "border", "border-button", "hover:bg-hover"]),
     )
     expect(classes).not.toContain("bg-surface")
     expect(stripNavigationClasses("ghost")).toBe(
-      `${base} bg-transparent text-foreground hover:bg-hover border border-control ` +
+      `${base} bg-transparent text-foreground hover:bg-hover border border-button ` +
         "size-10 aria-disabled:pointer-events-none aria-disabled:opacity-50",
     )
   })

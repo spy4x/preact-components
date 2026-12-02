@@ -453,7 +453,7 @@ describe("SWUpdater", () => {
 describe("SWUpdater's words", () => {
   it("shows the English defaults when the caller passes no words", () => {
     expect(swUpdaterWords({})).toEqual({
-      message: "New version available",
+      message: "A new version is ready",
       reload: "Reload",
       dismiss: "Dismiss",
     })

@@ -8,7 +8,9 @@ import { type ReadonlySignal, type Signal, useSignal, useSignalEffect } from "@p
 import type { Type } from "arktype"
 import { type ComponentChildren, Fragment, type JSX, toChildArray } from "preact"
 import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks"
-import { formatTime, timeAgo } from "@spy4x/platform/universal/time"
+import { formatTime } from "@spy4x/platform/universal/time"
+import { useLabels, useT } from "@spy4x/preact-ui/i18n"
+import { agoIn } from "./ago.ts"
 import {
   type FieldIssue,
   FORM_FIELD,
@@ -219,7 +221,7 @@ export interface CrudEditorBaseProps<M extends CrudRow> {
    * already has its `<h1>`; the look stays the same.
    */
   headingLevel?: PageTitleProps["headingLevel"]
-  /** Shown when `mode="edit"` names a row the store does not hold. Defaults to `<entity> not found`. */
+  /** Shown when `mode="edit"` names a row the store does not hold. Defaults to `Couldn't find this <entity>`. */
   notFoundLabel?: string
   /** Where Cancel points. */
   cancelHref: string
@@ -229,7 +231,7 @@ export interface CrudEditorBaseProps<M extends CrudRow> {
   saveLabel?: string
   /**
    * What a failed save is introduced with, before the store's own message. Defaults to
-   * `"Could not save"`.
+   * `"Couldn't save"`.
    */
   saveErrorLabel?: string
   /** Called after a successful create, with the created row. Navigate from here. */
@@ -290,11 +292,11 @@ export interface CrudEditorBaseProps<M extends CrudRow> {
  * already submits, plus whatever has to be archived first for it to be allowed.
  */
 export interface ArchiveConfig<M extends CrudRow> {
-  /** Label of the checkbox. Defaults to `"Is Archived?"`. */
+  /** Label of the checkbox. Defaults to `"Archived"`. */
   label?: string
   /**
    * Heading of the list of what blocks the archive. Defaults to
-   * `To archive this <entity>, please first archive:`.
+   * `Archive these first, then you can archive this <entity>:`.
    */
   blockedLabel?: string
   /**
@@ -306,6 +308,17 @@ export interface ArchiveConfig<M extends CrudRow> {
 
 /** {@link CrudEditorBaseProps} plus the mode. */
 export type CrudEditorProps<M extends CrudRow> = CrudEditorBaseProps<M> & CrudEditorMode
+
+/** The editor's English words, each a key `CrudEditor.<field>` of the catalog. */
+const CRUD_EDITOR_LABELS = {
+  addTitle: (entity: string) => `Add ${entity}`,
+  editTitle: (entity: string) => `Edit ${entity}`,
+  notFoundLabel: (entity: string) => `Couldn't find this ${entity}`,
+  cancelLabel: "Cancel",
+  saveLabel: "Save",
+  saveErrorLabel: "Couldn't save",
+  archiveLabel: "Archived",
+}
 
 /**
  * Add/edit form for one row of a collection.
@@ -328,6 +341,9 @@ export type CrudEditorProps<M extends CrudRow> = CrudEditorBaseProps<M> & CrudEd
  * A save the store refuses, or one that throws, is shown above Save too, in the library's
  * `ErrorState` (a `role="alert"`, the same panel `CrudList` shows a failed load in), and stays
  * until the next save.
+ *
+ * An edit whose row the store does not hold shows `notFoundLabel` in the same `ErrorState`, and in
+ * place of the form only Cancel, so there is no empty form to type into and still a way back.
  */
 export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.Element {
   const {
@@ -348,6 +364,13 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
     archive,
     class: className,
   } = props
+  const translator = useT()
+  const words = useLabels(
+    "CrudEditor",
+    CRUD_EDITOR_LABELS,
+    { cancelLabel, saveLabel, saveErrorLabel, archiveLabel: archive?.label },
+    { addTitle: ["entity"], editTitle: ["entity"], notFoundLabel: ["entity"] },
+  )
 
   const vm = useSignal<M>(structuredClone(blank))
   const vl = useSignal<ValidationModel<M>>({})
@@ -371,7 +394,7 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
       // or failed. A store with no `op.list` cannot tell the two apart, so it is told at once.
       const load = store.op.list?.value
       error.value = load === undefined || listSettled(load) || load.error !== null
-        ? notFoundLabel ?? `${entity} not found`
+        ? notFoundLabel ?? words.notFoundLabel(entity)
         : ""
       return
     }
@@ -454,6 +477,8 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
   // An edit form with no row in it yet — the list is loading, or the row was not found — takes no
   // input: whatever was typed into the blank form would be thrown away when the row arrives.
   const rowless = props.mode === "edit" && !initialized.value
+  // Rowless because the row is not there: the message stands alone, with no form under it.
+  const notFound = rowless && error.value !== ""
   // Rowless because the row has not arrived, rather than because it is not there: the fields give
   // way to a skeleton. A row the store already holds is copied in by the effect above before the
   // next paint, so it never flashes the skeleton.
@@ -531,7 +556,7 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
     // would read the old `editId` from this render and put that row's values under the new one.
     if (loadedKey.current !== savedKey) return
     if (outcome.error !== null) {
-      const label = saveErrorLabel ?? "Could not save"
+      const label = words.saveErrorLabel
       saveError.value = outcome.error.message ? `${label}: ${outcome.error.message}` : label
     }
     if (outcome.updated) loadFromStore()
@@ -540,31 +565,40 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
   return (
     <Stack as="section" gap="lg" class={cn("mx-auto max-w-6xl", className)}>
       <PageTitle headingLevel={headingLevel}>
-        {title ?? (props.mode === "add" ? `Add ${entity}` : `Edit ${entity}`)}
+        {title ?? (props.mode === "add" ? words.addTitle(entity) : words.editTitle(entity))}
       </PageTitle>
-      {error.value !== "" && <p class="text-danger">{error.value}</p>}
-
-      <form
-        class="pc-card"
-        aria-busy={waiting || undefined}
-        onSubmit={submit}
-      >
-        <fieldset disabled={state.busy || rowless}>
-          <div class="pc-card-body">
-            {waiting
-              ? skeletonShown.value && (
-                <LoadingSkeleton fields={fieldCount(props.children({ vm, vl }))} />
-              )
-              : (
-                <>
-                  <div class="grid grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-6">
-                    {props.children({ vm, vl })}
-                  </div>
-                  {props.notice?.({ vm, vl })}
-                </>
-              )}
-            {
-              /*
+      {
+        /*
+        "Not found" is an assertive region added to the page together with its text, like the failed
+        save below. An edit with no row to show renders no empty form under it, only Cancel, which
+        otherwise lives in the form's footer and is the way back.
+      */
+      }
+      <ErrorState message={error.value} class="mx-0 max-w-none text-start" />
+      {notFound
+        ? <a href={cancelHref} class="btn btn-link self-start">{words.cancelLabel}</a>
+        : (
+          <form
+            class="pc-card"
+            aria-busy={waiting || undefined}
+            onSubmit={submit}
+          >
+            <fieldset disabled={state.busy || rowless}>
+              <div class="pc-card-body">
+                {waiting
+                  ? skeletonShown.value && (
+                    <LoadingSkeleton fields={fieldCount(props.children({ vm, vl }))} />
+                  )
+                  : (
+                    <>
+                      <div class="grid grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-6">
+                        {props.children({ vm, vl })}
+                      </div>
+                      {props.notice?.({ vm, vl })}
+                    </>
+                  )}
+                {
+                  /*
               The form-level live region, rendered on every render and empty until an issue with no
               field of its own arrives — the same shape `Combobox` and `Toastr` use: a region created
               together with its text announces nothing, because assistive technology announces a
@@ -572,68 +606,69 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
               and gain its text on a later render. `aria-describedby` on Save points here always, not
               only while a message is present, so the association never has to be added and removed.
             */
-            }
-            <div id={formIssueId} role="status" aria-live="polite" aria-atomic="true">
-              {formMessages.map((issue, index) => (
-                <p key={index} class="text-sm text-danger mt-2">{issue.message}</p>
-              ))}
-            </div>
-            {
-              /*
+                }
+                <div id={formIssueId} role="status" aria-live="polite" aria-atomic="true">
+                  {formMessages.map((issue, index) => (
+                    <p key={index} class="text-sm text-danger mt-2">{issue.message}</p>
+                  ))}
+                </div>
+                {
+                  /*
               The failed save is the other kind of region. A `role="alert"` is announced when it is
               added to the page with its text, so this one is rendered only while there is a
               failure; the rule above is for polite `role="status"` regions.
             */
-            }
-            <ErrorState message={saveError.value} class="mx-0 mt-4 max-w-none text-left" />
-          </div>
-          {
-            /*
+                }
+                <ErrorState message={saveError.value} class="mx-0 mt-4 max-w-none text-start" />
+              </div>
+              {
+                /*
             The footer stays for a read-only viewer, with Cancel alone: it is their only way back.
             A link is not a form control, so the disabled fieldset around it does not switch it off.
           */
-          }
-          <div class="pc-card-footer">
-            {editable && props.footerSlot?.({ vm, vl })}
-            {editable && props.mode === "edit" && archive !== undefined && (
-              <div class="flex gap-2 items-center">
-                <input
-                  type="checkbox"
-                  id={archiveId}
-                  class="pc-checkbox"
-                  checked={Boolean(vm.value.deletedAt)}
-                  onChange={toggleArchive}
-                />
-                <label for={archiveId} class="pc-label">
-                  {archive.label ?? "Is Archived?"} {vm.value.deletedAt
-                    ? (
-                      <span
-                        title={formatTime(vm.value.deletedAt, { full: true })}
-                        class="text-danger"
-                      >
-                        ({timeAgo(vm.value.deletedAt)})
-                      </span>
-                    )
-                    : ""}
-                </label>
-              </div>
-            )}
+              }
+              <div class="pc-card-footer">
+                {editable && props.footerSlot?.({ vm, vl })}
+                {editable && props.mode === "edit" && archive !== undefined && (
+                  <div class="flex gap-2 items-center">
+                    <input
+                      type="checkbox"
+                      id={archiveId}
+                      class="pc-checkbox"
+                      checked={Boolean(vm.value.deletedAt)}
+                      onChange={toggleArchive}
+                    />
+                    <label for={archiveId} class="pc-label">
+                      {words.archiveLabel} {vm.value.deletedAt
+                        ? (
+                          <span
+                            title={formatTime(vm.value.deletedAt, { full: true })}
+                            class="text-danger"
+                          >
+                            ({agoIn(translator, vm.value.deletedAt)})
+                          </span>
+                        )
+                        : ""}
+                    </label>
+                  </div>
+                )}
 
-            <a href={cancelHref} class="btn btn-link ml-auto">{cancelLabel ?? "Cancel"}</a>
-            {editable && (
-              <button
-                type="submit"
-                class="btn btn-primary"
-                aria-describedby={formIssueId}
-                disabled={!state.saveEnabled}
-              >
-                {state.busy && <IconLoading />}
-                {saveLabel ?? "Save"}
-              </button>
-            )}
-          </div>
-        </fieldset>
-      </form>
+                <a href={cancelHref} class="btn btn-link ms-auto">{words.cancelLabel}</a>
+                {editable && (
+                  <button
+                    type="submit"
+                    class="btn btn-primary"
+                    aria-describedby={formIssueId}
+                    disabled={!state.saveEnabled}
+                  >
+                    {state.busy && <IconLoading />}
+                    {words.saveLabel}
+                  </button>
+                )}
+              </div>
+            </fieldset>
+          </form>
+        )}
 
       {
         /*
@@ -650,6 +685,8 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
           dependencies={blocked.value}
           model={entity}
           label={archive?.blockedLabel}
+          // One level under the editor's title, so the page's heading order skips none.
+          headingLevel={Math.min((headingLevel ?? 1) + 1, 6) as 2 | 3 | 4 | 5 | 6}
         />
       </div>
     </Stack>

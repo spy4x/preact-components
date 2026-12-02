@@ -1,5 +1,7 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { h } from "preact"
+import { render } from "preact-render-to-string"
 import { catalogueSections, demoRegistry } from "../registry.ts"
 
 /** The UI page's sections this file holds to the card design; the other half has its own test. */
@@ -25,5 +27,10 @@ describe("the UI page's display sections", () => {
       return /#\d/.test(summary) || /[.!?]\s+\S/.test(summary.trim())
     })
     expect(long).toEqual([])
+  })
+
+  it("lays the Isolated card's English sentence out in English, left to right, on any page", () => {
+    const html = render(h("div", null, demoRegistry.Isolated.render()))
+    expect(html).toMatch(/<p lang="en" dir="ltr">Delete /)
   })
 })
