@@ -179,7 +179,12 @@ function TypographyDemo() {
       <ul class="list-ul">
         <li>A bulleted list, with its markers inside.</li>
         <li>
-          <a class="pc-link" href="#surfaces">A link</a>, underlined until the pointer is on it.
+          <a class="pc-link" href="#surfaces" data-e2e="pc-link">A link</a>, underlined until the
+          pointer is on it, with the components' focus ring.
+        </li>
+        <li>
+          <a href="#surfaces" data-e2e="plain-link">A plain link</a>, with no class: under{" "}
+          <code>.theme-base</code> it draws the same ring.
         </li>
       </ul>
       <p class="text-xs text-muted">
@@ -516,7 +521,7 @@ export const surfaceDemos = {
       "text-muted",
     ],
     summary:
-      "Gives any element a heading size, a bulleted list style or a link style, whatever its tag.",
+      "Gives any element a heading size, a bulleted list style or a link style, whatever its tag. A focused `pc-link`, and under `.theme-base` a plain link, draws the components' focus ring.",
     wide: false,
     snippet: `<div class="page-layout">
   <p class="pc-h2">Section</p>

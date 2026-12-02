@@ -107,7 +107,7 @@ const POSTS = [
 export const contentBlockDemos: DemoFragment = {
   Prose: {
     summary:
-      "The type of an article: rendered Markdown set from the design tokens at about 65 characters a line, with no JavaScript.",
+      "The type of an article: rendered Markdown set from the design tokens at about 65 characters a line, with no JavaScript. Inline code and code blocks sit on the surface colour inside a control's border, so they stand off the page in both palettes.",
     wide: true,
     props: [
       {
