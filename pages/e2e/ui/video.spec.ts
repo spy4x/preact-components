@@ -761,23 +761,43 @@ function youTubeVideoSpecs(): Spec[] {
       },
     },
     {
-      name: "YouTubeVideo: Ctrl-click and Shift-click open the watch page in a new tab and " +
-        "leave the poster; a plain click still starts the player in place",
+      // The spec does not let the browser open the new tab. Playwright's routes miss the first
+      // request of a tab the browser opens on its own, so that tab loaded the real YouTube, and
+      // the spec failed whenever YouTube was slow or out of reach (#1544). It checks instead that
+      // the card leaves these clicks to the browser, which opens a link in a new tab for them.
+      name: "YouTubeVideo: Ctrl-click and Shift-click leave the watch page link to the browser " +
+        "and leave the poster; a plain click still starts the player in place",
       pageId: "ui",
       run: async (page) => {
-        await page.context().route(/^https:\/\/www\.youtube\.com\/watch/, (route) =>
-          route.fulfill({
-            contentType: "text/html",
-            body: "<!doctype html><html lang='en'><title>Watch</title><main><h1>Watch</h1></main>",
-          }))
         const { link, player } = await youTubeVideoCard(page)
-        await modifiedClicksOpenTheLink(
-          page,
-          link,
-          player,
-          /^https:\/\/www\.youtube\.com\/watch\?v=aqz-KE-bpKQ$/,
-          () => focusInPlayer(page),
-        )
+        const href = await link.getAttribute("href")
+        if (href !== "https://www.youtube.com/watch?v=aqz-KE-bpKQ") {
+          throw new Error(`the play link goes to ${href}`)
+        }
+        // Runs after the card's own click handler: records whether the card cancelled the
+        // browser's action, then cancels it, so no tab opens.
+        await page.evaluate(() => {
+          const cancelled: boolean[] = []
+          Object.assign(globalThis, { linkClicks: cancelled })
+          globalThis.addEventListener("click", (event) => {
+            if (!(event.target as Element).closest("#demo-YouTubeVideo a")) return
+            cancelled.push(event.defaultPrevented)
+            event.preventDefault()
+          })
+        })
+        const clicks = () =>
+          page.evaluate(() => (globalThis as unknown as { linkClicks: boolean[] }).linkClicks)
+        const before = page.url()
+        for (const [index, modifier] of (["Control", "Shift"] as const).entries()) {
+          await link.click({ modifiers: [modifier] })
+          const seen = await clicks()
+          if (seen.length !== index + 1) throw new Error(`the ${modifier}-click never reached the page`)
+          if (seen[index]) throw new Error(`the card took the ${modifier}-click itself`)
+          if (await player.count() > 0) throw new Error(`${modifier}-click also played in place`)
+          if (page.url() !== before) throw new Error(`${modifier}-click navigated to ${page.url()}`)
+        }
+        await link.click()
+        await focusInPlayer(page)
       },
     },
     ...(["Enter", " "] as const).map((key): Spec => ({
