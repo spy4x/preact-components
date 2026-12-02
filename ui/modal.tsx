@@ -478,10 +478,11 @@ export function Modal(
                 // `cn`, which would put tailwind-merge into every island with a dialog (#1477).
                 // The `md` icon size is a 44 px target on a phone and 36 px from `sm`; the negative
                 // block margin lets it overhang the row, so it stays centred on the title's first
-                // 28 px line and does not make the header taller than the title.
+                // line (28 px in Latin script) and does not make the header taller than the
+                // title. `shrink-0` keeps the full square when a long title wraps.
                 <button
                   type="button"
-                  class={buttonClassesJoined("icon", "md", "-my-2 sm:-my-1")}
+                  class={buttonClassesJoined("icon", "md", "-my-2 shrink-0 sm:-my-1")}
                   aria-label={cancelLabel}
                   title={cancelLabel}
                   onClick={handleHeaderClose}

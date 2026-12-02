@@ -176,7 +176,8 @@ const pointerOnlyHintSpec: Spec = {
 
 /**
  * On a 390 px phone the dialog keeps a 16 px gutter on each side and its header close button is a
- * 44 px target, which closes the dialog and hands focus back to the opener.
+ * 44 px target, even beside a title that wraps, which closes the dialog and hands focus back to
+ * the opener.
  */
 const phoneLayoutSpec: Spec = {
   name: "Modal at 390 px: a 16 px gutter each side, a 44 px close button that returns focus",
@@ -191,6 +192,10 @@ const phoneLayoutSpec: Spec = {
     if (box.left < 16 || box.right > 374) {
       throw new Error(`the dialog spans ${box.left}…${box.right}, wanted 16…374`)
     }
+    // A title long enough to wrap: the close button must keep its full square beside it.
+    await dialog.locator("h2").evaluate((element) => {
+      element.textContent = "Delete invoice INV-0007 and every payment record attached to it?"
+    })
     const close = dialog.getByRole("button", { name: "Close", exact: true })
     const size = await close.evaluate((element) => {
       const rect = element.getBoundingClientRect()
@@ -205,13 +210,17 @@ const phoneLayoutSpec: Spec = {
   },
 }
 
-/** From the `sm` breakpoint the close button is the 36 px icon size. */
+/** From the `sm` breakpoint the close button is the 36 px icon size, even beside a wrapped title. */
 const desktopCloseSpec: Spec = {
   name: "Modal at 1024 px: the close button is 36 px",
   pageId: "ui",
   run: async (page: Page) => {
     await page.setViewportSize({ width: 1024, height: 800 })
     const dialog = await openFormDialog(page)
+    await dialog.locator("h2").evaluate((element) => {
+      element.textContent = "Delete invoice INV-0007 and every payment record attached to it, " +
+        "including the refunds issued since the first of the month?"
+    })
     const size = await dialog.getByRole("button", { name: "Close", exact: true })
       .evaluate((element) => {
         const rect = element.getBoundingClientRect()

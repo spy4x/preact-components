@@ -170,7 +170,7 @@ describe("Modal", () => {
     const html = render(<Modal open title="Delete" cancelLabel="Cancel" />)
     const button = /<button[^>]*class="([^"]*)"/.exec(html)?.[1].split(" ") ?? []
 
-    expect(button).toEqual(expect.arrayContaining(["size-11", "sm:size-9"]))
+    expect(button).toEqual(expect.arrayContaining(["size-11", "sm:size-9", "shrink-0"]))
     expect(button).not.toContain("size-8")
   })
 
