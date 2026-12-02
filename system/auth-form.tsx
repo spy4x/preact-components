@@ -56,15 +56,14 @@
  * happen. A plain string is accepted too, for the ordinary case of an error that is not about one
  * field more than another.
  *
- * **A field-named error is therefore read out twice by some assistive technology**: once from the
- * assertive `role="alert"` region, and again from `Field`'s own `aria-live="polite"` paragraph
- * under the control. This is accepted rather than avoided. The two regions do different jobs — the
- * always-present one is what makes the error announced promptly no matter where focus is, and
- * `Field`'s own paragraph is what a sighted reader sees printed next to the control and what
- * `aria-describedby` points a screen reader at when it later visits the field — and `Field` offers
- * no way to keep the second without its own live paragraph. A message heard twice is a milder cost
- * than a message a reader who tabs to the field later never hears at all, which is what dropping
- * either region would risk.
+ * **A field-named error is seen once, under its field.** While the named field is on screen in the
+ * current step, the message in the `role="alert"` region is visually hidden (`sr-only`), not
+ * removed: the region still announces it promptly wherever focus is, and the only printed copy is
+ * `Field`'s, next to the control, where the design language puts a field's error. A form-level
+ * error, or one naming a field the current step does not show, stays printed at the top. Some
+ * assistive technology still reads a field-named error twice — from the alert region and from
+ * `Field`'s own `aria-live="polite"` paragraph — which is accepted: dropping either region would
+ * cost a prompt announcement or the message a reader hears when they later visit the field.
  *
  * **`login` and `password` reach the callback exactly as typed.** Neither is trimmed, cased or
  * otherwise normalised — `new FormData(form)` hands back the input's raw string, unchanged, and
@@ -134,7 +133,7 @@ export type AuthFormErrorField = "login" | "password" | "code"
 export interface AuthFormError {
   /** Announced in the always-present live region. */
   message: string
-  /** The one control this message is about, if any. */
+  /** The one control this message is about, if any: it is then printed under it, not at the top. */
   field?: AuthFormErrorField
 }
 
@@ -323,6 +322,10 @@ export function AuthForm(
   const copy = useLabels("AuthForm", defaultLabels, labels)
   const fieldNames = { ...defaultNames, ...names }
   const problem = normalizeError(error)
+  // A field-named error is printed under its field when that field is on screen in this step;
+  // then the top message only speaks, so a sighted reader sees the text once (see the module doc).
+  const underField = problem?.field !== undefined &&
+    (problem.field === "code") === (step === "one-time-code")
   const baseId = useId()
   const loginId = `${baseId}-login`
   const passwordId = `${baseId}-password`
@@ -411,7 +414,7 @@ export function AuthForm(
           <p
             ref={messageRef}
             tabIndex={-1}
-            class="text-sm text-danger outline-hidden"
+            class={underField ? "sr-only" : "text-sm text-danger outline-hidden"}
             data-e2e="auth-form-error"
           >
             {problem.message}
