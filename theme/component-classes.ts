@@ -4,7 +4,7 @@
 
 /**
  * Every Tailwind class the published `@spy4x/preact-*` components can render, separated by
- * spaces, for an app's `@source inline("…")` (1505 classes). See README.md →
+ * spaces, for an app's `@source inline("…")` (1510 classes). See README.md →
  * "Install".
  */
 export const COMPONENT_CLASSES: string = [
@@ -26,6 +26,7 @@ export const COMPONENT_CLASSES: string = [
   "-mt-6",
   "-mx-1",
   "-my-1",
+  "-my-2",
   "-my-3",
   "-outline-offset-2",
   "-rotate-45",
@@ -419,6 +420,7 @@ export const COMPONENT_CLASSES: string = [
   "end-3",
   "end-[max(--spacing(4),env(safe-area-inset-left,0px),env(safe-area-inset-right,0px))]",
   "end-full",
+  "end-px",
   "filter",
   "first:ms-0",
   "first:ps-1",
@@ -1224,6 +1226,7 @@ export const COMPONENT_CLASSES: string = [
   "size-9",
   "size-full",
   "sm:-me-2",
+  "sm:-my-1",
   "sm:-my-2",
   "sm:[&>button]:text-2xl",
   "sm:[--toastr-far:auto]",
@@ -1238,6 +1241,7 @@ export const COMPONENT_CLASSES: string = [
   "sm:col-span-3",
   "sm:col-start-2",
   "sm:contents",
+  "sm:end-1",
   "sm:end-2",
   "sm:end-4",
   "sm:flex-row",
@@ -1475,6 +1479,7 @@ export const COMPONENT_CLASSES: string = [
   "w-72",
   "w-80",
   "w-[3px]",
+  "w-[calc(100%-2rem)]",
   "w-[min(20rem,85vw)]",
   "w-[min(32rem,calc(100%-2rem))]",
   "w-[min(36rem,calc(100vw-2rem))]",

@@ -28,6 +28,13 @@ describe("PasswordInput", () => {
     expect(html).toMatch(/<input[^>]*>\s*<button/)
   })
 
+  it("sizes the toggle as a 44 px target on a phone and 36 px from sm", () => {
+    const toggle = /class="([^"]*)"/.exec(toggleTag(render(<PasswordInput />)))?.[1].split(" ") ??
+      []
+    expect(toggle).toEqual(expect.arrayContaining(["size-11", "sm:size-9"]))
+    expect(toggle).not.toContain("size-8")
+  })
+
   it("names the toggle from a labels override", () => {
     const html = render(<PasswordInput labels={{ show: "Passwort anzeigen", hide: "Verbergen" }} />)
     expect(toggleTag(html)).toContain('aria-label="Passwort anzeigen"')

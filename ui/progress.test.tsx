@@ -156,6 +156,12 @@ describe("Progress", () => {
     expect(render(<Progress ariaLabel="Saved" value={42} />)).toContain("width:42%")
   })
 
+  it("drops the fill's width animation under reduced motion", () => {
+    expect(render(<Progress ariaLabel="Saved" value={42} />)).toContain(
+      "motion-reduce:transition-none",
+    )
+  })
+
   it("renders a full-width fill at max", () => {
     expect(render(<Progress ariaLabel="Saved" value={100} />)).toContain("width:100%")
   })
