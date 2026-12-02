@@ -98,6 +98,11 @@ language fixes both: the apps feel related, and the work of making one look good
   | Eyebrow above a marketing `h2`               | `text-sm`   | `text-sm`   | 500, mono, accent text  |
   | Code                                         | `text-sm`   | `text-sm`   | Geist Mono 400          |
 
+  The phone tab bar label stays at `text-xs` on purpose, since it sits under its icon in a fifth of
+  the width. Five tabs at 360 px leave a middle label about 70 px and an end label 67 px:
+  "Transactions" needs about 80 px at `text-sm` and truncates, while at `text-xs` it needs about
+  68 px and fits a middle tab.
+
 - **Measure.** Paragraphs at most `max-w-2xl` (about 65 characters). Headings use `text-balance`,
   paragraphs `text-pretty`.
 - **Case.** Sentence case for every heading, button, label and menu item. Uppercase only for the
