@@ -167,7 +167,18 @@ export const specs: readonly Spec[] = [
         throw new Error(`the hint is at ${box.top}..${box.bottom} in a ${box.height}px viewport`)
       }
       await hint.getByRole("button", { name: "Change Separator" }).click()
-      await page.locator("#guide-import-setting-separator:focus").waitFor()
+      const select = page.locator("#guide-import-setting-separator:focus")
+      await select.waitFor()
+      // Smooth scrolling ends after the focus, so wait until the select's centre is on top.
+      await page.waitForFunction(
+        () => {
+          const node = document.getElementById("guide-import-setting-separator")!
+          const { left, top, width, height } = node.getBoundingClientRect()
+          return document.elementFromPoint(left + width / 2, top + height / 2) === node
+        },
+        undefined,
+        { timeout: 3000 },
+      )
       return `hint at ${box.top}..${box.bottom} of ${box.height}px; focus on the separator`
     },
   },

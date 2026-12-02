@@ -492,8 +492,9 @@ export function ImportMapper(
                 class="max-sm:min-h-11"
                 onClick={() => {
                   const select = document.getElementById(`${id}-setting-${setting.key}`)
-                  select?.focus()
-                  select?.scrollIntoView({ block: "nearest" })
+                  // Centred, so a page's sticky header never covers the select that has focus.
+                  select?.focus({ preventScroll: true })
+                  select?.scrollIntoView({ block: "center" })
                 }}
               >
                 {words.changeSetting(setting.label)}
