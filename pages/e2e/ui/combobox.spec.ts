@@ -1,5 +1,6 @@
 import type { Locator } from "playwright-core"
 import type { Spec } from "../runner.ts"
+import { axeCleanIn } from "../axe-clean.ts"
 
 /**
  * A controlled `Combobox` keeps its query when it closes (#874), and every `EnhancedForm` demo keeps
@@ -61,6 +62,57 @@ function comboboxAndFormGapSpecs(): Spec[] {
         await field.and(page.locator(`[aria-expanded="false"]`)).waitFor()
         await clear.click()
         await cleared(4, "the closed field")
+      },
+    },
+    {
+      name: "Combobox: after Escape, the first typed character replaces the chosen item's label",
+      pageId: "ui",
+      run: async (page) => {
+        const field = page.locator("#guide-combobox-coin")
+        await field.click()
+        await field.press("Escape")
+        await field.and(page.locator(`[aria-expanded="false"]`)).waitFor()
+        const closed = await field.inputValue()
+        if (closed !== "BTC") throw new Error(`the closed field reads "${closed}", not "BTC"`)
+        await field.pressSequentially("P")
+        await field.and(page.locator(`[aria-expanded="true"]`)).waitFor()
+        const typed = await field.inputValue()
+        if (typed !== "P") throw new Error(`after Escape and "P" the field reads "${typed}"`)
+      },
+    },
+    {
+      name: "Combobox: the clear button leaves focus in the input, with the list closed",
+      pageId: "ui",
+      run: async (page) => {
+        const field = page.locator("#guide-combobox-coin")
+        const clear = field.locator("xpath=..").getByRole("button", { name: "Clear selection" })
+        await clear.click()
+        // The button goes with the selection, so its leaving is the sign the click was handled.
+        await clear.waitFor({ state: "detached" })
+        const focused = await page.evaluate(() => document.activeElement?.id ?? "nothing")
+        if (focused !== "guide-combobox-coin") throw new Error(`focus is on "${focused}"`)
+        await field.and(page.locator(`[aria-expanded="false"]`)).waitFor()
+      },
+    },
+    {
+      name: "Combobox: a query matching nothing shows its message in the list's panel",
+      pageId: "ui",
+      run: async (page) => {
+        const field = page.locator("#guide-combobox-coin")
+        await field.click()
+        await field.pressSequentially("zzz")
+        const message = page.locator("#guide-combobox-coin-status p")
+          .filter({ hasText: "No coin matches “zzz”" })
+        await message.waitFor()
+        await page.locator("#guide-combobox-coin-listbox").waitFor({ state: "hidden" })
+        const look = await message.evaluate((element) => {
+          const style = getComputedStyle(element)
+          return { position: style.position, border: style.borderTopWidth, shadow: style.boxShadow }
+        })
+        if (look.position !== "absolute" || look.border === "0px" || look.shadow === "none") {
+          throw new Error(`the message is not drawn as a panel: ${JSON.stringify(look)}`)
+        }
+        return await axeCleanIn(page, `div:has(> div > #guide-combobox-coin)`)
       },
     },
     // The `EnhancedForm` demos whose submit row sits under a field, by their `data-e2e` hook.
