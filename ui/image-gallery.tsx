@@ -529,6 +529,7 @@ export function ImageGallery(
               <p
                 class={navCounterClass}
                 data-gallery-counter=""
+                dir="auto"
                 aria-live="polite"
                 aria-atomic="true"
               >

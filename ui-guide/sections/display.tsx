@@ -282,8 +282,18 @@ const stripPortraitImages: ImageGalleryImage[] = [
   { src: placeholder("16a34a", 360, 780), alt: "A tall green screen", width: 360, height: 780 },
 ]
 
-/** The three described images, for the standalone `Lightbox` card below. */
-const lightboxImages: LightboxImage[] = galleryImages.slice(0, 3)
+/**
+ * The standalone `Lightbox` card's images: three described ones, then a tall screenshot with a
+ * caption long enough to take two lines, which must sit below the image, never over it.
+ */
+const lightboxImages: LightboxImage[] = [
+  ...galleryImages.slice(0, 3),
+  {
+    src: placeholder("0ea5e9", 1600, 2400),
+    alt: "A tall screenshot, 1600 by 2400. Its caption runs long on purpose, so it wraps onto a " +
+      "second line, and the image shrinks to leave room for it instead of hiding under it.",
+  },
+]
 
 /** The one image {@link LightboxDemo}'s fourth button tries to open — undescribed, on purpose. */
 const undescribedLightboxImage: LightboxImage = { src: placeholder("6b7280"), alt: "  " }
@@ -300,9 +310,10 @@ const belowLightboxImages: LightboxImage[] = [
 ]
 
 /**
- * `Lightbox` on its own, outside `ImageGallery`. The three buttons stand in for whatever trigger a
- * caller already has, each opening the dialog on a different position, so `index` and `open` are
- * visibly the caller's own state. The fourth button tries to open a second, separate `Lightbox` fed
+ * `Lightbox` on its own, outside `ImageGallery`. The first four buttons stand in for whatever
+ * trigger a caller already has, each opening the dialog on a different position, so `index` and
+ * `open` are visibly the caller's own state; the fourth opens the tall screenshot with a two-line
+ * caption. The fifth button tries to open a second, separate `Lightbox` fed
  * one undescribed image, which refuses to open.
  */
 function LightboxDemo() {
@@ -313,7 +324,7 @@ function LightboxDemo() {
   return (
     <Stack gap="sm">
       <Cluster>
-        {lightboxImages.map((image, index) => (
+        {lightboxImages.slice(0, 3).map((image, index) => (
           <Button
             key={image.src}
             variant="outline"
@@ -323,6 +334,10 @@ function LightboxDemo() {
             Open "{image.alt}"
           </Button>
         ))}
+        {/* Position 2: `index` counts described images, and the blank third one is dropped. */}
+        <Button variant="outline" size="sm" onClick={() => openIndex.value = 2}>
+          Open a tall screenshot
+        </Button>
         <Button
           variant="outline"
           size="sm"
@@ -2619,7 +2634,7 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         name: "caption",
         type: "boolean",
         default: "true",
-        description: "Whether the image's `alt` shows as a visible caption.",
+        description: "Whether the image's `alt` shows as a visible caption, under the image.",
       },
       {
         name: "images[].webpSrc",

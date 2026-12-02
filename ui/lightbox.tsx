@@ -38,8 +38,11 @@
  * **The counter is visible, not only announced.** A sighted reader sees the same "3 of 8" a screen
  * reader hears — its own small chip, present exactly when the previous/next buttons are, since
  * neither means anything for a single image. {@link LightboxProps.counterLabel} is the one prop
- * that decides its wording, with an English default (`counterText`), so this follows the same label
- * policy every other user-visible string in this library does.
+ * that decides its wording, with the `Lightbox.counterLabel` catalog entry as its default, so this
+ * follows the same label policy every other user-visible string in this library does. The chip is
+ * hidden from screen readers, since the live region below already says it: a reader hears the
+ * position once per move. It is its own direction island (`dir="auto"`), so the English "1 of 3"
+ * on a right-to-left page does not reorder into "of 3 1".
  *
  * **The live region is always present.** One `role="status"` region sits inside the dialog whether
  * it is open or not, empty until there is something to say — the rule every announcing component in
@@ -61,9 +64,9 @@
  * dropped — unless that substitution is itself turned off with `fallbackAlt=""`.
  *
  * **Controls overlay the image by default, or sit in a row below it** ({@link LightboxProps.controls}).
- * In the row, the image is positioned inside a box that fills the space the row leaves, with
- * `max-h-full`/`max-w-full` resolving against that box, so a tall image fits the viewport whether or
- * not it sits inside a `<picture>`.
+ * In both, the image is positioned inside a box that fills the space the caption (and the row)
+ * leave, with `max-h-full`/`max-w-full` resolving against that box, so a tall image fits the
+ * viewport whether or not it sits inside a `<picture>`, and the caption never covers its bottom.
  *
  * **Edge controls clear the phone's safe area.** Every control placed against an edge sits at
  * `max(1rem, env(safe-area-inset-*))` from it, which is `1rem` wherever the inset is zero — so a
@@ -218,8 +221,10 @@ export interface LightboxProps {
 
 const dialogClass =
   "fixed inset-0 m-0 h-full max-h-none w-full max-w-none bg-scrim-strong p-0 backdrop:bg-scrim-strong"
+// A dark fill so the white icon reads over a bright image, and a light edge so the circle reads
+// over the near-black backdrop too.
 const buttonClass =
-  "cursor-pointer rounded-full bg-scrim p-2 text-on-scrim-muted transition-colors hover:text-scrim-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-(--color-scrim-foreground)"
+  "cursor-pointer rounded-full bg-scrim p-2 text-scrim-foreground ring-1 ring-(--color-scrim-foreground)/40 transition-shadow hover:ring-(--color-scrim-foreground) focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-(--color-scrim-foreground)"
 const controlClass = join("absolute z-10", buttonClass)
 // `max(1rem, env(safe-area-inset-*))`: today's `1rem` wherever there is no inset to clear.
 const safeTop = "top-[max(--spacing(4),env(safe-area-inset-top,0px))]"
@@ -230,16 +235,12 @@ const safeEnd =
 const safeStart =
   "start-[max(--spacing(4),env(safe-area-inset-left,0px),env(safe-area-inset-right,0px))]"
 const safeBottom = "bottom-[max(--spacing(4),env(safe-area-inset-bottom,0px))]"
-// Positioned rather than stretched, exactly like `ZoomableImages`'s own image: a child
-// that fills the dialog is a backdrop no click can ever land on.
-const imageClass =
-  "absolute top-1/2 start-1/2 max-h-[90vh] max-w-[90vw] -translate-x-1/2 [&:dir(rtl)]:translate-x-1/2 -translate-y-1/2 object-contain"
-const captionClass =
-  `pointer-events-none absolute inset-x-0 ${safeBottom} mx-auto max-w-[90vw] text-center text-sm text-on-scrim-muted`
 const chipClass = "rounded-full bg-scrim px-3 py-1 text-xs text-on-scrim-muted"
 const counterClass = `pointer-events-none absolute inset-x-0 ${safeTop} mx-auto w-fit ${chipClass}`
-// The row layout. The column lets clicks through to the dialog, so a click on empty space still
-// lands on the backdrop and closes it; only the image and the row take clicks back.
+// Both layouts stack the image and its caption in one column, so the caption takes its own height
+// and never covers the bottom of a tall image. The overlay layout floats only the counter and the
+// buttons. The column lets clicks through to the dialog, so a click on empty space still lands on
+// the backdrop and closes it; only the image and the row take clicks back.
 // Positioned rather than padded, so the safe-area insets stay positions: it starts below the close
 // button (its `1rem` offset plus its 3rem height) and keeps the same distance from the other edges.
 const columnClass = join(
@@ -250,9 +251,14 @@ const columnClass = join(
   safeStart,
 )
 const stageClass = "relative min-h-0 w-full flex-1"
+// Positioned rather than stretched, exactly like `ZoomableImages`'s own image: a child that fills
+// the dialog is a backdrop no click can ever land on.
 const stageImageClass =
   "pointer-events-auto absolute inset-0 m-auto max-h-full max-w-full object-contain"
-const belowCaptionClass = "max-w-[90vw] text-center text-sm text-on-scrim-muted"
+// Over the image, the buttons sit at the sides: the image keeps clear of most of them.
+const overlayImageClass =
+  "pointer-events-auto absolute inset-0 m-auto max-h-full max-w-[90vw] object-contain"
+const captionClass = "max-w-prose text-center text-sm text-on-scrim-muted"
 const rowClass = "pointer-events-auto flex items-center gap-3"
 
 /** What the mount-time keydown listener reads at press time, kept current every render. */
@@ -441,61 +447,54 @@ export function Lightbox(
           >
             <IconXMark class="size-8" />
           </button>
-          {controls === "below"
-            ? (
-              <div class={columnClass}>
-                <div class={stageClass}>{picture(current, stageImageClass)}</div>
-                {caption && <p class={belowCaptionClass}>{current.alt}</p>}
-                {total > 1 && (
-                  <div class={rowClass}>
-                    <button
-                      type="button"
-                      onClick={() => onIndexChange(wrapIndex(clampedIndex, total, -1))}
-                      aria-label={previousLabel}
-                      class={buttonClass}
-                    >
-                      <IconChevronLeft class="size-8" />
-                    </button>
-                    <p class={chipClass}>{counter}</p>
-                    <button
-                      type="button"
-                      onClick={() => onIndexChange(wrapIndex(clampedIndex, total, 1))}
-                      aria-label={nextLabel}
-                      class={buttonClass}
-                    >
-                      <IconChevronRight class="size-8" />
-                    </button>
-                  </div>
-                )}
+          {controls === "overlay" && total > 1 && (
+            <>
+              <button
+                type="button"
+                onClick={() => onIndexChange(wrapIndex(clampedIndex, total, -1))}
+                aria-label={previousLabel}
+                class={join(controlClass, "top-1/2 -translate-y-1/2", safeStart)}
+              >
+                <IconChevronLeft class="size-8" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onIndexChange(wrapIndex(clampedIndex, total, 1))}
+                aria-label={nextLabel}
+                class={join(controlClass, "top-1/2 -translate-y-1/2", safeEnd)}
+              >
+                <IconChevronRight class="size-8" />
+              </button>
+              <p class={counterClass} dir="auto" aria-hidden="true">{counter}</p>
+            </>
+          )}
+          <div class={columnClass}>
+            <div class={stageClass}>
+              {picture(current, controls === "below" ? stageImageClass : overlayImageClass)}
+            </div>
+            {caption && <p class={captionClass}>{current.alt}</p>}
+            {controls === "below" && total > 1 && (
+              <div class={rowClass}>
+                <button
+                  type="button"
+                  onClick={() => onIndexChange(wrapIndex(clampedIndex, total, -1))}
+                  aria-label={previousLabel}
+                  class={buttonClass}
+                >
+                  <IconChevronLeft class="size-8" />
+                </button>
+                <p class={chipClass} dir="auto" aria-hidden="true">{counter}</p>
+                <button
+                  type="button"
+                  onClick={() => onIndexChange(wrapIndex(clampedIndex, total, 1))}
+                  aria-label={nextLabel}
+                  class={buttonClass}
+                >
+                  <IconChevronRight class="size-8" />
+                </button>
               </div>
-            )
-            : (
-              <>
-                {total > 1 && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => onIndexChange(wrapIndex(clampedIndex, total, -1))}
-                      aria-label={previousLabel}
-                      class={join(controlClass, "top-1/2 -translate-y-1/2", safeStart)}
-                    >
-                      <IconChevronLeft class="size-8" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onIndexChange(wrapIndex(clampedIndex, total, 1))}
-                      aria-label={nextLabel}
-                      class={join(controlClass, "top-1/2 -translate-y-1/2", safeEnd)}
-                    >
-                      <IconChevronRight class="size-8" />
-                    </button>
-                  </>
-                )}
-                {counter && <p class={counterClass}>{counter}</p>}
-                {picture(current, imageClass)}
-                {caption && <p class={captionClass}>{current.alt}</p>}
-              </>
             )}
+          </div>
         </>
       )}
     </dialog>
