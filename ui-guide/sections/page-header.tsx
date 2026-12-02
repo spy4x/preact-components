@@ -4,9 +4,11 @@
  * right after `PageTitle`.
  *
  * What only a browser shows is checked there: `pages/e2e/ui/page-header.spec.ts` measures the title
- * and subtitle cut short at two lines with the actions beside them at 375 px and at one line at
- * 1440 px, and the 44 px touch targets; `pages/checks/ui.ts` checks the accessible name of every
- * icon button.
+ * cut short at two lines with the actions beside it at 375 and 390 px and at one line at 1440 px,
+ * the subtitle drawn in full at each of those widths, and the 44 px touch targets; at 390 and 1440
+ * px it checks that a small mark and the controls are centred on the title's first line and that a
+ * header without controls stays one title line tall;
+ * `pages/checks/ui.ts` checks the accessible name of every icon button.
  */
 
 import {
@@ -32,13 +34,24 @@ import type { DemoFragment } from "../registry.ts"
 export const LONG_PAGE_TITLE = "Groceries for the long weekend at the lake house with everyone"
 
 /**
- * The long subtitle the checks cut short: more than two lines at 375 px, more than one at 1440 in
- * any font, since CI's narrower font fit a shorter one on one line at 1440.
+ * The long subtitle the checks see drawn in full: more than two lines at 375 px, more than one at
+ * 1440 in any font, since CI's narrower font fit a shorter one on one line at 1440.
  */
 const LONG_PAGE_SUBTITLE =
   "Personal, shared with Ada, Grace, Linus, Margaret and Edsger, restocked every Friday before " +
   "the drive to the lake, with the ice, the charcoal and the sunscreen picked up at the last " +
   "stop before the turn-off"
+
+/** A list's 12 px colour dot, the small mark the checks see centred on the title's first line. */
+function ListDot() {
+  return (
+    <span
+      class="size-3 shrink-0 rounded-full bg-primary"
+      aria-hidden="true"
+      data-e2e="page-header-dot"
+    />
+  )
+}
 
 function PageHeaderDemo() {
   const last = useSignal("nothing yet")
@@ -83,6 +96,24 @@ function PageHeaderDemo() {
         }
         menuLabel="List actions"
         menu={<DropdownItem onClick={() => last.value = "Archive"}>Archive</DropdownItem>}
+        titleDataE2E="page-header-slot"
+      />
+      <PageHeader
+        title="Errands"
+        headingLevel={4}
+        subtitle="3 open"
+        mark={<ListDot />}
+        back={{ href: "#lists", label: "Back to lists" }}
+        navigate={() => last.value = "Back to lists"}
+        menuLabel="Errands actions"
+        menu={<DropdownItem onClick={() => last.value = "Rename"}>Rename</DropdownItem>}
+        titleDataE2E="page-header-marked"
+      />
+      <PageHeader
+        title="Tags"
+        headingLevel={4}
+        mark={<ListDot />}
+        titleDataE2E="page-header-plain"
       />
       <DemoNote e2e="page-header-last">Last pressed: {last.value}.</DemoNote>
     </Stack>
@@ -171,7 +202,7 @@ export const pageHeaderDemos = {
       {
         name: "subtitle",
         type: "ComponentChildren",
-        description: "Quiet text under it, cut short like the title.",
+        description: "Quiet text under it, never cut: it wraps in full at every width.",
       },
       {
         name: "back",
