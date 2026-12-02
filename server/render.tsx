@@ -306,6 +306,9 @@ function setActiveUrl(props: Record<string, unknown>, url: URL): void {
     return
   }
   const needle = new URL(href, "http://localhost")
+  // A `#fragment` link points at a place on a page, not at a page: a footer's `/features#billing`
+  // on `/features` must not read as a second "current page". A caller marks one itself.
+  if (needle.hash) return
   const trim = (path: string) => path !== "/" && path.endsWith("/") ? path.slice(0, -1) : path
   const current = trim(url.pathname)
   const target = trim(needle.pathname)
