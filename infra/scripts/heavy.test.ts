@@ -25,11 +25,11 @@ async function inTempDir(test: (dir: string) => Promise<void>) {
 Deno.test("runs the command through an executable limiter, with its arguments", async () => {
   await inTempDir(async (dir) => {
     const limiter = `${dir}/limiter`
-    await Deno.writeTextFile(limiter, `#!/usr/bin/env bash\necho "limiter: $*"\nexit 7\n`)
+    await Deno.writeTextFile(limiter, `#!/usr/bin/env bash\nprintf '[%s]' "$@"\nexit 7\n`)
     await Deno.chmod(limiter, 0o755)
     expect(await wrap(limiter, "echo", "a b", "--c")).toEqual({
       code: 7,
-      stdout: "limiter: echo a b --c\n",
+      stdout: "[echo][a b][--c]",
     })
   })
 })
