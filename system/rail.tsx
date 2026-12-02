@@ -170,7 +170,8 @@ export interface RailProps {
   currentPath?: string
   /**
    * The one visually distinct action: pinned first in the column, and always a tab on a phone, in
-   * the bar's centre slot. See {@link tabBarSlots}.
+   * the bar's centre slot. See {@link tabBarSlots}. A personal site leaves it out: its contact page
+   * is an ordinary entry in `bottom`.
    */
   primary?: RailItem
   /** Port for an entry with no `href`: receives that entry's key. */
