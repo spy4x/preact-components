@@ -152,6 +152,18 @@ describe("active links", () => {
     expect(html).toContain(`data-ancestor="true"`)
   })
 
+  it("leaves a link to a section of the current page unmarked", async () => {
+    const html = await (await render(<a href="/features#billing">Billing</a>, "/features")).text()
+    expect(html).not.toContain("aria-current")
+    expect(html).not.toContain("data-current")
+  })
+
+  it("leaves a section link on a parent page unmarked", async () => {
+    const html = await (await render(<a href="/#hero">Hero</a>, "/pricing")).text()
+    expect(html).not.toContain("aria-current")
+    expect(html).not.toContain("data-ancestor")
+  })
+
   it("leaves a link to another page unmarked", async () => {
     const html = await (await render(<a href="/about">About</a>, "/pricing")).text()
     expect(html).not.toContain("aria-current")
