@@ -1791,9 +1791,13 @@ text, so `<b>x</b>` or `=SUM(A1)` shows as written.
 - A field's select has the id `${id}-${field.key}` and a setting's `${id}-setting-${setting.key}`,
   so a page can focus the first one with an error. `id` defaults to `useId()`.
 - A required field left on "Not in this file" shows "Choose the column that holds this."; an entry
-  in `errors` replaces it. A column chosen for two fields gets a muted note under both.
-- Rows with `errors` are listed in an `ErrorSummary` above the preview; its "Line N" button moves
-  focus to that row. After 300 ms of `pending` the preview body becomes skeleton bars.
+  in `errors` replaces it, and a field error that appears later is announced in the status line.
+  A column chosen for two fields gets a muted note under both.
+- A setting with an `error` opens the preview with its message and a button to its select.
+- Rows with `errors` are listed in an `ErrorSummary` above the preview, rows with the same message
+  as one "Line N and K more" item; its button moves focus to the first row. After 300 ms of
+  `pending` the preview body becomes skeleton bars.
+- "No problems in these N rows." shows only when no row, field or setting has an error.
 - `defaultImportMapperLabels` holds the English words `labels` overrides.
 
 ```tsx

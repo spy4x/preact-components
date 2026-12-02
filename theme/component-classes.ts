@@ -950,7 +950,6 @@ export const COMPONENT_CLASSES: string = [
   "min-w-56",
   "min-w-6",
   "min-w-60",
-  "min-w-[16ch]",
   "min-w-[200px]",
   "min-w-[4.5rem]",
   "min-w-[4ch]",
