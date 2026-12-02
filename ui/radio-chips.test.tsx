@@ -140,6 +140,95 @@ describe("RadioChips", () => {
     }
   })
 
+  describe("hint", () => {
+    /** The hint paragraph's id, and the fieldset's `aria-describedby`, in one rendering. */
+    function wiring(html: string) {
+      return {
+        hintId: html.match(/<\/legend><p id="([^"]+)" class="mb-2 text-sm text-muted">/)?.[1],
+        describedBy: html.match(/^<fieldset[^>]*\saria-describedby="([^"]+)"/)?.[1],
+      }
+    }
+
+    it("renders a text hint right after the legend and describes the group by it", () => {
+      const html = render(
+        <RadioChips legend="Mode" name="mode" options={options} hint="0: nothing starts" />,
+      )
+      const { hintId, describedBy } = wiring(html)
+
+      expect(hintId).toBeTruthy()
+      expect(describedBy).toBe(hintId)
+      expect(html).toContain(
+        `<p id="${hintId}" class="mb-2 text-sm text-muted">0: nothing starts</p>`,
+      )
+    })
+
+    it("renders a JSX hint the same way", () => {
+      const html = render(
+        <RadioChips
+          legend="Mode"
+          name="mode"
+          options={options}
+          hint={
+            <>
+              Read <em>only</em> hides tools
+            </>
+          }
+        />,
+      )
+      const { hintId, describedBy } = wiring(html)
+
+      expect(hintId).toBeTruthy()
+      expect(describedBy).toBe(hintId)
+      expect(html).toContain(`>Read <em>only</em> hides tools</p>`)
+    })
+
+    it("leaves the markup as before when there is no hint", () => {
+      const html = render(<RadioChips legend="Mode" name="mode" options={options} />)
+
+      expect(html).toMatch(/^<fieldset><legend class="pc-label mb-2">Mode<\/legend><div /)
+      expect(html).not.toContain("aria-describedby")
+      expect(html).not.toMatch(/<p[\s>]/)
+    })
+
+    for (const [label, hint] of [[`""`, ""], ["false", false], ["true", true], ["null", null]]) {
+      it(`treats a ${label} hint as no hint, so hint={flag && "text"} is safe`, () => {
+        const html = render(
+          <RadioChips legend="Mode" name="mode" options={options} hint={hint as string} />,
+        )
+
+        expect(html).not.toContain("aria-describedby")
+        expect(html).not.toMatch(/<p[\s>]/)
+      })
+    }
+
+    it("keeps the hint visible and referenced when the legend is for screen readers only", () => {
+      const html = render(
+        <RadioChips legend="Mode" name="mode" options={options} hint="Help" hideLegend />,
+      )
+      const { hintId, describedBy } = wiring(html)
+
+      expect(html).toContain(`<legend class="sr-only">Mode</legend>`)
+      expect(hintId).toBeTruthy()
+      expect(describedBy).toBe(hintId)
+      expect(classesOf(html, "p")).not.toContain("sr-only")
+    })
+
+    it("gives two groups with the same name distinct hint ids", () => {
+      const html = render(
+        <form>
+          <RadioChips legend="A" name="mode" options={options} hint="First" />
+          <RadioChips legend="B" name="mode" options={options} hint="Second" />
+        </form>,
+      )
+      const ids = [...html.matchAll(/<p id="([^"]+)"/g)].map((match) => match[1])
+      const describedBy = [...html.matchAll(/aria-describedby="([^"]+)"/g)].map((match) => match[1])
+
+      expect(ids.length).toBe(2)
+      expect(new Set(ids).size).toBe(2)
+      expect(describedBy).toEqual(ids)
+    })
+  })
+
   it("shows the check and the focus ring from the radio's own state", () => {
     const html = render(<RadioChips legend="Mode" name="mode" options={options} />)
     const chip = classesOf(html, "label")

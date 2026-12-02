@@ -1,6 +1,7 @@
 import { join } from "@spy4x/preact-cn/join"
 import { IconCheck } from "@spy4x/preact-icons"
 import type { ComponentChildren, JSX } from "preact"
+import { useId } from "preact/hooks"
 
 /** One chip of a {@link RadioChips} group. */
 export interface RadioChipOption {
@@ -27,6 +28,11 @@ export interface RadioChipsProps {
   hideLegend?: boolean
   /** Replaces the visible legend's classes, `"pc-label mb-2"` by default. */
   legendClass?: string
+  /**
+   * Help text under the legend, also the group's accessible description. Stays visible with
+   * `hideLegend`. `""`, `true` and `false` render nothing, so `hint={flag && "text"}` is safe.
+   */
+  hint?: ComponentChildren
   /** Shared `name` of every radio: the browser groups them, and a form submits it, by this. */
   name: string
   options: RadioChipOption[]
@@ -66,7 +72,8 @@ const disabled = "has-[:disabled]:pointer-events-none has-[:disabled]:opacity-50
  *
  * A `<fieldset>` named by its `<legend>`, and per option a `<label>` around a visually hidden
  * `<input type="radio">`. Roles, the one tab stop and the arrow keys are the platform's: every radio
- * shares `name`, and the component adds no key handler, `tabIndex` or `aria-*`. The checked chip
+ * shares `name`, and the component adds no key handler, `tabIndex` or ARIA state; a `hint` is tied
+ * to the group by `aria-describedby` on the fieldset. The checked chip
  * fills with the accent and shows a check, so being checked does not rest on colour alone.
  *
  * Use it where the page must work server-rendered, such as a demo that page CSS switches through
@@ -78,6 +85,7 @@ export function RadioChips(
     legend,
     hideLegend = false,
     legendClass = "pc-label mb-2",
+    hint,
     name,
     options,
     defaultValue,
@@ -88,9 +96,17 @@ export function RadioChips(
   }: RadioChipsProps,
 ): JSX.Element {
   const controlled = value !== undefined
+  // Not from `name`: two forms on one page may share it. Called always, as hooks must be.
+  const id = useId()
+  // `true` and `false` render as nothing, the same as in any JSX child, and as in `Field`.
+  const hintId = hint === undefined || hint === null || hint === false || hint === true ||
+      hint === ""
+    ? undefined
+    : `${id}-hint`
   return (
-    <fieldset class={className}>
+    <fieldset class={className} aria-describedby={hintId}>
       <legend class={hideLegend ? "sr-only" : legendClass}>{legend}</legend>
+      {hintId !== undefined && <p id={hintId} class="mb-2 text-sm text-muted">{hint}</p>}
       <div class={join("flex flex-wrap gap-2", optionsClass)}>
         {options.map((option) => (
           <label key={option.value} class={join(chip, checked, focused, disabled)}>

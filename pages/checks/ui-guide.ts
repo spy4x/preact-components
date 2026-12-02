@@ -325,8 +325,14 @@ interface CardText {
  * A `<textarea>` counts by its value rather than its child text: the server writes the value as the
  * element's text, while Preact in the browser sets the `value` property and leaves the element
  * empty, so `textContent` alone reports every filled textarea as a difference.
+ *
+ * The text of `<style>` and `<script>` is skipped, because a page never shows it, and so is the
+ * text of `<noscript>`, because only a reader with scripts off sees it and the live page always
+ * runs them. A stylesheet can carry a generated id that differs because the served document
+ * renders every page at once (#1307: DependencyGraph's read `P0-135` served and `P0-338` live).
  */
 const CARD_TEXTS = `(root, drawnBy) => {
+  const unread = new Set(["STYLE", "SCRIPT", "NOSCRIPT"])
   const squash = (text) => text.replace(/\\s+/g, " ").trim()
   const read = (card) => {
     const selector = drawnBy[card.id]
@@ -336,6 +342,7 @@ const CARD_TEXTS = `(root, drawnBy) => {
     const walk = (node, into) => {
       if (node.nodeType === Node.TEXT_NODE) return void into.push(node.data)
       if (node.nodeType !== Node.ELEMENT_NODE) return
+      if (unread.has(node.nodeName)) return
       if (into === rest && selector && node.matches(selector)) {
         into = drawn
         parts++
@@ -385,6 +392,13 @@ const TEXT_DRAWN_IN_BROWSER: Record<string, DrawnInBrowser> = {
       "Save exists only in the browser; the second editor's region stays empty in both, " +
       "because its demo row passes that validation",
   },
+  "demo-CurrencyField": {
+    selector: `[role="listbox"]`,
+    parts: 1,
+    reason: "the demo names every currency with `Intl` where it runs, and the server's and the " +
+      "browser's locale data name some differently: Deno's names KGS Kyrgystani Som, Chromium's " +
+      "Kyrgyz Som",
+  },
   "demo-LineChart": {
     selector: `[data-chart="line"] > [aria-hidden="true"] .inset-x-3`,
     parts: 3,
@@ -393,7 +407,14 @@ const TEXT_DRAWN_IN_BROWSER: Record<string, DrawnInBrowser> = {
       "for a phone's 280 px axis, and the browser measures the real axis and picks again, so a " +
       "wider card shows more dates; each of the card's three charts has one such label row",
   },
-  "demo-Map": {
+  "demo-LoopVideo": {
+    selector: `[class~="group/loop"]`,
+    parts: 1,
+    reason: "LoopVideo draws its pause button, and the hint that repeats the button's name, only " +
+      "after hydration: the served card is the still alone. The card's unplayable loop fails at " +
+      "once in the browser and draws no button",
+  },
+  "demo-LeafletMap": {
     selector: `[data-e2e="map-slot"]`,
     parts: 1,
     reason: "@spy4x/preact-map, and Leaflet with it, loads when the map page opens: the served " +

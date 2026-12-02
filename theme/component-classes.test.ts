@@ -64,7 +64,7 @@ describe("colour classes in ui/", () => {
     const written = new Set<string>()
     const directory = new URL("../ui/", import.meta.url)
     for await (const entry of Deno.readDir(directory)) {
-      if (!entry.name.endsWith(".tsx") || entry.name.endsWith(".test.tsx")) continue
+      if (!/\.tsx?$/.test(entry.name) || /\.test\.tsx?$/.test(entry.name)) continue
       const source = await Deno.readTextFile(new URL(entry.name, directory))
       for (
         const match of source.matchAll(
@@ -114,7 +114,7 @@ const PREFIX = "pc-"
  * the deprecated `page-layout`. Any other name has to carry {@link PREFIX}.
  */
 const NAMESPACED =
-  /^(?:(?:text|bg|border|rounded|ring|divide|decoration|shadow|font|pb|pl|list)-|btn(?:-|$)|page-layout$)/
+  /^(?:(?:text|bg|border|rounded|ring|divide|decoration|shadow|font|pb|ps|list)-|btn(?:-|$)|page-layout$)/
 
 /** Every `@utility` name `preset.css` defines, read from the file itself. */
 async function presetUtilityNames(): Promise<string[]> {

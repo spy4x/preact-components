@@ -42,7 +42,30 @@ export interface FieldWiring extends FieldControlWiring {
   errorId?: string
   /** `id` of the hint paragraph, when `hint` is set. */
   hintId?: string
+  /** `id` of the character count, while {@link FieldProps.count} shows it. */
+  countId?: string
 }
+
+/**
+ * The character count of a {@link Field} whose text has a limit: "1,850 / 2,000" at the hint row's
+ * inline end, shown only near the limit so a short text stays quiet.
+ */
+export interface FieldCount {
+  /** How many characters the text holds now. */
+  value: number
+  /** The most it may hold. A whole number above 0. */
+  max: number
+  /** The count shows once `value` reaches this. Default: 90 % of `max`, rounded down. */
+  from?: number
+  /** The count's words. Default: `"1,850 / 2,000"`, with English digit grouping. */
+  text?: (value: number, max: number) => string
+}
+
+const englishNumber = new Intl.NumberFormat("en")
+
+/** The English words of {@link FieldCount} when the caller passes no `text`. */
+const fieldCountText = (value: number, max: number): string =>
+  `${englishNumber.format(value)} / ${englishNumber.format(max)}`
 
 /**
  * The control of one {@link Field}: exactly one element, or a function that returns one.
@@ -83,6 +106,13 @@ export interface FieldProps {
    * wires nothing, so `hint={condition && "text"}` is safe.
    */
   hint?: ComponentChildren
+  /**
+   * A character count for a text with a limit, at the inline end of the hint row. It shows once
+   * `value` reaches `from`, turns danger at `max`, and is tied to the control with
+   * `aria-describedby`, so a screen reader hears it on focus rather than on every key. The control
+   * still enforces the limit itself, with `maxLength`.
+   */
+  count?: FieldCount
   /**
    * Hands `required` to the control and draws a `*` after the label; the `*` is hidden from a
    * screen reader, which hears "required" from the control. The control is what enforces it: see
@@ -219,6 +249,7 @@ export function Field(
     suffix,
     error,
     hint,
+    count,
     required,
     disabled,
     labelFor,
@@ -232,8 +263,16 @@ export function Field(
       hint === ""
     ? undefined
     : `${id}-hint`
-  const ariaDescribedBy = [errorId, hintId].filter(Boolean).join(" ") || undefined
-  const wiring: FieldWiring = { id, errorId, hintId, "aria-describedby": ariaDescribedBy }
+  const countShown = count !== undefined && count.value >= countFrom(id, count)
+  const countId = countShown ? `${id}-count` : undefined
+  const ariaDescribedBy = [errorId, hintId, countId].filter(Boolean).join(" ") || undefined
+  const wiring: FieldWiring = {
+    id,
+    errorId,
+    hintId,
+    countId,
+    "aria-describedby": ariaDescribedBy,
+  }
   const control = typeof children === "function"
     ? children(wiring)
     : wireElement(children, id, ariaDescribedBy, message !== undefined, required === true)
@@ -244,7 +283,7 @@ export function Field(
       <label for={labelTarget(labelFor, id)} class={join("pc-label", disabled && "opacity-50")}>
         {label}
         {(required === true || asksRequired(control)) && (
-          <span aria-hidden="true" class="ml-1 text-danger">*</span>
+          <span aria-hidden="true" class="ms-1 text-danger">*</span>
         )}
       </label>
     )
@@ -255,9 +294,41 @@ export function Field(
       <div class="mt-2">{control}</div>
       {suffix && labelElement}
       {message !== undefined && <p id={errorId} class={errorText} aria-live="polite">{message}</p>}
-      {hintId !== undefined && <p id={hintId} class={hintText}>{hint as ComponentChild}</p>}
+      {countShown
+        ? (
+          <div class="mt-2 flex items-start gap-2 text-sm">
+            {hintId !== undefined && (
+              <p id={hintId} class="min-w-0 text-muted">{hint as ComponentChild}</p>
+            )}
+            <p
+              id={countId}
+              class={join(
+                "ms-auto shrink-0 tabular-nums",
+                count.value >= count.max ? "text-danger" : "text-muted",
+              )}
+            >
+              {(count.text ?? fieldCountText)(count.value, count.max)}
+            </p>
+          </div>
+        )
+        : hintId !== undefined && <p id={hintId} class={hintText}>{hint as ComponentChild}</p>}
     </div>
   )
+}
+
+/**
+ * The value from which {@link Field} shows its {@link FieldCount}.
+ *
+ * @param id The field's `id`, for the error message.
+ * @param count The caller's count.
+ * @returns `count.from`, or 90 % of `count.max` rounded down.
+ * @throws When `max` is not a whole number above 0: a count against no limit means nothing.
+ */
+function countFrom(id: string, count: FieldCount): number {
+  if (!Number.isInteger(count.max) || count.max < 1) {
+    throw new TypeError(`Field(${id}): count.max must be a whole number above 0, got ${count.max}.`)
+  }
+  return count.from ?? Math.floor(count.max * 0.9)
 }
 
 /**

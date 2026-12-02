@@ -40,4 +40,44 @@ describe("cn", () => {
   it("keeps both theme component classes, which it does not know how to merge", () => {
     expect(cn("btn-primary", "btn-danger")).toBe("btn-primary btn-danger")
   })
+
+  it("lets shadow-none replace the theme's raised and popover shadows", () => {
+    expect(cn("shadow-raised", "shadow-none")).toBe("shadow-none")
+    expect(cn("shadow-popover", "shadow-lg")).toBe("shadow-lg")
+  })
+
+  it("lets a Tailwind radius replace the theme's card, control and primary radii", () => {
+    expect(cn("rounded-card", "rounded-none")).toBe("rounded-none")
+    expect(cn("rounded-control", "rounded-lg")).toBe("rounded-lg")
+    expect(cn("rounded-primary", "rounded-full")).toBe("rounded-full")
+  })
+
+  it("lets a Tailwind padding replace the theme's safe-area and dock padding", () => {
+    expect(cn("pb-safe", "pb-0")).toBe("pb-0")
+    expect(cn("pb-safe-3", "pb-4")).toBe("pb-4")
+    expect(cn("pb-dock", "pb-2")).toBe("pb-2")
+    expect(cn("ps-safe", "ps-2")).toBe("ps-2")
+  })
+
+  it("keeps a theme shadow next to a shadow colour", () => {
+    expect(cn("shadow-raised", "shadow-black/20")).toBe("shadow-raised shadow-black/20")
+  })
+
+  it("lets every shadow, radius and padding utility in the theme preset be overridden", async () => {
+    const css = await Deno.readTextFile(new URL("../theme/preset.css", import.meta.url))
+    const names = [...css.matchAll(/@utility ((shadow|rounded|p[xytrbse]?)-[\w-]+)/g)]
+    // The Tailwind class that must replace each theme utility, by its prefix.
+    const overrides: Record<string, string> = {
+      shadow: "shadow-none",
+      rounded: "rounded-none",
+      pb: "pb-0",
+      ps: "ps-0",
+    }
+    expect(names.length).toBeGreaterThan(0)
+    for (const [, name, prefix] of names) {
+      const override = overrides[prefix]
+      if (!override) throw new Error(`no override class for the theme utility ${name}`)
+      expect({ name, merged: cn(name, override) }).toEqual({ name, merged: override })
+    }
+  })
 })

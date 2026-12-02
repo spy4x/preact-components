@@ -258,6 +258,7 @@ export interface OverviewLabels {
   startUse: string
   startUseBody: string
   copyUsage: string
+  usageText: string
   startRead: string
   startReadBody: string
   usageDoc: string
@@ -411,7 +412,7 @@ export function Overview(
               copy={copy}
               textLabel={labels.themeInstallText}
               copyLabel={labels.copyThemeInstall}
-              class="bg-canvas max-sm:[&_code]:text-xs"
+              class="bg-canvas max-sm:gap-1 max-sm:py-1 max-sm:pr-1 max-sm:[&_code]:text-xs"
             />
           </Step>
           <Step number={2} title={labels.startUse} body={labels.startUseBody}>
@@ -428,7 +429,14 @@ export function Overview(
                   class="text-on-scrim-muted! hover:bg-on-scrim! hover:text-scrim-foreground!"
                 />
               </div>
-              <pre class="overflow-x-auto p-4 text-xs leading-relaxed"><code>{USAGE_SNIPPET}</code></pre>
+              <pre
+                dir="ltr"
+                role="group"
+                aria-label={labels.usageText}
+                tabIndex={0}
+                // An inset ring: the rounded box around the snippet clips anything drawn outside it.
+                class="overflow-x-auto p-4 text-xs leading-relaxed focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--color-scrim-foreground)"
+              ><code>{USAGE_SNIPPET}</code></pre>
             </div>
           </Step>
           <Step number={3} title={labels.startRead} body={labels.startReadBody}>

@@ -4,7 +4,7 @@ import { describe, it } from "@std/testing/bdd"
 import { render } from "preact-render-to-string"
 import { Checkbox } from "./checkbox.tsx"
 import { Combobox } from "./combobox.tsx"
-import { Field, type FieldChild, labelTarget } from "./field.tsx"
+import { Field, type FieldChild, type FieldCount, type FieldWiring, labelTarget } from "./field.tsx"
 import { Input, Select, Textarea } from "./input.tsx"
 import { MoneyInput } from "./money-input.tsx"
 import { RadioGroup } from "./radio.tsx"
@@ -202,7 +202,7 @@ describe("Field", () => {
       </Field>,
     )
 
-    expect(html).toContain('<span aria-hidden="true" class="ml-1 text-danger">*</span>')
+    expect(html).toContain('<span aria-hidden="true" class="ms-1 text-danger">*</span>')
     expect(labelFors(html)).toEqual(["email"])
   })
 
@@ -243,7 +243,7 @@ describe("Field", () => {
       </Field>,
     )
 
-    expect(html).toContain('<span aria-hidden="true" class="ml-1 text-danger">*</span>')
+    expect(html).toContain('<span aria-hidden="true" class="ms-1 text-danger">*</span>')
   })
 
   it("draws the star for a required control that a function child returns", () => {
@@ -253,7 +253,7 @@ describe("Field", () => {
       </Field>,
     )
 
-    expect(html).toContain('<span aria-hidden="true" class="ml-1 text-danger">*</span>')
+    expect(html).toContain('<span aria-hidden="true" class="ms-1 text-danger">*</span>')
   })
 
   it("draws the star for a control whose own required is a signal holding true", () => {
@@ -263,7 +263,7 @@ describe("Field", () => {
       </Field>,
     )
 
-    expect(html).toContain('<span aria-hidden="true" class="ml-1 text-danger">*</span>')
+    expect(html).toContain('<span aria-hidden="true" class="ms-1 text-danger">*</span>')
   })
 
   it("draws no star for a control whose own required is a signal holding false", () => {
@@ -508,7 +508,9 @@ describe("Field around a self-labelling control", () => {
     // the control is named once, by the label that wraps it, and `Field`'s label is a visual heading
     // that claims nothing.
     expect(labelAssociations(html, "archive")).toEqual([0, 1])
-    expect(html).toContain('<label class="pc-label gap-2 items-center"><input id="archive"')
+    expect(html).toContain(
+      '<label class="pc-label py-3 sm:py-2 gap-2 items-center"><input id="archive"',
+    )
     expect(html).toContain('aria-describedby="archive-hint"')
   })
 
@@ -728,7 +730,7 @@ describe("Field with required and an error, around a control of this library", (
     const input = tagWithId(html, "price")
     expect(input).toMatch(/\srequired[\s/>]/)
     expect(input).toContain('aria-invalid="true"')
-    expect(input).toContain('aria-describedby="price-error"')
+    expect(input).toContain('aria-describedby="price-error price-currency"')
   })
 
   it("marks a TagInput aria-required and not natively required, which chips would fail", () => {
@@ -748,7 +750,7 @@ describe("Field with required and an error, around a control of this library", (
   it("marks a ToggleSwitch invalid and described by the error", () => {
     const html = render(
       <Field id="terms" label="Terms" labelFor={false} error="Accept the terms">
-        <ToggleSwitch value={false} onToggle={() => {}} label="Terms" />
+        <ToggleSwitch value={false} onChange={() => {}} ariaLabel="Terms" />
       </Field>,
     )
 
@@ -771,5 +773,63 @@ describe("Field with required and an error, around a control of this library", (
     expect(tagWithId(html, "plan")).not.toContain("required")
     expect(tagWithId(html, "plan-0")).toMatch(/\srequired[\s/>]/)
     expect(tagWithId(html, "plan-1")).toMatch(/\srequired[\s/>]/)
+  })
+})
+
+describe("Field with a character count", () => {
+  const field = (value: number, extra: Partial<FieldCount> = {}) =>
+    render(
+      <Field id="note" label="Note" hint="Short is fine." count={{ value, max: 2000, ...extra }}>
+        <textarea />
+      </Field>,
+    )
+
+  it("hides the count below 90 % of the limit and leaves the hint as it was", () => {
+    const html = field(1799)
+
+    expect(html).not.toContain('id="note-count"')
+    expect(html).toContain('<p id="note-hint" class="mt-2 text-sm text-muted">Short is fine.</p>')
+    expect(html).toContain('aria-describedby="note-hint"')
+  })
+
+  it("shows the count from 90 % of the limit, at the hint row's end, tied to the control", () => {
+    const html = field(1850)
+
+    expect(html).toContain(">1,850 / 2,000</p>")
+    expect(html).toMatch(/<p id="note-count" class="ms-auto shrink-0 tabular-nums text-muted">/)
+    expect(html).toContain('<p id="note-hint" class="min-w-0 text-muted">')
+    expect(html).toContain('aria-describedby="note-hint note-count"')
+  })
+
+  it("turns the count danger at the limit", () => {
+    expect(field(2000)).toMatch(/id="note-count" class="[^"]*text-danger"/)
+    expect(field(1999)).not.toMatch(/id="note-count" class="[^"]*text-danger"/)
+  })
+
+  it("shows the count from the caller's own threshold, in the caller's words", () => {
+    const html = field(12, { from: 0, text: (value, max) => `${value} of ${max}` })
+
+    expect(html).toContain(">12 of 2000</p>")
+  })
+
+  it("shows the count without a hint and hands its id to a function child", () => {
+    let wiring: FieldWiring | undefined
+    const html = render(
+      <Field id="note" count={{ value: 5, max: 5 }}>
+        {(given) => {
+          wiring = given
+          return <textarea id={given.id} aria-describedby={given["aria-describedby"]} />
+        }}
+      </Field>,
+    )
+
+    expect(html).toContain(">5 / 5</p>")
+    expect(html).not.toContain("note-hint")
+    expect(wiring?.countId).toBe("note-count")
+    expect(wiring?.["aria-describedby"]).toBe("note-count")
+  })
+
+  it("refuses a limit that is not a whole number above 0", () => {
+    expect(() => field(0, { max: 0 })).toThrow(/count\.max/)
   })
 })

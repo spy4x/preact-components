@@ -71,8 +71,18 @@ const UTILITIES = [
 /** Where a class may start: not inside a longer word, a custom property or a path. */
 const START = String.raw`(?<![\w\-./:\[\]$@])`
 
-/** A variant chain: `sm:`, `dark:hover:`, `data-[open]:`, `[&>*]:`, `group-hover/name:`. */
-const VARIANTS = String.raw`((?:(?:[\w\-@*&]+(?:\[[^\]\s]*\])?|\[[^\]\s]*\])(?:\/[\w-]+)?:)*)`
+/**
+ * A variant's bracket group, which may hold one nested group: `[open]`, `[&>*]`, `[[data-x]]`,
+ * `[&_[data-open]]`. A character is either plain or opens a group, so the match never backtracks.
+ */
+const VARIANT_BRACKETS = String.raw`\[(?:[^\[\]\s]|\[[^\[\]\s]*\])*\]`
+
+/**
+ * A variant chain: `sm:`, `dark:hover:`, `data-[open]:`, `[&>*]:`, `group-hover/name:`,
+ * `has-[[data-x]]:`, `[&_[data-open]]:`.
+ */
+const VARIANTS = String.raw`((?:(?:[\w\-@*&]+(?:${VARIANT_BRACKETS})?|${VARIANT_BRACKETS})` +
+  String.raw`(?:\/[\w-]+)?:)*)`
 
 /**
  * A class-shaped token: a variant chain, an optional `!` and `-`, a spacing utility, then a value —
@@ -104,8 +114,11 @@ const ARBITRARY_PROPERTY = new RegExp(
   "g",
 )
 
-/** Tailwind's spacing function with its argument, in a stylesheet or inside an arbitrary value. */
-const SPACING_FUNCTION = /--spacing\(\s*([\w.]*)\s*\)/g
+/**
+ * Tailwind's spacing function with its argument, in a stylesheet or inside an arbitrary value. Group
+ * 1 is the argument with its sign, group 2 without it.
+ */
+const SPACING_FUNCTION = /--spacing\(\s*(-?([\w.]*))\s*\)/g
 
 const STEPS: ReadonlySet<string> = new Set(SPACING_STEPS)
 
@@ -116,7 +129,8 @@ const NUMERIC_STEPS = SPACING_STEPS.filter((step) => step !== "px").join(" ")
  * Finds every spacing class in `source` that uses a step outside {@link SPACING_STEPS} or an
  * arbitrary value, written in square brackets or as a custom property in parentheses; every
  * arbitrary property that sets padding, margin, a gap or their scroll forms; and every use of
- * Tailwind's spacing function whose argument is not a numeric step.
+ * Tailwind's spacing function whose argument is not a numeric step, with or without a `-` sign: a
+ * negative step on the scale passes, as `-m-4` does.
  *
  * `source` is any file's text: TypeScript, TSX, CSS with `@apply`, or HTML. Every class-shaped
  * token is checked wherever it stands, comments included, because Tailwind's own scanner reads
@@ -151,7 +165,7 @@ export function findOffScaleSpacing(source: string): SpacingViolation[] {
       })
     }
     for (const match of text.matchAll(SPACING_FUNCTION)) {
-      if (match[1] !== "px" && STEPS.has(match[1])) continue
+      if (match[2] !== "px" && STEPS.has(match[2])) continue
       found.push({
         index: match.index ?? 0,
         className: match[0],
@@ -161,6 +175,95 @@ export function findOffScaleSpacing(source: string): SpacingViolation[] {
     found.sort((a, b) => a.index - b.index)
     for (const { index: at, className, reason } of found) {
       violations.push({ line: index + 1, column: at + 1, className, reason })
+    }
+  })
+  return violations
+}
+
+/** One class that names a physical side, and the logical class that replaces it. */
+export interface DirectionViolation extends SpacingViolation {
+  /** The class to write instead, with the variants, `!` and `-` kept. */
+  logical: string
+}
+
+/**
+ * Each physical utility and the logical one that follows the page's `dir` instead. Built from parts,
+ * so this file holds no class-shaped word for Tailwind's scanner to emit CSS for.
+ */
+const LOGICAL: Readonly<Record<string, string>> = Object.fromEntries([
+  ...["m", "p", "scroll-m", "scroll-p"].flatMap((base) => [
+    [`${base}l`, `${base}s`],
+    [`${base}r`, `${base}e`],
+  ]),
+  ["left", "start"],
+  ["right", "end"],
+  ...["text", "float", "clear"].flatMap((base) => [
+    [`${base}-left`, `${base}-start`],
+    [`${base}-right`, `${base}-end`],
+  ]),
+  ...Object.entries({ l: "s", r: "e", tl: "ss", tr: "se", bl: "es", br: "ee" })
+    .map(([side, logical]) => [`rounded-${side}`, `rounded-${logical}`]),
+  ...[["l", "s"], ["r", "e"]].map(([side, logical]) => [`border-${side}`, `border-${logical}`]),
+])
+
+/** A spacing value: a number, `px`, `auto` or an arbitrary one. */
+const SPACING_VALUE = String.raw`\d+(?:\.\d+)?|px|auto|\[[^\]\s]*\]|\([^)\s]*\)`
+
+/** An inset value: a spacing value, `full` or a fraction such as `1/2`. */
+const INSET_VALUE = String.raw`\d+\/\d+|full|${SPACING_VALUE}`
+
+/** A safe-area value, `safe` or `safe-3`: the device's inset on that side, or a step plus it. */
+const SAFE_VALUE = String.raw`safe(?:-\d+)?`
+
+/** Any value a radius or border class takes: `lg`, `2`, `red-500/50`, `[3px]`. */
+const ANY_VALUE = String.raw`[\w.]+(?:[\-\/][\w.]+)*|\[[^\]\s]*\]|\([^)\s]*\)`
+
+/**
+ * A class that names a left or right side, with {@link VARIANTS}, `!` and `-` as in {@link CLASS}.
+ * Group 4 is the utility. Margin, padding and inset need a value, so prose such as "left-hand" or
+ * "right-click" is not a class.
+ */
+const PHYSICAL_CLASS = new RegExp(
+  START + VARIANTS + String.raw`(!?)(-?)(` +
+    String.raw`(?:scroll-)?[mp][lr](?=-(?:${SPACING_VALUE}|${SAFE_VALUE})(?![\w\-%\/\[(]|\.\d))` +
+    String.raw`|(?:left|right)(?=-(?:${INSET_VALUE}|${SAFE_VALUE})(?![\w\-%\/\[(]|\.\d))` +
+    String.raw`|(?:text|float|clear)-(?:left|right)(?![\w\-%\/\[(])` +
+    String.raw`|rounded-[tb]?[lr](?=(?:-(?:${ANY_VALUE}))?(?![\w\-%\/\[(]))` +
+    String.raw`|border-[lr](?=(?:-(?:${ANY_VALUE}))?(?![\w\-%\/\[(]))` +
+    String.raw`)((?:-(?:${ANY_VALUE}))?)(!?)(?![\w\-%\/\[(]|\.\d)`,
+  "g",
+)
+
+/** A variant chain that already picks a direction: `rtl:` or `ltr:`. */
+const DIRECTION_VARIANT = /(?:^|:)(?:rtl|ltr):/
+
+/**
+ * Finds every class in `source` that names a physical side, so it stays on the left or right
+ * whatever the page's `dir` is: left and right margin and padding and their scroll forms, the
+ * `left` and `right` insets, a left or right padding or inset by the `safe` area, left and right
+ * text alignment, `float` and `clear`, a radius on a left or right side or corner, and a left or
+ * right border. Each finding names the logical class that follows `dir` instead: `ms-`, `pe-`,
+ * `start-`, `end-`, `text-start`, `rounded-s`, `border-e`.
+ *
+ * A class behind an `rtl:` or `ltr:` variant is left alone: it already says which direction it is
+ * for. `source` is read the way {@link findOffScaleSpacing} reads it, comments included. Like it,
+ * it cannot see a raw CSS declaration, an inline `style` or a class built at run time.
+ */
+export function findPhysicalDirection(source: string): DirectionViolation[] {
+  const violations: DirectionViolation[] = []
+  source.split("\n").forEach((text, index) => {
+    for (const match of text.matchAll(PHYSICAL_CLASS)) {
+      const [className, variants, important, negative, utility, value, trailing] = match
+      if (DIRECTION_VARIANT.test(variants)) continue
+      const logical = `${variants}${important}${negative}${LOGICAL[utility]}${value}${trailing}`
+      violations.push({
+        line: index + 1,
+        column: (match.index ?? 0) + 1,
+        className,
+        logical,
+        reason:
+          `${utility} is a physical side, which does not flip under dir="rtl"; use ${logical}`,
+      })
     }
   })
   return violations

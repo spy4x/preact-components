@@ -16,7 +16,7 @@
 import { fromFileUrl } from "@std/path"
 import { denoFileSystem } from "@spy4x/platform/server/deno-fs"
 import type { FileSystemPort } from "@spy4x/platform/server/ports"
-import { findOffScaleSpacing } from "./spacing.ts"
+import { findOffScaleSpacing, findPhysicalDirection } from "./spacing.ts"
 
 /**
  * Directory names a guard does not descend into by default: installed packages, build output and
@@ -58,7 +58,8 @@ export interface GuardWalkOptions {
   /**
    * Directory names to leave out wherever they appear below a walked directory. Defaults to
    * {@link DEFAULT_SKIPPED_DIRECTORIES}. A directory above `root` with one of these names does not
-   * count: a checkout under a folder named `build` is still walked.
+   * count: a checkout under a folder named `build` is still walked. A symbolic link the walk should
+   * pass over goes here by name too; any other link fails the walk.
    */
   skipDirectories?: readonly string[]
   /**
@@ -77,6 +78,11 @@ export interface SpacingRunnerOptions extends Omit<GuardWalkOptions, "extensions
   test: GuardTest
   /** File extensions to read. Defaults to {@link DEFAULT_SPACING_EXTENSIONS}. */
   extensions?: readonly string[]
+  /**
+   * Also register a test that fails on a class naming a physical side (`findPhysicalDirection`),
+   * for an app whose pages can be right to left. Off by default.
+   */
+  logicalDirection?: boolean
 }
 
 /** Test files spell out classes and forbidden imports to assert on, so no guard reads them. */
@@ -99,8 +105,9 @@ export function guardRoot(root: string | URL): string {
  * the root with `/` separators.
  *
  * @throws When `options.directories` is empty, when a directory does not exist or holds no file to
- *   check, when an entry with a wanted name is a symbolic link or another special file, or when
- *   one of `options.requiredFiles` was not found.
+ *   check, when an entry is a symbolic link or another special file whose name is not in
+ *   `options.skipDirectories` (the walk never follows a link: a linked directory could loop, count
+ *   files twice or leave the root), or when one of `options.requiredFiles` was not found.
  */
 export async function guardFiles(options: GuardWalkOptions): Promise<string[]> {
   const fs = options.fs ?? denoFileSystem
@@ -114,12 +121,15 @@ export async function guardFiles(options: GuardWalkOptions): Promise<string[]> {
     const files: string[] = []
     for (const entry of await fs.readDir(`${root}/${directory}`)) {
       const path = `${directory}/${entry.name}`
-      if (entry.isDirectory && !skipped.includes(entry.name)) files.push(...await walk(path))
-      else if (entry.isFile && wanted(entry.name)) files.push(path)
-      else if (!entry.isDirectory && !entry.isFile && wanted(entry.name)) {
+      if (entry.isFile) {
+        if (wanted(entry.name)) files.push(path)
+      } else if (skipped.includes(entry.name)) continue
+      else if (entry.isDirectory) files.push(...await walk(path))
+      else {
         throw new Error(
-          `The guard cannot read ${path} in ${root}: it is a symbolic link or another special ` +
-            `file. Put the file itself there, or leave it out with skipDirectories.`,
+          `The guard cannot walk ${path} in ${root}: it is a symbolic link or another special ` +
+            `file, which the guard does not follow. Put the real directory or file there, or ` +
+            `list "${entry.name}" in skipDirectories.`,
         )
       }
     }
@@ -155,7 +165,8 @@ export async function guardFiles(options: GuardWalkOptions): Promise<string[]> {
  * Register one test that holds every spacing class in the app's sources to the scale: padding,
  * margin, gap, `space-x/y` and scroll spacing use only the steps in `SPACING_STEPS`, never an
  * arbitrary value. The test rejects with every finding, one `file:line:column class — reason` per
- * line, and rejects too when a directory is missing or holds no file to check.
+ * line, and rejects too when a directory is missing or holds no file to check. With
+ * `logicalDirection`, a second test rejects the same way on every class that names a physical side.
  *
  * @example
  * ```ts
@@ -174,17 +185,33 @@ export function registerSpacingTests(options: SpacingRunnerOptions): void {
   const root = guardRoot(options.root)
   const extensions = options.extensions ?? DEFAULT_SPACING_EXTENSIONS
   const where = options.directories.join(", ")
-  options.test(`every spacing class in ${where} is on the scale`, async () => {
+
+  /** Every finding of `find` in the walked files, one `file:line:column class — reason` each. */
+  async function findings(
+    find: (source: string) => { line: number; column: number; className: string; reason: string }[],
+  ): Promise<string[]> {
     const found: string[] = []
     for (const file of await guardFiles({ ...options, extensions, fs })) {
       const source = await fs.readText(`${root}/${file}`)
       if (source === null) throw new Error(`The guard could not read ${file} in ${root}.`)
-      for (const v of findOffScaleSpacing(source)) {
+      for (const v of find(source)) {
         found.push(`${file}:${v.line}:${v.column} ${v.className} — ${v.reason}`)
       }
     }
+    return found
+  }
+
+  options.test(`every spacing class in ${where} is on the scale`, async () => {
+    const found = await findings(findOffScaleSpacing)
     if (found.length > 0) {
       throw new Error(`Spacing off the scale in ${found.length} place(s):\n${found.join("\n")}`)
+    }
+  })
+  if (!options.logicalDirection) return
+  options.test(`every class in ${where} follows the reading direction`, async () => {
+    const found = await findings(findPhysicalDirection)
+    if (found.length > 0) {
+      throw new Error(`Physical sides in ${found.length} place(s):\n${found.join("\n")}`)
     }
   })
 }

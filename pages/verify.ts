@@ -22,16 +22,20 @@
  * deno task verify --only=system               # only the system package's browser checks
  * deno task verify --only=e2e                  # only the Playwright specs under e2e/
  * deno task verify --except=ui,e2e             # every block but those two
+ * deno task verify --only=e2e --e2e-shard=2/4  # the second of four shards of the e2e specs
+ * deno task verify --component=tag-input        # one ui component: checks/ui/, e2e/ui/
  * deno task verify --cpu-throttle=6             # the page's CPU six times slower, see below
+ * deno task verify --grep="user-menu link"      # only the e2e specs whose name contains that
+ * deno task verify --grep=menu --repeat=20      # those specs, each run 20 times
  * ```
  *
  * **This is the repository's browser test path, and CI runs it.** Every unit test in the workspace
  * renders to an HTML string, so no effect, ref, key press or focus change is executed by any of
- * them; anything that lives behind one is proven here or nowhere. `.woodpecker.yml`
- * runs `deno task check`, the build and this script on every pull request into `main` and on every
- * push to `main`, and the Pages deploy waits for that push build to pass. A missing or unusable
- * browser is a failed check, not a skip — `--static` is the one explicit way to leave the browser
- * phase out.
+ * them; anything that lives behind one is proven here or nowhere. `.woodpecker/woodpecker.yml`
+ * runs `deno task check`, the build and this script on every ready pull request into `main` and on
+ * the nightly cron run; a push to `main` runs `check` and the publish dry run only, and the Pages
+ * deploy waits for those two. A missing or unusable browser is a failed check, not a skip —
+ * `--static` is the one explicit way to leave the browser phase out.
  *
  * The checks that need a hydrated page are not written here: each workspace package that has one
  * owns a file under `pages/checks/`, and `PACKAGE_BLOCKS` below is the one place their run order is
@@ -52,9 +56,10 @@
  * it locally.
  *
  * **A full run may be split into parts** (#696): `--only=ui`, `--only=e2e` and `--except=ui,e2e`
- * together run every block exactly once, each part with its own browser and its own limits. CI
- * runs those three as three steps; `--except` names the blocks the other parts took, so a block
- * added to `PACKAGE_BLOCKS` later lands in the last part without anyone listing it.
+ * together run every block exactly once, each part with its own browser and its own limits.
+ * `--except` names the blocks the other parts took, so a block added to `PACKAGE_BLOCKS` later
+ * lands in the last part without anyone listing it. The `e2e` part may be split further into
+ * shards with `--e2e-shard` (#975), and CI runs it as four: `E2E_SHARD`'s own doc below.
  */
 
 import { dirname, join } from "node:path"
@@ -70,7 +75,9 @@ import { routeTableDrift } from "../ui-guide/routes-internals.ts"
 import { BUILD_HASH_FILE, computeBuildFingerprint } from "./build-fingerprint.ts"
 import { chartsChecks } from "./checks/charts.ts"
 import { crudChecks } from "./checks/crud.ts"
-import { type E2eTarget, loadSpecs, runSpecs } from "./e2e/runner.ts"
+import { type E2eTarget, loadSpecs, runSpecs, type Spec } from "./e2e/runner.ts"
+import { byName, parseRepeat, repeated } from "./e2e/select.ts"
+import { inShard, parseShard } from "./e2e/shard.ts"
 import {
   BlockOutcome,
   centreInView,
@@ -114,7 +121,8 @@ import { pagesChecks } from "./checks/pages.ts"
 import { signalsChecks } from "./checks/signals.ts"
 import { systemChecks } from "./checks/system.ts"
 import { themeChecks } from "./checks/theme.ts"
-import { uiChecks } from "./checks/ui.ts"
+import { ofComponent, UI_CHECK_FILES, uiChecks } from "./checks/ui.ts"
+import { specsByFile } from "./e2e/ui.spec.ts"
 import { uiGuideChecks } from "./checks/ui-guide.ts"
 import { demoElementId } from "./src/deep-link.ts"
 import { renderApp } from "./src/prerender.tsx"
@@ -219,6 +227,52 @@ const ONLY = blockNamesOf("--only=")
  * `--only` it marks the run's last line as filtered, and an unknown name is a failed check.
  */
 const EXCEPT = blockNamesOf("--except=")
+
+/**
+ * `--e2e-shard=2/4` runs only the second of four shards of the `e2e` block's specs — `undefined`
+ * when the flag was not passed, `null` when its value is not a shard (`pages/e2e/shard.ts`).
+ *
+ * It exists because the `e2e` part alone ran past the phase ceiling when several pipelines shared
+ * the CI agent (#975). Each shard is a run of its own with its own browser and its own limits, so
+ * the ceiling still stops a stuck shard. `pages/e2e/shard.test.ts` holds `.woodpecker/woodpecker.yml` to
+ * running every shard exactly once. A bad value, a shard passed to a run without the `e2e` block,
+ * and a shard with no spec in it are each a failed check, and the run's last line says it was a
+ * shard. A shard records only its specs' checks, so the shards' spec checks add up to the
+ * unsharded part's.
+ */
+const E2E_SHARD = (() => {
+  const arg = Deno.args.find((value) => value.startsWith("--e2e-shard="))
+  if (!arg) return undefined
+  return parseShard(arg.slice("--e2e-shard=".length)) ?? null
+})()
+
+/**
+ * `--component=tag-input` runs only one `ui/` component's checks: the `ui` block's from
+ * `checks/ui/tag-input.ts` and the `e2e` block's from `e2e/ui/tag-input.spec.ts`, each with its
+ * `tag-input-*` siblings — `undefined` when the flag was not passed. Like `--only` it marks the
+ * run's last line as filtered, and a name that matches no file is a failed check.
+ */
+const COMPONENT = Deno.args.find((value) => value.startsWith("--component="))
+  ?.slice("--component=".length).trim()
+
+/**
+ * `--grep=menu` runs only the `e2e` specs whose name contains `menu`, ignoring case — `undefined`
+ * when the flag was not passed. It leaves every other block out, narrows `--component`'s specs
+ * further, and marks the run's last line as filtered. Refused with `--only` or `--except`, when
+ * empty, and when it matches no spec.
+ */
+const GREP = Deno.args.find((value) => value.startsWith("--grep="))?.slice("--grep=".length)
+
+/**
+ * `--repeat=20` runs the `e2e` specs of this run 20 times each — `1` when the flag was not passed,
+ * `NaN` when its value is not a whole number of at least 1. It is how a flaky spec's fix is proven
+ * (#1224): `--grep` picks the spec, this runs it again and again, and the last line says so.
+ */
+const REPEAT = (() => {
+  const arg = Deno.args.find((value) => value.startsWith("--repeat="))
+  if (!arg) return 1
+  return parseRepeat(arg.slice("--repeat=".length)) ?? Number.NaN
+})()
 
 /**
  * The block names one flag lists, such as `--only=system,ui`.
@@ -461,9 +515,11 @@ async function staticPhase(): Promise<void> {
     match[0]
   )
   const withoutSnippet = cards.filter((card) =>
-    !/data-e2e="usage"><details[^>]*><summary[^>]*>[\s\S]*?Code<\/summary><pre[^>]*><code>/.test(
-      card,
-    )
+    // The `<pre>`'s name quotes the card's label, `<Button /> snippet`, so a `>` can sit in a value.
+    !/data-e2e="usage"><details[^>]*><summary[^>]*>[\s\S]*?Code<\/summary><pre(?:[^>"]|"[^"]*")*><code>/
+      .test(
+        card,
+      )
   )
   const withoutCopy = cards.filter((card) =>
     !/data-e2e="usage"[\s\S]*?aria-label="Copy the [^"]+ snippet"/.test(card)
@@ -604,16 +660,17 @@ const LAUNCH_ATTEMPT_TIMEOUT_MS = LAUNCH_PORT_TIMEOUT_MS + LAUNCH_CONNECT_TIMEOU
  * torn down and reported as hung — the limit that catches a hang (#239, #466).
  *
  * It bounds the gap between two checks, not the run, so it does not have to grow as checks are
- * added. `pages/README.md` ("How long a run may take") has the measurements it was sized from.
+ * added. `pages/README.md` ("How long a run may take") has the measurements it was sized from. It
+ * stays above a spec's own limit (`e2e/runner.ts`), so a slow spec fails under its own name.
  */
-const STALL_LIMIT_MS = 90_000
+const STALL_LIMIT_MS = 150_000
 
 /**
  * How long the whole browser phase may take, however steadily it records checks — a backstop for a
  * run that never stops making progress, not the limit a hang meets first ({@link STALL_LIMIT_MS}
  * is). `pages/README.md` ("How long a run may take") has how it was sized.
  */
-const PHASE_CEILING_MS = 15 * 60_000
+const PHASE_CEILING_MS = 30 * 60_000
 
 /**
  * One Chromium launch attempt: a fresh profile, a spawned process, a bounded wait for its DevTools
@@ -662,6 +719,9 @@ async function launchOnce(
         "--disable-gpu",
         "--disable-dev-shm-usage",
         "--no-first-run",
+        // Keep the checks silent: a demo such as `YouTubeVideo` autoplays once it is pressed, and
+        // headless Chromium plays its sound through the machine's speakers.
+        "--mute-audio",
         // Keep every browser's viewport the same height. Chrome for Testing, the build in
         // Playwright's CI image, shows an info bar that took 56px off the page (780×437 against
         // 780×493), and a Combobox's last row fell below the fold.
@@ -762,8 +822,8 @@ async function launchChromium(
  * Drive the page in headless Chromium and assert the interactions.
  *
  * The whole phase races a watchdog (#466): everything below runs inside `work`, and the watchdog
- * stops the phase when no check has finished and no block has started for 90 seconds, or when the
- * phase has run 15 minutes in all, both multiplied by `--cpu-throttle` (see {@link phaseVerdict}).
+ * stops the phase when no check has finished and no block has started for 150 seconds, or when the
+ * phase has run 30 minutes in all, both multiplied by `--cpu-throttle` (see {@link phaseVerdict}).
  * So a hang anywhere inside `work` — a `DevTools` call with no timeout of its own would be the
  * classic case, which is why every one now has one — still lets `verify` exit non-zero instead of
  * waiting forever. The watchdog cannot know what `work` was doing, so it reads
@@ -830,6 +890,68 @@ async function browserPhase(): Promise<void> {
       return
     }
     activeBlocks = selection.selected
+  }
+  if (COMPONENT !== undefined) {
+    const blocks = [
+      UI_CHECK_FILES.some((file) => ofComponent(file, COMPONENT)) ? "ui" : undefined,
+      Object.keys(specsByFile).some((file) => ofComponent(file, COMPONENT)) ? "e2e" : undefined,
+    ]
+    if (ONLY || EXCEPT || !blocks.some((block) => block !== undefined)) {
+      check(
+        "--component names a file under checks/ui/ or e2e/ui/, without --only or --except",
+        false,
+        ONLY || EXCEPT
+          ? "--only or --except was passed too"
+          : `no file matches "${COMPONENT}" — known: ${
+            [...new Set([...UI_CHECK_FILES, ...Object.keys(specsByFile)])].sort().join(", ")
+          }`,
+      )
+      return
+    }
+    activeBlocks = PACKAGE_BLOCKS.filter((block) => blocks.includes(block.name))
+  }
+  if (GREP !== undefined) {
+    const searched = await specsInScope(false)
+    const matched = ONLY || EXCEPT || GREP.trim() === "" ? [] : byName(searched, GREP)
+    if (matched.length === 0) {
+      check(
+        "--grep names text found in an e2e spec's name, without --only or --except",
+        false,
+        ONLY || EXCEPT
+          ? "--only or --except was passed too"
+          : GREP.trim() === ""
+          ? "--grep was empty"
+          : `no spec name contains "${GREP}" — searched ${searched.length} specs`,
+      )
+      return
+    }
+    activeBlocks = PACKAGE_BLOCKS.filter((block) => block.name === "e2e")
+  }
+  if (E2E_SHARD === null) {
+    check(
+      "--e2e-shard names a shard such as 2/4",
+      false,
+      "the value is not index/count, 1 <= index <= count",
+    )
+    return
+  }
+  if (E2E_SHARD && !activeBlocks.some((block) => block.name === "e2e")) {
+    check(
+      "--e2e-shard is passed only to a run with the e2e block",
+      false,
+      "this run has no e2e block",
+    )
+    return
+  }
+  if (Number.isNaN(REPEAT) || (REPEAT > 1 && !activeBlocks.some((block) => block.name === "e2e"))) {
+    check(
+      "--repeat names a whole number of at least 1, for a run with the e2e block",
+      false,
+      Number.isNaN(REPEAT)
+        ? "the value is not a whole number of at least 1"
+        : "this run has no e2e block",
+    )
+    return
   }
 
   // Commit to the package blocks before anything can go wrong, so that a phase which dies during
@@ -1489,7 +1611,32 @@ let e2eTarget: E2eTarget | undefined
  */
 async function e2eSpecs(): Promise<void> {
   if (!e2eTarget) throw new Error("the e2e block ran before the browser and the server existed")
-  await runSpecs(e2eTarget, await loadSpecs())
+  const specs = await specsInScope(true)
+  if (!E2E_SHARD) return await runSpecs(e2eTarget, repeated(specs, REPEAT))
+  const shard = inShard(specs, E2E_SHARD)
+  // A thrown block is one failed check, so an empty shard cannot pass as a spotless short run.
+  if (shard.length === 0) {
+    throw new Error(
+      `e2e shard ${E2E_SHARD.index}/${E2E_SHARD.count} has none of ${specs.length} specs`,
+    )
+  }
+  console.log(
+    `e2e shard ${E2E_SHARD.index}/${E2E_SHARD.count}: ${shard.length} of ${specs.length} specs`,
+  )
+  await runSpecs(e2eTarget, repeated(shard, REPEAT))
+}
+
+/**
+ * The `e2e` specs `--component` picks — every spec without it — then, when `grep` is set, only
+ * those `--grep` matches.
+ */
+async function specsInScope(grep: boolean): Promise<Spec[]> {
+  const specs = COMPONENT === undefined
+    ? await loadSpecs()
+    : Object.entries(specsByFile).flatMap(([file, specs]) =>
+      ofComponent(file, COMPONENT) ? specs : []
+    )
+  return grep && GREP !== undefined ? byName(specs, GREP) : specs
 }
 
 /**
@@ -1530,13 +1677,13 @@ const PACKAGE_BLOCKS: readonly CheckBlock<Devtools>[] = [
   { name: "crud", run: onPage("crud", crudChecks) },
   { name: "charts", run: onPage("charts", chartsChecks) },
   { name: "map", run: onPage("map", mapChecks) },
-  { name: "ui", run: onPage("ui", uiChecks) },
+  { name: "ui", run: onPage("ui", (devtools) => uiChecks(devtools, COMPONENT)) },
   { name: "e2e", run: e2eSpecs },
 ]
 
 /**
- * The line that marks a run filtered by `--only` or `--except` as filtered — `undefined` on every
- * full run.
+ * The lines that mark a run filtered by `--only`, `--except`, `--component` or `--grep`, sharded
+ * or repeated — `undefined` on every full run.
  *
  * Names the blocks that ran, from {@link ranBlockNames} — not the blocks `ONLY` asked for, and not
  * the blocks committed: a refused request commits nothing, and a run whose browser never starts
@@ -1549,8 +1696,20 @@ const PACKAGE_BLOCKS: readonly CheckBlock<Devtools>[] = [
  * which is the defect this replaces.
  */
 function filteredRunNote(): string | undefined {
-  if (!ONLY && !EXCEPT) return undefined
-  return filteredRunLine(PACKAGE_BLOCKS.map((block) => block.name), ranBlockNames())
+  const sharded = E2E_SHARD
+    ? `SHARDED: e2e ran shard ${E2E_SHARD.index}/${E2E_SHARD.count} of its specs (--e2e-shard)`
+    : undefined
+  const filtered = ONLY || EXCEPT || COMPONENT !== undefined || GREP !== undefined
+    ? filteredRunLine(PACKAGE_BLOCKS.map((block) => block.name), ranBlockNames()) +
+      (GREP === undefined || !ranBlockNames().includes("e2e")
+        ? ""
+        : `; e2e ran only specs containing "${GREP.trim()}" (--grep)`)
+    : undefined
+  const repeatedLine = REPEAT > 1 && ranBlockNames().includes("e2e")
+    ? `REPEATED: e2e specs ran ${REPEAT} times (--repeat)`
+    : undefined
+  return [filtered, sharded, repeatedLine].filter((line) => line !== undefined).join("\n") ||
+    undefined
 }
 
 if (!(await checkBuildFingerprint())) {

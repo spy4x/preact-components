@@ -1,31 +1,37 @@
-import { join } from "@spy4x/preact-cn/join"
+import { cn } from "@spy4x/preact-cn"
+import { buttonClassesJoined, type ButtonSize, type ButtonVariant } from "./button-classes.ts"
 import { IconSpinner } from "@spy4x/preact-icons"
 import type { ComponentChildren, JSX, Ref, RefObject, VNode } from "preact"
 import { useCallback } from "preact/hooks"
 import { forwardRef } from "./forward-ref.ts"
 import { HotkeyHint } from "./hotkey-hint.tsx"
-import { ariaKeyShortcuts, type HotkeyProps, useApplePlatform, useHotkeyClick } from "./hotkeys.ts"
+import {
+  ariaKeyShortcutList,
+  type HotkeyProps,
+  useApplePlatform,
+  useHotkeyClick,
+} from "./hotkeys.ts"
 import { followLinkClick } from "./link.tsx"
 
-/** Visual role of a {@link Button}. */
-export type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "icon" | "danger"
-
-/** Control height and text scale of a {@link Button}. */
-export type ButtonSize = "sm" | "md" | "lg"
+export type { ButtonSize, ButtonVariant } from "./button-classes.ts"
 
 export interface ButtonProps
   extends Omit<JSX.ButtonHTMLAttributes<HTMLButtonElement>, "class">, HotkeyProps {
   variant?: ButtonVariant
   /**
-   * `"none"` sets no padding, gap or text size (and, on the `icon` variant, no box size), so the
+   * Control height, defaults to `"md"`: at least 44 px tall on a phone (the `icon` variant a
+   * 44 px square) and 36 px from the `sm` breakpoint up; `"lg"` is at least 44 px on a phone too
+   * and 40 px from `sm`; `"sm"` is 32 px. Every variant is the same height at a size. `"none"` sets
+   * no padding, gap, text size or minimum height (and, on the `icon` variant, no box size), so the
    * caller sizes the button with its own `class`.
    */
   size?: ButtonSize | "none"
   /**
-   * Plain utilities, appended after the button's own and not merged into them, so `tailwind-merge`
-   * stays out of the bundle (#471). To replace one of the button's own utilities, mark the
-   * replacement important with a trailing `!`. Narrowed from Preact's `Signalish<string>`: this package never
-   * renders a signal in `class`.
+   * Utilities merged into the button's own through `cn`: a caller's `px-8` replaces the size's
+   * padding (#861). Only a utility of the same breakpoint is replaced: on the `md` and `lg` sizes a
+   * caller's `size-12` or `min-h-8` replaces the phone value and leaves the `sm:` one (such as
+   * `sm:size-9` or `sm:min-h-9`), so pass the `sm:` value too, or use `size="none"`. Narrowed
+   * from Preact's `Signalish<string>`: this package never renders a signal in `class`.
    */
   class?: string
   children?: ComponentChildren
@@ -36,6 +42,14 @@ export interface ButtonProps
   busy?: boolean
   /** Shown instead of `children` while `busy`, such as "Saving…". Left out, the children stay. */
   busyLabel?: ComponentChildren
+  /**
+   * Combinations the app binds itself that also press this button, such as `["n"]` for a key that
+   * opens the same dialog from any page. They are announced in `aria-keyshortcuts` and the first
+   * shows as the hint, but the button binds none of them. With `hotkey` too, `hotkey` comes first
+   * in both. A sequence such as `"g p"` is shown, "G then P", but not announced: the attribute has
+   * no syntax for one. `hotkeyHint` and `kbdLabels` apply as they do to `hotkey`.
+   */
+  keyshortcuts?: readonly string[]
 }
 
 /**
@@ -49,6 +63,11 @@ export interface ButtonLinkProps extends
     "class" | "href" | "target" | "download" | "onClick" | "size"
   >,
   HotkeyProps {
+  /**
+   * Any `data-*` attribute, such as an analytics event name. JSX accepts these on its own, but an
+   * object literal typed `ButtonLinkProps` (a `PlanCard` action) needs them declared.
+   */
+  [dataAttribute: `data-${string}`]: string | undefined
   /** Where the link goes. Rendered as a real `href`, so the link works before any script runs. */
   href: string
   /**
@@ -71,62 +90,32 @@ export interface ButtonLinkProps extends
   disabled?: boolean
   variant?: ButtonVariant
   /**
-   * `"none"` sets no padding, gap or text size (and, on the `icon` variant, no box size), so the
+   * Control height, defaults to `"md"`: at least 44 px tall on a phone (the `icon` variant a
+   * 44 px square) and 36 px from the `sm` breakpoint up; `"lg"` is at least 44 px on a phone too
+   * and 40 px from `sm`; `"sm"` is 32 px. Every variant is the same height at a size. `"none"` sets
+   * no padding, gap, text size or minimum height (and, on the `icon` variant, no box size), so the
    * caller sizes the button with its own `class`.
    */
   size?: ButtonSize | "none"
-  /** Plain utilities, appended after the button's own; see {@link ButtonProps.class}. */
+  /** Utilities merged into the button's own; see {@link ButtonProps.class}. */
   class?: string
   children?: ComponentChildren
-}
-
-const baseLayout = "inline-flex items-center justify-center"
-const baseLook =
-  "rounded-md font-medium transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50"
-
-/**
- * The dark primary fill is accent step 600: the one step that stands 3:1 off the gray-900 canvas
- * and still holds the white label at 4.5:1. Its hover darkens to 700, which keeps the label and
- * shows the pointer, and sits below 3:1 on the canvas only while the pointer is on it.
- *
- * The secondary fill is the hover step, which in light is the canvas itself, so its edge is a
- * `--color-border-button` border that stands 3:1 off the page and a card in every palette.
- */
-const variantClasses: Record<ButtonVariant, string> = {
-  primary:
-    "bg-accent-900 text-accent-foreground hover:bg-accent-800 dark:bg-accent-600 dark:hover:bg-accent-700",
-  secondary: "border border-button bg-hover text-foreground hover:bg-track",
-  outline: "border border-control bg-surface text-foreground hover:bg-hover",
-  ghost: "bg-transparent text-foreground hover:bg-hover",
-  icon: "bg-transparent text-muted hover:bg-hover hover:text-foreground",
-  danger: "bg-danger-fill text-danger-fill-foreground hover:bg-danger-fill-hover",
-}
-
-const sizeClasses: Record<ButtonSize | "none", string> = {
-  none: "",
-  sm: "px-2 py-2 text-xs",
-  md: "px-3 py-2 text-sm",
-  lg: "px-4 py-2 text-base",
-}
-
-const iconSizeClasses: Record<ButtonSize | "none", string> = {
-  none: "",
-  sm: "size-8",
-  md: "size-9",
-  lg: "size-10",
+  /** Keys the app binds itself, shown and announced only; see {@link ButtonProps.keyshortcuts}. */
+  keyshortcuts?: readonly string[]
 }
 
 /**
  * Compose the class list of a button without rendering one.
  *
  * Exported so sibling primitives (`CopyButton`, `Dropdown`) share one
- * definition of a button instead of copying utility strings. The classes are joined, not merged:
- * a caller's class is appended, and replaces one of the button's own utilities only when it is
- * marked important with a trailing `!`.
+ * definition of a button instead of copying utility strings. A caller's class is merged through
+ * `cn`, so it replaces the button's own utility of the same group. An island that must not carry
+ * `tailwind-merge` uses `buttonClassesJoined` from `./button-classes.ts` instead.
  *
  * @param variant Visual role, defaults to `"primary"`.
- * @param size Control height, defaults to `"md"`. The `icon` variant maps it to a square box.
- *   `"none"` adds no padding, gap, text size or box size.
+ * @param size Control height, defaults to `"md"`, which is at least 44 px on a phone and 36 px
+ *   from `sm` up; `"lg"` is at least 44 px on a phone and 40 px from `sm`. The `icon` variant
+ *   maps it to a square box. `"none"` adds no padding, gap, text size or box size.
  * @param className Extra utilities supplied by the caller.
  * @returns The `class` attribute value.
  */
@@ -135,15 +124,7 @@ export function buttonClasses(
   size: ButtonSize | "none" = "md",
   className?: string,
 ): string {
-  return join(
-    baseLayout,
-    // Every size has the same gap; `"none"` adds none.
-    size !== "none" && "gap-2",
-    baseLook,
-    variantClasses[variant],
-    variant === "icon" ? iconSizeClasses[size] : sizeClasses[size],
-    className,
-  )
+  return cn(buttonClassesJoined(variant, size), className)
 }
 
 /** Cancels a press on a busy button: its own `onClick` never runs, and a form is not submitted. */
@@ -159,15 +140,21 @@ function isLinkProps(props: ButtonProps | ButtonLinkProps): props is ButtonLinkP
 /** A disabled link's dimming: `:disabled` never matches an `<a>`, so it is written out. */
 const disabledLinkClasses = "pointer-events-none opacity-50"
 
-/** What a {@link Button} with a `hotkey` adds to its element: the announcement and the hint. */
+/** What a {@link Button} with a key adds to its element: the announcement and the hint. */
 interface HotkeyParts {
-  /** The `aria-keyshortcuts` value, or `undefined` without a hotkey. */
+  /** The `aria-keyshortcuts` value, or `undefined` when no key can be announced. */
   shortcuts: string | undefined
   /** The `Kbd` hint, or `null`. */
   hint: VNode | null
 }
 
-/** The {@link HotkeyParts} of a button without a hotkey. */
+/**
+ * Gives a sequence's "then" the button's own text colour: the muted colour it has elsewhere is
+ * unreadable on a hovered secondary button in the dark palette, and on a coloured button.
+ */
+const SEQUENCE_HINT_CLASS = "text-xs"
+
+/** The {@link HotkeyParts} of a button without a key. */
 const NO_HOTKEY: HotkeyParts = { shortcuts: undefined, hint: null }
 
 /** The `<a>` a {@link Button} renders when it is given `href`. */
@@ -176,6 +163,7 @@ function renderLink(
     hotkey: _hotkey,
     hotkeyHint: _hotkeyHint,
     kbdLabels: _kbdLabels,
+    keyshortcuts: _keyshortcuts,
     variant = "primary",
     size = "md",
     class: className,
@@ -199,7 +187,7 @@ function renderLink(
         ref={ref}
         role="link"
         aria-disabled="true"
-        class={buttonClasses(variant, size, join(disabledLinkClasses, className))}
+        class={buttonClasses(variant, size, cn(disabledLinkClasses, className))}
       >
         {children}
         {hint}
@@ -232,6 +220,7 @@ function renderButton(
     hotkey: _hotkey,
     hotkeyHint: _hotkeyHint,
     kbdLabels: _kbdLabels,
+    keyshortcuts: _keyshortcuts,
     variant = "primary",
     size = "md",
     class: className,
@@ -316,7 +305,9 @@ export const Button: ButtonOverloads = forwardRef<
   HTMLButtonElement | HTMLAnchorElement,
   ButtonProps | ButtonLinkProps
 >("Button", function Button(props, ref) {
-  if (props.hotkey !== undefined) return <HotkeyButton {...props} forwardedRef={ref} />
+  if (props.hotkey !== undefined || props.keyshortcuts?.length) {
+    return <HotkeyButton {...props} forwardedRef={ref} />
+  }
   return isLinkProps(props)
     ? renderLink(props, ref as Ref<HTMLAnchorElement> | null, NO_HOTKEY)
     : renderButton(props, ref as Ref<HTMLButtonElement> | null, NO_HOTKEY)
@@ -340,16 +331,16 @@ function useMergedRef<Node>(
 }
 
 /**
- * A {@link Button} with a `hotkey`: its own component, so a button without one runs no hook and
- * renders exactly the element it always has. Turning `hotkey` on or off therefore remounts the
- * element.
+ * A {@link Button} with a `hotkey` or `keyshortcuts`: its own component, so a button with neither
+ * runs no hook and renders exactly the element it always has. Going from neither to either
+ * therefore remounts the element. Only `hotkey` is bound.
  */
 function HotkeyButton(
   { forwardedRef, ...props }: (ButtonProps | ButtonLinkProps) & {
     forwardedRef: Ref<HTMLButtonElement | HTMLAnchorElement> | null
   },
 ): VNode {
-  const { hotkey, hotkeyHint, kbdLabels, variant } = props
+  const { hotkey, hotkeyHint, kbdLabels, keyshortcuts = [], variant } = props
   const link = isLinkProps(props)
   // A disabled or busy button binds nothing. A `disabled` given as a signal still binds, and
   // `clickByHotkey` refuses the press then, as it does for a disabled `<fieldset>` around it.
@@ -357,10 +348,18 @@ function HotkeyButton(
   const own = useHotkeyClick<HTMLButtonElement | HTMLAnchorElement>(hotkey, { enabled: idle })
   const apple = useApplePlatform()
   const ref = useMergedRef(own, forwardedRef)
+  const announced = hotkey === undefined ? keyshortcuts : [hotkey, ...keyshortcuts]
   const parts: HotkeyParts = {
-    shortcuts: hotkey === undefined ? undefined : ariaKeyShortcuts(hotkey, apple),
-    hint: hotkey !== undefined && (hotkeyHint ?? variant !== "icon")
-      ? <HotkeyHint keys={hotkey} apple={apple} labels={kbdLabels} />
+    shortcuts: ariaKeyShortcutList(announced, apple),
+    hint: announced.length > 0 && (hotkeyHint ?? variant !== "icon")
+      ? (
+        <HotkeyHint
+          keys={announced[0]}
+          apple={apple}
+          labels={kbdLabels}
+          sequenceClass={SEQUENCE_HINT_CLASS}
+        />
+      )
       : null,
   }
   return link

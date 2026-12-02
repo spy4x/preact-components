@@ -1,74 +1,35 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import { playwrightBaseConfig } from "./playwright.ts"
+import { assertType, type IsExact } from "@std/testing/types"
+import type * as Source from "@spy4x/preact-playwright"
+import { playwrightBaseConfig as fromPlaywright } from "@spy4x/preact-playwright"
+import {
+  type PlaywrightBaseConfig,
+  playwrightBaseConfig,
+  type PlaywrightBaseOptions,
+  type PlaywrightBaseUse,
+  type PlaywrightReporter,
+} from "./playwright.ts"
 
-const DEVICE = { viewport: { width: 1280, height: 720 }, userAgent: "Chrome" }
-
-describe("playwrightBaseConfig", () => {
-  it("returns the options every app shares, with the app's address and device", () => {
-    const config = playwrightBaseConfig({
-      baseURL: "http://app.localhost",
-      ci: false,
-      chromium: DEVICE,
-    })
-    expect(config).toEqual({
-      testDir: "./e2e",
-      testMatch: /.*\.e2e\.ts/,
-      outputDir: "./e2e/results",
-      forbidOnly: false,
-      retries: 0,
-      fullyParallel: false,
-      workers: 1,
-      timeout: 30_000,
-      reporter: [["html", { open: "never" }], ["list"]],
-      use: {
-        baseURL: "http://app.localhost",
-        testIdAttribute: "data-e2e",
-        actionTimeout: 10_000,
-        navigationTimeout: 10_000,
-        trace: "retain-on-failure",
-      },
-      projects: [{ name: "chromium", use: DEVICE }],
-    })
-  })
-
-  it("matches spec files by their .e2e.ts ending and nothing else", () => {
-    const { testMatch } = playwrightBaseConfig({
+describe("@spy4x/preact-system/playwright", () => {
+  it("re-exports playwrightBaseConfig from @spy4x/preact-playwright, so old imports keep working", () => {
+    expect(playwrightBaseConfig).toBe(fromPlaywright)
+    const options: PlaywrightBaseOptions<object, Record<never, never>> = {
       baseURL: "http://x.test",
       ci: false,
       chromium: {},
-    })
-    expect(testMatch.test("e2e/auth.e2e.ts")).toBe(true)
-    expect(testMatch.test("e2e/env.ts")).toBe(false)
-    expect(testMatch.test("libs/ui/notes.test.tsx")).toBe(false)
+    }
+    expect(playwrightBaseConfig(options).use.baseURL).toBe("http://x.test")
   })
 
-  it("forbids a leftover test.only and retries twice in CI", () => {
-    const config = playwrightBaseConfig({ baseURL: "http://x.test", ci: true, chromium: {} })
-    expect(config.forbidOnly).toBe(true)
-    expect(config.retries).toBe(2)
-  })
-
-  it("lays the app's use options over the shared ones", () => {
-    const config = playwrightBaseConfig({
-      baseURL: "http://x.test",
-      ci: false,
-      chromium: {},
-      use: { testIdAttribute: "data-testid", locale: "en-GB" },
-    })
-    expect(config.use).toEqual({
-      baseURL: "http://x.test",
-      testIdAttribute: "data-testid",
-      locale: "en-GB",
-      actionTimeout: 10_000,
-      navigationTimeout: 10_000,
-      trace: "retain-on-failure",
-    })
-  })
-
-  it("gives each call its own device copy, so one config cannot change another", () => {
-    const first = playwrightBaseConfig({ baseURL: "http://x.test", ci: false, chromium: DEVICE })
-    expect(first.projects[0].use).not.toBe(DEVICE)
-    expect(first.projects[0].use).toEqual(DEVICE)
+  it("re-exports each Playwright type unchanged, so an app importing one from here keeps compiling", () => {
+    assertType<IsExact<PlaywrightReporter, Source.PlaywrightReporter>>(true)
+    assertType<IsExact<PlaywrightBaseUse, Source.PlaywrightBaseUse>>(true)
+    assertType<
+      IsExact<PlaywrightBaseOptions<object, object>, Source.PlaywrightBaseOptions<object, object>>
+    >(true)
+    assertType<
+      IsExact<PlaywrightBaseConfig<object, object>, Source.PlaywrightBaseConfig<object, object>>
+    >(true)
   })
 })

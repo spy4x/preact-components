@@ -26,6 +26,7 @@ const variants: Record<ButtonVariant, string> = {
   ghost: "Ghost",
   icon: "Icon",
   danger: "Danger",
+  "danger-ghost": "Danger ghost",
 }
 
 const sizes: Record<ButtonSize, string> = {
@@ -282,6 +283,43 @@ function HotkeyButtonDemo() {
 }
 
 /**
+ * `keyshortcuts`: each control shows a key the app binds elsewhere and binds nothing itself, so
+ * pressing B or L here leaves the count alone. `pages/e2e/ui/keyshortcuts.spec.ts` presses them.
+ */
+function ShownKeyButtonDemo() {
+  const presses = useSignal(0)
+  return (
+    <Cluster>
+      <Button
+        keyshortcuts={["b"]}
+        variant="secondary"
+        data-e2e="shown-key-button"
+        onClick={() => presses.value += 1}
+      >
+        Open board
+      </Button>
+      <Button
+        href="#shown-key"
+        keyshortcuts={["l"]}
+        variant="secondary"
+        data-e2e="shown-key-link"
+        navigate={() => presses.value += 1}
+      >
+        Open list
+      </Button>
+      <Button keyshortcuts={["g b"]} variant="secondary" data-e2e="shown-key-sequence">
+        Go to board
+      </Button>
+      <DemoNote e2e="shown-key-count">
+        Clicked {presses.value}{" "}
+        {presses.value === 1 ? "time" : "times"}. The app binds these keys, so pressing them here
+        does nothing.
+      </DemoNote>
+    </Cluster>
+  )
+}
+
+/**
  * A busy submit button inside a form: Enter in the field submits once, and the busy button then
  * cancels every later press, including the one the browser makes on it when Enter is pressed in
  * the field again. The submit count proves the form was not sent twice.
@@ -317,8 +355,9 @@ function BusySubmitDemo() {
 /**
  * The clipboard is a port: the first two buttons copy through the browser API, the third through
  * the injected callback, so the host app can route copies through its own clipboard service. The
- * fourth's port always fails, to show the failure state. C presses the third. `pages/checks/ui.ts`
- * presses the fourth twice, and drives the first two with a clipboard it replaces.
+ * fourth's port always fails, to show the failure state; the fifth is the primary look, for a page
+ * whose main action is the copy. C presses the third. `pages/checks/ui.ts` presses the fourth
+ * twice, and drives the first two with a clipboard it replaces.
  */
 function CopyButtonDemo() {
   const lastCopy = useSignal("nothing yet")
@@ -326,12 +365,12 @@ function CopyButtonDemo() {
     <Stack>
       <Cluster>
         <CopyButton textToCopy="INV-0007" />
-        <CopyButton textToCopy="INV-0007" title="Copy number" />
+        <CopyButton textToCopy="INV-0007" text="Copy number" />
       </Cluster>
       <Cluster>
         <CopyButton
           textToCopy="INV-0007"
-          title="Copy via port"
+          text="Copy via port"
           hotkey="c"
           copy={(text) => {
             lastCopy.value = text
@@ -340,7 +379,10 @@ function CopyButtonDemo() {
         <DemoNote>port received: {lastCopy.value}</DemoNote>
       </Cluster>
       <Cluster>
-        <CopyButton textToCopy="INV-0007" title="Copy, then fail" copy={() => false} />
+        <CopyButton textToCopy="INV-0007" text="Copy, then fail" copy={() => false} />
+      </Cluster>
+      <Cluster>
+        <CopyButton textToCopy="INV-0007" text="Copy results" variant="primary" />
       </Cluster>
     </Stack>
   )
@@ -424,14 +466,15 @@ export const buttonDemos = {
         name: "variant",
         type: "ButtonVariant",
         default: `"primary"`,
-        description: "One of the six looks in the rows above.",
+        description:
+          'One of the seven looks in the rows above. `"danger-ghost"` is the quiet destructive action in a dialog footer or a menu, guarded by a confirmation.',
       },
       {
         name: "size",
         type: `"sm" | "md" | "lg" | "none"`,
         default: `"md"`,
         description:
-          'The button\'s height and padding. `"none"` sets no padding, gap or text size; size it with `class`.',
+          'The button\'s height and padding. `"md"` is at least 44 px tall on a phone and 36 px from `sm` up; `"lg"` is at least 44 px on a phone and 40 px from `sm`; `"sm"` is 32 px. Every variant is the same height at a size. `"none"` sets no padding, gap, text size or minimum height; size it with `class`.',
       },
       {
         name: "href",
@@ -476,6 +519,12 @@ export const buttonDemos = {
           'A key such as `"n"` or `"mod+enter"` that clicks the button while it is shown and enabled. A plain key never fires while you type in a field; a combination holding Control, Command or `mod` does, except the editing chords a field keeps, such as `mod+z`. Sets `aria-keyshortcuts`.',
       },
       {
+        name: "keyshortcuts",
+        type: "readonly string[]",
+        description:
+          'Keys the app binds itself. Announced in `aria-keyshortcuts`, the first shown as the hint, none bound by the button. `hotkey` comes first in both. A sequence such as `"g p"` is shown but not announced.',
+      },
+      {
         name: "hotkeyHint",
         type: "boolean",
         default: "true, false on an icon button",
@@ -487,6 +536,12 @@ export const buttonDemos = {
         type: "Partial<KbdLabels>",
         default: "English",
         description: "The words the hint shows for a key, such as Ctrl.",
+      },
+      {
+        name: "class",
+        type: "string",
+        description: 'Utilities merged into the button\'s own: `class="px-8"` replaces the ' +
+          "size's padding.",
       },
       {
         name: "ref",
@@ -501,6 +556,7 @@ export const buttonDemos = {
 <Button href="/book" size="none" class="px-6 py-3">Book a call</Button>
 <Button hotkey="n" onClick={addNote}>New note</Button>
 <Button hotkey="mod+enter" onClick={send}>Send</Button>
+<Button keyshortcuts={["n"]} onClick={openNewNote}>New note</Button> // the app binds N itself
 useSucceeded(saving.value, error.value, closeDialog) // once a save ends well`,
     render: () => (
       <Stack gap="lg">
@@ -511,11 +567,12 @@ useSucceeded(saving.value, error.value, closeDialog) // once a save ends well`,
         <BusySubmitDemo />
         <ButtonLinkDemo />
         <HotkeyButtonDemo />
+        <ShownKeyButtonDemo />
       </Stack>
     ),
   },
   CopyButton: {
-    summary: "Copies a piece of text to the clipboard, as an icon alone or with a title.",
+    summary: "Copies a piece of text to the clipboard, as an icon alone or with visible text.",
     wide: false,
     props: [
       {
@@ -524,10 +581,23 @@ useSucceeded(saving.value, error.value, closeDialog) // once a save ends well`,
         description: "What lands on the clipboard; a function is read at click time.",
       },
       {
-        name: "title",
+        name: "text",
         type: "string",
         description:
-          "A visible label, replaced by the confirmation while it shows; without it, the icon alone.",
+          "Visible text, replaced by the confirmation while it shows; without it, the icon alone.",
+      },
+      {
+        name: "title",
+        type: "string",
+        description: "Deprecated: use `text`; `text` wins when both are given. From the next " +
+          "major it is the HTML `title`.",
+      },
+      {
+        name: "variant",
+        type: `"outline" | "primary"`,
+        default: `"outline"`,
+        description:
+          "The look of a button with `text`; primary for a page whose main action is the copy. The icon alone ignores it.",
       },
       {
         name: "copy",
@@ -545,7 +615,7 @@ useSucceeded(saving.value, error.value, closeDialog) // once a save ends well`,
       {
         name: "failedLabel",
         type: "string",
-        default: `"Copy failed"`,
+        default: `"Couldn't copy"`,
         description: "Shown and announced after a copy that failed.",
       },
       {
@@ -558,7 +628,7 @@ useSucceeded(saving.value, error.value, closeDialog) // once a save ends well`,
         name: "hotkey",
         type: "string",
         description:
-          "A key that copies, as `Button`'s does; with a title it shows in a hint, the icon alone shows none.",
+          "A key that copies, as `Button`'s does; with `text` it shows in a hint, the icon alone shows none.",
       },
       {
         name: "data-*, id, …",
@@ -567,9 +637,10 @@ useSucceeded(saving.value, error.value, closeDialog) // once a save ends well`,
       },
     ],
     snippet: `<CopyButton textToCopy={invoice.id} />
-<CopyButton textToCopy={invoice.id} title="Copy id" copy={app.clipboard.copy} />
+<CopyButton textToCopy={invoice.id} text="Copy id" copy={app.clipboard.copy} />
 <CopyButton textToCopy={() => input.value} data-umami-event="copy-input" />
-<CopyButton textToCopy={invoice.id} title="Copy id" hotkey="c" />`,
+<CopyButton textToCopy={invoice.id} text="Copy id" hotkey="c" />
+<CopyButton textToCopy={results} text="Copy results" variant="primary" />`,
     render: () => <CopyButtonDemo />,
   },
   Link: {

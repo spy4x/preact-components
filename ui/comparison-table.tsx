@@ -2,6 +2,7 @@ import { cn } from "@spy4x/preact-cn"
 import { IconCheck, IconMinus, IconXMark } from "@spy4x/preact-icons"
 import type { ComponentChildren, JSX } from "preact"
 import { useId } from "preact/hooks"
+import { useLabels, useT } from "./i18n.tsx"
 
 /** How far a product covers one capability. */
 export type ComparisonValue = "yes" | "partial" | "no"
@@ -14,6 +15,18 @@ export interface ComparisonRow {
   values: readonly ComparisonValue[]
   /** A short qualifier shown under the capability's name. */
   note?: string
+  /** Where the row's facts can be checked, linked under the capability's name and its note. */
+  source?: ComparisonSource
+}
+
+/** The page a {@link ComparisonRow}'s facts come from, such as a product's own pricing page. */
+export interface ComparisonSource {
+  /**
+   * The link's text, the whole of its accessible name: say whose page it is, and when it was read.
+   */
+  label: string
+  /** The page's address. It opens in the same tab. */
+  href: string
 }
 
 /** Every English word a {@link ComparisonTable} draws, each one replaceable. */
@@ -76,7 +89,10 @@ export interface ComparisonTableProps {
   method: ComponentChildren
   /** Who the caller's product is not for. Omitted, no fit paragraph is drawn. */
   fit?: ComponentChildren
-  /** BCP 47 locale the date is formatted in. Defaults to `"en"`. */
+  /**
+   * BCP 47 locale the date is formatted in. Defaults to the language of the nearest `I18nContext`,
+   * which is `"en"` without a provider.
+   */
   locale?: string
   /**
    * Time zone the date is formatted in. Defaults to `"UTC"`, so the server and the browser print
@@ -112,29 +128,38 @@ function ValueMark(
 /** The highlight of the caller's own column, header and body alike. */
 const OURS = "bg-selected-soft"
 /**
- * A cell of the first column, held in place while the rest scrolls under it. Its right edge is
+ * A cell of the first column, held in place while the rest scrolls under it. Its end edge is
  * drawn, so a column partly scrolled under it reads as tucked beneath, not as a gap.
  */
-const STICKY = "sticky left-0 z-10 border-r bg-surface text-left"
+const STICKY = "sticky start-0 z-10 border-e bg-surface text-start"
 const CELL = "border-b border-subtle px-2 py-3 sm:px-4"
 /**
- * A soft shadow inside the scrolling box's right edge, telling a reader more of the table lies that
+ * A soft shadow inside the scrolling box's end edge, telling a reader more of the table lies that
  * way. It is a box shadow, not a background image, so a contrast checker still reads every cell's
- * text against a plain ground.
+ * text against a plain ground. A shadow has no logical side, so `rtl:` moves it to the left edge.
  */
 const SCROLL_HINT =
-  "shadow-[inset_-1.5rem_0_1rem_-1rem_color-mix(in_oklab,var(--color-foreground)_30%,transparent)]"
+  "shadow-[inset_-1.5rem_0_1rem_-1rem_color-mix(in_oklab,var(--color-foreground)_30%,transparent)] " +
+  "[&:dir(rtl)]:shadow-[inset_1.5rem_0_1rem_-1rem_color-mix(in_oklab,var(--color-foreground)_30%,transparent)]"
 /**
- * A band of the surface colour at the right end of the last column's cells. It scrolls with them,
- * so it covers {@link SCROLL_HINT} once the table reaches its end, and at once when it fits.
+ * A band of the surface colour at the end of the last column's cells. It scrolls with them, so it
+ * covers {@link SCROLL_HINT} once the table reaches its end, and at once when it fits.
  */
-const HINT_COVER = "shadow-[inset_-1.5rem_0_0_0_var(--color-surface)]"
+const HINT_COVER =
+  "shadow-[inset_-1.5rem_0_0_0_var(--color-surface)] [&:dir(rtl)]:shadow-[inset_1.5rem_0_0_0_var(--color-surface)]"
 /**
  * {@link HINT_COVER} for the last product's header. In dark the preset paints the header row its
  * own opaque colour, which already hides the shadow there, and a surface-coloured band would cut a
  * darker notch out of it; so the band is left off in dark.
  */
 const HEADER_HINT_COVER = `${HINT_COVER} dark:shadow-none`
+/**
+ * A row's source link: small and muted like the note, always underlined so it reads as a link, on
+ * its own line, 44 px tall on a phone and 36 px from `sm` for a finger, with the library's focus
+ * ring.
+ */
+const SOURCE_LINK =
+  "flex min-h-11 sm:min-h-9 w-fit items-center rounded-sm text-xs font-normal text-muted hover:text-foreground underline underline-offset-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus"
 
 /**
  * A comparison of capabilities across products, for a public page: a legend, a real `<table>`
@@ -144,11 +169,12 @@ const HEADER_HINT_COVER = `${HINT_COVER} dark:shadow-none`
  * the table's visually hidden caption. The table has a column header per product (`scope="col"`)
  * and a row header per capability (`scope="row"`). Every cell shows an icon and a visible "Yes",
  * "Partial" or "No", so colour is never the only signal, and the caller's own column says "Ours"
- * under its name besides being tinted. It renders on the server and needs no JavaScript. Product
- * names wrap below the `sm` breakpoint, so two products fit beside their capabilities at 390 px.
- * A table wider than its screen scrolls sideways inside its own focusable container with the
- * capability column held in place and a shadow at the right edge while more lies that way; the
- * page itself never scrolls sideways.
+ * under its name besides being tinted. A row with a `source` links it under the capability, in the
+ * same tab, so every claim names the page it was checked against. It renders on the server and
+ * needs no JavaScript. Product names wrap below the `sm` breakpoint, so two products fit beside
+ * their capabilities at 390 px. A table wider than its screen scrolls sideways inside its own
+ * focusable container with the capability column held in place and a shadow at the right edge
+ * while more lies that way; the page itself never scrolls sideways.
  *
  * @throws When a row's `values` and `products` differ in length: a missing value would shift every
  * later cell under the wrong product.
@@ -163,14 +189,17 @@ export function ComparisonTable(
     checkedOn,
     method,
     fit,
-    locale = "en",
+    locale,
     timeZone = "UTC",
     labels,
     class: className,
   }: ComparisonTableProps,
 ): JSX.Element {
-  const words = { ...defaultComparisonTableLabels, ...labels }
+  const words = useLabels("ComparisonTable", defaultComparisonTableLabels, labels, {
+    checkedOn: ["date"],
+  })
   const titleId = useId()
+  const language = useT().language
   for (const row of rows) {
     if (row.values.length !== products.length) {
       throw new Error(
@@ -179,7 +208,11 @@ export function ComparisonTable(
       )
     }
   }
-  const date = new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone }).format(checkedOn)
+  // The sentence ends in its own full stop, so a date that ends in one drops it:
+  // "1 октября 2026 г." → "1 октября 2026 г".
+  const date = new Intl.DateTimeFormat(locale ?? language, { dateStyle: "long", timeZone }).format(
+    checkedOn,
+  ).replace(/\.$/, "")
 
   return (
     <div class={cn("flex min-w-0 max-w-full flex-col gap-4", className)}>
@@ -222,7 +255,7 @@ export function ComparisonTable(
                   scope="col"
                   class={cn(
                     CELL,
-                    "min-w-24 text-left align-top font-semibold text-foreground sm:whitespace-nowrap",
+                    "min-w-24 text-start align-top font-semibold text-foreground sm:whitespace-nowrap",
                     index === 0 ? OURS : index === products.length - 1 && HEADER_HINT_COVER,
                   )}
                   data-ours={index === 0 ? "" : undefined}
@@ -243,6 +276,9 @@ export function ComparisonTable(
                 <th scope="row" class={cn(CELL, STICKY, "min-w-28 font-medium text-foreground")}>
                   {row.capability}
                   {row.note && <span class="block text-xs font-normal text-muted">{row.note}</span>}
+                  {row.source && (
+                    <a href={row.source.href} class={SOURCE_LINK}>{row.source.label}</a>
+                  )}
                 </th>
                 {row.values.map((value, index) => (
                   <td
