@@ -586,8 +586,9 @@ export const PRESET_CSS: string = `/*
   & :where(a:focus-visible) {
     @apply outline-hidden ring-2 ring-focus ring-offset-2 ring-offset-focus;
   }
-  /* Code, inline and in a block, is a white card with a control's border, so it stands off the
-     canvas and off a card in both palettes; the hover fill it had matched the light canvas. */
+  /* Code, inline and in a block, takes the surface colour and a control's border, so it stands
+     off the canvas, and its border off a card, in both palettes; the hover fill it had matched
+     the light canvas. */
   & :where(:not(pre) > code) {
     @apply rounded-sm border border-control bg-surface px-1 py-px font-mono text-sm
       max-sm:wrap-anywhere;
