@@ -49,7 +49,7 @@ describe("ListField", () => {
     expect(html).toContain("Add item")
   })
 
-  it("ties the error and the hint to the group and marks every line invalid", () => {
+  it("ties the error and the hint to the group and each line, and marks every line invalid", () => {
     const html = render(
       <ListField
         id="p"
@@ -60,7 +60,8 @@ describe("ListField", () => {
         hint="Up to five."
       />,
     )
-    expect(html).toContain('aria-describedby="p-error p-hint"')
+    // The fieldset and both inputs: a screen reader on one input reads why it was refused.
+    expect(html.match(/aria-describedby="p-error p-hint"/g)?.length).toBe(3)
     expect(html).toContain('<p id="p-error"')
     expect(html).toContain('<p id="p-hint"')
     expect(html.match(/aria-invalid="true"/g)?.length).toBe(2)
