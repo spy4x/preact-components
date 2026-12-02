@@ -124,6 +124,6 @@ describe("the ink theme", () => {
 
   it("points the input, select and textarea focus outline at --color-focus-ring", async () => {
     const css = await compileInk(["pc-input", "pc-select", "pc-textarea"])
-    expect(css).toContain("outline: 1px solid var(--color-focus-ring, var(--color-primary-muted")
+    expect(css).toContain("outline: 2px solid var(--color-focus-ring, var(--color-ring")
   })
 })
