@@ -1555,12 +1555,14 @@ export const specs: readonly Spec[] = [
       // Let the 150 ms fade in end, so the leave starts from a fully shown tooltip.
       await page.waitForTimeout(400)
       await page.mouse.move(1200, 10)
-      // Read in the same frame as the leave: a fade out would still show it here.
+      // A fade out would still show it here, or run as an animation, or at least have a duration:
+      // the duration does not depend on how fast this read arrives.
       const left = await tipOf(tools).evaluate((tip) => {
         const style = getComputedStyle(tip)
-        return `${style.visibility} ${style.opacity}`
+        const fades = tip.getAnimations().length
+        return `${style.visibility} ${style.opacity}, ${fades} fades, ${style.transitionDuration}`
       })
-      if (left !== "hidden 0") throw new Error(`right after the pointer left: ${left}`)
+      if (left !== "hidden 0, 0 fades, 0s") throw new Error(`right after the pointer left: ${left}`)
       return `right after the pointer left: ${left}`
     },
   },
