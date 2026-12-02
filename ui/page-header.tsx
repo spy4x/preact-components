@@ -26,8 +26,8 @@ export interface PageHeaderProps {
    */
   heading?: ComponentChildren
   /**
-   * Quiet text under the title, such as the group a list belongs to. Like the title, it wraps to at
-   * most two lines on a phone and keeps to one from `sm` up, ending in an ellipsis when cut.
+   * Quiet text under the title, such as what the page is for. Unlike the title it is never cut: it
+   * wraps in full at every width, and a long word breaks rather than overflows.
    */
   subtitle?: ComponentChildren
   /** A small picture before the title, such as a group's mark. Decoration: name it in `title`. */
@@ -64,6 +64,9 @@ const PAGE_HEADER_LABELS: Required<Pick<PageHeaderProps, "menuLabel">> = {
  *
  * On a phone the title wraps to at most two lines and the actions stay beside it, so a long title
  * never pushes them under it; from `sm` up it keeps to one line. A cut title ends in an ellipsis.
+ * The subtitle is never cut: it wraps in full under the title at every width, and the back arrow,
+ * the mark and the actions stay centred on the title's first line however many lines it takes.
+ * With the `heading` slot set, the row centres its items on the whole column instead, as before.
  * The root carries no margin: the space under it is the parent's gap.
  *
  * @param props See {@link PageHeaderProps}.
@@ -91,8 +94,14 @@ export function PageHeader(
     { menuLabel: menuLabelProp },
   )
   const Heading = `h${headingLevel}` as "h1"
+  // A heading slot (an `InlineEdit`) is a control's height itself, so its row centres as before.
+  const slot = heading !== undefined
+  const lineUp = !slot && (back || action || menu) ? LINE_UP_WITH_CONTROLS : ""
   return (
-    <header class="flex min-w-0 items-center gap-3" data-e2e="page-header">
+    <header
+      class={`flex min-w-0 ${slot ? "items-center" : "items-start"} gap-3 ${TITLE_LINE}`}
+      data-e2e="page-header"
+    >
       {back && (
         <Button
           href={back.href}
@@ -106,18 +115,27 @@ export function PageHeader(
           <IconArrowLeft class="size-5" aria-hidden="true" />
         </Button>
       )}
-      {mark}
-      <div class="flex min-w-0 flex-1 flex-col gap-1 [text-align-last:left] [&:dir(rtl)]:[text-align-last:right]">
+      {mark && <div class={`flex h-(--title-line) shrink-0 items-center ${lineUp}`}>{mark}</div>}
+      <div
+        class={`flex min-w-0 flex-1 flex-col gap-1 [text-align:left] [text-align-last:left] [&:dir(rtl)]:[text-align:right] [&:dir(rtl)]:[text-align-last:right] ${lineUp}`}
+      >
         {
-          /* The plain title is cut short in its own span: clipping on the heading would clip the focus
-            ring of whatever the heading slot puts there. `dir="auto"` gives the span the direction
-            of its own words and `text-start` lines its lines up with their start, so a long Latin
-            title in an Arabic page keeps its start and loses its end to the ellipsis. Chromium draws
-            the two-line clamp's ellipsis just past the last line's end: a line pushed against its
-            end edge, as aligning it to the page's start does when the words run the other way,
-            leaves no room there and the ellipsis is clipped away. This column's `text-align-last`
-            sets the last line, so a short title's only one, at the page's start, left or right;
-            the clamp's last visible line is not the text's last, so it keeps its own start. */
+          /* The plain title is cut short in its own span: clipping on the heading would clip the
+            focus ring of whatever the heading slot puts there. `dir="auto"` gives the span the
+            direction of its own words and `text-start` lines its lines up with their start, so a
+            long Latin title in an Arabic page keeps its start and loses its end to the ellipsis.
+            Chromium draws the two-line clamp's ellipsis just past the last line's end: a line
+            pushed against its end edge, as aligning it to the page's start does when the words
+            run the other way, leaves no room there and the ellipsis is clipped away. This column's
+            `text-align-last` sets the last line, so a short title's only one, at the page's start,
+            left or right; the clamp's last visible line is not the text's last, so it keeps its
+            own start. The subtitle is never cut, so it has no ellipsis to keep in view: the
+            column's `text-align`, a side rather than a start, sets every one of its lines at the
+            page's start, as `text-align-last` sets its last. (`match-parent` would say the same,
+            but Chromium ignores it unprefixed.) The header lines its items up at the top, so a
+            long subtitle never pushes the controls down; with controls, the column and the mark
+            move down until the title's first line is centred on them. A `heading` slot is a
+            control's height itself: that row centres its items and takes no margin. */
         }
         <Heading
           class="min-w-0 text-xl font-semibold text-foreground sm:text-2xl"
@@ -127,7 +145,7 @@ export function PageHeader(
           {heading ?? <span dir="auto" class={OWN_DIRECTION}>{title}</span>}
         </Heading>
         {subtitle && (
-          <p dir="auto" class={`${OWN_DIRECTION} text-sm text-muted`} data-e2e={subtitleDataE2E}>
+          <p dir="auto" class={`${WRAPS_IN_FULL} text-sm text-muted`} data-e2e={subtitleDataE2E}>
             {subtitle}
           </p>
         )}
@@ -156,13 +174,37 @@ export interface MoreMenuProps {
 }
 
 /**
- * Text in its own direction, set from its own start and cut short at its own end with an ellipsis:
- * at most two lines on a phone, where a long word breaks rather than overflows, and one line from
- * `sm` up, where `white-space: nowrap` leaves the clamp nothing to clamp. Its last line follows the
- * header column's `text-align-last`, the page's start: a short text lines up with the page, and so
- * does the second line of one that runs against the page's direction and fits in two lines uncut.
+ * The title's text in its own direction, set from its own start and cut short at its own end with
+ * an ellipsis: at most two lines on a phone, where a long word breaks rather than overflows, and
+ * one line from `sm` up, where `white-space: nowrap` leaves the clamp nothing to clamp. Its last
+ * line follows the header column's `text-align-last`, the page's start: a short title lines up
+ * with the page, and so does the second line of one that runs against the page's direction and
+ * fits in two lines uncut.
  */
 const OWN_DIRECTION = "line-clamp-2 break-words text-start sm:block sm:truncate"
+
+/**
+ * The subtitle's text, never cut: it wraps in full and a long word breaks rather than overflows.
+ * Every line starts at the page's start, whichever way its own words run, through the column's
+ * `text-align`, which it inherits as a side, not as its own start.
+ */
+const WRAPS_IN_FULL = "break-words"
+
+/**
+ * `--title-line`: the height of one line of the title, from the same theme values as its
+ * `text-xl sm:text-2xl`, so it follows a script's taller lines, as Arabic's are. The mark sits in
+ * a box this tall, centred on the title's first line.
+ */
+const TITLE_LINE = "[--title-line:calc(var(--text-xl)*var(--text-xl--line-height))] " +
+  "sm:[--title-line:calc(var(--text-2xl)*var(--text-2xl--line-height))]"
+
+/**
+ * Moves the title column and the mark down by half of what the controls (a 44 px touch target on
+ * a phone, 36 px from `sm` up, as `TOUCH_TARGET` sets) stand taller than the title's 28 px or
+ * 32 px first line, on the spacing scale, so that line is centred on them to within 1 px. Only a
+ * header with controls takes it: one without keeps the height of its text.
+ */
+const LINE_UP_WITH_CONTROLS = "mt-2 sm:mt-px"
 
 /**
  * A three-dots button that opens a menu of `DropdownItem`s: the overflow menu of a page header or
