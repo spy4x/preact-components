@@ -53,17 +53,18 @@ export function PasswordInput(
         class={join("pe-12", className)}
       />
       {
-        /* An icon-only toggle, 32 px square at 4 px from the edge, so the field's `pe-12` (48 px)
-          keeps a shown password clear of it; a word-sized button needed more room than any step
-          on the spacing scale. */
+        /* An icon-only toggle inside the 48 px field: a 44 px square 1 px from the edge on a
+          phone, the touch target there, and 36 px at 4 px from `sm` up. The field's `pe-12`
+          (48 px) keeps a shown password clear of it, by 3 px on a phone and 8 px above; a
+          word-sized button needed more room than any step on the spacing scale. */
       }
       <Button
         type="button"
         variant="icon"
-        size="sm"
+        size="md"
         aria-pressed={shown.value}
         aria-label={shown.value ? text.hide : text.show}
-        class="absolute top-1/2 end-1 -translate-y-1/2"
+        class="absolute top-1/2 end-px -translate-y-1/2 sm:end-1"
         data-e2e={toggleDataE2E}
         onClick={(event) => {
           // Keeps the toggle itself the Tab stop after the type swap re-renders it, rather than

@@ -508,14 +508,14 @@ interface CrudListStore<M extends CrudModel> {
 }
 
 interface CrudEditorStore<M extends CrudRow, T = M> {
-  one: { byId: (id: number) => ReadonlySignal<M | undefined> }
+  one: { byId: (id: string | number) => ReadonlySignal<M | undefined> }
   op: {
     create: ReadonlySignal<OperationState>
-    update: (id: number) => ReadonlySignal<OperationState | undefined>
+    update: (id: string | number) => ReadonlySignal<OperationState | undefined>
     list?: ReadonlySignal<OperationState> // optional: holds "not found" back until it settles
   }
   create: (data: T) => Promise<OperationResult<M>>
-  update: (id: number, data: T) => Promise<OperationResult<M>>
+  update: (id: string | number, data: T) => Promise<OperationResult<M>>
 }
 ```
 
@@ -548,12 +548,12 @@ The interfaces here describe the slice actually consumed, and nothing else.
 | `rows`                                   | —                               | a plain signal instead — nested, or a read-only collection           |
 | `error`                                  | `store.op.list`                 | the banner source for a signal-backed list                           |
 | `loading`                                | —                               | with `rows`: true while they are on their way; holds the empty state |
-| `title` / `titleSlot`                    | —                               | the page title, or a slot for a back button or a parent entity       |
+| `title` / `titleSlot`                    | —                               | the `PageHeader` title, or a slot in its place before the badge      |
 | `badge`                                  | non-deleted count               | badge after the title; `false` hides it                              |
 | `match`                                  | —                               | whether one word matches a row; words are ANDed                      |
 | `header`, `row`                          | —                               | the table's cells, excluding the actions column                      |
 | `actions`                                | —                               | right-aligned actions cell; adds its own header cell                 |
-| `addHref`, `addLabel`, `canAdd`          | —                               | the add action, hidden when there is nowhere to go                   |
+| `addHref`, `addLabel`, `canAdd`          | —                               | the header's primary action; hidden when there is nowhere to go      |
 | `statusFilter`                           | on                              | `false`, or `{ label, active, archived }` for a different wording    |
 | `query`, `status`                        | local signals                   | hand over the signals to own them (URL filters, a parent page)       |
 | `searchDelay`                            | `300`                           | debounce of the search box                                           |
@@ -609,7 +609,7 @@ the wrapper only picked the three-dots icon and a label, and an item's red tone 
 ```tsx
 <CrudEditor
   mode="edit"                               // or mode="add"
-  editId={Number(params.id)}
+  editId={params.id}                        // a UUID string; a numeric-id app passes Number(params.id)
   store={regionStore}
   blank={blankRegion}
   schema={regionBaseSchema}
@@ -671,7 +671,7 @@ The harness is the six parts, once:
 | `blank`          | —                             | the add-mode row; the row type is inferred from it                 |
 | `schema`         | —                             | arktype schema validated on every change; omit if there is none    |
 | `entity`         | —                             | "Add **Region**", "Couldn't find this Region", dependency sentence |
-| `title`          | `Add/Edit <entity>`           | full title override                                                |
+| `title`          | `Add/Edit <entity>`           | the `PageHeader` title; a non-string is drawn as its heading       |
 | `canChange`      | `true`                        | a port, because the library has no auth; `false` leaves Cancel     |
 | `archive`        | no toggle                     | `{}` turns the toggle on; `{ label, dependencies, blockedLabel }`  |
 | `onCreated`      | —                             | navigate where the created row belongs                             |
@@ -834,7 +834,7 @@ The route files are 100% mechanical and deliberately not shipped. The convention
 ```
 routes/<area>/x/index.tsx     → <XList />
 routes/<area>/x/add.tsx       → <XEditor mode="add" />
-routes/<area>/x/[id]/edit.tsx → <XEditor mode="edit" editId={Number(params.id)} />
+routes/<area>/x/[id]/edit.tsx → <XEditor mode="edit" editId={params.id} />
 ```
 
 `CrudEditor`'s props are a discriminated pair, so the `add` route cannot forget an id and the `edit`
@@ -918,7 +918,7 @@ unreachable. Here the removed duplicate renders a Restore offer beside the confl
   rather than by a second resource ported into `examples/`.
 - **A DOM-level test of the harness.** Effects do not run under `preact-render-to-string`, so the
   load, validate, submit and archive loops are covered against a fake store at the function level
-  (`crud-editor.test.ts`), and the markup is covered by a server render. Wiring a real browser to the
+  (`crud-editor.test.tsx`), and the markup is covered by a server render. Wiring a real browser to the
   scaffold is the app's test to write, the same way `signals/` leaves `useUrlFilters` to the app
   that renders it.
 
@@ -959,7 +959,7 @@ the same rules.
   `deletedAt` with now and lists what `dependencies` says still points at the row in `blocked`;
   un-archiving clears both.
 - `fieldText(value)` is a model value as the text a control shows, with `null` and `undefined` as
-  `""`. `commitNumber(raw)` parses a number box's text, reading an empty or half-typed value as `0`.
+  `""`. `commitNumber(raw)` parses a number box's text, reading an empty or half-typed value as `null`.
   `typedNumber(raw)` is the number a keystroke may commit, or `undefined` while the text would not
   read back unchanged (`-`, `1.`, `1.0`).
 - `CONFLICT` (`"CONFLICT"`) is the issue type an association editor reports a duplicate under, on
@@ -975,7 +975,7 @@ deno test crud/       # from the repository root
 ```
 
 Every module has a colocated suite: the save-enabled
-rule, the submit routing, the archive toggle and editor chrome (`crud-editor.test.ts`), the field rows
+rule, the submit routing, the archive toggle and editor chrome (`crud-editor.test.tsx`), the field rows
 rendered to real markup (`field.test.tsx`), the list's status switch, count, error, search binding
 actions column, empty state (on the real `buildModelStore` too) and paging (`crud-list.test.tsx`), the two structural interfaces satisfied by the real
 `buildModelStore` (`store.test.ts`), and the ported regions resource
@@ -1003,8 +1003,8 @@ the rows are the app's words, not the catalog's.
 
 # `@spy4x/preact-icons`
 
-Merged icon set. 127 exports: 126 glyphs, one named export each, plus `IconLoading`, an alias of
-`IconSpinner`. No runtime dependencies beyond Preact.
+Merged icon set. 127 exports: 120 glyphs, one named export each, plus seven deprecated old names
+(see "Deprecated names"). No runtime dependencies beyond Preact.
 
 ```tsx
 import { IconSearch, IconTrashBin } from "@spy4x/preact-icons"
@@ -1055,14 +1055,14 @@ export interface IconProps {
 - The root is always an `<svg xmlns="…" viewBox="…">`; sizing comes from the class, not from
   `width`/`height` attributes.
 - Colour comes from `currentColor`, so an icon inherits the text colour of its container.
-- `shrink-0` is always applied, on top of a per-icon default size — `size-5` (86 glyphs) unless
-  the glyph already shipped elsewhere as `size-6` (39 glyphs). One glyph, `IconUpwork`, defaults to
-  `h-5 w-auto` instead, kept from when it was a wide wordmark. Every glyph is square now — 125
+- `shrink-0` is always applied, on top of a per-icon default size — `size-5` (84 glyphs) unless
+  the glyph already shipped elsewhere as `size-6` (35 glyphs). One glyph, `IconUpwork`, defaults to
+  `h-5 w-auto` instead, kept from when it was a wide wordmark. Every glyph is square now — 119
   draw on a 24-unit `viewBox`, `IconLockClosedFilled` on Heroicons v1 solid's 20-unit one — so
   `IconUpwork` renders 20 × 20 at its default.
 - Passing `class` replaces the default size rather than adding to it, because the default sits on
   the right of the `||` in `shrink-0 ${props.class || "<default size>"}`.
-  `IconLoading` and `IconSpinner` additionally hard-code `animate-spin`, and stand still under
+  `IconSpinner` additionally hard-codes `animate-spin`, and stands still under
   reduced motion (`motion-reduce:animate-none`).
 - `IconStar` alone takes one more prop, `filled`. `<IconStar filled />` paints the same Feather
   drawing solid in the text colour and keeps its stroke, so it covers the outline's footprint
@@ -1113,12 +1113,12 @@ surface; mixing them is visible at small sizes.
 
 | Family                         | Count | Notes                                                                                                                                                                        |
 | ------------------------------ | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Heroicons (v1 or v2)           | 74    | v1 outlines are `stroke-2`, v2 outlines `stroke-1.5` (7 are rendered at `stroke-2` and 1, `IconMinus`, at `stroke 1.8`); pack and version are on each glyph's own JSDoc line |
-| Feather and/or Lucide outlines | 28    | round caps and joins; 19 are rendered at `stroke-2`, 8 at `stroke 1.75` and 1 at `stroke 2.5`; which pack is on each glyph's own JSDoc line                                  |
+| Heroicons (v1 or v2)           | 69    | v1 outlines are `stroke-2`, v2 outlines `stroke-1.5` (7 are rendered at `stroke-2` and 1, `IconMinus`, at `stroke 1.8`); pack and version are on each glyph's own JSDoc line |
+| Feather and/or Lucide outlines | 27    | round caps and joins; 19 are rendered at `stroke-2`, 7 at `stroke 1.75` and 1 at `stroke 2.5`; which pack is on each glyph's own JSDoc line                                  |
 | Brand marks (trademarked)      | 6     | GitHub, Telegram, Upwork, Twitter (drawn as X's current mark) and YouTube are filled marks from Simple Icons; LinkedIn is Feather's outline — see "Provenance"               |
 | Ported                         | 18    | glyphs from the ported set, bucketed here by source; all 18 are pack drawings too — see the split below                                                                      |
 
-The table is a partition of all 126 glyphs: every row above is disjoint from every other, the
+The table is a partition of all 120 glyphs: every row above is disjoint from every other, the
 Ported row's 18 included.
 
 The Ported row is a family, not a single weight, and the split below is by rendering: 16 `stroke-2`
@@ -1138,9 +1138,26 @@ drawn from — so the exact family of any one glyph is one grep away:
 grep -B1 'export function IconSearch' +index.tsx
 ```
 
-There is one spinner, `IconSpinner` (Lucide's `loader-circle` arc). `IconLoading` is the same
-component under the name older apps import; it drew Lucide's eight-spoke `loader` until the library
-settled on one spinner, which `Button` and `LoadingSpinner` draw too.
+## Deprecated names
+
+Seven ideas were drawn twice, from two packs, under names that did not say which to use. Each now
+has one drawing; the other name is a deprecated alias that renders the very same component, so an
+app that imports it keeps working and gets the kept drawing. The old names go in the next major.
+
+| Old name (deprecated) | Use                | Why this drawing                                          |
+| --------------------- | ------------------ | --------------------------------------------------------- |
+| `IconVideo`           | `IconVideoCamera`  | `stroke-2`, like most of the set                          |
+| `IconExternal`        | `IconExternalLink` | `stroke-2`; also the more used name                       |
+| `IconCheckCircle`     | `IconSuccess`      | `stroke-2`, like most of the set                          |
+| `IconArrowPath`       | `IconRefresh`      | `stroke-2`, like most of the set                          |
+| `IconArrowDownTray`   | `IconDownload`     | `stroke-2`; also the more used name                       |
+| `IconCpuChip`         | `IconChip`         | `stroke-2`, like most of the set                          |
+| `IconLoading`         | `IconSpinner`      | the one spinner, which `Button` and `LoadingSpinner` draw |
+
+Three kept drawings default to `size-5` where the old one was `size-6`, so `IconArrowPath`,
+`IconArrowDownTray` and `IconCpuChip` without a `class` now render smaller. `IconLoading` drew
+Lucide's eight-spoke `loader`; `IconSpinner` is Lucide's `loader-circle` arc. The guide's gallery
+shows the kept names only and lists the old ones under it.
 
 ## Provenance
 
@@ -1167,10 +1184,10 @@ git clone https://github.com/spy4x/preact-components && cd preact-components
 deno task --cwd icons provenance
 ```
 
-Of the 126 glyphs, **all 126 match a pack's glyph exactly**: Heroicons v1 (`heroicons@1.0.6`),
+Of the 120 glyphs, **all 120 match a pack's glyph exactly**: Heroicons v1 (`heroicons@1.0.6`),
 Heroicons v2 (`heroicons@2.2.0`), Feather (`feather-icons@4.29.2`), Lucide (`lucide-static@1.47.0`)
-or Simple Icons (`simple-icons@16.33.0`). Each glyph's JSDoc line names its pack, and for the 31
-replaced in #233 also the upstream file name and version.
+or Simple Icons (`simple-icons@16.33.0`). Each glyph's JSDoc line names its pack, and for the 30 still
+shipped of those replaced in #233, also the upstream file name and version.
 [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md) carries the licence text for all five packs. The registry's 39 drawings in `lucide.tsx` all match Lucide
 exactly too.
 
@@ -1240,7 +1257,6 @@ matched no pack ("none") or matched one only nearly ("near": same shape, differe
 | `IconThemeAuto`    | none   | Lucide `contrast`                                |
 | `IconTwitter`      | exact  | Simple Icons `x` (was Feather's `twitter` bird)  |
 | `IconUpwork`       | none   | Simple Icons `upwork`                            |
-| `IconVideo`        | none   | Heroicons v2 `video-camera`                      |
 | `IconWrench`       | none   | Heroicons v2 `wrench`                            |
 | `IconYouTube`      | exact  | Simple Icons `youtube` (was Feather's `youtube`) |
 
@@ -1258,7 +1274,8 @@ the ported set.
 
 `+index.test.ts` calls each export directly and inspects the returned vnode — no DOM, no renderer,
 no extra dependency. It asserts that every export renders, that no two exports ship the same
-glyph except a listed alias, that the export count matches the total documented above, that a `class` prop replaces the
+glyph except each deprecated name, which is the very component of the name it points to, that the
+export and glyph counts match the totals documented above, that a `class` prop replaces the
 default size rather than adding to it, that the animated icons stay animated, and that every icon
 is hidden from screen readers without a name and a labelled image with `aria-label` or `title`.
 
@@ -1268,7 +1285,7 @@ polices. The duplicate-glyph assertion groups exports by glyph key so a failure 
 exports instead of only reporting a count:
 
 ```
-AssertionError: duplicate glyph bodies: [["IconArrowPath","IconRefresh"]]
+AssertionError: duplicate glyph bodies: [["IconLens","IconSearch"]]
 ```
 
 No test pins a glyph's path data or which default size it has: changing either leaves
@@ -1785,7 +1802,9 @@ export default defineConfig({
 - `Head` — its children go into the page's `<head>`: a `<title>`, or a `<meta>` with the same
   name, replaces the wrapper's, the rest go at the end, after the stylesheets.
 - `asset(path)` — `path` with the build id (`?__v=…`), so it can be cached for a year. Every
-  `<img>` and `<source>` on this site gets it on its own.
+  `<img>` and `<source>` on this site gets it on its own, and so does a
+  `<link rel="preload" as="image">` in its `href` and `imagesrcset`, so the preload and the image
+  ask for the same URL.
 - `setAssets(assets)` — the stylesheets, the client script, the preload chunks and the build id;
   the server entry calls it once.
 - `registerIslands(modules)` — every function these modules export becomes an island: its HTML is
@@ -1793,7 +1812,7 @@ export default defineConfig({
   `<script id="__islands">`, and the page loads the client script with a `Link: rel=modulepreload`
   header for its chunks. A page with no island loads no script. A prop JSON cannot carry, such as
   a function, fails the render.
-- A link to the current page gets `aria-current="page"`, one to an ancestor `aria-current="true"`.
+- A link to the current page gets `aria-current="page"`, one to an ancestor `aria-current="true"`. A link with a `#fragment` is left unmarked.
 
 ## Static files
 
@@ -1851,7 +1870,6 @@ writes, so they now live in spy4x/ts-libs: import them from `@spy4x/platform/uni
 | `theme`             | `createThemeStore` — light/dark/system, persistence, `matchMedia`; `ThemeValue`, the choice; `themeBootstrapScript` — the inline `<head>` script that paints it before the first paint; `syncThemeWithSettings` — the theme follows a `settings` store across devices                                                             |
 | `settings`          | `createSettingsStore` — one person's versioned settings from the server, saved optimistically, with conflicts rolled back to the record that won                                                                                                                                                                                  |
 | `toast`             | `createToastStore` — the list behind `Toastr`; runs no timers                                                                                                                                                                                                                                                                     |
-| `clipboard`         | `createClipboard` — `navigator.clipboard` plus a feedback port; `CLIPBOARD_UNAVAILABLE`                                                                                                                                                                                                                                           |
 | `online`            | `createOnlineStatus` — `navigator.onLine` on a read-only signal, kept current by the `online` and `offline` events                                                                                                                                                                                                                |
 | `install-prompt`    | `createInstallPrompt` — whether the app can be installed here (`prompt`, `ios`, `ios-in-app`, `installed`, `unavailable`), the captured `beforeinstallprompt`, and a stored dismissed flag; `createStoredInstallPrompt` — the same store with the flag kept in `localStorage`; `isIosDevice`, `isIosInAppBrowser`, `isStandalone` |
 | `push-subscription` | `usePushSubscription` / `createPushSubscription` — whether this device gets push notifications, and turning them on and off against the browser and the server                                                                                                                                                                    |
@@ -1869,9 +1887,7 @@ in another language sets them there once, and `buildModelStore`'s success toasts
 title, pick them up. `title: ""` asks for no heading. The rest of `buildModelStore`'s wording
 is set by its `messages` option (below).
 
-`ThemeValue` is what the user picked: `LIGHT`, `DARK` or `SYSTEM`. `CLIPBOARD_UNAVAILABLE` is the
-reason `copy` reports when the runtime has no clipboard at all, on an insecure origin or during a
-server render.
+`ThemeValue` is what the user picked: `LIGHT`, `DARK` or `SYSTEM`.
 
 `types.ts` holds the shapes this package owns (`Model`, `RemoteEvent`, `ToastMessage`,
 `ToastAction`, `ToastPort`) and is re-exported from the barrel. The store's error envelope and
@@ -1909,8 +1925,7 @@ pin. The two are not drop-in identical, and one of the differences is silent:
 ## Design rules this package follows
 
 - **Ports, not singletons.** `buildModelStore` takes `fetch`, a `toast` port and a `session` flag;
-  `createThemeStore` takes `storage`, `media` and `apply`; `createClipboard` takes the clipboard;
-  `createOnlineStatus` takes `target` and `navigator`; `createNow` takes `clock`, `timers` and
+  `createThemeStore` takes `storage`, `media` and `apply`; `createOnlineStatus` takes `target` and `navigator`; `createNow` takes `clock`, `timers` and
   `visibility`. Every one has a browser default, and every
   one can be a test double. `createOnboardingState` takes a `dismissed` port with no default,
   because only the app knows where that flag is kept.
@@ -1950,7 +1965,7 @@ export const zone = buildModelStore({
   sort: (a, b) => a.name.localeCompare(b.name),
   session: () => currentUser.value !== null,
   extraOps: ({ request, setUpdateOp, pathFor }) => ({
-    turn: async (id: number, isOn: boolean) => {
+    turn: async (id: string | number, isOn: boolean) => {
       setUpdateOp(id, { inProgress: true, error: null, result: null })
       const outcome = await request(`${pathFor(id)}/turn`, {
         method: "POST",
@@ -2217,8 +2232,6 @@ toast.info({ body: "Read this one", duration: 20_000 })
   whole delay again. Now `Toastr` keeps the replaced toast's remaining time unless the re-push
   changes `duration`, which refills it in full — to extend a toast, push it again with a new
   `duration`.
-- **`timeout` is the old name for `duration`.** It is deprecated and still read, and the next
-  major release removes it. When both are given, `duration` wins.
 - **`remove` is `Toastr`'s `onDismiss` as it stands.** Both take `ToastId` (`string | number`),
   exported from this package and from `@spy4x/preact-ui`. This store's own ids are strings, and a
   number is matched by its string form.
@@ -2423,6 +2436,11 @@ works; when its socket delivers a record another device saved, it calls `apply(r
 - A save refused as a conflict rolls back to the record that won, drops every change still waiting
   and puts that record in `conflict`, so a UI can say "Updated on another device". A save the
   transport could not deliver is dropped and `record` stays as it was.
+- When a save fails for any reason other than a conflict (no network, invalid, too large), no
+  signal says it failed: `value` goes back and `saving` turns false, just as after a success, so
+  the person may not notice. The promise `save()` returns is the only place that says so, so an
+  app shows that failure from it:
+  `const outcome = await settings.save(patch); if (!outcome.ok) showError(outcome)`.
 - `apply` and `load` ignore a record no newer than the one held, so the echo of a device's own save
   changes nothing. `reset()` is for sign-out: defaults, not loaded, and late answers ignored.
 
@@ -2574,8 +2592,9 @@ socket.on(`settings`, (record) => settings.apply(record))
   `parser: (value) => /^\d+$/.test(value) ? Number(value) : null` reads it. A parser is called
   only with a parameter the address has; an absent one means `initialValue`.
 - **`useUrlFilters` needs a DOM and a wouter router**, so what can be tested here is what it does to
-  a query string: `resolveFilterValue`, `shouldPersistFilter`, `filterWrite`, `filterSearch`,
-  `readAddress`, `restoredAddress` and `clearFilterFields` — which between them hold the rules for
+  a query string: `resolveFilterValue`, `shouldPersistFilter`, and the address rules in
+  `use-url-filters-internals.ts`, which is not an entry point (`filterWrite`, `filterSearch`,
+  `readAddress`, `restoredAddress` and `clearFilterFields`) — which between them hold the rules for
   dropping a default, carrying a parameter the filters do not own, answering with the same string
   when nothing changed, keeping a value the reader changed before the first read, putting a fragment
   back on the address a write left behind, and clearing as one change.
@@ -2819,16 +2838,16 @@ Extracted from earlier source applications.
 | `AuthForm`            | `auth-form`             | `mode`, `step`, `onModeChange?`, `modeHrefs?`, `onSignIn?`, `onSignUp?`, `onOneTimeCode?`, `busy?`, `error?`, `labels?`, `names?`, `action?`, `passkeyAutofill?`, `footer?`                                                                    |
 | `MailedCodeStep`      | `mailed-code-step`      | `sentence`, `minutes?`, `onSubmit`, `onResend`, `onChangeEmail`, `busy?`, `error?`, `pattern?`, `readyAt?`, `resending?`, `headingLevel?`, `labels?`, `class?`                                                                                 |
 | `SEOHead`             | `seo-head`              | `title`, `description`, `canonical`, `alternates?`, `crumbs?`, `ogImage?`, `imageAlt?`, `imageWidth?`, `imageHeight?`, `jsonLd?`, `noindex?`, `twitterCard?`, `twitterCreator?`                                                                |
-| `SWUpdater`           | `sw-updater`            | `scriptUrl?`, `container?`, `updateMessage?`, `reload?`, `onUpdate?`                                                                                                                                                                           |
+| `SWUpdater`           | `sw-updater`            | `scriptUrl?`, `container?`, `labels?`, `updateMessage?`, `reload?`, `onUpdate?`                                                                                                                                                                |
 | `Calendar`            | `calendar`              | `monthAnchor`, `minDate`, `maxDate`, `availableByDate`, `onSelectDate?`                                                                                                                                                                        |
 | `SiteHeader`          | `site-header`           | `links?`, `currentPath?`, `brand`, `actions?`, `labels?`                                                                                                                                                                                       |
 | `SiteFooter`          | `site-footer`           | `groups`, `brand?`, `aside?`, `bottom?`, `class?`                                                                                                                                                                                              |
-| `Shell`               | `shell`                 | `navItems`, `currentPath?`, `brand`, `user`, `userMenuItems?`, `status?`, `navigate?`, `sidebarTop?`, `sidebarBottom?`, `collapsed?`, `onCollapsedChange?`, `children`, `labels?`, `class?`                                                    |
+| `Shell` (deprecated)  | `shell`                 | `navItems`, `currentPath?`, `brand`, `user`, `userMenuItems?`, `status?`, `navigate?`, `sidebarTop?`, `sidebarBottom?`, `collapsed?`, `onCollapsedChange?`, `children`, `labels?`, `class?`                                                    |
 | `StateInit`           | `state-init`            | `data`, `id?` — paired with `readStateInit(id?, source?)`                                                                                                                                                                                      |
-| `Rail`                | `rail`                  | `variant?`, `items`, `currentKey?`, `currentPath?`, `primary?`, `navigate?`, `navigateLink?`, `top?`, `bottom?`, `moreTab?`, `tabBarNotice?`, `children`, `footer?`, `labels?`, `class?`                                                       |
+| `Rail`                | `rail`                  | `variant?`, `items`, `currentKey?`, `currentPath?`, `primary?`, `navigate?`, `onSelect?`, `navigateLink?` (deprecated), `top?`, `bottom?`, `moreTab?`, `tabBarNotice?`, `children`, `footer?`, `labels?`, `class?`                             |
 | `RailCell`            | `rail`                  | `tip`, `children`, `dataE2E?` — a slot's control with the rail's tooltip; `railFocusRing` is its ring                                                                                                                                          |
-| `RailEntry`           | `rail`                  | `item`, `place`, `variant?`, `current?`, `navigate?`, `navigateLink?`, `counterWords?` — a slot's link drawn exactly as a rail entry                                                                                                           |
-| `RailShell`           | `rail-shell`            | `items`, `currentKey?`, `currentPath?`, `primary?`, `navigate?`, `navigateLink?`, `sidebarTop?`, `sidebarBottom?`, `moreTab?`, `children`, `labels?`, `class?`                                                                                 |
+| `RailEntry`           | `rail`                  | `item`, `place`, `variant?`, `current?`, `navigate?`, `onSelect?`, `navigateLink?` (deprecated), `counterWords?` — a slot's link drawn exactly as a rail entry                                                                                 |
+| `RailShell`           | `rail-shell`            | `items`, `currentKey?`, `currentPath?`, `primary?`, `navigate?`, `onSelect?`, `navigateLink?` (deprecated), `sidebarTop?`, `sidebarBottom?`, `moreTab?`, `children`, `labels?`, `class?`                                                       |
 | `SyncStatus`          | `sync-status`           | `online`, `pending`, `syncing?`, `failed?`, `onRetry?`, `labels?`, `class?`                                                                                                                                                                    |
 | `SavedCopyNotice`     | `saved-copy-notice`     | `savedAt`, `formatTime?`, `labels?`, `class?`, other `<div>` attributes                                                                                                                                                                        |
 | `ConflictChooser`     | `conflict-chooser`      | `conflicts`, `onKeepMine`, `onUseTheirs`, `labels?`, `headingLevel?`, `class?`                                                                                                                                                                 |
@@ -3008,8 +3027,7 @@ function Layout({ store, children }: { store: HeadStore; children: ComponentChil
 }
 ```
 
-In a single-page app the two make one route change: `navigate` (or `Rail`'s `navigateLink`) hands
-a plain click on a shell link to the router instead of loading a new page, the router's new `path`
+In a single-page app the two make one route change: `navigate` hands a plain click on a shell link to the router instead of loading a new page, the router's new `path`
 reaches the hook, and the hook moves focus and sets the title the way the page load it replaced
 would have.
 
@@ -3198,7 +3216,10 @@ by finding a region that arrived carrying text.
 ## The service-worker contract
 
 `SWUpdater` registers the worker and shows one bar: "A new version is ready", with Reload and
-Dismiss. Four things about it are the host's business rather than this package's.
+Dismiss. Its words are `labels` (`message`, `reload`, `dismiss`) over `DEFAULT_SW_UPDATER_LABELS`,
+as every other system component takes them; the props `message`, `reloadLabel` and `dismissLabel`
+are deprecated aliases that win over the matching label until the next major. Four things
+about it are the host's business rather than this package's.
 
 **The live region is always there; the bar is not.** The component renders one unstyled
 `role="status"` element with `aria-live="polite"` and `aria-atomic="true"` on every render, on the
@@ -3302,12 +3323,13 @@ the always-present region every error reaches regardless of whether it names a f
 different jobs — the region is what makes the message announced at all, `Field`'s own wiring is
 what links it to a control — so a field-named error does both rather than one instead of the other.
 
-**A field-named error is announced twice, and that is accepted rather than fixed.** Once from the
-assertive `role="alert"` region, and again from `Field`'s own `aria-live="polite"` paragraph under
-the control — some assistive technology reads both. `Field` has no way to keep the
-`aria-describedby`/`aria-invalid` wiring without its own live paragraph, so avoiding the second
-announcement means dropping the always-present region's promptness or the field-level link, and a
-message heard twice costs less than a message a reader who tabs to the field later never hears.
+**A field-named error is seen once, under its field.** While the named field is on screen, the
+message in the `role="alert"` region is visually hidden (`sr-only`) rather than removed, so the
+region still announces it promptly and the only printed copy is `Field`'s, next to the control. A
+form-level error, or one naming a field the current step does not show, stays printed at the top.
+Some assistive technology still reads a field-named error twice, from the alert region and from
+`Field`'s own `aria-live="polite"` paragraph; dropping either would cost the prompt announcement or
+the message a reader hears on visiting the field later, so that is accepted.
 
 **`modeHrefs` makes the mode switch a link.** Without it, the switch is a `<button>` that calls
 `onModeChange`, and it is not rendered when `onModeChange` is missing, so a page served without
@@ -3345,9 +3367,9 @@ control itself. Passing it to the control too keeps the native constraint valida
 manager and a browser's own "please fill this in" rely on, however the child is passed.
 
 **The show/hide password control is a real, named button.** It is an eye icon, not a word: a
-32 px square sits inside the field's on-scale `pr-12`, while a "Show password" label was 105 px
-wide and ran over a shown password. Its accessible name is `labels.showPassword` or
-`labels.hidePassword` (English defaults), `type="button"` keeps it from
+square, 44 px on a phone and 36 px from `sm`, sits inside the field's on-scale `pe-12`, while a
+"Show password" label was 105 px wide and ran over a shown password. Its accessible name is
+`labels.showPassword` or `labels.hidePassword` (English defaults), `type="button"` keeps it from
 submitting the form, `aria-pressed` reports whether the password is showing, and it moves the focus
 to itself on activation rather than leaving a click's default focus behaviour to decide — that
 behaviour is not the same in every engine.
@@ -3362,7 +3384,7 @@ an integer back into a string.
 **Tests find a control by its fixed `data-e2e`, not by a prop.** Every control carries one value
 that never changes: `auth-form` on the form, `auth-form-login`, `auth-form-password`,
 `auth-form-password-toggle`, `auth-form-code`, `auth-form-submit` (in both steps),
-`auth-form-mode-switch` and `auth-form-error` on a shown message. This is how `Shell` marks its own parts (`shell-menu-button`,
+`auth-form-mode-switch` and `auth-form-error` on the message in the alert region (visually hidden for a field-named error). This is how `Shell` marks its own parts (`shell-menu-button`,
 `shell-sidebar`), and it holds whatever language the labels are in, which a lookup by label does
 not. A prop for test attributes was not added: nothing varies per caller, and a page with two
 forms tells them apart by the form's accessible name (`Sign in`, `Sign up`). Finding a field by
@@ -3538,6 +3560,9 @@ and `py-1` from `lg` up. Colours are the theme's tokens, the same as `SiteHeader
 
 ## The `Shell` contract
 
+**Deprecated:** draw `AppShell`. `Shell` is removed in the next major, and the boundary rule fails
+a test that imports it (see "The screen boundary rule").
+
 `Shell` (#135) is the signed-in app's own frame: a sticky header (menu button, `brand`, `status`,
 user menu), a side navigation that is a plain sidebar from `lg` up and a `<details>`-built drawer
 below it, and a content area with a skip link in front of everything. It is the app-shell sibling of
@@ -3612,7 +3637,7 @@ links do.** `ShellNavLink` wires the identical `onNavigate={() => close(false)}`
 `close(false)`-not-`close(true)` reasoning: a navigating link, like the scrim, is not the menu button
 asking to close, so it must not fight wherever the click actually sends focus next.
 
-**`navigate` is the client-router port, shaped like `Rail`'s `navigateLink`.** Without it, every link is an
+**`navigate` is the client-router port, `navigate(href)` as on `Rail` and `AppShell`.** Without it, every link is an
 ordinary link. With it, a plain left click on a nav link, on an action that has an `href`, or on a
 link item of the user menu (passed on to `AccountMenu`), calls `navigate(href)` and cancels the
 browser's own navigation. A click with Ctrl, Meta, Shift or Alt held, or with another button, is
@@ -3691,7 +3716,10 @@ closes the dialog on Done, Escape or its close control, focus going back to the 
 ordinary link and choosing it loads the page. With it, a plain left click on a link item (an `href`
 and no `action`) calls `navigate(href)` and cancels the browser's own navigation, so "Profile" does
 not reload the app. A click with Ctrl, Meta, Shift or Alt held, a click with another button, and a
-link to another origin are left to the browser. Form posts and buttons never call it.
+link to another origin are left to the browser. Form posts and buttons never call it, and neither
+does a link item with `reload: true`, whose click always loads the page: the flag is for a route
+the client router does not know, such as a server-only sign-out or export (#1426). `AppShell`'s
+sheet passes its account items through the same rule.
 
 **Two triggers.** `display="full"`, the default, is one wide button with the avatar, the name and
 the e-mail, named by that text (the avatar is `alt=""`, since the name is printed beside it); its
@@ -3847,9 +3875,9 @@ the app's own code, or that reads `fetch`, `window`, `document` or another brows
   into) default to none, because only the app knows them.
 - `forbiddenNames` lists exports an app must not import by name, each with the package it comes
   from and the reason the message prints. It defaults to `DEFAULT_FORBIDDEN_NAMES`, which holds
-  `RailShell` from `@spy4x/preact-system`, any subpath of it included: an app draws `AppShell`, and
-  `RailShell` stays only so an app can move in its own time. An `import { RailShell }` and an
-  `export { RailShell } from` both fail; a dynamic `import()` is not checked by name. Pass `[]` to
+  `RailShell` and the deprecated `Shell` from `@spy4x/preact-system`, any subpath of it included:
+  an app draws `AppShell`, and the two stay only so an app can move in its own time. An
+  `import { RailShell }` and an `export { RailShell } from` both fail, and the same for `Shell`; a dynamic `import()` is not checked by name. Pass `[]` to
   turn it off. `forbiddenName(source, names, options)` is that half on its own: the message for one
   imported name, or `null`.
 
@@ -4303,11 +4331,20 @@ past the window's foot, still fails that rule where the device reports no bottom
 container, pass `class="min-h-full"` in place of the default `min-h-dvh`, and that container becomes
 what both stick to.
 
-**Links reach a client router through `navigateLink`.** An entry with an `href` is a real link.
-With `navigateLink`, a plain left click on a same-origin link calls `navigateLink(key, href)` and
-cancels the browser's navigation; every other click is left to the browser. The rule is
-`followLinkClick` from `ui/`'s `link`. `navigate` is the port for an entry with no `href`, which is
-a button. `RailItem.attributes` passes `data-*` attributes to an entry's link or button, for
+**Links reach a client router through `navigate(href)`; `onSelect(key)` says which entry was
+chosen.** An entry with an `href` is a real link. With `navigate`, a plain left click on a
+same-origin link calls `navigate(href)` and cancels the browser's navigation; every other click is
+left to the browser. The rule is `followLinkClick` from `ui/`'s `link`. `onSelect(key)` runs for
+every click of an entry with no `href`, which is a button, and for a plain left click of a link of
+any origin, after `navigate`; a modified click reports nothing. `RailEntry` takes the same ports.
+
+The ports before these stay, deprecated, and do exactly what they did, until the next major:
+`navigateLink(key, href)`, when passed, takes a link's plain click and `navigate` then reaches no
+link; and with no `onSelect`, a button entry calls `navigate` with its key, which is what
+`navigate` meant before it took an `href`. Move to `navigate(href)` for links and `onSelect(key)`
+for the key. The one change an old caller can see: one that passed `navigate(key)` for its buttons
+and no `navigateLink` now has its links' plain clicks routed through that same `navigate`, with
+the `href`. `RailItem.attributes` passes `data-*` attributes to an entry's link or button, for
 analytics or a test hook.
 
 **Colours are theme tokens read through `var()`,** each with the default palette's value as its
@@ -5116,10 +5153,12 @@ The two hover tokens follow the accent, not `--color-selected`: the accent's hov
 which label the accent takes, which a colour derived from `--color-selected` cannot know. An app
 that repaints `--color-selected` or `--color-selected-soft` sets the matching hover token too.
 
-In the dark palette `--color-selected` is accent step 600: step 900 stood only 1.62:1 off the dark
-canvas, and 600 is the lightest step a white label is held to 4.5:1 on. `--color-selected-hover`
-stays step 800 in both palettes. With the default purple the fill reads 3.20:1 on the dark canvas
-and its label 5.54:1.
+In the dark palette `--color-selected` is accent step 500, so a checked control stands off a card
+as well as the page: with the default purple it reads 3.56:1 on the dark surface and 4.31:1 on the
+dark canvas. Step 600, the lightest step that holds a white label, read only 2.65:1 on the surface,
+so the dark `--color-selected-foreground` is the scale's near-black (`oklch(0.1 0 0)`), 5.01:1 on
+the fill, and `--color-selected-hover` is the lighter step 400, which only raises the label's
+contrast. In the light palette the hover stays step 800.
 
 Focus: `ring-2 ring-focus ring-offset-2 ring-offset-focus` draws a 2px ring in `--color-ring` (the
 accent, which is what the primary `Button` draws today; step 400 in the dark palette, 6.36:1 on the
@@ -5533,7 +5572,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `FaqList` (`faq-list`): `items` of `{ question, answer, id? }`, `headingLevel?` (`2`–`4`, `3` default), `name?` (exclusive open where supported), `class?` — native `<details>`, no JavaScript
 - `FeatureCard` (`feature-card`): `id` (heading id), `title`, `children`, `Icon?`, `href?`, `linkLabel?` ("Learn more", described by the heading), `media?` (a picture to the edges), `wide?` (two columns from `lg`), `headingLevel?` (`2`, `3`), `class?` — a feature on a public site, no JavaScript
 - `Field` (`field`): `id`, `label?`, `children`, `hint?`, `error?`, `required?` (hands `required` to the control, which enforces it; the `*` also shows for a control that is `required` itself), `suffix?`, `labelFor?`
-- `FileInput` (`file-input`): `id`, `accept?`, `multiple?`, `maxSize?`, `name?`, `onFiles?`, `onReject?`, `label?`, `error?`, `previews?`, `labels?`, `appearance?` (`"button"`: one button, no list), `buttonVariant?`, `busy?`, `busyLabel?`
+- `FileInput` (`file-input`): `id`, `accept?`, `multiple?`, `maxSize?`, `name?`, `onFiles?`, `onReject?`, `previews?`, `labels?`, `appearance?` (`"button"`: one button, no list), `buttonVariant?`, `busy?`, `busyLabel?`; inside `Field` (its own `hint?` and `error?` are deprecated; `label?` is the button's text)
 - `FilterBar` (`filter-bar`): `search?` (`value`, `onChange`, `label?`, `hotkeyHint?`, `delay?`), `filters?` (menus: `id`, `label`, `options`, `value`, `onChange`, `multiple?`, `chipLabel?`, `anyLabel?`, `header?`), `toggles?`, `sort?`, `count?`, `onClear?`, labels — a `search` landmark with removable filter chips
 - `FormatContext` (`format`): Preact context: `<FormatContext.Provider value={createFormatters(settings)}>`; `When`, `OnDay` and `useFormat()` read it; without a provider, this device's format
 - `Grid` (`layout`): `gap?` (default `md`), `minColumnWidth?` (`sm`/`md`/`lg`), `as?`, `class?` — equal columns that fill the row
@@ -5573,7 +5612,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `OrderBar` (`order-bar`): `message`, `actions` (one or two `{ label, shortLabel?, icon?, href?, name?, value?, attributes? }`), `secondary?`, `status?`, `note?`, `form?`, `labels?` — sticky bar on a phone, sticky panel from `lg`; links or submit buttons
 - `Page` (`layout`): `as?`, `class?` — the content column: max width, page gutter, `xl` between sections
 - `PageAction` (`page-header`): `label` (always its name), `Icon`, `href?` (a link) or `onClick?`, `navigate?`, `variant?`, `disabled?`, `dataE2E?`; the icon alone on a phone; `hotkey?`, `keyshortcuts?` (shown and announced, never bound)
-- `PageHeader` (`page-header`): `title` (two lines on a phone, one from `sm`, then an ellipsis), `headingLevel?` (1–6), `heading?` (in place of the title; truncates itself), `subtitle?`, `mark?`, `back?` + `navigate?`, `action?`, `menu?` + `menuLabel?`, `menuDataE2E?`, `titleDataE2E?`, `subtitleDataE2E?`
+- `PageHeader` (`page-header`): `title` (two lines on a phone, one from `sm`, then an ellipsis), `headingLevel?` (1–6), `heading?` (in place of the title; truncates itself), `subtitle?` (wraps in full, never cut), `mark?`, `back?` + `navigate?`, `action?`, `menu?` + `menuLabel?`, `menuDataE2E?`, `titleDataE2E?`, `subtitleDataE2E?`
 - `PageHero` (`page-hero`): `title` (the page's `<h1>`), `eyebrow?`, `lead?`, `children?` (buttons), `author?` (`name`, `href?`), `updated?` (`YYYY-MM-DD`, a `<time datetime>` counted in UTC), `note?` (a caveat under the byline), `labels?` (`by`, `updated`), `size?` (`"page"` or `"home"`, the marketing hero `h1`), `media?` (product media after the text), `mediaPlacement?` (`"below"` or `"side"` from `lg`), `class?` (the band's background) — the top band of a public page, with a quiet byline under the buttons, or a home page hero with the product's media, no JavaScript
 - `PageTitle` (`page-title`): `children`, `headingLevel?` (default 1), `class`
 - `Pagination` (`pagination`): `page`, `pageCount`, `onChange`, `label`, `previousLabel`, `nextLabel`, `pageLabel`
@@ -5612,7 +5651,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `SwatchChips` (`swatch-chips`): `legend`, `name`, `options` (`{ value, name, color, disabled?, id? }[]`), `defaultValue?` or `value?`, `onChange?` — `RadioChips` with a colour swatch before each name; works without JavaScript
 - `Table` (`table`): `headerSlot`, `bodySlots`, `bodyKeys?` (one identity per row; position when omitted), `footerSlot`, `caption?`, `captionClass?`, `rowDataE2E`, `rowProps?` (props per body row, such as `useRowCursor`'s)
 - `Tabs` (`tabs`): `tabs`, `active`, `onChange`, `lazy`, `hotkey` per tab, `hotkeyHint?`, `kbdLabels?`
-- `TagInput` (`tag-input`): `value`, `onChange`, `suggestions?`, `label?` or `ariaLabel?`, `error?`, `required?`, `requiredMessage?`, `disabled?`, `removeLabel?` — several tags typed or picked, each a removable chip
+- `TagInput` (`tag-input`): `value`, `onChange`, `suggestions?`, `ariaLabel?`, a `Field` around it (its own `label?` and `error?` are deprecated), `required?`, `requiredMessage?`, `disabled?`, `removeLabel?` — several tags typed or picked, each a removable chip
 - `Textarea` (`input`): native textarea attrs, `class`; forwards `ref`
 - `ThemePreview` (`theme-preview`): `children` (the frame's slot), `defaultTheme?` (`dark`), `labels?`, `name?`, `hideLegend?`, `class?`, `frameClass?`, `inputAttributes?` (per radio, by value) — a Dark / Light `RadioChips` pair over a frame drawn in that palette; needs `theme-preview.css`
 - `ThemeToggle` (`theme-toggle`): `store` (a `createThemeStore()` from `@spy4x/preact-signals/theme`), `labels?`, `hintForMs?` — one icon button cycling auto, light and dark; `hotkey?`
@@ -5628,7 +5667,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `UpgradePrompt` (`billing`): `href`, `navigate?` (router port), `labels?` (`title`, `message`, `action`) — draws no box, so it sits inside a card
 - `UnsavedGuard` (`unsaved-guard`): `when`, `navigate` (router port), `owns(url)` (which addresses the router handles), `onDiscard?`, `labels?`, `leaveGuard?` (guards navigation started from code) — asks before leaving with unsaved changes, by a link, from code, by Back or Forward, or by closing the tab
 - `UsageMeter` (`usage-meter`): `used`, `limit`, `format`, `label`, `warnAt?` (80), `labels?`, `locale?` — the figures, a bar and a line saying what is left or how far over; `role="meter"`
-- `When` (`format`): `at`, `now?` (epoch milliseconds; default the time of the render), `labels?` (`relative`, `missing`, `title`), `class?` — `3 days ago` in a `<time datetime>` titled with the exact instant
+- `When` (`format`): `at`, `now?` (epoch milliseconds; default the time of the render, so an app that renders on the server passes the same `now` to the server and the browser render, or the two can disagree by a minute), `labels?` (`relative`, `missing`, `title`), `class?` — `3 days ago` in a `<time datetime>` titled with the exact instant
 - `WidgetCard` (`widget-card`): `title`, `status` (`loading`/`error`/`empty`/`ready`), `size?`, `loadingLabel`, `caption?`, `menu?`, `href?`, `errorMessage?`, `onRetry?`, `emptyLabel?`, `skeletonDelay?`
 - `WidgetStat` (`widget-card`): `value`, `valueLabel?`, `lines?`
 - `WindowFrame` (`window-frame`): `variant` (`"plain"`, `"browser"`, `"terminal"`, `"phone"`), `title?` (address or terminal title; names the terminal's output), `children`, `caption?` (a `<figcaption>`), `class?`
@@ -5771,8 +5810,7 @@ under a field called `timeout` that this component never read, so both clocks ra
 whichever was **shorter** — a delay longer than five seconds was cut down to five, and a delay of
 `0`, documented as keeping the toast until somebody dismisses it, lost it after five
 ([#174](https://github.com/spy4x/preact-components/issues/174)). One field name, `duration`, on
-both sides now; `timeout` is still accepted by the store for one release, and `duration` wins when
-both are given.
+both sides now; the store no longer reads `timeout`.
 
 An application that renders toasts some other way gets no auto-dismiss from that store and
 schedules its own removals — two lines, in `signals/README.md`. There is deliberately no opt-in
@@ -5865,7 +5903,7 @@ It opens without JavaScript. The server renders a `<details>` whose `<summary>` 
 before hydration, or with scripts off, a click, Enter or Space opens the panel, Tab walks its items,
 and links and form posts inside it work. Hydration swaps that for the menu button before the
 browser paints: the hydrated markup, keyboard handling and roles are the menu's alone. A panel the
-visitor opened before hydration stays open, with focus on its first item, and a trigger that had
+visitor opened before hydration stays open, with focus on its first item or its checked choice, and a trigger that had
 focus keeps it. The fallback has no Escape and no arrow keys, and it does not close when focus or a
 click leaves it. So it announces no menu either (#537): until its `Dropdown` hydrates, the panel
 has no `role="menu"`, `aria-orientation` or `menuLabel` name, and a `DropdownItem` is a plain link
@@ -5900,7 +5938,10 @@ it closes the menu. Add `multiple` for a set where any number can be on, such as
 a `menuitemcheckbox`, draws a box (filled, with a check, when on) and leaves the menu open, so the
 reader can pick several in one visit. `keepOpen` leaves the menu open for any other item, such as a
 mode switch drawn above the choices. The arrow keys reach all three kinds, and skip an item that is
-not drawn at the current width. Before hydration a
+not drawn at the current width. Opening the menu focuses its checked `menuitemradio`, so the
+keyboard starts on the current choice; a menu with none drawn, or with only checked boxes, opens on
+its first item. Rows are 44 px tall below `sm`, a touch target, and 36 px from `sm` up. Before
+hydration a
 `multiple` item is a plain button with `aria-pressed`.
 
 ## FilterBar
@@ -6740,13 +6781,11 @@ control, so nobody's focus is on one at that moment.
 **The window keeps two pages on each side of the current one.** The first and last page are always
 shown, the window slides back inside the range rather than shrinking when it reaches an end, and a
 `…` always stands for at least two pages: where a mark would have hidden a single page, that page is
-written out instead, because the mark takes the same room and says less. `pageRange(page, pageCount,
-size)` is that rule on its own, exported and unit-tested; `size` says how long a range may be before
-it collapses at all, and the collapsed window's width does not depend on it. What bounds the
-collapsed form is the two-page rule instead: at most nine items, being the five-page window plus, at
+written out instead, because the mark takes the same room and says less. `pageRange(page, pageCount)`
+is that rule on its own, exported and unit-tested; a range of up to seven pages is listed in full.
+What bounds the collapsed form is the two-page rule: at most nine items, being the five-page window plus, at
 each end, either that end's page and a `…` or the two pages the window swallowed in place of that
-`…`. The unit suite walks every page of every total up to sixty across a dozen values of `size`, so
-nine is a measured ceiling rather than an estimate — and it checks that nine is reached, because a
+`…`. The unit suite walks every page of every total up to sixty, so nine is a measured ceiling rather than an estimate — and it checks that nine is reached, because a
 bound nobody reaches is a bound nobody has tested.
 
 ```
@@ -7013,8 +7052,8 @@ which is exactly what Left and Right need, since they must work only while the l
 listener on `Modal`'s own children would only ever see a key that bubbled up from whatever is
 focused inside it, one step removed from the dialog itself for no reason a caller of `Modal`
 controls. A native `<dialog>` with its own `ref` has neither problem. What does carry over from
-`Modal` is reuse, not composition: its exported `shouldRetargetFocus`/`restoreFocus` pair, the same
-one it uses for its own focus restore.
+`Modal` is reuse, not composition: the `shouldRetargetFocus`/`restoreFocus` pair in
+`ui/modal-internals.ts`, the same one it uses for its own focus restore.
 
 **Left and Right are attached once, on mount, directly on the `<dialog>` element**, reading `open`,
 the current position and the total from a ref updated every render — the same shape
@@ -7148,7 +7187,10 @@ images, each most of the row's width, that scrolls sideways and snaps each image
 row's start (CSS scroll snapping, no script). The strip shows each image's full `src`; `thumbSrc` is
 for the grid. Every image is still a real button, so Tab moves through them and scrolls the focused
 one fully into view, and Enter or Space opens it in `Lightbox`. The row has no smooth scrolling, so
-there is no motion for the reduced-motion preference to stop.
+there is no motion for the reduced-motion preference to stop. The props are a union on `layout`
+(`ImageGalleryGridProps | ImageGalleryStripProps`): the nine strip-only props (`hero`, `lazy`, `captions`,
+`navigation`, `navigationVariant`, `snap`, `slideWidth`, `stripPreviousLabel`, `stripNextLabel`)
+are a type error on a grid instead of being ignored there.
 
 Give each strip image its intrinsic pixel size in `width` and `height`. The strip renders both on
 the `<img>`, so the browser reserves the image's height before it loads and nothing below a hero
@@ -7273,7 +7315,7 @@ the danger colour, and zero gets neither. `colorNegative` still works as `tone="
 other style is the caller's `class`.
 
 `MoneyInput` shows the currency code inside its bordered box, after the amount, tied to the input by
-`aria-describedby` with a hidden "Currency: Euro (EUR)" when `Intl` knows the name. `class` styles
+`aria-describedby` with a hidden "Currency: Euro" when `Intl` knows the name. `class` styles
 that box. An amount with more decimals than the currency takes is refused with its own message,
 "EUR takes up to 2 decimal places" or "JPY takes whole amounts only"; `decimalsMessage` replaces it.
 
@@ -7289,8 +7331,9 @@ all, only a _change_ to a region already being watched is. `inputmode="decimal"`
 numeric keyboard on a phone.
 
 While that message stands, the visible control's own `setCustomValidity` is set to it, so a real
-form submit is refused by the browser and the message is what the browser shows — the same way a
-missing `required` value is. The typed text and the message both stay exactly as they are when the
+form submit is refused by the browser — the same way a missing `required` value is. The message
+shows under the field in the small red text of a `Field` error, and the browser's own bubble is
+held back so the two never overlap. The typed text and the message both stay exactly as they are when the
 field loses focus with a message standing: blur does not silently revert to the last committed
 amount and drop the message, which would otherwise let someone tab past a rejected entry and never
 learn it was thrown away. Blur only reformats the shown text, to `locale`'s canonical form, when the
@@ -7433,7 +7476,10 @@ Chosen files are listed, each with a remove button named after the file it remov
 `URL.createObjectURL` thumbnail next to it; the preview is revoked the instant its file leaves the
 list, and every preview still outstanding is revoked on unmount.
 
-`FileInput` also works nested inside `Field`, unmodified: the native `<input type="file">` is a
+Wrap `FileInput` in `Field`: `Field` is the only labelled wrapper. `FileInput`'s own `hint`
+and `error` still render this major but are deprecated, and go in the next; its `label` is for
+`appearance="button"`, where it is the button's text. It works nested inside
+`Field` unmodified: the native `<input type="file">` is a
 labelable element, so `Field`'s ordinary element-child clone (`id`, `aria-describedby`,
 `aria-invalid`) applies the same way it does to a plain `<input>`.
 
@@ -7936,6 +7982,9 @@ arrow key chose a suggestion first. Escape on an open list closes it and drops t
 As in `Combobox`, the suggestions wait for a word an input method is still composing, and a comma
 inside it adds no tag until the word is finished.
 
+Put the visible label and the error on a `Field` around it, as with any control. `TagInput`'s own
+`label` and `error` still render this major but are deprecated, and go in the next.
+
 Each chip's remove button is named `"Remove tag <name>"` and is 44 px square, and so is the text
 field's height. After a removal focus goes back to the text field. Additions, removals and refused
 duplicates are announced through one polite live region rendered with the field, the same message
@@ -7979,8 +8028,9 @@ While the app loads a language, `pending` puts a spinner on its row and a live r
 `failed` names one that could not load under the list. Rows are at least 44 px and wrap.
 
 `mode="links"` is a `<nav>` of plain `<a href hreflang lang>` links, `href(tag)` giving each
-address, with `aria-current="page"` on the current one: a website's footer, working with JavaScript
-off.
+address, with `aria-current="page"` on the current one and `aria-current="false"` on the others,
+so a framework that marks links to a parent section (`/` is one of `/fr`) leaves them alone: a
+website's footer, working with JavaScript off.
 
 `LanguageDialog` puts the list in a `Modal`. A choice applies at once and the dialog stays open in
 the new language, so a wrong tap is undone with one more; Done closes it. It opens with focus on
@@ -8543,14 +8593,8 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
 
 - `backdropDismissesByDefault` is `true`: a click on the backdrop dismisses a `Modal` whose
   `closeOnBackdrop` is left out.
-- `isBackdropClick({ target, dialog }, rect, x, y)` answers whether a click landed on a modal
-  `<dialog>`'s backdrop: the target is the dialog itself and the point lies outside its rect.
-  `backdropClickDismisses(event, rect, dialog, closeOnBackdrop)` applies the caller's policy first
-  and then asks the same question. Use them for a dialog you build yourself.
-- `supportsClosedBy(dialogPrototype)` answers whether a dialog implementation knows the `closedby`
-  attribute. Pass `HTMLDialogElement.prototype`; no shipping WebKit does.
-- `clientWidthWithoutScrollbar(host)`, `scrollLockPadding(before, locked)` and
-  `applyScrollLock(document, padding)` are the scroll lock in three steps: measure the layout width
+- From the package root (`@spy4x/preact-ui`), not `./modal`: `clientWidthWithoutScrollbar(host)`,
+  `scrollLockPadding(before, locked)` and `applyScrollLock(document, padding)` are the scroll lock in three steps: measure the layout width
   with the scrollbar hidden, turn the two widths into the right padding that keeps the page from
   shifting, then lock scrolling and get back a `release()` that restores the previous inline styles.
   Use them to lock some other document behind an overlay of your own.
@@ -8559,15 +8603,9 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
   or style already does, and the last to release restores the page's styles, in whatever order the
   overlays close. Call it when an overlay of your own opens on the page, and release it when that
   overlay closes. Releasing one holder twice counts once.
-- `DISMISS_KEY` (`"Escape"`), `isDismissKey(event, open)`, `escapeCloseStrategy(closedBySupported)`,
-  `bindEscapeClose(target, strategy, handlers)` and `platformCloseHandler(deps)` are exported for
-  the package's own components and tests: they decide which event carries Escape on a platform and
-  wire the matching listener.
-- `dialogHeldFocus(dialog, activeElement)` answers whether focus is inside the dialog, given
-  `document.activeElement`; `null` gives `false`. Call it at close time to report or assert where
-  focus was. `Modal` itself does not use it to decide where focus goes back to.
-- `dialogTitleId(base)` is exported for the package's own components and tests: the id of the
-  dialog's title element.
+- The decision helpers behind `Modal` and `Lightbox` (the backdrop hit-test, which event carries
+  Escape on a platform, where focus goes back to on close, the title's id) live in
+  `ui/modal-internals.ts`, which is not an entry point: they change without a major.
 
 ### Combobox (`./combobox`)
 
@@ -8582,16 +8620,15 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
   matching items in their original order. Use them to filter a list the way `Combobox` does.
 - `defaultGetLabel(item)` is `String(item)`, the text rule `Combobox` uses when no `getLabel` is
   given; a `getLabel` of your own can fall back to it.
-- `comboboxKey(event)` maps a keyboard event to a key the combobox acts on, or `undefined` for one
-  it leaves alone. `nextComboboxState(state, key, count)` says what that key does to the highlight
+- `nextComboboxState(state, key, count)` says what that key does to the highlight
   and the open state, wrapping at both ends, and `comboboxKeyAction(key, state, count)` adds whether
   to call `preventDefault()` and which option `Enter` selects. Together they are the whole keyboard
-  table, for a search field that should behave like a `Combobox`; `CommandPalette` uses them.
-- `typingState`, `openingState`, `selectableIndex`, `listboxContent`, `leavesCombobox`, `naming`,
-  `activeDescendant`, `comboboxListboxId` and `comboboxOptionId` are exported for the package's own
-  components and tests: the highlight a new query or a fresh open starts on, the empty message,
-  when a focus change closes the popup, which prop names the input, and the ids the ARIA
-  attributes point at.
+  table, for a search field that should behave like a `Combobox`; `CommandPalette` uses them. The
+  key is a `ComboboxKey`: the event's `key`, with `"Alt+"` in front for Alt with an arrow.
+- `listboxContent`, `activeDescendant`, `comboboxListboxId` and `comboboxOptionId` are exported for
+  the package's own components and tests: the empty message and the ids the ARIA attributes point
+  at. Where the highlight starts, when a focus change closes the popup, which prop names the input
+  and which key an event is live in `ui/combobox-internals.ts`, which is not an entry point.
 
 ### DateRangePicker (`./date-range`)
 
@@ -8626,11 +8663,8 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
 - `matchesAccept(file, accept)` answers whether a file matches an `accept` list of extensions
   (`.png`), MIME types (`image/png`) and MIME wildcards (`image/*`), ignoring case; an empty list
   matches everything. Use it to check a dropped file the way the browser's chooser would.
-- `classifyFiles(selected, { accept, maxSize, multiple })` splits offered files into the ones a
-  `FileInput` keeps and the ones it refuses, each refusal with its reason: `"too-large"`,
-  `"wrong-type"` or, without `multiple`, `"too-many"` for every accepted file after the first.
-- `resolveLabels(labels)` is exported for the package's own components and tests: it fills every
-  message label a `FileInput` was not given with its English default.
+- Which offered files a `FileInput` keeps, and the English defaults of its message labels, live in
+  `ui/file-input-internals.ts`, which is not an entry point.
 
 ### I18n (`./i18n`)
 
@@ -8794,11 +8828,10 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
 
 ### Pagination (`./pagination`)
 
-- `pageRange(page, pageCount, size)` collapses a page range into the items a pagination control
-  renders: `{ page }` for a number and `{ gap: "gap" }` for a `…`. A range of up to `size` pages
-  (default `7`) is listed in full; a longer one keeps the first page, the last page and the current
-  page with its neighbours. A `size` below `5` counts as `5`. Use it to draw pagination in markup of
-  your own.
+- `pageRange(page, pageCount)` collapses a page range into the items a pagination control
+  renders: `{ page }` for a number and `{ gap: "gap" }` for a `…`. A range of up to seven pages is
+  listed in full; a longer one keeps the first page, the last page and the current page with its
+  neighbours. Use it to draw pagination in markup of your own.
 
 ### PeriodStepper (`./period-stepper`)
 
@@ -9225,8 +9258,8 @@ Decisions worth stating, because a later wave will build on them:
 - **A page is not a card's address.** Pages are routes a reader navigates by; a card is still
   addressed by its section, so every link written before pages existed still opens its card.
 
-`routeTable()` is the route table a host can echo into its single document, and `routeTableDrift()`
-is the build guard over it: `pages/build.ts` embeds the table, reads it back out of the emitted HTML
+`routeTable()` and `routeTableDrift()`, in `routes-internals.ts` and not exported by the package,
+are this repository's build guard: `pages/build.ts` embeds the table, reads it back out of the emitted HTML
 and fails when a page, section or demo entry is missing, duplicated, non-canonical, or one the
 resolver would not accept.
 
@@ -9409,6 +9442,11 @@ where a later position utility wins).
 entry — and renders every glyph with a live name filter and click-to-copy of `<IconName />`. A new
 icon is in the catalogue the moment it is exported. `icons.test.tsx` matches the rendered
 `data-icon` attributes against the icon module's own exports, so the gallery cannot fall behind it.
+
+The one list is `DEPRECATED_ICON_NAMES`: the old names the icon package still exports as second
+names of a kept glyph. The gallery shows each glyph once, under the name to use, lists the old names
+under the grid (`labels.deprecated` leads that line, `labels.useInstead` joins each pair).
+`icons.test.tsx` fails when two exports share a component and the pair is not listed.
 
 The clipboard goes through the `copy` port, which falls back to `copyToClipboard` from
 `@spy4x/platform/browser/clipboard` so the legacy `execCommand` path is not reimplemented here.

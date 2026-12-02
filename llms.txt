@@ -118,7 +118,7 @@ StoreErrorLike	type	@spy4x/preact-crud	An error a store operation settles with.
 TextField	component	@spy4x/preact-crud	One labelled text input.
 TextareaField	component	@spy4x/preact-crud	One labelled multi-line text input.
 associationActions	helper	@spy4x/preact-crud	Bind the two module-level writes to a store.
-commitNumber	helper	@spy4x/preact-crud	Parse a numeric input's value, tolerating the empty and half-typed boxes a browser reports.
+commitNumber	helper	@spy4x/preact-crud	Parse a numeric input's value: the number it holds, or `null` for the empty and half-typed boxes a browser reports.
 conflictIssue	helper	@spy4x/preact-crud	Fold the duplicate into the validation model.
 editorState	helper	@spy4x/preact-crud	Derive the form's chrome from the store's state.
 fieldText	helper	@spy4x/preact-crud	A model value as the text a control shows.
@@ -143,9 +143,9 @@ IconAdjustmentsHorizontal	component	@spy4x/preact-icons	Heroicons v2 outline (st
 IconAlertTriangle	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · from template.
 IconArchive	component	@spy4x/preact-icons	Lucide outline (stroke-2); matches Lucide's "archive" exactly, not Heroicons.
 IconArrowDown	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · from template.
-IconArrowDownTray	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · from template.
+IconArrowDownTray	component	@spy4x/preact-icons	Deprecated: Use `IconDownload`. Old name of `IconDownload`, kept as the same component: the two drew one idea twice.
 IconArrowLeft	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · from template.
-IconArrowPath	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · from template.
+IconArrowPath	component	@spy4x/preact-icons	Deprecated: Use `IconRefresh`. Old name of `IconRefresh`, kept as the same component: the two drew one idea twice.
 IconArrowRight	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · from template.
 IconArrowUp	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · from template.
 IconArrowUpRight	component	@spy4x/preact-icons	Feather outline (stroke 1.75) · matches Feather's "arrow-up-right" exactly.
@@ -166,7 +166,7 @@ IconCalendarDays	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5)
 IconChartPie	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · from template.
 IconChatBubble	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · "chat-alt" from heroicons@1.0.6 (#233).
 IconCheck	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · from template.
-IconCheckCircle	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · from template.
+IconCheckCircle	component	@spy4x/preact-icons	Deprecated: Use `IconSuccess`. Old name of `IconSuccess`, kept as the same component: the two drew one idea twice.
 IconChevronDown	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · from template.
 IconChevronLeft	component	@spy4x/preact-icons	Lucide outline (stroke-2); matches Lucide's "chevron-left" exactly, not Heroicons.
 IconChevronRight	component	@spy4x/preact-icons	Lucide outline (stroke-2); matches Lucide's "chevron-right" exactly, not Heroicons.
@@ -179,7 +179,7 @@ IconCloudArrowUp	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) �
 IconCode	component	@spy4x/preact-icons	Feather outline (stroke-2); matches Feather's "code" exactly, not Heroicons.
 IconCog6Tooth	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · from template.
 IconCopy	component	@spy4x/preact-icons	Feather outline (stroke-2); Feather's "copy" (4.29.2), added in #495.
-IconCpuChip	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · from template.
+IconCpuChip	component	@spy4x/preact-icons	Deprecated: Use `IconChip`. Old name of `IconChip`, kept as the same component: the two drew one idea twice.
 IconCreditCard	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · "credit-card" from heroicons@1.0.6 (#233).
 IconCursorArrowRays	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · from template.
 IconDocument	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · "document" from heroicons@2.2.0 (#233).
@@ -189,7 +189,7 @@ IconDollar	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-2); matche
 IconDownload	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · from a source application.
 IconEllipsisVertical	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · from template.
 IconExclamationCircle	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5); Heroicons v2's "exclamation-circle" (2.2.0), added for the danger tone of `Notice` (#552).
-IconExternal	component	@spy4x/preact-icons	Feather outline (stroke 1.75) · matches Feather's "external-link" exactly.
+IconExternal	component	@spy4x/preact-icons	Deprecated: Use `IconExternalLink`. Old name of `IconExternalLink`, kept as the same component: the two drew one idea twice.
 IconExternalLink	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · from a source application, redrawn as "external-link" from heroicons@1.0.6 (#233).
 IconEye	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · from template.
 IconEyeOff	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · from template.
@@ -214,7 +214,7 @@ IconLightBulb	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) ·
 IconLink	component	@spy4x/preact-icons	Feather/Lucide outline (stroke 1.75) · matches both packs' "link" exactly.
 IconLinkedIn	component	@spy4x/preact-icons	Brand mark (trademarked), Feather outline (stroke-2) · "linkedin" from feather-icons@4.29.2 (#233).
 IconList	component	@spy4x/preact-icons	Feather outline (stroke 1.75) · matches Feather's "list" exactly.
-IconLoading	component	@spy4x/preact-icons	The same spinner as `IconSpinner`, under the name older apps import.
+IconLoading	component	@spy4x/preact-icons	Deprecated: Use `IconSpinner`. Old name of `IconSpinner`, kept as the same component: the two drew one idea twice.
 IconLocationMarker	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · from template.
 IconLockClosed	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · from a source application.
 IconLockClosedFilled	component	@spy4x/preact-icons	Heroicons v1 solid · from a source application; matches Heroicons v1's "lock-closed" exactly, not v2.
@@ -259,7 +259,7 @@ IconTwitter	component	@spy4x/preact-icons	Brand mark (trademarked), filled · "x
 IconUpwork	component	@spy4x/preact-icons	Brand mark (trademarked), filled · "upwork" from simple-icons@16.33.0 (#233).
 IconUser	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · from template.
 IconUsers	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · from template.
-IconVideo	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · "video-camera" from heroicons@2.2.0 (#233).
+IconVideo	component	@spy4x/preact-icons	Deprecated: Use `IconVideoCamera`. Old name of `IconVideoCamera`, kept as the same component: the two drew one idea twice.
 IconVideoCamera	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · from a source application.
 IconViewColumns	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5); matches Heroicons v2's "view-columns" exactly, not v1.
 IconWallet	component	@spy4x/preact-icons	Lucide outline (stroke-2); matches Lucide's "wallet" exactly, not Heroicons.
@@ -331,10 +331,6 @@ WebsiteNodeRequest	type	@spy4x/preact-server/vite	Node's request, as Vite's dev 
 WebsiteNodeResponse	type	@spy4x/preact-server/vite	Node's response, as Vite's dev server hands it to a middleware.
 WebsitePlugin	type	@spy4x/preact-server/vite	The shape of the Vite plugin `website` returns, cut down to the hooks it implements.
 website	helper	@spy4x/preact-server/vite	The plugins that build and serve the website.
-CLIPBOARD_UNAVAILABLE	constant	@spy4x/preact-signals	Reason reported when the runtime has no clipboard at all (an insecure origin, a server render).
-ClipboardPort	type	@spy4x/preact-signals	Write port.
-ClipboardStore	type	@spy4x/preact-signals	A clipboard helper.
-CopyFeedback	type	@spy4x/preact-signals	What to do about the outcome.
 DEFAULT_MODEL_STORE_MESSAGES	constant	@spy4x/preact-signals	English defaults of `ModelStoreMessages`.
 FilterField	type	@spy4x/preact-signals	One filter, bound to one URL parameter.
 INSTALL_DISMISSED_KEY	constant	@spy4x/preact-signals	The storage key `createStoredInstallPrompt` keeps the "dismissed" flag under.
@@ -403,7 +399,6 @@ ToastStore	type	@spy4x/preact-signals	A toast store.
 ToastVariant	type	@spy4x/preact-signals	Kind of a toast, selecting its colour and glyph.
 UrlFilters	type	@spy4x/preact-signals	Result of `useUrlFilters`.
 buildModelStore	helper	@spy4x/preact-signals	Build a CRUD store for one collection.
-createClipboard	helper	@spy4x/preact-signals	Create a clipboard helper.
 createInstallPrompt	helper	@spy4x/preact-signals	Create an install prompt store.
 createNow	helper	@spy4x/preact-signals	Create a store holding the current time.
 createOnboardingState	helper	@spy4x/preact-signals	Create an onboarding store over the app's step facts and a port for the dismissed flag.
@@ -426,13 +421,6 @@ themeBootstrapScript	helper	@spy4x/preact-signals	The source of an inline `<head
 useNow	hook	@spy4x/preact-signals	The current time, on a signal that changes at each midnight in `zone` and whenever the page becomes visible again.
 usePushSubscription	hook	@spy4x/preact-signals	The push state of this device for one component, ready to spread into `PushSettings` from `@spy4x/preact-system`.
 useUrlFilters	hook	@spy4x/preact-signals	Bind filter signals to URL parameters.
-AddressParts	type	@spy4x/preact-signals/use-url-filters	An address as `location` reports it, in the four pieces this hook has to read.
-FilterWrite	type	@spy4x/preact-signals/use-url-filters	What one filter does to its own query parameter: set it, or — with no `value` — remove it.
-clearFilterFields	helper	@spy4x/preact-signals/use-url-filters	Take every field back to its default, as **one** change.
-filterSearch	helper	@spy4x/preact-signals/use-url-filters	The query string a set of filter values implies, starting from the one the address already has.
-filterWrite	helper	@spy4x/preact-signals/use-url-filters	What one field's value means for its parameter.
-readAddress	helper	@spy4x/preact-signals/use-url-filters	Read the address into the filters, and answer with the query string they now agree on.
-restoredAddress	helper	@spy4x/preact-signals/use-url-filters	The address the write should have left behind, or `undefined` when that is already the address.
 default	helper	@spy4x/preact-signals/i18n/ar	The `signals` catalog in ar: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
 default	helper	@spy4x/preact-signals/i18n/de	The `signals` catalog in de: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
 default	helper	@spy4x/preact-signals/i18n/en	The `signals` catalog in English, the source every translation is checked against.
@@ -473,6 +461,7 @@ DEFAULT_INSTALL_PROMPT_LABELS	constant	@spy4x/preact-system	The English words `I
 DEFAULT_MAILED_CODE_STEP_LABELS	constant	@spy4x/preact-system	The English words `MailedCodeStep` shows when the caller passes none.
 DEFAULT_PUSH_SETTINGS_LABELS	constant	@spy4x/preact-system	The English words `PushSettings` shows when the caller passes none.
 DEFAULT_SAVED_COPY_NOTICE_LABELS	constant	@spy4x/preact-system	The English words `SavedCopyNotice` shows when the caller passes none.
+DEFAULT_SW_UPDATER_LABELS	constant	@spy4x/preact-system	The English words `SWUpdater` shows when the caller passes none.
 DEFAULT_SYNC_STATUS_LABELS	constant	@spy4x/preact-system	The English words `SyncStatus` shows when the caller passes none.
 DEFAULT_UNSENT_CHANGES_DIALOG_LABELS	constant	@spy4x/preact-system	The English words `UnsentChangesDialog` shows when the caller passes none.
 DEFAULT_UPDATE_MESSAGE	constant	@spy4x/preact-system	What a waiting worker is told to take over with, when the caller names nothing else.
@@ -506,7 +495,7 @@ SavedCopyNotice	component	@spy4x/preact-system	Says that the list under it is a 
 ServiceWorkerHost	type	@spy4x/preact-system	Anything that may carry a service-worker container: `navigator`, a test double.
 SettingsLayout	component	@spy4x/preact-system	A settings page with sub-pages, such as a profile split into Account, Security and Danger zone.
 SettingsSection	type	@spy4x/preact-system	One entry of `SettingsLayoutProps.sections`: a sub-page of the settings.
-Shell	component	@spy4x/preact-system	The frame for a signed-in app: a header (menu button, brand, status, user menu) that is always in view, a sidebar below it from `lg` up, and the same navigation in a `<details>`-built drawer below `lg` — see `mobile-panel.ts`.
+Shell	component	@spy4x/preact-system	Deprecated: Use `AppShell`, the one frame every app draws. The frame for a signed-in app: a header (menu button, brand, status, user menu) that is always in view, a sidebar below it from `lg` up, and the same navigation in a `<details>`-built drawer below `lg` — see `mobile-panel.ts`.
 ShellNavItem	type	@spy4x/preact-system	One entry of `ShellProps.navItems`, or of one entry's own `children`.
 ShellNavItemAction	type	@spy4x/preact-system	`ShellNavItem.action`: a control of its own beside an item's link, never inside it, so it is a separate Tab stop with its own accessible name.
 ShellSidebarPlace	type	@spy4x/preact-system	Where a sidebar slot is being drawn: the desktop sidebar, or the mobile drawer's copy of it.
@@ -553,7 +542,7 @@ BoundaryOptions	type	@spy4x/preact-system/boundary	What `boundaryPlugin` and `ch
 BoundaryRuleContext	type	@spy4x/preact-system/boundary	What a rule gets from Deno's linter: the file it runs over, and a way to report.
 BoundaryViolation	type	@spy4x/preact-system/boundary	One place `checkModule` found a module breaking the boundary.
 DEFAULT_FORBIDDEN_GLOBALS	constant	@spy4x/preact-system/boundary	Globals a screen must not read by default: each fetches, routes or reads the page.
-DEFAULT_FORBIDDEN_NAMES	constant	@spy4x/preact-system/boundary	Exports app code must not import by default: `RailShell`, because every app draws `AppShell`, which owns the frame, so no app builds its own chrome around the rail.
+DEFAULT_FORBIDDEN_NAMES	constant	@spy4x/preact-system/boundary	Exports app code must not import by default: `RailShell` and the deprecated `Shell`, because every app draws `AppShell`, which owns the frame, so no app builds its own chrome around the rail or draws a second frame.
 DEFAULT_FORBIDDEN_PACKAGES	constant	@spy4x/preact-system/boundary	Import sources a screen must not use by default: signals stores and the router.
 ForbiddenName	type	@spy4x/preact-system/boundary	One export a module must not import by name, and why: `BoundaryOptions.forbiddenNames`.
 boundaryPlugin	helper	@spy4x/preact-system/boundary	Build the Deno lint plugin `ui` with one rule, `boundary`, from the lists in `options`.
@@ -579,7 +568,7 @@ default	helper	@spy4x/preact-system/i18n/ja	The `system` catalog in ja: `createT
 default	helper	@spy4x/preact-system/i18n/pt-BR	The `system` catalog in pt-BR: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
 default	helper	@spy4x/preact-system/i18n/ru	The `system` catalog in ru: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
 default	helper	@spy4x/preact-system/i18n/zh-CN	The `system` catalog in zh-CN: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
-COMPONENT_CLASSES	constant	@spy4x/preact-theme	Every Tailwind class the published `@spy4x/preact-*` components can render, separated by spaces, for an app's `@source inline("…")` (1504 classes).
+COMPONENT_CLASSES	constant	@spy4x/preact-theme	Every Tailwind class the published `@spy4x/preact-*` components can render, separated by spaces, for an app's `@source inline("…")` (1516 classes).
 INK_CSS	constant	@spy4x/preact-theme	./ink.css's exact contents.
 PRESET_CSS	constant	@spy4x/preact-theme	./preset.css's exact contents.
 THEME_PREVIEW_CSS	constant	@spy4x/preact-theme	./theme-preview.css's exact contents.
@@ -644,7 +633,6 @@ AvatarGroup	component	@spy4x/preact-ui	Overlapping avatar stack for a handful of
 AvatarMember	type	@spy4x/preact-ui	One member of an `AvatarGroup`.
 AvatarSize	type	@spy4x/preact-ui	Square box of an `Avatar` or an `AvatarGroup`.
 BADGE_TONE_OF_COLOR	constant	@spy4x/preact-ui	The tone each deprecated colour name draws: `red` is `danger`, `orange` `warning`, `green` `success`, `gray` `neutral`, `blue` `info`, `purple` `primary` and `purpleNav` `primaryStrong`.
-BackdropHitTarget	type	@spy4x/preact-ui	The two identities a backdrop hit-test compares.
 Badge	component	@spy4x/preact-ui	Small status pill: a text label, or element content such as a `StatusMark`, in a `span` — or in an `<a>` when `href` is given, so the whole pill is the link, which hands plain clicks to `navigate` when one is given.
 BadgeColor	type	@spy4x/preact-ui	Deprecated: Use `BadgeTone`; `BADGE_TONE_OF_COLOR` maps each name. The palette names a `Badge` took before `tone`.
 BadgeElementProps	type	@spy4x/preact-ui	A `Badge` with element content in place of `text` — a `StatusMark` beside a word, say, or a link inside the pill.
@@ -717,7 +705,6 @@ CopyBlock	component	@spy4x/preact-ui	A box of monospace text with a copy control
 CopyButton	component	@spy4x/preact-ui	Copy a string to the clipboard through an injected port or the browser API, and say whether it worked.
 CurrencyField	component	@spy4x/preact-ui	Picks a currency by its code, its name or its symbol: a `Combobox` of `options`.
 DATE_TIME_FIELD_LABELS	constant	@spy4x/preact-ui	The English words `DateTimeField` shows when the caller passes none.
-DISMISS_KEY	constant	@spy4x/preact-ui	The key that asks a `Modal` to close.
 DOCS_NAV_LABELS	constant	@spy4x/preact-ui	The English words `DocsNav` shows when the caller passes none.
 DashboardGrid	component	@spy4x/preact-ui	Lays widgets out in their order: consecutive stats share one row that fills the width (two columns on a phone, as many as fit wider), and a full widget takes a row of its own.
 DashboardItem	type	@spy4x/preact-ui	One widget placed by `DashboardGrid`.
@@ -752,7 +739,6 @@ DemoVideoDarkPoster	type	@spy4x/preact-ui	The dark variant of a poster, drawn wh
 DemoVideoPoster	type	@spy4x/preact-ui	The still frame a `DemoVideo` or `LoopVideo` shows before its clip.
 DemoVideoSource	type	@spy4x/preact-ui	One file of the clip, rendered as a `<source>`.
 DialogActions	component	@spy4x/preact-ui	A dialog's button row: stacked full width on a phone, right-aligned in one row from `sm`.
-DialogRect	type	@spy4x/preact-ui	Rectangle in viewport coordinates: a structural subset of `DOMRect`, so tests need no DOM.
 DialogRole	type	@spy4x/preact-ui	How a `Modal` announces itself to assistive technology.
 DialogTone	type	@spy4x/preact-ui	Visual register of a `Modal`: a plain surface or a destructive one.
 Dock	component	@spy4x/preact-ui	A non-modal panel pinned to the bottom-end corner of every page, for something that waits for the reader wherever they are, such as decisions to answer one at a time.
@@ -798,7 +784,6 @@ FilterBarSort	type	@spy4x/preact-ui	The sort menu of a `FilterBar`.
 FilterBarSortOption	type	@spy4x/preact-ui	One order of a `FilterBarSort`.
 FilterBarToggle	type	@spy4x/preact-ui	A one-tap filter of a `FilterBar`, such as "Created by me".
 FocusAfterRemovalOptions	type	@spy4x/preact-ui	Options of `useFocusAfterRemoval`.
-FocusableElement	type	@spy4x/preact-ui	Anything the browser can move focus to.
 FormatContext	component	@spy4x/preact-ui	The formatter the components read.
 Grid	component	@spy4x/preact-ui	Equal columns that fill the width: as many as fit at `minColumnWidth`, a named `gap` apart.
 GridColumnWidth	type	@spy4x/preact-ui	The narrowest a `Grid` column may get before the grid drops a column.
@@ -811,7 +796,10 @@ I18nContext	component	@spy4x/preact-ui	The translator the components read.
 IconPicker	component	@spy4x/preact-ui	An icon picker: a search box over a grid of icons, one of which a person chooses for a category, a list or a folder.
 ImageElementLike	type	@spy4x/preact-ui	The view of a clicked element this component needs.
 ImageGallery	component	@spy4x/preact-ui	Thumbnails that open the shared `Lightbox` on the one pressed: a wrapping grid by default, or a sideways-scrolling, snapping row of large images with `layout="strip"`.
+ImageGalleryBaseProps	type	@spy4x/preact-ui	The props every `ImageGallery` takes, whatever its layout.
+ImageGalleryGridProps	type	@spy4x/preact-ui	`ImageGallery`'s props for the default grid of small square thumbnails.
 ImageGalleryImage	type	@spy4x/preact-ui	One image a gallery's strip can show, and hand to the lightbox it opens.
+ImageGalleryStripProps	type	@spy4x/preact-ui	`ImageGallery`'s props for `layout="strip"`: one row of large images that scrolls sideways.
 ImportField	type	@spy4x/preact-ui	One thing the app reads from each row of a file, such as a date or an amount.
 ImportMapper	component	@spy4x/preact-ui	The step of an import where a person says which column of their file holds what, checked against the first rows as the app read them.
 ImportPreviewRow	type	@spy4x/preact-ui	One row of the file as the app read it.
@@ -893,7 +881,7 @@ PageHeader	component	@spy4x/preact-ui	The header a page starts with: an optional
 PageHero	component	@spy4x/preact-ui	The top band of an inner page on a public site: an eyebrow, the page's `<h1>`, a lead and its buttons, in the marketing column (`max-w-6xl`) with a hairline under it.
 PageHeroAuthor	type	@spy4x/preact-ui	The person who wrote a page, named in `PageHero`'s meta line.
 PageRangeItem	type	@spy4x/preact-ui	One item of the range a pagination control renders: a real page, or a collapsed run of pages.
-PageTitle	component	@spy4x/preact-ui	Page heading with the library's `pc-h1` typography inlined.
+PageTitle	component	@spy4x/preact-ui	Deprecated: Use `PageHeader` from `./page-header`: every page starts with it, and `CrudList` and `CrudEditor` draw it now. Page heading with the library's `pc-h1` typography inlined.
 Pagination	component	@spy4x/preact-ui	Page numbers with the long runs collapsed, plus previous/next.
 PasswordInput	component	@spy4x/preact-ui	A password field with an eye button that shows and hides what was typed.
 PeriodStepper	component	@spy4x/preact-ui	Steps a screen through weeks or months: "This month ‹ › November 2026".
@@ -1038,7 +1026,6 @@ ariaKeyShortcutList	helper	@spy4x/preact-ui	The `aria-keyshortcuts` value of a c
 ariaKeyShortcuts	helper	@spy4x/preact-ui	A combination written the way `useHotkeys` takes it (`"mod+k"`), in the syntax of the `aria-keyshortcuts` attribute (`"Control+K"`): modifiers first, named as `KeyboardEvent.key` names them, joined by `+`.
 attachmentImages	helper	@spy4x/preact-ui	The images of `items` the lightbox can show, in order: ready images with a `src`, named by their file name.
 avatarFace	helper	@spy4x/preact-ui	Pick an avatar's face: the image while it is usable, then the initials, then the generic icon.
-backdropClickDismisses	helper	@spy4x/preact-ui	Whether one click should dismiss the dialog.
 badgeClasses	helper	@spy4x/preact-ui	Compose a badge's class list without rendering one, so a pill that is not a `Badge` — a pressable chip, say — draws from the same palette.
 buttonClasses	helper	@spy4x/preact-ui	Compose the class list of a button without rendering one.
 buttonClassesJoined	helper	@spy4x/preact-ui	Compose the class list of a button with `join`, without `tailwind-merge`, so an island that styles a link or a button this way does not carry the ~28 KB it adds.
@@ -1046,7 +1033,6 @@ clampProgress	helper	@spy4x/preact-ui	Clamp a progress reading into `0…max` an
 clearCommandPaletteRecent	helper	@spy4x/preact-ui	Forgets the recent picks a `CommandPalette` keeps under `storageKey`, such as on sign-out, so the next person on the device does not see them.
 clickByHotkey	helper	@spy4x/preact-ui	Click an element for a key press, the way a hotkey should: only when the reader could have clicked it themselves.
 clientWidthWithoutScrollbar	helper	@spy4x/preact-ui	Read the layout width once the scrollbar clamping is in place.
-comboboxKey	helper	@spy4x/preact-ui	Map a DOM keyboard event onto a `ComboboxKey`.
 comboboxKeyAction	helper	@spy4x/preact-ui	The whole key decision table of the combobox: state, `preventDefault` and selection, decided purely from the key, the current state and the length of the filtered list.
 comboboxListboxId	helper	@spy4x/preact-ui	`id` of the popup listbox of the combobox whose base id is `id`.
 comboboxOptionId	helper	@spy4x/preact-ui	`id` of one option, which is also what `aria-activedescendant` points at.
@@ -1077,8 +1063,6 @@ defaultToastDuration	helper	@spy4x/preact-ui	How long a toast that names no dura
 defaultUnsavedGuardLabels	helper	@spy4x/preact-ui	The English words of `UnsavedGuard`'s dialog.
 defaultUpgradePromptLabels	helper	@spy4x/preact-ui	The English words `UpgradePrompt` uses when a caller passes none.
 describedImages	helper	@spy4x/preact-ui	Keep only the images with a real description.
-dialogHeldFocus	helper	@spy4x/preact-ui	Whether the dialog still holds the focused element.
-dialogTitleId	helper	@spy4x/preact-ui	Build the id of a dialog's title element.
 edgeScrollStep	helper	@spy4x/preact-ui	How far to scroll in one animation frame while a held item is dragged near an edge.
 enhanceChecklist	helper	@spy4x/preact-ui	Wire the checkboxes a server rendered inside `root` into a checklist whose ticks survive a reload: restore the ticks from storage, save them on every change and follow another tab's changes through the `storage` event.
 enhanceCodeCopy	helper	@spy4x/preact-ui	Reveal and wire every code block's copy button that `Prose` rendered with `copyCode` inside `root`: a press copies the block's text as it reads, without its final newline, so a pasted command waits for Enter.
@@ -1100,8 +1084,6 @@ honeypotField	helper	@spy4x/preact-ui	A field simple bots fill in and people nev
 hotkeyActionBinding	helper	@spy4x/preact-ui	The `useHotkeys` binding that runs `action` directly, by the rules of `hotkeyClickBinding` but with no element that has to be rendered: the same chords fire in a text field, and the field keeps its editing chords.
 hotkeyClickBinding	helper	@spy4x/preact-ui	The `useHotkeys` binding that clicks an element through `clickByHotkey`.
 inlineEditCommit	helper	@spy4x/preact-ui	What an edit saves: the trimmed draft, or `null` when there is nothing to save because the draft is empty or matches the current value.
-isBackdropClick	helper	@spy4x/preact-ui	Whether a click landed on the dialog's backdrop rather than on the dialog's content.
-isDismissKey	helper	@spy4x/preact-ui	Whether a keyboard event is a request to dismiss the dialog.
 isPlainClick	helper	@spy4x/preact-ui	Whether a click is one the page may take over: the primary button with no modifier.
 isSingleKey	helper	@spy4x/preact-ui	Whether a switch for single-key shortcuts turns these keys off: every press types a character, such as `"?"`, `"n"`, `"shift+n"`, `"space"` or `"g i"`.
 isValidDateTimeRange	helper	@spy4x/preact-ui	Whether a `DateTimeRange` is two well-formed wall-clock values, in order — not necessarily two real ones: nothing here checks whether a named local time actually occurs in any zone, since this function is not handed one.
@@ -1110,7 +1092,6 @@ keyFaces	helper	@spy4x/preact-ui	The faces of every key in a combination, modifi
 labelOr	helper	@spy4x/preact-ui	The caller's label, or the library's English default.
 labelsFrom	helper	@spy4x/preact-ui	`useLabels` for a given translator, outside a component.
 languageName	helper	@spy4x/preact-ui	The name of a language in that language, first letter capitalised the way the language does it: `languageName("ru")` is `"Русский"`, `languageName("pt-BR")` `"Português (Brasil)"`.
-leavesCombobox	helper	@spy4x/preact-ui	Whether a focus change **out of the input** closes the popup.
 listboxContent	helper	@spy4x/preact-ui	Split a filtered list into "options to render" and "message to announce".
 matchOption	helper	@spy4x/preact-ui	How `query` matched one option, or `undefined` when it did not or the query is empty: what `matchEntry` from `@spy4x/platform/universal/text` says of its `label` and `aliases`, else `"detail"` when its `detail` holds the query.
 matchOptions	helper	@spy4x/preact-ui	The options that match `query`, best first, at most `limit` of them: the palette's default filter.
@@ -1119,7 +1100,6 @@ matchesQuery	helper	@spy4x/preact-ui	Whether one item matches a query, by the fo
 mergeLayout	helper	@spy4x/preact-ui	A saved layout made valid for the parts that exist now, in the saved order.
 moveKanbanItem	helper	@spy4x/preact-ui	Apply a reported move to an array of items, returning a new array.
 moveLayoutEntry	helper	@spy4x/preact-ui	`layout` with the entry at `from` moved to `to`, as `SortableList`'s `onMove` reports it.
-naming	helper	@spy4x/preact-ui	Whether the combobox has a usable accessible name, and which channel carries it.
 nextComboboxState	helper	@spy4x/preact-ui	Decide what one key press does to the active option and the open state.
 nextKanbanSlot	helper	@spy4x/preact-ui	Where an arrow key sends a picked-up card.
 nextMenuIndex	helper	@spy4x/preact-ui	Index the open menu moves focus to for `key`, or `undefined` for a key the menu does not own.
@@ -1128,7 +1108,6 @@ notFoundMatches	helper	@spy4x/preact-ui	The entries a 404 page offers under "May
 numberStepperKey	helper	@spy4x/preact-ui	The value a key press on a `NumberStepper` moves `value` to, or `undefined` for a key the stepper leaves alone.
 numberStepperLabels	helper	@spy4x/preact-ui	The English words of `NumberStepper`, the same as the `NumberStepper.*` keys of `i18n/en.ts`.
 occurrenceOf	helper	@spy4x/preact-ui	Which pass of its wall clock an instant is: `"later"` when `value` is a repeated time in `timeZone` and `instant` is its second occurrence, `"earlier"` otherwise — including when either argument cannot be resolved.
-openingState	helper	@spy4x/preact-ui	The state a fresh list opens into: open, highlighting the selected item when the filter kept it, else the first enabled one.
 pageRange	helper	@spy4x/preact-ui	Collapse a page range into the items a pagination control renders.
 periodStepperLabels	helper	@spy4x/preact-ui	The English words of `PeriodStepper`, the same as the `PeriodStepper.*` keys of `i18n/en.ts`.
 pickHotkey	helper	@spy4x/preact-ui	The binding a key press runs, or `undefined`: the first binding whose combination matches and that may fire where the press landed.
@@ -1144,16 +1123,13 @@ resolveDateTime	helper	@spy4x/preact-ui	Whether a `YYYY-MM-DDTHH:mm` wall-clock 
 resolveDuration	helper	@spy4x/preact-ui	How long one toast has, in milliseconds: what it asked for, or `defaultToastDuration` (`defaultToastActionDuration` for a toast with an action).
 resolveImage	helper	@spy4x/preact-ui	Turn an event target into a lightbox image, or `null` when the event missed an image.
 resolveMoneyInputEdit	helper	@spy4x/preact-ui	The whole decision one edit of `MoneyInput`'s text makes, as a pure function with no signal, ref or DOM in it — everything `MoneyInput` itself does with an edit is call this and apply the result.
-restoreFocus	helper	@spy4x/preact-ui	Move focus back to a captured element.
 rowCursorClass	helper	@spy4x/preact-ui	How the highlighted row looks: a quiet selected background inside a selected outline.
 rowKeyAttribute	helper	@spy4x/preact-ui	Attribute a row's first cell carries so a page — or a browser check — can find that row by the identity `DataTableProps.rowKey` gives it, without depending on rendered cell text.
 scrollLockPadding	helper	@spy4x/preact-ui	Padding, in pixels, that keeps a scroll-locked page from shifting.
 searchPage	helper	@spy4x/preact-ui	The site's search page for `query`, as the server renders it at `/search?q=` (see `SITE_SEARCH_PAGE`): a list of the best entries, each a link with its detail or snippet; `empty(query)` and `suggestions` under "Try instead" when nothing matches; nothing at all for an empty query, so the page shows only its own search form.
 selectTextareaLine	helper	@spy4x/preact-ui	Focuses a textarea, selects one of its lines and scrolls the textarea so that line sits in the middle of it.
-selectableIndex	helper	@spy4x/preact-ui	Index a freshly opened list should highlight: `preferred` when it is still in the list and taking it is allowed, else the first enabled item, else `-1` when nothing can be highlighted.
 sequenceSteps	helper	@spy4x/preact-ui	The presses of a sequence such as `"g t"`, in order: the text split at whitespace that is not next to a `+`, so `"mod + k"` stays one combination.
 setLayoutHidden	helper	@spy4x/preact-ui	`layout` with the entry `id` hidden or shown; unchanged when `id` is not in it.
-shouldRetargetFocus	helper	@spy4x/preact-ui	Decide whether focus should go back to the element that opened the dialog.
 sliderFraction	helper	@spy4x/preact-ui	Where a value sits along the track, as a fraction from `0` to `1`.
 sortableOffsets	helper	@spy4x/preact-ui	How far each row is shifted while the item at `from` is shown at `to`.
 sortableTarget	helper	@spy4x/preact-ui	The index a held item would drop at, from where its middle is now.
@@ -1166,7 +1142,6 @@ textLineRange	helper	@spy4x/preact-ui	Where a 1-based line starts and ends in a 
 timeRangePresets	helper	@spy4x/preact-ui	Canonical presentation order — the `TimeRangePreset` counterpart of `dateRangePresets`.
 toggleChipSelection	helper	@spy4x/preact-ui	The selection after one chip is pressed, in multiple mode: the chip is added or removed, and the result keeps the order of `options` rather than the order of presses.
 translate	helper	@spy4x/preact-ui	The `ui` message `key` from `translator`, or `english` when the translator lacks it: what a component calls for a word that is not a field of its labels, such as one that switches on a case.
-typingState	helper	@spy4x/preact-ui	The state a keystroke leaves behind after the caller has re-filtered for the new query.
 usageMeterLabels	helper	@spy4x/preact-ui	The English words of `UsageMeter`, the same as the `UsageMeter.*` keys of `i18n/en.ts`.
 usageReading	helper	@spy4x/preact-ui	Work out where `used` stands against `limit`.
 useApplePlatform	hook	@spy4x/preact-ui	Whether this browser is an Apple platform, for drawing or announcing `mod` as Command.
@@ -1195,8 +1170,6 @@ enhancedFormMessage	helper	@spy4x/preact-ui/enhanced-form	The live region's text
 FieldCount	type	@spy4x/preact-ui/field	The character count of a `Field` whose text has a limit: "1,850 / 2,000" at the hint row's inline end, shown only near the limit so a short text stays quiet.
 FieldLabelFor	type	@spy4x/preact-ui/field	What `Field`'s own label points at through `for`.
 labelTarget	helper	@spy4x/preact-ui/field	The `for` value of `Field`'s label, given the caller's `FieldProps.labelFor`.
-classifyFiles	helper	@spy4x/preact-ui/file-input	Splits `selected` into the files `FileInput` would keep and the files it would refuse, applying `accept`, `maxSize` and `multiple` exactly as `handleFiles` does — extracted so the classification itself (including the `maxSize` boundary) can be unit-tested without a browser.
-resolveLabels	helper	@spy4x/preact-ui/file-input	Fills in every message-building label `FileInputLabels` leaves unset with its default, exported so a caller's override — or the fallback it replaces — can be checked directly, without driving a real file chooser to reach the code that would otherwise call it.
 default	helper	@spy4x/preact-ui/i18n/ar	The `ui` catalog in ar: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
 default	helper	@spy4x/preact-ui/i18n/de	The `ui` catalog in de: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
 default	helper	@spy4x/preact-ui/i18n/en	The `ui` catalog in en: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
@@ -1206,20 +1179,12 @@ default	helper	@spy4x/preact-ui/i18n/ja	The `ui` catalog in ja: `createTranslato
 default	helper	@spy4x/preact-ui/i18n/pt-BR	The `ui` catalog in pt-BR: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
 default	helper	@spy4x/preact-ui/i18n/ru	The `ui` catalog in ru: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
 default	helper	@spy4x/preact-ui/i18n/zh-CN	The `ui` catalog in zh-CN: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
-StripNavigationVariant	type	@spy4x/preact-ui/image-gallery	How the strip's Previous/Next buttons look; see `ImageGalleryProps.navigationVariant`.
+StripNavigationVariant	type	@spy4x/preact-ui/image-gallery	How the strip's Previous/Next buttons look; see `ImageGalleryStripProps.navigationVariant`.
 StripScroll	type	@spy4x/preact-ui/image-gallery	Where a strip's row has scrolled to, as `stripPosition` reads it.
 stripNavigationClasses	helper	@spy4x/preact-ui/image-gallery	The full class list of the strip's Previous/Next buttons for a `navigationVariant`.
 stripPosition	helper	@spy4x/preact-ui/image-gallery	The slide a strip's counter names, `0`-based, for where its row has scrolled to.
 thumbnailKey	helper	@spy4x/preact-ui/image-gallery	A stable key for the thumbnail at `index`: its `src`, plus how many times that `src` already appeared earlier in `images`.
-EscapeCloseHandlers	type	@spy4x/preact-ui/modal	The two handlers an `EscapeCloseStrategy` can ask for, keyed by the event they belong to.
-EscapeCloseStrategy	type	@spy4x/preact-ui/modal	How Escape is handled on a platform, given whether it honours `closedby`.
-EscapeCloseTarget	type	@spy4x/preact-ui/modal	The listener surface `bindEscapeClose` needs: a structural subset of `HTMLDialogElement`.
-PlatformCloseDeps	type	@spy4x/preact-ui/modal	What `platformCloseHandler` needs: the strategy's verdict, the port and the state setter.
 backdropDismissesByDefault	helper	@spy4x/preact-ui/modal	Whether a click on the backdrop dismisses a `Modal` that says nothing about the policy.
-bindEscapeClose	helper	@spy4x/preact-ui/modal	Register the one Escape listener a strategy asks for, and hand back how to undo it.
-escapeCloseStrategy	helper	@spy4x/preact-ui/modal	Choose the Escape plan for a platform.
-platformCloseHandler	helper	@spy4x/preact-ui/modal	Build the handler for a close the platform performs itself: Escape where `closedby` is ignored.
-supportsClosedBy	helper	@spy4x/preact-ui/modal	Whether a dialog implementation knows the `closedby` attribute.
 editableText	helper	@spy4x/preact-ui/money-input	The text a person edits: the amount's digits and decimal mark in `locale`, with no currency symbol and no grouping — grouping separators would have to be re-parsed back out on every keystroke for no benefit, since `parseMoney` already understands them being absent.
 ImageSequence	type	@spy4x/preact-ui/zoomable-images	What `collectSequence` hands back: the lightbox's whole sequence, and where it opened.
 collectSequence	helper	@spy4x/preact-ui/zoomable-images	Build the sequence a lightbox pages through, and the position of the image that was opened.
@@ -1227,7 +1192,6 @@ zoomableAlt	helper	@spy4x/preact-ui/zoomable-images	The `alt` an image will open
 nextStepIndex	helper	@spy4x/preact-ui/screen-tour	Index of the step a key press on the tab at `current` moves to: `Tabs`' `nextTabIndex`, with Up and Down stepping like Left and Right, because the list is a column from 1024 px and a row below it.
 ScrollRoomPage	type	@spy4x/preact-ui/order-bar	The parts of the page `bindScrollRoom` reads and changes: `window` passes as one.
 bindScrollRoom	helper	@spy4x/preact-ui/order-bar	Keeps the controls of an `OrderBar`'s form out from under the bar while it is stuck to the bottom of a phone's screen.
-CLASS_PACKAGE	constant	@spy4x/preact-ui-guide	The package the class sections document.
 CatalogueSection	type	@spy4x/preact-ui-guide	One rendered section: its identity, its copy, the package it documents and its cards.
 ClassDemo	type	@spy4x/preact-ui-guide	One card of a class section: the same shape as `Demo`, plus what only a class card has.
 ClassDemoFragment	type	@spy4x/preact-ui-guide	The shape a class section's cards have: one `ClassDemo` per card id.
@@ -1236,9 +1200,7 @@ Demo	type	@spy4x/preact-ui-guide	One entry of the catalogue: what the component 
 DemoCard	component	@spy4x/preact-ui-guide	One demo: its name and one sentence, the live example on a quiet canvas, an optional props summary, and the code behind it.
 DemoFragment	type	@spy4x/preact-ui-guide	The shape a section's demos have: one `Demo` per card, keyed by component name.
 DemoRegistry	type	@spy4x/preact-ui-guide	The complete registry: one demo per card every section documents.
-DemoRouteEntry	type	@spy4x/preact-ui-guide	One demo's route, as the emitted route table carries it.
 DemoRouteMatch	type	@spy4x/preact-ui-guide	Matched one demo card: `#/inputs/toggle-switch`, or the legacy `#toggle-switch`.
-GroupId	type	@spy4x/preact-ui-guide	Identifier of a top-level group, e.g.
 GuideAuthor	type	@spy4x/preact-ui-guide	Who made the library, as the host names them: the footer and the header link to them.
 GuidePage	type	@spy4x/preact-ui-guide	One page as the navigation and the page header show it.
 GuidePageId	type	@spy4x/preact-ui-guide	Identifier of one page of the guide, e.g.
@@ -1248,24 +1210,19 @@ IndexRouteMatch	type	@spy4x/preact-ui-guide	Matched the landing route: the catal
 MapTiles	type	@spy4x/preact-ui-guide	A tile provider: its URL template and the credit line it requires.
 OPENSTREETMAP_TILES	constant	@spy4x/preact-ui-guide	OpenStreetMap's standard tile layer, and its required credit line.
 PackageId	type	@spy4x/preact-ui-guide	Identifier of a catalogued package: its directory, and the last segment of its specifier.
-PageRouteEntry	type	@spy4x/preact-ui-guide	One page's route, as the emitted route table carries it.
 PageRouteMatch	type	@spy4x/preact-ui-guide	Matched one page of the guide whose id names no section: `#/ui`, `#/icons`.
 PartialDemoRegistry	type	@spy4x/preact-ui-guide	A registry that may still be short an entry, which is what `missingDemos` reports on.
 RouteMatch	type	@spy4x/preact-ui-guide	What a hash resolved to: a page, a section, a demo, or the landing route.
-RouteTable	type	@spy4x/preact-ui-guide	The routes the deployed document echoes: one entry per page, per section and per demo.
 SearchKindWords	type	@spy4x/preact-ui-guide	The word beside a result for each kind of entry.
 SectionId	type	@spy4x/preact-ui-guide	Identifier of a catalogue section.
 SectionKind	type	@spy4x/preact-ui-guide	What a section's cards are: a package's components, or the theme's classes.
 SectionPackage	type	@spy4x/preact-ui-guide	A section's package: a package whose components have cards, or the theme for its classes.
-SectionRouteEntry	type	@spy4x/preact-ui-guide	One section's route, as the emitted route table carries it.
 SectionRouteMatch	type	@spy4x/preact-ui-guide	Matched one section of the catalogue: `#/inputs`.
 UIGuide	component	@spy4x/preact-ui-guide	The live catalogue: a header, a navigation and the page the route names.
 UiGuideRoute	type	@spy4x/preact-ui-guide	A route a host app can register, in the shape most routers want.
 cardLabel	helper	@spy4x/preact-ui-guide	A card's heading: a class card's own title, and `<Name />` for a component.
-catalogueGroupIds	helper	@spy4x/preact-ui-guide	The group a section belongs to, as the reader's reason for looking rather than as a package boundary.
 catalogueNames	helper	@spy4x/preact-ui-guide	Names with a demo, in render order — every card the catalogue renders, `ui`'s first.
 catalogueSections	helper	@spy4x/preact-ui-guide	The sections in render order, resolved against `catalogue`.
-classDemoNames	helper	@spy4x/preact-ui-guide	Card ids of the class sections, in render order: the demos that document classes, not components.
 classDemos	helper	@spy4x/preact-ui-guide	Every class demonstration the catalogue renders, keyed by card id.
 coveredPackageIds	helper	@spy4x/preact-ui-guide	Every package the coverage rule accounts for: `packageIds`, then `helperPackageIds`.
 demoHref	helper	@spy4x/preact-ui-guide	Canonical href of one demo card.
@@ -1273,10 +1230,9 @@ demoRegistry	helper	@spy4x/preact-ui-guide	The flat registry the catalogue rende
 guidePageIds	helper	@spy4x/preact-ui-guide	The guide's pages, in navigation order: the overview, then one page per package.
 guidePages	helper	@spy4x/preact-ui-guide	Every page of the guide, resolved, in `guidePageIds` order.
 helperPackageIds	helper	@spy4x/preact-ui-guide	Packages that export helpers, so the guide shows none of their exports and no stylesheet needs to scan them.
-iconNames	helper	@spy4x/preact-ui-guide	Every glyph the icon package exports, in module order.
+iconNames	helper	@spy4x/preact-ui-guide	Every glyph the icon package exports, under the name to use, in module order.
 missingDemos	helper	@spy4x/preact-ui-guide	Cards the sections mean to render that this registry does not carry.
 packageIds	helper	@spy4x/preact-ui-guide	Every package whose components the catalogue renders, in reading order.
-packageSpecifier	helper	@spy4x/preact-ui-guide	`@spy4x/preact-<id>` — the specifier a reader copies out of the guide.
 pageHref	helper	@spy4x/preact-ui-guide	Canonical href of a page: `#/` for the overview, `#/<id>` for the rest.
 pageOfFragment	helper	@spy4x/preact-ui-guide	The page holding the element a bare fragment names, for the ids the guide itself renders: a section's (`#inputs`) and a page's own (`#icons`, the gallery).
 pageOfRoute	helper	@spy4x/preact-ui-guide	The page a route opens, or `undefined` for a hash that names no route.
@@ -1284,9 +1240,6 @@ pageOfSection	helper	@spy4x/preact-ui-guide	The page a section is read on: its p
 parseRoute	helper	@spy4x/preact-ui-guide	Resolve an incoming `location.hash` to the route it names.
 routeHref	helper	@spy4x/preact-ui-guide	Canonical href of a section.
 routeSlug	helper	@spy4x/preact-ui-guide	URL slug of a name or a section id: `ToggleSwitch` becomes `toggle-switch`.
-routeTable	helper	@spy4x/preact-ui-guide	The route table for a set of sections: every section's route, then every demo's.
-routeTableDrift	helper	@spy4x/preact-ui-guide	Read an emitted route table back and report every entry the resolver would not accept.
-sectionIds	helper	@spy4x/preact-ui-guide	The groups' sections as one array, in group order then declaration order: the reading order `catalogueSections` is built from, and so the order each page lists its sections in.
 uiGuideRoute	helper	@spy4x/preact-ui-guide	Route descriptor for the catalogue.
 useLocationHash	hook	@spy4x/preact-ui-guide	`location.hash`, re-read on every `hashchange`.
 DemoProp	type	@spy4x/preact-ui-guide/registry	One row of a card's props summary: a prop, its type, its default and what it does.

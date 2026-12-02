@@ -390,7 +390,7 @@ export default {
   "LookTile.soldOut": "売り切れ",
   "LoopVideo.pauseLabel": "アニメーションを一時停止",
   "LoopVideo.playLabel": "アニメーションを再生",
-  "MoneyInput.currency": "通貨：{name}（{code}）",
+  "MoneyInput.currency": "通貨：{name}",
   "MoneyInput.decimalsMax": {
     "other": "{code}は小数点以下{count}桁まで入力できます",
   },

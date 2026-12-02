@@ -24,4 +24,42 @@ export const specs: readonly Spec[] = [
       return await axeCleanIn(page, `dialog[data-e2e="guide-money-dialog"]`)
     },
   },
+  {
+    name: "MoneyInput: too many decimals shows a Field-style error and no browser bubble on submit",
+    pageId: "ui",
+    run: async (page) => {
+      const field = page.locator("#guide-money-input")
+      await field.fill("1,234")
+      const status = page.locator("#guide-money-input-status")
+        .filter({ hasText: "EUR takes up to 2 decimal places" })
+      await status.waitFor()
+      const look = await status.evaluate((element) => {
+        // A `Field` error is the danger colour: a probe with that utility gives its value.
+        const probe = document.createElement("span")
+        probe.className = "text-danger"
+        document.body.append(probe)
+        const danger = getComputedStyle(probe).color
+        probe.remove()
+        const style = getComputedStyle(element)
+        return { color: style.color, danger, display: style.display, size: style.fontSize }
+      })
+      if (look.color !== look.danger || look.display !== "block" || look.size !== "14px") {
+        throw new Error(`the message does not look like a field error: ${JSON.stringify(look)}`)
+      }
+      // Registered after the component's own handler, so it sees whether that one cancelled the
+      // event, which is what keeps the browser's bubble from covering the message.
+      await field.evaluate((input) => {
+        input.addEventListener("invalid", (event) => {
+          input.dataset.bubble = event.defaultPrevented ? "held" : "shown"
+        })
+      })
+      await page.locator(`[data-e2e="money-input-submit"]`).click()
+      await field.and(page.locator(`[data-bubble]`)).waitFor()
+      const bubble = await field.getAttribute("data-bubble")
+      if (bubble !== "held") throw new Error(`the browser's own bubble was ${bubble}`)
+      await page.locator(`[data-e2e="money-input-submits"]`)
+        .filter({ hasText: "submits: 0," }).waitFor()
+      return await axeCleanIn(page, `#demo-MoneyInput form:has(#guide-money-input)`)
+    },
+  },
 ]
