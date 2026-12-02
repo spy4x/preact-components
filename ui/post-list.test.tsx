@@ -30,13 +30,18 @@ function renderList(node: preact.ComponentChildren): string {
   return render(<FormatContext.Provider value={FORMAT}>{node}</FormatContext.Provider>)
 }
 
+/** The markup of the muted line after the date: each entry whole, after a space it can break at. */
+function entries(...texts: string[]): string {
+  return texts.map((text) => ` <span class="whitespace-nowrap">· ${text}</span>`).join("")
+}
+
 describe("PostList", () => {
   it("shows each post's day, reading time, title link and description, in order", () => {
     const html = renderList(<PostList posts={POSTS} />)
     expect(html.indexOf("Second post")).toBeLessThan(html.indexOf("First post"))
     expect(html).toContain('<a href="/blog/second"')
     expect(html).toContain(">Second post</a></h2>")
-    expect(html).toContain("2026</time> · 6 min read")
+    expect(html).toContain(`2026</time>${entries("6 min read")}`)
     expect(html).toContain("What changed.")
     expect(html).toContain('class="mt-1 line-clamp-2')
   })
@@ -63,7 +68,9 @@ describe("PostList", () => {
 
   it("dates a post by its UTC day, whatever zone the formatter reads in", () => {
     const html = renderList(<PostList posts={POSTS} />)
-    expect(html).toContain('<time datetime="2026-10-02T23:30:00.000Z">2 Oct 2026</time>')
+    expect(html).toContain(
+      'datetime="2026-10-02T23:30:00.000Z" class="whitespace-nowrap">2 Oct 2026<',
+    )
   })
 
   it("leaves out the reading time and the description a post does not have", () => {
@@ -76,18 +83,36 @@ describe("PostList", () => {
     const html = renderList(
       <PostList posts={[{ ...POSTS[0], meta: ["For founders", "With video"] }]} />,
     )
-    expect(html).toContain("2026</time> · 6 min read · For founders · With video</p>")
+    expect(html).toContain(`2026</time>${entries("6 min read", "For founders", "With video")}</p>`)
   })
 
   it("puts a post's extra entries right after its date when it has no reading time", () => {
     const html = renderList(<PostList posts={[{ ...POSTS[1], meta: ["For founders"] }]} />)
-    expect(html).toContain("2026</time> · For founders</p>")
+    expect(html).toContain(`2026</time>${entries("For founders")}</p>`)
+  })
+
+  it("shows the date alone when a post has no reading time and no extra entries", () => {
+    const html = renderList(<PostList posts={[POSTS[1]]} />)
+    expect(html).toContain("2026</time></p>")
+  })
+
+  it("keeps the date and every entry whole in a nowrap span, breaking only at the spaces between", () => {
+    const html = renderList(
+      <PostList posts={[{ ...POSTS[0], meta: ["For founders", "With video"] }]} />,
+    )
+    const line = html.match(/<p class="text-sm text-muted tabular-nums">(.*?)<\/p>/)?.[1] ?? ""
+    const parts = line.split(/(?<=<\/(?:time|span)>) (?=<span)/)
+    expect(parts).toHaveLength(4)
+    expect(parts[0]).toMatch(/^<time [^>]*class="whitespace-nowrap">[^ <]+ [^<]+<\/time>$/)
+    for (const part of parts.slice(1)) {
+      expect(part).toMatch(/^<span class="whitespace-nowrap">· [^<]+<\/span>$/)
+    }
   })
 
   it("leaves the muted line as it was when a post's extra entries are empty", () => {
     const empty = renderList(<PostList posts={[{ ...POSTS[0], meta: [] }, POSTS[1]]} />)
     expect(empty).toBe(renderList(<PostList posts={POSTS} />))
-    expect(empty).toContain("2026</time> · 6 min read</p>")
+    expect(empty).toContain(`2026</time>${entries("6 min read")}</p>`)
   })
 
   it("shows a cover whole, in its own shape, without cropping it to 16:9", () => {

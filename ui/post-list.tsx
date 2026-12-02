@@ -1,5 +1,5 @@
 import { join } from "@spy4x/preact-cn/join"
-import type { JSX } from "preact"
+import { Fragment, type JSX } from "preact"
 import { useFormat } from "./format.tsx"
 import { useLabels } from "./i18n.tsx"
 
@@ -110,7 +110,8 @@ const IMAGE = "order-first h-auto w-full rounded-card border border-subtle bg-su
  *
  * Plain markup and CSS, so it works on a server-rendered page with no JavaScript. The whole row
  * takes the click, while a screen reader hears one link per post, named by its title. The date is
- * a `<time datetime>` in the formatter of the nearest `FormatContext`, read in UTC.
+ * a `<time datetime>` in the formatter of the nearest `FormatContext`, read in UTC. The muted line
+ * breaks only between its entries, each kept whole with the dot before it, so no line ends on a dot.
  *
  * @param props The posts and options, see {@link PostListProps}.
  */
@@ -129,9 +130,19 @@ export function PostList(
         const text = (
           <>
             <p class="text-sm text-muted tabular-nums">
-              <time dateTime={post.publishedAt}>{format.date(post.publishedAt)}</time>
-              {post.readMinutes !== undefined && ` · ${words.readTime(post.readMinutes)}`}
-              {post.meta?.map((entry) => ` · ${entry}`)}
+              <time dateTime={post.publishedAt} class="whitespace-nowrap">
+                {format.date(post.publishedAt)}
+              </time>
+              {[
+                ...(post.readMinutes === undefined ? [] : [words.readTime(post.readMinutes)]),
+                ...(post.meta ?? []),
+              ].map((entry, index) => (
+                // The space before the span is the line's only break point: none inside an entry.
+                <Fragment key={index}>
+                  {" "}
+                  <span class="whitespace-nowrap">· {entry}</span>
+                </Fragment>
+              ))}
             </p>
             <Heading class="mt-1 text-lg font-semibold text-balance sm:text-xl">
               <a href={post.href} class={LINK} {...own}>{post.title}</a>
