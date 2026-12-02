@@ -303,7 +303,7 @@ describe("CrudEditor header", () => {
         </CrudEditor>,
       )
 
-    expect(archived()).toContain("Archived")
+    expect(archived()).toContain("<span>Archived ")
     expect(archived("Retired")).toContain("Retired")
     expect(archived("Retired")).not.toContain("Archived")
   })

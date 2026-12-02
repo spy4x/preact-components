@@ -343,8 +343,7 @@ under a field called `timeout` that this component never read, so both clocks ra
 whichever was **shorter** — a delay longer than five seconds was cut down to five, and a delay of
 `0`, documented as keeping the toast until somebody dismisses it, lost it after five
 ([#174](https://github.com/spy4x/preact-components/issues/174)). One field name, `duration`, on
-both sides now; `timeout` is still accepted by the store for one release, and `duration` wins when
-both are given.
+both sides now; the store no longer reads `timeout`.
 
 An application that renders toasts some other way gets no auto-dismiss from that store and
 schedules its own removals — two lines, in `signals/README.md`. There is deliberately no opt-in

@@ -1,4 +1,4 @@
-import { IconLoading } from "@spy4x/preact-icons"
+import { IconSpinner } from "@spy4x/preact-icons"
 import { ConfirmDialog } from "@spy4x/preact-ui/confirm-dialog"
 import { ErrorState } from "@spy4x/preact-ui/error-state"
 import { Stack } from "@spy4x/preact-ui/layout"
@@ -417,7 +417,7 @@ function ConfirmedAction(
         disabled={inProgress}
         onClick={() => confirming.value = true}
       >
-        {inProgress && <IconLoading />}
+        {inProgress && <IconSpinner />}
         {wording.label}
       </button>
       {confirming.value && (

@@ -128,7 +128,7 @@ describe("createToastStore add", () => {
 describe("createToastStore and the removed timeout field", () => {
   it("no longer reads timeout as the delay", () => {
     const store = createToastStore({ nextId: counterIds() })
-    // Cast, so this compiles both while `ToastMessage` still declares the field and after it goes.
+    // Cast, because `ToastMessage` no longer declares the field.
     store.add({ body: "saved", timeout: 100 } as ToastMessage)
     expect(store.list.value[0].duration).toBeUndefined()
   })
