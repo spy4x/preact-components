@@ -365,7 +365,7 @@ describe("DropdownItem", () => {
     expect(html.match(/aria-current/g)?.length).toBe(1)
   })
 
-  it("marks the checked link of a server-rendered dropdown as the current page, with hreflang and lang", () => {
+  it("marks the checked link of a server-rendered dropdown as the current page and the others as not current, with hreflang and lang", () => {
     const html = render(
       <Dropdown trigger="Language" triggerNamedByContent>
         <DropdownItem checked href="/en/" hreflang="en" lang="en">English</DropdownItem>
@@ -376,7 +376,8 @@ describe("DropdownItem", () => {
     expect(attrOf(html, /<a[^>]*href="\/en\/"[^>]*>/, "aria-current")).toBe("page")
     expect(attrOf(html, /<a[^>]*href="\/de\/"[^>]*>/, "hreflang")).toBe("de")
     expect(attrOf(html, /<a[^>]*href="\/de\/"[^>]*>/, "lang")).toBe("de")
-    expect(html.match(/aria-current/g)?.length).toBe(1)
+    expect(attrOf(html, /<a[^>]*href="\/de\/"[^>]*>/, "aria-current")).toBe("false")
+    expect(html.match(/aria-current/g)?.length).toBe(2)
   })
 
   it("renders a multiple item as a menuitemcheckbox with a box, filled only when checked", () => {
