@@ -341,7 +341,7 @@ export function Calendar(
               aria-label={weekday.long}
               data-narrow={narrow?.[column]}
               class={cn(
-                "py-1 text-center text-xs font-medium tracking-wider text-placeholder uppercase",
+                "py-1 text-center text-xs font-medium tracking-wide text-placeholder uppercase",
                 narrow && "max-sm:before:content-[attr(data-narrow)]",
               )}
             >
