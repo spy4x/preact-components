@@ -1925,7 +1925,6 @@ const railItems: RailItem[] = [
   { key: "work", label: "Work", href: "#rail-demo-work", Icon: IconBriefcase },
   { key: "services", label: "Services", href: "#rail-demo-services", Icon: IconCheckCircle },
   { key: "tools", label: "Tools", href: "#rail-demo-tools", Icon: IconWrench },
-  { key: "how", label: "How I work", href: "#rail-demo-how", Icon: IconBookOpen },
   // W goes to Writing: the demo binds the key, and the entry announces it and shows it in its
   // tooltip in the icons variant.
   {
@@ -1935,6 +1934,9 @@ const railItems: RailItem[] = [
     Icon: IconDocumentText,
     keyshortcuts: ["w"],
   },
+  // Last, so a phone's tab bar ends at Writing and this longer label waits in the sheet: the
+  // column has room for it, a 360 px tab cut it to "How I w…".
+  { key: "how", label: "How I work", href: "#rail-demo-how", Icon: IconBookOpen },
 ]
 
 /** The demo site's portrait as an entry's icon: any element, here an avatar standing in a photo. */

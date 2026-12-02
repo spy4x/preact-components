@@ -1803,7 +1803,7 @@ export const specs: readonly Spec[] = [
       "Rail below md: a personal site's tab bar holds four destinations and More last, with no " +
       "primary action",
       RAIL_CARD,
-      ["Work", "Services", "Tools", "How I work", "More"],
+      ["Work", "Services", "Tools", "Writing", "More"],
     ],
   ] as const).map(([name, card, wanted]): Spec => ({
     name,
