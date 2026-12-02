@@ -29,10 +29,19 @@ describe("EmptyState", () => {
     expect(render(<EmptyState />)).toBe("")
   })
 
+  it("draws the dashed edge in the 3:1 border token, never the faint one", () => {
+    const root = render(<EmptyState title="No invoices yet" />).match(/^<div [^>]*class="([^"]*)"/)
+    const classes = root?.[1].split(" ") ?? []
+    // `--color-border-button` is the token `theme/contrast.test.ts` holds at 3:1 on surface and
+    // canvas; `border-subtle` is about 1.2:1 on white.
+    expect(classes).toContain("border-button")
+    expect(classes).not.toContain("border-subtle")
+  })
+
   it("renders the minimal title-only markup", () => {
     expect(render(<EmptyState title="No invoices yet" />)).toBe(
       '<div role="status" class="mx-auto max-w-[650px] rounded-lg border border-dashed ' +
-        'border-subtle bg-surface pc-focus-offset-surface p-4 text-center">' +
+        'border-button bg-surface pc-focus-offset-surface p-4 text-center">' +
         '<h3 class="text-base font-medium text-balance text-foreground">No invoices yet</h3>' +
         "</div>",
     )
@@ -50,7 +59,7 @@ describe("EmptyState", () => {
       ),
     ).toBe(
       '<div role="status" class="mx-auto max-w-[650px] rounded-lg border border-dashed ' +
-        'border-subtle bg-surface pc-focus-offset-surface p-4 text-center">' +
+        'border-button bg-surface pc-focus-offset-surface p-4 text-center">' +
         '<span aria-hidden="true" class="mx-auto mb-3 inline-flex size-10 items-center ' +
         'justify-center rounded-xl border border-subtle bg-selected-soft text-selected">' +
         '<svg viewBox="0 0 24 24"></svg></span>' +

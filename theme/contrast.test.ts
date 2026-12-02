@@ -82,7 +82,12 @@ const PAIRS: Pair[] = [
     { front: "--color-info", back, minimum: TEXT, use: "`text-info`" },
     { front: "--color-selected-text", back, minimum: TEXT, use: "the active tab's text" },
     { front: "--color-ring", back, minimum: NON_TEXT, use: "`ring-focus`, the focus ring" },
-    { front: "--color-border-button", back, minimum: NON_TEXT, use: "a secondary button's edge" },
+    {
+      front: "--color-border-button",
+      back,
+      minimum: NON_TEXT,
+      use: "a secondary button's edge, an EmptyState's dashed edge",
+    },
     { front: "--color-selected", back, minimum: NON_TEXT, use: "a checked control, an on switch" },
   ]),
   {
