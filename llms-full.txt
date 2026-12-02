@@ -7275,7 +7275,7 @@ the danger colour, and zero gets neither. `colorNegative` still works as `tone="
 other style is the caller's `class`.
 
 `MoneyInput` shows the currency code inside its bordered box, after the amount, tied to the input by
-`aria-describedby` with a hidden "Currency: Euro (EUR)" when `Intl` knows the name. `class` styles
+`aria-describedby` with a hidden "Currency: Euro" when `Intl` knows the name. `class` styles
 that box. An amount with more decimals than the currency takes is refused with its own message,
 "EUR takes up to 2 decimal places" or "JPY takes whole amounts only"; `decimalsMessage` replaces it.
 
@@ -7291,8 +7291,9 @@ all, only a _change_ to a region already being watched is. `inputmode="decimal"`
 numeric keyboard on a phone.
 
 While that message stands, the visible control's own `setCustomValidity` is set to it, so a real
-form submit is refused by the browser and the message is what the browser shows — the same way a
-missing `required` value is. The typed text and the message both stay exactly as they are when the
+form submit is refused by the browser — the same way a missing `required` value is. The message
+shows under the field in the small red text of a `Field` error, and the browser's own bubble is
+held back so the two never overlap. The typed text and the message both stay exactly as they are when the
 field loses focus with a message standing: blur does not silently revert to the last committed
 amount and drop the message, which would otherwise let someone tab past a rejected entry and never
 learn it was thrown away. Blur only reformats the shown text, to `locale`'s canonical form, when the
