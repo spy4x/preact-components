@@ -435,7 +435,7 @@ export function Overview(
                 aria-label={labels.usageText}
                 tabIndex={0}
                 // An inset ring: the rounded box around the snippet clips anything drawn outside it.
-                class="overflow-x-auto p-4 text-xs leading-relaxed focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
+                class="overflow-x-auto p-4 text-xs leading-relaxed focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--color-scrim-foreground)"
               ><code>{USAGE_SNIPPET}</code></pre>
             </div>
           </Step>

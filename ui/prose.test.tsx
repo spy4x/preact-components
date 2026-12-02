@@ -81,6 +81,7 @@ describe("Prose", () => {
     expect(html).toContain('<code dir="ltr">@spy4x/billing</code>')
     expect(html).toContain('<code class="x" dir="auto">POST')
     expect(html).toContain('<pre dir="ltr" tabindex="0"><code>deno task check</code></pre>')
+    expect(render(<Prose html={`<p><codex>x</codex></p>`} />)).toContain(`<codex>x</codex>`)
   })
 
   it("draws no copy button without copyCode", () => {

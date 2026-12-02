@@ -219,7 +219,7 @@ const DEFAULT_LABELS:
   & {
     navGroups: Record<NavGroupId, string>
     searchKinds: SearchKindWords
-    card: DemoCardLabels
+    card: Required<DemoCardLabels>
     why: Record<WhyFactId, WhyFact>
   } = {
     title: "preact-components",

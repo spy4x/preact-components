@@ -32,11 +32,11 @@ export interface DemoCardLabels {
    * The snippet's name, announced when the keyboard reaches it to scroll it. Defaults to
    * `"<label> snippet"`.
    */
-  snippet: (label: string) => string
+  snippet?: (label: string) => string
 }
 
 /** The card's English words. */
-export const DEFAULT_CARD_LABELS: DemoCardLabels = {
+export const DEFAULT_CARD_LABELS: Required<DemoCardLabels> = {
   code: "Code",
   props: "Props",
   classes: "Classes",
@@ -227,7 +227,7 @@ export function DemoCard(
 
 /** The props summary: one row per prop, its type, its default and one sentence. */
 function PropsSummary(
-  { props, labels }: { props: readonly DemoProp[]; labels: DemoCardLabels },
+  { props, labels }: { props: readonly DemoProp[]; labels: Required<DemoCardLabels> },
 ): JSX.Element {
   return (
     <div class="@container overflow-x-auto border-b border-subtle px-4 py-4 sm:px-6">
