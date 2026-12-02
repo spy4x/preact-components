@@ -117,7 +117,7 @@ export function PageHeader(
       )}
       {mark && <div class={`flex h-(--title-line) shrink-0 items-center ${lineUp}`}>{mark}</div>}
       <div
-        class={`flex min-w-0 flex-1 flex-col gap-1 text-left [text-align-last:left] [&:dir(rtl)]:text-right [&:dir(rtl)]:[text-align-last:right] ${lineUp}`}
+        class={`flex min-w-0 flex-1 flex-col gap-1 [text-align:left] [text-align-last:left] [&:dir(rtl)]:[text-align:right] [&:dir(rtl)]:[text-align-last:right] ${lineUp}`}
       >
         {
           /* The plain title is cut short in its own span: clipping on the heading would clip the
@@ -186,7 +186,7 @@ const OWN_DIRECTION = "line-clamp-2 break-words text-start sm:block sm:truncate"
 /**
  * The subtitle's text, never cut: it wraps in full and a long word breaks rather than overflows.
  * Every line starts at the page's start, whichever way its own words run, through the column's
- * `text-left` or `text-right`, which it inherits as a side, not as its own start.
+ * `text-align`, which it inherits as a side, not as its own start.
  */
 const WRAPS_IN_FULL = "break-words"
 
@@ -200,12 +200,11 @@ const TITLE_LINE = "[--title-line:calc(var(--text-xl)*var(--text-xl--line-height
 
 /**
  * Moves the title column and the mark down by half of what the controls (a 44 px touch target on
- * a phone, 36 px from `sm` up, as `TOUCH_TARGET` sets) stand taller than the title's first line,
- * so that line is centred on them. Only a header with controls takes it: one without keeps the
- * height of its text.
+ * a phone, 36 px from `sm` up, as `TOUCH_TARGET` sets) stand taller than the title's 28 px or
+ * 32 px first line, on the spacing scale, so that line is centred on them to within 1 px. Only a
+ * header with controls takes it: one without keeps the height of its text.
  */
-const LINE_UP_WITH_CONTROLS = "mt-[max(0px,(var(--spacing)*11_-_var(--title-line))/2)] " +
-  "sm:mt-[max(0px,(var(--spacing)*9_-_var(--title-line))/2)]"
+const LINE_UP_WITH_CONTROLS = "mt-2 sm:mt-px"
 
 /**
  * A three-dots button that opens a menu of `DropdownItem`s: the overflow menu of a page header or
