@@ -11,7 +11,6 @@ const MIRRORED = [
   "IconArrowUturnRight",
   "IconChevronLeft",
   "IconChevronRight",
-  "IconExternal",
   "IconExternalLink",
   "IconList",
   "IconLogout",

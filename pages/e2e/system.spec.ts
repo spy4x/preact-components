@@ -2485,12 +2485,12 @@ export const specs: readonly Spec[] = [
       const before = page.url()
       await column.getByRole("link", { name: "Services", exact: true }).click()
       await current.filter({ hasText: /^services$/ }).waitFor()
-      await column.getByRole("link", { name: "Book", exact: true }).click()
-      await current.filter({ hasText: /^book$/ }).waitFor()
+      await column.getByRole("link", { name: "Contact", exact: true }).click()
+      await current.filter({ hasText: /^contact$/ }).waitFor()
       if (page.url() !== before) {
         throw new Error(`the address moved from ${before} to ${page.url()}`)
       }
-      return "Services, then Book, chosen through onSelect; the address stayed"
+      return "Services, then Contact, chosen through onSelect; the address stayed"
     },
   },
   {
