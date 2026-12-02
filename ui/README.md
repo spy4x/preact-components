@@ -1470,8 +1470,9 @@ browser check can point at a specific row without depending on its rendered text
 **Paging is optional and minimal**: `page`, `pageSize` and `onChange` — plus `total` in server
 mode — mirroring `Pagination`'s own prop names because most of them pass straight through to it. In
 client mode `DataTable` computes `pageCount` from the full, sorted row count and slices the visible
-page itself; in server mode it computes `pageCount` from `total` and slices nothing. Omit `paging`
-entirely for every row on one page. `page` is clamped into `1…pageCount` the same way `Pagination` clamps its own, before
+page itself; in server mode it computes `pageCount` from `total` and slices nothing. The pager is
+hidden while everything fits on one page, except on a server `page` past 1, where it is the way
+back to page 1. Omit `paging` entirely for every row on one page. `page` is clamped into `1…pageCount` the same way `Pagination` clamps its own, before
 it is used for the pager and, in client mode, the slice — a page a filter has shrunk past, or `0` or a negative
 number, renders the nearest real page instead of an empty body beside a pager that disagrees with
 it.

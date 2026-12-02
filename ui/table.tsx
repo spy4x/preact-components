@@ -48,7 +48,7 @@ export interface TableProps {
   class?: string
 }
 
-const wrapper = "bg-surface ring-1 ring-subtle rounded-lg pb-px overflow-x-auto min-h-[300px]"
+const wrapper = "bg-surface ring-1 ring-subtle rounded-lg pb-px overflow-x-auto"
 
 /** The components' focus ring, drawn while the scroll area is a Tab stop and a keyboard is on it. */
 const scrollerFocus =

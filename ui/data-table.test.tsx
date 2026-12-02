@@ -672,6 +672,57 @@ describe("DataTable", () => {
     }
   })
 
+  it("renders no pager when there are no rows", () => {
+    const html = render(
+      <DataTable
+        columns={columns}
+        rows={[]}
+        rowKey={(row) => row.id}
+        sort={[]}
+        onSortChange={noop}
+        caption="Invoices"
+        paging={{ page: 1, pageSize: 3, onChange: noop }}
+      />,
+    )
+
+    expect(html).toContain("Nothing to show")
+    expect(html).not.toContain("<nav")
+  })
+
+  it("renders no pager when every row fits on one page", () => {
+    const html = render(
+      <DataTable
+        columns={columns}
+        rows={rows}
+        rowKey={(row) => row.id}
+        sort={[]}
+        onSortChange={noop}
+        caption="Invoices"
+        paging={{ page: 1, pageSize: 3, onChange: noop }}
+      />,
+    )
+
+    expect(order(html)).toEqual(["INV-1", "INV-2", "INV-3"])
+    expect(html).not.toContain("<nav")
+  })
+
+  it("renders no pager for a stale page of a one-page set, showing page 1 instead", () => {
+    const html = render(
+      <DataTable
+        columns={columns}
+        rows={rows}
+        rowKey={(row) => row.id}
+        sort={[]}
+        onSortChange={noop}
+        caption="Invoices"
+        paging={{ page: 5, pageSize: 3, onChange: noop }}
+      />,
+    )
+
+    expect(order(html)).toEqual(["INV-1", "INV-2", "INV-3"])
+    expect(html).not.toContain("<nav")
+  })
+
   describe("server mode", () => {
     /** Page 2 of a 7-row set, as a server sorted it — deliberately NOT ascending by merchant. */
     const serverPage: Invoice[] = [
@@ -820,6 +871,45 @@ describe("DataTable", () => {
       )
 
       expect(html).toContain("Nothing to show")
+      expect(html).not.toContain("<nav")
+    })
+
+    it("renders no pager when the whole set fits on page 1", () => {
+      const html = render(
+        <DataTable
+          mode="server"
+          columns={columns}
+          rows={rows}
+          rowKey={(row) => row.id}
+          sort={[]}
+          onSortChange={noop}
+          caption="Invoices"
+          paging={{ page: 1, pageSize: 3, total: 3, onChange: noop }}
+        />,
+      )
+
+      expect(order(html)).toEqual(["INV-1", "INV-2", "INV-3"])
+      expect(html).not.toContain("<nav")
+    })
+
+    it("keeps the pager on page 2 of a set that shrank to one page, as the way back", () => {
+      // The server answered page 2 with no rows: the set now fits on page 1.
+      const html = render(
+        <DataTable
+          mode="server"
+          columns={columns}
+          rows={[]}
+          rowKey={(row) => row.id}
+          sort={[]}
+          onSortChange={noop}
+          caption="Invoices"
+          paging={{ page: 2, pageSize: 3, total: 3, onChange: noop, label: "Invoice pages" }}
+        />,
+      )
+
+      expect(html).toContain("Nothing to show")
+      expect(html).toContain('aria-label="Invoice pages"')
+      expect(html).toContain('aria-label="Page 1"')
     })
 
     it("rejects total in client mode, and server paging without one", () => {
