@@ -118,7 +118,7 @@ StoreErrorLike	type	@spy4x/preact-crud	An error a store operation settles with.
 TextField	component	@spy4x/preact-crud	One labelled text input.
 TextareaField	component	@spy4x/preact-crud	One labelled multi-line text input.
 associationActions	helper	@spy4x/preact-crud	Bind the two module-level writes to a store.
-commitNumber	helper	@spy4x/preact-crud	Parse a numeric input's value, tolerating the empty and half-typed boxes a browser reports.
+commitNumber	helper	@spy4x/preact-crud	Parse a numeric input's value: the number it holds, or `null` for the empty and half-typed boxes a browser reports.
 conflictIssue	helper	@spy4x/preact-crud	Fold the duplicate into the validation model.
 editorState	helper	@spy4x/preact-crud	Derive the form's chrome from the store's state.
 fieldText	helper	@spy4x/preact-crud	A model value as the text a control shows.
@@ -881,7 +881,7 @@ PageHeader	component	@spy4x/preact-ui	The header a page starts with: an optional
 PageHero	component	@spy4x/preact-ui	The top band of an inner page on a public site: an eyebrow, the page's `<h1>`, a lead and its buttons, in the marketing column (`max-w-6xl`) with a hairline under it.
 PageHeroAuthor	type	@spy4x/preact-ui	The person who wrote a page, named in `PageHero`'s meta line.
 PageRangeItem	type	@spy4x/preact-ui	One item of the range a pagination control renders: a real page, or a collapsed run of pages.
-PageTitle	component	@spy4x/preact-ui	Page heading with the library's `pc-h1` typography inlined.
+PageTitle	component	@spy4x/preact-ui	Deprecated: Use `PageHeader` from `./page-header`: every page starts with it, and `CrudList` and `CrudEditor` draw it now. Page heading with the library's `pc-h1` typography inlined.
 Pagination	component	@spy4x/preact-ui	Page numbers with the long runs collapsed, plus previous/next.
 PasswordInput	component	@spy4x/preact-ui	A password field with an eye button that shows and hides what was typed.
 PeriodStepper	component	@spy4x/preact-ui	Steps a screen through weeks or months: "This month ‹ › November 2026".
