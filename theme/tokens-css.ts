@@ -198,9 +198,14 @@ export const TOKENS_CSS: string = `/*
     /* The fills keep the light palette's steps, under the same labels as in light. */
     --color-warning-fill: oklch(0.646 0.222 41.116); /* orange-600 */
     --color-success-fill: oklch(0.527 0.154 150.069); /* green-700 */
-    /* The selected fill is step 600: the lightest step a white label is held to 4.5:1 on, and 3:1
-       against the canvas, so a switch that is on stands off the page. Its hover stays step 800. */
-    --color-selected: var(--color-accent-600);
+    /* The selected fill is step 500, so a switch that is on stands off a card as well as the page:
+       with purple, 3.56:1 on the surface and 4.31:1 on the canvas, where step 600 read 2.65:1 on the
+       surface. No step reads 3:1 on the surface and holds a white label at 4.5:1, so the label is
+       the scale's near-black, 5.01:1 on that fill. The hover is the lighter step 400, which only
+       raises the label's contrast (7.39:1). */
+    --color-selected: var(--color-accent-500);
+    --color-selected-foreground: oklch(0.1 0 0);
+    --color-selected-hover: var(--color-accent-400);
     /* The components' focus ring, at 3:1 or better against the surface and the canvas. */
     --color-ring: var(--color-accent-400);
     --color-selected-soft: color-mix(in oklab, var(--color-accent-900) 30%, transparent);
@@ -246,7 +251,9 @@ export const TOKENS_CSS: string = `/*
       --color-success: oklch(0.792 0.209 151.711);
       --color-warning-fill: oklch(0.646 0.222 41.116);
       --color-success-fill: oklch(0.527 0.154 150.069);
-      --color-selected: var(--color-accent-600);
+      --color-selected: var(--color-accent-500);
+      --color-selected-foreground: oklch(0.1 0 0);
+      --color-selected-hover: var(--color-accent-400);
       --color-ring: var(--color-accent-400);
       --color-selected-soft: color-mix(in oklab, var(--color-accent-900) 30%, transparent);
       --color-selected-text: var(--color-accent-400);
