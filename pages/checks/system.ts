@@ -7835,12 +7835,19 @@ async function calendarSelectionHoverChecks(devtools: Devtools): Promise<void> {
       "unreadable",
     )
 
-  const accent800 = await computed("var(--color-accent-800)")
+  // theme/tokens.css makes the hover lighter in the dark palette and darker in the light one.
+  const dark = await read(
+    devtools,
+    `getComputedStyle(document.documentElement).colorScheme === "dark"`,
+    false,
+  )
+  const step = dark ? 400 : 800
+  const hoverStep = await computed(`var(--color-accent-${step})`)
   const defaultChosen = await hoverBackground(CHOSEN)
   check(
     "the chosen calendar day, hovered with no selection token set, draws the accent's hover step",
-    defaultChosen === accent800 && accent800 !== "unreadable",
-    `hovered ${defaultChosen}, accent-800 is ${accent800}`,
+    defaultChosen === hoverStep && hoverStep !== "unreadable",
+    `hovered ${defaultChosen}, accent-${step} is ${hoverStep}`,
   )
 
   const GREYS = {

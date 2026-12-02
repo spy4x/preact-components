@@ -1,13 +1,11 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { render } from "preact-render-to-string"
+import { backdropDismissesByDefault, Modal } from "./modal.tsx"
 import {
-  applyScrollLock,
   backdropClickDismisses,
-  backdropDismissesByDefault,
   type BackdropHitTarget,
   bindEscapeClose,
-  clientWidthWithoutScrollbar,
   dialogHeldFocus,
   type DialogRect,
   dialogTitleId,
@@ -16,13 +14,12 @@ import {
   escapeCloseStrategy,
   isBackdropClick,
   isDismissKey,
-  Modal,
   platformCloseHandler,
   restoreFocus,
-  scrollLockPadding,
   shouldRetargetFocus,
   supportsClosedBy,
-} from "./modal.tsx"
+} from "./modal-internals.ts"
+import { applyScrollLock, clientWidthWithoutScrollbar, scrollLockPadding } from "./scroll-lock.ts"
 
 /** The dialog's own box, as `getBoundingClientRect()` would report it in a 1000×800 viewport. */
 const rect: DialogRect = { left: 300, top: 200, right: 700, bottom: 600 }
@@ -164,6 +161,22 @@ describe("Modal", () => {
     expect(labelled).toContain('aria-label="Cancel"')
     expect(labelled).toContain('title="Cancel"')
     expect(render(<Modal open title="Delete" />)).not.toContain("<svg")
+  })
+
+  it("sizes the header dismiss control as a 44 px target on a phone and 36 px from sm", () => {
+    const html = render(<Modal open title="Delete" cancelLabel="Cancel" />)
+    const button = /<button[^>]*class="([^"]*)"/.exec(html)?.[1].split(" ") ?? []
+
+    expect(button).toEqual(expect.arrayContaining(["size-11", "sm:size-9", "shrink-0"]))
+    expect(button).not.toContain("size-8")
+  })
+
+  it("keeps a 16 px side gutter instead of spanning the full width", () => {
+    const html = render(<Modal open title="Delete" />)
+    const dialog = /<dialog[^>]*class="([^"]*)"/.exec(html)?.[1].split(" ") ?? []
+
+    expect(dialog).toContain("w-[calc(100%-2rem)]")
+    expect(dialog).not.toContain("w-full")
   })
 
   it("draws its title row and button row as no landmarks, so a header around it stays one banner", () => {

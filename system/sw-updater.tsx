@@ -24,6 +24,7 @@ import type { JSX } from "preact"
 import { useEffect, useRef, useState } from "preact/hooks"
 import { useT } from "@spy4x/preact-ui/i18n"
 import { translate } from "./i18n.ts"
+import { swUpdaterWords } from "./sw-updater-internals.ts"
 
 /** The slice of `ServiceWorker` this package uses. */
 export interface WorkerLike {
@@ -248,6 +249,24 @@ export function startUpdates(
   }
 }
 
+/** Every word {@link SWUpdater} shows. */
+export interface SWUpdaterLabels {
+  /** The bar's sentence. Defaults to `"A new version is ready"`. */
+  message: string
+  /** The Reload button. Defaults to `"Reload"`. */
+  reload: string
+  /** The Dismiss button. Defaults to `"Dismiss"`. */
+  dismiss: string
+}
+
+/** The English words {@link SWUpdater} shows when the caller passes none. */
+export const DEFAULT_SW_UPDATER_LABELS: SWUpdaterLabels = {
+  message: "A new version is ready",
+  reload: "Reload",
+  dismiss: "Dismiss",
+}
+
+/** What {@link SWUpdater} takes. */
 export interface SWUpdaterProps {
   /** Service-worker script URL. Defaults to `"/sw.js"`. */
   scriptUrl?: string
@@ -260,11 +279,22 @@ export interface SWUpdaterProps {
    * its own registration hands over the container it already has.
    */
   container?: ContainerLike
-  /** Bar copy. Defaults to `"A new version is ready"`. */
+  /** The bar's words, each over the translated {@link DEFAULT_SW_UPDATER_LABELS}. */
+  labels?: Partial<SWUpdaterLabels>
+  /**
+   * The bar's sentence; wins over `labels.message`.
+   * @deprecated Use `labels.message`. Removed in the next major.
+   */
   message?: string
-  /** Reload button copy. Defaults to `"Reload"`. */
+  /**
+   * The Reload button's words; wins over `labels.reload`.
+   * @deprecated Use `labels.reload`. Removed in the next major.
+   */
   reloadLabel?: string
-  /** Dismiss button copy. Defaults to `"Dismiss"`. */
+  /**
+   * The Dismiss button's words; wins over `labels.dismiss`.
+   * @deprecated Use `labels.dismiss`. Removed in the next major.
+   */
   dismissLabel?: string
   /**
    * What to post to the waiting worker when the visitor presses Reload.
@@ -328,9 +358,10 @@ export function SWUpdater(
     scriptUrl,
     scope,
     container,
-    message: messageProp,
-    reloadLabel: reloadLabelProp,
-    dismissLabel: dismissLabelProp,
+    labels,
+    message,
+    reloadLabel,
+    dismissLabel,
     updateMessage,
     reload,
     onUpdate,
@@ -340,11 +371,11 @@ export function SWUpdater(
   }: SWUpdaterProps,
 ): JSX.Element {
   const translator = useT()
-  const message = messageProp ??
-    translate(translator, "SWUpdater.message", "A new version is ready")
-  const reloadLabel = reloadLabelProp ?? translate(translator, "SWUpdater.reloadLabel", "Reload")
-  const dismissLabel = dismissLabelProp ??
-    translate(translator, "SWUpdater.dismissLabel", "Dismiss")
+  const words = swUpdaterWords({ labels, message, reloadLabel, dismissLabel }, {
+    message: translate(translator, "SWUpdater.message", DEFAULT_SW_UPDATER_LABELS.message),
+    reload: translate(translator, "SWUpdater.reloadLabel", DEFAULT_SW_UPDATER_LABELS.reload),
+    dismiss: translate(translator, "SWUpdater.dismissLabel", DEFAULT_SW_UPDATER_LABELS.dismiss),
+  })
   const [available, setAvailable] = useState(false)
   const [dismissed, setDismissed] = useState(false)
   const [registration, setRegistration] = useState<RegistrationLike | null>(null)
@@ -400,9 +431,9 @@ export function SWUpdater(
       {available && !dismissed
         ? (
           <div class={cn(barClass, className)}>
-            <span class="text-sm">{message}</span>
+            <span class="text-sm">{words.message}</span>
             <button type="button" onClick={requestReload} class={reloadButtonClass}>
-              {reloadLabel}
+              {words.reload}
             </button>
             <button
               type="button"
@@ -412,7 +443,7 @@ export function SWUpdater(
               }}
               class={dismissButtonClass}
             >
-              {dismissLabel}
+              {words.dismiss}
             </button>
           </div>
         )

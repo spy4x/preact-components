@@ -60,7 +60,14 @@ const track =
   "relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus focus-visible:outline-hidden disabled:cursor-not-allowed disabled:opacity-50"
 
 const knob =
-  "pointer-events-none inline-block size-5 transform rounded-full bg-surface shadow-raised ring-0 dark:bg-foreground transition duration-200 ease-in-out"
+  "pointer-events-none inline-block size-5 transform rounded-full bg-surface shadow-raised ring-0 transition duration-200 ease-in-out"
+
+/**
+ * The knob's dark fill. On, it takes the label colour of the selected fill: the track is a light
+ * accent step there, and a near-white knob blends into it (#1501). Off, it stays near-white.
+ */
+const knobOnDark = "dark:bg-(--color-selected-foreground)"
+const knobOffDark = "dark:bg-foreground"
 
 /**
  * Two-state switch.
@@ -118,7 +125,12 @@ export function ToggleSwitch(
     >
       <span
         aria-hidden="true"
-        class={cn(knob, value ? "translate-x-5 [&:dir(rtl)]:-translate-x-5" : "translate-x-0")}
+        class={cn(
+          knob,
+          value
+            ? `${knobOnDark} translate-x-5 [&:dir(rtl)]:-translate-x-5`
+            : `${knobOffDark} translate-x-0`,
+        )}
       />
     </button>
   )

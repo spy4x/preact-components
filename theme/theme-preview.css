@@ -137,7 +137,9 @@
     --color-success: oklch(0.792 0.209 151.711);
     --color-warning-fill: oklch(0.646 0.222 41.116);
     --color-success-fill: oklch(0.527 0.154 150.069);
-    --color-selected: var(--color-accent-600);
+    --color-selected: var(--color-accent-500);
+    --color-selected-foreground: oklch(0.1 0 0);
+    --color-selected-hover: var(--color-accent-400);
     --color-ring: var(--color-accent-400);
     --color-selected-soft: color-mix(in oklab, var(--color-accent-900) 30%, transparent);
     --color-selected-text: var(--color-accent-400);

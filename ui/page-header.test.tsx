@@ -69,17 +69,23 @@ describe("PageHeader", () => {
     expect(html).toContain(">Personal</p>")
   })
 
-  it("cuts the title and the subtitle at two lines on a phone and at one line from sm up", () => {
+  it("cuts the title at two lines on a phone and at one line from sm up", () => {
     // `pages/e2e/ui/page-header.spec.ts` measures the lines and the cut in a browser.
     const html = render(<PageHeader title="Notes" subtitle="Personal" />)
-    const classes = [...html.matchAll(/<(?:span|p) dir="auto" class="([^"]*)"/g)]
-      .map((match) => match[1].split(" "))
-    expect(classes).toHaveLength(2)
-    for (const list of classes) {
-      expect(list).toEqual(
-        expect.arrayContaining(["line-clamp-2", "break-words", "sm:block", "sm:truncate"]),
-      )
-      expect(list).not.toContain("truncate")
+    const title = html.match(/<span dir="auto" class="([^"]*)"/)?.[1].split(" ")
+    expect(title).toEqual(
+      expect.arrayContaining(["line-clamp-2", "break-words", "sm:block", "sm:truncate"]),
+    )
+    expect(title).not.toContain("truncate")
+  })
+
+  it("wraps the subtitle in full at every width, breaking a long word", () => {
+    // `pages/e2e/ui/page-header.spec.ts` measures that the long subtitle is drawn uncut.
+    const html = render(<PageHeader title="Notes" subtitle="Personal" />)
+    const subtitle = html.match(/<p dir="auto" class="([^"]*)"/)?.[1].split(" ")
+    expect(subtitle).toContain("break-words")
+    for (const cut of ["line-clamp-2", "truncate", "sm:truncate"]) {
+      expect(subtitle).not.toContain(cut)
     }
   })
 
@@ -93,13 +99,18 @@ describe("PageHeader", () => {
   })
 
   it("sets the title and the subtitle in the direction of their own words", () => {
-    // A Latin title in an Arabic page keeps its start and loses its end to a visible ellipsis, and a
-    // short one lines up with the page's start through the column's `text-align-last`:
-    // `pages/e2e/ui/right-to-left.spec.ts` measures all three in a browser.
+    // A Latin title in an Arabic page keeps its start and loses its end to a visible ellipsis, a
+    // short one lines up with the page's start through the column's `text-align-last`, and every
+    // line of the subtitle starts at the page's start through the column's `text-align`, a side
+    // it inherits rather than its own start: `pages/e2e/ui/right-to-left.spec.ts` measures them in
+    // a browser.
     const html = render(<PageHeader title="Notes" subtitle="Personal" />)
     expect(html).toMatch(/<span dir="auto" class="[^"]*\btext-start\b[^"]*">Notes</)
-    expect(html).toMatch(/<p dir="auto" class="[^"]*\btext-start\b[^"]*"[^>]*>Personal</)
-    expect(html).toContain("[text-align-last:left] [&amp;:dir(rtl)]:[text-align-last:right]")
+    expect(html).toMatch(/<p dir="auto" class="(?![^"]*\btext-(?:start|end)\b)[^"]*">Personal</)
+    expect(html).toContain(" [text-align:left] ")
+    expect(html).toContain(" [&amp;:dir(rtl)]:[text-align:right] ")
+    expect(html).toContain("[text-align-last:left]")
+    expect(html).toContain("[&amp;:dir(rtl)]:[text-align-last:right]")
   })
 
   it("draws the title at the level the caller picks, and no h1 then", () => {

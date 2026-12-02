@@ -57,6 +57,12 @@ export interface AccountMenuItem {
    */
   onClick?: () => void
   /**
+   * On a link item ({@link href} and no {@link action}): leave its click to the browser, which
+   * loads the page, even when the menu has a `navigate` port. For a route the client router does
+   * not know, such as a server-only sign-out or export. Ignored on form posts and buttons.
+   */
+  reload?: boolean
+  /**
    * The keys the app binds to the same action, such as `["?"]` for "Keyboard shortcuts". The item
    * announces them all in `aria-keyshortcuts` and shows the first with `Kbd` at its right, where
    * the pointer is fine; it binds none of them, as `RailItem.keyshortcuts` does not. A sequence
@@ -130,8 +136,8 @@ export interface AccountMenuProps {
    * {@link AccountMenuItem.href} and no {@link AccountMenuItem.action}) calls it with the item's
    * `href` instead of the browser following the link, so choosing "Profile" does not reload the
    * app. A click with a modifier held, a middle click and a link to another origin stay the
-   * browser's, as on `DropdownItem`. Ignored on items without `href` and on form posts. Without it,
-   * every link is an ordinary link.
+   * browser's, as on `DropdownItem`. Ignored on items without `href`, on form posts and on links
+   * with {@link AccountMenuItem.reload}. Without it, every link is an ordinary link.
    */
   navigate?: (href: string) => void
   /** `data-e2e` on the trigger. Defaults to `"account-menu-button"`. */

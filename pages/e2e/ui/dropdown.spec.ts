@@ -287,8 +287,107 @@ function dropdownSheetSpecs(): Spec[] {
   ]
 }
 
+/**
+ * Where an opening menu puts focus (#1417), one spec per case. The switcher demo starts with its
+ * first group, "Family", checked; each case first rewrites the closed menu's items in the DOM,
+ * which is what the opening menu reads, and the demo's render leaves alone, as its props did not
+ * change. A menu with no radio items is the item hotkeys demo; a later checked choice is the
+ * switcher spec below, which reopens the menu on "Work".
+ */
+function openFocusSpecs(): Spec[] {
+  const switcher = (
+    name: string,
+    // Runs on the closed menu's radio items, in their order: Family, Work, Book club.
+    rewrite: (items: HTMLElement[]) => void,
+    expected: string,
+  ): Spec => ({
+    name,
+    pageId: "ui",
+    run: async (page) => {
+      const card = page.locator("#demo-DropdownItem")
+      await card.locator(`[role="menu"][aria-label="Switch group"] [role="menuitemradio"]`)
+        .evaluateAll(rewrite)
+      await card.locator(`[data-e2e="dropdown-checked-trigger"]`).click()
+      const menu = card.getByRole("menu", { name: "Switch group", exact: true })
+      await menu.locator(`[role^="menuitem"]`).filter({ hasText: expected })
+        .and(page.locator(":focus")).waitFor()
+      return `focus on "${expected}"`
+    },
+  })
+  return [
+    {
+      name: "Dropdown: a menu with no radio items opens on its first item",
+      pageId: "ui",
+      run: async (page) => {
+        const card = page.locator("#demo-DropdownItem")
+        await card.locator(`[data-e2e="dropdown-hotkey-trigger"]`).click()
+        await card.getByRole("menu", { name: "Item hotkeys", exact: true })
+          .getByRole("menuitem", { name: "Count a choice" }).and(page.locator(":focus")).waitFor()
+        return `focus on "Count a choice"`
+      },
+    },
+    switcher(
+      "Dropdown: a radio group with none checked opens on its first item",
+      (items) => items.forEach((item) => item.setAttribute("aria-checked", "false")),
+      "Family",
+    ),
+    switcher(
+      "Dropdown: a radio group whose checked item is not drawn at this width opens on its first " +
+        "drawn item",
+      ([family]) => family.style.display = "none",
+      "Work",
+    ),
+    switcher(
+      "Dropdown: a menu whose only checked item is a menuitemcheckbox opens on its first item",
+      ([family, work]) => {
+        family.setAttribute("aria-checked", "false")
+        work.setAttribute("role", "menuitemcheckbox")
+        work.setAttribute("aria-checked", "true")
+      },
+      "Family",
+    ),
+  ]
+}
+
+/**
+ * A menu row is a 44 px touch target on a phone and keeps its 36 px from `sm` up (#1417), measured
+ * on the switcher demo's one-line rows at 390 px and at 1280 px. Not the item hotkeys demo: a key
+ * hint's box makes its rows 40 px at any width.
+ */
+const rowHeightSpec: Spec = {
+  name: "DropdownItem: a row is at least 44 px tall at 390 px and 36 px at 1280 px",
+  pageId: "ui",
+  run: async (page) => {
+    const card = page.locator("#demo-DropdownItem")
+    const trigger = card.locator(`[data-e2e="dropdown-checked-trigger"]`)
+    const menu = card.getByRole("menu", { name: "Switch group", exact: true })
+    const heights = async (width: number) => {
+      await page.setViewportSize({ width, height: 800 })
+      await trigger.click()
+      await menu.waitFor()
+      const seen = await menu.locator(`[role="menuitemradio"]`).evaluateAll((items) =>
+        items.map((item) => item.getBoundingClientRect().height)
+      )
+      await page.keyboard.press("Escape")
+      await menu.waitFor({ state: "hidden" })
+      return seen
+    }
+    const phone = await heights(390)
+    const desktop = await heights(1280)
+    if (
+      phone.length === 0 || phone.some((height) => height < 44) ||
+      desktop.length === 0 || desktop.some((height) => Math.round(height) !== 36)
+    ) {
+      throw new Error(`row heights at 390 px ${phone}, at 1280 px ${desktop}`)
+    }
+    return `rows ${phone.map(Math.round)} px at 390 px, ${desktop.map(Math.round)} px at 1280 px`
+  },
+}
+
 export const specs: readonly Spec[] = [
   ...dropdownSheetSpecs(),
+  ...openFocusSpecs(),
+  rowHeightSpec,
   opensDownSpec,
   flipsUpSpec,
   ...dangerItemContrastSpecs(),
@@ -354,7 +453,7 @@ export const specs: readonly Spec[] = [
   {
     name:
       "DropdownItem: the arrow keys reach an unchecked group of a switcher, Enter chooses it, " +
-      "the check moves to it and the menu closes with focus on its trigger",
+      "the check moves to it, the menu closes with focus on its trigger and reopens on it",
     pageId: "ui",
     run: async (page) => {
       const card = page.locator("#demo-DropdownItem")
@@ -375,7 +474,7 @@ export const specs: readonly Spec[] = [
       await trigger.and(page.locator(`[aria-expanded="false"]`)).and(focused).waitFor()
 
       await trigger.press("Enter")
-      await choice("Work", true).waitFor()
+      await choice("Work", true).and(focused).waitFor()
       await choice("Family", false).waitFor()
       const marks = await menu.getByRole("menuitemradio").evaluateAll((items) =>
         items.map((item) => [
