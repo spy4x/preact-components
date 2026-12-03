@@ -56,6 +56,55 @@ export async function holdTimer(page: Page, delay: number): Promise<() => Promis
   }
 }
 
+/**
+ * Reloads the page with its scripts held back, runs `measure` on the prerendered markup once its
+ * stylesheets and fonts are in, lets the scripts through, waits for hydration, and runs `measure`
+ * again. A spec compares the two to prove that hydrating moves nothing.
+ */
+export async function beforeAndAfterHydration<T>(
+  page: Page,
+  measure: () => Promise<T>,
+): Promise<{ before: T; after: T }> {
+  let release = () => {}
+  const gate = new Promise<void>((resolve) => release = resolve)
+  await page.route(/\.js(\?.*)?$/, async (route) => {
+    await gate
+    await route.continue()
+  })
+  // The held module script delays `DOMContentLoaded` and `load`, so wait for the response only.
+  await page.reload({ waitUntil: "commit" })
+  await page.waitForFunction(() =>
+    document.readyState !== "loading" &&
+    [...document.querySelectorAll<HTMLLinkElement>(`link[rel="stylesheet"]`)].every((link) =>
+      link.sheet !== null
+    )
+  )
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
+  if (await page.locator(`html[data-hydrated="true"]`).count() > 0) {
+    throw new Error("the page hydrated before its scripts were let through")
+  }
+  const before = await measure()
+  release()
+  await page.locator(`html[data-hydrated="true"]`).waitFor({ state: "attached" })
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
+  return { before, after: await measure() }
+}
+
+/** Opens the page's address again with JavaScript off, hands the page to `use`, then closes it. */
+export async function withoutScripts<T>(page: Page, use: (bare: Page) => Promise<T>): Promise<T> {
+  const browser = page.context().browser()
+  if (browser === null) throw new Error("the page has no browser")
+  const context = await browser.newContext({ javaScriptEnabled: false })
+  try {
+    const bare = await context.newPage()
+    await bare.setViewportSize(page.viewportSize() ?? { width: 1280, height: 800 })
+    await bare.goto(page.url(), { waitUntil: "load" })
+    return await use(bare)
+  } finally {
+    await context.close()
+  }
+}
+
 /** Throws with each violation's rule and targets when axe finds any in the given areas. */
 export async function axePasses(page: Page, selectors: readonly string[]): Promise<string> {
   let builder = new AxeBuilder({ page })

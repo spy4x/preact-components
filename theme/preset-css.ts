@@ -617,8 +617,13 @@ export const PRESET_CSS: string = `/*
   & :where([data-prose-code]) {
     @apply relative;
   }
-  & :where([data-prose-code]:has(> [data-prose-copy]:not([hidden])) > pre) {
-    @apply pt-12;
+  /* The room for the button is kept whenever scripts run, before the button shows too, so the
+     block does not grow when the page hydrates. Without scripts the button stays hidden and the
+     block keeps its usual padding. */
+  @media (scripting: enabled) {
+    & :where([data-prose-code]:has(> [data-prose-copy]) > pre) {
+      @apply pt-12;
+    }
   }
   & [data-prose-copy] {
     @apply absolute end-2 top-2 inline-flex size-8 cursor-pointer items-center justify-center

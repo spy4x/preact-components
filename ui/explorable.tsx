@@ -21,8 +21,9 @@ export interface ExplorableProps {
   caption?: ComponentChildren
   /**
    * Whether the controls work. While it is `false` the controls sit in a disabled `<fieldset>` and
-   * the "Interactive" line is hidden. Left out, the figure turns live by itself once it runs in a
-   * browser, so the server markup is the disabled one and hydration switches it on.
+   * the "Interactive" line is invisible but keeps its room. Left out, the figure turns live by
+   * itself once it runs in a browser, so the server markup is the disabled one and hydration
+   * switches it on.
    */
   live?: boolean
   /** Shown only when scripts are off, inside `<noscript>`: what the figure shows without them. */
@@ -42,9 +43,10 @@ const EXPLORABLE_LABELS: Required<Pick<ExplorableProps, "interactiveLabel">> = {
  *
  * A `<figure>` on the card surface with a hairline border and the card radius. Above the title, a
  * small "Interactive" line with an icon says the figure can be played with; it shows only once the
- * controls work, so a page read before its scripts run never promises what it cannot do. The title
- * is a `<p>`, not a heading, so an article's table of contents does not list every figure. The
- * figure is named by its title, and `caption` is its `<figcaption>`.
+ * controls work, so a page read before its scripts run never promises what it cannot do. Until
+ * then it keeps its room, so the figure does not move when it turns live; with scripts off it takes
+ * no room. The title is a `<p>`, not a heading, so an article's table of contents does not list
+ * every figure. The figure is named by its title, and `caption` is its `<figcaption>`.
  *
  * Until it is live, the controls sit in `<fieldset disabled>`: the browser disables every control
  * inside at once, in the server markup too, so nothing is clickable before the code behind it has
@@ -95,9 +97,12 @@ export function Explorable({
       )}
     >
       <div class="flex flex-col gap-1">
+        {/* `invisible` keeps the line's room and also hides it from screen readers. */}
         <p
-          hidden={!working}
-          class="flex items-center gap-1 text-xs font-medium text-muted"
+          class={join(
+            "flex items-center gap-1 text-xs font-medium text-muted noscript:hidden",
+            !working && "invisible",
+          )}
           data-explorable-badge
         >
           <IconAdjustmentsHorizontal class="size-4" />

@@ -1,7 +1,65 @@
+import type { Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
 import { axeCleanIn } from "../axe-clean.ts"
+import { beforeAndAfterHydration, withoutScripts } from "./shared.ts"
+
+/** The first copyable code block's height and top padding, and whether its button is hidden. */
+function codeBlock(page: Page) {
+  return page.locator(`[data-e2e="prose-code-copy"] [data-prose-code]`).first().evaluate(
+    (wrap) => {
+      const pre = wrap.querySelector("pre")
+      const button = wrap.querySelector("[data-prose-copy]")
+      if (!pre || !button) throw new Error("the copy demo has no code block or no button")
+      return {
+        height: Math.round(pre.getBoundingClientRect().height),
+        paddingTop: getComputedStyle(pre).paddingTop,
+        hidden: button.hasAttribute("hidden"),
+        display: getComputedStyle(button).display,
+      }
+    },
+  )
+}
+
+/** #982: a code block keeps its room for the copy button whenever scripts run, and none without. */
+const noGrowthSpecs: Spec[] = [
+  {
+    name: "Prose with copyCode at 390 px: a code block keeps its height when its copy button " +
+      "hydrates",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      const { before } = await beforeAndAfterHydration(page, () => codeBlock(page))
+      if (!before.hidden) throw new Error("the copy button showed before hydration")
+      await page.locator(`[data-e2e="prose-code-copy"] [data-prose-copy]:not([hidden])`).first()
+        .waitFor()
+      const after = await codeBlock(page)
+      if (after.height !== before.height || after.paddingTop !== before.paddingTop) {
+        throw new Error(
+          `the block went from ${before.height} px (top padding ${before.paddingTop}) to ` +
+            `${after.height} px (${after.paddingTop}) when the button showed`,
+        )
+      }
+      return `${before.height} px tall with ${before.paddingTop} on top, before and after`
+    },
+  },
+  {
+    name: "Prose with copyCode and JavaScript off: the copy button stays hidden and the code " +
+      "block keeps its usual top padding",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      const seen = await withoutScripts(page, codeBlock)
+      if (seen.display !== "none") throw new Error(`the button is drawn as ${seen.display}`)
+      if (seen.paddingTop !== "16px") {
+        throw new Error(`the block's top padding is ${seen.paddingTop}`)
+      }
+      return `button not drawn, top padding ${seen.paddingTop}`
+    },
+  },
+]
 
 export const specs: readonly Spec[] = [
+  ...noGrowthSpecs,
   ...(["light", "dark"] as const).map((palette): Spec => ({
     name: `Prose on a 390 px phone, ${palette}: a long code line keeps its words whole and ` +
       "scrolls inside the block, inline code and the block stand off the canvas, and axe finds " +
