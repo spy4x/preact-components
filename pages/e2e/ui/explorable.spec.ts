@@ -100,13 +100,6 @@ function noShiftSpecs(): Spec[] {
         })
         await page.locator(`#explorable-fee[data-live="true"]`).waitFor()
         const now = await figureLayout(page)
-        if (before.visibility !== "hidden") {
-          throw new Error(`before hydration the Interactive line is ${before.visibility}`)
-        }
-        if (unread.includes("Interactive")) {
-          throw new Error(`before hydration a screen reader reads the line: ${unread}`)
-        }
-        if (now.visibility !== "visible") throw new Error(`live, the line is ${now.visibility}`)
         for (const seen of [after, now]) {
           if (seen.titleTop !== before.titleTop || seen.height !== before.height) {
             throw new Error(
@@ -115,6 +108,13 @@ function noShiftSpecs(): Spec[] {
             )
           }
         }
+        if (before.visibility !== "hidden") {
+          throw new Error(`before hydration the Interactive line is ${before.visibility}`)
+        }
+        if (unread.includes("Interactive")) {
+          throw new Error(`before hydration a screen reader reads the line: ${unread}`)
+        }
+        if (now.visibility !== "visible") throw new Error(`live, the line is ${now.visibility}`)
         return `title ${before.titleTop} px down, figure ${before.height} px tall, before and after`
       },
     },
