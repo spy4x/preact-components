@@ -567,9 +567,10 @@ export interface PlanCardProps {
   highlighted?: boolean
   /**
    * Joins the rows of the parent grid, so the headers, bodies and footers of the cards in one row
-   * line up and their actions start at the same height. The card takes three rows of the parent
-   * (header, body, footer) through CSS subgrid, so the parent must be a grid, such as `Grid`, and
-   * every card in the row should set it. Defaults to `false`: the card lays itself out alone.
+   * line up, their titles and status pills sit at the top of the header and their actions start at
+   * the same height. The card takes three rows of the parent (header, body, footer) through CSS
+   * subgrid, so the parent must be a grid, such as `Grid`, and every card in the row should set it.
+   * Defaults to `false`: the card lays itself out alone.
    */
   subgrid?: boolean
   /** When the current period ends: the renewal, the end of the trial, or the end of access. */
@@ -723,7 +724,8 @@ export function PlanCard(
       )}
       data-status={status}
     >
-      <div class="pc-card-header gap-2">
+      {/* A subgrid row makes a short header taller, so its title stays at the top, not the middle. */}
+      <div class={join("pc-card-header gap-2", subgrid && "items-start")}>
         <div class="flex flex-col gap-1">
           <Heading class="text-lg font-semibold">{planName}</Heading>
           {description && <p class="text-sm text-muted">{description}</p>}
