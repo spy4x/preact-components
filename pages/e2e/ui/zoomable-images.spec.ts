@@ -82,7 +82,38 @@ const zoomableFocusSpec: Spec = {
   },
 }
 
+/**
+ * An image inside a link is one item, so Tab stops on it once: the image, which opens the
+ * lightbox, and not the link around it as well.
+ */
+const zoomableLinkSpec: Spec = {
+  name:
+    "ZoomableImages: an image inside a link is one Tab stop, and Enter there opens the lightbox",
+  pageId: "ui",
+  run: async (page) => {
+    const card = page.locator("#demo-ZoomableImages")
+    const before = card.locator(`[data-e2e="lightbox-image"]`)
+    const linked = card.locator(`[data-e2e="lightbox-linked-image"]`)
+    await linked.and(page.locator(`[tabindex="0"]`)).waitFor()
+    await before.focus()
+    await page.keyboard.press("Tab")
+    const focused = await page.evaluate(() => {
+      const element = document.activeElement
+      return element ? `${element.tagName.toLowerCase()} ${element.getAttribute("data-e2e")}` : ""
+    })
+    if (focused !== "img lightbox-linked-image") {
+      throw new Error(`one Tab after the first image focused "${focused}", not the linked image`)
+    }
+    await page.keyboard.press("Enter")
+    await card.locator("dialog").and(page.locator(":modal"))
+      .locator(`img[alt="A placeholder image inside a link"]`).waitFor()
+    await page.keyboard.press("Escape")
+    return "first image → linked image in one Tab"
+  },
+}
+
 export const specs: readonly Spec[] = [
   zoomableCropSpec,
   zoomableFocusSpec,
+  zoomableLinkSpec,
 ]
