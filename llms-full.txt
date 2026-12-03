@@ -2439,8 +2439,8 @@ works; when its socket delivers a record another device saved, it calls `apply(r
 - When a save fails for any reason other than a conflict (no network, invalid, too large), no
   signal says it failed: `value` goes back and `saving` turns false, just as after a success, so
   the person may not notice. The promise `save()` returns is the only place that says so, so an
-  app shows that failure from it:
-  `const outcome = await settings.save(patch); if (!outcome.ok) showError(outcome)`.
+  app shows that failure from it, and leaves a conflict to `conflict`:
+  `const outcome = await settings.save(patch); if (!outcome.ok && outcome.reason !== "conflict") showError(outcome)`.
 - `apply` and `load` ignore a record no newer than the one held, so the echo of a device's own save
   changes nothing. `reset()` is for sign-out: defaults, not loaded, and late answers ignored.
 

@@ -16,6 +16,7 @@ import { specs as passwordInput } from "./ui/password-input.spec.ts"
 import { specs as currencyField } from "./ui/currency-field.spec.ts"
 import { specs as moneyInput } from "./ui/money-input.spec.ts"
 import { specs as zoomableImages } from "./ui/zoomable-images.spec.ts"
+import { specs as lightbox } from "./ui/lightbox.spec.ts"
 import { specs as comparisonTable } from "./ui/comparison-table.spec.ts"
 import { specs as resendButton } from "./ui/resend-button.spec.ts"
 import { specs as errorSummary } from "./ui/error-summary.spec.ts"
@@ -101,6 +102,7 @@ export const specsByFile: Readonly<Record<string, readonly Spec[]>> = {
   "currency-field": currencyField,
   "money-input": moneyInput,
   "zoomable-images": zoomableImages,
+  lightbox,
   "comparison-table": comparisonTable,
   "resend-button": resendButton,
   "error-summary": errorSummary,
