@@ -14,7 +14,9 @@
  * stop, it carries a button's role and a name saying what activating it does, and Enter and Space
  * both open it. Space is cancelled so the page does not scroll out from under a reader who has
  * just pressed it, which is what a real button does too. A click or an Enter press is cancelled as
- * well, so an image wrapped in a link opens the lightbox instead of following the link.
+ * well, so an image wrapped in a link opens the lightbox instead of following the link. That link
+ * leaves the Tab order while the image is zoomable, so the item is one Tab stop, not two; a link
+ * whose `tabindex` the page set itself is left alone.
  *
  * Escape closes the dialog natively and the backdrop closes it on a click, which is only true
  * because the image is positioned inside the dialog rather than filling it: a dialog whose child
@@ -169,6 +171,13 @@ const FOCUS_RING = [
 /** Attribute listing the {@link FOCUS_RING} utilities this component added, for cleanup. */
 const RING_MARKER = "data-lightbox-ring"
 
+/**
+ * Marks a link this component took out of the Tab order. The zoomable image inside it is already a
+ * Tab stop, and a press on it opens the lightbox rather than the link, so the link would be a
+ * second stop for the same item.
+ */
+const LINK_MARKER = "data-lightbox-link"
+
 /** What {@link markZoomable} puts on an image, beyond the marker itself. */
 interface ZoomableMarks {
   /** Selector an image must match. */
@@ -216,6 +225,12 @@ function markZoomable(container: Element, marks: ZoomableMarks): void {
     const added = FOCUS_RING.filter((utility) => !image.classList.contains(utility))
     image.classList.add(...added)
     image.setAttribute(RING_MARKER, added.join(" "))
+    // One Tab stop per item: a link around the image, whose own tab order the page did not set.
+    const link = image.parentElement?.closest("a[href]")
+    if (link && container.contains(link) && !link.hasAttribute("tabindex")) {
+      link.setAttribute("tabindex", "-1")
+      link.setAttribute(LINK_MARKER, "")
+    }
   }
 }
 
@@ -230,6 +245,10 @@ function unmarkZoomable(container: Element): void {
       image.removeAttribute(attribute)
     }
     image.style.removeProperty("cursor")
+  }
+  for (const link of container.querySelectorAll(`[${LINK_MARKER}]`)) {
+    link.removeAttribute("tabindex")
+    link.removeAttribute(LINK_MARKER)
   }
 }
 
