@@ -76,14 +76,12 @@ async function recordSending(page: Page) {
   })
 }
 
-/** Runs axe on the card in every state the switch offers. */
-async function axeEveryState(page: Page) {
+/** Shows the card in `state` and runs axe on it. */
+async function axeInState(page: Page, state: typeof STATES[number]) {
   const form = demo(page)
-  for (const state of STATES) {
-    await form.show(state)
-    await form.card.locator(`[data-e2e="subscribe-inline"] form`).waitFor()
-    await axeCleanIn(page, CARD)
-  }
+  await form.show(state)
+  await form.card.locator(`[data-e2e="subscribe-inline"] form`).waitFor()
+  await axeCleanIn(page, CARD)
 }
 
 export const specs: Spec[] = [
@@ -296,15 +294,14 @@ export const specs: Spec[] = [
       await subscribed(form.count, 1)
     },
   },
-  {
-    name: "SubscribeForm passes axe in every state, light palette",
-    pageId: "ui",
-    run: axeEveryState,
-  },
-  {
-    name: "SubscribeForm passes axe in every state, dark palette",
-    pageId: "ui",
-    colorScheme: "dark",
-    run: axeEveryState,
-  },
+  // One spec per state and palette: six axe runs in one spec took longer than a spec's limit
+  // on a busy CI machine.
+  ...(["light", "dark"] as const).flatMap((colorScheme) =>
+    STATES.map((state): Spec => ({
+      name: `SubscribeForm passes axe in the ${state} state, ${colorScheme} palette`,
+      pageId: "ui",
+      colorScheme,
+      run: (page) => axeInState(page, state),
+    }))
+  ),
 ]
