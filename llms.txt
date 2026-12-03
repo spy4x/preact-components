@@ -568,7 +568,7 @@ default	helper	@spy4x/preact-system/i18n/ja	The `system` catalog in ja: `createT
 default	helper	@spy4x/preact-system/i18n/pt-BR	The `system` catalog in pt-BR: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
 default	helper	@spy4x/preact-system/i18n/ru	The `system` catalog in ru: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
 default	helper	@spy4x/preact-system/i18n/zh-CN	The `system` catalog in zh-CN: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
-COMPONENT_CLASSES	constant	@spy4x/preact-theme	Every Tailwind class the published `@spy4x/preact-*` components can render, separated by spaces, for an app's `@source inline("…")` (1516 classes).
+COMPONENT_CLASSES	constant	@spy4x/preact-theme	Every Tailwind class the published `@spy4x/preact-*` components can render, separated by spaces, for an app's `@source inline("…")` (1519 classes).
 INK_CSS	constant	@spy4x/preact-theme	./ink.css's exact contents.
 PRESET_CSS	constant	@spy4x/preact-theme	./preset.css's exact contents.
 THEME_PREVIEW_CSS	constant	@spy4x/preact-theme	./theme-preview.css's exact contents.
@@ -918,6 +918,7 @@ RunStepState	type	@spy4x/preact-ui	Where a step of a run stands.
 RunSteps	component	@spy4x/preact-ui	A fixed list of the steps of a run, such as a benchmark or an import, each with its state, a hint, and once done its value and a verdict.
 SECTION_HEADING_LABELS	constant	@spy4x/preact-ui	The English words `SectionHeading` shows when the caller passes none.
 SITE_SEARCH_PAGE	constant	@spy4x/preact-ui	Where `SiteSearch`'s trigger leads until the page hydrates: the site's search page at `/search`, with the query in `q`.
+SUBSCRIBE_FORM_LABELS	constant	@spy4x/preact-ui	The English defaults of `SubscribeFormLabels`.
 SWIPE_MIN_PX	constant	@spy4x/preact-ui	How far, in CSS pixels, one finger must travel sideways for a swipe to change the image.
 ScreenTour	component	@spy4x/preact-ui	A product walkthrough: named steps as tabs, beside one plain, browser or phone frame whose screenshot swaps when a step is picked, with the step's caption and line of text under it.
 ScreenTourImage	type	@spy4x/preact-ui	The screenshot of one `ScreenTourStep`.
@@ -958,6 +959,9 @@ StatusMarkStatus	type	@spy4x/preact-ui	A project's or feature's lifecycle state 
 StepItem	type	@spy4x/preact-ui	One step of a `Steps` list.
 Steps	component	@spy4x/preact-ui	A numbered "how it works" list: each step a heading and a line of text, joined by a thin line.
 StoryTile	component	@spy4x/preact-ui	One post of a photo-led blog, made to sit beside `LookTile`s: a tall 3:4 cover with no border, then the topic, the title and a muted line with the date and the reading time.
+SubscribeForm	component	@spy4x/preact-ui	An email sign-up for a public page: one "Email" field and a "Subscribe" button, on one row from `sm`, with a consent line under it.
+SubscribeResult	type	@spy4x/preact-ui	What `SubscribeFormProps.onSubmit` resolves to.
+SubscribeStatus	type	@spy4x/preact-ui	Where one `SubscribeForm` is: the result a server rendered after a post without JavaScript, or the one `onSubmit` resolved to.
 SubscriptionStatus	type	@spy4x/preact-ui	Where a subscription stands.
 SwatchChips	component	@spy4x/preact-ui	A choice of colour drawn as chips with a swatch before each colour's name, on native radios, so it works before, or without, any JavaScript.
 SwatchOption	type	@spy4x/preact-ui	One colour of a `SwatchChips` group.
@@ -1135,6 +1139,7 @@ sortableOffsets	helper	@spy4x/preact-ui	How far each row is shifted while the it
 sortableTarget	helper	@spy4x/preact-ui	The index a held item would drop at, from where its middle is now.
 splitTagText	helper	@spy4x/preact-ui	Split the input's text at commas: every part before the last comma is a finished tag, and the part after it is still being typed.
 stepRowCursor	helper	@spy4x/preact-ui	Where a row cursor lands: the row `step` rows from `from` (`1` for `j`, `-1` for `k`), held to the list's ends.
+subscribeResult	helper	@spy4x/preact-ui	Asks `onSubmit` for a result, never throwing.
 swipeStep	helper	@spy4x/preact-ui	The step a finished touch asks for: `1` for a leftward swipe (next image), `-1` for a rightward one (previous image), `0` for anything that is not a swipe.
 tagInputKeyAction	helper	@spy4x/preact-ui	The whole key table of `TagInput`, decided without a DOM.
 tagSuggestions	helper	@spy4x/preact-ui	The suggestions to offer for a query: matching ones, minus the tags already chosen, each spelling once.
