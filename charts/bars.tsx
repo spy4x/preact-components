@@ -155,7 +155,11 @@ export function Bars({
                 key={`${datum.label}-${index}`}
                 data-low-sample={datum.lowSample ? "true" : undefined}
               >
-                <th scope="row" class="py-1 pr-3 font-normal" style={{ width: labelWidth }}>
+                <th
+                  scope="row"
+                  class="py-1 pe-3 text-start font-normal"
+                  style={{ width: labelWidth }}
+                >
                   {datum.href
                     ? (
                       <a href={datum.href} class="hover:underline" style={{ color: textColor }}>

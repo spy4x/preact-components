@@ -164,6 +164,13 @@ describe("Bars", () => {
     expect(count(html, '<th scope="row"')).toBe(2)
   })
 
+  it("starts a row label at the start edge, so a wrapped one lines up with a short one", () => {
+    const html = render(<Bars data={data} />)
+
+    expect(html.match(/<th scope="row" class="[^"]*\btext-start\b/g)?.length).toBe(2)
+    expect(html).not.toMatch(/<th scope="row" class="[^"]*\bpr-3\b/)
+  })
+
   it("defaults the track and text colours to theme custom properties", () => {
     const html = render(<Bars data={data} />)
 
