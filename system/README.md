@@ -661,6 +661,10 @@ panel and returns focus to the button, a client-side navigation on a link inside
 too, and `aria-expanded` is kept in step with the disclosure's own state as an explicit, redundant
 signal. None of the three is needed to open the panel or reach a link inside it.
 
+**The menu and its links are touch targets.** The menu button is 44 px square on a phone and 36 px
+from `sm` up, and draws `Button`'s focus ring on keyboard focus. Each link in the panel is at least
+44 px tall; the desktop row's links keep their own height.
+
 **The panel overlays the page instead of pushing it down.** Its content is positioned `absolute`
 against the `<header>` (`position: relative`), spanning the header's own width and left edge, rather
 than sitting in normal flow beside the menu button. A panel in flow would grow the header and shove `brand` and `actions` down when it opens; `pages/checks/system.ts` reads the header's own height and the brand's vertical position before the panel opens and asserts neither one moves once it does.
