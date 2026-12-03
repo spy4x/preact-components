@@ -417,7 +417,52 @@ function dependencyGraphSpecs(): Spec[] {
   ]
 }
 
+/**
+ * #982: a `Bars` row label long enough to wrap starts each line at the label column's start edge,
+ * like a short label, left to right and right to left. The guide's labels are short, so the spec
+ * writes a long one into the "Spending by month" chart's first row.
+ */
+function wrappedLabelSpecs(): Spec[] {
+  return (["ltr", "rtl"] as const).map((dir): Spec => ({
+    name: `Bars at 390 px, ${dir}: a wrapped row label starts each line at the start edge`,
+    pageId: "charts",
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      const label = page.locator("#demo-Bars th[scope=row]").filter({ hasText: "January" })
+      await label.scrollIntoViewIfNeeded()
+      const seen = await label.evaluate((th, dir) => {
+        th.closest("table")?.setAttribute("dir", dir)
+        th.textContent = "Tasks in my experiment"
+        const style = getComputedStyle(th)
+        const box = th.getBoundingClientRect()
+        const range = document.createRange()
+        range.selectNodeContents(th)
+        const lines = [...range.getClientRects()]
+        const start = dir === "ltr"
+          ? box.left + parseFloat(style.paddingLeft)
+          : box.right - parseFloat(style.paddingRight)
+        return {
+          textAlign: style.textAlign,
+          lines: lines.length,
+          offsets: lines.map((line) =>
+            Math.round(Math.abs((dir === "ltr" ? line.left : line.right) - start))
+          ),
+        }
+      }, dir)
+      if (seen.lines < 2) throw new Error(`the label did not wrap: ${seen.lines} line`)
+      if (seen.textAlign !== "start" || seen.offsets.some((offset) => offset > 1)) {
+        throw new Error(
+          `text-align is ${seen.textAlign}; the lines start ${seen.offsets.join(", ")} px from ` +
+            "the start edge",
+        )
+      }
+      return `${seen.lines} lines, text-align ${seen.textAlign}, each at the start edge`
+    },
+  }))
+}
+
 export const specs: readonly Spec[] = [
+  ...wrappedLabelSpecs(),
   labelsApartSpec(320),
   labelsApartSpec(1280),
   arrowDownSpec("LineChart", "[data-chart-plot]"),
