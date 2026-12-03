@@ -117,10 +117,9 @@ describe("Prose", () => {
     expect(proseCss).toMatch(/& \[data-prose-copy-status\] \{\s*@apply sr-only;/)
   })
 
-  it("keeps a code block's room for its copy button whenever scripts run, hidden button or not", () => {
-    expect(proseCss).toMatch(
-      /@media \(scripting: enabled\) \{\s*& :where\(\[data-prose-code\]:has\(> \[data-prose-copy\]\) > pre\) \{\s*@apply pt-12;/,
-    )
+  it("keeps a code block's room for its copy button while scripts run, hidden or not", () => {
+    const rule = /@media \(scripting: enabled\) \{\s*& :where\(([^)]*\)[^)]*)\) \{\s*@apply pt-12;/
+    expect(rule.exec(proseCss)?.[1]).toBe("[data-prose-code]:has(> [data-prose-copy]) > pre")
     expect(proseCss).not.toContain("[data-prose-copy]:not([hidden])")
   })
 

@@ -613,8 +613,9 @@
   & :where([data-prose-code]) {
     @apply relative;
   }
-  /* The room for the button is kept whenever scripts run, before the button shows too, so the block
-     does not grow when the page hydrates. Without scripts the button stays hidden and takes none. */
+  /* The room for the button is kept whenever scripts run, before the button shows too, so the
+     block does not grow when the page hydrates. Without scripts the button stays hidden and the
+     block keeps its usual padding. */
   @media (scripting: enabled) {
     & :where([data-prose-code]:has(> [data-prose-copy]) > pre) {
       @apply pt-12;

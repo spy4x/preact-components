@@ -21,8 +21,9 @@ export interface ExplorableProps {
   caption?: ComponentChildren
   /**
    * Whether the controls work. While it is `false` the controls sit in a disabled `<fieldset>` and
-   * the "Interactive" line is invisible but keeps its room. Left out, the figure turns live by itself once it runs in a
-   * browser, so the server markup is the disabled one and hydration switches it on.
+   * the "Interactive" line is invisible but keeps its room. Left out, the figure turns live by
+   * itself once it runs in a browser, so the server markup is the disabled one and hydration
+   * switches it on.
    */
   live?: boolean
   /** Shown only when scripts are off, inside `<noscript>`: what the figure shows without them. */
