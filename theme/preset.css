@@ -64,6 +64,16 @@
   :where(.theme-base) :is(h1, h2, h3, h4, h5, h6) {
     font-family: var(--font-heading, inherit);
   }
+
+  /*
+   * A plain link focused with the keyboard draws Button's ring, 2px of --color-ring with a 2px gap,
+   * instead of the browser's thin black outline. A link whose classes draw a ring or an outline of
+   * their own keeps it: this layer is under the utilities.
+   */
+  :where(.theme-base) :where(a):focus-visible {
+    outline: 2px solid var(--color-ring, var(--color-accent-900, oklch(0.381 0.176 304.987)));
+    outline-offset: 2px;
+  }
 }
 
 /*
@@ -498,10 +508,15 @@
  * — the `ui-guide` that documented it was its only caller. Use `text-base font-medium`.
  */
 
+/* Focused with the keyboard, the link draws the components' ring, not the browser's thin outline. */
 @utility pc-link {
-  @apply underline decoration-gray-300 hover:text-primary hover:no-underline
+  @apply rounded-sm underline decoration-gray-300 hover:text-primary hover:no-underline
     dark:decoration-gray-600;
   color: var(--color-muted-foreground, oklch(0.446 0.03 256.802));
+
+  &:focus-visible {
+    @apply outline-hidden ring-2 ring-focus ring-offset-2 ring-offset-focus;
+  }
 }
 
 /*
@@ -567,8 +582,12 @@
   & :where(a:focus-visible) {
     @apply outline-hidden ring-2 ring-focus ring-offset-2 ring-offset-focus;
   }
+  /* Code, inline and in a block, takes the surface colour and a control's border, so it stands
+     off the canvas, and its border off a card, in both palettes; the hover fill it had matched
+     the light canvas. */
   & :where(:not(pre) > code) {
-    @apply rounded-sm bg-hover px-1 py-px font-mono text-sm max-sm:wrap-anywhere;
+    @apply rounded-sm border border-control bg-surface px-1 py-px font-mono text-sm
+      max-sm:wrap-anywhere;
   }
   & :where(ul) {
     @apply list-disc ps-6;
@@ -583,7 +602,7 @@
     @apply mt-2;
   }
   & :where(pre) {
-    @apply overflow-x-auto rounded-primary border border-subtle bg-canvas p-4 font-mono text-sm/6
+    @apply overflow-x-auto rounded-primary border border-control bg-surface p-4 font-mono text-sm/6
       whitespace-pre;
   }
   & :where(pre:focus-visible) {
@@ -599,7 +618,7 @@
   }
   & [data-prose-copy] {
     @apply absolute end-2 top-2 inline-flex size-8 cursor-pointer items-center justify-center
-      rounded-primary bg-canvas text-muted hover:bg-hover hover:text-foreground;
+      rounded-primary bg-surface text-muted hover:bg-hover hover:text-foreground;
   }
   & [data-prose-copy][hidden] {
     @apply hidden;

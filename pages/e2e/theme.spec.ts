@@ -334,6 +334,34 @@ export const specs: readonly Spec[] = [
   focusRingSpec("a `.pc-radio`", "#demo-class-radio input.pc-radio"),
   focusRingSpec("a `.pc-input`", "#demo-class-input input.pc-input"),
   focusRingSpec("a `.pc-select`", "#demo-class-select select.pc-select"),
+  focusRingSpec("a plain link under `.theme-base`", `[data-e2e="plain-link"]`),
+  {
+    name: "a `.pc-link` reached with Tab draws the components' 2px ring in --color-ring with a " +
+      "2px gap, and no outline",
+    pageId: "theme",
+    run: async (page) => {
+      const link = page.locator(`[data-e2e="pc-link"]`)
+      await link.focus()
+      await page.keyboard.press("Shift+Tab")
+      await page.keyboard.press("Tab")
+      await link.and(page.locator(":focus-visible")).waitFor()
+      const drawn = await link.evaluate((element) => {
+        const probe = document.createElement("span")
+        probe.style.color = "var(--color-ring)"
+        element.after(probe)
+        const ringToken = getComputedStyle(probe).color
+        probe.remove()
+        const style = getComputedStyle(element)
+        return { shadow: style.boxShadow, outline: style.outlineStyle, ringToken }
+      })
+      // A 2px offset ring and a 2px ring: the second shadow spreads 4px, in the ring's colour.
+      if (!drawn.shadow.includes(`${drawn.ringToken} 0px 0px 0px 4px`)) {
+        throw new Error(`a focused .pc-link draws "${drawn.shadow}"; wanted ${drawn.ringToken}`)
+      }
+      if (drawn.outline !== "none") throw new Error(`it also draws a ${drawn.outline} outline`)
+      return drawn.shadow
+    },
+  },
   invalidFieldSpec("a `.pc-input`", "#demo-class-input input.pc-input", "light"),
   invalidFieldSpec("a `.pc-input`", "#demo-class-input input.pc-input", "dark"),
   invalidFieldSpec("a `.pc-select`", "#demo-class-select select.pc-select", "dark"),

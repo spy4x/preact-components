@@ -3,6 +3,62 @@ import { axeCleanIn } from "../axe-clean.ts"
 
 export const specs: readonly Spec[] = [
   ...(["light", "dark"] as const).map((palette): Spec => ({
+    name: `Prose on a 390 px phone, ${palette}: a long code line keeps its words whole and ` +
+      "scrolls inside the block, inline code and the block stand off the canvas, and axe finds " +
+      "nothing",
+    pageId: "ui",
+    colorScheme: palette,
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      const article = page.locator("#demo-Prose .pc-prose").first()
+      const block = article.locator("pre").first()
+      const inline = article.locator("p > code").first()
+      await block.scrollIntoViewIfNeeded()
+      const seen = await article.evaluate((node) => {
+        const pre = node.querySelector("pre")
+        const code = node.querySelector("p > code")
+        if (!pre || !code) return null
+        const probe = document.createElement("span")
+        probe.style.backgroundColor = "var(--color-canvas)"
+        node.append(probe)
+        const canvas = getComputedStyle(probe).backgroundColor
+        probe.remove()
+        const style = getComputedStyle(pre)
+        const content = pre.clientHeight - parseFloat(style.paddingTop) -
+          parseFloat(style.paddingBottom)
+        return {
+          canvas,
+          whiteSpace: style.whiteSpace,
+          scrolls: pre.scrollWidth > pre.clientWidth,
+          lines: Math.round(content / parseFloat(style.lineHeight)),
+          block: style.backgroundColor,
+          chip: getComputedStyle(code).backgroundColor,
+          chipBorder: getComputedStyle(code).borderTopWidth,
+        }
+      })
+      if (!seen) throw new Error("the Prose demo has no code block or no inline code")
+      if (seen.whiteSpace !== "pre" || seen.lines !== 1) {
+        throw new Error(
+          `the one-line block wraps: white-space ${seen.whiteSpace}, ${seen.lines} lines`,
+        )
+      }
+      if (!seen.scrolls) throw new Error("the long line does not scroll inside its block")
+      if (seen.block === seen.canvas) {
+        throw new Error(`the block is the canvas colour ${seen.canvas}`)
+      }
+      if (seen.chip === seen.canvas || seen.chipBorder === "0px") {
+        throw new Error(
+          `inline code is ${seen.chip} with a ${seen.chipBorder} border on ${seen.canvas}`,
+        )
+      }
+      await inline.waitFor()
+      // The article without its tables: at this width their far cells sit scrolled out of their
+      // region, where axe cannot read a colour; the table regions have their own specs.
+      await axeCleanIn(page, "#demo-Prose .pc-prose > :not([data-prose-table])")
+      return `block ${seen.block}, chip ${seen.chip}, canvas ${seen.canvas}, one line that scrolls`
+    },
+  })),
+  ...(["light", "dark"] as const).map((palette): Spec => ({
     name: `Prose with copyCode, ${palette}: Tab goes from a code block to its named copy button, ` +
       "which shows a focus ring, copies the block's text without its final newline and " +
       "announces it, and a long line scrolls inside the block",
