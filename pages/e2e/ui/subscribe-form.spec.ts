@@ -45,6 +45,37 @@ async function box(locator: Locator, what: string) {
   return found
 }
 
+/** What {@link recordSending} saw: whether the error was in the page when sending began. */
+interface SendingRecord {
+  errorWhileSending?: boolean
+}
+
+/**
+ * Notes, in the page, whether the inline form's error is still there at the moment its button
+ * first reads "Subscribing…". The demo's send lasts 400 ms, and a loaded CI machine can poll past
+ * that whole window, so the spec reads this record afterwards instead of catching the state live.
+ */
+async function recordSending(page: Page) {
+  await page.locator(CARD).evaluate((card) => {
+    const record: SendingRecord = {}
+    Object.assign(window, { errorWhileSending: undefined })
+    const observer = new MutationObserver(() => {
+      const form = card.querySelector(`[data-e2e="subscribe-inline"] form`)
+      const button = form?.querySelector(`button[type="submit"]`)
+      if (!button?.textContent?.includes("Subscribing…")) return
+      record.errorWhileSending = form?.querySelector("#guide-subscribe-inline-error") !== null
+      Object.assign(window, record)
+      observer.disconnect()
+    })
+    observer.observe(card, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+    })
+  })
+}
+
 /** Runs axe on the card in every state the switch offers. */
 async function axeEveryState(page: Page) {
   const form = demo(page)
@@ -105,10 +136,14 @@ export const specs: Spec[] = [
       await form.button.click()
       await form.error.filter({ hasText: INVALID }).waitFor()
       await form.email.and(page.locator(":focus")).waitFor()
+      await recordSending(page)
       await form.email.press("Enter")
-      await form.button.filter({ hasText: "Subscribing…" }).waitFor()
-      if (await form.error.count() !== 0) throw new Error("the error stayed while sending")
       await form.error.filter({ hasText: INVALID }).waitFor()
+      const errorWhileSending = await page.evaluate(() =>
+        (window as unknown as SendingRecord).errorWhileSending
+      )
+      if (errorWhileSending === undefined) throw new Error("the button never said Subscribing…")
+      if (errorWhileSending) throw new Error("the error stayed while sending")
       await form.email.and(page.locator(`:focus[aria-invalid="true"]`)).waitFor()
       await subscribed(form.count, 2)
     },
