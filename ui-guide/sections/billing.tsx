@@ -294,7 +294,7 @@ function PlanOfferDemo() {
 /** Three plans in a row, the middle one with a title long enough to wrap. */
 function PlanOfferTrio() {
   return (
-    <Grid data-e2e="plan-card-row">
+    <Grid minColumnWidth="sm" data-e2e="plan-card-row">
       <PlanCard
         planName="Starter"
         price="$5 a month"
