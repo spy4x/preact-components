@@ -33,6 +33,8 @@ Need → component → where to see it used. `ui/` is `@spy4x/preact-ui`, `syste
 ## Forms and fields
 
 - A form → `EnhancedForm` (`ui/enhanced-form.tsx`). Example: `ui-guide/sections/enhanced-forms.tsx`.
+- An email sign-up on a public page → `SubscribeForm` (`ui/subscribe-form.tsx`). Example:
+  `ui-guide/sections/enhanced-forms.tsx`.
 - A labelled control with hint and error → `Field` (`ui/field.tsx`) around `Input`, `Textarea`
   or `Select` (`ui/input.tsx`). Example: `ui-guide/sections/fields.tsx`.
 - A password, with a button that shows it → `PasswordInput` (`ui/password-input.tsx`) inside a

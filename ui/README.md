@@ -181,6 +181,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `StatusMark` (`status-mark`): `status` (a project's `ready`/`in-use`/`beta`/`wip`/`paused`/`archived`/`known-issue`/`outcome`/`live`/`offline`, or a job's `running`/`done`/`parked`/`blocked`/`waiting`/`failed`/`out-of-time`/`out-of-budget`/`out-of-turns`/`stopped`/`queued`/`claimed`; `running` pulses, and holds still under reduced motion), `label?` — a sibling of `Badge`, which has no shape
 - `Steps` (`steps`): `items` of `{ title, text? }`, `headingLevel?` (`3` or `4`, `3` default), `orientation?` (`"horizontal"` from `lg` up), `class?` — an `<ol>` numbered by a CSS counter
 - `StoryTile` (`story-tile`): `href`, `title`, `publishedAt`, `topic?`, `readMinutes?`, `cover?` (`{ variants, alt, sizes? }`), `lead?`, `priority?`, `viewTransitionName?`, `headingLevel?`, `navigate?`, `labels?` — a 3:4 cover (or the title on a panel) as the card, one link; dates in UTC; no JavaScript
+- `SubscribeForm` (`subscribe-form`): `id`, `action`, `onSubmit?` (resolves to `{ status, error? }`), `status?` (`idle`/`sending`/`sent`/`invalid`/`failed`/`already`), `email?`, `error?`, `layout?` (`"inline"` default, or `"stacked"`), `privacyHref?`, `consent?`, `labels?`, `class?` — an email sign-up that posts without JavaScript, with a honeypot
 - `SwatchChips` (`swatch-chips`): `legend`, `name`, `options` (`{ value, name, color, disabled?, id? }[]`), `defaultValue?` or `value?`, `onChange?` — `RadioChips` with a colour swatch before each name; works without JavaScript
 - `Table` (`table`): `headerSlot`, `bodySlots`, `bodyKeys?` (one identity per row; position when omitted), `footerSlot`, `caption?`, `captionClass?`, `rowDataE2E`, `rowProps?` (props per body row, such as `useRowCursor`'s)
 - `Tabs` (`tabs`): `tabs`, `active`, `onChange`, `lazy`, `hotkey` per tab, `hotkeyHint?`, `kbdLabels?`
@@ -1568,6 +1569,24 @@ browser's own autofill heuristics reach for) names the field and is `name`'s def
 `honeypotFilled(formData)` reads it back, in the page or in the handler a no-JavaScript post
 reaches. A submit whose honeypot carries a value should resolve as if it had succeeded, because telling a bot it was
 caught only teaches it which field to leave alone next time.
+
+## SubscribeForm
+
+An email sign-up for a public page, built from `EnhancedForm`, `Field`, `Input`, `Button` and
+`honeypotField`. It posts to `action` without JavaScript. The handler validates, checks
+`honeypotFilled`, and renders the same page back with `status`, `error` and `email`: on `invalid`
+or `failed` it answers 422 or 503 without a redirect, because the typed address must survive and
+must never go into a URL; on `sent` or `already` it may redirect (303) back to the page. With
+`onSubmit`, the result shows in place: `invalid` puts its message under the field and focus on
+the input, `failed` shows under the form keeping the address, and `sent` and `already` replace the
+form with a message and a "Use a different email" link that brings the form back with the address
+in it. A filled honeypot resolves as `sent` without calling `onSubmit`. While sending, only the
+button says "Subscribing…" on screen; the status line says it to a screen reader. The one field
+carries no required asterisk, since nothing in the form is optional.
+
+Answer `sent` for an address that is already subscribed unless the person has proved they own it
+(signed in): `already` would tell a stranger who subscribes. The caller owns the endpoint, the rate
+limit, the confirmation email and the heading the form sits under.
 
 ## Lightbox
 
@@ -3392,6 +3411,14 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
   `nextTabIndex` with Up and Down stepping like Left and Right, wrapping at both ends, and
   `undefined` for a key the tour does not own.
 
+### SubscribeForm (`./subscribe-form`)
+
+- `subscribeResult(data, onSubmit)` is what `SubscribeForm` asks on submit: `{ status: "sent" }`
+  for a filled honeypot without calling `onSubmit`, `{ status: "failed" }` for a rejection or a
+  throw, after reporting it, and otherwise what `onSubmit` resolved to.
+- `SUBSCRIBE_FORM_LABELS` are the English words; a translation replaces any of them through
+  `labels`.
+
 ### TagInput (`./tag-input`)
 
 - `addTags(tags, texts)` adds typed texts to a tag list: trimmed, blanks skipped, and a text the
@@ -3586,7 +3613,8 @@ colour per status), `ConfidenceMeter` (`Progress`), `FactCard` (`Card` around a 
 `GeoButton` (a `Button` whose `onClick` calls `requestGeolocation` from
 `@spy4x/platform/browser/geolocation`),
 `ExportButton` (a `Button` that calls `@spy4x/platform`'s CSV writer and download helper),
-`NewsletterForm` and `ContactForm` (`EnhancedForm` with `Field`, `Input` and `Button`),
+`NewsletterForm` (shipped again as `SubscribeForm` in #1510) and `ContactForm` (`EnhancedForm`
+with `Field`, `Input` and `Button`),
 `SkeletonText`, `SkeletonTable`, `SkeletonCards` and `SkeletonStatus` (`LoadingSkeleton`),
 `LoadingScreen` (`LoadingSpinner` with its `label`, centred), and vertical `Tabs`. `MarginNote` went
 because only one site's articles used it. #420 asked for `LoadingScreen` back for an app's first

@@ -293,7 +293,7 @@ const catalogue = {
     package: "ui",
     title: "Enhanced forms",
     blurb:
-      "Whole forms built on the `Fields` primitives above, that post on their own before a script has run and stay on the page once one has: `EnhancedForm` is the building block, shown with a sign-up form and a contact form built from it.",
+      "Whole forms built on the `Fields` primitives above, that post on their own before a script has run and stay on the page once one has: `EnhancedForm` is the building block, shown with a sign-up form and a contact form built from it, and `SubscribeForm` is the email sign-up for a public page.",
     demos: enhancedFormDemos,
   },
   billing: {

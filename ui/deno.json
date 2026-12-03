@@ -1,6 +1,6 @@
 {
   "name": "@spy4x/preact-ui",
-  "version": "17.0.0",
+  "version": "18.1.0",
   "exports": {
     ".": "./+index.ts",
     "./attachment-list": "./attachment-list.tsx",
@@ -128,6 +128,7 @@
     "./unsaved-guard": "./unsaved-guard.tsx",
     "./usage-meter": "./usage-meter.tsx",
     "./steps": "./steps.tsx",
+    "./subscribe-form": "./subscribe-form.tsx",
     "./window-frame": "./window-frame.tsx",
     "./screen-tour": "./screen-tour.tsx",
     "./date-time-field": "./date-time-field.tsx",
