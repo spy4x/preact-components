@@ -97,7 +97,10 @@ function SiteHeaderNavLink(
   { link, currentPath, onClick }: {
     link: SiteHeaderLink
     currentPath: string | undefined
-    /** Fired when this instance is inside the mobile panel, so a navigation closes it first. */
+    /**
+     * Given only to the instance inside the mobile panel: a navigation closes the panel first, and
+     * the link grows to a 44 px touch target.
+     */
     onClick?: () => void
   },
 ): JSX.Element {
@@ -108,7 +111,7 @@ function SiteHeaderNavLink(
     <a
       href={href}
       aria-current={current ? "page" : undefined}
-      class={cn(linkClasses, current && activeLinkClasses)}
+      class={cn(linkClasses, onClick && "min-h-11", current && activeLinkClasses)}
       onClick={onClick}
     >
       {Icon && <Icon class="size-5" />}
@@ -208,7 +211,7 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
                 aria-expanded={open}
                 aria-controls={panelId}
                 aria-label={menuLabel}
-                class="flex size-10 cursor-pointer list-none items-center justify-center rounded-md text-muted hover:bg-hover [&::-webkit-details-marker]:hidden"
+                class="flex size-11 cursor-pointer list-none items-center justify-center rounded-md text-muted hover:bg-hover focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus focus-visible:outline-hidden sm:size-9 [&::-webkit-details-marker]:hidden"
                 data-e2e="site-header-menu-button"
               >
                 <IconBars3 class="size-6 group-open:hidden" aria-hidden="true" />

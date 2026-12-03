@@ -158,6 +158,31 @@ describe("SiteHeader", () => {
     expect(html).toContain('data-e2e="site-header-panel"')
   })
 
+  it("makes the menu button 44 px on a phone and 36 px from sm, with Button's focus ring", () => {
+    const classes = attr(summaryTag(render(<SiteHeader links={links} brand="Acme" />)), "class")
+      ?.split(" ")
+    expect(classes).toContain("size-11")
+    expect(classes).toContain("sm:size-9")
+    expect(classes).not.toContain("size-10")
+    for (
+      const ring of [
+        "focus-visible:ring-2",
+        "focus-visible:ring-focus",
+        "focus-visible:ring-offset-2",
+        "focus-visible:ring-offset-focus",
+        "focus-visible:outline-hidden",
+      ]
+    ) expect(classes).toContain(ring)
+  })
+
+  it("makes each link in the phone panel 44 px tall, and leaves the desktop row's links as they are", () => {
+    const html = render(<SiteHeader links={links} brand="Acme" />)
+    const [desktop, panel] = linksTo(html, "/pricing").map((tag) => attr(tag, "class")?.split(" "))
+    expect(html.indexOf("site-header-panel")).toBeLessThan(html.lastIndexOf(`href="/pricing"`))
+    expect(panel).toContain("min-h-11")
+    expect(desktop).not.toContain("min-h-11")
+  })
+
   it("builds the mobile panel on <details>, so its links exist with no separate mount", () => {
     const html = render(<SiteHeader links={links} brand="Acme" />)
     expect(html).toContain("<details")
