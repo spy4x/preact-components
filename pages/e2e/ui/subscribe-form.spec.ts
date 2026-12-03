@@ -45,14 +45,43 @@ async function box(locator: Locator, what: string) {
   return found
 }
 
-/** Runs axe on the card in every state the switch offers. */
-async function axeEveryState(page: Page) {
+/** What {@link recordSending} saw: whether the error was in the page when sending began. */
+interface SendingRecord {
+  errorWhileSending?: boolean
+}
+
+/**
+ * Notes, in the page, whether the inline form's error is still there at the moment its button
+ * first reads "Subscribing…". The demo's send lasts 400 ms, and a loaded CI machine can poll past
+ * that whole window, so the spec reads this record afterwards instead of catching the state live.
+ */
+async function recordSending(page: Page) {
+  await page.locator(CARD).evaluate((card) => {
+    const record: SendingRecord = {}
+    Object.assign(window, { errorWhileSending: undefined })
+    const observer = new MutationObserver(() => {
+      const form = card.querySelector(`[data-e2e="subscribe-inline"] form`)
+      const button = form?.querySelector(`button[type="submit"]`)
+      if (!button?.textContent?.includes("Subscribing…")) return
+      record.errorWhileSending = form?.querySelector("#guide-subscribe-inline-error") !== null
+      Object.assign(window, record)
+      observer.disconnect()
+    })
+    observer.observe(card, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+    })
+  })
+}
+
+/** Shows the card in `state` and runs axe on it. */
+async function axeInState(page: Page, state: typeof STATES[number]) {
   const form = demo(page)
-  for (const state of STATES) {
-    await form.show(state)
-    await form.card.locator(`[data-e2e="subscribe-inline"] form`).waitFor()
-    await axeCleanIn(page, CARD)
-  }
+  await form.show(state)
+  await form.card.locator(`[data-e2e="subscribe-inline"] form`).waitFor()
+  await axeCleanIn(page, CARD)
 }
 
 export const specs: Spec[] = [
@@ -105,10 +134,14 @@ export const specs: Spec[] = [
       await form.button.click()
       await form.error.filter({ hasText: INVALID }).waitFor()
       await form.email.and(page.locator(":focus")).waitFor()
+      await recordSending(page)
       await form.email.press("Enter")
-      await form.button.filter({ hasText: "Subscribing…" }).waitFor()
-      if (await form.error.count() !== 0) throw new Error("the error stayed while sending")
       await form.error.filter({ hasText: INVALID }).waitFor()
+      const errorWhileSending = await page.evaluate(() =>
+        (window as unknown as SendingRecord).errorWhileSending
+      )
+      if (errorWhileSending === undefined) throw new Error("the button never said Subscribing…")
+      if (errorWhileSending) throw new Error("the error stayed while sending")
       await form.email.and(page.locator(`:focus[aria-invalid="true"]`)).waitFor()
       await subscribed(form.count, 2)
     },
@@ -261,15 +294,14 @@ export const specs: Spec[] = [
       await subscribed(form.count, 1)
     },
   },
-  {
-    name: "SubscribeForm passes axe in every state, light palette",
-    pageId: "ui",
-    run: axeEveryState,
-  },
-  {
-    name: "SubscribeForm passes axe in every state, dark palette",
-    pageId: "ui",
-    colorScheme: "dark",
-    run: axeEveryState,
-  },
+  // One spec per state and palette: six axe runs in one spec took longer than a spec's limit
+  // on a busy CI machine.
+  ...(["light", "dark"] as const).flatMap((colorScheme) =>
+    STATES.map((state): Spec => ({
+      name: `SubscribeForm passes axe in the ${state} state, ${colorScheme} palette`,
+      pageId: "ui",
+      colorScheme,
+      run: (page) => axeInState(page, state),
+    }))
+  ),
 ]
