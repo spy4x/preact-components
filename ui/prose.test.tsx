@@ -117,6 +117,13 @@ describe("Prose", () => {
     expect(proseCss).toMatch(/& \[data-prose-copy-status\] \{\s*@apply sr-only;/)
   })
 
+  it("keeps a code block's room for its copy button whenever scripts run, hidden button or not", () => {
+    expect(proseCss).toMatch(
+      /@media \(scripting: enabled\) \{\s*& :where\(\[data-prose-code\]:has\(> \[data-prose-copy\]\) > pre\) \{\s*@apply pt-12;/,
+    )
+    expect(proseCss).not.toContain("[data-prose-copy]:not([hidden])")
+  })
+
   it("gives the copy button a focus ring and the English words by default", () => {
     const html = render(<Prose html="<pre><code>a</code></pre>" copyCode />)
     expect(html).toContain('aria-label="Copy" title="Copy" data-copied="Copied"')
