@@ -644,6 +644,18 @@ describe("PlanCard on offer", () => {
     expect(alone).not.toContain("grid-rows-subgrid")
   })
 
+  it("starts the header, title and status pill, at the top only with subgrid", () => {
+    const status = SubscriptionStatus.Active
+    const joined = render(<PlanCard {...offer} status={status} subgrid />)
+
+    expect(joined).toContain('<div class="pc-card-header gap-2 items-start">')
+    // The pill is the header's second child, so the header's alignment places it too.
+    expect(joined).toMatch(/<div class="pc-card-header [^"]*"><div [^>]*>.*?<\/div><span /)
+    expect(render(<PlanCard {...offer} status={status} />)).toContain(
+      '<div class="pc-card-header gap-2">',
+    )
+  })
+
   it("draws no price for an empty price string", () => {
     const html = render(<PlanCard {...offer} price="" />)
 

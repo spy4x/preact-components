@@ -85,6 +85,7 @@ import { specs as copyButton } from "./ui/copy-button.spec.ts"
 import { specs as helpPopover } from "./ui/help-popover.spec.ts"
 import { specs as enhancedForm } from "./ui/enhanced-form.spec.ts"
 import { specs as keyshortcuts } from "./ui/keyshortcuts.spec.ts"
+import { specs as planCard } from "./ui/plan-card.spec.ts"
 
 /** Each file's specs, by its name under `e2e/ui/` without `.spec.ts`. */
 export const specsByFile: Readonly<Record<string, readonly Spec[]>> = {
@@ -170,6 +171,7 @@ export const specsByFile: Readonly<Record<string, readonly Spec[]>> = {
   timeline,
   "row-cursor": rowCursor,
   "enhanced-form": enhancedForm,
+  "plan-card": planCard,
 }
 
 export const specs: readonly Spec[] = Object.values(specsByFile).flat()
