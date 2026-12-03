@@ -154,7 +154,9 @@ async function runSpec(browser: Browser, target: E2eTarget, spec: Spec): Promise
         }
         await page.goto(target.url + pageHref(spec.pageId))
         await page.locator(`html[data-hydrated="true"]`).waitFor()
-        await page.locator(`[data-guide-page="${spec.pageId}"]`).waitFor()
+        // Not the page's own `data-guide-page`: it is drawn before the effects of the cards on it
+        // run, and a key pressed in between reaches no listener (#1544).
+        await page.locator(`html[data-shown-page="${spec.pageId}"]`).waitFor({ state: "attached" })
         return await spec.run(page)
       })(),
       new Promise<never>((_, reject) => {
