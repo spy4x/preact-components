@@ -420,7 +420,8 @@ function dependencyGraphSpecs(): Spec[] {
 /**
  * #982: a `Bars` row label long enough to wrap starts each line at the label column's start edge,
  * like a short label, left to right and right to left. The guide's labels are short, so the spec
- * writes a long one into the "Spending by month" chart's first row.
+ * writes a long one into the "Spending by month" chart's first row. Its long first word sets the
+ * column's width and its short last word wraps alone, so a centred label starts that line late.
  */
 function wrappedLabelSpecs(): Spec[] {
   return (["ltr", "rtl"] as const).map((dir): Spec => ({
@@ -432,7 +433,7 @@ function wrappedLabelSpecs(): Spec[] {
       await label.scrollIntoViewIfNeeded()
       const seen = await label.evaluate((th, dir) => {
         th.closest("table")?.setAttribute("dir", dir)
-        th.textContent = "Tasks in my experiment"
+        th.textContent = "Experimentation run"
         const style = getComputedStyle(th)
         const box = th.getBoundingClientRect()
         const range = document.createRange()
