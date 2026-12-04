@@ -30,7 +30,6 @@
  * dialog, without this component and `Lightbox` running the filter twice and risking disagreement.
  */
 
-import { useSignal } from "@preact/signals"
 import { join } from "@spy4x/preact-cn/join"
 import { IconChevronLeft, IconChevronRight } from "@spy4x/preact-icons"
 import type { JSX } from "preact"
@@ -480,10 +479,18 @@ export function ImageGallery(
   const [openIndex, setOpenIndex] = useState<number | null>(null)
   const strip = layout === "strip"
   const rowRef = useRef<HTMLUListElement>(null)
+  // `useState`, not `useSignal`: importing `@preact/signals` here put the image-gallery island over
+  // its size ceiling (`ui/island-bundle.test.ts`).
   /** The slide the counter names, `0`-based; Next and Previous move it by one. */
-  const position = useSignal(0)
+  const [position, setPosition] = useState(0)
+  /** The same slide, read by the resize observer and the handlers, whose closures outlive a render. */
+  const positionRef = useRef(0)
   /** Whether the row is wider than its box, measured in the browser; the buttons show only then. */
-  const overflows = useSignal(false)
+  const [overflows, setOverflows] = useState(false)
+  const moveTo = (to: number) => {
+    positionRef.current = to
+    setPosition(to)
+  }
   const navigates = strip && navigation && shown.length > 1
   // A plain `<button>` rather than `Button`, so the class list it renders is the one
   // `stripNavigationClasses` exports, by construction rather than by keeping two calls in step. No
@@ -499,8 +506,8 @@ export function ImageGallery(
   const measure = () => {
     const row = rowRef.current
     if (!row) return
-    overflows.value = row.scrollWidth - row.clientWidth > 1
-    position.value = stripPositionFor(startOffset(row), measureTargets(row, snap), position.value)
+    setOverflows(row.scrollWidth - row.clientWidth > 1)
+    moveTo(stripPositionFor(startOffset(row), measureTargets(row, snap), positionRef.current))
   }
 
   // Whether the row overflows changes with its own width and with the size of each slide in it, so
@@ -525,13 +532,13 @@ export function ImageGallery(
     const row = rowRef.current
     if (!row) return
     const targets = measureTargets(row, snap)
-    const to = Math.min(targets.length - 1, Math.max(0, position.value + direction))
-    if (to === position.value) return
-    position.value = to
+    const to = Math.min(targets.length - 1, Math.max(0, positionRef.current + direction))
+    if (to === positionRef.current) return
+    moveTo(to)
     row.scrollTo({ left: isRightToLeft(row) ? -targets[to] : targets[to] })
   }
-  const atStart = position.value === 0
-  const atEnd = position.value >= shown.length - 1
+  const atStart = position === 0
+  const atEnd = position >= shown.length - 1
 
   const list = (
     <ul
@@ -602,7 +609,7 @@ export function ImageGallery(
           <div class="flex flex-col gap-2">
             {list}
             <div class={navRowClass}>
-              {overflows.value && (
+              {overflows && (
                 <button
                   aria-label={stripPreviousLabel}
                   aria-disabled={atStart ? "true" : undefined}
@@ -620,9 +627,9 @@ export function ImageGallery(
                 aria-live="polite"
                 aria-atomic="true"
               >
-                {counterLabel(position.value + 1, shown.length)}
+                {counterLabel(position + 1, shown.length)}
               </p>
-              {overflows.value && (
+              {overflows && (
                 <button
                   aria-label={stripNextLabel}
                   aria-disabled={atEnd ? "true" : undefined}
