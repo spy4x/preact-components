@@ -1,7 +1,7 @@
 /**
  * A real `vite build` with `serviceWorker` listed before `webManifest`, the order `spy4x/template`
- * and the README use. Rollup runs `writeBundle` hooks in plugin order unless one says otherwise, so
- * this proves the worker hashes the folder only after the manifest is in it.
+ * and the README use. Rollup starts `writeBundle` hooks in plugin order and runs them in parallel,
+ * so this proves the worker hashes the folder only after the manifest is in it.
  *
  * It writes to a temporary folder and Vite starts esbuild, so it runs on its own with
  * `--allow-write` and `--allow-run` (the root `test` task).

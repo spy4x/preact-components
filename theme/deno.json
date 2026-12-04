@@ -61,12 +61,13 @@
     // This package alone. The workspace `test` task covers this suite too —
     // `deno test` discovers every member — with the same grants, which are
     // as narrow as the suite allows: the compile suites read their own sources
-    // and the Deno npm cache for the pinned Tailwind compiler. Nothing here
-    // needs `net`, `run` or `write`, so `-A` was over-broad. `--allow-env`
+    // and the Deno npm cache for the pinned Tailwind compiler. The main run
+    // needs no `net`, `run` or `write`, so `-A` was over-broad; only
+    // `service-worker-build.test.ts` gets `run` and `write`. `--allow-env`
     // stays only to keep this task the same command CI runs.
     //
-    // `--allow-ffi` is for `component-classes.test.ts` alone, run on its own: it runs Tailwind's
-    // class scanner, a native Node-API addon, which Deno loads only with that grant.
+    // `--allow-ffi` is for two tests, each run on its own. `component-classes.test.ts` runs
+    // Tailwind's class scanner, a native Node-API addon, which Deno loads only with that grant.
     // `service-worker-build.test.ts` runs a real `vite build` on its own; the root `deno.jsonc`
     // `test` task says why it needs each of its grants.
     "test": "deno test --no-prompt --allow-read --allow-env --ignore=component-classes.test.ts,service-worker-build.test.ts . && deno test --no-prompt --allow-read --allow-env --allow-ffi component-classes.test.ts && deno test --no-prompt --allow-read --allow-env --allow-write --allow-run --allow-ffi --allow-sys=osRelease service-worker-build.test.ts",
