@@ -189,9 +189,10 @@ export function KbdKeys({ faces, apple, singleClass, groupClass }: KbdKeysProps)
 
 /** One key: its text, or its glyph hidden from assistive technology and its name in hidden text. */
 function KeyCap({ face, class: className }: { face: KeyFace; class: string }): JSX.Element {
-  if (face.name === undefined) return <kbd class={className}>{face.text}</kbd>
+  // Left to right whatever the page's direction: a right-to-left page would mirror [ into ].
+  if (face.name === undefined) return <kbd class={className} dir="ltr">{face.text}</kbd>
   return (
-    <kbd class={className} title={face.name}>
+    <kbd class={className} dir="ltr" title={face.name}>
       <span aria-hidden="true">{face.text}</span>
       <span class="sr-only">{face.name}</span>
     </kbd>
