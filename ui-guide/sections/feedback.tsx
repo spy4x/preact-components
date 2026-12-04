@@ -1748,7 +1748,7 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
   },
   HelpPopover: {
     summary:
-      "A help button that opens a short explanation in a panel, on the browser's own `popover`: it opens, closes on Escape or a click outside, and returns focus with no JavaScript.",
+      "A help button that opens a short explanation in a panel, on the browser's own `popover`: it opens, closes on Escape or a click outside, and returns focus with no JavaScript. Once hydrated, Tab and Shift+Tab wrap inside the open panel.",
     wide: false,
     props: [
       {
