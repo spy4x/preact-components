@@ -44,9 +44,37 @@ const HELP_POPOVER_LABELS: Required<Pick<HelpPopoverProps, "closeLabel">> = {
 const surfaceClasses =
   "m-auto max-h-[calc(100%-2rem)] w-[min(32rem,calc(100%-2rem))] rounded-lg border border-subtle bg-surface pc-focus-offset-surface p-0 text-foreground shadow-popover backdrop:bg-scrim open:flex open:flex-col"
 
+/** What Tab can stop on: the panel's controls that are neither disabled nor out of the order. */
+const TABBABLE = ":is(a[href], button, input, select, textarea, summary, [tabindex])" +
+  `:not(:disabled, [tabindex^="-"])`
+
+/**
+ * Once hydrated, keeps Tab and Shift+Tab inside the open panel, as a modal does: Tab with no stop
+ * after the focused element (the last stop, or inside it) moves to the first stop, and Shift+Tab
+ * with no stop before it (the first stop, or the heading) moves to the last. Every other key, and
+ * every Tab between two stops, is left to the browser. A closed panel draws nothing, so nothing in
+ * it has focus and no key reaches this handler.
+ */
+function keepTabInside(event: JSX.TargetedKeyboardEvent<HTMLElement>) {
+  if (event.key !== "Tab") return
+  const stops = [...event.currentTarget.querySelectorAll<HTMLElement>(TABBABLE)]
+    .filter((stop) => stop.checkVisibility())
+  const [edge, wrapTo] = event.shiftKey ? [stops[0], stops.at(-1)] : [stops.at(-1), stops[0]]
+  const active = document.activeElement
+  if (!edge || !wrapTo || !active) return
+  const beyond = event.shiftKey
+    ? Node.DOCUMENT_POSITION_PRECEDING
+    : Node.DOCUMENT_POSITION_FOLLOWING
+  if (active !== edge && !(edge.compareDocumentPosition(active) & beyond)) return
+  event.preventDefault()
+  wrapTo.focus()
+}
+
 /**
  * Once hydrated, hides the open panel `panelId` after focus leaves it, so focus never sits on a
- * control the panel covers, after Tab or Shift+Tab. It looks once focus has moved. It leaves the
+ * control the panel covers. Tab and Shift+Tab wrap inside (`keepTabInside`), so this is the
+ * fallback for focus moved out some other way: by a script or by assistive technology. It looks
+ * once focus has moved. It leaves the
  * panel open when focus went nowhere (a click on plain text, which light dismiss handles), or to
  * the trigger by a mouse: that click toggles the panel itself, and hiding it first would reopen
  * it. The trigger reached by the keyboard shows `:focus-visible`, and then the panel hides.
@@ -72,7 +100,9 @@ function hideWhenFocusLeaves(panelId: string) {
  * `popovertarget` with `popovertargetaction="hide"`. On open, focus moves to the heading
  * (`autofocus` with `tabindex="-1"`), so a screen reader starts at the title and Tab reaches the
  * close button, then the body, which is focusable so a keyboard can scroll it. Once hydrated, Tab
- * or Shift+Tab out of the panel hides it. It renders the same on the server and after hydration.
+ * and Shift+Tab wrap inside the open panel, as in a modal, and focus moved out another way hides
+ * it. Without JavaScript the browser keeps no focus inside a popover, so Tab can leave the panel
+ * for the page under it. It renders the same on the server and after hydration.
  *
  * Use it for help a person reads and closes, beside the thing it explains. A form or a decision
  * goes in a `Modal`; one short hint on a control is a `Tooltip`.
@@ -112,6 +142,7 @@ export function HelpPopover({
         aria-labelledby={titleId}
         data-e2e={dataE2E ? `${dataE2E}-panel` : undefined}
         class={cn(surfaceClasses, className)}
+        onKeyDown={keepTabInside}
         onFocusOut={() => hideWhenFocusLeaves(panelId)}
       >
         <div class="flex items-start justify-between gap-4 border-b border-subtle px-6 py-4">
