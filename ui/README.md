@@ -2025,8 +2025,9 @@ it.
 Chosen files are listed, each with a remove button named after the file it removes
 (`labels.removeFile`, defaulting to `` `Remove ${name}` ``); removing one rewrites the input's
 `FileList` the same way a drop does. `previews` (default `true`) renders an image file's
-`URL.createObjectURL` thumbnail next to it; the preview is revoked the instant its file leaves the
-list, and every preview still outstanding is revoked on unmount.
+`URL.createObjectURL` thumbnail next to it, or an image icon when the browser cannot decode the
+file; the preview is revoked the instant its file leaves the list, and every preview still
+outstanding is revoked on unmount.
 
 Wrap `FileInput` in `Field`: `Field` is the only labelled wrapper. `FileInput`'s own `hint`
 and `error` still render this major but are deprecated, and go in the next; its `label` is for

@@ -1,5 +1,6 @@
 import { cn } from "@spy4x/preact-cn"
-import { IconXMark } from "@spy4x/preact-icons"
+import { IconImage, IconXMark } from "@spy4x/preact-icons"
+import { type Signal, useSignal } from "@preact/signals"
 import type { ComponentChildren, JSX } from "preact"
 import { useEffect, useRef, useState } from "preact/hooks"
 import { formatBytes } from "@spy4x/platform/universal/format-number"
@@ -117,9 +118,10 @@ export interface FileInputProps {
   /** Dims the label and disables the input, the drop zone and every remove button. */
   disabled?: boolean
   /**
-   * Renders a small `URL.createObjectURL` preview next to an image file. Defaults to `true`. Every
-   * preview is revoked the moment its file leaves the list, and every remaining one is revoked on
-   * unmount — see {@link FileInput}'s own doc.
+   * Renders a small `URL.createObjectURL` preview next to an image file. Defaults to `true`. An
+   * image the browser cannot decode, such as HEIC outside Safari or a damaged file, shows an image
+   * icon instead of a broken image. Every preview is revoked the moment its file leaves the list,
+   * and every remaining one is revoked on unmount — see {@link FileInput}'s own doc.
    */
   previews?: boolean
   /** Called with the full accepted file list after a selection, a drop, or a removal. */
@@ -207,6 +209,8 @@ const dropZoneDisabled = "cursor-not-allowed opacity-50"
  * the instant its file is no longer in the list, and an unmount effect revokes every preview still
  * outstanding — both are what `URL.revokeObjectURL` is for, and both are counted by mutation in
  * this component's `pages/checks/ui.ts` proof, since neither can be seen in a render-to-string test.
+ * A preview the browser cannot decode gives way to an image icon. Previews exist only in the
+ * browser, so no server-rendered one can fail before hydration.
  *
  * **Works inside `Field`.** The native `<input type="file">` is a labelable element, so `Field`'s
  * ordinary element-child clone works unmodified:
@@ -267,6 +271,8 @@ export function FileInput(
   const [rejectionMessage, setRejectionMessage] = useState("")
   const inputRef = useRef<HTMLInputElement>(null)
   const previewUrls = useRef<Map<File, string>>(new Map())
+  // Preview URLs the browser could not decode; each one is revoked with its file like any other.
+  const failedPreviews = useSignal<ReadonlySet<string>>(new Set())
   const rejectionTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const [, forceRender] = useState(0)
 
@@ -497,10 +503,9 @@ export function FileInput(
               class="flex items-center gap-3 rounded-md border border-subtle px-3 py-2"
             >
               {previews && previewUrls.current.has(file) && (
-                <img
-                  src={previewUrls.current.get(file)}
-                  alt=""
-                  class="size-10 shrink-0 rounded object-cover"
+                <Preview
+                  src={previewUrls.current.get(file) ?? ""}
+                  failed={failedPreviews}
                 />
               )}
               <span class="min-w-0 flex-1 truncate text-sm text-foreground">
@@ -553,6 +558,29 @@ function dedupeFiles(files: File[]): File[] {
     result.push(file)
   }
   return result
+}
+
+/**
+ * One file's 40 px preview. An image the browser cannot decode (HEIC outside Safari, a damaged
+ * file) adds its URL to `failed` and gives way to an image icon, so the row never shows a broken
+ * image. The failure belongs to that URL alone, so a new preview gets its own try.
+ */
+function Preview({ src, failed }: { src: string; failed: Signal<ReadonlySet<string>> }) {
+  if (failed.value.has(src)) {
+    return (
+      <span class="flex size-10 shrink-0 items-center justify-center rounded bg-hover text-muted">
+        <IconImage class="size-5" aria-hidden="true" />
+      </span>
+    )
+  }
+  return (
+    <img
+      src={src}
+      alt=""
+      class="size-10 shrink-0 rounded object-cover"
+      onError={() => failed.value = new Set(failed.value).add(src)}
+    />
+  )
 }
 
 function UploadIcon(): JSX.Element {
