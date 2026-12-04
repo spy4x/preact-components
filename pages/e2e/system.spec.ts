@@ -2640,6 +2640,28 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "Calendar with firstWeekday 7 in en-GB: Sunday is the first column, and from " +
+      "Wednesday 5 August Home and End go to Sunday 2 and Saturday 8 August",
+    pageId: "system",
+    run: async (page) => {
+      const card = `#demo-Calendar [data-e2e="calendar-first-weekday"]`
+      const grid = page.locator(`${card} [role="grid"]`)
+      const first = (await grid.locator(`[role="columnheader"]`).first().textContent())?.trim()
+      const focusedDay = () =>
+        page.evaluate(() => document.activeElement?.getAttribute("data-calendar-date"))
+      await grid.locator(`[data-calendar-date="2026-08-05"]`).focus()
+      await page.keyboard.press("Home")
+      const home = await focusedDay()
+      await page.keyboard.press("End")
+      const end = await focusedDay()
+      if (first !== "Sun" || home !== "2026-08-02" || end !== "2026-08-08") {
+        throw new Error(`first column ${first}; from 5 August Home reached ${home}, End ${end}`)
+      }
+      const axe = await axeCleanIn(page, card)
+      return `first column ${first}; Home → ${home}, End → ${end}; ${axe}`
+    },
+  },
+  {
     name: "Calendar in Arabic: at 390 px each weekday header shows its one-letter name, at " +
       "1440 px the full name",
     pageId: "system",
