@@ -212,7 +212,7 @@ function ImageGalleryDemo() {
         <DemoNote>
           With hero, captions, navigation and snap="center": the first image loads first, each
           caption names its image, the counter follows the slide in the middle, and Previous slide
-          and Next slide scroll one slide; navigationVariant="ghost" leaves them transparent inside
+          and Next slide move one slide; navigationVariant="ghost" leaves them transparent inside
           their border. The lightbox is named after the open image and shows no second caption. The
           fourth image is sent as WebP.
         </DemoNote>

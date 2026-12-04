@@ -7243,9 +7243,11 @@ that sets none renders exactly what it did before they existed.
   button's accessible name are the same text.
 - `navigation` adds a counter under the row, worded by `counterLabel` (`"2 of 5"` by default, the
   lightbox's own wording), which follows the slide in view. Beside it, Previous and Next, named by
-  `previousLabel` and `nextLabel`, scroll the row by one slide; they render only while the row is
-  wider than its box, and the browser measures that again whenever the row or a slide changes size.
-  At either end a button stays focusable and is marked `aria-disabled`, so focus is not lost.
+  `previousLabel` and `nextLabel`, move the counter by exactly one slide and scroll the row to that
+  slide; when several slides fit and the row has reached its end, only the counter moves. They
+  render only while the row is wider than its box, and the browser measures that again whenever the
+  row or a slide changes size. At the first and the last slide a button stays focusable and is
+  marked `aria-disabled`, so focus is not lost.
 - `snap="center"` snaps each slide to the row's centre instead of its start.
 - `slideWidth="orientation"` gives narrower slides, about a third of a wide row, when the first
   image's `width` and `height` say it is portrait, so a row of phone screenshots does not fill the
