@@ -50,11 +50,16 @@ export interface KbdProps {
  * followed by its name in visually hidden text, so ⌘K is read as "Command K". Outside Apple
  * platforms the keys are words, joined by `+`.
  *
+ * Each key is drawn left to right, so a right-to-left page shows `[` as `[`, not mirrored; the
+ * order of the keys and the word "then" follow the page's direction.
+ *
  * The platform is never read during render: see {@link KbdProps.apple}.
  */
 export function Kbd({ keys, children, apple, labels, class: className }: KbdProps): JSX.Element {
   const isApple = useApplePlatform(apple)
-  if (keys === undefined) return <kbd class={cn(KEY_CLASS, className)}>{children}</kbd>
+  if (keys === undefined) {
+    return <kbd class={cn(KEY_CLASS, className)} dir="ltr">{children}</kbd>
+  }
 
   const words = useLabels("Kbd", KBD_LABELS, labels)
   const steps = sequenceSteps(keys).map((step) => keyFaces(step, isApple, words))
