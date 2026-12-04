@@ -233,6 +233,21 @@ function ImageGalleryDemo() {
           too, for a strip below the page's own hero image.
         </DemoNote>
       </Stack>
+      <Stack gap="sm" data-e2e="gallery-strip-six">
+        <ImageGallery
+          images={stripSixPortraitImages}
+          layout="strip"
+          navigation
+          slideWidth="orientation"
+          counterLabel={slashCounter}
+          lazy
+        />
+        <DemoNote>
+          Six portrait images: on a wide screen three fit at once, and Next and Previous still move
+          the counter one slide per press, through the last three too, where the row has nowhere
+          further to scroll.
+        </DemoNote>
+      </Stack>
     </Stack>
   )
 }
@@ -280,6 +295,16 @@ const stripPortraitImages: ImageGalleryImage[] = [
   { src: placeholder("9333ea", 360, 780), alt: "A tall purple screen", width: 360, height: 780 },
   { src: placeholder("2563eb", 360, 780), alt: "A tall blue screen", width: 360, height: 780 },
   { src: placeholder("16a34a", 360, 780), alt: "A tall green screen", width: 360, height: 780 },
+]
+
+/** Six phone-shaped images, more than fit at once, so the strip shares its end target. */
+const stripSixPortraitImages: ImageGalleryImage[] = [
+  { src: placeholder("9333ea", 360, 780), alt: "Phone screen one", width: 360, height: 780 },
+  { src: placeholder("2563eb", 360, 780), alt: "Phone screen two", width: 360, height: 780 },
+  { src: placeholder("16a34a", 360, 780), alt: "Phone screen three", width: 360, height: 780 },
+  { src: placeholder("ea580c", 360, 780), alt: "Phone screen four", width: 360, height: 780 },
+  { src: placeholder("0891b2", 360, 780), alt: "Phone screen five", width: 360, height: 780 },
+  { src: placeholder("db2777", 360, 780), alt: "Phone screen six", width: 360, height: 780 },
 ]
 
 /**

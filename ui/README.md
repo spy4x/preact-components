@@ -3319,9 +3319,11 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
 
 - `thumbnailKey(images, index)` is exported for the package's own components and tests: a
   thumbnail's render key, its `src` plus how many times that `src` appeared earlier in the list.
-- `stripPosition(scroll)` is exported for the package's own components and tests: the slide a
-  strip's counter names for where its row has scrolled to, the first at the start, the last at the
-  end, and the nearest in between.
+- `stripSlideExtent(slide, box, offset, rightToLeft)`, `stripTargets(layout)` and
+  `stripPositionFor(scroll, targets, current)` are exported for the package's own components and
+  tests: a slide's start and width from the row's start edge, the scroll target that shows each
+  slide at its snap point, and the slide a strip's counter names after a scroll the strip did not
+  cause (the current one while the row is at its target, else the nearest).
 - `stripNavigationClasses(variant)` is the full class list of the strip's Previous/Next buttons for
   a `navigationVariant` (`StripNavigationVariant`, `"outline"` by default). An app that lists the
   classes this library renders, for its stylesheet or a test that each one has a rule, imports it

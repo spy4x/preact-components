@@ -6,8 +6,12 @@ import {
   ImageGallery,
   type ImageGalleryImage,
   type ImageGalleryProps,
+  type StripLayout,
   stripNavigationClasses,
-  stripPosition,
+  stripPositionFor,
+  type StripSlide,
+  stripSlideExtent,
+  stripTargets,
   thumbnailKey,
 } from "./image-gallery.tsx"
 import { Lightbox, type LightboxProps } from "./lightbox.tsx"
@@ -469,25 +473,142 @@ describe("stripNavigationClasses", () => {
   })
 })
 
-describe("stripPosition", () => {
-  const row = { maxScroll: 1000, step: 250, total: 5 }
+/** The strip's row padding (`p-1`) and scroll padding (`scroll-px-1`), and its gap (`gap-4`). */
+const PAD = 4
+const GAP = 16
 
-  it("names the first slide at the row's start", () => {
-    expect(stripPosition({ ...row, scrollLeft: 0 })).toBe(0)
+/**
+ * A strip row whose slides have the given widths, laid out as the strip lays them out: `PAD`, then
+ * the slides `GAP` apart, then `PAD`, in a box `clientWidth` wide.
+ */
+function rowOf(
+  widths: readonly number[],
+  clientWidth: number,
+  snap: "start" | "center" = "start",
+): StripLayout {
+  const slides: StripSlide[] = []
+  let start = PAD
+  for (const width of widths) {
+    slides.push({ start, width })
+    start += width + GAP
+  }
+  const scrollWidth = start - GAP + PAD
+  return {
+    slides,
+    clientWidth,
+    paddingStart: PAD,
+    paddingEnd: PAD,
+    maxScroll: Math.max(0, scrollWidth - clientWidth),
+    snap,
+  }
+}
+
+/**
+ * Press Next (`1`) or Previous (`-1`) `times` times, from slide `from` with the row at its target,
+ * the way the strip does: the index moves by one, the row scrolls to that slide's target, and the
+ * scroll is read back through {@link stripPositionFor}.
+ *
+ * @returns The counter after each press (1-based) and whether that press moved the row.
+ */
+function press(
+  targets: readonly number[],
+  from: number,
+  direction: 1 | -1,
+  times: number,
+): { counters: number[]; moved: boolean[] } {
+  let index = from
+  let scroll = targets[from]
+  const counters: number[] = []
+  const moved: boolean[] = []
+  for (let i = 0; i < times; i++) {
+    index = Math.min(targets.length - 1, Math.max(0, index + direction))
+    moved.push(targets[index] !== scroll)
+    scroll = targets[index]
+    index = stripPositionFor(scroll, targets, index)
+    counters.push(index + 1)
+  }
+  return { counters, moved }
+}
+
+describe("stripTargets and stripPositionFor", () => {
+  // Six 300px slides in a 940px row: exactly three fit, so the last three share the end target.
+  const sixFitThree = stripTargets(rowOf([300, 300, 300, 300, 300, 300], 940))
+
+  it("puts each start-snapped slide's target at its own start, clamped to the row's end", () => {
+    expect(sixFitThree).toEqual([0, 316, 632, 948, 948, 948])
   })
 
-  it("names the last slide at the row's end, even when it is not a whole step along", () => {
-    expect(stripPosition({ ...row, maxScroll: 900, scrollLeft: 900 })).toBe(4)
+  it("steps the counter by one on each Next when three slides fit, scrolling only until the end", () => {
+    expect(press(sixFitThree, 0, 1, 5)).toEqual({
+      counters: [2, 3, 4, 5, 6],
+      moved: [true, true, true, false, false],
+    })
   })
 
-  it("names the slide nearest a centred position part-way along", () => {
-    // A centred slide sits a little before its start position: 2 × 250 − 40.
-    expect(stripPosition({ ...row, scrollLeft: 460 })).toBe(2)
+  it("steps the counter back by one on each Previous, scrolling once below the shared end target", () => {
+    expect(press(sixFitThree, 5, -1, 5)).toEqual({
+      counters: [5, 4, 3, 2, 1],
+      moved: [false, false, true, true, true],
+    })
   })
 
-  it("never names the first or the last slide part-way along", () => {
-    expect(stripPosition({ ...row, scrollLeft: 20 })).toBe(1)
-    expect(stripPosition({ ...row, scrollLeft: 990 })).toBe(3)
+  it("scrolls on every Next when only one slide fits", () => {
+    const wide = stripTargets(rowOf([300, 300, 300, 300, 300], 400))
+
+    expect(press(wide, 0, 1, 4)).toEqual({
+      counters: [2, 3, 4, 5],
+      moved: [true, true, true, true],
+    })
+  })
+
+  it("names the lowest slide whose target is the end when the reader scrolls there", () => {
+    expect(stripPositionFor(948, sixFitThree, 0)).toBe(3)
+  })
+
+  it("names the first slide when the reader scrolls back to the start", () => {
+    expect(stripPositionFor(0, sixFitThree, 3)).toBe(0)
+  })
+
+  it("keeps the current slide while the row is within 1px of its target, shared or not", () => {
+    expect(stripPositionFor(947.5, sixFitThree, 4)).toBe(4)
+    expect(stripPositionFor(948, sixFitThree, 5)).toBe(5)
+  })
+
+  it("follows each slide's measured start with mixed widths, not the first slide's width", () => {
+    const mixed = stripTargets(rowOf([200, 600, 200, 600, 200], 500))
+
+    // Starts at 4, 220, 836, 1052, 1668; the row ends at 1872, so it scrolls at most 1372.
+    expect(mixed).toEqual([0, 216, 832, 1048, 1372])
+  })
+
+  it("centres each slide with snap center, and steps through two slides that share target 0", () => {
+    const centred = stripTargets(rowOf([200, 200, 200, 200, 200, 200], 940, "center"))
+
+    expect(centred).toEqual([0, 0, 66, 282, 348, 348])
+    expect(press(centred, 0, 1, 5).counters).toEqual([2, 3, 4, 5, 6])
+  })
+
+  it("stays on the first slide with one slide, or with every slide fitting", () => {
+    expect(stripPositionFor(0, stripTargets(rowOf([300], 940)), 0)).toBe(0)
+    expect(stripTargets(rowOf([300, 300, 300], 940))).toEqual([0, 0, 0])
+    expect(stripPositionFor(0, [0, 0, 0], 0)).toBe(0)
+    expect(stripPositionFor(0, [], 0)).toBe(0)
+  })
+
+  it("takes a slide index past the end back to the last slide", () => {
+    expect(stripPositionFor(948, sixFitThree, 9)).toBe(5)
+  })
+})
+
+describe("stripSlideExtent", () => {
+  it("measures a right-to-left row's slides from its right edge, as a left-to-right row's", () => {
+    // A 500px box at x 100–600, scrolled 216px toward its end; the second slide is 600px wide.
+    const box = { left: 100, right: 600 }
+    const leftToRight = stripSlideExtent({ left: 104, right: 704 }, box, 216, false)
+    const rightToLeft = stripSlideExtent({ left: -4, right: 596 }, box, 216, true)
+
+    expect(leftToRight).toEqual({ start: 220, width: 600 })
+    expect(rightToLeft).toEqual(leftToRight)
   })
 })
 
