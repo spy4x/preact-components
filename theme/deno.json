@@ -28,9 +28,10 @@
     // same pin `pages/deno.json` holds. Only `generate-classes.ts` and its test import it; neither
     // is published, so no consumer of this package resolves it.
     "@tailwindcss/oxide": "npm:@tailwindcss/oxide@4.1.12",
-    // Vite's own types, for `vite-plugin-types.test.ts` alone: it holds every plugin in `vite.ts`,
-    // `service-worker.ts` and `web-manifest.ts` to Vite's `Plugin`. Only that unpublished test
-    // imports it, and only its types, so no consumer of this package resolves Vite.
+    // Vite, for two unpublished tests: `vite-plugin-types.test.ts` holds every plugin in `vite.ts`,
+    // `service-worker.ts` and `web-manifest.ts` to Vite's `Plugin` type, and
+    // `service-worker-build.test.ts` runs a real `vite build` with `serviceWorker` and
+    // `webManifest`. No published module imports it, so no consumer of this package resolves Vite.
     "vite": "npm:vite@7.3.6"
   },
   "publish": {
@@ -66,7 +67,9 @@
     //
     // `--allow-ffi` is for `component-classes.test.ts` alone, run on its own: it runs Tailwind's
     // class scanner, a native Node-API addon, which Deno loads only with that grant.
-    "test": "deno test --no-prompt --allow-read --allow-env --ignore=component-classes.test.ts . && deno test --no-prompt --allow-read --allow-env --allow-ffi component-classes.test.ts",
+    // `service-worker-build.test.ts` runs a real `vite build` on its own; the root `deno.jsonc`
+    // `test` task says why it needs each of its grants.
+    "test": "deno test --no-prompt --allow-read --allow-env --ignore=component-classes.test.ts,service-worker-build.test.ts . && deno test --no-prompt --allow-read --allow-env --allow-ffi component-classes.test.ts && deno test --no-prompt --allow-read --allow-env --allow-write --allow-run --allow-ffi --allow-sys=osRelease service-worker-build.test.ts",
     // Rewrites tokens-css.ts/preset-css.ts/ink-css.ts from tokens.css/preset.css/ink.css, then
     // formats the result — generate.ts writes plain source, and deno fmt is the arbiter of its
     // final shape, the same as for hand-written code. Run after editing any of the three CSS
