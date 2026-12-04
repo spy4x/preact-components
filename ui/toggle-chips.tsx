@@ -6,6 +6,19 @@ import { badgeClasses, type BadgeColor, type BadgeTone } from "./badge.tsx"
 import { translate, useT } from "./i18n.tsx"
 import { CHIP as chip, CHIP_UNPRESSED as unpressed } from "./plain-classes.ts"
 
+/**
+ * A chip's box, the same pressed or not so pressing moves nothing: at least 44 px wide, its text
+ * centred, 8 px side padding on a phone so seven weekday chips fit a 358 px row, and from `sm` the
+ * shared chip's 12 px, with 16 px at the end, where the pressed check sits.
+ */
+const layout = "relative justify-center min-w-11 px-2 sm:ps-3 sm:pe-4"
+
+/**
+ * The pressed chip's check, laid over the chip's top end corner so it takes no width: above the
+ * text on a 44 px phone chip, in the end padding from `sm`. `end` mirrors it in a right-to-left page.
+ */
+const check = "absolute top-0.5 end-0.5 size-3 sm:size-2.5"
+
 /** One chip of a {@link ToggleChips} group. */
 export interface ToggleChipOption {
   /** What `value` and `onChange` carry for this chip. Unique within the group. */
@@ -108,7 +121,7 @@ export function ToggleChips(props: ToggleChipsProps): JSX.Element {
   }
 
   return (
-    <div role="group" aria-label={name} class={cn("flex flex-wrap gap-2", className)}>
+    <div role="group" aria-label={name} class={cn("flex flex-wrap gap-1 sm:gap-2", className)}>
       {options.map((option) => {
         const pressed = isPressed(option.value)
         const own = option.color && isHexColor(option.color) ? option.color : undefined
@@ -121,23 +134,24 @@ export function ToggleChips(props: ToggleChipsProps): JSX.Element {
             class={badgeClasses(
               pressed ? pressedTone : "neutral",
               pressed ? "filled" : "outline",
-              cn(chip, !pressed && unpressed),
+              cn(chip, layout, !pressed && unpressed),
             )}
             style={pressed && own
               ? { backgroundColor: own, borderColor: own, color: readableTextColor(own) }
               : undefined}
             onClick={() => press(option.value)}
           >
-            {pressed ? <IconCheck class="size-3.5" /> : own
+            {own
               ? (
                 <span
                   aria-hidden="true"
-                  class="size-2.5 shrink-0 rounded-full"
-                  style={{ backgroundColor: own }}
+                  class={cn("size-2.5 shrink-0 rounded-full", pressed && "bg-current")}
+                  style={pressed ? undefined : { backgroundColor: own }}
                 />
               )
               : null}
             {option.label}
+            {pressed ? <IconCheck class={check} /> : null}
           </button>
         )
       })}

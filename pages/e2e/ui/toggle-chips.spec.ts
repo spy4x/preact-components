@@ -1,5 +1,43 @@
+import type { Locator, Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
 import { axePasses } from "./shared.ts"
+
+/** Where one chip sits: its left edge, width and top, in CSS pixels. */
+interface ChipBox {
+  text: string
+  left: number
+  width: number
+  top: number
+}
+
+/** Every chip of a group, in DOM order. */
+async function chipBoxes(group: Locator): Promise<ChipBox[]> {
+  return await group.evaluate((element) =>
+    [...element.querySelectorAll("button")].map((button) => {
+      const r = button.getBoundingClientRect()
+      return { text: button.textContent?.trim() ?? "", left: r.left, width: r.width, top: r.top }
+    })
+  )
+}
+
+/** Throws when any chip's left edge or width moved more than half a pixel. */
+function assertStill(before: ChipBox[], after: ChipBox[], press: string): void {
+  const moved = after.filter((chip, index) =>
+    Math.abs(chip.left - before[index].left) > 0.5 ||
+    Math.abs(chip.width - before[index].width) > 0.5
+  )
+  if (moved.length > 0) {
+    throw new Error(
+      `pressing ${press} moved ${JSON.stringify(moved)}; before: ${JSON.stringify(before)}`,
+    )
+  }
+}
+
+/** A group of the guide's card, the chip to press on and the chip to press off. */
+const GROUPS = [
+  { name: "Repeat on", on: "Tue", off: "Mon" },
+  { name: "Coloured tags", on: "Ideas", off: "Urgent" },
+] as const
 
 export const specs: readonly Spec[] = [
   ...(["light", "dark"] as const).map((colorScheme): Spec => ({
@@ -14,36 +52,78 @@ export const specs: readonly Spec[] = [
       return await axePasses(page, ["#demo-ToggleChips"])
     },
   })),
+  ...([390, 1280] as const).flatMap((width) =>
+    GROUPS.map((group): Spec => ({
+      name:
+        `ToggleChips: at ${width} px pressing a chip on and off moves no chip of "${group.name}"`,
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width, height: 900 })
+        const chips = page.locator(
+          `#demo-ToggleChips [role="group"][aria-label="${group.name}"]`,
+        )
+        await chips.getByRole("button", { name: group.off, pressed: true }).waitFor()
+        const start = await chipBoxes(chips)
+        await chips.getByRole("button", { name: group.on, pressed: false }).click()
+        await chips.getByRole("button", { name: group.on, pressed: true }).waitFor()
+        assertStill(start, await chipBoxes(chips), group.on)
+        await chips.getByRole("button", { name: group.off, pressed: true }).click()
+        await chips.getByRole("button", { name: group.off, pressed: false }).waitFor()
+        assertStill(start, await chipBoxes(chips), group.off)
+        return `${start.length} chips still after pressing ${group.on} on and ${group.off} off`
+      },
+    }))
+  ),
   {
     name:
-      "ToggleChips: at 375 px seven weekday chips are each at least 44 px high and 24 px wide, none overflowing",
+      "ToggleChips: at 375 px seven weekday chips wrap inside the card, each at least 44 px high and wide",
     pageId: "ui",
-    run: async (page) => {
-      await page.setViewportSize({ width: 375, height: 812 })
-      const group = page.locator(`#demo-ToggleChips [role="group"][aria-label="Repeat on"]`)
-      await group.getByRole("button", { name: "Mon", pressed: true }).waitFor()
-      const fit = await group.evaluate((element) => {
-        const box = element.getBoundingClientRect()
-        const chips = [...element.querySelectorAll("button")].map((button) => {
-          const r = button.getBoundingClientRect()
-          return {
-            text: button.textContent?.trim(),
-            width: r.width,
-            height: r.height,
-            outside: r.left < box.left || r.right > box.right || r.right > innerWidth,
-          }
-        })
-        return { scroll: element.scrollWidth, client: element.clientWidth, chips }
-      })
-      const small = fit.chips.filter((chip) => chip.height < 44 || chip.width < 24)
-      const outside = fit.chips.filter((chip) => chip.outside)
-      if (
-        fit.chips.length !== 7 || small.length > 0 || outside.length > 0 || fit.scroll > fit.client
-      ) {
-        throw new Error(`weekday chips at 375 px: ${JSON.stringify(fit)}`)
-      }
-      const heights = fit.chips.map((chip) => chip.height)
-      return `7 chips, ${Math.min(...heights)} px high at least, in a ${fit.client} px row`
-    },
+    run: async (page) => await weekdayFit(page, 375, false),
+  },
+  {
+    name:
+      "ToggleChips: at 390 px seven weekday chips fit one 358 px row, each at least 44 px high and wide",
+    pageId: "ui",
+    run: async (page) => await weekdayFit(page, 390, true),
   },
 ]
+
+/**
+ * Measures the "Repeat on" chips at a phone width and throws when one is under 44 px either way
+ * or lies outside its row. With `oneRow`, the row is first given 358 px, the content width of a
+ * 390 px phone with 16 px page padding (the guide's card is narrower), and every chip must share
+ * its top.
+ */
+async function weekdayFit(page: Page, width: number, oneRow: boolean): Promise<string> {
+  await page.setViewportSize({ width, height: 844 })
+  const group = page.locator(`#demo-ToggleChips [role="group"][aria-label="Repeat on"]`)
+  await group.getByRole("button", { name: "Mon", pressed: true }).waitFor()
+  const fit = await group.evaluate((element, oneRow) => {
+    if (oneRow) element.style.width = "358px"
+    const box = element.getBoundingClientRect()
+    const chips = [...element.querySelectorAll("button")].map((button) => {
+      const r = button.getBoundingClientRect()
+      return {
+        text: button.textContent?.trim(),
+        top: r.top,
+        width: r.width,
+        height: r.height,
+        right: r.right,
+        outside: r.left < box.left || r.right > box.right || (!oneRow && r.right > innerWidth),
+      }
+    })
+    const used = Math.round((Math.max(...chips.map((chip) => chip.right)) - box.left) * 10) / 10
+    return { scroll: element.scrollWidth, client: element.clientWidth, used, chips }
+  }, oneRow)
+  const small = fit.chips.filter((chip) => chip.height < 44 || chip.width < 44)
+  const outside = fit.chips.filter((chip) => chip.outside)
+  const wrapped = fit.chips.filter((chip) => Math.abs(chip.top - fit.chips[0].top) > 0.5)
+  if (
+    fit.chips.length !== 7 || small.length > 0 || outside.length > 0 ||
+    (oneRow && wrapped.length > 0) || fit.scroll > fit.client
+  ) {
+    throw new Error(`weekday chips at ${width} px: ${JSON.stringify(fit)}`)
+  }
+  const widths = fit.chips.map((chip) => Math.round(chip.width * 10) / 10)
+  return `7 chips in a ${fit.client} px row, ${fit.used} px of it used, widths ${widths.join(", ")}`
+}
