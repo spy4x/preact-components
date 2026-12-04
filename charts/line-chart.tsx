@@ -759,9 +759,10 @@ function pathOf(
  * Explicit domain when the caller gave one, otherwise a padded and rounded-outward one.
  *
  * An explicit domain that holds every plotted value and the reference value is kept exactly — two
- * panels can share one axis — but it still gets ticks, and a single-value domain is widened so it
- * cannot divide by zero. One that does not is grown to hold them, rounded outward to its ticks, so
- * no line or marker is drawn outside the plot.
+ * panels can share one axis — with only the ticks inside it, so no label or grid line lands outside
+ * the plot; when fewer than two fit, its two ends are the ticks. A single-value domain is widened so
+ * it cannot divide by zero. One that does not hold them is grown to hold them, rounded outward to its
+ * ticks, so no line or marker is drawn outside the plot.
  */
 function resolveYDomain(
   override: readonly [number, number] | undefined,
@@ -771,7 +772,12 @@ function resolveYDomain(
   if (override && Number.isFinite(override[0]) && Number.isFinite(override[1])) {
     const [low, high] = override[0] <= override[1] ? override : [override[1], override[0]]
     const fits = bounds[0] >= low && bounds[1] <= high
-    if (low < high && fits) return { min: low, max: high, ticks: ticks(low, high, target) }
+    if (low < high && fits) {
+      // `ticks` rounds outward; the tolerance keeps an end tick that float noise put just outside.
+      const slack = (high - low) * 1e-9
+      const inside = ticks(low, high, target).filter((t) => t >= low - slack && t <= high + slack)
+      return { min: low, max: high, ticks: inside.length >= 2 ? inside : [low, high] }
+    }
     if (low < high) {
       return niceScale(Math.min(low, bounds[0]), Math.max(high, bounds[1]), { target, padRatio: 0 })
     }
