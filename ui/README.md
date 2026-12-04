@@ -1691,7 +1691,9 @@ gives every image it marks a tab stop, a button's role and a name saying what ac
 and both Enter and Space open the lightbox. Space is cancelled with them, exactly as a real button
 cancels it, so the page does not scroll away under a reader who has just pressed it. A click and an
 Enter press are cancelled too, which is what lets an image inside a link open the lightbox instead
-of following the link.
+of following the link. A link whose only content is the image leaves the Tab order, so the item is
+one Tab stop; a link that also holds text or another picture, such as a card with a heading, stays
+reachable, and so does a link whose `tabindex` the page set itself.
 
 The defaults name no particular kind of page: the container is `[data-lightbox]`, an attribute the
 host puts where it wants the zoom layer, and an image with no `alt` is described as `Image`. What

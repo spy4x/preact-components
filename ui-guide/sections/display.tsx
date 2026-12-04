@@ -1506,6 +1506,8 @@ const demoNote = "text-xs text-muted"
  * and the link is not followed. Without JavaScript that link is simply a link, which is the whole
  * progressive-enhancement claim in one element. The third is a crop of a screen that names the
  * whole screen in `data-lightbox-src` and `data-lightbox-alt`, so pressing it opens the full file.
+ * The last is a card link that holds a thumbnail and a title: a link with more than the image in it
+ * stays in the Tab order, so the card and its thumbnail are two stops.
  *
  * A second, separate `[data-lightbox-bare]` container and its own `<ZoomableImages fallbackAlt="">`
  * show the opposite case: one image with an empty `alt`, which says it is decoration and is read
@@ -1529,7 +1531,8 @@ function ZoomableImagesDemo() {
       <div data-lightbox class="flex flex-wrap items-start gap-2">
         <p class={`w-full ${demoNote}`}>
           Click an image, or Tab to it and press Enter. The second sits in a link, which opening the
-          lightbox does not follow. The third is a crop that opens the whole screen.
+          lightbox does not follow. The third is a crop that opens the whole screen. The last is a
+          card link with a title, so Tab reaches the link and then its image.
         </p>
         <img
           data-e2e="lightbox-image"
@@ -1555,6 +1558,19 @@ function ZoomableImagesDemo() {
           height={75}
           class="rounded border border-subtle"
         />
+        <a
+          href="https://example.com/"
+          data-e2e="lightbox-card-link"
+          class="flex max-w-full items-center gap-2 rounded border border-subtle p-2 text-sm"
+        >
+          <img
+            data-e2e="lightbox-card-image"
+            src={placeholder("fcd34d", 60, 40)}
+            alt="A placeholder post thumbnail"
+            class="rounded"
+          />
+          <span class="font-medium">A post with a thumbnail</span>
+        </a>
       </div>
       <div data-lightbox data-e2e="lightbox-second" class="flex flex-wrap items-start gap-2">
         <p class={`w-full ${demoNote}`}>

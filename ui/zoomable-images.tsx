@@ -14,9 +14,10 @@
  * stop, it carries a button's role and a name saying what activating it does, and Enter and Space
  * both open it. Space is cancelled so the page does not scroll out from under a reader who has
  * just pressed it, which is what a real button does too. A click or an Enter press is cancelled as
- * well, so an image wrapped in a link opens the lightbox instead of following the link. That link
- * leaves the Tab order while the image is zoomable, so the item is one Tab stop, not two; a link
- * whose `tabindex` the page set itself is left alone.
+ * well, so an image wrapped in a link opens the lightbox instead of following the link. A link
+ * whose only content is the image leaves the Tab order while the image is zoomable, so the item is
+ * one Tab stop, not two. A link that also holds text or another picture, such as a card with a
+ * heading, stays in the Tab order, and so does a link whose `tabindex` the page set itself.
  *
  * Escape closes the dialog natively and the backdrop closes it on a click, which is only true
  * because the image is positioned inside the dialog rather than filling it: a dialog whose child
@@ -225,13 +226,26 @@ function markZoomable(container: Element, marks: ZoomableMarks): void {
     const added = FOCUS_RING.filter((utility) => !image.classList.contains(utility))
     image.classList.add(...added)
     image.setAttribute(RING_MARKER, added.join(" "))
-    // One Tab stop per item: a link around the image, whose own tab order the page did not set.
-    const link = image.parentElement?.closest("a[href]")
-    if (link && container.contains(link) && !link.hasAttribute("tabindex")) {
+    // One Tab stop per item: a link whose only content is the image, whose own tab order the page
+    // did not set. A link that also holds text or another picture stays a stop of its own.
+    const link = soleLink(image, container, marks.imageSelector)
+    if (link && !link.hasAttribute("tabindex")) {
       link.setAttribute("tabindex", "-1")
       link.setAttribute(LINK_MARKER, "")
     }
   }
+}
+
+/**
+ * The link inside `container` whose only content is `image`, or `null`. Text, even a heading, or
+ * any other picture in it makes the link an item of its own that a keyboard must still reach; a
+ * `<picture>` wrapper around this same image is not another picture.
+ */
+function soleLink(image: Element, container: Element, imageSelector: string): Element | null {
+  const link = image.parentElement?.closest("a[href]")
+  if (!link || !container.contains(link) || link.textContent?.trim()) return null
+  const media = link.querySelectorAll(`${imageSelector}, img, svg, video, canvas, iframe, object`)
+  return [...media].every((element) => element === image) ? link : null
 }
 
 /** Give every image this component marked back to the page exactly as it found it. */
