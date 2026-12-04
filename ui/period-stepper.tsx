@@ -102,7 +102,7 @@ function periodsOfYear(unit: PeriodUnit, year: string, options?: PeriodOptions):
  * Steps a screen through weeks or months: "This month  ‹ › November 2026".
  *
  * A button back to the current period, two joined arrow buttons and the period's name, which
- * takes its own line below `sm`. The return button comes first and shows only while another
+ * sits beside the arrows when it fits and otherwise wraps to its own line whole. The return button comes first and shows only while another
  * period is on screen; on the current period it is hidden but keeps its width, so the arrows and
  * the name never move under the pointer. `[` goes back, `]` forward and `t` to today's period,
  * anywhere outside a text field and an open dialog; each tooltip shows its key. The name keeps
@@ -215,11 +215,11 @@ export function PeriodStepper({
         </Tooltip>
       </div>
       {
-        /* Below `sm` the name always takes its own line, so a long month's name cannot wrap alone,
-        and starts at the line's start: `pc-num` would align it right, so its start would move.
-        From `sm` the cell is as wide as the widest name it can show, so the arrows hold still. */
+        /* The cell is as wide as the widest name it can show, so the arrows hold still. It sits
+        beside the arrows when that fits, else it wraps to its own line whole, never inside a name.
+        Its text starts at the cell's start: `pc-num` would align it right, so its start would move. */
       }
-      <span class="grid basis-full text-sm font-semibold tabular-nums sm:basis-auto">
+      <span class="grid whitespace-nowrap text-sm font-semibold tabular-nums">
         {sizers.map((name) => (
           <span key={name} aria-hidden="true" class="invisible [grid-area:1/1]">{name}</span>
         ))}
