@@ -69,8 +69,11 @@ Deno.test("isCovered rejects a Markdown file other than a package README", () =>
   assertEquals(isCovered("docs/maintaining.md"), false)
 })
 
-Deno.test("isCovered accepts the files the site's llms.txt and llms-full.txt are joined from", () => {
+Deno.test("isCovered accepts a generated llms/<package>.txt, which the site's llms.txt joins", () => {
   assertEquals(isCovered("llms/ui.txt"), true)
+})
+
+Deno.test("isCovered accepts a package README, which the site's llms-full.txt joins", () => {
   assertEquals(isCovered("ui/README.md"), true)
 })
 
