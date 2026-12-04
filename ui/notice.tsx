@@ -24,7 +24,7 @@ export interface NoticeProps
   title?: string
   /** The body under the title: a sentence, or richer markup such as a paragraph with a link. */
   children?: ComponentChildren
-  /** A caller-owned control (`Button`, link, form) beside the text, or under it on a narrow row. */
+  /** A caller-owned control (`Button`, link, form): under the text on a phone, beside it from `sm`. */
   action?: ComponentChildren
   /**
    * Renders `role="alert"` instead of the default `role="status"`. Screen readers announce an alert
@@ -142,21 +142,27 @@ export function Notice(
       {...rest}
       role={urgent ? "alert" : live ? "status" : undefined}
       class={cn(
-        "flex flex-wrap items-start gap-3 rounded-lg border p-4 text-sm text-foreground",
+        "flex items-start gap-3 rounded-lg border p-4 text-sm text-foreground",
         toneClasses[tone],
         onDismiss && "relative pe-12",
         className,
       )}
     >
       <Glyph tone={tone} />
-      <div class="min-w-0 flex-1">
-        {title && <p class="font-medium">{title}</p>}
-        {hasBody && <div class={title ? "mt-1" : undefined}>{children}</div>}
-      </div>
-      {hasAction && <div class="shrink-0">{action}</div>}
       {
-        // Pinned to the top-right corner rather than placed in the row, so it stays on the first
-        // line when a narrow row wraps the action under the text. `TOUCH_TARGET` makes it 44 px on
+        // Text and action share one column beside the glyph: below `sm` the action sits under the
+        // text, its start edge on the text's, and from `sm` up beside it, at the row's end.
+      }
+      <div class="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-start">
+        <div class="min-w-0 flex-1">
+          {title && <p class="font-medium">{title}</p>}
+          {hasBody && <div class={title ? "mt-1" : undefined}>{children}</div>}
+        </div>
+        {hasAction && <div class="shrink-0">{action}</div>}
+      </div>
+      {
+        // Pinned to the top end corner rather than placed in the row, so it stays on the first
+        // line when a phone stacks the action under the text. `TOUCH_TARGET` makes it 44 px on
         // a phone and 36 px from `sm` up; either way the 16 px cross is centred on the first line
         // of text, and the root's `pe-12` keeps the text clear of it.
       }

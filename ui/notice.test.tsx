@@ -144,6 +144,24 @@ describe("Notice", () => {
     expect(html.indexOf("On 12 October.")).toBeLessThan(html.indexOf("Renew"))
   })
 
+  it("stacks the text over the action in one column beside the glyph, side by side from sm", () => {
+    const html = render(
+      <Notice title="Plan ends" action={<a href="/billing">Renew</a>}>On 12 October.</Notice>,
+    )
+    const column = '<div class="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-start">'
+
+    expect(html).toContain(`${column}<div class="min-w-0 flex-1"><p class="font-medium">`)
+    expect(html).toContain('</div><div class="shrink-0"><a href="/billing">Renew</a></div></div>')
+  })
+
+  it("keeps the text beside the glyph on one unwrapped row without an action", () => {
+    const html = render(<Notice title="Plan ends">On 12 October.</Notice>)
+
+    expect(rootTag(html)).toContain("flex items-start gap-3")
+    expect(rootTag(html)).not.toContain("flex-wrap")
+    expect(html).not.toContain('class="shrink-0"')
+  })
+
   it("renders with an action alone", () => {
     expect(render(<Notice action={<a href="/billing">Renew</a>} />)).toContain("Renew")
   })

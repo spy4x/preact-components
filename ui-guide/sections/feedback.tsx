@@ -1557,7 +1557,11 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
       },
       { name: "title", type: "string", description: "The first line, in a heavier weight." },
       { name: "children", type: "ComponentChildren", description: "The body under the title." },
-      { name: "action", type: "ComponentChildren", description: "A button or link beside it." },
+      {
+        name: "action",
+        type: "ComponentChildren",
+        description: "A button or link: under the text on a phone, beside it from `sm`.",
+      },
       {
         name: "urgent",
         type: "boolean",
