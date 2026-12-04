@@ -122,7 +122,8 @@ export interface CurrencyFieldProps {
  * Typing `euro`, `eur` or `€` puts the euro first and highlighted, so Enter picks it; with nothing
  * typed, the `recent` codes come first. A row shows the code in a fixed column, the name, and the
  * symbol at the end when it differs from the code (hidden from screen readers, which hear the
- * name), with an `optionNote` muted under the name. The closed field reads `Euro (EUR)`. Every word is a prop with a translated default.
+ * name), with an `optionNote` muted under the name. The closed field reads `Euro (EUR)`. Every
+ * word is a prop with a translated default.
  */
 export function CurrencyField(
   {
