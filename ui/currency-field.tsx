@@ -91,10 +91,19 @@ export interface CurrencyFieldProps {
   "aria-invalid"?: boolean | string
   /** Shown while nothing is chosen. Default `"Code, name or symbol"`, translated. */
   placeholder?: string
-  /** Renders `autofocus` on the input, so a `Modal` focuses it on open. */
+  /**
+   * Renders `autofocus` on the input, so a `Modal` focuses it on open. That first focus leaves the
+   * list closed; typing, an arrow key or a click opens it.
+   */
   autoFocus?: boolean
   /** How a chosen currency reads in the closed field. Default `"Euro (EUR)"`, translated. */
   optionLabel?: (name: string, code: string) => string
+  /**
+   * A short note for one option, such as `"No exchange rate"`, shown muted on a second line under
+   * its name and read after the code and the name. `undefined` or `""` shows none. Search and the
+   * closed field's text ignore it. A plain `Combobox` takes the same through `renderOption`.
+   */
+  optionNote?: (option: CurrencyOption) => string | undefined
   /** Shown when the query matches nothing. Default names the query and suggests the code. */
   emptyMessage?: (query: string) => string
   /** How many currencies the query left, for a screen reader. Default `"3 currencies"`. */
@@ -113,7 +122,8 @@ export interface CurrencyFieldProps {
  * Typing `euro`, `eur` or `€` puts the euro first and highlighted, so Enter picks it; with nothing
  * typed, the `recent` codes come first. A row shows the code in a fixed column, the name, and the
  * symbol at the end when it differs from the code (hidden from screen readers, which hear the
- * name). The closed field reads `Euro (EUR)`. Every word is a prop with a translated default.
+ * name), with an `optionNote` muted under the name. The closed field reads `Euro (EUR)`. Every
+ * word is a prop with a translated default.
  */
 export function CurrencyField(
   {
@@ -130,6 +140,7 @@ export function CurrencyField(
     placeholder,
     autoFocus,
     optionLabel,
+    optionNote,
     emptyMessage,
     countMessage,
     clearLabel,
@@ -154,15 +165,21 @@ export function CurrencyField(
       onChange={(option) => onChange(option?.code ?? null)}
       getLabel={(option) => text.option(option.name, option.code)}
       filter={(items, query) => filterCurrencies(items, query, recent)}
-      renderOption={(option) => (
-        <span class="flex w-full items-baseline gap-3">
-          <span class="min-w-[4ch] font-medium tabular-nums">{option.code}</span>
-          <span class="flex-1">{option.name}</span>
-          {option.symbol !== option.code && (
-            <span class="text-muted" aria-hidden="true">{option.symbol}</span>
-          )}
-        </span>
-      )}
+      renderOption={(option) => {
+        const note = optionNote?.(option)
+        return (
+          <span class="flex w-full items-baseline gap-3">
+            <span class="min-w-[4ch] font-medium tabular-nums">{option.code}</span>
+            <span class="flex-1">
+              <span class="block">{option.name}</span>
+              {note && <span class="block text-sm font-normal text-muted" data-note>{note}</span>}
+            </span>
+            {option.symbol !== option.code && (
+              <span class="text-muted" aria-hidden="true">{option.symbol}</span>
+            )}
+          </span>
+        )
+      }}
       id={id}
       ariaLabel={labelledBy ? undefined : text.label}
       aria-labelledby={labelledBy}

@@ -490,8 +490,9 @@ export interface ComboboxProps<T> extends ComboboxNamingProps {
   /** Shown in the input while nothing is selected. English default, `"Select…"`; override at will. */
   placeholder?: string
   /**
-   * Renders `autofocus` on the input, so a `Modal` focuses it on open; the list then opens as on
-   * any other focus.
+   * Renders `autofocus` on the input, so a `Modal` focuses it on open. That first focus leaves the
+   * list closed, so it does not cover the dialog; typing, an arrow key or a click opens it, and
+   * every later focus opens it as usual.
    */
   autoFocus?: boolean
   /**
@@ -754,8 +755,12 @@ export function Combobox<T>({
   const inputRef = useRef<HTMLInputElement>(null)
   /** `true` while the clear button moves focus back to the input, which then opens nothing. */
   const quietFocus = useRef(false)
+  /** `true` until the first focus of an `autoFocus` input, the one `autofocus` gives it. */
+  const autofocusPending = useRef(autoFocus === true)
   /** Whether the last render had nothing to show, so the next one can tell arrival from a change. */
   const wasEmpty = useRef(true)
+  /** Whether the open list has already shown a highlight, so the next one is a move, not an open. */
+  const followed = useRef(false)
   const draftQuery = useSignal("")
   const isOpen = useSignal(false)
   const activeIndex = useSignal(-1)
@@ -899,14 +904,29 @@ export function Combobox<T>({
    * any list longer than the box. The row is found by the id `aria-activedescendant` names, so no
    * second lookup can disagree with the highlight, and group wrappers do not shift it.
    *
-   * `block: "nearest"` is what keeps this quiet: a row already in view is not scrolled to, so
+   * The popup scrolls only as much as it must: a row already in view is not scrolled to, so
    * opening a list whose selection is visible does not jerk it, and the list scrolls by exactly
-   * the row that went past the edge.
+   * the part of the row that went past the edge.
+   *
+   * The first highlight after opening scrolls the popup alone. `scrollIntoView` also scrolls every
+   * scrollable ancestor, and a list that hangs past a `Modal`'s bottom would scroll the dialog on
+   * open and hide its title and buttons. Every later move does call it, after the popup is
+   * scrolled, so it moves only the ancestors and only by the overflow: otherwise the arrow keys walk
+   * the highlight onto rows the dialog cuts off.
    */
   useEffect(() => {
-    if (!isOpen.value || active < 0) return
-    listRef.current?.querySelector(`[id="${comboboxOptionId(id, active)}"]`)
-      ?.scrollIntoView({ block: "nearest" })
+    const list = listRef.current
+    if (!isOpen.value) followed.current = false
+    if (!isOpen.value || active < 0 || !list) return
+    const row = list.querySelector(`[id="${comboboxOptionId(id, active)}"]`)
+    if (!row) return
+    const top = list.getBoundingClientRect().top + list.clientTop
+    const bottom = top + list.clientHeight
+    const shown = row.getBoundingClientRect()
+    if (shown.top < top) list.scrollTop -= top - shown.top
+    else if (shown.bottom > bottom) list.scrollTop += shown.bottom - bottom
+    if (followed.current) row.scrollIntoView({ block: "nearest" })
+    followed.current = true
   }, [isOpen.value, active])
 
   const setQuery = (next: string) => {
@@ -1160,7 +1180,13 @@ export function Combobox<T>({
           }}
           onFocus={() => {
             // Focus opens the list with the same starting highlight, which is what makes a click on
-            // the input behave like the ARIA combobox pattern expects.
+            // the input behave like the ARIA combobox pattern expects. The focus `autofocus` gives
+            // on mount, or when a `Modal` opens, is no request for the list: opened there, it
+            // covered the dialog's buttons. A click still opens it, through `onClick`.
+            if (autofocusPending.current) {
+              autofocusPending.current = false
+              return
+            }
             if (!quietFocus.current) openList()
           }}
           onClick={() => {

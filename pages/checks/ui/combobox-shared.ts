@@ -29,7 +29,7 @@ export interface ComboboxReading {
   scrollHeight: number
   /** `true` when the highlighted row's own box lies inside the popup's visible band. */
   activeInView: boolean
-  /** The page's own scroll position: `scrollIntoView` moves every scrollable ancestor it has. */
+  /** The page's own scroll position, which following the highlight should leave alone. */
   pageScrollY: number
 }
 
