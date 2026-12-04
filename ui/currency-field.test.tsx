@@ -83,6 +83,66 @@ describe("CurrencyField", () => {
     expect(html).not.toContain('aria-label="Currency"')
   })
 
+  describe("optionNote", () => {
+    const BTC = { code: "BTC", name: "Bitcoin", symbol: "₿", decimals: 8, aliases: ["BTC", "₿"] }
+    const WITH_COIN = [...OPTIONS, BTC]
+    const NOTE = "No exchange rate"
+    /** The `role="option"` row of `code` in `html`. */
+    const rowOf = (html: string, code: string) =>
+      html.match(new RegExp(`<li[^>]*role="option"[^>]*>(?:(?!</li>).)*?>${code}<.*?</li>`))
+        ?.[0] ?? ""
+
+    it("renders a row with no note line when optionNote is absent", () => {
+      const html = render(<CurrencyField value={null} onChange={() => {}} options={WITH_COIN} />)
+      const row = rowOf(html, "BTC")
+      expect(row).toContain("Bitcoin")
+      expect(row).not.toContain("data-note")
+    })
+
+    it("draws no note element for an option whose note is undefined or empty", () => {
+      const html = render(
+        <CurrencyField
+          value={null}
+          onChange={() => {}}
+          options={WITH_COIN}
+          optionNote={(option) => option.code === "EUR" ? "" : undefined}
+        />,
+      )
+      expect(rowOf(html, "EUR")).toContain("Euro")
+      expect(html).not.toContain("data-note")
+    })
+
+    it("shows the note muted on its own line under the name, after the code and the name", () => {
+      const html = render(
+        <CurrencyField
+          value={null}
+          onChange={() => {}}
+          options={WITH_COIN}
+          optionNote={(option) => option.code === "BTC" ? NOTE : undefined}
+        />,
+      )
+      const row = rowOf(html, "BTC")
+      const note = row.match(/<span([^>]*data-note[^>]*)>([^<]*)<\/span>/)
+      expect(note?.[2]).toBe(NOTE)
+      expect(note?.[1]).toMatch(/class="[^"]*\bblock\b[^"]*\btext-muted\b/)
+      expect(row.indexOf("BTC")).toBeLessThan(row.indexOf("Bitcoin"))
+      expect(row.indexOf("Bitcoin")).toBeLessThan(row.indexOf(NOTE))
+      expect(rowOf(html, "EUR")).not.toContain("data-note")
+    })
+
+    it("keeps the note out of the closed field's text", () => {
+      const html = render(
+        <CurrencyField
+          value="BTC"
+          onChange={() => {}}
+          options={WITH_COIN}
+          optionNote={() => NOTE}
+        />,
+      )
+      expect(html.match(/<input[^>]*>/)?.[0]).toContain('value="Bitcoin (BTC)"')
+    })
+  })
+
   it("shows an empty field for a code that is not among the options", () => {
     const html = render(<CurrencyField value="XYZ" onChange={() => {}} options={OPTIONS} />)
     const input = html.match(/<input[^>]*>/)?.[0] ?? ""
