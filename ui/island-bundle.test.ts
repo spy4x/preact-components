@@ -87,12 +87,14 @@ const JOINED_BUTTON_ISLANDS = [
  * Islands that carry `tailwind-merge` since #861, each with a ceiling about 3 KB over what it
  * bundled then: its size before #861 plus the ~27.5 KB `tailwind-merge` added. Measured when #861
  * merged: `Button` 53.5 KB, `Field` 41.6 KB, `EnhancedForm` 44.8 KB and `PricingTable` 64.8 KB.
+ * `PricingTable` renders an `EnhancedForm`, so #1542's focus move to the shown slot (0.6 KB) took
+ * it from 66.7 KB to 67.3 KB, and its ceiling from 67 KB to 68 KB.
  */
 const MERGING_ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   "island-button.tsx": 56_000,
   "island-field.tsx": 45_000,
   "island-enhanced-form.tsx": 47_000,
-  "island-pricing-table.tsx": 67_000,
+  "island-pricing-table.tsx": 68_000,
 }
 
 /**
