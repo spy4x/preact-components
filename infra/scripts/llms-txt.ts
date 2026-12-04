@@ -1,7 +1,8 @@
 /**
- * Writes `llms.txt` and `llms-full.txt` at the repository root: plain-text maps of the library for
- * a language model (or a person in a hurry) that has to choose and import a component without
- * opening the source.
+ * Writes `llms/<package>.txt`, one committed file per published package: the export lines of a
+ * plain-text map of the library for a language model (or a person in a hurry) that has to choose
+ * and import a component without opening the source. It deletes a `llms/*.txt` whose package is no
+ * longer published.
  *
  * ```bash
  * deno task llms
@@ -10,24 +11,27 @@
  * It runs `deno doc`, so it needs `--allow-run` on top of read and write; the task and the test
  * task grant it.
  *
- * Both files are generated. Never edit them by hand: `infra/scripts/llms-txt.test.ts` fails, and
- * names that command, when either differs from what this script writes. The build of the demo site
- * copies them to the site root, so they are served at `<site>/llms.txt` and `<site>/llms-full.txt`.
+ * The files are generated. Never edit them by hand: `infra/scripts/llms-txt.test.ts` fails, and
+ * names the stale, missing or extra file and that command, when `llms/` differs from what this
+ * script writes. One file per package keeps two PRs in different packages from conflicting. The
+ * build of the demo site joins them with the package READMEs (`readLlms` in `llms-join.ts`) and
+ * serves the result at `<site>/llms.txt` and `<site>/llms-full.txt`; neither joined file is
+ * committed.
  *
- * **Shape.** `llms.txt` has the line format of `spy4x/ts-libs`' `llms.txt`
+ * **Shape.** The joined `llms.txt` has the line format of `spy4x/ts-libs`' `llms.txt`
  * (https://github.com/spy4x/ts-libs/pull/628), so one search works on both files:
  *
- * - Every line that is not an export starts with `#`: the lines of {@linkcode HEADER}. There is
- *   no last line with a hash, which ts-libs' file has: the test regenerates this file and compares
- *   it whole, and such a line would make any two changes to the exports conflict.
+ * - Every line that is not an export starts with `#`: the lines of `HEADER` in `llms-join.ts`,
+ *   which only the joined file has. There is no last line with a hash, which ts-libs' file has: it would carry
+ *   a value that changes with every export change and so conflict between any two of them.
  * - Every other line is one export ({@linkcode exportLine}): name, kind, import specifier and
- *   one-sentence summary, separated by one tab each. Packages follow each other with no heading and
- *   no blank line, in the order of the package list; within a package the entry points keep their
+ *   one-sentence summary, separated by one tab each. In the joined file packages follow each other
+ *   with no heading and no blank line, in the order of the package list; within a package the entry points keep their
  *   order and the names of one entry point are sorted by code unit.
  * - A type named after a function or class whose parameters it describes, such as `BadgeProps`
  *   next to the component `Badge`, has no line ({@linkcode describesParameters}).
- * - `llms-full.txt` is {@linkcode FULL_HEADER} followed by every published package's `README.md`,
- *   in the same order.
+ * - `llms-full.txt` is `FULL_HEADER` (`llms-join.ts`) followed by every published package's
+ *   `README.md`, in the same order.
  *
  * **Where each fact comes from.**
  *
@@ -56,51 +60,8 @@
  */
 
 import { type PackageSurface, readPackages } from "./export-lists.ts"
+import { joinLlms, LLMS_DIRECTORY, type LlmsPart, PARAMETER_SUFFIXES } from "./llms-join.ts"
 import { type EntryPoint, entryPoints, memberConfig, readConfig, ROOT } from "./workspace.ts"
-
-/** Public address of the demo site, which serves both files at its root. */
-export const SITE = `https://spy4x.github.io/preact-components`
-
-/** The endings of a type that describes the parameters of the function or class it is named after. */
-export const PARAMETER_SUFFIXES = [`Props`, `Labels`, `Options`, `Config`, `Deps`, `Input`]
-
-/** The first lines of `llms.txt`. Each starts with `#`, as every line that is not an export does. */
-export const HEADER = [
-  `# preact-components: the exports of the @spy4x/preact-* packages on JSR, one per line.`,
-  `# Columns, separated by one tab: name, kind, import specifier, summary.`,
-  `# Search: git grep -n -i '<word>' origin/main -- llms.txt`,
-  `# Use: deno add jsr:<package>, then import { <name> } from "<import specifier>".`,
-  `# Left out: a type or interface that describes the parameters of a listed function or class Foo, foo or createFoo and is named Foo plus ${
-    PARAMETER_SUFFIXES.join(`, `)
-  }. Its signature: https://jsr.io/<package>/doc`,
-  `# Full READMEs: ${SITE}/llms-full.txt`,
-]
-
-/** The text `llms-full.txt` starts with. */
-export const FULL_HEADER = `# preact-components
-
-> Preact + Tailwind components built on web standards: accessible components, design tokens, icons,
-> charts, CRUD scaffolding and signals helpers for Deno apps. Components render on the server and
-> hydrate in the browser, take everything through props and ports, and never import an app's state.
-
-Use it when an app needs a button, table, dialog, form field, chart, calendar, shell or state store
-and you would rather import a tested, keyboard-accessible one than write it. Every package is
-published on JSR as \`@spy4x/preact-<package>\`, all at one version.
-
-Install a package:
-
-    deno add jsr:@spy4x/preact-<package>
-
-Exact signatures and props are not repeated here. Read them from the published package:
-
-    deno doc jsr:@spy4x/preact-<package>
-
-Each line below is one export: its name, its kind (component, hook, helper, type or constant), a
-one-sentence summary and the specifier to import it from. The specifier \`@spy4x/preact-ui/badge\`
-imports the same name as \`@spy4x/preact-ui\` but pulls in only that module.
-
-More: live guide ${SITE}/ · the full package READMEs ${SITE}/llms-full.txt
-`
 
 /** One listed export. */
 export interface Entry {
@@ -411,9 +372,13 @@ export function exportLines(entries: Entry[]): { lines: string[]; dropped: strin
   return { lines, dropped }
 }
 
-/** Both generated files, and the entries that have no summary. */
+/** The per-package files, the joined files built from them, and the entries that have no summary. */
 export interface Generated {
+  /** The text of each `llms/<file>.txt`, keyed by its file name (`ui.txt`), in package order. */
+  files: Record<string, string>
+  /** The joined `llms.txt` the site serves ({@linkcode joinLlms}). */
   llms: string
+  /** The joined `llms-full.txt` the site serves. */
   full: string
   /** `package: Name` for every listed export with neither JSDoc nor README summary. */
   missingSummaries: string[]
@@ -422,15 +387,15 @@ export interface Generated {
 }
 
 /**
- * Builds the text of both files from the repository as it is now.
+ * Builds the text of every per-package file, and of the joined files, from the repository as it is
+ * now.
  *
- * @returns The two files and the names that lack a summary.
+ * @returns The files and the names that lack a summary.
  */
 export async function generate(): Promise<Generated> {
   const packages = await readPackages()
-  const lines: string[] = []
+  const parts: LlmsPart[] = []
   const dropped: string[] = []
-  const readmes: string[] = []
   const missingSummaries: string[] = []
 
   const configs: Record<string, { name: string; points: EntryPoint[] }> = {}
@@ -452,7 +417,6 @@ export async function generate(): Promise<Generated> {
     }))
     const entries = buildEntries(points, surface, readme, config.name, index)
     const listed = exportLines(entries)
-    lines.push(...listed.lines)
     dropped.push(...listed.dropped)
     const left = new Set(listed.dropped)
     for (const entry of entries) {
@@ -460,22 +424,71 @@ export async function generate(): Promise<Generated> {
         missingSummaries.push(`${config.name}: ${entry.name}`)
       }
     }
-    readmes.push(`<!-- ${config.name} — ${id}/README.md -->\n\n${readme.trim()}`)
+    const exports = listed.lines.map((line) => `${line}\n`).join(``)
+    parts.push({ id, name: config.name, exports, readme })
   }
 
   return {
-    llms: [...HEADER, ...lines, ``].join("\n"),
-    full: `${FULL_HEADER}\n${readmes.join("\n\n---\n\n")}\n`,
+    files: Object.fromEntries(parts.map(({ id, exports }) => [`${id}.txt`, exports])),
+    ...joinLlms(parts),
     missingSummaries,
     dropped,
   }
 }
 
+/**
+ * How `llms/` differs from what {@linkcode generate} writes, by file name.
+ *
+ * @param expected The text each file should have ({@linkcode Generated.files}).
+ * @param onDisk The text of every `*.txt` now in `llms/`, keyed by file name.
+ * @returns A file whose text differs (`stale`), one that is not there (`missing`), and one no
+ *   published package writes (`extra`), each sorted.
+ */
+export function llmsDifferences(
+  expected: Record<string, string>,
+  onDisk: Record<string, string>,
+): { stale: string[]; missing: string[]; extra: string[] } {
+  const names = Object.keys(expected).sort()
+  return {
+    stale: names.filter((name) => name in onDisk && onDisk[name] !== expected[name]),
+    missing: names.filter((name) => !(name in onDisk)),
+    extra: Object.keys(onDisk).filter((name) => !(name in expected)).sort(),
+  }
+}
+
+/**
+ * Reads every `*.txt` in `llms/`.
+ *
+ * @param root The repository root.
+ * @returns Each file's text keyed by its file name; empty when the directory does not exist.
+ */
+export async function readLlmsDirectory(root: URL = ROOT): Promise<Record<string, string>> {
+  const directory = new URL(`${LLMS_DIRECTORY}/`, root)
+  const files: Record<string, string> = {}
+  try {
+    for await (const entry of Deno.readDir(directory)) {
+      if (!entry.isFile || !entry.name.endsWith(`.txt`)) continue
+      files[entry.name] = await Deno.readTextFile(new URL(entry.name, directory))
+    }
+  } catch (error) {
+    if (!(error instanceof Deno.errors.NotFound)) throw error
+  }
+  return files
+}
+
 if (import.meta.main) {
-  const { llms, full, missingSummaries, dropped } = await generate()
-  await Deno.writeTextFile(new URL("llms.txt", ROOT), llms)
-  await Deno.writeTextFile(new URL("llms-full.txt", ROOT), full)
-  console.log(`wrote llms.txt (${llms.length} bytes) and llms-full.txt (${full.length} bytes)`)
+  const { files, missingSummaries, dropped } = await generate()
+  const directory = new URL(`${LLMS_DIRECTORY}/`, ROOT)
+  await Deno.mkdir(directory, { recursive: true })
+  for (const [name, text] of Object.entries(files)) {
+    await Deno.writeTextFile(new URL(name, directory), text)
+  }
+  // A package that is no longer published leaves its file behind; the join would skip it, and the
+  // test would fail on it.
+  const { extra } = llmsDifferences(files, await readLlmsDirectory())
+  for (const name of extra) await Deno.remove(new URL(name, directory))
+  console.log(`wrote ${Object.keys(files).length} file(s) in ${LLMS_DIRECTORY}/`)
+  for (const name of extra) console.log(`  removed ${LLMS_DIRECTORY}/${name}`)
   console.log(`${dropped.length} type(s) named after a function or class left out`)
   if (Deno.args.includes(`--dropped`)) { for (const name of dropped) console.log(`  ${name}`) }
   if (missingSummaries.length) {

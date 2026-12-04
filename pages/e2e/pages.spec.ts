@@ -1,6 +1,6 @@
 /**
  * Playwright specs for the site itself: the generated `llms.txt` and `llms-full.txt`, which the
- * build copies from the repository root to the site root. Each is fetched by its address relative
+ * build joins from `llms/<package>.txt` and the package READMEs into the site root. Each is fetched by its address relative
  * to the page's base, so the spec follows whatever base the site is built for. The catalogue's
  * `index.html` also answers a wrong path with a 200 on some hosts, so the body is checked too.
  */

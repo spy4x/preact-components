@@ -1,0 +1,52 @@
+CatalogueSection	type	@spy4x/preact-ui-guide	One rendered section: its identity, its copy, the package it documents and its cards.
+ClassDemo	type	@spy4x/preact-ui-guide	One card of a class section: the same shape as `Demo`, plus what only a class card has.
+ClassDemoFragment	type	@spy4x/preact-ui-guide	The shape a class section's cards have: one `ClassDemo` per card id.
+ColorSchemePort	type	@spy4x/preact-ui-guide	The host's colour scheme, as the guide's theme switch reads and changes it.
+Demo	type	@spy4x/preact-ui-guide	One entry of the catalogue: what the component is, the JSX to copy, and the live example.
+DemoCard	component	@spy4x/preact-ui-guide	One demo: its name and one sentence, the live example on a quiet canvas, an optional props summary, and the code behind it.
+DemoFragment	type	@spy4x/preact-ui-guide	The shape a section's demos have: one `Demo` per card, keyed by component name.
+DemoRegistry	type	@spy4x/preact-ui-guide	The complete registry: one demo per card every section documents.
+DemoRouteMatch	type	@spy4x/preact-ui-guide	Matched one demo card: `#/inputs/toggle-switch`, or the legacy `#toggle-switch`.
+GuideAuthor	type	@spy4x/preact-ui-guide	Who made the library, as the host names them: the footer and the header link to them.
+GuidePage	type	@spy4x/preact-ui-guide	One page as the navigation and the page header show it.
+GuidePageId	type	@spy4x/preact-ui-guide	Identifier of one page of the guide, e.g.
+GuideRouteChange	type	@spy4x/preact-ui-guide	What the shell tells its host after it has shown a route.
+IconGallery	component	@spy4x/preact-ui-guide	Searchable grid of every icon on one wide guide card, each cell copying `<IconName />` on click.
+IndexRouteMatch	type	@spy4x/preact-ui-guide	Matched the landing route: the catalogue's index, and the fallback for anything that is not one.
+MapTiles	type	@spy4x/preact-ui-guide	A tile provider: its URL template and the credit line it requires.
+OPENSTREETMAP_TILES	constant	@spy4x/preact-ui-guide	OpenStreetMap's standard tile layer, and its required credit line.
+PackageId	type	@spy4x/preact-ui-guide	Identifier of a catalogued package: its directory, and the last segment of its specifier.
+PageRouteMatch	type	@spy4x/preact-ui-guide	Matched one page of the guide whose id names no section: `#/ui`, `#/icons`.
+PartialDemoRegistry	type	@spy4x/preact-ui-guide	A registry that may still be short an entry, which is what `missingDemos` reports on.
+RouteMatch	type	@spy4x/preact-ui-guide	What a hash resolved to: a page, a section, a demo, or the landing route.
+SearchKindWords	type	@spy4x/preact-ui-guide	The word beside a result for each kind of entry.
+SectionId	type	@spy4x/preact-ui-guide	Identifier of a catalogue section.
+SectionKind	type	@spy4x/preact-ui-guide	What a section's cards are: a package's components, or the theme's classes.
+SectionPackage	type	@spy4x/preact-ui-guide	A section's package: a package whose components have cards, or the theme for its classes.
+SectionRouteMatch	type	@spy4x/preact-ui-guide	Matched one section of the catalogue: `#/inputs`.
+UIGuide	component	@spy4x/preact-ui-guide	The live catalogue: a header, a navigation and the page the route names.
+UiGuideRoute	type	@spy4x/preact-ui-guide	A route a host app can register, in the shape most routers want.
+cardLabel	helper	@spy4x/preact-ui-guide	A card's heading: a class card's own title, and `<Name />` for a component.
+catalogueNames	helper	@spy4x/preact-ui-guide	Names with a demo, in render order — every card the catalogue renders, `ui`'s first.
+catalogueSections	helper	@spy4x/preact-ui-guide	The sections in render order, resolved against `catalogue`.
+classDemos	helper	@spy4x/preact-ui-guide	Every class demonstration the catalogue renders, keyed by card id.
+coveredPackageIds	helper	@spy4x/preact-ui-guide	Every package the coverage rule accounts for: `packageIds`, then `helperPackageIds`.
+demoHref	helper	@spy4x/preact-ui-guide	Canonical href of one demo card.
+demoRegistry	helper	@spy4x/preact-ui-guide	The flat registry the catalogue renders from: one entry per card, all sections merged.
+guidePageIds	helper	@spy4x/preact-ui-guide	The guide's pages, in navigation order: the overview, then one page per package.
+guidePages	helper	@spy4x/preact-ui-guide	Every page of the guide, resolved, in `guidePageIds` order.
+helperPackageIds	helper	@spy4x/preact-ui-guide	Packages that export helpers, so the guide shows none of their exports and no stylesheet needs to scan them.
+iconNames	helper	@spy4x/preact-ui-guide	Every glyph the icon package exports, under the name to use, in module order.
+missingDemos	helper	@spy4x/preact-ui-guide	Cards the sections mean to render that this registry does not carry.
+packageIds	helper	@spy4x/preact-ui-guide	Every package whose components the catalogue renders, in reading order.
+pageHref	helper	@spy4x/preact-ui-guide	Canonical href of a page: `#/` for the overview, `#/<id>` for the rest.
+pageOfFragment	helper	@spy4x/preact-ui-guide	The page holding the element a bare fragment names, for the ids the guide itself renders: a section's (`#inputs`) and a page's own (`#icons`, the gallery).
+pageOfRoute	helper	@spy4x/preact-ui-guide	The page a route opens, or `undefined` for a hash that names no route.
+pageOfSection	helper	@spy4x/preact-ui-guide	The page a section is read on: its package's page, and `theme` for a class section.
+parseRoute	helper	@spy4x/preact-ui-guide	Resolve an incoming `location.hash` to the route it names.
+routeHref	helper	@spy4x/preact-ui-guide	Canonical href of a section.
+routeSlug	helper	@spy4x/preact-ui-guide	URL slug of a name or a section id: `ToggleSwitch` becomes `toggle-switch`.
+uiGuideRoute	helper	@spy4x/preact-ui-guide	Route descriptor for the catalogue.
+useLocationHash	hook	@spy4x/preact-ui-guide	`location.hash`, re-read on every `hashchange`.
+DemoProp	type	@spy4x/preact-ui-guide/registry	One row of a card's props summary: a prop, its type, its default and what it does.
+packagePages	helper	@spy4x/preact-ui-guide/registry	The pages that document one package each: every page but the overview.

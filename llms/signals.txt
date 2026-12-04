@@ -1,0 +1,99 @@
+DEFAULT_MODEL_STORE_MESSAGES	constant	@spy4x/preact-signals	English defaults of `ModelStoreMessages`.
+FilterField	type	@spy4x/preact-signals	One filter, bound to one URL parameter.
+INSTALL_DISMISSED_KEY	constant	@spy4x/preact-signals	The storage key `createStoredInstallPrompt` keeps the "dismissed" flag under.
+InputError	type	@spy4x/preact-signals	Errors an operation that carries a payload settles with.
+InstallOutcome	type	@spy4x/preact-signals	What the install dialog came to.
+InstallPromptEvent	type	@spy4x/preact-signals	The slice of the `beforeinstallprompt` event this store uses.
+InstallPromptMatchMedia	type	@spy4x/preact-signals	`matchMedia` port.
+InstallPromptMode	type	@spy4x/preact-signals	How the app can be installed here.
+InstallPromptNavigator	type	@spy4x/preact-signals	The slice of `navigator` this store reads.
+InstallPromptPorts	type	@spy4x/preact-signals	Everything the store needs from the outside.
+InstallPromptStore	type	@spy4x/preact-signals	The install state, and the wiring that keeps it current.
+InstallPromptTarget	type	@spy4x/preact-signals	Event port.
+Model	type	@spy4x/preact-signals	The minimum a row must have for the store to manage it.
+ModelSchemas	type	@spy4x/preact-signals	Payload and row schemas for a model.
+ModelStore	type	@spy4x/preact-signals	A built store: the common base, plus whatever `extraOps` and `selectors` added.
+ModelStoreBase	type	@spy4x/preact-signals	The part of a model store that is the same for every model.
+ModelStoreContext	type	@spy4x/preact-signals	What an `extraOps` or `selectors` callback receives.
+ModelStoreMessages	type	@spy4x/preact-signals	The words of the toasts `buildModelStore` sends, one function per outcome.
+ModelStoreRequest	type	@spy4x/preact-signals	Fetch, parse and normalise one request.
+ModelStoreState	type	@spy4x/preact-signals	State a model store keeps.
+NowStore	type	@spy4x/preact-signals	The current time, and the wiring that keeps it current.
+NowTimers	type	@spy4x/preact-signals	Timer port.
+NowVisibility	type	@spy4x/preact-signals	Page-visibility port.
+OnboardingDismissedPort	type	@spy4x/preact-signals	Where the "dismissed" flag lives: `localStorage`, a user setting on the server, or memory.
+OnboardingProgress	type	@spy4x/preact-signals	How many steps are done, out of how many.
+OnboardingState	type	@spy4x/preact-signals	The derived onboarding state, and the two ways to change the dismissed flag.
+OnboardingStepFact	type	@spy4x/preact-signals	What the store needs to know about one step.
+OnlineNavigator	type	@spy4x/preact-signals	Network-state port.
+OnlinePorts	type	@spy4x/preact-signals	Everything the store needs from the outside.
+OnlineStatus	type	@spy4x/preact-signals	The browser's network state, and the wiring that keeps it current.
+OnlineTarget	type	@spy4x/preact-signals	Event port.
+PushAction	type	@spy4x/preact-signals	What the person asked for: turn on, turn off, or send a test notification.
+PushManagerLike	type	@spy4x/preact-signals	The slice of `PushManager` this store uses.
+PushNotificationPort	type	@spy4x/preact-signals	Permission port.
+PushRegistrationLike	type	@spy4x/preact-signals	The slice of `ServiceWorkerRegistration` this store uses.
+PushServiceWorker	type	@spy4x/preact-signals	Service-worker port.
+PushSettingsState	type	@spy4x/preact-signals	What `usePushSubscription` returns: the props `PushSettings` takes, as plain values.
+PushStatus	type	@spy4x/preact-signals	What the store reports about this device.
+PushSubscriptionData	type	@spy4x/preact-signals	A push subscription as `PushSubscription.toJSON()` gives it: what the server stores.
+PushSubscriptionLike	type	@spy4x/preact-signals	The slice of `PushSubscription` this store uses.
+PushSubscriptionStore	type	@spy4x/preact-signals	The push state of this device, and the actions that change it.
+PushVisibility	type	@spy4x/preact-signals	Page-visibility port.
+RemoteEvent	type	@spy4x/preact-signals	Event kinds a remote (websocket) feed can announce.
+SettingsSaveOutcome	type	@spy4x/preact-signals	Outcome of `SettingsSignals.save`.
+SettingsSaveRequest	type	@spy4x/preact-signals	A save request as the server's `saveSettings` reads it: the version it is based on, the value.
+SettingsSignals	type	@spy4x/preact-signals	A synced settings store.
+SettingsTransport	type	@spy4x/preact-signals	How the store talks to the server.
+StoreStateOf	type	@spy4x/preact-signals	State of a store built for a given row schema.
+THEME_AUTO_ATTRIBUTE	constant	@spy4x/preact-signals	The attribute a server renders on `<html>` so a page is dark on a dark system before any script runs, and when none runs at all: `@spy4x/preact-theme`'s tokens and `dark` variant apply under it while the system asks for dark.
+Theme	type	@spy4x/preact-signals	A resolved theme: what is actually painted.
+ThemeBootstrapOptions	type	@spy4x/preact-signals	Options for `themeBootstrapScript`.
+ThemeMediaQuery	type	@spy4x/preact-signals	Media-query port.
+ThemeMediaSource	type	@spy4x/preact-signals	Media-query source port.
+ThemePorts	type	@spy4x/preact-signals	Everything the store needs from the outside.
+ThemePreference	type	@spy4x/preact-signals	A stored preference: a resolved theme, or `"system"`.
+ThemeStorage	type	@spy4x/preact-signals	Persistence port.
+ThemeStore	type	@spy4x/preact-signals	A theme store: preference in, resolved theme out, plus the DOM wiring.
+ThemeValue	type	@spy4x/preact-signals	What the user chose in the UI.
+ToastAction	type	@spy4x/preact-signals	A button on a toast, such as "Undo" after a delete.
+ToastEntry	type	@spy4x/preact-signals	A toast as the store holds it.
+ToastId	type	@spy4x/preact-signals	What identifies one toast: the type `ToastStore.remove` takes.
+ToastMessage	type	@spy4x/preact-signals	Notification content the store hands to its toast port.
+ToastOptions	type	@spy4x/preact-signals	Injected collaborators and labels, all optional.
+ToastPort	type	@spy4x/preact-signals	Notification port.
+ToastStore	type	@spy4x/preact-signals	A toast store.
+ToastVariant	type	@spy4x/preact-signals	Kind of a toast, selecting its colour and glyph.
+UrlFilters	type	@spy4x/preact-signals	Result of `useUrlFilters`.
+buildModelStore	helper	@spy4x/preact-signals	Build a CRUD store for one collection.
+createInstallPrompt	helper	@spy4x/preact-signals	Create an install prompt store.
+createNow	helper	@spy4x/preact-signals	Create a store holding the current time.
+createOnboardingState	helper	@spy4x/preact-signals	Create an onboarding store over the app's step facts and a port for the dismissed flag.
+createOnlineStatus	helper	@spy4x/preact-signals	Create an online status store.
+createPushSubscription	helper	@spy4x/preact-signals	Create the push store of this device.
+createSettingsStore	helper	@spy4x/preact-signals	Create a synced settings store for one app's settings definition.
+createStoredInstallPrompt	helper	@spy4x/preact-signals	Create an install prompt store that remembers "not now" in the browser's storage.
+createThemeStore	helper	@spy4x/preact-signals	Create a theme store.
+createToastStore	helper	@spy4x/preact-signals	Create a toast store.
+deleteMapEntry	helper	@spy4x/preact-signals	Return a copy of `map` without `key`.
+isIosDevice	helper	@spy4x/preact-signals	Whether this is an iPhone, iPod or iPad, where no browser fires `beforeinstallprompt`.
+isIosInAppBrowser	helper	@spy4x/preact-signals	Whether this is an in-app browser on an iPhone or iPad, such as the web view inside Instagram, Facebook or Gmail, which has no Add to Home Screen.
+isStandalone	helper	@spy4x/preact-signals	Whether the page runs as an installed app: the display mode is `standalone` or `minimal-ui`, or iOS's own flag says so.
+patchSignal	helper	@spy4x/preact-signals	Merge `patch` into `signal`'s current value and notify subscribers.
+resolveFilterValue	helper	@spy4x/preact-signals	Value a URL parameter implies for one field.
+setMapEntry	helper	@spy4x/preact-signals	Return a copy of `map` with `key` set to `value`.
+shouldPersistFilter	helper	@spy4x/preact-signals	Whether a value belongs in the URL: not the default, not `null`, not the empty string.
+syncThemeWithSettings	helper	@spy4x/preact-signals	Connect a theme store to a synced settings store, so the theme follows the person across devices.
+themeBootstrapScript	helper	@spy4x/preact-signals	The source of an inline `<head>` script that paints the stored theme before the first paint.
+useNow	hook	@spy4x/preact-signals	The current time, on a signal that changes at each midnight in `zone` and whenever the page becomes visible again.
+usePushSubscription	hook	@spy4x/preact-signals	The push state of this device for one component, ready to spread into `PushSettings` from `@spy4x/preact-system`.
+useUrlFilters	hook	@spy4x/preact-signals	Bind filter signals to URL parameters.
+default	helper	@spy4x/preact-signals/i18n/ar	The `signals` catalog in ar: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-signals/i18n/de	The `signals` catalog in de: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-signals/i18n/en	The `signals` catalog in English, the source every translation is checked against.
+default	helper	@spy4x/preact-signals/i18n/es	The `signals` catalog in es: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-signals/i18n/fr	The `signals` catalog in fr: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-signals/i18n/ja	The `signals` catalog in ja: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-signals/i18n/pt-BR	The `signals` catalog in pt-BR: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-signals/i18n/ru	The `signals` catalog in ru: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-signals/i18n/zh-CN	The `signals` catalog in zh-CN: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.

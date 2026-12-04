@@ -1,0 +1,14 @@
+LeafletMap	component	@spy4x/preact-map	Markers on a Leaflet tile layer, with a plain-text list of the same places beside it.
+Map	component	@spy4x/preact-map	Deprecated: Use `LeafletMap`; `Map` shadows the built-in `Map` in every file that imports it. The former name of `LeafletMap`, the same component.
+MapCenter	type	@spy4x/preact-map	A point `Map` centres on.
+MapMarker	type	@spy4x/preact-map	One place `Map` shows, on the tile layer and in the plain-text list beside it.
+MapMarkerStatus	type	@spy4x/preact-map	One of the three states `MapMarker` carries a colour for — see `theme/preset.css`'s `.status-on`/`.status-off`/`.status-unknown` rules.
+default	helper	@spy4x/preact-map/i18n/ar	The `map` catalog in ar: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-map/i18n/de	The `map` catalog in de: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-map/i18n/en	The `map` catalog in English, the source every translation is checked against.
+default	helper	@spy4x/preact-map/i18n/es	The `map` catalog in es: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-map/i18n/fr	The `map` catalog in fr: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-map/i18n/ja	The `map` catalog in ja: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-map/i18n/pt-BR	The `map` catalog in pt-BR: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-map/i18n/ru	The `map` catalog in ru: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-map/i18n/zh-CN	The `map` catalog in zh-CN: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.

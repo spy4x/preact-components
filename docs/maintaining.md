@@ -66,6 +66,16 @@ Decisions already taken with the test in `AGENTS.md` ("What belongs in this libr
   maintenance.
 - **MIT.**
 
+## Generated llms files
+
+`deno task llms` (`infra/scripts/llms-txt.ts`) writes one committed file per published package,
+`llms/<package>.txt`: one tab-separated line per export (name, kind, import specifier, summary).
+One file per package lets two PRs in different packages merge without a conflict. The site build
+(`pages/build.ts`) joins them with `readLlms` in `infra/scripts/llms-join.ts`: a header and every
+package's lines become `<site>/llms.txt`, a header and every package README become
+`<site>/llms-full.txt`. Neither joined file is committed. `infra/scripts/llms-txt.test.ts` fails
+on a stale, missing or extra file in `llms/`.
+
 ## Relationship to other repos
 
 - `spy4x/ts-libs` — framework-agnostic TypeScript, published on JSR as `@spy4x/*`. No workspace
