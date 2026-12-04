@@ -19,6 +19,26 @@ function storefrontSpecs(): Spec[] {
   return [
     {
       name:
+        "LookTile: under a Content Security Policy of style-src 'self', each colour dot still shows its colour",
+      pageId: "ui",
+      run: async (page) => {
+        await page.route(page.url(), async (route) => {
+          const response = await route.fetch()
+          await route.fulfill({
+            response,
+            headers: { ...response.headers(), "content-security-policy": "style-src 'self'" },
+          })
+        })
+        await page.reload()
+        const dots = page.locator(`#demo-LookTile [data-e2e="look-tile"] ul[aria-label] circle`)
+        await dots.first().waitFor({ state: "attached" })
+        const fills = await dots.evaluateAll((all) => all.map((dot) => getComputedStyle(dot).fill))
+        if (fills[0] !== "rgb(122, 82, 48)") throw new Error(`the dots' fills: ${fills.join(", ")}`)
+        return `fills ${fills.join(", ")}`
+      },
+    },
+    {
+      name:
         "StoryTile: one link per post, named by its title; the lead fills the width at 390 px and spans two of three columns at 1440 px, level with the post beside it",
       pageId: "ui",
       run: async (page) => {

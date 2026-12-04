@@ -76,9 +76,35 @@ describe("LookTile", () => {
   it("names each colour dot for screen readers", () => {
     const html = render(<LookTile {...TILE} />)
     expect(html).toContain('<ul aria-label="Colours"')
-    expect(html).toContain(
-      '<span aria-hidden="true" class="block size-3 rounded-full border border-strong" style="background-color:#7a5230;"></span><span class="sr-only">Brown</span>',
+    expect(html).toMatch(
+      /<svg aria-hidden="true" viewBox="0 0 12 12" class="[^"]*rounded-full[^"]*"><circle cx="6" cy="6" r="6" fill="#7a5230"><\/circle><\/svg><span class="sr-only">Brown<\/span>/,
     )
+  })
+
+  it("writes no style attribute, so a strict Content Security Policy blocks nothing", () => {
+    expect(render(<LookTile {...TILE} chosenSize="M" soldOut />)).not.toContain("style=")
+  })
+
+  it("leaves out a colour that is not a #rrggbb hex value, dot and name", () => {
+    const html = render(
+      <LookTile
+        {...TILE}
+        colors={[
+          { name: "Upper", color: "#7A5230" },
+          { name: "Short", color: "#abc" },
+          { name: "Named", color: "red" },
+          { name: "Escape", color: '#7a5230" onload="x' },
+        ]}
+      />,
+    )
+    expect(html).toContain('fill="#7A5230"')
+    expect(html.match(/<circle/g)?.length).toBe(1)
+    for (const name of ["Short", "Named", "Escape"]) expect(html).not.toContain(name)
+  })
+
+  it("draws no colour list when no colour is a hex value", () => {
+    const html = render(<LookTile {...TILE} sizes={[]} colors={[{ name: "Red", color: "red" }]} />)
+    expect(html).not.toContain("<ul")
   })
 
   it("strikes the price and says sold out when nothing is left", () => {
