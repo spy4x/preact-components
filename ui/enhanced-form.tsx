@@ -88,6 +88,38 @@ export function enhancedFormMessage(
   }
 }
 
+/** What {@link enhancedFormFocusMove} reads once a submit's status changes. */
+export interface EnhancedFormFocus {
+  /** Focus was inside the form when the visitor submitted, and no recovery has used that yet. */
+  inFormAtSubmit: boolean
+  /** Focus is on `<body>` now: the browser dropped it, or nothing holds it. */
+  onBody: boolean
+  /** Focus is on the form's own status line now. */
+  onRegion: boolean
+  /** A `sending`, `done` or `failed` slot is on screen for the current status. */
+  slotShown: boolean
+  /** The status line takes up room on screen: neither `sr-only` nor hidden by a caller's class. */
+  regionVisible: boolean
+}
+
+/**
+ * Where {@link EnhancedForm} moves focus once a submit's status changes, so a test can walk every
+ * case without a browser.
+ *
+ * @param focus What the form reads off the page at that moment.
+ * @returns `"slot"` for the shown slot's wrapper, `"region"` for the visible status line, `"wait"`
+ * when only a hidden line could take it (the next status tries again), or `"none"`.
+ */
+export function enhancedFormFocusMove(
+  focus: EnhancedFormFocus,
+): "slot" | "region" | "wait" | "none" {
+  // The line holds focus the form gave it, and a slot now hides it: keep that focus on screen.
+  if (focus.onRegion && focus.slotShown) return "slot"
+  if (!focus.inFormAtSubmit || !focus.onBody) return "none"
+  if (focus.slotShown) return "slot"
+  return focus.regionVisible ? "region" : "wait"
+}
+
 export interface EnhancedFormProps {
   /**
    * Where the plain `<form>` posts. Optional the same way {@link EnhancedFormProps.onSubmit} is:
@@ -213,8 +245,9 @@ export interface EnhancedFormProps {
  * text with `text-danger` instead of `text-muted`, so a failure does not look like a hint, and
  * carries the `enhanced-form-error` class, a stable hook an app can style the failure text by.
  *
- * **Focus moves to the region only when it was inside this form the moment the visitor submitted,
- * and the control they used is gone — and only the first time that happens for a given submit.**
+ * **Focus moves to text the visitor can see — the shown slot, else the region when it is on screen —
+ * only when it was inside this form the moment the visitor submitted, and the control they used is
+ * gone — and only the first time that happens for a given submit.**
  * The first condition is read off `event.currentTarget.contains(document.activeElement)` inside the
  * submit handler, before anything async happens: a real click or keypress on the submit button
  * leaves focus there, but `form.requestSubmit()` called from outside the form — or a submit that
@@ -226,13 +259,20 @@ export interface EnhancedFormProps {
  * Once that first condition holds, disabling the `<fieldset>` — which happens as soon as the status
  * reaches `"sending"`, well before `done` or `failed` — takes the focused submit button out of the
  * page's focus order entirely, which a browser resolves by dropping focus to `<body>`; that is the
- * one situation this component recovers from, moving focus to the region (`tabIndex={-1}`, so it can
- * hold focus without joining the tab order) and, in the same breath, clearing the flag that let it
- * happen. Clearing it is what keeps a visitor who has since clicked on plain text — which also lands
- * focus on `<body>` — and moved on to reading something else from being pulled back to this form
- * a second time, once the same submit later reaches `done` or `failed`: without that, the effect
- * would see the flag still set on that later run too, "recovering" focus a visitor had already,
- * deliberately, put somewhere else.
+ * one situation this component recovers from, and, in the same breath, it clears the flag that let
+ * it happen. Focus goes to the shown slot's wrapper when a slot is on screen, else to the region;
+ * both take `tabIndex={-1}`, so they hold focus without joining the tab order, and the next Tab
+ * from the wrapper reaches the slot's own first link or button. A region hidden from sighted
+ * people — `sr-only` behind a slot, or a caller's class such as `SubscribeForm`'s while sending — is
+ * never focused: the flag stays set, so the next status recovers focus instead. The form reads that
+ * off the region's box (one pixel or less each way), so a caller needs no prop to say it. Focus the
+ * form put on the region moves to the slot once a slot hides the region, and a slot removed while
+ * it holds focus sets the flag again, as disabling the pressed button does. Clearing the flag is
+ * what keeps a visitor who has since clicked on plain text — which also lands focus on `<body>` —
+ * and moved on to reading something else from being pulled back to this form a second time, once
+ * the same submit later reaches `done` or `failed`: without that, the effect would see the flag
+ * still set on that later run too, "recovering" focus a visitor had already, deliberately, put
+ * somewhere else. {@link enhancedFormFocusMove} holds the whole choice.
  *
  * **A caller that already tracks the submit passes `status`, and the form follows it.** Every rule
  * above holds in that controlled mode, read off the caller's value instead of the form's own: the
@@ -279,6 +319,19 @@ export function EnhancedForm(
   const busyRef = useRef(false)
   const mountedRef = useRef(true)
   const regionRef = useRef<HTMLParagraphElement>(null)
+  // The wrapper of the shown slot: `null` while no slot is on screen.
+  const slotRef = useRef<HTMLDivElement | null>(null)
+  // Preact calls a ref with `null` before it takes the node out of the page, so the wrapper can
+  // still tell whether it holds focus. Removing it drops that focus to <body>, as disabling the
+  // pressed button does, so the next status recovers it: a failed submit after a `sending` slot
+  // puts focus on the visible failure, not on <body>.
+  const slotNode = (node: HTMLDivElement | null) => {
+    const leaving = slotRef.current
+    if (node === null && leaving?.contains(globalThis.document?.activeElement ?? null)) {
+      focusInFormAtSubmitRef.current = true
+    }
+    slotRef.current = node
+  }
   // Identifies one submit's own promise chain, so a settlement that arrives after a newer submit
   // started — or after a `pageshow` reset gave up on it — can tell it is stale and do nothing. See
   // this component's own doc for why a `.then`/`.catch` needs this at all.
@@ -316,25 +369,41 @@ export function EnhancedForm(
   }, [])
 
   useEffect(() => {
-    if (status === "idle") return
+    if (status === "idle") {
+      // The submit cycle is over: a later status the caller sets owes nobody focus.
+      focusInFormAtSubmitRef.current = false
+      return
+    }
     // Two conditions, both required. Focus must have been inside this form when the visitor
     // submitted — otherwise there is no visitor here to give focus back to, and moving it anyway is
     // theft from whatever they were actually doing (reading another part of the page, working in
     // the browser's own UI) when this unrelated submit happened to settle. And focus must still be
     // on <body> right now — a visitor who tabbed to a specific control on purpose, inside or outside
     // this form, is left exactly there.
-    if (!focusInFormAtSubmitRef.current) return
-    if (globalThis.document?.activeElement === globalThis.document?.body) {
-      regionRef.current?.focus()
-      // A one-time recovery, not a standing claim on the visitor's focus for the rest of this
-      // submit's lifecycle. This effect re-runs on the *next* status change too — disabling the
-      // fieldset for "sending" already drops focus to <body> in this browser, so the region is
-      // recovered there, before the same submit ever reaches "done" or "failed" — and without
-      // clearing the flag here, that second run would see it still set and pull focus back again
-      // for a visitor who has, in between, deliberately clicked on plain text (landing on <body>
-      // exactly the way disabling a control does) and scrolled away to read something else.
-      focusInFormAtSubmitRef.current = false
-    }
+    // Focus goes to text a sighted visitor can see: the shown slot, else the region when it takes
+    // up room. A region hidden by `sr-only` or a caller's class is a 1 px box.
+    const region = regionRef.current
+    const box = region?.getBoundingClientRect()
+    const active = globalThis.document?.activeElement
+    const move = enhancedFormFocusMove({
+      inFormAtSubmit: focusInFormAtSubmitRef.current,
+      onBody: active === globalThis.document?.body,
+      onRegion: region !== null && active === region,
+      slotShown: slotRef.current !== null,
+      regionVisible: box !== undefined && (box.width > 1 || box.height > 1),
+    })
+    if (move === "slot") slotRef.current?.focus()
+    else if (move === "region") region?.focus()
+    else return
+    // A one-time recovery, not a standing claim on the visitor's focus for the rest of this
+    // submit's lifecycle. This effect re-runs on the *next* status change too — disabling the
+    // fieldset for "sending" already drops focus to <body> in this browser, so focus is recovered
+    // there, before the same submit ever reaches "done" or "failed" — and without clearing the
+    // flag here, that second run would see it still set and pull focus back again for a visitor
+    // who has, in between, deliberately clicked on plain text (landing on <body> exactly the way
+    // disabling a control does) and scrolled away to read something else. `"wait"` keeps the
+    // flag: nothing visible could take focus yet, so the next status recovers it.
+    focusInFormAtSubmitRef.current = false
   }, [status])
 
   const handleSubmit = (event: JSX.TargetedEvent<HTMLFormElement, SubmitEvent>) => {
@@ -426,7 +495,13 @@ export function EnhancedForm(
     >
       <div>
         {fields}
-        {activeSlot}
+        {
+          /* Takes focus after a submit without joining the tab order, so the next Tab reaches the
+             slot's own first link or button. It stays the same node from `sending` to `done`. */
+        }
+        {activeSlot !== undefined && (
+          <div ref={slotNode} tabIndex={-1} class="outline-none">{activeSlot}</div>
+        )}
       </div>
       {
         /* Always in the page, empty until there is something to say — see this component's own
