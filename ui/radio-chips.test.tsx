@@ -114,7 +114,7 @@ describe("RadioChips", () => {
     expect(styled).toContain(`<div class="flex flex-wrap gap-2 lg:flex-col">`)
   })
 
-  it("draws the chip at ToggleChips' size and surface, and the checked chip in its pressed look", () => {
+  it("draws the chip at ToggleChips' height and surface, and the checked chip in its pressed look", () => {
     const chip = classesOf(
       render(<RadioChips legend="Mode" name="mode" options={options} />),
       "label",
@@ -129,7 +129,9 @@ describe("RadioChips", () => {
       ),
       "button",
     )
-    const shared = ["min-h-11", "sm:min-h-8", "px-3", "rounded-md", "text-xs", "border"]
+    // Not the side padding: ToggleChips narrows its own on a phone so seven weekday chips fit a
+    // row, and lays its check over the chip; RadioChips keeps the shared chip's.
+    const shared = ["min-h-11", "sm:min-h-8", "rounded-md", "text-xs", "border"]
     const surface = ["bg-surface", "text-foreground", "border-subtle", "hover:bg-hover"]
 
     expect(toggle).toEqual(expect.arrayContaining([...shared, ...surface]))

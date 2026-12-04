@@ -52,14 +52,20 @@ describe("LinkChips", () => {
         .match(/<button[^>]*>/)![0],
     )
 
+    // ToggleChips' own layout, which lays its check over the chip and narrows it on a phone, is
+    // not LinkChips': a link chip keeps the shared chip's `px-3`.
+    const own = ["relative", "justify-center", "min-w-11", "px-2", "sm:ps-3", "sm:pe-4"]
+    const shared = (classes: string[]) =>
+      [...classes.filter((name) => !own.includes(name)), "px-3"].sort()
+
     expect(tags[1]).toContain(`aria-current="page"`)
     // Semibold replaces the badge's medium weight; every other pressed class stays.
     expect(classesOf(tags[1]).sort()).toEqual(
-      [...pressed.filter((name) => name !== "font-medium"), "font-semibold"].sort(),
+      shared([...pressed.filter((name) => name !== "font-medium"), "font-semibold"]),
     )
     for (const tag of [tags[0], ...tags.slice(2)]) {
       expect(tag).toContain(`aria-current="false"`)
-      expect(classesOf(tag)).toEqual(unpressed)
+      expect(classesOf(tag).sort()).toEqual(shared(unpressed))
     }
   })
 
