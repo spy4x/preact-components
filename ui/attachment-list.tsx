@@ -38,7 +38,7 @@ export interface AttachmentItem {
    * indeterminate.
    */
   progress?: number
-  /** A small image for the 40 px tile. Left out, the tile shows an icon. */
+  /** A small image for the 40 px tile. Left out, or failing to load, the tile shows an icon. */
   thumbnailSrc?: string
   /** The full image the lightbox shows. An image without it does not open. */
   src?: string
@@ -374,11 +374,19 @@ function RowBody(
   const error = item.error ?? (item.status === "failed" ? words.failed : undefined)
   // A thumbnail that failed to load gives way to the icon; a new `thumbnailSrc` gets its own try.
   const [brokenSrc, setBrokenSrc] = useState<string>()
+  const thumbnail = useRef<HTMLImageElement>(null)
+  // A server-rendered thumbnail can fail before the bundle attaches `onError`; the browser has then
+  // finished with it and drawn nothing. A lazy one that has not started loading is not complete.
+  useEffect(() => {
+    const img = thumbnail.current
+    if (img?.complete && img.naturalWidth === 0) setBrokenSrc(item.thumbnailSrc)
+  }, [item.thumbnailSrc])
   return (
     <>
       {item.thumbnailSrc && item.thumbnailSrc !== brokenSrc
         ? (
           <img
+            ref={thumbnail}
             src={item.thumbnailSrc}
             alt=""
             class="size-10 shrink-0 rounded-md object-cover"
