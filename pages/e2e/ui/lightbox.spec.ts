@@ -98,8 +98,9 @@ export const specs: readonly Spec[] = [
           `the image or caption leaves the window: ${picture.top}px, ${text.bottom}px`,
         )
       }
-      // axe cannot measure text over the dialog's see-through backdrop, so its contrast rule is
-      // off here: the caption is 75% white on 90% black, far above 4.5:1.
+      // axe cannot find the caption's background ("overlapped by another element": the dialog's
+      // layers stack over it), so it reports contrast as incomplete and its rule is off here. The
+      // caption is 75% white on the scrim over an opaque black backdrop, far above 4.5:1.
       const { violations } = await new AxeBuilder({ page }).include(DIALOG)
         .disableRules(["color-contrast"]).analyze()
       if (violations.length > 0) {
