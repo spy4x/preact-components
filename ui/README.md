@@ -1773,9 +1773,11 @@ that sets none renders exactly what it did before they existed.
   button's accessible name are the same text.
 - `navigation` adds a counter under the row, worded by `counterLabel` (`"2 of 5"` by default, the
   lightbox's own wording), which follows the slide in view. Beside it, Previous and Next, named by
-  `previousLabel` and `nextLabel`, scroll the row by one slide; they render only while the row is
-  wider than its box, and the browser measures that again whenever the row or a slide changes size.
-  At either end a button stays focusable and is marked `aria-disabled`, so focus is not lost.
+  `previousLabel` and `nextLabel`, move the counter by exactly one slide and scroll the row to that
+  slide; when several slides fit and the row has reached its end, only the counter moves. They
+  render only while the row is wider than its box, and the browser measures that again whenever the
+  row or a slide changes size. At the first and the last slide a button stays focusable and is
+  marked `aria-disabled`, so focus is not lost.
 - `snap="center"` snaps each slide to the row's centre instead of its start.
 - `slideWidth="orientation"` gives narrower slides, about a third of a wide row, when the first
   image's `width` and `height` say it is portrait, so a row of phone screenshots does not fill the
@@ -3321,9 +3323,11 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
 
 - `thumbnailKey(images, index)` is exported for the package's own components and tests: a
   thumbnail's render key, its `src` plus how many times that `src` appeared earlier in the list.
-- `stripPosition(scroll)` is exported for the package's own components and tests: the slide a
-  strip's counter names for where its row has scrolled to, the first at the start, the last at the
-  end, and the nearest in between.
+- `stripSlideExtent(slide, box, offset, rightToLeft)`, `stripTargets(layout)` and
+  `stripPositionFor(scroll, targets, current)` are exported for the package's own components and
+  tests: a slide's start and width from the row's start edge, the scroll target that shows each
+  slide at its snap point, and the slide a strip's counter names after a scroll the strip did not
+  cause (the current one while the row is at its target, else the nearest).
 - `stripNavigationClasses(variant)` is the full class list of the strip's Previous/Next buttons for
   a `navigationVariant` (`StripNavigationVariant`, `"outline"` by default). An app that lists the
   classes this library renders, for its stylesheet or a test that each one has a rule, imports it

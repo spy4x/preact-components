@@ -1184,10 +1184,13 @@ default	helper	@spy4x/preact-ui/i18n/ja	The `ui` catalog in ja: `createTranslato
 default	helper	@spy4x/preact-ui/i18n/pt-BR	The `ui` catalog in pt-BR: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
 default	helper	@spy4x/preact-ui/i18n/ru	The `ui` catalog in ru: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
 default	helper	@spy4x/preact-ui/i18n/zh-CN	The `ui` catalog in zh-CN: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+StripLayout	type	@spy4x/preact-ui/image-gallery	A strip's row as `stripTargets` reads it: its slides, its box and how it snaps.
 StripNavigationVariant	type	@spy4x/preact-ui/image-gallery	How the strip's Previous/Next buttons look; see `ImageGalleryStripProps.navigationVariant`.
-StripScroll	type	@spy4x/preact-ui/image-gallery	Where a strip's row has scrolled to, as `stripPosition` reads it.
+StripSlide	type	@spy4x/preact-ui/image-gallery	One slide of a strip's row: where it starts and how wide it is, from the row's start edge.
 stripNavigationClasses	helper	@spy4x/preact-ui/image-gallery	The full class list of the strip's Previous/Next buttons for a `navigationVariant`.
-stripPosition	helper	@spy4x/preact-ui/image-gallery	The slide a strip's counter names, `0`-based, for where its row has scrolled to.
+stripPositionFor	helper	@spy4x/preact-ui/image-gallery	The slide a strip's counter names, `0`-based, after a scroll the strip did not cause: a swipe, a wheel, keyboard focus, or a resize.
+stripSlideExtent	helper	@spy4x/preact-ui/image-gallery	A slide's `StripSlide` from its box and the row's, both in viewport pixels.
+stripTargets	helper	@spy4x/preact-ui/image-gallery	Where the row scrolls to show each slide at its snap point, from the slide's measured start and width: its start lined up with the row's start, or its centre with the row's centre with `snap="center"`.
 thumbnailKey	helper	@spy4x/preact-ui/image-gallery	A stable key for the thumbnail at `index`: its `src`, plus how many times that `src` already appeared earlier in `images`.
 backdropDismissesByDefault	helper	@spy4x/preact-ui/modal	Whether a click on the backdrop dismisses a `Modal` that says nothing about the policy.
 editableText	helper	@spy4x/preact-ui/money-input	The text a person edits: the amount's digits and decimal mark in `locale`, with no currency symbol and no grouping — grouping separators would have to be re-parsed back out on every keystroke for no benefit, since `parseMoney` already understands them being absent.

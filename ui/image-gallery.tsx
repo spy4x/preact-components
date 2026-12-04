@@ -14,12 +14,15 @@
  * turns that around: the image carries its `alt`, which names the button, and the button has no
  * `aria-label`, so the visible caption and the button's name are the same text.
  *
- * **The strip's navigation is measured, not assumed.** The counter under the row and the
- * Previous/Next buttons read the row's scroll position and size in the browser
- * ({@link stripPosition}); a server render shows the counter at the first slide and no buttons,
+ * **The strip's navigation is measured, not assumed.** The strip keeps the slide its counter
+ * names, and each slide has a scroll target read from that slide's own position and width in the
+ * browser ({@link stripTargets}). Next and Previous move the counter by exactly one and scroll to
+ * the new slide's target; when several slides fit and share the row's end as their target, only
+ * the counter moves. A scroll the strip did not cause is read back through
+ * {@link stripPositionFor}. A server render shows the counter at the first slide and no buttons,
  * since it cannot know whether the row will overflow. The buttons scroll instantly, like the rest
- * of the strip, and at either end they stay focusable with `aria-disabled` rather than `disabled`,
- * so a keyboard press that reaches the end does not drop focus to the page.
+ * of the strip, and at the first and last slide they stay focusable with `aria-disabled` rather
+ * than `disabled`, so a keyboard press that reaches the end does not drop focus to the page.
  *
  * **An image with no description is dropped from the strip.** {@link describedImages} is applied to
  * `images` before anything else, and the same filtered list is what `Lightbox` receives — so an
@@ -147,7 +150,8 @@ export interface ImageGalleryStripProps extends ImageGalleryBaseProps {
   /**
    * Strip only: a counter under the row that follows the slide in view, worded by `counterLabel`,
    * and Previous/Next buttons, named by `stripPreviousLabel` and `stripNextLabel` (by default
-   * `previousLabel` and `nextLabel`), that scroll the row by one slide. The buttons render only
+   * `previousLabel` and `nextLabel`), that move the counter by one slide and scroll the row to
+   * it, even when several slides fit at once. The buttons render only
    * while the row is wider than its box. The row carries `data-gallery-strip` and the counter
    * `data-gallery-counter`, stable hooks for an app's tests and styles. Defaults to `false`.
    */
@@ -265,18 +269,6 @@ function revealInStrip(
   button.scrollIntoView({ block: "nearest", inline: snap })
 }
 
-/** Where a strip's row has scrolled to, as {@link stripPosition} reads it. */
-export interface StripScroll {
-  /** How far the row is scrolled from its start edge: `scrollLeft`, with its sign turned in a right-to-left row. */
-  scrollLeft: number
-  /** How far the row can scroll: its `scrollWidth` minus its `clientWidth`. */
-  maxScroll: number
-  /** One slide's width plus the gap after it: the distance between two slides' starts. */
-  step: number
-  /** How many slides the row holds. */
-  total: number
-}
-
 /**
  * How far `row` is scrolled from its start edge, in CSS pixels, from `0` up. A right-to-left row
  * starts on the right and reports a `scrollLeft` from `0` down, so its sign is turned.
@@ -285,39 +277,113 @@ function startOffset(row: HTMLElement): number {
   return isRightToLeft(row) ? -row.scrollLeft : row.scrollLeft
 }
 
+/** One slide of a strip's row: where it starts and how wide it is, from the row's start edge. */
+export interface StripSlide {
+  /** The distance from the start of the row's content to the slide's start edge, in CSS pixels. */
+  start: number
+  /** The slide's width in CSS pixels. */
+  width: number
+}
+
+/** A strip's row as {@link stripTargets} reads it: its slides, its box and how it snaps. */
+export interface StripLayout {
+  /** Every slide, in order, as {@link stripSlideExtent} measures it. */
+  slides: readonly StripSlide[]
+  /** The row's visible width: its `clientWidth`. */
+  clientWidth: number
+  /** The row's scroll padding at its start edge, which a start-snapped slide lines up with. */
+  paddingStart: number
+  /** The row's scroll padding at its end edge. */
+  paddingEnd: number
+  /** How far the row can scroll: its `scrollWidth` minus its `clientWidth`. */
+  maxScroll: number
+  /** Where a slide snaps to: the row's start or its centre. */
+  snap: "start" | "center"
+}
+
 /**
- * The slide a strip's counter names, `0`-based, for where its row has scrolled to.
+ * A slide's {@link StripSlide} from its box and the row's, both in viewport pixels.
  *
- * The first slide at the row's start and the last at its end, so Next and Previous always walk the
- * counter to either end even when several slides fit in the row at once. In between, the slide
- * whose snap position is nearest, never the first or the last: a row part-way along is past the
- * first slide and short of the last. Both snap modes land a slide at about a whole number of steps,
- * since a centred slide sits less than half a step before its start position.
- *
- * @param scroll Where the row is, and how its slides are spaced.
+ * @param slide The slide's `getBoundingClientRect()`.
+ * @param box The row's padding box: its left edge plus `clientLeft`, and that plus `clientWidth`.
+ * @param offset How far the row is scrolled from its start edge, from `0` up.
+ * @param rightToLeft Whether the row runs right to left, so its start edge is its right one.
  */
-export function stripPosition({ scrollLeft, maxScroll, step, total }: StripScroll): number {
-  if (total <= 1 || scrollLeft <= 1) return 0
-  if (scrollLeft >= maxScroll - 1) return total - 1
-  if (step <= 0) return 0
-  return Math.min(total - 2, Math.max(1, Math.round(scrollLeft / step)))
+export function stripSlideExtent(
+  slide: { left: number; right: number },
+  box: { left: number; right: number },
+  offset: number,
+  rightToLeft: boolean,
+): StripSlide {
+  const start = rightToLeft ? box.right - slide.right : slide.left - box.left
+  return { start: start + offset, width: slide.right - slide.left }
 }
 
-/** The distance between the first two slides' starts, or the row's width with only one slide. */
-function stripStep(row: HTMLElement): number {
-  const [first, second] = Array.from(row.children)
-  if (!first) return row.clientWidth
-  if (!second) return first.getBoundingClientRect().width
-  // `abs`: in a right-to-left row the second slide sits left of the first.
-  return Math.abs(second.getBoundingClientRect().left - first.getBoundingClientRect().left)
+/**
+ * Where the row scrolls to show each slide at its snap point, from the slide's measured start and
+ * width: its start lined up with the row's start, or its centre with the row's centre with
+ * `snap="center"`. Each target is clamped to `[0, maxScroll]`, so several slides can share one:
+ * the first few at `0`, the last few at the row's end when more than one slide fits.
+ *
+ * @param layout The row's slides, box and snap.
+ * @returns One scroll offset per slide, from the row's start edge.
+ */
+export function stripTargets(
+  { slides, clientWidth, paddingStart, paddingEnd, maxScroll, snap }: StripLayout,
+): number[] {
+  const centre = paddingStart + (clientWidth - paddingStart - paddingEnd) / 2
+  return slides.map(({ start, width }) => {
+    const target = snap === "center" ? start + width / 2 - centre : start - paddingStart
+    return Math.min(maxScroll, Math.max(0, target))
+  })
 }
 
-/** What the strip's navigation shows: which slide, whether the row scrolls, and at which end. */
-interface StripNavState {
-  position: number
-  overflows: boolean
-  atStart: boolean
-  atEnd: boolean
+/**
+ * The slide a strip's counter names, `0`-based, after a scroll the strip did not cause: a swipe, a
+ * wheel, keyboard focus, or a resize.
+ *
+ * While the row sits within 1px of the current slide's target, that slide stays, even when other
+ * slides share its target; that is what lets Next and Previous step the counter by one through
+ * slides that all show at the row's end. Otherwise the slide whose target is nearest the scroll,
+ * the lower one on a tie.
+ *
+ * @param scroll How far the row is scrolled from its start edge.
+ * @param targets Each slide's target, from {@link stripTargets}.
+ * @param current The slide the counter names now.
+ */
+export function stripPositionFor(
+  scroll: number,
+  targets: readonly number[],
+  current: number,
+): number {
+  if (targets.length === 0) return 0
+  const kept = Math.min(targets.length - 1, Math.max(0, current))
+  if (Math.abs(scroll - targets[kept]) <= 1) return kept
+  let nearest = 0
+  for (let index = 1; index < targets.length; index++) {
+    if (Math.abs(scroll - targets[index]) < Math.abs(scroll - targets[nearest])) nearest = index
+  }
+  return nearest
+}
+
+/** Each slide's {@link stripTargets} target in `row`, measured now. */
+function measureTargets(row: HTMLElement, snap: "start" | "center"): number[] {
+  const rightToLeft = isRightToLeft(row)
+  const offset = startOffset(row)
+  const left = row.getBoundingClientRect().left + row.clientLeft
+  const box = { left, right: left + row.clientWidth }
+  const style = getComputedStyle(row)
+  return stripTargets({
+    slides: Array.from(
+      row.children,
+      (slide) => stripSlideExtent(slide.getBoundingClientRect(), box, offset, rightToLeft),
+    ),
+    clientWidth: row.clientWidth,
+    paddingStart: parseFloat(style.scrollPaddingInlineStart) || 0,
+    paddingEnd: parseFloat(style.scrollPaddingInlineEnd) || 0,
+    maxScroll: row.scrollWidth - row.clientWidth,
+    snap,
+  })
 }
 
 /** A picture with a WebP source when the image has one, else the `<img>` alone. */
@@ -413,12 +479,18 @@ export function ImageGallery(
   const [openIndex, setOpenIndex] = useState<number | null>(null)
   const strip = layout === "strip"
   const rowRef = useRef<HTMLUListElement>(null)
-  const [nav, setNav] = useState<StripNavState>({
-    position: 0,
-    overflows: false,
-    atStart: true,
-    atEnd: false,
-  })
+  // `useState`, not `useSignal`: importing `@preact/signals` here put the image-gallery island over
+  // its size ceiling (`ui/island-bundle.test.ts`).
+  /** The slide the counter names, `0`-based; Next and Previous move it by one. */
+  const [position, setPosition] = useState(0)
+  /** The same slide, read by the resize observer and the handlers, whose closures outlive a render. */
+  const positionRef = useRef(0)
+  /** Whether the row is wider than its box, measured in the browser; the buttons show only then. */
+  const [overflows, setOverflows] = useState(false)
+  const moveTo = (to: number) => {
+    positionRef.current = to
+    setPosition(to)
+  }
   const navigates = strip && navigation && shown.length > 1
   // A plain `<button>` rather than `Button`, so the class list it renders is the one
   // `stripNavigationClasses` exports, by construction rather than by keeping two calls in step. No
@@ -430,29 +502,12 @@ export function ImageGallery(
     first.height !== undefined && first.height > first.width
   const slideClass = stripSlideClass(snap, portrait)
 
-  /** Read the row back into the counter and the buttons' state. */
+  /** Read the row back into the counter and whether the buttons show. */
   const measure = () => {
     const row = rowRef.current
     if (!row) return
-    const maxScroll = row.scrollWidth - row.clientWidth
-    const offset = startOffset(row)
-    const next: StripNavState = {
-      position: stripPosition({
-        scrollLeft: offset,
-        maxScroll,
-        step: stripStep(row),
-        total: row.children.length,
-      }),
-      overflows: maxScroll > 1,
-      atStart: offset <= 1,
-      atEnd: offset >= maxScroll - 1,
-    }
-    setNav((was) =>
-      was.position === next.position && was.overflows === next.overflows &&
-        was.atStart === next.atStart && was.atEnd === next.atEnd
-        ? was
-        : next
-    )
+    setOverflows(row.scrollWidth - row.clientWidth > 1)
+    moveTo(stripPositionFor(startOffset(row), measureTargets(row, snap), positionRef.current))
   }
 
   // Whether the row overflows changes with its own width and with the size of each slide in it, so
@@ -467,16 +522,23 @@ export function ImageGallery(
     observer.observe(row)
     for (const slide of Array.from(row.children)) observer.observe(slide)
     return () => observer.disconnect()
-  }, [navigates, shown.length])
+  }, [navigates, shown.length, snap])
 
-  /** Scroll the row by one slide, clamped to its ends; snapping settles it on a slide. */
-  const scrollByOne = (direction: 1 | -1) => {
+  /**
+   * Move the counter one slide and scroll the row to that slide's target. When the target is where
+   * the row already is (several slides showing at an end), only the counter moves.
+   */
+  const step = (direction: 1 | -1) => {
     const row = rowRef.current
     if (!row) return
-    const maxScroll = row.scrollWidth - row.clientWidth
-    const offset = Math.min(maxScroll, Math.max(0, startOffset(row) + direction * stripStep(row)))
-    row.scrollTo({ left: isRightToLeft(row) ? -offset : offset })
+    const targets = measureTargets(row, snap)
+    const to = Math.min(targets.length - 1, Math.max(0, positionRef.current + direction))
+    if (to === positionRef.current) return
+    moveTo(to)
+    row.scrollTo({ left: isRightToLeft(row) ? -targets[to] : targets[to] })
   }
+  const atStart = position === 0
+  const atEnd = position >= shown.length - 1
 
   const list = (
     <ul
@@ -547,13 +609,11 @@ export function ImageGallery(
           <div class="flex flex-col gap-2">
             {list}
             <div class={navRowClass}>
-              {nav.overflows && (
+              {overflows && (
                 <button
                   aria-label={stripPreviousLabel}
-                  aria-disabled={nav.atStart ? "true" : undefined}
-                  onClick={() => {
-                    if (!nav.atStart) scrollByOne(-1)
-                  }}
+                  aria-disabled={atStart ? "true" : undefined}
+                  onClick={() => step(-1)}
                   type="button"
                   class={navButtonClasses}
                 >
@@ -567,15 +627,13 @@ export function ImageGallery(
                 aria-live="polite"
                 aria-atomic="true"
               >
-                {counterLabel(nav.position + 1, shown.length)}
+                {counterLabel(position + 1, shown.length)}
               </p>
-              {nav.overflows && (
+              {overflows && (
                 <button
                   aria-label={stripNextLabel}
-                  aria-disabled={nav.atEnd ? "true" : undefined}
-                  onClick={() => {
-                    if (!nav.atEnd) scrollByOne(1)
-                  }}
+                  aria-disabled={atEnd ? "true" : undefined}
+                  onClick={() => step(1)}
                   type="button"
                   class={navButtonClasses}
                 >
