@@ -188,9 +188,115 @@ function periodAndUsageSpecs(): Spec[] {
         return said.join("; ")
       },
     },
+    {
+      name: "PeriodStepper: in a phone page's width the name sits beside the arrows at 375 px, " +
+        "wraps to its own line whole from the line's start at 320 px, and never breaks inside " +
+        "on a line shorter than itself, in left to right and right to left (#1574)",
+      pageId: "ui",
+      run: async (page) => {
+        const view = month(page)
+        const card = page.locator("#demo-PeriodStepper")
+        const said: string[] = []
+        // The guide's font, not a fallback, decides whether the name fits beside the arrows.
+        await page.evaluate(() => document.fonts.ready.then(() => undefined))
+        // The stepper as wide as `AppShell`'s content (`px-4` below `md`), not the guide card's,
+        // whose padding leaves 309 px at 375 px where the month needs 336 px beside the arrows.
+        const widen = (width: number) =>
+          view.group.evaluate((group, width) => group.style.width = `${width}px`, width)
+        for (const dir of ["ltr", "rtl"] as const) {
+          await card.evaluate((element, dir) => element.setAttribute("dir", dir), dir)
+          for (const viewport of [375, 320]) {
+            await page.setViewportSize({ width: viewport, height: 900 })
+            await widen(viewport - 32)
+            await view.example.scrollIntoViewIfNeeded()
+            await view.name.filter({ hasText: "October 2026" }).waitFor()
+            await view.back.waitFor()
+            const layout = await nameLayout(view)
+            const where = `${dir} at ${viewport} px`
+            assertWhole(where, layout)
+            if (viewport === 375 && !layout.besideArrows) {
+              throw new Error(
+                `${where} the name is not beside the arrows: ${JSON.stringify(layout)}`,
+              )
+            }
+            if (viewport === 320 && (layout.besideArrows || Math.abs(layout.fromStart) > 1)) {
+              throw new Error(
+                `${where} the name is not on its own line from the line's start: ` +
+                  JSON.stringify(layout),
+              )
+            }
+            said.push(`${where}: ${layout.besideArrows ? "beside" : "own line"}`)
+          }
+          // A header slot squeezed below the name's own width: the name overflows, whole.
+          const squeezed = await view.group.evaluate((group) =>
+            (group.lastElementChild as HTMLElement).offsetWidth - 20
+          )
+          await widen(squeezed)
+          assertWhole(`${dir} in a ${squeezed} px stepper`, await nameLayout(view))
+          said.push(`${dir} in a ${squeezed} px stepper: one line`)
+        }
+        await view.group.evaluate((group) => group.style.removeProperty("width"))
+        await card.evaluate((element) => element.removeAttribute("dir"))
+        return said.join("; ")
+      },
+    },
     axeSpec("light"),
     axeSpec("dark"),
   ]
+}
+
+/** Where the shown name sits against the arrows, and how many lines its text takes. */
+interface NameLayout {
+  /** The name's cell shares the arrows' line. */
+  besideArrows: boolean
+  /** The name's cell sits on a line below the arrows. */
+  belowArrows: boolean
+  /** Lines the name's text takes: 1 unless it broke inside. */
+  lines: number
+  /** The cell's height against one line of its text, so a broken name reads as taller. */
+  height: number
+  lineHeight: number
+  /** Pixels from the stepper's start edge (left, or right in right to left) to the text's start. */
+  fromStart: number
+  /** The stepper's and the name cell's widths, so a failure shows how much room there was. */
+  stepperWidth: number
+  cellWidth: number
+}
+
+/** Measures the shown name of the month stepper against its arrows and its own lines. */
+function nameLayout(view: { group: Locator; name: Locator }): Promise<NameLayout> {
+  return view.group.evaluate((group) => {
+    const cell = group.lastElementChild as HTMLElement
+    const shown = cell.querySelector(`[aria-live="polite"]`) as HTMLElement
+    const arrows = (group.children[1] as HTMLElement).getBoundingClientRect()
+    const box = cell.getBoundingClientRect()
+    const range = document.createRange()
+    range.selectNodeContents(shown)
+    const text = range.getBoundingClientRect()
+    const lines = new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size
+    const stepper = group.getBoundingClientRect()
+    const rtl = getComputedStyle(group).direction === "rtl"
+    return {
+      besideArrows: box.top < arrows.bottom && box.bottom > arrows.top,
+      belowArrows: box.top >= arrows.bottom,
+      lines,
+      height: Math.round(box.height),
+      lineHeight: Math.round(parseFloat(getComputedStyle(cell).lineHeight)),
+      fromStart: Math.round(rtl ? stepper.right - text.right : text.left - stepper.left),
+      stepperWidth: Math.round(stepper.width),
+      cellWidth: Math.round(box.width),
+    }
+  })
+}
+
+/** Throws unless the name is beside the arrows or wholly below them, on one line of text. */
+function assertWhole(where: string, layout: NameLayout): void {
+  if (!layout.besideArrows && !layout.belowArrows) {
+    throw new Error(`${where} the name overlaps the arrows: ${JSON.stringify(layout)}`)
+  }
+  if (layout.lines !== 1 || layout.height !== layout.lineHeight) {
+    throw new Error(`${where} the name broke inside: ${JSON.stringify(layout)}`)
+  }
 }
 
 /** A box rounded to whole pixels, so sub-pixel noise does not read as a move. */

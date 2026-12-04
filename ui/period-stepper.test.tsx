@@ -62,10 +62,12 @@ describe("PeriodStepper", () => {
     expect(html).toMatch(/aria-live="polite" aria-atomic="true"[^>]*>November 2026</)
   })
 
-  it("puts the period's name on its own line below sm, from the line's start, whatever its length", () => {
+  it("keeps the period's name beside the arrows, whole, and starts it at the line's start", () => {
     const name = nameCell(stepper()).match(/^<span[^>]*>/)?.[0] ?? ""
-    expect(name).toMatch(/class="[^"]*\bbasis-full\b/)
-    expect(name).toMatch(/class="[^"]*\bsm:basis-auto\b/)
+    // A full basis would push the name onto its own line even where it fits beside the arrows.
+    expect(name).not.toMatch(/\bbasis-full\b/)
+    // Without it, a name too long for the line's rest breaks inside instead of wrapping whole.
+    expect(name).toMatch(/class="[^"]*\bwhitespace-nowrap\b/)
     // `pc-num` aligns right, so on a full-width line the name's start would follow its length.
     expect(name).not.toContain("pc-num")
   })
