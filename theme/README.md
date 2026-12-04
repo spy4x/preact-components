@@ -172,11 +172,12 @@ and its `src/app.css` keeps the `@import` lines of the recipe above:
   `{ ...serviceWorker(options), applyToEnvironment: (env) => env.name === "client" }`.
 - `webManifest({ manifest, writeTextFile })` writes `manifest.webmanifest` (`fileName` changes
   it) into the output folder after the build, and serves the same file from the dev server. The
-  manifest is a typed object: `name` and `icons` are yours, and the rest defaults to what an
-  installable app needs: `display: "standalone"`, `start_url`, `scope` and `id` at Vite's `base`,
-  `short_name` from `name`, and a white `background_color`. `icons` must hold a 192x192 icon, a
-  512x512 one and one with `purpose: "maskable"`, or the config fails to resolve, naming each one
-  missing: without them a browser does not offer to install the app, or Android crops the icon.
+  manifest is a typed object: `name` and `icons` are yours, and what an installable app needs
+  defaults: `display: "standalone"`, `start_url`, `scope` and `id` at Vite's `base`, `short_name`
+  from `name`, and a white `background_color`. The other optional fields (`description`,
+  `theme_color`, `lang`, `orientation`) are left out of the file when unset. `icons` must hold a
+  192x192 icon, a 512x512 one and one with `purpose: "maskable"`, or the config fails to resolve,
+  naming each one missing: without them a browser does not offer to install the app, or Android crops the icon.
   Pass `Deno.writeTextFile`, and link the file from the page's `<head>`:
   `<link rel="manifest" href="/manifest.webmanifest">`, or `href="./manifest.webmanifest"` with a
   relative `base: "./"`, which the dev server answers at its root. `buildWebManifest(input, base)`

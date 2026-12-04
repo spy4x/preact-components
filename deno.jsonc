@@ -53,8 +53,11 @@
     // pure functions the colocated test exercises with in-memory fixtures instead.
     // `theme/component-classes.test.ts` runs on its own, with `--allow-ffi` added: it runs
     // Tailwind's class scanner (`@tailwindcss/oxide`), a native Node-API addon Deno loads only with
-    // that grant, to prove the committed class list matches the packages' sources (#323). No other
-    // test gets the grant. `infra/scripts/llms-txt.test.ts` also runs on its own, with
+    // that grant, to prove the committed class list matches the packages' sources (#323). The only
+    // other test with that grant is `theme/service-worker-build.test.ts`, which runs a real
+    // `vite build` into a temp folder: Rollup's native addon needs `--allow-ffi`, esbuild's binary
+    // `--allow-run`, Vite's WSL probe `--allow-sys=osRelease`, the build `--allow-write`.
+    // `infra/scripts/llms-txt.test.ts` also runs on its own, with
     // `--allow-run=deno` added: it runs `deno doc` to prove `llms.txt` is fresh. So does
     // `ui/island-bundle.test.ts`: it runs `deno bundle` to prove which islands carry
     // `tailwind-merge` (#471). So does
@@ -66,7 +69,7 @@
     // writes fake limiters to a temp folder and runs `heavy.sh` against them.
     // Each run goes through `infra/scripts/quiet.ts`: a passing run prints only its summary line, a
     // failing one prints everything. `CHECK_VERBOSE=1 deno task check` prints every test as it runs.
-    "test": "deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-prompt --allow-read --allow-env --ignore=theme/component-classes.test.ts,infra/scripts/llms-txt.test.ts,ui/island-bundle.test.ts,ui/site-search-graph.test.ts,ui-guide/registry-props.test.ts,system/playwright-config.test.ts,pages/build-fingerprint.test.ts,infra/scripts/heavy.test.ts &&deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-prompt --allow-read --allow-env --allow-ffi theme/component-classes.test.ts && deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-prompt --allow-read --allow-env --allow-run=deno infra/scripts/llms-txt.test.ts ui/island-bundle.test.ts ui/site-search-graph.test.ts ui-guide/registry-props.test.ts pages/build-fingerprint.test.ts &&deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-prompt --allow-read --allow-env --allow-write --allow-run=deno system/playwright-config.test.ts && deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-prompt --allow-read --allow-env --allow-write --allow-run=bash infra/scripts/heavy.test.ts",
+    "test": "deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-prompt --allow-read --allow-env --ignore=theme/component-classes.test.ts,theme/service-worker-build.test.ts,infra/scripts/llms-txt.test.ts,ui/island-bundle.test.ts,ui/site-search-graph.test.ts,ui-guide/registry-props.test.ts,system/playwright-config.test.ts,pages/build-fingerprint.test.ts,infra/scripts/heavy.test.ts &&deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-prompt --allow-read --allow-env --allow-ffi theme/component-classes.test.ts && deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-prompt --allow-read --allow-env --allow-write --allow-run --allow-ffi --allow-sys=osRelease theme/service-worker-build.test.ts &&deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-prompt --allow-read --allow-env --allow-run=deno infra/scripts/llms-txt.test.ts ui/island-bundle.test.ts ui/site-search-graph.test.ts ui-guide/registry-props.test.ts pages/build-fingerprint.test.ts &&deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-prompt --allow-read --allow-env --allow-write --allow-run=deno system/playwright-config.test.ts && deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-prompt --allow-read --allow-env --allow-write --allow-run=bash infra/scripts/heavy.test.ts",
     // Dry-runs the publish for every named workspace member (`pages/` has no `name`, so `deno
     // publish` skips it on its own — nothing here excludes it by hand). Named `publish:dry`
     // rather than `publish`: this only ever simulates; the real `deno publish` runs in Woodpecker

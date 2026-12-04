@@ -25,7 +25,10 @@ export interface WebManifestIcon {
   purpose?: "any" | "maskable" | "monochrome" | "any maskable"
 }
 
-/** The manifest fields a caller writes; everything but `name` and `icons` has a default. */
+/**
+ * The manifest fields a caller writes. `short_name`, `id`, `start_url`, `scope`, `display` and
+ * `background_color` have defaults; the other optional fields are left out of the file when unset.
+ */
 export interface WebManifestInput {
   /** The app's full name, on the install dialog and the splash screen. */
   name: string
