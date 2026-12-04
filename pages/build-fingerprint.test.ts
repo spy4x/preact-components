@@ -63,9 +63,20 @@ Deno.test("isCovered rejects anything under a dist/ directory", () => {
   assertEquals(isCovered("pages/dist/assets/main.abcdef01.css"), false)
 })
 
-Deno.test("isCovered rejects a Markdown file", () => {
+Deno.test("isCovered rejects a Markdown file other than a package README", () => {
   assertEquals(isCovered("README.md"), false)
-  assertEquals(isCovered("ui/README.md"), false)
+  assertEquals(isCovered("ui/docs/usage.md"), false)
+  assertEquals(isCovered("docs/maintaining.md"), false)
+})
+
+Deno.test("isCovered accepts the files the site's llms.txt and llms-full.txt are joined from", () => {
+  assertEquals(isCovered("llms/ui.txt"), true)
+  assertEquals(isCovered("ui/README.md"), true)
+})
+
+Deno.test("isCovered rejects the joined llms files at the root, which are not committed", () => {
+  assertEquals(isCovered("llms.txt"), false)
+  assertEquals(isCovered("llms-full.txt"), false)
 })
 
 Deno.test("isCovered rejects a Playwright spec under pages/e2e", () => {

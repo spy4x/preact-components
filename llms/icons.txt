@@ -1,0 +1,132 @@
+IconAdjustmentsHorizontal	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-2); Heroicons v2's "adjustments-horizontal" (2.2.0), added for the "Interactive" line of `Explorable` in `@spy4x/preact-ui` (#958).
+IconAlertTriangle	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · from template.
+IconArchive	component	@spy4x/preact-icons	Lucide outline (stroke-2); matches Lucide's "archive" exactly, not Heroicons.
+IconArrowDown	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · from template.
+IconArrowDownTray	component	@spy4x/preact-icons	Deprecated: Use `IconDownload`. Old name of `IconDownload`, kept as the same component: the two drew one idea twice.
+IconArrowLeft	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · from template.
+IconArrowPath	component	@spy4x/preact-icons	Deprecated: Use `IconRefresh`. Old name of `IconRefresh`, kept as the same component: the two drew one idea twice.
+IconArrowRight	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · from template.
+IconArrowUp	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · from template.
+IconArrowUpRight	component	@spy4x/preact-icons	Feather outline (stroke 1.75) · matches Feather's "arrow-up-right" exactly.
+IconArrowUturnLeft	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · from template.
+IconArrowUturnRight	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · from template.
+IconArrowsPointingOut	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · from a source application.
+IconAtSign	component	@spy4x/preact-icons	Feather outline (stroke-2); matches Feather's "at-sign" exactly, not Heroicons.
+IconBank	component	@spy4x/preact-icons	Lucide outline (stroke-2); matches Lucide's "landmark" (lucide-static@1.47.0) exactly: a bank.
+IconBars3	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · from template.
+IconBell	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · from template.
+IconBookOpen	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · from template.
+IconBookmark	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · "bookmark" from heroicons@1.0.6 (#233).
+IconBriefcase	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-2); matches Heroicons v2's "briefcase" exactly, not v1.
+IconBuilding	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · "office-building" from heroicons@1.0.6 (#233).
+IconBuildingOffice2	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · from template.
+IconCalendar	component	@spy4x/preact-icons	Feather outline (stroke-2); matches Feather's "calendar" exactly, not Heroicons.
+IconCalendarDays	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · from template.
+IconChartPie	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · from template.
+IconChatBubble	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · "chat-alt" from heroicons@1.0.6 (#233).
+IconCheck	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · from template.
+IconCheckCircle	component	@spy4x/preact-icons	Deprecated: Use `IconSuccess`. Old name of `IconSuccess`, kept as the same component: the two drew one idea twice.
+IconChevronDown	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · from template.
+IconChevronLeft	component	@spy4x/preact-icons	Lucide outline (stroke-2); matches Lucide's "chevron-left" exactly, not Heroicons.
+IconChevronRight	component	@spy4x/preact-icons	Lucide outline (stroke-2); matches Lucide's "chevron-right" exactly, not Heroicons.
+IconChip	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · "chip" from heroicons@1.0.6 (#233).
+IconCircleDot	component	@spy4x/preact-icons	Lucide outline (stroke-2) · "circle-dot" from lucide-static@1.47.0 (#233).
+IconClipboard	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · from template.
+IconClipboardCopy	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · from template.
+IconClock	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-2); matches Heroicons v2's "clock" exactly, not v1.
+IconCloudArrowUp	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · from a source application.
+IconCode	component	@spy4x/preact-icons	Feather outline (stroke-2); matches Feather's "code" exactly, not Heroicons.
+IconCog6Tooth	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · from template.
+IconCopy	component	@spy4x/preact-icons	Feather outline (stroke-2); Feather's "copy" (4.29.2), added in #495.
+IconCpuChip	component	@spy4x/preact-icons	Deprecated: Use `IconChip`. Old name of `IconChip`, kept as the same component: the two drew one idea twice.
+IconCreditCard	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · "credit-card" from heroicons@1.0.6 (#233).
+IconCursorArrowRays	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · from template.
+IconDocument	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · "document" from heroicons@2.2.0 (#233).
+IconDocumentDuplicate	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · from a source application.
+IconDocumentText	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · from a source application.
+IconDollar	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-2); matches Heroicons v2's "currency-dollar" exactly, not v1.
+IconDownload	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · from a source application.
+IconEllipsisVertical	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · from template.
+IconExclamationCircle	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5); Heroicons v2's "exclamation-circle" (2.2.0), added for the danger tone of `Notice` (#552).
+IconExternal	component	@spy4x/preact-icons	Deprecated: Use `IconExternalLink`. Old name of `IconExternalLink`, kept as the same component: the two drew one idea twice.
+IconExternalLink	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · from a source application, redrawn as "external-link" from heroicons@1.0.6 (#233).
+IconEye	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · from template.
+IconEyeOff	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · from template.
+IconFeed	component	@spy4x/preact-icons	Lucide outline (stroke-2); matches Lucide's "rss" (lucide-static@1.47.0) exactly: a feed (RSS, Atom) link.
+IconFilm	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · from a source application.
+IconFire	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · "fire" from heroicons@2.2.0 (#233).
+IconFlag	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · "flag" from heroicons@1.0.6 (#233).
+IconFlask	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · "beaker" from heroicons@1.0.6 (#233).
+IconFolder	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · from template.
+IconFunnel	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · from template.
+IconGateway	component	@spy4x/preact-icons	Lucide outline (stroke-2) · "router" from lucide-static@1.47.0 (#233).
+IconGitHub	component	@spy4x/preact-icons	Brand mark (trademarked), filled · "github" from simple-icons@16.33.0 (#233).
+IconGlobe	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · "globe-alt" from heroicons@1.0.6 (#233).
+IconGrid	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-2); matches Heroicons v2's "squares-2x2" exactly, not v1.
+IconHandThumbUp	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · from template.
+IconHome	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · from template.
+IconImage	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · "photograph" from heroicons@1.0.6 (#233).
+IconInformationCircle	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · from template.
+IconKey	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-2); matches Heroicons v2's "key" exactly, not v1.
+IconLens	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · "zoom-in" from heroicons@1.0.6 (#233).
+IconLightBulb	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · from template.
+IconLink	component	@spy4x/preact-icons	Feather/Lucide outline (stroke 1.75) · matches both packs' "link" exactly.
+IconLinkedIn	component	@spy4x/preact-icons	Brand mark (trademarked), Feather outline (stroke-2) · "linkedin" from feather-icons@4.29.2 (#233).
+IconList	component	@spy4x/preact-icons	Feather outline (stroke 1.75) · matches Feather's "list" exactly.
+IconLoading	component	@spy4x/preact-icons	Deprecated: Use `IconSpinner`. Old name of `IconSpinner`, kept as the same component: the two drew one idea twice.
+IconLocationMarker	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · from template.
+IconLockClosed	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · from a source application.
+IconLockClosedFilled	component	@spy4x/preact-icons	Heroicons v1 solid · from a source application; matches Heroicons v1's "lock-closed" exactly, not v2.
+IconLockOpen	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · from a source application.
+IconLogout	component	@spy4x/preact-icons	Feather outline (stroke 1.75) · matches Feather's "log-out" exactly.
+IconMail	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-2); matches Heroicons v2's "envelope" exactly, not v1.
+IconMap	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · from template.
+IconMicrophone	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · from a source application.
+IconMinus	component	@spy4x/preact-icons	Heroicons v2 outline (stroke 1.8); matches Heroicons v2's and Lucide's "minus" exactly.
+IconMoon	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · "moon" from heroicons@2.2.0 (#233).
+IconPackage	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · "cube" from heroicons@1.0.6 (#233).
+IconPen	component	@spy4x/preact-icons	Feather outline (stroke-2); Feather's "edit-2" (4.29.2), a plain pen, added in #495.
+IconPencilSquare	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · from template.
+IconPlayCircle	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · from a source application.
+IconPlaySolid	component	@spy4x/preact-icons	Heroicons v2 outline, filled · from a source application.
+IconPlus	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · from template.
+IconProps	type	@spy4x/preact-icons	Common prop surface for every icon.
+IconQuote	component	@spy4x/preact-icons	Lucide outline (stroke-2) · "quote" from lucide-static@1.47.0 (#233).
+IconRefresh	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · from a source application.
+IconRocket	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · "rocket-launch" from heroicons@2.2.0 (#233).
+IconSearch	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · from template.
+IconSensor	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · "status-online" from heroicons@1.0.6 (#233).
+IconServer	component	@spy4x/preact-icons	Feather outline (stroke-2); matches Feather's and Lucide's "server" exactly, not Heroicons.
+IconShare	component	@spy4x/preact-icons	Feather outline (stroke 1.75) · matches Feather's "share" exactly.
+IconShieldCheck	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · from template.
+IconSmile	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · from a source application.
+IconSparkle	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · "sparkles" from heroicons@1.0.6 (#233).
+IconSpinner	component	@spy4x/preact-icons	Lucide outline (stroke 2.5); matches Lucide's "loader-circle"/"loader-2" exactly.
+IconSprout	component	@spy4x/preact-icons	Lucide outline (stroke-2); matches Lucide's "sprout" (lucide-static@1.47.0) exactly.
+IconStar	component	@spy4x/preact-icons	Feather outline (stroke-2); matches Feather's "star" exactly, not Heroicons; `filled` for solid.
+IconStopCircle	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · from a source application.
+IconSuccess	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · from a source application.
+IconSun	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · from template.
+IconTag	component	@spy4x/preact-icons	Feather outline (stroke 1.75) · matches Feather's "tag" exactly.
+IconTarget	component	@spy4x/preact-icons	Lucide outline (stroke-2) · "target" from lucide-static@1.47.0 (#233).
+IconTelegram	component	@spy4x/preact-icons	Brand mark (trademarked), filled · "telegram" from simple-icons@16.33.0 (#233).
+IconThemeAuto	component	@spy4x/preact-icons	Lucide outline (stroke-2) · "contrast" from lucide-static@1.47.0 (#233).
+IconTrashBin	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · from template.
+IconTrendingDown	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · from template.
+IconTrendingUp	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · from template.
+IconTwitter	component	@spy4x/preact-icons	Brand mark (trademarked), filled · "x" from simple-icons@16.33.0 (#233).
+IconUpwork	component	@spy4x/preact-icons	Brand mark (trademarked), filled · "upwork" from simple-icons@16.33.0 (#233).
+IconUser	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · from template.
+IconUsers	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · from template.
+IconVideo	component	@spy4x/preact-icons	Deprecated: Use `IconVideoCamera`. Old name of `IconVideoCamera`, kept as the same component: the two drew one idea twice.
+IconVideoCamera	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · from a source application.
+IconViewColumns	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5); matches Heroicons v2's "view-columns" exactly, not v1.
+IconWallet	component	@spy4x/preact-icons	Lucide outline (stroke-2); matches Lucide's "wallet" exactly, not Heroicons.
+IconWrench	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · "wrench" from heroicons@2.2.0 (#233).
+IconXMark	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · from template.
+IconYouTube	component	@spy4x/preact-icons	Brand mark (trademarked), filled · "youtube" from simple-icons@16.33.0 (#233).
+IconZap	component	@spy4x/preact-icons	Feather outline (stroke 1.75) · matches Feather's "zap" exactly.
+CATEGORY_ICONS	constant	@spy4x/preact-icons/registry	The ids of the category set, in the order a picker shows them: grouped by meaning (home and bills, food, getting around, shopping, health and family, leisure, money and work, other), not by alphabet, because a grid is read in rows.
+ICONS	constant	@spy4x/preact-icons/registry	Every glyph a picker can offer, by id.
+IconEntry	type	@spy4x/preact-icons/registry	One glyph of `ICONS`: its component, its English name and the words that find it.
+IconName	type	@spy4x/preact-icons/registry	The id of a glyph in `ICONS`: what an app stores.

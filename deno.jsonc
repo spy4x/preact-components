@@ -32,7 +32,7 @@
       "description": "Runs all checks: lint, format, types and unit tests",
       "dependencies": ["fmt:check", "lint", "ts:check", "test"]
     },
-    // Rewrites `llms.txt` and `llms-full.txt` from the packages' exports and READMEs
+    // Rewrites `llms/<package>.txt` from the packages' exports and JSDoc
     // (`infra/scripts/llms-txt.ts`). Run after changing an export, a JSDoc summary or a README.
     "llms": "deno run --allow-read --allow-write --allow-run=deno infra/scripts/llms-txt.ts",
     // Writes `<package>/i18n/<language>.lock` for every translated catalog
@@ -55,7 +55,7 @@
     // Tailwind's class scanner (`@tailwindcss/oxide`), a native Node-API addon Deno loads only with
     // that grant, to prove the committed class list matches the packages' sources (#323). No other
     // test gets the grant. `infra/scripts/llms-txt.test.ts` also runs on its own, with
-    // `--allow-run=deno` added: it runs `deno doc` to prove `llms.txt` is fresh. So does
+    // `--allow-run=deno` added: it runs `deno doc` to prove `llms/` is fresh. So does
     // `ui/island-bundle.test.ts`: it runs `deno bundle` to prove which islands carry
     // `tailwind-merge` (#471). So does
     // `ui-guide/registry-props.test.ts`: it runs `deno doc` to read each component's props and

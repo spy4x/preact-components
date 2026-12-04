@@ -7,6 +7,9 @@ node_modules
 # Artifacts
 dist
 coverage
+# Joined from `llms/` by the site build; `deno task llms` writes the committed per-package files.
+/llms.txt
+/llms-full.txt
 
 # Logs
 *.log

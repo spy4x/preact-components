@@ -1,0 +1,63 @@
+ArchiveConfig	type	@spy4x/preact-crud	The archive toggle: a checkbox in the footer that stamps `deletedAt` through the update the form already submits, plus whatever has to be archived first for it to be allowed.
+ArchiveToggleState	type	@spy4x/preact-crud	What the archive toggle changes: the soft-delete column, and what blocks it.
+AssociationActions	type	@spy4x/preact-crud	The two writes an association editor performs outside the form's own submit.
+AssociationEditor	component	@spy4x/preact-crud	Add/edit form for a row that exists only to join two entities.
+AssociationEditorBaseProps	type	@spy4x/preact-crud	Everything an association editor needs, whatever the two entities are.
+CONFLICT	constant	@spy4x/preact-crud	Issue type a duplicate association is reported under.
+CheckboxField	component	@spy4x/preact-crud	One labelled checkbox, on `ui`'s `Checkbox`: the label is the checkbox's own, after the box.
+ConflictInput	type	@spy4x/preact-crud	Everything `conflictIssue` needs to decide.
+CrudAssociationStore	type	@spy4x/preact-crud	The slice of a model store an association editor reads and writes.
+CrudEditor	component	@spy4x/preact-crud	Add/edit form for one row of a collection.
+CrudEditorBaseProps	type	@spy4x/preact-crud	Everything a CRUD editor needs, whatever it is editing.
+CrudEditorMode	type	@spy4x/preact-crud	Which mode the editor is in.
+CrudEditorSlot	type	@spy4x/preact-crud	What the form body receives: the model signal to write, the validation signal to read.
+CrudEditorStore	type	@spy4x/preact-crud	The slice `CrudEditor` reads and writes.
+CrudList	component	@spy4x/preact-crud	Listed collection: title, count, search, status filter, an add action and a table.
+CrudListBaseProps	type	@spy4x/preact-crud	What every CRUD list needs, whatever it is listing.
+CrudListSource	type	@spy4x/preact-crud	Where a list reads its rows.
+CrudListStore	type	@spy4x/preact-crud	The slice `CrudList` reads.
+CrudModel	type	@spy4x/preact-crud	Minimum a row must have for the scaffold to manage it.
+CrudRow	type	@spy4x/preact-crud	A row the editor can load, archive and save.
+CrudStatus	type	@spy4x/preact-crud	Which slice of a collection a list shows.
+CrudSubmitInput	type	@spy4x/preact-crud	A submit, narrowed by mode: an edit has an id to patch, an add does not.
+CrudSubmitOutcome	type	@spy4x/preact-crud	What `submitEditor` decided.
+CrudSubmitStore	type	@spy4x/preact-crud	The store slice a submit writes through.
+DeletionDependency	type	@spy4x/preact-crud	One entity kind blocking a soft delete, with the rows that block it.
+DeletionDependencyItem	type	@spy4x/preact-crud	One row blocking a soft delete.
+DeletionValidation	component	@spy4x/preact-crud	The list of entities that block a soft delete.
+EditorState	type	@spy4x/preact-crud	Whether the form validates, whether it is busy, and whether Save is live.
+FieldIssues	component	@spy4x/preact-crud	The issues of one field, or nothing when it has none.
+FieldProps	type	@spy4x/preact-crud	What every field row receives.
+ListPage	type	@spy4x/preact-crud	One page of a list: its rows, its number and how many pages there are.
+NumberField	component	@spy4x/preact-crud	One labelled numeric input.
+OperationResult	type	@spy4x/preact-crud	Either a value or an error — never both, never neither.
+OperationState	type	@spy4x/preact-crud	Status of one in-flight store operation.
+SelectField	component	@spy4x/preact-crud	One labelled select, on `ui`'s `Select`.
+SelectOption	type	@spy4x/preact-crud	One option of a `Select`.
+SoftDeletable	type	@spy4x/preact-crud	A row carrying the soft-delete column the editor toggles.
+StatusFilterLabels	type	@spy4x/preact-crud	Wording of the status select.
+StoreErrorLike	type	@spy4x/preact-crud	An error a store operation settles with.
+TextField	component	@spy4x/preact-crud	One labelled text input.
+TextareaField	component	@spy4x/preact-crud	One labelled multi-line text input.
+associationActions	helper	@spy4x/preact-crud	Bind the two module-level writes to a store.
+commitNumber	helper	@spy4x/preact-crud	Parse a numeric input's value: the number it holds, or `null` for the empty and half-typed boxes a browser reports.
+conflictIssue	helper	@spy4x/preact-crud	Fold the duplicate into the validation model.
+editorState	helper	@spy4x/preact-crud	Derive the form's chrome from the store's state.
+fieldText	helper	@spy4x/preact-crud	A model value as the text a control shows.
+isRestorable	helper	@spy4x/preact-crud	Whether a conflicting row is one that was removed and can be restored.
+listRows	helper	@spy4x/preact-crud	The rows a store-backed list renders: the status slice, filtered by the search term.
+pageOf	helper	@spy4x/preact-crud	Cut one page out of a list's rows.
+rowsForStatus	helper	@spy4x/preact-crud	The status slice of a store's collection.
+setField	helper	@spy4x/preact-crud	Merge one field into a model signal.
+submitEditor	helper	@spy4x/preact-crud	Route a submit to the store operation the mode implies.
+toggleArchiveState	helper	@spy4x/preact-crud	The archive toggle's next state.
+typedNumber	helper	@spy4x/preact-crud	The number a keystroke may commit, or `undefined` while the box holds a half-typed value.
+default	helper	@spy4x/preact-crud/i18n/ar	The `crud` catalog in ar: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-crud/i18n/de	The `crud` catalog in de: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-crud/i18n/en	The `crud` catalog in English, the source every translation is checked against.
+default	helper	@spy4x/preact-crud/i18n/es	The `crud` catalog in es: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-crud/i18n/fr	The `crud` catalog in fr: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-crud/i18n/ja	The `crud` catalog in ja: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-crud/i18n/pt-BR	The `crud` catalog in pt-BR: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-crud/i18n/ru	The `crud` catalog in ru: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
+default	helper	@spy4x/preact-crud/i18n/zh-CN	The `crud` catalog in zh-CN: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.

@@ -1,0 +1,2 @@
+cn	helper	@spy4x/preact-cn	Join conditional class names and resolve conflicting Tailwind utilities.
+join	helper	@spy4x/preact-cn	Join conditional class names, with no Tailwind conflict resolution.
