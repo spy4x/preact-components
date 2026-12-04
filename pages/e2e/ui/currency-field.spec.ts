@@ -1,5 +1,207 @@
+import type { Locator, Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
 import { axeCleanIn } from "../axe-clean.ts"
+
+const DIALOG = `dialog[data-e2e="guide-currency-dialog"]`
+
+/** Resolves after two frames, so a render a focus or a key set off has been painted. */
+const twoFrames = (page: Page) =>
+  page.evaluate(() =>
+    new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))
+  )
+
+/**
+ * Opens the CurrencyField card's dialog, on a phone held sideways unless told otherwise, waits for
+ * `autofocus` to put focus on its field, and returns the field.
+ */
+async function openCurrencyDialog(
+  page: Page,
+  viewport = { width: 640, height: 360 },
+): Promise<{ dialog: Locator; field: Locator }> {
+  await page.setViewportSize(viewport)
+  const opener = page.locator(`#demo-CurrencyField [data-e2e="currency-dialog-open"]`)
+  await opener.scrollIntoViewIfNeeded()
+  await opener.click()
+  const dialog = page.locator(DIALOG)
+  await dialog.waitFor()
+  const field = dialog.getByRole("combobox", { name: "Default currency" })
+  await page.waitForFunction(
+    (selector) =>
+      document.activeElement?.getAttribute("role") === "combobox" &&
+      document.activeElement.closest(selector) !== null,
+    DIALOG,
+  )
+  await twoFrames(page)
+  return { dialog, field }
+}
+
+/** Waits until `field` says its list is open. */
+const listOpens = (page: Page, field: Locator) =>
+  field.and(page.locator(`[aria-expanded="true"]`)).waitFor()
+
+/** Scroll positions of the dialog, the page and the field's popup, with the popup's active row. */
+function scrolls(page: Page) {
+  return page.evaluate((selector) => {
+    const dialog = document.querySelector(selector)!
+    const input = dialog.querySelector(`[role="combobox"]`)!
+    const list = document.getElementById(input.getAttribute("aria-controls")!)!
+    const active = document.getElementById(input.getAttribute("aria-activedescendant") ?? "")
+    const box = list.getBoundingClientRect()
+    const row = active?.getBoundingClientRect()
+    const shownTop = dialog.getBoundingClientRect().top + dialog.clientTop
+    const shownBottom = shownTop + dialog.clientHeight
+    return {
+      dialogTop: dialog.scrollTop,
+      dialogScrolls: dialog.scrollHeight > dialog.clientHeight,
+      pageY: globalThis.scrollY,
+      listTop: list.scrollTop,
+      rowHeight: row?.height ?? 0,
+      listHeight: list.clientHeight,
+      rowInList: row !== undefined && row.top >= box.top - 1 && row.bottom <= box.bottom + 1,
+      rowInDialog: row !== undefined && row.top >= shownTop - 1 && row.bottom <= shownBottom + 1,
+      row: row ? `${Math.round(row.top)}–${Math.round(row.bottom)}` : "none",
+      shown: `${Math.round(shownTop)}–${Math.round(shownBottom)}`,
+    }
+  }, DIALOG)
+}
+
+/**
+ * `CurrencyField` with `autoFocus` in a `Modal`: the focus the dialog gives it on open leaves the
+ * list closed and the dialog where it was; typing, ArrowDown or a click opens the list, and so does
+ * a later Tab back in. Opening the list scrolls neither the dialog nor the page; arrowing through
+ * it scrolls the popup, and the dialog just enough to show the highlighted row.
+ */
+function dialogSpecs(): Spec[] {
+  const shownInDialog = (viewport: { width: number; height: number }, presses: number): Spec => ({
+    name: `CurrencyField in a Modal at ${viewport.width}×${viewport.height}: ${presses} ` +
+      `ArrowDowns in the open list scroll the dialog to keep the highlighted row inside it`,
+    pageId: "ui",
+    run: async (page) => {
+      const { field } = await openCurrencyDialog(page, viewport)
+      await field.press("ArrowDown")
+      await listOpens(page, field)
+      await twoFrames(page)
+      for (let press = 0; press < presses; press++) await field.press("ArrowDown")
+      await twoFrames(page)
+      const walked = await scrolls(page)
+      const wrong = [
+        !walked.rowInList && "the highlighted row is outside the popup",
+        !walked.rowInDialog && `the row at ${walked.row}px is outside the dialog's ${walked.shown}`,
+      ].filter(Boolean)
+      if (wrong.length) throw new Error(wrong.join("; "))
+      return `row ${walked.row}px in dialog ${walked.shown}, dialog at ${walked.dialogTop}px`
+    },
+  })
+  const opensOn = (how: string, act: (field: Locator) => Promise<void>): Spec => ({
+    name: `CurrencyField with autoFocus in a Modal: ${how} opens the list the dialog opened closed`,
+    pageId: "ui",
+    run: async (page) => {
+      const { field } = await openCurrencyDialog(page)
+      await act(field)
+      await listOpens(page, field)
+    },
+  })
+  return [
+    {
+      name: "CurrencyField with autoFocus in a Modal: the dialog opens with the field focused, " +
+        "its list closed and the dialog unscrolled, and axe finds no violation in it",
+      pageId: "ui",
+      run: async (page) => {
+        const { field } = await openCurrencyDialog(page)
+        const expanded = await field.getAttribute("aria-expanded")
+        if (expanded !== "false") throw new Error(`the list opened on focus (${expanded})`)
+        const { dialogTop } = await scrolls(page)
+        if (dialogTop !== 0) throw new Error(`the dialog scrolled to ${dialogTop}px on open`)
+        return await axeCleanIn(page, DIALOG)
+      },
+    },
+    opensOn("ArrowDown", (field) => field.press("ArrowDown")),
+    opensOn("a click on the input", (field) => field.click()),
+    {
+      name: "CurrencyField with autoFocus in a Modal: typing opens the list the dialog opened " +
+        "closed, filtered to the query",
+      pageId: "ui",
+      run: async (page) => {
+        const { dialog, field } = await openCurrencyDialog(page)
+        await field.pressSequentially("bitc")
+        await listOpens(page, field)
+        await dialog.getByRole("option").first().filter({ hasText: "Bitcoin" }).waitFor()
+        const count = await dialog.getByRole("option").count()
+        if (count !== 1) throw new Error(`"bitc" left ${count} options, not 1`)
+      },
+    },
+    {
+      name: "CurrencyField with autoFocus in a Modal: Tab back into the field after leaving it " +
+        "opens the list, since only the first focus is quiet",
+      pageId: "ui",
+      run: async (page) => {
+        const { dialog, field } = await openCurrencyDialog(page)
+        await field.press("Shift+Tab")
+        await dialog.getByRole("button", { name: "Close" }).and(page.locator(":focus")).waitFor()
+        await page.keyboard.press("Tab")
+        await listOpens(page, field)
+      },
+    },
+    {
+      name: "CurrencyField in a scrollable Modal: ArrowUp opens the list on its last row, which " +
+        "the popup scrolls to while the dialog stays where it was, though the row is below it",
+      pageId: "ui",
+      run: async (page) => {
+        const { field } = await openCurrencyDialog(page)
+        const before = await scrolls(page)
+        await field.press("ArrowUp")
+        await listOpens(page, field)
+        await twoFrames(page)
+        const opened = await scrolls(page)
+        const wrong = [
+          opened.dialogTop !== before.dialogTop &&
+          `the dialog scrolled on open, ${before.dialogTop} to ${opened.dialogTop}px`,
+          opened.listTop === 0 && "the popup did not scroll to its last row",
+          !opened.rowInList && "the highlighted row is outside the popup",
+          opened.rowInDialog &&
+          `the row at ${opened.row}px fits the dialog, so this proves nothing`,
+        ].filter(Boolean)
+        if (wrong.length) throw new Error(wrong.join("; "))
+        return `popup at ${opened.listTop}px, row ${opened.row}px below the dialog's ${opened.shown}`
+      },
+    },
+    shownInDialog({ width: 390, height: 844 }, 9),
+    shownInDialog({ width: 640, height: 360 }, 2),
+    {
+      name: "CurrencyField in a scrollable Modal: ArrowDown past the popup's bottom scrolls the " +
+        "popup to keep the row in view, the dialog did not scroll on open, and the page never does",
+      pageId: "ui",
+      run: async (page) => {
+        const { field } = await openCurrencyDialog(page)
+        const before = await scrolls(page)
+        await field.press("ArrowDown")
+        await listOpens(page, field)
+        await twoFrames(page)
+        const opened = await scrolls(page)
+        if (!opened.dialogScrolls) {
+          throw new Error(
+            "the open list does not make the dialog scrollable, so this proves nothing",
+          )
+        }
+        const steps = Math.ceil(opened.listHeight / opened.rowHeight) + 2
+        for (let step = 0; step < steps; step++) await field.press("ArrowDown")
+        await twoFrames(page)
+        const walked = await scrolls(page)
+        const moved = [
+          opened.dialogTop !== before.dialogTop && `the dialog scrolled on open, ` +
+            `${before.dialogTop} to ${opened.dialogTop}px`,
+          !walked.rowInDialog &&
+          `the row at ${walked.row}px is outside the dialog's ${walked.shown}`,
+          walked.pageY !== before.pageY && `the page scrolled ${before.pageY} to ${walked.pageY}px`,
+          walked.listTop <= opened.listTop && `the popup stayed at ${walked.listTop}px`,
+          !walked.rowInList && "the highlighted row is outside the popup",
+        ].filter(Boolean)
+        if (moved.length) throw new Error(moved.join("; "))
+        return `popup ${opened.listTop} to ${walked.listTop}px after ${steps} presses`
+      },
+    },
+  ]
+}
 
 /**
  * `CurrencyField` finds a currency by its name, its code or its symbol and Enter picks the
@@ -57,6 +259,33 @@ function currencySpecs(): Spec[] {
       },
     },
     {
+      name: "CurrencyField: a word only in an option's note finds nothing, though the note shows",
+      pageId: "ui",
+      run: async (page) => {
+        const card = page.locator("#demo-CurrencyField")
+        const field = card.getByRole("combobox", { name: "Account currency" })
+        await field.fill("bitcoin")
+        await card.getByRole("option").filter({ hasText: "No exchange rate" }).waitFor()
+        await field.fill("exchange")
+        await card.getByText("No currency matches “exchange”", { exact: false }).waitFor()
+        const left = await card.getByRole("option").count()
+        if (left !== 0) throw new Error(`"exchange" left ${left} options, not 0`)
+      },
+    },
+    {
+      name: "CurrencyField without autoFocus: Tab into the field opens its list, as before",
+      pageId: "ui",
+      run: async (page) => {
+        const card = page.locator("#demo-CurrencyField")
+        const field = card.getByRole("combobox", { name: "Account currency" })
+        await card.locator(`[data-e2e="currency-value"]`).click()
+        await card.locator(`[data-e2e="currency-dialog-open"]`).focus()
+        await page.keyboard.press("Shift+Tab")
+        await field.and(page.locator(":focus")).waitFor()
+        await listOpens(page, field)
+      },
+    },
+    {
       name: "MoneyInput: BTC with 8 decimals shows one satoshi, names BTC in the field, and " +
         "refuses a ninth decimal with its own message",
       pageId: "ui",
@@ -92,4 +321,5 @@ function currencySpecs(): Spec[] {
 
 export const specs: readonly Spec[] = [
   ...currencySpecs(),
+  ...dialogSpecs(),
 ]
