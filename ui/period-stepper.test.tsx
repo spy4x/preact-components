@@ -101,7 +101,7 @@ describe("PeriodStepper", () => {
     const monday = sizers(stepper({ period: periodOf(PeriodUnit.Week, "2026-10-12", {}) }))
     // 2026 has 52 Mondays, the first on 5 January and the last on 28 December.
     expect(monday).toHaveLength(52)
-    expect(monday[0]).toBe("5–11 Jan 2026")
+    expect(monday[0]).toBe("5 – 11 Jan 2026")
     expect(monday.at(-1)).toBe("28 Dec 2026 – 3 Jan 2027")
     const sunday = sizers(
       stepper({
@@ -109,7 +109,7 @@ describe("PeriodStepper", () => {
         options: { firstWeekday: 7 },
       }),
     )
-    expect(sunday[0]).toBe("4–10 Jan 2026")
+    expect(sunday[0]).toBe("4 – 10 Jan 2026")
   })
 
   it("names the sizers in the locale prop over the translator's language", () => {
@@ -191,7 +191,7 @@ describe("PeriodStepper", () => {
     expect(html).toContain(`aria-label="Previous week"`)
     expect(html).toContain(`aria-label="Next week"`)
     expect(html).toContain("This week")
-    expect(html).toContain("12–18 Oct 2026")
+    expect(html).toContain("12 – 18 Oct 2026")
   })
 
   it("finds today's week by the first weekday it is given", () => {
