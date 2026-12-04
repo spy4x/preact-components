@@ -374,8 +374,8 @@ const TIPS_HIDDEN = "data-tips-hidden"
  * click on any element marked `data-rail-close` closes it as well. Every way of closing ends in the
  * `close` event, which returns focus to the last slot. With no JavaScript, the last slot and the
  * close button still work in a browser that supports `command`/`commandfor` invokers, and every
- * entry with an `href` is a link. The last slot is marked current while one of the sheet's items
- * is.
+ * entry with an `href` is a link. The last slot is marked current, filled and with
+ * `aria-current="true"`, while one of the sheet's items is.
  *
  * **A slot that renders nothing draws nothing:** no empty zone in the column and no empty section
  * in the sheet. **`footer`** is drawn after `<main>`, under the page in the content column.
@@ -625,6 +625,8 @@ export function Rail(props: RailProps): JSX.Element {
                   aria-haspopup="dialog"
                   aria-controls={dialogId}
                   aria-label={countedName(moreLabel, moreTab?.counter, counterWords)}
+                  // The page sits behind this slot: said in words, not by the fill alone.
+                  aria-current={moreHoldsCurrent ? "true" : undefined}
                   command="show-modal"
                   commandfor={dialogId}
                   class={cn(

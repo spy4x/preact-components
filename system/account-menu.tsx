@@ -278,7 +278,7 @@ export function AccountMenu(props: AccountMenuProps): JSX.Element {
             class="mb-1 gap-3 border-b border-subtle"
             dataE2E="account-menu-header"
           >
-            <AccountIdentity user={user} tag={tag} />
+            <AccountIdentity user={user} tag={tag} wrap />
           </DropdownItem>
         )}
         {header && headerHref === undefined && (
@@ -287,7 +287,7 @@ export function AccountMenu(props: AccountMenuProps): JSX.Element {
             class="mb-1 flex items-center gap-3 border-b border-subtle px-4 py-2"
             data-e2e="account-menu-header"
           >
-            <AccountIdentity user={user} tag={tag} />
+            <AccountIdentity user={user} tag={tag} wrap />
           </div>
         )}
         {items.map((item, index) => (

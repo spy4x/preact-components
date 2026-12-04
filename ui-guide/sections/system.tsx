@@ -24,6 +24,7 @@
  */
 
 import {
+  IconAlertTriangle,
   IconBell,
   IconBookOpen,
   IconBriefcase,
@@ -65,6 +66,7 @@ import {
   RailEntry,
   railFocusRing,
   type RailItem,
+  type RailPlace,
   type RailVariant,
 } from "@spy4x/preact-system/rail"
 import {
@@ -2069,12 +2071,97 @@ const appShellApps: Record<"product" | "admin", AppShellItem[]> = {
     { key: "settings", label: "Settings", href: "#app-settings", Icon: IconCog6Tooth },
   ],
   admin: [
+    { key: "dashboard", label: "Dashboard", href: "#admin-dashboard", Icon: IconHome },
     { key: "users", label: "Users", href: "#admin-users", Icon: IconUsers },
     { key: "teams", label: "Teams", href: "#admin-teams", Icon: IconFolder },
     { key: "billing", label: "Billing", href: "#admin-billing", Icon: IconCreditCard },
     { key: "flags", label: "Flags", href: "#admin-flags", Icon: IconFlag },
     { key: "audit", label: "Audit log", href: "#admin-audit", Icon: IconShieldCheck },
   ],
+}
+
+/** The `AppShell` demo switcher's states: the groups loaded, still loading, or failed to load. */
+type AppShellSwitcherState = "ready" | "loading" | "failed"
+
+/**
+ * The `AppShell` demo's workspace switcher. In the column: a 40 px quiet tile with the
+ * workspace's initial, in a 48 px cell that hovers like an entry; a plain shape after 300 ms while
+ * the groups load; the warning glyph, with "Try again" in its menu, when they failed. In the
+ * sheet: the workspaces as rows, the current one filled.
+ */
+function AppShellDemoSwitcher(
+  { place, state, current, onChoose, onRetry }: {
+    place: RailPlace
+    state: AppShellSwitcherState
+    current: string
+    onChoose: (key: string) => void
+    onRetry: () => void
+  },
+) {
+  const workspace = railShellWorkspaces.find((item) => item.key === current) ??
+    railShellWorkspaces[0]
+  if (place === "sheet") {
+    if (state !== "ready") return null
+    return (
+      <ul class="flex flex-col gap-1">
+        {railShellWorkspaces.map((item) => (
+          <li key={item.key}>
+            <RailEntry
+              item={{ key: item.key, label: item.name }}
+              place="sheet"
+              current={item.key === workspace.key ? "page" : undefined}
+              navigate={onChoose}
+            />
+          </li>
+        ))}
+      </ul>
+    )
+  }
+  if (state === "loading") {
+    return (
+      <div class="flex size-12 items-center justify-center" data-e2e="app-shell-demo-switcher">
+        <span
+          aria-hidden="true"
+          class="block size-10 rounded-primary bg-canvas transition-opacity delay-300 duration-0 starting:opacity-0"
+        />
+      </div>
+    )
+  }
+  const failed = state === "failed"
+  const name = failed ? "Workspaces did not load" : `Workspace: ${workspace.name}`
+  return (
+    <RailCell tip={failed ? "Workspaces did not load" : workspace.name}>
+      <Dropdown
+        trigger={
+          <span
+            class="flex size-10 items-center justify-center rounded-primary border border-subtle bg-surface text-sm font-semibold text-foreground"
+            aria-hidden="true"
+          >
+            {failed ? <IconAlertTriangle class="size-5 text-warning" /> : workspace.name[0]}
+          </span>
+        }
+        triggerLabel={name}
+        triggerClasses={`flex size-12 cursor-pointer items-center justify-center rounded-primary hover:bg-hover [[data-theme=ink]_&]:hover:bg-canvas ${railFocusRing}`}
+        triggerDataE2E="app-shell-demo-switcher"
+        menuLabel="Switch workspace"
+        vertical="down"
+        horizontal="start"
+        panelClasses="z-30 w-60 top-0 start-[calc(100%+1.25rem)] mt-0 rounded-[var(--radius-card,0.75rem)]"
+      >
+        {failed
+          ? <DropdownItem onClick={onRetry}>Try again</DropdownItem>
+          : railShellWorkspaces.map((item) => (
+            <DropdownItem
+              key={item.key}
+              checked={item.key === workspace.key}
+              onClick={() => onChoose(item.key)}
+            >
+              {item.name}
+            </DropdownItem>
+          ))}
+      </Dropdown>
+    </RailCell>
+  )
 }
 
 /** The realtime states the `AppShell` demo's select offers. */
@@ -2095,11 +2182,14 @@ const appShellConnections: readonly AppShellConnection[] = [
  * a page inside the second section, whose entry then reads as the current section, not the page.
  * The account's Language row, in the menu and the phone sheet, switches the whole card's language.
  * The product's account header links to the account and shows its keys, so its menu grows to fit
- * them; the admin's header is plain, so its menu grows to 320 px at most.
+ * them; the admin's header is plain, so its menu grows to 320 px at most. The product has a
+ * workspace switcher, whose second select shows it loading or failed; the admin has none.
  */
 function AppShellDemo() {
   const app = useSignal<"product" | "admin">("product")
   const connection = useSignal<AppShellConnection>("open")
+  const switcherState = useSignal<AppShellSwitcherState>("ready")
+  const workspace = useSignal(railShellWorkspaces[0].key)
   const theme = useSignal<AccountMenuTheme>("system")
   const items = appShellApps[app.value]
   const current = useSignal(items[0].href)
@@ -2140,6 +2230,15 @@ function AppShellDemo() {
             signOut: { label: "Sign out", action: "#app-sign-out", onClick: () => undefined },
           }}
           connection={connection.value}
+          switcher={admin ? undefined : (place) => (
+            <AppShellDemoSwitcher
+              place={place}
+              state={switcherState.value}
+              current={workspace.value}
+              onChoose={(key) => workspace.value = key}
+              onRetry={() => switcherState.value = "ready"}
+            />
+          )}
           width={admin ? "wide" : "default"}
         >
           <div class="flex flex-col gap-4 text-sm">
@@ -2175,6 +2274,22 @@ function AppShellDemo() {
                 ))}
               </select>
             </label>
+            {!admin && (
+              <label class="flex flex-col gap-1">
+                Switcher
+                <select
+                  class="w-48 rounded-md border border-subtle bg-surface px-2 py-1"
+                  value={switcherState.value}
+                  onChange={(event) =>
+                    switcherState.value = event.currentTarget.value as AppShellSwitcherState}
+                  data-e2e="app-shell-demo-switcher-state"
+                >
+                  <option value="ready">ready</option>
+                  <option value="loading">loading</option>
+                  <option value="failed">failed</option>
+                </select>
+              </label>
+            )}
             <p>
               Current: <strong data-e2e="app-shell-demo-current">{current.value}</strong>, theme:
               {" "}
@@ -3056,7 +3171,7 @@ useEffect(() => {
           <Dropdown
             trigger={<GroupMark group={group} />}
             triggerLabel={\`Group: \${group.name}\`}
-            triggerClasses={\`size-10 rounded-md \${railFocusRing}\`}
+            triggerClasses={\`flex size-12 items-center justify-center rounded-primary hover:bg-hover \${railFocusRing}\`}
           >
             {groupItems}
           </Dropdown>
