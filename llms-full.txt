@@ -8085,6 +8085,12 @@ its own `color` (`#rrggbb`, such as a tag's) is filled with it when pressed, in 
 and shows it as a dot before its text when not. In `mode="single"`,
 pressing another chip moves the selection and pressing the pressed chip clears it to `null`.
 
+A pressed chip's check lies over its top end corner and takes no width, and a coloured chip keeps
+its dot when pressed, drawn in the text colour, so pressing a chip moves no chip of the row. On a
+phone every chip is at least 44 px square with 8 px side padding and 4 px between chips, so seven
+weekday chips ("Mon" to "Sun") fit one 358 px row, a 390 px phone's content width; from `sm` the
+padding is 12 px, 16 px at the check's end, with 8 px between chips.
+
 `toggleChipSelection(options, selected, pressed)` is the multiple-mode press on its own: it adds or
 removes `pressed` and returns the selection in the order of `options`.
 

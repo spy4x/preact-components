@@ -17,7 +17,7 @@ const layout = "relative justify-center min-w-11 px-2 sm:ps-3 sm:pe-4"
  * The pressed chip's check, laid over the chip's top end corner so it takes no width: above the
  * text on a 44 px phone chip, in the end padding from `sm`. `end` mirrors it in a right-to-left page.
  */
-const check = "absolute top-0.5 end-0.5 size-3 sm:size-2.5"
+const check = "absolute top-0.5 end-0.5 size-3 sm:size-2.5 stroke-3"
 
 /** One chip of a {@link ToggleChips} group. */
 export interface ToggleChipOption {
@@ -28,7 +28,8 @@ export interface ToggleChipOption {
   disabled?: boolean
   /**
    * This chip's own colour as `#rrggbb`, such as a tag's: pressed, the chip is filled with it in
-   * black or white text, whichever reads better; unpressed, it shows as a dot before the text.
+   * black or white text, whichever reads better, with a dot in that text colour before the text;
+   * unpressed, the dot before the text is in this colour.
    * It wins over the group's `color`. A value that is no `#rrggbb` is ignored.
    */
   color?: string
@@ -99,9 +100,12 @@ export function toggleChipSelection(
  *
  * Each chip is a real `button` with `aria-pressed`, so Space and Enter press it and a screen
  * reader says "pressed" or "not pressed". A pressed chip is a filled badge in `tone` with a check
- * before its text, so being pressed does not rest on colour alone; an unpressed one is a plain
- * chip on the surface, in the full text colour. An option with a `color` of its own (a tag's) is
- * filled with it when pressed and shows it as a dot when not. Every chip is 44 px tall on a phone. The group is a `role="group"` named by `ariaLabel`.
+ * in its top end corner, so being pressed does not rest on colour alone; an unpressed one is a
+ * plain chip on the surface, in the full text colour. An option with a `color` of its own (a
+ * tag's) is filled with it when pressed and shows it as a dot, in its text colour when pressed.
+ * The check takes no width, so pressing a chip moves no chip of the row. Every chip is at least
+ * 44 px square on a phone, where seven weekday chips fit a 358 px row. The group is a
+ * `role="group"` named by `ariaLabel`.
  *
  * Controlled: the chips show `value` and report every press through `onChange`. `mode="single"`
  * holds at most one chip; the default, `"multiple"`, holds any number. A chip's text keeps the
