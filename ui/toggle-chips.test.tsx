@@ -60,26 +60,42 @@ describe("ToggleChips", () => {
     expect(work).not.toContain("bg-success")
   })
 
-  it("shows a check before a pressed chip's text, and none on an unpressed chip", () => {
+  it("lays a hidden check over a pressed chip's top end corner, and none on an unpressed chip", () => {
     const html = render(<ToggleChips options={options} value={["home"]} onChange={() => {}} />)
+    const svg = html.match(/aria-pressed="true"[^>]*>home(<svg[^>]*>)/)?.[1] ?? ""
 
-    expect(html).toMatch(
-      /aria-pressed="true"[^>]*><svg[^>]*aria-hidden="true"[^>]*>.*?<\/svg>home</,
-    )
+    expect(svg).toContain(`aria-hidden="true"`)
+    expect(svg).toMatch(/class="[^"]*\babsolute\b[^"]*\btop-0\.5\b[^"]*\bend-0\.5\b/)
+    expect(chipClasses(html)[1]).toContain("relative")
     expect(html).toMatch(/aria-pressed="false"[^>]*>work</)
     expect(html.match(/<svg/g)?.length).toBe(1)
   })
 
-  it("makes every chip a 44 px touch target on a phone and 32 px tall from sm up", () => {
+  it("makes every chip at least 44 px square on a phone, 8 px padded, and 32 px tall from sm up", () => {
     const chips = chipClasses(
       render(<ToggleChips options={options} value={["home"]} onChange={() => {}} />),
     )
 
     expect(chips.length).toBe(3)
     for (const classes of chips) {
-      expect(classes).toEqual(expect.arrayContaining(["min-h-11", "sm:min-h-8", "px-3"]))
-      expect(classes).not.toContain("px-2")
+      expect(classes).toEqual(
+        expect.arrayContaining([
+          "min-h-11",
+          "min-w-11",
+          "sm:min-h-8",
+          "px-2",
+          "sm:ps-3",
+          "sm:pe-4",
+        ]),
+      )
+      expect(classes).not.toContain("px-3")
     }
+  })
+
+  it("spaces the chips 4 px apart on a phone and 8 px from sm up", () => {
+    const html = render(<ToggleChips options={options} value={[]} onChange={() => {}} />)
+
+    expect(html).toMatch(/role="group"[^>]*class="flex flex-wrap gap-1 sm:gap-2"/)
   })
 
   it("keeps the caller's case rather than capitalising like Badge", () => {
@@ -152,6 +168,20 @@ describe("ToggleChips", () => {
     expect(html).toMatch(/aria-pressed="false"[^>]*class="[^"]*">/)
     expect(html).toMatch(
       /aria-pressed="false"[^>]*><span aria-hidden="true"[^>]*style="background-color:#FDE047;"><\/span>Ideas</,
+    )
+  })
+
+  it("keeps a pressed coloured chip's dot, in its text colour, so pressing changes no width", () => {
+    const html = render(
+      <ToggleChips
+        options={[{ value: "urgent", label: "Urgent", color: "#dc2626" }]}
+        value={["urgent"]}
+        onChange={() => {}}
+      />,
+    )
+
+    expect(html).toMatch(
+      /aria-pressed="true"[^>]*><span aria-hidden="true" class="size-2\.5 shrink-0 rounded-full bg-current"><\/span>Urgent<svg/,
     )
   })
 

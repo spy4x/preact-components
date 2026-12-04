@@ -1777,7 +1777,7 @@ export const fieldDemos = {
         type: "BadgeTone",
         default: `"primary"`,
         description:
-          "A pressed chip's tone, with a check before its text; an unpressed chip is plain, on the surface. `color`, with `Badge`'s old palette names, is its deprecated name.",
+          "A pressed chip's tone, with a check in its top end corner that takes no width; an unpressed chip is plain, on the surface. `color`, with `Badge`'s old palette names, is its deprecated name.",
       },
     ],
     snippet: `<ToggleChips

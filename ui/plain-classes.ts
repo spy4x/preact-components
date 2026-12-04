@@ -21,7 +21,8 @@ export const BADGE_FILLED_ACCENT = "border-transparent bg-selected text-selected
 
 /**
  * Every `ToggleChips` and `LinkChips` chip, laid over a badge's classes: a 44 px touch target on a
- * phone, 32 px (`min-h-8`) from `sm` up, with room for the pressed chip's check.
+ * phone, 32 px (`min-h-8`) from `sm` up, with a 4 px gap between a chip's parts, such as a
+ * coloured chip's dot and its text, or a link chip's text and its count.
  */
 export const CHIP =
   "normal-case gap-1 min-h-11 sm:min-h-8 px-3 cursor-pointer transition-colors focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50"
