@@ -142,6 +142,29 @@ function dialogSpecs(): Spec[] {
         await listOpens(page, field)
       },
     },
+    {
+      name: "CurrencyField in a scrollable Modal: ArrowUp opens the list on its last row, which " +
+        "the popup scrolls to while the dialog stays where it was, though the row is below it",
+      pageId: "ui",
+      run: async (page) => {
+        const { field } = await openCurrencyDialog(page)
+        const before = await scrolls(page)
+        await field.press("ArrowUp")
+        await listOpens(page, field)
+        await twoFrames(page)
+        const opened = await scrolls(page)
+        const wrong = [
+          opened.dialogTop !== before.dialogTop &&
+          `the dialog scrolled on open, ${before.dialogTop} to ${opened.dialogTop}px`,
+          opened.listTop === 0 && "the popup did not scroll to its last row",
+          !opened.rowInList && "the highlighted row is outside the popup",
+          opened.rowInDialog &&
+          `the row at ${opened.row}px fits the dialog, so this proves nothing`,
+        ].filter(Boolean)
+        if (wrong.length) throw new Error(wrong.join("; "))
+        return `popup at ${opened.listTop}px, row ${opened.row}px below the dialog's ${opened.shown}`
+      },
+    },
     shownInDialog({ width: 390, height: 844 }, 9),
     shownInDialog({ width: 640, height: 360 }, 2),
     {
