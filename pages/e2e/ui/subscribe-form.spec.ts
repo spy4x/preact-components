@@ -1,12 +1,17 @@
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
+import ar from "@spy4x/preact-ui/i18n/ar"
 import type { Locator, Page } from "playwright-core"
 import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
+import { focusTrail, holdTimer } from "./shared.ts"
 
 const CARD = "#demo-SubscribeForm"
 const STATES = ["Idle", "Sending", "Sent", "Invalid", "Failed", "Already"] as const
-const INVALID = "Enter an email address like name@example.com."
+/** The demo server's own message for a refused address, which the card passes back as `error`. */
+const INVALID = "Check the part after the @: it needs a dot, as in example.com."
 const FAILED = "We couldn't subscribe you. Check your connection and try again."
+/** How long the demo's subscribe call waits before it answers. */
+const SEND_MS = 400
 
 /** The card's inline or stacked form, the state switch and the count of `onSubmit` calls. */
 function demo(page: Page, layout: "inline" | "stacked" = "inline") {
@@ -19,6 +24,8 @@ function demo(page: Page, layout: "inline" | "stacked" = "inline") {
     error: form.locator(`#guide-subscribe-${layout}-error`),
     button: form.locator(`button[type="submit"]`),
     region: form.locator(`[role="status"]`),
+    /** The wrapper `EnhancedForm` focuses around the shown message. */
+    message: form.locator(`div[tabindex="-1"]`),
     reset: form.getByRole("link", { name: "Use a different email" }),
     privacy: form.getByRole("link", { name: "Privacy policy" }),
     honeypot: form.locator(`input[name="${HONEYPOT_FIELD_NAME}"]`),
@@ -292,6 +299,110 @@ export const specs: Spec[] = [
       await form.email.press("Enter")
       await form.reset.waitFor()
       await subscribed(form.count, 1)
+    },
+  },
+  ...([["sent", "ada@example.com", "Check your inbox"], [
+    "already",
+    "already@example.com",
+    "You're already subscribed",
+  ]] as const).map(([result, address, title]): Spec => ({
+    name:
+      `SubscribeForm ${result} from the keyboard: focus skips the hidden status line, lands on the shown message, and the next Tab reaches Use a different email`,
+    pageId: "ui",
+    run: async (page) => {
+      const form = demo(page)
+      const trail = await focusTrail(form.form)
+      await form.email.fill(address)
+      await form.email.press("Enter")
+      await form.message.filter({ hasText: title }).and(page.locator(":focus")).waitFor()
+      const seen = await trail()
+      if (seen.includes("region")) throw new Error(`focus went ${seen.join(" → ")}`)
+      await page.keyboard.press("Tab")
+      await form.reset.and(page.locator(":focus")).waitFor()
+    },
+  })),
+  {
+    name:
+      "SubscribeForm failed from the keyboard: focus lands on the failure line shown under the form",
+    pageId: "ui",
+    run: async (page) => {
+      const form = demo(page)
+      await form.email.fill("fail@example.com")
+      await form.email.press("Enter")
+      await form.region.filter({ hasText: FAILED }).and(page.locator(":focus")).waitFor()
+      const line = await box(form.region, "the failure line")
+      if (line.width <= 1 || line.height <= 1) throw new Error("the focused failure line is hidden")
+    },
+  },
+  {
+    name:
+      "SubscribeForm leaves focus on a control the visitor moved to while sending, once the result shows",
+    pageId: "ui",
+    run: async (page) => {
+      const form = demo(page)
+      const elsewhere = page.locator(`[data-e2e="subscribe-arabic"]`)
+      const release = await holdTimer(page, SEND_MS)
+      await form.email.fill("ada@example.com")
+      await form.email.press("Enter")
+      await form.button.filter({ hasText: "Subscribing…" }).waitFor()
+      await elsewhere.focus()
+      await release()
+      await form.reset.waitFor()
+      await elsewhere.and(page.locator(":focus")).waitFor()
+    },
+  },
+  {
+    name: "SubscribeForm submitted by a script while focus is outside it moves no focus",
+    pageId: "ui",
+    run: async (page) => {
+      const form = demo(page)
+      await form.email.fill("ada@example.com")
+      await form.email.blur()
+      await form.form.evaluate((node) => (node as HTMLFormElement).requestSubmit())
+      await form.reset.waitFor()
+      const focused = await page.evaluate(() => document.activeElement?.tagName)
+      if (focused !== "BODY") throw new Error(`focus moved to a ${focused}`)
+    },
+  },
+  {
+    name:
+      "SubscribeForm's Use a different email link is at least 44 px tall at 390 px, in both layouts",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      const form = demo(page)
+      await form.show("Sent")
+      for (const layout of ["inline", "stacked"] as const) {
+        const link = await box(demo(page, layout).reset, `the ${layout} reset link`)
+        if (link.height < 44) throw new Error(`the ${layout} reset link is ${link.height} px tall`)
+      }
+    },
+  },
+  {
+    name:
+      "SubscribeForm in Arabic: the sent and already lines are translated, with the address whole and bold, and nothing scrolls sideways at 390 px",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      const form = demo(page)
+      await page.locator(`[data-e2e="subscribe-arabic"]`).check()
+      const rtl = page.locator(`${CARD} [data-e2e="subscribe-direction"][dir="rtl"]`)
+      const lines = [
+        ["Sent", ar["SubscribeForm.sentBodyWithEmail"]],
+        ["Already", ar["SubscribeForm.alreadyBodyWithEmail"]],
+      ] as const
+      for (const [state, message] of lines) {
+        await form.show(state)
+        const inline = rtl.locator(`[data-e2e="subscribe-inline"] form`)
+        await inline.getByText(message.replace("{email}", "ana@example.com"), { exact: true })
+          .waitFor()
+        const bold = (await inline.locator("bdi").textContent())?.trim()
+        if (bold !== "ana@example.com") throw new Error(`${state}: the bold part is "${bold}"`)
+        const sideways = await page.evaluate(() =>
+          document.documentElement.scrollWidth - document.documentElement.clientWidth
+        )
+        if (sideways > 0) throw new Error(`${state}: the page scrolls ${sideways} px sideways`)
+      }
     },
   },
   // One spec per state and palette: six axe runs in one spec took longer than a spec's limit
