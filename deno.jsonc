@@ -133,7 +133,7 @@
     // every subpath (`@spy4x/platform/universal/csv`) to the same range; only a package that
     // imports one of these gains it as a dependency.
     "@spy4x/platform/": "jsr:/@spy4x/platform@^1.126.0/",
-    "@spy4x/time/": "jsr:/@spy4x/time@^1.126.0/",
+    "@spy4x/time/": "jsr:/@spy4x/time@^1.139.0/",
     "@spy4x/validation": "jsr:@spy4x/validation@^1.126.0",
     "@spy4x/validation/": "jsr:/@spy4x/validation@^1.126.0/",
     "@spy4x/search": "jsr:@spy4x/search@^1.126.0",
