@@ -5,7 +5,8 @@ import { axePasses } from "./shared.ts"
  * `LookTile`, `StoryTile`, `LookGrid`, `SwatchChips` and `OrderBar`: the storefront patterns. The
  * grid's columns follow the width and line up, a lead story spans two columns from 1440 px, the
  * colour choice moves with the arrow keys, the order bar
- * sticks to a phone's screen, the order form submits its choices with JavaScript off, and axe
+ * sticks to a phone's screen, the order form submits its choices with JavaScript off, a look's colour
+ * dots show under a strict `style-src 'self'` policy, and axe
  * passes in both palettes.
  */
 function storefrontSpecs(): Spec[] {
@@ -22,18 +23,37 @@ function storefrontSpecs(): Spec[] {
         "LookTile: under a Content Security Policy of style-src 'self', each colour dot still shows its colour",
       pageId: "ui",
       run: async (page) => {
-        await page.route(page.url(), async (route) => {
+        let served = 0
+        await page.route("**/*", async (route) => {
+          if (route.request().resourceType() !== "document") return await route.continue()
+          served++
           const response = await route.fetch()
           await route.fulfill({
             response,
             headers: { ...response.headers(), "content-security-policy": "style-src 'self'" },
           })
         })
-        await page.reload()
+        // The guide routes by hash, so only a new query makes the browser load the page again.
+        const url = new URL(page.url())
+        url.search = "?csp"
+        await page.goto(url.href)
+        if (served === 0) throw new Error("the page loaded without the policy header")
+        const enforced = await page.evaluate(() => {
+          const probe = document.createElement("div")
+          probe.setAttribute("style", "position: absolute; width: 7px")
+          document.body.append(probe)
+          const width = probe.getBoundingClientRect().width
+          probe.remove()
+          return width !== 7
+        })
+        if (!enforced) throw new Error("the page let an inline style through: no policy in force")
         const dots = page.locator(`#demo-LookTile [data-e2e="look-tile"] ul[aria-label] circle`)
         await dots.first().waitFor({ state: "attached" })
         const fills = await dots.evaluateAll((all) => all.map((dot) => getComputedStyle(dot).fill))
-        if (fills[0] !== "rgb(122, 82, 48)") throw new Error(`the dots' fills: ${fills.join(", ")}`)
+        // The demo's Brown #7a5230 and Grey #8a8d91; an empty dot reads black.
+        if (fills.join() !== "rgb(122, 82, 48),rgb(138, 141, 145)") {
+          throw new Error(`the dots' fills: ${fills.join(", ")}`)
+        }
         return `fills ${fills.join(", ")}`
       },
     },
