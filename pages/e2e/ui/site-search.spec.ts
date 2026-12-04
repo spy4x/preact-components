@@ -167,6 +167,35 @@ export const specs: readonly Spec[] = [
       await trigger.and(page.locator(":focus")).waitFor()
     },
   })),
+  // The palette binds its `open` while it renders, and the effect that opens it with the kept keys
+  // runs only after the next frame: a key landing in between lost the keys before it (#1563).
+  ...[0, 1, 3].map((before): Spec => ({
+    name: `SiteSearch: "stripe" typed after its hotkey keeps every letter when the palette loads ` +
+      `after ${before} of them and the next key lands before the palette's opening effect runs`,
+    pageId: "ui",
+    run: async (page) => {
+      const search = siteSearch(page)
+      const held = await holdPalette(page)
+      await page.locator(`button[data-e2e="site-search-open"]`).scrollIntoViewIfNeeded()
+      await page.keyboard.press(CARD_HOTKEY)
+      await held.requested
+      await page.keyboard.type("stripe".slice(0, before))
+      // A paused clock holds back the frame, and with it the effect, once the palette has rendered.
+      await page.clock.install()
+      await page.clock.pauseAt(Date.now() + 60_000)
+      try {
+        held.release()
+        await search.dialog.waitFor({ state: "attached" })
+        await page.keyboard.press("stripe"[before])
+      } finally {
+        await page.clock.resume()
+      }
+      await search.field.and(page.locator(":focus")).waitFor()
+      await page.keyboard.type("stripe".slice(before + 1))
+      const typed = await search.field.inputValue()
+      if (typed !== "stripe") throw new Error(`the field holds "${typed}", not "stripe"`)
+    },
+  })),
   {
     // Chromium keeps a failed module fetch for the page's life, so a second `import()` of the
     // chunk fails at once without a request (seen while writing this spec): a trigger that only
