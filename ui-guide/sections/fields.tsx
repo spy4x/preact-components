@@ -695,12 +695,62 @@ function CurrencyFieldDemo() {
           onChange={(next) => code.value = next}
           options={currencyChoices}
           recent={["EUR", "USD", "THB"]}
+          optionNote={coinNote}
         />
       </Field>
       <p class="text-xs text-muted" data-e2e="currency-value">
         code: {code.value ?? "(none)"}
       </p>
+      <CurrencyFieldDialogDemo />
     </Stack>
+  )
+}
+
+/**
+ * A `CurrencyField` with `autoFocus` as the only field of a `Modal`: the dialog opens with the
+ * field focused and its list closed, so the title and the buttons stay in sight.
+ */
+function CurrencyFieldDialogDemo() {
+  const open = useSignal(false)
+  const code = useSignal<string | null>("EUR")
+  const close = () => open.value = false
+  return (
+    <Cluster>
+      <Button
+        variant="outline"
+        size="sm"
+        data-e2e="currency-dialog-open"
+        onClick={() => open.value = true}
+      >
+        Change default currency
+      </Button>
+      {open.value && (
+        <Modal
+          open
+          onClose={close}
+          title="Default currency"
+          cancelLabel="Close"
+          dataE2E="guide-currency-dialog"
+          footer={
+            <>
+              <Button variant="outline" onClick={close}>Cancel</Button>
+              <Button onClick={close}>Save</Button>
+            </>
+          }
+        >
+          <Field id="guide-currency-dialog-field" label="Default currency">
+            <CurrencyField
+              ariaLabel="Default currency"
+              value={code.value}
+              onChange={(next) => code.value = next}
+              options={currencyChoices}
+              optionNote={coinNote}
+              autoFocus
+            />
+          </Field>
+        </Modal>
+      )}
+    </Cluster>
   )
 }
 
@@ -708,6 +758,10 @@ function CurrencyFieldDemo() {
 const currencyChoices = currencyOptions("en", [
   { code: "BTC", name: "Bitcoin", decimals: 8 },
 ])
+
+/** The note the guide's coin carries: `Intl` knows no rate for it. */
+const coinNote = (option: { code: string }) =>
+  option.code === "BTC" ? "No exchange rate" : undefined
 
 /**
  * Two rename fields: one whose save takes a moment and succeeds, one whose save always fails, so
@@ -1411,7 +1465,14 @@ export const fieldDemos = {
         name: "autoFocus",
         type: "boolean",
         default: "false",
-        description: "Focuses the field when a `Modal` around it opens.",
+        description:
+          "Focuses the field when a `Modal` around it opens, with the list closed until typing, an arrow key or a click.",
+      },
+      {
+        name: "optionNote",
+        type: "(option: CurrencyOption) => string | undefined",
+        description:
+          "A muted second line under an option's name, such as “No exchange rate”; search ignores it.",
       },
     ],
     snippet: `<Field id="currency" label="Currency">
@@ -1420,6 +1481,7 @@ export const fieldDemos = {
     onChange={(next) => code.value = next}
     options={currencyOptions("en")}
     recent={["EUR", "USD"]}
+    optionNote={(option) => option.code === "BTC" ? "No exchange rate" : undefined}
   />
 </Field>`,
     render: () => <CurrencyFieldDemo />,

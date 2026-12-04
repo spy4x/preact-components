@@ -2297,7 +2297,8 @@ export const inputDemos = {
         name: "autoFocus",
         type: "boolean",
         default: "false",
-        description: "Focuses the input when a `Modal` around it opens; the list opens with it.",
+        description:
+          "Focuses the input when a `Modal` around it opens; the list stays closed until typing, an arrow key or a click.",
       },
     ],
     snippet: `<Combobox
