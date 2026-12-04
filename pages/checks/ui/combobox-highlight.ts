@@ -55,9 +55,10 @@ export async function highlightChecks(devtools: Devtools): Promise<void> {
   // hold still there and prove nothing. Scrolling by the nearest edge leaves this one where it is;
   // centring would pull it to the middle of the box.
   //
-  // Only the popup's own scroll is asserted. The Combobox scrolls its popup alone, never an
-  // ancestor, so the page should not move; its position is reported rather than pinned, and the
-  // CurrencyField spec in a scrollable Modal pins the dialog's and the page's.
+  // Only the popup's own scroll is asserted. Opening scrolls the popup alone, and a later move
+  // scrolls an ancestor only when the row is outside it, so the page should not move here; its
+  // position is reported rather than pinned, and the CurrencyField specs in a scrollable Modal pin
+  // the dialog's and the page's.
   const quietSteps = fits - 1
   for (let press = 0; press < quietSteps; press++) await pressKey(devtools, "ArrowDown")
   await poll(
