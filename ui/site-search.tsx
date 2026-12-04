@@ -197,11 +197,18 @@ export function SiteSearch(props: SiteSearchProps): JSX.Element {
    * else as soon as it has, with every key typed on the page meanwhile.
    */
   const open = (typed?: string) => {
-    if (bound.current !== null) return bound.current.api.open(typed)
     const before = pending.current?.query
-    pending.current = { query: typed === undefined ? before : (before ?? "") + typed }
-    keepKeys()
-    reach()
+    const query = typed === undefined ? before : (before ?? "") + typed
+    if (bound.current === null) {
+      pending.current = { query }
+      keepKeys()
+      return reach()
+    }
+    // The palette binds while it renders, before the effect below opens it: a key landing between
+    // the two joins the keys kept meanwhile and opens it now, so the effect finds nothing waiting.
+    stopKeepingKeys()
+    pending.current = null
+    bound.current.api.open(query)
   }
 
   // The palette has mounted and bound its `open`: the opening that loaded it happens now.
