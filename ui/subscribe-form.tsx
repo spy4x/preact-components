@@ -1,13 +1,14 @@
 import { cn } from "@spy4x/preact-cn"
 import { useSignal } from "@preact/signals"
 import { HONEYPOT_FIELD_NAME, honeypotFilled } from "@spy4x/platform/universal/honeypot"
+import type { Translator } from "@spy4x/platform/universal/i18n"
 import type { ComponentChildren, JSX } from "preact"
 import { useEffect, useRef } from "preact/hooks"
 import { Button } from "./button.tsx"
 import { EnhancedForm, type EnhancedFormStatus } from "./enhanced-form.tsx"
 import { Field } from "./field.tsx"
 import { honeypotField } from "./honeypot.tsx"
-import { useLabels } from "./i18n.tsx"
+import { ENGLISH, translate, useLabels, useT } from "./i18n.tsx"
 import { Input } from "./input.tsx"
 import { useFocusOnError } from "./use-focus-on-error.ts"
 
@@ -47,9 +48,9 @@ export interface SubscribeFormLabels {
   /** The title once the link is sent. */
   sentTitle: string
   /**
-   * The line under it, naming the address when the form knows it. This and `alreadyBody` are not
-   * in the catalogs, since one message cannot read both with and without the address: a translated
-   * page passes them through `labels`.
+   * The line under it, naming the address when the form knows it. This and `alreadyBody` come from
+   * two catalog messages each, `<field>WithEmail` with an `{email}` and `<field>WithoutEmail`, since
+   * one message cannot read both ways; a function passed through `labels` replaces both.
    */
   sentBody: (email?: string) => string
   /** The title for an address already subscribed. */
@@ -66,6 +67,36 @@ export interface SubscribeFormLabels {
   honeypot: string
 }
 
+/** `sentBody` and `alreadyBody` in the translator's language, English where it lacks them. */
+function bodies(
+  translator: Translator<string>,
+): Pick<SubscribeFormLabels, "sentBody" | "alreadyBody"> {
+  return {
+    sentBody: (email) =>
+      email
+        ? translate(
+          translator,
+          "SubscribeForm.sentBodyWithEmail",
+          `We sent a link to ${email}. Open it to confirm.`,
+          { email },
+        )
+        : translate(
+          translator,
+          "SubscribeForm.sentBodyWithoutEmail",
+          "We sent you a link. Open it to confirm.",
+        ),
+    alreadyBody: (email) =>
+      email
+        ? translate(
+          translator,
+          "SubscribeForm.alreadyBodyWithEmail",
+          `Updates already go to ${email}. Nothing more to do.`,
+          { email },
+        )
+        : translate(translator, "SubscribeForm.alreadyBodyWithoutEmail", "Nothing more to do."),
+  }
+}
+
 /** The English defaults of {@link SubscribeFormLabels}. */
 export const SUBSCRIBE_FORM_LABELS: SubscribeFormLabels = {
   email: "Email",
@@ -75,13 +106,8 @@ export const SUBSCRIBE_FORM_LABELS: SubscribeFormLabels = {
   invalid: "Enter an email address like name@example.com.",
   failed: "We couldn't subscribe you. Check your connection and try again.",
   sentTitle: "Check your inbox",
-  sentBody: (email) =>
-    email
-      ? `We sent a link to ${email}. Open it to confirm.`
-      : "We sent you a link. Open it to confirm.",
   alreadyTitle: "You're already subscribed",
-  alreadyBody: (email) =>
-    email ? `Updates already go to ${email}. Nothing more to do.` : "Nothing more to do.",
+  ...bodies(ENGLISH),
   reset: "Use a different email",
   consent: "Occasional updates, nothing else. Unsubscribe in one click.",
   privacy: "Privacy policy",
@@ -155,14 +181,17 @@ const FORM_STATUS: Record<SubscribeStatus, EnhancedFormStatus> = {
   failed: "failed",
 }
 
-/** `text` with the first `email` in it set in the foreground colour. */
+/**
+ * `text` with the first `email` in it set in the foreground colour, isolated so a right-to-left
+ * sentence keeps the address in one piece.
+ */
 function withAddress(text: string, email: string | undefined): ComponentChildren {
   const at = email ? text.indexOf(email) : -1
   if (!email || at < 0) return text
   return (
     <>
       {text.slice(0, at)}
-      <span class="font-medium text-foreground">{email}</span>
+      <bdi class="font-medium text-foreground">{email}</bdi>
       {text.slice(at + email.length)}
     </>
   )
@@ -200,7 +229,12 @@ export function SubscribeForm(
     class: className,
   }: SubscribeFormProps,
 ): JSX.Element {
-  const copy = useLabels("SubscribeForm", SUBSCRIBE_FORM_LABELS, labels)
+  const translator = useT()
+  const copy = useLabels(
+    "SubscribeForm",
+    { ...SUBSCRIBE_FORM_LABELS, ...bodies(translator) },
+    labels,
+  )
   // What the script learned, over what the server rendered: `null` until the first submit.
   const own = useSignal<SubscribeStatus | null>(null)
   const ownError = useSignal<string | undefined>(undefined)
@@ -287,7 +321,14 @@ export function SubscribeForm(
           <p class="text-base font-medium text-foreground">{title}</p>
           <p class="text-sm text-muted">{withAddress(body, address)}</p>
           <p class="pt-2 text-sm">
-            <a href="" class={cn(LINK, "text-foreground")} onClick={reset}>{copy.reset}</a>
+            {/* At least 44 px tall on a phone, the touch target; the text stays where it was. */}
+            <a
+              href=""
+              class={cn(LINK, "inline-flex min-h-11 items-center text-foreground sm:min-h-9")}
+              onClick={reset}
+            >
+              {copy.reset}
+            </a>
           </p>
         </div>
       }

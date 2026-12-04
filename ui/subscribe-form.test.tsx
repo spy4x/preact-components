@@ -1,13 +1,19 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
+import { createTranslator } from "@spy4x/platform/universal/i18n"
 import { render } from "preact-render-to-string"
+import { I18nContext } from "./i18n.tsx"
+import de from "./i18n/de.ts"
+import en from "./i18n/en.ts"
 import {
   SUBSCRIBE_FORM_LABELS,
   SubscribeForm,
   type SubscribeFormProps,
   subscribeResult,
 } from "./subscribe-form.tsx"
+
+const GERMAN = createTranslator({ language: "de", catalogs: [{ source: en, translation: de }] })
 
 const html = (props: Partial<SubscribeFormProps> = {}) =>
   render(<SubscribeForm id="news" action="/subscribe" {...props} />)
@@ -86,7 +92,7 @@ describe("SubscribeForm", () => {
     const markup = html({ status: "sent", email: "ana@example.com" })
     expect(markup).not.toContain('name="email"')
     expect(markup).toContain(SUBSCRIBE_FORM_LABELS.sentTitle)
-    expect(markup).toContain('<span class="font-medium text-foreground">ana@example.com</span>')
+    expect(markup).toContain('<bdi class="font-medium text-foreground">ana@example.com</bdi>')
     // A bare `href` is `href=""`: the link reloads this page, which brings the idle form back.
     expect(markup).toMatch(/<a href(="")? [^>]*>Use a different email<\/a>/)
   })
@@ -122,6 +128,51 @@ describe("SubscribeForm", () => {
 
   it("renders the honeypot field", () => {
     expect(html()).toContain(`name="${HONEYPOT_FIELD_NAME}"`)
+  })
+
+  it("takes the sent and already lines from the catalog, with and without the address in bold", () => {
+    const german = (props: Partial<SubscribeFormProps>) =>
+      render(
+        <I18nContext.Provider value={GERMAN}>
+          <SubscribeForm id="news" action="/subscribe" {...props} />
+        </I18nContext.Provider>,
+      )
+    expect(german({ status: "sent", email: "ana@example.com" })).toContain(
+      'Wir haben einen Link an <bdi class="font-medium text-foreground">ana@example.com</bdi> geschickt.',
+    )
+    expect(german({ status: "sent" })).toContain(de["SubscribeForm.sentBodyWithoutEmail"])
+    expect(german({ status: "already", email: "ana@example.com" })).toContain(
+      'Updates gehen bereits an <bdi class="font-medium text-foreground">ana@example.com</bdi>.',
+    )
+    expect(german({ status: "already" })).toContain(de["SubscribeForm.alreadyBodyWithoutEmail"])
+  })
+
+  it("keeps the English lines in step with the English catalog", () => {
+    const { sentBody, alreadyBody } = SUBSCRIBE_FORM_LABELS
+    expect(sentBody("ana@example.com")).toBe(
+      en["SubscribeForm.sentBodyWithEmail"].replace("{email}", "ana@example.com"),
+    )
+    expect(sentBody()).toBe(en["SubscribeForm.sentBodyWithoutEmail"])
+    expect(alreadyBody("ana@example.com")).toBe(
+      en["SubscribeForm.alreadyBodyWithEmail"].replace("{email}", "ana@example.com"),
+    )
+    expect(alreadyBody()).toBe(en["SubscribeForm.alreadyBodyWithoutEmail"])
+  })
+
+  it("lets a caller's sentBody win over the catalog", () => {
+    const markup = render(
+      <I18nContext.Provider value={GERMAN}>
+        <SubscribeForm
+          id="news"
+          action="/subscribe"
+          status="sent"
+          email="ana@example.com"
+          labels={{ sentBody: (email) => `Mine for ${email}.` }}
+        />
+      </I18nContext.Provider>,
+    )
+    expect(markup).toContain("Mine for ")
+    expect(markup).not.toContain("Wir haben einen Link")
   })
 
   it("takes every word from labels", () => {

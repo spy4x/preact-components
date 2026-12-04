@@ -564,6 +564,9 @@ export default {
   "StatusMark.stopped": "Detenido",
   "StatusMark.waiting": "En espera",
   "StatusMark.wip": "En curso",
+  "SubscribeForm.alreadyBodyWithEmail":
+    "Las novedades ya llegan a {email}. No tienes que hacer nada más.",
+  "SubscribeForm.alreadyBodyWithoutEmail": "No tienes que hacer nada más.",
   "SubscribeForm.alreadyTitle": "Esta dirección ya está suscrita",
   "SubscribeForm.consent": "Novedades de vez en cuando, nada más. Date de baja con un clic.",
   "SubscribeForm.email": "Correo electrónico",
@@ -574,6 +577,8 @@ export default {
   "SubscribeForm.required": "Escribe tu dirección de correo.",
   "SubscribeForm.reset": "Usar otro correo",
   "SubscribeForm.sending": "Suscribiendo…",
+  "SubscribeForm.sentBodyWithEmail": "Te enviamos un enlace a {email}. Ábrelo para confirmar.",
+  "SubscribeForm.sentBodyWithoutEmail": "Te enviamos un enlace. Ábrelo para confirmar.",
   "SubscribeForm.sentTitle": "Revisa tu bandeja de entrada",
   "SubscribeForm.submit": "Suscribirse",
   "TagInput.addedMessage": "Etiqueta {tag} añadida",
