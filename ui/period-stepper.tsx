@@ -102,13 +102,14 @@ function periodsOfYear(unit: PeriodUnit, year: string, options?: PeriodOptions):
  * Steps a screen through weeks or months: "This month  ‹ › November 2026".
  *
  * A button back to the current period, two joined arrow buttons and the period's name, which
- * sits beside the arrows when it fits and otherwise wraps to its own line whole. The return button comes first and shows only while another
- * period is on screen; on the current period it is hidden but keeps its width, so the arrows and
- * the name never move under the pointer. `[` goes back, `]` forward and `t` to today's period,
- * anywhere outside a text field and an open dialog; each tooltip shows its key. The name keeps
- * the width of the unit's widest name in that year, so a right-aligned stepper's arrows never
- * move. The name is a polite live region, so a screen reader hears the new period after each step. Pressing the
- * return button hides it, so focus moves to the next arrow rather than falling to the page.
+ * sits beside the arrows when it fits and otherwise wraps to its own line whole. The return
+ * button comes first and shows only while another period is on screen; on the current period it
+ * is hidden but keeps its width, so the arrows and the name never move under the pointer. `[`
+ * goes back, `]` forward and `t` to today's period, anywhere outside a text field and an open
+ * dialog; each tooltip shows its key. The name keeps the width of the unit's widest name in that
+ * year, so a right-aligned stepper's arrows never move. The name is a polite live region, so a
+ * screen reader hears the new period after each step. Pressing the return button hides it, so
+ * focus moves to the next arrow rather than falling to the page.
  *
  * The period maths is `@spy4x/time/period`; the stepper keeps no state of its own.
  */
@@ -217,7 +218,8 @@ export function PeriodStepper({
       {
         /* The cell is as wide as the widest name it can show, so the arrows hold still. It sits
         beside the arrows when that fits, else it wraps to its own line whole, never inside a name.
-        Its text starts at the cell's start: `pc-num` would align it right, so its start would move. */
+        Its text starts at the cell's start: `pc-num` would align it right, so its start would
+        move. */
       }
       <span class="grid whitespace-nowrap text-sm font-semibold tabular-nums">
         {sizers.map((name) => (
