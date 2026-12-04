@@ -70,7 +70,7 @@ import { moneyInputChecks, moneyInputPreHydrationChecks } from "./ui/money-input
 import { fileInputChecks } from "./ui/file-input.ts"
 import { inlineEditHeadingNameCheck, inlineEditInterruptionChecks } from "./ui/inline-edit.ts"
 import { shortcutsChecks } from "./ui/shortcuts-dialog.ts"
-import { kbdSequenceNameChecks } from "./ui/kbd.ts"
+import { kbdRightToLeftChecks, kbdSequenceNameChecks } from "./ui/kbd.ts"
 import { toggleChipsChecks } from "./ui/toggle-chips.ts"
 import { compositionTagInputCheck, tagInputChecks } from "./ui/tag-input.ts"
 import { outlineBadgeContrastCheck } from "./ui/badge.ts"
@@ -155,6 +155,7 @@ const UI_CHECKS:
     ["inline-edit", inlineEditHeadingNameCheck],
     ["shortcuts-dialog", shortcutsChecks],
     ["kbd", kbdSequenceNameChecks],
+    ["kbd", kbdRightToLeftChecks],
     ["toggle-chips", toggleChipsChecks],
     ["tag-input", tagInputChecks],
     ["tag-input", compositionTagInputCheck],

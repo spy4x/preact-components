@@ -41,6 +41,17 @@ describe("rangeFromSearch", () => {
     }
   })
 
+  it("starts this-week on the page's first weekday, Monday when it names none", () => {
+    expect(read("range=this-week", { firstWeekday: 7 }).range)
+      .toEqual({ from: "2026-10-18", to: "2026-10-24" })
+    expect(read("range=this-week").range).toEqual({ from: "2026-10-19", to: "2026-10-25" })
+  })
+
+  it("keeps a custom range as it is whatever the first weekday", () => {
+    expect(read("from=2026-10-01&to=2026-10-05", { firstWeekday: 7 }).range)
+      .toEqual({ from: "2026-10-01", to: "2026-10-05" })
+  })
+
   it("reads a preset or a custom range the page does not offer as the default", () => {
     const presets = ["last-30-days", "last-90-days"] as const
     expect(read("range=last-7-days", { presets }).preset).toBe("last-30-days")
