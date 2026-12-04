@@ -35,7 +35,37 @@ async function box(
   }
 }
 
+/**
+ * Open the lightbox at 390 x 844 and throw unless its `::backdrop` is fully opaque, so no part of
+ * the page behind it shows through the dialog's translucent scrim.
+ */
+async function expectOpaqueBackdrop(page: Page): Promise<string> {
+  const dialog = await openLightbox(page, `Open "A purple rectangle"`, 390, 844)
+  const colour = await dialog.evaluate((element) =>
+    getComputedStyle(element, `::backdrop`).backgroundColor
+  )
+  // `rgba(r, g, b, a)`, `rgb(r g b / a)` and `oklch(l c h / a)` carry an alpha; without one it is 1.
+  const alpha = colour.match(/\/\s*([\d.]+%?)\s*\)$/)?.[1] ??
+    colour.match(/^rgba\((?:[^,]+,){3}\s*([\d.]+)\s*\)$/)?.[1] ?? `1`
+  const opacity = alpha.endsWith(`%`) ? parseFloat(alpha) / 100 : parseFloat(alpha)
+  if (opacity !== 1) throw new Error(`the backdrop is ${colour}, alpha ${opacity}, not opaque`)
+  return `backdrop ${colour}`
+}
+
 export const specs: readonly Spec[] = [
+  {
+    name: "Lightbox: at 390 px in light mode the backdrop is opaque, so the page does not show " +
+      "through",
+    pageId: "ui",
+    run: expectOpaqueBackdrop,
+  },
+  {
+    name: "Lightbox: at 390 px in dark mode the backdrop is opaque, so the page does not show " +
+      "through",
+    pageId: "ui",
+    colorScheme: "dark",
+    run: expectOpaqueBackdrop,
+  },
   {
     name: "Lightbox: at 1440 x 900 a 1600 x 2400 screenshot and its caption of two or more " +
       "lines do not overlap, and the open dialog passes axe",
