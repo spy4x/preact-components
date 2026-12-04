@@ -13,7 +13,6 @@ import {
   enhancedFormReading,
   fillContact,
   HONEYPOT_INPUT_SELECTOR,
-  regionHasFocus,
   requestBody,
   setToggle,
   startOver,
@@ -262,8 +261,8 @@ export async function enhancedFormSynchronousThrowCheck(devtools: Devtools): Pro
  * replaces the field with the card's explicit `done` slot and announces `"Sent."` — on the *same*
  * live-region node the page started with, which is what proves the key/wrapper fix actually stops
  * Preact from reusing that node for the slot's own content (see `EnhancedForm`'s own doc). It also
- * proves the region hides itself from sighted users once the slot is showing, and that focus lands
- * on the region rather than being dropped onto `<body>` once the pressed button is gone.
+ * proves the region hides itself from sighted users once the slot is showing. Where focus lands is
+ * a Playwright spec in `pages/e2e/ui/enhanced-form.spec.ts`.
  *
  * @param devtools The connected session, on a hydrated page.
  */
@@ -281,11 +280,9 @@ export async function enhancedFormResultChecks(devtools: Devtools): Promise<void
   const before = await enhancedFormReading(devtools, card)
   await stashRegionIdentity(devtools, card)
 
-  // A real, dispatched click rather than a scripted `.click()`: the focus-restoring effect only
-  // acts when focus was inside the form at submit time, which a script-triggered `.click()` does
-  // not reliably produce (unlike a real pointer press, `.click()` fires the click event without
-  // necessarily moving focus first) — this check's own "focus moves to the region" assertion needs
-  // a genuine press for that reason, not only for realism.
+  // A real, dispatched click rather than a scripted `.click()`, for realism. Where focus goes after
+  // this submit is the Playwright spec "EnhancedForm with a sending slot: …"
+  // (`pages/e2e/ui/enhanced-form.spec.ts`).
   const point = await elementCenter(devtools, `${card} button[type="submit"]`)
   check(
     "the click that starts EnhancedForm's success run lands on its own submit button",
@@ -308,7 +305,6 @@ export async function enhancedFormResultChecks(devtools: Devtools): Promise<void
   const doneSlotShown = await devtools.evaluate<boolean>(
     `document.querySelector('${card}').textContent.includes("Done.")`,
   )
-  const focusedRegion = await regionHasFocus(devtools, card)
 
   check(
     'EnhancedForm announces "Sending…", then replaces its field with the done slot and ' +
@@ -322,13 +318,6 @@ export async function enhancedFormResultChecks(devtools: Devtools): Promise<void
     "the region hides itself from sighted users once the done slot shows the same result in view",
     after.regionSrOnly,
     `region class ${after.regionSrOnly ? "carries" : "does not carry"} sr-only once done`,
-  )
-  check(
-    "focus moves to the live region once the submit button the visitor pressed is gone",
-    focusedRegion,
-    focusedRegion
-      ? "document.activeElement is the live region"
-      : "focus did not land on the region — a keyboard user may have been dropped onto <body>",
   )
 }
 

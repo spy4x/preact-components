@@ -43,7 +43,6 @@ import {
   enhancedFormSynchronousThrowCheck,
 } from "./ui/enhanced-form.ts"
 import {
-  signUpFormBlurWhileSendingCheck,
   signUpFormDoubleClickCheck,
   signUpFormFocusElsewhereCheck,
   signUpFormRequestSubmitGuardCheck,
@@ -130,7 +129,6 @@ const UI_CHECKS:
     ["sign-up-form", signUpFormDoubleClickCheck],
     ["sign-up-form", signUpFormRequestSubmitGuardCheck],
     ["sign-up-form", signUpFormFocusElsewhereCheck],
-    ["sign-up-form", signUpFormBlurWhileSendingCheck],
     ["enhanced-form", enhancedFormsHoneypotChecks],
     ["contact-form", contactFormHoneypotCheck],
     ["contact-form", contactFormStaleSubmitCheck],

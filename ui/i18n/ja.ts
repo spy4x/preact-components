@@ -533,6 +533,9 @@ export default {
   "StatusMark.stopped": "停止",
   "StatusMark.waiting": "待機中",
   "StatusMark.wip": "進行中",
+  "SubscribeForm.alreadyBodyWithEmail":
+    "お知らせはすでに {email} に届きます。これ以上の操作は必要ありません。",
+  "SubscribeForm.alreadyBodyWithoutEmail": "これ以上の操作は必要ありません。",
   "SubscribeForm.alreadyTitle": "このアドレスは登録済みです",
   "SubscribeForm.consent":
     "ときどきお知らせを送ります。それ以外は送りません。登録解除はワンクリックで。",
@@ -544,6 +547,10 @@ export default {
   "SubscribeForm.required": "メールアドレスを入力してください。",
   "SubscribeForm.reset": "別のメールアドレスを使う",
   "SubscribeForm.sending": "登録中…",
+  "SubscribeForm.sentBodyWithEmail":
+    "{email} にリンクを送りました。リンクを開いて登録を確定してください。",
+  "SubscribeForm.sentBodyWithoutEmail":
+    "リンクを送りました。リンクを開いて登録を確定してください。",
   "SubscribeForm.sentTitle": "受信トレイを確認してください",
   "SubscribeForm.submit": "登録する",
   "TagInput.addedMessage": "タグ「{tag}」を追加しました",

@@ -2,6 +2,7 @@ import en from "@spy4x/preact-ui/i18n/en"
 import type { Locator, Page } from "playwright-core"
 import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
+import { focusTrail, holdTimer } from "./shared.ts"
 
 const DEMO = `[data-e2e="required-enhanced-form"]`
 
@@ -41,8 +42,90 @@ async function submitted(submits: Locator, count: number) {
   if (text !== `submits: ${count}`) throw new Error(`the count reads "${text}"`)
 }
 
+/** A card's form, its status line and the wrapper of its shown slot. */
+function formParts(page: Page, card: string) {
+  const form = page.locator(`#demo-EnhancedForm [data-e2e="${card}"] form`)
+  return {
+    form,
+    submit: form.locator(`button[type="submit"]`),
+    region: form.locator(`[role="status"]`),
+    slot: form.locator(`div[tabindex="-1"]`),
+  }
+}
+
+/** Focus after a submit settles lands on text a sighted visitor can see (#1542). */
+const focusSpecs: Spec[] = [
+  {
+    name:
+      "EnhancedForm with a sending slot: focus goes to the slot, never the hidden status line, and stays on it once the done slot replaces it",
+    pageId: "ui",
+    run: async (page) => {
+      const { form, submit, slot } = formParts(page, "enhanced-form")
+      const trail = await focusTrail(form)
+      await submit.click()
+      await slot.filter({ hasText: "Done." }).and(page.locator(":focus")).waitFor()
+      const seen = (await trail()).join(" → ")
+      if (seen !== "button → slot: Sending your note…") throw new Error(`focus went ${seen}`)
+    },
+  },
+  {
+    name:
+      "EnhancedForm failing after a sending slot: focus moves from the vanished slot to the failure line shown in its place",
+    pageId: "ui",
+    run: async (page) => {
+      const { form, submit, region } = formParts(page, "enhanced-form")
+      await page.locator(`[data-e2e="enhanced-form-fail-toggle"]`).check()
+      await submit.click()
+      await form.locator("fieldset:not([disabled]):not([hidden])").waitFor()
+      await region.and(page.locator(":focus")).waitFor()
+      const line = await region.boundingBox()
+      if (!line || line.width <= 1 || line.height <= 1) {
+        throw new Error("the focused line is hidden")
+      }
+    },
+  },
+  {
+    name:
+      "EnhancedForm with no sending slot: focus goes to the visible status line, then to the done slot once it hides that line",
+    pageId: "ui",
+    run: async (page) => {
+      const { form, submit, slot } = formParts(page, "contact-form")
+      await form.locator("#guide-contact-name").fill("Ada")
+      await form.locator("#guide-contact-email").fill("ada@example.com")
+      await form.locator("#guide-contact-message").fill("Hello")
+      const trail = await focusTrail(form)
+      await submit.click()
+      await slot.filter({ hasText: "Thanks" }).and(page.locator(":focus")).waitFor()
+      const seen = (await trail()).filter((step) => step !== "button").map((step) =>
+        step.split(":")[0]
+      ).join(" → ")
+      if (seen !== "region → slot") throw new Error(`focus went ${seen}`)
+    },
+  },
+  {
+    name:
+      "EnhancedForm: a visitor who blurs to the page after focus went to the status line is not pulled back once the result shows",
+    pageId: "ui",
+    run: async (page) => {
+      const { form, submit, region, slot } = formParts(page, "contact-form")
+      await form.locator("#guide-contact-name").fill("Ada")
+      await form.locator("#guide-contact-email").fill("ada@example.com")
+      await form.locator("#guide-contact-message").fill("Hello")
+      const release = await holdTimer(page, 200)
+      await submit.click()
+      await region.and(page.locator(":focus")).waitFor()
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+      await release()
+      await slot.filter({ hasText: "Thanks" }).waitFor()
+      const focused = await page.evaluate(() => document.activeElement?.tagName)
+      if (focused !== "BODY") throw new Error(`the result moved focus to ${focused}`)
+    },
+  },
+]
+
 /** An empty required control says what it needs in the app's words, not the browser's (#1256). */
 export const specs: Spec[] = [
+  ...focusSpecs,
   {
     name:
       "EnhancedForm: an empty required field, checkbox, radio group and select each get the catalog's message, and TagInput keeps its own",

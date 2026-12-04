@@ -1171,6 +1171,8 @@ CommandPaletteSelectDetails	type	@spy4x/preact-ui/command-palette	What a pick te
 CommandPaletteTrigger	type	@spy4x/preact-ui/command-palette	What a `CommandPalette`'s `trigger` function gets to draw a trigger of its own, such as an app shell's search button.
 MENU_GROUP	constant	@spy4x/preact-ui/dropdown	The `name` of the exclusive `<details>` group that every library menu drawn as a `<details>` joins: a `Dropdown` before it hydrates, and `SiteHeader`'s mobile menu.
 dropdownOpensUp	helper	@spy4x/preact-ui/dropdown	Whether a `vertical="auto"` menu opens upward.
+EnhancedFormFocus	type	@spy4x/preact-ui/enhanced-form	What `enhancedFormFocusMove` reads once a submit's status changes.
+enhancedFormFocusMove	helper	@spy4x/preact-ui/enhanced-form	Where `EnhancedForm` moves focus once a submit's status changes, so a test can walk every case without a browser.
 enhancedFormMessage	helper	@spy4x/preact-ui/enhanced-form	The live region's text for one status, so a test can assert every message directly.
 FieldCount	type	@spy4x/preact-ui/field	The character count of a `Field` whose text has a limit: "1,850 / 2,000" at the hint row's inline end, shown only near the limit so a short text stays quiet.
 FieldLabelFor	type	@spy4x/preact-ui/field	What `Field`'s own label points at through `for`.

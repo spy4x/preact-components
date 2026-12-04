@@ -492,6 +492,8 @@ StatusMark.running	f4ccae29e1bb0c20
 StatusMark.stopped	1a4f630ac1b69fd0
 StatusMark.waiting	6e293a8c009e0011
 StatusMark.wip	c1f88e9d6c4145cf
+SubscribeForm.alreadyBodyWithEmail	c40528226d0330d7
+SubscribeForm.alreadyBodyWithoutEmail	22acf2e672367fbe
 SubscribeForm.alreadyTitle	88ecf8d7bd50a2e1
 SubscribeForm.consent	4149d41e3cb10a5c
 SubscribeForm.email	969ccbd3cf6300ec
@@ -502,6 +504,8 @@ SubscribeForm.privacy	ba445cff3898a3f2
 SubscribeForm.required	280f46b8965731d9
 SubscribeForm.reset	b7337027ef1f69f1
 SubscribeForm.sending	0b1ba2cb50252d23
+SubscribeForm.sentBodyWithEmail	c36961f4518687fb
+SubscribeForm.sentBodyWithoutEmail	ffb6d63088b3bb46
 SubscribeForm.sentTitle	4ee2c02184f0fe62
 SubscribeForm.submit	cc0e38da9c41790b
 TagInput.addedMessage	fb04ae668715809d
