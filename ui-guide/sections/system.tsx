@@ -3532,7 +3532,8 @@ useEffect(() => {
         name: "locale",
         type: "string",
         default: '"en-GB"',
-        description: "Sets the first day of the week and the weekday names.",
+        description:
+          "Sets the weekday names, and the first day of the week unless `firstWeekday` is set.",
       },
       {
         name: "firstWeekday",
@@ -3551,7 +3552,6 @@ useEffect(() => {
   selectedDate="2026-03-12"
   onSelectDate={(date) => picked.value = date}
   locale="en-GB"
-  firstWeekday={7}
 />`,
     render: () => (
       <ArabicSwitch name="calendar">
