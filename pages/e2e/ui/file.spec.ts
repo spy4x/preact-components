@@ -1,7 +1,7 @@
 import type { Locator, Page } from "playwright-core"
 import { Buffer } from "node:buffer"
 import type { Spec } from "../runner.ts"
-import { axePasses } from "./shared.ts"
+import { axePasses, beforeAndAfterHydration } from "./shared.ts"
 
 /** One file for a file chooser, `size` bytes of zeros. */
 function chosenFile(name: string, mimeType: string, size = 16) {
@@ -57,6 +57,18 @@ function fileSpecs(): Spec[] {
           .waitFor()
         const listed = await card.getByRole("button", { name: "Remove a.png" }).count()
         if (listed !== 0) throw new Error("the button appearance drew a list of chosen files")
+      },
+    },
+    {
+      name: "FileInput: an image the browser cannot decode shows the file icon, not a broken image",
+      pageId: "ui",
+      run: async (page) => {
+        // Zeros typed as PNG: the preview URL exists, but the browser cannot draw it.
+        await page.locator("#guide-file-input").setInputFiles(chosenFile("a.png", "image/png"))
+        const row = page.locator("#demo-FileInput li", { hasText: "a.png" })
+        await row.locator("span.size-10 > svg").waitFor()
+        const images = await row.locator("img").count()
+        if (images !== 0) throw new Error("the row still draws the undecodable image")
       },
     },
     {
@@ -129,6 +141,42 @@ function fileSpecs(): Spec[] {
         })
         await thumbnail.waitFor({ state: "detached" })
         await row.locator("span.size-10 > svg").waitFor()
+      },
+    },
+    {
+      name: "AttachmentList: a thumbnail broken before hydration shows the file icon once " +
+        "hydrated, and an off-screen lazy one that never loaded keeps its image",
+      pageId: "ui",
+      run: async (page) => {
+        const row = (name: string) =>
+          list(page).locator(`[data-e2e="attachment-row"]`, { hasText: name })
+        let lazy = ""
+        await beforeAndAfterHydration(page, async () => {
+          if (lazy !== "") return
+          // The card sits far below the fold, so its lazy thumbnails have not started loading.
+          lazy = await row("beach.jpg").locator("img").evaluate((img: HTMLImageElement) =>
+            `complete ${img.complete}, naturalWidth ${img.naturalWidth}`
+          )
+          if (lazy.endsWith("naturalWidth 0") === false) {
+            throw new Error(`beach.jpg's lazy thumbnail loaded before hydration (${lazy})`)
+          }
+          // Eager, so it fails where it is, without scrolling beach.jpg into loading too. With the
+          // scripts held back, nothing listens for `error` yet.
+          const thumbnail = row("tickets.png").locator("img")
+          await thumbnail.evaluate((img: HTMLImageElement) => {
+            img.loading = "eager"
+            img.src = "data:image/png;base64,AA=="
+          })
+          const failed = await thumbnail.evaluate((img: HTMLImageElement) =>
+            img.decode().then(() => false, () => img.complete && img.naturalWidth === 0)
+          )
+          if (!failed) throw new Error("the undecodable thumbnail did not fail before hydration")
+        })
+        await row("tickets.png").locator("img").waitFor({ state: "detached" })
+        await row("tickets.png").locator("span.size-10 > svg").waitFor()
+        const kept = await row("beach.jpg").locator("img").count()
+        if (kept !== 1) throw new Error("an off-screen lazy thumbnail was taken for a broken one")
+        return `beach.jpg before hydration: ${lazy}`
       },
     },
     {

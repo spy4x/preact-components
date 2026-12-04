@@ -2612,7 +2612,8 @@ const period = useSignal(currentPeriod(PeriodUnit.Month, { now, timeZone }))
         name: "previews",
         type: "boolean",
         default: "true",
-        description: "Shows a thumbnail beside each image.",
+        description:
+          "Shows a thumbnail beside each image, or an image icon when the browser cannot decode it.",
       },
       {
         name: "hint / error",
