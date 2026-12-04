@@ -219,8 +219,10 @@ export interface LightboxProps {
   class?: string
 }
 
+// The backdrop is opaque black so no part of the page shows through; the dialog keeps the
+// translucent `bg-scrim-strong` on top of it, so a theme's tinted scrim still colours the view.
 const dialogClass =
-  "fixed inset-0 m-0 h-full max-h-none w-full max-w-none bg-scrim-strong p-0 backdrop:bg-scrim-strong"
+  "fixed inset-0 m-0 h-full max-h-none w-full max-w-none bg-scrim-strong p-0 backdrop:bg-[oklch(0_0_0)]"
 // A dark fill so the white icon reads over a bright image, and a light edge so the circle reads
 // over the near-black backdrop too.
 const buttonClass =
