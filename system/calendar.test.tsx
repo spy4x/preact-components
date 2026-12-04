@@ -478,6 +478,50 @@ describe("Calendar, as the locale shapes it", () => {
   })
 })
 
+describe("Calendar, given a first day of the week", () => {
+  // 2026-08-01 is a Saturday, so the leading blank cells tell the week's first day apart: five in a
+  // Monday-first week, six in a Sunday-first one, none in a Saturday-first one.
+  const drawn = (props: Partial<CalendarProps>) => {
+    const html = render(<Calendar {...base} {...props} />)
+    return { first: columnHeaders(html)[0], leading: leadingBlankCells(html) }
+  }
+
+  it("starts a British week on Monday without one", () => {
+    expect(drawn({ locale: "en-GB" })).toEqual({ first: "Mon", leading: 5 })
+  })
+
+  it("starts a British week on Sunday, header and grid alike, when given Sunday", () => {
+    expect(drawn({ locale: "en-GB", firstWeekday: 7 })).toEqual({ first: "Sun", leading: 6 })
+  })
+
+  it("starts an American week on Sunday without one", () => {
+    expect(drawn({ locale: "en-US" })).toEqual({ first: "Sun", leading: 6 })
+  })
+
+  it("starts an American week on Monday, header and grid alike, when given Monday", () => {
+    expect(drawn({ locale: "en-US", firstWeekday: 1 })).toEqual({ first: "Mon", leading: 5 })
+  })
+
+  it("starts an Egyptian week on Saturday, in Arabic, when given Saturday", () => {
+    expect(drawn({ locale: "ar-EG", firstWeekday: 6 }))
+      .toEqual({ first: weekdayLabels("ar-EG", 6)[0].short, leading: 0 })
+  })
+
+  it("moves the one-letter phone headers with the chosen first day", () => {
+    const html = render(<Calendar {...base} locale="ar-EG" firstWeekday={7} />)
+    const narrow = [...html.matchAll(/role="columnheader"[^>]*data-narrow="([^"]*)"/g)]
+      .map((match) => match[1])
+    expect(narrow).toEqual(["ح", "ن", "ث", "ر", "خ", "ج", "س"])
+  })
+
+  it("refuses a first day outside Monday to Sunday", () => {
+    for (const firstWeekday of [0, 8]) {
+      expect(() => render(<Calendar {...base} firstWeekday={firstWeekday} />))
+        .toThrow(`firstWeekday must be a whole number from 1 to 7, got ${firstWeekday}`)
+    }
+  })
+})
+
 describe("Calendar, given input it cannot use", () => {
   it("falls back to UTC for a time zone the platform does not know", () => {
     const html = render(<Calendar {...base} today={undefined} timeZone="Mars/Phobos" />)

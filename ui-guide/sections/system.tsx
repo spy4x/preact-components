@@ -944,6 +944,35 @@ function CalendarLocaleDemo() {
 }
 
 /**
+ * A British calendar whose week starts on Sunday, the way a reader who chose Sunday in their
+ * preferences sees it: the locale still writes the names and the dates, `firstWeekday` moves the
+ * columns, and Home and End move along the same Sunday-to-Saturday week.
+ */
+function CalendarFirstWeekdayDemo() {
+  const picked = useSignal<string | null>(null)
+
+  return (
+    <Stack gap="sm" data-e2e="calendar-first-weekday">
+      <Calendar
+        locale="en-GB"
+        firstWeekday={7}
+        monthAnchor="2026-08-01"
+        minDate="2026-08-01"
+        maxDate="2026-08-31"
+        today="2026-08-05"
+        timeZone="UTC"
+        availableByDate={{ "2026-08-04": 5, "2026-08-05": 2, "2026-08-06": 8, "2026-08-12": 3 }}
+        selectedDate={picked.value}
+        onSelectDate={(date) => picked.value = date}
+      />
+      <p class={NOTE}>
+        locale: en-GB · firstWeekday: 7. Home and End go to that Sunday and that Saturday.
+      </p>
+    </Stack>
+  )
+}
+
+/**
  * Two real, simultaneously mounted instances — the card a password manager, or
  * `pages/checks/system.ts`, reads. Each one gets its own real `<form>`, its own `<label for>`
  * pairing and, because `AuthForm` derives every id from `useId()`, its own ids: two instances on
@@ -3503,7 +3532,14 @@ useEffect(() => {
         name: "locale",
         type: "string",
         default: '"en-GB"',
-        description: "Sets the first day of the week and the weekday names.",
+        description:
+          "Sets the weekday names, and the first day of the week unless `firstWeekday` is set.",
+      },
+      {
+        name: "firstWeekday",
+        type: "number",
+        default: "the locale's",
+        description: "Starts the week on another day, `1` = Monday … `7` = Sunday.",
       },
     ],
     snippet: `<Calendar
@@ -3515,6 +3551,7 @@ useEffect(() => {
   availableByDate={{ "2026-03-12": 3, "2026-03-13": 0 }}
   selectedDate="2026-03-12"
   onSelectDate={(date) => picked.value = date}
+  locale="en-GB"
 />`,
     render: () => (
       <ArabicSwitch name="calendar">
@@ -3530,6 +3567,9 @@ useEffect(() => {
           </Part>
           <Part title="An owner that answers late">
             <CalendarLateDemo />
+          </Part>
+          <Part title="A week that starts on Sunday">
+            <CalendarFirstWeekdayDemo />
           </Part>
         </Grid>
       </ArabicSwitch>
