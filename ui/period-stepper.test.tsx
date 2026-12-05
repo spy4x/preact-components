@@ -36,7 +36,9 @@ function returnButton(html: string, name = "This month"): string {
 
 /** The cell holding the period's name: its unseen sizers, then the live region. */
 function nameCell(html: string): string {
-  const cell = html.match(/<span class="grid[^"]*">.*?<span aria-live="polite".*?<\/span><\/span>/)
+  const cell = html.match(
+    /<span class="[^"]*\bgrid\b[^"]*">.*?<span aria-live="polite".*?<\/span><\/span>/,
+  )
     ?.[0]
   if (!cell) throw new Error(`no name cell in ${html}`)
   return cell

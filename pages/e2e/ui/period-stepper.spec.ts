@@ -16,8 +16,8 @@ function periodAndUsageSpecs(): Spec[] {
       value: example.locator(`[data-e2e="guide-period-month-value"]`),
       back: example.getByRole("button", { name: "This month" }),
       group: example.locator(`:scope > [role="group"]`),
-      /** The return button, the only button directly in the stepper; found while hidden too. */
-      backSlot: example.locator(`:scope > [role="group"] > button`),
+      /** The return button, the only button directly in the stepper's row; found while hidden. */
+      backSlot: example.locator(`:scope > [role="group"] > div > button`),
       previous: example.getByRole("button", { name: "Previous month" }),
       next: example.getByRole("button", { name: "Next month" }),
     }
@@ -232,7 +232,9 @@ function periodAndUsageSpecs(): Spec[] {
             const current = await nameLayout(view)
             if (current.stepperHeight !== current.arrowsHeight) {
               throw new Error(
-                `${where} the hidden return button leaves an empty line: ${JSON.stringify(current)}`,
+                `${where} the hidden return button leaves an empty line: ${
+                  JSON.stringify(current)
+                }`,
               )
             }
             await page.locator("body").press("[")
@@ -302,8 +304,10 @@ function nameLayout(view: { group: Locator; name: Locator }): Promise<NameLayout
   return view.group.evaluate((group) => {
     const shown = group.querySelector(`[aria-live="polite"]`) as HTMLElement
     const cell = shown.parentElement as HTMLElement
-    const arrows = (group.firstElementChild as HTMLElement).getBoundingClientRect()
-    const back = (group.querySelector(":scope > button") as HTMLElement).getBoundingClientRect()
+    // The row the parts wrap in: the arrows first, the return button last.
+    const row = cell.parentElement as HTMLElement
+    const arrows = (row.firstElementChild as HTMLElement).getBoundingClientRect()
+    const back = (row.lastElementChild as HTMLElement).getBoundingClientRect()
     const box = cell.getBoundingClientRect()
     const range = document.createRange()
     range.selectNodeContents(shown)

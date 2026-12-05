@@ -99,12 +99,13 @@ function periodsOfYear(unit: PeriodUnit, year: string, options?: PeriodOptions):
 }
 
 /**
- * Steps a screen through weeks or months: "This month  ‹ › November 2026".
+ * Steps a screen through weeks or months: "‹ › November 2026  This month".
  *
- * A button back to the current period, two joined arrow buttons and the period's name, which
- * sits beside the arrows when it fits and otherwise wraps to its own line whole. The return
- * button comes first and shows only while another period is on screen; on the current period it
- * is hidden but keeps its width, so the arrows and the name never move under the pointer. `[`
+ * Two joined arrow buttons, the period's name, which sits beside the arrows when it fits and
+ * otherwise wraps to its own line whole, and a button back to the current period. The arrows
+ * start the row, and the return button comes last and shows only while another period is on
+ * screen; on the current period it is hidden but keeps its width and takes no height, so the
+ * arrows and the name never move under the pointer and no hole or empty line shows. `[`
  * goes back, `]` forward and `t` to today's period, anywhere outside a text field and an open
  * dialog; each tooltip shows its key. The name keeps the width of the unit's widest name in that
  * year, so a right-aligned stepper's arrows never move. The name is a polite live region, so a
@@ -167,68 +168,80 @@ export function PeriodStepper({
     <div
       role="group"
       aria-label={week ? words.groupWeek : words.groupMonth}
-      class={cn("flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2", className)}
+      class={cn("flex min-w-0", className)}
     >
-      <Button
-        ref={returnRef}
-        variant="ghost"
-        size="sm"
-        class={isCurrent ? "invisible" : undefined}
-        hotkey={singleKeys && !isCurrent ? currentHotkey : undefined}
-        onClick={goToCurrent}
-      >
-        {back}
-        {/* Hidden, it binds no key but keeps the hint the bound key draws, so its width holds. */}
-        {isCurrent && singleKeys && <HotkeyHint keys={currentHotkey} apple={apple} />}
-      </Button>
-      <div class="flex shrink-0">
-        <Tooltip
-          content={tip(previous, "[")}
-          ariaLabel={previous}
-          focusable={false}
-          contentClass={fromStartEdge}
-        >
-          <Button
-            variant="outline"
-            size="none"
-            class={cn(arrow, "rounded-e-none")}
-            aria-label={previous}
-            hotkey={singleKeys ? "[" : undefined}
-            hotkeyHint={false}
-            onClick={() => onChange(shiftPeriod(period, -1))}
-          >
-            <IconChevronLeft class="size-4" />
-          </Button>
-        </Tooltip>
-        <Tooltip content={tip(next, "]")} ariaLabel={next} focusable={false}>
-          <Button
-            ref={nextRef}
-            variant="outline"
-            size="none"
-            class={cn(arrow, "-ms-px rounded-s-none")}
-            aria-label={next}
-            hotkey={singleKeys ? "]" : undefined}
-            hotkeyHint={false}
-            onClick={() => onChange(shiftPeriod(period, 1))}
-          >
-            <IconChevronRight class="size-4" />
-          </Button>
-        </Tooltip>
-      </div>
       {
-        /* The cell is as wide as the widest name it can show, so the arrows hold still. It sits
-        beside the arrows when that fits, else it wraps to its own line whole, never inside a name.
-        Its text starts at the cell's start: `pc-num` would align it right, so its start would
-        move. */
+        /* Each part carries half the gap between lines above and below it, and the row gives the
+        outer halves back, so a hidden return button wrapped to a line of its own adds no height:
+        a row gap would still open below the arrows' line. */
       }
-      <span class="grid whitespace-nowrap text-sm font-semibold tabular-nums">
-        {sizers.map((name) => (
-          <span key={name} aria-hidden="true" class="invisible [grid-area:1/1]">{name}</span>
-        ))}
-        <span aria-live="polite" aria-atomic="true" class="[grid-area:1/1]">
-          {periodLabel(period, nameLocale)}
+      <div class="-my-1 flex min-w-0 flex-wrap items-center gap-x-3">
+        <div class="my-1 flex shrink-0">
+          <Tooltip
+            content={tip(previous, "[")}
+            ariaLabel={previous}
+            focusable={false}
+            contentClass={fromStartEdge}
+          >
+            <Button
+              variant="outline"
+              size="none"
+              class={cn(arrow, "rounded-e-none")}
+              aria-label={previous}
+              hotkey={singleKeys ? "[" : undefined}
+              hotkeyHint={false}
+              onClick={() => onChange(shiftPeriod(period, -1))}
+            >
+              <IconChevronLeft class="size-4" />
+            </Button>
+          </Tooltip>
+          <Tooltip content={tip(next, "]")} ariaLabel={next} focusable={false}>
+            <Button
+              ref={nextRef}
+              variant="outline"
+              size="none"
+              class={cn(arrow, "-ms-px rounded-s-none")}
+              aria-label={next}
+              hotkey={singleKeys ? "]" : undefined}
+              hotkeyHint={false}
+              onClick={() => onChange(shiftPeriod(period, 1))}
+            >
+              <IconChevronRight class="size-4" />
+            </Button>
+          </Tooltip>
+        </div>
+        {
+          /* The cell is as wide as the widest name it can show, so a right-aligned stepper's arrows
+          hold still. It sits beside the arrows when that fits, else it wraps to its own line
+          whole, never inside a name. Its text starts at the cell's start: `pc-num` would align it
+          right, so its start would move. */
+        }
+        <span class="my-1 grid whitespace-nowrap text-sm font-semibold tabular-nums">
+          {sizers.map((name) => (
+            <span key={name} aria-hidden="true" class="invisible [grid-area:1/1]">{name}</span>
+          ))}
+          <span aria-live="polite" aria-atomic="true" class="[grid-area:1/1]">
+            {periodLabel(period, nameLocale)}
+          </span>
         </span>
-      </span>
+        {
+          /* Last, so the arrows start the row and nothing before them can leave a hole. Hidden on
+          the current period, it keeps its width, so a right-aligned stepper's arrows hold still,
+          but takes no height, so wrapped to a line of its own it leaves no empty line. */
+        }
+        <Button
+          ref={returnRef}
+          variant="ghost"
+          size="sm"
+          class={isCurrent ? "invisible h-0 min-h-0 py-0" : "my-1"}
+          hotkey={singleKeys && !isCurrent ? currentHotkey : undefined}
+          onClick={goToCurrent}
+        >
+          {back}
+          {/* Hidden, it binds no key but keeps the hint the bound key draws, so its width holds. */}
+          {isCurrent && singleKeys && <HotkeyHint keys={currentHotkey} apple={apple} />}
+        </Button>
+      </div>
     </div>
   )
 }
