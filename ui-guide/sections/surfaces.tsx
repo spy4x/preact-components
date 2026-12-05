@@ -328,6 +328,7 @@ const WARM_TOKENS = [
   "--color-accent-foreground: oklch(0.17 0.01 60)",
   "--color-selected: oklch(0.33 0.012 60)",
   "--color-selected-foreground: oklch(0.94 0.012 80)",
+  "--color-selected-hover: oklch(0.37 0.012 60)",
   "--color-selected-soft: oklch(0.29 0.012 60)",
   "--color-selected-text: oklch(0.94 0.012 80)",
   "--color-ring: oklch(0.705 0.19 47)",

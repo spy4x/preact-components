@@ -180,7 +180,10 @@ export async function expectNotCovered(locator: LayoutLocator): Promise<void> {
 /**
  * Check that an element fits on a phone in every language: at 390 px wide it must stay inside its
  * container and the viewport's width, no text in it may be clipped, and its content must not spill
- * out of it. A position past the edge of a box a person can scroll is no overflow on that axis.
+ * out of it. A position past the edge of a box a person can scroll is no overflow on that axis. A
+ * box whose `overflow-y` alone is `auto`, `scroll` or `hidden` counts as scrolling sideways too,
+ * because the browser then computes its `overflow-x` as `auto`, so inside a drawer, a side panel
+ * or the rail's list the viewport-width check is skipped.
  * Every language is checked before the check fails, and the original viewport is restored either
  * way. One pixel of rounding is allowed.
  *
@@ -471,9 +474,9 @@ function findCoveredPoints(element: HTMLElement): { target: string; failures: st
     return node === element
   }
 
-  // `scrollIntoView` also moves a box that hides its overflow, which a person cannot scroll, so each
-  // such box goes back on that axis. The page takes its overflow from `<body>` unless `<html>` sets
-  // its own.
+  // `scrollIntoView` also moves a box that hides its overflow, which a person cannot scroll, so
+  // each such box goes back on that axis. The page takes its overflow from `<body>` unless `<html>`
+  // sets its own.
   const hides = (overflow: string) => overflow === "hidden" || overflow === "clip"
   const html = document.documentElement
   const htmlStyle = getComputedStyle(html)

@@ -12,7 +12,10 @@ import { useLabels } from "./i18n.tsx"
 export interface ListFieldLabels {
   /** One line's accessible name, by its 1-based position. Default: `"Item 2"`. */
   item: (position: number) => string
-  /** The remove button's accessible name, by the line's 1-based position. Default: `"Remove item 2"`. */
+  /**
+   * The remove button's accessible name, by the line's 1-based position. Default:
+   * `"Remove item 2"`.
+   */
   remove: (position: number) => string
   /** The add button's text. Default: `"Add item"`. */
   add: string
@@ -30,7 +33,10 @@ export const LIST_FIELD_LABELS: ListFieldLabels = {
 
 /** Props of {@link ListField}. */
 export interface ListFieldProps {
-  /** `id` of the first line's input; the other lines get `{id}-{index}`, the messages `{id}-error` and `{id}-hint`. */
+  /**
+   * `id` of the first line's input; the other lines get `{id}-{index}`, the messages `{id}-error`
+   * and `{id}-hint`.
+   */
   id: string
   /** The group's name, rendered as its `<legend>`. */
   label: ComponentChildren

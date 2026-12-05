@@ -715,9 +715,9 @@ colour around it: `.pc-card` does this itself, and `pc-focus-offset-surface` doe
 surface (the library's `Modal`, `DateRangePicker` panel, `EmptyState` and `Table` body carry it).
 An app that paints its own surface adds `pc-focus-offset-surface` beside its `bg-surface`; it sets
 `--color-focus-offset` on that element, so a value an app sets on `:root` no longer reaches the
-controls inside. `--color-focus-ring` is the
-other token: it moves the preset's own `.pc-input`, `.pc-select`, `.pc-textarea` and dark `.btn` rings, and
-ink sets it, so ink does not touch the components' ring.
+controls inside. `--color-focus-ring` is the other token: it moves the preset's own `.pc-input`,
+`.pc-select`, `.pc-textarea` and dark `.btn` rings, and ink sets it, so ink does not touch the
+components' ring.
 
 ### Text on a fill
 
