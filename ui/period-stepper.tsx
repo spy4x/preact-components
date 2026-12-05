@@ -68,8 +68,19 @@ export interface PeriodStepperProps {
    * `true`; turn it off on a screen with two steppers, or one whose keys already mean something.
    */
   singleKeys?: boolean
+  /**
+   * The side of its container the stepper is aligned to. Defaults to `"start"`. On the current
+   * period the hidden return button keeps its width on the other side, so no hole shows against
+   * the aligned edge: `"start"` puts it after the name, `"end"` before the arrows, as in a page
+   * header's action slot.
+   */
+  align?: PeriodStepperAlign
+  /** Classes for the stepper's outer box, which holds the row its parts wrap in. */
   class?: string
 }
+
+/** The side of its container a {@link PeriodStepper} is aligned to. */
+export type PeriodStepperAlign = "start" | "end"
 
 /** Joined outline arrows: 44 px on a phone, 36 px from `sm`. */
 const arrow = "size-11 sm:size-9"
@@ -99,12 +110,16 @@ function periodsOfYear(unit: PeriodUnit, year: string, options?: PeriodOptions):
 }
 
 /**
- * Steps a screen through weeks or months: "This month  ‹ › November 2026".
+ * Steps a screen through weeks or months: "‹ › November 2026  This month".
  *
- * A button back to the current period, two joined arrow buttons and the period's name, which
- * sits beside the arrows when it fits and otherwise wraps to its own line whole. The return
- * button comes first and shows only while another period is on screen; on the current period it
- * is hidden but keeps its width, so the arrows and the name never move under the pointer. `[`
+ * Two joined arrow buttons, the period's name, which sits beside the arrows when it fits and
+ * otherwise wraps to its own line whole, and a button back to the current period. The return
+ * button shows only while another period is on screen; on the current period it is hidden but
+ * keeps its width and takes no height, so the arrows and the name never move under the pointer
+ * and no empty line shows. It sits away from the side the stepper is aligned to, so its reserved
+ * width leaves no hole there: by default the arrows start the row and the button comes last;
+ * with `align="end"`, as in a page header's action slot, it comes first and the name ends the
+ * row. `[`
  * goes back, `]` forward and `t` to today's period, anywhere outside a text field and an open
  * dialog; each tooltip shows its key. The name keeps the width of the unit's widest name in that
  * year, so a right-aligned stepper's arrows never move. The name is a polite live region, so a
@@ -123,8 +138,10 @@ export function PeriodStepper({
   locale,
   currentHotkey = "t",
   singleKeys = true,
+  align = "start",
   class: className,
 }: PeriodStepperProps): JSX.Element {
+  const end = align === "end"
   const words = useLabels("PeriodStepper", periodStepperLabels, labels)
   const language = useT().language
   const apple = useApplePlatform()
@@ -163,72 +180,96 @@ export function PeriodStepper({
     )
   }
 
+  /* Away from the aligned edge, so nothing between the arrows and that edge can leave a hole:
+  after the name at the start, before the arrows at the end. Hidden on the current period, it
+  keeps its width, so the arrows hold still, but takes no height, so wrapped to a line of its own
+  it leaves no empty line. */
+  const returnButton = (
+    <Button
+      ref={returnRef}
+      variant="ghost"
+      size="sm"
+      class={isCurrent ? "invisible h-0 min-h-0 py-0" : "my-1"}
+      hotkey={singleKeys && !isCurrent ? currentHotkey : undefined}
+      onClick={goToCurrent}
+    >
+      {back}
+      {/* Hidden, it binds no key but keeps the hint the bound key draws, so its width holds. */}
+      {isCurrent && singleKeys && <HotkeyHint keys={currentHotkey} apple={apple} />}
+    </Button>
+  )
+
   return (
     <div
       role="group"
       aria-label={week ? words.groupWeek : words.groupMonth}
-      class={cn("flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2", className)}
+      class={cn("flex min-w-0", className)}
     >
-      <Button
-        ref={returnRef}
-        variant="ghost"
-        size="sm"
-        class={isCurrent ? "invisible" : undefined}
-        hotkey={singleKeys && !isCurrent ? currentHotkey : undefined}
-        onClick={goToCurrent}
-      >
-        {back}
-        {/* Hidden, it binds no key but keeps the hint the bound key draws, so its width holds. */}
-        {isCurrent && singleKeys && <HotkeyHint keys={currentHotkey} apple={apple} />}
-      </Button>
-      <div class="flex shrink-0">
-        <Tooltip
-          content={tip(previous, "[")}
-          ariaLabel={previous}
-          focusable={false}
-          contentClass={fromStartEdge}
-        >
-          <Button
-            variant="outline"
-            size="none"
-            class={cn(arrow, "rounded-e-none")}
-            aria-label={previous}
-            hotkey={singleKeys ? "[" : undefined}
-            hotkeyHint={false}
-            onClick={() => onChange(shiftPeriod(period, -1))}
-          >
-            <IconChevronLeft class="size-4" />
-          </Button>
-        </Tooltip>
-        <Tooltip content={tip(next, "]")} ariaLabel={next} focusable={false}>
-          <Button
-            ref={nextRef}
-            variant="outline"
-            size="none"
-            class={cn(arrow, "-ms-px rounded-s-none")}
-            aria-label={next}
-            hotkey={singleKeys ? "]" : undefined}
-            hotkeyHint={false}
-            onClick={() => onChange(shiftPeriod(period, 1))}
-          >
-            <IconChevronRight class="size-4" />
-          </Button>
-        </Tooltip>
-      </div>
       {
-        /* The cell is as wide as the widest name it can show, so the arrows hold still. It sits
-        beside the arrows when that fits, else it wraps to its own line whole, never inside a name.
-        Its text starts at the cell's start: `pc-num` would align it right, so its start would
-        move. */
+        /* Each part carries half the gap between lines above and below it, and the row gives the
+        outer halves back, so a hidden return button wrapped to a line of its own adds no height:
+        a row gap would still open below the arrows' line. */
       }
-      <span class="grid whitespace-nowrap text-sm font-semibold tabular-nums">
-        {sizers.map((name) => (
-          <span key={name} aria-hidden="true" class="invisible [grid-area:1/1]">{name}</span>
-        ))}
-        <span aria-live="polite" aria-atomic="true" class="[grid-area:1/1]">
-          {periodLabel(period, nameLocale)}
+      <div
+        class={cn("-my-1 flex min-w-0 flex-wrap items-center gap-x-3", end && "justify-end")}
+      >
+        {end && returnButton}
+        <div class="my-1 flex shrink-0">
+          <Tooltip
+            content={tip(previous, "[")}
+            ariaLabel={previous}
+            focusable={false}
+            contentClass={fromStartEdge}
+          >
+            <Button
+              variant="outline"
+              size="none"
+              class={cn(arrow, "rounded-e-none")}
+              aria-label={previous}
+              hotkey={singleKeys ? "[" : undefined}
+              hotkeyHint={false}
+              onClick={() => onChange(shiftPeriod(period, -1))}
+            >
+              <IconChevronLeft class="size-4" />
+            </Button>
+          </Tooltip>
+          <Tooltip content={tip(next, "]")} ariaLabel={next} focusable={false}>
+            <Button
+              ref={nextRef}
+              variant="outline"
+              size="none"
+              class={cn(arrow, "-ms-px rounded-s-none")}
+              aria-label={next}
+              hotkey={singleKeys ? "]" : undefined}
+              hotkeyHint={false}
+              onClick={() => onChange(shiftPeriod(period, 1))}
+            >
+              <IconChevronRight class="size-4" />
+            </Button>
+          </Tooltip>
+        </div>
+        {
+          /* The cell is as wide as the widest name it can show, so a right-aligned stepper's arrows
+          hold still. It sits beside the arrows when that fits, else it wraps to its own line
+          whole, never inside a name. Its text sits at the cell's edge on the aligned side, so no
+          spare width shows there: at the start by default, at the end with `align="end"`.
+          `pc-num` would align it right in either direction. */
+        }
+        <span
+          class={cn(
+            "my-1 grid whitespace-nowrap text-sm font-semibold tabular-nums",
+            end && "justify-items-end",
+          )}
+        >
+          {sizers.map((name) => (
+            <span key={name} aria-hidden="true" class="invisible [grid-area:1/1]">{name}</span>
+          ))}
+          <span aria-live="polite" aria-atomic="true" class="[grid-area:1/1]">
+            {periodLabel(period, nameLocale)}
+          </span>
         </span>
-      </span>
+        {!end && returnButton}
+      </div>
     </div>
   )
 }

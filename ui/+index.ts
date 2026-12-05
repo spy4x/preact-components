@@ -398,6 +398,7 @@ export {
 } from "./password-input.tsx"
 export {
   PeriodStepper,
+  type PeriodStepperAlign,
   type PeriodStepperLabels,
   periodStepperLabels,
   type PeriodStepperProps,
