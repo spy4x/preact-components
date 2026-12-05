@@ -39,8 +39,8 @@
  *   `formatIsoDate`, {@link parseIsoDate} — keeps year 0000 as `Date` writes it, so the two
  *   halves of the module disagree about that one year and nothing detects it. Unfixable without an
  *   era-aware date model; documented, not fixed.
- * - December 9999 throws for `this-month`, `this-quarter` and `last-12-months`: each asks for the
- *   end of a month that lies past 9999-12-31. 9999 is inside the window; a range of it that ends
+ * - December 9999 throws for `this-month` and `this-quarter`: each asks for the end of a month
+ *   that lies past 9999-12-31. 9999 is inside the window; a range of it that ends
  *   on its last day is not. The other presets resolve. December 9999 is also the one month where
  *   {@link shiftMonth} itself is asked for a year 10000 date, and like {@link addDays} it throws
  *   rather than answering `10000-01-01`; the presets above were already failing on that value one
@@ -72,6 +72,9 @@ import { addDays, hhmmInTz, isoDateInTz, resolveWallClock, WallClockKind } from 
  * `last-N-days` cover N calendar days **including today**, so `last-7-days` is `today - 6 … today`
  * and `last-90-days` is `today - 89 … today`; that is what a date picker is understood to mean,
  * and it is why a range's day count never drifts across a DST change.
+ *
+ * `last-12-months` runs from the first day of the month 11 months back to today: 12 calendar
+ * months, the current one partial, so a chart of it never reaches into the future.
  *
  * `custom` carries no maths of its own: {@link rangeForPreset} returns, and validates, the range
  * the caller passes in.
@@ -186,7 +189,7 @@ function rangeFromToday(
     case "last-90-days":
       return { from: addDays(today, -89), to: today }
     case "last-12-months":
-      return { from: startOfMonth(shiftMonth(today, -11)), to: endOfMonth(today) }
+      return { from: startOfMonth(shiftMonth(today, -11)), to: today }
     case "this-week":
     case "last-week": {
       const week = periodOf(PeriodUnit.Week, today, { firstWeekday })
@@ -249,8 +252,8 @@ export function rangeForPreset(preset: DateRangePreset, options: RangeForPresetO
  *
  * Two presets can describe the same range, and then the first candidate in `presets` wins: the
  * answer is a property of {@link dateRangePresets} order, not of the preset the caller had in mind.
- * The canonical order collides by construction, on 143 days of 2024–2027 — `this-month` with
- * `last-30-days` (`2024-04-01 → 2024-04-30`), `this-year` with `last-12-months`
+ * The canonical order collides by construction, on 23 days of 2024–2027 — `this-month` with
+ * `last-30-days` (`2024-04-01 → 2024-04-30`), `this-year` with `last-12-months` on December 31
  * (`2024-01-01 → 2024-12-31`), `this-quarter` with `last-90-days` (`2025-01-01 → 2025-03-31`) —
  * and each resolves to the earlier one. A Monday-start `this-week` meets `last-7-days` every Sunday
  * the same way. A caller that has to highlight what the user actually
