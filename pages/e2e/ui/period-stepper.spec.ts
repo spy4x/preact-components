@@ -137,7 +137,8 @@ function periodAndUsageSpecs(): Spec[] {
     {
       name: "PeriodStepper: right-aligned at 1440 px, the arrows stay put through 12 months and " +
         '7 weeks whose names differ in width (#1368), and with align="end" in a header row at ' +
-        "1440 and 390 px from October 2026 to the current November and on to December (#1597)",
+        "1440 and 390 px the arrows and the title beside them stay put from October 2026 to the " +
+        "current November and on to December (#1597)",
       pageId: "ui",
       run: async (page) => {
         // The guide's font, not a fallback, decides each name's width.
@@ -183,6 +184,8 @@ function periodAndUsageSpecs(): Spec[] {
           const name = example.locator(`[aria-live="polite"]`)
           const previousArrow = example.getByRole("button", { name: /^Previous/ })
           const nextArrow = example.getByRole("button", { name: next })
+          // The header row's title, which grows into the room the stepper leaves.
+          const title = page.locator(`[data-e2e="${e2e}-title"]`)
           if (pushToEnd) {
             // As in a page header: the stepper as wide as its content, at the end of the row.
             await example.evaluate((element: HTMLElement) => {
@@ -201,15 +204,18 @@ function periodAndUsageSpecs(): Spec[] {
             await page.setViewportSize({ width, height: 900 })
             await example.scrollIntoViewIfNeeded()
             for (let i = 0; i < back; i++) await step(stepBack)
-            const seen: { name: string; previous: Box; next: Box }[] = []
+            const seen: { name: string; previous: Box; next: Box; title?: Box }[] = []
+            const box = async (locator: Locator) => {
+              const found = await locator.boundingBox()
+              if (!found) throw new Error(`${e2e}: ${locator} has no box`)
+              return rounded(found)
+            }
             const record = async () => {
-              const previousBox = await previousArrow.boundingBox()
-              const nextBox = await nextArrow.boundingBox()
-              if (!previousBox || !nextBox) throw new Error(`${e2e}: an arrow has no box`)
               seen.push({
                 name: await name.innerText(),
-                previous: rounded(previousBox),
-                next: rounded(nextBox),
+                previous: await box(previousArrow),
+                next: await box(nextArrow),
+                ...(await title.count() > 0 && { title: await box(title) }),
               })
             }
             await record()
@@ -217,10 +223,13 @@ function periodAndUsageSpecs(): Spec[] {
               await step(() => keys ? page.locator("body").press("]") : nextArrow.click())
               await record()
             }
-            const first = JSON.stringify([seen[0].previous, seen[0].next])
-            const moved = seen.filter((at) => JSON.stringify([at.previous, at.next]) !== first)
+            const held = ({ previous, next, title }: (typeof seen)[number]) =>
+              JSON.stringify([previous, next, title])
+            const moved = seen.filter((at) => held(at) !== held(seen[0]))
             if (moved.length > 0) {
-              throw new Error(`${e2e} at ${width} px: the arrows moved: ${JSON.stringify(seen)}`)
+              throw new Error(
+                `${e2e} at ${width} px: the arrows or the title moved: ${JSON.stringify(seen)}`,
+              )
             }
             said.push(
               `${e2e} at ${width} px: ${seen.map((at) => at.name).join(", ")} with arrows at ` +
