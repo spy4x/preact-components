@@ -3,7 +3,12 @@ import { describe, it } from "@std/testing/bdd"
 import { render } from "preact-render-to-string"
 import { createIndex, loadIndex } from "@spy4x/search"
 import { CommandPalette } from "./command-palette.tsx"
-import { defaultSiteSearchLabels, SiteSearch } from "./site-search.tsx"
+import {
+  defaultSiteSearchLabels,
+  openSiteSearch,
+  SITE_SEARCH_OPEN_EVENT,
+  SiteSearch,
+} from "./site-search.tsx"
 import {
   isSiteHref,
   MAX_REPORTED_QUERY,
@@ -222,6 +227,60 @@ describe("SiteSearch", () => {
       "Search couldn't load. Check your connection and type again.",
     )
     expect(defaultSiteSearchLabels.empty("strpe")).toBe("Nothing for “strpe”")
+  })
+})
+
+/**
+ * Runs `body` with `document` stood in for by a bare `EventTarget`, the part `openSiteSearch`
+ * uses; a string render has no `document`, and a mounted `SiteSearch` is proven in the browser.
+ */
+function withDocument(body: (document: EventTarget) => void) {
+  const page = new EventTarget()
+  Object.assign(globalThis, { document: page })
+  try {
+    body(page)
+  } finally {
+    Reflect.deleteProperty(globalThis, "document")
+  }
+}
+
+describe("openSiteSearch", () => {
+  it("returns false and throws nothing on the server, where there is no document", () => {
+    expect("document" in globalThis).toBe(false)
+    expect(openSiteSearch("pricing")).toBe(false)
+  })
+
+  it("returns false when no SiteSearch on the page takes the event", () => {
+    withDocument((page) => {
+      const heard: unknown[] = []
+      page.addEventListener(SITE_SEARCH_OPEN_EVENT, (event) => heard.push(event))
+      expect(openSiteSearch("pricing")).toBe(false)
+      expect(heard.length).toBe(1)
+    })
+  })
+
+  it("returns true when a SiteSearch takes the event, which carries the query", () => {
+    withDocument((page) => {
+      const queries: unknown[] = []
+      page.addEventListener(SITE_SEARCH_OPEN_EVENT, (event) => {
+        queries.push((event as CustomEvent).detail)
+        event.preventDefault()
+      })
+      expect(openSiteSearch("pricing")).toBe(true)
+      expect(queries).toEqual(["pricing"])
+    })
+  })
+
+  it("asks for an empty field when the query is omitted", () => {
+    withDocument((page) => {
+      const queries: unknown[] = []
+      page.addEventListener(SITE_SEARCH_OPEN_EVENT, (event) => {
+        queries.push((event as CustomEvent).detail)
+        event.preventDefault()
+      })
+      expect(openSiteSearch()).toBe(true)
+      expect(queries).toEqual([""])
+    })
   })
 })
 

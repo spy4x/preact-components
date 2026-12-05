@@ -1198,6 +1198,8 @@ editableText	helper	@spy4x/preact-ui/money-input	The text a person edits: the am
 ImageSequence	type	@spy4x/preact-ui/zoomable-images	What `collectSequence` hands back: the lightbox's whole sequence, and where it opened.
 collectSequence	helper	@spy4x/preact-ui/zoomable-images	Build the sequence a lightbox pages through, and the position of the image that was opened.
 zoomableAlt	helper	@spy4x/preact-ui/zoomable-images	The `alt` an image will open the lightbox with: its own, trimmed, or `fallbackAlt` — also trimmed, so a caller who passes whitespace (`" "`) is refused exactly like one who passes `""`, not treated as a real name because a non-empty string happens to be truthy.
+SITE_SEARCH_OPEN_EVENT	constant	@spy4x/preact-ui/site-search	The type of the cancelable `CustomEvent` `openSiteSearch` dispatches on `document`, its `detail` the query.
+openSiteSearch	helper	@spy4x/preact-ui/site-search	Opens the page's `SiteSearch` palette with `query` in its field, from anywhere on the page, such as a 404 page's "Search the site" button in another island.
 nextStepIndex	helper	@spy4x/preact-ui/screen-tour	Index of the step a key press on the tab at `current` moves to: `Tabs`' `nextTabIndex`, with Up and Down stepping like Left and Right, because the list is a column from 1024 px and a row below it.
 ScrollRoomPage	type	@spy4x/preact-ui/order-bar	The parts of the page `bindScrollRoom` reads and changes: `window` passes as one.
 bindScrollRoom	helper	@spy4x/preact-ui/order-bar	Keeps the controls of an `OrderBar`'s form out from under the bar while it is stuck to the bottom of a phone's screen.
