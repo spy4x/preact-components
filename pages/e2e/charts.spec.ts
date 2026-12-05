@@ -163,7 +163,7 @@ function statsPieceSpecs(): Spec[] {
           if (before !== after) {
             throw new Error(`${where}: focus moved the row ${before} → ${after}`)
           }
-          const read = await row.evaluate((tr) => {
+          const read = await row.evaluate((tr: HTMLTableRowElement) => {
             const edges = (node: Node) => {
               const range = document.createRange()
               range.selectNodeContents(node)
