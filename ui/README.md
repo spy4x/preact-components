@@ -3011,6 +3011,10 @@ asks to close, unless a modal dialog is open or the key came from inside a dialo
 tour opened, unless the user has already moved it somewhere else. The step's dialog is described by
 its text and, in `Tour`, its step count, so a screen reader announces both.
 
+The step is a `role="dialog"`, so while focus is inside it the page's `useHotkeys` bindings do not
+fire unless a binding sets `inDialogs`. They fire again once focus leaves the step: Tab moves on to
+the page, and Go to focuses the target.
+
 A target that is off-screen is scrolled into view at once. If the page is still running a smooth
 scroll of its own at that moment, that scroll can win and leave the target off-screen; the step then
 shows as a sheet until the target is back on screen, and never points at the wrong control.
