@@ -60,6 +60,20 @@ describe("RankedBars", () => {
     }
   })
 
+  it("pads the label column's start and the last visible number column's end, in every row", () => {
+    const html = render(<RankedBars data={sources} columns={columns} />)
+    const header = html.match(/<thead[^>]*>(.*?)<\/thead>/)?.[1] ?? ""
+
+    for (const row of [header, ...bodyRows(html)]) {
+      const cells = row.match(/<t[hd] (?:scope|class)[^>]*>/g) ?? []
+      const [label, bar, ...extra] = cells
+      expect(label).toMatch(/\bps-2\b/)
+      // Below sm the extra columns hide, so the bar's own number is the last one shown there.
+      expect(bar).toMatch(/\bmax-sm:pe-2\b/)
+      expect(extra.at(-1)).toMatch(/\blast:pe-2\b/)
+    }
+  })
+
   it("moves the extra numbers to a muted second line on a phone, each after its header", () => {
     const html = render(<RankedBars data={sources} columns={columns} />)
     const [zalo] = bodyRows(html)
