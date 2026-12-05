@@ -142,7 +142,8 @@ export interface FieldProps {
 }
 
 /**
- * Label, control and messages of one field row — the id/`for` wiring every consumer hand-rolls.
+ * Form field row: the label, the control, and its error and hint messages, with the id, `for` and
+ * `aria-describedby` wiring every consumer hand-rolls.
  *
  * The layout is the one `theme/preset.css` styles the controls for: `.pc-label` above, the control in
  * a `mt-2` block, then the error and the hint. `suffix` flips the first two, which is the "label

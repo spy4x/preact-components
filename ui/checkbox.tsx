@@ -59,7 +59,8 @@ export interface CheckboxProps
 }
 
 /**
- * Render the box and its label.
+ * Checkbox with its label: a native checkbox input wrapped in its `<label>`, for one yes-or-no
+ * choice in a form.
  *
  * The label comes *after* the box in the source guide's markup for a plain checkbox, and wraps it so
  * the accessible name and the hit area both come from the browser.

@@ -278,7 +278,8 @@ function slotOf(lists: readonly KanbanItem[][], itemId: string): KanbanSlot | un
 }
 
 /**
- * A board of columns; see the module doc.
+ * Kanban board: columns of cards that move between and within the columns by mouse, touch and
+ * keyboard, controlled through the one `onMove` port; the module doc has the whole contract.
  *
  * Markup: a list of columns named by `labels.board`, each column a list named by its heading.
  * Every card is focusable, carries `aria-roledescription` and is described by the instructions.

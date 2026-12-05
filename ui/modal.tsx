@@ -135,7 +135,8 @@ export interface ModalProps {
 }
 
 /**
- * Built on the platform's dialog element, in the top layer.
+ * Modal dialog (popup over the page): the platform's `<dialog>` opened with `showModal()` in the
+ * top layer, with focus kept inside, Escape to close, a backdrop and the page scroll locked.
  *
  * **The DOM-harness decision.** This repository has no DOM environment, and the behaviour a modal
  * is mostly made of — top-layer stacking, focus containment, Escape, `::backdrop` — is the

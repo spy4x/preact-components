@@ -10,9 +10,10 @@ import type { JSX } from "preact"
 const VALUE_SLOT = "\u0001"
 
 /**
- * `message` filled with `value`, the value drawn in a `<bdi>`. The message is filled with a marker
- * and the value drawn where the marker landed; a message that drops or changes the marker is drawn
- * as it is, filled with the plain value.
+ * A value, such as a file name or a user's name, kept in its own text direction inside a translated
+ * sentence: `message` filled with `value`, the value drawn in a `<bdi>`. The message is filled
+ * with a marker and the value drawn where the marker landed; a message that drops or changes the
+ * marker is drawn as it is, filled with the plain value.
  *
  * @param props.message The sentence, as a label function of the value.
  * @param props.value The value, such as a name the user gave.

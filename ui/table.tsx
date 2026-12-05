@@ -126,7 +126,8 @@ function TableCaption(
 }
 
 /**
- * Table shell with header, body and optional footer slots.
+ * Data table: a table shell with header, body and optional footer slots that scrolls sideways on a
+ * narrow screen, the caller rendering every cell.
  *
  * Rows are rendered from `bodySlots`, so the caller keeps control of cell content while the
  * primitive owns the divider, hover and spacing utilities. The wrapper scrolls horizontally

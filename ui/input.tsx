@@ -56,7 +56,8 @@ function writtenLeftToRight(props: InputProps): boolean {
 }
 
 /**
- * Controlled text input.
+ * Text input: a controlled single-line text box for forms, `value` in and `onInput` or `onChange`
+ * out.
  *
  * Has no internal value state: it renders the `value` prop and reports every keystroke through
  * `onInput` (or `onChange`, whichever the caller passes — both get the native event). Keeping a
@@ -80,8 +81,9 @@ export const Input: (
 })
 
 /**
- * Controlled multi-line input. See {@link Input} for the state contract and for why it is wrapped
- * in `forwardRef`: `<Textarea ref={box} />` hands `box` the native `<textarea>`.
+ * Text area: a controlled multi-line text box for longer text, such as a comment or a description.
+ * See {@link Input} for the state contract and for why it is wrapped in `forwardRef`:
+ * `<Textarea ref={box} />` hands `box` the native `<textarea>`.
  */
 export const Textarea: (
   props: TextareaProps & { ref?: Ref<HTMLTextAreaElement> },
@@ -93,7 +95,8 @@ export const Textarea: (
 })
 
 /**
- * Controlled select.
+ * Select dropdown: a controlled native `<select>` whose options are data and whose selected option
+ * follows the caller's `value`.
  *
  * The options are data, the selection is the caller's `value` — the selected option is derived from
  * it, never set per option, so a model holding a value no option carries falls back to the browser's
