@@ -22,9 +22,10 @@ const baseLook =
   "rounded-md font-medium transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50"
 
 /**
- * The dark primary fill is accent step 600: the one step that stands 3:1 off the gray-900 canvas
- * and still holds the white label at 4.5:1. Its hover darkens to 700, which keeps the label and
- * shows the pointer, and sits below 3:1 on the canvas only while the pointer is on it.
+ * The dark primary is the preset's `.btn-primary` in dark: `--color-primary-fill` (accent step
+ * 500) under `--color-primary-fill-foreground` (near-black), 3.57:1 on the gray-800 card, 4.31:1
+ * on the gray-900 canvas and the label 5.0:1. Its hover lightens to step 400, where the label
+ * reads 7.4:1, as a checked control's does.
  *
  * The secondary fill is the hover step, which in light is the canvas itself, so its edge is a
  * `--color-border-button` border that stands 3:1 off the page and a card in every palette. The
@@ -36,7 +37,7 @@ const baseLook =
  */
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
-    "bg-accent-900 text-accent-foreground hover:bg-accent-800 dark:bg-accent-600 dark:hover:bg-accent-700",
+    "bg-accent-900 text-accent-foreground hover:bg-accent-800 dark:bg-primary-fill dark:text-primary-fill-foreground dark:hover:bg-accent-400",
   secondary: "border border-button bg-hover text-foreground hover:bg-track",
   outline: "border border-button bg-surface text-foreground hover:bg-hover",
   ghost: "bg-transparent text-foreground hover:bg-hover",

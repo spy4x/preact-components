@@ -271,6 +271,16 @@ export const PRESET_CSS: string = `/*
   color: var(--color-danger-fill-foreground, oklch(1 0 0));
 }
 
+/* The dark primary fill and its label, the pair \`.btn-primary\` draws in dark: \`Button\` reads them
+   under \`dark:\`. Only \`.dark\` sets the tokens; the fallbacks are purple-500 and the near-black. */
+@utility bg-primary-fill {
+  background-color: var(--color-primary-fill, oklch(0.627 0.265 303.9));
+}
+
+@utility text-primary-fill-foreground {
+  color: var(--color-primary-fill-foreground, oklch(0.1 0 0));
+}
+
 @utility bg-danger-soft {
   background-color: var(--color-danger-soft, oklch(0.971 0.013 17.38));
 }

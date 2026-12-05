@@ -63,7 +63,7 @@ function themePreviewSpecs(): Spec[] {
       pageId: "ui",
       colorScheme,
       run: async (page) => {
-        // Save's `dark:bg-accent-600` and the checkbox's `@variant dark { color-scheme: dark }`.
+        // Save's `dark:bg-primary-fill` and the checkbox's `@variant dark { color-scheme: dark }`.
         const look = () =>
           frame(page).evaluate(async (element) => {
             // Button fades its colours; read them once the fade has ended.

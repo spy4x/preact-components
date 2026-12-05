@@ -77,11 +77,11 @@ export function CurrentBar(props: { place: Exclude<EntryPlace, "sheet"> }): JSX.
 }
 
 /**
- * The primary action: `Button`'s primary fill. In the dark palettes that fill, step 600, is about
- * 2.7:1 against the rail's surface, so a border in step 400 draws its edge at 3:1 or more.
+ * The primary action: `Button`'s primary fill and label. In the dark palettes that fill,
+ * `--color-primary-fill`, stands 3:1 or more off the rail's surface by itself, so it needs no border.
  */
 export const entryPrimary =
-  "border border-transparent bg-accent-900 text-accent-foreground hover:bg-accent-800 dark:border-accent-400 dark:bg-accent-600 dark:hover:bg-accent-700"
+  "border border-transparent bg-accent-900 text-accent-foreground hover:bg-accent-800 dark:bg-primary-fill dark:text-primary-fill-foreground dark:hover:bg-accent-400"
 
 /** What every entry shares: a rounded, focusable cell whose colours ease under motion-safe. */
 const entryBase = cn(
