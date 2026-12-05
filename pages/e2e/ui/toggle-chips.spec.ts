@@ -86,7 +86,39 @@ export const specs: readonly Spec[] = [
     pageId: "ui",
     run: async (page) => await weekdayFit(page, 390, true),
   },
+  {
+    name:
+      "ToggleChips and LinkChips: at 390 px every chip, a short one such as All included, is at least 44 px wide and high",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      const toggles = page.locator(`#demo-ToggleChips [role="group"] button`)
+      const links = page.locator(`#demo-LinkChips nav[aria-label="Topics"] a`)
+      await toggles.first().waitFor()
+      await links.first().waitFor()
+      // The demo's "All 24" becomes "All", an option without a count: the shortest link chip.
+      await links.first().evaluate((link) => link.textContent = "All")
+      const sizes = [
+        ...await toggles.evaluateAll(chipSizes),
+        ...await links.evaluateAll(chipSizes),
+      ]
+      const small = sizes.filter((chip) => chip.width < 44 || chip.height < 44)
+      if (sizes.length === 0 || small.length > 0) {
+        throw new Error(`chips under 44 px at 390 px: ${JSON.stringify(small)}`)
+      }
+      const narrowest = sizes.reduce((min, chip) => chip.width < min.width ? chip : min)
+      return `${sizes.length} chips, the narrowest "${narrowest.text}" ${narrowest.width} px wide`
+    },
+  },
 ]
+
+/** Each element's text and own box size in CSS pixels, whether or not its row scrolled it away. */
+function chipSizes(elements: Element[]): { text: string; width: number; height: number }[] {
+  return elements.map((element) => {
+    const r = element.getBoundingClientRect()
+    return { text: element.textContent?.trim() ?? "", width: r.width, height: r.height }
+  })
+}
 
 /**
  * Measures the "Repeat on" chips at a phone width and throws when one is under 44 px either way
