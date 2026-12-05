@@ -106,6 +106,15 @@ const rowControl =
 const numberCell = "py-2 ps-3 text-end align-top tabular-nums whitespace-nowrap"
 
 /**
+ * The table's outer edges are padded in every row, so a focused row's inset ring clears the label
+ * (or photo) and the last number shown without the row changing size: the label column's start, the
+ * bar's own number's end below `sm` (the extra columns hide there) and the last extra column's end.
+ */
+const labelStart = "ps-2"
+const barEnd = "max-sm:pe-2"
+const extraEnd = "max-sm:hidden last:pe-2"
+
+/**
  * A ranked list with several numbers per row, such as visits per source: `Bars`' scale and bars in
  * a table with a header row, server-rendered like `Bars`.
  *
@@ -160,10 +169,12 @@ export function RankedBars({
       <table class="w-full bg-transparent text-sm" aria-label={ariaLabel ?? title}>
         <thead class="bg-transparent">
           <tr class="text-xs" style={{ color: textColor }}>
-            <th scope="col" class="pb-1 text-start align-bottom font-medium">{columns.label}</th>
-            <th scope="col" class={header}>{columns.value}</th>
+            <th scope="col" class={join("pb-1 text-start align-bottom font-medium", labelStart)}>
+              {columns.label}
+            </th>
+            <th scope="col" class={join(header, barEnd)}>{columns.value}</th>
             {columns.extra.map((column, at) => (
-              <th key={at} scope="col" class={join(header, "max-sm:hidden")}>{column.label}</th>
+              <th key={at} scope="col" class={join(header, extraEnd)}>{column.label}</th>
             ))}
           </tr>
         </thead>
@@ -184,7 +195,10 @@ export function RankedBars({
                 )}
                 style={row.lowSample ? { color: textColor } : undefined}
               >
-                <th scope="row" class="py-2 pe-3 text-start align-top font-normal">
+                <th
+                  scope="row"
+                  class={join("py-2 pe-3 text-start align-top font-normal", labelStart)}
+                >
                   <div class="flex items-start gap-3">
                     {row.image && (
                       <img
@@ -230,9 +244,9 @@ export function RankedBars({
                     </div>
                   </div>
                 </th>
-                <td class={numberCell}>{printed(barTotal(row), format)}</td>
+                <td class={join(numberCell, barEnd)}>{printed(barTotal(row), format)}</td>
                 {values.map((text, at) => (
-                  <td key={at} class={join(numberCell, "max-sm:hidden")}>
+                  <td key={at} class={join(numberCell, extraEnd)}>
                     {text}
                   </td>
                 ))}
