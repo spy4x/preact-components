@@ -143,7 +143,8 @@ export function wrapIndex(index: number, total: number, delta: number): number {
 }
 
 /**
- * The counter text, e.g. `"3 of 8"` — what the issue this component implements asks for by name.
+ * The English text of an image counter in a `Lightbox`'s wording, such as `"3 of 8"`: the 1-based
+ * position, then the total.
  *
  * @param position `1`-based position in the sequence.
  * @param total Length of the sequence.
