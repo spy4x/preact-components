@@ -141,11 +141,18 @@ describe("PeriodStepper", () => {
     expect(august).toContain(`aria-keyshortcuts="T"`)
   })
 
-  it("puts the return button before the arrows, so it sits on the start side in both directions", () => {
-    const html = stepper({ period: AUGUST })
-    const back = html.indexOf(">This month<")
-    expect(back).toBeGreaterThan(-1)
-    expect(back).toBeLessThan(html.indexOf(`aria-label="Previous month"`))
+  it("puts the return button after the name, so the arrows start the row in both directions", () => {
+    for (const period of [AUGUST, NOVEMBER]) {
+      const html = stepper({ period })
+      const order = [
+        html.indexOf(`aria-label="Previous month"`),
+        html.indexOf(`aria-label="Next month"`),
+        html.indexOf(`aria-live="polite"`),
+        html.indexOf(">This month"),
+      ]
+      expect(order.every((at) => at > -1)).toBe(true)
+      expect(order).toEqual([...order].sort((a, b) => a - b))
+    }
   })
 
   it("binds [, ] and t, and says so in aria-keyshortcuts", () => {

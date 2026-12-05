@@ -75,9 +75,9 @@ function periodAndUsageSpecs(): Spec[] {
       },
     },
     {
-      name: "PeriodStepper: the return button sits before the arrows, and the arrows and the " +
-        "name's start stay put, relative to the stepper, from October 2026 to November 2026 and " +
-        "back, at 1440 and 390 px",
+      name: "PeriodStepper: on November 2026, the current month, the previous arrow starts the " +
+        "stepper with no gap and no empty line under it, and the arrows and the name's start " +
+        "stay put from October 2026 to November 2026 and back, at 1440 and 390 px (#1597)",
       pageId: "ui",
       run: async (page) => {
         const view = month(page)
@@ -97,23 +97,26 @@ function periodAndUsageSpecs(): Spec[] {
           await view.name.filter({ hasText: "October 2026" }).waitFor()
           await view.back.waitFor()
           const october = await stepperBoxes(view)
-          if (october.back.x + october.back.width > october.previous.x) {
-            throw new Error(
-              `at ${width} px the return button ${JSON.stringify(october.back)} ` +
-                `is not before the previous arrow ${JSON.stringify(october.previous)}`,
-            )
-          }
           await page.locator("body").press("]")
           await view.name.filter({ hasText: "November 2026" }).waitFor()
           await view.back.waitFor({ state: "hidden" })
           const november = await stepperBoxes(view)
+          // The hidden return button after the name leaves no hole before the arrows, and, when
+          // it wraps to a line of its own, no empty line under them.
+          if (november.previous.x !== 0 || november.height !== november.previous.height) {
+            throw new Error(
+              `at ${width} px on the current month the stepper ${november.width} × ` +
+                `${november.height} px does not start with, and stay as tall as, its previous ` +
+                `arrow ${JSON.stringify(november.previous)}`,
+            )
+          }
           await page.locator("body").press("[")
           await view.name.filter({ hasText: "October 2026" }).waitFor()
           await view.back.waitFor()
           const octoberAgain = await stepperBoxes(view)
           const later = { November: november, "October again": octoberAgain }
           for (const [label, boxes] of Object.entries(later)) {
-            const moved = (["previous", "next", "nameStart", "back"] as const).filter((part) =>
+            const moved = (["previous", "next", "nameStart"] as const).filter((part) =>
               JSON.stringify(october[part]) !== JSON.stringify(boxes[part])
             )
             if (moved.length > 0) {
@@ -123,7 +126,10 @@ function periodAndUsageSpecs(): Spec[] {
               )
             }
           }
-          said.push(`${width} px: ${JSON.stringify(november)}`)
+          said.push(
+            `${width} px: November ${JSON.stringify(november)}, October's return button ` +
+              JSON.stringify(october.back),
+          )
         }
         return said.join("; ")
       },
@@ -189,9 +195,11 @@ function periodAndUsageSpecs(): Spec[] {
       },
     },
     {
-      name: "PeriodStepper: in a phone page's width the name sits beside the arrows at 375 px, " +
-        "wraps to its own line whole from the line's start at 320 px, and never breaks inside " +
-        "on a line shorter than itself, in left to right and right to left (#1574)",
+      name: "PeriodStepper: in a phone page's width from 390 to 320 px the name sits beside the " +
+        "arrows and the hidden return button leaves no empty line, in a stepper narrower than " +
+        "the arrows and the name the name wraps to its own line whole from the line's start, " +
+        "and it never breaks inside on a line shorter than itself, in left to right and right " +
+        "to left (#1574, #1597)",
       pageId: "ui",
       run: async (page) => {
         const view = month(page)
@@ -199,13 +207,12 @@ function periodAndUsageSpecs(): Spec[] {
         const said: string[] = []
         // The guide's font, not a fallback, decides whether the name fits beside the arrows.
         await page.evaluate(() => document.fonts.ready.then(() => undefined))
-        // The stepper as wide as `AppShell`'s content (`px-4` below `md`), not the guide card's,
-        // whose padding leaves 309 px at 375 px where the month needs 336 px beside the arrows.
+        // The stepper as wide as `AppShell`'s content (`px-4` below `md`), as on a phone page.
         const widen = (width: number) =>
           view.group.evaluate((group, width) => group.style.width = `${width}px`, width)
         for (const dir of ["ltr", "rtl"] as const) {
           await card.evaluate((element, dir) => element.setAttribute("dir", dir), dir)
-          for (const viewport of [375, 320]) {
+          for (const viewport of [390, 375, 360, 320]) {
             await page.setViewportSize({ width: viewport, height: 900 })
             await widen(viewport - 32)
             await view.example.scrollIntoViewIfNeeded()
@@ -214,22 +221,44 @@ function periodAndUsageSpecs(): Spec[] {
             const layout = await nameLayout(view)
             const where = `${dir} at ${viewport} px`
             assertWhole(where, layout)
-            if (viewport === 375 && !layout.besideArrows) {
+            if (!layout.besideArrows) {
               throw new Error(
                 `${where} the name is not beside the arrows: ${JSON.stringify(layout)}`,
               )
             }
-            if (viewport === 320 && (layout.besideArrows || Math.abs(layout.fromStart) > 1)) {
+            await page.locator("body").press("]")
+            await view.name.filter({ hasText: "November 2026" }).waitFor()
+            await view.back.waitFor({ state: "hidden" })
+            const current = await nameLayout(view)
+            if (current.stepperHeight !== current.arrowsHeight) {
               throw new Error(
-                `${where} the name is not on its own line from the line's start: ` +
-                  JSON.stringify(layout),
+                `${where} the hidden return button leaves an empty line: ${JSON.stringify(current)}`,
               )
             }
-            said.push(`${where}: ${layout.besideArrows ? "beside" : "own line"}`)
+            await page.locator("body").press("[")
+            await view.name.filter({ hasText: "October 2026" }).waitFor()
+            said.push(
+              `${where}: name beside, return button ${layout.backWrapped ? "wrapped" : "beside"}` +
+                `, ${current.stepperHeight} px tall on November`,
+            )
           }
+          // Narrower than the arrows and the name together: the name wraps, whole, from the start.
+          const narrow = await view.name.evaluate((shown) =>
+            (shown.parentElement as HTMLElement).offsetWidth + 20
+          )
+          await widen(narrow)
+          const own = await nameLayout(view)
+          assertWhole(`${dir} in a ${narrow} px stepper`, own)
+          if (own.besideArrows || Math.abs(own.fromStart) > 1) {
+            throw new Error(
+              `${dir} in a ${narrow} px stepper the name is not on its own line from the line's ` +
+                `start: ${JSON.stringify(own)}`,
+            )
+          }
+          said.push(`${dir} in a ${narrow} px stepper: own line`)
           // A header slot squeezed below the name's own width: the name overflows, whole.
-          const squeezed = await view.group.evaluate((group) =>
-            (group.lastElementChild as HTMLElement).offsetWidth - 20
+          const squeezed = await view.name.evaluate((shown) =>
+            (shown.parentElement as HTMLElement).offsetWidth - 20
           )
           await widen(squeezed)
           assertWhole(`${dir} in a ${squeezed} px stepper`, await nameLayout(view))
@@ -261,14 +290,20 @@ interface NameLayout {
   /** The stepper's and the name cell's widths, so a failure shows how much room there was. */
   stepperWidth: number
   cellWidth: number
+  /** The stepper's height against its arrows', equal when it takes one line. */
+  stepperHeight: number
+  arrowsHeight: number
+  /** The return button sits on a line below the arrows. */
+  backWrapped: boolean
 }
 
 /** Measures the shown name of the month stepper against its arrows and its own lines. */
 function nameLayout(view: { group: Locator; name: Locator }): Promise<NameLayout> {
   return view.group.evaluate((group) => {
-    const cell = group.lastElementChild as HTMLElement
-    const shown = cell.querySelector(`[aria-live="polite"]`) as HTMLElement
-    const arrows = (group.children[1] as HTMLElement).getBoundingClientRect()
+    const shown = group.querySelector(`[aria-live="polite"]`) as HTMLElement
+    const cell = shown.parentElement as HTMLElement
+    const arrows = (group.firstElementChild as HTMLElement).getBoundingClientRect()
+    const back = (group.querySelector(":scope > button") as HTMLElement).getBoundingClientRect()
     const box = cell.getBoundingClientRect()
     const range = document.createRange()
     range.selectNodeContents(shown)
@@ -285,6 +320,9 @@ function nameLayout(view: { group: Locator; name: Locator }): Promise<NameLayout
       fromStart: Math.round(rtl ? stepper.right - text.right : text.left - stepper.left),
       stepperWidth: Math.round(stepper.width),
       cellWidth: Math.round(box.width),
+      stepperHeight: Math.round(stepper.height),
+      arrowsHeight: Math.round(arrows.height),
+      backWrapped: back.top >= arrows.bottom,
     }
   })
 }
@@ -312,10 +350,20 @@ interface Box {
  * does not read as a move: the return button's slot, both arrows, and the start corner of the
  * name's text (its width follows the month's name, so only where it starts must hold). The text's
  * own box, not the element's, so a name aligned to the end of a full-width line reads as moving.
+ * Also the stepper's own size, rounded.
  */
 async function stepperBoxes(
   view: { group: Locator; backSlot: Locator; previous: Locator; next: Locator; name: Locator },
-): Promise<{ back: Box; previous: Box; next: Box; nameStart: { x: number; y: number } }> {
+): Promise<
+  {
+    width: number
+    height: number
+    back: Box
+    previous: Box
+    next: Box
+    nameStart: { x: number; y: number }
+  }
+> {
   const origin = await view.group.boundingBox()
   if (!origin) throw new Error(`${view.group} has no box`)
   const box = async (locator: Locator): Promise<Box> => {
@@ -335,6 +383,8 @@ async function stepperBoxes(
     return { x, y }
   })
   return {
+    width: Math.round(origin.width),
+    height: Math.round(origin.height),
     back: await box(view.backSlot),
     previous: await box(view.previous),
     next: await box(view.next),
