@@ -44,7 +44,7 @@ export function Breadcrumbs(
     <nav aria-label={label} class={join("text-sm", className)} data-e2e="breadcrumbs">
       <ol class="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted">
         {items.map((item, index) => (
-          <li key={index} class="flex min-w-0 items-center gap-2 break-words">
+          <li key={index} class="flex min-w-0 items-center gap-2 break-words max-sm:min-h-11">
             {index > 0 && <IconChevronRight class="size-4" />}
             {item.href === undefined
               ? (

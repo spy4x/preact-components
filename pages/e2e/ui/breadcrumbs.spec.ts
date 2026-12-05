@@ -59,7 +59,7 @@ export const specs: readonly Spec[] = [
   },
   {
     name: "Breadcrumbs at 390 px in a column too narrow for the trail: it wraps into rows that " +
-      "do not overlap, every link still 44 px tall",
+      "do not overlap, every step and link 44 px tall, so the rows are evenly spaced",
     pageId: "ui",
     run: async (page) => {
       await page.setViewportSize({ width: 390, height: 844 })
@@ -72,6 +72,9 @@ export const specs: readonly Spec[] = [
         const next = steps[index + 1]
         if (next && next.top > step.top + 1 && next.top < step.bottom) {
           throw new Error(`step ${index + 2} starts at y ${next.top}, inside the row above`)
+        }
+        if (step.bottom - step.top < 44) {
+          throw new Error(`step ${index + 1}'s row is ${step.bottom - step.top} px tall`)
         }
         if (step.link && step.link.height < 44) {
           throw new Error(`step ${index + 1}'s link is ${step.link.height} px tall`)

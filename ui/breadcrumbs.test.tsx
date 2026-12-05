@@ -66,6 +66,12 @@ describe("Breadcrumbs", () => {
     }
   })
 
+  it("gives every step the links' 44 px height below sm, so wrapped rows are evenly spaced", () => {
+    const steps = render(<Breadcrumbs items={TRAIL} />).match(/<li [^>]*class="([^"]*)"/g) ?? []
+    expect(steps.length).toBe(TRAIL.length)
+    for (const step of steps) expect(step).toContain("max-sm:min-h-11")
+  })
+
   it("renders nothing for an empty trail", () => {
     expect(render(<Breadcrumbs items={[]} />)).toBe("")
   })
