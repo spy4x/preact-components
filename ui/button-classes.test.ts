@@ -21,9 +21,10 @@ const CALLER_CLASSES = [undefined, "mt-2", "px-8", "size-12 text-lg"]
  * SHA-256 of `buttonClasses` for every variant, size and caller class above, one per line, as
  * `ui/button.tsx` composed them before the tables moved to `button-classes.ts` (#1367), recomputed
  * for the 44 px phone height of the md and lg sizes (#757) and for one height across variants
- * (#825). Recompute it only for a deliberate change to a button's look.
+ * (#825) and for the dark primary's shared fill tokens (#1559). Recompute it only for a deliberate
+ * change to a button's look.
  */
-const CLASSES_BEFORE_THE_MOVE = "8f6ffbca628f4b57869e375390491f89cb5a93bf33ed622f40415da546ef8e98"
+const CLASSES_BEFORE_THE_MOVE = "6c33cb7543c0441b83384d7389b201c95b947fbfb6025ecbe2d565adbac15921"
 
 describe("buttonClasses", () => {
   it("composes every variant, size and caller class as it did before the move", async () => {
