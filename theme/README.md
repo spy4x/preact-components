@@ -514,7 +514,8 @@ actually resolves them: the entry string a build script hands to `compile()`, ma
 
 `--color-primary` is purple (`purple-900`) because that is what the components
 were designed against in the source applications they were extracted from; dark
-mode swaps it for near-black chrome. The full list is in `tokens.css`, each with
+mode swaps it for near-black chrome, and draws `.btn-primary` in `--color-primary-fill` instead
+(below, "Accent"). The full list is in `tokens.css`, each with
 the Tailwind palette value it came from.
 
 ### Accent
@@ -603,8 +604,12 @@ accent `Kpi` and the components' focus rings — from an accent scale, not from 
   `--color-accent` as well — on `:root` or in its `@theme`, which covers both palettes, or in its
   own `.dark` rule. An app that sets `--color-primary` on `:root` or in its `@theme` also
   overrides `.dark`'s near-black `--color-primary`, because `tokens.css`'s layer ranks below the
-  app's rule whatever the selectors. So in the dark palette the preset's `.btn-primary` takes the
-  brand colour, while the components follow `--color-accent`.
+  app's rule whatever the selectors. The preset's `.btn-primary` does not draw `--color-primary`
+  in the dark palette: `.dark` sets `--color-primary-fill` to accent step 500 and
+  `--color-primary-fill-foreground` to the scale's near-black, so it matches a checked control
+  (3.57:1 on the dark surface, 4.31:1 on the dark canvas, its label 5.0:1). The near-black chrome
+  read 1.21:1 on the surface. An app that wants another dark fill sets those two tokens in its own
+  `.dark` rule; the light palette sets neither and keeps `--color-primary`.
 - The scale is worked out once, on `:root`, and inherited as colours: set the tokens on `:root`,
   not on a subtree. The scale's `@supports` block tests the maths it uses (`calc()`, `min()`,
   `max()`, `cos()` and `sin()` on channel keywords). A browser that cannot evaluate them skips

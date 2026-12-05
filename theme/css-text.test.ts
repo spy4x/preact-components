@@ -153,6 +153,8 @@ const EXPECTED_DARK_TOKENS: Record<string, string> = {
   "--color-primary-foreground": "oklch(0.977 0.014 308.299)",
   // #752: step 400 of the accent, as ink drew it; purple-400 is the fallback.
   "--color-primary-muted": "var(--color-accent-400, oklch(0.714 0.203 305.504))",
+  "--color-primary-fill": "var(--color-accent-500)",
+  "--color-primary-fill-foreground": "oklch(0.1 0 0)",
   "--color-surface": "oklch(0.278 0.033 256.848)",
   "--color-canvas": "oklch(0.21 0.034 264.665)",
   "--color-border-subtle": "oklch(0.373 0.034 259.733)",

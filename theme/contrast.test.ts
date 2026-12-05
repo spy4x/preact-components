@@ -58,6 +58,28 @@ function contrast(tokens: Map<string, string>, front: string, back: string): num
   return (high + 0.05) / (low + 0.05)
 }
 
+/** `.btn-primary`'s declarations, by property, as `preset.css` writes them. */
+const BTN_PRIMARY: Record<string, string> = Object.fromEntries(
+  [
+    ...(PRESET_CSS.match(/@utility btn-primary \{([^}]*)\}/)?.[1] ?? "")
+      .replace(/\/\*[^]*?\*\//g, "").replace(/\s+/g, " ").replace(/\( /g, "(").replace(/ \)/g, ")")
+      .matchAll(/([\w-]+): ([^;]+);/g),
+  ].map(([, property, value]) => [property, value]),
+)
+
+/**
+ * A CSS value as one palette draws it: each `var(--name, fallback)` is replaced by the token's
+ * value, or by the fallback where the palette does not set the token.
+ */
+function resolve(tokens: Map<string, string>, value: string): string {
+  const match = value.match(/^var\((--[\w-]+)(?:, (.*))?\)$/)
+  if (!match) return value
+  const [, name, fallback] = match
+  const own = tokens.get(name) ?? ACCENT_STEPS.get(name) ?? fallback
+  if (own === undefined) throw new Error(`${name} is not set and has no fallback`)
+  return resolve(tokens, own)
+}
+
 const TEXT = 4.5
 const NON_TEXT = 3
 
@@ -150,6 +172,32 @@ describe("colour token contrast", () => {
       `${pair}: ${ratio.toFixed(2)}:1, needs ${minimum}:1`
     ).join("\n")
     expect(failing.map(({ pair }) => pair), report).toEqual(KNOWN_FAILURES)
+  })
+
+  it("draws the dark primary button's fill at 3:1 on the surface and the canvas, and its label at 4.5:1", () => {
+    const tokens = PALETTES.dark
+    const drawn = new Map([
+      ...tokens,
+      ["--fill", resolve(tokens, BTN_PRIMARY["background-color"])],
+      ["--label", resolve(tokens, BTN_PRIMARY.color)],
+    ])
+    const ratios = {
+      surface: contrast(drawn, "--fill", "--color-surface"),
+      canvas: contrast(drawn, "--fill", "--color-canvas"),
+      label: contrast(drawn, "--label", "--fill"),
+    }
+    const report = JSON.stringify(ratios)
+    expect(ratios.surface, report).toBeGreaterThanOrEqual(NON_TEXT)
+    expect(ratios.canvas, report).toBeGreaterThanOrEqual(NON_TEXT)
+    expect(ratios.label, report).toBeGreaterThanOrEqual(TEXT)
+  })
+
+  it("keeps the light primary button on --color-primary and --color-primary-foreground", () => {
+    const tokens = PALETTES.light
+    expect(resolve(tokens, BTN_PRIMARY["background-color"]))
+      .toBe(resolve(tokens, "var(--color-primary)"))
+    expect(resolve(tokens, BTN_PRIMARY.color))
+      .toBe(resolve(tokens, "var(--color-primary-foreground)"))
   })
 
   it("measures black on white as 21:1", () => {

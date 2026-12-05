@@ -827,9 +827,14 @@
   @apply cursor-not-allowed opacity-50 pointer-events-none shadow-none hover:opacity-100;
 }
 
+/* The dark palette sets --color-primary-fill and its foreground (`tokens.css`), because its
+   --color-primary is near-black chrome; the light palette sets neither and draws --color-primary. */
 @utility btn-primary {
-  background-color: var(--color-primary, oklch(0.381 0.176 304.987));
-  color: var(--color-primary-foreground, oklch(0.977 0.014 308.299));
+  background-color: var(--color-primary-fill, var(--color-primary, oklch(0.381 0.176 304.987)));
+  color: var(
+    --color-primary-fill-foreground,
+    var(--color-primary-foreground, oklch(0.977 0.014 308.299))
+  );
 }
 
 @utility btn-primary-outline {

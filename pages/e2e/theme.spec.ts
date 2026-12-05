@@ -749,7 +749,8 @@ function primaryMutedSpecs(): Spec[] {
           link: ["btn-link", "color"],
           button: ["btn-primary", "background-color"],
           muted,
-          primary: "var(--color-primary)",
+          // The dark palette draws `.btn-primary` in --color-primary-fill, accent step 500.
+          primary: "var(--color-primary-fill)",
         })
         // The elements must be styled by the classes, or the hues compare unstyled defaults.
         if (!equal(seen.link, seen.muted) || !equal(seen.button, seen.primary)) {
