@@ -48,11 +48,11 @@ const KNOWN_VIOLATIONS: Record<GuidePageId, Readonly<Record<string, KnownCount>>
   // which an app does not do. `Shell`, `RailShell`, `Rail` and `AppShell` each own the page's
   // `<main>`, correct on an app's page, and their cards put four more inside the guide's own: all
   // nested, and five in all. `AuthForm` names its `<form>` after its mode, and its card mounts it
-  // several times in the same two modes. The components are right, and a card cannot take a landmark off what it
-  // mounts, so these stay until the owner decides whether the shells may render a `div` in place
-  // of `<main>` and `AuthForm` may take a form name of its own. `InstallPrompt` names its section
-  // after its title, and its card mounts it twice on an iPhone, Safari and an app's own browser;
-  // that pair stays, since both cards show the default title.
+  // several times in the same two modes. The components are right, and a card cannot take a
+  // landmark off what it mounts, so these stay until the owner decides whether the shells may
+  // render a `div` in place of `<main>` and `AuthForm` may take a form name of its own.
+  // `InstallPrompt` names its section after its title, and its card mounts it twice on an iPhone,
+  // Safari and an app's own browser; that pair stays, since both cards show the default title.
   system: {
     "landmark-main-is-top-level": [4, 4],
     "landmark-no-duplicate-main": [1, 1],

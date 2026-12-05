@@ -181,9 +181,9 @@ export async function expectNotCovered(locator: LayoutLocator): Promise<void> {
  * Check that an element fits on a phone in every language: at 390 px wide it must stay inside its
  * container and the viewport's width, no text in it may be clipped, and its content must not spill
  * out of it. A position past the edge of a box a person can scroll is no overflow on that axis. A
- * box that scrolls or hides overflow only vertically counts as scrolling sideways too, because the
- * browser then computes its `overflow-x` as `auto`, so inside a drawer, a side panel or the
- * rail's list the viewport-width check is skipped.
+ * box whose `overflow-y` alone is `auto`, `scroll` or `hidden` counts as scrolling sideways too,
+ * because the browser then computes its `overflow-x` as `auto`, so inside a drawer, a side panel
+ * or the rail's list the viewport-width check is skipped.
  * Every language is checked before the check fails, and the original viewport is restored either
  * way. One pixel of rounding is allowed.
  *
