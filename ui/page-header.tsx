@@ -126,9 +126,12 @@ export function PageHeader(
             long Latin title in an Arabic page keeps its start and loses its end to the ellipsis.
             Chromium draws the two-line clamp's ellipsis just past the last line's end: a line
             pushed against its end edge, as aligning it to the page's start does when the words
-            run the other way, leaves no room there and the ellipsis is clipped away. This column's
-            `text-align-last` sets the last line, so a short title's only one, at the page's start,
-            left or right; the clamp's last visible line is not the text's last, so it keeps its
+            run the other way, leaves no room there and the ellipsis is clipped away. A page change
+            focuses the heading, so it is only as wide as what it holds, title or slot, and its
+            focus ring hugs the words: `self-start` sets it at the page's start, left or right, and
+            `max-w-full` caps it at the column, so a long title still fills the column and is cut.
+            This column's `text-align-last` sets the last line of a title that wraps uncut at the
+            page's start; the clamp's last visible line is not the text's last, so it keeps its
             own start. The subtitle is never cut, so it has no ellipsis to keep in view: the
             column's `text-align`, a side rather than a start, sets every one of its lines at the
             page's start, as `text-align-last` sets its last. (`match-parent` would say the same,
@@ -138,7 +141,7 @@ export function PageHeader(
             control's height itself: that row centres its items and takes no margin. */
         }
         <Heading
-          class="min-w-0 text-xl font-semibold text-foreground sm:text-2xl"
+          class="min-w-0 max-w-full self-start text-xl font-semibold text-foreground sm:text-2xl"
           title={title}
           data-e2e={titleDataE2E}
         >
@@ -177,9 +180,9 @@ export interface MoreMenuProps {
  * The title's text in its own direction, set from its own start and cut short at its own end with
  * an ellipsis: at most two lines on a phone, where a long word breaks rather than overflows, and
  * one line from `sm` up, where `white-space: nowrap` leaves the clamp nothing to clamp. Its last
- * line follows the header column's `text-align-last`, the page's start: a short title lines up
- * with the page, and so does the second line of one that runs against the page's direction and
- * fits in two lines uncut.
+ * line follows the header column's `text-align-last`, the page's start: the second line of a title
+ * that runs against the page's direction and fits in two lines uncut lines up with the page, as a
+ * short title's heading does by sitting at the column's start.
  */
 const OWN_DIRECTION = "line-clamp-2 break-words text-start sm:block sm:truncate"
 

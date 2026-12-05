@@ -32,19 +32,22 @@ interface DrawnLine {
 
 /**
  * Puts `title` and `subtitle` into the long-titled page header of `card`, short enough to fit, and
- * returns where the words of each are drawn inside the line they sit on.
+ * returns where the words of each are drawn inside the header's title column. The column, not the
+ * line's own box, is the measure: a short title's heading is only as wide as its words (#1053).
  */
 async function headerLines(card: Locator, title: string, subtitle: string): Promise<DrawnLine[]> {
   const heading = card.locator(`[data-e2e="page-header-long-title"]`)
   return await heading.evaluate((element, texts) => {
-    const lines = [element.querySelector(`span`), element.parentElement?.querySelector(`p`)]
+    const column = element.parentElement
+    if (!column) throw new Error("the heading has no column")
+    const lines = [element.querySelector(`span`), column.querySelector(`p`)]
     return lines.map((line, index) => {
       if (!(line instanceof HTMLElement)) throw new Error(`the header has no line ${index + 1}`)
       line.textContent = texts[index]
       const range = document.createRange()
       range.selectNodeContents(line)
       const words = range.getBoundingClientRect()
-      const box = line.getBoundingClientRect()
+      const box = column.getBoundingClientRect()
       if (words.width >= box.width) throw new Error(`"${texts[index]}" fills its line`)
       return {
         text: texts[index],

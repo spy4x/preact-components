@@ -168,7 +168,83 @@ async function measure(page: Page, width: number, lines: number): Promise<PageHe
   return layout
 }
 
+/** How wide a header's heading is next to what it holds and to its column, in pixels. */
+interface HeadingWidth {
+  heading: number
+  content: number
+  column: number
+  /** How far the heading sits from the column's start edge: the left, or the right in RTL. */
+  fromStart: number
+}
+
+/**
+ * Focuses the `PageHeader` card's heading tagged `titleDataE2E` as a route change does (#1053) and
+ * measures it: the focus ring is drawn around its box, so that box is what a person sees ringed.
+ * The content is the title's words, or the heading slot's button.
+ */
+async function headingWidth(page: Page, titleDataE2E: string): Promise<HeadingWidth> {
+  const heading = page.locator(`#demo-PageHeader [data-e2e="${titleDataE2E}"]`)
+  return await heading.evaluate((h1) => {
+    h1.setAttribute("tabindex", "-1")
+    h1.focus()
+    const column = h1.parentElement
+    const slot = h1.querySelector("button")
+    const range = document.createRange()
+    // The span's text, not the span: a range over an element measures the element's box.
+    range.selectNodeContents(h1.querySelector("span") ?? h1)
+    const content = (slot ?? range).getBoundingClientRect()
+    if (!column || content.width === 0) throw new Error("the heading has no column or content")
+    const box = h1.getBoundingClientRect()
+    const edge = column.getBoundingClientRect()
+    h1.removeAttribute("tabindex")
+    return {
+      heading: Math.round(box.width),
+      content: Math.round(Math.min(content.width, edge.width)),
+      column: Math.round(edge.width),
+      fromStart: Math.round(
+        getComputedStyle(column).direction === "rtl"
+          ? edge.right - box.right
+          : box.left - edge.left,
+      ),
+    }
+  })
+}
+
 export const specs: readonly Spec[] = [
+  {
+    name: "PageHeader at 1440 px: a focused short heading, plain or a slot, is as wide as its " +
+      "text and sits at the page's start in both directions, and a long one fills its column",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      const card = page.locator(`#demo-PageHeader`)
+      await card.scrollIntoViewIfNeeded()
+      const seen: string[] = []
+      for (const direction of ["ltr", "rtl"]) {
+        await card.evaluate((element, dir) => element.setAttribute("dir", dir), direction)
+        for (
+          const titleDataE2E of ["page-header-plain", "page-header-marked", "page-header-slot"]
+        ) {
+          const width = await headingWidth(page, titleDataE2E)
+          expectThat(
+            `the ${direction} ${titleDataE2E} heading hugs its text at the page's start`,
+            Math.abs(width.heading - width.content) <= 1 && width.heading < width.column / 2 &&
+              Math.abs(width.fromStart) <= 1,
+            width,
+          )
+          seen.push(`${direction} ${titleDataE2E} ${width.heading}/${width.column} px`)
+        }
+        const long = await headingWidth(page, "page-header-long-title")
+        expectThat(
+          `the ${direction} long heading fills its column and no more`,
+          Math.abs(long.heading - long.column) <= 1,
+          long,
+        )
+      }
+      await card.evaluate((element) => element.removeAttribute("dir"))
+      return seen.join(", ")
+    },
+  },
   {
     name: "PageHeader at 390 and 375 px: a long title takes two lines, cut short, a long " +
       "subtitle shows in full, the actions stay beside the title as 44 px icon buttons, and the " +
