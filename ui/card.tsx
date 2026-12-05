@@ -68,7 +68,8 @@ export type CardHeaderProps =
   )
 
 /**
- * Card surface.
+ * Card: the bordered, rounded surface box that groups related content into a panel or tile, with
+ * optional header, body and footer children.
  *
  * Emits the shipped `pc-card` utility and nothing else, so it carries no opinion about padding,
  * colour or width beyond the preset. Header, body and footer are all optional children.

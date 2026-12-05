@@ -653,14 +653,14 @@ CANCEL_LABEL	constant	@spy4x/preact-ui	English default for the cancelling action
 CHANGE_LIST_LABELS	constant	@spy4x/preact-ui	The English words `ChangeList` shows when the caller passes none.
 COLOR_PRESETS	constant	@spy4x/preact-ui	The 16 swatches `ColorField` offers by default: a neutral gray and 15 hues, dark enough to take white text except Yellow, which takes black.
 CONFIRM_LABEL	constant	@spy4x/preact-ui	English default for the confirming action, used when the caller names no verb.
-Card	component	@spy4x/preact-ui	Card surface.
+Card	component	@spy4x/preact-ui	Card: the bordered, rounded surface box that groups related content into a panel or tile, with optional header, body and footer children.
 CardBody	component	@spy4x/preact-ui	Card body: the content region of a `Card`.
 CardFooter	component	@spy4x/preact-ui	Card footer: a divider-separated action row at the bottom of a `Card`.
 CardHeader	component	@spy4x/preact-ui	Card header: a title plus a right-aligned action, or raw children.
 ChangeEntry	type	@spy4x/preact-ui	One change of a `ChangeList`: a sentence and, optionally, the pull request it came in.
 ChangeList	component	@spy4x/preact-ui	What changed, month by month: per month its heading with an anchor, a muted count, what is new as an open list, and the fixes folded in a `<details>` that counts them, so fixes are there without burying the new things.
 ChangeMonth	type	@spy4x/preact-ui	One month of a `ChangeList`.
-Checkbox	component	@spy4x/preact-ui	Render the box and its label.
+Checkbox	component	@spy4x/preact-ui	Checkbox with its label: a native checkbox input wrapped in its `<label>`, for one yes-or-no choice in a form.
 CheckboxShape	type	@spy4x/preact-ui	The box's outline: the theme's square `.pc-checkbox`, or a circle, as a task list's check.
 ChecklistControl	type	@spy4x/preact-ui	What `enhanceChecklist` returns: call it to unwire the list.
 ChecklistCount	type	@spy4x/preact-ui	Ticked and total boxes of one group: the whole list, or one section of it.
@@ -700,7 +700,7 @@ ComparisonRow	type	@spy4x/preact-ui	One capability of a `ComparisonTable`: a row
 ComparisonSource	type	@spy4x/preact-ui	The page a `ComparisonRow`'s facts come from, such as a product's own pricing page.
 ComparisonTable	component	@spy4x/preact-ui	A comparison of capabilities across products, for a public page: a legend, a real `<table>` and the method and fit that make it trustworthy.
 ComparisonValue	type	@spy4x/preact-ui	How far a product covers one capability.
-ConfirmDialog	component	@spy4x/preact-ui	Confirmation panel: a title, one question, and two labelled actions, or three with `ConfirmDialogProps.secondaryAction`.
+ConfirmDialog	component	@spy4x/preact-ui	Confirm dialog that opens as a modal as soon as it is mounted (render it to open, unmount it to close): a title, one question, and two labelled actions, or three with `ConfirmDialogProps.secondaryAction`.
 CopyBlock	component	@spy4x/preact-ui	A box of monospace text with a copy control beside it: an install command, an API key, an id.
 CopyButton	component	@spy4x/preact-ui	Copy a string to the clipboard through an injected port or the browser API, and say whether it worked.
 CurrencyField	component	@spy4x/preact-ui	Picks a currency by its code, its name or its symbol: a `Combobox` of `options`.
@@ -753,7 +753,7 @@ DropdownTriggerName	type	@spy4x/preact-ui	How the trigger button gets its access
 ELAPSED_LABELS	constant	@spy4x/preact-ui	The default words of `Elapsed`.
 ENGLISH	constant	@spy4x/preact-ui	The translator the components read when no `I18nContext` provider is around them.
 Elapsed	component	@spy4x/preact-ui	How long something has run, `02:05`, in a `<time>` whose `datetime` is the same duration in ISO form (`PT2M5S`).
-EmptyState	component	@spy4x/preact-ui	"Nothing here" placeholder for a list, table or search that produced no rows.
+EmptyState	component	@spy4x/preact-ui	Empty state: the "nothing here" placeholder for a list, table or search that produced no rows, with an optional icon, title, description and action.
 EnhancedForm	component	@spy4x/preact-ui	A real `<form>` that posts on its own, and gets nicer once JavaScript has run.
 EnhancedFormStatus	type	@spy4x/preact-ui	Where one `EnhancedForm` is in its submit cycle.
 ErrorBoundary	component	@spy4x/preact-ui	Catches an error thrown while its children render and shows a reload screen in their place, so the person sees a way out instead of a blank page.
@@ -767,7 +767,7 @@ FactList	component	@spy4x/preact-ui	Labels and their values, such as the details
 FaqItem	type	@spy4x/preact-ui	One question of a `FaqList`.
 FaqList	component	@spy4x/preact-ui	Questions and answers as native `<details>` disclosures: they open and close with no JavaScript, so the list works on a server-rendered page with scripts off.
 FeatureCard	component	@spy4x/preact-ui	One feature of a product on its public site: an optional icon, a heading, a line or two of text, an optional link and an optional picture under them, on a library `Card`.
-Field	component	@spy4x/preact-ui	Label, control and messages of one field row — the id/`for` wiring every consumer hand-rolls.
+Field	component	@spy4x/preact-ui	Form field row: the label, the control, and its error and hint messages, with the id, `for` and `aria-describedby` wiring every consumer hand-rolls.
 FieldChild	type	@spy4x/preact-ui	The control of one `Field`: exactly one element, or a function that returns one.
 FieldControlWiring	type	@spy4x/preact-ui	The DOM attributes of one `Field`, handed to the control.
 FieldWiring	type	@spy4x/preact-ui	The full `Field` wiring: the control's attributes plus the ids of the messages.
@@ -805,8 +805,8 @@ ImportMapper	component	@spy4x/preact-ui	The step of an import where a person say
 ImportPreviewRow	type	@spy4x/preact-ui	One row of the file as the app read it.
 ImportSetting	type	@spy4x/preact-ui	One way the app reads the file, such as its separator, with the app's guess chosen.
 InlineEdit	component	@spy4x/preact-ui	A value shown as text that turns into a text field in place, for renaming a list, a tag or a column where it stands.
-Input	component	@spy4x/preact-ui	Controlled text input.
-InputButton	component	@spy4x/preact-ui	Render the input, the button and the chrome that positions them.
+Input	component	@spy4x/preact-ui	Text input: a controlled single-line text box for forms, `value` in and `onInput` or `onChange` out.
+InputButton	component	@spy4x/preact-ui	Text input with an icon button inside it, such as a search box with a clear button: the input, the button and the chrome that positions them.
 Isolated	component	@spy4x/preact-ui	`message` filled with `value`, the value drawn in a `<bdi>`.
 KBD_LABELS	constant	@spy4x/preact-ui	English defaults for every `KbdLabels` entry.
 KanbanBoard	component	@spy4x/preact-ui	A board of columns; see the module doc.
@@ -845,7 +845,7 @@ LookSize	type	@spy4x/preact-ui	One size of a `LookTile`'s item, such as `"M"`.
 LookTile	component	@spy4x/preact-ui	One look of a shop's catalog: a tall 3:4 photo as the whole card, and under it the name, the price, the sizes and the colours.
 LoopVideo	component	@spy4x/preact-ui	A silent, looping clip that proves a claim on a public page: it plays while at least half of it is on screen, and the visitor can pause it.
 MatchableOption	type	@spy4x/preact-ui	What `matchOptions` and `matchOption` read of an option.
-Modal	component	@spy4x/preact-ui	Built on the platform's dialog element, in the top layer.
+Modal	component	@spy4x/preact-ui	Modal dialog (popup over the page): the platform's `<dialog>` opened with `showModal()` in the top layer, with focus kept inside, Escape to close, a backdrop and the page scroll locked.
 MoneyDisplay	component	@spy4x/preact-ui	Renders an amount in `currency`'s smallest unit as display text, through `Intl.NumberFormat`, in the person's region format: `<MoneyDisplay amount={123456} currency="EUR" />` is `1.234,56 €` under a `FormatContext` for `de-DE` and `€1,234.56` for `en-US`, whatever language the words around it are in.
 MoneyInput	component	@spy4x/preact-ui	A text field for an amount in `currency`'s smallest unit: `value`/`onChange` carry the integer, exactly the way `MoneyDisplay` renders it.
 MoneyInputBounds	type	@spy4x/preact-ui	The bounds a `MoneyInputRangeMessage` reports, in the currency's smallest unit.
@@ -902,7 +902,7 @@ ProseCodeCopy	component	@spy4x/preact-ui	Renders nothing; once mounted, wires ev
 QUICK_ADD_ANNOUNCE_PAUSE_MS	constant	@spy4x/preact-ui	How long the typing must pause before the live region reads the recognised parts out.
 QuickAdd	component	@spy4x/preact-ui	One field that adds an item to a list: type, press Enter.
 QuickAddDueLabel	type	@spy4x/preact-ui	Words a due day for a badge.
-Radio	component	@spy4x/preact-ui	One radio choice.
+Radio	component	@spy4x/preact-ui	Radio button: one native radio input inside its label, for a single choice of a set; a whole labelled set is `RadioGroup`.
 RadioChipOption	type	@spy4x/preact-ui	One chip of a `RadioChips` group.
 RadioChips	component	@spy4x/preact-ui	A single choice drawn as `ToggleChips` chips, built on native radios so it works before, or without, any JavaScript.
 RadioGroup	component	@spy4x/preact-ui	Radio set with an accessible group name.
@@ -934,7 +934,7 @@ SectionHeading	component	@spy4x/preact-ui	A heading with a "Link to this section
 SectionHeadingLevel	type	@spy4x/preact-ui	Heading level of a `Section`'s title.
 SegmentedControl	component	@spy4x/preact-ui	A single choice among two to five short options, drawn as joined segments: a period picker ("7 days, 30 days, 90 days"), a view switch.
 SegmentedOption	type	@spy4x/preact-ui	One segment of a `SegmentedControl`.
-Select	component	@spy4x/preact-ui	Controlled select.
+Select	component	@spy4x/preact-ui	Select dropdown: a controlled native `<select>` whose options are data and whose selected option follows the caller's `value`.
 SelectOption	type	@spy4x/preact-ui	One option of a `Select`.
 SettingGroup	component	@spy4x/preact-ui	A named group of settings, such as Account or Security: a small `h2` over its rows, so the page title stays the one large heading on a settings page.
 SettingList	component	@spy4x/preact-ui	A card of `SettingRow`s, one per line, divided by a rule: the shape of a settings page, where each row names a setting, shows its value and offers one action.
@@ -973,7 +973,7 @@ Table	component	@spy4x/preact-ui	Table shell with header, body and optional foot
 Tabs	component	@spy4x/preact-ui	Controlled tabbed interface: a tablist plus one panel per tab.
 TagInput	component	@spy4x/preact-ui	A text field that collects several tags: type one and press Enter or a comma, or pick one of the suggestions; each tag shows as a chip with its own remove button.
 TagInputKeyAction	type	@spy4x/preact-ui	What the key handler of `TagInput` does for one key press.
-Textarea	component	@spy4x/preact-ui	Controlled multi-line input.
+Textarea	component	@spy4x/preact-ui	Text area: a controlled multi-line text box for longer text, such as a comment or a description.
 ThemePreview	component	@spy4x/preact-ui	A frame that shows its children in the library's dark or light palette, switched by a Dark / Light `RadioChips` pair, with no script.
 ThemeToggle	component	@spy4x/preact-ui	One icon button that steps through the theme preference: auto → the opposite of the device → the device's own → auto, in the order `ThemeStore.cycle()` decides.
 ThemeToggleStore	type	@spy4x/preact-ui	The slice of a theme store `ThemeToggle` reads, described by shape so this package imports no store: `createThemeStore()` from `@spy4x/preact-signals/theme` satisfies it as it is.
@@ -994,8 +994,8 @@ ToggleChipOption	type	@spy4x/preact-ui	One chip of a `ToggleChips` group.
 ToggleChips	component	@spy4x/preact-ui	A group of pressable chips for filtering a list — the clickable counterpart of `Badge`, which only shows text.
 ToggleChipsMultipleProps	type	@spy4x/preact-ui	Any number of chips pressed at once: `value` lists them, in the order of `options`.
 ToggleChipsSingleProps	type	@spy4x/preact-ui	At most one chip pressed: pressing another moves it, pressing the pressed one clears it.
-ToggleField	component	@spy4x/preact-ui	Render one switch row.
-ToggleSwitch	component	@spy4x/preact-ui	Two-state switch.
+ToggleField	component	@spy4x/preact-ui	Settings row with a toggle switch: a label, a `ToggleSwitch`, an optional description and an error, wired so the label names the switch.
+ToggleSwitch	component	@spy4x/preact-ui	Toggle switch: a controlled on/off button for one setting, with no label of its own; a labelled settings row is `ToggleField`.
 Tooltip	component	@spy4x/preact-ui	Supplementary hint attached to a trigger, revealed on hover and on keyboard focus.
 TooltipPlacement	type	@spy4x/preact-ui	Side of the trigger the tooltip is anchored to.
 Tour	component	@spy4x/preact-ui	A guided tour: one `Coachmark` for the step at `index`, with the step count, Skip, Back and Next (Done on the last step).

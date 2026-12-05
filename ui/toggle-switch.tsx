@@ -70,7 +70,8 @@ const knobOnDark = "dark:bg-(--color-selected-foreground)"
 const knobOffDark = "dark:bg-foreground"
 
 /**
- * Two-state switch.
+ * Toggle switch: a controlled on/off button for one setting, with no label of its own; a labelled
+ * settings row is {@link ToggleField}.
  *
  * Controlled: it renders `value` and reports the intended new value through `onChange`, which
  * is where persistence belongs.
