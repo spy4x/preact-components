@@ -536,6 +536,30 @@ export const PRESET_CSS: string = `/*
 }
 
 /*
+ * Shows that a box scrolls sideways: a soft shade on each side that has more content, gone once the
+ * box is scrolled to that end. CSS only, so it works without JavaScript. Two covers scroll with
+ * the content (\`local\`) and hide two shades fixed at the box's edges (\`scroll\`) whenever the
+ * content's edge is in view. The covers are \`--color-canvas\`, so the box must sit on the canvas or
+ * inside a subtree that repaints it, as the terminal's \`dark\` frame does; on another colour they
+ * show as a faint band at each end. The shade is the text colour at 15%, so it darkens a light box
+ * and lightens a dark one. Its sides are physical, which right-to-left needs: such a box starts
+ * scrolled to its right end, so the shade shows on the left, where the hidden content is.
+ */
+@utility pc-scroll-shadow {
+  --pc-scroll-cover: var(--color-canvas, oklch(0.967 0.003 264.542));
+  --pc-scroll-shade: color-mix(in oklab, currentColor 15%, transparent);
+  background-image:
+    linear-gradient(to right, var(--pc-scroll-cover) 50%, transparent),
+    linear-gradient(to left, var(--pc-scroll-cover) 50%, transparent),
+    linear-gradient(to right, var(--pc-scroll-shade), transparent),
+    linear-gradient(to left, var(--pc-scroll-shade), transparent);
+  background-position: left, right, left, right;
+  background-size: 2rem 100%, 2rem 100%, 0.75rem 100%, 0.75rem 100%;
+  background-repeat: no-repeat;
+  background-attachment: local, local, scroll, scroll;
+}
+
+/*
  * The type of an article (\`Prose\` from \`@spy4x/preact-ui\`): rendered Markdown, which carries no
  * classes, set from the tokens at a measure of about 65 characters. Every rule reads an element
  * inside the wrapper through \`:where()\`, so each weighs one class and a class on the element wins.
@@ -546,7 +570,8 @@ export const PRESET_CSS: string = `/*
  * breaks only when it is longer than its line, so a file name that fits stays whole. A table cell
  * holding code keeps room for a short name on a phone too. A table too wide for the screen
  * scrolls inside the focusable region \`Prose\` puts it in (\`[data-prose-table]\`), so the page
- * itself never scrolls sideways.
+ * itself never scrolls sideways, and a shade on the side with hidden columns (\`pc-scroll-shadow\`)
+ * shows that it scrolls. Its covers are the canvas colour, so \`Prose\` sits on the canvas.
  */
 @utility pc-prose {
   @apply max-w-2xl text-base/7 text-pretty wrap-break-word;
@@ -692,9 +717,12 @@ export const PRESET_CSS: string = `/*
   & :where(thead th) {
     @apply border-strong;
   }
-  /* A table scrolls sideways in its own focusable region, so the page never does. */
+  /*
+   * A table scrolls sideways in its own focusable region, so the page never does; a shade on the
+   * side with hidden columns shows that it scrolls.
+   */
   & :where([data-prose-table]) {
-    @apply overflow-x-auto rounded-sm;
+    @apply overflow-x-auto rounded-sm pc-scroll-shadow;
   }
   & :where([data-prose-table]:focus-visible) {
     @apply outline-hidden ring-2 ring-focus ring-offset-2 ring-offset-focus;
