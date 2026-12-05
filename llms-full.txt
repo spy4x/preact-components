@@ -218,7 +218,8 @@ The re-exported `ticks` changed with ts-libs 1.4.0 too: every tick now lands on 
 tick. `LineChart` calls `ticks` when a caller passes an explicit `yDomain`, so such a chart with a
 `yTicks` other than 1, 5 or 10 draws its gridlines in new places. An explicit `yDomain` that does
 not hold every value and the `referenceValue` grows to hold them, rounded outward to whole ticks,
-so no line or marker is drawn outside the plot; one that holds them is kept exactly.
+so no line or marker is drawn outside the plot; one that holds them is kept exactly and draws only
+the ticks inside it (`[0, 72]` labels 0 to 60, not 80), or its two ends when fewer than two fit.
 
 ## Helpers
 
