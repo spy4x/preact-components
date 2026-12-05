@@ -318,8 +318,7 @@ function ClaimedShape({ class: className }: { class?: string }): JSX.Element {
  * ring, done the filled check, parked the two bars, blocked the crossed ring, stopped the box,
  * queued the empty ring) and add a clock, a filled cross, an hourglass, an empty battery, a circular
  * arrow and a half-filled ring, so the twelve job statuses are twelve silhouettes too. Inline SVG,
- * matching this package's own rule ("no dependency on `icons/`" — `ui/README.md`), not a shared
- * icon component.
+ * not a shared icon component.
  */
 const SHAPES: Record<StatusMarkStatus, (props: { class?: string }) => JSX.Element> = {
   ready: ReadyShape,

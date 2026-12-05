@@ -668,7 +668,7 @@ ChecklistOptions	type	@spy4x/preact-ui	Options of `enhanceChecklist`.
 ChecklistState	type	@spy4x/preact-ui	What `enhanceChecklist` reports to `onChange`.
 ChecklistStorage	type	@spy4x/preact-ui	Where `enhanceChecklist` keeps the ticks: the two `Storage` members it calls, so a page passes `localStorage` as it is and a test passes a fake.
 ClickModifiers	type	@spy4x/preact-ui	The part of a `MouseEvent` `isPlainClick` reads.
-Cluster	component	@spy4x/preact-ui	Children in a row that wraps, a named `gap` apart: a toolbar, a row of buttons, a list of tags.
+Cluster	component	@spy4x/preact-ui	Children in a row that wraps, a named `gap` apart: a toolbar, a list of tags.
 ClusterAlign	type	@spy4x/preact-ui	How a `Cluster`'s children line up across the row.
 ClusterJustify	type	@spy4x/preact-ui	Where a `Cluster`'s children sit along the row.
 Coachmark	component	@spy4x/preact-ui	One hint anchored to one element of the page, shown while the app says `open`.

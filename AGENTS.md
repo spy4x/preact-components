@@ -24,9 +24,13 @@ A few test files need more permissions; the `test` task in `deno.jsonc` lists th
 
 **Mutations.** Prove each `Mutation:` line with the narrowest run that guards it. A unit-tested
 decision: the one-file command above, no build (about 2 s). A browser-checked one: one `build` per
-mutated source file, then `verify --grep="<spec name>"` or `--component=<name>`, never the full
-`verify`. A mutation in `pages/e2e/`, `pages/checks/`, `pages/verify.ts` or `playwright/` needs no
-rebuild: the build fingerprint skips them. Run the full `deno task check` once, at the end.
+mutated source file, then the narrowest of these, never the full `verify`. `--component=<name>`
+covers `ui/` components only and takes the lowercase file name (`tag-input`): its checks in
+`pages/checks/ui/` and its specs in `pages/e2e/ui/`. `--grep="<spec name>"` selects e2e specs only,
+so it serves a `system/` component's specs. Any other check in `pages/checks/` runs only under its
+package block: `--only=<package>`, such as `--only=system`. A mutation in `pages/e2e/`,
+`pages/checks/`, `pages/verify.ts` or `playwright/` needs no rebuild: the build fingerprint skips
+them. Run the full `deno task check` once, at the end.
 
 ## What belongs here
 

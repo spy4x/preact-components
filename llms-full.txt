@@ -1669,13 +1669,16 @@ Each check throws an `Error` that says what to fix.
   calls `open(language)` for each of `languages`. In each one the element from `target(page)` must
   stay inside its container, which is `container(page)` or else its parent, and inside the
   viewport's width. Inside a box a person can scroll, a position past that box's edge is no overflow
-  on that axis. No text in the element may be clipped: text counts as clipped when the element or
-  something inside it hides overflow and has more content than room, or when an `<input>` or
-  `<textarea>` has a value or placeholder wider or taller than its content box. Content must not
-  spill out of an element with `overflow: visible` either; `auto` and `scroll` are exempt, because a
-  person can scroll them. One pixel of rounding is allowed. Every language is checked before the
-  error lists each failure with its pixels, and the original viewport always comes back. An empty
-  `languages` list throws, and so does a page with no viewport size.
+  on that axis. A box that scrolls or hides overflow only vertically counts as scrolling sideways
+  too, because the browser then computes its `overflow-x` as `auto`: inside a drawer, a side panel
+  or the rail's list, the viewport-width check is skipped. No text in the element may be clipped:
+  text counts as clipped when the element or something inside it hides overflow and has more
+  content than room, or when an `<input>` or `<textarea>` has a value or placeholder wider or
+  taller than its content box. Content must not spill out of an element with `overflow: visible`
+  either; `auto` and `scroll` are exempt, because a person can scroll them. One pixel of rounding
+  is allowed. Every language is checked before the error lists each failure with its pixels, and
+  the original viewport always comes back. An empty `languages` list throws, and so does a page
+  with no viewport size.
 - `LayoutPage`, `LayoutLocator` and `FitsInLanguagesOptions` type the arguments. A real Playwright
   `Page` and `Locator` satisfy them.
 
@@ -5173,9 +5176,9 @@ colour around it: `.pc-card` does this itself, and `pc-focus-offset-surface` doe
 surface (the library's `Modal`, `DateRangePicker` panel, `EmptyState` and `Table` body carry it).
 An app that paints its own surface adds `pc-focus-offset-surface` beside its `bg-surface`; it sets
 `--color-focus-offset` on that element, so a value an app sets on `:root` no longer reaches the
-controls inside. `--color-focus-ring` is the
-other token: it moves the preset's own `.pc-input`, `.pc-select`, `.pc-textarea` and dark `.btn` rings, and
-ink sets it, so ink does not touch the components' ring.
+controls inside. `--color-focus-ring` is the other token: it moves the preset's own `.pc-input`,
+`.pc-select`, `.pc-textarea` and dark `.btn` rings, and ink sets it, so ink does not touch the
+components' ring.
 
 ### Text on a fill
 
