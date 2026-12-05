@@ -264,7 +264,10 @@ function islandProps(island: IslandRef, props: Record<string, unknown>): Record<
 function hashAssets(props: Record<string, unknown>): void {
   if (props["data-fresh-disable-lock"]) return
   if (typeof props.src === "string") props.src = asset(props.src)
-  if (typeof props.srcset === "string") props.srcset = hashSrcset(props.srcset)
+  for (const name of ["srcset", "srcSet"]) {
+    const value = props[name]
+    if (typeof value === "string") props[name] = hashSrcset(value)
+  }
 }
 
 /** An image preload's `href` and `imagesrcset`, rewritten like an `<img>`'s `src` and `srcset`. */

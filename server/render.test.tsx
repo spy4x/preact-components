@@ -100,6 +100,35 @@ describe("asset", () => {
     expect(html).toContain(`src="/a.png?__v=b1"`)
   })
 
+  it("adds the build id to a srcSet written in camelCase", async () => {
+    setAssets({ ...DEV, buildId: "b1" })
+    const html = await (await render(
+      <picture>
+        <source srcSet="/a.webp 1x, /b.webp 2x" />
+        <img src="/a.png" srcSet="/a.png 1x" alt="" />
+      </picture>,
+    )).text()
+    expect(html).toMatch(/srcset="\/a\.webp\?__v=b1 1x, \/b\.webp\?__v=b1 2x"/i)
+    expect(html).toMatch(/srcset="\/a\.png\?__v=b1 1x"/i)
+  })
+
+  it("leaves an image alone when it opts out with data-fresh-disable-lock", async () => {
+    setAssets({ ...DEV, buildId: "b1" })
+    const html = await (await render(
+      <img src="/a.png" srcSet="/a.png 1x" data-fresh-disable-lock alt="" />,
+    )).text()
+    expect(html).toContain(`src="/a.png"`)
+    expect(html).toMatch(/srcset="\/a\.png 1x"/i)
+    expect(html).not.toContain("__v")
+  })
+
+  it("leaves a srcset that holds a ( unchanged", async () => {
+    setAssets({ ...DEV, buildId: "b1" })
+    const srcset = "/a.webp 1x, url(/b.webp) 2x"
+    const html = await (await render(<img srcset={srcset} alt="" />)).text()
+    expect(html).toContain(`srcset="${srcset}"`)
+  })
+
   it("gives an image preload the same URLs as the image it preloads", async () => {
     setAssets({ ...DEV, buildId: "b1" })
     const srcset = "/hero-1x.webp 1x, /hero-2x.webp 2x"
