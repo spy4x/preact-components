@@ -21,7 +21,7 @@ export interface BreadcrumbsProps {
   class?: string
 }
 
-const LINK =
+const LINK = "inline-flex items-center max-sm:min-h-11 " +
   "rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-hidden " +
   "focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus"
 
@@ -44,7 +44,7 @@ export function Breadcrumbs(
     <nav aria-label={label} class={join("text-sm", className)} data-e2e="breadcrumbs">
       <ol class="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted">
         {items.map((item, index) => (
-          <li key={index} class="flex min-w-0 items-center gap-2 break-words">
+          <li key={index} class="flex min-w-0 items-center gap-2 break-words max-sm:min-h-11">
             {index > 0 && <IconChevronRight class="size-4" />}
             {item.href === undefined
               ? (

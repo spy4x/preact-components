@@ -56,6 +56,22 @@ describe("Breadcrumbs", () => {
     expect(render(<Breadcrumbs items={TRAIL} label="Path" />)).toContain('aria-label="Path"')
   })
 
+  it("makes every link a 44 px tall touch target below sm, its text centred", () => {
+    const links = render(<Breadcrumbs items={TRAIL} />).match(/<a [^>]*class="([^"]*)"/g) ?? []
+    expect(links.length).toBe(2)
+    for (const link of links) {
+      expect(link).toContain("inline-flex")
+      expect(link).toContain("items-center")
+      expect(link).toContain("max-sm:min-h-11")
+    }
+  })
+
+  it("gives every step the links' 44 px height below sm, so wrapped rows are evenly spaced", () => {
+    const steps = render(<Breadcrumbs items={TRAIL} />).match(/<li [^>]*class="([^"]*)"/g) ?? []
+    expect(steps.length).toBe(TRAIL.length)
+    for (const step of steps) expect(step).toContain("max-sm:min-h-11")
+  })
+
   it("renders nothing for an empty trail", () => {
     expect(render(<Breadcrumbs items={[]} />)).toBe("")
   })
