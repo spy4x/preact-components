@@ -24,7 +24,7 @@ export interface SliderProps {
   step?: number
   /** Called with the new value on every move, by pointer or keyboard. */
   onInput?: (value: number) => void
-  /** How the value prints on the right of the label row. Defaults to `String(value)`. */
+  /** How the value prints at the end of the label row. Defaults to `String(value)`. */
   format?: (value: number) => string
   /**
    * What a screen reader announces for a value, as `aria-valuetext`. Defaults to `format`, so set
@@ -106,8 +106,8 @@ const input = [
  * A labelled range slider on the native `<input type="range">`.
  *
  * The browser owns the semantics and the keyboard: arrows move one `step`, Page Up and Page Down a
- * larger jump, Home and End the ends. The label row prints the label on the left and the formatted
- * value on the right in tabular figures; the value is hidden from screen readers there because the
+ * larger jump, Home and End the ends. The label row prints the label at the start and the formatted
+ * value at the end in tabular figures; the value is hidden from screen readers there because the
  * input already announces it as `aria-valuetext`. Up to two `marks` sit under the track, each label
  * wrapping under its tick on a narrow screen. `disabled` dims the track and thumb and mutes the
  * label and value, which keep their 4.5:1 contrast; a slider disabled by a surrounding

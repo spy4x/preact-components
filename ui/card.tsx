@@ -52,7 +52,8 @@ export type CardHeaderProps =
        *
        * Omitted, `title` stays a `<span>`, as it was before this prop existed. Making the heading
        * the default would change the markup every existing caller renders, and a page whose own
-       * CSS styles `h2`/`h3` would see its cards change, so it is opt-in within 1.x.
+       * CSS styles `h2`/`h3` would see its cards change, so it stays opt-in until a major release
+       * changes the default.
        */
       headingLevel?: 2 | 3 | 4 | 5 | 6
       children?: never
@@ -86,11 +87,11 @@ export const Card: (
 })
 
 /**
- * Card header: a title plus a right-aligned action, or raw children.
+ * Card header: a title plus an end-aligned action, or raw children.
  *
  * `children` win over `title`/`action` whenever they are present, because a caller carrying its own
  * header markup is the more specific intent. Both modes lay out through the shipped `pc-card-header`
- * utility, whose own `flex items-center justify-between` is what puts `action` on the right.
+ * utility, whose own `flex items-center justify-between` is what puts `action` at the end.
  */
 export function CardHeader(
   { class: className, children, title, action, headingLevel, ...attrs }: CardHeaderProps,

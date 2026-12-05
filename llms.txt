@@ -656,7 +656,7 @@ CONFIRM_LABEL	constant	@spy4x/preact-ui	English default for the confirming actio
 Card	component	@spy4x/preact-ui	Card surface.
 CardBody	component	@spy4x/preact-ui	Card body: the content region of a `Card`.
 CardFooter	component	@spy4x/preact-ui	Card footer: a divider-separated action row at the bottom of a `Card`.
-CardHeader	component	@spy4x/preact-ui	Card header: a title plus a right-aligned action, or raw children.
+CardHeader	component	@spy4x/preact-ui	Card header: a title plus an end-aligned action, or raw children.
 ChangeEntry	type	@spy4x/preact-ui	One change of a `ChangeList`: a sentence and, optionally, the pull request it came in.
 ChangeList	component	@spy4x/preact-ui	What changed, month by month: per month its heading with an anchor, a muted count, what is new as an open list, and the fixes folded in a `<details>` that counts them, so fixes are there without burying the new things.
 ChangeMonth	type	@spy4x/preact-ui	One month of a `ChangeList`.
@@ -877,7 +877,7 @@ PREV_NEXT_LABELS	constant	@spy4x/preact-ui	The English words `PrevNext` shows wh
 PROSE_LABELS	constant	@spy4x/preact-ui	The English words `Prose` adds when the caller passes none.
 Page	component	@spy4x/preact-ui	The content column of a page: a readable maximum width, centred, with the page gutter (16 px on a phone, 24 px from `sm`, 32 px from `lg`) and the `xl` gap (32 px) between its sections.
 PageAction	component	@spy4x/preact-ui	A page header's primary action: icon and label from `sm` up, the icon alone on a phone.
-PageHeader	component	@spy4x/preact-ui	The header a page starts with: an optional back arrow, the title (and a subtitle) on the left, the primary action and an optional "More actions" menu on the right.
+PageHeader	component	@spy4x/preact-ui	The header a page starts with: an optional back arrow, the title (and a subtitle) at the start, the primary action and an optional "More actions" menu at the end.
 PageHero	component	@spy4x/preact-ui	The top band of an inner page on a public site: an eyebrow, the page's `<h1>`, a lead and its buttons, in the marketing column (`max-w-6xl`) with a hairline under it.
 PageHeroAuthor	type	@spy4x/preact-ui	The person who wrote a page, named in `PageHero`'s meta line.
 PageRangeItem	type	@spy4x/preact-ui	One item of the range a pagination control renders: a real page, or a collapsed run of pages.
@@ -938,7 +938,7 @@ Select	component	@spy4x/preact-ui	Controlled select.
 SelectOption	type	@spy4x/preact-ui	One option of a `Select`.
 SettingGroup	component	@spy4x/preact-ui	A named group of settings, such as Account or Security: a small `h2` over its rows, so the page title stays the one large heading on a settings page.
 SettingList	component	@spy4x/preact-ui	A card of `SettingRow`s, one per line, divided by a rule: the shape of a settings page, where each row names a setting, shows its value and offers one action.
-SettingRow	component	@spy4x/preact-ui	One setting: its name, its current value under it, and an optional action on the right.
+SettingRow	component	@spy4x/preact-ui	One setting: its name, its current value under it, and an optional action at the end.
 Shortcut	type	@spy4x/preact-ui	One row of `ShortcutsDialog`.
 ShortcutGroup	type	@spy4x/preact-ui	A heading of `ShortcutsDialog` and the shortcuts under it, in the order given.
 ShortcutsDialog	component	@spy4x/preact-ui	A dialog that lists keyboard shortcuts, each with what it does and its keys, under group headings.
