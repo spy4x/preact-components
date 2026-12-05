@@ -113,10 +113,13 @@ function periodsOfYear(unit: PeriodUnit, year: string, options?: PeriodOptions):
  * Steps a screen through weeks or months: "‹ › November 2026  This month".
  *
  * Two joined arrow buttons, the period's name, which sits beside the arrows when it fits and
- * otherwise wraps to its own line whole, and a button back to the current period. The arrows
- * start the row, and the return button comes last and shows only while another period is on
- * screen; on the current period it is hidden but keeps its width and takes no height, so the
- * arrows and the name never move under the pointer and no hole or empty line shows. `[`
+ * otherwise wraps to its own line whole, and a button back to the current period. The return
+ * button shows only while another period is on screen; on the current period it is hidden but
+ * keeps its width and takes no height, so the arrows and the name never move under the pointer
+ * and no empty line shows. It sits away from the side the stepper is aligned to, so its reserved
+ * width leaves no hole there: by default the arrows start the row and the button comes last;
+ * with `align="end"`, as in a page header's action slot, it comes first and the name ends the
+ * row. `[`
  * goes back, `]` forward and `t` to today's period, anywhere outside a text field and an open
  * dialog; each tooltip shows its key. The name keeps the width of the unit's widest name in that
  * year, so a right-aligned stepper's arrows never move. The name is a polite live region, so a
