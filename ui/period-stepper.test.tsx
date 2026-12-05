@@ -52,6 +52,19 @@ function sizers(html: string): string[] {
     .map((match) => match[1])
 }
 
+/** The stepper's four parts, named in the order they appear in its markup. */
+function partsInOrder(html: string): string[] {
+  const parts = {
+    previous: html.indexOf(`aria-label="Previous month"`),
+    next: html.indexOf(`aria-label="Next month"`),
+    name: html.indexOf(`aria-live="polite"`),
+    back: html.indexOf(">This month"),
+  }
+  const missing = Object.entries(parts).filter(([, at]) => at === -1)
+  if (missing.length > 0) throw new Error(`no ${missing.map(([part]) => part)} in ${html}`)
+  return Object.entries(parts).sort(([, a], [, b]) => a - b).map(([part]) => part)
+}
+
 /** Whether a button is hidden with `invisible`, keeping its place. */
 function isHidden(button: string): boolean {
   return /class="[^"]*\binvisible\b/.test(button)
@@ -143,18 +156,38 @@ describe("PeriodStepper", () => {
     expect(august).toContain(`aria-keyshortcuts="T"`)
   })
 
-  it("puts the return button after the name, so the arrows start the row in both directions", () => {
-    for (const period of [AUGUST, NOVEMBER]) {
-      const html = stepper({ period })
-      const order = [
-        html.indexOf(`aria-label="Previous month"`),
-        html.indexOf(`aria-label="Next month"`),
-        html.indexOf(`aria-live="polite"`),
-        html.indexOf(">This month"),
-      ]
-      expect(order.every((at) => at > -1)).toBe(true)
-      expect(order).toEqual([...order].sort((a, b) => a - b))
+  it("puts the return button after the name by default, so the arrows start the row", () => {
+    for (const align of [undefined, "start"] as const) {
+      for (const period of [AUGUST, NOVEMBER]) {
+        expect(partsInOrder(stepper({ period, align }))).toEqual([
+          "previous",
+          "next",
+          "name",
+          "back",
+        ])
+      }
     }
+  })
+
+  it("puts the return button before the arrows with align end, so the name ends the row", () => {
+    for (const period of [AUGUST, NOVEMBER]) {
+      expect(partsInOrder(stepper({ period, align: "end" }))).toEqual([
+        "back",
+        "previous",
+        "next",
+        "name",
+      ])
+    }
+    // Hidden as at the start: it keeps its width, takes no height and binds no key.
+    const november = returnButton(stepper({ align: "end" }))
+    expect(isHidden(november)).toBe(true)
+    const novemberTag = november.match(/^<button[^>]*>/)?.[0] ?? ""
+    expect(novemberTag).toMatch(/class="[^"]*\bh-0\b/)
+    expect(novemberTag).not.toMatch(/class="[^"]*(?<![\w-])hidden\b/)
+    expect(november).not.toContain("aria-keyshortcuts")
+    const august = returnButton(stepper({ period: AUGUST, align: "end" }))
+    expect(isHidden(august)).toBe(false)
+    expect(august).toContain(`aria-keyshortcuts="T"`)
   })
 
   it("binds [, ] and t, and says so in aria-keyshortcuts", () => {

@@ -68,8 +68,19 @@ export interface PeriodStepperProps {
    * `true`; turn it off on a screen with two steppers, or one whose keys already mean something.
    */
   singleKeys?: boolean
+  /**
+   * The side of its container the stepper is aligned to. Defaults to `"start"`. On the current
+   * period the hidden return button keeps its width on the other side, so no hole shows against
+   * the aligned edge: `"start"` puts it after the name, `"end"` before the arrows, as in a page
+   * header's action slot.
+   */
+  align?: PeriodStepperAlign
+  /** Classes for the stepper's outer box, which holds the row its parts wrap in. */
   class?: string
 }
+
+/** The side of its container a {@link PeriodStepper} is aligned to. */
+export type PeriodStepperAlign = "start" | "end"
 
 /** Joined outline arrows: 44 px on a phone, 36 px from `sm`. */
 const arrow = "size-11 sm:size-9"
@@ -124,8 +135,10 @@ export function PeriodStepper({
   locale,
   currentHotkey = "t",
   singleKeys = true,
+  align = "start",
   class: className,
 }: PeriodStepperProps): JSX.Element {
+  const end = align === "end"
   const words = useLabels("PeriodStepper", periodStepperLabels, labels)
   const language = useT().language
   const apple = useApplePlatform()
@@ -164,6 +177,25 @@ export function PeriodStepper({
     )
   }
 
+  /* Away from the aligned edge, so nothing between the arrows and that edge can leave a hole:
+  after the name at the start, before the arrows at the end. Hidden on the current period, it
+  keeps its width, so the arrows hold still, but takes no height, so wrapped to a line of its own
+  it leaves no empty line. */
+  const returnButton = (
+    <Button
+      ref={returnRef}
+      variant="ghost"
+      size="sm"
+      class={isCurrent ? "invisible h-0 min-h-0 py-0" : "my-1"}
+      hotkey={singleKeys && !isCurrent ? currentHotkey : undefined}
+      onClick={goToCurrent}
+    >
+      {back}
+      {/* Hidden, it binds no key but keeps the hint the bound key draws, so its width holds. */}
+      {isCurrent && singleKeys && <HotkeyHint keys={currentHotkey} apple={apple} />}
+    </Button>
+  )
+
   return (
     <div
       role="group"
@@ -175,7 +207,10 @@ export function PeriodStepper({
         outer halves back, so a hidden return button wrapped to a line of its own adds no height:
         a row gap would still open below the arrows' line. */
       }
-      <div class="-my-1 flex min-w-0 flex-wrap items-center gap-x-3">
+      <div
+        class={cn("-my-1 flex min-w-0 flex-wrap items-center gap-x-3", end && "justify-end")}
+      >
+        {end && returnButton}
         <div class="my-1 flex shrink-0">
           <Tooltip
             content={tip(previous, "[")}
@@ -224,23 +259,7 @@ export function PeriodStepper({
             {periodLabel(period, nameLocale)}
           </span>
         </span>
-        {
-          /* Last, so the arrows start the row and nothing before them can leave a hole. Hidden on
-          the current period, it keeps its width, so a right-aligned stepper's arrows hold still,
-          but takes no height, so wrapped to a line of its own it leaves no empty line. */
-        }
-        <Button
-          ref={returnRef}
-          variant="ghost"
-          size="sm"
-          class={isCurrent ? "invisible h-0 min-h-0 py-0" : "my-1"}
-          hotkey={singleKeys && !isCurrent ? currentHotkey : undefined}
-          onClick={goToCurrent}
-        >
-          {back}
-          {/* Hidden, it binds no key but keeps the hint the bound key draws, so its width holds. */}
-          {isCurrent && singleKeys && <HotkeyHint keys={currentHotkey} apple={apple} />}
-        </Button>
+        {!end && returnButton}
       </div>
     </div>
   )
