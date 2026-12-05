@@ -98,6 +98,20 @@ describe("PageHeader", () => {
     expect(heading).not.toContain("truncate")
   })
 
+  it("fits the heading to its text at the page's start, with or without a slot", () => {
+    // A route change focuses the h1, so its focus ring must hug the words, not span the header.
+    // `pages/e2e/ui/page-header.spec.ts` measures the width in a browser.
+    for (
+      const html of [
+        render(<PageHeader title="Notes" />),
+        render(<PageHeader title="Trip" heading={<button type="button">Trip</button>} />),
+      ]
+    ) {
+      const heading = html.match(/<h1 class="([^"]*)"/)?.[1].split(" ")
+      expect(heading).toEqual(expect.arrayContaining(["self-start", "max-w-full", "min-w-0"]))
+    }
+  })
+
   it("sets the title and the subtitle in the direction of their own words", () => {
     // A Latin title in an Arabic page keeps its start and loses its end to a visible ellipsis, a
     // short one lines up with the page's start through the column's `text-align-last`, and every
