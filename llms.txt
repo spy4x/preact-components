@@ -806,7 +806,7 @@ ImportPreviewRow	type	@spy4x/preact-ui	One row of the file as the app read it.
 ImportSetting	type	@spy4x/preact-ui	One way the app reads the file, such as its separator, with the app's guess chosen.
 InlineEdit	component	@spy4x/preact-ui	A value shown as text that turns into a text field in place, for renaming a list, a tag or a column where it stands.
 Input	component	@spy4x/preact-ui	Text input: a controlled single-line text box for forms, `value` in and `onInput` or `onChange` out.
-InputButton	component	@spy4x/preact-ui	Text input with an icon button inside it, such as a search box with a clear button: the input, the button and the chrome that positions them.
+InputButton	component	@spy4x/preact-ui	Text input with an icon button inside it, such as a search button or a show-password button: the input, the button and the chrome that positions them.
 Isolated	component	@spy4x/preact-ui	A value, such as a file name or a user's name, kept in its own text direction inside a translated sentence: `message` filled with `value`, the value drawn in a `<bdi>`.
 KBD_LABELS	constant	@spy4x/preact-ui	English defaults for every `KbdLabels` entry.
 KanbanBoard	component	@spy4x/preact-ui	Kanban board: columns of cards that move between and within the columns by mouse, touch and keyboard, controlled through the one `onMove` port; the module doc has the whole contract.
