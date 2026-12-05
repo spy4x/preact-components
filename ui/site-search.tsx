@@ -49,6 +49,27 @@ export const defaultSiteSearchLabels: Readonly<Pick<SiteSearchLabels, "empty" | 
   error: "Search couldn't load. Check your connection and type again.",
 }
 
+/**
+ * The type of the cancelable `CustomEvent` {@link openSiteSearch} dispatches on `document`, its
+ * `detail` the query. The first mounted {@link SiteSearch} cancels it and opens.
+ */
+export const SITE_SEARCH_OPEN_EVENT = "site-search:open"
+
+/**
+ * Opens the page's {@link SiteSearch} palette with `query` in its field, from anywhere on the page,
+ * such as a 404 page's "Search the site" button in another island. With several mounted, the first
+ * opens. It opens the way a click does: once the palette has loaded, or at `/search?q=` when it
+ * cannot load. Already open, it stays as it is.
+ *
+ * @param query The field's text, replacing anything typed while the palette loads; `""` by default.
+ * @returns Whether a mounted `SiteSearch` took it: `false` with none, and on the server.
+ */
+export function openSiteSearch(query = ""): boolean {
+  if (typeof document === "undefined") return false
+  const event = new CustomEvent(SITE_SEARCH_OPEN_EVENT, { cancelable: true, detail: query })
+  return !document.dispatchEvent(event)
+}
+
 /** What {@link SiteSearch} tells `onSearched` once per palette session. */
 export interface SiteSearchEvent {
   /** The last query, trimmed and cut to 64 characters; `""` when nothing was typed. */
@@ -210,6 +231,23 @@ export function SiteSearch(props: SiteSearchProps): JSX.Element {
     pending.current = null
     bound.current.api.open(query)
   }
+  /** The latest {@link open}, for the page-wide listener added once below. */
+  const latestOpen = useRef(open)
+  latestOpen.current = open
+
+  // `openSiteSearch` from anywhere on the page: the first mounted trigger takes it, with exactly
+  // its query, so keys kept while the palette loads give way to it.
+  useEffect(() => {
+    const take = (event: Event) => {
+      if (event.defaultPrevented) return
+      event.preventDefault()
+      const { detail } = event as CustomEvent<unknown>
+      pending.current = null
+      latestOpen.current(typeof detail === "string" ? detail : "")
+    }
+    document.addEventListener(SITE_SEARCH_OPEN_EVENT, take)
+    return () => document.removeEventListener(SITE_SEARCH_OPEN_EVENT, take)
+  }, [])
 
   // The palette has mounted and bound its `open`: the opening that loaded it happens now.
   useEffect(() => {

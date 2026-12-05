@@ -2,6 +2,7 @@ import { AxeBuilder } from "@axe-core/playwright"
 import type { Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
 import { siteSearchDemoEntries } from "../../../ui-guide/sections/site-search-entries.ts"
+import { SITE_SEARCH_OPEN_EVENT } from "../../../ui/site-search.tsx"
 
 /** The pretend site's index, as `pages/build.ts` writes it. */
 const INDEX = "**/site-search-demo/search.json"
@@ -196,6 +197,91 @@ export const specs: readonly Spec[] = [
       if (typed !== "stripe") throw new Error(`the field holds "${typed}", not "stripe"`)
     },
   })),
+  {
+    name: "SiteSearch: openSiteSearch before the palette has loaded opens it once loaded, with " +
+      "the query in its field and its results listed",
+    pageId: "ui",
+    run: async (page) => {
+      const search = siteSearch(page)
+      const held = await holdPalette(page)
+      const button = page.locator(`[data-e2e="site-search-pricing"]`)
+      await button.scrollIntoViewIfNeeded()
+      await button.click()
+      await held.requested
+      if (await search.dialog.isVisible()) throw new Error("the palette opened before it loaded")
+      held.release()
+      await search.field.and(page.locator(":focus")).waitFor()
+      const typed = await search.field.inputValue()
+      if (typed !== "pricing") throw new Error(`the field holds "${typed}", not "pricing"`)
+      await search.options.filter({ hasText: "Pricing table" }).waitFor()
+    },
+  },
+  {
+    name: "SiteSearch: openSiteSearch with both palettes loaded opens only the first, at once, " +
+      "with the query in its field",
+    pageId: "ui",
+    run: async (page) => {
+      const field = siteSearch(page)
+      const icon = siteSearch(page, "site-search-icon")
+      await field.trigger.scrollIntoViewIfNeeded()
+      await field.trigger.hover()
+      await icon.trigger.hover()
+      await field.dialog.waitFor({ state: "attached" })
+      await icon.dialog.waitFor({ state: "attached" })
+      await page.locator(`[data-e2e="site-search-pricing"]`).click()
+      // Both openings, when both took the event, happen inside the click's own handler.
+      const open = (dialog: typeof field.dialog) =>
+        dialog.evaluate((element) => (element as HTMLDialogElement).open)
+      if (!await open(field.dialog)) throw new Error("the field's palette did not open at once")
+      if (await open(icon.dialog)) throw new Error("the icon's palette opened too")
+      const typed = await field.field.inputValue()
+      if (typed !== "pricing") throw new Error(`the field holds "${typed}", not "pricing"`)
+      await field.options.filter({ hasText: "Pricing table" }).waitFor()
+    },
+  },
+  {
+    name: "SiteSearch: openSiteSearch while an opening waits with keys typed replaces them with " +
+      "its query",
+    pageId: "ui",
+    run: async (page) => {
+      const search = siteSearch(page)
+      const held = await holdPalette(page)
+      const button = page.locator(`[data-e2e="site-search-pricing"]`)
+      await button.scrollIntoViewIfNeeded()
+      await page.keyboard.press(CARD_HOTKEY)
+      await held.requested
+      await page.keyboard.type("xy")
+      await button.click()
+      held.release()
+      await search.field.and(page.locator(":focus")).waitFor()
+      const typed = await search.field.inputValue()
+      if (typed !== "pricing") throw new Error(`the field holds "${typed}", not "pricing"`)
+    },
+  },
+  {
+    name: "SiteSearch: the open event with an empty query opens an empty field, and once the " +
+      "SiteSearch has left the page nothing takes the event",
+    pageId: "ui",
+    run: async (page) => {
+      const search = siteSearch(page)
+      await search.trigger.scrollIntoViewIfNeeded()
+      const dispatch = () =>
+        page.evaluate(
+          (type) =>
+            !document.dispatchEvent(new CustomEvent(type, { cancelable: true, detail: "" })),
+          SITE_SEARCH_OPEN_EVENT,
+        )
+      if (!await dispatch()) throw new Error("no SiteSearch took the event")
+      await search.field.and(page.locator(":focus")).waitFor()
+      const typed = await search.field.inputValue()
+      if (typed !== "") throw new Error(`the field holds "${typed}", not ""`)
+      await page.keyboard.press("Escape")
+      await search.dialog.waitFor({ state: "hidden" })
+      await page.evaluate(() => location.hash = "#/")
+      await search.card.waitFor({ state: "detached" })
+      if (await dispatch()) throw new Error("a SiteSearch that left the page took the event")
+    },
+  },
   {
     // Chromium keeps a failed module fetch for the page's life, so a second `import()` of the
     // chunk fails at once without a request (seen while writing this spec): a trigger that only
