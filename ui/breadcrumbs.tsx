@@ -21,7 +21,7 @@ export interface BreadcrumbsProps {
   class?: string
 }
 
-const LINK =
+const LINK = "inline-flex items-center max-sm:min-h-11 " +
   "rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-hidden " +
   "focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus"
 
