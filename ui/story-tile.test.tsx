@@ -65,7 +65,10 @@ describe("StoryTile", () => {
     const html = render(<StoryTile {...POST} />)
     expect(html.match(/<a /g)?.length).toBe(1)
     expect(html).toMatch(/<h2[^>]*><a href="\/blog\/linen"[^>]*>How to wash linen<\/a><\/h2>/)
-    expect(html).toContain('<p class="font-mono text-sm font-medium text-primary">Fabrics</p>')
+    expect(html).toContain('<p class="text-sm font-medium text-muted">Fabrics</p>')
+    // The accent is kept for ordering, so the topic is a quiet label in the body font.
+    expect(html).not.toContain("font-mono")
+    expect(html).not.toContain("text-primary")
     expect(html.indexOf(">Fabrics<")).toBeLessThan(html.indexOf("How to wash linen"))
     expect(html).toContain('<time datetime="2026-10-28T23:30:00Z">')
     expect(html.indexOf("How to wash linen")).toBeLessThan(html.indexOf("<time"))
@@ -88,7 +91,7 @@ describe("StoryTile", () => {
 
   it("leaves out the topic and the reading time it is not given", () => {
     const html = render(<StoryTile {...POST} topic={undefined} readMinutes={undefined} />)
-    expect(html).not.toContain("font-mono")
+    expect(html).not.toContain(">Fabrics<")
     expect(html).not.toContain("·")
   })
 
