@@ -251,10 +251,16 @@ export function PeriodStepper({
         {
           /* The cell is as wide as the widest name it can show, so a right-aligned stepper's arrows
           hold still. It sits beside the arrows when that fits, else it wraps to its own line
-          whole, never inside a name. Its text starts at the cell's start: `pc-num` would align it
-          right, so its start would move. */
+          whole, never inside a name. Its text sits at the cell's edge on the aligned side, so no
+          spare width shows there: at the start by default, at the end with `align="end"`.
+          `pc-num` would align it right in either direction. */
         }
-        <span class="my-1 grid whitespace-nowrap text-sm font-semibold tabular-nums">
+        <span
+          class={cn(
+            "my-1 grid whitespace-nowrap text-sm font-semibold tabular-nums",
+            end && "justify-items-end",
+          )}
+        >
           {sizers.map((name) => (
             <span key={name} aria-hidden="true" class="invisible [grid-area:1/1]">{name}</span>
           ))}

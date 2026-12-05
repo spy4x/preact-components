@@ -243,9 +243,10 @@ function periodAndUsageSpecs(): Spec[] {
       },
     },
     {
-      name: 'PeriodStepper: with align="end" in a header row on November 2026, the current ' +
-        "month, the name's cell ends at the row's end edge with no gap after it, at 1440 and " +
-        "390 px, in left to right and right to left (#1597)",
+      name: 'PeriodStepper: with align="end" in a header row, on November 2026 (the current ' +
+        "month) and on October 2026 (a name shorter than its cell), the name ends at the row's " +
+        "end edge with no gap after it, at 1440, 390 and 360 px, in left to right and right to " +
+        "left (#1597)",
       pageId: "ui",
       run: async (page) => {
         const example = page.locator(`[data-e2e="guide-period-header"]`)
@@ -256,34 +257,46 @@ function periodAndUsageSpecs(): Spec[] {
         await page.evaluate(() => document.fonts.ready.then(() => undefined))
         for (const dir of ["ltr", "rtl"] as const) {
           await card.evaluate((element, dir) => element.setAttribute("dir", dir), dir)
-          for (const width of [1440, 390]) {
+          for (const width of [1440, 390, 360]) {
             await page.setViewportSize({ width, height: 900 })
             await example.scrollIntoViewIfNeeded()
-            await example.locator(`[aria-live="polite"]`)
-              .filter({ hasText: "November 2026" }).waitFor()
-            await example.getByRole("button", { name: "This month" }).waitFor({ state: "hidden" })
-            const edges = await row.evaluate((element, dir) => {
-              const shown = element.querySelector(`[aria-live="polite"]`) as HTMLElement
-              const cell = (shown.parentElement as HTMLElement).getBoundingClientRect()
-              const box = element.getBoundingClientRect()
-              const group = (element.querySelector(`[role="group"]`) as HTMLElement)
-                .getBoundingClientRect()
-              return {
-                gapAfterName: Math.round(
-                  dir === "rtl" ? cell.left - box.left : box.right - cell.right,
-                ),
-                rowWidth: Math.round(box.width),
-                stepperWidth: Math.round(group.width),
-                cellWidth: Math.round(cell.width),
+            // November, the current month, then October, a shorter name than the cell's widest.
+            for (const month of ["November 2026", "October 2026"]) {
+              if (month === "October 2026") {
+                await example.getByRole("button", { name: "Previous month" }).click()
               }
-            }, dir)
-            if (edges.gapAfterName !== 0) {
-              throw new Error(
-                `${dir} at ${width} px on the current month the name's cell ends ` +
-                  `${edges.gapAfterName} px before the row's end: ${JSON.stringify(edges)}`,
-              )
+              await example.locator(`[aria-live="polite"]`).filter({ hasText: month }).waitFor()
+              if (month === "November 2026") {
+                await example.getByRole("button", { name: "This month" })
+                  .waitFor({ state: "hidden" })
+              }
+              const edges = await row.evaluate((element, dir) => {
+                const shown = element.querySelector(`[aria-live="polite"]`) as HTMLElement
+                // The text, not its element: a grid item stretches to the cell's width.
+                const range = document.createRange()
+                range.selectNodeContents(shown)
+                const text = range.getBoundingClientRect()
+                const box = element.getBoundingClientRect()
+                const group = (element.querySelector(`[role="group"]`) as HTMLElement)
+                  .getBoundingClientRect()
+                return {
+                  gapAfterName: Math.round(
+                    dir === "rtl" ? text.left - box.left : box.right - text.right,
+                  ),
+                  rowWidth: Math.round(box.width),
+                  stepperWidth: Math.round(group.width),
+                  textWidth: Math.round(text.width),
+                }
+              }, dir)
+              if (edges.gapAfterName !== 0) {
+                throw new Error(
+                  `${dir} at ${width} px on ${month} the name ends ` +
+                    `${edges.gapAfterName} px before the row's end: ${JSON.stringify(edges)}`,
+                )
+              }
+              said.push(`${dir} at ${width} px, ${month}: ${JSON.stringify(edges)}`)
             }
-            said.push(`${dir} at ${width} px: ${JSON.stringify(edges)}`)
+            await example.getByRole("button", { name: "Next month" }).click()
           }
         }
         await card.evaluate((element) => element.removeAttribute("dir"))
