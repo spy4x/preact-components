@@ -87,24 +87,24 @@ element it renders and `class` for anything that is not spacing.
 
 ```tsx
 import {
-  Button,
   Card,
   CardBody,
-  Cluster,
   Grid,
   Page,
-  PageTitle,
+  PageAction,
+  PageHeader,
   Section,
   Stack,
 } from "@spy4x/preact-ui"
+import { IconPlus } from "@spy4x/preact-icons"
 
 export function BillingPage() {
   return (
     <Page>
-      <Cluster justify="between">
-        <PageTitle>Billing</PageTitle>
-        <Button>New invoice</Button>
-      </Cluster>
+      <PageHeader
+        title="Billing"
+        action={<PageAction label="New invoice" Icon={IconPlus} href="/invoices/new" />}
+      />
 
       <Section title="This month" description="Totals so far.">
         <Grid minColumnWidth="sm">
