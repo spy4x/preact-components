@@ -296,6 +296,38 @@ function coachmarkSpecs(): Spec[] {
         return where
       },
     },
+    ...[
+      { where: "on a page control outside it", stays: true },
+      { where: "on its target after Go to", stays: false },
+      { where: "nowhere", stays: false },
+    ].map(({ where, stays }): Spec => ({
+      name: `Coachmark: closed by Escape with focus ${where}, focus ${
+        stays ? "stays on that control" : "goes back to its opener"
+      }`,
+      pageId: "ui",
+      run: async (page) => {
+        const { surface, toggle, closed } = await coachmarkCard(page, 1280, 800)
+        const side = page.locator(`#demo-Coachmark [data-e2e="coachmark-placement"]`)
+        await toggle.press("Enter")
+        await surface.and(page.locator(":popover-open")).waitFor()
+        if (where.startsWith("on a page")) await side.focus()
+        else if (where.startsWith("on its target")) {
+          await surface.getByRole("button", { name: /^Go to/ }).press("Enter")
+          await page.locator(`#demo-Coachmark [data-e2e="coachmark-target"]:focus`).waitFor()
+        } else await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+        await page.keyboard.press("Escape")
+        await closed()
+        const focused = () =>
+          page.evaluate(() =>
+            document.activeElement?.getAttribute("data-e2e") ?? document.activeElement?.tagName
+          )
+        await (stays ? side : toggle).and(page.locator(":focus")).waitFor({ timeout: 3000 })
+          .catch(async () => {
+            throw new Error(`focus is on ${await focused()}`)
+          })
+        return `focus on ${await focused()}`
+      },
+    })),
     {
       name: "Tour: Start opens the first step below its target, centred on it, with focus on " +
         "its heading",
