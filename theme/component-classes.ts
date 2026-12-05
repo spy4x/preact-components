@@ -4,7 +4,7 @@
 
 /**
  * Every Tailwind class the published `@spy4x/preact-*` components can render, separated by
- * spaces, for an app's `@source inline("…")` (1522 classes). See README.md →
+ * spaces, for an app's `@source inline("…")` (1525 classes). See README.md →
  * "Install".
  */
 export const COMPONENT_CLASSES: string = [
@@ -23,7 +23,6 @@ export const COMPONENT_CLASSES: string = [
   "-ms-2",
   "-ms-3",
   "-ms-px",
-  "-mt-6",
   "-mx-1",
   "-my-1",
   "-my-2",
@@ -231,6 +230,7 @@ export const COMPONENT_CLASSES: string = [
   "bg-on-scrim",
   "bg-on-scrim-strong",
   "bg-primary",
+  "bg-primary-fill",
   "bg-primary-muted",
   "bg-scrim",
   "bg-scrim-strong",
@@ -347,7 +347,6 @@ export const COMPONENT_CLASSES: string = [
   "dark:bg-(--color-selected-foreground)",
   "dark:bg-[var(--color-surface-active,var(--color-selected-soft))]",
   "dark:bg-accent-400",
-  "dark:bg-accent-600",
   "dark:bg-accent-700",
   "dark:bg-accent-900/40",
   "dark:bg-accent-950",
@@ -355,6 +354,7 @@ export const COMPONENT_CLASSES: string = [
   "dark:bg-canvas",
   "dark:bg-foreground",
   "dark:bg-hover",
+  "dark:bg-primary-fill",
   "dark:bg-primary-muted",
   "dark:bg-selected!",
   "dark:bg-surface",
@@ -368,7 +368,7 @@ export const COMPONENT_CLASSES: string = [
   "dark:decoration-accent-700",
   "dark:focus:bg-canvas",
   "dark:focus:text-red-300",
-  "dark:hover:bg-accent-700",
+  "dark:hover:bg-accent-400",
   "dark:hover:bg-selected-hover!",
   "dark:hover:bg-transparent",
   "dark:hover:decoration-accent-300",
@@ -384,6 +384,7 @@ export const COMPONENT_CLASSES: string = [
   "dark:text-foreground",
   "dark:text-green-400",
   "dark:text-orange-400",
+  "dark:text-primary-fill-foreground",
   "dark:text-red-300",
   "dark:text-red-400",
   "data-[deep-link]:outline-2",
@@ -516,6 +517,7 @@ export const COMPONENT_CLASSES: string = [
   "gap-y-1",
   "gap-y-12",
   "gap-y-2",
+  "gap-y-4",
   "gap-y-8",
   "grid",
   "grid-cols-1",
@@ -1410,6 +1412,7 @@ export const COMPONENT_CLASSES: string = [
   "text-placeholder",
   "text-pretty",
   "text-primary",
+  "text-primary-fill-foreground",
   "text-primary-foreground",
   "text-red-600",
   "text-red-700",

@@ -412,6 +412,10 @@ function TokenClassesDemo() {
         {/* On the danger colour itself: red-50 on red-700 in light, red-950 on red-400 in dark. */}
         <span class={`bg-danger text-danger-foreground ${swatch}`}>text-danger-foreground</span>
         <span class={`bg-primary text-primary-foreground ${swatch}`}>text-primary-foreground</span>
+        {/* The dark primary button's fill and label; light draws them from the fallbacks. */}
+        <span class={`bg-primary-fill text-primary-fill-foreground ${swatch}`}>
+          bg-primary-fill
+        </span>
         <span class={`bg-accent-900 text-accent-foreground ${swatch}`}>text-accent-foreground</span>
       </Cluster>
       <Cluster>
@@ -617,6 +621,8 @@ export const surfaceDemos = {
       "bg-danger",
       "text-danger-foreground",
       "text-primary-foreground",
+      "bg-primary-fill",
+      "text-primary-fill-foreground",
       "text-accent-foreground",
       "text-foreground",
       "text-placeholder",

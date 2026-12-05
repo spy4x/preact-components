@@ -663,11 +663,20 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
                   </Checkbox>
                 )}
 
-                <a href={cancelHref} class="btn btn-link ms-auto">{words.cancelLabel}</a>
+                {
+                  /*
+                  Below `sm` Cancel and Save each take a full row, Save last, so the footer stacks
+                  on purpose instead of wrapping wherever the words run out; from `sm` up they share
+                  the row, pushed to its end.
+                */
+                }
+                <a href={cancelHref} class="btn btn-link ms-auto w-full sm:w-auto">
+                  {words.cancelLabel}
+                </a>
                 {editable && (
                   <button
                     type="submit"
-                    class="btn btn-primary"
+                    class="btn btn-primary w-full sm:w-auto"
                     aria-describedby={formIssueId}
                     disabled={!state.saveEnabled}
                   >

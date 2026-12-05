@@ -310,10 +310,11 @@ export function CrudList<M extends CrudModel>(props: CrudListProps<M>): JSX.Elem
       <ErrorState message={error?.message ?? null} class="mx-0 max-w-none text-start" />
 
       {
-        // Wraps on a narrow screen rather than squeezing the Status select to one letter. The row
-        // gap clears the select's label, which `-mt-6` lifts above its own line.
+        // Wraps on a narrow screen rather than squeezing the Status select to one letter. The
+        // select's label stays in the flow, so the list's gap spaces it from the header, and
+        // `items-end` lines the search box up with the select under it.
       }
-      <div class="flex flex-wrap gap-x-2 gap-y-8 items-center">
+      <div class="flex flex-wrap gap-x-2 gap-y-4 items-end">
         <SearchBox
           value={query}
           placeholder={words.searchPlaceholder}
@@ -471,7 +472,8 @@ function StatusSelect(
 ) {
   const id = useId()
   return (
-    <div class="-mt-6 shrink-0">
+    // A flex column, so the inline-flex label sits in no line box, whose strut put 3 px above it.
+    <div class="flex shrink-0 flex-col">
       <label class="pc-label" for={id}>{label}</label>
       <div>
         <select

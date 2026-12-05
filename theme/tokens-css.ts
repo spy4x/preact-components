@@ -167,6 +167,13 @@ export const TOKENS_CSS: string = `/*
     /* Step 400 of the accent (#752), as the ring and the selected text below. A browser that skips
        the accent scale keeps the fallback, purple-400. */
     --color-primary-muted: var(--color-accent-400, oklch(0.714 0.203 305.504));
+    /* The primary action's fill and label, \`.btn-primary\`'s and \`Button\`'s alike, which the
+       near-black --color-primary cannot be: it read 1.21:1 on the surface. Accent step 500 under
+       the scale's near-black, as --color-selected below: 3.57:1 on the surface, 4.31:1 on the
+       canvas, the label 5.0:1. The light palette sets neither, so its \`.btn-primary\` keeps
+       --color-primary. A browser that skips the accent scale keeps the fallback, purple-500. */
+    --color-primary-fill: var(--color-accent-500, oklch(0.627 0.265 303.9));
+    --color-primary-fill-foreground: oklch(0.1 0 0);
 
     --color-surface: oklch(0.278 0.033 256.848); /* gray-800 */
     --color-canvas: oklch(0.21 0.034 264.665); /* gray-900 */
@@ -233,6 +240,8 @@ export const TOKENS_CSS: string = `/*
       --color-accent: oklch(0.381 0.176 304.987);
       --color-primary-foreground: oklch(0.977 0.014 308.299);
       --color-primary-muted: var(--color-accent-400, oklch(0.714 0.203 305.504));
+      --color-primary-fill: var(--color-accent-500, oklch(0.627 0.265 303.9));
+      --color-primary-fill-foreground: oklch(0.1 0 0);
       --color-surface: oklch(0.278 0.033 256.848);
       --color-canvas: oklch(0.21 0.034 264.665);
       --color-hover: oklch(0.373 0.034 259.733);

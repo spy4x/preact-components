@@ -4972,7 +4972,8 @@ actually resolves them: the entry string a build script hands to `compile()`, ma
 
 `--color-primary` is purple (`purple-900`) because that is what the components
 were designed against in the source applications they were extracted from; dark
-mode swaps it for near-black chrome. The full list is in `tokens.css`, each with
+mode swaps it for near-black chrome, and draws `.btn-primary` in `--color-primary-fill` instead
+(below, "Accent"). The full list is in `tokens.css`, each with
 the Tailwind palette value it came from.
 
 ### Accent
@@ -5018,13 +5019,14 @@ accent `Kpi` and the components' focus rings — from an accent scale, not from 
   sets nothing renders the same colours as before. With any other accent, every step renders
   within 0.02 OKLab of the colour it names. The one exception is an accent within about 11° of
   purple: the allowance that keeps purple itself exact lets step 500 overshoot by up to about 0.025
-  OKLab. A warm accent's dark fill (step 600) can sit fairly close to the danger button's red;
-  white text on it comes first. `pages/checks/theme.ts` measures, in a browser, the purple steps,
-  the gamut, and white-label contrast for four accents.
+  OKLab. A warm accent's dark fill (step 500) can sit fairly close to the danger button's red;
+  its label's contrast comes first. `pages/checks/theme.ts` measures, in a browser, the purple
+  steps, the gamut, and the primary `Button`'s label contrast for four accents.
 - **A light accent fills the `Button` from one token.** `--color-accent-foreground`, the label on
   an accent fill, is white or a near-black (`oklch(0.1 0 0)`), whichever reads better on the
   accent: an accent whose relative luminance is above 0.18 takes the near-black one. With that
-  label every fill and hover the primary `Button` draws, in both palettes, holds 4.5:1. So an app
+  label in light, and `--color-primary-fill-foreground` (the near-black) on step 500 and its step
+  400 hover in dark, every fill and hover the primary `Button` draws holds 4.5:1. So an app
   with a bright brand colour sets that one token and nothing else, and deletes any steps it copied
   by hand:
 
@@ -5035,7 +5037,7 @@ accent `Kpi` and the components' focus rings — from an accent scale, not from 
   ```
 
   `pages/checks/theme.ts` reads that exact accent's label against all four fills, and sweeps
-  accents of seven hues and eight lightnesses through steps 600–900. An app that wants its own
+  accents of seven hues and eight lightnesses through steps 400–900. An app that wants its own
   label colour (a warm ink rather than the neutral near-black) still sets
   `--color-accent-foreground`, and so does one that supports a browser which skips the scale's
   `@supports` block (below): there the label stays white.
@@ -5061,8 +5063,15 @@ accent `Kpi` and the components' focus rings — from an accent scale, not from 
   `--color-accent` as well — on `:root` or in its `@theme`, which covers both palettes, or in its
   own `.dark` rule. An app that sets `--color-primary` on `:root` or in its `@theme` also
   overrides `.dark`'s near-black `--color-primary`, because `tokens.css`'s layer ranks below the
-  app's rule whatever the selectors. So in the dark palette the preset's `.btn-primary` takes the
-  brand colour, while the components follow `--color-accent`.
+  app's rule whatever the selectors. Neither the preset's `.btn-primary` nor the `Button`
+  component draws `--color-primary` in the dark palette: `.dark` sets `--color-primary-fill` to
+  accent step 500 and `--color-primary-fill-foreground` to the scale's near-black, and both read
+  them (`Button` through `dark:bg-primary-fill dark:text-primary-fill-foreground`), so they match
+  a checked control (3.57:1 on the dark surface, 4.31:1 on the dark canvas, the label 5.0:1). The
+  near-black chrome read 1.21:1 on the surface. `Button`'s dark hover is step 400, the label
+  7.38:1 on it; `.btn-primary` hovers at `opacity-90`, as every `.btn` does. An app that wants
+  another dark fill sets those two tokens in its own `.dark` rule; the light palette sets neither
+  and keeps `--color-primary` for `.btn-primary` and step 900 for `Button`.
 - The scale is worked out once, on `:root`, and inherited as colours: set the tokens on `:root`,
   not on a subtree. The scale's `@supports` block tests the maths it uses (`calc()`, `min()`,
   `max()`, `cos()` and `sin()` on channel keywords). A browser that cannot evaluate them skips
@@ -5329,10 +5338,12 @@ Ink applies to an element carrying **both** `.dark` and `data-theme="ink"` — t
 
 Ink paints no brand colour of its own: it leaves `--color-primary`, `--color-primary-foreground` and
 `--color-accent` to the app's `:root` (or, when the app sets none, to the default dark palette), so
-an app on ink keeps its brand hue in dark mode: ink follows the app's accent. It sets no accent
-token at all. `--color-primary-muted`, the link and heading tone, is the default dark palette's:
-step 400 of the app's accent, derived from the accent as in every palette (#752). So under ink a
-link and a `.btn-primary` render in the same hue.
+ink follows the app's accent. It sets no accent token at all. `--color-primary-muted`, the link
+and heading tone, is the default dark palette's: step 400 of the app's accent, derived from the
+accent as in every palette (#752). The primary button's fill is the default dark palette's too:
+`.btn-primary` and `Button` draw `--color-primary-fill`, step 500 of the app's accent, under the
+near-black `--color-primary-fill-foreground` (see "Accent"), not `--color-primary`. So under ink a
+link and a primary button render in the same hue.
 
 Beyond repainting `--color-surface`, `--color-canvas` and the rest of the neutral tokens above, ink
 adds a handful its own: a four-step surface scale for a navigation rail
@@ -5357,7 +5368,7 @@ focused field draws the ring `Button` draws, and a focused `.btn` in default dar
 step 400 (purple-400 by default) instead of the browser's near-black ring (#297). The default palette's `--color-primary` stays
 documented as covering buttons, links, focus rings and active nav all at once — ink is the one
 palette that splits focus rings and a rail's active indicator off it, onto their own tokens. Everything else that reads
-`--color-primary` or `--color-primary-muted` in `preset.css` still carries the accent under ink:
+`--color-primary`, `--color-primary-muted` or `--color-primary-fill` in `preset.css` still carries the accent under ink:
 `.btn-primary`'s fill, links (`.btn-link`, `.text-primary`, `.border-primary`), `bg-primary`,
 checkboxes, radios, `.btn-primary-outline` and `.pc-bar`. That is narrower than #257 asked (the accent
 on the primary action alone); moving those is left for a later change.
