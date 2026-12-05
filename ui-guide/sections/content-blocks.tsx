@@ -132,7 +132,7 @@ export const contentBlockDemos: DemoFragment = {
         type: "boolean",
         default: "false",
         description:
-          "A “Link to this section” link beside every `h2` and `h3` with an `id`, shown on hover and on focus. Tables always scroll in their own focusable region, named after the heading before them.",
+          "A “Link to this section” link beside every `h2` and `h3` with an `id`, shown on hover and on focus. Tables always scroll in their own focusable region, named after the heading before them, with a shade on the side that has hidden columns.",
       },
       {
         name: "copyCode",

@@ -1,7 +1,7 @@
 import { AxeBuilder } from "@axe-core/playwright"
 import type { Spec } from "../runner.ts"
 import { scrollRegionSpec } from "../scroll-region.ts"
-import { axePasses } from "./shared.ts"
+import { axePasses, expectScrollShade } from "./shared.ts"
 
 /**
  * `BrandMark`, `PageHero`, `FaqList`, `FeatureCard`, `Steps` and `WindowFrame`: the blocks of a
@@ -55,6 +55,21 @@ function marketingBlockSpecs(): Spec[] {
         if (luminance > 0.05) throw new Error(`terminal background luminance ${luminance}`)
       },
     },
+    ...(["light", "dark"] as const).map((palette): Spec => ({
+      name: `WindowFrame at 390 px, ${palette}: a terminal line wider than the frame shades the ` +
+        "side with hidden text, under covers in the terminal's own colour, and axe finds no " +
+        "violation",
+      pageId: "ui",
+      colorScheme: palette,
+      run: async (page) => {
+        await page.setViewportSize({ width: 390, height: 844 })
+        const output = page.locator(`#demo-WindowFrame div[role="group"][tabindex="0"]`)
+          .and(page.getByRole("group", { name: "Install", exact: true }))
+        await output.waitFor()
+        const seen = await expectScrollShade(output)
+        return `${seen}; ${await axePasses(page, [`#demo-WindowFrame`])}`
+      },
+    })),
     scrollRegionSpec({
       what: "WindowFrame terminal",
       pageId: "ui",

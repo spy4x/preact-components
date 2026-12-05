@@ -68,7 +68,7 @@ const phoneFrame = "relative mx-auto aspect-[9/19] w-full max-w-xs rounded-2xl b
 /**
  * Draws the device around `children`. The chrome (the window buttons, the address bar, the speaker)
  * is decorative and hidden from assistive tech; the terminal's output is a named, focusable group
- * because it may scroll sideways.
+ * because it may scroll sideways, and a shade (`pc-scroll-shadow`) marks the side with hidden text.
  *
  * @param props The variant, the title and the content, see {@link FrameChromeProps}.
  * @returns The device's outer `<div>`.
@@ -82,12 +82,12 @@ export function FrameChrome({ variant, title, children }: FrameChromeProps): JSX
           <Dots />
           <span class="min-w-0 flex-1 truncate text-center text-xs text-muted">{title}</span>
         </div>
-        {/* It may overflow sideways, so it is focusable and named for keyboard scrolling. */}
+        {/* It may overflow sideways, so it is focusable, named and shaded where text hides. */}
         <div
           role="group"
           aria-label={title ?? translate(translator, "FrameChrome.terminal", "Terminal")}
           tabIndex={0}
-          class="overflow-x-auto p-4 font-mono text-sm whitespace-pre focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
+          class="pc-scroll-shadow overflow-x-auto p-4 font-mono text-sm whitespace-pre focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
         >
           {children}
         </div>

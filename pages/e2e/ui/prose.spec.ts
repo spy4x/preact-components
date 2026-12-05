@@ -1,7 +1,7 @@
 import type { Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
 import { axeCleanIn } from "../axe-clean.ts"
-import { beforeAndAfterHydration, withoutScripts } from "./shared.ts"
+import { axePasses, beforeAndAfterHydration, expectScrollShade, withoutScripts } from "./shared.ts"
 
 /** The first copyable code block's height and top padding, and whether its button is hidden. */
 function codeBlock(page: Page) {
@@ -60,6 +60,20 @@ const noGrowthSpecs: Spec[] = [
 
 export const specs: readonly Spec[] = [
   ...noGrowthSpecs,
+  ...(["light", "dark"] as const).map((palette): Spec => ({
+    name: `Prose at 1280 px, ${palette}: a table wider than its region shades the side with ` +
+      "hidden columns, under covers in the colour behind it, and axe finds no violation",
+    pageId: "ui",
+    colorScheme: palette,
+    run: async (page) => {
+      await page.setViewportSize({ width: 1280, height: 900 })
+      const region = page.locator(`#demo-Prose [data-prose-table]`)
+        .and(page.getByRole("region", { name: "Limits", exact: true }))
+      await region.waitFor()
+      const seen = await expectScrollShade(region)
+      return `${seen}; ${await axePasses(page, [`#demo-Prose [data-prose-table]`])}`
+    },
+  })),
   ...(["light", "dark"] as const).map((palette): Spec => ({
     name: `Prose on a 390 px phone, ${palette}: a long code line keeps its words whole and ` +
       "scrolls inside the block, inline code and the block stand off the canvas, and axe finds " +

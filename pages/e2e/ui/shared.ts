@@ -120,6 +120,46 @@ export async function axePasses(page: Page, selectors: readonly string[]): Promi
   return `${passes.length} rules pass`
 }
 
+/**
+ * Throws unless a box that scrolls sideways carries `pc-scroll-shadow`: two covers that scroll with
+ * its content (`local`) over two shades held at its edges (`scroll`), the covers in the colour of
+ * the nearest ancestor that paints one, so they hide the shades without drawing a band.
+ *
+ * @param region The scrolling box.
+ * @returns How far it scrolls and the cover colour, for the check's result.
+ */
+export async function expectScrollShade(region: Locator): Promise<string> {
+  const seen = await region.evaluate((node) => {
+    let behind = "none"
+    for (let up = node.parentElement; up; up = up.parentElement) {
+      const colour = getComputedStyle(up).backgroundColor
+      if (colour !== "rgba(0, 0, 0, 0)" && colour !== "transparent") {
+        behind = colour
+        break
+      }
+    }
+    const style = getComputedStyle(node)
+    return {
+      room: node.scrollWidth - node.clientWidth,
+      attachment: style.backgroundAttachment,
+      image: style.backgroundImage,
+      behind,
+    }
+  })
+  if (seen.room <= 0) throw new Error("the box has nothing to scroll, so the check proves nothing")
+  if (seen.attachment !== "local, local, scroll, scroll") {
+    throw new Error(`its background layers scroll as "${seen.attachment}"`)
+  }
+  const covers = [
+    `linear-gradient(to right, ${seen.behind} 50%`,
+    `linear-gradient(to left, ${seen.behind} 50%`,
+  ]
+  if (!covers.every((cover) => seen.image.includes(cover))) {
+    throw new Error(`its covers are not ${seen.behind}, the colour behind it: ${seen.image}`)
+  }
+  return `scrolls ${seen.room}px, covers ${seen.behind}`
+}
+
 /** The palettes a focus ring has to hold 3:1 in. */
 export const RING_PALETTES = ["light", "dark", "ink"] as const
 
