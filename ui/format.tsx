@@ -18,7 +18,8 @@ import { TimeFormatter } from "@spy4x/platform/universal/time"
 import { useT } from "./i18n.tsx"
 
 /**
- * The formatter the components read. An app provides the person's own with
+ * Preact context with the date and time formatter every component reads; provide one to show dates
+ * in the person's own region format, time zone and clock. An app provides the person's own with
  * `<FormatContext.Provider value={createFormatters(settings)}>`; without a provider (a test, a page
  * before sign-in) it is this device's own region format and time zone.
  */

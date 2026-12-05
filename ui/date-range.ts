@@ -67,7 +67,8 @@ import { periodOf, PeriodUnit, shiftPeriod } from "@spy4x/time/period"
 import { addDays, hhmmInTz, isoDateInTz, resolveWallClock, WallClockKind } from "@spy4x/time/tz"
 
 /**
- * Every preset the maths knows.
+ * Every named calendar range a preset menu can offer, such as `"today"` or `"last-30-days"`, plus
+ * `"custom"`; {@link rangeForPreset} turns one into from/to days.
  *
  * `last-N-days` cover N calendar days **including today**, so `last-7-days` is `today - 6 … today`
  * and `last-90-days` is `today - 89 … today`; that is what a date picker is understood to mean,
@@ -272,7 +273,8 @@ export function presetForRange(
 }
 
 /**
- * Every sub-day preset the maths knows.
+ * The named ranges shorter than a day, `"last-hour"` and `"last-24-hours"`, which
+ * {@link rangeForTimePreset} turns into a range with times of day, not calendar days.
  *
  * Kept separate from {@link DateRangePreset} rather than added to it: each of these returns a
  * {@link DateTimeRange}, a different shape from the plain calendar days {@link rangeForPreset}

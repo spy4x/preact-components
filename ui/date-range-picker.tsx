@@ -270,7 +270,9 @@ function rangeText<R extends { from: string; to: string }>(
 }
 
 /**
- * Preset menu plus a custom from/to panel over {@link rangeForPreset}.
+ * Date range picker (a date picker for a from/to span): a button that opens a menu of preset
+ * ranges, such as last 7 days or this month, and a custom from/to panel, with times of day when
+ * `withTime` is set. The presets resolve through {@link rangeForPreset}.
  *
  * Props and ports only: the value is controlled (`range` in, `onChange` out), the preset list comes
  * from the caller, copy is optional and falls back to English, and the clock is either injected

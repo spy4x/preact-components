@@ -48,7 +48,8 @@ export const ENGLISH: Translator<string> = {
 }
 
 /**
- * The translator the components read. An app provides its own with
+ * Preact context with the translator every component reads its words from; provide one to show the
+ * library's labels in the app's language. An app provides its own with
  * `<I18nContext.Provider value={createTranslator({ language, catalogs })}>`, the library's catalog
  * first in `catalogs`; without a provider it is English.
  */

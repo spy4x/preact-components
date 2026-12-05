@@ -723,9 +723,9 @@ DataTablePagingBase	type	@spy4x/preact-ui	What both paging shapes share: the cal
 DataTableServerPaging	type	@spy4x/preact-ui	Server-mode paging: the same caller-owned page, plus how many rows the whole set holds, which only the caller knows because `rows` is one page of it.
 DataTableServerProps	type	@spy4x/preact-ui	Server mode: `rows` is one page, already sorted — see `DataTableMode`.
 DateRangeChoice	type	@spy4x/preact-ui	A picker's choice: the preset, or `"custom"`, and the days it covers.
-DateRangePicker	component	@spy4x/preact-ui	Preset menu plus a custom from/to panel over `rangeForPreset`.
+DateRangePicker	component	@spy4x/preact-ui	Date range picker (a date picker for a from/to span): a button that opens a menu of preset ranges, such as last 7 days or this month, and a custom from/to panel, with times of day when `withTime` is set.
 DateRangePickerTimeProps	type	@spy4x/preact-ui	`AnyDateRangePickerProps` with `withTime` on: From and To are `datetime-local` fields, and the panel also offers `"last-hour"` and `"last-24-hours"`, the two presets that only make sense with a time of day.
-DateRangePreset	type	@spy4x/preact-ui	Every preset the maths knows.
+DateRangePreset	type	@spy4x/preact-ui	Every named calendar range a preset menu can offer, such as `"today"` or `"last-30-days"`, plus `"custom"`; `rangeForPreset` turns one into from/to days.
 DateRangePresetOption	type	@spy4x/preact-ui	One option of the preset list: the maths identifier plus the caller's label for it.
 DateTextLabels	type	@spy4x/preact-ui	The words `OnDay` shows around a date.
 DateTimeField	component	@spy4x/preact-ui	One date and time, typed in a named time zone that the field shows beside the input: the browser's own `datetime-local` picker, read and written as an instant, so the caller stores `2026-10-25T08:30:00.000Z` while the person types 09:30 in Berlin.
@@ -784,7 +784,7 @@ FilterBarSort	type	@spy4x/preact-ui	The sort menu of a `FilterBar`.
 FilterBarSortOption	type	@spy4x/preact-ui	One order of a `FilterBarSort`.
 FilterBarToggle	type	@spy4x/preact-ui	A one-tap filter of a `FilterBar`, such as "Created by me".
 FocusAfterRemovalOptions	type	@spy4x/preact-ui	Options of `useFocusAfterRemoval`.
-FormatContext	component	@spy4x/preact-ui	The formatter the components read.
+FormatContext	component	@spy4x/preact-ui	Preact context with the date and time formatter every component reads; provide one to show dates in the person's own region format, time zone and clock.
 Grid	component	@spy4x/preact-ui	Equal columns that fill the width: as many as fit at `minColumnWidth`, a named `gap` apart.
 GridColumnWidth	type	@spy4x/preact-ui	The narrowest a `Grid` column may get before the grid drops a column.
 GroupSplit	type	@spy4x/preact-ui	How an `AvatarGroup` splits its members between the stack and the `+N` chip.
@@ -792,7 +792,7 @@ HelpPopover	component	@spy4x/preact-ui	A help button that opens a short explanat
 HotkeyBinding	type	@spy4x/preact-ui	One keyboard shortcut for `useHotkeys`: a combination, what it does and how it is listed.
 HotkeyPress	type	@spy4x/preact-ui	A key press as `pickHotkey` sees it: the key, the modifiers and where it landed.
 HotkeyProps	type	@spy4x/preact-ui	The props a component takes to bind a key to its own button: `hotkey` binds it and announces it, and a `Kbd` hint inside the button shows it.
-I18nContext	component	@spy4x/preact-ui	The translator the components read.
+I18nContext	component	@spy4x/preact-ui	Preact context with the translator every component reads its words from; provide one to show the library's labels in the app's language.
 IconPicker	component	@spy4x/preact-ui	An icon picker: a search box over a grid of icons, one of which a person chooses for a category, a list or a folder.
 ImageElementLike	type	@spy4x/preact-ui	The view of a clicked element this component needs.
 ImageGallery	component	@spy4x/preact-ui	Thumbnails that open the shared `Lightbox` on the one pressed: a wrapping grid by default, or a sideways-scrolling, snapping row of large images with `layout="strip"`.
@@ -807,9 +807,9 @@ ImportSetting	type	@spy4x/preact-ui	One way the app reads the file, such as its 
 InlineEdit	component	@spy4x/preact-ui	A value shown as text that turns into a text field in place, for renaming a list, a tag or a column where it stands.
 Input	component	@spy4x/preact-ui	Text input: a controlled single-line text box for forms, `value` in and `onInput` or `onChange` out.
 InputButton	component	@spy4x/preact-ui	Text input with an icon button inside it, such as a search box with a clear button: the input, the button and the chrome that positions them.
-Isolated	component	@spy4x/preact-ui	`message` filled with `value`, the value drawn in a `<bdi>`.
+Isolated	component	@spy4x/preact-ui	A value, such as a file name or a user's name, kept in its own text direction inside a translated sentence: `message` filled with `value`, the value drawn in a `<bdi>`.
 KBD_LABELS	constant	@spy4x/preact-ui	English defaults for every `KbdLabels` entry.
-KanbanBoard	component	@spy4x/preact-ui	A board of columns; see the module doc.
+KanbanBoard	component	@spy4x/preact-ui	Kanban board: columns of cards that move between and within the columns by mouse, touch and keyboard, controlled through the one `onMove` port; the module doc has the whole contract.
 KanbanColumn	type	@spy4x/preact-ui	One column of the board.
 KanbanItem	type	@spy4x/preact-ui	The two fields the board reads off an item.
 KanbanMove	type	@spy4x/preact-ui	A move the reader asked for, reported through `KanbanBoardProps.onMove`.
@@ -862,7 +862,7 @@ NumberStepperRange	type	@spy4x/preact-ui	The whole-number range a `NumberStepper
 ORDER_BAR_LABELS	constant	@spy4x/preact-ui	The English words `OrderBar` shows when the caller passes none.
 OnDay	component	@spy4x/preact-ui	A calendar day in the person's format (`FormatContext`), `17 Oct 2026`, in a `<time datetime>` whose hover text is the exact instant.
 OnOffButtons	component	@spy4x/preact-ui	Segmented ON/OFF pair, optionally annotated with counts.
-OnThisPage	component	@spy4x/preact-ui	The anchors of a long page.
+OnThisPage	component	@spy4x/preact-ui	On-this-page table of contents: the links to the sections of a long page, such as an article or a doc.
 OnThisPageLink	type	@spy4x/preact-ui	One anchor of `OnThisPage`.
 OnboardingChecklist	component	@spy4x/preact-ui	A card of first steps for a new user: each step with its state, a progress bar, the next open step's action as the card's one footer button (primary unless `actionVariant` says otherwise), and Dismiss.
 OnboardingStep	type	@spy4x/preact-ui	One step of an `OnboardingChecklist`.
@@ -969,7 +969,7 @@ SwatchOption	type	@spy4x/preact-ui	One colour of a `SwatchChips` group.
 TIMELINE_ANNOUNCE_MS	constant	@spy4x/preact-ui	How long a `live` timeline gathers new entries before its live region announces them, so a fast stream is one announcement, not one per entry.
 TOUCH_TARGET	constant	@spy4x/preact-ui	A touch target of 44 px on a phone and the library's own 36 px from `sm` up, for a small button a thumb has to hit.
 TabItem	type	@spy4x/preact-ui	One tab and the panel it controls.
-Table	component	@spy4x/preact-ui	Table shell with header, body and optional footer slots.
+Table	component	@spy4x/preact-ui	Data table: a table shell with header, body and optional footer slots that scrolls sideways on a narrow screen, the caller rendering every cell.
 Tabs	component	@spy4x/preact-ui	Controlled tabbed interface: a tablist plus one panel per tab.
 TagInput	component	@spy4x/preact-ui	A text field that collects several tags: type one and press Enter or a comma, or pick one of the suggestions; each tag shows as a chip with its own remove button.
 TagInputKeyAction	type	@spy4x/preact-ui	What the key handler of `TagInput` does for one key press.
@@ -977,9 +977,9 @@ Textarea	component	@spy4x/preact-ui	Text area: a controlled multi-line text box 
 ThemePreview	component	@spy4x/preact-ui	A frame that shows its children in the library's dark or light palette, switched by a Dark / Light `RadioChips` pair, with no script.
 ThemeToggle	component	@spy4x/preact-ui	One icon button that steps through the theme preference: auto → the opposite of the device → the device's own → auto, in the order `ThemeStore.cycle()` decides.
 ThemeToggleStore	type	@spy4x/preact-ui	The slice of a theme store `ThemeToggle` reads, described by shape so this package imports no store: `createThemeStore()` from `@spy4x/preact-signals/theme` satisfies it as it is.
-TimeRangePreset	type	@spy4x/preact-ui	Every sub-day preset the maths knows.
+TimeRangePreset	type	@spy4x/preact-ui	The named ranges shorter than a day, `"last-hour"` and `"last-24-hours"`, which `rangeForTimePreset` turns into a range with times of day, not calendar days.
 Timeline	component	@spy4x/preact-ui	A vertical list of events: a dot per entry on a line that joins them, the title and its time on the first line, and an optional description under them.
-TimelineItem	type	@spy4x/preact-ui	One thing that happened.
+TimelineItem	type	@spy4x/preact-ui	One entry of a `Timeline`: something that happened, with a title, a time, and an optional description and tone.
 TimelineLiveLabels	type	@spy4x/preact-ui	The words of a `live` `Timeline`'s toolbar, jump button and announcements.
 TimelineTone	type	@spy4x/preact-ui	The colour of an entry's dot.
 TldrBox	component	@spy4x/preact-ui	The few points a reader takes away from an article, before its body: a hairline box with a heading ("In short") and a bulleted list.
@@ -1043,9 +1043,9 @@ comboboxListboxId	helper	@spy4x/preact-ui	`id` of the popup listbox of the combo
 comboboxOptionId	helper	@spy4x/preact-ui	`id` of one option, which is also what `aria-activedescendant` points at.
 comboboxSections	helper	@spy4x/preact-ui	Arrange the items a filter left into the sections the popup draws.
 confirmVariant	helper	@spy4x/preact-ui	Button variant for the confirming action.
-counterText	helper	@spy4x/preact-ui	The counter text, e.g.
+counterText	helper	@spy4x/preact-ui	The English text of an image counter in a `Lightbox`'s wording, such as `"3 of 8"`: the 1-based position, then the total.
 createHotkeyListener	helper	@spy4x/preact-ui	The `keydown` listener `useHotkeys` attaches, on its own: it reads the bindings on every press, runs the first that matches and cancels the press's default action.
-createLeaveGuard	helper	@spy4x/preact-ui	Creates a `LeaveGuard`.
+createLeaveGuard	helper	@spy4x/preact-ui	Creates a `LeaveGuard`: the "leave with unsaved changes?" question for navigation an app starts from code, such as a sidebar button or a redirect.
 dashboardRows	helper	@spy4x/preact-ui	Groups widgets into rows, in order: each run of consecutive stats is one row, and each full widget is a row of its own.
 dateRangePresets	helper	@spy4x/preact-ui	Canonical presentation order: single days and rolling day counts, then the last 12 months, then calendar periods from the shortest (weeks) to the longest, then custom.
 defaultCommandPaletteLabels	helper	@spy4x/preact-ui	English defaults for every `CommandPaletteLabels` entry.
