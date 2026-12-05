@@ -35,6 +35,7 @@ import {
   NumberStepper,
   OnOffButtons,
   PeriodStepper,
+  type PeriodStepperAlign,
   rangeForPreset,
   SegmentedControl,
   Slider,
@@ -1472,26 +1473,46 @@ const stepperNow = new Date("2026-11-04T10:00:00Z")
  * served card and the hydrated one would read differently.
  */
 function PeriodStepperExample(
-  { start, firstWeekday, currentHotkey, singleKeys, e2e }: {
+  { start, firstWeekday, currentHotkey, singleKeys, align, title, e2e }: {
     start: Period
     firstWeekday?: number
     currentHotkey?: string
     singleKeys?: boolean
+    align?: PeriodStepperAlign
+    /** Given, the stepper sits at the end of a row that starts with this title, as in a header. */
+    title?: string
     e2e: string
   },
 ) {
   const period = useSignal(start)
+  const stepper = (
+    <PeriodStepper
+      period={period.value}
+      onChange={(next) => period.value = next}
+      now={stepperNow}
+      timeZone={fixedZone}
+      options={{ firstWeekday }}
+      currentHotkey={currentHotkey}
+      singleKeys={singleKeys}
+      align={align}
+    />
+  )
   return (
     <div class="space-y-2" data-e2e={e2e}>
-      <PeriodStepper
-        period={period.value}
-        onChange={(next) => period.value = next}
-        now={stepperNow}
-        timeZone={fixedZone}
-        options={{ firstWeekday }}
-        currentHotkey={currentHotkey}
-        singleKeys={singleKeys}
-      />
+      {title
+        ? (
+          <div class="flex flex-wrap items-center justify-end gap-3" data-e2e={`${e2e}-row`}>
+            {/* It grows into the room the stepper leaves, as `PageHeader`'s title column does. */}
+            <span
+              class="min-w-0 grow truncate text-xl font-semibold text-foreground"
+              data-e2e={`${e2e}-title`}
+            >
+              {title}
+            </span>
+            {stepper}
+          </div>
+        )
+        : stepper}
       <Note e2e={`${e2e}-value`}>
         period: <span class="whitespace-nowrap">{period.value.from} … {period.value.to}</span>
       </Note>
@@ -1500,10 +1521,13 @@ function PeriodStepperExample(
 }
 
 /**
- * Months, opened on October while today is in November, so "This month" shows; `]` or › brings
- * November back and the button hides, keeping its place. Its return key is `m` here, because this
- * page already gives `t` to the theme toggle. Then weeks that start on Sunday, opened on the
- * current week, with `singleKeys` off: two steppers on one screen cannot both own `[` and `]`.
+ * Months, opened on October while today is in November, so "This month" shows after the name; `]`
+ * or › brings November back and the button hides, keeping its width. Its return key is `m` here,
+ * because this page already gives `t` to the theme toggle. Then weeks that start on Sunday, opened
+ * on the current week, with `singleKeys` off: two steppers on one screen cannot both own `[` and
+ * `]`. Last, months with `align="end"` at the end of a header-like row, opened on the current
+ * month: the hidden button keeps its width before the arrows, so the name ends the row. Its keys
+ * are off too.
  */
 function PeriodStepperDemo() {
   return (
@@ -1521,6 +1545,15 @@ function PeriodStepperDemo() {
           firstWeekday={7}
           singleKeys={false}
           e2e="guide-period-week"
+        />
+      </Variant>
+      <Variant title="In a page header, aligned to the end">
+        <PeriodStepperExample
+          start={periodOf(PeriodUnit.Month, "2026-11-01", {})}
+          singleKeys={false}
+          align="end"
+          title="Expenses"
+          e2e="guide-period-header"
         />
       </Variant>
     </Stack>
@@ -2516,6 +2549,13 @@ export const inputDemos = {
         type: "boolean",
         default: "true",
         description: "Whether [, ] and the current key work; off, the tooltips show no key.",
+      },
+      {
+        name: "align",
+        type: `"start" | "end"`,
+        default: `"start"`,
+        description:
+          "The container side it is aligned to; the hidden return button's space goes on the other.",
       },
     ],
     snippet: `import { currentPeriod, PeriodUnit } from "@spy4x/time/period"
