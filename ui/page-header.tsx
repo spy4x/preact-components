@@ -59,8 +59,8 @@ const PAGE_HEADER_LABELS: Required<Pick<PageHeaderProps, "menuLabel">> = {
 }
 
 /**
- * The header a page starts with: an optional back arrow, the title (and a subtitle) on the left,
- * the primary action and an optional "More actions" menu on the right.
+ * The header a page starts with: an optional back arrow, the title (and a subtitle) at the start,
+ * the primary action and an optional "More actions" menu at the end.
  *
  * On a phone the title wraps to at most two lines and the actions stay beside it, so a long title
  * never pushes them under it; from `sm` up it keeps to one line. A cut title ends in an ellipsis.

@@ -5598,7 +5598,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `ListField` (`list-field`): `id`, `label` (the `<legend>`), `value` (`string[]`), `onChange`, `max?`, `maxLength?`, `name?`, `placeholder?`, `hint?`, `error?`, `disabled?`, `labels?` — Enter adds a line, Backspace in an empty one removes it
 - `LanguageButton` (`language-picker`): The `LanguageDialog` props without `open` and `onClose`, plus `buttonDataE2E?` — a ghost button with `IconGlobe` and the language in use named in itself, opening the dialog; focus returns to it on close
 - `LanguageDialog` (`language-picker`): `open`, `onClose`, `languages`, `current`, `onSelect`, `pending?`, `unavailable?`, `failed?`, `automatic?`, `labels?`, `pickerLabels?` — a `Modal` holding the list; a choice applies at once and the dialog stays open
-- `LanguagePicker` (`language-picker`): `languages` (tags), `current` (`null` = automatic), `mode?` (`"list"` listbox or `"links"`), `href?` (links), `onSelect?` (list), `pending?`, `unavailable?`, `failed?`, `automatic?`, `labels?` — each language by its own name; links work without JavaScript
+- `LanguagePicker` (`language-picker`): `languages` (tags), `current` (`null` = automatic), `mode?` (`"list"` listbox, `"links"` or `"menu"` globe dropdown), `href?` (links, menu), `onSelect?` (list), `pending?`, `unavailable?`, `failed?`, `automatic?`, `labels?` — each language by its own name; links work without JavaScript
 - `LoadingSkeleton` (`loading-skeleton`): `rows`; `fields` draws a form's fields instead, with no card, for inside a card; the pulse stops under reduced motion
 - `LoadingSpinner` (`loading-spinner`): `label`, `loadingLabel?` (hidden word without a `label`, default `"Loading"`), `size`; stands still under reduced motion
 - `LookGrid` (`look-grid`): `children` (the looks), `label?` — aligned columns: one on a phone, two from `md`, three from `lg`; a child with `lead` (a lead `StoryTile`) spans two from `lg`; no JavaScript
@@ -6991,6 +6991,9 @@ stuck forever. A submit's own id is bumped on that reset too, so if the abandone
 later anyway, the stale `.then`/`.catch` finds its id no longer current and does nothing rather than
 overwriting a newer submit already in progress.
 
+An `onSubmit` that throws or rejects is not swallowed: the error goes to the global `reportError`,
+so it reaches the console and the app's `error` listener, and the status still ends at `"failed"`.
+
 The result is announced through one `role="status"` region, present and empty from the first
 render — the same rule `Toastr` and `AuthForm` follow. The slot sits in a wrapper of its own:
 without it, Preact's unkeyed child diffing can match the region's `<p>` against a text-carrying
@@ -7414,8 +7417,9 @@ Without a provider every component renders the English it always has. A word pas
 still wins over the catalog, and a translator that lacks the library's catalog leaves each word at
 its English default rather than showing the key. Numbers inside a message are written in the
 translator's number format (`1.234` in German). `When` says its distance in the translator's
-language (`vor 3 Tagen`), and in its old English words when that language is English. The layout does not mirror for right-to-left
-languages yet: `dir` is the app's to set.
+language (`vor 3 Tagen`), and in its old English words when that language is English. The
+layout mirrors for right-to-left languages: the components follow the `dir` the app sets on the
+page.
 
 `Rich` draws a translated sentence whose spans the caller renders, such as a link inside it. Every
 part is text: a message or a value never becomes markup, and an `href` comes only from the `tags`
@@ -7890,7 +7894,7 @@ page hydrates, so a reader without JavaScript reaches a search page.
 ## SiteSearch
 
 `SiteSearch` is a website's search: a field-shaped button that reads the site's words, such as
-"Search posts, projects, services…", with the Ctrl/⌘+K hint on the right, and the `CommandPalette`
+"Search posts, projects, services…", with the Ctrl/⌘+K hint at the end, and the `CommandPalette`
 it opens. A site supplies only its index and its commands.
 
 - **The index.** `src` (default `/search.json`) is `JSON.stringify` of an `@spy4x/search` index

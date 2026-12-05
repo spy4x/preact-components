@@ -110,7 +110,8 @@ export interface EnhancedFormProps {
    * uses for a callback-less step.
    *
    * A rejected promise, and a synchronous throw, both resolve to `"failed"` — the sending state
-   * always ends, whichever way this callback fails.
+   * always ends, whichever way this callback fails. The error is not swallowed: it goes to the
+   * global `reportError`, so it reaches the console and the app's `error` listener.
    */
   onSubmit?: (data: FormData) => Promise<void> | void
   /** The form's fields. Rendered inside a `<fieldset>` this component disables while sending. */
