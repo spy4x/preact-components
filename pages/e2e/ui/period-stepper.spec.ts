@@ -136,61 +136,148 @@ function periodAndUsageSpecs(): Spec[] {
     },
     {
       name: "PeriodStepper: right-aligned at 1440 px, the arrows stay put through 12 months and " +
-        "7 weeks whose names differ in width (#1368)",
+        '7 weeks whose names differ in width (#1368), and with align="end" in a header row at ' +
+        "1440 and 390 px from October 2026 to the current November and on to December (#1597)",
       pageId: "ui",
       run: async (page) => {
-        await page.setViewportSize({ width: 1440, height: 900 })
         // The guide's font, not a fallback, decides each name's width.
         await page.evaluate(() => document.fonts.ready.then(() => undefined))
         const said: string[] = []
         const cases = [
           // January to December 2026, September and May included: `[` back from October, then `]`.
-          { e2e: "guide-period-month", back: 9, forward: 11, next: "Next month", keys: true },
+          // The default `align`, pushed to the row's end by the spec.
+          {
+            e2e: "guide-period-month",
+            back: 9,
+            forward: 11,
+            next: "Next month",
+            keys: true,
+            pushToEnd: true,
+            widths: [1440],
+          },
           // Sunday weeks from 1 November 2026; the keys are off, so the arrow is clicked. The
           // fifth, 29 November to 5 December, crosses a month.
-          { e2e: "guide-period-week", back: 0, forward: 6, next: "Next week", keys: false },
+          {
+            e2e: "guide-period-week",
+            back: 0,
+            forward: 6,
+            next: "Next week",
+            keys: false,
+            pushToEnd: true,
+            widths: [1440],
+          },
+          // `align="end"` at the end of the guide's own header row, opened on November, the
+          // current month: back to October, then forward through November to December.
+          {
+            e2e: "guide-period-header",
+            back: 1,
+            forward: 2,
+            next: "Next month",
+            keys: false,
+            pushToEnd: false,
+            widths: [1440, 390],
+          },
         ]
-        for (const { e2e, back, forward, next, keys } of cases) {
+        for (const { e2e, back, forward, next, keys, pushToEnd, widths } of cases) {
           const example = page.locator(`[data-e2e="${e2e}"]`)
           const name = example.locator(`[aria-live="polite"]`)
           const previousArrow = example.getByRole("button", { name: /^Previous/ })
           const nextArrow = example.getByRole("button", { name: next })
-          // As in a page header: the stepper as wide as its content, at the end of the row.
-          await example.evaluate((element: HTMLElement) => {
-            element.style.display = "flex"
-            element.style.flexDirection = "column"
-            element.style.alignItems = "flex-end"
-          })
-          await example.scrollIntoViewIfNeeded()
+          if (pushToEnd) {
+            // As in a page header: the stepper as wide as its content, at the end of the row.
+            await example.evaluate((element: HTMLElement) => {
+              element.style.display = "flex"
+              element.style.flexDirection = "column"
+              element.style.alignItems = "flex-end"
+            })
+          }
           const step = async (press: () => Promise<void>) => {
             const before = await name.innerText()
             await press()
             await name.filter({ hasNotText: before }).waitFor()
           }
-          for (let i = 0; i < back; i++) await step(() => page.locator("body").press("["))
-          const seen: { name: string; previous: number; next: number }[] = []
-          const record = async () => {
-            const previousBox = await previousArrow.boundingBox()
-            const nextBox = await nextArrow.boundingBox()
-            if (!previousBox || !nextBox) throw new Error(`${e2e}: an arrow has no box`)
-            seen.push({ name: await name.innerText(), previous: previousBox.x, next: nextBox.x })
-          }
-          await record()
-          for (let i = 0; i < forward; i++) {
-            await step(() => keys ? page.locator("body").press("]") : nextArrow.click())
+          const stepBack = () => keys ? page.locator("body").press("[") : previousArrow.click()
+          for (const width of widths) {
+            await page.setViewportSize({ width, height: 900 })
+            await example.scrollIntoViewIfNeeded()
+            for (let i = 0; i < back; i++) await step(stepBack)
+            const seen: { name: string; previous: Box; next: Box }[] = []
+            const record = async () => {
+              const previousBox = await previousArrow.boundingBox()
+              const nextBox = await nextArrow.boundingBox()
+              if (!previousBox || !nextBox) throw new Error(`${e2e}: an arrow has no box`)
+              seen.push({
+                name: await name.innerText(),
+                previous: rounded(previousBox),
+                next: rounded(nextBox),
+              })
+            }
             await record()
+            for (let i = 0; i < forward; i++) {
+              await step(() => keys ? page.locator("body").press("]") : nextArrow.click())
+              await record()
+            }
+            const first = JSON.stringify([seen[0].previous, seen[0].next])
+            const moved = seen.filter((at) => JSON.stringify([at.previous, at.next]) !== first)
+            if (moved.length > 0) {
+              throw new Error(`${e2e} at ${width} px: the arrows moved: ${JSON.stringify(seen)}`)
+            }
+            said.push(
+              `${e2e} at ${width} px: ${seen.map((at) => at.name).join(", ")} with arrows at ` +
+                `${seen[0].previous.x} and ${seen[0].next.x}`,
+            )
+            // Back where it started, so the next width steps through the same periods.
+            for (let i = 0; i < forward - back; i++) await step(stepBack)
           }
-          const moved = seen.filter((at) =>
-            at.previous !== seen[0].previous || at.next !== seen[0].next
-          )
-          if (moved.length > 0) {
-            throw new Error(`${e2e}: the arrows moved: ${JSON.stringify(seen)}`)
-          }
-          said.push(
-            `${e2e}: ${seen.map((at) => at.name).join(", ")} with arrows at ` +
-              `${seen[0].previous} and ${seen[0].next}`,
-          )
         }
+        return said.join("; ")
+      },
+    },
+    {
+      name: 'PeriodStepper: with align="end" in a header row on November 2026, the current ' +
+        "month, the name's cell ends at the row's end edge with no gap after it, at 1440 and " +
+        "390 px, in left to right and right to left (#1597)",
+      pageId: "ui",
+      run: async (page) => {
+        const example = page.locator(`[data-e2e="guide-period-header"]`)
+        const row = example.locator(`[data-e2e="guide-period-header-row"]`)
+        const card = page.locator("#demo-PeriodStepper")
+        const said: string[] = []
+        // The guide's font, not a fallback, decides whether the stepper fits beside the title.
+        await page.evaluate(() => document.fonts.ready.then(() => undefined))
+        for (const dir of ["ltr", "rtl"] as const) {
+          await card.evaluate((element, dir) => element.setAttribute("dir", dir), dir)
+          for (const width of [1440, 390]) {
+            await page.setViewportSize({ width, height: 900 })
+            await example.scrollIntoViewIfNeeded()
+            await example.locator(`[aria-live="polite"]`)
+              .filter({ hasText: "November 2026" }).waitFor()
+            await example.getByRole("button", { name: "This month" }).waitFor({ state: "hidden" })
+            const edges = await row.evaluate((element, dir) => {
+              const shown = element.querySelector(`[aria-live="polite"]`) as HTMLElement
+              const cell = (shown.parentElement as HTMLElement).getBoundingClientRect()
+              const box = element.getBoundingClientRect()
+              const group = (element.querySelector(`[role="group"]`) as HTMLElement)
+                .getBoundingClientRect()
+              return {
+                gapAfterName: Math.round(
+                  dir === "rtl" ? cell.left - box.left : box.right - cell.right,
+                ),
+                rowWidth: Math.round(box.width),
+                stepperWidth: Math.round(group.width),
+                cellWidth: Math.round(cell.width),
+              }
+            }, dir)
+            if (edges.gapAfterName !== 0) {
+              throw new Error(
+                `${dir} at ${width} px on the current month the name's cell ends ` +
+                  `${edges.gapAfterName} px before the row's end: ${JSON.stringify(edges)}`,
+              )
+            }
+            said.push(`${dir} at ${width} px: ${JSON.stringify(edges)}`)
+          }
+        }
+        await card.evaluate((element) => element.removeAttribute("dir"))
         return said.join("; ")
       },
     },
@@ -347,6 +434,16 @@ interface Box {
   y: number
   width: number
   height: number
+}
+
+/** A box rounded to whole pixels. */
+function rounded({ x, y, width, height }: Box): Box {
+  return {
+    x: Math.round(x),
+    y: Math.round(y),
+    width: Math.round(width),
+    height: Math.round(height),
+  }
 }
 
 /**
