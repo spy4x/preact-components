@@ -75,6 +75,8 @@ export const documentedClasses: Record<string, string[]> = {
     "shadow-raised",
     "shadow-popover",
     "text-danger-fill-foreground",
+    "bg-primary-fill",
+    "text-primary-fill-foreground",
     "bg-danger-soft",
     "bg-info-soft",
     "bg-warning-soft",
