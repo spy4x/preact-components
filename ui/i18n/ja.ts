@@ -94,6 +94,7 @@ export default {
     "other": "{count}件の結果",
   },
   "CommandPalette.search": "検索",
+  "CommandPalette.showingResultsFor": "「{query}」の検索結果を表示しています",
   "CommandPalette.stateChanged": "{label}：{state}",
   "CommandPalette.withText": "{label}：「{text}」",
   "ComparisonTable.capability": "機能",

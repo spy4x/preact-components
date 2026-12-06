@@ -4,7 +4,7 @@
 
 /**
  * Every Tailwind class the published `@spy4x/preact-*` components can render, separated by
- * spaces, for an app's `@source inline("…")` (1523 classes). See README.md →
+ * spaces, for an app's `@source inline("…")` (1526 classes). See README.md →
  * "Install".
  */
 export const COMPONENT_CLASSES: string = [
@@ -393,6 +393,7 @@ export const COMPONENT_CLASSES: string = [
   "data-[fade=both]:[mask-image:linear-gradient(to_right,transparent,#000_2rem,#000_calc(100%-2rem),transparent)]",
   "data-[fade=left]:[mask-image:linear-gradient(to_right,transparent,#000_2rem)]",
   "data-[fade=right]:[mask-image:linear-gradient(to_left,transparent,#000_2rem)]",
+  "decoration-2",
   "decoration-accent-300",
   "decoration-control",
   "delay-300",
@@ -996,6 +997,7 @@ export const COMPONENT_CLASSES: string = [
   "mt-4",
   "mt-auto",
   "mx-0",
+  "mx-2",
   "mx-4",
   "mx-auto",
   "my-0",
@@ -1402,6 +1404,7 @@ export const COMPONENT_CLASSES: string = [
   "text-green-800",
   "text-info",
   "text-info-foreground",
+  "text-inherit",
   "text-left",
   "text-lg",
   "text-muted",

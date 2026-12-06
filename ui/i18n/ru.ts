@@ -106,6 +106,7 @@ export default {
     "other": "{count} результата",
   },
   "CommandPalette.search": "Поиск",
+  "CommandPalette.showingResultsFor": "Показаны результаты по запросу «{query}»",
   "CommandPalette.stateChanged": "{label}: {state}",
   "CommandPalette.withText": "{label}: «{text}»",
   "ComparisonTable.capability": "Возможность",

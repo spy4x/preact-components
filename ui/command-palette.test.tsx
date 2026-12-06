@@ -649,3 +649,89 @@ describe("CommandPalette count and key hints", () => {
     expect(palette("ho")).toContain(`data-e2e="palette-keys"`)
   })
 })
+
+describe("CommandPalette match highlight and correction line", () => {
+  const datePicker = option("Date picker", {
+    id: "date-picker",
+    detail: "Forms",
+    aliases: ["calendar", "календарь"],
+  })
+  const palette = (
+    options: CommandPaletteOption[],
+    query: string,
+    labels?: Parameters<typeof CommandPalette>[0]["labels"],
+  ) =>
+    render(
+      <CommandPalette
+        options={options}
+        defaultQuery={query}
+        dataE2E="palette"
+        labels={labels}
+        onSelect={() => {}}
+      />,
+    )
+  /** The text of every `<mark>` in `html`, in order. */
+  const marks = (html: string) => [...html.matchAll(/<mark[^>]*>(.*?)<\/mark>/g)].map((m) => m[1])
+  /** The correction line's text, or `undefined` when it is not drawn. */
+  const correction = (html: string) =>
+    html.match(/<p data-e2e="palette-corrected"[^>]*>(.*?)<\/p>/)?.[1]
+  /** The text of a row's label, tags stripped: what its accessible name reads. */
+  const labelText = (html: string, id: string) =>
+    html.match(new RegExp(`id="[^"]+-result-${id}-label"[^>]*>(.*?)</span>`))?.[1]
+      .replace(/<[^>]+>/g, "")
+
+  it("marks each run of the label the query matched, keeping the label's case", () => {
+    const html = palette([datePicker], "date pi")
+    expect(marks(html)).toEqual(["Date", "pi"])
+    expect(labelText(html, "date-picker")).toBe("Date picker")
+    expect(html).toMatch(
+      /<mark class="bg-transparent text-inherit font-semibold underline decoration-2 underline-offset-2">Date<\/mark>/,
+    )
+  })
+
+  it("draws no mark and no correction line for an empty query", () => {
+    const html = palette([datePicker, option("ГосУслуги")], "")
+    expect(marks(html)).toEqual([])
+    expect(correction(html)).toBeUndefined()
+  })
+
+  it("draws the label plain when an alias matched", () => {
+    const html = palette([datePicker], "calendar")
+    expect(html).toContain(`data-match="alias"`)
+    expect(marks(html)).toEqual([])
+    expect(labelText(html, "date-picker")).toBe("Date picker")
+  })
+
+  it("says the query was read in the other layout: ujcecke shows results for госуслу", () => {
+    const html = palette([option("ГосУслуги"), datePicker], "ujcecke")
+    expect(html).toContain(`data-match="layout"`)
+    expect(marks(html)).toEqual(["ГосУслу"])
+    expect(correction(html)).toBe("Showing results for “госуслу”")
+  })
+
+  it("says the query was read with its typo fixed: combobx shows results for combobox", () => {
+    const html = palette([option("Combobox")], "combobx")
+    expect(html).toContain(`data-match="typo"`)
+    expect(correction(html)).toBe("Showing results for “combobox”")
+  })
+
+  it("marks the prefix of an exact or prefix match and draws no correction line", () => {
+    const html = palette([datePicker], "date")
+    expect(marks(html)).toEqual(["Date"])
+    expect(correction(html)).toBeUndefined()
+  })
+
+  it("takes the correction line's words from labels", () => {
+    const html = palette([option("ГосУслуги")], "ujcecke", {
+      showingResultsFor: (query) => `Результаты по запросу «${query}»`,
+    })
+    expect(correction(html)).toBe("Результаты по запросу «госуслу»")
+  })
+
+  it("draws no mark and no correction line when only the detail holds the query", () => {
+    const html = palette([datePicker], "forms")
+    expect(html).toContain(`data-match="detail"`)
+    expect(marks(html)).toEqual([])
+    expect(correction(html)).toBeUndefined()
+  })
+})

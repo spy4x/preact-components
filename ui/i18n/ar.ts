@@ -114,6 +114,7 @@ export default {
     "other": "{count} نتيجة",
   },
   "CommandPalette.search": "بحث",
+  "CommandPalette.showingResultsFor": "عرض نتائج «{query}»",
   "CommandPalette.stateChanged": "{label}: {state}",
   "CommandPalette.withText": "{label}: «{text}»",
   "ComparisonTable.capability": "الميزة",
