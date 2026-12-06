@@ -662,6 +662,10 @@ Geist: [`docs/design-language.md`](../docs/design-language.md) → "Type" has th
 its `unicode-range`, so a page without an Arabic letter never downloads it. The guide does the same
 in `pages/styles.css`, and `pages/e2e/theme.spec.ts` checks it on `pages/src/type-page.ts`'s pages.
 
+**Japanese.** Under `:lang(ja)`, inside `.theme-base`, the preset sets `word-break: auto-phrase`, so
+a heading wraps between phrases, never inside a word (#1142). Chromium supports it; other browsers
+ignore it and break between any two characters, as before.
+
 ### Headings, weights, shapes and shadows
 
 - **Headings.** `--font-heading` is not declared: unset, a heading inherits its font like any other
