@@ -183,7 +183,7 @@ describe("MarkdownText", () => {
 
   it("renders inline mode as one span with breaks and no blocks", () => {
     const html = inline("- **a**\nb\n\n```\nc\n```")
-    expect(html).toMatch(/^<span[^>]*>/)
+    expect(html).toMatch(/^<span dir="auto"[^>]*>/)
     expect(html).toContain("<strong>a</strong><br/>b")
     expect(html).not.toMatch(/<(p|ul|ol|li|pre)\b/)
   })
@@ -197,7 +197,7 @@ describe("MarkdownText", () => {
 
   it("renders an empty root for empty text", () => {
     expect(block("")).toMatch(/^<div class="[^"]*"><\/div>$/)
-    expect(inline("")).toMatch(/^<span class="[^"]*"><\/span>$/)
+    expect(inline("")).toMatch(/^<span dir="auto" class="[^"]*"><\/span>$/)
   })
 
   it("caps nested emphasis so a deep pile of markers renders without overflowing", () => {

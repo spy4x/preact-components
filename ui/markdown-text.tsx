@@ -416,7 +416,7 @@ function plain(text: string): ComponentChildren {
  * nothing becomes a link. Only `renderText` can add one, for a pattern the app trusts. Parsing is
  * linear in the text's length, whatever the text.
  *
- * Each paragraph and list item takes `dir="auto"`, so a right-to-left answer reads right, with its
+ * Each paragraph and list item, and the inline root, takes `dir="auto"`, so a right-to-left answer reads right, with its
  * list markers on its start side. The root wraps a long address anywhere and adds no margin.
  *
  * @param props The text and options, see {@link MarkdownTextProps}.
@@ -425,7 +425,11 @@ export function MarkdownText(
   { text, inline = false, renderText = plain, class: className }: MarkdownTextProps,
 ): JSX.Element {
   if (inline) {
-    return <span class={join("wrap-anywhere", className)}>{inlineNodes(text, renderText)}</span>
+    return (
+      <span dir="auto" class={join("wrap-anywhere", className)}>
+        {inlineNodes(text, renderText)}
+      </span>
+    )
   }
   return (
     <div class={join("min-w-0 space-y-3 wrap-anywhere", className)}>
