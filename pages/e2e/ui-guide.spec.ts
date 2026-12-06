@@ -502,6 +502,10 @@ export const specs: readonly Spec[] = [
     guidePageIds.map((pageId) => hoverSpec(pageId, palette))
   ),
   drawerNavigationFocusSpec(),
+  searchPickOtherPageSpec(),
+  searchPickSamePageSpec(),
+  searchPickPageSpec(),
+  routeWithoutPickSpec(),
   cardRowHeightsSpec(),
   headerNameSpec(),
   headerTapTargetsSpec(),
@@ -687,6 +691,199 @@ function drawerNavigationFocusSpec(): Spec {
           document.activeElement?.outerHTML.slice(0, 120) ?? "nothing"
         )
         throw new Error(`after the drawer closed, focus is on ${focused}`)
+      }
+    },
+  }
+}
+
+/**
+ * Open the header's search, type `query` and press Enter on the first result once it reads
+ * `label`. `beforeEnter` runs just before the key press.
+ */
+async function pickSearchResult(
+  page: Page,
+  query: string,
+  label: string,
+  beforeEnter?: () => Promise<void>,
+): Promise<void> {
+  await page.locator(`[data-e2e="ui-guide-search-open"]`).click()
+  const field = page.locator(`[data-e2e="ui-guide-search"] [role="combobox"]`)
+  await field.and(page.locator(":focus")).waitFor()
+  await page.keyboard.type(query)
+  await page.locator(`[data-e2e="ui-guide-search"] [role="option"]`).first()
+    .filter({ hasText: label }).waitFor()
+  await beforeEnter?.()
+  await page.keyboard.press("Enter")
+}
+
+/** What focus is on, for a failure message. */
+const focusedElement = (page: Page) =>
+  page.evaluate(() => document.activeElement?.outerHTML.slice(0, 120) ?? "nothing")
+
+/** Wait until focus is on or inside `selector`, or throw naming what has it. */
+async function focusWithin(page: Page, selector: string, after: string): Promise<void> {
+  try {
+    await page.locator(`${selector}:focus-within`).waitFor({ timeout: 5_000 })
+  } catch {
+    throw new Error(`${after}, focus is on ${await focusedElement(page)}`)
+  }
+}
+
+/** One animation frame of a pick: the page showing, and where the picked card is drawn. */
+interface PickFrame {
+  page: string | null
+  scrollY: number
+  top: number
+  bottom: number
+  height: number
+}
+
+/**
+ * Record, on every animation frame from now, which page shows and where the card `cardId` is,
+ * until the page is `pageId` and the scroll has stood still for 30 frames (or 1,200 frames pass).
+ * Read the frames with {@link pickFrames}.
+ */
+function recordPickFrames(page: Page, cardId: string, pageId: GuidePageId): Promise<void> {
+  return page.evaluate(([cardId, pageId, header]) => {
+    const frames: PickFrame[] = []
+    const store = globalThis as { pickFrames?: Promise<PickFrame[]> }
+    store.pickFrames = new Promise((resolve) => {
+      let still = 0
+      const tick = () => {
+        const rect = document.getElementById(cardId)?.getBoundingClientRect()
+        const frame = {
+          page: document.querySelector("[data-guide-page]")?.getAttribute("data-guide-page") ??
+            null,
+          scrollY: Math.round(scrollY),
+          top: Math.round(rect?.top ?? Number.NaN),
+          bottom: Math.round(rect?.bottom ?? Number.NaN),
+          height: innerHeight,
+        }
+        const last = frames.at(-1)
+        const inView = frame.top < innerHeight && frame.bottom > header
+        still = frame.page === pageId && inView && last?.scrollY === frame.scrollY ? still + 1 : 0
+        frames.push(frame)
+        if (still >= 30 || frames.length >= 1_200) resolve(frames)
+        else requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+    })
+  }, [cardId, pageId, HEADER] as const)
+}
+
+/** The frames {@link recordPickFrames} recorded, once it has stopped. */
+const pickFrames = (page: Page) =>
+  page.evaluate(() => (globalThis as { pickFrames?: Promise<PickFrame[]> }).pickFrames ?? [])
+
+/** The header's height: a card under it is not in view. */
+const HEADER = 56
+
+/**
+ * A card picked in the header's search on another page shows at once, with no other part of that
+ * page drawn first, and takes focus, so the next Tab goes on from the card rather than from the
+ * header (#1431). Every frame that draws the new page draws the picked card inside the viewport.
+ */
+function searchPickOtherPageSpec(): Spec {
+  return {
+    name: "Guide search: a card picked on another page shows at once, with no other section " +
+      "first, and takes focus",
+    pageId: "overview",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1280, height: 800 })
+      await pickSearchResult(
+        page,
+        "RankedBars",
+        "RankedBars",
+        () => recordPickFrames(page, "demo-RankedBars", "charts"),
+      )
+      await page.locator(`[data-guide-page="charts"]`).waitFor()
+      const frames = await pickFrames(page)
+      const shown = frames.filter((frame) => frame.page === "charts")
+      const elsewhere = shown.filter((frame) =>
+        !(frame.top < frame.height && frame.bottom > HEADER)
+      )
+      if (shown.length === 0 || elsewhere.length > 0) {
+        throw new Error(
+          `${elsewhere.length} of ${shown.length} frames of the charts page drew RankedBars out ` +
+            `of view: ${JSON.stringify(elsewhere.slice(0, 5))}`,
+        )
+      }
+      await focusWithin(page, "#demo-RankedBars", "after the pick")
+      const scan = await new AxeBuilder({ page }).include("#demo-RankedBars").analyze()
+      if (scan.violations.length > 0) {
+        throw new Error(`axe on the focused card: ${scan.violations.map((v) => v.id).join(", ")}`)
+      }
+      return `${shown.length} frames of the charts page, the card in view in each`
+    },
+  }
+}
+
+/** A card picked in the search on the page already showing is scrolled to and takes focus. */
+function searchPickSamePageSpec(): Spec {
+  return {
+    name: "Guide search: a card picked on the page showing is scrolled into view and takes focus",
+    pageId: "charts",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1280, height: 800 })
+      await pickSearchResult(
+        page,
+        "RankedBars",
+        "RankedBars",
+        () => recordPickFrames(page, "demo-RankedBars", "charts"),
+      )
+      await focusWithin(page, "#demo-RankedBars", "after the pick")
+      const last = (await pickFrames(page)).at(-1)
+      if (!last || !(last.top < last.height && last.bottom > HEADER)) {
+        throw new Error(`the scroll ended with the card out of view: ${JSON.stringify(last)}`)
+      }
+    },
+  }
+}
+
+/** A page picked in the search opens at its top with focus on the content column, as the drawer. */
+function searchPickPageSpec(): Spec {
+  return {
+    name: "Guide search: a page picked opens at its top with focus on the content column",
+    pageId: "charts",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1280, height: 800 })
+      const contentId = (await page.locator(`[data-e2e="ui-guide-skip"]`).getAttribute("href"))
+        ?.slice(1)
+      if (!contentId) throw new Error("the skip link names no content column")
+      await page.locator("#demo-RankedBars").evaluate((card) => card.scrollIntoView())
+      await pickSearchResult(page, "Icons", "Icons")
+      await page.locator(`[data-guide-page="icons"]`).waitFor()
+      await focusWithin(page, `[id="${contentId}"]`, "after the pick")
+      const y = await page.evaluate(() => scrollY)
+      if (y !== 0) throw new Error(`the icons page opened at scrollY ${y}, not its top`)
+    },
+  }
+}
+
+/**
+ * Only a search pick moves focus: a route reached any other way, by a changed address or a link
+ * in the side navigation, leaves focus where it was.
+ */
+function routeWithoutPickSpec(): Spec {
+  return {
+    name: "Guide search: a route reached without a pick, by its address or a navigation link, " +
+      "leaves focus where it was",
+    pageId: "overview",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1280, height: 800 })
+      await page.evaluate(() => {
+        location.hash = "#/charts/ranked-bars"
+      })
+      await page.locator("#demo-RankedBars[data-deep-link]").waitFor()
+      const onAddress = await focusedElement(page)
+      if (!onAddress.startsWith("<body")) {
+        throw new Error(`after the address changed, focus is on ${onAddress}`)
+      }
+      const link = page.locator(`aside a[href="#/icons"]`).first()
+      await link.click()
+      await page.locator(`[data-guide-page="icons"]`).waitFor()
+      if (!(await link.evaluate((element) => element === document.activeElement))) {
+        throw new Error(`after the link, focus is on ${await focusedElement(page)}`)
       }
     },
   }
