@@ -149,7 +149,7 @@ describe("PageHero", () => {
       </PageHero>,
     )
     expect(html).toContain(
-      `<div class="flex min-w-0 flex-col gap-8"><div class="flex flex-col gap-4">`,
+      `<div class="flex min-w-0 flex-col gap-8" data-e2e="page-hero-text"><div class="flex flex-col gap-4">`,
     )
     expect(html).toMatch(
       /<div class="flex flex-col gap-4"><p[^>]*>Product<\/p><h1[^>]*>Know<\/h1><p[^>]*>Calm\.<\/p><\/div>/,

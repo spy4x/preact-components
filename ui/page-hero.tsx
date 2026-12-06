@@ -189,7 +189,7 @@ export function PageHero(
   )
   const text = home
     ? (
-      <div class="flex min-w-0 flex-col gap-8">
+      <div class="flex min-w-0 flex-col gap-8" data-e2e="page-hero-text">
         <div class="flex flex-col gap-4">{head}</div>
         {(children || meta) && (
           <div class="flex flex-col gap-3">
