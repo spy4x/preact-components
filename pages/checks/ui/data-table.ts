@@ -615,7 +615,7 @@ const DATA_TABLE_SERVER_SETUP = `(() => {
     : null
   const nav = section ? section.querySelector('nav[aria-label="Server invoice pages"]') : null
   const next = nav
-    ? ([...nav.querySelectorAll("button")].find((b) => b.textContent.trim() === "Next") ?? null)
+    ? ([...nav.querySelectorAll("button")].find((b) => b.textContent.trim() === "Next page") ?? null)
     : null
   globalThis.__verifyDataTableServer = { section, merchant, nav, next }
   return { found: section !== null, merchantFound: merchant !== null, nextFound: next !== null }
