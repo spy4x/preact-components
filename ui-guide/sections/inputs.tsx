@@ -880,7 +880,7 @@ function UtcOffsetCombobox() {
         onChange={(next) => offset.value = next}
         id="guide-combobox-offset"
         ariaLabel="UTC offset"
-        placeholder="Select an offset…"
+        placeholder="Choose an offset…"
       />
       <Note>{comboboxStatusLabel(offset.value, "")}</Note>
     </Stack>
