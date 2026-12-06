@@ -265,6 +265,46 @@ describe("Pagination", () => {
       .toContain('aria-label="Invoice pages"')
   })
 
+  it("shows Previous and Next but names the buttons Previous page and Next page", () => {
+    const html = render(<Pagination page={2} pageCount={3} onChange={() => {}} />)
+
+    expect(html).toMatch(/<button[^>]*aria-label="Previous page"[^>]*>Previous<\/button>/)
+    expect(html).toMatch(/<button[^>]*aria-label="Next page"[^>]*>Next<\/button>/)
+  })
+
+  it("takes the previous and next buttons' accessible names from the caller", () => {
+    const html = render(
+      <Pagination
+        page={2}
+        pageCount={3}
+        onChange={() => {}}
+        previousName="Previous invoices"
+        nextName="Next invoices"
+      />,
+    )
+
+    expect(html).toMatch(/<button[^>]*aria-label="Previous invoices"[^>]*>Previous<\/button>/)
+    expect(html).toMatch(/<button[^>]*aria-label="Next invoices"[^>]*>Next<\/button>/)
+    expect(html).not.toContain("Previous page")
+    expect(html).not.toContain("Next page")
+  })
+
+  it("lets a caller's own button text name the button when no name comes with it", () => {
+    const html = render(
+      <Pagination
+        page={2}
+        pageCount={3}
+        onChange={() => {}}
+        previousLabel="Earlier"
+        nextLabel="Later"
+      />,
+    )
+
+    expect(html).toMatch(/<button(?![^>]*aria-label)[^>]*>Earlier<\/button>/)
+    expect(html).toMatch(/<button(?![^>]*aria-label)[^>]*>Later<\/button>/)
+    expect(html).not.toContain("Next page")
+  })
+
   it("lets the page numbers wrap between Previous and Next", () => {
     const html = render(<Pagination page={12} pageCount={24} onChange={() => {}} />)
     const list = html.match(/<ul[^>]*>/)?.[0] ?? ""

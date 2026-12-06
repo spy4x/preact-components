@@ -5,7 +5,7 @@ export const specs: readonly Spec[] = [
   {
     name: "ErrorSummary with selectTextareaLine: a row's button selects its line in the textarea " +
       "and scrolls it into view, the panel passes axe, and the status line says the count, then " +
-      '"No problems left" once the last problem is fixed',
+      '"No problems left." once the last problem is fixed',
     pageId: "ui",
     run: async (page) => {
       const card = page.locator("#demo-ErrorSummary")
@@ -68,7 +68,7 @@ export const specs: readonly Spec[] = [
       }
       await draft.fill("# Pricing, explained\n\n<Chart year={2026} />\n")
       await panel.waitFor({ state: "detached" })
-      await status.filter({ hasText: /^No problems left$/ }).waitFor()
+      await status.filter({ hasText: /^No problems left\.$/ }).waitFor()
     },
   },
   ...([390, 1280] as const).map((width): Spec => ({

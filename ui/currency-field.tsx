@@ -62,7 +62,7 @@ const CURRENCY_FIELD_LABELS = {
   empty: (query: string) => `No currency matches “${query}”. Try its 3-letter code, such as EUR.`,
   count: (count: number) => count === 1 ? "1 currency" : `${count} currencies`,
   clear: "Clear currency",
-  required: "Select a currency",
+  required: "Choose a currency",
 }
 
 export interface CurrencyFieldProps {
@@ -110,7 +110,7 @@ export interface CurrencyFieldProps {
   countMessage?: (count: number) => string
   /** Accessible name of the clear button. Default `"Clear currency"`, translated. */
   clearLabel?: string
-  /** What the browser shows on a submit with nothing chosen. Default `"Select a currency"`. */
+  /** What the browser shows on a submit with nothing chosen. Default `"Choose a currency"`. */
   requiredMessage?: string
   /** Utilities for the wrapper, appended after the combobox's own. */
   class?: string

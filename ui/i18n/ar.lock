@@ -40,7 +40,7 @@ ColorField.preset.amber	a5cccbcead7dcd65
 ColorField.preset.blue	ec7d56a01607001e
 ColorField.preset.cyan	e95bb222e07ff673
 ColorField.preset.emerald	af1ccb31304d74a7
-ColorField.preset.gray	0d5adda3cdccf937
+ColorField.preset.gray	d4ac58091b024645
 ColorField.preset.green	d486dfbd5fb57834
 ColorField.preset.indigo	d81ab149e9771d94
 ColorField.preset.lime	c9665c96a8678e03
@@ -60,8 +60,8 @@ Combobox.createOnly	79e05be1e79eac43
 Combobox.empty	2df01a03ff43400b
 Combobox.inGroup	c8164158a3a09df5
 Combobox.loading	ba3bbbe10d8bef66
-Combobox.placeholder	731fe041ce28da1b
-Combobox.required	fb1cbc38fb4060f4
+Combobox.placeholder	7ca41615c19be38d
+Combobox.required	aef4076f194a6de6
 CommandPalette.back	76900f1bfd16c8d4
 CommandPalette.bestMatch	d83ab68f742891bc
 CommandPalette.close	9004dcc6726a3281
@@ -112,8 +112,8 @@ CurrencyField.empty	dccf4a813b9a39e8
 CurrencyField.label	3ac1a9ec4fa7a9fa
 CurrencyField.option	4e77984ccffff99d
 CurrencyField.placeholder	92eae0af7ace0d4d
-CurrencyField.required	85093dc35320744e
-DataTable.empty	bf083e34bc669d86
+CurrencyField.required	fc3e3a368687a0bf
+DataTable.empty	4bd4050d415316cd
 DateRangePicker.apply	31e392d1c0378bec
 DateRangePicker.cancel	19766ed6ccb2f4a3
 DateRangePicker.earlierOccurrence	a48aee0eb09d0682
@@ -156,7 +156,7 @@ ErrorBoundary.description	bc6f761a9a77bf31
 ErrorBoundary.reloadLabel	fdb615579fd060a0
 ErrorBoundary.title	0c953ab32c603ec4
 ErrorSummary.count	7d74c3dc5a4b1867
-ErrorSummary.noneMessage	3efc828d29e08411
+ErrorSummary.noneMessage	2edab93de53a50ea
 Explorable.interactiveLabel	39a4a7aeb66410ec
 FeatureCard.linkLabel	1445799c033a2d17
 FileInput.browse	1157defad717e9a2
@@ -384,8 +384,10 @@ PageHero.by	125466b821c6448a
 PageHero.updated	3a5ecca188c0579c
 Pagination.label	7b3f674b625e7226
 Pagination.nextLabel	1ff57a29d7c9d11b
+Pagination.nextName	c08ac736a5e29c29
 Pagination.pageLabel	7b2478a95138b0b2
 Pagination.previousLabel	a57b08a480b822a0
+Pagination.previousName	1208ec01f223c616
 PasswordInput.hide	a60a56c584b3b05b
 PasswordInput.show	6aeaa6a53d09dcad
 PeriodStepper.currentMonth	fd787ef3d46c9b82
@@ -405,7 +407,7 @@ PlanCard.pastDue	a4de46693762d1ea
 PlanCard.pending	7ce83d453683ff27
 PlanCard.renews	adf81f65c2727c1a
 PlanCard.status.active	92340695899bd2d8
-PlanCard.status.canceled	13ca2ee2499310d9
+PlanCard.status.canceled	d353a99eb4556847
 PlanCard.status.incomplete	75f33cdfc8e52098
 PlanCard.status.pastDue	af3e3987675fc3b3
 PlanCard.status.paused	e159b06187d369a0
@@ -422,7 +424,7 @@ PricingTable.highlighted	ad2ea9485094c702
 PricingTable.intervalLegend	a4a987fb16d9bd93
 PricingTable.intervals.month	9b11f6b707d2a03e
 PricingTable.intervals.year	6e69b59ed34d42ef
-PricingTable.pending	7ce83d453683ff27
+PricingTable.pending	e417a979b61924a0
 PricingTable.per.month	88b1d1a67e34a269
 PricingTable.per.year	611c1ee32d89ed3c
 PricingTable.perUnit	67343576583803d1

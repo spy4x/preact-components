@@ -22,14 +22,14 @@ function elementWithId(html: string, id: string): string {
 const noop = () => {}
 
 describe("COLOR_PRESETS", () => {
-  it("holds 16 distinct lower-case hex colours, a gray among them", () => {
+  it("holds 16 distinct lower-case hex colours, a grey named Grey among them", () => {
     expect(COLOR_PRESETS.length).toBe(16)
     expect(new Set(COLOR_PRESETS.map((preset) => preset.value)).size).toBe(16)
     for (const preset of COLOR_PRESETS) {
       expect(isHexColor(preset.value)).toBe(true)
       expect(preset.value).toBe(preset.value.toLowerCase())
     }
-    expect(COLOR_PRESETS.some((preset) => preset.label === "Gray")).toBe(true)
+    expect(COLOR_PRESETS.some((preset) => preset.label === "Grey")).toBe(true)
   })
 })
 

@@ -386,7 +386,7 @@ async function pricingPendingCheck(devtools: Devtools): Promise<void> {
   )
   check(
     "a pending PricingTable announces the wait from the chosen plan's form alone",
-    afterFirst.regions.filter((text) => text === "One moment…").length === 1 &&
+    afterFirst.regions.filter((text) => text === "Setting up your plan…").length === 1 &&
       afterFirst.regions.filter((text) => text !== "").length === 1,
     JSON.stringify(afterFirst.regions),
   )

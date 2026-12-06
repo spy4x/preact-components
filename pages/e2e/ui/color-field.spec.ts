@@ -46,7 +46,7 @@ function colorFieldSpecs(): Spec[] {
 
         const hex = group(page).getByRole("textbox", { name: "Hex code" })
         if (await hex.count() !== 0) throw new Error("the hex field shows before Custom is chosen")
-        await radio(page, "Gray").focus()
+        await radio(page, "Grey").focus()
         await page.keyboard.press("ArrowLeft")
         await radio(page, "Pick a custom colour", true).and(focused).waitFor()
         await page.keyboard.press("Tab")
@@ -54,7 +54,7 @@ function colorFieldSpecs(): Spec[] {
         await page.keyboard.press("Tab")
         await hex.and(focused).waitFor()
         const shown = await hex.inputValue()
-        // Focus moved to Gray without choosing it, so the colour is still Blue.
+        // Focus moved to Grey without choosing it, so the colour is still Blue.
         if (shown !== "#1d4ed8") throw new Error(`the hex field shows ${shown}, not the colour`)
       },
     },

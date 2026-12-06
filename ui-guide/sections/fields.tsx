@@ -1651,7 +1651,7 @@ export const fieldDemos = {
         name: "presets",
         type: "{ value, label }[]",
         default: "COLOR_PRESETS",
-        description: "The swatches before Custom: a gray and 15 hues.",
+        description: "The swatches before Custom: a grey and 15 hues.",
       },
       {
         name: "allowNone / noneLabel",

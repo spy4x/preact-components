@@ -530,7 +530,7 @@ describe("DataTable", () => {
       />,
     )
 
-    expect(html).toContain("Nothing to show")
+    expect(html).toContain("No rows to show")
     expect(html).toContain('role="status"')
     expect(html).not.toContain(rowKeyAttribute)
   })
@@ -549,7 +549,7 @@ describe("DataTable", () => {
     )
 
     expect(html).toContain("Nothing filed yet")
-    expect(html).not.toContain("Nothing to show")
+    expect(html).not.toContain("No rows to show")
   })
 
   it("renders no pager at all when paging is omitted", () => {
@@ -649,7 +649,7 @@ describe("DataTable", () => {
     )
 
     expect(order(html)).toEqual(["INV-G"])
-    expect(html).not.toContain("Nothing to show")
+    expect(html).not.toContain("No rows to show")
     expect(html).toContain('aria-current="page"')
     expect(html).toContain(">3</button>")
   })
@@ -685,7 +685,7 @@ describe("DataTable", () => {
       />,
     )
 
-    expect(html).toContain("Nothing to show")
+    expect(html).toContain("No rows to show")
     expect(html).not.toContain("<nav")
   })
 
@@ -870,7 +870,7 @@ describe("DataTable", () => {
         />,
       )
 
-      expect(html).toContain("Nothing to show")
+      expect(html).toContain("No rows to show")
       expect(html).not.toContain("<nav")
     })
 
@@ -907,7 +907,7 @@ describe("DataTable", () => {
         />,
       )
 
-      expect(html).toContain("Nothing to show")
+      expect(html).toContain("No rows to show")
       expect(html).toContain('aria-label="Invoice pages"')
       expect(html).toContain('aria-label="Page 1"')
     })
@@ -985,7 +985,7 @@ describe("DataTable", () => {
           cursor={{ onOpen: noop }}
         />,
       )
-      expect(html).toContain("Nothing to show")
+      expect(html).toContain("No rows to show")
     })
   })
 })

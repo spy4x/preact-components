@@ -5574,7 +5574,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `EnhancedForm` (`enhanced-form`): `action?`, `method?`, `onSubmit?`, `sending?`/`done?`/`failed?` slots, `labels?`, `status?`, `class?` (merged) — posts natively before hydration
 - `ErrorBoundary` (`error-boundary`): `onError?` (once per caught error, with `errorInfo`), `onReload?` (`location.reload()` default, read on click), `title?`, `description?`, `reloadLabel?`, `headingLevel?`, `dataE2E?`
 - `ErrorState` (`error-state`): `message` (renders nothing when empty), `focusOnAppear?` (the panel takes focus when a message appears or changes), `dataE2E?`
-- `ErrorSummary` (`error-summary`): `title` (names the region), `children?` (one line under it), `items` (`{ key, label, message }`: a button and its message per row), `onSelect(item, index)`, `countMessage?` (`"2 problems"`), `noneMessage?` (`"No problems left"`), `id?`, `data-*` — a warning panel listing problems, drawn while `items` is not empty, with a polite status line on the count
+- `ErrorSummary` (`error-summary`): `title` (names the region), `children?` (one line under it), `items` (`{ key, label, message }`: a button and its message per row), `onSelect(item, index)`, `countMessage?` (`"2 problems"`), `noneMessage?` (`"No problems left."`), `id?`, `data-*` — a warning panel listing problems, drawn while `items` is not empty, with a polite status line on the count
 - `Explorable` (`explorable`): `title`, `children` (the result), `lead?`, `controls?` (in a `<fieldset>` disabled until live), `caption?` (`<figcaption>`), `live?` (default: on once hydrated), `noScriptNote?`, `interactiveLabel?`, `id?`, `class?` — a `<figure>` for an interactive figure
 - `FactList` (`fact-list`): `facts` (`{ label, value, hint?, id? }[]`), `class?` — a `<dl>` of label and value rows; a long value drops under its label; no JavaScript
 - `FaqList` (`faq-list`): `items` of `{ question, answer, id? }`, `headingLevel?` (`2`–`4`, `3` default), `name?` (exclusive open where supported), `class?` — native `<details>`, no JavaScript
@@ -5623,7 +5623,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `PageHeader` (`page-header`): `title` (two lines on a phone, one from `sm`, then an ellipsis), `headingLevel?` (1–6), `heading?` (in place of the title; truncates itself), `subtitle?` (wraps in full, never cut), `mark?`, `back?` + `navigate?`, `action?`, `menu?` + `menuLabel?`, `menuDataE2E?`, `titleDataE2E?`, `subtitleDataE2E?`
 - `PageHero` (`page-hero`): `title` (the page's `<h1>`), `eyebrow?`, `lead?`, `children?` (buttons), `author?` (`name`, `href?`), `updated?` (`YYYY-MM-DD`, a `<time datetime>` counted in UTC), `note?` (a caveat under the byline), `labels?` (`by`, `updated`), `size?` (`"page"` or `"home"`, the marketing hero `h1`), `media?` (product media after the text), `mediaPlacement?` (`"below"` or `"side"` from `lg`), `class?` (the band's background) — the top band of a public page, with a quiet byline under the buttons, or a home page hero with the product's media, no JavaScript
 - `PageTitle` (`page-title`): deprecated, use `PageHeader`; removed in the next major. `children`, `headingLevel?` (default 1), `class`
-- `Pagination` (`pagination`): `page`, `pageCount`, `onChange`, `label`, `previousLabel`, `nextLabel`, `pageLabel`
+- `Pagination` (`pagination`): `page`, `pageCount`, `onChange`, `label`, `previousLabel`, `nextLabel`, `previousName?`, `nextName?` (the two buttons' accessible names, `"Previous page"` / `"Next page"`), `pageLabel`
 - `PasswordInput` (`password-input`): native input attrs except `type`, `labels?` (`show`, `hide`; English in `defaultPasswordInputLabels`), `toggleDataE2E?` — an `Input` with an eye button that shows and hides the password; the button is `type="button"`, `aria-pressed`, and never submits
 - `PeriodStepper` (`period-stepper`): `period`, `onChange`, `now`, `timeZone`, `options?` (first weekday), `labels?`, `locale?`, `currentHotkey?`, `singleKeys?`, `align?` (`"start"` or `"end"`, the side it is aligned to) — steps through weeks or months with `[`, `]` and `t`; the period maths is `@spy4x/time/period`
 - `PlanCard` (`billing`): `planName`, `status` (`SubscriptionStatusValue`), `price?`, `periodEnd?`, `cancelAtPeriodEnd?`, `manageAction` (a form posts there), `onSubmit?`, `pending?`, `locale?`, `timeZone?` (default `"UTC"`), `labels?`
@@ -6066,7 +6066,7 @@ rest there.
 A colour choice for things a person tells apart by colour, such as tags and groups. Round 32 px
 swatches with a 44 px touch area sit on native radios in a `<fieldset>`, so the group is one tab
 stop, the arrow keys move the choice and Space checks it. The checked swatch shows a check in the
-text colour that reads on it. `COLOR_PRESETS` are the 16 default swatches, a gray and 15 hues. Black
+text colour that reads on it. `COLOR_PRESETS` are the 16 default swatches, a grey and 15 hues. Black
 or white text from `readableTextColor` reaches 4.5:1 on any colour, presets and custom ones
 alike. `allowNone` adds a first "No colour" swatch that sends `null`.
 
@@ -6079,7 +6079,7 @@ black or white from `readableTextColor` in `@spy4x/platform/universal/color`, wh
 
 ## Combobox
 
-Every string it shows is a prop with an English default: `placeholder` (`"Select…"`), `emptyMessage`
+Every string it shows is a prop with an English default: `placeholder` (`"Choose…"`), `emptyMessage`
 (`"No matches"`), `countMessage` (`"1 match"` / `"12 matches"`), `loadingMessage` (`"Loading…"`) and
 `clearLabel` (`"Clear selection"`).
 
@@ -6207,7 +6207,7 @@ takes is clamped; the position itself is kept, because a list that comes back is
 **Inside `Field`** the input takes the field's `id`, `aria-describedby` (kept beside the empty
 message's own), `aria-invalid` and `required`, so a message under the field is read when the input
 takes focus. `required` means an item is chosen. With none, the browser refuses the form's submit
-and shows `requiredMessage` (`"Select an option"`), and the input says `aria-required`. It is not the
+and shows `requiredMessage` (`"Choose an option"`), and the input says `aria-required`. It is not the
 native `required` attribute, which a typed query that chose nothing would satisfy. A `value` that is
 not among `items` shows as an empty field and is refused like one; items are compared by identity,
 so an object `value` must be the very object that is in `items`.
@@ -6807,9 +6807,13 @@ pageRange(30, 30)  1 … 26 27 28 29 30
 ```
 
 Every string is a prop with an English default: `label` names the `nav` landmark (`"Pagination"`),
-`previousLabel` and `nextLabel` name the two controls, and `pageLabel` names one page number. That
-last one is a function of the number rather than a string, because a translation needs the number
-and where it falls in the sentence is the translator's business.
+`previousLabel` and `nextLabel` are the two controls' text (`"Previous"`, `"Next"`), `previousName`
+and `nextName` their accessible names (`"Previous page"`, `"Next page"`), and `pageLabel` names one
+page number. Each name must contain its control's text, so a person who speaks the text can still
+press the control; pass a label without its name and the control's text names it. The short text
+keeps the pager on one row on a phone, while a screen reader hears what the control moves to.
+`pageLabel` is a function of the number rather than a string, because a translation needs the
+number and where it falls in the sentence is the translator's business.
 
 ```tsx
 <Pagination
@@ -6914,7 +6918,8 @@ const response = useInvoicePage(sort.value, page.value) // your fetch: { rows, t
 The catalogue card shows both side by side; its server-mode table asks a stand-in server that
 orders text by code unit, so "eBay refund" sorts after every capitalised name, which a client-side
 re-sort would undo. `pages/checks/ui.ts` drives that table's header and pager by real key presses.
-The pager's labels (`label`, `previousLabel`, `nextLabel`, `pageLabel`) default to English in both
+The pager's labels (`label`, `previousLabel`, `nextLabel`, `previousName`, `nextName`, `pageLabel`)
+default to English in both
 modes and pass straight through to `Pagination`.
 
 **Every sortable header is a real `<button>`**, so Tab, Space and Enter all reach it —
@@ -6938,7 +6943,7 @@ is no English default; `captionHidden` keeps it for assistive tech while hiding 
 unaffected.
 
 **`empty` replaces the whole body, not just one cell's worth**, when `rows` is empty: a single row
-spanning every column, defaulting to `<EmptyState title="Nothing to show" />`. The header stays, so a
+spanning every column, defaulting to `<EmptyState title="No rows to show" />`. The header stays, so a
 sortable column stays clickable even when a filter elsewhere on the page is what emptied the list.
 
 **`rowKey` is each row's identity.** `DataTable` hands it to `Table` as `bodyKeys`, so every
@@ -8529,7 +8534,8 @@ Both forms are `EnhancedForm`s. While the app is still working on a submit (open
 portal), it passes `pending`: the form is disabled, its button shows a spinner, and a second submit
 is refused, with or without a script. While a promise returned from `onChoose` or `onSubmit` is
 outstanding, the form refuses another submit too, though it stays enabled. A screen reader hears
-the `pending` label ("One moment…") from the form the visitor submitted. A callback that returns
+the `pending` label ("Setting up your plan…" in `PricingTable`, "One moment…" in `PlanCard`) from
+the form the visitor submitted. A callback that returns
 at once leaves focus on the button the visitor pressed, and when `pending` ends, focus the wait had
 parked on the form goes back to its button.
 

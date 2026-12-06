@@ -20,6 +20,17 @@ export interface PaginationProps {
   /** Text of the next control. Defaults to `"Next"`. */
   nextLabel?: string
   /**
+   * Accessible name of the previous control, which must contain its visible `previousLabel` so a
+   * person who speaks the label can still press it. Defaults to `"Previous page"`. When you pass
+   * `previousLabel` and not this, the control has no separate name and its text names it.
+   */
+  previousName?: string
+  /**
+   * Accessible name of the next control, which must contain its visible `nextLabel`. Defaults to
+   * `"Next page"`. When you pass `nextLabel` and not this, the control's text names it.
+   */
+  nextName?: string
+  /**
    * Accessible name of one page number, as a function of that number. Defaults to
    * `` (page) => `Page ${page}` ``.
    *
@@ -150,11 +161,16 @@ const pageListClasses = "flex flex-wrap items-center justify-center gap-1"
 
 /** The English words of `Pagination`, each one a prop of its own. */
 const PAGINATION_LABELS: Required<
-  Pick<PaginationProps, "label" | "previousLabel" | "nextLabel" | "pageLabel">
+  Pick<
+    PaginationProps,
+    "label" | "previousLabel" | "nextLabel" | "previousName" | "nextName" | "pageLabel"
+  >
 > = {
   label: "Pagination",
   previousLabel: "Previous",
   nextLabel: "Next",
+  previousName: "Previous page",
+  nextName: "Next page",
   pageLabel: (page) => `Page ${page}`,
 }
 
@@ -192,21 +208,32 @@ export function Pagination(
     label: labelProp,
     previousLabel: previousLabelProp,
     nextLabel: nextLabelProp,
+    previousName: previousNameProp,
+    nextName: nextNameProp,
     pageLabel: pageLabelProp,
     class: className,
   }: PaginationProps,
 ): JSX.Element | null {
-  const { label, previousLabel, nextLabel, pageLabel } = useLabels(
+  const { label, previousLabel, nextLabel, previousName, nextName, pageLabel } = useLabels(
     "Pagination",
     PAGINATION_LABELS,
     {
       label: labelProp,
       previousLabel: previousLabelProp,
       nextLabel: nextLabelProp,
+      previousName: previousNameProp,
+      nextName: nextNameProp,
       pageLabel: pageLabelProp,
     },
     { pageLabel: ["page"] },
   )
+  // A caller's own visible text must not sit under a default name that does not contain it.
+  const previousAriaLabel = previousLabelProp !== undefined && previousNameProp === undefined
+    ? undefined
+    : previousName
+  const nextAriaLabel = nextLabelProp !== undefined && nextNameProp === undefined
+    ? undefined
+    : nextName
   if (pageCount < 1) return null
 
   const current = Math.max(1, Math.min(pageCount, Math.round(page)))
@@ -222,6 +249,7 @@ export function Pagination(
           size="sm"
           class={ariaDisabledClasses}
           aria-disabled={atStart ? "true" : undefined}
+          aria-label={previousAriaLabel}
           onClick={() => {
             if (!atStart) onChange(current - 1)
           }}
@@ -259,6 +287,7 @@ export function Pagination(
           size="sm"
           class={ariaDisabledClasses}
           aria-disabled={atEnd ? "true" : undefined}
+          aria-label={nextAriaLabel}
           onClick={() => {
             if (!atEnd) onChange(current + 1)
           }}

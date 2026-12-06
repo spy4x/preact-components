@@ -971,7 +971,7 @@ describe("Combobox markup", () => {
 
   it("takes an overridden placeholder, and defaults it to English otherwise", () => {
     expect(render(<Combobox items={items} onChange={() => {}} />))
-      .toContain('placeholder="Select…"')
+      .toContain('placeholder="Choose…"')
     expect(render(<Combobox items={items} onChange={() => {}} placeholder="Währung wählen" />))
       .toContain('placeholder="Währung wählen"')
   })
