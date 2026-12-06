@@ -142,7 +142,8 @@ export function PageHero(
       <h1
         class={home
           ? "max-w-3xl text-4xl font-bold tracking-tight text-balance text-foreground lg:text-6xl"
-          : "max-w-3xl text-3xl font-semibold tracking-tight text-balance text-foreground lg:text-5xl"}
+          : "max-w-3xl text-3xl font-semibold tracking-tight text-balance text-foreground " +
+            "lg:text-5xl"}
       >
         {title}
       </h1>
