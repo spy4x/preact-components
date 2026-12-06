@@ -168,7 +168,7 @@ describe("MarkdownText", () => {
     const seen: string[] = []
     const html = render(
       <MarkdownText
-        text={"see **this** and `code`"}
+        text="see **this** and `code`"
         renderText={(text) => {
           seen.push(text)
           return <mark>{text}</mark>

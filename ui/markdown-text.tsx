@@ -386,8 +386,8 @@ function ListNode(
         nested && "mt-1",
       ),
     },
-    list.items.map((item) => (
-      <li dir="auto" class="ms-6">
+    list.items.map((item, index) => (
+      <li key={index} dir="auto" class="ms-6">
         {inlineNodes(item.lines.join("\n"), renderText)}
         {item.list && <ListNode list={item.list} nested renderText={renderText} />}
       </li>
@@ -429,15 +429,19 @@ export function MarkdownText(
   }
   return (
     <div class={join("min-w-0 space-y-3 wrap-anywhere", className)}>
-      {parseBlocks(text).map((block) => {
+      {parseBlocks(text).map((block, index) => {
         if (block.kind === "code") {
-          return <pre dir="ltr" tabIndex={0} class={PRE_CLASS}><code>{block.text}</code></pre>
+          return (
+            <pre key={index} dir="ltr" tabIndex={0} class={PRE_CLASS}>
+              <code>{block.text}</code>
+            </pre>
+          )
         }
         if (block.kind === "list") {
-          return <ListNode list={block} nested={false} renderText={renderText} />
+          return <ListNode key={index} list={block} nested={false} renderText={renderText} />
         }
         return (
-          <p dir="auto" class={block.strong ? "font-semibold" : undefined}>
+          <p key={index} dir="auto" class={block.strong ? "font-semibold" : undefined}>
             {inlineNodes(block.lines.join("\n"), renderText)}
           </p>
         )
