@@ -1,8 +1,10 @@
 import { cn } from "@spy4x/preact-cn"
 import type { ComponentChildren, JSX } from "preact"
-import { useLayoutEffect, useRef } from "preact/hooks"
+import { useCallback, useLayoutEffect, useRef } from "preact/hooks"
 import { inlineStep, isRightToLeft } from "./direction.ts"
 import { HotkeyHint } from "./hotkey-hint.tsx"
+import { revealInRow } from "./reveal-in-row.ts"
+import { SCROLL_FADE, useScrollFade } from "./scroll-fade.ts"
 import {
   ariaKeyShortcuts,
   type HotkeyBinding,
@@ -54,8 +56,16 @@ export interface TabsProps {
   /** Extra utilities for the root container. */
   class?: string
   /**
-   * Extra utilities for the tablist. A row that scrolls sideways (`flex-nowrap overflow-x-auto`)
-   * scrolls the selected tab into view on the first render and whenever `active` changes.
+   * `true` keeps the tabs on one line that scrolls sideways inside itself, for a narrow screen
+   * where wrapping would push the panel down. The row keeps room for the focus ring of the first
+   * and last tab and fades out the edge that hides tabs. `false` (default) wraps the tabs onto a
+   * second line instead.
+   */
+  scroll?: boolean
+  /**
+   * Extra utilities for the tablist. A row that scrolls sideways (`scroll`, or a caller's own
+   * `flex-nowrap overflow-x-auto`) centres the selected tab on the first render and whenever
+   * `active` changes, unless it already shows clear of the row's edges.
    */
   listClass?: string
   /** Extra utilities for every tab button. */
@@ -75,11 +85,27 @@ export interface TabsProps {
 
 const listBase = "flex gap-1"
 /**
- * `flex-wrap`: a row of tabs wider than its container, on a phone, wraps onto a second row rather
- * than running past the page edge. Wrapping, not scrolling, so every tab stays in view and a
- * scroll container cannot clip the focus ring or the active tab's underline.
+ * `flex-wrap`: by default a row of tabs wider than its container, on a phone, wraps onto a second
+ * row rather than running past the page edge, so every tab stays in view.
  */
 const listEdge = "flex-wrap border-b border-subtle"
+
+/**
+ * The tablist with `scroll`: one line that scrolls sideways. A scroll container clips at its
+ * padding box, so `p-1` leaves the 4px of the focus ring (2px ring, 2px offset) around every tab.
+ * `pe-2` doubles it at the inline end: a right-to-left row's furthest scroll is rounded to a whole
+ * pixel, which in Chromium cut up to a pixel off the last tab's ring. `pb-2` adds the pixel the
+ * tab's underline hangs below the row (`-mb-px`), and `-mb-2` gives that bottom padding back, so
+ * the rule on {@link scrollRule} meets the underline as in a wrapping row. `scroll-px-8` makes
+ * keyboard focus scroll a tab clear of the 2 rem edge fade. The scrollbar is hidden: a classic
+ * desktop one would sit between the underline and the rule, and the edge fades already show that
+ * the row scrolls; keys, a trackpad and Shift with the wheel still scroll it.
+ */
+const listScroll =
+  "flex-nowrap overflow-x-auto [scrollbar-width:none] p-1 pe-2 pb-2 -mb-2 scroll-px-8"
+
+/** The rule under a scrolling tab row, on a wrapper outside the box that clips. */
+const scrollRule = "border-b border-subtle"
 
 const tabBase =
   "inline-flex items-center justify-center gap-2 whitespace-nowrap px-3 py-2 text-sm font-medium transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus focus-visible:outline-hidden disabled:cursor-not-allowed disabled:opacity-50"
@@ -124,19 +150,6 @@ function rovingIndex(flags: readonly boolean[], activeIndex: number): number {
   if (activeIndex >= 0 && !flags[activeIndex]) return activeIndex
   const firstEnabled = flags.indexOf(false)
   return firstEnabled === -1 ? 0 : firstEnabled
-}
-
-/**
- * Scroll `list` sideways by the least that shows the whole of `tab`, and never the page, as
- * `scrollIntoView` would. Measured in viewport pixels, so the same sum holds in a right-to-left
- * row, whose `scrollLeft` runs from `0` down. A row that does not scroll ignores the assignment.
- */
-function revealInRow(list: HTMLElement, tab: HTMLElement): void {
-  const start = list.getBoundingClientRect().left + list.clientLeft
-  const end = start + list.clientWidth
-  const { left, right } = tab.getBoundingClientRect()
-  if (left < start) list.scrollLeft -= start - left
-  else if (right > end) list.scrollLeft += right - end
 }
 
 /**
@@ -218,6 +231,7 @@ export function Tabs(
     active,
     onChange,
     lazy = false,
+    scroll = false,
     label,
     class: className,
     listClass,
@@ -228,7 +242,12 @@ export function Tabs(
     kbdLabels,
   }: TabsProps,
 ): JSX.Element {
-  const listRef = useRef<HTMLDivElement>(null)
+  const listRef = useRef<HTMLDivElement | null>(null)
+  const fadeRef = useScrollFade()
+  const setList = useCallback((list: HTMLDivElement | null) => {
+    listRef.current = list
+    fadeRef(scroll ? list : null)
+  }, [scroll, fadeRef])
   const apple = useApplePlatform()
   useHotkeys(
     tabs.flatMap((tab): HotkeyBinding[] =>
@@ -275,49 +294,54 @@ export function Tabs(
     moveTo(next)
   }
 
+  const list = (
+    <div
+      role="tablist"
+      aria-label={label}
+      ref={setList}
+      class={cn(listBase, scroll ? cn(listScroll, SCROLL_FADE) : listEdge, listClass)}
+    >
+      {tabs.map((tab, index) => {
+        const isActive = tab.id === active
+        return (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            id={tabElementId(tab.id)}
+            aria-selected={isActive}
+            aria-controls={lazy && !isActive ? undefined : panelElementId(tab.id)}
+            tabindex={index === focusIndex ? 0 : -1}
+            disabled={tab.disabled}
+            aria-keyshortcuts={tab.hotkey === undefined
+              ? undefined
+              : ariaKeyShortcuts(tab.hotkey, apple)}
+            data-e2e={tabDataE2E}
+            class={cn(
+              tabBase,
+              tabEdge,
+              scroll && "shrink-0",
+              isActive ? tabSelected : tabIdle,
+              tabClass,
+            )}
+            onClick={() => {
+              if (!isActive) onChange(tab.id)
+            }}
+            onKeyDown={(event) => handleKeyDown(event, index)}
+          >
+            {tab.label}
+            {hotkeyHint && tab.hotkey !== undefined && (
+              <HotkeyHint keys={tab.hotkey} apple={apple} labels={kbdLabels} />
+            )}
+          </button>
+        )
+      })}
+    </div>
+  )
+
   return (
     <div class={className}>
-      <div
-        role="tablist"
-        aria-label={label}
-        ref={listRef}
-        class={cn(listBase, listEdge, listClass)}
-      >
-        {tabs.map((tab, index) => {
-          const isActive = tab.id === active
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              id={tabElementId(tab.id)}
-              aria-selected={isActive}
-              aria-controls={lazy && !isActive ? undefined : panelElementId(tab.id)}
-              tabindex={index === focusIndex ? 0 : -1}
-              disabled={tab.disabled}
-              aria-keyshortcuts={tab.hotkey === undefined
-                ? undefined
-                : ariaKeyShortcuts(tab.hotkey, apple)}
-              data-e2e={tabDataE2E}
-              class={cn(
-                tabBase,
-                tabEdge,
-                isActive ? tabSelected : tabIdle,
-                tabClass,
-              )}
-              onClick={() => {
-                if (!isActive) onChange(tab.id)
-              }}
-              onKeyDown={(event) => handleKeyDown(event, index)}
-            >
-              {tab.label}
-              {hotkeyHint && tab.hotkey !== undefined && (
-                <HotkeyHint keys={tab.hotkey} apple={apple} labels={kbdLabels} />
-              )}
-            </button>
-          )
-        })}
-      </div>
+      {scroll ? <div class={scrollRule}>{list}</div> : list}
       {tabs.map((tab) => {
         const isActive = tab.id === active
         if (lazy && !isActive) return null

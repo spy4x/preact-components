@@ -19,9 +19,10 @@ export function scrollFade(
   rtl: boolean,
 ): ScrollFade | undefined {
   const fromLeft = rtl ? scrollLeft + overflow : scrollLeft
-  // Under a pixel is rounding, not hidden content.
-  const left = fromLeft >= 1
-  const right = overflow - fromLeft >= 1
+  // A pixel or less is rounding, not hidden content: `scrollWidth` and `scrollLeft` round to whole
+  // pixels apart, and a right-to-left row in Chromium stops scrolling a pixel short of its overflow.
+  const left = fromLeft > 1
+  const right = overflow - fromLeft > 1
   return left && right ? "both" : left ? "left" : right ? "right" : undefined
 }
 
