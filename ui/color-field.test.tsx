@@ -29,7 +29,7 @@ describe("COLOR_PRESETS", () => {
       expect(isHexColor(preset.value)).toBe(true)
       expect(preset.value).toBe(preset.value.toLowerCase())
     }
-    expect(COLOR_PRESETS.some((preset) => preset.label === "Gray")).toBe(true)
+    expect(COLOR_PRESETS.some((preset) => preset.label === "Grey")).toBe(true)
   })
 })
 

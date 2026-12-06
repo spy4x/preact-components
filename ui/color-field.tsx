@@ -17,13 +17,13 @@ export interface ColorPreset {
 }
 
 /**
- * The 16 swatches {@link ColorField} offers by default: a neutral gray and 15 hues, dark enough to
+ * The 16 swatches {@link ColorField} offers by default: a neutral grey and 15 hues, dark enough to
  * take white text except Yellow, which takes black. Text in `readableTextColor` reaches at least
  * 4.58:1 on any `#rrggbb` (the worst case, a background of relative luminance 0.18, gives √21), so
  * a name drawn on a preset or on a custom colour always passes WCAG AA.
  */
 export const COLOR_PRESETS: readonly ColorPreset[] = [
-  { value: "#4b5563", label: "Gray" },
+  { value: "#4b5563", label: "Grey" },
   { value: "#b91c1c", label: "Red" },
   { value: "#c2410c", label: "Orange" },
   { value: "#b45309", label: "Amber" },

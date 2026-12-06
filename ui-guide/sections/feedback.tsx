@@ -1530,7 +1530,7 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
       {
         name: "noneMessage",
         type: "string",
-        default: `"No problems left"`,
+        default: `"No problems left."`,
         description: "The status line's text once the last problem is gone.",
       },
     ],

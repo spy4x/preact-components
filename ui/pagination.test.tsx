@@ -250,7 +250,7 @@ describe("Pagination", () => {
     expect(pair).toContain("Next")
     expect(countOccurrences(pair, "<button")).toBe(4)
     expect(countOccurrences(pair, 'aria-disabled="true"')).toBe(1)
-    expect(pair).toMatch(/<button[^>]*aria-disabled="true"[^>]*>Previous<\/button>/)
+    expect(pair).toMatch(/<button[^>]*aria-disabled="true"[^>]*>Previous page<\/button>/)
   })
 
   it("labels the nav landmark", () => {
@@ -284,7 +284,7 @@ describe("Pagination", () => {
 
     expect(html).toContain("Previous")
     expect(countOccurrences(html, 'aria-disabled="true"')).toBe(1)
-    expect(html).toMatch(/<button[^>]*aria-disabled="true"[^>]*>Previous<\/button>/)
+    expect(html).toMatch(/<button[^>]*aria-disabled="true"[^>]*>Previous page<\/button>/)
   })
 
   it("keeps the next control on the last page and marks it disabled", () => {
@@ -292,7 +292,7 @@ describe("Pagination", () => {
 
     expect(html).toContain("Next")
     expect(countOccurrences(html, 'aria-disabled="true"')).toBe(1)
-    expect(html).toMatch(/<button[^>]*aria-disabled="true"[^>]*>Next<\/button>/)
+    expect(html).toMatch(/<button[^>]*aria-disabled="true"[^>]*>Next page<\/button>/)
   })
 
   it("renders both controls between the ends, and disables neither", () => {
@@ -327,12 +327,12 @@ describe("Pagination", () => {
     let requested = 0
     const first = Pagination({ page: 1, pageCount: 5, onChange: (next) => requested = next })
 
-    fireClick(first, "Previous")
+    fireClick(first, "Previous page")
     expect(requested).toBe(0)
 
     const last = Pagination({ page: 5, pageCount: 5, onChange: (next) => requested = next })
 
-    fireClick(last, "Next")
+    fireClick(last, "Next page")
     expect(requested).toBe(0)
   })
 
@@ -370,10 +370,10 @@ describe("Pagination", () => {
     let requested = 0
     const tree = Pagination({ page: 3, pageCount: 5, onChange: (next) => requested = next })
 
-    fireClick(tree, "Previous")
+    fireClick(tree, "Previous page")
     expect(requested).toBe(2)
 
-    fireClick(tree, "Next")
+    fireClick(tree, "Next page")
     expect(requested).toBe(4)
   })
 

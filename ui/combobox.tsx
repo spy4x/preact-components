@@ -487,7 +487,7 @@ export interface ComboboxProps<T> extends ComboboxNamingProps {
   renderOption?: (item: T, state: ComboboxOptionState) => ComponentChildren
   /** Marks an item unselectable: rendered `aria-disabled`, and a click on it does nothing. */
   isItemDisabled?: (item: T) => boolean
-  /** Shown in the input while nothing is selected. English default, `"Select…"`; override at will. */
+  /** Shown in the input while nothing is selected. English default, `"Choose…"`; override at will. */
   placeholder?: string
   /**
    * Renders `autofocus` on the input, so a `Modal` focuses it on open. That first focus leaves the
@@ -557,7 +557,7 @@ export interface ComboboxProps<T> extends ComboboxNamingProps {
    * compared by identity, so an object `value` must be the very object that is in `items`.
    */
   required?: boolean
-  /** What the browser shows on a submit with nothing chosen. English default, `"Select an option"`. */
+  /** What the browser shows on a submit with nothing chosen. English default, `"Choose an option"`. */
   requiredMessage?: string
   /**
    * Ids of the elements that describe the field, typically an error and a hint; `Field` sets it.
@@ -620,12 +620,12 @@ function Chevron() {
  * {@link itemIndex}: a default string belongs to the component rather than to a caller.
  */
 const COMBOBOX_LABELS = {
-  placeholder: "Select…",
+  placeholder: "Choose…",
   empty: "No matches",
   count: (count: number) => count === 1 ? "1 match" : `${count} matches`,
   loading: "Loading…",
   clear: "Clear selection",
-  required: "Select an option",
+  required: "Choose an option",
   create: (query: string) => `Create “${query}”`,
   createOnly: (query: string) => `No matches. You can create “${query}”.`,
   createError: (query: string) => `Couldn't create “${query}”. Try again.`,
@@ -683,7 +683,7 @@ const COMBOBOX_LABELS = {
  * then says the loading message instead of "No matches", and changes to the count or the empty
  * message once `loading` goes back to `false`.
  *
- * Every string it shows is a prop with an English default: `placeholder` (`"Select…"`),
+ * Every string it shows is a prop with an English default: `placeholder` (`"Choose…"`),
  * `emptyMessage` (`"No matches"`), `countMessage` (`"12 matches"`), `loadingMessage`
  * (`"Loading…"`) and `clearLabel` (`"Clear selection"`). Pass your own to translate them or to
  * say something the default cannot.

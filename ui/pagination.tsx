@@ -15,9 +15,9 @@ export interface PaginationProps {
   onChange: (page: number) => void
   /** Accessible name of the `nav` landmark. Defaults to `"Pagination"`. */
   label?: string
-  /** Text of the previous control. Defaults to `"Previous"`. */
+  /** Text of the previous control. Defaults to `"Previous page"`. */
   previousLabel?: string
-  /** Text of the next control. Defaults to `"Next"`. */
+  /** Text of the next control. Defaults to `"Next page"`. */
   nextLabel?: string
   /**
    * Accessible name of one page number, as a function of that number. Defaults to
@@ -153,8 +153,8 @@ const PAGINATION_LABELS: Required<
   Pick<PaginationProps, "label" | "previousLabel" | "nextLabel" | "pageLabel">
 > = {
   label: "Pagination",
-  previousLabel: "Previous",
-  nextLabel: "Next",
+  previousLabel: "Previous page",
+  nextLabel: "Next page",
   pageLabel: (page) => `Page ${page}`,
 }
 

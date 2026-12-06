@@ -396,10 +396,10 @@ describe("PlanCard", () => {
     expect(html).toContain("Trial ends on October 31, 2026")
   })
 
-  it("shows when a canceled plan ended", () => {
+  it("shows a cancelled plan as Cancelled, and when it ended", () => {
     const html = render(<PlanCard {...base} status={SubscriptionStatus.Canceled} />)
 
-    expect(html).toContain("Canceled")
+    expect(html).toContain(">Cancelled<")
     expect(html).toContain("Ended on October 31, 2026")
   })
 

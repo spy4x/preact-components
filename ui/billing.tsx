@@ -108,7 +108,7 @@ export interface PricingTableLabels {
   chooseName: (planName: string) => string
   /**
    * Announced to screen readers from the plan whose "Choose" started the work, while `pending`
-   * holds. Defaults to `"One moment…"`.
+   * holds. Defaults to `"Setting up your plan…"`.
    */
   pending: string
   /**
@@ -127,7 +127,7 @@ export const defaultPricingTableLabels: PricingTableLabels = {
   highlighted: "Most popular",
   choose: "Choose",
   chooseName: (planName) => `Choose ${planName}`,
-  pending: "One moment…",
+  pending: "Setting up your plan…",
   failed: "Something went wrong. Try again.",
 }
 
@@ -461,7 +461,7 @@ export function PricingTable(
 /** Words {@link PlanCard} shows. Each one has an English default. */
 export interface PlanCardLabels {
   /**
-   * Each status, in words. Defaults to `"Trial"`, `"Active"`, `"Past due"`, `"Canceled"`,
+   * Each status, in words. Defaults to `"Trial"`, `"Active"`, `"Past due"`, `"Cancelled"`,
    * `"Incomplete"` and `"Paused"`, merged key by key, so a caller may pass some alone. A status with
    * no word shows no pill rather than an empty one.
    */
@@ -520,7 +520,7 @@ function statusWords(translator: Translator<string>): PlanCardLabels["status"] {
     [SubscriptionStatus.Trialing]: translate(translator, "PlanCard.status.trialing", "Trial"),
     [SubscriptionStatus.Active]: translate(translator, "PlanCard.status.active", "Active"),
     [SubscriptionStatus.PastDue]: translate(translator, "PlanCard.status.pastDue", "Past due"),
-    [SubscriptionStatus.Canceled]: translate(translator, "PlanCard.status.canceled", "Canceled"),
+    [SubscriptionStatus.Canceled]: translate(translator, "PlanCard.status.canceled", "Cancelled"),
     [SubscriptionStatus.Incomplete]: translate(
       translator,
       "PlanCard.status.incomplete",

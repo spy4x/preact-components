@@ -114,9 +114,9 @@ export interface DataTablePagingBase {
   onChange: (page: number) => void
   /** Accessible name of the pager's `nav` landmark. Defaults to `"Pagination"`. */
   label?: string
-  /** Text of the previous control. Defaults to `"Previous"`. */
+  /** Text of the previous control. Defaults to `"Previous page"`. */
   previousLabel?: string
-  /** Text of the next control. Defaults to `"Next"`. */
+  /** Text of the next control. Defaults to `"Next page"`. */
   nextLabel?: string
   /** Accessible name of one page number, as a function of that number. Defaults to `"Page N"`. */
   pageLabel?: (page: number) => string
@@ -175,7 +175,7 @@ export interface DataTableBaseProps<T, K extends Extract<keyof T, string>> {
   caption: string
   /** Hides the caption visually (`sr-only`) while keeping it for assistive tech. Defaults to `false`. */
   captionHidden?: boolean
-  /** Shown instead of the body when `rows` is empty. Defaults to `<EmptyState title="Nothing to show" />`. */
+  /** Shown instead of the body when `rows` is empty. Defaults to `<EmptyState title="No rows to show" />`. */
   empty?: ComponentChildren
   /**
    * Identifies one row: the Preact key of its `<tr>`, so a row's DOM and state follow it through a
@@ -465,7 +465,7 @@ export function DataTable<T, K extends Extract<keyof T, string>>(
       <td key="empty" colspan={columns.length}>
         {empty ?? (
           <EmptyState
-            title={translate(translator, "DataTable.empty", "Nothing to show")}
+            title={translate(translator, "DataTable.empty", "No rows to show")}
           />
         )}
       </td>,

@@ -99,7 +99,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `EnhancedForm` (`enhanced-form`): `action?`, `method?`, `onSubmit?`, `sending?`/`done?`/`failed?` slots, `labels?`, `status?`, `class?` (merged) — posts natively before hydration
 - `ErrorBoundary` (`error-boundary`): `onError?` (once per caught error, with `errorInfo`), `onReload?` (`location.reload()` default, read on click), `title?`, `description?`, `reloadLabel?`, `headingLevel?`, `dataE2E?`
 - `ErrorState` (`error-state`): `message` (renders nothing when empty), `focusOnAppear?` (the panel takes focus when a message appears or changes), `dataE2E?`
-- `ErrorSummary` (`error-summary`): `title` (names the region), `children?` (one line under it), `items` (`{ key, label, message }`: a button and its message per row), `onSelect(item, index)`, `countMessage?` (`"2 problems"`), `noneMessage?` (`"No problems left"`), `id?`, `data-*` — a warning panel listing problems, drawn while `items` is not empty, with a polite status line on the count
+- `ErrorSummary` (`error-summary`): `title` (names the region), `children?` (one line under it), `items` (`{ key, label, message }`: a button and its message per row), `onSelect(item, index)`, `countMessage?` (`"2 problems"`), `noneMessage?` (`"No problems left."`), `id?`, `data-*` — a warning panel listing problems, drawn while `items` is not empty, with a polite status line on the count
 - `Explorable` (`explorable`): `title`, `children` (the result), `lead?`, `controls?` (in a `<fieldset>` disabled until live), `caption?` (`<figcaption>`), `live?` (default: on once hydrated), `noScriptNote?`, `interactiveLabel?`, `id?`, `class?` — a `<figure>` for an interactive figure
 - `FactList` (`fact-list`): `facts` (`{ label, value, hint?, id? }[]`), `class?` — a `<dl>` of label and value rows; a long value drops under its label; no JavaScript
 - `FaqList` (`faq-list`): `items` of `{ question, answer, id? }`, `headingLevel?` (`2`–`4`, `3` default), `name?` (exclusive open where supported), `class?` — native `<details>`, no JavaScript
@@ -601,7 +601,7 @@ black or white from `readableTextColor` in `@spy4x/platform/universal/color`, wh
 
 ## Combobox
 
-Every string it shows is a prop with an English default: `placeholder` (`"Select…"`), `emptyMessage`
+Every string it shows is a prop with an English default: `placeholder` (`"Choose…"`), `emptyMessage`
 (`"No matches"`), `countMessage` (`"1 match"` / `"12 matches"`), `loadingMessage` (`"Loading…"`) and
 `clearLabel` (`"Clear selection"`).
 
@@ -729,7 +729,7 @@ takes is clamped; the position itself is kept, because a list that comes back is
 **Inside `Field`** the input takes the field's `id`, `aria-describedby` (kept beside the empty
 message's own), `aria-invalid` and `required`, so a message under the field is read when the input
 takes focus. `required` means an item is chosen. With none, the browser refuses the form's submit
-and shows `requiredMessage` (`"Select an option"`), and the input says `aria-required`. It is not the
+and shows `requiredMessage` (`"Choose an option"`), and the input says `aria-required`. It is not the
 native `required` attribute, which a typed query that chose nothing would satisfy. A `value` that is
 not among `items` shows as an empty field and is refused like one; items are compared by identity,
 so an object `value` must be the very object that is in `items`.
@@ -1329,7 +1329,7 @@ pageRange(30, 30)  1 … 26 27 28 29 30
 ```
 
 Every string is a prop with an English default: `label` names the `nav` landmark (`"Pagination"`),
-`previousLabel` and `nextLabel` name the two controls, and `pageLabel` names one page number. That
+`previousLabel` and `nextLabel` name the two controls (`"Previous page"`, `"Next page"`), and `pageLabel` names one page number. That
 last one is a function of the number rather than a string, because a translation needs the number
 and where it falls in the sentence is the translator's business.
 
@@ -1460,7 +1460,7 @@ is no English default; `captionHidden` keeps it for assistive tech while hiding 
 unaffected.
 
 **`empty` replaces the whole body, not just one cell's worth**, when `rows` is empty: a single row
-spanning every column, defaulting to `<EmptyState title="Nothing to show" />`. The header stays, so a
+spanning every column, defaulting to `<EmptyState title="No rows to show" />`. The header stays, so a
 sortable column stays clickable even when a filter elsewhere on the page is what emptied the list.
 
 **`rowKey` is each row's identity.** `DataTable` hands it to `Table` as `bodyKeys`, so every
@@ -3051,7 +3051,8 @@ Both forms are `EnhancedForm`s. While the app is still working on a submit (open
 portal), it passes `pending`: the form is disabled, its button shows a spinner, and a second submit
 is refused, with or without a script. While a promise returned from `onChoose` or `onSubmit` is
 outstanding, the form refuses another submit too, though it stays enabled. A screen reader hears
-the `pending` label ("One moment…") from the form the visitor submitted. A callback that returns
+the `pending` label ("Setting up your plan…" in `PricingTable`, "One moment…" in `PlanCard`) from
+the form the visitor submitted. A callback that returns
 at once leaves focus on the button the visitor pressed, and when `pending` ends, focus the wait had
 parked on the form goes back to its button.
 

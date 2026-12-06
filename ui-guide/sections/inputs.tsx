@@ -916,7 +916,7 @@ function LoadingCombobox() {
         onChange={(next) => currency.value = next}
         id="guide-combobox-empty"
         ariaLabel="Currency, options still loading"
-        placeholder="Select a currency…"
+        placeholder="Choose a currency…"
       />
       <Cluster gap="sm">
         <Button
@@ -2318,7 +2318,7 @@ export const inputDemos = {
       {
         name: "requiredMessage",
         type: "string",
-        default: `"Select an option"`,
+        default: `"Choose an option"`,
         description: "What the browser shows on a submit with nothing chosen.",
       },
       {

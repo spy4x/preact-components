@@ -30,7 +30,7 @@ export interface ErrorSummaryProps
    * `"3 problems"`.
    */
   countMessage?: (count: number) => string
-  /** The status line's text once the last problem is gone. Defaults to `"No problems left"`. */
+  /** The status line's text once the last problem is gone. Defaults to `"No problems left."`. */
   noneMessage?: string
   class?: string
 }
@@ -41,7 +41,7 @@ const ERROR_SUMMARY_LABELS: {
   noneMessage: string
 } = {
   count: (count: number) => count === 1 ? "1 problem" : `${count} problems`,
-  noneMessage: "No problems left",
+  noneMessage: "No problems left.",
 }
 
 /**
@@ -51,7 +51,7 @@ const ERROR_SUMMARY_LABELS: {
  *
  * The panel is a region named by its title, drawn in the warning tone, and only while there are
  * problems. A visually hidden status line beside it announces a change in the count politely, and
- * "No problems left" once a list that had problems empties; the first render announces nothing,
+ * "No problems left." once a list that had problems empties; the first render announces nothing,
  * and a re-render with the same count says nothing new. The panel moves no focus itself:
  * `onSelect` does, and a caller that sends the reader here (a dialog's "Go to problems") focuses
  * the first row, `root.querySelector("button")`. Any other attribute, such as `id` or `data-*`,
@@ -77,7 +77,7 @@ export function ErrorSummary(
     noneMessage: noneMessageProp,
   }, { count: ["count"] })
   const titleId = useId()
-  // Whether the list has held a problem, so an empty first render does not say "No problems left".
+  // Whether the list has held a problem, so an empty first render does not say no problems are left.
   const hadItems = useRef(false)
   if (items.length > 0) hadItems.current = true
   const status = items.length > 0
