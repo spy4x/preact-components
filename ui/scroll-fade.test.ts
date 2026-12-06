@@ -19,4 +19,10 @@ describe("scrollFade", () => {
     expect(scrollFade(-80, 200, true)).toBe("both")
     expect(scrollFade(-200, 200, true)).toBe("right")
   })
+
+  it("fades only the start of a right-to-left row whose furthest scroll stops a pixel short", () => {
+    // Chromium measured a row 504px wide inside, 309px shown, that scrolls no further than -194.
+    expect(scrollFade(-194, 504 - 309, true)).toBe("right")
+    expect(scrollFade(194, 504 - 309, false)).toBe("left")
+  })
 })
