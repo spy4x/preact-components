@@ -811,11 +811,33 @@ function searchPickOtherPageSpec(): Spec {
       }
       await focusWithin(page, "#demo-RankedBars", "after the pick")
       // The card fills the content column, which clips anything drawn outside it, so its focus ring
-      // is drawn inside: a ring outside showed only as a line along the top.
-      const ring = await page.locator("#demo-RankedBars").evaluate((card) =>
-        getComputedStyle(card).boxShadow
-      )
-      if (!ring.includes("inset")) throw new Error(`the focused card draws no inset ring: ${ring}`)
+      // is an outline inside its edge: one outside showed only as a line along the top, and an
+      // inset box-shadow was hidden under the preview's background.
+      const ring = await page.locator("#demo-RankedBars").evaluate((card) => {
+        const style = getComputedStyle(card)
+        const ringColour = getComputedStyle(document.documentElement)
+          .getPropertyValue("--color-ring").trim()
+        return {
+          style: style.outlineStyle,
+          offset: style.outlineOffset,
+          colour: style.outlineColor,
+          // The token resolved the way the outline's colour is, for comparison.
+          expected: (() => {
+            const probe = document.createElement("span")
+            probe.style.color = ringColour
+            document.body.append(probe)
+            const colour = getComputedStyle(probe).color
+            probe.remove()
+            return colour
+          })(),
+        }
+      })
+      if (ring.style !== "solid" || ring.offset !== "-2px" || ring.colour !== ring.expected) {
+        throw new Error(
+          `the focused card's ring is not the inner focus outline: ` +
+            JSON.stringify(ring),
+        )
+      }
       const scan = await new AxeBuilder({ page }).include("#demo-RankedBars").analyze()
       if (scan.violations.length > 0) {
         throw new Error(`axe on the focused card: ${scan.violations.map((v) => v.id).join(", ")}`)
