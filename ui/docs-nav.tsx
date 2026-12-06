@@ -57,8 +57,9 @@ const LINK =
  * by `aria-current="page"` and a bar on the list's inner edge.
  *
  * From `lg` it is an open list for a side column; below `lg` it folds into a `<details>` whose
- * summary names the guide on screen after a chevron that turns when it opens, with 44 px rows. Both are plain markup, so it works on a
- * server-rendered page with no JavaScript. It is not sticky: the caller places it.
+ * summary names the guide on screen after a chevron that turns when it opens, with 44 px rows.
+ * Both are plain markup, so it works on a server-rendered page with no JavaScript. It is not
+ * sticky: the caller places it.
  *
  * @param props The groups and options, see {@link DocsNavProps}.
  */
