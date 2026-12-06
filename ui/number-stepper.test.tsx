@@ -60,6 +60,20 @@ describe("NumberStepper", () => {
     expect(() => stepper({ label: undefined })).toThrow("label")
   })
 
+  it("refuses an empty or blank label when no aria-labelledby is given", () => {
+    expect(() => stepper({ label: "" })).toThrow("label")
+    expect(() => stepper({ label: "  " })).toThrow("label")
+  })
+
+  it("refuses an empty or blank aria-labelledby when no label is given", () => {
+    expect(() => stepper({ label: undefined, "aria-labelledby": "" })).toThrow("label")
+    expect(() => stepper({ label: undefined, "aria-labelledby": " " })).toThrow("label")
+  })
+
+  it("renders with a non-empty label even when aria-labelledby is empty", () => {
+    expect(spinbutton(stepper({ "aria-labelledby": "" }))).toContain(`aria-label="Parallel jobs"`)
+  })
+
   it("shows and announces the zero label for 0", () => {
     const html = stepper({ value: 0, zeroLabel: "Off" })
     expect(spinbutton(html)).toContain(`aria-valuenow="0"`)

@@ -50,7 +50,10 @@ export interface NumberStepperProps {
   disabled?: boolean
   /** Locale the number is written in. Defaults to the translator's language. */
   locale?: string
-  /** The accessible name. Give it, or `aria-labelledby` to point at a visible label. */
+  /**
+   * The accessible name. Give it, or `aria-labelledby` to point at a visible label; with neither
+   * holding more than spaces, the stepper throws.
+   */
   label?: string
   "aria-labelledby"?: string
   "aria-describedby"?: string
@@ -138,7 +141,7 @@ export function NumberStepper({
   id,
   class: className,
 }: NumberStepperProps): JSX.Element {
-  if (label === undefined && labelledBy === undefined) {
+  if (!label?.trim() && !labelledBy?.trim()) {
     throw new Error("NumberStepper needs a `label` or an `aria-labelledby`")
   }
   const words = useLabels("NumberStepper", numberStepperLabels, labels)
