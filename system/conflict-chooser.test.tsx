@@ -31,6 +31,24 @@ describe("ConflictChooser", () => {
     expect(html).toContain("You can no longer edit this list.")
   })
 
+  it("shows a custom message in a full-colour div and the default explanation muted", () => {
+    const html = render(
+      <ConflictChooser
+        conflicts={[
+          conflicts[0],
+          { ...conflicts[1], message: <div class="grid">Both versions</div> },
+        ]}
+        onKeepMine={noop}
+        onUseTheirs={noop}
+      />,
+    )
+
+    expect(html).toContain(
+      `<p class="text-sm text-muted">Changed elsewhere while you were offline.</p>`,
+    )
+    expect(html).toContain(`<div class="text-sm"><div class="grid">Both versions</div></div>`)
+  })
+
   it("offers keep mine and use theirs for a change made elsewhere", () => {
     const html = render(
       <ConflictChooser conflicts={conflicts} onKeepMine={noop} onUseTheirs={noop} />,
