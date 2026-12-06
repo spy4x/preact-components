@@ -1,6 +1,6 @@
 /**
  * The cards of the blocks a blog, a docs site, a changelog and a record's detail page are read
- * in: `Prose` (with `ProseCodeCopy`, which wires its code blocks' copy buttons), `TldrBox`, `PostList`, `LinkChips`, `DocsNav`, `PrevNext`, `ChangeList`, `SectionHeading` and
+ * in: `Prose` (with `ProseCodeCopy`, which wires its code blocks' copy buttons), `MarkdownText`, `TldrBox`, `PostList`, `LinkChips`, `DocsNav`, `PrevNext`, `ChangeList`, `SectionHeading` and
  * `FactList`. None needs JavaScript; `ProseCodeCopy` adds it to a page that has some. They are spread into the Display section.
  */
 
@@ -9,6 +9,7 @@ import {
   DocsNav,
   FactList,
   LinkChips,
+  MarkdownText,
   PostList,
   PrevNext,
   Prose,
@@ -104,6 +105,31 @@ const POSTS = [
   },
 ]
 
+/** A typical model answer: a heading line, strong text, nested lists, inline code and a block. */
+const ANSWER = `## Why the build is slow
+
+The test step takes **about 40 minutes**, most of it in two places:
+
+1. Browser tests run one at a time:
+   - each starts a *fresh* browser
+   - the slowest file waits on a 30 s timeout
+2. The cache key changes on every run, so \`deno install\` downloads everything again.
+
+Run them in parallel and fetch the cache once:
+
+\`\`\`sh
+deno test --parallel
+curl -fsSL https://example.com/a/very/long/address/that/scrolls/inside/the/block/instead/of/widening/the/page
+\`\`\`
+
+A long address wraps: https://example.com/reports/2026/12/07/a-long-path-with-no-spaces-at-all`
+
+/** Hostile input: every tag and link shows as the characters written. */
+const HOSTILE = `<script>alert(1)</script>
+<img src=x onerror=alert(1)>
+[click](javascript:alert(1))
+snake_case_name and 2 * 3 * 4 stay as written.`
+
 export const contentBlockDemos: DemoFragment = {
   Prose: {
     summary:
@@ -179,6 +205,45 @@ import CodeCopy from "../islands/code-copy.tsx"
       <div data-e2e="prose-code-copy">
         <Prose html={SETUP} copyCode />
         <ProseCodeCopy />
+      </div>
+    ),
+  },
+  MarkdownText: {
+    summary:
+      "Untrusted Markdown, such as a model's answer, rendered from a small subset — paragraphs, lists, code, strong and emphasis — as elements, never as HTML: a tag or a link in the text shows as the characters written.",
+    wide: true,
+    props: [
+      {
+        name: "text",
+        type: "string",
+        description:
+          "The source, untrusted. Everything outside the subset, HTML and `[links](…)` included, shows as written.",
+      },
+      {
+        name: "inline",
+        type: "boolean",
+        default: "false",
+        description:
+          "Inline formatting only, in a `span`, with line breaks kept: for a one-line slot such as a title.",
+      },
+      {
+        name: "renderText",
+        type: "(text: string) => ComponentChildren",
+        description:
+          "Renders each plain-text run, never code: the one way to add a link, for a pattern the app trusts.",
+      },
+    ],
+    snippet: `<MarkdownText text={answer} />
+<MarkdownText text={title} inline />`,
+    render: () => (
+      <div class="grid gap-6 md:grid-cols-2">
+        <MarkdownText text={ANSWER} />
+        <div class="flex min-w-0 flex-col gap-4">
+          <MarkdownText text={HOSTILE} />
+          <p class="text-sm text-muted-foreground">
+            <MarkdownText text={"Inline: **3 files** changed in `src/`\nsecond line"} inline />
+          </p>
+        </div>
       </div>
     ),
   },
