@@ -205,8 +205,9 @@ export function NumberStepper({
         aria-disabled={disabled ? "true" : undefined}
         onKeyDown={onKeyDown}
         class={cn(
-          "pc-num relative inline-flex min-w-16 items-center justify-center border-y border-control bg-surface px-2 text-sm font-medium text-foreground focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus focus-visible:outline-hidden",
-          disabled && "opacity-50",
+          "pc-num relative inline-flex min-w-16 items-center justify-center border-y bg-surface px-2 text-sm font-medium focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus focus-visible:outline-hidden",
+          // Faded by colour, not opacity, which would fade the focus ring too.
+          disabled ? "border-subtle text-muted" : "border-control text-foreground",
         )}
       >
         {text}

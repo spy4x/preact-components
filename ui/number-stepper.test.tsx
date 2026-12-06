@@ -117,6 +117,15 @@ describe("NumberStepper", () => {
     expect(spinbutton(stepper())).not.toContain("aria-disabled")
   })
 
+  it("fades a disabled spinbutton's number and border, never its focus ring", () => {
+    const box = spinbutton(stepper({ disabled: true }))
+    expect(box).not.toContain("opacity-50")
+    expect(box).toContain("focus-visible:ring-2")
+    expect(box).toContain("focus-visible:ring-focus")
+    expect(box).toContain("text-muted")
+    expect(box).toContain("border-subtle")
+  })
+
   it("shows an out-of-range or fractional value clamped to a whole number", () => {
     const over = stepper({ value: 15 })
     expect(spinbutton(over)).toContain(`aria-valuenow="10"`)
