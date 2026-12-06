@@ -128,6 +128,8 @@ describe("Tabs", () => {
 
     expect(tablist(html)).toContain("flex-wrap")
     expect(tablist(html)).not.toContain("overflow-x-auto")
+    // No wrapper: the default row draws its own rule, so a second one never appears.
+    expect(html).not.toContain('<div class="border-b border-subtle"><div')
   })
 
   it("keeps a scrolling tab row on one line with room for the focus ring and an edge fade", () => {
@@ -137,9 +139,12 @@ describe("Tabs", () => {
 
     expect(list).toMatch(/[" ]flex-nowrap[" ]/)
     expect(list).not.toMatch(/[" ]flex-wrap[" ]/)
-    for (const utility of ["pc-scrollbar", "p-1", "pe-2", "pb-2", "-mb-2", "scroll-px-8"]) {
+    for (const utility of ["overflow-x-auto", "p-1", "pe-2", "pb-2", "-mb-2", "scroll-px-8"]) {
       expect(list).toMatch(new RegExp(`[" ]${utility}[" ]`))
     }
+    // A classic scrollbar would sit between the underline and the rule; the fades show the overflow.
+    expect(list).not.toMatch(/[" ]pc-scrollbar[" ]/)
+    expect(list).toContain("[scrollbar-width:none]")
     expect(list).toContain("data-[fade=both]:")
     // The rule under the row moves onto a wrapper, outside the box that clips.
     expect(list).not.toMatch(/[" ]border-b[" ]/)

@@ -97,9 +97,12 @@ const listEdge = "flex-wrap border-b border-subtle"
  * pixel, which in Chromium cut up to a pixel off the last tab's ring. `pb-2` adds the pixel the
  * tab's underline hangs below the row (`-mb-px`), and `-mb-2` gives that bottom padding back, so
  * the rule on {@link scrollRule} meets the underline as in a wrapping row. `scroll-px-8` makes
- * keyboard focus scroll a tab clear of the 2 rem edge fade.
+ * keyboard focus scroll a tab clear of the 2 rem edge fade. The scrollbar is hidden: a classic
+ * desktop one would sit between the underline and the rule, and the edge fades already show that
+ * the row scrolls; keys, a trackpad and Shift with the wheel still scroll it.
  */
-const listScroll = "pc-scrollbar flex-nowrap p-1 pe-2 pb-2 -mb-2 scroll-px-8"
+const listScroll =
+  "flex-nowrap overflow-x-auto [scrollbar-width:none] p-1 pe-2 pb-2 -mb-2 scroll-px-8"
 
 /** The rule under a scrolling tab row, on a wrapper outside the box that clips. */
 const scrollRule = "border-b border-subtle"
