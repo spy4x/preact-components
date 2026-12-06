@@ -7835,7 +7835,12 @@ query matched it in `data-match`, whichever filter or `search` listed it: `exact
 `words`, `alias`, `layout`, `translit`, `typo`, or `detail` when only the `detail` holds the query
 (`CommandPaletteMatchKind`). `showMatch` also says it in words beside the result, such as "Typo
 fixed" or "Other keyboard layout"; `defaultCommandPaletteMatchLabels` holds them and `matchLabels`
-overrides them. `matchOption(query, option)` is that kind for one option. Options with a `group` are listed under a
+overrides them. `matchOption(query, option)` is that kind for one option. The characters of a
+label the query matched are underlined in bold, in a `<mark>` that keeps the row's colour, unless
+an alias matched. When the first listed result matched only once the query was read in the other
+keyboard layout or with a typo fixed, a muted line above the list says how it was read:
+`showingResultsFor(query)`, "Showing results for “госуслу”" for "ujcecke". Both follow `matchEntry`
+on the listed options, so a custom `filter` or `search` gets them too. Options with a `group` are listed under a
 heading per group; `groupOptions(options)` is that grouping on its own: the unheaded options first,
 then each group in the order it first appears. `defaultCommandPaletteLabels` holds the English
 words, which `labels` overrides one by one.

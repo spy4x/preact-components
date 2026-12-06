@@ -1967,10 +1967,63 @@ function customTriggerSpecs(): Spec[] {
   ]
 }
 
+/** Specs for the marked match in a result's name and the correction line above the results. */
+function matchHighlightSpecs(): Spec[] {
+  /** The texts of the `<mark>`s in the open forgiving palette, in list order. */
+  const marks = (palette: ReturnType<typeof forgivingPalette>) =>
+    palette.dialog.getByRole("listbox").locator("mark").allTextContents()
+  return [
+    ...(["light", "dark"] as const).flatMap((colorScheme) =>
+      [390, 1440].map((width): Spec => ({
+        name: `CommandPalette match highlight at ${width} px in the ${colorScheme} palette: ` +
+          `"date pi" marks "Date" and "pi" in a row still named "Date picker", "combobx" shows ` +
+          "the correction line above the list, and axe finds no violation with both shown, " +
+          "colour contrast included",
+        pageId: "ui",
+        colorScheme,
+        run: async (page) => {
+          await page.setViewportSize({ width, height: 800 })
+          const palette = forgivingPalette(page)
+          await palette.trigger.scrollIntoViewIfNeeded()
+          await palette.trigger.click()
+          const line = palette.dialog.locator(`[data-e2e="palette-forgiving-corrected"]`)
+          await line.filter({ hasText: /^Showing results for “combobox”$/ }).waitFor()
+          await palette.field.fill("date pi")
+          await palette.dialog.getByRole("option", { name: "Date picker", exact: true }).waitFor()
+          await line.waitFor({ state: "detached" })
+          const marked = await marks(palette)
+          if (marked.join("|") !== "Date|pi") throw new Error(`"date pi" marks ${marked.join("|")}`)
+          await noViolationsAt(page, `dialog[data-e2e="palette-forgiving"]`)
+          await palette.field.fill("combobx")
+          await line.waitFor()
+          await noViolationsAt(page, `dialog[data-e2e="palette-forgiving"]`)
+        },
+      }))
+    ),
+    {
+      name: "CommandPalette match highlight: a text mode's row draws no mark",
+      pageId: "ui",
+      run: async (page) => {
+        const palette = await openCommandsPalette(page, 1440)
+        await page.keyboard.type("add a")
+        await palette.activeIs("Add a task")
+        const before = await palette.dialog.getByRole("listbox").locator("mark").count()
+        if (before === 0) throw new Error(`"add a" marks nothing at the top level`)
+        await page.keyboard.press("Tab")
+        await page.keyboard.type("add")
+        await palette.row("Add a task: “add”").waitFor()
+        const after = await palette.dialog.getByRole("listbox").locator("mark").count()
+        if (after !== 0) throw new Error(`the text mode's row draws ${after} marks`)
+      },
+    },
+  ]
+}
+
 export const specs: readonly Spec[] = [
   ...remotePaletteSpecs(),
   ...earlyAnswerSpecs(),
   ...forgivingPaletteSpecs(),
+  ...matchHighlightSpecs(),
   ...commandPaletteSpecs(),
   ...paletteKeySpecs(),
   ...pinnedRowSpecs(),

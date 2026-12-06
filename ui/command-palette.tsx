@@ -9,7 +9,7 @@ import {
 import type { ComponentChildren, ComponentType, JSX } from "preact"
 import { useSignal } from "@preact/signals"
 import { useCallback, useEffect, useId, useRef } from "preact/hooks"
-import { matchEntry, type SearchMatchKind } from "@spy4x/platform/universal/text"
+import { type EntryMatch, matchEntry, type SearchMatchKind } from "@spy4x/platform/universal/text"
 import { comboboxKeyAction, fold } from "./combobox.tsx"
 import { comboboxKey } from "./combobox-internals.ts"
 import { HotkeyHint } from "./hotkey-hint.tsx"
@@ -164,10 +164,16 @@ export interface CommandPaletteLabels {
   keysOpen: string
   /** The word after Ctrl+Enter (⌘Enter on a Mac) in the key hints under the list. */
   keysAlternative: string
+  /**
+   * The muted line above the results when the first one matched only once the query was read in
+   * the other keyboard layout or with a typo fixed, handed the query as it was read, such as
+   * `Showing results for "госуслу"`. Optional, so a caller's own complete labels still type check.
+   */
+  showingResultsFor?: (query: string) => string
 }
 
 /** English defaults for every {@link CommandPaletteLabels} entry. */
-export const defaultCommandPaletteLabels: Readonly<CommandPaletteLabels> = {
+export const defaultCommandPaletteLabels: Readonly<Required<CommandPaletteLabels>> = {
   search: "Search",
   placeholder: PALETTE_PLACEHOLDER,
   close: "Close the search",
@@ -184,6 +190,7 @@ export const defaultCommandPaletteLabels: Readonly<CommandPaletteLabels> = {
   keysMove: "move",
   keysOpen: "open",
   keysAlternative: "alternative",
+  showingResultsFor: (query) => `Showing results for “${query}”`,
 }
 
 /**
@@ -452,12 +459,25 @@ export function matchOption(
   query: string,
   option: MatchableOption,
 ): CommandPaletteMatchKind | undefined {
+  return optionMatch(query, option)?.how
+}
+
+/** {@link matchOption}'s whole answer: `matchEntry`'s, with its `labelParts` and `corrected`. */
+type OptionMatch = Omit<EntryMatch, "how" | "score"> & { how: CommandPaletteMatchKind }
+
+/** How `query` matched one option, as {@link matchOption} says, with the label runs it covered. */
+function optionMatch(query: string, option: MatchableOption): OptionMatch | undefined {
   const needle = fold(query.trim())
   if (needle === "") return undefined
-  const match = matchEntry(query, option)
-  if (match) return match.how
-  return detailHolds(needle, option) ? "detail" : undefined
+  return matchEntry(query, option) ?? (detailHolds(needle, option) ? { how: "detail" } : undefined)
 }
+
+/**
+ * The house "search match" style: the matched characters keep the row's colour and gain weight and
+ * an underline, so they meet text contrast on every row fill in both palettes.
+ */
+const MATCH_MARK =
+  "bg-transparent text-inherit font-semibold underline decoration-2 underline-offset-2"
 
 /**
  * The options that match `query`, best first, at most `limit` of them: the palette's default
@@ -549,7 +569,10 @@ interface Remote<T> {
  * Give `options` to have it filter a list itself, or `search` to ask a server, which it calls after
  * a pause in typing, cancelling a stale call. The default filter forgives typos, word order, the
  * other keyboard layout and the other alphabet ({@link matchOptions}), and each result carries how
- * it matched in `data-match`, shown in words with `showMatch`. Results with a `group` are listed
+ * it matched in `data-match`, shown in words with `showMatch`. The label's matched characters are
+ * marked, and a muted line above the list says how the query was read when the first result matched
+ * only through the other layout or a fixed typo; both come from `matchEntry` on the listed options,
+ * so a custom `filter` or `search` gets them too. Results with a `group` are listed
  * under headings. On a phone the trigger is an icon button unless `trigger` is `"field"`, and the
  * dialog fills the screen. `defaultQuery` opens it with a query already typed.
  *
@@ -581,11 +604,17 @@ export function CommandPalette<T extends CommandPaletteOption>(
     trigger: triggerShape = "button",
     showMatch = false,
   } = props
-  const labels = useLabels("CommandPalette", defaultCommandPaletteLabels, props.labels, {
-    stateChanged: ["label", "state"],
-    withText: ["label", "text"],
-    results: ["count"],
-  })
+  const labels = useLabels<Required<CommandPaletteLabels>>(
+    "CommandPalette",
+    defaultCommandPaletteLabels,
+    props.labels,
+    {
+      stateChanged: ["label", "state"],
+      withText: ["label", "text"],
+      results: ["count"],
+      showingResultsFor: ["query"],
+    },
+  )
   const matchLabels = useLabels(
     "CommandPalette.match",
     defaultCommandPaletteMatchLabels,
@@ -682,6 +711,10 @@ export function CommandPalette<T extends CommandPaletteOption>(
   const needle = needleFor(level, composedQuery)
   const groups = groupsFor(level, composedQuery)
   const flat = groups.flatMap((group) => group.options)
+  // Matched once here, as a custom `filter` or a `search` answer lists it too: the correction line
+  // follows the first listed result, whoever chose it.
+  const firstMatch = flat[0] === undefined ? undefined : optionMatch(needle, flat[0])
+  const corrected = firstMatch?.corrected
 
   /**
    * Drops a waiting or running `search` call, and an Enter waiting for it; its answer, if it still
@@ -1041,7 +1074,8 @@ export function CommandPalette<T extends CommandPaletteOption>(
    * disabled reason, then the match words, the state badge, the hint and the shortcut's keys.
    */
   const row = (option: T, index: number, iconSlot: boolean) => {
-    const how = matchOption(needle, option)
+    const match = option === flat[0] ? firstMatch : optionMatch(needle, option)
+    const how = match?.how
     const shownMatch = showMatch && how !== undefined ? matchLabels[how] : undefined
     const rowId = optionId(option)
     const isActive = index === active
@@ -1119,7 +1153,15 @@ export function CommandPalette<T extends CommandPaletteOption>(
               disabled && "text-muted",
             )}
           >
-            {label}
+            {
+              /* The matched runs in a `<mark>`; their texts join back to the label, so the row's
+              name reads the same. A text mode's needle is empty, so its rows stay plain. */
+            }
+            {match?.labelParts === undefined
+              ? label
+              : match.labelParts.map((part, at) =>
+                part.matched ? <mark key={at} class={MATCH_MARK}>{part.text}</mark> : part.text
+              )}
           </span>
           {second !== undefined && (
             <span
@@ -1360,6 +1402,18 @@ export function CommandPalette<T extends CommandPaletteOption>(
           >
             {countText}
           </p>
+          {
+            /* A plain paragraph, not a live region: the count above is all a screen reader hears
+            while typing, and the line is read in place with the results. */
+          }
+          {corrected !== undefined && (
+            <p
+              data-e2e={dataE2E === undefined ? undefined : `${dataE2E}-corrected`}
+              class="mx-2 px-3 pt-3 text-xs text-muted [overflow-wrap:anywhere]"
+            >
+              {labels.showingResultsFor(corrected)}
+            </p>
+          )}
           <ul
             id={listbox}
             role="listbox"

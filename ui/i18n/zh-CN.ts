@@ -94,6 +94,7 @@ export default {
     "other": "{count} 个结果",
   },
   "CommandPalette.search": "搜索",
+  "CommandPalette.showingResultsFor": "以下是“{query}”的搜索结果",
   "CommandPalette.stateChanged": "{label}：{state}",
   "CommandPalette.withText": "{label}：“{text}”",
   "ComparisonTable.capability": "功能",
