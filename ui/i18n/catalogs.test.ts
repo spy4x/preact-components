@@ -19,6 +19,18 @@ describe("the ui catalogs", () => {
     expect(problems.map((problem) => problem.message)).toEqual([])
   })
 
+  it("name each pager button with words that hold its visible text", async () => {
+    const { source, languages } = await readCatalogs(DIR)
+    const mismatches = Object.entries({ en: source, ...languages }).flatMap(([language, catalog]) =>
+      ["previous", "next"].flatMap((side) => {
+        const label = String(catalog[`Pagination.${side}Label`]).toLowerCase()
+        const name = String(catalog[`Pagination.${side}Name`]).toLowerCase()
+        return name.includes(label) ? [] : [`${language} ${side}: "${name}" lacks "${label}"`]
+      })
+    )
+    expect(mismatches).toEqual([])
+  })
+
   it("ship every supported language", async () => {
     const { languages } = await readCatalogs(DIR)
     expect(Object.keys(languages).sort()).toEqual(SHIPPED)
