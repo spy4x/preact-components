@@ -382,7 +382,7 @@ function ListNode(
       start: list.ordered && list.start !== 1 ? list.start : undefined,
       class: join(
         list.ordered ? "list-decimal" : "list-disc",
-        "space-y-1 marker:text-muted-foreground",
+        "space-y-1 marker:text-muted",
         nested && "mt-1",
       ),
     },

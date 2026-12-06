@@ -256,7 +256,7 @@ import CodeCopy from "../islands/code-copy.tsx"
           <div lang="ar" data-e2e="markdown-text-arabic">
             <MarkdownText text={ARABIC} />
           </div>
-          <p class="text-sm text-muted-foreground" data-e2e="markdown-text-inline">
+          <p class="text-sm text-muted" data-e2e="markdown-text-inline">
             <MarkdownText text={INLINE} inline />
           </p>
         </div>
