@@ -37,6 +37,7 @@ describe("ConflictChooser", () => {
         conflicts={[
           conflicts[0],
           { ...conflicts[1], message: <div class="grid">Both versions</div> },
+          { ...conflicts[2], message: null },
         ]}
         onKeepMine={noop}
         onUseTheirs={noop}
@@ -47,6 +48,10 @@ describe("ConflictChooser", () => {
       `<p class="text-sm text-muted">Changed elsewhere while you were offline.</p>`,
     )
     expect(html).toContain(`<div class="text-sm"><div class="grid">Both versions</div></div>`)
+    // `null` counts as no message, as callers pass `?? null`.
+    expect(html).toMatch(
+      /<p class="text-sm text-muted">The server didn.{1,6}t accept this change\.<\/p>/,
+    )
   })
 
   it("offers keep mine and use theirs for a change made elsewhere", () => {
