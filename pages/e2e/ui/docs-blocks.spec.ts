@@ -104,6 +104,39 @@ function docsBlockSpecs(): Spec[] {
       },
     },
     {
+      name: "DocsNav at 390 px: the folded list's summary shows a chevron that turns when it opens",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 390, height: 900 })
+        const nav = page.locator(`#demo-DocsNav [data-e2e="docs-nav"]`)
+        const summary = nav.locator("summary")
+        await summary.waitFor()
+        const chevron = summary.locator("svg")
+        if (await chevron.count() !== 1) throw new Error("the summary holds no chevron")
+        const turn = () => chevron.evaluate((node) => getComputedStyle(node).rotate)
+        const closed = await turn()
+        await summary.click()
+        await nav.locator("details[open]").waitFor()
+        await chevron.evaluate((node) => Promise.all(node.getAnimations().map((a) => a.finished)))
+        const open = await turn()
+        if (closed === open) throw new Error(`the chevron's rotate stays ${closed} when opened`)
+        return `rotate ${closed} closed, ${open} open`
+      },
+    },
+    {
+      name: `PrevNext: the links are named "Previous: <title>" and "Next: <title>"`,
+      pageId: "ui",
+      run: async (page) => {
+        const nav = page.locator(`#demo-PrevNext [data-e2e="prev-next"]`)
+        await nav.waitFor()
+        for (const name of ["Previous: The three apps", "Next: Guest accounts"]) {
+          if (await nav.getByRole("link", { name, exact: true }).count() !== 1) {
+            throw new Error(`no link is named "${name}": ${await nav.ariaSnapshot()}`)
+          }
+        }
+      },
+    },
+    {
       name: "ChangeList: the fixes stay folded until their count is clicked, then show",
       pageId: "ui",
       run: async (page) => {

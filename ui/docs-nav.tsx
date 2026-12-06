@@ -1,4 +1,5 @@
 import { cn } from "@spy4x/preact-cn"
+import { IconChevronDown } from "@spy4x/preact-icons"
 import type { JSX } from "preact"
 import { useLabels } from "./i18n.tsx"
 
@@ -56,8 +57,9 @@ const LINK =
  * by `aria-current="page"` and a bar on the list's inner edge.
  *
  * From `lg` it is an open list for a side column; below `lg` it folds into a `<details>` whose
- * summary names the guide on screen, with 44 px rows. Both are plain markup, so it works on a
- * server-rendered page with no JavaScript. It is not sticky: the caller places it.
+ * summary names the guide on screen after a chevron that turns when it opens, with 44 px rows.
+ * Both are plain markup, so it works on a server-rendered page with no JavaScript. It is not
+ * sticky: the caller places it.
  *
  * @param props The groups and options, see {@link DocsNavProps}.
  */
@@ -100,8 +102,9 @@ export function DocsNav(
   )
   return (
     <nav aria-label={words.label} class={className} data-e2e="docs-nav">
-      <details class="rounded-card border border-subtle bg-surface lg:hidden">
-        <summary class="flex min-h-11 cursor-pointer items-center px-4 font-medium focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus">
+      <details class="group/docsnav rounded-card border border-subtle bg-surface lg:hidden">
+        <summary class="flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 font-medium focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus [&::-webkit-details-marker]:hidden">
+          <IconChevronDown class="size-4 shrink-0 motion-safe:transition-transform motion-safe:duration-200 group-open/docsnav:rotate-180" />
           {currentTitle === undefined ? words.summaryNone : words.summary(currentTitle)}
         </summary>
         <div class="px-4 pb-4">{list}</div>

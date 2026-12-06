@@ -71,4 +71,27 @@ export const specs: readonly Spec[] = [
       await status.filter({ hasText: /^No problems left$/ }).waitFor()
     },
   },
+  ...([390, 1280] as const).map((width): Spec => ({
+    name: `ErrorSummary at ${width} px: the messages after "Line 5" and "Line 11" start on one ` +
+      `edge, beside their buttons`,
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width, height: 900 })
+      const panel = page.locator(`#demo-ErrorSummary [data-e2e="error-summary"]`)
+      const rows = panel.getByRole("listitem")
+      await rows.filter({ hasText: "Line 11" }).waitFor()
+      const edges = await rows.evaluateAll((items) =>
+        items.map((item) => ({
+          button: item.querySelector("button")!.getBoundingClientRect().right,
+          message: item.lastElementChild!.getBoundingClientRect().left,
+        }))
+      )
+      if (edges.length !== 2) throw new Error(`expected 2 rows, found ${edges.length}`)
+      const starts = edges.map(({ message }) => message)
+      if (starts[0] !== starts[1]) throw new Error(`the messages start at ${starts.join(" and ")}`)
+      const beside = edges.every(({ button, message }) => message > button)
+      if (!beside) throw new Error(`a message is not beside its button: ${JSON.stringify(edges)}`)
+      return `both messages start at x = ${starts[0]}`
+    },
+  })),
 ]
