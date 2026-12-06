@@ -114,6 +114,17 @@
   }
 }
 
+/*
+ * Japanese type (#1142). Japanese has no spaces, so a line may break between any two characters,
+ * even inside a word: `auto-phrase` breaks it between phrases instead. Chromium supports it; other
+ * browsers ignore the value and break as before.
+ */
+@layer base {
+  :where(.theme-base, .theme-base *):lang(ja) {
+    word-break: auto-phrase;
+  }
+}
+
 /* The `italic` class sits in the utilities layer, so only a rule there keeps Arabic upright. */
 @layer utilities {
   :where(.theme-base, .theme-base *):lang(ar) {

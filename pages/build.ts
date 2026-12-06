@@ -444,7 +444,8 @@ async function main(): Promise<void> {
     ["noto-sans-arabic-arabic-wght-normal.woff2", "OFL.txt"],
     "the stylesheet's Arabic @font-face",
   )
-  // The Arabic type pages (`src/type-page.ts`): one in Arabic, one in English with no Arabic letter.
+  // The type pages (`src/type-page.ts`): one in Arabic, one in English with no Arabic letter, and
+  // one in Japanese.
   const cssHref = `${BASE}assets/${assetNames.css}`
   await Deno.mkdir(join(DIST_DIRECTORY, TYPE_DEMO_DIRECTORY), { recursive: true })
   await Deno.writeTextFile(
@@ -454,6 +455,10 @@ async function main(): Promise<void> {
   await Deno.writeTextFile(
     join(DIST_DIRECTORY, TYPE_DEMO_DIRECTORY, "latin.html"),
     renderTypePage(cssHref, "en"),
+  )
+  await Deno.writeTextFile(
+    join(DIST_DIRECTORY, TYPE_DEMO_DIRECTORY, "japanese.html"),
+    renderTypePage(cssHref, "ja"),
   )
   // The page that hydrates a server-rendered `Map` (`src/map-page/page.tsx`), beside the tile it
   // requests. Its island and chunks sit in the same directory, so they never mix with the
@@ -511,7 +516,8 @@ async function main(): Promise<void> {
       `  ${FONTS_DIRECTORY}/ ${
         fonts.join(", ")
       } — the Arabic face, fetched only for Arabic text\n` +
-      `  ${TYPE_DEMO_DIRECTORY}/index.html, latin.html — the Arabic type rule, and a page without it\n` +
+      `  ${TYPE_DEMO_DIRECTORY}/index.html, latin.html, japanese.html — the Arabic type rule, a ` +
+      `page without it, and Japanese phrase breaks\n` +
       `  ${LLMS_FILES.join(", ")} — the generated plain-text maps of the library\n` +
       `  served from ${ORIGIN}${BASE}`,
   )

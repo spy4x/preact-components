@@ -80,6 +80,10 @@ language fixes both: the apps feel related, and the work of making one look good
   and below the letters; and keeps `em`, `i` and `italic` upright, because Arabic has no italic.
   The rule needs `lang="ar"` on the page or the element, and `.theme-base` on `<body>`.
 
+- **Japanese: lines break between phrases.** Under `:lang(ja)` the preset sets
+  `word-break: auto-phrase`, so a balanced heading never splits a word across lines (#1142).
+  Chromium supports it; other browsers ignore it and keep breaking between any two characters.
+
 - **Scale.** Tailwind's own sizes only, never an arbitrary `text-[17px]`:
 
   | Role                                         | Phone       | From `lg`   | Weight and tracking     |
