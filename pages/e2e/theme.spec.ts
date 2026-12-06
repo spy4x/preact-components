@@ -520,7 +520,8 @@ export const specs: readonly Spec[] = [
   },
   inputIconHoverSpec(),
   {
-    name: "an Arabic page draws in the Arabic face, with no tracking, a taller line and no italic",
+    name: "an Arabic page draws in the Arabic face, with no tracking, a taller line, no italic " +
+      "and its usual word-break",
     pageId: "theme",
     run: async (page) => {
       const seen = await probeTypePage(page, "type-demo/")
@@ -547,7 +548,8 @@ export const specs: readonly Spec[] = [
     },
   },
   {
-    name: "a page with no Arabic letter never downloads the Arabic face, and keeps its tracking",
+    name: "a page with no Arabic letter never downloads the Arabic face, and keeps its tracking " +
+      "and its usual word-break",
     pageId: "theme",
     run: async (page) => {
       const seen = await probeTypePage(page, "type-demo/latin.html")
