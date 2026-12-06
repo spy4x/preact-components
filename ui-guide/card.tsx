@@ -151,6 +151,12 @@ export function DemoCard(
         // the primary: in the dark palette the primary is near-black chrome no one can see.
         "data-[deep-link]:outline-2 data-[deep-link]:outline-offset-2 data-[deep-link]:outline-solid",
         "data-[deep-link]:outline-accent-600 dark:data-[deep-link]:outline-accent-400",
+        // A search pick focuses the card. Its ring, in `Button`'s colour, is an outline just inside
+        // the card's edge, in place of the deep-link mark: the content column clips anything outside
+        // a card that fills it, and an inset ring is painted under the preview's background.
+        "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid",
+        "focus-visible:outline-(--color-ring) data-[deep-link]:focus-visible:-outline-offset-2",
+        "data-[deep-link]:focus-visible:outline-(--color-ring)",
         className,
       )}
     >

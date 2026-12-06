@@ -142,7 +142,9 @@ label with an English default.
 
 **Search** is a field-shaped button from `sm` (an icon button on a phone) that opens a modal dialog.
 It searches page titles, component names and class card titles, ranked exact, prefix, substring, then place. The arrows, Home, End and Enter are the
-library's combobox keys; Escape or a click outside closes it. `/` and Ctrl+K (⌘K) open it.
+library's combobox keys; Escape or a click outside closes it. `/` and Ctrl+K (⌘K) open it. A
+picked card shows at once, already scrolled to on its page, and takes focus; a picked page opens at
+its top with focus on its content, as a page picked in the drawer does.
 
 ## "On this page"
 
