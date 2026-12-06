@@ -106,12 +106,13 @@ the app's own keys after it.
 
 **In `playwright.config.ts`, import it by the package's npm name.** Playwright loads that file
 itself, and its loader finds only packages in `node_modules`. A `jsr:` line in the import map puts
-nothing there, so `@spy4x/preact-system/playwright` fails in that one file with
-`Cannot find module`. JSR also serves each package from an npm registry, where this one is called
-`@jsr/spy4x__preact-system`, and Deno installs an npm package into `node_modules`. Deno knows that
-registry for the `@jsr` scope by itself, so no `.npmrc` is needed. Set it up once in `deno.jsonc`:
-the last import line and the second `exclude` entry are new, and `"nodeModulesDir": "auto"` is
-required (without it Playwright cannot find `@playwright/test` either).
+nothing there, so `@spy4x/preact-playwright` fails in that one file with `Cannot find module`.
+JSR also serves each package from an npm registry, where this one is called
+`@jsr/spy4x__preact-playwright`, and Deno installs an npm package into `node_modules`. Deno knows
+that registry for the `@jsr` scope by itself, so no `.npmrc` is needed. Set it up once in
+`deno.jsonc`: the last import line and the second `exclude` entry are new, and
+`"nodeModulesDir": "auto"` is required (without it Playwright cannot find `@playwright/test`
+either).
 
 ```jsonc
 // deno.jsonc
@@ -120,7 +121,7 @@ required (without it Playwright cannot find `@playwright/test` either).
   "minimumDependencyAge": { "age": "1440", "exclude": ["jsr:@spy4x/*", "npm:@jsr/spy4x__*"] },
   "imports": {
     "@playwright/test": "npm:@playwright/test@1.57.0",
-    "@jsr/spy4x__preact-system": "npm:@jsr/spy4x__preact-system@3.17.0"
+    "@jsr/spy4x__preact-playwright": "npm:@jsr/spy4x__preact-playwright@18.1.3"
   }
 }
 ```
@@ -128,7 +129,7 @@ required (without it Playwright cannot find `@playwright/test` either).
 ```ts
 // playwright.config.ts
 import { defineConfig, devices } from "@playwright/test"
-import { playwrightBaseConfig } from "@jsr/spy4x__preact-system/playwright"
+import { playwrightBaseConfig } from "@jsr/spy4x__preact-playwright"
 
 export default defineConfig({
   ...playwrightBaseConfig({
@@ -148,23 +149,20 @@ export default defineConfig({
 `system/playwright-config.test.ts` writes these two blocks into an empty folder and lists a spec
 through Playwright, so they are known to load. What to know about the setup:
 
-- **The version** is any release from 3.17.0, the first with this export.
+- **The version** is any release from 16.1.0, the first that publishes this package. Every package
+  of this library is released at the same version, so keep it equal to the app's other
+  `@spy4x/preact-*` lines.
+- **The install stays small.** The package imports nothing and has no dependencies, so it adds one
+  entry to `deno.lock`. Only `playwright.config.ts` imports the npm name; every other file keeps
+  the JSR name.
 - **The `exclude` entry** lets a release of ours younger than a day install under its npm name, as
   `jsr:@spy4x/*` does for the JSR name. Deno applies the one-day rule even when the file has no
   `minimumDependencyAge` line. Without the entry, write the lock file once with
   `deno install --minimum-dependency-age=0`; an install from the lock file passes after that.
-- **The install grows.** The npm copy brings this package's own dependencies: 18 more `@jsr/*`
-  packages in `deno.lock` (the other packages of this library, `@spy4x/platform` and what it needs),
-  `nodemailer` where the app had none, and 15 to 17 MB in `node_modules`. Nothing loads them. Only
-  `playwright.config.ts` imports the npm name; every other file keeps `@spy4x/preact-system`.
-  From the next release the function also comes from `@spy4x/preact-playwright` (npm
-  `@jsr/spy4x__preact-playwright`), which has no dependencies.
-- **The `exclude` entry covers more than this package.** The pattern also lifts the one-day rule
-  for the `@spy4x` ts-libs packages that come along under their npm names, such as
-  `@jsr/spy4x__time`.
-- **The app holds the package twice,** as `jsr:@spy4x/preact-system` and as
-  `npm:@jsr/spy4x__preact-system`. Nothing keeps the two versions in step: keep the lines side by
-  side and move them by hand.
+- **An app on `@jsr/spy4x__preact-system/playwright`** keeps working, because
+  `@spy4x/preact-system/playwright` re-exports the function. Moving to this package drops what the
+  npm copy of `@spy4x/preact-system` brings: 18 `@jsr/*` lock entries, `nodemailer` and 15 to 17
+  MB in `node_modules`.
 
 | Option                                       | Shared value                                             |
 | -------------------------------------------- | -------------------------------------------------------- |
@@ -186,9 +184,9 @@ needs only its own `testDir`, `testMatch`, `outputDir` or `reporter`. `use` is n
 written after the spread would replace all of it: pass extra `use` options as `use` in the call,
 where they are laid over the shared ones.
 
-The module imports nothing. `defineConfig` and `devices` come from the app's own `@playwright/test`,
-so this library pins no Playwright version, and an app that runs no browser test resolves no
-Playwright package.
+The package imports nothing, `@playwright/test` included. `defineConfig` and `devices` come from
+the app's own `@playwright/test`, so this library pins no Playwright version, and an app that runs
+no browser test resolves no Playwright package.
 
 ## Deno in the Playwright image
 
