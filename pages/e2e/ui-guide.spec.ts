@@ -504,6 +504,7 @@ export const specs: readonly Spec[] = [
   drawerNavigationFocusSpec(),
   searchPickOtherPageSpec(),
   searchPickSamePageSpec(),
+  searchPickSameRouteSpec(),
   searchPickPageSpec(),
   routeWithoutPickSpec(),
   cardRowHeightsSpec(),
@@ -836,6 +837,27 @@ function searchPickSamePageSpec(): Spec {
       if (!last || !(last.top < last.height && last.bottom > HEADER)) {
         throw new Error(`the scroll ended with the card out of view: ${JSON.stringify(last)}`)
       }
+    },
+  }
+}
+
+/**
+ * A card picked while the address already names it changes no address, so no route runs; the pick
+ * still takes focus to the card.
+ */
+function searchPickSameRouteSpec(): Spec {
+  return {
+    name: "Guide search: a card picked while the address already names it takes focus",
+    pageId: "charts",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1280, height: 800 })
+      await page.evaluate(() => {
+        location.hash = "#/charts/ranked-bars"
+      })
+      await page.locator("#demo-RankedBars[data-deep-link]").waitFor()
+      await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }))
+      await pickSearchResult(page, "RankedBars", "RankedBars")
+      await focusWithin(page, "#demo-RankedBars", "after the pick")
     },
   }
 }
