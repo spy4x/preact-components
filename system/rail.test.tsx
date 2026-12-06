@@ -441,7 +441,7 @@ describe("Rail", () => {
   it("keeps the current tab's label medium, so it is as wide as when idle", () => {
     const html = render(<Rail variant="labels" items={itemsOf(5)} currentKey="i2">page</Rail>)
     const tabbar = region(html, "rail-shell-tabbar", "nav")
-    for (const text of ["Item 1", "Item 2"]) {
+    for (const text of ["Item 2", "Item 1"]) {
       expect(labelClass(tabbar, text)).toContain("font-medium")
       expect(labelClass(tabbar, text)).not.toContain("font-semibold")
     }
