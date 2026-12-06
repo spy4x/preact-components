@@ -44,13 +44,26 @@ describe("DocsNav", () => {
   it("folds into a details below lg whose summary names the current guide", () => {
     const html = render(<DocsNav groups={GROUPS} current="/docs/deploy" />)
     expect(html).toMatch(
-      /<details class="[^"]*lg:hidden[^"]*"><summary[^>]*>Guides: Deploy and operate<\/summary>/,
+      /<details class="[^"]*lg:hidden[^"]*"><summary[^>]*>.*Guides: Deploy and operate<\/summary>/,
     )
     expect(html).toContain('<div class="hidden lg:block">')
   })
 
+  it("marks the folded summary with a hidden chevron before its text that turns when open", () => {
+    const html = render(<DocsNav groups={GROUPS} current="/docs/deploy" />)
+    const summary = /<details class="([^"]*)"><summary class="([^"]*)">(<svg[^>]*>)/.exec(html)
+    expect(summary).not.toBeNull()
+    const [, details, classes, icon] = summary!
+    expect(details.split(" ")).toContain("group/docsnav")
+    expect(classes.split(" ")).toContain("list-none")
+    // The string renderer escapes `&` in attributes.
+    expect(classes.split(" ")).toContain("[&amp;::-webkit-details-marker]:hidden")
+    expect(icon).toContain('aria-hidden="true"')
+    expect(icon).toMatch(/class="[^"]*\bgroup-open\/docsnav:rotate-180\b/)
+  })
+
   it("says only Guides in the summary when no guide is current, and takes the caller's words", () => {
-    expect(render(<DocsNav groups={GROUPS} />)).toMatch(/<summary[^>]*>Guides<\/summary>/)
+    expect(render(<DocsNav groups={GROUPS} />)).toMatch(/<summary[^>]*>.*Guides<\/summary>/)
     const html = render(
       <DocsNav
         groups={GROUPS}
