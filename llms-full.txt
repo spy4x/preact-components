@@ -270,9 +270,12 @@ that must work without it, give the row an `href` instead.
 
 `DependencyGraph` draws boxes joined by curved arrows as one SVG, finished on the server: `from`
 is the node that comes first, on the left, and `to` the one that waits on it. Hovering a node, or
-focusing one that has `href`, keeps the nodes and edges before and after it and dims the rest with
-a scoped stylesheet (`:has()`), so the highlight needs no script; past 50,000 chain memberships it
-is left out instead of bloating the markup. Nodes with `href` are links, in Tab order column by
+focusing one that has `href`, keeps the nodes and edges before and after it and dims the rest to
+half opacity, where a label still reads 3:1, with a scoped stylesheet (`:has()`), so the highlight
+needs no script; past 50,000 chain memberships it is left out instead of bloating the markup. A
+label takes up to two lines and is cut with an ellipsis after them; the box's `title` and the
+hidden list give it whole. A focused box's ring stands 4 px off its outline, so it never reads as
+an `accent` outline. Nodes with `href` are links, in Tab order column by
 column; a visually hidden list after the graph says what each node depends on and what needs it.
 The frame scrolls sideways inside its parent and is a Tab stop. An empty `nodes` prints
 `emptyLabel`.
