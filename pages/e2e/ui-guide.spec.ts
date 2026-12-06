@@ -810,6 +810,12 @@ function searchPickOtherPageSpec(): Spec {
         )
       }
       await focusWithin(page, "#demo-RankedBars", "after the pick")
+      // The card fills the content column, which clips anything drawn outside it, so its focus ring
+      // is drawn inside: a ring outside showed only as a line along the top.
+      const ring = await page.locator("#demo-RankedBars").evaluate((card) =>
+        getComputedStyle(card).boxShadow
+      )
+      if (!ring.includes("inset")) throw new Error(`the focused card draws no inset ring: ${ring}`)
       const scan = await new AxeBuilder({ page }).include("#demo-RankedBars").analyze()
       if (scan.violations.length > 0) {
         throw new Error(`axe on the focused card: ${scan.violations.map((v) => v.id).join(", ")}`)

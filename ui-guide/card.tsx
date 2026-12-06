@@ -151,6 +151,9 @@ export function DemoCard(
         // the primary: in the dark palette the primary is near-black chrome no one can see.
         "data-[deep-link]:outline-2 data-[deep-link]:outline-offset-2 data-[deep-link]:outline-solid",
         "data-[deep-link]:outline-accent-600 dark:data-[deep-link]:outline-accent-400",
+        // A search pick focuses the card. The ring is drawn inside it, because the content column
+        // clips what is drawn outside a card that fills it.
+        "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus",
         className,
       )}
     >
