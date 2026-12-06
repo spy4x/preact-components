@@ -100,6 +100,25 @@ describe("PageHero", () => {
     expect(html).not.toContain("page-hero-meta")
   })
 
+  it("draws a note of 0 once, as the note, and nothing stray beside it", () => {
+    for (const size of ["home", "page"] as const) {
+      const html = render(<PageHero size={size} title="Features" note={0} />)
+      expect(html).toContain(`data-e2e="page-hero-note">0</p>`)
+      expect(html.match(/>0</g)?.length).toBe(1)
+    }
+  })
+
+  it("draws no note and no meta block for a null, false, empty or missing note", () => {
+    for (const note of [null, false, "", undefined]) {
+      for (const size of ["home", "page"] as const) {
+        const html = render(<PageHero size={size} title="Features" note={note} />)
+        expect(html).not.toContain("page-hero-note")
+        expect(html).not.toContain(`"flex flex-col gap-1"`)
+        expect(html).not.toMatch(/>(false|0)</)
+      }
+    }
+  })
+
   it("draws no meta line without an author or a date", () => {
     const html = render(<PageHero title="Features" />)
     expect(html).not.toContain("page-hero-meta")
