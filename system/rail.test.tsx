@@ -466,6 +466,18 @@ describe("Rail", () => {
     expect(labelClass(dialog, "Item 6")).not.toContain("font-medium")
   })
 
+  it("lets a tab grow to its label's word, up to half a bar it shares, More included", () => {
+    const tabbar = region(render(<Rail items={itemsOf(7)}>page</Rail>), "rail-shell-tabbar", "nav")
+    const slots = [...tabbar.matchAll(/<li class="([^"]*)"/g)].map((match) => match[1].split(" "))
+    expect(slots.length).toBe(5)
+    for (const slot of slots) {
+      expect(slot).toContain("flex-1")
+      expect(slot).toContain("max-w-1/2")
+      expect(slot).not.toContain("min-w-0")
+      expect(slot).toContain("only:max-w-none")
+    }
+  })
+
   it("draws no edge bar on the labels variant's primary action while it is current", () => {
     const html = render(
       <Rail variant="labels" items={itemsOf(3)} primary={primary} currentKey="new">page</Rail>,

@@ -1417,6 +1417,84 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "RailShell below md: a long tab label widens its tab at 360 px, tabs stay equal at " +
+      "390 px, and no tab takes more than half the bar",
+    pageId: "system",
+    run: async (page) => {
+      await page.setViewportSize({ width: 360, height: 844 })
+      const bar = (await railFrameAlone(page)).locator(`[data-e2e="rail-shell-tabbar"]`)
+      await bar.scrollIntoViewIfNeeded()
+      // The window's scrollbar takes about 15 px off the page, which a phone's overlay scrollbar
+      // does not: "Transactions" fits an equal fifth of a full 360 px bar with no pixel to spare,
+      // so only the narrower page shows whether a tab can grow past its fifth.
+      const pageWidth = await page.evaluate(() => document.documentElement.clientWidth)
+      if (pageWidth >= 360) throw new Error(`the page is ${pageWidth} px, with no scrollbar`)
+      const list = bar.locator(`ul`)
+      const slots = list.locator(`:scope > li`)
+      // The first tab is an outer one, whose 4 px edge leaves its label the least room.
+      const label = bar.getByRole("link", { name: "Dashboard" }).getByText("Dashboard")
+      const measure = () =>
+        page.evaluate(() => {
+          const list = document.querySelector(`[data-e2e="rail-shell-tabbar"] ul`)
+          if (!list) throw new Error("the tab bar has no list")
+          const span = list.querySelector("[data-e2e-long-label]")
+          return {
+            bar: list.clientWidth,
+            // The last tab's end past the bar's: its badge may poke out, so not `scrollWidth`.
+            overflow: (list.lastElementChild?.getBoundingClientRect().right ?? 0) -
+              list.getBoundingClientRect().right,
+            label: { scroll: span?.scrollWidth ?? 0, client: span?.clientWidth ?? 0 },
+            slots: [...list.children].map((slot) => slot.getBoundingClientRect().width),
+            targets: [...list.querySelectorAll(":scope > li > :is(a, button)")]
+              .map((target) => target.getBoundingClientRect().width),
+          }
+        })
+      if (await slots.count() !== 5) throw new Error(`the bar holds ${await slots.count()} tabs`)
+
+      await label.evaluate((span) => {
+        span.textContent = "Transactions"
+        span.setAttribute("data-e2e-long-label", "")
+      })
+      const narrow = await measure()
+      if (narrow.label.scroll > narrow.label.client) {
+        throw new Error(
+          `"Transactions" is clipped at 360 px: ${narrow.label.scroll} px of text in ` +
+            `${narrow.label.client} px`,
+        )
+      }
+      if (narrow.targets.some((width) => width < 44)) {
+        throw new Error(`a tab is under 44 px at 360 px: ${narrow.targets.join(", ")}`)
+      }
+
+      await page.setViewportSize({ width: 390, height: 844 })
+      const wide = await measure()
+      // The outer `<li>`s are 3 px wider for their focus ring's edge, so the tabs inside compare.
+      if (Math.max(...wide.targets) - Math.min(...wide.targets) > 1) {
+        throw new Error(`the tabs are unequal at 390 px: ${wide.targets.join(", ")}`)
+      }
+
+      // The other four tabs never shrink below their own words, about 170 px in this demo, so
+      // beside a tab capped at half the bar they fit a bar of 345 px or more, as this 375 px one.
+      await bar.locator(`[data-e2e-long-label]`).evaluate((span) =>
+        span.textContent = "W".repeat(200)
+      )
+      const worst = await measure()
+      if (worst.slots[0] > worst.bar / 2 + 0.5 || worst.overflow > 0.5) {
+        throw new Error(
+          `a 200-letter label takes ${worst.slots[0]} px of a ${worst.bar} px bar, ` +
+            `${worst.overflow} px past its end`,
+        )
+      }
+      if (worst.label.scroll <= worst.label.client) {
+        throw new Error("a 200-letter label is not truncated")
+      }
+      return `360 px: "Transactions" ${narrow.label.scroll}/${narrow.label.client} px, tabs ` +
+        `${narrow.slots.map(Math.round).join(", ")}; 390 px: tabs ` +
+        `${wide.slots.map(Math.round).join(", ")}; 200 letters: ${Math.round(worst.slots[0])} ` +
+        `of ${worst.bar} px, others ${worst.slots.slice(1).map(Math.round).join(", ")}`
+    },
+  },
+  {
     name: "RailShell: the icon rail with its slots passes axe in dark mode",
     pageId: "system",
     colorScheme: "dark",
