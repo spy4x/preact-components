@@ -1232,9 +1232,24 @@ const overviewTabs: readonly TabItem[] = [
   },
 ]
 
-/** Controlled tabs, `active` in and `onChange` out. */
+/** More tabs than a narrow box holds, for the demo of `scroll`. */
+const accountTabs: readonly TabItem[] = [
+  "Profile",
+  "Members",
+  "Billing",
+  "Invoices",
+  "Security",
+  "Webhooks",
+].map((label) => ({
+  id: `guide-scroll-tab-${label.toLowerCase()}`,
+  label,
+  content: `${label} settings.`,
+}))
+
+/** Controlled tabs, `active` in and `onChange` out, then a narrow row that scrolls. */
 function TabsDemo() {
   const topLevel = useSignal<string>(overviewTabs[0].id)
+  const account = useSignal<string>(accountTabs[0].id)
 
   return (
     <Stack gap="sm">
@@ -1248,6 +1263,18 @@ function TabsDemo() {
         onChange={(id) => topLevel.value = id}
         label="Report views"
         tabDataE2E="guide-tab"
+      />
+      <DemoNote>
+        A row too narrow for its tabs can scroll sideways instead of wrapping; it fades the edge
+        that hides tabs.
+      </DemoNote>
+      <Tabs
+        tabs={accountTabs}
+        active={account.value}
+        onChange={(id) => account.value = id}
+        label="Account sections"
+        scroll
+        class="max-w-xs"
       />
     </Stack>
   )
@@ -2445,7 +2472,8 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
     render: () => <AvatarDemo />,
   },
   Tabs: {
-    summary: "Tabs that switch between panels, in a row, with the arrow keys.",
+    summary:
+      "Tabs that switch between panels, in a row, with the arrow keys; the row wraps, or with `scroll` it scrolls sideways.",
     wide: true,
     props: [
       {
@@ -2460,6 +2488,13 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         description: "The selected tab's id, with `onChange` to change it.",
       },
       { name: "label", type: "string", description: "The tab list's accessible name." },
+      {
+        name: "scroll",
+        type: "boolean",
+        default: "false",
+        description:
+          "Keeps the tabs on one line that scrolls sideways, with room for the focus ring and a fade on the edge that hides tabs.",
+      },
       {
         name: "hotkeyHint",
         type: "boolean",
@@ -2481,7 +2516,9 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
   active={view.value}
   onChange={(id) => view.value = id}
   label="Report views"
-/>`,
+/>
+
+<Tabs tabs={sections} active={section.value} onChange={(id) => section.value = id} scroll />`,
     render: () => <TabsDemo />,
   },
   Pagination: {

@@ -127,6 +127,24 @@ describe("Tabs", () => {
     const html = render(<Tabs tabs={twoTabs} active="overview" onChange={() => {}} />)
 
     expect(tablist(html)).toContain("flex-wrap")
+    expect(tablist(html)).not.toContain("overflow-x-auto")
+  })
+
+  it("keeps a scrolling tab row on one line with room for the focus ring and an edge fade", () => {
+    const tablist = (html: string) => html.match(/<div[^>]*role="tablist"[^>]*>/)?.[0] ?? ""
+    const html = render(<Tabs tabs={twoTabs} active="overview" onChange={() => {}} scroll />)
+    const list = tablist(html)
+
+    expect(list).toMatch(/[" ]flex-nowrap[" ]/)
+    expect(list).not.toMatch(/[" ]flex-wrap[" ]/)
+    for (const utility of ["pc-scrollbar", "p-1", "pe-2", "pb-2", "-mb-2", "scroll-px-8"]) {
+      expect(list).toMatch(new RegExp(`[" ]${utility}[" ]`))
+    }
+    expect(list).toContain("data-[fade=both]:")
+    // The rule under the row moves onto a wrapper, outside the box that clips.
+    expect(list).not.toMatch(/[" ]border-b[" ]/)
+    expect(html).toMatch(/<div class="border-b border-subtle"><div[^>]*role="tablist"/)
+    for (const tag of tabTags(html)) expect(tag).toMatch(/[" ]shrink-0[" ]/)
   })
 
   it("underlines the active tab", () => {
