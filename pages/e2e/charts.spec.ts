@@ -239,7 +239,8 @@ const GRAPH = `[data-e2e="dependency-graph"]`
 
 /**
  * The graph's specs: Tab order by column, the chain highlight by focus and by hover with no script
- * of its own, sideways scroll inside the frame at 390 px, and axe in both palettes.
+ * of its own, dimmed labels still readable, a demo that fits at 1440 px and scrolls sideways
+ * inside the frame at 390 px, two-line labels, and axe in both palettes.
  */
 function dependencyGraphSpecs(): Spec[] {
   /** Waits until each box, found by the start of its `title`, has the given opacity. */
@@ -253,6 +254,80 @@ function dependencyGraphSpecs(): Spec[] {
         return node !== undefined && getComputedStyle(node).opacity === opacity
       })
     }, { graph: GRAPH, wanted })
+
+  /**
+   * While "Legal review" is hovered, every dimmed box's label reads 3:1 or more against its box.
+   * axe cannot judge it: it asks 4.5:1 of small text, a dimmed box is meant to step back, and the
+   * issue (#1291) asks 3:1. The colours are read off the page and laid over each other on a canvas
+   * the way the browser composites a half-opaque group: the box's surface over what is behind the
+   * graph, and the label's colour over that surface.
+   */
+  const dimmedContrastSpec = (palette: "light" | "dark" | "ink"): Spec => ({
+    name: `DependencyGraph: a dimmed box's label reads 3:1 or more in the ${palette} palette`,
+    pageId: "charts",
+    colorScheme: palette === "light" ? "light" : "dark",
+    run: async (page) => {
+      if (palette === "ink") {
+        await page.evaluate(() => document.documentElement.setAttribute("data-theme", "ink"))
+      }
+      await page.setViewportSize({ width: 1440, height: 900 })
+      // No fade, so the first opacity below 1 is the dimmed one, whatever its value.
+      await page.addStyleTag({ content: `${GRAPH} [data-chain] { transition: none !important; }` })
+      await page.locator(`${GRAPH} g[data-node]:has([title^="Legal review"])`).hover()
+      await page.waitForFunction((graph) => {
+        const node = document.querySelector(`${graph} [data-node]:has([title^="Build the site"])`)
+        return node !== null && getComputedStyle(node).opacity !== "1"
+      }, GRAPH)
+      const ratios = await page.evaluate((graph) => {
+        const canvas = document.createElement("canvas")
+        canvas.width = 1
+        canvas.height = 1
+        const context = canvas.getContext("2d", { willReadFrequently: true })!
+        /** The colours painted in order, each at its alpha, as one pixel's red, green, blue, alpha. */
+        const paint = (...layers: [string, number][]) => {
+          context.clearRect(0, 0, 1, 1)
+          for (const [colour, alpha] of layers) {
+            context.globalAlpha = alpha
+            context.fillStyle = colour
+            context.fillRect(0, 0, 1, 1)
+          }
+          return [...context.getImageData(0, 0, 1, 1).data]
+        }
+        const css = ([r, g, b]: number[]) => `rgb(${r} ${g} ${b})`
+        const luminance = (pixel: number[]) => {
+          const [r, g, b] = pixel.slice(0, 3).map((value) => {
+            const c = value / 255
+            return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+          })
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b
+        }
+        // The first opaque background behind the graph.
+        let at = document.querySelector(`${graph} svg`)!.parentElement
+        while (at && paint([getComputedStyle(at).backgroundColor, 1])[3] !== 255) {
+          at = at.parentElement
+        }
+        if (!at) throw new Error("nothing opaque is behind the graph")
+        const behind = getComputedStyle(at).backgroundColor
+        return [...document.querySelectorAll(`${graph} [data-node]`)]
+          .filter((node) => getComputedStyle(node).opacity !== "1")
+          .map((node) => {
+            const box = node.querySelector("[title]")!
+            const label = box.querySelector(".text-foreground")!
+            const alpha = Number(getComputedStyle(node).opacity)
+            const surface = getComputedStyle(box).backgroundColor
+            const text = css(paint([surface, 1], [getComputedStyle(label).color, 1]))
+            const a = luminance(paint([behind, 1], [surface, alpha]))
+            const b = luminance(paint([behind, 1], [text, alpha]))
+            const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+            return { name: label.textContent ?? "", ratio }
+          })
+      }, GRAPH)
+      if (ratios.length === 0) throw new Error("no box is dimmed")
+      const said = ratios.map(({ name, ratio }) => `${name} ${ratio.toFixed(2)}:1`).join(", ")
+      if (ratios.some(({ ratio }) => ratio < 3)) throw new Error(said)
+      return said
+    },
+  })
 
   const axeSpec = (colorScheme: "light" | "dark"): Spec => ({
     name:
@@ -285,11 +360,11 @@ function dependencyGraphSpecs(): Spec[] {
           )
         }
         const expected = [
-          "Write the brief, Done",
+          "Buy the domain, Done",
           "Design the pages, 2 of 5 pages",
           "Write the copy, Late",
-          "Build the site, Holds back 2, Everything after it waits on this step",
-          "Launch, #4",
+          "Build the site, Holds back the launch, Everything after it waits on this step",
+          "Launch, #3",
         ]
         if (order.join(" | ") !== expected.join(" | ")) throw new Error(order.join(" | "))
         return order.map((name) => name.split(",")[0]).join(" → ")
@@ -308,16 +383,20 @@ function dependencyGraphSpecs(): Spec[] {
         await copy.and(page.locator(":focus")).waitFor()
         await opacities(page, {
           "Write the copy": "1",
-          "Write the brief": "1",
           "Build the site": "1",
-          "Announce it": "1",
-          "Design the pages": "0.2",
+          "Legal review": "1",
+          "Launch": "1",
+          "Design the pages": "0.5",
+          "Buy the domain": "0.5",
         })
         const ring = await copy.locator("[title]").evaluate((box) =>
           getComputedStyle(box).boxShadow
         )
-        if (ring === "none") throw new Error("the focused box draws no ring")
-        return "chain kept, Design the pages dimmed, ring drawn"
+        // A 2 px ring 4 px off the outline reads as a box shadow spread 6 px over one spread 4 px.
+        if (!ring.includes("0px 0px 0px 6px") || !ring.includes("0px 0px 0px 4px")) {
+          throw new Error(`the focused box's ring does not stand 4 px off its outline: ${ring}`)
+        }
+        return "chain kept, Design the pages and Buy the domain dimmed, ring 4 px off the outline"
       },
     },
     {
@@ -330,10 +409,55 @@ function dependencyGraphSpecs(): Spec[] {
           "Legal review": "1",
           "Write the copy": "1",
           "Launch": "1",
-          "Build the site": "0.2",
-          "Design the pages": "0.2",
+          "Build the site": "0.5",
+          "Design the pages": "0.5",
         })
         return "chain kept, Build the site and Design the pages dimmed"
+      },
+    },
+    ...(["light", "dark", "ink"] as const).map(dimmedContrastSpec),
+    {
+      name: "DependencyGraph: at 1440 px the guide's graph fits its frame",
+      pageId: "charts",
+      run: async (page) => {
+        await page.setViewportSize({ width: 1440, height: 900 })
+        const frame = page.locator(`${GRAPH} [data-graph]`)
+        const { graph, scroll, client } = await frame.evaluate((node) => ({
+          graph: node.querySelector("svg")!.getBoundingClientRect().width,
+          scroll: node.scrollWidth,
+          client: node.clientWidth,
+        }))
+        const said = `the graph is ${graph} px, the frame ${client} px and scrolls ${scroll} px`
+        if (scroll > client) throw new Error(said)
+        return said
+      },
+    },
+    {
+      name: "DependencyGraph: a long label shows two lines inside its box, then an ellipsis",
+      pageId: "charts",
+      run: async (page) => {
+        await page.setViewportSize({ width: 1440, height: 900 })
+        const read = await page.locator(`${GRAPH} [title^="Legal review"]`).evaluate((box) => {
+          const label = box.querySelector(".text-foreground")!
+          const style = getComputedStyle(label)
+          const line = parseFloat(style.lineHeight)
+          const shown = label.getBoundingClientRect()
+          const outline = box.getBoundingClientRect()
+          return {
+            lines: shown.height / line,
+            // Chromium draws the ellipsis wherever `-webkit-line-clamp` cuts the text.
+            cut: label.scrollHeight > label.clientHeight &&
+              style.getPropertyValue("-webkit-line-clamp") === "2",
+            inside: shown.top >= outline.top && shown.bottom <= outline.bottom,
+          }
+        })
+        if (Math.round(read.lines) !== 2 || !read.cut || !read.inside) {
+          throw new Error(
+            `${read.lines.toFixed(2)} lines, cut with an ellipsis: ${read.cut}, ` +
+              `inside the box: ${read.inside}`,
+          )
+        }
+        return "two lines inside the box, the rest cut with an ellipsis"
       },
     },
     {

@@ -268,12 +268,13 @@ const sleep: DotPlotRow[] = [
 
 /**
  * The steps of a website launch: what each waits on, one finished, one late, one the launch hangs
- * on, and an optional review drawn dashed.
+ * on, and an optional review drawn dashed, whose label is too long for two lines. Three columns,
+ * so the graph fits the card's frame on a wide screen.
  */
 const launchSteps: GraphNode[] = [
-  // Listed first, drawn fourth: the graph orders boxes by what comes first, not by this list.
-  { id: "launch", label: "Launch", href: "?step=launch", badge: "#4" },
-  { id: "brief", label: "Write the brief", href: "?step=brief", tone: "positive", badge: "Done" },
+  // Listed first, drawn last: the graph orders boxes by what comes first, not by this list.
+  { id: "launch", label: "Launch", href: "?step=launch", badge: "#3" },
+  { id: "domain", label: "Buy the domain", href: "?step=domain", tone: "positive", badge: "Done" },
   { id: "design", label: "Design the pages", href: "?step=design", badge: "2 of 5 pages" },
   { id: "copy", label: "Write the copy", href: "?step=copy", tone: "warning", badge: "Late" },
   {
@@ -282,22 +283,23 @@ const launchSteps: GraphNode[] = [
     href: "?step=build",
     tone: "accent",
     emphasis: true,
-    badge: "Holds back 2",
+    badge: "Holds back the launch",
     description: "Everything after it waits on this step",
   },
-  { id: "review", label: "Legal review of the privacy page", badge: "Optional" },
-  { id: "social", label: "Announce it", badge: "#5" },
+  {
+    id: "review",
+    label: "Legal review of the privacy page, the cookie banner and the terms",
+    badge: "Optional",
+  },
 ]
 
 const launchLinks: GraphEdge[] = [
-  { from: "brief", to: "design" },
-  { from: "brief", to: "copy" },
+  { from: "domain", to: "build" },
   { from: "design", to: "build" },
   { from: "copy", to: "build", tone: "warning" },
   { from: "copy", to: "review", style: "dashed" },
   { from: "build", to: "launch", tone: "accent" },
   { from: "review", to: "launch", style: "dashed" },
-  { from: "launch", to: "social" },
 ]
 
 export const chartsDemos = {
@@ -409,7 +411,7 @@ export const chartsDemos = {
         name: "nodes",
         type: "{ id, label, href?, tone?, emphasis?, badge?, description? }[]",
         description:
-          "The boxes. `href` makes one a link and a Tab stop, `tone` colours its outline as `Kpi`'s tones, `emphasis` thickens it, `badge` is a short second line and `description` is read and shown on hover only.",
+          "The boxes. A `label` takes up to two lines, then an ellipsis. `href` makes one a link and a Tab stop, `tone` colours its outline as `Kpi`'s tones, `emphasis` thickens it, `badge` is a short second line and `description` is read and shown on hover only.",
       },
       {
         name: "edges",
