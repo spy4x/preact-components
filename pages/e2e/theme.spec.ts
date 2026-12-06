@@ -292,6 +292,9 @@ interface TypeProbe {
   /** Whether the browser fetched the face's file, by the page's resource timing. */
   fetched: boolean
   headingTracking: string
+  headingWordBreak: string
+  /** The heading's text, one entry per line the browser drew it on. */
+  headingLines: string[]
   bodyLineHeight: string
   emphasisStyle: string
   slantedStyle: string
@@ -301,7 +304,7 @@ interface TypeProbe {
  * Open a type page (`pages/src/type-page.ts`) and read it once every font it asked for is in.
  *
  * @param page The spec's page, on the guide.
- * @param path `type-demo/` or `type-demo/latin.html`.
+ * @param path `type-demo/`, `type-demo/latin.html` or `type-demo/japanese.html`.
  */
 async function probeTypePage(page: Page, path: string): Promise<TypeProbe> {
   await page.goto(new URL(path, page.url()).href)
@@ -309,7 +312,25 @@ async function probeTypePage(page: Page, path: string): Promise<TypeProbe> {
     await document.fonts.ready
     const style = (e2e: string) =>
       getComputedStyle(document.querySelector(`[data-e2e="${e2e}"]`) as Element)
+    // A new line starts at the first character drawn lower than the one before it.
+    const heading = document.querySelector(`[data-e2e="type-heading"]`)?.firstChild
+    if (!(heading instanceof Text)) throw new Error("the heading holds no text")
+    const headingLines: string[] = []
+    let lineTop = -Infinity
+    for (let offset = 0; offset < heading.length; offset++) {
+      const range = document.createRange()
+      range.setStart(heading, offset)
+      range.setEnd(heading, offset + 1)
+      const top = range.getClientRects()[0]?.top ?? lineTop
+      if (top > lineTop + 1) {
+        headingLines.push("")
+        lineTop = top
+      }
+      headingLines[headingLines.length - 1] += heading.data[offset]
+    }
     return {
+      headingWordBreak: style("type-heading").wordBreak,
+      headingLines,
       arabicFace: [...document.fonts].filter((face) => face.family.includes("Noto Sans Arabic"))
         .map((face) => face.status),
       fetched: performance.getEntriesByType("resource")
@@ -511,6 +532,8 @@ export const specs: readonly Spec[] = [
         seen.bodyLineHeight !== "28px" && `a text-base line is ${seen.bodyLineHeight}, not 28px`,
         seen.emphasisStyle !== "normal" && `em is ${seen.emphasisStyle}`,
         seen.slantedStyle !== "normal" && `the italic class is ${seen.slantedStyle}`,
+        seen.headingWordBreak !== "normal" &&
+        `the heading's word-break is ${seen.headingWordBreak}, not normal`,
       ].filter(Boolean)
       if (wrong.length > 0) throw new Error(wrong.join("; "))
       const axe = await new AxeBuilder({ page }).analyze()
@@ -536,9 +559,34 @@ export const specs: readonly Spec[] = [
         ["normal", "0px"].includes(seen.headingTracking) &&
         "a tracking-tight heading lost its tracking outside Arabic",
         seen.emphasisStyle !== "italic" && `em is ${seen.emphasisStyle} outside Arabic`,
+        seen.headingWordBreak !== "normal" &&
+        `the heading's word-break is ${seen.headingWordBreak} outside Japanese`,
       ].filter(Boolean)
       if (wrong.length > 0) throw new Error(wrong.join("; "))
       return `face ${seen.arabicFace.join(", ")}, tracking ${seen.headingTracking}`
+    },
+  },
+  {
+    name: "a Japanese heading that wraps breaks between phrases, never inside a word",
+    pageId: "theme",
+    run: async (page) => {
+      const seen = await probeTypePage(page, "type-demo/japanese.html")
+      const lines = seen.headingLines.join(" | ")
+      const wrong = [
+        seen.headingWordBreak !== "auto-phrase" &&
+        `the heading's word-break is ${seen.headingWordBreak}, not auto-phrase`,
+        seen.headingLines.length !== 2 &&
+        `the heading has ${seen.headingLines.length} lines, not 2`,
+        !seen.headingLines[1]?.startsWith("もう") && `the second line does not start with もう`,
+      ].filter(Boolean)
+      if (wrong.length > 0) throw new Error(`${wrong.join("; ")}: ${lines}`)
+      const axe = await new AxeBuilder({ page }).analyze()
+      if (axe.violations.length > 0) {
+        throw new Error(
+          `axe: ${axe.violations.map((v) => `${v.id} (${v.nodes.length})`).join(", ")}`,
+        )
+      }
+      return `word-break ${seen.headingWordBreak}, lines ${lines}, axe clean`
     },
   },
   ...primaryMutedSpecs(),
