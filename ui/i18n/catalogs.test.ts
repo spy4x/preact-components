@@ -23,4 +23,21 @@ describe("the ui catalogs", () => {
     const { languages } = await readCatalogs(DIR)
     expect(Object.keys(languages).sort()).toEqual(SHIPPED)
   })
+
+  it("name every zh-CN section anchor the same way", async () => {
+    const { languages } = await readCatalogs(DIR)
+    const zh = languages["zh-CN"]
+    const anchors = Object.keys(zh).filter((key) => key.endsWith(".anchor"))
+    expect(anchors.length).toBeGreaterThan(1)
+    expect(new Set(anchors.map((key) => zh[key]))).toEqual(new Set(["链接到此部分"]))
+  })
+
+  it("space every zh-CN {time} off the Chinese text around it", async () => {
+    const { languages } = await readCatalogs(DIR)
+    const zh = languages["zh-CN"]
+    const tight = Object.keys(zh).filter((key) =>
+      /\p{Script=Han}\{time\}|\{time\}\p{Script=Han}/u.test(JSON.stringify(zh[key]))
+    )
+    expect(tight).toEqual([])
+  })
 })
