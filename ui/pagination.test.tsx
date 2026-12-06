@@ -250,7 +250,7 @@ describe("Pagination", () => {
     expect(pair).toContain("Next")
     expect(countOccurrences(pair, "<button")).toBe(4)
     expect(countOccurrences(pair, 'aria-disabled="true"')).toBe(1)
-    expect(pair).toMatch(/<button[^>]*aria-disabled="true"[^>]*>Previous page<\/button>/)
+    expect(pair).toMatch(/<button[^>]*aria-disabled="true"[^>]*>Previous<\/button>/)
   })
 
   it("labels the nav landmark", () => {
@@ -263,6 +263,46 @@ describe("Pagination", () => {
   it("takes an accessible name from the caller", () => {
     expect(render(<Pagination page={1} pageCount={3} onChange={() => {}} label="Invoice pages" />))
       .toContain('aria-label="Invoice pages"')
+  })
+
+  it("shows Previous and Next but names the buttons Previous page and Next page", () => {
+    const html = render(<Pagination page={2} pageCount={3} onChange={() => {}} />)
+
+    expect(html).toMatch(/<button[^>]*aria-label="Previous page"[^>]*>Previous<\/button>/)
+    expect(html).toMatch(/<button[^>]*aria-label="Next page"[^>]*>Next<\/button>/)
+  })
+
+  it("takes the previous and next buttons' accessible names from the caller", () => {
+    const html = render(
+      <Pagination
+        page={2}
+        pageCount={3}
+        onChange={() => {}}
+        previousName="Previous invoices"
+        nextName="Next invoices"
+      />,
+    )
+
+    expect(html).toMatch(/<button[^>]*aria-label="Previous invoices"[^>]*>Previous<\/button>/)
+    expect(html).toMatch(/<button[^>]*aria-label="Next invoices"[^>]*>Next<\/button>/)
+    expect(html).not.toContain("Previous page")
+    expect(html).not.toContain("Next page")
+  })
+
+  it("lets a caller's own button text name the button when no name comes with it", () => {
+    const html = render(
+      <Pagination
+        page={2}
+        pageCount={3}
+        onChange={() => {}}
+        previousLabel="Earlier"
+        nextLabel="Later"
+      />,
+    )
+
+    expect(html).toMatch(/<button(?![^>]*aria-label)[^>]*>Earlier<\/button>/)
+    expect(html).toMatch(/<button(?![^>]*aria-label)[^>]*>Later<\/button>/)
+    expect(html).not.toContain("Next page")
   })
 
   it("lets the page numbers wrap between Previous and Next", () => {
@@ -284,7 +324,7 @@ describe("Pagination", () => {
 
     expect(html).toContain("Previous")
     expect(countOccurrences(html, 'aria-disabled="true"')).toBe(1)
-    expect(html).toMatch(/<button[^>]*aria-disabled="true"[^>]*>Previous page<\/button>/)
+    expect(html).toMatch(/<button[^>]*aria-disabled="true"[^>]*>Previous<\/button>/)
   })
 
   it("keeps the next control on the last page and marks it disabled", () => {
@@ -292,7 +332,7 @@ describe("Pagination", () => {
 
     expect(html).toContain("Next")
     expect(countOccurrences(html, 'aria-disabled="true"')).toBe(1)
-    expect(html).toMatch(/<button[^>]*aria-disabled="true"[^>]*>Next page<\/button>/)
+    expect(html).toMatch(/<button[^>]*aria-disabled="true"[^>]*>Next<\/button>/)
   })
 
   it("renders both controls between the ends, and disables neither", () => {
@@ -327,12 +367,12 @@ describe("Pagination", () => {
     let requested = 0
     const first = Pagination({ page: 1, pageCount: 5, onChange: (next) => requested = next })
 
-    fireClick(first, "Previous page")
+    fireClick(first, "Previous")
     expect(requested).toBe(0)
 
     const last = Pagination({ page: 5, pageCount: 5, onChange: (next) => requested = next })
 
-    fireClick(last, "Next page")
+    fireClick(last, "Next")
     expect(requested).toBe(0)
   })
 
@@ -370,10 +410,10 @@ describe("Pagination", () => {
     let requested = 0
     const tree = Pagination({ page: 3, pageCount: 5, onChange: (next) => requested = next })
 
-    fireClick(tree, "Previous page")
+    fireClick(tree, "Previous")
     expect(requested).toBe(2)
 
-    fireClick(tree, "Next page")
+    fireClick(tree, "Next")
     expect(requested).toBe(4)
   })
 

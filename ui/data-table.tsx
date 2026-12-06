@@ -114,10 +114,14 @@ export interface DataTablePagingBase {
   onChange: (page: number) => void
   /** Accessible name of the pager's `nav` landmark. Defaults to `"Pagination"`. */
   label?: string
-  /** Text of the previous control. Defaults to `"Previous page"`. */
+  /** Text of the previous control. Defaults to `"Previous"`. */
   previousLabel?: string
-  /** Text of the next control. Defaults to `"Next page"`. */
+  /** Text of the next control. Defaults to `"Next"`. */
   nextLabel?: string
+  /** Accessible name of the previous control, containing its text. Defaults to `"Previous page"`. */
+  previousName?: string
+  /** Accessible name of the next control, containing its text. Defaults to `"Next page"`. */
+  nextName?: string
   /** Accessible name of one page number, as a function of that number. Defaults to `"Page N"`. */
   pageLabel?: (page: number) => string
 }
@@ -491,6 +495,8 @@ export function DataTable<T, K extends Extract<keyof T, string>>(
           label={paging.label}
           previousLabel={paging.previousLabel}
           nextLabel={paging.nextLabel}
+          previousName={paging.previousName}
+          nextName={paging.nextName}
           pageLabel={paging.pageLabel}
         />
       )}

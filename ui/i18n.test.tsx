@@ -104,9 +104,12 @@ describe("I18nContext", () => {
   it("changes a component's words through the provider alone", () => {
     const english = render(<Pagination page={1} pageCount={3} onChange={() => {}} />)
     const german = inLanguage(GERMAN, <Pagination page={1} pageCount={3} onChange={() => {}} />)
-    expect(english).toContain(">Previous page<")
+    expect(english).toContain(">Previous<")
     expect(german).toContain(`>${de["Pagination.previousLabel"]}<`)
+    expect(german).toContain(`aria-label="${de["Pagination.previousName"]}"`)
+    expect(german).toContain(`aria-label="${de["Pagination.nextName"]}"`)
     expect(german).not.toContain("Previous")
+    expect(german).not.toContain("Next")
   })
 
   it("lets useLabels read the nearest provider", () => {

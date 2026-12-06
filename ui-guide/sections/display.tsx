@@ -2502,6 +2502,20 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         default: `"Pagination"`,
         description: "The navigation's accessible name.",
       },
+      {
+        name: "previousName",
+        type: "string",
+        default: `"Previous page"`,
+        description:
+          "The previous button's accessible name; it must contain the button's visible `previousLabel`, which defaults to Previous.",
+      },
+      {
+        name: "nextName",
+        type: "string",
+        default: `"Next page"`,
+        description:
+          "The next button's accessible name; it must contain the button's visible `nextLabel`, which defaults to Next.",
+      },
     ],
     snippet:
       `<Pagination page={page.value} pageCount={24} onChange={(next) => page.value = next} />`,
