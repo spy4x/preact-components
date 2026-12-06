@@ -25,6 +25,7 @@ import { specs as toggleField } from "./ui/toggle-field.spec.ts"
 import { specs as toggleSwitch } from "./ui/toggle-switch.spec.ts"
 import { specs as copyBlock } from "./ui/copy-block.spec.ts"
 import { specs as prose } from "./ui/prose.spec.ts"
+import { specs as markdownText } from "./ui/markdown-text.spec.ts"
 import { specs as checklist } from "./ui/checklist.spec.ts"
 import { specs as pageHeader } from "./ui/page-header.spec.ts"
 import { specs as forwardRef } from "./ui/forward-ref.spec.ts"
@@ -113,6 +114,7 @@ export const specsByFile: Readonly<Record<string, readonly Spec[]>> = {
   "toggle-switch": toggleSwitch,
   "copy-block": copyBlock,
   prose,
+  "markdown-text": markdownText,
   checklist,
   "page-header": pageHeader,
   "forward-ref": forwardRef,

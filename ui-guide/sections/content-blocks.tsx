@@ -130,6 +130,15 @@ const HOSTILE = `<script>alert(1)</script>
 [click](javascript:alert(1))
 snake_case_name and 2 * 3 * 4 stay as written.`
 
+/** An answer in Arabic: each paragraph and item reads right to left, markers on the right. */
+const ARABIC = `الخطوات:
+
+- شغّل **الاختبارات** أولاً
+- ثم راجع \`src/\``
+
+/** A one-line slot's text, with a line break the inline mode keeps. */
+const INLINE = "Inline: **3 files** changed in `src/`\nsecond line"
+
 export const contentBlockDemos: DemoFragment = {
   Prose: {
     summary:
@@ -237,11 +246,18 @@ import CodeCopy from "../islands/code-copy.tsx"
 <MarkdownText text={title} inline />`,
     render: () => (
       <div class="grid gap-6 md:grid-cols-2">
-        <MarkdownText text={ANSWER} />
+        <div class="min-w-0" data-e2e="markdown-text-answer">
+          <MarkdownText text={ANSWER} />
+        </div>
         <div class="flex min-w-0 flex-col gap-4">
-          <MarkdownText text={HOSTILE} />
-          <p class="text-sm text-muted-foreground">
-            <MarkdownText text={"Inline: **3 files** changed in `src/`\nsecond line"} inline />
+          <div data-e2e="markdown-text-hostile">
+            <MarkdownText text={HOSTILE} />
+          </div>
+          <div lang="ar" data-e2e="markdown-text-arabic">
+            <MarkdownText text={ARABIC} />
+          </div>
+          <p class="text-sm text-muted-foreground" data-e2e="markdown-text-inline">
+            <MarkdownText text={INLINE} inline />
           </p>
         </div>
       </div>
