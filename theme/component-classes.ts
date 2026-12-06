@@ -4,7 +4,7 @@
 
 /**
  * Every Tailwind class the published `@spy4x/preact-*` components can render, separated by
- * spaces, for an app's `@source inline("…")` (1523 classes). See README.md →
+ * spaces, for an app's `@source inline("…")` (1525 classes). See README.md →
  * "Install".
  */
 export const COMPONENT_CLASSES: string = [
@@ -322,6 +322,7 @@ export const COMPONENT_CLASSES: string = [
   "checked:after:block",
   "checked:bg-[var(--color-primary-muted,oklch(0.558_0.288_302.321))]",
   "checked:border-[color:var(--color-primary-muted,oklch(0.558_0.288_302.321))]",
+  "col-span-2",
   "col-span-full",
   "col-start-1",
   "col-start-2",
@@ -572,6 +573,7 @@ export const COMPONENT_CLASSES: string = [
   "group-hover:visible",
   "group-open/code:[&:dir(rtl)]:-rotate-90",
   "group-open/code:rotate-90",
+  "group-open/docsnav:rotate-180",
   "group-open/faq:rotate-180",
   "group-open/fixes:rotate-180",
   "group-open:block",
