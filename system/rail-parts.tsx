@@ -122,16 +122,20 @@ const entryPlace: Record<Exclude<EntryPlace, "rail">, string> = {
  * with no hover, the label is shown with `overflow: visible`, which cancels both: a word wider
  * than the cell overflows it slightly, inside the 72 px column, and is not clipped.
  */
+/** A tab's label, More's included: medium even on the current tab, see {@link labelClasses}. */
+export const tabLabel = "min-w-0 max-w-full truncate tracking-tight font-medium"
+
 const cellLabelText =
   "min-w-0 max-w-full text-center leading-4 tracking-tight line-clamp-2 break-normal hyphens-auto text-ellipsis"
 
 /**
  * The label in each place. In the icons variant it is visually hidden and names the cell; on a
  * screen with no hover it shows under the icon, as in the labels variant. A desktop entry with no
- * icon always shows its label.
+ * icon always shows its label. A tab's label stays medium when its tab is current, so it keeps the
+ * width it has at rest and a label that fits idle never truncates once it is the current page.
  */
 function labelClasses(place: EntryPlace, variant: RailVariant, hasIcon: boolean): string {
-  if (place === "tab") return "min-w-0 max-w-full truncate tracking-tight"
+  if (place === "tab") return tabLabel
   if (place === "sheet") return "min-w-0 flex-1 truncate"
   if (variant === "labels" || !hasIcon) return cellLabelText
   return cn(cellLabelText, "sr-only [@media(hover:none)]:not-sr-only")

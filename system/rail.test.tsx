@@ -434,6 +434,38 @@ describe("Rail", () => {
     expect(barIn(tabbar("/i1"), moreButton)).toEqual([])
   })
 
+  /** The classes of the first `<span>` whose whole text is `text`. */
+  const labelClass = (html: string, text: string) =>
+    html.match(new RegExp(`<span class="([^"]*)">${text}</span>`))?.[1].split(" ") ?? []
+
+  it("keeps the current tab's label medium, so it is as wide as when idle", () => {
+    const html = render(<Rail variant="labels" items={itemsOf(5)} currentKey="i2">page</Rail>)
+    const tabbar = region(html, "rail-shell-tabbar", "nav")
+    for (const text of ["Item 1", "Item 2"]) {
+      expect(labelClass(tabbar, text)).toContain("font-medium")
+      expect(labelClass(tabbar, text)).not.toContain("font-semibold")
+    }
+    const column = region(html, "rail-shell-rail", "nav")
+    expect(controlClass(linkTags(column, "/i2")[0]).split(" ")).toContain("font-semibold")
+    expect(labelClass(column, "Item 2")).not.toContain("font-medium")
+  })
+
+  it("keeps More's label medium while the current page is behind it", () => {
+    for (const currentKey of ["i6", "i1"]) {
+      const html = render(<Rail items={itemsOf(7)} currentKey={currentKey}>page</Rail>)
+      const tabbar = region(html, "rail-shell-tabbar", "nav")
+      expect(labelClass(tabbar, "More")).toContain("font-medium")
+      expect(labelClass(tabbar, "More")).not.toContain("font-semibold")
+    }
+    const dialog = region(
+      render(<Rail items={itemsOf(7)} currentKey="i6">page</Rail>),
+      "rail-shell-dialog",
+      "dialog",
+    )
+    expect(controlClass(linkTags(dialog, "/i6")[0]).split(" ")).toContain("font-semibold")
+    expect(labelClass(dialog, "Item 6")).not.toContain("font-medium")
+  })
+
   it("draws no edge bar on the labels variant's primary action while it is current", () => {
     const html = render(
       <Rail variant="labels" items={itemsOf(3)} primary={primary} currentKey="new">page</Rail>,

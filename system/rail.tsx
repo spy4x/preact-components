@@ -43,6 +43,7 @@ import {
   rule,
   sectionRule,
   surface,
+  tabLabel,
 } from "./rail-parts.tsx"
 import { useT } from "@spy4x/preact-ui/i18n"
 import { translate } from "./i18n.ts"
@@ -648,7 +649,7 @@ export function Rail(props: RailProps): JSX.Element {
                       {moreTab.icon}
                     </span>
                   )}
-                  <span class="min-w-0 max-w-full truncate tracking-tight">{moreLabel}</span>
+                  <span class={tabLabel}>{moreLabel}</span>
                   {hasCount(moreTab?.counter) && (
                     <CounterBadge count={moreTab.counter} place="tab" />
                   )}
