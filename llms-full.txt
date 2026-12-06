@@ -5659,7 +5659,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `SubscribeForm` (`subscribe-form`): `id`, `action`, `onSubmit?` (resolves to `{ status, error? }`), `status?` (`idle`/`sending`/`sent`/`invalid`/`failed`/`already`), `email?`, `error?`, `layout?` (`"inline"` default, or `"stacked"`), `privacyHref?`, `consent?`, `labels?`, `class?` — an email sign-up that posts without JavaScript, with a honeypot
 - `SwatchChips` (`swatch-chips`): `legend`, `name`, `options` (`{ value, name, color, disabled?, id? }[]`), `defaultValue?` or `value?`, `onChange?` — `RadioChips` with a colour swatch before each name; works without JavaScript
 - `Table` (`table`): `headerSlot`, `bodySlots`, `bodyKeys?` (one identity per row; position when omitted), `footerSlot`, `caption?`, `captionClass?`, `rowDataE2E`, `rowProps?` (props per body row, such as `useRowCursor`'s)
-- `Tabs` (`tabs`): `tabs`, `active`, `onChange`, `lazy`, `hotkey` per tab, `hotkeyHint?`, `kbdLabels?`
+- `Tabs` (`tabs`): `tabs`, `active`, `onChange`, `lazy`, `scroll?`, `hotkey` per tab, `hotkeyHint?`, `kbdLabels?`
 - `TagInput` (`tag-input`): `value`, `onChange`, `suggestions?`, `ariaLabel?`, a `Field` around it (its own `label?` and `error?` are deprecated), `required?`, `requiredMessage?`, `disabled?`, `removeLabel?` — several tags typed or picked, each a removable chip
 - `Textarea` (`input`): native textarea attrs, `class`; forwards `ref`
 - `ThemePreview` (`theme-preview`): `children` (the frame's slot), `defaultTheme?` (`dark`), `labels?`, `name?`, `hideLegend?`, `class?`, `frameClass?`, `inputAttributes?` (per radio, by value) — a Dark / Light `RadioChips` pair over a frame drawn in that palette; needs `theme-preview.css`
@@ -5717,7 +5717,10 @@ every panel in the accessibility tree; `lazy` renders only the active panel and 
 from the tabs whose panel it omitted. Ids are derived from each `TabItem.id` (`${id}-tab`,
 `${id}-panel`) and never generated, so keep them unique per document. Left/Right move between tabs
 and Home/End jump to the ends; Up/Down stay with the page. The decision table is the exported
-`nextTabIndex`.
+`nextTabIndex`. The tab row wraps onto a second line when it runs out of room; `scroll` keeps it on
+one line that scrolls sideways instead, with room for the focus ring of the end tabs and a fade on
+the edge that hides tabs. A selected tab under a fade or out of sight is scrolled to the centre of
+the row, so a neighbour shows past it.
 
 An app's first load needs no component of its own. `LoadingSpinner` already centres itself in a
 flex column, so giving it the window's height and the page's colour makes it the whole screen:
