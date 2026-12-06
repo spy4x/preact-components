@@ -253,7 +253,7 @@ const ROW_GAP = 16
 const MARGIN = 8
 /**
  * The opacity of what is out of the hovered or focused node's chains: a dimmed label still reads
- * 3:1 or more against its box in the light, dark and ink palettes, where `.4` gave 2.9:1 in light.
+ * 3:1 or more against its box in the light, dark and ink palettes, where `.4` gave 2.8:1 in light.
  */
 const DIM_OPACITY = ".5"
 /** Room under the boxes for the loops of edges that close a cycle. */

@@ -271,8 +271,13 @@ function dependencyGraphSpecs(): Spec[] {
         await page.evaluate(() => document.documentElement.setAttribute("data-theme", "ink"))
       }
       await page.setViewportSize({ width: 1440, height: 900 })
+      // No fade, so the first opacity below 1 is the dimmed one, whatever its value.
+      await page.addStyleTag({ content: `${GRAPH} [data-chain] { transition: none !important; }` })
       await page.locator(`${GRAPH} g[data-node]:has([title^="Legal review"])`).hover()
-      await opacities(page, { "Build the site": "0.5", "Design the pages": "0.5" })
+      await page.waitForFunction((graph) => {
+        const node = document.querySelector(`${graph} [data-node]:has([title^="Build the site"])`)
+        return node !== null && getComputedStyle(node).opacity !== "1"
+      }, GRAPH)
       const ratios = await page.evaluate((graph) => {
         const canvas = document.createElement("canvas")
         canvas.width = 1
