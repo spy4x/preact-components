@@ -251,7 +251,9 @@ const rightToLeft = (page: Page) =>
 /**
  * The graph's specs: Tab order by column, the chain highlight by focus and by hover with no script
  * of its own, dimmed labels still readable, a demo that fits at 1440 px and scrolls sideways
- * inside the frame at 390 px, two-line labels, and axe in both palettes.
+ * inside the frame at 390 px, two-line labels, and axe in both palettes. Right to left: the drawing
+ * is mirrored and opens on the first step, English text keeps its order, and the keyboard, the
+ * highlight and axe still hold.
  */
 function dependencyGraphSpecs(): Spec[] {
   /** Waits until each box, found by the start of its `title`, has the given opacity. */
