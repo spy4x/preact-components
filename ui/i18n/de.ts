@@ -364,6 +364,7 @@ export default {
   "Kbd.left": "Pfeil nach links",
   "Kbd.meta": "Meta",
   "Kbd.option": "Option",
+  "Kbd.plus": "Plus",
   "Kbd.right": "Pfeil nach rechts",
   "Kbd.shift": "Shift",
   "Kbd.space": "Leertaste",

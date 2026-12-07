@@ -377,6 +377,7 @@ export default {
   "Kbd.left": "Flèche gauche",
   "Kbd.meta": "Meta",
   "Kbd.option": "Option",
+  "Kbd.plus": "Plus",
   "Kbd.right": "Flèche droite",
   "Kbd.shift": "Shift",
   "Kbd.space": "Espace",

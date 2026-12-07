@@ -48,7 +48,9 @@ export interface KbdProps {
  *
  * A glyph that a screen reader may not read (⌘, ⌥, ⇧, ⌃ and the arrows) is hidden from it and
  * followed by its name in visually hidden text, so ⌘K is read as "Command K". Outside Apple
- * platforms the keys are words, joined by `+`.
+ * platforms the keys are words, joined by `+`, and the `+` key itself is the word Plus
+ * ({@link KbdLabels.plus}), so it is not read "Ctrl++"; on Apple platforms it is the glyph `+`,
+ * named Plus.
  *
  * Each key is drawn left to right, so a right-to-left page shows `[` as `[`, not mirrored; the
  * order of the keys and the word "then" follow the page's direction.
