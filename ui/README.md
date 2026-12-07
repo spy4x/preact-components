@@ -2420,7 +2420,9 @@ such as to a heading on the page, focus stays there rather than going back to th
 `onOpenChange(open)` is called with `true` as the palette opens and `false` once it has closed.
 `trigger="icon"` is the icon button at every width, for a tight spot; a tooltip below it shows its
 placeholder and its first hotkey on hover and on focus, since a magnifier alone names nothing to a
-sighted reader. `triggerHref` makes the trigger a link to that address, drawn the same, until the
+sighted reader. A screen reader hears the button's name and `aria-keyshortcuts` once: the tooltip
+names no group and describes nothing. A failed `search` shows its error in the danger colour, apart
+from the muted "Nothing matches.". `triggerHref` makes the trigger a link to that address, drawn the same, until the
 page hydrates, so a reader without JavaScript reaches a search page.
 
 ```tsx
@@ -2447,7 +2449,9 @@ it opens. A site supplies only its index and its commands.
   happens once the code has loaded, with the keys typed meanwhile in the field. If the code fails
   to load, an opening goes to `/search?q=` with what was typed. The index is fetched as the
   palette's code loads, then kept. A failed fetch shows "Search couldn't load. Check your
-  connection and type again.", and the next keystroke fetches again. Each query lists at most ten
+  connection and type again." in the danger colour, and the next keystroke fetches again, as does
+  the pointer or focus coming back onto the trigger; moving inside the open palette does not. Two
+  entries with the same `href` and no `id` stay two rows. Each query lists at most ten
   entries, then the `commands` it matches; an empty query lists every command, and a query
   starting with ">" lists only the commands, as the "> for commands" hint beside the field says.
 - **Opening from the page.** `openSiteSearch(query?)` opens the palette with `query` in its field
@@ -2458,7 +2462,8 @@ it opens. A site supplies only its index and its commands.
 - **Opening a result.** An entry opens with `location.assign`, or in a new tab on the palette's
   alternative (Ctrl/⌘+Enter, a Ctrl/⌘-click, a middle click). An entry that is a heading on the
   current page sets the hash and focuses the heading (`tabindex="-1"`), so the `:target` tint
-  shows it. A command runs its `run`.
+  shows it; a hash that is not valid percent-encoding, such as `#100%`, names the heading as
+  written. A command runs its `run`.
 - **Without JavaScript.** Until the page hydrates, the trigger is a plain link to `/search?q=`
   (`SITE_SEARCH_PAGE`), which the site serves with `searchPage`.
 - **On the server.** Both helpers take the index the palette loads and skip the same entries it
