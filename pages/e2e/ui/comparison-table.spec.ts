@@ -204,7 +204,44 @@ function comparisonTableSourceSpecs(): Spec[] {
   ]
 }
 
+/**
+ * `ComparisonTable` on a desktop (#891): the phone minimums stay below `sm`, so the capability
+ * column keeps its 8rem floor and product headers have none of their own.
+ */
+const comparisonTableDesktopSpec: Spec = {
+  name: "ComparisonTable: at 1280px the capability column keeps 8rem at least and product " +
+    "headers set no minimum width",
+  pageId: "ui",
+  run: async (page) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    const box = comparisonScroller(page, 0)
+    await box.scrollIntoViewIfNeeded()
+    const mins = await box.evaluate((node) => ({
+      capability: [...node.querySelectorAll("tbody th")].map((cell) =>
+        getComputedStyle(cell).minWidth
+      ),
+      products: [...node.querySelectorAll("thead th")].slice(1).map((cell) =>
+        getComputedStyle(cell).minWidth
+      ),
+    }))
+    if (mins.capability.length === 0 || mins.products.length === 0) {
+      throw new Error("no cells found: nothing to prove")
+    }
+    const rem = await page.evaluate(() =>
+      parseFloat(getComputedStyle(document.documentElement).fontSize)
+    )
+    if (mins.capability.some((min) => min !== `${8 * rem}px`)) {
+      throw new Error(`capability cells' minimum widths: ${mins.capability.join(", ")}`)
+    }
+    if (mins.products.some((min) => min !== "auto" && min !== "0px")) {
+      throw new Error(`product headers' minimum widths: ${mins.products.join(", ")}`)
+    }
+    return `capability ${mins.capability[0]}, products ${mins.products.join(", ")}`
+  },
+}
+
 export const specs: readonly Spec[] = [
   ...comparisonTablePhoneSpecs(),
+  comparisonTableDesktopSpec,
   ...comparisonTableSourceSpecs(),
 ]
