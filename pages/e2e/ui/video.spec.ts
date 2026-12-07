@@ -741,6 +741,10 @@ function youTubeVideoSpecs(): Spec[] {
         await focusInPlayer(page)
         const src = await player.getAttribute("src")
         if (src !== embed) throw new Error(`the player loads ${src}`)
+        const referrer = await player.getAttribute("referrerpolicy")
+        if (referrer !== "strict-origin-when-cross-origin") {
+          throw new Error(`the player's referrerpolicy is ${referrer}`)
+        }
         const title = await player.getAttribute("title")
         if (title !== "Big Buck Bunny") {
           throw new Error(`the player is titled ${title}`)
