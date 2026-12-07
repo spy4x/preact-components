@@ -65,9 +65,11 @@ describe("AppShell", () => {
     expect(column).toMatch(/aria-hidden="true" data-e2e="rail-shell-counter">3</)
   })
 
-  it("names the account button by the person and draws no tag in a product", () => {
+  it("names the account button by the person and their e-mail and draws no tag in a product", () => {
     const html = shell()
-    expect(html).toContain('aria-label="Account: Ada Lovelace"')
+    expect(html).toContain('aria-label="Account: Ada Lovelace (ada@example.com)"')
+    const anonymous = shell({ account: { user: { name: "Ada Lovelace" } } })
+    expect(anonymous).toContain('aria-label="Account: Ada Lovelace"')
     expect(html).not.toContain(">Admin<")
     const tabbar = region(html, "rail-shell-tabbar", "nav")
     expect(tabbar).toContain(">Account<")
@@ -75,7 +77,7 @@ describe("AppShell", () => {
 
   it("marks the admin with a neutral badge, the tab's and the sheet's word, and the name", () => {
     const html = shell({ account: { user, tag: "Admin" } })
-    expect(html).toContain('aria-label="Account: Ada Lovelace, Admin"')
+    expect(html).toContain('aria-label="Account: Ada Lovelace (ada@example.com), Admin"')
     const account = region(html, "app-shell-account", "button")
     expect(account).toMatch(/<span class="[^"]*bg-track[^"]*">Admin<\/span>/)
     expect(account).toContain("min-h-14")
@@ -159,6 +161,13 @@ describe("AppShell", () => {
     expect([...order].sort((a, b) => a - b)).toEqual(order)
     expect(sheet.indexOf("app-shell-sheet-theme")).toBeGreaterThan(sheet.indexOf("/profile"))
     expect(sheet.indexOf(">Sign out<")).toBeGreaterThan(sheet.indexOf("app-shell-sheet-theme"))
+  })
+
+  it("draws a hairline right before Sign out in the sheet, as the desktop menu does", () => {
+    const sheet = whole(shell(), "app-shell-sheet-account", "dialog")
+    expect(sheet).toMatch(
+      /<div role="separator" class="[^"]*border-t[^"]*"><\/div>(<[^>]*>)*Sign out</,
+    )
   })
 
   it("offers the theme in the sheet as a radio group, and closes the sheet on sign out", () => {
