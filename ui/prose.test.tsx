@@ -9,6 +9,18 @@ const presetCss = await Deno.readTextFile(new URL("../theme/preset.css", import.
 /** The body of the `pc-prose` utility, up to the next top-level rule. */
 const proseCss = /@utility pc-prose \{([\s\S]*?)\n\}/.exec(presetCss)?.[1] ?? ""
 
+describe("Prose with several headings before tables", () => {
+  it("names each table's region by the heading right before it, not the first heading", () => {
+    const table = "<table><tr><td>A</td></tr></table>"
+    const html = render(
+      <Prose html={`<h2 id="limits">Limits</h2>${table}<h2 id="prices">Prices</h2>${table}`} />,
+    )
+    const names = [...html.matchAll(/role="region" tabindex="0" aria-labelledby="([^"]+)"/g)]
+      .map(([, id]) => id)
+    expect(names).toEqual(["limits", "prices"])
+  })
+})
+
 describe("Prose", () => {
   it("renders the article HTML it is given inside one wrapper with the prose class", () => {
     const html = render(<Prose html='<h2 id="why">Why</h2><p>Because.</p>' />)
