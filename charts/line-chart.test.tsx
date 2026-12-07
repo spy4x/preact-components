@@ -400,11 +400,11 @@ describe("LineChart", () => {
       .toMatch(/<h5 class="[^"]*">Runs<\/h5>/)
   })
 
-  it("lets a caller's class replace a default utility instead of adding to it", () => {
-    const html = render(<LineChart series={twoPoints} class="gap-4" />)
-
-    expect(html).toMatch(/^<div class="[^"]*\bgap-4\b/)
-    expect(html).not.toMatch(/^<div class="[^"]*\bgap-2\b/)
+  it("appends a caller's class instead of merging it, with data and without", () => {
+    expect(render(<LineChart series={twoPoints} class="gap-4" />))
+      .toMatch(/^<div class="relative flex flex-col gap-2 [^"]* gap-4"/)
+    expect(render(<LineChart series={[]} class="gap-4" />))
+      .toMatch(/^<div class="flex flex-col gap-2 gap-4"/)
   })
 
   it("prints every point in a hidden table, one column per series, with a dash for a gap", () => {

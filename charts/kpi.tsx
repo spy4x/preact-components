@@ -1,6 +1,6 @@
 import { IconMinus, IconTrendingDown, IconTrendingUp } from "@spy4x/preact-icons"
 import type { ComponentChildren, JSX } from "preact"
-import { twMerge } from "tailwind-merge"
+import { join } from "@spy4x/preact-cn/join"
 
 /** Colour role of a {@link Kpi} value. */
 export type KpiTone = "accent" | "positive" | "warning" | "negative" | "neutral"
@@ -32,6 +32,10 @@ export interface KpiProps {
   tone?: KpiTone
   /** A line under the value with a trend icon and the change in words. */
   change?: KpiChange
+  /**
+   * Added after the card's own classes, not merged over them (`join`, so an island that renders it
+   * carries no tailwind-merge). To replace one of its own, mark yours important: `px-6!`.
+   */
   class?: string
 }
 
@@ -40,6 +44,10 @@ export interface KpiGridProps {
   children: ComponentChildren
   /** Minimum column width. Defaults to `"10rem"`. */
   minWidth?: string
+  /**
+   * Added after the grid's own classes, not merged over them (`join`, so an island that renders it
+   * carries no tailwind-merge). To replace one of its own, mark yours important: `gap-6!`.
+   */
   class?: string
 }
 
@@ -74,7 +82,7 @@ export function Kpi(
   const ChangeIcon = change ? changeIcons[change.direction] : null
   return (
     <div
-      class={twMerge(
+      class={join(
         "flex flex-col gap-1 rounded-lg border border-subtle px-4 py-3 dark:bg-surface",
         className,
       )}
@@ -112,7 +120,7 @@ export function KpiGrid(
 ): JSX.Element {
   return (
     <div
-      class={twMerge("grid gap-3", className)}
+      class={join("grid gap-3", className)}
       style={{ gridTemplateColumns: `repeat(auto-fit, minmax(${minWidth}, 1fr))` }}
     >
       {children}
