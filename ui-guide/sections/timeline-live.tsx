@@ -68,7 +68,7 @@ export function LiveTimelineDemo(): JSX.Element {
     return () => clearInterval(timer)
   }, [running.value])
   return (
-    <div class="flex flex-col gap-3 border-t border-subtle pt-6">
+    <div class="flex flex-col gap-3 border-t border-subtle pt-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <p class="text-sm text-muted text-pretty">
           Live: once the run starts, a step arrives every {LIVE_TIMELINE_TICK_MS / 1000} seconds.
