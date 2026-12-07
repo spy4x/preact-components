@@ -68,8 +68,19 @@ export type RailCurrent = "page" | "true"
 export interface RailItem {
   /** Stable identity: compared with {@link RailProps.currentKey} and handed to the ports. */
   key: string
-  /** The entry's accessible name: hidden text and a tooltip in the icons variant, visible else. */
+  /**
+   * The entry's text: hidden text and a tooltip in the icons variant, visible else. It is the
+   * entry's accessible name unless {@link ariaLabel} is given.
+   */
   label: string
+  /**
+   * Replaces {@link label} as the entry's accessible name in every place (column, tab, sheet),
+   * such as "Jane Doe, home" for a portrait labelled "Home"; the visible label and the icons
+   * variant's tooltip stay {@link label}. Include the visible label in it, so a person using speech
+   * control can still say "click Home"; the rail does not check this. A counter's words follow it
+   * after a comma.
+   */
+  ariaLabel?: string
   /**
    * Rendered as a link when given, which is what keeps the rail working with no JavaScript. With
    * no `href` the entry is a button that calls {@link RailProps.onSelect} with {@link key}.
