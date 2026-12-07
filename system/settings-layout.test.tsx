@@ -182,7 +182,12 @@ describe("SettingsLayout", () => {
     expect(classOf(tag(html, "settings-nav-account")).join(" ")).not.toContain("surface-active")
   })
 
-  it("throws when defaultSection names no section", () => {
-    expect(() => layout({ defaultSection: "missing" })).toThrow('no section has the id "missing"')
+  it("renders an unknown defaultSection as no default on the list's address", () => {
+    expect(layout({ defaultSection: "missing" })).toBe(layout())
+  })
+
+  it("ignores an unknown defaultSection while a section is open", () => {
+    expect(layout({ current: "security", defaultSection: "missing" }))
+      .toBe(layout({ current: "security" }))
   })
 })
