@@ -1519,6 +1519,12 @@ the entry is named by an `aria-label` of its label and `labels.counter(count)`, 
 default, so a screen reader hears "Notes, 3 unread" with `counter: (n) => \`${n} unread\``. Past 99
 the badge shows "99+" and the name keeps the exact count. A counter of 0 draws nothing.
 
+**A longer name.** `RailItem.ariaLabel` replaces the label as the entry's accessible name in the
+column, the tab bar and the sheet, such as "Jane Doe, home" for a portrait labelled "Home"; the
+visible label and the icons variant's tooltip stay the label, and a counter's words follow it after
+a comma. Keep the visible label inside it, so a person using speech control can still say "click
+Home". The rail does not check this.
+
 **Nothing covers the page.** The column is a column in the layout. The tab bar sticks to the bottom
 but keeps its place in the flow, pads itself by the bottom safe-area inset, and below `md` gives the
 root element the tab bar's scroll padding, so a control tabbed to near the bottom scrolls into view
