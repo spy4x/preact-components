@@ -104,6 +104,8 @@ export interface FilterBarSearch {
   label?: string
   /** Defaults to `label`. */
   placeholder?: string
+  /** The most characters the field takes, as the input's `maxLength`. Left out, no limit. */
+  maxLength?: number
   /**
    * A key the app already binds to focus the field, such as `"/"`. The field shows it while empty
    * (on a device with a fine pointer) and announces it in `aria-keyshortcuts`; it binds nothing.
@@ -573,6 +575,7 @@ export function FilterBar(props: FilterBarProps): JSX.Element {
           type="search"
           value={searchText.text}
           placeholder={search.placeholder ?? searchLabel}
+          maxLength={search.maxLength}
           autocomplete="off"
           aria-keyshortcuts={search.hotkeyHint === undefined
             ? undefined
