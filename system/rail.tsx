@@ -43,6 +43,7 @@ import {
   rule,
   sectionRule,
   surface,
+  tabLabel,
 } from "./rail-parts.tsx"
 import { useT } from "@spy4x/preact-ui/i18n"
 import { translate } from "./i18n.ts"
@@ -338,6 +339,14 @@ function isEmptySlot(node: ComponentChildren): boolean {
 const TIPS_HIDDEN = "data-tips-hidden"
 
 /**
+ * A tab's `<li>`, More's included. Tabs share the bar equally while every label fits; with no
+ * `min-w-0`, a tab is never narrower than its label's word, so a long word such as "Transactions"
+ * widens its tab and takes the room from its neighbours. `max-w-1/2` caps that minimum, so a
+ * longer label takes at most half the bar and truncates. A bar's only tab keeps the whole bar.
+ */
+const tabSlot = "flex-1 max-w-1/2 only:max-w-none px-px py-1 first:ps-1 last:pe-1"
+
+/**
  * The frame: a skip link, the desktop column from `md` up, the page in `<main>`, the phone tab bar
  * below `md`, and the sheet.
  *
@@ -606,7 +615,7 @@ export function Rail(props: RailProps): JSX.Element {
             {tabs.map((item, index) => (
               <li
                 key={`${index}-${item.key}`}
-                class="min-w-0 flex-1 px-px py-1 first:ps-1 last:pe-1"
+                class={tabSlot}
               >
                 <Entry
                   item={item}
@@ -618,7 +627,7 @@ export function Rail(props: RailProps): JSX.Element {
               </li>
             ))}
             {hasSheet && (
-              <li class="min-w-0 flex-1 px-px py-1 first:ps-1 last:pe-1">
+              <li class={tabSlot}>
                 <button
                   ref={moreRef}
                   type="button"
@@ -648,7 +657,7 @@ export function Rail(props: RailProps): JSX.Element {
                       {moreTab.icon}
                     </span>
                   )}
-                  <span class="min-w-0 max-w-full truncate tracking-tight">{moreLabel}</span>
+                  <span class={tabLabel}>{moreLabel}</span>
                   {hasCount(moreTab?.counter) && (
                     <CounterBadge count={moreTab.counter} place="tab" />
                   )}

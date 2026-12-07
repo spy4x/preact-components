@@ -104,9 +104,10 @@ language fixes both: the apps feel related, and the work of making one look good
   | Code                                         | `text-sm`   | `text-sm`   | Geist Mono 400          |
 
   The phone tab bar label stays at `text-xs` on purpose, since it sits under its icon in a fifth of
-  the width. Five tabs at 360 px leave a middle label about 70 px and an end label 67 px:
-  "Transactions" needs about 80 px at `text-sm` and truncates, while at `text-xs` it needs about
-  68 px and fits a middle tab.
+  the width. Five equal tabs at 360 px leave each label about 69 px: "Transactions" needs about
+  80 px at `text-sm`, while at `text-xs` it needs about 69 px. Tabs share the bar equally while
+  every label fits; a longer word widens its tab and narrows the others, up to half the bar, and
+  only past that truncates.
 
 - **Measure.** Paragraphs at most `max-w-2xl` (about 65 characters). Headings use `text-balance`,
   paragraphs `text-pretty`.
@@ -212,7 +213,7 @@ Pick the shell by the kind of app; all of them are library components.
 | Product (SPA)                     | `AppShell`: a 72 px icon rail from `md` at every desktop width, with a tooltip on each icon; the workspace switcher on top, the destinations in the middle, notifications and the account menu at the bottom. No top bar and no brand mark: the page starts with its `PageHeader`. On a phone, a bottom tab bar of at most four destinations, whose last slot (the avatar, "Account") opens a sheet with the rest.                                                                                                                                                                                                                                                                                                                                                                                                          |
 | Admin panel                       | The same `AppShell` as its product, with no switcher. An "Admin" badge in neutral gray under the avatar in the account cell, "Admin" as the phone's last tab and "Admin" in every page title keep an operator from mistaking it for the product.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | Marketing site                    | `SiteHeader` (sticky through its `class` prop, one call to action on the right, a disclosure menu on phones) and `SiteFooter`. A site in more than one language puts `LanguagePicker` `mode="menu"` (a globe) in the header's actions, before the call to action.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| Personal site                     | `Rail` with labels: the same zones and cells as an app's rail, in an 88 px column with wider cells and a short label under each icon, because first-time visitors do not know the icons. The portrait sits in the top slot as a `RailEntry` and links home. Navigation never carries the page's primary action: the booking or contact page is an ordinary entry in the rail's bottom zone, drawn like every other entry and never accent-filled. The current entry has the active fill, a semibold label and a 3 px bar in the nav-active colour on its inner edge (the top edge on a phone). On a phone, a tab bar of four destinations plus "More" last, with no primary action; the booking entry and the pages the column does not list (Home, About) are rows of its sheet, and the footer goes in `Rail`'s `footer`. |
+| Personal site                     | `Rail` with labels: the same zones and cells as an app's rail, in an 88 px column with wider cells and a short label under each icon, because first-time visitors do not know the icons. The portrait sits in the top slot as a `RailEntry` and links home. Navigation never carries the page's primary action: the booking or contact page is an ordinary entry in the rail's bottom zone, drawn like every other entry and never accent-filled. The current entry has the active fill, a semibold label (medium in a bottom tab) and a 3 px bar on its inner edge (the top edge on a phone). On a phone, a tab bar of four destinations plus "More" last, with no primary action; the booking entry and the pages the column does not list (Home, About) are rows of its sheet, and the footer goes in `Rail`'s `footer`. |
 | Single-page tool (a status board) | A top bar with the brand mark and the page's one control (a search box), then the content column. No rail.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 **Every signed-in page starts with `PageHeader`:** the title on the left; the one primary action
@@ -252,13 +253,15 @@ An app chooses only its brand hue, its destinations and its content.
   shows its labels too, in 64 px cells inside its 72 px column. A link a site draws in a zone,
   such as its portrait, is a `RailEntry`, so it is drawn exactly as the rail's own entries; a site
   writes no rail CSS. Its current entry adds a 3 px bar in `--color-nav-active` on its inner edge
-  (the left edge of a cell, the top edge of a tab, "More" included) to the fill and the semibold
-  label, because a site's dark palette can leave the fill too faint to find the page by; the icons
-  variant keeps its fill-only current style.
+  (the left edge of a cell, the top edge of a tab, "More" included) to the fill and, in the column
+  and the sheet, the semibold label, because a site's dark palette can leave the fill too faint to
+  find the page by; the icons variant keeps its fill-only current style. A tab's label stays medium
+  when it is current, so it keeps its width and a label that fits idle is not cut off.
 - **Content.** One centred column, `px-4 md:px-8`, `py-6 sm:py-8`: 48 rem by default, 64 rem for
   tables. Screens never set a width.
 - **Phone.** Below `md`, a 64 px tab bar of at most four destinations plus the account slot, which
-  opens a sheet with the switcher, the rest, notifications and the account menu. Offline shows as a
+  opens a sheet with the switcher, the rest, notifications and the account menu. Tabs are equal
+  while every label fits; a longer word widens its tab, up to half the bar. Offline shows as a
   strip on top of the tab bar. The page fades into the bar through a 24 px band that takes no taps,
   so no page link sits a tap away from a tab.
 - **Counts** sit on the icon's top-right corner and read "99+" above 99.
