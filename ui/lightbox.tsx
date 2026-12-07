@@ -25,7 +25,8 @@
  * **Escape stays native.** The image dialog does not need a refusable close — nothing here asks
  * "are you sure" — so `<dialog>`'s own Escape handling and the `close` event it fires are the whole
  * mechanism, the same choice `ZoomableImages`'s dialog already made. Left and Right *do*
- * need a listener, because the platform has no opinion about them: it is attached once, on mount,
+ * need a listener, because the platform has no opinion about them (it serves Tab too, below): it is
+ * attached once, on mount,
  * directly on the `<dialog>` element through a `ref`, and reads `open`/the current index/the total
  * from a ref updated every render rather than closing over a stale one — the same shape
  * `ui/tooltip.tsx`'s Escape listener uses. Measured, not assumed: a listener gated on `open` instead
@@ -63,10 +64,28 @@
  * missing description there still opens and is still captioned — named `"Image"` rather than
  * dropped — unless that substitution is itself turned off with `fallbackAlt=""`.
  *
+ * **Tab and Shift+Tab stay inside the dialog.** The same mount-time `keydown` listener wraps them
+ * with `keepTabInside` from `./modal-internals.ts`, the rule `HelpPopover` uses too: Tab on the
+ * last control goes to Close, Shift+Tab on Close (or on the dialog itself) goes to the last
+ * control, and every Tab between two controls is the browser's. A native modal `<dialog>` would
+ * otherwise let Tab out to the browser's own toolbar before coming back.
+ *
  * **Controls overlay the image by default, or sit in a row below it** ({@link LightboxProps.controls}).
  * In both, the image is positioned inside a box that fills the space the caption (and the row)
  * leave, with `max-h-full`/`max-w-full` resolving against that box, so a tall image fits the
  * viewport whether or not it sits inside a `<picture>`, and the caption never covers its bottom.
+ * Overlaid previous and next buttons sit at the middle of the sides from the `sm` breakpoint up;
+ * below it they sit at the bottom edge, and the column ends above them, so on a phone they never
+ * cover the image or the caption and the image takes the whole width.
+ *
+ * **A scaled-down image can be shown at full size.** When fitting the image made it smaller than
+ * its natural size (measured on `load` and on window `resize`), a "Show full size" button appears
+ * at the top, on the side opposite Close (in the row with `controls="below"`), and a click on the
+ * image does the same. At full size the image's box scrolls both ways, so a 1280 px screenshot on
+ * a 390 px phone reads at its own size and the reader scrolls sideways; that box is then a named
+ * Tab stop, so a keyboard can scroll it too. The button, now "Fit to screen", or another click on
+ * the image fits it again, and so does any change of image and every closing. An image that fits
+ * at its own size shows no button, and a click on it does nothing.
  *
  * **Edge controls clear the phone's safe area.** Every control placed against an edge sits at
  * `max(1rem, env(safe-area-inset-*))` from it, which is `1rem` wherever the inset is zero — so a
@@ -77,16 +96,28 @@
  * leftward for the next image, rightward for the previous one. In a right-to-left page, where the
  * previous button sits on the right, both swap: Left and a rightward swipe go to the next image. It
  * counts only a single finger that travels at least {@link SWIPE_MIN_PX} sideways and more sideways
- * than up or down, so a pinch or a vertical drag does nothing. Touch events rather than pointer
+ * than up or down, so a pinch or a vertical drag does nothing. At full size a swipe pans the image
+ * and never pages; Left and Right still do. Touch events rather than pointer
  * events: the browser cancels a pointer the moment it starts a pan of its own, and a touch still
  * ends.
  */
 
 import { join } from "@spy4x/preact-cn/join"
-import { IconChevronLeft, IconChevronRight, IconXMark } from "@spy4x/preact-icons"
+import {
+  IconArrowsPointingOut,
+  IconChevronLeft,
+  IconChevronRight,
+  IconLens,
+  IconXMark,
+} from "@spy4x/preact-icons"
 import type { JSX } from "preact"
-import { useEffect, useLayoutEffect, useRef } from "preact/hooks"
-import { type FocusableElement, restoreFocus, shouldRetargetFocus } from "./modal-internals.ts"
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks"
+import {
+  type FocusableElement,
+  keepTabInside,
+  restoreFocus,
+  shouldRetargetFocus,
+} from "./modal-internals.ts"
 import { translate, useLabels, useT } from "./i18n.tsx"
 import { inlineStep, isRightToLeft } from "./direction.ts"
 
@@ -197,6 +228,13 @@ export interface LightboxProps {
   /** Accessible name of the next control. Defaults to `"Next image"`. */
   nextLabel?: string
   /**
+   * Accessible name of the control that shows a scaled-down image at its natural size. Defaults to
+   * `"Show full size"`.
+   */
+  fullSizeLabel?: string
+  /** The same control's name while the image is at full size. Defaults to `"Fit to screen"`. */
+  fitLabel?: string
+  /**
    * How the counter reads, both in its own visible chip and as the tail of the live-region
    * announcement — the label policy in `AGENTS.md` (every user-visible string has an English
    * default and an override prop) applied to the "3 of 8" the issue asks for by name. Defaults to
@@ -250,17 +288,26 @@ const columnClass = join(
   "pointer-events-none absolute flex flex-col items-center gap-3",
   "top-[calc(max(--spacing(4),env(safe-area-inset-top,0px))+--spacing(12))]",
   safeEnd,
-  safeBottom,
   safeStart,
 )
+// On a phone the overlaid previous/next buttons sit at the bottom edge, so the column ends above
+// them: their 3rem height plus a 1rem gap. From `sm` up they move back to the sides.
+const columnAbovePagerClass =
+  "bottom-[calc(max(--spacing(4),env(safe-area-inset-bottom,0px))+--spacing(16))] sm:bottom-[max(--spacing(4),env(safe-area-inset-bottom,0px))]"
+const pagerClass = join(safeBottom, "sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2")
 const stageClass = "relative min-h-0 w-full flex-1"
+// At full size the stage scrolls both ways and takes clicks; `m-auto` on the image centres it
+// along an axis it fits and falls to zero along one it overflows, so nothing is cut off.
+const fullStageClass = "pointer-events-auto relative flex min-h-0 w-full flex-1 overflow-auto"
+const fullImageClass = "m-auto block max-h-none max-w-none shrink-0 cursor-zoom-out"
 // Positioned rather than stretched, exactly like `ZoomableImages`'s own image: a child that fills
 // the dialog is a backdrop no click can ever land on.
 const stageImageClass =
   "pointer-events-auto absolute inset-0 m-auto max-h-full max-w-full object-contain"
-// Over the image, the buttons sit at the sides: the image keeps clear of most of them.
+// Over the image, the buttons sit at the sides from `sm` up: the image keeps clear of most of
+// them. Below it they sit at the bottom, so the image takes the whole width.
 const overlayImageClass =
-  "pointer-events-auto absolute inset-0 m-auto max-h-full max-w-[90vw] object-contain"
+  "pointer-events-auto absolute inset-0 m-auto max-h-full max-w-full object-contain sm:max-w-[90vw]"
 const captionClass = "max-w-prose text-center text-sm text-on-scrim-muted"
 const rowClass = "pointer-events-auto flex items-center gap-3"
 
@@ -270,15 +317,20 @@ interface LatestState {
   index: number
   total: number
   onIndexChange: (index: number) => void
+  /** Whether the image shows at full size, where a swipe pans instead of paging. */
+  fullSize: boolean
 }
 
 /** The English words of `Lightbox`, each one a prop of its own. */
-const LIGHTBOX_LABELS: Required<Pick<LightboxProps, "closeLabel" | "previousLabel" | "nextLabel">> =
-  {
-    closeLabel: "Close",
-    previousLabel: "Previous image",
-    nextLabel: "Next image",
-  }
+const LIGHTBOX_LABELS: Required<
+  Pick<LightboxProps, "closeLabel" | "previousLabel" | "nextLabel" | "fullSizeLabel" | "fitLabel">
+> = {
+  closeLabel: "Close",
+  previousLabel: "Previous image",
+  nextLabel: "Next image",
+  fullSizeLabel: "Show full size",
+  fitLabel: "Fit to screen",
+}
 
 /**
  * The shared image dialog — see the module doc for what it is built on and why.
@@ -294,6 +346,8 @@ export function Lightbox(
     closeLabel: closeLabelProp,
     previousLabel: previousLabelProp,
     nextLabel: nextLabelProp,
+    fullSizeLabel: fullSizeLabelProp,
+    fitLabel: fitLabelProp,
     counterLabel: counterLabelProp,
     controls = "overlay",
     caption = true,
@@ -309,10 +363,16 @@ export function Lightbox(
         position,
         total,
       }))
-  const { closeLabel, previousLabel, nextLabel } = useLabels(
+  const { closeLabel, previousLabel, nextLabel, fullSizeLabel, fitLabel } = useLabels(
     "Lightbox",
     LIGHTBOX_LABELS,
-    { closeLabel: closeLabelProp, previousLabel: previousLabelProp, nextLabel: nextLabelProp },
+    {
+      closeLabel: closeLabelProp,
+      previousLabel: previousLabelProp,
+      nextLabel: nextLabelProp,
+      fullSizeLabel: fullSizeLabelProp,
+      fitLabel: fitLabelProp,
+    },
   )
   const shown = describedImages(images)
   const total = shown.length
@@ -320,9 +380,35 @@ export function Lightbox(
   const current = total > 0 ? shown[clampedIndex] : null
 
   const dialogRef = useRef<HTMLDialogElement>(null)
+  const imageRef = useRef<HTMLImageElement>(null)
   const restoreTarget = useRef<FocusableElement | null>(null)
-  const latest = useRef<LatestState>({ open, index: clampedIndex, total, onIndexChange })
-  latest.current = { open, index: clampedIndex, total, onIndexChange }
+  // Whether the image shows at its natural size, and whether fitting it scaled it down: only then
+  // is there a full size to show. See the module doc's "Full size" paragraph. `useState`, not
+  // `useSignal`: importing `@preact/signals` here put the image-gallery island, which renders a
+  // lightbox, over its size ceiling (`ui/island-bundle.test.ts`), as `ui/image-gallery.tsx` notes.
+  const [fullSize, setFullSize] = useState(false)
+  const [scaledDown, setScaledDown] = useState(false)
+  const latest = useRef<LatestState>({
+    open,
+    index: clampedIndex,
+    total,
+    onIndexChange,
+    fullSize: fullSize,
+  })
+  latest.current = { open, index: clampedIndex, total, onIndexChange, fullSize: fullSize }
+
+  // Measured in the fit layout only: at full size the image is its natural size by definition.
+  const measure = () => {
+    const image = imageRef.current
+    if (!image || latest.current.fullSize || !image.complete || image.naturalWidth === 0) return
+    setScaledDown(
+      image.naturalWidth > image.clientWidth || image.naturalHeight > image.clientHeight,
+    )
+  }
+  const toggleFullSize = () => {
+    setFullSize(!fullSize)
+  }
+  const canToggle = scaledDown || fullSize
 
   // Open/close lifecycle. `showModal()`/`close()` only, never the `open` attribute — a dialog
   // carrying it is non-modal and `showModal()` on it throws, the same measured fact `ui/modal.tsx`
@@ -351,6 +437,13 @@ export function Lightbox(
     }
   }, [canOpen])
 
+  // Every image, and every opening, starts fitted.
+  useLayoutEffect(() => {
+    setFullSize(false)
+  }, [clampedIndex, canOpen])
+  // A cached image may be complete before `load` could be heard; any other one measures on `load`.
+  useLayoutEffect(measure, [clampedIndex, canOpen, fullSize])
+
   // Left/Right, attached once on mount rather than only while open, and reading `latest.current`
   // at press time rather than closing over this render's values — see the module doc's "Escape
   // stays native" paragraph for why this one listener exists and where it lives.
@@ -360,6 +453,7 @@ export function Lightbox(
 
     const onKeyDown = (event: KeyboardEvent) => {
       const state = latest.current
+      if (state.open) keepTabInside(event, dialog)
       if (!state.open || state.total <= 1) return
       const step = inlineStep(event.key, isRightToLeft(dialog))
       if (step === 0) return
@@ -385,7 +479,8 @@ export function Lightbox(
         isRightToLeft(dialog),
       )
       start = null
-      if (!state.open || state.total <= 1 || step === 0) return
+      // At full size one finger pans the image, so it never pages.
+      if (!state.open || state.total <= 1 || state.fullSize || step === 0) return
       state.onIndexChange(wrapIndex(state.index, state.total, step))
     }
     const onTouchCancel = () => {
@@ -396,11 +491,14 @@ export function Lightbox(
     dialog.addEventListener("touchstart", onTouchStart, { passive: true })
     dialog.addEventListener("touchend", onTouchEnd, { passive: true })
     dialog.addEventListener("touchcancel", onTouchCancel, { passive: true })
+    // A narrower window can scale down an image that fitted, and a wider one can let it fit.
+    globalThis.addEventListener("resize", measure)
     return () => {
       dialog.removeEventListener("keydown", onKeyDown)
       dialog.removeEventListener("touchstart", onTouchStart)
       dialog.removeEventListener("touchend", onTouchEnd)
       dialog.removeEventListener("touchcancel", onTouchCancel)
+      globalThis.removeEventListener("resize", measure)
     }
   }, [])
 
@@ -421,6 +519,20 @@ export function Lightbox(
   // buttons are gated on the same `total > 1`, so the two appear and disappear together.
   const counter = total > 1 ? counterLabel(clampedIndex + 1, total) : ""
   const announced = open && current ? `${current.alt}${counter ? ` — ${counter}` : ""}` : ""
+
+  // One button, two names: what pressing it does next. No `aria-pressed` on top, since a name
+  // that changes with the state already says it.
+  const fullSizeToggle = (className: string) =>
+    canToggle && (
+      <button
+        type="button"
+        onClick={toggleFullSize}
+        aria-label={fullSize ? fitLabel : fullSizeLabel}
+        class={className}
+      >
+        {fullSize ? <IconArrowsPointingOut class="size-8" /> : <IconLens class="size-8" />}
+      </button>
+    )
 
   return (
     <dialog
@@ -450,13 +562,14 @@ export function Lightbox(
           >
             <IconXMark class="size-8" />
           </button>
+          {controls === "overlay" && fullSizeToggle(join(controlClass, safeTop, safeStart))}
           {controls === "overlay" && total > 1 && (
             <>
               <button
                 type="button"
                 onClick={() => onIndexChange(wrapIndex(clampedIndex, total, -1))}
                 aria-label={previousLabel}
-                class={join(controlClass, "top-1/2 -translate-y-1/2", safeStart)}
+                class={join(controlClass, pagerClass, safeStart)}
               >
                 <IconChevronLeft class="size-8" />
               </button>
@@ -464,37 +577,68 @@ export function Lightbox(
                 type="button"
                 onClick={() => onIndexChange(wrapIndex(clampedIndex, total, 1))}
                 aria-label={nextLabel}
-                class={join(controlClass, "top-1/2 -translate-y-1/2", safeEnd)}
+                class={join(controlClass, pagerClass, safeEnd)}
               >
                 <IconChevronRight class="size-8" />
               </button>
               <p class={counterClass} dir="auto" aria-hidden="true">{counter}</p>
             </>
           )}
-          <div class={columnClass}>
-            <div class={stageClass}>
-              {picture(current, controls === "below" ? stageImageClass : overlayImageClass)}
+          <div
+            class={join(
+              columnClass,
+              controls === "overlay" && total > 1 ? columnAbovePagerClass : safeBottom,
+            )}
+          >
+            {
+              /* At full size the stage scrolls, so it is a named Tab stop a keyboard can scroll. */
+            }
+            <div
+              class={fullSize ? fullStageClass : stageClass}
+              role={fullSize ? "region" : undefined}
+              aria-label={fullSize ? current.alt : undefined}
+              tabindex={fullSize ? 0 : undefined}
+            >
+              {picture(
+                current,
+                fullSize ? fullImageClass : join(
+                  controls === "below" ? stageImageClass : overlayImageClass,
+                  scaledDown && "cursor-zoom-in",
+                ),
+                {
+                  ref: imageRef,
+                  onLoad: measure,
+                  onClick: () => {
+                    if (canToggle) toggleFullSize()
+                  },
+                },
+              )}
             </div>
             {caption && <p class={captionClass}>{current.alt}</p>}
-            {controls === "below" && total > 1 && (
+            {controls === "below" && (total > 1 || canToggle) && (
               <div class={rowClass}>
-                <button
-                  type="button"
-                  onClick={() => onIndexChange(wrapIndex(clampedIndex, total, -1))}
-                  aria-label={previousLabel}
-                  class={buttonClass}
-                >
-                  <IconChevronLeft class="size-8" />
-                </button>
-                <p class={chipClass} dir="auto" aria-hidden="true">{counter}</p>
-                <button
-                  type="button"
-                  onClick={() => onIndexChange(wrapIndex(clampedIndex, total, 1))}
-                  aria-label={nextLabel}
-                  class={buttonClass}
-                >
-                  <IconChevronRight class="size-8" />
-                </button>
+                {total > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => onIndexChange(wrapIndex(clampedIndex, total, -1))}
+                      aria-label={previousLabel}
+                      class={buttonClass}
+                    >
+                      <IconChevronLeft class="size-8" />
+                    </button>
+                    <p class={chipClass} dir="auto" aria-hidden="true">{counter}</p>
+                    <button
+                      type="button"
+                      onClick={() => onIndexChange(wrapIndex(clampedIndex, total, 1))}
+                      aria-label={nextLabel}
+                      class={buttonClass}
+                    >
+                      <IconChevronRight class="size-8" />
+                    </button>
+                  </>
+                )}
+                {fullSizeToggle(buttonClass)}
               </div>
             )}
           </div>
@@ -508,14 +652,19 @@ export function Lightbox(
  * The image element, wrapped in a `<picture>` with a WebP source when the image has one.
  *
  * @param image The image to render.
- * @param className Utilities for the `<img>`; the `<picture>` stays an unstyled inline box, so the
- * `<img>` is positioned against the same ancestor either way.
+ * @param className Utilities for the `<img>`; the `<picture>` generates no box of its own
+ * (`contents`), so the `<img>` is laid out against the same parent either way.
+ * @param handlers The `<img>`'s ref, its `load` listener and its click.
  */
-function picture(image: LightboxImage, className: string): JSX.Element {
-  const img = <img src={image.src} alt={image.alt} class={className} />
+function picture(
+  image: LightboxImage,
+  className: string,
+  handlers: Pick<JSX.HTMLAttributes<HTMLImageElement>, "ref" | "onLoad" | "onClick">,
+): JSX.Element {
+  const img = <img src={image.src} alt={image.alt} class={className} {...handlers} />
   if (!image.webpSrc) return img
   return (
-    <picture>
+    <picture class="contents">
       <source type="image/webp" srcset={image.webpSrc} />
       {img}
     </picture>

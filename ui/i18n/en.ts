@@ -384,6 +384,8 @@ export default {
   "LayoutCustomiser.show": "Show {title}",
   "Lightbox.closeLabel": "Close",
   "Lightbox.counterLabel": "{position} of {total}",
+  "Lightbox.fitLabel": "Fit to screen",
+  "Lightbox.fullSizeLabel": "Show full size",
   "Lightbox.label": "Image viewer",
   "Lightbox.nextLabel": "Next image",
   "Lightbox.previousLabel": "Previous image",
