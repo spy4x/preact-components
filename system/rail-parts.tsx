@@ -439,7 +439,8 @@ export function Entry(props: EntryProps): JSX.Element {
   const { Icon, label, href, key, counter, attributes, keyshortcuts } = item
   const apple = useApplePlatform()
   const shortcuts = entryKeyShortcuts(keyshortcuts, apple)
-  const name = countedName(label, counter, props.counterWords)
+  const spoken = item.ariaLabel ?? label
+  const name = countedName(spoken, counter, props.counterWords) ?? item.ariaLabel
   const className = cn(
     entryBase,
     place === "rail" ? railCell[variant] : entryPlace[place],
