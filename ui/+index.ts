@@ -477,7 +477,7 @@ export {
   type TimelineProps,
   type TimelineTone,
 } from "./timeline.tsx"
-export { Table, type TableProps } from "./table.tsx"
+export { Table, TableCellLabel, type TableProps } from "./table.tsx"
 export { nextTabIndex, type TabItem, Tabs, type TabsProps } from "./tabs.tsx"
 export {
   addTags,

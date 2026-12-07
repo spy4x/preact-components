@@ -4,7 +4,7 @@
 
 /**
  * Every Tailwind class the published `@spy4x/preact-*` components can render, separated by
- * spaces, for an app's `@source inline("…")` (1532 classes). See README.md →
+ * spaces, for an app's `@source inline("…")` (1542 classes). See README.md →
  * "Install".
  */
 export const COMPONENT_CLASSES: string = [
@@ -808,6 +808,7 @@ export const COMPONENT_CLASSES: string = [
   "max-md:rounded-card",
   "max-md:sr-only",
   "max-md:text-foreground",
+  "max-sm:*:p-0",
   "max-sm:-ms-3",
   "max-sm:[&_a]:min-h-11",
   "max-sm:[&_button]:min-h-11",
@@ -815,15 +816,19 @@ export const COMPONENT_CLASSES: string = [
   "max-sm:absolute",
   "max-sm:before:content-[attr(data-narrow)]",
   "max-sm:bg-surface",
+  "max-sm:bg-transparent",
   "max-sm:block",
   "max-sm:border-0",
   "max-sm:bottom-0",
   "max-sm:bottom-auto",
+  "max-sm:divide-y-0",
   "max-sm:end-16",
   "max-sm:fixed",
   "max-sm:flex",
   "max-sm:flex-1",
+  "max-sm:flex-col",
   "max-sm:gap-1",
+  "max-sm:gap-3",
   "max-sm:h-dvh",
   "max-sm:hidden",
   "max-sm:inset-0",
@@ -845,17 +850,21 @@ export const COMPONENT_CLASSES: string = [
   "max-sm:open:flex-col",
   "max-sm:overflow-y-auto",
   "max-sm:p-1",
+  "max-sm:p-4",
   "max-sm:pb-4",
+  "max-sm:pc-card",
   "max-sm:pc-scrollbar",
   "max-sm:pr-1",
   "max-sm:px-1",
   "max-sm:py-1",
+  "max-sm:ring-0",
   "max-sm:rounded-b-none",
   "max-sm:rounded-none",
   "max-sm:rounded-t-xl",
   "max-sm:rtl:[mask-image:linear-gradient(to_right,transparent,#000_2rem)]",
   "max-sm:scroll-px-8",
   "max-sm:shadow-[0_0_0_100vmax_var(--color-scrim)]",
+  "max-sm:shadow-raised",
   "max-sm:sr-only",
   "max-sm:static",
   "max-sm:top-auto",
@@ -1328,6 +1337,7 @@ export const COMPONENT_CLASSES: string = [
   "sm:text-4xl",
   "sm:text-5xl",
   "sm:text-base",
+  "sm:text-end",
   "sm:text-lg",
   "sm:text-xl",
   "sm:top-2",

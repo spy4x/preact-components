@@ -2,7 +2,7 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import type { VNode } from "preact"
 import { render } from "preact-render-to-string"
-import { Table, type TableProps } from "./table.tsx"
+import { Table, TableCellLabel, type TableProps } from "./table.tsx"
 
 const header = (
   <tr>
@@ -209,6 +209,87 @@ describe("Table", () => {
       expect(() => Table({ headerSlot: header, bodySlots: cells("Grace", "Ada"), bodyKeys }))
         .toThrow("bodyKeys has")
     }
+  })
+})
+
+describe("Table stacked", () => {
+  const footer = (
+    <tr>
+      <td>Total</td>
+    </tr>
+  )
+
+  it("renders the same markup as before when stacked is omitted or false: no roles, no phone classes", () => {
+    const plain = render(
+      <Table headerSlot={header} bodySlots={cells("Ada")} footerSlot={footer} />,
+    )
+
+    expect(plain).toBe(
+      '<div tabindex="0" class="bg-surface ring-1 ring-subtle rounded-lg pb-px overflow-x-auto ' +
+        "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus " +
+        'focus-visible:ring-offset-2 focus-visible:ring-offset-focus"><table class="min-w-full ' +
+        'divide-y divide-subtle"><thead class="bg-canvas"><tr class="*:whitespace-nowrap *:px-6 ' +
+        '*:py-3 text-sm font-medium text-foreground"><tr><th>Name</th></tr></tr></thead><tbody ' +
+        'class="divide-y divide-subtle bg-surface pc-focus-offset-surface"><tr class="text-sm ' +
+        '*:px-6 *:py-4 hover:bg-hover"><td>Ada</td></tr></tbody><tfoot class="bg-canvas"><tr>' +
+        "<td>Total</td></tr></tfoot></table></div>",
+    )
+    expect(render(
+      <Table headerSlot={header} bodySlots={cells("Ada")} footerSlot={footer} stacked={false} />,
+    )).toBe(plain)
+  })
+
+  it("gives the table, its row groups and the rows it draws explicit roles", () => {
+    const html = render(
+      <Table headerSlot={header} bodySlots={cells("Ada", "Grace")} footerSlot={footer} stacked />,
+    )
+
+    expect(html).toContain('<table role="table"')
+    expect(html).toContain('<thead role="rowgroup"')
+    expect(html).toContain('<tbody role="rowgroup"')
+    expect(html).toContain('<tfoot role="rowgroup"')
+    expect(countOccurrences(html, '<tr role="row"')).toBe(3)
+  })
+
+  it("draws each body row as a card below sm, its cells unpadded, and hides the header visually", () => {
+    const html = render(<Table headerSlot={header} bodySlots={cells("Ada", "Grace")} stacked />)
+
+    for (
+      const utility of [
+        "max-sm:flex",
+        "max-sm:flex-col",
+        "max-sm:gap-3",
+        "max-sm:pc-card",
+        "max-sm:shadow-raised",
+        "max-sm:p-4",
+        "max-sm:*:p-0",
+      ]
+    ) {
+      expect(countOccurrences(html, ` ${utility} `) + countOccurrences(html, ` ${utility}"`))
+        .toBeGreaterThanOrEqual(2)
+    }
+    expect(html).toMatch(/<thead role="rowgroup" class="[^"]*max-sm:sr-only/)
+    expect(html).toMatch(/<div[^>]* class="[^"]*max-sm:bg-transparent max-sm:ring-0/)
+  })
+
+  it("keeps the rows' roles when rowProps is spread on them", () => {
+    const html = render(
+      <Table
+        headerSlot={header}
+        bodySlots={cells("Ada")}
+        stacked
+        rowProps={() => ({ "aria-current": "true", class: undefined, ref: () => {} })}
+      />,
+    )
+    expect(html).toContain('<tr role="row" aria-current="true"')
+  })
+})
+
+describe("TableCellLabel", () => {
+  it("renders a column name hidden from screen readers and from sm up", () => {
+    expect(render(<TableCellLabel>Merchant</TableCellLabel>)).toBe(
+      '<span aria-hidden="true" class="text-sm text-muted sm:hidden">Merchant</span>',
+    )
   })
 })
 
