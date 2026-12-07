@@ -5604,9 +5604,9 @@ Each line: the component, its subpath, then its ports and key props.
 - `IconPicker` (`icon-picker`): `value` (an id from `@spy4x/preact-icons/registry`, or `null`), `onChange`, `icons?` (`CATEGORY_ICONS`), `allowNone?`, `noneLabel?`, `legend?`, `hint?`, `error?`, `name?`, `labels?`, `disabled?` — a search box over a grid of icon tiles on native radios; search finds names and aliases in the reader's language and in English
 - `ImageGallery` (`image-gallery`): `images` (`{ src, alt, thumbSrc?, webpSrc?, width?, height? }[]`), lightbox labels, `controls?`, `layout?`, `hero?`, `lazy?`, `captions?`, `navigation?`, `navigationVariant?`, `snap?`, `slideWidth?`
 - `ImportMapper` (`import-mapper`): `header` (`null` without one), `sample`, `fields` (`{ key, label, required?, numeric? }`), `value` (field key → column index or `null`), `onChange(key, column)`, `errors?`, `settings?` (`{ key, label, value, options, error? }`), `onSettingsChange?`, `preview` (`{ line, values, errors? }`), `rowCount?`, `pending?`, `labels?`, `id?` — the middle of an import screen: file settings, a column per field, a checked preview
-- `Input` (`input`): native input attrs, `class` (merged); forwards `ref`; `dir="ltr"` on an e-mail, URL or password input, by `type` or `autocomplete`
+- `Input` (`input`): native input attrs, `class` (merged); forwards `ref`; `dir="ltr"` on an e-mail, URL or password input, by `type` or `autocomplete`; `dir="auto"` on a username one
 - `InputButton` (`input-button`): `icon`, `iconLabel`, `onClick?`, native input attrs; forwards `ref` to the input
-- `Isolated` (`bdi`): `message` (the sentence, as a label function of the value), `value` — the value drawn in a `<bdi>`; `isolate(value)` does the same for plain text
+- `Isolated` (`bdi`): `message` (the sentence, as a label function of the value), `value` — the value drawn in a `<bdi translate="no">`; `isolate(value)` does the same for plain text
 - `Kbd` (`kbd`): `keys` (`"mod+k"`, `"g t"`) or `children`, `apple?`, `labels?`
 - `InlineEdit` (`inline-edit`): `value`, `onSave` (may return a promise), `editLabel?`, `inputLabel?`, `savingLabel?`, `errorMessage?`, `disabled?`, `textId?` (names a heading around it), `dataE2E?`
 - `KanbanBoard` (`kanban-board`): `columns`, `items`, `renderItem`, `itemLabel`, `onMove`, `onOpen?`, `labels?`, `headingLevel?` — controlled; touch or mouse drag, and keyboard moves
@@ -7456,7 +7456,8 @@ the caller passes. Translating the catalogs, and stamping their locks, is in the
 
 `Isolated` (`@spy4x/preact-ui/bdi`) keeps a value, such as a name the person typed, in its own
 direction inside a translated sentence, so a Latin file name in an Arabic sentence stays whole and
-its punctuation stays at its end. `isolate(value)` does the same for text that cannot hold markup,
+its punctuation stays at its end. Its `<bdi>` is `translate="no"`, so a browser's page translation
+leaves the value alone. `isolate(value)` does the same for text that cannot hold markup,
 such as an `aria-label`:
 
 ```tsx
