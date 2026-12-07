@@ -46,6 +46,32 @@ function explorableSpecs(): Spec[] {
       },
     },
     {
+      // Chromium has typed attr(), so its fill shows without these writes; Safari needs them.
+      name: "Slider: once hydrated, it sets the fill and each mark's offset through CSSOM, for " +
+        "browsers without typed attr(), and moves the fill with the value",
+      pageId: "ui",
+      run: async (page) => {
+        const card = page.locator("#demo-Slider")
+        const input = card.locator("#slider-rate")
+        const fill = () => input.evaluate((node) => node.style.getPropertyValue("--pc-slider-fill"))
+        await input.and(page.locator(`[style*="--pc-slider-fill"]`)).waitFor()
+        const before = await fill()
+        if (!/\*\s*0\.4\)$/.test(before)) throw new Error(`at 4 of 10 the fill is "${before}"`)
+        await input.focus()
+        await page.keyboard.press("ArrowRight")
+        await input.and(page.locator(`[data-fill="0.45"]`)).waitFor()
+        const after = await fill()
+        if (!/\*\s*0\.45\)$/.test(after)) throw new Error(`at 4.5 of 10 the fill is "${after}"`)
+        const marks = await card.locator("#slider-rate-marks > span").evaluateAll((nodes) =>
+          nodes.map((node) => (node as HTMLElement).style.insetInlineStart)
+        )
+        if (!marks.length || marks.some((offset) => !offset)) {
+          throw new Error(`a mark has no offset set through CSSOM: ${JSON.stringify(marks)}`)
+        }
+        return `fill "${before}" → "${after}", marks at ${marks.join(", ")}`
+      },
+    },
+    {
       name:
         "Explorable: once hydrated, the Interactive line shows, the controls are enabled, and " +
         "a control changes the result",
