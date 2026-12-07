@@ -226,8 +226,11 @@ export function DemoVideo(
       class={join(playLinkClass, className)}
       ref={aspect}
       onClick={(event) => {
-        // Ctrl, Cmd, Shift or Alt, or another button, opens the link the browser's way.
+        // Ctrl, Cmd, Shift or Alt, or another button, opens the link the browser's way. Pressed
+        // with Enter, the new tab can take focus before the key's release reaches the link, so
+        // nothing may wait for that release.
         if (isPlainClick(event)) play(event)
+        else pressingKey.current = null
       }}
       onKeyUp={() => {
         // Released on the link itself: the press did not play the clip, so nothing waits for it.
