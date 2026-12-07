@@ -519,7 +519,9 @@
  * — the `ui-guide` that documented it was its only caller. Use `text-base font-medium`.
  */
 
-/* Focused with the keyboard, the link draws the components' ring, not the browser's thin outline. */
+/*
+ * Focused with the keyboard, the link draws the components' ring, not the browser's thin outline.
+ */
 @utility pc-link {
   @apply rounded-sm underline decoration-gray-300 hover:text-primary hover:no-underline
     dark:decoration-gray-600;
@@ -548,12 +550,12 @@
  * inside the wrapper through `:where()`, so each weighs one class and a class on the element wins.
  * A code block keeps its lines: a wide one scrolls inside the block, which `Prose` makes a Tab
  * stop, so a copied command stays one line. With `copyCode`, the block's copy button sits in its
- * top corner, over the code, on the block's own background. On a phone inline code may break anywhere, so a long path in a
- * table cell wraps instead of taking the whole width from the columns beside it; from `sm` it
- * breaks only when it is longer than its line, so a file name that fits stays whole. A table cell
- * holding code keeps room for a short name on a phone too. A table too wide for the screen
- * scrolls inside the focusable region `Prose` puts it in (`[data-prose-table]`), so the page
- * itself never scrolls sideways.
+ * top corner, over the code, on the block's own background. On a phone inline code may break
+ * anywhere, so a long path in a table cell wraps instead of taking the whole width from the
+ * columns beside it; from `sm` it breaks only when it is longer than its line, so a file name that
+ * fits stays whole. A table cell holding code keeps room for a short name on a phone too. A table
+ * too wide for the screen scrolls inside the focusable region `Prose` puts it in
+ * (`[data-prose-table]`), so the page itself never scrolls sideways.
  */
 @utility pc-prose {
   @apply max-w-2xl text-base/7 text-pretty wrap-break-word;
@@ -645,7 +647,9 @@
   & [data-prose-copy] > svg {
     @apply hidden;
   }
-  /* Its glyphs, in order: a clipboard at rest, a checkmark after a copy, a cross after a failure. */
+  /*
+   * Its glyphs, in order: a clipboard at rest, a checkmark after a copy, a cross after a failure.
+   */
   & [data-prose-copy]:not([data-status]) > svg:nth-child(1),
   & [data-prose-copy][data-status="copied"] > svg:nth-child(2),
   & [data-prose-copy][data-status="failed"] > svg:nth-child(3) {

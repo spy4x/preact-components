@@ -159,8 +159,8 @@ function enhanceCode(html: string, copy: boolean, words: ProseLabels): string {
  * left to right on a right-to-left page, unless it names its own `dir`. Inline `<code>` reads left
  * to right too, unless it names its own `dir`, so `@scope/name` keeps its order inside an Arabic
  * sentence; code inside a `<pre>` takes the block's direction. With `copyCode`, each block also
- * gets a copy button, rendered `hidden` with its labels, and a polite
- * live region. Nothing shows without JavaScript; one island wires every button on the page:
+ * gets a copy button, rendered `hidden` with its labels, and a polite live region. Nothing shows
+ * without JavaScript; one island wires every button on the page:
  *
  * ```tsx
  * // islands/code-copy.tsx
