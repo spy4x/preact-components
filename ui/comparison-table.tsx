@@ -255,7 +255,7 @@ export function ComparisonTable(
                   scope="col"
                   class={cn(
                     CELL,
-                    "min-w-24 text-start align-top font-semibold text-foreground sm:whitespace-nowrap",
+                    "text-start align-top font-semibold text-foreground max-sm:min-w-24 sm:whitespace-nowrap",
                     index === 0 ? OURS : index === products.length - 1 && HEADER_HINT_COVER,
                   )}
                   data-ours={index === 0 ? "" : undefined}
@@ -273,7 +273,10 @@ export function ComparisonTable(
           <tbody>
             {rows.map((row, rowIndex) => (
               <tr key={rowIndex}>
-                <th scope="row" class={cn(CELL, STICKY, "min-w-28 font-medium text-foreground")}>
+                <th
+                  scope="row"
+                  class={cn(CELL, STICKY, "min-w-28 font-medium text-foreground sm:min-w-32")}
+                >
                   {row.capability}
                   {row.note && <span class="block text-xs font-normal text-muted">{row.note}</span>}
                   {row.source && (
