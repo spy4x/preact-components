@@ -3541,6 +3541,12 @@ useEffect(() => {
         default: "the locale's",
         description: "Starts the week on another day, `1` = Monday … `7` = Sunday.",
       },
+      {
+        name: "headingLevel",
+        type: "2 | 3 | 4 | 5 | 6",
+        default: "3",
+        description: "The month heading's level, to fit the page around the calendar.",
+      },
     ],
     snippet: `<Calendar
   monthAnchor="2026-03-01"
