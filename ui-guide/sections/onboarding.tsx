@@ -204,7 +204,7 @@ const TOUR_STEPS: readonly TourStep[] = [
     id: "help",
     target: `[data-tour="help"]`,
     title: "Ask for help",
-    body: "The last step: Done ends the tour.",
+    body: "The last step: Done ends the tour, and Go to Help follows the link.",
     placement: "top",
   },
 ]
@@ -242,13 +242,25 @@ function TourDemo() {
         <Button variant="secondary" data-e2e="tour-new" onClick={() => dialog.value = true}>
           New project
         </Button>
-        {/* One control drawn twice, as an app draws its navigation for a wide and a narrow screen. */}
-        <span class="hidden md:inline">
-          <Button variant="ghost" data-e2e="tour-help" data-tour="help">Help</Button>
-        </span>
-        <span class="md:hidden">
-          <Button variant="ghost" data-e2e="tour-help-compact" data-tour="help">Help</Button>
-        </span>
+        {/* One link drawn twice, as an app draws its navigation for a wide and a narrow screen. */}
+        {/* Go to follows it: the address gains `#tour-demo-help`, which names nothing here. */}
+        <nav aria-label="Tour demo">
+          <span class="hidden md:inline">
+            <Button variant="ghost" href="#tour-demo-help" data-e2e="tour-help" data-tour="help">
+              Help
+            </Button>
+          </span>
+          <span class="md:hidden">
+            <Button
+              variant="ghost"
+              href="#tour-demo-help"
+              data-e2e="tour-help-compact"
+              data-tour="help"
+            >
+              Help
+            </Button>
+          </span>
+        </nav>
       </Cluster>
       <DemoNote>
         <span id="tour-search-hint">Search looks through every project.</span>
@@ -289,6 +301,7 @@ const COACHMARK_SIDES: readonly CoachmarkPlacement[] = ["right", "bottom", "left
 function CoachmarkDemo() {
   const open = useSignal(false)
   const placement = useSignal<CoachmarkPlacement>("right")
+  const closed = useSignal("nothing yet")
   const target = useRef<HTMLDivElement>(null)
 
   return (
@@ -297,7 +310,7 @@ function CoachmarkDemo() {
         <Button variant="secondary" data-e2e="coachmark-toggle" onClick={() => open.value = true}>
           Show the hint
         </Button>
-        {/* Not focusable, so Go to adds a tabindex and takes it away again on close. */}
+        {/* Not focusable, so Go to adds a tabindex, and takes it away once focus moves on. */}
         <div
           ref={target}
           class="rounded-md border border-subtle px-3 py-2 text-sm"
@@ -316,12 +329,14 @@ function CoachmarkDemo() {
           }}
         />
       </Cluster>
+      <DemoNote e2e="coachmark-closed">onClose last said: {closed.value}.</DemoNote>
       <Coachmark
         open={open.value}
         target={target}
         title="New: export to CSV"
         placement={placement.value}
-        onClose={() => {
+        onClose={(reason) => {
+          closed.value = reason
           open.value = false
         }}
       >

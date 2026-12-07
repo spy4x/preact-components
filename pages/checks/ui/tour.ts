@@ -222,9 +222,10 @@ async function skipTour(devtools: Devtools): Promise<void> {
 }
 
 /**
- * `Tour` and `Coachmark`, on their catalogue cards (#583). The tour's four steps point at a Search
- * field that carries the app's own `anchor-name` and `aria-describedby`, at a New project button
- * that opens a `Modal`, at an element the page does not have, and at a Help button.
+ * `Tour`, on its catalogue card (#583). The tour's four steps point at a Search field that carries
+ * the app's own `anchor-name` and `aria-describedby`, at a New project button that opens a `Modal`,
+ * at an element the page does not have, and at a Help link. `Coachmark` alone is covered by
+ * `e2e/ui/coachmark.spec.ts`.
  *
  * @param devtools The connected session, on a hydrated page.
  */
@@ -235,17 +236,16 @@ export async function tourChecks(devtools: Devtools): Promise<void> {
     await atViewport(devtools, 1280, 800, () => tourDesktopChecks(devtools))
     await atViewport(devtools, 1280, 800, () => tourMeasuredCheck(devtools))
     await atViewport(devtools, 375, 812, () => tourSheetCheck(devtools))
-    await atViewport(devtools, 1280, 800, () => coachmarkCheck(devtools))
   } finally {
     await skipTour(devtools)
   }
 }
 
 /**
- * The tour at a desktop width: Tab leaving the step, Go to, Next, the first target's attributes
- * coming back, Escape inside a `Modal`, the missing-target sheet, contrast, and focus back on Start
- * when the tour closes. Where the first step opens, and what it adds to its target, are Playwright
- * specs in `e2e/ui.spec.ts`.
+ * The tour at a desktop width: Tab leaving the step, Next, the first target's attributes coming
+ * back, Escape inside a `Modal`, the missing-target sheet, contrast, and focus back on Start when
+ * the tour closes. Where the first step opens, what it adds to its target, and Go to are Playwright
+ * specs in `e2e/ui/coachmark.spec.ts`.
  */
 async function tourDesktopChecks(devtools: Devtools): Promise<void> {
   const read = () => devtools.evaluate<TourReading>(TOUR_READING)
@@ -274,17 +274,6 @@ async function tourDesktopChecks(devtools: Devtools): Promise<void> {
         "BUTTON | BUTTON Skip tour | BUTTON Next | BUTTON Go to Search | " +
           `outside: ${afterTab.active}` && afterTab.open,
     `stops: ${stops.join(" | ")}; open ${afterTab.open}`,
-  )
-
-  const focused = await devtools.evaluate<boolean>(focusTourButton("Go to"))
-  await pressKey(devtools, "Enter")
-  await poll(async () => (await read()).active === "tour-search", 3000)
-  const wentTo = await read()
-  check(
-    "Tour: Go to focuses the step's target and leaves the step open",
-    focused && wentTo.active === "tour-search" && wentTo.open &&
-      wentTo.title === "Search everything",
-    `Go to found ${focused}, focus on ${wentTo.active}, open ${wentTo.open}, title "${wentTo.title}"`,
   )
 
   // The page must stand still before the step moves, so the next target's position is its own.
@@ -547,78 +536,4 @@ async function tourSheetCheck(devtools: Devtools): Promise<void> {
   } finally {
     await skipTour(devtools)
   }
-}
-
-/** What {@link coachmarkCheck} reads off the `Coachmark` card. */
-interface CoachmarkReading {
-  open: boolean
-  mode: string | null
-  surface: StepBox | null
-  target: StepBox | null
-  active: string
-  /** The target's `tabindex` attribute, or `null` when it has none. */
-  tabIndex: string | null
-}
-
-/**
- * A single `Coachmark` with a ref target: Go to and its tabindex. Where it sits, × and focus going
- * back are a Playwright spec in `e2e/ui.spec.ts`.
- */
-async function coachmarkCheck(devtools: Devtools): Promise<void> {
-  const demo = `document.querySelector("#demo-Coachmark")`
-  const read = () =>
-    devtools.evaluate<CoachmarkReading>(`(() => {
-      const demo = ${demo}
-      const surface = demo?.querySelector("[data-coachmark-mode]") ?? null
-      const box = (element) => {
-        if (!element) return null
-        const rect = element.getBoundingClientRect()
-        return {
-          top: Math.round(rect.top),
-          left: Math.round(rect.left),
-          right: Math.round(rect.right),
-          bottom: Math.round(rect.bottom),
-          width: Math.round(rect.width),
-        }
-      }
-      const active = document.activeElement
-      return {
-        open: surface?.matches(":popover-open") ?? false,
-        mode: surface?.getAttribute("data-coachmark-mode") ?? null,
-        surface: box(surface),
-        target: box(demo?.querySelector('[data-e2e="coachmark-target"]')),
-        active: active?.getAttribute("data-e2e") ?? active?.getAttribute("aria-label") ??
-          active?.tagName ?? "nothing",
-        tabIndex: demo?.querySelector('[data-e2e="coachmark-target"]')?.getAttribute("tabindex") ??
-          null,
-      }
-    })()`)
-  const toggle = `${demo}?.querySelector('[data-e2e="coachmark-toggle"]')`
-  await centreInView(devtools, toggle)
-  await devtools.evaluate<null>(`(${toggle}?.focus(), null)`)
-  await pressKey(devtools, "Enter")
-  await poll(async () => (await read()).open, 3000)
-  await devtools.evaluate<null>(TWO_FRAMES)
-  const goTo = await devtools.evaluate<boolean>(`(() => {
-    const button = [...(${demo}?.querySelectorAll("[data-coachmark-mode] button") ?? [])]
-      .find((button) => button.textContent.trim().startsWith("Go to"))
-    button?.focus()
-    return button !== undefined
-  })()`)
-  await pressKey(devtools, "Enter")
-  await poll(async () => (await read()).active === "coachmark-target", 3000)
-  const wentTo = await read()
-  await devtools.evaluate<null>(
-    `(${demo}?.querySelector('[data-coachmark-mode] button[aria-label="Close"]')?.focus(), null)`,
-  )
-  await pressKey(devtools, "Enter")
-  await poll(async () => !(await read()).open, 3000)
-  const closed = await read()
-  check(
-    "Coachmark: Go to makes a target that cannot take focus focusable, and closing takes that away",
-    goTo && wentTo.active === "coachmark-target" && wentTo.tabIndex === "-1" && !closed.open &&
-      closed.tabIndex === null,
-    `Go to found ${goTo}, focus on ${wentTo.active}, tabindex "${wentTo.tabIndex}"; after × ` +
-      `tabindex "${closed.tabIndex}"`,
-  )
 }
