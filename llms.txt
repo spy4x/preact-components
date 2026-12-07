@@ -15,7 +15,7 @@ DEFAULT_GRID_COLOR	constant	@spy4x/preact-charts	Dashed grid line colour.
 DEFAULT_SURFACE_COLOR	constant	@spy4x/preact-charts	Panel, tooltip and donut-centre background.
 DEFAULT_TEXT_COLOR	constant	@spy4x/preact-charts	Axis label and legend text colour.
 DEFAULT_TRACK_COLOR	constant	@spy4x/preact-charts	Track colour behind a bar or an empty donut ring.
-DependencyGraph	component	@spy4x/preact-charts	A server-rendered SVG graph of boxes joined by arrows, laid out left to right by `layoutGraph`: what comes first on the left, what waits on it to the right.
+DependencyGraph	component	@spy4x/preact-charts	A server-rendered SVG graph of boxes joined by arrows, laid out by `layoutGraph` in the page's reading direction: what comes first at the start, what waits on it after it.
 DonutChart	component	@spy4x/preact-charts	Server-rendered donut built from a single CSS `conic-gradient`.
 DonutDatum	type	@spy4x/preact-charts	One slice of a `DonutChart`: its label, its value and an optional colour and link.
 DonutGeometry	type	@spy4x/preact-charts	What `donutGeometry` returns: the ring's `conic-gradient`, its slices and their total.
@@ -23,7 +23,7 @@ DonutSegment	type	@spy4x/preact-charts	One slice as `donutGeometry` lays it out:
 DotPlot	component	@spy4x/preact-charts	A server-rendered dot plot: one row per item, a dot on a shared scale, and shaded bands.
 DotPlotBand	type	@spy4x/preact-charts	A shaded stretch of the scale behind every row, such as "Typical range".
 DotPlotRow	type	@spy4x/preact-charts	One row of a `DotPlot`: a label, a value and the words around it.
-GraphEdge	type	@spy4x/preact-charts	One arrow of a `DependencyGraph`: `from` comes first and is drawn to the left of `to`.
+GraphEdge	type	@spy4x/preact-charts	One arrow of a `DependencyGraph`: `from` comes first and is drawn before `to`.
 GraphLayout	type	@spy4x/preact-charts	The result of `layoutGraph`.
 GraphNode	type	@spy4x/preact-charts	One box of a `DependencyGraph`.
 InViewHandle	type	@spy4x/preact-charts	Handle returned by `createInViewObserver`.
@@ -57,7 +57,7 @@ createInViewObserver	helper	@spy4x/preact-charts	Observe one element and report 
 donutGeometry	helper	@spy4x/preact-charts	Slice maths for `DonutChart`: cumulative shares plus the `conic-gradient` string.
 dotPercent	helper	@spy4x/preact-charts	Where a value sits on a plot's scale, as a percentage from `0` to `100`.
 extent	helper	@spy4x/preact-charts	Finite-only `[min, max]`, or `null` when nothing is plottable.
-layoutGraph	helper	@spy4x/preact-charts	Lays a directed graph out in columns, left to right, without a layout library.
+layoutGraph	helper	@spy4x/preact-charts	Lays a directed graph out in columns, from the first step to the last, without a layout library.
 niceScale	helper	@spy4x/preact-charts	Padded, rounded-outward domain plus the tick values that go with it.
 niceStep	helper	@spy4x/preact-charts	Round a span up to a sensible tick step at roughly `target` ticks.
 paddedDomain	helper	@spy4x/preact-charts	Pad a domain by a fraction of its span, so points never sit on the axis frame.

@@ -237,6 +237,17 @@ function statsPieceSpecs(): Spec[] {
 /** The guide's dependency graph of a website launch. */
 const GRAPH = `[data-e2e="dependency-graph"]`
 
+/** A page's reading direction. */
+type Dir = "ltr" | "rtl"
+const DIRS: readonly Dir[] = ["ltr", "rtl"]
+
+/** A spec name's words for the direction: none for left to right. */
+const on = (dir: Dir) => dir === "rtl" ? ", right to left" : ""
+
+/** Turns the whole guide page right to left, as an Arabic page is. */
+const rightToLeft = (page: Page) =>
+  page.evaluate(() => document.documentElement.setAttribute("dir", "rtl"))
+
 /**
  * The graph's specs: Tab order by column, the chain highlight by focus and by hover with no script
  * of its own, dimmed labels still readable, a demo that fits at 1440 px and scrolls sideways
@@ -329,12 +340,13 @@ function dependencyGraphSpecs(): Spec[] {
     },
   })
 
-  const axeSpec = (colorScheme: "light" | "dark"): Spec => ({
-    name:
-      `DependencyGraph: axe finds no violation at 390 and 1440 px in the ${colorScheme} palette`,
+  const axeSpec = (colorScheme: "light" | "dark", dir: Dir = "ltr"): Spec => ({
+    name: `DependencyGraph${on(dir)}: axe finds no violation at 390 and 1440 px in the ` +
+      `${colorScheme} palette`,
     pageId: "charts",
     colorScheme,
     run: async (page) => {
+      if (dir === "rtl") await rightToLeft(page)
       const said: string[] = []
       for (const width of [1440, 390]) {
         await page.setViewportSize({ width, height: 900 })
@@ -346,10 +358,13 @@ function dependencyGraphSpecs(): Spec[] {
   })
 
   return [
-    {
-      name: "DependencyGraph: Tab moves from the frame through the links column by column",
+    ...DIRS.map((dir): Spec => ({
+      name: `DependencyGraph${
+        on(dir)
+      }: Tab moves from the frame through the links column by column`,
       pageId: "charts",
       run: async (page) => {
+        if (dir === "rtl") await rightToLeft(page)
         await page.setViewportSize({ width: 1440, height: 900 })
         await page.locator(GRAPH).getByRole("group", { name: "Website launch" }).focus()
         const order: string[] = []
@@ -369,11 +384,14 @@ function dependencyGraphSpecs(): Spec[] {
         if (order.join(" | ") !== expected.join(" | ")) throw new Error(order.join(" | "))
         return order.map((name) => name.split(",")[0]).join(" → ")
       },
-    },
-    {
-      name: "DependencyGraph: focusing a link keeps its chain and dims an unrelated box, with CSS",
+    })),
+    ...DIRS.map((dir): Spec => ({
+      name: `DependencyGraph${
+        on(dir)
+      }: focusing a link keeps its chain and dims an unrelated box, with CSS`,
       pageId: "charts",
       run: async (page) => {
+        if (dir === "rtl") await rightToLeft(page)
         await page.setViewportSize({ width: 1440, height: 900 })
         const copy = page.locator(GRAPH).getByRole("link", { name: "Write the copy, Late" })
         // From the link before it, so the focus is a keyboard one and `:focus-visible` holds.
@@ -398,11 +416,14 @@ function dependencyGraphSpecs(): Spec[] {
         }
         return "chain kept, Design the pages and Buy the domain dimmed, ring 4 px off the outline"
       },
-    },
-    {
-      name: "DependencyGraph: hovering a box without a link keeps its chain and dims the rest",
+    })),
+    ...DIRS.map((dir): Spec => ({
+      name: `DependencyGraph${
+        on(dir)
+      }: hovering a box without a link keeps its chain and dims the rest`,
       pageId: "charts",
       run: async (page) => {
+        if (dir === "rtl") await rightToLeft(page)
         await page.setViewportSize({ width: 1440, height: 900 })
         await page.locator(`${GRAPH} g[data-node]:has([title^="Legal review"])`).hover()
         await opacities(page, {
@@ -414,7 +435,96 @@ function dependencyGraphSpecs(): Spec[] {
         })
         return "chain kept, Build the site and Design the pages dimmed"
       },
+    })),
+    {
+      name: "DependencyGraph, right to left: an English label ends in its ellipsis and a badge " +
+        "reads in order",
+      pageId: "charts",
+      run: async (page) => {
+        await rightToLeft(page)
+        await page.setViewportSize({ width: 1440, height: 900 })
+        const label = await page.locator(`${GRAPH} [title^="Legal review"] .text-foreground`)
+          .evaluate((span) => {
+            const range = document.createRange()
+            range.setStart(span.firstChild!, 0)
+            range.setEnd(span.firstChild!, 1)
+            return {
+              direction: getComputedStyle(span).direction,
+              // Left to right, the first glyph opens the first line at the label's left edge and
+              // the clamp cuts the end of the text, on the right.
+              gap: range.getBoundingClientRect().left - span.getBoundingClientRect().left,
+            }
+          })
+        const badge = await page.locator(`${GRAPH} [title^="Design the pages"] .text-xs`)
+          .evaluate((span) => {
+            const text = span.firstChild!
+            const glyph = (at: number) => {
+              const range = document.createRange()
+              range.setStart(text, at)
+              range.setEnd(text, at + 1)
+              return range.getBoundingClientRect().left
+            }
+            return {
+              direction: getComputedStyle(span).direction,
+              text: span.textContent ?? "",
+              // "2 of 5 pages": the "2" stands left of the "o" of "of".
+              inOrder: glyph(0) < glyph(2),
+            }
+          })
+        const said = `label ${label.direction}, first glyph ${label.gap.toFixed(1)} px from its ` +
+          `left edge; badge ${badge.direction}, "${badge.text}" in order: ${badge.inOrder}`
+        if (
+          label.direction !== "ltr" || Math.abs(label.gap) > 1 ||
+          badge.direction !== "ltr" || badge.text !== "2 of 5 pages" || !badge.inOrder
+        ) throw new Error(said)
+        return said
+      },
     },
+    {
+      name: "DependencyGraph, right to left: the drawing is mirrored, the first step at the right",
+      pageId: "charts",
+      run: async (page) => {
+        await rightToLeft(page)
+        await page.setViewportSize({ width: 1440, height: 900 })
+        const box = (title: string) =>
+          page.locator(`${GRAPH} [title^="${title}"]`).evaluate((node) =>
+            node.getBoundingClientRect().toJSON() as DOMRect
+          )
+        const first = await box("Buy the domain")
+        const next = await box("Build the site")
+        const said = `Buy the domain ${first.left}–${first.right} px, ` +
+          `Build the site ${next.left}–${next.right} px`
+        if (first.left <= next.right) throw new Error(said)
+        return said
+      },
+    },
+    ...[390, 360].map((width): Spec => ({
+      name: `DependencyGraph, right to left at ${width} px: the frame opens on the first step`,
+      pageId: "charts",
+      run: async (page) => {
+        await rightToLeft(page)
+        await page.setViewportSize({ width, height: 844 })
+        const frame = page.locator(`${GRAPH} [data-graph]`)
+        await frame.scrollIntoViewIfNeeded()
+        const seen = await frame.evaluate((node) => {
+          // A frame opens at its scroll start, which is 0 in either direction.
+          node.scrollLeft = 0
+          const view = node.getBoundingClientRect()
+          const at = (title: string) => {
+            const box = node.querySelector(`[title^="${title}"]`)!.getBoundingClientRect()
+            return {
+              whole: box.left >= view.left - 0.5 && box.right <= view.right + 0.5,
+              none: box.right <= view.left || box.left >= view.right,
+            }
+          }
+          return { first: at("Buy the domain"), last: at("Launch") }
+        })
+        const said = `the first step is ${seen.first.whole ? "" : "not "}wholly in view, ` +
+          `the last ${seen.last.none ? "out of view" : "in view"}`
+        if (!seen.first.whole || !seen.last.none) throw new Error(said)
+        return said
+      },
+    })),
     ...(["light", "dark", "ink"] as const).map(dimmedContrastSpec),
     {
       name: "DependencyGraph: at 1440 px the guide's graph fits its frame",
@@ -485,10 +595,11 @@ function dependencyGraphSpecs(): Spec[] {
         return `frame scrolled ${read.moved} of ${read.room} px, page 0 px`
       },
     },
-    {
-      name: "DependencyGraph: each Tab stop shows the whole focused box inside the frame",
+    ...DIRS.map((dir): Spec => ({
+      name: `DependencyGraph${on(dir)}: each Tab stop shows the whole focused box inside the frame`,
       pageId: "charts",
       run: async (page) => {
+        if (dir === "rtl") await rightToLeft(page)
         const said: string[] = []
         for (const width of [390, 1440]) {
           await page.setViewportSize({ width, height: 900 })
@@ -527,7 +638,7 @@ function dependencyGraphSpecs(): Spec[] {
         }
         return said.join("; ")
       },
-    },
+    })),
     scrollRegionSpec({
       what: "DependencyGraph",
       pageId: "charts",
@@ -538,6 +649,7 @@ function dependencyGraphSpecs(): Spec[] {
     }),
     axeSpec("light"),
     axeSpec("dark"),
+    axeSpec("light", "rtl"),
   ]
 }
 
