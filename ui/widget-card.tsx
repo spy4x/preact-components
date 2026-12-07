@@ -319,21 +319,25 @@ export interface DashboardGridProps {
 
 /**
  * Lays widgets out in their order: consecutive stats share one row that fills the width (two
- * columns on a phone, as many as fit wider), and a full widget takes a row of its own.
+ * columns on a phone, as many as fit wider), and a full widget takes a row of its own. Reordering
+ * the stats inside a row keeps the row and its cards mounted.
  *
  * @param props See {@link DashboardGridProps}.
  */
 export function DashboardGrid(
   { items, label, minStatWidth = "10rem", class: className }: DashboardGridProps,
 ): JSX.Element {
+  // A stat row is keyed by its place among the stat rows, not by the ids in it, so reordering the
+  // stats inside it keeps the row and its cards mounted. The prefixes keep the two kinds apart.
+  let statRows = 0
   return (
     <div role="region" aria-label={label} class={cn("flex flex-col gap-4", className)}>
       {dashboardRows(items).map((row) =>
         row.size === "full"
-          ? <div key={row.items[0].id} class="min-w-0">{row.items[0].content}</div>
+          ? <div key={`full-${row.items[0].id}`} class="min-w-0">{row.items[0].content}</div>
           : (
             <div
-              key={row.items.map((item) => item.id).join(" ")}
+              key={`stats-${statRows++}`}
               class="grid gap-4"
               style={{
                 gridTemplateColumns:

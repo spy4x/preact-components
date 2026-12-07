@@ -162,6 +162,38 @@ const dashboardSpecs: Spec[] = [
     },
   },
   {
+    name: "DashboardGrid: reordering two stats in one row keeps the row and its cards mounted",
+    pageId: "ui",
+    run: async (page) => {
+      const card = page.locator("#demo-LayoutCustomiser")
+      const row = card.locator(`[role="region"] > div`).first()
+      const cards = row.locator(`:scope > div > [role="group"]`)
+      // Marks on the DOM nodes survive only if Preact keeps the nodes rather than remounting them.
+      await row.evaluate((el: HTMLElement) => el.dataset.mark = "kept")
+      await cards.evaluateAll((els: HTMLElement[]) => els.forEach((el) => el.dataset.mark = "kept"))
+
+      await card.locator(`[data-e2e="layout-open"]`).click()
+      const dialog = page.locator(`dialog[data-e2e="layout-customiser"]`)
+      const handle = dialog.getByRole("button", { name: "Reorder Notes changed", exact: true })
+      await handle.focus()
+      await page.keyboard.press("Space")
+      await page.keyboard.press("ArrowUp")
+      await page.keyboard.press("Space")
+      await card.locator(`[data-e2e="layout-order"]`)
+        .getByText("Shown: Notes changed, Notes, Notes over time", { exact: true }).waitFor()
+
+      const marks = {
+        row: await row.evaluate((el: HTMLElement) => el.dataset.mark ?? null),
+        cards: await cards.evaluateAll((els: HTMLElement[]) =>
+          els.map((el) => el.dataset.mark ?? null)
+        ),
+      }
+      if (marks.row !== "kept" || marks.cards.join() !== "kept,kept") {
+        throw new Error(`the stat row or a card was remounted: ${JSON.stringify(marks)}`)
+      }
+    },
+  },
+  {
     name: "DateRangePicker: onChange reports the preset the person chose",
     pageId: "ui",
     run: async (page) => {
