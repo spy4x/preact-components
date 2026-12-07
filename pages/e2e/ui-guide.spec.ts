@@ -22,6 +22,7 @@ import {
 } from "./page-parts.ts"
 import { CONTRAST, CONTRAST_PARTS, GLYPH, OBSCURED, OVERLAPPED, SHORT } from "./ui-guide-parts.ts"
 import type { Spec } from "./runner.ts"
+import { axeCleanIn } from "./axe-clean.ts"
 import { scrollRegionSpec } from "./scroll-region.ts"
 
 /**
@@ -502,6 +503,7 @@ export const specs: readonly Spec[] = [
     guidePageIds.map((pageId) => hoverSpec(pageId, palette))
   ),
   drawerNavigationFocusSpec(),
+  codeToggleFocusSpec(),
   cardRowHeightsSpec(),
   headerNameSpec(),
   headerTapTargetsSpec(),
@@ -688,6 +690,52 @@ function drawerNavigationFocusSpec(): Spec {
         )
         throw new Error(`after the drawer closed, focus is on ${focused}`)
       }
+    },
+  }
+}
+
+/**
+ * Two cards side by side in the guide's grid are drawn at one height, so a short demo next to a
+ * tall one leaves no ragged edge. It replaces the string check in `ui-guide/shell.test.tsx`, which
+ * A card's Code toggle, reached with Tab, shows the components' focus ring (#1552): a solid 2 px
+ * outline in the ring colour, drawn inside its edge, because the card clips anything outside it.
+ */
+function codeToggleFocusSpec(): Spec {
+  const usage = `#demo-Button [data-e2e="usage"]`
+  return {
+    name: "Guide card: the Code toggle reached with Tab shows the ring colour inside its edge",
+    pageId: "ui",
+    run: async (page) => {
+      const summary = page.locator(`${usage} summary`)
+      // From the stop before it, so the ring is the one a keyboard sees, not a scripted focus.
+      await summary.focus()
+      await page.keyboard.press("Shift+Tab")
+      await page.locator(":focus").and(page.locator(`:not(${usage} summary)`)).waitFor()
+      await page.keyboard.press("Tab")
+      await summary.and(page.locator(":focus-visible")).waitFor()
+      const ring = await summary.evaluate((element) => {
+        const probe = document.createElement("span")
+        probe.style.color = "var(--color-ring)"
+        element.append(probe)
+        const expected = getComputedStyle(probe).color
+        probe.remove()
+        const style = getComputedStyle(element)
+        return {
+          expected,
+          color: style.outlineColor,
+          style: style.outlineStyle,
+          width: style.outlineWidth,
+          offset: style.outlineOffset,
+        }
+      })
+      if (
+        ring.color !== ring.expected || ring.style !== "solid" || ring.width !== "2px" ||
+        ring.offset !== "-2px"
+      ) {
+        throw new Error(`the focused Code toggle's outline is ${JSON.stringify(ring)}`)
+      }
+      return `${ring.style} ${ring.width} ${ring.color}, offset ${ring.offset}; ` +
+        await axeCleanIn(page, usage)
     },
   }
 }
