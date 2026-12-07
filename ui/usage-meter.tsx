@@ -211,7 +211,7 @@ export function UsageMeter({
         </span>
         <span
           aria-hidden="true"
-          class="pc-num ms-auto min-w-0 break-words text-end text-xs font-semibold"
+          class="pc-num ms-auto min-w-0 break-words text-balance text-end text-xs font-semibold"
         >
           {value}
         </span>
