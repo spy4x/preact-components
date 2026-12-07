@@ -276,7 +276,7 @@ export function MailedCodeStep(
         <button
           type="button"
           class={cn(
-            "inline-flex cursor-pointer items-center rounded-sm font-medium text-foreground",
+            "inline-flex cursor-pointer items-center rounded-sm px-1 font-medium text-foreground",
             "underline underline-offset-4 focus-visible:outline-hidden focus-visible:ring-2",
             "focus-visible:ring-focus",
             TOUCH_TARGET,
