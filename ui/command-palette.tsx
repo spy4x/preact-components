@@ -1349,7 +1349,12 @@ export function CommandPalette<T extends CommandPaletteOption>(
           <p
             role="status"
             data-e2e={dataE2E === undefined ? undefined : `${dataE2E}-status`}
-            class={flat.length === 0 ? "m-2 px-3 py-6 text-center text-sm text-muted" : "sr-only"}
+            class={flat.length === 0
+              // A failed search in the danger colour, so it does not read as "nothing matched".
+              ? `m-2 px-3 py-6 text-center text-sm ${
+                status === labels.error ? "text-danger" : "text-muted"
+              }`
+              : "sr-only"}
           >
             {status}
           </p>
