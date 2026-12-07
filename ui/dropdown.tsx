@@ -84,6 +84,14 @@ export interface DropdownBaseProps {
   horizontal?: DropdownAlign
   /** Accessible name for the menu, applied as `aria-label` on the panel. */
   menuLabel?: string
+  /**
+   * Drawn at the top of the open panel, above the menu and outside it, such as a field that
+   * narrows the items: a menu may hold only items. It is mounted only while the menu is open, so its
+   * state starts afresh on every open. Opening focuses its first field instead of an item; Arrow
+   * Down from there reaches the first item, Home and End stay in the field, and Escape still closes
+   * the menu. The fallback without JavaScript leaves it out.
+   */
+  panelHeader?: ComponentChildren
 }
 
 export type DropdownProps = DropdownBaseProps & DropdownTriggerName
@@ -533,6 +541,7 @@ export function Dropdown(props: DropdownProps): JSX.Element {
     vertical = "auto",
     horizontal = "end",
     menuLabel,
+    panelHeader,
   } = props
 
   const isOpen = useSignal(false)
@@ -546,6 +555,7 @@ export function Dropdown(props: DropdownProps): JSX.Element {
   const rootRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
+  const headerRef = useRef<HTMLDivElement>(null)
   const open = isOpen.value
 
   useLayoutEffect(() => {
@@ -602,9 +612,15 @@ export function Dropdown(props: DropdownProps): JSX.Element {
 
   // A single-choice menu opens on its current choice, so the keyboard starts where the check mark
   // is (#1417); any other menu, or one whose choice is hidden at this width, on its first item. A
-  // checked box is no current choice: a menu of boxes still opens at the top.
+  // checked box is no current choice: a menu of boxes still opens at the top. A `panelHeader` with a
+  // field takes focus first, so typing narrows the items at once.
   useEffect(() => {
     if (!open) return
+    const field = headerRef.current?.querySelector<HTMLElement>("input, textarea, select")
+    if (field) {
+      field.focus()
+      return
+    }
     const items = menuItems(panelRef.current)
     const checked = items.find((item) => item.matches(CHECKED_RADIO))
     ;(checked ?? items[0])?.focus()
@@ -635,6 +651,9 @@ export function Dropdown(props: DropdownProps): JSX.Element {
       close(true)
       return
     }
+    // Home and End in a header's field move the caret, as in any text field.
+    const inHeader = headerRef.current?.contains(event.target as Node) === true
+    if (inHeader && (event.key === "Home" || event.key === "End")) return
 
     const items = menuItems(panelRef.current)
     const target = nextMenuIndex(
@@ -727,6 +746,20 @@ export function Dropdown(props: DropdownProps): JSX.Element {
 
   const rootClasses = cn("relative inline-flex text-start", containerClasses)
   const defaultTriggerClasses = triggerClasses ?? buttonClasses("icon")
+  // The fallback is a disclosure of plain links and buttons: no script answers a menu's keys
+  // there, so it announces no menu, and a role-less `<div>` takes no name.
+  const menuAttributes: JSX.HTMLAttributes<HTMLDivElement> = isEnhanced
+    ? { role: "menu", "aria-orientation": "vertical", "aria-label": menuLabel }
+    : {}
+  const items = (
+    <DropdownEnhanced.Provider value={isEnhanced}>
+      <DropdownTrigger.Provider value={isEnhanced ? triggerRef : null}>
+        {children}
+      </DropdownTrigger.Provider>
+    </DropdownEnhanced.Provider>
+  )
+  // With a header the menu is a box inside the panel, so the header is no child of the menu.
+  const withHeader = panelHeader !== undefined && isEnhanced
   const panel = (
     <div
       ref={panelRef}
@@ -739,18 +772,17 @@ export function Dropdown(props: DropdownProps): JSX.Element {
         open || !isEnhanced ? "" : "hidden",
         panelClasses,
       )}
-      // The fallback is a disclosure of plain links and buttons: no script answers a menu's keys
-      // there, so it announces no menu, and a role-less `<div>` takes no name.
-      role={isEnhanced ? "menu" : undefined}
-      aria-orientation={isEnhanced ? "vertical" : undefined}
-      aria-label={isEnhanced ? menuLabel : undefined}
+      {...(withHeader ? {} : menuAttributes)}
       onClick={handlePanelClick}
     >
-      <DropdownEnhanced.Provider value={isEnhanced}>
-        <DropdownTrigger.Provider value={isEnhanced ? triggerRef : null}>
-          {children}
-        </DropdownTrigger.Provider>
-      </DropdownEnhanced.Provider>
+      {withHeader
+        ? (
+          <>
+            {open ? <div ref={headerRef}>{panelHeader}</div> : null}
+            <div {...menuAttributes}>{items}</div>
+          </>
+        )
+        : items}
     </div>
   )
 
