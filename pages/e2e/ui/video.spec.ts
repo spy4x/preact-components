@@ -5,8 +5,11 @@ import { axePasses } from "./shared.ts"
 
 /**
  * Ctrl-click and Shift-click on a video's play link open its `href` in a new tab or window, the
- * browser's way, and leave the card's poster in place (`player` stays absent and the page stays
- * put); a plain click afterwards still plays in place, which `played` waits for.
+ * browser's way, and a Meta-click is left to the browser too; each leaves the card's poster in
+ * place (`player` stays absent and the page stays put). What the browser does with Meta differs by
+ * platform: Chromium on Linux opens the link in the same tab, no new one. So for Meta the helper
+ * checks that the link did not cancel the click, then cancels it itself to keep the page. A plain
+ * click afterwards still plays in place, which `played` waits for.
  */
 async function modifiedClicksOpenTheLink(
   page: Page,
@@ -16,15 +19,32 @@ async function modifiedClicksOpenTheLink(
   played: () => Promise<unknown>,
 ) {
   const before = page.url()
-  for (const modifier of ["Control", "Shift"] as const) {
-    const [opened] = await Promise.all([
-      page.context().waitForEvent("page"),
-      link.click({ modifiers: [modifier] }),
-    ])
-    // The tab's address is what the click decides; its load event is the stub page's own business
-    // and, on a loaded host, can come long after.
-    await opened.waitForURL(href, { waitUntil: "commit" })
-    await opened.close()
+  for (const modifier of ["Control", "Shift", "Meta"] as const) {
+    if (modifier === "Meta") {
+      // Last in the bubbling order, after the link's own handler: it records whether the link
+      // cancelled the click, then cancels it, so the same-tab navigation never starts.
+      await page.evaluate(() =>
+        globalThis.addEventListener("click", (event) => {
+          ;(globalThis as unknown as { leftToBrowser: boolean }).leftToBrowser = !event
+            .defaultPrevented
+          event.preventDefault()
+        }, { once: true })
+      )
+      await link.click({ modifiers: [modifier] })
+      const left = await page.evaluate(() =>
+        (globalThis as unknown as { leftToBrowser?: boolean }).leftToBrowser
+      )
+      if (left !== true) throw new Error(`Meta-click was not left to the browser: ${left}`)
+    } else {
+      const [opened] = await Promise.all([
+        page.context().waitForEvent("page"),
+        link.click({ modifiers: [modifier] }),
+      ])
+      // The tab's address is what the click decides; its load event is the stub page's own
+      // business and, on a loaded host, can come long after.
+      await opened.waitForURL(href, { waitUntil: "commit" })
+      await opened.close()
+    }
     if (await player.count() > 0) throw new Error(`${modifier}-click also played in place`)
     if (page.url() !== before) throw new Error(`${modifier}-click navigated to ${page.url()}`)
   }
@@ -156,6 +176,35 @@ function demoVideoSpecs(): Spec[] {
         await page.keyboard.press("Enter")
         await video.and(page.locator(":focus")).waitFor()
         await playing()
+      },
+    },
+    {
+      // Shift+Enter, not Ctrl+Enter: the guide's Button demo takes `mod+enter` page-wide, so on
+      // this page Ctrl+Enter never reaches the link. On the link both are a modified click.
+      name: "DemoVideo: after Shift+Enter opens the clip in a new window, a plain click plays it " +
+        "and focus lands on the video",
+      pageId: "ui",
+      run: async (page) => {
+        const { link, video, playing } = await demoVideoCard(page)
+        await link.focus()
+        await page.keyboard.down("Shift")
+        const [opened] = await Promise.all([
+          page.context().waitForEvent("page"),
+          page.keyboard.down("Enter"),
+        ])
+        await opened.waitForURL(/\/video-demo\/clip\.webm$/, { waitUntil: "commit" })
+        await opened.close()
+        // A desktop browser moves focus to the new window, so the keys' release never reaches the
+        // link; headless Chromium keeps focus here, so the spec moves it off the link itself.
+        await link.evaluate((element) => (element as HTMLAnchorElement).blur())
+        await page.keyboard.up("Enter")
+        await page.keyboard.up("Shift")
+        if (await video.count() > 0) throw new Error("Shift+Enter also played in place")
+        await link.click()
+        await playing()
+        // The effect that moves focus runs when the clip renders, before it plays.
+        const focused = await page.evaluate(() => document.activeElement?.tagName ?? "none")
+        if (focused !== "VIDEO") throw new Error(`focus is on ${focused}, not the video`)
       },
     },
     {
@@ -342,8 +391,8 @@ function demoVideoSpecs(): Spec[] {
       },
     },
     {
-      name: "DemoVideo: Ctrl-click and Shift-click open the clip file in a new tab and leave " +
-        "the poster; a plain click still plays in place",
+      name: "DemoVideo: Ctrl-click and Shift-click open the clip file in a new tab, a Meta-click " +
+        "is left to the browser, each leaves the poster; a plain click still plays in place",
       pageId: "ui",
       run: async (page) => {
         const { link, video, playing } = await demoVideoCard(page)
