@@ -489,6 +489,7 @@ export default {
   "RunSteps.failed": "失败",
   "RunSteps.pending": "未开始",
   "RunSteps.running": "运行中",
+  "RunSteps.stateValue": "{state}：{value}",
   "RunSteps.stopped": "已停止",
   "RunSteps.unavailable": "不可用",
   "ScreenTour.label": "界面",

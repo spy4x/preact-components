@@ -566,6 +566,7 @@ export default {
   "RunSteps.failed": "فشل",
   "RunSteps.pending": "لم يبدأ",
   "RunSteps.running": "قيد التشغيل",
+  "RunSteps.stateValue": "{state}: {value}",
   "RunSteps.stopped": "متوقف",
   "RunSteps.unavailable": "غير متاح",
   "ScreenTour.label": "الشاشات",
