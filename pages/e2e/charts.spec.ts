@@ -438,7 +438,7 @@ function dependencyGraphSpecs(): Spec[] {
     })),
     {
       name: "DependencyGraph, right to left: an English label ends in its ellipsis and a badge " +
-        "reads in order",
+        "reads in order, indented from the right",
       pageId: "charts",
       run: async (page) => {
         await rightToLeft(page)
@@ -469,13 +469,19 @@ function dependencyGraphSpecs(): Spec[] {
               text: span.textContent ?? "",
               // "2 of 5 pages": the "2" stands left of the "o" of "of".
               inOrder: glyph(0) < glyph(2),
+              // The page reads right to left, so the badge sits under the label at the right,
+              // indented past the dot as far as the label is: 16 px in from the dot's row.
+              indent: span.closest("[title]")!.firstElementChild!.getBoundingClientRect().right -
+                span.getBoundingClientRect().right,
             }
           })
         const said = `label ${label.direction}, first glyph ${label.gap.toFixed(1)} px from its ` +
-          `left edge; badge ${badge.direction}, "${badge.text}" in order: ${badge.inOrder}`
+          `left edge; badge ${badge.direction}, "${badge.text}" in order: ${badge.inOrder}, ` +
+          `${badge.indent.toFixed(1)} px in from the right`
         if (
           label.direction !== "ltr" || Math.abs(label.gap) > 1 ||
-          badge.direction !== "ltr" || badge.text !== "2 of 5 pages" || !badge.inOrder
+          badge.direction !== "ltr" || badge.text !== "2 of 5 pages" || !badge.inOrder ||
+          Math.abs(badge.indent - 16) > 1
         ) throw new Error(said)
         return said
       },

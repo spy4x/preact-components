@@ -541,12 +541,9 @@ export function DependencyGraph({
                     {/* A space, so the link's text reads "Label Badge", which its name contains. */}
                     {node.badge && " "}
                     {node.badge && (
-                      // The indent follows the page's direction, the text its own, aligned to the page.
-                      <span class="min-w-0 ps-4">
-                        <span
-                          dir="auto"
-                          class="block truncate text-xs text-muted [text-align:match-parent]"
-                        >
+                      // The indent and the side follow the page's direction, the text its own.
+                      <span class="flex min-w-0 ps-4">
+                        <span dir="auto" class="min-w-0 truncate text-xs text-muted">
                           {node.badge}
                         </span>
                       </span>

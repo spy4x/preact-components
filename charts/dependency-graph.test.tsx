@@ -188,7 +188,7 @@ describe("DependencyGraph", () => {
     const html = graph()
     expect(html.match(/<span dir="auto" class="line-clamp-2 /g)?.length).toBe(5)
     expect(html).toMatch(
-      /<span class="min-w-0 ps-4"><span dir="auto" class="[^"]*">3 steps<\/span>/,
+      /<span class="flex min-w-0 ps-4"><span dir="auto" class="[^"]*">3 steps<\/span>/,
     )
   })
 
