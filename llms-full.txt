@@ -7630,8 +7630,8 @@ A press is a single key (`"?"`, `"/"`), a key with modifiers (`"shift+n"`, `"mod
 key (`"esc"`, `"up"`). `mod` is Command on Apple platforms and Control elsewhere; the platform is
 read when the listener is attached, or given as `options.apple`. A sequence is written with spaces
 between its presses, `"g i"`: the second key must follow within a second, and a sequence never
-fires in a field, inside a dialog or a menu, or while a modal dialog is open. A completed sequence
-wins over a binding of its last key. A single key that is also a sequence's first key wins over
+fires in a field, inside an open dialog or a menu, or while a modal dialog is open. A completed
+sequence wins over a binding of its last key. A single key that is also a sequence's first key wins over
 that sequence, which then never fires (`g` beside `g i`): give each sequence its own first key.
 
 A symbol typed with AltGr, such as `@` on a German keyboard, still runs a binding for that
@@ -7639,9 +7639,10 @@ symbol: the hook asks the browser whether AltGr is held, so a real Control+Alt c
 without AltGr runs only a binding that names Control and Alt.
 
 Key presses in a text field, a select or editable content are left alone, and so are presses
-inside a dialog or a menu and while a modal dialog is open, unless a binding sets `inFields` or
-`inDialogs`. A matched press has its default action cancelled unless the binding sets
-`preventDefault: false`. `options.enabled` switches every binding off at once. A key press an input
+inside an open dialog or a menu and while a modal dialog is open, unless a binding sets `inFields`
+or `inDialogs`. A closed `<dialog>` does not count, so a shortcut pressed while focus is still in
+one that Escape just closed reaches the page. A matched press has its default action cancelled
+unless the binding sets `preventDefault: false`. `options.enabled` switches every binding off at once. A key press an input
 method has taken, such as the Enter that confirms a word typed in Japanese, runs no binding.
 
 ```tsx
@@ -7730,8 +7731,8 @@ a control several keys reach; it leaves out a sequence such as `"g i"`, since th
 syntax for one, and returns `undefined` when nothing is left. `useHotkeyClick(keys, options)` binds
 a key to any element of your own: it returns the ref to put on it. `clickByHotkey(element, event)`
 is the rule both use on a key press: it clicks the element and cancels the press only when the
-element is connected, enabled, not inert, rendered, and inside the dialog the press landed in (or
-inside the open modal dialog, when one is open).
+element is connected, enabled, not inert, rendered, and inside the open dialog the press landed in
+(or inside the open modal dialog, when one is open).
 `clickByHotkey(element, event, shown)` asks whether `shown` is rendered instead, for an element
 hidden until it is wanted, such as a closed menu's item, whose trigger is `shown`;
 `hotkeyClickBinding(keys, element, shown)` takes it as a function too.
