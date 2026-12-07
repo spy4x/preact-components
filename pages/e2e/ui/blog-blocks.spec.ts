@@ -22,13 +22,16 @@ function blogBlockSpecs(): Spec[] {
   return [
     {
       name:
-        "ListField: Enter adds a line after the focused one and moves there without submitting the form",
+        "ListField: Enter adds a line after the focused one, and text typed at once lands there unsubmitted",
       pageId: "ui",
       run: async (page) => {
         await line(page, 1).click()
+        // No wait between the two: a key typed straight after Enter must reach the new line.
         await page.keyboard.press("Enter")
-        await line(page, 2).and(page.locator(":focus")).waitFor()
         await page.keyboard.type("Typed in the new line.")
+        await line(page, 2).and(page.locator(":focus")).waitFor()
+        const typed = await line(page, 2).inputValue()
+        if (typed !== "Typed in the new line.") throw new Error(`line 2 holds "${typed}"`)
         await value(page).filter({
           hasText:
             `["Jobs are written down first.","Typed in the new line.","A failed run retries on its own."]; submitted 0 times`,
