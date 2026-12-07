@@ -464,15 +464,17 @@ function dependencyGraphSpecs(): Spec[] {
               range.setEnd(text, at + 1)
               return range.getBoundingClientRect().left
             }
+            const words = document.createRange()
+            words.selectNodeContents(text)
             return {
               direction: getComputedStyle(span).direction,
               text: span.textContent ?? "",
               // "2 of 5 pages": the "2" stands left of the "o" of "of".
               inOrder: glyph(0) < glyph(2),
-              // The page reads right to left, so the badge sits under the label at the right,
-              // indented past the dot as far as the label is: 16 px in from the dot's row.
+              // The page reads right to left, so the badge's text sits under the label at the
+              // right, indented past the dot as far as the label is: 16 px in from the dot's row.
               indent: span.closest("[title]")!.firstElementChild!.getBoundingClientRect().right -
-                span.getBoundingClientRect().right,
+                words.getBoundingClientRect().right,
             }
           })
         const said = `label ${label.direction}, first glyph ${label.gap.toFixed(1)} px from its ` +
