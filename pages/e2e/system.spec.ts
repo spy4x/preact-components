@@ -2539,6 +2539,37 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "InstallPrompt: on 390 and 360 px phones, the ended offer's sentence wraps inside the " +
+      "card and Not now stays 44 px tall",
+    pageId: "system",
+    run: async (page) => {
+      const seen = []
+      await page.setViewportSize({ width: 390, height: 800 })
+      const card = await failInstallDialog(page)
+      for (const width of [390, 360]) {
+        await page.setViewportSize({ width, height: 800 })
+        const fit = await card.evaluate((element) => {
+          const box = element.getBoundingClientRect()
+          const sentence = element.querySelector(".text-danger") as HTMLElement
+          const line = parseFloat(getComputedStyle(sentence).lineHeight)
+          const words = sentence.getBoundingClientRect()
+          const notNow = element.querySelector("button") as HTMLElement
+          return {
+            inside: words.left >= box.left && words.right <= box.right &&
+              box.right <= document.documentElement.clientWidth,
+            lines: Math.round(words.height / line),
+            notNow: notNow.getBoundingClientRect().height,
+          }
+        })
+        if (!fit.inside || fit.lines < 2 || fit.notNow < 44) {
+          throw new Error(`at ${width} px: ${JSON.stringify(fit)}`)
+        }
+        seen.push(`${width} px: ${fit.lines} lines, Not now ${fit.notNow} px`)
+      }
+      return seen.join("; ")
+    },
+  },
+  {
     name: "InstallPrompt: Not now on a card whose install dialog failed hides it, stores the " +
       "dismissal, and hands focus to returnFocus",
     pageId: "system",
