@@ -3792,7 +3792,8 @@ With a section open, only that section shows, under a "Back to {title}" link to 
 app draws an overview there, or names a section in `defaultSection`: from `md` up its heading tops
 `children` and its item wears the current look, by `md:` classes alone, while a phone still shows
 the list. That item gets no `aria-current`, since on a phone the address is the list. An id there
-that names no section throws.
+that names no section counts as none, so an app that hides a section by role can keep it as the
+default.
 
 **Focus follows the change of section.** When `current` becomes a section, focus moves to its
 heading (`tabindex="-1"`); when it goes back to `null`, to the nav item of the section that was
