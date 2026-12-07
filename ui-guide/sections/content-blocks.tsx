@@ -102,6 +102,14 @@ const POSTS = [
     lang: "en",
     image: WIDE_COVER,
   },
+  {
+    href: "#demo-PostList",
+    title: "Retries that wait longer each time",
+    description: "A failed job waits a little longer before every new attempt.",
+    publishedAt: "2026-09-18T09:00:00.000Z",
+    readMinutes: 3,
+    lang: "en",
+  },
 ]
 
 export const contentBlockDemos: DemoFragment = {
@@ -468,7 +476,7 @@ import CodeCopy from "../islands/code-copy.tsx"
   },
   FactList: {
     summary:
-      "Labels and their values, such as a record's details, as a description list: stacked on a phone, two columns from `sm`.",
+      "Labels and their values, such as a record's details, as a description list: stacked in a narrow box, two columns once the list is 28rem wide.",
     wide: false,
     props: [
       {
@@ -482,6 +490,7 @@ import CodeCopy from "../islands/code-copy.tsx"
   facts={[
     { label: "Status", value: "Failed" },
     { label: "Attempts", value: "20 of 20" },
+    { label: "Waiting to retry", value: "No" },
     { label: "Last error", value: "TimeoutError", hint: "The error type only." },
   ]}
 />`,
@@ -491,6 +500,7 @@ import CodeCopy from "../islands/code-copy.tsx"
           { label: "Job", value: "Password reset email" },
           { label: "Status", value: "Failed" },
           { label: "Attempts", value: "20 of 20" },
+          { label: "Waiting to retry", value: "No" },
           {
             label: "Last error",
             value: "TimeoutError",

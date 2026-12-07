@@ -23,9 +23,11 @@ export interface FactListProps {
 
 /**
  * Labels and their values, such as the details of a record: a description list (`<dl>`) of rows
- * divided by hairlines. On a phone each value sits under its muted label; from `sm` the labels
- * take the first third and the values the rest, so a column of values reads down the page. A long
- * value wraps anywhere instead of overflowing. A hint is a second `<dd>` under the value.
+ * divided by hairlines. In a narrow box each value sits under its muted label; once the list itself
+ * is 28rem (448 px) wide the labels take the first third and the values the rest, so a column of
+ * values reads down the page. The list's own width decides, not the screen's, so a narrow card
+ * stacks on a wide screen too. A long value wraps anywhere instead of overflowing. A hint is a
+ * second `<dd>` under the value.
  *
  * Plain markup, so it shows on a server-rendered page with no JavaScript.
  *
@@ -34,19 +36,19 @@ export interface FactListProps {
 export function FactList({ facts, class: className }: FactListProps): JSX.Element | null {
   if (facts.length === 0) return null
   return (
-    <dl class={join("divide-y divide-subtle text-sm", className)} data-e2e="fact-list">
+    <dl class={join("@container divide-y divide-subtle text-sm", className)} data-e2e="fact-list">
       {facts.map((fact) => (
         <div
           key={fact.id ?? fact.label}
-          class="grid gap-x-4 gap-y-1 py-3 sm:grid-cols-3"
+          class="grid gap-x-4 gap-y-1 py-3 @md:grid-cols-3"
           data-e2e={fact.id}
         >
           <dt class="text-muted">{fact.label}</dt>
-          <dd class="min-w-0 font-medium text-foreground wrap-anywhere sm:col-span-2">
+          <dd class="min-w-0 font-medium text-foreground wrap-anywhere @md:col-span-2">
             {fact.value}
           </dd>
           {fact.hint !== undefined && fact.hint !== null && (
-            <dd class="text-xs text-muted sm:col-span-2 sm:col-start-2">{fact.hint}</dd>
+            <dd class="text-xs text-muted @md:col-span-2 @md:col-start-2">{fact.hint}</dd>
           )}
         </div>
       ))}
