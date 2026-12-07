@@ -54,8 +54,18 @@ describe("Slider", () => {
   it("fills the track up to the thumb's centre in the server markup, from data-fill", () => {
     const html = render(<Slider label="Rate" value={25} />)
     expect(html).toMatch(/<input [^<]*\sdata-fill="0\.25"\/>/)
+    // Unescaped, so Tailwind, which scans this file, finds the component's own class and no
+    // second, escaped one that matches nothing.
+    expect(html.replaceAll("&lt;", "<")).toContain(
+      "[--pc-slider-fill:calc(0.625rem+(100%-1.25rem)*attr(data-fill_type(<number>)))]",
+    )
+  })
+
+  it("lets Firefox draw the fill natively as ::-moz-range-progress, in the fill's colour", () => {
+    const html = render(<Slider label="Rate" value={25} />).replaceAll("&amp;", "&")
+    expect(html).toContain("[&::-moz-range-progress]:h-1 [&::-moz-range-progress]:rounded-full")
     expect(html).toContain(
-      "[--pc-slider-fill:calc(0.625rem+(100%-1.25rem)*attr(data-fill_type(&lt;number>)))]",
+      "[&::-moz-range-progress]:bg-[var(--color-muted-foreground,oklch(0.446_0.03_256.802))]",
     )
   })
 
