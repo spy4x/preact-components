@@ -184,6 +184,21 @@ describe("DependencyGraph", () => {
     expect(html).toContain("<li>Write the documentation for every endpoint, Owned by the docs team")
   })
 
+  it("lets each label and badge take its own text's direction, so a right-to-left page keeps English in order", () => {
+    const html = graph()
+    expect(html.match(/<span dir="auto" class="line-clamp-2 /g)?.length).toBe(5)
+    expect(html).toMatch(
+      /<span class="flex min-w-0 ps-4"><span dir="auto" class="[^"]*">3 steps<\/span>/,
+    )
+  })
+
+  it("mirrors the drawing on a right-to-left page and turns each box's text back", () => {
+    const html = graph()
+    expect(html).toMatch(/<svg [^>]*class="[^"]*\[&amp;:dir\(rtl\)\]:-scale-x-100"/)
+    expect(html.match(/<div class="h-full p-2 \[&amp;:dir\(rtl\)\]:-scale-x-100">/g)?.length)
+      .toBe(5)
+  })
+
   it("dashes a dashed edge and leaves a solid one solid", () => {
     const html = graph()
     expect(html.match(/stroke-dasharray="6 4"/g)?.length).toBe(1)
@@ -241,7 +256,7 @@ describe("DependencyGraph", () => {
     )
     // The ring and its gap, 6 px, fit inside the box's 8 px of room on every side.
     expect(html).toMatch(
-      /<foreignObject x="0" y="0" width="200" height="88"><div class="h-full p-2"/,
+      /<foreignObject x="0" y="0" width="200" height="88"><div class="h-full p-2 /,
     )
   })
 

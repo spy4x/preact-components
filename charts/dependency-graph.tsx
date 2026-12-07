@@ -23,7 +23,7 @@ export interface GraphNode {
   description?: string
 }
 
-/** One arrow of a {@link DependencyGraph}: `from` comes first and is drawn to the left of `to`. */
+/** One arrow of a {@link DependencyGraph}: `from` comes first and is drawn before `to`. */
 export interface GraphEdge {
   /** The `id` of the node that comes first. */
   from: string
@@ -77,7 +77,7 @@ export interface GraphLayout {
 const ORDER_PASSES = 4
 
 /**
- * Lays a directed graph out in columns, left to right, without a layout library.
+ * Lays a directed graph out in columns, from the first step to the last, without a layout library.
  *
  * A node's column is the length of the longest chain of edges that ends at it. Within each column,
  * a few barycentre passes sort the nodes by the average row of their neighbours, first those to the
@@ -356,8 +356,12 @@ const reveal = (event: JSX.TargetedFocusEvent<Element>) =>
   event.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" })
 
 /**
- * A server-rendered SVG graph of boxes joined by arrows, laid out left to right by
- * {@link layoutGraph}: what comes first on the left, what waits on it to the right.
+ * A server-rendered SVG graph of boxes joined by arrows, laid out by {@link layoutGraph} in the
+ * page's reading direction: what comes first at the start, what waits on it after it.
+ *
+ * On a right-to-left page the drawing is mirrored with CSS, so the first step sits at the right,
+ * where the frame's scroll starts, and the arrows point leftwards; each box's text is turned back
+ * and reads right to left, while a label or badge in a left-to-right script keeps its own order.
  *
  * Edges are curves with arrowheads, dashed for `style: "dashed"`, coloured by tone; an edge that
  * closes a cycle loops under the boxes. A label takes up to two lines, then an ellipsis. Hovering a
@@ -448,7 +452,13 @@ export function DependencyGraph({
         class="max-w-full overflow-x-auto rounded-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus"
       >
         {chain && <style dangerouslySetInnerHTML={{ __html: highlightCss(layout.nodes.length) }} />}
-        <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} class="max-w-none">
+        {/* Mirrored right to left: the first step sits where the frame's scroll starts. */}
+        <svg
+          width={width}
+          height={height}
+          viewBox={`0 0 ${width} ${height}`}
+          class="max-w-none [&:dir(rtl)]:-scale-x-100"
+        >
           <defs aria-hidden="true">
             {TONES.map((tone) => (
               <marker
@@ -501,7 +511,8 @@ export function DependencyGraph({
                 width={NODE_WIDTH + MARGIN * 2}
                 height={NODE_HEIGHT + MARGIN * 2}
               >
-                <div class="h-full p-2">
+                {/* Turned back from the mirrored drawing, so the text reads unflipped. */}
+                <div class="h-full p-2 [&:dir(rtl)]:-scale-x-100">
                   <div
                     title={full}
                     class={join(
@@ -516,7 +527,9 @@ export function DependencyGraph({
                       <span class="flex h-5 shrink-0 items-center">
                         <span class="size-2 rounded-full bg-current" />
                       </span>
+                      {/* Its own text's direction: English on an Arabic page ends in the ellipsis. */}
                       <span
+                        dir="auto"
                         class={join(
                           "line-clamp-2 min-w-0 text-sm wrap-break-word text-foreground",
                           node.emphasis ? "font-semibold" : "font-medium",
@@ -528,7 +541,12 @@ export function DependencyGraph({
                     {/* A space, so the link's text reads "Label Badge", which its name contains. */}
                     {node.badge && " "}
                     {node.badge && (
-                      <span class="truncate ps-4 text-xs text-muted">{node.badge}</span>
+                      // The indent and the side follow the page's direction, the text its own.
+                      <span class="flex min-w-0 ps-4">
+                        <span dir="auto" class="min-w-0 truncate text-xs text-muted">
+                          {node.badge}
+                        </span>
+                      </span>
                     )}
                   </div>
                 </div>
