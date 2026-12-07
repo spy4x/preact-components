@@ -384,8 +384,8 @@ export async function themeChecks(devtools: Devtools): Promise<void> {
         wasTheme: root.getAttribute("data-theme"),
         wasScheme: root.style.colorScheme,
       }
-      // The theme store sets color-scheme with the class (#446), and the browser's own ring this
-      // reads follows color-scheme, so the probe sets both, as a real switch does.
+      // The theme store sets color-scheme with the class (#446), so the probe sets both, as a real
+      // switch does.
       root.classList.toggle("dark", ${palette.dark})
       root.style.colorScheme = ${palette.dark} ? "dark" : "light"
       if (${palette.ink}) root.setAttribute("data-theme", "ink")
