@@ -528,6 +528,7 @@ export default {
   "RunSteps.failed": "Falló",
   "RunSteps.pending": "Sin empezar",
   "RunSteps.running": "En curso",
+  "RunSteps.stateValue": "{state}: {value}",
   "RunSteps.stopped": "Detenido",
   "RunSteps.unavailable": "No disponible",
   "ScreenTour.label": "Pantallas",

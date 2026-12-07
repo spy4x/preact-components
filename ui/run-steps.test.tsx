@@ -1,8 +1,10 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { render } from "preact-render-to-string"
-import { createTranslator } from "@spy4x/platform/universal/i18n"
+import { createTranslator, type Translator } from "@spy4x/platform/universal/i18n"
+import ar from "./i18n/ar.ts"
 import en from "./i18n/en.ts"
+import ja from "./i18n/ja.ts"
 import ru from "./i18n/ru.ts"
 import { I18nContext } from "./i18n.tsx"
 import { type RunStep, RunSteps } from "./run-steps.tsx"
@@ -63,9 +65,32 @@ describe("RunSteps", () => {
   it("keeps the word Done in a done row's accessible text next to its value", () => {
     const html = render(<RunSteps steps={steps} />)
     expect(rowOf(html, "Download the group")).toContain(
-      '<span class="sr-only">Done: </span>2.4 s</span>',
+      '<span class="sr-only">Done: 2.4 s</span><span aria-hidden="true">2.4 s</span>',
     )
     expect(rowOf(html, "Save to this device")).not.toContain("sr-only")
+  })
+
+  it("joins the word Done and the value with each language's own punctuation", () => {
+    const done: RunStep[] = [{ id: "a", label: "A", state: "done", value: "2.4 s" }]
+    const hidden = (translator: Translator<string>) =>
+      render(
+        <I18nContext.Provider value={translator}>
+          <RunSteps steps={done} />
+        </I18nContext.Provider>,
+      ).match(/<span class="sr-only">([^<]*)<\/span>/)?.[1]
+    const japanese = createTranslator({
+      language: "ja",
+      catalogs: [{ source: en, translation: ja }],
+    })
+    const arabic = createTranslator({ language: "ar", catalogs: [{ source: en, translation: ar }] })
+    expect(hidden(japanese)).toBe("完了：2.4 s")
+    // A right-to-left translator isolates each value, so "2.4 s" keeps its own direction.
+    expect(hidden(arabic)).toBe("⁨تم⁩: ⁨2.4 s⁩")
+    expect(
+      render(
+        <RunSteps steps={done} labels={{ stateValue: (state, value) => `${value}, ${state}` }} />,
+      ),
+    ).toContain('<span class="sr-only">2.4 s, Done</span>')
   })
 
   it("shows the state word, not a value or verdict, until a step is done", () => {

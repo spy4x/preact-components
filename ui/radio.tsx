@@ -18,7 +18,9 @@ export interface RadioOption {
  * A real `<input type="radio">` inside its `<label>`, so the box and the text are one hit area and
  * the accessible name needs no `for`/`id` pair. The label's padding makes a one-line row 44 px tall
  * on a phone and 36 px from `sm`, so the whole row is the tap target, and a wrapped label keeps the
- * same space above and below. Give it an `id` only when something outside the label has to
+ * same space above and below. The radio sits centred on the label's first line, so a long label
+ * or one with a description under it (pass both in one element) starts beside the radio. Give it
+ * an `id` only when something outside the label has to
  * reference it.
  */
 export interface RadioProps
@@ -76,8 +78,11 @@ export const Radio: (
   ref,
 ) {
   return (
-    <label class={cn("pc-label", "py-3 sm:py-2 gap-2 items-center", labelClass)}>
-      <input {...rest} ref={ref} type="radio" class={cn("pc-radio", className)} />
+    <label class={cn("pc-label", "py-3 sm:py-2 gap-2 items-start", labelClass)}>
+      {/* One line tall, so the radio sits centred on the label's first line however it wraps. */}
+      <span class="flex h-lh shrink-0 items-center">
+        <input {...rest} ref={ref} type="radio" class={cn("pc-radio", className)} />
+      </span>
       {children}
     </label>
   )

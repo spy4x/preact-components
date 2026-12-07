@@ -539,6 +539,7 @@ export default {
   "RunSteps.failed": "Ошибка",
   "RunSteps.pending": "Не начато",
   "RunSteps.running": "Идёт",
+  "RunSteps.stateValue": "{state}: {value}",
   "RunSteps.stopped": "Остановлено",
   "RunSteps.unavailable": "Недоступно",
   "ScreenTour.label": "Экраны",

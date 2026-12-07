@@ -506,6 +506,7 @@ export default {
   "RunSteps.failed": "Failed",
   "RunSteps.pending": "Not started",
   "RunSteps.running": "Running",
+  "RunSteps.stateValue": "{state}: {value}",
   "RunSteps.stopped": "Stopped",
   "RunSteps.unavailable": "Not available",
   "ScreenTour.label": "Screens",

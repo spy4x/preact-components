@@ -525,6 +525,7 @@ export default {
   "RunSteps.failed": "Falhou",
   "RunSteps.pending": "Não iniciado",
   "RunSteps.running": "Em andamento",
+  "RunSteps.stateValue": "{state}: {value}",
   "RunSteps.stopped": "Interrompido",
   "RunSteps.unavailable": "Indisponível",
   "ScreenTour.label": "Telas",

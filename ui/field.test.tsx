@@ -509,7 +509,7 @@ describe("Field around a self-labelling control", () => {
     // that claims nothing.
     expect(labelAssociations(html, "archive")).toEqual([0, 1])
     expect(html).toContain(
-      '<label class="pc-label py-3 sm:py-2 gap-2 items-center"><input id="archive"',
+      '<label class="pc-label py-3 sm:py-2 gap-2 items-start"><span class="flex h-lh shrink-0 items-center"><input id="archive"',
     )
     expect(html).toContain('aria-describedby="archive-hint"')
   })
