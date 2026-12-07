@@ -10,7 +10,7 @@ export interface FeatureCardProps {
   id: string
   /** The feature's name, the card's heading. */
   title: string
-  /** One or two sentences on the feature, under the heading. */
+  /** One or two sentences on the feature, under the heading; block content such as a list fits too. */
   children: ComponentChildren
   /** A glyph in an accent tile above the heading, any icon of `@spy4x/preact-icons`. */
   Icon?: ComponentType<IconProps>
@@ -91,7 +91,7 @@ export function FeatureCard(
         <Heading id={id} class="text-lg font-semibold text-balance text-foreground">
           {title}
         </Heading>
-        <p class="text-muted text-pretty">{children}</p>
+        <div class="text-muted text-pretty">{children}</div>
         {href && (
           <a
             href={href}

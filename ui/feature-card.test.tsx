@@ -63,7 +63,9 @@ describe("FeatureCard", () => {
         Text.
       </FeatureCard>,
     )
-    expect(html).toMatch(/<\/p><\/div><div class="border-t border-subtle"><img src="\/shot.png"/)
+    expect(html).toMatch(
+      /Text\.<\/div><\/div><div class="border-t border-subtle"><img src="\/shot.png"/,
+    )
   })
 
   it("spans two columns from lg only when wide", () => {
@@ -78,6 +80,18 @@ describe("FeatureCard", () => {
     const without = render(<FeatureCard id="a" title="A">Text.</FeatureCard>)
     expect(withIcon).toMatch(/<span class="[^"]*\bbg-selected-soft\b[^"]*" aria-hidden="true"><svg/)
     expect(without).not.toContain("<svg")
+  })
+
+  it("holds block children such as a list without wrapping them in a paragraph", () => {
+    const html = render(
+      <FeatureCard id="a" title="A">
+        <ul>
+          <li>One</li>
+        </ul>
+      </FeatureCard>,
+    )
+    expect(html).toContain('<div class="text-muted text-pretty"><ul><li>One</li></ul></div>')
+    expect(html).not.toContain("<p")
   })
 
   it("merges the caller's class onto the card", () => {
