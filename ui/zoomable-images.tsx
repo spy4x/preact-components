@@ -161,12 +161,13 @@ const MARKER = "data-lightbox-zoom"
 /**
  * The components' focus ring, in `Button`'s colour, for an image that becomes a Tab stop. It is an
  * outline drawn just inside the image's edge: a frame such as `WindowFrame` clips anything outside
- * the image, and an inset ring would be painted under the picture.
+ * the image, and an inset ring would be painted under the picture. Like `ring-focus`, it falls back
+ * to the accent colour when a theme omits `--color-ring`.
  */
 const FOCUS_RING = [
   "focus-visible:outline-2",
   "focus-visible:-outline-offset-2",
-  "focus-visible:outline-(--color-ring)",
+  "focus-visible:outline-(--color-ring,var(--color-accent-900))",
 ]
 
 /** Attribute listing the {@link FOCUS_RING} utilities this component added, for cleanup. */

@@ -80,6 +80,27 @@ const zoomableFocusSpec: Spec = {
         `the focus ring sits outside the image, where a frame clips it: ${ring.offset}`,
       )
     }
+    // A theme without `--color-ring` gets the accent colour, as `ring-focus` does, not the text's.
+    const fallback = await crop.evaluate((element) => {
+      element.style.setProperty("--color-ring", "initial")
+      const probe = document.createElement("span")
+      probe.style.color = "var(--color-accent-900)"
+      element.parentElement!.append(probe)
+      const style = getComputedStyle(element)
+      const result = {
+        colour: style.outlineColor,
+        accent: getComputedStyle(probe).color,
+        text: style.color,
+      }
+      probe.remove()
+      element.style.removeProperty("--color-ring")
+      return result
+    })
+    if (fallback.colour !== fallback.accent || fallback.colour === fallback.text) {
+      throw new Error(
+        `without --color-ring the focus ring is not the accent colour: ${JSON.stringify(fallback)}`,
+      )
+    }
   },
 }
 
