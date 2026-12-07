@@ -2027,6 +2027,7 @@ function RailDemo() {
               item={{
                 key: "home",
                 label: "Home",
+                ariaLabel: "Jane Doe, home",
                 href: "#rail-demo-home",
                 Icon: RailDemoPortrait,
                 attributes: { "data-e2e-portrait": "" },
@@ -2911,7 +2912,7 @@ useEffect(() => {
         name: "items",
         type: "RailItem[]",
         description:
-          "The destinations. An item's `counter` draws a badge and joins its name; `attributes` passes `data-*` attributes to its link; `sheetOnly` draws it only as a row of the phone sheet, which then marks More current while it is; `keyshortcuts` names the keys the app binds to it, announced in `aria-keyshortcuts` and shown in the icons variant's tooltip, such as \"Search (Ctrl+K)\", or under the label in the labels variant, where the pointer is fine.",
+          "The destinations. An item's `counter` draws a badge and joins its name; `ariaLabel` replaces its label as the accessible name in the column, tab bar and sheet, while the visible label and the tooltip stay `label`, and should contain the visible label for speech control; `attributes` passes `data-*` attributes to its link; `sheetOnly` draws it only as a row of the phone sheet, which then marks More current while it is; `keyshortcuts` names the keys the app binds to it, announced in `aria-keyshortcuts` and shown in the icons variant's tooltip, such as \"Search (Ctrl+K)\", or under the label in the labels variant, where the pointer is fine.",
       },
       {
         name: "primary",
@@ -2981,8 +2982,9 @@ useEffect(() => {
   currentPath={url.pathname}
   top={(place) =>
     place === "rail" && (
+      // ariaLabel says whose portrait it is and keeps the visible "Home" for speech control.
       <RailEntry
-        item={{ key: "home", label: "Home", href: "/", Icon: Portrait }}
+        item={{ key: "home", label: "Home", ariaLabel: "Jane Doe, home", href: "/", Icon: Portrait }}
         place="rail"
         variant="labels"
         current={url.pathname === "/" ? "page" : undefined}
