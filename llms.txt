@@ -513,6 +513,8 @@ ShellLabels	type	@spy4x/preact-system	Every user-visible or accessible string `S
 ShellNavItem	type	@spy4x/preact-system	One entry of `ShellProps.navItems`, or of one entry's own `children`.
 ShellNavItemAction	type	@spy4x/preact-system	`ShellNavItem.action`: a control of its own beside an item's link, never inside it, so it is a separate Tab stop with its own accessible name.
 ShellSidebarPlace	type	@spy4x/preact-system	Where a sidebar slot is being drawn: the desktop sidebar, or the mobile drawer's copy of it.
+ShellUser	type	@spy4x/preact-system	The signed-in person `AccountMenu` names and draws.
+ShellUserMenuItem	type	@spy4x/preact-system	One entry of `AccountMenuProps.items`: a link (`href`), a form post (`action`), or a button (neither).
 SiteFooter	component	@spy4x/preact-system	A footer for a public site: `brand` on top, then `groups` as named `<nav>` columns with `aside` beside them, then `bottom` under a border.
 SiteFooterGroup	type	@spy4x/preact-system	One column of the footer: a titled list of links.
 SiteFooterLink	type	@spy4x/preact-system	One link of a `SiteFooterGroup`.

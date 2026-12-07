@@ -138,10 +138,10 @@ export interface DocSymbol {
     /** `export` for a public name; `private` for a type an exported one extends. */
     declarationKind?: string
     jsDoc?: { doc?: string; tags?: DocTag[] }
-    /** Where a real declaration is. */
-    location?: { filename: string }
-    /** For a `reference`: the declaration it re-exports. */
-    def?: { target?: { filename: string } }
+    /** Where a real declaration is; `line` counts from 0, as in `def.target`. */
+    location?: { filename: string; line?: number }
+    /** For a `reference`: the declaration it re-exports, which may carry another name. */
+    def?: { target?: { filename: string; line?: number } }
   }[]
 }
 
@@ -263,6 +263,8 @@ export function declarationIndex(
       for (const declaration of declarations) {
         if (declaration.kind === `reference` || declaration.declarationKind === `private`) continue
         index.set(`${name}|${declaration.location?.filename}`, declaration)
+        // A renamed re-export (`export type { A as B }`) finds its declaration by place.
+        index.set(`@${declaration.location?.filename}:${declaration.location?.line}`, declaration)
       }
     }
   }
@@ -300,7 +302,9 @@ export function buildEntries(
     for (const declaration of declarations) {
       if (declaration.declarationKind === `private`) continue
       if (declaration.kind !== `reference`) return declaration
-      const target = index.get(`${name}|${declaration.def?.target?.filename}`)
+      const to = declaration.def?.target
+      const target = index.get(`${name}|${to?.filename}`) ??
+        index.get(`@${to?.filename}:${to?.line}`)
       if (target) return target
     }
   }
