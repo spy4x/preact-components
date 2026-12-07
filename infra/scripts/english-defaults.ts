@@ -237,7 +237,9 @@ function resolve(
     return field === undefined ? text : resolve(field, source, path, read, depth + 1)
   }
   if (!IDENTIFIER.test(text)) return text
-  const declared = new RegExp(`(?:^|[^\\w$.])const\\s+${text}\\s*(?::[^=]*(?:=>[^=]*)*)?=(?!>)\\s*`)
+  const declared = new RegExp(
+    `(?:^|[^\\w$.])const\\s+${text.replaceAll("$", "\\$")}\\s*(?::[^=]*(?:=>[^=]*)*)?=(?!>)\\s*`,
+  )
     .exec(source)
   if (declared) {
     const start = declared.index + declared[0].length
