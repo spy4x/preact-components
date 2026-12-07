@@ -1,8 +1,10 @@
 /**
  * Holds the colour tokens to WCAG contrast in both palettes, from `tokens.css` as generated: text
  * at 4.5:1 and non-text (a focus ring, a control's edge) at 3:1 against the background the
- * components draw it on. The browser checks measure the rendered page too; this catches a token
- * regression in `deno task test` already.
+ * components draw it on. The accent steps are the generated relative-colour scale in `tokens.css`,
+ * evaluated here for the palette's accent, since that is what a browser renders. The browser
+ * checks measure the rendered page too; this catches a token regression in `deno task test`
+ * already.
  */
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
@@ -21,34 +23,144 @@ function tokensOf(declarations: string[]): Map<string, string> {
   }))
 }
 
+/** The CSS math functions the accent scale uses. Trig takes radians: `<n>deg` evaluates to them. */
+const FUNCTIONS: Record<string, (...args: number[]) => number> = {
+  calc: (value) => value,
+  min: Math.min,
+  max: Math.max,
+  cos: Math.cos,
+  sin: Math.sin,
+  pow: Math.pow,
+  clamp: (low, value, high) => Math.min(Math.max(value, low), high),
+}
+
 /**
- * The accent steps as the default purple accent renders them: `preset.css`'s fallbacks, which
- * `tokens.css` says the relative-colour scale matches to the third decimal.
+ * Evaluates the space-separated channel expressions of a relative colour (`oklch(from … L C H)`)
+ * as a browser does: numbers, the source's channels by name (`l c h`, `r g b`, `alpha`), `+ - * /`,
+ * parentheses, the functions above, and `<n>deg`. A recursive-descent parser; an unknown token,
+ * an early end or a non-finite result throws.
  */
-const ACCENT_STEPS = new Map(
-  [...PRESET_CSS.matchAll(/(--color-accent-\d+): var\(--color-accent-\d+, (oklch\([^)]*\))\)/g)]
-    .filter(([, name]) => name !== "--color-accent-900")
-    .map(([, name, value]) => [name, value]),
-)
+function evaluateChannels(text: string, channels: Record<string, number>): number[] {
+  const tokens = text.match(/\d*\.?\d+(?:deg)?|[a-z]+|\S/g) ?? []
+  let at = 0
+  const take = (token: string) => {
+    if (tokens[at++] !== token) throw new Error(`expected "${token}" in ${text}`)
+  }
+  const sum = (): number => {
+    let value = product()
+    while (tokens[at] === "+" || tokens[at] === "-") {
+      value = tokens[at++] === "+" ? value + product() : value - product()
+    }
+    return value
+  }
+  const product = (): number => {
+    let value = factor()
+    while (tokens[at] === "*" || tokens[at] === "/") {
+      value = tokens[at++] === "*" ? value * factor() : value / factor()
+    }
+    return value
+  }
+  const factor = (): number => {
+    const token = tokens[at++]
+    if (token === undefined) throw new Error(`${text} ends early`)
+    if (token === "(") {
+      const value = sum()
+      take(")")
+      return value
+    }
+    if (/^[\d.]/.test(token)) {
+      return token.endsWith("deg") ? parseFloat(token) * Math.PI / 180 : Number(token)
+    }
+    if (Object.hasOwn(channels, token)) return channels[token]
+    if (Object.hasOwn(FUNCTIONS, token) && tokens[at] === "(") {
+      at++
+      const args = [sum()]
+      while (tokens[at] === ",") {
+        at++
+        args.push(sum())
+      }
+      take(")")
+      return FUNCTIONS[token](...args)
+    }
+    throw new Error(`unknown token "${token}" in ${text}`)
+  }
+  const values: number[] = []
+  while (at < tokens.length) values.push(sum())
+  if (!values.every((value) => Number.isFinite(value))) throw new Error(`${text} is not finite`)
+  return values
+}
+
+/** The `@supports` block between the `accent-scale` markers, which holds the generated scale. */
+const SUPPORTS = TOKENS_CSS.match(/@supports [^{]+/)?.[0].trim()
+if (!SUPPORTS) throw new Error("tokens.css has no @supports block for the accent scale")
+const SCALE = tokensOf(blockDeclarations(TOKENS_CSS, ":root", [LAYER, SUPPORTS]))
+
+/**
+ * `--accent-label-probe`, the accent clamped to sRGB with an alpha of 1 when the dark label reads
+ * better on it. Its channels are the accent's only while the clamp changes nothing, so an accent
+ * outside sRGB throws rather than being measured wrongly.
+ */
+function labelProbe(accent: Record<string, number>): Record<string, number> {
+  const probe = SCALE.get("--accent-label-probe")
+    ?.match(/^color\(\s*from var\(--color-accent\) srgb (.*?) \/ (.*?)\s*\)$/)
+  if (!probe) throw new Error(`--accent-label-probe is not a relative sRGB colour`)
+  const [r, g, b] = linearSrgb(accent.l, accent.c, accent.h)
+    .map((x) => x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055)
+  const clamped = evaluateChannels(probe[1], { r, g, b })
+  if (`${clamped}` !== `${[r, g, b]}`) throw new Error("--color-accent is outside sRGB")
+  return { ...accent, alpha: evaluateChannels(probe[2], { r, g, b })[0] }
+}
+
+/**
+ * The generated scale as a browser renders it from the palette's `--color-accent`: every
+ * relative step, from the accent or from the label probe, becomes a literal `oklch(L C H)`.
+ */
+function accentScale(tokens: Map<string, string>): Map<string, string> {
+  const accent = oklchOf(tokens, "--color-accent")
+  const sources: Record<string, Record<string, number>> = {
+    "--color-accent": accent,
+    "--accent-label-probe": labelProbe(accent),
+  }
+  return new Map([...SCALE].map(([name, value]) => {
+    const relative = value.match(/^oklch\(\s*from var\((--[\w-]+)\) (.*?)(?: \/ 1)?\s*\)$/)
+    if (!relative) return [name, value]
+    const source = sources[relative[1]]
+    if (!source) throw new Error(`${name} is relative to ${relative[1]}, which is not evaluated`)
+    const channels = evaluateChannels(relative[2], source)
+    if (channels.length !== 3) throw new Error(`${name} has ${channels.length} channels`)
+    return [name, `oklch(${channels.join(" ")})`]
+  }))
+}
+
+/** Each palette's tokens; the scale comes last, as it does in `tokens.css`, so it wins. */
+function palette(tokens: Map<string, string>): Map<string, string> {
+  return new Map([...tokens, ...accentScale(tokens)])
+}
 
 const LIGHT = tokensOf(blockDeclarations(TOKENS_CSS, ":root", [LAYER]))
 const PALETTES = {
-  light: LIGHT,
-  dark: new Map([...LIGHT, ...tokensOf(blockDeclarations(TOKENS_CSS, ".dark", [LAYER]))]),
+  light: palette(LIGHT),
+  dark: palette(
+    new Map([...LIGHT, ...tokensOf(blockDeclarations(TOKENS_CSS, ".dark", [LAYER]))]),
+  ),
 }
 
-/** Follows `var()` until a literal `oklch(L C H)`, and returns its WCAG relative luminance. */
-function luminance(tokens: Map<string, string>, name: string): number {
-  let value = tokens.get(name) ?? ACCENT_STEPS.get(name)
+/** Follows `var()` until a literal `oklch(L C H)`, and returns its channels. */
+function oklchOf(tokens: Map<string, string>, name: string): Record<string, number> {
+  let value = tokens.get(name)
   for (let hops = 0; value?.startsWith("var("); hops++) {
     if (hops > 10) throw new Error(`${name} is a var() cycle`)
-    const next = value.slice(4, -1).trim()
-    value = tokens.get(next) ?? ACCENT_STEPS.get(next)
+    value = tokens.get(value.slice(4, -1).trim())
   }
   const match = value?.match(/^oklch\(([\d.]+) ([\d.]+) ([\d.]+)\)$/)
   if (!match) throw new Error(`${name} is not an opaque oklch() colour: ${value}`)
-  const [r, g, b] = linearSrgb(Number(match[1]), Number(match[2]), Number(match[3]))
-    .map((channel) => Math.min(1, Math.max(0, channel)))
+  return { l: Number(match[1]), c: Number(match[2]), h: Number(match[3]) }
+}
+
+/** A token's WCAG relative luminance. */
+function luminance(tokens: Map<string, string>, name: string): number {
+  const { l, c, h } = oklchOf(tokens, name)
+  const [r, g, b] = linearSrgb(l, c, h).map((channel) => Math.min(1, Math.max(0, channel)))
   return 0.2126 * r + 0.7152 * g + 0.0722 * b
 }
 
@@ -155,5 +267,54 @@ describe("colour token contrast", () => {
   it("measures black on white as 21:1", () => {
     const tokens = new Map([["--a", "oklch(0 0 0)"], ["--b", "oklch(1 0 0)"]])
     expect(contrast(tokens, "--a", "--b")).toBeCloseTo(21, 2)
+  })
+})
+
+describe("the accent scale the contrast test measures", () => {
+  it("matches preset.css's purple fallbacks to within 0.002 per channel", () => {
+    const presetSteps = new Map(
+      [...PRESET_CSS.matchAll(/(--color-accent-\d+): var\(--color-accent-\d+, oklch\(([^)]*)\)\)/g)]
+        .map(([, name, value]) => [name, value.split(" ").map(Number)]),
+    )
+    for (const [palette, tokens] of Object.entries(PALETTES)) {
+      for (const step of [50, 100, 200, 300, 400, 500, 600, 700, 800, 950]) {
+        const name = `--color-accent-${step}`
+        const { l, c, h } = oklchOf(tokens, name)
+        const off = [l, c, h].map((value, i) => Math.abs(value - presetSteps.get(name)![i]))
+        expect({ palette, name, off: off.some((diff) => diff > 0.002) }, `${off}`)
+          .toEqual({ palette, name, off: false })
+      }
+    }
+  })
+
+  it("evaluates every part of the CSS math it is written in", () => {
+    const channels = { l: 0.5, c: 0.2, h: 90 }
+    const cases: [string, number[]][] = [
+      ["1 2.5 .5", [1, 2.5, 0.5]],
+      ["l c h", [0.5, 0.2, 90]],
+      ["1 + 2 - 4", [-1]],
+      ["2 * 3 / 4", [1.5]],
+      ["1 + 2 * 3", [7]],
+      ["(1 + 2) * 3", [9]],
+      ["calc(h + 1)", [91]],
+      ["min(3, 1, 2) max(3, 1, 2)", [1, 3]],
+      ["cos(180deg) sin(h * 1deg)", [-1, 1]],
+      ["pow(2, 3)", [8]],
+      ["clamp(0, 2, 1) clamp(0, 0 - 1, 1) clamp(0, 0.5, 1)", [1, 0, 0.5]],
+    ]
+    for (const [text, expected] of cases) {
+      const values = evaluateChannels(text, channels).map((value) => Number(value.toFixed(9)))
+      expect({ text, values }).toEqual({ text, values: expected })
+    }
+  })
+
+  it("throws on an unknown token, unbalanced parentheses or a missing argument", () => {
+    const channels = { l: 0.5, c: 0.2, h: 90 }
+    expect(() => evaluateChannels("alpha", channels)).toThrow(`unknown token "alpha"`)
+    expect(() => evaluateChannels("12px", channels)).toThrow(`unknown token "px"`)
+    expect(() => evaluateChannels("calc(1 + 2", channels)).toThrow(`expected ")"`)
+    expect(() => evaluateChannels("1 + 2)", channels)).toThrow(`unknown token ")"`)
+    expect(() => evaluateChannels("1 +", channels)).toThrow("ends early")
+    expect(() => evaluateChannels("pow(2)", channels)).toThrow("not finite")
   })
 })
