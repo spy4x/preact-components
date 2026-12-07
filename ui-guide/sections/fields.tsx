@@ -556,7 +556,8 @@ function RadioDemo() {
  * understood. A real `<form>` with its own submit button lets a browser check prove a real submit
  * is blocked while the field's text is refused, and posts once it is fixed. The "Add 5.00" button
  * changes `value` from outside the field, unrelated to typing, so a browser check can prove the
- * shown text re-syncs to an external change while the field is not focused.
+ * shown text re-syncs to an external change while the field is not focused. The BTC field passes
+ * its own `tooLargeMessage`, so a browser check can tell it from the English default.
  */
 function MoneyInputDemo() {
   const amount = useSignal<number | null>(1999)
@@ -605,11 +606,17 @@ function MoneyInputDemo() {
           </Cluster>
         </Stack>
       </form>
-      <Field id="guide-money-btc" label="Balance (BTC, 8 decimals)" class="max-w-xs">
+      <Field
+        id="guide-money-btc"
+        label="Balance (BTC, 8 decimals)"
+        hint="Type 100000000 to see the caller's own too-large message."
+        class="max-w-xs"
+      >
         <MoneyInput
           value={coins.value}
           currency="BTC"
           decimals={8}
+          tooLargeMessage="No balance is that large"
           onChange={(value) => coins.value = value}
         />
       </Field>

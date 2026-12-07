@@ -5,7 +5,7 @@ import { axeCleanIn } from "../axe-clean.ts"
  * Specs proving `MoneyInput autoFocus` takes focus when the `Modal` around it opens: the native
  * `<dialog>` focuses the element carrying `autofocus` in `showModal()`, so the attribute has to
  * reach the visible input after hydration, or focus lands on the dialog's close button and Enter
- * closes the dialog instead of saving.
+ * closes the dialog instead of saving. The others prove what a refused amount shows.
  */
 export const specs: readonly Spec[] = [
   {
@@ -60,6 +60,19 @@ export const specs: readonly Spec[] = [
       await page.locator(`[data-e2e="money-input-submits"]`)
         .filter({ hasText: "submits: 0," }).waitFor()
       return await axeCleanIn(page, `#demo-MoneyInput form:has(#guide-money-input)`)
+    },
+  },
+  {
+    name: "MoneyInput: an amount past the safe range says it is too large, in the caller's words",
+    pageId: "ui",
+    run: async (page) => {
+      await page.locator("#guide-money-input").fill("99999999999999999")
+      await page.locator("#guide-money-input-status")
+        .filter({ hasText: "This amount is too large" }).waitFor()
+      await page.locator("#guide-money-btc").fill("100000000")
+      await page.locator("#guide-money-btc-status")
+        .filter({ hasText: "No balance is that large" }).waitFor()
+      return await axeCleanIn(page, `#demo-MoneyInput`)
     },
   },
 ]

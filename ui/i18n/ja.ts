@@ -399,6 +399,7 @@ export default {
   "MoneyInput.rangeBetween": "{min}から{max}までの金額を入力してください",
   "MoneyInput.rangeMax": "{max}以下で入力してください",
   "MoneyInput.rangeMin": "{min}以上で入力してください",
+  "MoneyInput.tooLargeMessage": "金額が大きすぎます",
   "Notice.dismissLabel": "閉じる",
   "NumberStepper.decrease": "減らす",
   "NumberStepper.increase": "増やす",
