@@ -165,8 +165,14 @@ describe("CurrencyField", () => {
         new RegExp(`<li[^>]*role="option"[^>]*>(?:(?!</li>).)*?>${code}<.*?</li>`),
       )?.[0]
       expect(row).toBeDefined()
-      return row!.match(/<span class="text-muted" aria-hidden="true">([^<]*)<\/span>/)?.[1] ?? null
+      return row!.match(/<bdi class="text-muted" aria-hidden="true">([^<]*)<\/bdi>/)?.[1] ?? null
     }
+
+    it("isolates the symbol in a bdi, so A$ keeps its order on a right-to-left page", () => {
+      const html = render(<CurrencyField value={null} onChange={() => {}} options={OPTIONS} />)
+
+      expect(html).toContain('<bdi class="text-muted" aria-hidden="true">A$</bdi>')
+    })
 
     it("shows the narrow symbol when the symbol is only the code", () => {
       expect(symbolOf(OPTIONS, "THB")).toBe("฿")

@@ -242,6 +242,8 @@ export function CurrencyField(
       renderOption={(option) => {
         const note = optionNote?.(option)
         const symbol = rowSymbolOf(option)
+        // `bdi` isolates the symbol and takes its direction from its first strong letter, so "A$"
+        // stays "A$" on a right-to-left page and an Arabic symbol stays right to left.
         return (
           <span class="flex w-full items-baseline gap-3">
             <span class="min-w-[4ch] font-medium tabular-nums">{option.code}</span>
@@ -249,7 +251,7 @@ export function CurrencyField(
               <span class="block">{option.name}</span>
               {note && <span class="block text-sm font-normal text-muted" data-note>{note}</span>}
             </span>
-            {symbol && <span class="text-muted" aria-hidden="true">{symbol}</span>}
+            {symbol && <bdi class="text-muted" aria-hidden="true">{symbol}</bdi>}
           </span>
         )
       }}
