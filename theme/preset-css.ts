@@ -71,12 +71,14 @@ export const PRESET_CSS: string = `/*
 
   /*
    * A plain link focused with the keyboard draws Button's ring, 2px of --color-ring with a 2px gap,
-   * instead of the browser's thin black outline. A link whose classes draw a ring or an outline of
-   * their own keeps it: this layer is under the utilities.
+   * instead of the browser's thin black outline, with \`.pc-link\`'s rounded corners. A link whose
+   * classes draw a ring, an outline or a rounding of their own keeps it: this layer is under the
+   * utilities.
    */
   :where(.theme-base) :where(a):focus-visible {
     outline: 2px solid var(--color-ring, var(--color-accent-900, oklch(0.381 0.176 304.987)));
     outline-offset: 2px;
+    border-radius: var(--radius-sm, 0.25rem);
   }
 }
 
@@ -812,13 +814,19 @@ export const PRESET_CSS: string = `/*
 
   /*
    * Tailwind's \`outline-*\` utilities set width and offset only and leave the colour alone, so a
-   * focused \`.btn\` draws the browser's own focus colour. That colour is near-black in a dark page,
-   * about 1.07:1 against the default dark canvas (#297) and as faint under ink, so under \`.dark\`
-   * the ring reads the chain the form fields' focused border reads: \`--color-focus-ring\` (ink
-   * sets it), else the accent \`--color-primary-muted\`, else purple-400, the default dark accent.
-   * Scoped with \`:where()\`, so it adds no specificity, and the light palette keeps the browser's
-   * ring. The tone buttons below set their own ring colour, a lighter shade under \`.dark\`.
+   * focused \`.btn\` would draw the browser's own focus colour. In light the ring reads the chain a
+   * plain link's ring reads, \`--color-ring\`, so a \`.btn\` button and a \`.btn\` link draw the same
+   * ring. The browser's colour is near-black in a dark page, about 1.07:1 against the default dark
+   * canvas (#297) and as faint under ink, so under \`.dark\` the ring reads the chain the form
+   * fields' focused border reads: \`--color-focus-ring\` (ink sets it), else the accent
+   * \`--color-primary-muted\`, else purple-400, the default dark accent. Scoped with \`:where()\`, so
+   * it adds no specificity. The tone buttons below set their own ring colour, a lighter shade under
+   * \`.dark\`.
    */
+  &:focus-visible {
+    outline-color: var(--color-ring, var(--color-accent-900, oklch(0.381 0.176 304.987)));
+  }
+
   @variant dark {
     &:focus-visible {
       outline-color: var(--color-focus-ring, var(--color-primary-muted, oklch(0.714 0.203

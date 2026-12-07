@@ -383,6 +383,87 @@ export const specs: readonly Spec[] = [
       return drawn.shadow
     },
   },
+  {
+    name: "a plain link under `.theme-base` reached with Tab rounds its ring's corners as a " +
+      "`.pc-link`'s",
+    pageId: "theme",
+    run: async (page) => {
+      const radius = async (selector: string) => {
+        const link = page.locator(selector)
+        await link.focus()
+        await page.keyboard.press("Shift+Tab")
+        await page.keyboard.press("Tab")
+        await link.and(page.locator(":focus-visible")).waitFor()
+        return await link.evaluate((element) => getComputedStyle(element).borderTopLeftRadius)
+      }
+      const plain = await radius(`[data-e2e="plain-link"]`)
+      const pcLink = await radius(`[data-e2e="pc-link"]`)
+      if (plain !== pcLink || parseFloat(plain) <= 0) {
+        throw new Error(`a focused plain link's corners are ${plain}; a .pc-link's are ${pcLink}`)
+      }
+      return `both ${plain}`
+    },
+  },
+  {
+    name: "in light, a `.btn` button, a `.btn-primary` and a `.btn` link reached with Tab draw " +
+      "--color-ring, a tone button keeps its own ring, and the `.btn` link keeps `.btn`'s corners",
+    pageId: "theme",
+    run: async (page) => {
+      await page.evaluate(() => {
+        const probe = document.createElement("div")
+        probe.dataset.e2e = "btn-ring-probe"
+        probe.innerHTML = `<button type="button" class="btn" data-probe="button">Button</button>` +
+          `<button type="button" class="btn btn-primary" data-probe="primary">Primary</button>` +
+          `<a class="btn" href="#surfaces" data-probe="link">Link</a>` +
+          `<button type="button" class="btn btn-danger" data-probe="danger">Danger</button>`
+        document.body.append(probe)
+      })
+      const read = async (name: string) => {
+        const element = page.locator(`[data-e2e="btn-ring-probe"] [data-probe="${name}"]`)
+        await element.focus()
+        await page.keyboard.press("Shift+Tab")
+        await page.keyboard.press("Tab")
+        await element.and(page.locator(":focus-visible")).waitFor()
+        // `.btn` transitions every property for 75 ms, its outline colour included.
+        await element.evaluate((node) =>
+          Promise.all(node.getAnimations().map((animation) => animation.finished.catch(() => {})))
+        )
+        return await element.evaluate((node) => {
+          const resolve = (value: string) => {
+            const probe = document.createElement("span")
+            probe.style.color = value
+            node.after(probe)
+            const color = getComputedStyle(probe).color
+            probe.remove()
+            return color
+          }
+          const style = getComputedStyle(node)
+          return {
+            color: style.outlineColor,
+            radius: style.borderTopLeftRadius,
+            ring: resolve("var(--color-ring)"),
+            danger: resolve("var(--color-red-700)"),
+          }
+        })
+      }
+      const button = await read("button")
+      const primary = await read("primary")
+      const link = await read("link")
+      const danger = await read("danger")
+      const wrong = [
+        button.color !== button.ring && `the .btn button draws ${button.color}, not ${button.ring}`,
+        primary.color !== button.ring &&
+        `the .btn-primary draws ${primary.color}, not ${button.ring}`,
+        link.color !== button.ring && `the .btn link draws ${link.color}, not ${button.ring}`,
+        danger.color !== danger.danger &&
+        `the danger button draws ${danger.color}, not ${danger.danger}`,
+        link.radius !== button.radius &&
+        `the .btn link's corners are ${link.radius}, the button's ${button.radius}`,
+      ].filter(Boolean)
+      if (wrong.length > 0) throw new Error(wrong.join("; "))
+      return `button and link ${button.color}, danger ${danger.color}, corners ${link.radius}`
+    },
+  },
   invalidFieldSpec("a `.pc-input`", "#demo-class-input input.pc-input", "light"),
   invalidFieldSpec("a `.pc-input`", "#demo-class-input input.pc-input", "dark"),
   invalidFieldSpec("a `.pc-select`", "#demo-class-select select.pc-select", "dark"),
