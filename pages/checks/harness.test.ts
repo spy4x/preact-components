@@ -32,6 +32,7 @@ import {
   phaseVerdict,
   pixelContrast,
   poll,
+  readOr,
   relativeLuminance,
   reloadAndHydrate,
   ringGapProbePoints,
@@ -963,6 +964,54 @@ describe("Devtools", () => {
       expect(await long).toEqual({ requestId: "abc" })
       expect(devtools.waiterCount).toBe(0)
     })
+  })
+})
+
+describe("readOr", () => {
+  /** A page whose every evaluation rejects with `error`. */
+  function rejecting(error: Error): PageReader {
+    return { evaluate: () => Promise.reject(error) }
+  }
+
+  it("names the reading after a protocol error that does not name its expression", async () => {
+    const errors: string[] = []
+
+    const value = await readOr(
+      rejecting(new Error("Inspected target navigated or closed")),
+      `document.title`,
+      "fallback",
+      errors,
+    )
+
+    expect(value).toBe("fallback")
+    expect(errors).toEqual(["Inspected target navigated or closed — reading document.title"])
+  })
+
+  it("collapses a long multi-line reading to its first 80 characters", async () => {
+    const errors: string[] = []
+    const expression = `
+      (() => {
+        const items = [...document.querySelectorAll("[data-zoomable] img")]
+        return items.map((item) => item.getBoundingClientRect().width)
+      })()
+    `
+
+    await readOr(rejecting(new Error("Target closed")), expression, [], errors)
+
+    expect(errors).toEqual([
+      "Target closed — reading " +
+      `(() => { const items = [...document.querySelectorAll("[data-zoomable] img")] ret`,
+    ])
+  })
+
+  it("keeps a page exception that already names its expression unchanged", async () => {
+    const errors: string[] = []
+    const message = "ReferenceError: missing is not defined in expression: missing.value"
+
+    const value = await readOr(rejecting(new Error(message)), `missing.value`, 0, errors)
+
+    expect(value).toBe(0)
+    expect(errors).toEqual([message])
   })
 })
 
