@@ -136,20 +136,23 @@ export function PageHero(
   const words = useLabels("PageHero", PAGE_HERO_LABELS, labels)
   const home = size === "home"
   const hasMedia = media !== undefined && media !== null && media !== false
+  // A 0 is a note to show; JSX would print a bare 0 for `note && …` and nothing for "".
+  const hasNote = note !== undefined && note !== null && note !== false && note !== ""
   const head = (
     <>
       {eyebrow && <p class="font-mono text-sm font-medium text-primary">{eyebrow}</p>}
       <h1
         class={home
           ? "max-w-3xl text-4xl font-bold tracking-tight text-balance text-foreground lg:text-6xl"
-          : "max-w-3xl text-3xl font-semibold tracking-tight text-balance text-foreground lg:text-5xl"}
+          : "max-w-3xl text-3xl font-semibold tracking-tight text-balance text-foreground " +
+            "lg:text-5xl"}
       >
         {title}
       </h1>
       {lead && <p class="max-w-2xl text-lg text-muted text-pretty lg:text-xl">{lead}</p>}
     </>
   )
-  const meta = (author || updated || note) && (
+  const meta = (author || updated || hasNote) && (
     <div class="flex flex-col gap-1">
       {(author || updated) && (
         <p
@@ -177,7 +180,7 @@ export function PageHero(
           )}
         </p>
       )}
-      {note && (
+      {hasNote && (
         <p class="max-w-2xl text-sm text-muted text-pretty" data-e2e="page-hero-note">
           {note}
         </p>
@@ -186,7 +189,7 @@ export function PageHero(
   )
   const text = home
     ? (
-      <div class="flex min-w-0 flex-col gap-8">
+      <div class="flex min-w-0 flex-col gap-8" data-e2e="page-hero-text">
         <div class="flex flex-col gap-4">{head}</div>
         {(children || meta) && (
           <div class="flex flex-col gap-3">

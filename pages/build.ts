@@ -94,8 +94,9 @@ const MAP_DEMO_DIRECTORY = "map-demo"
  * Directory copied verbatim into the artefact for the `DemoVideo` card: a four-second silent test
  * clip as WebM and MP4, and its light and dark posters. The card's browser checks prove no request
  * reaches these clips before the play button is pressed. It also holds the `LoopVideo` card's
- * six-second loops, light and dark, with their posters; `make-video-demo.sh` remakes every file
- * but the four-second clip and its light poster.
+ * six-second loops, light and dark, with their posters, and the `PageHero` card's portrait
+ * screenshot; `make-video-demo.sh` remakes every file but the four-second clip and its light
+ * poster.
  */
 const VIDEO_DEMO_DIRECTORY = "video-demo"
 /**
@@ -436,8 +437,9 @@ async function main(): Promise<void> {
       "loop-dark.webm",
       "loop-dark.mp4",
       "loop-dark.webp",
+      "portrait.webp",
     ],
-    "the DemoVideo and LoopVideo cards",
+    "the DemoVideo, LoopVideo and PageHero cards",
   )
   const fonts = await copyDemoDirectory(
     FONTS_DIRECTORY,
@@ -512,7 +514,8 @@ async function main(): Promise<void> {
       } + ${mapIsland.chunks.length} chunks — a server-rendered Map the browser hydrates\n` +
       `  ${VIDEO_DEMO_DIRECTORY}/ ${
         videoDemo.join(", ")
-      } — the DemoVideo card's clip and posters, the LoopVideo card's loops\n` +
+      } — the DemoVideo card's clip and posters, the LoopVideo card's loops, ` +
+      "the PageHero card's portrait\n" +
       `  ${FONTS_DIRECTORY}/ ${
         fonts.join(", ")
       } — the Arabic face, fetched only for Arabic text\n` +

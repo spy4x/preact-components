@@ -3,14 +3,20 @@ import type { Spec } from "../runner.ts"
 import { axePasses } from "./shared.ts"
 
 /** What the home hero demo can hold, by its chip's label. */
-type HeroMedia = "Demo video" | "Loop" | "Screenshot"
+type HeroMedia = "Demo video" | "Loop" | "Screenshot" | "Portrait screenshot"
 
-/** The `PageHero` card switched to its home hero, with the given media and placement. */
-async function homeHero(page: Page, media: HeroMedia, placement: "Below" | "Side") {
+/** The landscape media, which the demo places below the text. */
+const LANDSCAPE = ["Demo video", "Loop", "Screenshot"] as const
+
+/**
+ * The `PageHero` card switched to its home hero with the given media. The media sets the
+ * placement: the portrait screenshot sits beside the text from `lg`, every landscape one below.
+ */
+async function homeHero(page: Page, media: HeroMedia) {
   const card = page.locator("#demo-PageHero")
   await card.scrollIntoViewIfNeeded()
   // The radio is visually hidden under its chip, so the chip takes the click.
-  for (const name of ["Home", media, placement]) {
+  for (const name of ["Home", media]) {
     const radio = card.getByRole("radio", { name, exact: true })
     // `has` is searched inside each label, so it must be rooted at the page, not the card.
     const chip = card.locator("label").filter({
@@ -26,7 +32,7 @@ async function homeHero(page: Page, media: HeroMedia, placement: "Below" | "Side
     hero,
     h1: hero.locator("h1"),
     note: hero.getByText("Free and open source. No card needed.", { exact: true }),
-    text: hero.locator("h1").locator("xpath=../.."),
+    text: hero.locator(`[data-e2e="page-hero-text"]`),
     media: hero.locator(`[data-e2e="page-hero-media"]`),
     primary: hero.getByRole("link", { name: "Start free", exact: true }),
     secondary: hero.getByRole("link", { name: "Watch the demo", exact: true }),
@@ -76,17 +82,17 @@ async function holdPosters(page: Page) {
 }
 
 /**
- * The home hero's three kinds of media: with the poster held back, the hero is drawn, the layout
- * shifts are counted from then on, the poster is let through, and two seconds after it loaded the
- * sum must still be 0.
+ * The home hero's four kinds of media, below and beside the text: with the poster held back, the
+ * hero is drawn, the layout shifts are counted from then on, the poster is let through, and two
+ * seconds after it loaded the sum must still be 0.
  */
 function noShiftSpecs(): Spec[] {
-  return (["Demo video", "Loop", "Screenshot"] as const).map((media): Spec => ({
+  return ([...LANDSCAPE, "Portrait screenshot"] as const).map((media): Spec => ({
     name: `PageHero home: nothing moves while the ${media.toLowerCase()} poster loads`,
     pageId: "ui",
     run: async (page) => {
       const release = await holdPosters(page)
-      const { poster } = await homeHero(page, media, "Side")
+      const { poster } = await homeHero(page, media)
       await poster.waitFor({ state: "attached" })
       if (await poster.evaluate((image) => (image as HTMLImageElement).complete)) {
         throw new Error("the poster loaded before it was held back, so no shift could be seen")
@@ -136,37 +142,41 @@ function noShiftSpecs(): Spec[] {
 function layoutSpecs(): Spec[] {
   return [
     {
-      name: "PageHero home at 390 px: a 36 px h1, the media below the note in both placements, " +
-        "no sideways scroll",
+      name: "PageHero home at 390 px: a 36 px h1, a landscape and the portrait media below the " +
+        "note, no sideways scroll",
       pageId: "ui",
       run: async (page) => {
         await page.setViewportSize({ width: 390, height: 844 })
-        for (const placement of ["Below", "Side"] as const) {
-          const { h1, note, media } = await homeHero(page, "Loop", placement)
+        for (const kind of ["Loop", "Portrait screenshot"] as const) {
+          const { h1, note, media } = await homeHero(page, kind)
           const size = await fontSize(h1)
-          if (size !== "36px") throw new Error(`${placement}: the h1 is ${size}`)
+          if (size !== "36px") throw new Error(`${kind}: the h1 is ${size}`)
           const [noteBox, mediaBox] = [await box(note), await box(media)]
           if (mediaBox.top < noteBox.bottom) {
-            throw new Error(`${placement}: the media's top ${mediaBox.top} < ${noteBox.bottom}`)
+            throw new Error(`${kind}: the media's top ${mediaBox.top} < ${noteBox.bottom}`)
           }
           await noSidewaysScroll(page)
         }
       },
     },
     {
-      name: "PageHero home at 1440 px: a 60 px h1, below puts the media under the note, side " +
-        "beside the text, mirrored right-to-left",
+      name: "PageHero home at 1440 px: a 60 px h1, every landscape media under the note, the " +
+        "portrait one beside the text, mirrored right-to-left",
       pageId: "ui",
       run: async (page) => {
         await page.setViewportSize({ width: 1440, height: 900 })
-        const below = await homeHero(page, "Demo video", "Below")
-        const size = await fontSize(below.h1)
-        if (size !== "60px") throw new Error(`the h1 is ${size}`)
-        const [noteBox, belowBox] = [await box(below.note), await box(below.media)]
-        if (belowBox.top < noteBox.bottom) {
-          throw new Error(`below: the media's top ${belowBox.top} < the note's ${noteBox.bottom}`)
+        for (const kind of LANDSCAPE) {
+          const below = await homeHero(page, kind)
+          const size = await fontSize(below.h1)
+          if (size !== "60px") throw new Error(`${kind}: the h1 is ${size}`)
+          const [noteBox, belowBox] = [await box(below.note), await box(below.media)]
+          if (belowBox.top < noteBox.bottom) {
+            throw new Error(
+              `${kind}: the media's top ${belowBox.top} < the note's ${noteBox.bottom}`,
+            )
+          }
         }
-        const side = await homeHero(page, "Loop", "Side")
+        const side = await homeHero(page, "Portrait screenshot")
         const beside = async (dir: "ltr" | "rtl") => {
           const [text, media] = [await box(side.text), await box(side.media)]
           if (media.top >= text.bottom || text.top >= media.bottom) {
@@ -192,15 +202,15 @@ function layoutSpecs(): Spec[] {
 /** Tab walks the primary button, the secondary one, then the media's own control. */
 function keyboardSpecs(): Spec[] {
   const cases = [
-    { media: "Demo video", placement: "Below", control: /^Play video: A test pattern$/ },
-    { media: "Loop", placement: "Side", control: /^(Pause|Play) animation: Test loop$/ },
+    { media: "Demo video", control: /^Play video: A test pattern$/ },
+    { media: "Loop", control: /^(Pause|Play) animation: Test loop$/ },
   ] as const
-  return cases.map(({ media, placement, control }): Spec => ({
+  return cases.map(({ media, control }): Spec => ({
     name: `PageHero home with a ${media.toLowerCase()}: Tab goes primary, secondary, then the ` +
       "media's control, each with a visible focus",
     pageId: "ui",
     run: async (page) => {
-      const hero = await homeHero(page, media, placement)
+      const hero = await homeHero(page, media)
       const target = hero.media.getByRole(media === "Loop" ? "button" : "link", { name: control })
       await target.waitFor()
       // A click on the title sets where Tab starts, without focusing anything.
@@ -240,7 +250,7 @@ function motionAndPosterSpecs(): Spec[] {
         await page.emulateMedia({ reducedMotion: "reduce" })
         await page.reload()
         await page.locator(`html[data-hydrated="true"]`).waitFor()
-        const { media } = await homeHero(page, "Loop", "Side")
+        const { media } = await homeHero(page, "Loop")
         await media.getByRole("button", { name: "Play animation: Test loop" }).waitFor()
         await page.waitForTimeout(1_000)
         const paused = await media.locator("video").evaluate((clip) =>
@@ -253,7 +263,7 @@ function motionAndPosterSpecs(): Spec[] {
       name: "PageHero home: the demo video does not play until it is pressed",
       pageId: "ui",
       run: async (page) => {
-        const { media } = await homeHero(page, "Demo video", "Below")
+        const { media } = await homeHero(page, "Demo video")
         await media.getByRole("link", { name: "Play video: A test pattern" }).waitFor()
         await page.waitForTimeout(1_000)
         const videos = await media.locator("video").count()
@@ -261,12 +271,12 @@ function motionAndPosterSpecs(): Spec[] {
       },
     },
     {
-      name: `PageHero home: the demo video's, the loop's and the screenshot's poster load ` +
+      name: `PageHero home: the demo video's, the loop's and both screenshots' poster load ` +
         `eagerly at high priority`,
       pageId: "ui",
       run: async (page) => {
-        for (const media of ["Demo video", "Loop", "Screenshot"] as const) {
-          const { poster } = await homeHero(page, media, "Below")
+        for (const media of [...LANDSCAPE, "Portrait screenshot"] as const) {
+          const { poster } = await homeHero(page, media)
           const [loading, priority] = await poster.evaluate((image) => [
             image.getAttribute("loading"),
             image.getAttribute("fetchpriority"),
@@ -291,8 +301,8 @@ function axeSpecs(): Spec[] {
       const card = "#demo-PageHero"
       await page.locator(card).scrollIntoViewIfNeeded()
       const results = [await axePasses(page, [card])]
-      for (const [media, placement] of [["Demo video", "Below"], ["Loop", "Side"]] as const) {
-        await homeHero(page, media, placement)
+      for (const media of ["Demo video", "Portrait screenshot"] as const) {
+        await homeHero(page, media)
         results.push(await axePasses(page, [card]))
       }
       return results.join(", ")
