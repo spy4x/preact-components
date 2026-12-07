@@ -72,7 +72,7 @@ const BLOCKS = new RegExp(
   `${HEADING.source}|<table\\b[\\s\\S]*?<\\/table>|<summary(?:\\s[^>]*)?>([\\s\\S]*?)<\\/summary>|<details(?:\\s[^>]*)?>|<\\/details>`,
   "g",
 )
-/** The `id` attribute of an opening tag's attributes, never one ending in `id` such as `data-id`. */
+/** The `id` attribute of an opening tag's attributes, never one ending in `id` like `data-id`. */
 const ID = /(?:^|\s)id="([^"]+)"/
 /** A table's caption content. */
 const CAPTION = /<caption(?:\s[^>]*)?>([\s\S]*?)<\/caption>/
@@ -120,8 +120,8 @@ interface TableNamer {
 }
 
 /**
- * `html` with each table in a focusable scroll region and, when `anchors` is set, each `h2` and `h3`
- * with an `id` followed by a link to itself. A region takes the first name that applies: the
+ * `html` with each table in a focusable scroll region and, when `anchors` is set, each `h2` and
+ * `h3` with an `id` followed by a link to itself. A region takes the first name that applies: the
  * table's caption, else whichever comes last before it of a heading (by `id` when it has one) and
  * the summary of the `<details>` it sits in, else `words.table`; a `<details>` restores the outer
  * name when it closes. A name an earlier region already took gets a number: "Limits", "Limits 2".
@@ -215,9 +215,9 @@ function enhanceCode(html: string, copy: boolean, words: ProseLabels): string {
  * In `html`, each table goes in its own scroll region, focusable, so a wide table scrolls by
  * itself, from the keyboard too, and the page never does. The region is named by the table's
  * caption, else the nearest heading before it or the summary of the `<details>` it sits in,
- * whichever comes later, else `labels.table`; after a `<details>` closes, the name from before it applies again. A name an
- * earlier region already took gets a number, so two tables under "Limits" read "Limits" and
- * "Limits 2".
+ * whichever comes later, else `labels.table`; after a `<details>` closes, the name from before it
+ * applies again. A name an earlier region already took gets a number, so two tables under
+ * "Limits" read "Limits" and "Limits 2".
  * With `anchors`, each `h2` and `h3` gets a "Link to this section" link beside it, outside the
  * heading so the heading's name stays its text.
  *
