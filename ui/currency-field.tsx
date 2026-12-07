@@ -22,7 +22,7 @@ function commonRank(code: string): number {
 
 const englishNames = new Intl.DisplayNames("en", { type: "currency" })
 
-/** What a search needs of an option, kept while the option object lives so a keystroke reuses it. */
+/** What a search needs of an option, kept while the option lives so a keystroke reuses it. */
 interface Entry {
   label: string
   aliases: string[]
@@ -196,8 +196,8 @@ export interface CurrencyFieldProps {
  * Typing `euro`, `eur` or `€` puts the euro first and highlighted, so Enter picks it; with nothing
  * typed, the `recent` codes come first. A row shows the code in a fixed column, the name, and the
  * symbol at the end when it differs from the code, else the narrow symbol (฿ for THB) when there is
- * one (hidden from screen readers, which hear the name), with an `optionNote` muted under the name. The closed field reads `Euro (EUR)`. Every
- * word is a prop with a translated default.
+ * one (hidden from screen readers, which hear the name), with an `optionNote` muted under the
+ * name. The closed field reads `Euro (EUR)`. Every word is a prop with a translated default.
  */
 export function CurrencyField(
   {
