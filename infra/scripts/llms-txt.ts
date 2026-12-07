@@ -61,8 +61,12 @@ import { type EntryPoint, entryPoints, memberConfig, readConfig, ROOT } from "./
 /** Public address of the demo site, which serves both files at its root. */
 export const SITE = `https://spy4x.github.io/preact-components`
 
-/** The endings of a type that describes the parameters of the function or class it is named after. */
-export const PARAMETER_SUFFIXES = [`Props`, `Labels`, `Options`, `Config`, `Deps`, `Input`]
+/**
+ * The endings of a type that describes the parameters of the function or class it is named after.
+ * `Labels` is not one: an app fills a `FooLabels` object from its translations and imports the
+ * type by name, so it gets a line.
+ */
+export const PARAMETER_SUFFIXES = [`Props`, `Options`, `Config`, `Deps`, `Input`]
 
 /** The first lines of `llms.txt`. Each starts with `#`, as every line that is not an export does. */
 export const HEADER = [

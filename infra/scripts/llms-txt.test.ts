@@ -91,12 +91,19 @@ describe("describesParameters", () => {
       entry("ClientDeps", "type", "interface"),
     ])
     expect([...dropped].sort()).toEqual([
-      "BadgeLabels",
       "BadgeProps",
       "ClientDeps",
       "NiceScaleOptions",
       "StoreConfig",
     ])
+  })
+
+  it("keeps a labels type, which an app fills in and imports by name", () => {
+    const dropped = describesParameters([
+      entry("PageHero", "component", "function"),
+      entry("PageHeroLabels", "type", "interface"),
+    ])
+    expect([...dropped]).toEqual([])
   })
 
   it("leaves out the props of a component declared as a constant", () => {
