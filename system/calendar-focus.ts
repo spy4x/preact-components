@@ -496,9 +496,9 @@ interface TabStopCandidates {
 /**
  * The day the grid offers as its one Tab stop.
  *
- * A day the reader asked for comes first, then the selection. Without one, the first day that can
- * be picked comes before today: a reader who Tabs in lands where Enter does something, rather than
- * on a today that is closed, past the horizon or sold out.
+ * A day the reader asked for comes first, then the selection, then today when it can be picked.
+ * Otherwise the first day that can be picked comes before today: a reader who Tabs in lands where
+ * Enter does something, rather than on a today that is closed, past the horizon or sold out.
  *
  * @param monthKey `YYYY-MM` of the month on screen.
  * @param days The grid's cells.
@@ -508,9 +508,10 @@ export function tabStop(
   monthKey: string,
   days: readonly GridDay[],
 ): string | undefined {
-  const firstPickable = days.find((day) => day.inMonth && !day.disabled)?.date ?? null
+  const pickable = days.filter((day) => day.inMonth && !day.disabled).map((day) => day.date)
+  const openToday = pickable.includes(currentDate) ? currentDate : null
   return firstOnScreen(
-    [requestedDate, arrowFrom, selectedDate, firstPickable, currentDate],
+    [requestedDate, arrowFrom, selectedDate, openToday, pickable[0] ?? null, currentDate],
     monthKey,
     days,
   )

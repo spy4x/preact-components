@@ -56,6 +56,13 @@ describe("tabStop, the day the grid offers to Tab", () => {
     expect(tabStop(stop, "2026-08", days)).toBe("2026-08-14")
   })
 
+  it("is today when nothing is selected and today can be picked, ahead of earlier open days", () => {
+    const days = august(["2026-08-03", "2026-08-10", "2026-08-20"])
+    const stop = { ...nothingAsked, selectedDate: null, currentDate: "2026-08-10" }
+
+    expect(tabStop(stop, "2026-08", days)).toBe("2026-08-10")
+  })
+
   it("is today when no day can be picked", () => {
     const stop = { ...nothingAsked, selectedDate: null, currentDate: "2026-08-10" }
 

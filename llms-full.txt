@@ -3080,8 +3080,8 @@ navigable with Enter.
 
 ## The calendar's keyboard
 
-The whole grid is one Tab stop: the selected day, else the first day that can be picked, else
-today. The focus moves inside it:
+The whole grid is one Tab stop: the selected day, else today when it can be picked, else the first
+day that can be picked, else today. The focus moves inside it:
 
 | Key                 | What it does                                                       |
 | ------------------- | ------------------------------------------------------------------ |
