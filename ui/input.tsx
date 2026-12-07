@@ -9,8 +9,10 @@ import { forwardRef } from "./forward-ref.ts"
  * `required`, `autocomplete`, `disabled`, `aria-*`, …) passes straight through, so nothing the
  * platform already does is reimplemented here. An e-mail, URL or password input is `dir="ltr"`
  * unless `dir` says otherwise, so an address keeps its order in a right-to-left page. So is one
- * whose `autocomplete` names an e-mail, a URL, a username or a password, which keeps a password
- * left to right while a show-password toggle makes it `type="text"`.
+ * whose `autocomplete` names an e-mail, a URL or a password, which keeps a password left to right
+ * while a show-password toggle makes it `type="text"`. One whose `autocomplete` names a username
+ * (and no e-mail, URL or password) is `dir="auto"`: an Arabic username is typed right to left, a
+ * Latin one left to right.
  */
 export interface InputProps extends Omit<JSX.InputHTMLAttributes<HTMLInputElement>, "class"> {
   /**
@@ -46,7 +48,10 @@ export interface SelectProps extends Omit<JSX.SelectHTMLAttributes<HTMLSelectEle
 const LEFT_TO_RIGHT_TYPES: readonly string[] = ["email", "url", "password"]
 
 /** `autocomplete` tokens of a value written left to right, whatever the input's `type`. */
-const LEFT_TO_RIGHT_AUTOCOMPLETE = /\b(?:email|url|username|current-password|new-password)\b/
+const LEFT_TO_RIGHT_AUTOCOMPLETE = /\b(?:email|url|current-password|new-password)\b/
+
+/** The `autocomplete` token of a username, which may be written in either direction. */
+const USERNAME_AUTOCOMPLETE = /\busername\b/
 
 /** Whether an input's value is an address or a password, by its `type` or its `autocomplete`. */
 function writtenLeftToRight(props: InputProps): boolean {
@@ -76,7 +81,13 @@ export const Input: (
   { class: className, ...rest },
   ref,
 ) {
-  const dir = rest.dir ?? (writtenLeftToRight(rest) ? "ltr" : undefined)
+  const autocomplete = String(rest.autocomplete ?? rest.autoComplete ?? "")
+  const dir = rest.dir ??
+    (writtenLeftToRight(rest)
+      ? "ltr"
+      : USERNAME_AUTOCOMPLETE.test(autocomplete)
+      ? "auto"
+      : undefined)
   return <input {...rest} dir={dir} ref={ref} class={cn("pc-input", className)} />
 })
 
