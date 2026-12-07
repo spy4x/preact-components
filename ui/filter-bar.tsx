@@ -566,7 +566,9 @@ function FilterDateRange(
       formatRange={() => label}
       class="shrink-0"
       triggerClass={cn("min-w-0", triggerClasses(picker.range !== null))}
-      panelClass={sheetPanel}
+      // `top-full`: the picker's panel has no top of its own, so in the picker's flex root it
+      // would sit over the trigger instead of under it.
+      panelClass={cn("top-full start-0", sheetPanel)}
       dataE2E={`filter-${id}`}
     />
   )
