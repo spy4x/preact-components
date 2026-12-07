@@ -75,9 +75,10 @@ export interface RailItem {
   label: string
   /**
    * Replaces {@link label} as the entry's accessible name in every place (column, tab, sheet),
-   * such as "Anton Shubin, home" for a portrait labelled "Anton"; the visible label and the icons
+   * such as "Jane Doe, home" for a portrait labelled "Home"; the visible label and the icons
    * variant's tooltip stay {@link label}. Include the visible label in it, so a person using speech
-   * control can still say "click Anton". A counter's words follow it after a comma.
+   * control can still say "click Home"; the rail does not check this. A counter's words follow it
+   * after a comma.
    */
   ariaLabel?: string
   /**

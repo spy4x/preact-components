@@ -429,8 +429,8 @@ function KeyHint(
 /**
  * One entry: a link when it has an `href`, its clicks as {@link clickLinkEntry} says, and a button
  * otherwise, as {@link clickButtonEntry} says. In the desktop column it is
- * wrapped in its cell, with the tooltip beside the control rather than inside it, so the control's
- * name stays its label.
+ * wrapped in its cell, with the tooltip beside the control rather than inside it, so the tooltip
+ * never joins the control's name.
  */
 export function Entry(props: EntryProps): JSX.Element {
   const { item, place, variant, current, primary, navigate, onSelect, navigateLink, onChoose } =
