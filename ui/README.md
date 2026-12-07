@@ -3359,8 +3359,8 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
 
 - `wrapIndex(index, total, delta)` moves `delta` steps through `total` items and wraps at either
   end; a `total` of `0` or less answers `0`.
-- `counterText(position, total)` is the counter's English default, `"3 of 8"`; the `counterLabel`
-  prop replaces it.
+- `counterText(position, total)` is the counter's English wording, `"3 of 8"`. The counter itself
+  defaults to the `Lightbox.counterLabel` catalog entry, and the `counterLabel` prop replaces it.
 
 ### CurrencyField (`./currency-field`)
 

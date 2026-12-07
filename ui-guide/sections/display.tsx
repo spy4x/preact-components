@@ -202,7 +202,6 @@ function ImageGalleryDemo() {
           navigation
           navigationVariant="ghost"
           snap="center"
-          counterLabel={slashCounter}
           stripPreviousLabel="Previous slide"
           stripNextLabel="Next slide"
           label={(image) => image.alt}
@@ -224,7 +223,6 @@ function ImageGalleryDemo() {
           navigation
           snap="center"
           slideWidth="orientation"
-          counterLabel={slashCounter}
           lazy
         />
         <DemoNote>
@@ -239,7 +237,6 @@ function ImageGalleryDemo() {
           layout="strip"
           navigation
           slideWidth="orientation"
-          counterLabel={slashCounter}
           lazy
         />
         <DemoNote>
@@ -266,11 +263,6 @@ const stripImages: ImageGalleryImage[] = [
 
 /** A 38-byte, 320×200 teal WebP, so the WebP demos need no asset and no network. */
 const tealWebp = "data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvP8ExAAdQyjYUsf+BiOh/AAA="
-
-/** The strip demos' counter wording, "2 / 5", in place of the default "2 of 5". */
-function slashCounter(position: number, total: number): string {
-  return `${position} / ${total}`
-}
 
 /**
  * Five 16:10 images for the strip with captions and navigation. The fourth also has a WebP source,
@@ -335,11 +327,11 @@ const belowLightboxImages: LightboxImage[] = [
 ]
 
 /**
- * `Lightbox` on its own, outside `ImageGallery`. The first four buttons stand in for whatever
+ * `Lightbox` on its own, outside `ImageGallery`. The first three buttons stand in for whatever
  * trigger a caller already has, each opening the dialog on a different position, so `index` and
- * `open` are visibly the caller's own state; the fourth opens the tall screenshot with a two-line
- * caption. The fifth button tries to open a second, separate `Lightbox` fed
- * one undescribed image, which refuses to open.
+ * `open` are visibly the caller's own state; the third opens the tall screenshot with a two-line
+ * caption. The fourth button tries to open a second, separate `Lightbox` fed one undescribed
+ * image, which refuses to open, and the fifth opens a third one with its controls below.
  */
 function LightboxDemo() {
   const openIndex = useSignal<number | null>(null)
@@ -349,7 +341,8 @@ function LightboxDemo() {
   return (
     <Stack gap="sm">
       <Cluster>
-        {lightboxImages.slice(0, 3).map((image, index) => (
+        {/* Only described images get a button: a blank `alt` would label it `Open "  "`. */}
+        {lightboxImages.slice(0, 3).filter((image) => image.alt.trim()).map((image, index) => (
           <Button
             key={image.src}
             variant="outline"

@@ -586,7 +586,7 @@ function readStripNav(devtools: Devtools, card: string): Promise<StripNavReading
         widths: [] }
     }
     const text = counter.textContent.trim()
-    const index = Number(text.split(" / ")[0]) - 1
+    const index = Number(text.split(" of ")[0]) - 1
     const box = row.getBoundingClientRect()
     const slide = row.children[index]?.getBoundingClientRect()
     return {
@@ -622,11 +622,11 @@ export async function imageGalleryStripNavChecks(devtools: Devtools): Promise<vo
   await devtools.evaluate<null>(
     `(document.querySelector('${row}')?.scrollTo({ left: 0, behavior: "instant" }), null)`,
   )
-  await poll(async () => (await readStripNav(devtools, GALLERY_NAV)).counter === "1 / 5", 2_000)
+  await poll(async () => (await readStripNav(devtools, GALLERY_NAV)).counter === "1 of 5", 2_000)
   const start = await readStripNav(devtools, GALLERY_NAV)
   check(
-    "an ImageGallery strip with navigation starts at 1 / 5 with Previous disabled and Next enabled",
-    start.found && start.counter === "1 / 5" && start.overflows &&
+    "an ImageGallery strip with navigation starts at 1 of 5 with Previous disabled and Next enabled",
+    start.found && start.counter === "1 of 5" && start.overflows &&
       JSON.stringify(start.buttons) ===
         JSON.stringify([{ label: "Previous slide", disabled: true }, {
           label: "Next slide",
@@ -667,7 +667,7 @@ export async function imageGalleryStripNavChecks(devtools: Devtools): Promise<vo
     )
     await clickAtPoint(devtools, point)
     await poll(
-      async () => (await readStripNav(devtools, GALLERY_NAV)).counter === `${step} / 5`,
+      async () => (await readStripNav(devtools, GALLERY_NAV)).counter === `${step} of 5`,
       2_000,
     )
     await poll(async () => {
@@ -679,8 +679,8 @@ export async function imageGalleryStripNavChecks(devtools: Devtools): Promise<vo
     forward.push(await readStripNav(devtools, GALLERY_NAV))
   }
   check(
-    "real clicks on the ImageGallery strip's Next walk its counter from 2 / 5 to 5 / 5",
-    forward.map((reading) => reading.counter).join(",") === "2 / 5,3 / 5,4 / 5,5 / 5",
+    "real clicks on the ImageGallery strip's Next walk its counter from 2 of 5 to 5 of 5",
+    forward.map((reading) => reading.counter).join(",") === "2 of 5,3 of 5,4 of 5,5 of 5",
     forward.map((reading) => reading.counter).join(", "),
   )
   check(
@@ -744,15 +744,15 @@ export async function imageGalleryStripNavChecks(devtools: Devtools): Promise<vo
     }
     await clickAtPoint(devtools, point)
     await poll(
-      async () => (await readStripNav(devtools, GALLERY_NAV)).counter === `${step} / 5`,
+      async () => (await readStripNav(devtools, GALLERY_NAV)).counter === `${step} of 5`,
       2_000,
     )
     back.push((await readStripNav(devtools, GALLERY_NAV)).counter)
   }
   const home = await readStripNav(devtools, GALLERY_NAV)
   check(
-    "real clicks on the ImageGallery strip's Previous walk its counter back to 1 / 5",
-    back.join(",") === "4 / 5,3 / 5,2 / 5,1 / 5" &&
+    "real clicks on the ImageGallery strip's Previous walk its counter back to 1 of 5",
+    back.join(",") === "4 of 5,3 of 5,2 of 5,1 of 5" &&
       home.buttons.find((button) => button.label === "Previous slide")?.disabled === true,
     `${back.join(", ")}; ${JSON.stringify(home.buttons)}`,
   )
@@ -761,7 +761,7 @@ export async function imageGalleryStripNavChecks(devtools: Devtools): Promise<vo
   await devtools.evaluate<null>(
     `(document.querySelector('${row}')?.scrollTo({ left: 0, behavior: "instant" }), null)`,
   )
-  await poll(async () => (await readStripNav(devtools, GALLERY_NAV)).counter === "1 / 5", 2_000)
+  await poll(async () => (await readStripNav(devtools, GALLERY_NAV)).counter === "1 of 5", 2_000)
   const aim = await devtools.evaluate<{ x: number; y: number; delta: number } | null>(`(() => {
     const row = document.querySelector('${row}')
     if (!row || !row.children[0]) return null
@@ -779,11 +779,11 @@ export async function imageGalleryStripNavChecks(devtools: Devtools): Promise<vo
     })
   }
   const wheeled = await poll(
-    async () => (await readStripNav(devtools, GALLERY_NAV)).counter === "2 / 5",
+    async () => (await readStripNav(devtools, GALLERY_NAV)).counter === "2 of 5",
     3_000,
   )
   check(
-    "a real sideways wheel on the ImageGallery strip moves its counter to 2 / 5",
+    "a real sideways wheel on the ImageGallery strip moves its counter to 2 of 5",
     aim !== null && wheeled,
     `wheel ${JSON.stringify(aim)} → counter ${
       (await readStripNav(devtools, GALLERY_NAV)).counter
@@ -861,7 +861,7 @@ export async function imageGalleryStripNavChecks(devtools: Devtools): Promise<vo
       "at 1440px a portrait-first ImageGallery strip has narrower slides, all three fit, and it shows no Previous or Next",
       wide.found && wide.widths.length === 3 &&
         wide.widths.every((width) => width < wideLandscape * 0.6) && !wide.overflows &&
-        wide.buttons.length === 0 && wide.counter === "1 / 3",
+        wide.buttons.length === 0 && wide.counter === "1 of 3",
       `portrait slides ${wide.widths.map(Math.round).join(", ")} against landscape ` +
         `${Math.round(wideLandscape)}; overflows ${wide.overflows}; buttons ` +
         `${wide.buttons.length}; counter ${wide.counter}`,

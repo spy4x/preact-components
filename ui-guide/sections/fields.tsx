@@ -1755,10 +1755,16 @@ export const fieldDemos = {
         description: "The group's accessible name, rendered as the `<legend>`.",
       },
       {
-        name: "hideLegend / legendClass",
-        type: "boolean / string",
-        default: `false / "pc-label mb-2"`,
-        description: "Keep the legend for screen readers only, or replace its classes.",
+        name: "hideLegend",
+        type: "boolean",
+        default: "false",
+        description: "Keep the legend for screen readers only.",
+      },
+      {
+        name: "legendClass",
+        type: "string",
+        default: `"pc-label mb-2"`,
+        description: "Replace the legend's classes.",
       },
       {
         name: "hint",
