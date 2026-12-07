@@ -183,13 +183,16 @@ function Note(
   return <p class="text-xs text-muted" data-e2e={e2e}>{children}</p>
 }
 
-/** Controlled: the switch renders `value` and reports the intended value through `onChange`. */
+/**
+ * Controlled: the switch renders `value` and reports the intended value through `onChange`. The
+ * rows sit `lg` apart so each switch's 44 px tap area clears its neighbour's track.
+ */
 function ToggleSwitchDemo() {
   const archived = useSignal(false)
   const notifications = useSignal(true)
 
   return (
-    <Stack gap="sm">
+    <Stack gap="lg">
       <Cluster gap="sm">
         <ToggleSwitch
           value={archived.value}
