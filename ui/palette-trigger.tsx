@@ -154,12 +154,11 @@ export function PaletteTrigger(props: PaletteTriggerProps): JSX.Element {
   if (!iconOnly) return own
   return (
     // The magnifier alone gets the house tooltip, its name and hotkey, below it since a header
-    // holds it. `join`, not `cn`, keeps tailwind-merge out of the bundle. Keyed on the
-    // link-to-button swap, so the description moves to the button that replaces the link.
+    // holds it. `join`, not `cn`, keeps tailwind-merge out of the bundle. Seen, not heard: the
+    // control already has that name and `aria-keyshortcuts`, so the group gets no `ariaLabel`,
+    // which also leaves the control without a description, and a screen reader says the name once.
     <TooltipCore
       merge={join}
-      key={asLink ? "link" : "button"}
-      ariaLabel={placeholder}
       content={
         <span class="inline-flex items-center gap-2 whitespace-nowrap">
           {placeholder}

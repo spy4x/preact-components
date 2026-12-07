@@ -1067,7 +1067,8 @@ function iconTriggerSpecs(): Spec[] {
       await page.setViewportSize({ width: 1280, height: 800 })
       const card = page.locator("#demo-CommandPalette")
       const trigger = card.locator(`button[data-e2e="palette-icon-open"]`)
-      const tip = card.getByRole("group", { name: "Jump to…" }).locator(`[role="tooltip"]`)
+      const group = `#demo-CommandPalette [role="group"]:has(> [data-e2e="palette-icon-open"])`
+      const tip = page.locator(group).locator(`[role="tooltip"]`)
       const dialog = page.locator(`dialog[data-e2e="palette-icon"]`)
       await trigger.scrollIntoViewIfNeeded()
       if (await trigger.getAttribute("aria-label") !== "Jump to…") {
@@ -1079,7 +1080,7 @@ function iconTriggerSpecs(): Spec[] {
       const words = (await tip.textContent())?.replace(/\s+/g, "")
       if (words !== "Jumpto…Ctrl+Shift+K") throw new Error(`the tooltip says "${words}"`)
       const { violations } = await new AxeBuilder({ page })
-        .include(`#demo-CommandPalette [role="group"][aria-label="Jump to…"]`).analyze()
+        .include(group).analyze()
       if (violations.length > 0) {
         throw new Error(
           violations.map(({ id, nodes }) =>
@@ -1091,10 +1092,9 @@ function iconTriggerSpecs(): Spec[] {
       await tip.waitFor({ state: "hidden" })
       await trigger.focus()
       await tip.waitFor()
+      // The tooltip only shows what the button already says, its name and aria-keyshortcuts.
       const described = await trigger.getAttribute("aria-describedby")
-      if (described !== await tip.getAttribute("id")) {
-        throw new Error(`the trigger is described by "${described}", not the tooltip`)
-      }
+      if (described !== null) throw new Error(`the trigger is described by "${described}"`)
       await page.keyboard.press("Control+Shift+K")
       await dialog.getByRole("combobox").and(page.locator(":focus")).waitFor()
       await page.keyboard.press("Escape")
