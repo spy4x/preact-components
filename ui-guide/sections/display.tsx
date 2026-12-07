@@ -536,7 +536,7 @@ const usageMeterBudgets: readonly {
   { label: "Clothes", used: 51_200, limit: 50_000 },
   { label: "Home improvement, garden supplies and workshop tools", used: 120_000, limit: 50_000 },
   { label: "Gifts, with no budget", used: 4_000, limit: 0 },
-  { label: "Holiday in Bali", used: 12_345_678_900, limit: 15_000_000_000, format: rupiah },
+  { label: "New car", used: 123_456_789_000, limit: 150_000_000_000, format: rupiah },
 ]
 
 /**

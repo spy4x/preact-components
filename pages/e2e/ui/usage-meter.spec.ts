@@ -73,7 +73,7 @@ export const specs: readonly Spec[] = [
       `figure wider than the row wraps and ends inside the meter`,
     pageId: "ui",
     run: async (page) => {
-      const { box, evidence } = await measureFigure(page, 360, dir, "Holiday in Bali")
+      const { box, evidence } = await measureFigure(page, 360, dir, "New car")
       const outside = dir === "rtl"
         ? box.figure.left < box.meter.left - 0.5
         : box.figure.right > box.meter.right + 0.5
