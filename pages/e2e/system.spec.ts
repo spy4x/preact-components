@@ -2936,4 +2936,26 @@ export const specs: readonly Spec[] = [
       return "each menu closed the other, with JavaScript and without"
     },
   },
+  {
+    name: "SiteFooter at 390 px: an external link with a 60-character label keeps its icon at " +
+      "16 px",
+    pageId: "system",
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      const link = page.locator(`[data-e2e="site-footer-demo"] a[href="https://github.com/"]`)
+      await link.scrollIntoViewIfNeeded()
+      await link.evaluate((element) => {
+        const label = [...element.childNodes].find((node) => node.nodeType === Node.TEXT_NODE)
+        if (!label) throw new Error(`the external link has no text node`)
+        label.textContent = `A`.repeat(60)
+      })
+      const box = await link.locator(`svg`).boundingBox()
+      if (!box) throw new Error(`the external link shows no icon`)
+      if (box.width !== 16 || box.height !== 16) {
+        throw new Error(`the icon is ${box.width}×${box.height} px`)
+      }
+      const axe = await axeCleanIn(page, `[data-e2e="site-footer-demo"]`)
+      return `icon 16×16 px; ${axe}`
+    },
+  },
 ]
