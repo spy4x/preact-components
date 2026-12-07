@@ -11,9 +11,12 @@ function escape(text: string): string {
 }
 
 /**
- * The HTML of a tree of plain elements, such as an icon's `<svg>`, written as
- * `preact-render-to-string` writes it: every element closed explicitly, null, undefined and false
- * attributes and children left out, text and attribute values escaped.
+ * The HTML of an icon's `<svg>` tree, byte for byte what `preact-render-to-string` writes for the
+ * icons of `@spy4x/preact-icons`: null, undefined and false attributes and children left out, text
+ * and attribute values escaped. It is no general renderer. Unlike `preact-render-to-string`, it
+ * writes a `true` attribute as `="true"`, escapes `>` in text, closes every element (so `<br>`
+ * becomes `<br></br>`, two line breaks), and passes `className` and a `style` object through
+ * unconverted.
  *
  * @param node An element, text, nothing, or an array of them.
  * @returns The HTML.
