@@ -63,7 +63,7 @@ const wrapper = "bg-surface ring-1 ring-subtle rounded-lg pb-px overflow-x-auto"
  */
 const stackedClass = {
   frame: "max-sm:bg-transparent max-sm:ring-0",
-  table: "max-sm:block max-sm:divide-y-0",
+  table: "max-sm:block max-sm:divide-y-0 max-sm:bg-transparent",
   head: "max-sm:sr-only",
   body: "max-sm:flex max-sm:flex-col max-sm:gap-3 max-sm:divide-y-0 max-sm:bg-transparent",
   row:

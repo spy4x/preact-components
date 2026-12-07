@@ -270,6 +270,8 @@ describe("Table stacked", () => {
     }
     expect(html).toMatch(/<thead role="rowgroup" class="[^"]*max-sm:sr-only/)
     expect(html).toMatch(/<div[^>]* class="[^"]*max-sm:bg-transparent max-sm:ring-0/)
+    // Dark mode gives every `<table>` the surface colour; the cards must sit on the page instead.
+    expect(html).toMatch(/<table role="table" class="[^"]*max-sm:bg-transparent/)
   })
 
   it("keeps the rows' roles when rowProps is spread on them", () => {
