@@ -69,6 +69,13 @@ describe("PageHeader", () => {
     expect(html).toContain(">Personal</p>")
   })
 
+  it("sets the title at the app heading weight, 500, as the type scale asks", () => {
+    const html = render(<PageHeader title="Notes" />)
+    const heading = html.match(/<h1 class="([^"]*)"/)?.[1].split(" ")
+    expect(heading).toContain("font-medium")
+    expect(heading).not.toContain("font-semibold")
+  })
+
   it("cuts the title at two lines on a phone and at one line from sm up", () => {
     // `pages/e2e/ui/page-header.spec.ts` measures the lines and the cut in a browser.
     const html = render(<PageHeader title="Notes" subtitle="Personal" />)

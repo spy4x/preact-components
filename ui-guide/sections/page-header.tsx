@@ -86,7 +86,7 @@ function PageHeaderDemo() {
         headingLevel={4}
         heading={
           <InlineEdit
-            class="[&>button]:text-xl [&>button]:font-semibold sm:[&>button]:text-2xl"
+            class="[&>button]:text-xl [&>button]:font-medium sm:[&>button]:text-2xl"
             value={name.value}
             onSave={(next) => {
               name.value = next
@@ -243,7 +243,7 @@ export const pageHeaderDemos = {
   title={name}
   heading={
     <InlineEdit
-      class="[&>button]:text-xl [&>button]:font-semibold sm:[&>button]:text-2xl"
+      class="[&>button]:text-xl [&>button]:font-medium sm:[&>button]:text-2xl"
       value={name}
       onSave={rename}
       inputLabel="List name"

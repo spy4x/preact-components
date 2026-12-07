@@ -569,10 +569,9 @@ Smallest change first, and whether it is needed now.
    copies the variable woff2 from the pinned `geist` npm package, with the licence beside it.
 4. **No warm neutral palette.** The personal sites set their warm values themselves through the
    tokens, which works. **Not needed now;** revisit if a third site wants it.
-5. **Headings draw heavier than the type scale.** `PageHeader` draws its title at weight 600 and
-   switches size at `sm`; the `Section` title is `text-xl` to `text-2xl`; the `Card` title is
-   `text-lg` at 600. The table above asks for weight 500 and smaller section titles. The fix is to
-   move those three to the table's values. **Needed with the first app that aligns,** in one
-   release, because it changes every app's headings.
+5. **Headings draw heavier than the type scale.** The `Section` title is `text-xl` to `text-2xl`;
+   the `Card` title is `text-lg` at 600. The table above asks for weight 500 and smaller section
+   titles. The fix is to move those two to the table's values. **Needed with the first app that
+   aligns,** in one release, because it changes every app's headings.
 
 No motion tokens, radius options or per-app font options are needed.
