@@ -15,7 +15,7 @@ describe("the Charts page", () => {
     expect(unsaid).toEqual([])
   })
 
-  it("shows all eight chart colours in the DonutChart demo", () => {
+  it("shows all eight chart colours in the DonutChart card", () => {
     const html = render(demoRegistry.DonutChart.render() as VNode)
     const slots = new Set([...html.matchAll(/var\(--chart-(\d)/g)].map(([, slot]) => slot))
     expect([...slots].sort()).toEqual(["1", "2", "3", "4", "5", "6", "7", "8"])

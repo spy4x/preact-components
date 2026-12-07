@@ -68,14 +68,22 @@ const signups = [{
 
 /** Four slices summing to 100, so the legend percentages read as a whole. */
 const traffic: { label: string; value: number; href?: string }[] = [
-  { label: "Organic", value: 34 },
-  { label: "Referral", value: 18, href: "?source=referral" },
-  { label: "Direct", value: 14 },
-  { label: "Email", value: 10 },
-  { label: "Social", value: 8 },
-  { label: "Paid search", value: 7 },
-  { label: "Partners", value: 5 },
-  { label: "Other", value: 4 },
+  { label: "Organic", value: 52 },
+  { label: "Referral", value: 24, href: "?source=referral" },
+  { label: "Direct", value: 15 },
+  { label: "Email", value: 9 },
+]
+
+/** Eight slices, one per palette slot, so the guide shows every chart colour. */
+const visitors: { label: string; value: number }[] = [
+  { label: "United States", value: 31 },
+  { label: "Germany", value: 16 },
+  { label: "United Kingdom", value: 13 },
+  { label: "India", value: 11 },
+  { label: "Brazil", value: 9 },
+  { label: "France", value: 8 },
+  { label: "Japan", value: 7 },
+  { label: "Other", value: 5 },
 ]
 
 /** One label per tone — a tone with no label does not compile. */
@@ -397,13 +405,22 @@ export const chartsDemos = {
   title="Traffic sources"
 />`,
     render: () => (
-      <DonutChart
-        data={traffic}
-        centerValue="12.4k"
-        centerLabel="sessions"
-        title="Traffic sources"
-        valueFormat={(value) => `${value * 124} sessions`}
-      />
+      <div class="flex flex-col gap-6">
+        <DonutChart
+          data={traffic}
+          centerValue="12.4k"
+          centerLabel="sessions"
+          title="Traffic sources"
+          valueFormat={(value) => `${value * 124} sessions`}
+        />
+        <DonutChart
+          data={visitors}
+          centerValue="8.6k"
+          centerLabel="visitors"
+          title="Visitors by country"
+          valueFormat={(value) => `${value * 86} visitors`}
+        />
+      </div>
     ),
   },
   DependencyGraph: {
