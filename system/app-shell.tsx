@@ -73,7 +73,7 @@ export interface AppShellNotifications {
   unread?: number
   /**
    * The keys the app binds to the bell, such as `["g i"]`, as {@link RailItem.keyshortcuts}: the
-   * rail cell's tooltip shows the first, such as "Notifications (G I)", and the bell announces each
+   * rail cell's tooltip shows the first, such as "Notifications (G then I)", and the bell announces each
    * single press in `aria-keyshortcuts` in the rail and the phone sheet; a sequence is shown, not
    * announced. It binds none of them.
    */
