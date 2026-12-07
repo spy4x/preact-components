@@ -454,9 +454,10 @@ export function LineChart({
                       <span
                         key={`dot-${lineIndex}-${slotIndex}`}
                         class={[
-                          "absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full",
+                          "absolute -translate-x-1/2 -translate-y-1/2 rounded-full",
                           interactive ? "pointer-events-none" : "",
-                          line.hollow[slotIndex] ? "border-2" : "",
+                          // A ring's border eats its inside: 10 px keeps it as visible as an 8 px dot.
+                          line.hollow[slotIndex] ? "size-2.5 border-2" : "size-2",
                         ].filter(Boolean).join(" ")}
                         style={{
                           left: percent(slots[slotIndex].position),
@@ -555,7 +556,7 @@ export function LineChart({
               ? (
                 <span class="inline-flex items-center gap-1">
                   <span
-                    class="inline-block w-4 border-t-2 border-dashed"
+                    class="inline-block w-6 border-t-2 border-dashed"
                     style={{ borderColor: textColor }}
                   />
                   {missingValuesLabel}
