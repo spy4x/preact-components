@@ -10,11 +10,12 @@
  *   interpolations are values of the `values` object, which become its keys.
  * - `catalogText(t, "<key>") ?? english`: a string `english`.
  *
- * `DEFAULTS`, `params` and `english` may be a literal or the name of a `const` in the same file or
- * in a file it imports by a relative path. Anything else (a computed body, a plural, a ternary, a
- * spread, a call) is skipped: the test that uses this counts what it compared, so a scanner that
- * reads nothing fails there. It matches brackets and quotes on the source text, with no parser, so
- * it reads only the source files of this repository.
+ * `DEFAULTS`, `params`, `english` and each field of `DEFAULTS` may be a literal, the name of a
+ * `const` in the same file or in a file it imports by a relative path, or `CONST.field`; a field is
+ * resolved in the file that declares `DEFAULTS`. Anything else (a computed body, a plural, a
+ * ternary, a spread, a call) is skipped: the test that uses this counts what it compared, so a
+ * scanner that reads nothing fails there. It matches brackets and quotes on the source text, with
+ * no parser, so it reads only the source files of this repository.
  *
  * @module
  */
@@ -40,7 +41,7 @@ export interface SourceReader {
   (path: string): string | undefined
 }
 
-/** What {@link compareDefaults} found: how many defaults it held against a catalog, and the drift. */
+/** What {@link compareDefaults} found: how many distinct keys it compared, and the drift. */
 export interface Comparison {
   compared: number
   drift: Drift[]
@@ -219,9 +220,18 @@ function arrowMessage(text: string, names: readonly string[] | "values"): string
   })
 }
 
+/** A resolved text and the file it was found in, where the names inside it are resolved. */
+interface Resolved {
+  text: string
+  source: string
+  path: string
+}
+
 /**
  * What a source text reads for `text`: an identifier becomes the value of its `const` in `source`,
- * or in a file `source` imports it from by a relative path; any other text is itself.
+ * or in a file `source` imports it from by a relative path; `NAME.field` becomes that field of
+ * `NAME`'s object; any other text is itself. The result carries the file it was declared in, so a
+ * name inside it is resolved there, not in the file that used it.
  */
 function resolve(
   text: string,
@@ -229,14 +239,18 @@ function resolve(
   path: string,
   read: SourceReader,
   depth = 0,
-): string {
-  if (depth > 2) return text
+): Resolved {
+  const itself = { text, source, path }
+  if (depth > 2) return itself
   const member = /^([A-Za-z_$][\w$]*)\.([A-Za-z_$][\w$]*)$/.exec(text)
   if (member) {
-    const field = entries(resolve(member[1], source, path, read, depth + 1))?.get(member[2])
-    return field === undefined ? text : resolve(field, source, path, read, depth + 1)
+    const object = resolve(member[1], source, path, read, depth + 1)
+    const field = entries(object.text)?.get(member[2])
+    return field === undefined
+      ? itself
+      : resolve(field, object.source, object.path, read, depth + 1)
   }
-  if (!IDENTIFIER.test(text)) return text
+  if (!IDENTIFIER.test(text)) return itself
   const declared = new RegExp(
     `(?:^|[^\\w$.])const\\s+${text.replaceAll("$", "\\$")}\\s*(?::[^=]*(?:=>[^=]*)*)?=(?!>)\\s*`,
   )
@@ -244,9 +258,9 @@ function resolve(
   if (declared) {
     const start = declared.index + declared[0].length
     const end = /^[{[("'`]/.test(source[start]) ? closing(source, start) : -1
-    if (end > 0) return source.slice(start, end)
+    if (end > 0) return { text: source.slice(start, end), source, path }
     const word = /^[A-Za-z_$][\w$]*/.exec(source.slice(start))?.[0]
-    return word ? resolve(word, source, path, read, depth + 1) : text
+    return word ? resolve(word, source, path, read, depth + 1) : itself
   }
   for (const match of source.matchAll(/import\s*\{([^}]*)\}\s*from\s*"(\.[^"]+)"/g)) {
     for (const item of match[1].split(",")) {
@@ -254,10 +268,10 @@ function resolve(
       if (local !== text) continue
       const target = new URL(match[2], `file:///${path}`).pathname.slice(1)
       const other = read(target)
-      return other === undefined ? text : resolve(imported, other, target, read, depth + 1)
+      return other === undefined ? itself : resolve(imported, other, target, read, depth + 1)
     }
   }
-  return text
+  return itself
 }
 
 /** Every English text `source` writes for a catalog key, in the calls the module comment lists. */
@@ -275,7 +289,7 @@ export function englishDefaults(
     if (!args) continue
     const where = `${path}:${source.slice(0, call.index).split("\n").length}`
     const value = (text: string | undefined) =>
-      text === undefined ? undefined : resolve(text, source, path, read)
+      text === undefined ? undefined : resolve(text, source, path, read).text
     const add = (key: string, english: string | undefined) => {
       if (english !== undefined) found.push({ key, english, where })
     }
@@ -283,11 +297,14 @@ export function englishDefaults(
     if (call[1] === "useLabels" || call[1] === "labelsFrom") {
       const at = call[1] === "useLabels" ? 0 : 1
       const name = stringValue(args[at] ?? "")
-      const defaults = entries(value(args[at + 1]) ?? "")
-      if (name === undefined || !defaults) continue
+      const object = args[at + 1] === undefined
+        ? undefined
+        : resolve(args[at + 1], source, path, read)
+      const defaults = entries(object?.text ?? "")
+      if (name === undefined || !object || !defaults) continue
       const params = entries(value(args[at + 3]) ?? "{}") ?? new Map<string, string>()
       for (const [field, text] of defaults) {
-        const given = value(text) ?? text
+        const given = resolve(text, object.source, object.path, read).text
         const plain = stringValue(given)
         if (plain !== undefined) {
           add(`${name}.${field}`, plain)
@@ -322,19 +339,20 @@ export function englishDefaults(
 
 /**
  * Holds each default against `catalog`: one whose key the catalog lacks, or holds as a plural, is
- * not compared; every other one is counted, and listed as drift when its English differs.
+ * not compared; every other one is listed as drift when its English differs. `compared` counts
+ * distinct keys, so a key two call sites write counts once.
  */
 export function compareDefaults(
   defaults: readonly EnglishDefault[],
   catalog: Readonly<Record<string, unknown>>,
 ): Comparison {
-  let compared = 0
+  const compared = new Set<string>()
   const drift: Drift[] = []
   for (const found of defaults) {
     const expected = catalog[found.key]
     if (typeof expected !== "string") continue
-    compared++
+    compared.add(found.key)
     if (expected !== found.english) drift.push({ ...found, catalog: expected })
   }
-  return { compared, drift }
+  return { compared: compared.size, drift }
 }

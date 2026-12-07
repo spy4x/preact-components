@@ -5,9 +5,10 @@
  * `ui-guide/i18n-guard.test.tsx` sees that only for words a guide demo renders. This test reads
  * the sources instead, so it also sees a word behind a click or an error state.
  *
- * `englishDefaults` skips what it cannot read, so each package's count of compared defaults has a
- * floor measured when this test was written: a scanner change that quietly reads less fails it. A
- * change that removes labels can lower a floor; one that adds them may raise it.
+ * `englishDefaults` skips what it cannot read, so each package has a floor: the fewest distinct
+ * catalog keys (not call sites) its source files must have compared, set a little under the count
+ * measured when this test was written. A scanner change that quietly reads less fails it. A change
+ * that removes labels can lower a floor; one that adds them may raise it.
  */
 
 import { expect } from "@std/expect"
@@ -22,10 +23,10 @@ import { guardFiles } from "../../theme/spacing-runner.ts"
 import { compareDefaults, englishDefaults, type SourceReader } from "./english-defaults.ts"
 import { ROOT } from "./workspace.ts"
 
-/** Every package with a catalog, and the fewest defaults the scanner must compare in it. */
+/** Every package with a catalog, and the fewest distinct keys the scanner must compare in it. */
 const PACKAGES = [
-  { name: "ui", minimum: 440 },
-  { name: "system", minimum: 95 },
+  { name: "ui", minimum: 415 },
+  { name: "system", minimum: 90 },
   { name: "crud", minimum: 25 },
   { name: "charts", minimum: 12 },
   { name: "map", minimum: 5 },
@@ -92,6 +93,27 @@ describe("englishDefaults", () => {
       .toEqual(["PostList.more"])
   })
 
+  it("resolves a field's value in the file that declares the defaults, not the caller", () => {
+    const read = filesOf({
+      "ui/page.tsx": `export const PAGE = { empty: (query) => \`Nothing for \${query}\` }`,
+      "ui/search.tsx": `import { PAGE } from "./page.tsx"\n` +
+        `const RETRY = { again: "Try again" }\n` +
+        `export const SEARCH = { empty: PAGE.empty, retry: RETRY.again }`,
+    })
+    const source = `import { SEARCH } from "./search.tsx"\n` +
+      `useLabels("Search", SEARCH, labels, { empty: ["query"] })`
+    const found = englishDefaults(source, "ui/palette.tsx", read)
+    expect(found.map(({ key, english }) => [key, english])).toEqual([
+      ["Search.empty", "Nothing for {query}"],
+      ["Search.retry", "Try again"],
+    ])
+  })
+
+  it("finds a const whose name holds a dollar sign", () => {
+    const source = `const $LABELS = { next: "Next" }\nuseLabels("Tour", $LABELS, labels)`
+    expect(englishDefaults(source, "a.ts", NONE).map(({ key }) => key)).toEqual(["Tour.next"])
+  })
+
   it("reads translate() with a string, a constant, and a template over its values", () => {
     const source = `const LIMIT = "Too large"\n` +
       `translate(t, "Shell.nav", "Main navigation")\n` +
@@ -120,6 +142,7 @@ describe("compareDefaults", () => {
     { key: "Tour.back", english: "Go back", where: "a.ts:1" },
     { key: "Tour.gone", english: "Gone", where: "a.ts:1" },
     { key: "Rows.count", english: "{count} rows", where: "a.ts:2" },
+    { key: "Tour.next", english: "Next", where: "b.ts:3" },
   ]
   const catalog = {
     "Tour.next": "Next",
@@ -127,7 +150,7 @@ describe("compareDefaults", () => {
     "Rows.count": { one: "{count} row", other: "{count} rows" },
   }
 
-  it("lists a default whose English differs, and skips a missing key and a plural", () => {
+  it("lists drift, skips a missing key and a plural, and counts each key once", () => {
     expect(compareDefaults(found, catalog)).toEqual({
       compared: 2,
       drift: [{ key: "Tour.back", english: "Go back", where: "a.ts:1", catalog: "Back" }],
