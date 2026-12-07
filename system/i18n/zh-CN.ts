@@ -58,6 +58,7 @@ export default {
   "InstallPrompt.dismiss": "以后再说",
   "InstallPrompt.failed": "没有成功，请重试。",
   "InstallPrompt.install": "安装",
+  "InstallPrompt.installGone": "安装窗口没有打开。你可以稍后从浏览器菜单安装此应用。",
   "InstallPrompt.iosAfter": "，然后选择“添加到主屏幕”。",
   "InstallPrompt.iosBefore": "点按",
   "InstallPrompt.iosInApp": "请先在 Safari 中打开此页面，然后点按“分享”并选择“添加到主屏幕”。",

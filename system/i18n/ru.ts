@@ -67,6 +67,8 @@ export default {
   "InstallPrompt.dismiss": "Не сейчас",
   "InstallPrompt.failed": "Не получилось. Попробуйте ещё раз.",
   "InstallPrompt.install": "Установить",
+  "InstallPrompt.installGone":
+    "Окно установки не открылось. Установить приложение можно позже через меню браузера.",
   "InstallPrompt.iosAfter": "а затем «На экран „Домой“».",
   "InstallPrompt.iosBefore": "Нажмите",
   "InstallPrompt.iosInApp":

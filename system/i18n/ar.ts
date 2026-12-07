@@ -73,6 +73,7 @@ export default {
   "InstallPrompt.dismiss": "ليس الآن",
   "InstallPrompt.failed": "لم ينجح ذلك. حاول مرة أخرى.",
   "InstallPrompt.install": "تثبيت",
+  "InstallPrompt.installGone": "لم تُفتح نافذة التثبيت. يمكنك تثبيت التطبيق لاحقًا من قائمة المتصفح.",
   "InstallPrompt.iosAfter": "ثم «إضافة إلى الشاشة الرئيسية».",
   "InstallPrompt.iosBefore": "اضغط على",
   "InstallPrompt.iosInApp":

@@ -36,10 +36,15 @@ export interface InstallPromptLabels {
   dismiss: string
   /** Shown in the card when `onInstall` or `onDismiss` returns a promise that rejects. */
   failed: string
+  /**
+   * Shown in place of `failed`, with no Install button, when Install failed or found no dialog and
+   * the offer has ended (`mode` is `unavailable`): a second press could not open one.
+   */
+  installGone?: string
 }
 
 /** The English words {@link InstallPrompt} shows when the caller passes none. */
-export const DEFAULT_INSTALL_PROMPT_LABELS: InstallPromptLabels = {
+export const DEFAULT_INSTALL_PROMPT_LABELS: Required<InstallPromptLabels> = {
   title: "Install this app",
   body: "Open it from your home screen, and use it offline.",
   iosBefore: "Tap",
@@ -49,19 +54,23 @@ export const DEFAULT_INSTALL_PROMPT_LABELS: InstallPromptLabels = {
   install: "Install",
   dismiss: "Not now",
   failed: "That didn't work. Try again.",
+  installGone: "The install didn't open. You can install the app later from your browser's menu.",
 }
 
 export interface InstallPromptProps {
   /**
    * What to offer: `prompt` shows the Install button, `ios` the Share steps, `ios-in-app` the
    * sentence asking to open the page in Safari first, and `installed` or `unavailable` render
-   * nothing, except that a card whose action is running or failed stays on `unavailable` to show
-   * `labels.failed`. `createInstallPrompt().mode` in `@spy4x/preact-signals` fits.
+   * nothing, except that a card whose action is running or failed stays on `unavailable` to say
+   * so: `labels.installGone` with no Install button after Install, `labels.failed` after Not now.
+   * `createInstallPrompt().mode` in `@spy4x/preact-signals` fits.
    */
   mode: "prompt" | "ios" | "ios-in-app" | "installed" | "unavailable"
   /**
    * Opens the browser's install dialog. A returned promise keeps the button busy until it ends; a
-   * rejection or a throw is caught here and shows `labels.failed`.
+   * rejection or a throw is caught here and shows `labels.failed` while `mode` stays `prompt`, or
+   * `labels.installGone` once it is `unavailable`. A promise that resolves to `"unavailable"` (no
+   * dialog to open) counts as a failure too, so the card says so instead of vanishing.
    */
   onInstall: () => void | Promise<unknown>
   /**
@@ -91,34 +100,52 @@ export function InstallPrompt(
 ): JSX.Element | null {
   const words = useLabels("InstallPrompt", DEFAULT_INSTALL_PROMPT_LABELS, labels)
   const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState(false)
+  /** Which action failed last, or `null`. */
+  const [failed, setFailed] = useState<"install" | "dismiss" | null>(null)
   const card = useRef<HTMLElement>(null)
+  const actions = useRef<HTMLDivElement>(null)
   /** The last mode that offered something, to draw the card by while it shows a failure. */
   const offered = useRef<"prompt" | "ios" | "ios-in-app">("prompt")
   if (mode === "prompt" || mode === "ios" || mode === "ios-in-app") offered.current = mode
   const drawn = offered.current
   // A store ends the offer when the install dialog fails to open, so an `unavailable` card stays
   // while Install runs and while its failure shows: it says what happened instead of vanishing.
-  const shown = mode === drawn || (mode === "unavailable" && (busy || failed))
+  const shown = mode === drawn || (mode === "unavailable" && (busy || failed !== null))
+  // Once the offer has ended, a second Install could not open a dialog: the card says so and drops
+  // the button rather than inviting a retry that would end the card without a word.
+  const gone = failed === "install" && mode === "unavailable"
+  // Install leaving with focus on it, while the card stays, hands focus to Not now, the last
+  // button. This runs first, so the card's own fallback below finds focus still inside the card.
+  useFocusFallback(actions, () => (actions.current?.lastElementChild ?? null) as HTMLElement | null)
   // The card leaving, by `mode` or by the caller unmounting it, hands focus to `returnFocus`.
   useFocusFallback(card, () => returnFocus?.())
 
   if (!shown) return null
 
-  const run = (action: () => void | Promise<unknown>, showBusy: boolean) => {
-    setFailed(false)
+  const run = (
+    action: () => void | Promise<unknown>,
+    which: "install" | "dismiss",
+  ) => {
+    setFailed(null)
     let result: void | Promise<unknown>
     try {
       result = action()
     } catch {
       // A port that throws at once, such as blocked storage, fails like a rejected promise.
-      setFailed(true)
+      setFailed(which)
       return
     }
     if (!result) return
-    if (showBusy) setBusy(true)
-    result.then(() => {}, () => setFailed(true)).finally(() => setBusy(false))
+    if (which === "install") setBusy(true)
+    result.then(
+      // A store with no dialog to open resolves `"unavailable"`: the card says so, not vanishes.
+      (outcome) => {
+        if (which === "install" && outcome === "unavailable") setFailed(which)
+      },
+      () => setFailed(which),
+    ).finally(() => setBusy(false))
   }
+  const message = gone ? words.installGone : failed ? words.failed : ""
 
   return (
     <section
@@ -145,19 +172,19 @@ export function InstallPrompt(
                 {words.iosAfter}
               </p>
             )}
-          {failed ? <p aria-hidden="true" class="text-sm text-danger">{words.failed}</p> : null}
-          <p role="status" class="sr-only">{failed ? words.failed : ""}</p>
+          {message ? <p aria-hidden="true" class="text-sm text-danger">{message}</p> : null}
+          <p role="status" class="sr-only">{message}</p>
         </div>
       </div>
-      <div class="flex flex-wrap gap-2">
-        {drawn === "prompt"
+      <div ref={actions} class="flex flex-wrap gap-2">
+        {drawn === "prompt" && !gone
           ? (
-            <Button variant="primary" busy={busy} onClick={() => run(onInstall, true)}>
+            <Button variant="primary" busy={busy} onClick={() => run(onInstall, "install")}>
               {words.install}
             </Button>
           )
           : null}
-        <Button variant="ghost" onClick={() => run(onDismiss, false)}>{words.dismiss}</Button>
+        <Button variant="ghost" onClick={() => run(onDismiss, "dismiss")}>{words.dismiss}</Button>
       </div>
     </section>
   )

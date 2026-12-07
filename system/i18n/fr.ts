@@ -64,6 +64,8 @@ export default {
   "InstallPrompt.dismiss": "Plus tard",
   "InstallPrompt.failed": "Ça n’a pas fonctionné. Réessayez.",
   "InstallPrompt.install": "Installer",
+  "InstallPrompt.installGone":
+    "L’installation ne s’est pas ouverte. Vous pourrez installer l’application plus tard depuis le menu de votre navigateur.",
   "InstallPrompt.iosAfter": "puis « Sur l’écran d’accueil ».",
   "InstallPrompt.iosBefore": "Touchez",
   "InstallPrompt.iosInApp":
