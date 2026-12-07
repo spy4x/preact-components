@@ -6,9 +6,12 @@ import {
   IconSearch,
   IconXMark,
 } from "@spy4x/preact-icons"
+import { type Signal, useSignal } from "@preact/signals"
 import type { ComponentChildren, JSX } from "preact"
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "preact/hooks"
 import { badgeClasses } from "./badge.tsx"
+import { matchesQuery } from "./combobox.tsx"
+import { DateRangePicker, type DateRangePickerProps } from "./date-range-picker.tsx"
 import { Dropdown, DropdownItem } from "./dropdown.tsx"
 import { HotkeyHint } from "./hotkey-hint.tsx"
 import { ariaKeyShortcuts, useApplePlatform } from "./hotkeys.ts"
@@ -53,6 +56,17 @@ interface FilterBarMenuBase {
    * bar then wraps `header` in.
    */
   headerLabel?: string
+  /**
+   * Adds a search field at the top of the menu that narrows `options` by `label`, ignoring case
+   * and accents, for a long list such as sixty event kinds. `anyLabel` and `header` stay; the query
+   * empties when the menu closes, and a chosen option the query hides still shows in the trigger
+   * and its chip.
+   */
+  searchable?: boolean
+  /** The search field's name and placeholder. Defaults to `"Search"`. */
+  searchLabel?: string
+  /** The line shown while the query matches no option. Defaults to `"No matches"`. */
+  noMatchesLabel?: string
 }
 
 /** A menu where any number of choices can be on, drawn as boxes; the menu stays open on a choice. */
@@ -84,6 +98,28 @@ export interface FilterBarToggle {
   label: string
   pressed: boolean
   onChange: (pressed: boolean) => void
+}
+
+/**
+ * The calendar-day range filter of a {@link FilterBar}: a `DateRangePicker` whose trigger is a chip
+ * like a menu's. It takes the picker's props, less those the bar sets itself.
+ */
+export interface FilterBarDateRange extends
+  Omit<
+    DateRangePickerProps,
+    "withTime" | "class" | "triggerClass" | "panelClass" | "dataE2E"
+  > {
+  /** Unique within the bar; the trigger's `data-e2e` is `filter-<id>`. */
+  id: string
+  /**
+   * The trigger's text, which stays while a range is set (the chip shows the range), the panel's
+   * name unless `labels.menuLabel` is given, and the chip's prefix. Defaults to `"Dates"`.
+   */
+  label?: string
+  /** What the chip says before the range, such as `"Created"`. Defaults to `label`. */
+  chipLabel?: string
+  /** Takes the range away, from its chip and from "Clear filters" without the bar's `onClear`. */
+  onClear: () => void
 }
 
 /** The search field of a {@link FilterBar}. */
@@ -155,7 +191,9 @@ export interface FilterBarProps {
   search?: FilterBarSearch
   /** One menu button each, in this order, after the search field. */
   filters?: FilterBarMenu[]
-  /** One pressable chip each, after the menus. */
+  /** A range of days, after the menus. */
+  dateRange?: FilterBarDateRange
+  /** One pressable chip each, after the menus and the date range. */
   toggles?: FilterBarToggle[]
   /** A menu at the end of the row, pushed right from `sm` up. */
   sort?: FilterBarSort
@@ -164,8 +202,8 @@ export interface FilterBarProps {
   /**
    * Clears every filter at once, for "Clear filters": the `clearFilters` of a `useUrlFilters` that
    * holds only the filters, say, which makes it one history entry. Left out, each menu and toggle
-   * with a value gets its own `onChange`. Search and sort are not filters, so the default leaves
-   * them as they are.
+   * with a value gets its own `onChange`, and a set date range its `onClear`. Search and sort are
+   * not filters, so the default leaves them as they are.
    */
   onClear?: () => void
   /** Name of the bar, a `search` landmark. Defaults to `"Search and filters"`. */
@@ -212,17 +250,20 @@ export function filterTriggerLabel(menu: FilterBarMenu): string {
 }
 
 /**
- * Every active filter as a chip: one per chosen option of each menu, in menu order, then one per
- * pressed toggle. Removing a chip calls its menu's `onChange` without that value (or with `null`),
- * or its toggle's with `false`.
+ * Every active filter as a chip: one per chosen option of each menu, in menu order, then one for a
+ * set date range, then one per pressed toggle. Removing a chip calls its menu's `onChange` without
+ * that value (or with `null`), the date range's `onClear`, or its toggle's `onChange` with `false`.
  *
  * @param filters The bar's menus.
  * @param toggles The bar's toggles.
+ * @param dateRange The bar's date range, if any. Its chip reads "Dates: <range>", with the range in
+ * its `formatRange` or as `from → to`.
  * @returns The chips, in the order they are drawn.
  */
 export function activeFilterChips(
   filters: readonly FilterBarMenu[],
   toggles: readonly FilterBarToggle[],
+  dateRange?: FilterBarDateRange,
 ): FilterBarChip[] {
   const chips: FilterBarChip[] = []
   for (const menu of filters) {
@@ -238,6 +279,16 @@ export function activeFilterChips(
       })
     }
   }
+  const range = dateRange?.range
+  if (dateRange && range) {
+    const text = dateRange.formatRange?.(range) ?? `${range.from} → ${range.to}`
+    chips.push({
+      key: dateRange.id,
+      label: `${dateRange.chipLabel ?? dateRange.label ?? FILTER_BAR_DATES}: ${text}`,
+      valueLabel: text,
+      remove: dateRange.onClear,
+    })
+  }
   for (const toggle of toggles) {
     if (!toggle.pressed) continue
     chips.push({
@@ -251,17 +302,23 @@ export function activeFilterChips(
 }
 
 /**
- * Clears every menu and toggle that has a value, one `onChange` each.
+ * Clears every menu, date range and toggle that has a value, one `onChange` or `onClear` each.
  *
  * @param filters The bar's menus.
  * @param toggles The bar's toggles.
+ * @param dateRange The bar's date range, if any.
  */
-function clearEach(filters: readonly FilterBarMenu[], toggles: readonly FilterBarToggle[]): void {
+function clearEach(
+  filters: readonly FilterBarMenu[],
+  toggles: readonly FilterBarToggle[],
+  dateRange: FilterBarDateRange | undefined,
+): void {
   for (const menu of filters) {
     if (menu.multiple) {
       if (menu.value.length > 0) menu.onChange([])
     } else if (menu.value !== null) menu.onChange(null)
   }
+  if (dateRange?.range) dateRange.onClear()
   for (const toggle of toggles) if (toggle.pressed) toggle.onChange(false)
 }
 
@@ -312,6 +369,12 @@ const triggerCount =
 const sheetPanel =
   "max-sm:fixed max-sm:inset-x-0 max-sm:w-auto max-sm:top-auto max-sm:bottom-0 max-sm:z-50 max-sm:m-0 max-sm:max-h-[70dvh] max-sm:overflow-y-auto max-sm:rounded-t-xl max-sm:rounded-b-none max-sm:pb-4 max-sm:shadow-[0_0_0_100vmax_var(--color-scrim)] max-sm:whitespace-normal max-sm:[&_button]:min-h-11 max-sm:[&_a]:min-h-11 sm:min-w-56"
 
+/**
+ * A searchable menu from `sm` up: a steady width while the query narrows the options, and a long
+ * list that scrolls under its search field instead of running down the page.
+ */
+const searchablePanel = "sm:min-w-72 sm:max-w-sm sm:max-h-96 sm:overflow-y-auto"
+
 /** The sheet's visible title, on a phone only: a sheet at the bottom has no trigger beside it. */
 function SheetTitle({ children }: { children: string }): JSX.Element {
   return (
@@ -325,17 +388,67 @@ function SheetTitle({ children }: { children: string }): JSX.Element {
 const divider = <div role="separator" class="my-1 border-t border-subtle" />
 
 /**
+ * A searchable menu's field, drawn as the `Dropdown`'s `panelHeader`: mounted while the menu is
+ * open, it empties the query as it unmounts, so the menu reopens with every option. Under it, a
+ * polite status line says when nothing matches; it sits outside the menu, which may hold only items.
+ *
+ * @param props.title The sheet's title on a phone.
+ * @param props.query The menu's query, written on every keystroke.
+ * @param props.label The field's name and placeholder.
+ * @param props.empty The status line's text while nothing matches, else `null`.
+ */
+function MenuSearch(
+  { title, query, label, empty }: {
+    title: string
+    query: Signal<string>
+    label: string
+    empty: string | null
+  },
+): JSX.Element {
+  const id = useId()
+  useEffect(() => () => {
+    query.value = ""
+  }, [])
+  return (
+    <div class="sticky top-0 z-10 bg-surface">
+      <SheetTitle>{title}</SheetTitle>
+      <div class="relative p-2">
+        <label for={id} class="sr-only">{label}</label>
+        <IconSearch class="pointer-events-none absolute top-1/2 start-5 size-4 -translate-y-1/2 text-muted" />
+        <input
+          id={id}
+          type="search"
+          value={query.value}
+          placeholder={label}
+          autocomplete="off"
+          onInput={(event) => query.value = (event.currentTarget as HTMLInputElement).value}
+          class="pc-input h-11 w-full ps-8 text-sm sm:h-8 [&::-webkit-search-cancel-button]:appearance-none"
+          data-e2e="filter-menu-search"
+        />
+      </div>
+      <p role="status" class="px-4 pb-2 text-sm text-muted empty:p-0">{empty}</p>
+    </div>
+  )
+}
+
+/**
  * One filter menu: a chip trigger and a `Dropdown` of its choices, boxes when `multiple`. A
  * `multiple` menu ends with a Done item on a phone, where its sheet covers the bar and a reader
- * picking several needs an obvious way out; it is a plain item, so choosing it closes the menu.
+ * picking several needs an obvious way out; it is a plain item, so choosing it closes the menu. A
+ * `searchable` menu draws only the options its query matches (see `MenuSearch`).
  *
  * @param props.menu The menu.
- * @param props.doneLabel The Done item's text.
+ * @param props.words The Done item's text, and a searchable menu's default field name and
+ * no-matches line.
  */
 function FilterMenuButton(
-  { menu, doneLabel }: { menu: FilterBarMenu; doneLabel: string },
+  { menu, words }: {
+    menu: FilterBarMenu
+    words: { done: string; search: string; noMatches: string }
+  },
 ): JSX.Element {
   const headingId = useId()
+  const query = useSignal("")
   const chosen = chosenOptions(menu)
   const active = chosen.length > 0
   const isChosen = (value: string) => chosen.some((option) => option.value === value)
@@ -344,6 +457,10 @@ function FilterMenuButton(
       menu.onChange(toggleChipSelection(menu.options, menu.value, value))
     } else menu.onChange(value)
   }
+  const shown = menu.searchable
+    ? menu.options.filter((option) => matchesQuery(option, query.value, optionLabel))
+    : menu.options
+  const empty = shown.length === 0 && query.value.trim() !== ""
   return (
     <Dropdown
       triggerLabel={filterTriggerLabel(menu)}
@@ -357,11 +474,21 @@ function FilterMenuButton(
       triggerClasses={triggerClasses(active)}
       triggerDataE2E={`filter-${menu.id}`}
       containerClasses="shrink-0"
-      panelClasses={sheetPanel}
+      panelClasses={cn(sheetPanel, menu.searchable && searchablePanel)}
       horizontal="start"
       menuLabel={menu.label}
+      panelHeader={menu.searchable
+        ? (
+          <MenuSearch
+            title={menu.label}
+            query={query}
+            label={menu.searchLabel ?? words.search}
+            empty={empty ? menu.noMatchesLabel ?? words.noMatches : null}
+          />
+        )
+        : undefined}
     >
-      <SheetTitle>{menu.label}</SheetTitle>
+      {menu.searchable ? null : <SheetTitle>{menu.label}</SheetTitle>}
       {menu.header !== undefined
         ? (
           <>
@@ -389,7 +516,7 @@ function FilterMenuButton(
           </DropdownItem>
         )
         : null}
-      {menu.options.map((option) => (
+      {shown.map((option) => (
         <DropdownItem
           key={option.value}
           checked={isChosen(option.value)}
@@ -405,11 +532,43 @@ function FilterMenuButton(
       {menu.multiple
         ? (
           <DropdownItem class="mt-2 justify-center border-t border-subtle font-medium text-foreground sm:hidden">
-            {doneLabel}
+            {words.done}
           </DropdownItem>
         )
         : null}
     </Dropdown>
+  )
+}
+
+/** An option's visible text, what a searchable menu's query matches. */
+const optionLabel = (option: FilterBarOption) => option.label
+
+/**
+ * The date range: a `DateRangePicker` whose trigger is a menu's chip, showing `label` with the
+ * active tint while a range is set, and whose panel is a bottom sheet on a phone like a menu's.
+ *
+ * @param props.dateRange The bar's date range.
+ * @param props.label The trigger's text, already defaulted.
+ */
+function FilterDateRange(
+  { dateRange, label }: { dateRange: FilterBarDateRange; label: string },
+): JSX.Element {
+  const { id, label: _label, chipLabel: _chipLabel, onClear: _onClear, ...picker } = dateRange
+  return (
+    <DateRangePicker
+      {...picker}
+      labels={{
+        ...picker.labels,
+        placeholder: label,
+        menuLabel: picker.labels?.menuLabel ?? label,
+      }}
+      // The trigger keeps the label, as a menu's does: the chip shows the range.
+      formatRange={() => label}
+      class="shrink-0"
+      triggerClass={cn("min-w-0", triggerClasses(picker.range !== null))}
+      panelClass={sheetPanel}
+      dataE2E={`filter-${id}`}
+    />
   )
 }
 
@@ -428,6 +587,9 @@ const FILTER_BAR_LABELS = {
   clearLabel: "Clear filters",
   doneLabel: "Done",
 }
+
+/** The English default of a date range's `label`. */
+const FILTER_BAR_DATES = "Dates"
 
 /**
  * The text a search field shows, and how it reaches `onChange`: at once without a `delay`, after
@@ -491,7 +653,9 @@ function useSearchText(search: FilterBarSearch | undefined): {
  * clear button that hands focus back to the field. Each menu is a `Dropdown` whose trigger is a
  * chip showing the menu's label; while something is chosen it adds a count ("Tags 2") and a soft
  * tint and outline, and its accessible name names the choice ("Tags: Design"); a `multiple` menu draws boxes
- * (`menuitemcheckbox`) and stays open while the reader picks several. Toggles are `ToggleChips`.
+ * (`menuitemcheckbox`) and stays open while the reader picks several; a `searchable` menu opens
+ * with focus in a field that narrows its options. The date range is a `DateRangePicker` behind a
+ * trigger of the same chip shape. Toggles are `ToggleChips`.
  * Each chip's remove button takes one filter away and moves focus to the next chip, or to the
  * search field (else the first control) when it was the last; "Clear filters" does the same.
  *
@@ -505,6 +669,7 @@ export function FilterBar(props: FilterBarProps): JSX.Element {
   const {
     search,
     filters = [],
+    dateRange,
     toggles = [],
     sort,
     count,
@@ -525,6 +690,15 @@ export function FilterBar(props: FilterBarProps): JSX.Element {
   const searchWord = translate(translator, "FilterBar.search", "Search")
   const sortWord = translate(translator, "FilterBar.sort", "Sort by")
   const orderWord = translate(translator, "FilterBar.order", "Order")
+  const menuWords = {
+    done: doneLabel,
+    search: searchWord,
+    noMatches: translate(translator, "FilterBar.noMatches", "No matches"),
+  }
+  const dates = dateRange && {
+    ...dateRange,
+    label: dateRange.label ?? translate(translator, "FilterBar.dates", FILTER_BAR_DATES),
+  }
   const orderId = useId()
   const rootRef = useRef<HTMLDivElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
@@ -534,7 +708,7 @@ export function FilterBar(props: FilterBarProps): JSX.Element {
   const apple = useApplePlatform()
   const controlsFade = useScrollFade()
   const chipsFade = useScrollFade()
-  const chips = activeFilterChips(filters, toggles)
+  const chips = activeFilterChips(filters, toggles, dates)
 
   // After a chip went, focus the chip that took its place (or the one before it, when it was the
   // last), else the start of the bar. A removal the caller refused leaves the chips as they were,
@@ -558,7 +732,7 @@ export function FilterBar(props: FilterBarProps): JSX.Element {
   const clearAll = () => {
     refocus.current = { index: -1, chips: chips.length }
     if (onClear) onClear()
-    else clearEach(filters, toggles)
+    else clearEach(filters, toggles, dateRange)
   }
 
   const searchLabel = search?.label ?? searchWord
@@ -696,7 +870,8 @@ export function FilterBar(props: FilterBarProps): JSX.Element {
     )
     : null
 
-  const hasControls = filters.length > 0 || toggles.length > 0 || sort !== undefined
+  const hasControls = filters.length > 0 || dates !== undefined || toggles.length > 0 ||
+    sort !== undefined
   const showFooter = chips.length > 0 || count !== undefined
 
   return (
@@ -719,15 +894,18 @@ export function FilterBar(props: FilterBarProps): JSX.Element {
               )}
             >
               {filters.map((menu) => (
-                <FilterMenuButton key={menu.id} menu={menu} doneLabel={doneLabel} />
+                <FilterMenuButton key={menu.id} menu={menu} words={menuWords} />
               ))}
+              {dates ? <FilterDateRange dateRange={dates} label={dates.label} /> : null}
               {toggles.length > 0
                 ? (
                   <ToggleChips
                     ariaLabel={togglesLabel}
                     class="shrink-0 flex-nowrap"
                     options={toggles.map((toggle) => ({ value: toggle.id, label: toggle.label }))}
-                    value={toggles.filter((toggle) => toggle.pressed).map((toggle) => toggle.id)}
+                    value={toggles.filter((toggle) => toggle.pressed).map((toggle) =>
+                      toggle.id
+                    )}
                     onChange={(next) => {
                       for (const toggle of toggles) {
                         const pressed = next.includes(toggle.id)

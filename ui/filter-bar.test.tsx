@@ -1,9 +1,12 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import type { DateRange } from "@spy4x/time/date"
+import { options, type VNode } from "preact"
 import { render } from "preact-render-to-string"
 import {
   activeFilterChips,
   FilterBar,
+  type FilterBarDateRange,
   type FilterBarMultipleMenu,
   type FilterBarSingleMenu,
   type FilterBarToggle,
@@ -347,5 +350,130 @@ describe("FilterBar", () => {
     expect(html.match(/>Done<\/button>/g)?.length).toBe(1)
     expect(html).toMatch(/<button[^>]*class="[^"]*\bsm:hidden\b[^"]*"[^>]*>Done<\/button>/)
     expect(render(<FilterBar filters={[tags([])]} doneLabel="Close" />)).toMatch(/>Close<\/button>/)
+  })
+})
+
+/** A date range filter holding `range`, counting each clear into `clears`. */
+function dates(range: DateRange | null, clears: string[] = []): FilterBarDateRange {
+  return {
+    id: "dates",
+    range,
+    onChange: () => {},
+    onClear: () => clears.push("dates"),
+    timeZone: "UTC",
+    presets: [{ preset: "today", label: "Today" }, { preset: "custom", label: "Custom" }],
+  }
+}
+
+const MAY = { from: "2026-05-01", to: "2026-05-07" }
+
+/** The `onClick` of the button whose `data-e2e` is `e2e` in `bar`, caught while it renders. */
+function clickOf(bar: VNode, e2e: string): () => void {
+  let click: (() => void) | undefined
+  const previous = options.vnode
+  options.vnode = (vnode) => {
+    const props = vnode.props as { "data-e2e"?: string; onClick?: () => void }
+    if (vnode.type === "button" && props["data-e2e"] === e2e) click = props.onClick
+    previous?.(vnode)
+  }
+  try {
+    render(bar)
+  } finally {
+    options.vnode = previous
+  }
+  if (!click) throw new Error(`No button with data-e2e="${e2e}" rendered`)
+  return click
+}
+
+describe("FilterBar's date range", () => {
+  it("draws no date trigger without dateRange", () => {
+    expect(render(<FilterBar filters={[tags([])]} />)).not.toContain(`data-e2e="filter-dates"`)
+  })
+
+  it("draws an idle Dates trigger after the menus and before the toggles, with no chip, while no range is set", () => {
+    const html = render(
+      <FilterBar filters={[author(null)]} toggles={[mine(false)]} dateRange={dates(null)} />,
+    )
+    const trigger = html.match(/<button[^>]*data-e2e="filter-dates"[^>]*>/)?.[0] ?? ""
+
+    expect(trigger).toContain("bg-surface")
+    expect(trigger).not.toContain("selected")
+    expect(html).toMatch(/data-e2e="filter-dates"[^>]*><span>Dates<\/span>/)
+    expect(html.indexOf(`data-e2e="filter-author"`)).toBeLessThan(
+      html.indexOf(`data-e2e="filter-dates"`),
+    )
+    expect(html.indexOf(`data-e2e="filter-dates"`)).toBeLessThan(html.indexOf("Created by me"))
+    expect(html).not.toContain("Active filters")
+    expect(html).not.toContain("Clear filters")
+  })
+
+  it("tints the trigger and adds a chip naming the range whose remove calls onClear once while a range is set", () => {
+    const clears: string[] = []
+    const range = { ...dates(MAY, clears), chipLabel: "Created", formatRange: () => "May 1 – 7" }
+    const html = render(<FilterBar filters={[]} dateRange={range} />)
+    const trigger = html.match(/<button[^>]*data-e2e="filter-dates"[^>]*>/)?.[0] ?? ""
+    const chips = activeFilterChips([tags(["design"])], [mine(true)], range)
+
+    expect(trigger).toContain("bg-selected-soft")
+    expect(html).toMatch(
+      /Created: May 1 – 7<\/span><button[^>]*aria-label="Remove the May 1 – 7 filter"/,
+    )
+    expect(chips.map((chip) => chip.label)).toEqual([
+      "Tag: Design",
+      "Created: May 1 – 7",
+      "Created by me",
+    ])
+    chips[1].remove()
+    expect(clears).toEqual(["dates"])
+    expect(activeFilterChips([], [], { ...dates(MAY), label: "Period" })[0].label).toBe(
+      "Period: 2026-05-01 → 2026-05-07",
+    )
+  })
+
+  it("clears the date range with every other filter when Clear filters has no onClear of its own", () => {
+    const clears: string[] = []
+    const tagCalls: string[][] = []
+    const clear = clickOf(
+      <FilterBar filters={[tags(["design"], tagCalls)]} dateRange={dates(MAY, clears)} />,
+      "filter-clear",
+    )
+
+    clear()
+
+    expect(tagCalls).toEqual([[]])
+    expect(clears).toEqual(["dates"])
+  })
+
+  it("calls only the bar's onClear from Clear filters when it has one", () => {
+    const clears: string[] = []
+    const clear = clickOf(
+      <FilterBar filters={[]} dateRange={dates(MAY, clears)} onClear={() => clears.push("bar")} />,
+      "filter-clear",
+    )
+
+    clear()
+
+    expect(clears).toEqual(["bar"])
+  })
+
+  it("opens the date panel as a sheet at the bottom on a phone", () => {
+    const html = render(<FilterBar filters={[]} dateRange={dates(null)} />)
+    const panel = attrOf(html, /<div id="[^"]*-panel"[^>]*>/, "class") ?? ""
+
+    for (const name of ["max-sm:fixed", "max-sm:inset-x-0", "max-sm:bottom-0", "max-sm:top-auto"]) {
+      expect(panel).toContain(name)
+    }
+  })
+})
+
+describe("FilterBar's searchable menu", () => {
+  it("draws no search field and every option when searchable is absent or the menu is closed", () => {
+    for (const menu of [tags([]), { ...tags([]), searchable: true }]) {
+      const html = render(<FilterBar filters={[menu]} />)
+
+      expect(html).not.toContain(`data-e2e="filter-menu-search"`)
+      expect(html).not.toContain("No matches")
+      for (const option of OPTIONS) expect(html).toContain(`>${option.label}<`)
+    }
   })
 })

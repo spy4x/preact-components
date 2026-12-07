@@ -1,3 +1,4 @@
+import type { Locator, Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
 import { axeClean, filterBarCard } from "./shared.ts"
 
@@ -354,6 +355,217 @@ function filterBarSpecs(): Spec[] {
     },
     axeSpec("light"),
     axeSpec("dark"),
+    ...searchSpecs(),
+    ...dateRangeSpecs(),
+  ]
+}
+
+/** The Author menu's search field, its items, and one menu's open panel. */
+function searchable(page: Page) {
+  const bar = filterBarCard(page)
+  const authorMenu = page.getByRole("menu", { name: "Author" })
+  return {
+    bar,
+    authorMenu,
+    field: page.getByRole("searchbox", { name: "Search people" }),
+    radios: authorMenu.getByRole("menuitemradio"),
+    /** Throws unless the menu draws exactly these items, in this order. */
+    showsOnly: async (names: string[]) => {
+      const shown = await authorMenu.getByRole("menuitemradio").allInnerTexts()
+      if (shown.join("|") !== names.join("|")) {
+        throw new Error(`the menu shows ${JSON.stringify(shown)}, not ${JSON.stringify(names)}`)
+      }
+    },
+  }
+}
+
+/** A searchable menu: its field, what it narrows, its keys and its empty state. */
+function searchSpecs(): Spec[] {
+  return [
+    {
+      name: "FilterBar: a searchable menu opens on its field, narrows by name with accents " +
+        "ignored and Anyone kept, Home and End stay in the field, Arrow Down reaches the first " +
+        "item, Escape hands focus back to the trigger, and reopening starts with no query",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 1280, height: 900 })
+        const { bar, authorMenu, field, showsOnly } = searchable(page)
+        await bar.author.focus()
+        await page.keyboard.press("Enter")
+        await bar.focusIsOn(field)
+
+        await page.keyboard.type("jose")
+        await showsOnly(["Anyone", "José Núñez"])
+        await bar.focusIsOn(field)
+        await page.keyboard.press("Home")
+        await bar.focusIsOn(field)
+        await page.keyboard.press("End")
+        await bar.focusIsOn(field)
+        await authorMenu.waitFor()
+
+        await page.keyboard.press("ArrowDown")
+        await bar.focusIsOn(authorMenu.getByRole("menuitemradio", { name: "Anyone" }))
+        await page.keyboard.press("Escape")
+        await authorMenu.waitFor({ state: "hidden" })
+        await bar.focusIsOn(bar.author)
+
+        await page.keyboard.press("Enter")
+        await bar.focusIsOn(field)
+        const kept = await field.inputValue()
+        if (kept !== "") throw new Error(`the query outlived the menu: "${kept}"`)
+        await showsOnly(["Anyone", ...AUTHOR_NAMES])
+      },
+    },
+    {
+      name: "FilterBar: a query that matches nothing draws no option and announces No matches, " +
+        "and the open menu passes axe",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 1280, height: 900 })
+        const { bar, field, showsOnly } = searchable(page)
+        await bar.author.click()
+        await field.fill("zzzz")
+        await showsOnly(["Anyone"])
+        await bar.card.getByRole("status").filter({ hasText: "No matches" }).waitFor()
+        await axeClean(page, `#demo-FilterBar [role="search"]`)
+        await field.fill("ma")
+        await showsOnly(["Anyone", "Maya Chen"])
+        const left = await bar.card.getByRole("status").filter({ hasText: "No matches" }).count()
+        if (left !== 0) throw new Error("No matches stays after a query that matches")
+      },
+    },
+    {
+      name: "FilterBar: a single menu closes on a choice made after filtering, and the choice " +
+        "still names the trigger and its chip while a later query hides it",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 1280, height: 900 })
+        const { bar, authorMenu, field, showsOnly } = searchable(page)
+        await bar.author.click()
+        await field.fill("nunez")
+        await authorMenu.getByRole("menuitemradio", { name: "José Núñez" }).click()
+        await authorMenu.waitFor({ state: "hidden" })
+        await bar.stateHas("author: jose")
+
+        await bar.author.click()
+        await field.fill("maya")
+        await showsOnly(["Anyone", "Maya Chen"])
+        await bar.author.and(page.locator(`[aria-label="Author: José Núñez"]`)).waitFor()
+        await bar.card.getByRole("button", { name: "Remove the José Núñez filter" }).waitFor()
+      },
+    },
+    {
+      name: "FilterBar: a multiple menu stays open with its query after a box checked from a " +
+        "filtered list",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 1280, height: 900 })
+        const bar = filterBarCard(page)
+        const menu = page.getByRole("menu", { name: "Project" })
+        await bar.card.locator(`[data-e2e="filter-project"]`).click()
+        const field = page.getByRole("searchbox", { name: "Search", exact: true })
+        await field.fill("cafe")
+        const shown = await menu.getByRole("menuitemcheckbox").allInnerTexts()
+        if (shown.join("|") !== "Café relaunch") throw new Error(`"cafe" shows ${shown}`)
+        await menu.getByRole("menuitemcheckbox", { name: "Café relaunch" }).click()
+        await bar.stateHas("projects: cafe")
+        await menu.waitFor()
+        const kept = await field.inputValue()
+        if (kept !== "cafe") throw new Error(`the query changed after a check: "${kept}"`)
+      },
+    },
+    {
+      name: "FilterBar at 390 px: a searchable menu opens as a sheet with its title above the " +
+        "field, both inside the screen",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 390, height: 844 })
+        const { bar, field } = searchable(page)
+        await bar.search.scrollIntoViewIfNeeded()
+        await bar.author.click()
+        await bar.focusIsOn(field)
+        const sheet = page.locator(`[data-e2e="filter-author"] + div`)
+        await sheetAtBottom(sheet, 390, 844)
+        const title = sheet.getByText("Author", { exact: true })
+        const [titleBox, fieldBox] = await Promise.all([title.boundingBox(), field.boundingBox()])
+        if (!titleBox || !fieldBox) throw new Error("the title or the field is not drawn")
+        if (titleBox.y >= fieldBox.y) throw new Error("the sheet's title is not above its field")
+        if (fieldBox.height < 44) throw new Error(`the field is ${fieldBox.height} px tall`)
+      },
+    },
+  ]
+}
+
+/** Every author of the demo, in menu order. */
+const AUTHOR_NAMES = [
+  "You",
+  "Amara Okafor",
+  "José Núñez",
+  "Leo Park",
+  "Maya Chen",
+  "Noor Haddad",
+  "Sofia Rossi",
+]
+
+/** Throws unless `sheet` spans the screen's width and sits on its bottom edge. */
+async function sheetAtBottom(sheet: Locator, width: number, height: number): Promise<void> {
+  const box = await sheet.boundingBox()
+  if (!box) throw new Error("the sheet is not drawn")
+  if (Math.abs(box.x) > 1 || Math.abs(box.width - width) > 1) {
+    throw new Error(`the sheet spans x ${box.x} to ${box.x + box.width}, not the screen`)
+  }
+  if (Math.abs(box.y + box.height - height) > 1) {
+    throw new Error(`the sheet ends at y ${box.y + box.height}, not at the bottom (${height})`)
+  }
+}
+
+/** The date range: its chip, Clear filters, and the sheet on a phone. */
+function dateRangeSpecs(): Spec[] {
+  /** Picks 2 to 5 March 2026 in the Written panel and applies it. */
+  const pickMarch = async (page: Page) => {
+    const bar = filterBarCard(page)
+    await bar.card.locator(`[data-e2e="filter-written"]`).click()
+    await page.locator(`[data-e2e="date-range-from"]`).fill("2026-03-02")
+    await page.locator(`[data-e2e="date-range-to"]`).fill("2026-03-05")
+    await page.locator(`[data-e2e="date-range-apply"]`).click()
+    await bar.stateHas("written: 2026-03-02–2026-03-05")
+  }
+  return [
+    {
+      name: "FilterBar: a set date range tints its trigger and adds a chip whose remove clears " +
+        "it, and Clear filters clears it with the menus",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 1280, height: 900 })
+        const bar = filterBarCard(page)
+        const trigger = bar.card.locator(`[data-e2e="filter-written"]`)
+        await pickMarch(page)
+        await trigger.and(page.locator(".bg-selected-soft")).waitFor()
+        await bar.card.getByText("Written: 2026-03-02 → 2026-03-05").waitFor()
+        await bar.card.getByRole("button", { name: "Remove the 2026-03-02 → 2026-03-05 filter" })
+          .click()
+        await bar.stateHas("written: (any day)")
+
+        await pickMarch(page)
+        await bar.card.getByRole("button", { name: "Clear filters" }).click()
+        await bar.stateHas("tags: (none)")
+        await bar.stateHas("written: (any day)")
+      },
+    },
+    {
+      name: "FilterBar at 390 px: the date range opens as a sheet at the bottom of the screen",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 390, height: 844 })
+        const bar = filterBarCard(page)
+        await bar.search.scrollIntoViewIfNeeded()
+        const trigger = bar.card.locator(`[data-e2e="filter-written"]`)
+        await trigger.click()
+        const panel = page.locator(`#${await trigger.getAttribute("aria-controls")}`)
+        await panel.waitFor()
+        await sheetAtBottom(panel, 390, 844)
+      },
+    },
   ]
 }
 

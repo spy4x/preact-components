@@ -7,6 +7,7 @@
  */
 
 import { DropdownItem, FilterBar, type SortDirection } from "@spy4x/preact-ui"
+import type { DateRange } from "@spy4x/time/date"
 import { useSignal } from "@preact/signals"
 import { DemoNote } from "./demo-note.tsx"
 import type { DemoFragment } from "../registry.ts"
@@ -18,6 +19,9 @@ interface DemoNoteRow {
   tags: string[]
   updated: number
   created: number
+  project: string
+  /** The calendar day it was written, as `YYYY-MM-DD`. */
+  day: string
 }
 
 const NOTES: DemoNoteRow[] = [
@@ -27,11 +31,55 @@ const NOTES: DemoNoteRow[] = [
     tags: ["design", "plans"],
     updated: 9,
     created: 2,
+    project: "atlas",
+    day: "2026-03-02",
   },
-  { title: "Welcome", author: "you", tags: [], updated: 1, created: 1 },
-  { title: "Design review notes", author: "you", tags: ["design"], updated: 8, created: 6 },
-  { title: "Launch checklist", author: "leo", tags: ["plans", "launch"], updated: 7, created: 5 },
-  { title: "Interview questions", author: "maya", tags: ["hiring"], updated: 4, created: 3 },
+  {
+    title: "Welcome",
+    author: "you",
+    tags: [],
+    updated: 1,
+    created: 1,
+    project: "harbor",
+    day: "2026-03-01",
+  },
+  {
+    title: "Design review notes",
+    author: "you",
+    tags: ["design"],
+    updated: 8,
+    created: 6,
+    project: "beacon",
+    day: "2026-03-06",
+  },
+  {
+    title: "Launch checklist",
+    author: "leo",
+    tags: ["plans", "launch"],
+    updated: 7,
+    created: 5,
+    project: "beacon",
+    day: "2026-03-05",
+  },
+  {
+    title: "Interview questions",
+    author: "jose",
+    tags: ["hiring"],
+    updated: 4,
+    created: 3,
+    project: "atlas",
+    day: "2026-03-03",
+  },
+]
+
+/** Enough projects that a multiple menu is worth searching. */
+const PROJECTS = [
+  { value: "atlas", label: "Atlas" },
+  { value: "beacon", label: "Beacon" },
+  { value: "cafe", label: "Café relaunch" },
+  { value: "harbor", label: "Harbor" },
+  { value: "orbit", label: "Orbit" },
+  { value: "summit", label: "Summit" },
 ]
 
 const TAGS = [
@@ -41,11 +89,23 @@ const TAGS = [
   { value: "hiring", label: "Hiring" },
 ]
 
+/** Enough people that the author menu is worth searching, one name with accents. */
 const AUTHORS = [
   { value: "you", label: "You" },
+  { value: "amara", label: "Amara Okafor" },
+  { value: "jose", label: "José Núñez" },
   { value: "leo", label: "Leo Park" },
   { value: "maya", label: "Maya Chen" },
+  { value: "noor", label: "Noor Haddad" },
+  { value: "sofia", label: "Sofia Rossi" },
 ]
+
+/** A notes list filtered by day: the custom fields and two presets. */
+const DATE_PRESETS = [
+  { preset: "last-7-days", label: "Last 7 days" },
+  { preset: "last-30-days", label: "Last 30 days" },
+  { preset: "custom", label: "Custom" },
+] as const
 
 const DATES = { asc: "Oldest first", desc: "Newest first" }
 const SORTS = [
@@ -57,59 +117,72 @@ const SORTS = [
 /** The direction each order starts in: dates newest first, titles A to Z. */
 const defaultDirection = (sort: string): SortDirection => sort === "title" ? "asc" : "desc"
 
+/** Every value of the demo's bar. */
+interface DemoFilters {
+  query: string
+  tags: string[]
+  match: string
+  author: string | null
+  projects: string[]
+  range: DateRange | null
+  mine: boolean
+  sort: string
+  direction: SortDirection
+}
+
 /** The notes the bar's values let through, in the chosen order. */
-function visibleNotes(
-  query: string,
-  tags: string[],
-  match: string,
-  author: string | null,
-  mine: boolean,
-  sort: string,
-  direction: SortDirection,
-): DemoNoteRow[] {
-  const needle = query.trim().toLowerCase()
+function visibleNotes(f: DemoFilters): DemoNoteRow[] {
+  const needle = f.query.trim().toLowerCase()
   const shown = NOTES.filter((note) =>
     note.title.toLowerCase().includes(needle) &&
-    (tags.length === 0 ||
-      (match === "all"
-        ? tags.every((tag) => note.tags.includes(tag))
-        : tags.some((tag) => note.tags.includes(tag)))) &&
-    (author === null || note.author === author) &&
-    (!mine || note.author === "you")
+    (f.tags.length === 0 ||
+      (f.match === "all"
+        ? f.tags.every((tag) => note.tags.includes(tag))
+        : f.tags.some((tag) => note.tags.includes(tag)))) &&
+    (f.author === null || note.author === f.author) &&
+    (f.projects.length === 0 || f.projects.includes(note.project)) &&
+    (f.range === null || (f.range.from <= note.day && note.day <= f.range.to)) &&
+    (!f.mine || note.author === "you")
   )
-  const sign = direction === defaultDirection(sort) ? 1 : -1
+  const sign = f.direction === defaultDirection(f.sort) ? 1 : -1
   return shown.sort((a, b) =>
     sign *
-    (sort === "title"
+    (f.sort === "title"
       ? a.title.localeCompare(b.title)
-      : sort === "created"
+      : f.sort === "created"
       ? b.created - a.created
       : b.updated - a.updated)
   )
 }
 
-/** A notes list under a bar with every part: search, two menus, a toggle, a sort and a count. */
+/**
+ * A notes list under a bar with every part: search, three menus (Author and Project searchable), a
+ * date range, a toggle, a sort and a count.
+ */
 function FilterBarDemo() {
   const query = useSignal("")
   const tags = useSignal<string[]>(["design"])
   const match = useSignal("any")
   const author = useSignal<string | null>(null)
+  const projects = useSignal<string[]>([])
+  const range = useSignal<DateRange | null>(null)
   const mine = useSignal(false)
   const sort = useSignal("updated")
   const direction = useSignal<SortDirection>("desc")
-  const notes = visibleNotes(
-    query.value,
-    tags.value,
-    match.value,
-    author.value,
-    mine.value,
-    sort.value,
-    direction.value,
-  )
+  const filters: DemoFilters = {
+    query: query.value,
+    tags: tags.value,
+    match: match.value,
+    author: author.value,
+    projects: projects.value,
+    range: range.value,
+    mine: mine.value,
+    sort: sort.value,
+    direction: direction.value,
+  }
+  const notes = visibleNotes(filters)
   // Counts within the other filters, so a number says what choosing the tag would show.
-  const tagCount = (tag: string) =>
-    visibleNotes(query.value, [tag], "any", author.value, mine.value, sort.value, direction.value)
-      .length
+  const tagCount = (tag: string) => visibleNotes({ ...filters, tags: [tag], match: "any" }).length
 
   return (
     <div class="flex flex-col gap-4">
@@ -159,8 +232,28 @@ function FilterBarDemo() {
             options: AUTHORS,
             value: author.value,
             onChange: (next) => author.value = next,
+            searchable: true,
+            searchLabel: "Search people",
+          },
+          {
+            id: "project",
+            label: "Project",
+            multiple: true,
+            options: PROJECTS,
+            value: projects.value,
+            onChange: (next) => projects.value = next,
+            searchable: true,
           },
         ]}
+        dateRange={{
+          id: "written",
+          label: "Written",
+          range: range.value,
+          onChange: (next) => range.value = next,
+          onClear: () => range.value = null,
+          timeZone: "UTC",
+          presets: DATE_PRESETS,
+        }}
         toggles={[
           {
             id: "mine",
@@ -203,9 +296,10 @@ function FilterBarDemo() {
         : <p class="text-sm text-muted">No notes match these filters.</p>}
       <DemoNote e2e="filter-bar-state">
         q: {query.value || "(empty)"} · tags: {tags.value.join(", ") || "(none)"}{" "}
-        ({match.value}) · author: {author.value ?? "(anyone)"} · mine: {mine.value ? "on" : "off"}
-        {" "}
-        · sort: {sort.value} {direction.value}
+        ({match.value}) · author: {author.value ?? "(anyone)"} · projects:{" "}
+        {projects.value.join(", ") || "(all)"} · written:{" "}
+        {range.value ? `${range.value.from}–${range.value.to}` : "(any day)"} · mine:{" "}
+        {mine.value ? "on" : "off"} · sort: {sort.value} {direction.value}
       </DemoNote>
     </div>
   )
@@ -227,7 +321,13 @@ export const filterBarDemos = {
         name: "filters",
         type: "FilterBarMenu[]",
         description:
-          "One menu each: `{ id, label, options, value, onChange }`, with `multiple: true` for boxes that keep the menu open (with a Done item on a phone), `chipLabel`, `anyLabel`, `activeLabel` (an active trigger's accessible name; on screen it shows `label` and a count), and a `header` slot with an optional `headerLabel`.",
+          "One menu each: `{ id, label, options, value, onChange }`, with `multiple: true` for boxes that keep the menu open (with a Done item on a phone), `chipLabel`, `anyLabel`, `activeLabel` (an active trigger's accessible name; on screen it shows `label` and a count), and a `header` slot with an optional `headerLabel`. `searchable: true` adds a field at the top that narrows the options by name, ignoring case and accents, with `searchLabel` and `noMatchesLabel` for its words.",
+      },
+      {
+        name: "dateRange",
+        type: "FilterBarDateRange",
+        description:
+          "A `DateRangePicker` after the menus: `{ id, range, onChange, onClear, timeZone, presets }`, with `label` (default Dates) and `chipLabel`. A set range tints its trigger and adds a chip whose remove calls `onClear`.",
       },
       {
         name: "toggles",
@@ -258,6 +358,7 @@ const { filters: f } = useUrlFilters({
   mine: { signal: useSignal(""), urlParam: "mine", initialValue: "" },
   sort: { signal: useSignal("updated"), urlParam: "sort", initialValue: "updated" },
 })
+const written = useSignal<DateRange | null>(null)
 
 <FilterBar
   search={{ value: f.q.value, onChange: (q) => f.q.value = q, label: "Search notes", hotkeyHint: "/" }}
@@ -269,7 +370,18 @@ const { filters: f } = useUrlFilters({
     options: [{ value: "design", label: "Design", count: 12 }, { value: "plans", label: "Plans", count: 5 }],
     value: f.tags.value === "" ? [] : f.tags.value.split(","),
     onChange: (next) => f.tags.value = next.join(","),
+    // A field at the top of the menu narrows a long list by name.
+    searchable: true,
   }]}
+  dateRange={{
+    id: "written",
+    label: "Written",
+    range: written.value,
+    onChange: (range) => written.value = range,
+    onClear: () => written.value = null,
+    timeZone: "Europe/Paris",
+    presets: [{ preset: "last-7-days", label: "Last 7 days" }, { preset: "custom", label: "Custom" }],
+  }}
   toggles={[{
     id: "mine",
     label: "Created by me",
