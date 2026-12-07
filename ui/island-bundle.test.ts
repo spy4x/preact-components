@@ -61,7 +61,8 @@ const ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   // Below the default: a docs page's only island, Preact and the clipboard helper alone. 14.1 KB.
   "island-prose-code-copy.tsx": 16_000,
   // Tabs, the frame chrome, a lightbox and signals, after `buttonClassesJoined`: 36.3 KB (#1477).
-  "island-screen-tour.tsx": 38_000,
+  // The lightbox's Tab wrap and its full-size toggle: 39.1 KB (#1138).
+  "island-screen-tour.tsx": 41_000,
   // A modal around a combobox, after the modal's close button stopped rendering `Button`: 44.0 KB
   // (#1477).
   "island-modal-combobox.tsx": 46_000,
