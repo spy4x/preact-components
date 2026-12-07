@@ -188,7 +188,8 @@ export interface CalendarProps {
   lowAvailabilityThreshold?: number
   /**
    * Locale for the month heading, the weekday headers, the day labels and the column order.
-   * Defaults to `"en-GB"`.
+   * Defaults to `"en-GB"`. The names are always Gregorian, as the grid is, whatever calendar the
+   * locale uses by default.
    */
   locale?: string
   /**
@@ -197,6 +198,11 @@ export interface CalendarProps {
    * that is not a whole number from 1 to 7 throws a `RangeError` on render.
    */
   firstWeekday?: number
+  /**
+   * Level of the month heading, to fit the page around the calendar: `2` on a page with no other
+   * `h2` above it. Defaults to `3`.
+   */
+  headingLevel?: 2 | 3 | 4 | 5 | 6
   /** Copy overrides. */
   labels?: Partial<CalendarLabels>
   /** Utilities for the outer container. */
@@ -233,6 +239,7 @@ export function Calendar(
     lowAvailabilityThreshold = 4,
     locale = "en-GB",
     firstWeekday = localeFirstWeekday(locale),
+    headingLevel = 3,
     labels,
     class: className,
   }: CalendarProps,
@@ -244,13 +251,17 @@ export function Calendar(
   }
   const firstOfMonth = startOfMonth(monthAnchor)
   const headingId = `${useId()}-month`
+  const Heading = `h${headingLevel}` as "h3"
+  // The grid is Gregorian, so its names are too: `fa-IR` would otherwise write 9 February 2026 as
+  // 20 Bahman 1404 under a cell that shows a 9. The locale's language and digits stay.
+  const gregorian = new Intl.Locale(locale, { calendar: "gregory" }).toString()
 
   // A zone the platform cannot resolve is the environment failing rather than the caller's code:
   // `Intl` answers an unknown one with a `RangeError`, and a grid that refuses to draw at all is a
   // worse answer than a grid whose "today" is UTC.
   const currentDate = today ?? todayInTz(validTimeZoneOr(timeZone, "UTC"))
 
-  const days = monthDays(firstOfMonth, firstWeekday, locale, (date, inMonth) => {
+  const days = monthDays(firstOfMonth, firstWeekday, gregorian, (date, inMonth) => {
     const available = availableByDate[date]
     const reason = dayReason(date, inMonth, minDate, maxDate, available)
     return {
@@ -286,7 +297,7 @@ export function Calendar(
         ? <IconChevronLeft class="size-4" />
         : <IconChevronRight class="size-4" />,
       enabled: shown(target),
-      label: `${label}: ${monthLabel(target, locale)}`,
+      label: `${label}: ${monthLabel(target, gregorian)}`,
       href: () => monthHref(target),
       // Through the same cursor the keys use, so two activations inside one frame ask for two
       // months. The focus stays on the arrow, which is where the reader is standing.
@@ -317,9 +328,9 @@ export function Calendar(
       )}
     >
       <div class="flex items-center justify-between px-4 pt-4 pb-3">
-        <h3 id={headingId} class="text-sm font-semibold text-foreground">
-          {monthLabel(firstOfMonth, locale)}
-        </h3>
+        <Heading id={headingId} class="text-sm font-semibold text-balance text-foreground">
+          {monthLabel(firstOfMonth, gregorian)}
+        </Heading>
         <div class="flex items-center gap-1">
           {arrow(-1, previousMonth, copy.previousMonth)}
           {arrow(1, nextMonth, copy.nextMonth)}
@@ -377,6 +388,9 @@ export function Calendar(
                     key={day.date}
                     role="gridcell"
                     aria-colindex={column + 1}
+                    // The selection is a gridcell's state; `aria-current` on the day inside marks
+                    // today, which is a different day as often as not.
+                    aria-selected={day.inMonth && day.selected ? "true" : undefined}
                     // A cell of a neighbouring month is blank, so there is nothing to announce.
                     aria-hidden={day.inMonth ? undefined : "true"}
                     class="aspect-square"
@@ -518,6 +532,9 @@ function dayCell(day: CalendarDay, cell: DayCell): JSX.Element {
   const shared = {
     "data-calendar-date": day.date,
     "aria-label": cell.label,
+    // Today, whether or not it can be picked. `as const` keeps the type at `"date" | undefined`,
+    // which is the token Preact's `aria-current` accepts.
+    "aria-current": day.today ? ("date" as const) : undefined,
     tabIndex: cell.tabIndex,
     onFocus: cell.onFocus,
   }
@@ -545,9 +562,6 @@ function dayCell(day: CalendarDay, cell: DayCell): JSX.Element {
   const stateClass = day.selected ? selectedClass : day.today ? todayClass : selectableClass
   const attributes = {
     ...shared,
-    // `as const` keeps the type at `"date" | undefined`, which is the token Preact's
-    // `aria-current` accepts.
-    "aria-current": day.selected ? ("date" as const) : undefined,
     class: cn(cellBase, stateClass, focusRing),
   }
   const content = (

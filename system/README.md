@@ -34,7 +34,7 @@ Extracted from earlier source applications.
 | `MailedCodeStep`      | `mailed-code-step`      | `sentence`, `minutes?`, `onSubmit`, `onResend`, `onChangeEmail`, `busy?`, `error?`, `pattern?`, `readyAt?`, `resending?`, `headingLevel?`, `labels?`, `class?`                                                                                 |
 | `SEOHead`             | `seo-head`              | `title`, `description`, `canonical`, `alternates?`, `crumbs?`, `ogImage?`, `imageAlt?`, `imageWidth?`, `imageHeight?`, `jsonLd?`, `noindex?`, `twitterCard?`, `twitterCreator?`                                                                |
 | `SWUpdater`           | `sw-updater`            | `scriptUrl?`, `container?`, `labels?`, `updateMessage?`, `reload?`, `onUpdate?`                                                                                                                                                                |
-| `Calendar`            | `calendar`              | `monthAnchor`, `minDate`, `maxDate`, `availableByDate`, `onSelectDate?`                                                                                                                                                                        |
+| `Calendar`            | `calendar`              | `monthAnchor`, `minDate`, `maxDate`, `availableByDate`, `onSelectDate?`, `headingLevel?`                                                                                                                                                       |
 | `SiteHeader`          | `site-header`           | `links?`, `currentPath?`, `brand`, `actions?`, `labels?`                                                                                                                                                                                       |
 | `SiteFooter`          | `site-footer`           | `groups`, `brand?`, `aside?`, `bottom?`, `class?`                                                                                                                                                                                              |
 | `Shell` (deprecated)  | `shell`                 | `navItems`, `currentPath?`, `brand`, `user`, `userMenuItems?`, `status?`, `navigate?`, `sidebarTop?`, `sidebarBottom?`, `collapsed?`, `onCollapsedChange?`, `children`, `labels?`, `class?`                                                    |
@@ -269,7 +269,8 @@ navigable with Enter.
 
 ## The calendar's keyboard
 
-The whole grid is one Tab stop, and the focus moves inside it:
+The whole grid is one Tab stop: the selected day, else today when it can be picked, else the first
+day that can be picked, else today. The focus moves inside it:
 
 | Key                 | What it does                                                       |
 | ------------------- | ------------------------------------------------------------------ |
@@ -1643,6 +1644,6 @@ Each key is `<Component>.<field>`. A label that is a function of a number is a p
 `Calendar.day.availableCount` and the rest for each day's name, `SyncStatus.offline` and
 `SyncStatus.offlineWaiting` for the offline line. Without a provider every component renders the
 English it always has, and a word passed in `labels` still wins. The calendar's month, weekday and
-day names follow its `locale`, not the translator. Error messages meant for a developer stay in
+day names follow its `locale`, not the translator, and are always Gregorian, as its grid is. Error messages meant for a developer stay in
 English. `translate` and `SystemKey` from `@spy4x/preact-system/i18n` are what the components use to
 read a word that is not a field of their labels.

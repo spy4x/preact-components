@@ -44,6 +44,23 @@ function cellClass(html: string, date: string): string | undefined {
   return new RegExp(`<[a-z]+[^>]*data-calendar-date="${date}"[^>]*class="([^"]*)"`).exec(html)?.[1]
 }
 
+/**
+ * Each in-month day's marks, keyed by date: `selected` is `aria-selected="true"` on its gridcell,
+ * `current` is `aria-current="date"` on the element inside it, and `tag` is that element's name.
+ */
+function dayMarks(html: string): Map<string, { selected: boolean; current: boolean; tag: string }> {
+  const cells = html.matchAll(
+    /<div role="gridcell"([^>]*)><(a|button|span)([^>]*data-calendar-date="([\d-]+)"[^>]*)>/g,
+  )
+  return new Map(
+    [...cells].map(([, cell, tag, element, date]) => [date, {
+      selected: cell.includes('aria-selected="true"'),
+      current: element.includes('aria-current="date"'),
+      tag,
+    }]),
+  )
+}
+
 /** The text of every column header, in column order. */
 function columnHeaders(html: string): string[] {
   return [...html.matchAll(/role="columnheader"[^>]*>(?:<span[^>]*>)?([^<]+)</g)]
@@ -153,12 +170,11 @@ describe("Calendar", () => {
     expect(html).toContain('aria-label="5 August 2026 — 1 available"')
   })
 
-  it("marks the selected day with aria-current and the accent", () => {
+  it("marks the selected day with aria-selected on its cell and the accent", () => {
     const html = render(<Calendar {...base} selectedDate="2026-08-20" />)
 
-    expect(html).toContain('aria-current="date"')
-    expect(html).toContain("bg-selected")
-    expect(html).toMatch(/aria-label="20 August 2026[^"]*"[^>]*aria-current="date"/)
+    expect(dayMarks(html).get("2026-08-20")?.selected).toBe(true)
+    expect(cellClass(html, "2026-08-20")).toContain("bg-selected")
   })
 
   it("lays out always six weeks, whatever the month's length", () => {
@@ -388,7 +404,6 @@ describe("Calendar, as a screen reader is told about it", () => {
           .map(([, , attributes, date, content]) => [date, {
             name: /aria-label="([^"]*)"/.exec(attributes)?.[1] ?? "",
             shown: content.replace(/<[^>]*>/g, ""),
-            current: attributes.includes('aria-current="date"'),
           }]),
       )
 
@@ -400,7 +415,7 @@ describe("Calendar, as a screen reader is told about it", () => {
       expect(days.get("2026-02-03")?.name).toBe("3 February 2026 — past")
       expect(days.get("2026-02-05")?.name).toBe("5 February 2026 — 3 available") // today
       expect(cellClass(html, "2026-02-05")).toContain("bg-selected-soft")
-      expect(days.get("2026-02-06")?.current).toBe(true)
+      expect(dayMarks(html).get("2026-02-06")?.selected).toBe(true)
       expect(days.get("2026-02-07")?.name).toBe("7 February 2026 — none left")
       expect(days.get("2026-02-08")?.name).toBe("8 February 2026 — not available")
       expect(days.get("2026-02-09")?.name).toBe("9 February 2026 — too far ahead")
@@ -551,5 +566,115 @@ describe("Calendar, before it is hydrated", () => {
     expect(html).not.toMatch(/data-calendar-date="[^"]*"[^>]*tabindex/)
     expect(html).not.toMatch(/tabindex[^>]*data-calendar-date/)
     expect(html).toContain('role="grid" tabindex="-1"')
+  })
+})
+
+describe("Calendar, telling today apart from the selection", () => {
+  /** Every date carrying the mark, in document order. */
+  const marked = (html: string, mark: "selected" | "current") =>
+    [...dayMarks(html)].filter(([, day]) => day[mark]).map(([date]) => date)
+
+  it("marks a selectable today as the current date and selects nothing", () => {
+    const html = render(<Calendar {...base} />)
+
+    expect(marked(html, "current")).toEqual(["2026-08-10"])
+    expect(html).not.toContain("aria-selected")
+  })
+
+  it("marks today both current and selected when it is the selection", () => {
+    const html = render(<Calendar {...base} selectedDate="2026-08-10" />)
+
+    expect(marked(html, "current")).toEqual(["2026-08-10"])
+    expect(marked(html, "selected")).toEqual(["2026-08-10"])
+  })
+
+  it("keeps the current mark on today and the selected mark on the selection", () => {
+    const html = render(<Calendar {...base} selectedDate="2026-08-20" />)
+
+    expect(marked(html, "current")).toEqual(["2026-08-10"])
+    expect(marked(html, "selected")).toEqual(["2026-08-20"])
+    expect(html.match(/aria-current=/g)).toHaveLength(1)
+    expect(html.match(/aria-selected=/g)).toHaveLength(1)
+  })
+
+  it("marks today current even when it cannot be picked", () => {
+    // The 12th has none left, so it is drawn as an inert span.
+    const html = render(<Calendar {...base} today="2026-08-12" />)
+
+    expect(dayMarks(html).get("2026-08-12")).toEqual({
+      selected: false,
+      current: true,
+      tag: "span",
+    })
+    expect(html.match(/aria-current=/g)).toHaveLength(1)
+  })
+
+  it("marks no day current when today is in another month", () => {
+    const html = render(<Calendar {...base} today="2026-07-15" />)
+
+    expect(html).not.toContain("aria-current")
+  })
+})
+
+describe("Calendar, given a heading level", () => {
+  it("titles the month with a balanced h3 by default", () => {
+    const html = render(<Calendar {...base} />)
+    const heading = /<(h\d) id="[^"]+" class="([^"]*)"/.exec(html)
+
+    expect(heading?.[1]).toBe("h3")
+    expect(heading?.[2].split(" ")).toContain("text-balance")
+  })
+
+  it("titles the month at the level asked for, and still names the grid after it", () => {
+    const html = render(<Calendar {...base} headingLevel={2} />)
+    const headingId = /<h2 id="([^"]+)"/.exec(html)?.[1]
+
+    expect(headingId).toBeTruthy()
+    expect(html).toContain(`aria-labelledby="${headingId}"`)
+    expect(html).not.toContain("<h3")
+  })
+})
+
+describe("Calendar, in a locale whose own calendar is not the Gregorian one", () => {
+  // February 2026 on the Gregorian grid, with every day available: Persian writes these days in
+  // Bahman and Esfand 1404, and the Islamic calendar in Sha'ban and Ramadan 1447.
+  const february: CalendarProps = {
+    monthAnchor: "2026-02-01",
+    minDate: "2026-02-01",
+    maxDate: "2026-02-28",
+    today: "2026-02-09",
+    availableByDate: Object.fromEntries(
+      Array.from({ length: 28 }, (_, day) => [addDays("2026-02-01", day), 3]),
+    ),
+  }
+  const cases = [
+    { locale: "fa-IR", month: "فوریهٔ ۲۰۲۶", nine: "۹ فوریهٔ ۲۰۲۶" },
+    { locale: "ar-SA", month: "فبراير ٢٠٢٦", nine: "٩ فبراير ٢٠٢٦" },
+    { locale: "ar-SA-u-ca-islamic-umalqura", month: "فبراير ٢٠٢٦", nine: "٩ فبراير ٢٠٢٦" },
+  ]
+
+  for (const { locale, month, nine } of cases) {
+    it(`names every day and the month as the Gregorian grid shows them, in ${locale}`, () => {
+      const html = render(<Calendar {...february} locale={locale} />)
+      const days = [
+        ...html.matchAll(/<(a|button|span)([^>]*data-calendar-date="[\d-]+"[^>]*)>(.*?)<\/\1>/g),
+      ].map(([, , attributes, content]) => ({
+        name: /aria-label="([^"]*)"/.exec(attributes)?.[1] ?? "",
+        shown: content.replace(/<[^>]*>/g, ""),
+      }))
+
+      expect(days).toHaveLength(28)
+      for (const day of days) expect(day.name).toContain(day.shown)
+      expect(days[8].name).toContain(nine)
+      expect(/<h3[^>]*>([^<]*)</.exec(html)?.[1]).toBe(month)
+      expect(html).toContain(`lang="${locale}"`)
+    })
+  }
+
+  it("names the neighbouring months on the arrows in the Gregorian calendar too", () => {
+    const html = render(<Calendar {...february} locale="fa-IR" />)
+
+    expect(html).toContain('aria-label="Previous month: ژانویهٔ ۲۰۲۶"')
+    expect(html).toContain('aria-label="Next month: مارس ۲۰۲۶"')
   })
 })
