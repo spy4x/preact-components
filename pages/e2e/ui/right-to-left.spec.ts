@@ -344,7 +344,7 @@ function rightToLeftSpecs(): Spec[] {
         if (scrolled >= 0) {
           throw new Error(`the row's scrollLeft is ${scrolled}, not toward the left`)
         }
-        return `counter 2 of 5,scrollLeft ${Math.round(scrolled)}`
+        return `counter 2 of 5, scrollLeft ${Math.round(scrolled)}`
       },
     },
     {

@@ -695,10 +695,8 @@ function drawerNavigationFocusSpec(): Spec {
 }
 
 /**
- * Two cards side by side in the guide's grid are drawn at one height, so a short demo next to a
- * tall one leaves no ragged edge. It replaces the string check in `ui-guide/shell.test.tsx`, which
  * A card's Code toggle, reached with Tab, shows the components' focus ring (#1552): a solid 2 px
- * outline in the ring colour, drawn inside its edge, because the card clips anything outside it.
+ * outline in the ring colour, drawn inside its edge so it stays within the card's border.
  */
 function codeToggleFocusSpec(): Spec {
   const usage = `#demo-Button [data-e2e="usage"]`
