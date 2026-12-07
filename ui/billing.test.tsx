@@ -297,6 +297,20 @@ describe("PricingTable", () => {
     expect(render(<PricingTable plans={[free]} />)).toContain("<h3")
     expect(render(<PricingTable plans={[free]} headingLevel={2} />)).toContain("<h2")
   })
+
+  it("passes a data attribute to its root", () => {
+    const html = render(<PricingTable plans={[free]} data-umami-event="pricing" />)
+    expect(html).toMatch(/^<div [^>]*data-umami-event="pricing"/)
+  })
+
+  it("puts a plan's chooseAttributes on that plan's Choose button only", () => {
+    const tracked = { ...proMonth, chooseAttributes: { "data-umami-event": "choose-pro" } }
+    const html = render(<PricingTable plans={[free, tracked]} />)
+    const buttons = [...html.matchAll(/<button [^>]*type="submit"[^>]*>/g)].map((m) => m[0])
+    expect(buttons.length).toBe(2)
+    expect(buttons[0]).not.toContain("data-umami-event")
+    expect(buttons[1]).toContain(`data-umami-event="choose-pro"`)
+  })
 })
 
 describe("PricingTable under a translator", () => {
