@@ -34,12 +34,46 @@ export const specs: readonly Spec[] = [
         element.parentElement?.closest("[aria-live], [role=status], [role=alert]") === null
       )
       if (!live) throw new Error("the countdown is not kept out of every live region")
-      if (await card.getByRole("button").count() > 0) {
+      if (await card.locator(`[data-e2e="resend-button"]`).getByRole("button").count() > 0) {
         throw new Error("a button is drawn while the cooldown runs")
       }
       await send.waitFor()
       await card.locator(`[data-e2e="resend-button-demo-count"]`).filter({ hasText: "1" })
         .waitFor()
+    },
+  },
+  {
+    name: "ResendButton: a failed resend says nothing was sent, keeps the button, and a cooldown " +
+      "the caller restarts later without a press shows no sent line and takes no focus",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 800 })
+      const card = page.locator(`[data-e2e="resend-button-demo"]`)
+      const send = card.getByRole("button", { name: "Send a new link", exact: true })
+      const sent = card.locator(`[data-e2e="resend-button-sent"]`)
+      await send.scrollIntoViewIfNeeded()
+      await card.getByRole("checkbox", { name: "Make resends fail" }).check()
+
+      await send.click()
+      await card.locator(`[data-e2e="resend-button-demo-failures"]`).filter({ hasText: "1" })
+        .waitFor()
+      await card.getByRole("alert").filter({ hasText: "We could not send a new link." }).waitFor()
+      await send.waitFor()
+      if (await sent.textContent() !== "") {
+        throw new Error(`a failed resend shows "${await sent.textContent()}"`)
+      }
+
+      await card.getByRole("button", { name: "Restart the cooldown", exact: true }).click()
+      const waiting = card.locator(`[data-e2e="resend-button-waiting"]`)
+      const first = await waiting.textContent()
+      // One tick later every effect of the new readyAt has run.
+      await waiting.filter({ hasNotText: first ?? "" }).filter({ hasText: "seconds" }).waitFor()
+      if (await sent.textContent() !== "") {
+        throw new Error(`a restarted cooldown after a failure shows "${await sent.textContent()}"`)
+      }
+      if (await sent.evaluate((element) => element === document.activeElement)) {
+        throw new Error("the empty sent line took focus")
+      }
     },
   },
 ]

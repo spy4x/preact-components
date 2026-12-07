@@ -11,7 +11,9 @@ export interface ResendButtonProps {
   onResend: () => void
   /**
    * The resend is running: the button shows `busyLabel` and keeps focus. Set the new `readyAt` no
-   * later than the render that clears this, so the component knows the resend went out.
+   * later than the render that clears this, so the component knows the resend went out. Cleared
+   * with `readyAt` still in the past, the press counts as failed, and no later `readyAt` shows
+   * `sentText`. Never set, a press counts as sent at the next `readyAt` in the future.
    */
   busy?: boolean
   /**
@@ -68,7 +70,8 @@ const RESEND_BUTTON_LABELS: Required<
  *
  * After a press, once `readyAt` moves into the future, focus moves to a `role="status"` line with
  * `sentText`, since the button that had focus is gone. That line stays until the next press. A
- * resend that failed leaves `readyAt` as it was: the button stays, and the caller shows the error.
+ * resend that failed leaves `readyAt` as it was: the button stays, the caller shows the error, and
+ * a `readyAt` the caller sets later without a press shows no `sentText`.
  */
 export function ResendButton(
   {
@@ -106,7 +109,8 @@ export function ResendButton(
       ))
   const tick = useSignal(0)
   const sent = useSignal(false)
-  const pressed = useRef(false)
+  // "pressed" until the caller sets busy, then "busy" until it clears.
+  const press = useRef<"idle" | "pressed" | "busy">("idle")
   const status = useRef<HTMLParagraphElement>(null)
 
   // Read to re-render on every tick; the time itself comes from the clock.
@@ -122,10 +126,18 @@ export function ResendButton(
     return () => clearInterval(timer)
   }, [readyAt])
 
+  // A press is settled once busy clears: sent when readyAt moved into the future, failed when it
+  // did not. A caller that never sets busy settles it at the next readyAt in the future.
   useEffect(() => {
-    if (!pressed.current || busy || secondsLeft(readyAt) === 0) return
-    pressed.current = false
-    sent.value = true
+    if (press.current === "idle") return
+    if (busy) {
+      press.current = "busy"
+      return
+    }
+    const went = secondsLeft(readyAt) > 0
+    if (!went && press.current === "pressed") return
+    press.current = "idle"
+    sent.value = went
   }, [readyAt, busy])
 
   useEffect(() => {
@@ -163,7 +175,7 @@ export function ResendButton(
               busy={busy}
               busyLabel={busyLabel}
               onClick={() => {
-                pressed.current = true
+                press.current = "pressed"
                 sent.value = false
                 onResend()
               }}
