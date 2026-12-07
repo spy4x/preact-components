@@ -75,8 +75,10 @@ const WIDGET_CARD_LABELS: Required<Pick<WidgetCardProps, "retryLabel">> = {
  * skeleton, and focus stays there when the data arrives.
  *
  * The skeleton waits `skeletonDelay` before it appears, so a fast load never flashes; the body keeps
- * the loaded card's height in every state, so nothing jumps when the data arrives. While loading, a
- * screen reader hears `loadingLabel` once, not the skeleton.
+ * the loaded card's height in every state, so nothing jumps when the data arrives. One polite status
+ * region, present in every state, tells a screen reader `loadingLabel` while it loads (not the
+ * skeleton) and `errorMessage` when it fails; the error is not an alert, so several failing cards
+ * never interrupt at once.
  *
  * @param props See {@link WidgetCardProps}.
  */
@@ -169,16 +171,15 @@ export function WidgetCard(
           : null}
       </div>
       <div class={cn("flex min-w-0 flex-col", bodyHeight[size])}>
+        {/* One polite region in every state, so it exists before its text changes. */}
+        <span class="sr-only" role="status">
+          {status === "loading" ? loadingLabel : status === "error" ? errorMessage : null}
+        </span>
         {status === "loading"
-          ? (
-            <>
-              <span class="sr-only" role="status">{loadingLabel}</span>
-              {showSkeleton ? <WidgetSkeleton size={size} /> : null}
-            </>
-          )
+          ? showSkeleton ? <WidgetSkeleton size={size} /> : null
           : status === "error"
           ? (
-            <div role="alert" class="flex flex-1 flex-col items-start justify-center gap-2">
+            <div class="flex flex-1 flex-col items-start justify-center gap-2">
               <p class="text-sm text-danger">{errorMessage}</p>
               {onRetry
                 ? <Button variant="secondary" size="sm" onClick={retry}>{retryLabel}</Button>
@@ -230,8 +231,8 @@ export interface WidgetStatProps {
   /** The number, already formatted. */
   value: string | number
   /**
-   * The value's accessible name when the printed one is shortened, such as "1,234,567" for
-   * "1.2M".
+   * What a screen reader reads in place of the printed value when that one is shortened, such as
+   * "1,234,567" for "1.2M". The printed value is then hidden from it.
    */
   valueLabel?: string
   /** Muted lines under the number: what it counts, and its change against the period before. */
@@ -282,9 +283,16 @@ export function WidgetStat({ value, valueLabel, lines = [] }: WidgetStatProps): 
         class={`font-semibold tabular-nums text-foreground wrap-anywhere ${
           valueSize(String(value))
         }`}
-        aria-label={valueLabel}
       >
-        {value}
+        {/* ARIA does not name a paragraph, so the full value is text a screen reader reads. */}
+        {valueLabel
+          ? (
+            <>
+              <span aria-hidden="true">{value}</span>
+              <span class="sr-only">{valueLabel}</span>
+            </>
+          )
+          : value}
       </p>
       {lines.map((line, index) => <p key={index} class="text-sm text-muted">{line}</p>)}
     </div>

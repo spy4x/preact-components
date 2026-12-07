@@ -38,10 +38,23 @@ describe("WidgetCard", () => {
 
   it("shows its error with a retry button in place of the widget", () => {
     const html = card({ status: "error" })
-    expect(html).toContain('role="alert"')
-    expect(html).toContain("We could not load the note count.")
+    expect(html).toContain('<p class="text-sm text-danger">We could not load the note count.</p>')
     expect(html).toContain(">Try again</button>")
     expect(html).not.toContain(">31</p>")
+  })
+
+  it("says its error through the polite status region, never as an alert", () => {
+    const html = card({ status: "error" })
+    expect(html).toContain(
+      '<span class="sr-only" role="status">We could not load the note count.</span>',
+    )
+    expect(html).not.toContain('role="alert"')
+  })
+
+  it("keeps an empty status region in the ready and empty states, so it exists before it speaks", () => {
+    for (const status of ["ready", "empty"] as const) {
+      expect(card({ status })).toContain('<span class="sr-only" role="status"></span>')
+    }
   })
 
   it("can hold focus without being a Tab stop, so Try again can hand focus to it", () => {
@@ -71,9 +84,19 @@ describe("WidgetCard", () => {
 })
 
 describe("WidgetStat", () => {
-  it("gives a shortened number its full value as its name", () => {
+  it("reads a shortened number's full value and hides the printed one from a screen reader", () => {
     const html = render(<WidgetStat value="1.2M" valueLabel="1,234,567" />)
-    expect(html).toContain('aria-label="1,234,567">1.2M</p>')
+    expect(html).toMatch(
+      /<p class="[^"]*tabular-nums[^"]*"><span aria-hidden="true">1\.2M<\/span><span class="sr-only">1,234,567<\/span><\/p>/,
+    )
+    expect(html).not.toContain("aria-label")
+  })
+
+  it("prints a number without valueLabel as the paragraph's own text", () => {
+    const html = render(<WidgetStat value="1.2M" />)
+    expect(html).toMatch(/<p class="[^"]*tabular-nums[^"]*">1\.2M<\/p>/)
+    expect(html).not.toContain("aria-hidden")
+    expect(html).not.toContain("sr-only")
   })
 
   const valueClass = (value: string | number) =>

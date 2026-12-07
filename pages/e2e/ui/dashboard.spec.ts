@@ -15,7 +15,7 @@ const dashboardSpecs: Spec[] = [
       await widget.locator("[data-widget-skeleton]").waitFor()
 
       await card.locator(`[data-e2e="widget-status-error"]`).click()
-      await widget.getByRole("alert").filter({ hasText: "We could not load the note count." })
+      await widget.getByRole("status").filter({ hasText: "We could not load the note count." })
         .waitFor()
       const retry = widget.getByRole("button", { name: "Try again", exact: true })
       await retry.focus()
