@@ -428,6 +428,7 @@ export default {
   "MoneyInput.rangeBetween": "Saisissez un montant entre {min} et {max}",
   "MoneyInput.rangeMax": "Saisissez {max} ou moins",
   "MoneyInput.rangeMin": "Saisissez {min} ou plus",
+  "MoneyInput.tooLargeMessage": "Ce montant est trop élevé",
   "Notice.dismissLabel": "Fermer",
   "NumberStepper.decrease": "Diminuer",
   "NumberStepper.increase": "Augmenter",

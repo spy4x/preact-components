@@ -461,6 +461,7 @@ export default {
   "MoneyInput.rangeBetween": "أدخل مبلغًا بين {min} و{max}",
   "MoneyInput.rangeMax": "أدخل {max} أو أقل",
   "MoneyInput.rangeMin": "أدخل {min} أو أكثر",
+  "MoneyInput.tooLargeMessage": "هذا المبلغ كبير جدًا",
   "Notice.dismissLabel": "إخفاء",
   "NumberStepper.decrease": "إنقاص",
   "NumberStepper.increase": "زيادة",

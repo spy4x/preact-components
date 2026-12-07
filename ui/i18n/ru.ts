@@ -440,6 +440,7 @@ export default {
   "MoneyInput.rangeBetween": "Введите сумму от {min} до {max}",
   "MoneyInput.rangeMax": "Введите не больше {max}",
   "MoneyInput.rangeMin": "Введите не меньше {min}",
+  "MoneyInput.tooLargeMessage": "Слишком большая сумма",
   "Notice.dismissLabel": "Скрыть",
   "NumberStepper.decrease": "Уменьшить",
   "NumberStepper.increase": "Увеличить",

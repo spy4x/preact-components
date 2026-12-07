@@ -394,6 +394,7 @@ export default {
   "MoneyInput.rangeBetween": "请输入 {min} 到 {max} 之间的金额",
   "MoneyInput.rangeMax": "请输入不超过 {max} 的金额",
   "MoneyInput.rangeMin": "请输入不低于 {min} 的金额",
+  "MoneyInput.tooLargeMessage": "金额过大",
   "Notice.dismissLabel": "关闭",
   "NumberStepper.decrease": "减少",
   "NumberStepper.increase": "增加",
