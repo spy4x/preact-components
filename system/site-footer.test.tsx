@@ -188,4 +188,22 @@ describe("SiteFooter", () => {
     const html = render(<SiteFooter groups={groups} />)
     expect(html.match(/<h2 class="[^"]*\btext-balance\b[^"]*">/g)?.length).toBe(2)
   })
+
+  it("passes a data attribute to the root footer", () => {
+    const html = render(<SiteFooter groups={groups} data-umami-event="footer" />)
+    expect(html).toMatch(/^<footer [^>]*data-umami-event="footer"/)
+  })
+
+  it("puts a link's data attribute on that link only", () => {
+    const tracked: SiteFooterGroup[] = [{
+      title: "Product",
+      links: [
+        { label: "Pricing", href: "/pricing", "data-umami-event": "footer-pricing" },
+        { label: "Changelog", href: "/changelog" },
+      ],
+    }]
+    const html = render(<SiteFooter groups={tracked} />)
+    expect(html).toMatch(/<a [^>]*data-umami-event="footer-pricing"[^>]*href="\/pricing"/)
+    expect(html.match(/data-umami-event/g)?.length).toBe(1)
+  })
 })

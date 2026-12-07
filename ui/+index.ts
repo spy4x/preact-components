@@ -150,6 +150,7 @@ export {
   type DataTableServerProps,
   rowKeyAttribute,
 } from "./data-table.tsx"
+export { dataAttributes } from "./data-attributes.ts"
 export {
   type AnyDateRangePickerProps,
   DateRangePicker,
