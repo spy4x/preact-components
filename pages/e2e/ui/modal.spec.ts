@@ -119,7 +119,8 @@ const focusedHints: readonly FocusedHint[] = [
   {
     name: "A Tooltip around a Combobox with its list closed",
     trigger: (dialog) => dialog.getByRole("group", { name: "City" }),
-    // Focus opens the list, so a pick closes it again and leaves focus, and the hint, on the field.
+    // ArrowDown opens the list and Enter picks, which closes it and leaves focus, and the hint, on
+    // the field.
     focus: async (dialog) => {
       const control = dialog.getByRole("combobox", { name: "City" })
       await control.focus()

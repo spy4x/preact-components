@@ -92,8 +92,8 @@ export interface CurrencyFieldProps {
   /** Shown while nothing is chosen. Default `"Code, name or symbol"`, translated. */
   placeholder?: string
   /**
-   * Renders `autofocus` on the input, so a `Modal` focuses it on open. That first focus leaves the
-   * list closed; typing, an arrow key or a click opens it.
+   * Renders `autofocus` on the input, so a `Modal` focuses it on open. Like any focus, it leaves
+   * the list closed; typing, an arrow key or a click opens it.
    */
   autoFocus?: boolean
   /** How a chosen currency reads in the closed field. Default `"Euro (EUR)"`, translated. */
