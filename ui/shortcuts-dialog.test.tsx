@@ -83,7 +83,7 @@ describe("ShortcutsDialog", () => {
     expect(html).not.toContain(">X</kbd>")
   })
 
-  it("lists a row without keys as a term with no keys after it", () => {
+  it("lists a row without keys as a term with an empty definition after it", () => {
     for (const keys of [undefined, ""]) {
       const html = render(
         <ShortcutsDialog
@@ -92,13 +92,12 @@ describe("ShortcutsDialog", () => {
           shortcuts={[{ keys, description: "Export data" }]}
         />,
       )
-      expect(html).toMatch(/<dt class="[^"]*">Export data<\/dt><\/div>/)
-      expect(html).not.toContain("<dd")
+      expect(html).toMatch(/<dt class="[^"]*">Export data<\/dt><dd class="shrink-0"><\/dd><\/div>/)
       expect(html).not.toContain("<kbd")
     }
   })
 
-  it("draws a row's detail inside its term, after the description, in muted small text", () => {
+  it("draws a row's detail inside its term, after the description and a hidden full stop", () => {
     const html = render(
       <ShortcutsDialog
         open
@@ -107,8 +106,23 @@ describe("ShortcutsDialog", () => {
       />,
     )
     expect(html).toMatch(
-      /<dt class="[^"]*">Export data<span class="block text-xs text-muted">download, backup, csv<\/span><\/dt>/,
+      /<dt class="[^"]*">Export data<span class="sr-only">\.<\/span><span class="block text-xs text-muted">download, backup, csv<\/span><\/dt>/,
     )
+  })
+
+  it("draws no detail and no hidden full stop on a row whose detail is missing or empty", () => {
+    for (const detail of [undefined, ""]) {
+      const html = render(
+        <ShortcutsDialog
+          open
+          onClose={() => {}}
+          shortcuts={[{ description: "Export data", detail }]}
+        />,
+      )
+      expect(html).toMatch(/<dt class="[^"]*">Export data<\/dt>/)
+      expect(html).not.toContain("sr-only")
+      expect(html).not.toContain('<span class="block text-xs text-muted">')
+    }
   })
 
   it("lets a long description wrap beside keys that keep their width", () => {
