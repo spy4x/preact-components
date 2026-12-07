@@ -210,18 +210,19 @@ function dialogSpecs(): Spec[] {
  * palettes, on a phone and on a desktop.
  */
 function currencySpecs(): Spec[] {
-  const pick = (query: string): Spec => ({
-    name: `CurrencyField: typing "${query}" finds the euro and Enter picks it`,
+  const pick = (query: string, name = "Euro", code = "EUR"): Spec => ({
+    name: `CurrencyField: typing "${query}" finds ${name} and Enter picks it`,
     pageId: "ui",
     run: async (page) => {
       const card = page.locator("#demo-CurrencyField")
       const field = card.getByRole("combobox", { name: "Account currency" })
       await field.fill(query)
-      await card.getByRole("option").first().filter({ hasText: "Euro" }).waitFor()
+      await card.getByRole("option").first().filter({ hasText: name }).waitFor()
       await field.press("Enter")
-      await card.getByText("code: EUR", { exact: true }).waitFor()
+      await card.getByText(`code: ${code}`, { exact: true }).waitFor()
       const shown = await field.inputValue()
-      if (shown !== "Euro (EUR)") throw new Error(`the field reads "${shown}", not "Euro (EUR)"`)
+      const expected = `${name} (${code})`
+      if (shown !== expected) throw new Error(`the field reads "${shown}", not "${expected}"`)
     },
   })
   const contrast = (colorScheme: "light" | "dark", width: number): Spec => ({
@@ -242,6 +243,7 @@ function currencySpecs(): Spec[] {
     pick("euro"),
     pick("eur"),
     pick("€"),
+    pick("R$", "Brazilian Real", "BRL"),
     {
       name: "CurrencyField: with nothing typed, the recent codes come first in their order",
       pageId: "ui",
