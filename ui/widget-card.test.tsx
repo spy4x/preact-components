@@ -31,7 +31,9 @@ describe("WidgetCard", () => {
   it("says it is loading to a screen reader and draws no skeleton before its delay", () => {
     const html = card({ status: "loading" })
     expect(html).toContain('aria-busy="true"')
-    expect(html).toContain('<span class="sr-only" role="status">Loading the note count</span>')
+    // The region is inserted empty and gets its text after mount, so a screen reader announces it.
+    expect(html).toContain('<span class="sr-only" role="status"></span>')
+    expect(html).not.toContain("Loading the note count")
     expect(html).not.toContain("data-widget-skeleton")
     expect(html).not.toContain(">31</p>")
   })
@@ -45,9 +47,8 @@ describe("WidgetCard", () => {
 
   it("says its error through the polite status region, never as an alert", () => {
     const html = card({ status: "error" })
-    expect(html).toContain(
-      '<span class="sr-only" role="status">We could not load the note count.</span>',
-    )
+    expect(html).toContain('<span class="sr-only" role="status"></span>')
+    expect(html).toContain('<p class="text-sm text-danger">We could not load the note count.</p>')
     expect(html).not.toContain('role="alert"')
   })
 

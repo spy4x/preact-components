@@ -13,6 +13,7 @@ const dashboardSpecs: Spec[] = [
       await card.locator(`[data-e2e="widget-status-loading"]`).click()
       await widget.and(page.locator(`[aria-busy="true"]`)).waitFor()
       await widget.locator("[data-widget-skeleton]").waitFor()
+      await widget.getByRole("status").filter({ hasText: "Loading the note count" }).waitFor()
 
       await card.locator(`[data-e2e="widget-status-error"]`).click()
       await widget.getByRole("status").filter({ hasText: "We could not load the note count." })

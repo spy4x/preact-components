@@ -120,6 +120,9 @@ export function WidgetCard(
   }
   const Heading = `h${headingLevel}` as "h2"
   const showSkeleton = useDelayed(status === "loading", skeletonDelay)
+  // False on the first render, so the status region is inserted empty and its text, set after
+  // mount, is announced even by a card that first appears loading.
+  const mounted = useDelayed(true, 0)
 
   const onTitleClick = (event: MouseEvent) => {
     if (!navigate || !href || event.defaultPrevented || event.button !== 0) return
@@ -173,7 +176,13 @@ export function WidgetCard(
       <div class={cn("flex min-w-0 flex-col", bodyHeight[size])}>
         {/* One polite region in every state, so it exists before its text changes. */}
         <span class="sr-only" role="status">
-          {status === "loading" ? loadingLabel : status === "error" ? errorMessage : null}
+          {!mounted
+            ? null
+            : status === "loading"
+            ? loadingLabel
+            : status === "error"
+            ? errorMessage
+            : null}
         </span>
         {status === "loading"
           ? showSkeleton ? <WidgetSkeleton size={size} /> : null
