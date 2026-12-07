@@ -220,7 +220,9 @@ describe(`serviceWorker file access`, () => {
   })
 
   it(`uses the deprecated readDir and readFile over fs when both are given`, async () => {
-    const { calls, plugin } = fixture({ "index.html": `x` }, { fs: memoryFileSystem() })
+    // fs holds the same file with other bytes, so listing or reading through it changes the id.
+    const fs = memoryFileSystem({ "/app/dist/index.html": `other` })
+    const { calls, plugin } = fixture({ "index.html": `x` }, { fs })
     await run(plugin)
     const expected = await buildIdOf(new Map([[`/index.html`, bytes(`x`)]]))
     expect(define(calls[0]).__BUILD_ID__).toBe(JSON.stringify(expected))
