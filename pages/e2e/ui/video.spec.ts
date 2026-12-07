@@ -179,6 +179,35 @@ function demoVideoSpecs(): Spec[] {
       },
     },
     {
+      // Shift+Enter, not Ctrl+Enter: the guide's Button demo takes `mod+enter` page-wide, so on
+      // this page Ctrl+Enter never reaches the link. On the link both are a modified click.
+      name: "DemoVideo: after Shift+Enter opens the clip in a new window, a plain click plays it " +
+        "and focus lands on the video",
+      pageId: "ui",
+      run: async (page) => {
+        const { link, video, playing } = await demoVideoCard(page)
+        await link.focus()
+        await page.keyboard.down("Shift")
+        const [opened] = await Promise.all([
+          page.context().waitForEvent("page"),
+          page.keyboard.down("Enter"),
+        ])
+        await opened.waitForURL(/\/video-demo\/clip\.webm$/, { waitUntil: "commit" })
+        await opened.close()
+        // A desktop browser moves focus to the new window, so the keys' release never reaches the
+        // link; headless Chromium keeps focus here, so the spec moves it off the link itself.
+        await link.evaluate((element) => (element as HTMLAnchorElement).blur())
+        await page.keyboard.up("Enter")
+        await page.keyboard.up("Shift")
+        if (await video.count() > 0) throw new Error("Shift+Enter also played in place")
+        await link.click()
+        await playing()
+        // The effect that moves focus runs when the clip renders, before it plays.
+        const focused = await page.evaluate(() => document.activeElement?.tagName ?? "none")
+        if (focused !== "VIDEO") throw new Error(`focus is on ${focused}, not the video`)
+      },
+    },
+    {
       name: "DemoVideo: keyboard focus on the play link draws a ring over the poster's edge",
       pageId: "ui",
       run: async (page) => {
