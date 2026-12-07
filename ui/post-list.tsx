@@ -87,7 +87,8 @@ export interface PostListProps {
 
 /**
  * The title link: the whole row is its target, through a stretched `::after`. The row has no side
- * padding, so the `::after` reaches 8 px past each side to keep the focus ring off the text.
+ * padding, so the `::after` reaches 8 px past each side to keep the focus ring off the text. The
+ * list needs 10 px of room on each side, or a box with `overflow: hidden` clips the ring.
  */
 const LINK =
   "rounded-sm text-foreground underline-offset-4 hover:underline focus-visible:outline-hidden " +

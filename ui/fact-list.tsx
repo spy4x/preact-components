@@ -27,7 +27,9 @@ export interface FactListProps {
  * is 28rem (448 px) wide the labels take the first third and the values the rest, so a column of
  * values reads down the page. The list's own width decides, not the screen's, so a narrow card
  * stacks on a wide screen too. A long value wraps anywhere instead of overflowing. A hint is a
- * second `<dd>` under the value.
+ * second `<dd>` under the value. Being a size container, the list takes its width from its parent,
+ * never its content: inside a parent that shrinks to fit (an inline-block, a flex item that does
+ * not grow), give it a width.
  *
  * Plain markup, so it shows on a server-rendered page with no JavaScript.
  *

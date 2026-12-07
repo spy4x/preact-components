@@ -477,7 +477,7 @@ import CodeCopy from "../islands/code-copy.tsx"
   FactList: {
     summary:
       "Labels and their values, such as a record's details, as a description list: stacked in a narrow box, two columns once the list is 28rem wide.",
-    wide: false,
+    wide: true,
     props: [
       {
         name: "facts",
