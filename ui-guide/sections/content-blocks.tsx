@@ -219,7 +219,7 @@ import CodeCopy from "../islands/code-copy.tsx"
   },
   PostList: {
     summary:
-      "A blog's index or its “Read next”: each post's day, reading time and extra entries, its title as a link and two lines of description.",
+      "A blog's index or its “Read next”: each post's day, reading time and extra entries, its title as a link, two lines of description and an optional cover.",
     wide: true,
     props: [
       {
@@ -248,7 +248,7 @@ import CodeCopy from "../islands/code-copy.tsx"
         description: `The reading time's words, "6 min read" by default.`,
       },
     ],
-    snippet: `<PostList posts={posts.map((post) => ({ ...post, lang: "en" }))} eagerFirst />`,
+    snippet: `<PostList posts={posts.map((post) => ({ ...post, lang: "en" }))} />`,
     render: () => <PostList posts={POSTS} headingLevel={4} label="Recent posts" />,
   },
   LinkChips: {

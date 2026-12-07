@@ -9,7 +9,10 @@ export interface Fact {
   value: ComponentChildren
   /** A muted line under the value that explains it. */
   hint?: ComponentChildren
-  /** Stable key, and the row's `data-e2e`. Defaults to the label. */
+  /**
+   * The row's `data-e2e` and stable key. Left out, the key is the label and the row has no
+   * `data-e2e`.
+   */
   id?: string
 }
 
