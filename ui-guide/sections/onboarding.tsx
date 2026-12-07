@@ -427,8 +427,8 @@ export const onboardingDemos = {
       },
       {
         name: "onClose",
-        type: `(reason: "done" | "skip" | "escape") => void`,
-        description: "Called by Done, Skip, × and Escape; the app sets `open` to `false`.",
+        type: `(reason: "done" | "skip" | "escape" | "goto") => void`,
+        description: "Called by Done, Skip, ×, Escape and Go to; the app sets `open` to `false`.",
       },
       { name: "nextLabel", type: "string", default: `"Next"`, description: "Next's label." },
       { name: "backLabel", type: "string", default: `"Back"`, description: "Back's label." },
@@ -455,7 +455,7 @@ export const onboardingDemos = {
         name: "goToLabel",
         type: "(targetName: string) => string",
         default: "`Go to ${targetName}`",
-        description: "The button that moves focus to the step's target.",
+        description: "The button that focuses and clicks the step's target, then closes the tour.",
       },
     ],
     snippet: `const open = useSignal(false)
@@ -499,8 +499,8 @@ const index = useSignal(0)
       },
       {
         name: "onClose",
-        type: `(reason: "escape" | "close") => void`,
-        description: "Called on Escape and on ×.",
+        type: `(reason: "escape" | "close" | "goto") => void`,
+        description: "Called on Escape, on × and on Go to.",
       },
       {
         name: "closeLabel",
@@ -512,7 +512,7 @@ const index = useSignal(0)
         name: "goToLabel",
         type: "(targetName: string) => string",
         default: "`Go to ${targetName}`",
-        description: "The button that moves focus to the target.",
+        description: "The button that focuses and clicks the target, then asks to close.",
       },
       { name: "footer", type: "ComponentChildren", description: "Controls of the app's own." },
       {
