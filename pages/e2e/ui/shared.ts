@@ -246,18 +246,18 @@ export function firstLineSpec(card: "Checkbox" | "Radio"): Spec {
           await root.evaluate((element, dir) => element.setAttribute("dir", dir), dir)
           const { offset, lines } = await label.evaluate((element) => {
             const control = element.querySelector("input")
+            // One rect per line of each text node, so their distinct tops count the lines.
             const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
-            let first: Node | null = walker.nextNode()
-            while (first && !first.textContent?.trim()) first = walker.nextNode()
-            if (!control || !first) throw new Error("the label has no input or no text")
-            const range = document.createRange()
-            range.selectNodeContents(first)
-            const line = range.getClientRects()[0]
-            range.selectNodeContents(element)
-            const tops = new Set(
-              [...range.getClientRects()].filter((rect) => rect.height > 0)
-                .map((rect) => Math.round(rect.top)),
-            )
+            const lineRects: DOMRect[] = []
+            for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+              if (!node.textContent?.trim()) continue
+              const range = document.createRange()
+              range.selectNodeContents(node)
+              lineRects.push(...range.getClientRects())
+            }
+            const line = lineRects[0]
+            if (!control || !line) throw new Error("the label has no input or no text")
+            const tops = new Set(lineRects.map((rect) => Math.round(rect.top)))
             const box = control.getBoundingClientRect()
             return {
               offset: (box.top + box.height / 2) - (line.top + line.height / 2),
