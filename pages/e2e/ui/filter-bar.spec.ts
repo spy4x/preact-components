@@ -194,6 +194,18 @@ function filterBarSpecs(): Spec[] {
       },
     },
     {
+      name: "FilterBar: a search with maxLength 40 keeps the first 40 of 41 typed characters",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 1280, height: 900 })
+        const bar = filterBarCard(page)
+        const typed = "abcdefghij".repeat(4) + "k"
+        await bar.search.pressSequentially(typed)
+        const kept = await bar.search.inputValue()
+        if (kept !== typed.slice(0, 40)) throw new Error(`the field took "${kept}"`)
+      },
+    },
+    {
       name: "FilterBar at 390 px: nothing overflows the page, the controls row scrolls on its " +
         "own, and a menu opens as a sheet along the bottom of the screen, every item 44 px tall, " +
         "closed by its Done item",
