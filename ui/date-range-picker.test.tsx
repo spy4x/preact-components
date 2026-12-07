@@ -377,6 +377,15 @@ describe("DateRangePicker", () => {
     expect(html).toContain('data-e2e="date-range-preset-last-7-days"')
   })
 
+  it("merges panelClass after the panel's own utilities, so the caller's width wins", () => {
+    const html = renderPicker({ panelClass: "max-sm:fixed w-96" })
+    const panel = html.match(/<div id="[^"]*-panel"[^>]*>/)?.[0] ?? ""
+
+    expect(panel).toContain("max-sm:fixed")
+    expect(panel).toContain("w-96")
+    expect(panel).not.toContain("w-80")
+  })
+
   it(
     "pins the day-only markup for a chosen range byte for byte",
     () => {

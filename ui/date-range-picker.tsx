@@ -132,6 +132,11 @@ interface DateRangePickerSharedProps {
    * `h-11` replaces the default it conflicts with.
    */
   triggerClass?: string
+  /**
+   * Extra utilities for the panel, merged after its defaults, such as a bottom sheet on a phone for
+   * a picker in a row that scrolls sideways and would clip a panel hanging below it.
+   */
+  panelClass?: string
   /** Sets `data-e2e` on the trigger. */
   dataE2E?: string
   /**
@@ -319,6 +324,7 @@ export function DateRangePicker(props: AnyDateRangePickerProps): JSX.Element {
     now,
     class: className,
     triggerClass,
+    panelClass,
     dataE2E,
     keyshortcuts = [],
     kbdLabels,
@@ -616,7 +622,7 @@ export function DateRangePicker(props: AnyDateRangePickerProps): JSX.Element {
         hidden={!isOpen.value}
         role="group"
         aria-label={text.menuLabel}
-        class={panelClasses}
+        class={cn(panelClasses, panelClass)}
       >
         <div class="flex flex-wrap gap-1">
           {props.withTime
