@@ -20,6 +20,10 @@
  * `tailwind-merge` upgrade ever drops it, the control fails instead of every other case passing for
  * the wrong reason.
  *
+ * `Prose` writes its copy button's icons as a string without `preact-render-to-string` (#1174), so
+ * an SPA that renders it does not ship a server renderer. The renderer is read from the start of
+ * an error message it carries, with a control fixture that renders to a string.
+ *
  * Runs on its own in the root `test` task, with `--allow-run=deno`: no other test gets that grant.
  */
 
@@ -32,6 +36,9 @@ const TAILWIND_MERGE_MARKER = "oldstyle-nums"
 
 /** A string only `Button`'s hotkey code carries: the attribute it writes for its `hotkey` prop. */
 const BUTTON_HOTKEY_MARKER = "aria-keyshortcuts"
+
+/** A string only `preact-render-to-string` carries: part of its error for a bad tag name. */
+const RENDER_TO_STRING_MARKER = " is not a valid HTML tag name in "
 
 /**
  * A ceiling on each island that does not merge, well under the ~28 KB `tailwind-merge` alone would
@@ -159,6 +166,8 @@ describe("a browser bundle of a library component", () => {
       "island-toastr.tsx",
       "island-explorable-bars.tsx",
       "island-prose-code-copy.tsx",
+      // An article with copy buttons, its icons written without a server renderer: 17.2 KB (#1174).
+      "island-prose.tsx",
       // A link styled as a button: 12.1 KB, Preact and the class tables alone (#1367).
       "island-button-classes-joined.tsx",
       ...JOINED_BUTTON_ISLANDS,
@@ -199,6 +208,16 @@ describe("a browser bundle of a library component", () => {
     // The island copies through the shared clipboard helper, not through `CopyButton`, whose
     // module renders a `Button`: a docs page that ships only this island stays small.
     expect(await bundle("island-prose-code-copy.tsx")).not.toContain(BUTTON_HOTKEY_MARKER)
+  })
+
+  it("carries preact-render-to-string when it renders to a string, so the marker is real", async () => {
+    expect(await bundle("island-render-to-string.tsx")).toContain(RENDER_TO_STRING_MARKER)
+  })
+
+  it("carries no preact-render-to-string for an island that renders Prose with copy buttons", async () => {
+    // `Prose` writes its three copy glyphs through `element-markup.ts`; importing the renderer for
+    // them shipped the whole server renderer to every SPA that renders an article (#1174).
+    expect(await bundle("island-prose.tsx")).not.toContain(RENDER_TO_STRING_MARKER)
   })
 
   it("carries none of Button's code for an island that styles a link with buttonClassesJoined", async () => {

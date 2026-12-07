@@ -1,7 +1,7 @@
 import { join } from "@spy4x/preact-cn/join"
 import { IconCheck, IconCopy, IconXMark } from "@spy4x/preact-icons"
 import type { ComponentChildren, JSX } from "preact"
-import { render } from "preact-render-to-string"
+import { elementMarkup } from "./element-markup.ts"
 import { useLabels } from "./i18n.tsx"
 
 /** The words {@link Prose} adds to an article. */
@@ -125,13 +125,11 @@ function enhanceCode(html: string, copy: boolean, words: ProseLabels): string {
       TABINDEX.test(attributes) ? "" : ' tabindex="0"'
     }>${content}</pre>`
     if (!copy) return pre
-    glyphs ??= render(
-      <>
-        <IconCopy class="size-4" />
-        <IconCheck class="size-4" />
-        <IconXMark class="size-4" />
-      </>,
-    )
+    glyphs ??= elementMarkup([
+      IconCopy({ class: "size-4" }),
+      IconCheck({ class: "size-4" }),
+      IconXMark({ class: "size-4" }),
+    ])
     const button = `<button type="button" data-prose-copy="" hidden aria-label="${
       attribute(words.copy)
     }" title="${attribute(words.copy)}" data-copied="${attribute(words.copied)}" data-failed="${
