@@ -91,12 +91,19 @@ describe("describesParameters", () => {
       entry("ClientDeps", "type", "interface"),
     ])
     expect([...dropped].sort()).toEqual([
-      "BadgeLabels",
       "BadgeProps",
       "ClientDeps",
       "NiceScaleOptions",
       "StoreConfig",
     ])
+  })
+
+  it("keeps a labels type, which an app fills in and imports by name", () => {
+    const dropped = describesParameters([
+      entry("PageHero", "component", "function"),
+      entry("PageHeroLabels", "type", "interface"),
+    ])
+    expect([...dropped]).toEqual([])
   })
 
   it("leaves out the props of a component declared as a constant", () => {
@@ -311,6 +318,33 @@ describe("buildEntries", () => {
       specifier: "@spy4x/pkg",
       keyword: "interface",
     })
+  })
+
+  it("lists a type re-exported under another name, found by its declaration's line", () => {
+    const alias = (line: number): DocEntryPoint[] => [{
+      specifier: "@spy4x/pkg",
+      symbols: [{
+        name: "ShellUser",
+        declarations: [{ kind: "reference", def: { target: { filename: TARGET, line } } }],
+      }],
+    }]
+    const declared = declarationIndex([[{
+      name: "AccountMenuUser",
+      declarations: [{
+        kind: "interface",
+        declarationKind: "export",
+        location: { filename: TARGET, line: 28 },
+        jsDoc: { doc: "The signed-in person." },
+      }],
+    }]])
+    expect(buildEntries(alias(28), surface(), "", "@spy4x/pkg", declared)).toEqual([{
+      name: "ShellUser",
+      kind: "type",
+      summary: "The signed-in person.",
+      specifier: "@spy4x/pkg",
+      keyword: "interface",
+    }])
+    expect(buildEntries(alias(29), surface(), "", "@spy4x/pkg", declared)).toEqual([])
   })
 
   it("starts the summary of an export tagged @deprecated with the tag's text", () => {

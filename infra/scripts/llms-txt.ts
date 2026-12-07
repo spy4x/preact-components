@@ -61,8 +61,12 @@ import { type EntryPoint, entryPoints, memberConfig, readConfig, ROOT } from "./
 /** Public address of the demo site, which serves both files at its root. */
 export const SITE = `https://spy4x.github.io/preact-components`
 
-/** The endings of a type that describes the parameters of the function or class it is named after. */
-export const PARAMETER_SUFFIXES = [`Props`, `Labels`, `Options`, `Config`, `Deps`, `Input`]
+/**
+ * The endings of a type that describes the parameters of the function or class it is named after.
+ * `Labels` is not one: an app fills a `FooLabels` object from its translations and imports the
+ * type by name, so it gets a line.
+ */
+export const PARAMETER_SUFFIXES = [`Props`, `Options`, `Config`, `Deps`, `Input`]
 
 /** The first lines of `llms.txt`. Each starts with `#`, as every line that is not an export does. */
 export const HEADER = [
@@ -134,10 +138,10 @@ export interface DocSymbol {
     /** `export` for a public name; `private` for a type an exported one extends. */
     declarationKind?: string
     jsDoc?: { doc?: string; tags?: DocTag[] }
-    /** Where a real declaration is. */
-    location?: { filename: string }
-    /** For a `reference`: the declaration it re-exports. */
-    def?: { target?: { filename: string } }
+    /** Where a real declaration is; `line` counts from 0, as in `def.target`. */
+    location?: { filename: string; line?: number }
+    /** For a `reference`: the declaration it re-exports, which may carry another name. */
+    def?: { target?: { filename: string; line?: number } }
   }[]
 }
 
@@ -259,6 +263,8 @@ export function declarationIndex(
       for (const declaration of declarations) {
         if (declaration.kind === `reference` || declaration.declarationKind === `private`) continue
         index.set(`${name}|${declaration.location?.filename}`, declaration)
+        // A renamed re-export (`export type { A as B }`) finds its declaration by place.
+        index.set(`@${declaration.location?.filename}:${declaration.location?.line}`, declaration)
       }
     }
   }
@@ -296,7 +302,9 @@ export function buildEntries(
     for (const declaration of declarations) {
       if (declaration.declarationKind === `private`) continue
       if (declaration.kind !== `reference`) return declaration
-      const target = index.get(`${name}|${declaration.def?.target?.filename}`)
+      const to = declaration.def?.target
+      const target = index.get(`${name}|${to?.filename}`) ??
+        index.get(`@${to?.filename}:${to?.line}`)
       if (target) return target
     }
   }
