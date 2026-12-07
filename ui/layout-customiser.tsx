@@ -8,7 +8,7 @@ import type { JSX } from "preact"
 import { Badge } from "./badge.tsx"
 import { Button } from "./button.tsx"
 import { Modal } from "./modal.tsx"
-import { SortableList } from "./sortable-list.tsx"
+import { SortableList, type SortableListLabels } from "./sortable-list.tsx"
 import { ToggleSwitch } from "./toggle-switch.tsx"
 import { useLabels } from "./i18n.tsx"
 
@@ -57,15 +57,19 @@ export function setLayoutHidden(
   return layout.map((entry) => entry.id === id ? { id, hidden } : entry)
 }
 
-/** `layout` with the entry at `from` moved to `to`, as `SortableList`'s `onMove` reports it. */
+/**
+ * `layout` with the entry at `from` moved to `to`, as `SortableList`'s `onMove` reports it. A `to`
+ * outside the layout goes to its nearest end; a `from` that is not an integer index inside it
+ * (negative, past the end, `NaN`, a fraction) leaves an unchanged copy.
+ */
 export function moveLayoutEntry(
   layout: readonly LayoutEntry[],
   from: number,
   to: number,
 ): LayoutEntry[] {
   const next = [...layout]
+  if (!Number.isInteger(from) || from < 0 || from >= layout.length) return next
   const [moved] = next.splice(from, 1)
-  if (moved === undefined) return [...layout]
   next.splice(Math.max(0, Math.min(to, next.length)), 0, moved)
   return next
 }
@@ -122,6 +126,11 @@ export interface LayoutCustomiserProps {
   /** Why the last change could not be saved, shown under the list. */
   error?: string | null
   labels?: Partial<LayoutCustomiserLabels>
+  /**
+   * Words of the list inside the dialog: each handle's name and the keyboard instructions and
+   * announcements, so a translated dialog can translate them too. Any key left out stays English.
+   */
+  sortableListLabels?: Partial<SortableListLabels>
   /** Stamps `data-e2e` on the dialog. */
   dataE2E?: string
 }
@@ -135,8 +144,19 @@ export interface LayoutCustomiserProps {
  * @param props See {@link LayoutCustomiserProps}.
  */
 export function LayoutCustomiser(
-  { open, onClose, title, description, items, onChange, onReset, error, labels, dataE2E }:
-    LayoutCustomiserProps,
+  {
+    open,
+    onClose,
+    title,
+    description,
+    items,
+    onChange,
+    onReset,
+    error,
+    labels,
+    sortableListLabels,
+    dataE2E,
+  }: LayoutCustomiserProps,
 ): JSX.Element {
   const text = useLabels("LayoutCustomiser", defaultLayoutCustomiserLabels, labels, {
     show: ["title"],
@@ -164,6 +184,7 @@ export function LayoutCustomiser(
           <SortableList
             items={items}
             itemLabel={(item) => item.title}
+            labels={sortableListLabels}
             onMove={(from, to) => onChange(moveLayoutEntry(layout, from, to))}
             renderItem={(item) => (
               <div class="flex min-h-11 items-center gap-2">

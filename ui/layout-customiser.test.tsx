@@ -36,6 +36,11 @@ describe("mergeLayout", () => {
     ])
   })
 
+  it("reads a truthy hidden that is not true as shown", () => {
+    expect(mergeLayout([{ id: "a", hidden: "yes" }, { id: "b", hidden: 1 }], ["a", "b"]))
+      .toEqual([{ id: "a", hidden: false }, { id: "b", hidden: false }])
+  })
+
   it("reads a saved value that is not a list as nothing saved", () => {
     expect(mergeLayout({ id: "a" }, ["a"])).toEqual([{ id: "a", hidden: false }])
   })
@@ -60,6 +65,19 @@ describe("layout changes", () => {
 
   it("leaves the layout as it was for an index that does not exist", () => {
     expect(moveLayoutEntry(layout, 5, 0)).toEqual(layout)
+  })
+
+  it("answers an unchanged copy for a from that is not an index inside the layout", () => {
+    for (const from of [-1, layout.length, Number.NaN, 1.5]) {
+      const moved = moveLayoutEntry(layout, from, 0)
+      expect(moved).toEqual(layout)
+      expect(moved).not.toBe(layout)
+    }
+  })
+
+  it("clamps a to outside the layout to its nearest end", () => {
+    expect(moveLayoutEntry(layout, 0, 9).map((entry) => entry.id)).toEqual(["b", "c", "a"])
+    expect(moveLayoutEntry(layout, 2, -4).map((entry) => entry.id)).toEqual(["c", "a", "b"])
   })
 })
 
@@ -122,6 +140,25 @@ describe("LayoutCustomiser", () => {
     )
     expect(markup).toMatch(/<header[^>]*>.*<button[^>]*aria-label="Schließen".*<\/header>/)
     expect(markup).not.toContain('aria-label="Close"')
+  })
+
+  it("names each reorder handle with the list's default words", () => {
+    expect(html()).toContain('aria-label="Reorder Notes"')
+  })
+
+  it("names each reorder handle from a sortableListLabels override", () => {
+    const markup = render(
+      <LayoutCustomiser
+        open
+        onClose={() => {}}
+        title="Customise overview"
+        items={items}
+        onChange={() => {}}
+        sortableListLabels={{ handle: (item) => `${item} verschieben` }}
+      />,
+    )
+    expect(markup).toContain('aria-label="Notes verschieben"')
+    expect(markup).not.toContain('aria-label="Reorder Notes"')
   })
 
   it("shows a failed save as an alert under the list, and nothing when there is none", () => {

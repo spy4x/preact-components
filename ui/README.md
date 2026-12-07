@@ -120,7 +120,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `Kbd` (`kbd`): `keys` (`"mod+k"`, `"g t"`) or `children`, `apple?`, `labels?`
 - `InlineEdit` (`inline-edit`): `value`, `onSave` (may return a promise), `editLabel?`, `inputLabel?`, `savingLabel?`, `errorMessage?`, `disabled?`, `textId?` (names a heading around it), `dataE2E?`
 - `KanbanBoard` (`kanban-board`): `columns`, `items`, `renderItem`, `itemLabel`, `onMove`, `onOpen?`, `labels?`, `headingLevel?` — controlled; touch or mouse drag, and keyboard moves
-- `LayoutCustomiser` (`layout-customiser`): `open`, `onClose`, `title`, `items` (`{ id, title, hidden }[]`), `onChange(layout)`, `onReset?`, `error?`, `labels?` (`close` names the header's ✕)
+- `LayoutCustomiser` (`layout-customiser`): `open`, `onClose`, `title`, `items` (`{ id, title, hidden }[]`), `onChange(layout)`, `onReset?`, `error?`, `labels?` (`close` names the header's ✕), `sortableListLabels?` (the inner `SortableList`'s words: handle names, instructions, announcements)
 - `Lightbox` (`lightbox`): `images`, `index`, `open`, `onClose`, `onIndexChange`, `label?`, `closeLabel?`, `previousLabel?`, `nextLabel?`, `counterLabel?`, `controls?`, `caption?`
 - `Link` (`link`): `href`, `navigate?` (router port), `class`, native anchor attrs — a real `<a>`; a plain click goes through `navigate`
 - `ListField` (`list-field`): `id`, `label` (the `<legend>`), `value` (`string[]`), `onChange`, `max?`, `maxLength?`, `name?`, `placeholder?`, `hint?`, `error?`, `disabled?`, `labels?` — Enter adds a line, Backspace in an empty one removes it
@@ -911,7 +911,8 @@ Dashboard helpers beside `WidgetCard` and `LayoutCustomiser`:
 - `mergeLayout(saved, available)` makes a stored layout valid for the parts that exist now: unknown,
   repeated and malformed entries dropped, new parts added at the end and shown.
 - `setLayoutHidden(layout, id, hidden)` and `moveLayoutEntry(layout, from, to)` are the two changes
-  a person makes; `defaultLayoutCustomiserLabels` holds the dialog's English words.
+  a person makes; a `from` that is not an index inside the layout leaves an unchanged copy.
+  `defaultLayoutCustomiserLabels` holds the dialog's English words.
 
 `rangeForTimePreset` and `presetForTimeRange` are the two presets' own maths — plain functions of an
 injected `now` and `timeZone`, the same convention `rangeForPreset` and `presetForRange` follow. Both
