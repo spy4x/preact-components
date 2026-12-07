@@ -159,9 +159,10 @@ function TableCaption(
  * With `stacked`, below `sm` the header is visually hidden, each body row is a card (`pc-card`
  * with the raised shadow) with its cells one under another, and the footer is a plain block under
  * the cards; put a {@link TableCellLabel} before each value. The table, its row groups and the
- * rows `Table` draws get explicit roles, so screen readers still read a table after the display
- * change. The caller's cells keep working as written: `<th scope="col">` in the header still
- * names each column, and `<td>` stays a cell, without roles of their own.
+ * rows `Table` draws get explicit roles, so a browser that drops a table's roles when CSS changes
+ * its display still exposes a table. The caller's cells keep working as written: `<th scope="col">`
+ * in the header still names each column, and `<td>` stays a cell, without roles of their own
+ * (Chromium's accessibility tree, read by `pages/e2e/ui/table.spec.ts`, shows both).
  *
  * While the table is wider than its wrapper, the wrapper is a Tab stop, so a keyboard can reach it
  * and scroll it with the arrow keys, and it draws the components' focus ring. With a `caption` it is
