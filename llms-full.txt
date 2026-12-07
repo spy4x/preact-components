@@ -8132,7 +8132,9 @@ one of the same name.
 Each chip is a `button` with `aria-pressed`, inside a `role="group"` named by `ariaLabel`. A
 pressed chip is a filled badge in `tone`, an unpressed one a grey outlined badge. An option with
 its own `color` (`#rrggbb`, such as a tag's) is filled with it when pressed, in black or white text,
-and shows it as a dot before its text when not. In `mode="single"`,
+and shows it as a dot before its text when not. The unpressed dot, and a pressed chip of a light
+colour (black text), are edged with the strong border, so a light colour shows on a light surface.
+In `mode="single"`,
 pressing another chip moves the selection and pressing the pressed chip clears it to `null`.
 
 A pressed chip's check lies over its top end corner and takes no width, and a coloured chip keeps
