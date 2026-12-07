@@ -1673,11 +1673,13 @@ Each check throws an `Error` that says what to fix.
   stay inside its container, which is `container(page)` or else its parent, and inside the
   viewport's width. Inside a box a person can scroll, a position past that box's edge is no overflow
   on that axis. A box whose `overflow-y` alone is `auto`, `scroll` or `hidden` counts as scrolling
-  sideways too, because the browser then computes its `overflow-x` as `auto`: inside a drawer, a
-  side panel or the rail's list, the viewport-width check is skipped. No text in the element may
-  be clipped: text counts as clipped when the element or something inside it hides overflow and
-  has more content than room, or when an `<input>` or `<textarea>` has a value or placeholder wider
-  or taller than its content box. Content must not spill out of an element with `overflow: visible`
+  sideways too, because the browser then computes its `overflow-x` as `auto`. So inside a drawer,
+  a side panel or the rail's list, the outermost box that scrolls sideways must stay inside the
+  viewport's width instead of the element, and a failure names that box. No text in the element
+  may be clipped: text counts as clipped when the element or something inside it hides overflow
+  and has more content than room, or when an `<input>` or `<textarea>` has a value or placeholder
+  wider or taller than its content box. A password is measured by its dots, and a failure names a
+  typed value by its length, never printing it. Content must not spill out of an element with `overflow: visible`
   either; `auto` and `scroll` are exempt, because a person can scroll them. One pixel of rounding
   is allowed. Every language is checked before the error lists each failure with its pixels, and
   the original viewport always comes back. An empty `languages` list throws, and so does a page
