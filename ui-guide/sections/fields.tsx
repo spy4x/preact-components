@@ -483,6 +483,16 @@ function CheckboxDemo() {
         <Checkbox shape="round" checked disabled data-e2e="round-disabled">
           Done, locked
         </Checkbox>
+        {/* A label with a description under it: the box stays on the first line. */}
+        <Checkbox name="guide-checkbox-digest" labelClass="max-w-xs" data-e2e="wrapped-label">
+          <span class="flex flex-col gap-1">
+            Email me a weekly summary
+            <span class="text-xs font-normal text-muted">
+              One message each Monday with the new rows, the changes and anything still waiting on
+              you.
+            </span>
+          </span>
+        </Checkbox>
       </div>
       <p class="text-xs text-muted" data-e2e="controlled-value">
         archived: {archived.value ? "on" : "off"} · plants: {done.value ? "done" : "to do"}
@@ -536,6 +546,17 @@ function RadioDemo() {
           Disabled
         </Radio>
       </Cluster>
+      {/* A label that wraps: the radio stays on the first line. */}
+      <Radio
+        name="guide-radio"
+        value="d"
+        checked={choice.value === "d"}
+        onChange={() => choice.value = "d"}
+        labelClass="max-w-xs"
+        data-e2e="wrapped-label"
+      >
+        A long choice whose label wraps onto a second line, with the radio beside its first line
+      </Radio>
       <Cluster>
         <Button
           variant="outline"
@@ -1283,6 +1304,14 @@ export const fieldDemos = {
   onChange={(event) => done.value = event.currentTarget.checked}
 >
   Water the plants
+</Checkbox>
+
+// A description under the label: pass both in one element; the box stays on the first line.
+<Checkbox checked={digest.value} onChange={(event) => digest.value = event.currentTarget.checked}>
+  <span class="flex flex-col gap-1">
+    Email me a weekly summary
+    <span class="text-xs font-normal text-muted">One message each Monday.</span>
+  </span>
 </Checkbox>`,
     render: () => <CheckboxDemo />,
   },

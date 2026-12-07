@@ -1,5 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright"
 import type { Locator, Page } from "playwright-core"
+import type { Spec } from "../runner.ts"
 
 /** The parts of the `UnsavedGuard` card a spec drives, with a change already typed in its field. */
 export async function unsavedGuardWithAChange(page: Page) {
@@ -219,5 +220,59 @@ export async function kanbanDemo(page: Page) {
           pageScroll: document.scrollingElement?.scrollTop ?? -1,
         }
       }),
+  }
+}
+
+/**
+ * A spec that the wrapped label on the `card` guide card (the one whose input carries
+ * `data-e2e="wrapped-label"`) runs to two lines or more and keeps its control centred on the first
+ * of them, at 390 and 360 px, left to right and right to left, and that axe passes on the card.
+ */
+export function firstLineSpec(card: "Checkbox" | "Radio"): Spec {
+  return {
+    name:
+      `${card}: a wrapped label keeps the control centred on its first line at 390 and 360 px, left to right and right to left, and axe finds no violation on the card`,
+    pageId: "ui",
+    run: async (page) => {
+      const root = page.locator(`#demo-${card}`)
+      const label = root.locator("label").filter({
+        has: page.locator("input[data-e2e=wrapped-label]"),
+      })
+      await label.waitFor()
+      const seen: string[] = []
+      for (const width of [390, 360]) {
+        for (const dir of ["ltr", "rtl"]) {
+          await page.setViewportSize({ width, height: 900 })
+          await root.evaluate((element, dir) => element.setAttribute("dir", dir), dir)
+          const { offset, lines } = await label.evaluate((element) => {
+            const control = element.querySelector("input")
+            const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+            let first: Node | null = walker.nextNode()
+            while (first && !first.textContent?.trim()) first = walker.nextNode()
+            if (!control || !first) throw new Error("the label has no input or no text")
+            const range = document.createRange()
+            range.selectNodeContents(first)
+            const line = range.getClientRects()[0]
+            range.selectNodeContents(element)
+            const tops = new Set(
+              [...range.getClientRects()].filter((rect) => rect.height > 0)
+                .map((rect) => Math.round(rect.top)),
+            )
+            const box = control.getBoundingClientRect()
+            return {
+              offset: (box.top + box.height / 2) - (line.top + line.height / 2),
+              lines: tops.size,
+            }
+          })
+          const result = `${width} px ${dir}: ${lines} lines, the control's centre ${
+            offset.toFixed(1)
+          } px off the first line's`
+          if (lines < 2 || Math.abs(offset) > 1) throw new Error(result)
+          seen.push(result)
+        }
+      }
+      await root.evaluate((element) => element.removeAttribute("dir"))
+      return `${seen.join("; ")}; ${await axePasses(page, [`#demo-${card}`])}`
+    },
   }
 }
