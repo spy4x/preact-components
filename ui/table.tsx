@@ -68,7 +68,7 @@ const stackedClass = {
   body: "max-sm:flex max-sm:flex-col max-sm:gap-3 max-sm:divide-y-0 max-sm:bg-transparent",
   row:
     "max-sm:flex max-sm:flex-col max-sm:gap-3 max-sm:pc-card max-sm:shadow-raised max-sm:p-4 max-sm:*:p-0",
-  foot: "max-sm:block",
+  foot: "max-sm:block max-sm:bg-transparent",
 }
 
 /** The components' focus ring, drawn while the scroll area is a Tab stop and a keyboard is on it. */
