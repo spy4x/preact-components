@@ -562,7 +562,8 @@ const DROPDOWN_TRIGGERS_PER_CARD: Record<string, number> = {
   "demo-AccountMenu": 1,
   "demo-PageHeader": 3,
   "demo-MoreMenu": 1,
-  "demo-DropdownItem": 3,
+  // Item hotkeys, Switch group, Long label, and the busy demos' Account and Busy items.
+  "demo-DropdownItem": 5,
   // The widget's "Actions for …" menu.
   "demo-WidgetCard": 1,
   // One "Actions for …" menu per widget of the demo dashboard behind the dialog.
