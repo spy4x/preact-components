@@ -327,11 +327,11 @@ const belowLightboxImages: LightboxImage[] = [
 ]
 
 /**
- * `Lightbox` on its own, outside `ImageGallery`. The first four buttons stand in for whatever
+ * `Lightbox` on its own, outside `ImageGallery`. The first three buttons stand in for whatever
  * trigger a caller already has, each opening the dialog on a different position, so `index` and
- * `open` are visibly the caller's own state; the fourth opens the tall screenshot with a two-line
- * caption. The fifth button tries to open a second, separate `Lightbox` fed
- * one undescribed image, which refuses to open.
+ * `open` are visibly the caller's own state; the third opens the tall screenshot with a two-line
+ * caption. The fourth button tries to open a second, separate `Lightbox` fed one undescribed
+ * image, which refuses to open, and the fifth opens a third one with its controls below.
  */
 function LightboxDemo() {
   const openIndex = useSignal<number | null>(null)
@@ -341,7 +341,8 @@ function LightboxDemo() {
   return (
     <Stack gap="sm">
       <Cluster>
-        {lightboxImages.slice(0, 3).map((image, index) => (
+        {/* Only described images get a button: a blank `alt` would label it `Open "  "`. */}
+        {lightboxImages.slice(0, 3).filter((image) => image.alt.trim()).map((image, index) => (
           <Button
             key={image.src}
             variant="outline"
