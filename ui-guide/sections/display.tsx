@@ -517,20 +517,33 @@ function ProgressDemo() {
 /** Euros from cents, the way a finance app stores them. */
 const euros = (cents: number) => formatMoney(cents, "EUR", "en-GB")
 
-/** One budget per state of `UsageMeter`, then a long label, then a limit of nothing. */
-const usageMeterBudgets: readonly { label: string; used: number; limit: number }[] = [
+/** Indonesian rupiah from sen, whose long numbers make a figure wider than a phone's row. */
+const rupiah = (sen: number) => formatMoney(sen, "IDR", "id-ID")
+
+/**
+ * One budget per state of `UsageMeter`, then a long label, then a limit of nothing, then a figure
+ * too long for one line on a phone.
+ */
+const usageMeterBudgets: readonly {
+  label: string
+  used: number
+  limit: number
+  format?: (amount: number) => string
+}[] = [
   { label: "Groceries", used: 21_200, limit: 50_000 },
   { label: "Restaurants", used: 48_200, limit: 50_000 },
   { label: "Fuel", used: 50_000, limit: 50_000 },
   { label: "Clothes", used: 51_200, limit: 50_000 },
   { label: "Home improvement, garden supplies and workshop tools", used: 120_000, limit: 50_000 },
   { label: "Gifts, with no budget", used: 4_000, limit: 0 },
+  { label: "Holiday in Bali", used: 12_345_678_900, limit: 15_000_000_000, format: rupiah },
 ]
 
 /**
  * `UsageMeter` well under its limit, close to it, at it and past it: the state line and the fill's
  * colour change at each step, and past the limit a tick marks where the limit falls. Then a label
- * too long for the row, and a limit of 0, which has no percentage.
+ * too long for the row, a limit of 0, which has no percentage, and a figure too long for one line
+ * on a phone, which wraps and stays inside the card.
  */
 function UsageMeterDemo() {
   return (
@@ -542,7 +555,7 @@ function UsageMeterDemo() {
               label={budget.label}
               used={budget.used}
               limit={budget.limit}
-              format={euros}
+              format={budget.format ?? euros}
             />
           </CardBody>
         </Card>

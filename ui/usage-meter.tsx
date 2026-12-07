@@ -144,7 +144,8 @@ const STATE_TEXT: Record<UsageMeterState, string> = {
  * Three rows that always keep their height: the label with "€412 of €500, 82%", the bar, and a
  * state line ("€88 left", "Close to the limit, €18 left", "Limit reached", "€12 over"). Close to
  * and at the limit the bar turns to the warning colour, past it to danger, rescaled so €12 over and
- * €400 over look different, with a tick where the limit falls.
+ * €400 over look different, with a tick where the limit falls. A figure too long for the label's
+ * line moves under it and wraps there, still ending at the bar's end.
  *
  * The root is `role="meter"`, named by the label, with `aria-valuetext` the whole sentence; the
  * visible rows are hidden from screen readers, which hear that sentence instead.
@@ -208,7 +209,10 @@ export function UsageMeter({
         <span id={labelId} class="line-clamp-2 min-w-0 break-words text-sm font-medium">
           {label}
         </span>
-        <span aria-hidden="true" class="pc-num ms-auto shrink-0 text-xs font-semibold">
+        <span
+          aria-hidden="true"
+          class="pc-num ms-auto min-w-0 break-words text-end text-xs font-semibold"
+        >
           {value}
         </span>
       </div>
