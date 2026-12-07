@@ -3,11 +3,29 @@ import { describe, it } from "@std/testing/bdd"
 import { render } from "preact-render-to-string"
 import { ToggleChips, toggleChipSelection } from "./toggle-chips.tsx"
 
+/** Each chip's opening `<button>` tag, in the order of the chips. */
+function chipTags(html: string): string[] {
+  return html.match(/<button[^>]*>/g) ?? []
+}
+
+/** Each colour dot's opening `<span>` tag, in the order of the chips that have one. */
+function dotTags(html: string): string[] {
+  return html.match(/<span aria-hidden="true"[^>]*>/g) ?? []
+}
+
+/** One attribute's value in an opening tag, wherever it sits, or `undefined` when it is absent. */
+function attribute(tag: string, name: string): string | undefined {
+  return tag.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1]
+}
+
+/** An opening tag's classes. */
+function classesOf(tag: string): string[] {
+  return attribute(tag, `class`)?.split(" ") ?? []
+}
+
 /** Each chip's classes, in the order of the chips. */
 function chipClasses(html: string): string[][] {
-  return (html.match(/<button[^>]*>/g) ?? []).map((tag) =>
-    tag.match(/\sclass="([^"]*)"/)?.[1]?.split(" ") ?? []
-  )
+  return chipTags(html).map(classesOf)
 }
 
 const options = [
@@ -165,10 +183,57 @@ describe("ToggleChips", () => {
     expect(html).toMatch(
       /aria-pressed="true"[^>]*style="background-color:#dc2626;border-color:#dc2626;color:#ffffff;"/,
     )
-    expect(html).toMatch(/aria-pressed="false"[^>]*class="[^"]*">/)
+    expect(attribute(chipTags(html)[1], `style`)).toBeUndefined()
     expect(html).toMatch(
       /aria-pressed="false"[^>]*><span aria-hidden="true"[^>]*style="background-color:#FDE047;"><\/span>Ideas</,
     )
+  })
+
+  it("gives a chip without its own colour no inline style and no dot, pressed or not", () => {
+    const html = render(<ToggleChips options={options} value={["home"]} onChange={() => {}} />)
+
+    expect(chipTags(html).map((tag) => attribute(tag, `style`))).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ])
+    expect(dotTags(html)).toEqual([])
+  })
+
+  it("edges an unpressed chip's dot with the strong border, light or dark, so a light one shows on the surface", () => {
+    const html = render(
+      <ToggleChips
+        options={[
+          { value: "ideas", label: "Ideas", color: "#fde047" },
+          { value: "urgent", label: "Urgent", color: "#dc2626" },
+        ]}
+        value={[]}
+        onChange={() => {}}
+      />,
+    )
+    const [ideas, urgent] = dotTags(html)
+
+    expect(classesOf(ideas)).toEqual(expect.arrayContaining([`border`, `border-strong`]))
+    expect(attribute(ideas, `style`)).toBe(`background-color:#fde047;`)
+    expect(classesOf(urgent)).toEqual(expect.arrayContaining([`border`, `border-strong`]))
+    expect(chipTags(html).map((tag) => attribute(tag, `style`))).toEqual([undefined, undefined])
+  })
+
+  it("edges a pressed chip of a light own colour with the strong border, not its fill", () => {
+    const html = render(
+      <ToggleChips
+        options={[{ value: "ideas", label: "Ideas", color: "#fde047" }]}
+        value={[`ideas`]}
+        onChange={() => {}}
+      />,
+    )
+    const [dot] = dotTags(html)
+
+    expect(attribute(chipTags(html)[0], `style`)).toBe(
+      `background-color:#fde047;border-color:var(--color-border-strong);color:#000000;`,
+    )
+    expect(classesOf(dot)).toContain(`bg-current`)
+    expect(classesOf(dot)).not.toContain(`border-strong`)
   })
 
   it("keeps a pressed coloured chip's dot, in its text colour, so pressing changes no width", () => {
