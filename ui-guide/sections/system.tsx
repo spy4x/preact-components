@@ -1319,8 +1319,8 @@ function MailedCodeStepDemo() {
  * width) to open it, or see `pages/checks/system.ts` for the same thing driven at phone width. The
  * panel overlays the page instead of pushing the bar down, so the card below has no `overflow-hidden`
  * of its own to clip it. The "Get started" button stays exactly where it is at every width. `Docs`
- * carries an icon and `Pricing` is marked as `currentPath`, so both of the optional pieces
- * `SiteHeader` renders are on screen at once.
+ * carries an icon, `GitHub` is `external` with an `externalHint`, and `Pricing` is marked as
+ * `currentPath`, so every optional piece `SiteHeader` renders on a link is on screen at once.
  */
 function SiteHeaderDemo() {
   return (
@@ -1339,6 +1339,12 @@ function SiteHeaderDemo() {
           { label: "Product", href: "/product" },
           { label: "Pricing", href: "/pricing" },
           { label: "Docs", href: "/docs", Icon: IconBookOpen },
+          {
+            label: "GitHub",
+            href: "https://github.com/acme",
+            external: true,
+            externalHint: "(opens github.com)",
+          },
         ]}
         actions={
           <Button size="sm" data-e2e="site-header-cta">
@@ -3292,6 +3298,12 @@ useEffect(() => {
     { label: "Product", href: "/product" },
     { label: "Pricing", href: "/pricing" },
     { label: "Docs", href: "/docs", Icon: IconBookOpen },
+    {
+      label: "GitHub",
+      href: "https://github.com/acme",
+      external: true,
+      externalHint: "(opens github.com)",
+    },
   ]}
   actions={<Button size="sm" onClick={() => navigate("/get-started")}>Get started</Button>}
 />`,
