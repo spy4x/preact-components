@@ -3,6 +3,14 @@ import type { JSX } from "preact"
 import { Button } from "./button.tsx"
 import { useLabels } from "./i18n.tsx"
 
+/**
+ * The current page's look over the outline button: the accent tint a pressed `FilterBar` trigger
+ * uses, never the accent fill, which is the view's one primary action; the heavier weight marks it
+ * by more than colour.
+ */
+const CURRENT_PAGE =
+  "border-selected bg-selected-soft text-selected hover:bg-selected-soft-hover font-semibold"
+
 /** One item of the range a pagination control renders: a real page, or a collapsed run of pages. */
 export type PageRangeItem = { page: number } | { gap: "gap" }
 
@@ -268,11 +276,11 @@ export function Pagination(
             : (
               <li key={item.page}>
                 <Button
-                  variant={item.page === current ? "secondary" : "outline"}
+                  variant="outline"
                   size="sm"
                   aria-current={item.page === current ? "page" : undefined}
                   aria-label={pageLabel(item.page)}
-                  class={item.page === current ? "font-semibold!" : undefined}
+                  class={item.page === current ? CURRENT_PAGE : undefined}
                   onClick={() => onChange(item.page)}
                 >
                   {item.page}
