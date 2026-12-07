@@ -893,7 +893,8 @@ A picker's choice in the page's address (`date-range-search`), one format for ev
 
 - `rangeFromSearch(search, { now, timeZone, defaultPreset, presets? })` reads `?range=<preset>` or
   `?from=YYYY-MM-DD&to=YYYY-MM-DD` and answers `{ preset, range }`; an unknown preset, a reversed or
-  malformed range, or a preset the page does not offer reads as `defaultPreset`.
+  malformed range, or a preset the page does not offer reads as `defaultPreset`. A custom range of
+  any length is accepted, so a page that queries by it caps the span itself.
 - `rangeToSearch(search, choice, defaultPreset)` writes the choice into a copy of `search`, every
   other parameter kept, and leaves the default preset out of the address.
 
