@@ -49,6 +49,14 @@ describe("ToggleSwitch", () => {
     expect(off).not.toContain("selected-foreground")
   })
 
+  it("widens the tap area to 44 px on a phone and 36 px from sm without growing the track", () => {
+    const html = render(<ToggleSwitch value onChange={() => {}} />)
+
+    expect(html).toContain("h-6")
+    expect(html).toMatch(/[" ]before:-inset-y-3[" ]/)
+    expect(html).toMatch(/[" ]sm:before:-inset-y-2[" ]/)
+  })
+
   it("hides the knob from assistive tech", () => {
     expect(render(<ToggleSwitch value onChange={() => {}} />)).toContain('aria-hidden="true"')
   })

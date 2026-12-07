@@ -59,6 +59,13 @@ export type ToggleSwitchProps = ToggleSwitchBaseProps & ToggleChangeProps
 const track =
   "relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus focus-visible:outline-hidden disabled:cursor-not-allowed disabled:opacity-50"
 
+/**
+ * An invisible box that takes taps above and below the 24 px track: 44 px tall on a phone, 36 px
+ * from `sm`. It is placed against the padding box, 20 px inside the 2 px border, so each side adds
+ * 12 px (`-inset-y-3`) and 8 px (`-inset-y-2`).
+ */
+const hitArea = "before:absolute before:inset-x-0 before:-inset-y-3 sm:before:-inset-y-2"
+
 const knob =
   "pointer-events-none inline-block size-5 transform rounded-full bg-surface shadow-raised ring-0 transition duration-200 ease-in-out"
 
@@ -75,6 +82,11 @@ const knobOffDark = "dark:bg-foreground"
  *
  * Controlled: it renders `value` and reports the intended new value through `onChange`, which
  * is where persistence belongs.
+ *
+ * The drawn track is 24 px tall, but an invisible box around it takes taps over 44 px on a phone
+ * and 36 px from `sm`, so the row around it does not grow. Keep stacked switches 20 px apart:
+ * closer, the boxes overlap and the later switch takes the taps there, and under 10 px it takes
+ * taps on the edge of the earlier switch's track.
  *
  * The wiring props above exist because the control is a `<button>`: a wrapper cannot put an `id` on
  * it by cloning, and it cannot attach a working `for`. A labelled row is
@@ -108,6 +120,7 @@ export function ToggleSwitch(
       id={id}
       class={cn(
         track,
+        hitArea,
         value ? "bg-selected" : "bg-track",
         className,
       )}
