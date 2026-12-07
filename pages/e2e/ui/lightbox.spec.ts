@@ -350,6 +350,16 @@ export const specs: readonly Spec[] = [
       if (!alt?.startsWith("A tall screenshot")) {
         throw new Error(`a full-size swipe paged to ${alt}`)
       }
+      // The keyboard's way to pan: Right inside the full-size box scrolls it, never pages.
+      await region.focus()
+      await page.keyboard.press("ArrowRight")
+      await page.evaluate(() =>
+        new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      )
+      const keyed = await dialog.locator("img").getAttribute("alt")
+      if (!keyed?.startsWith("A tall screenshot") || !(await region.isVisible())) {
+        throw new Error(`Right in the full-size box paged to ${keyed}`)
+      }
       await dialog.getByRole("button", { name: "Fit to screen", exact: true }).click()
       await swipe(page, dialog.locator("img"), -150)
       await dialog.locator(`img[alt="A purple rectangle"]`).waitFor()

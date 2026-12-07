@@ -440,6 +440,7 @@ export function Lightbox(
   // Every image, and every opening, starts fitted.
   useLayoutEffect(() => {
     setFullSize(false)
+    setScaledDown(false)
   }, [clampedIndex, canOpen])
   // A cached image may be complete before `load` could be heard; any other one measures on `load`.
   useLayoutEffect(measure, [clampedIndex, canOpen, fullSize])
@@ -455,6 +456,8 @@ export function Lightbox(
       const state = latest.current
       if (state.open) keepTabInside(event, dialog)
       if (!state.open || state.total <= 1) return
+      // Inside the full-size box, Left and Right scroll the image sideways instead of paging.
+      if (state.fullSize && (event.target as Element).closest?.("[data-lightbox-stage]")) return
       const step = inlineStep(event.key, isRightToLeft(dialog))
       if (step === 0) return
       event.preventDefault()
@@ -595,6 +598,7 @@ export function Lightbox(
             }
             <div
               class={fullSize ? fullStageClass : stageClass}
+              data-lightbox-stage
               role={fullSize ? "region" : undefined}
               aria-label={fullSize ? current.alt : undefined}
               tabindex={fullSize ? 0 : undefined}
