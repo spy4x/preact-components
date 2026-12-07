@@ -1,6 +1,6 @@
 import type { Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
-import { axePasses } from "./shared.ts"
+import { axePasses, contrast, paintedRgb } from "./shared.ts"
 
 /** The accents the guide's header switch offers (`pages/src/accent-switch.tsx`). */
 const ACCENTS = ["purple", "blue", "green", "rose"] as const
@@ -10,6 +10,8 @@ interface Knobs {
   onKnob: string
   onTrack: string
   offKnob: string
+  /** `--color-foreground` as the card resolves it. */
+  foreground: string
   /** The on knob against the on track. */
   onContrast: number
 }
@@ -22,38 +24,29 @@ interface Knobs {
 async function readKnobs(page: Page): Promise<Knobs> {
   const card = page.locator("#demo-ToggleSwitch")
   await card.getByRole("switch", { name: "Notifications", checked: true }).waitFor()
-  return await card.evaluate((element) => {
-    const sRgb = (color: string) => {
-      const canvas = document.createElement("canvas")
-      canvas.width = canvas.height = 1
-      const context = canvas.getContext("2d")!
-      context.fillStyle = color
-      context.fillRect(0, 0, 1, 1)
-      return [...context.getImageData(0, 0, 1, 1).data.slice(0, 3)]
-    }
-    const luminance = (color: string) => {
-      const [r, g, b] = sRgb(color).map((value) => {
-        const c = value / 255
-        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
-      })
-      return 0.2126 * r + 0.7152 * g + 0.0722 * b
-    }
+  const fills = await card.evaluate((element) => {
     const fill = (node: Element | null | undefined) => {
       if (!node) throw new Error("the ToggleSwitch card lost a switch")
       return getComputedStyle(node).backgroundColor
     }
     const on = element.querySelector(`[role="switch"][aria-checked="true"]`)
     const off = element.querySelector(`[role="switch"][aria-checked="false"]:not(:disabled)`)
-    const onKnob = fill(on?.querySelector("span"))
-    const onTrack = fill(on)
-    const [light, dark] = [luminance(onKnob), luminance(onTrack)].sort((x, y) => y - x)
-    return {
-      onKnob: sRgb(onKnob).join(","),
-      onTrack: sRgb(onTrack).join(","),
-      offKnob: sRgb(fill(off?.querySelector("span"))).join(","),
-      onContrast: (light + 0.05) / (dark + 0.05),
-    }
+    const probe = document.createElement("span")
+    probe.style.backgroundColor = "var(--color-foreground)"
+    element.append(probe)
+    const foreground = fill(probe)
+    probe.remove()
+    return [fill(on?.querySelector("span")), fill(on), fill(off?.querySelector("span")), foreground]
   })
+  const [onKnob, onTrack, offKnob, foreground] = await paintedRgb(page, fills.map((c) => [c]))
+  const bytes = (rgb: number[]) => rgb.slice(0, 3).join(",")
+  return {
+    onKnob: bytes(onKnob),
+    onTrack: bytes(onTrack),
+    offKnob: bytes(offKnob),
+    foreground: bytes(foreground),
+    onContrast: contrast(onKnob, onTrack),
+  }
 }
 
 /** Switch off every transition, so a colour is read at its end value. */
@@ -199,6 +192,20 @@ export const specs: readonly Spec[] = [
         throw new Error(`on knob ${knobs.onKnob}, off knob ${knobs.offKnob}`)
       }
       return `both knobs ${knobs.onKnob}`
+    },
+  },
+  {
+    // `ui/toggle-switch.tsx` keeps the off knob near-white in dark mode: the foreground colour.
+    name: "ToggleSwitch: in dark mode the knob of an off switch is the foreground colour",
+    pageId: "ui",
+    colorScheme: "dark",
+    run: async (page) => {
+      await stopTransitions(page)
+      const knobs = await readKnobs(page)
+      if (knobs.offKnob !== knobs.foreground) {
+        throw new Error(`off knob ${knobs.offKnob}, foreground ${knobs.foreground}`)
+      }
+      return `off knob ${knobs.offKnob}, the foreground colour`
     },
   },
 ]
