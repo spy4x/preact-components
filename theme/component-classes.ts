@@ -109,7 +109,7 @@ export const COMPONENT_CLASSES: string = [
   "[&:dir(rtl)]:translate-x-full",
   "[&:has(#radio-chips-read-only:checked)_[data-tool=delete]]:hidden",
   "[&>[role=status]]:sr-only",
-  "[&>button]:font-semibold",
+  "[&>button]:font-medium",
   "[&>button]:text-xl",
   "[&_kbd]:text-current",
   "[&_tbody>tr:last-child>*]:border-b-0",
