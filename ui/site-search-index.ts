@@ -129,3 +129,35 @@ export function withFallback<T>(
   const fellBack = query !== "" && rows.length === 0 && fallback.length > 0
   return { rows: fellBack ? fallback : rows, fellBack }
 }
+
+/**
+ * The palette's row id for each entry: its `id`, else its `href`, with the entry's position added
+ * when an earlier row already took that id, so two entries for one page stay two rows.
+ *
+ * @param entries The entries a query found, in order.
+ */
+export function resultIds(entries: readonly { id?: string; href: string }[]): string[] {
+  const taken = new Set<string>()
+  return entries.map((entry, index) => {
+    const own = entry.id ?? entry.href
+    const id = taken.has(own) ? `${own}\n${index}` : own
+    taken.add(id)
+    return id
+  })
+}
+
+/**
+ * The element id a same-page result's `hash` points at: decoded, or as written when it is not
+ * valid percent-encoding, such as `#100%`.
+ *
+ * @param hash The result's `URL.hash`, with its `#`.
+ */
+export function hashTarget(hash: string): string {
+  const raw = hash.slice(1)
+  try {
+    return decodeURIComponent(raw)
+  } catch (error) {
+    if (error instanceof URIError) return raw
+    throw error
+  }
+}

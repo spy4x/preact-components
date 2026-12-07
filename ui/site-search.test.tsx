@@ -10,10 +10,12 @@ import {
   SiteSearch,
 } from "./site-search.tsx"
 import {
+  hashTarget,
   isSiteHref,
   MAX_REPORTED_QUERY,
   orderGroups,
   reportedQuery,
+  resultIds,
   searchSite,
   withFallback,
 } from "./site-search-index.ts"
@@ -157,6 +159,29 @@ describe("withFallback", () => {
 
   it("says it did not fall back when there is no fallback to list", () => {
     expect(withFallback([], [], "qqxqq")).toEqual({ rows: [], fellBack: false })
+  })
+})
+
+describe("resultIds", () => {
+  it("gives entries that share an href and have no id distinct ids, the same on every call", () => {
+    const entries = [{ href: "/a" }, { href: "/a" }, { id: "b", href: "/b" }, { href: "/a" }]
+    const ids = resultIds(entries)
+    expect(new Set(ids).size).toBe(entries.length)
+    expect(ids).toEqual(resultIds(entries))
+  })
+
+  it("keeps an entry's own id, and its href when it has none and is the first with it", () => {
+    expect(resultIds([{ id: "intro", href: "/a" }, { href: "/b" }])).toEqual(["intro", "/b"])
+  })
+})
+
+describe("hashTarget", () => {
+  it("decodes a percent-encoded hash into the heading id", () => {
+    expect(hashTarget("#caf%C3%A9")).toBe("café")
+  })
+
+  it("falls back to the raw hash when it is not valid percent-encoding", () => {
+    expect(hashTarget("#100%")).toBe("100%")
   })
 })
 

@@ -90,8 +90,19 @@ export function TooltipCore(
     focusable = true,
     class: className,
     contentClass,
-  }: TooltipProps & { merge: (...classes: (string | undefined)[]) => string },
+  }: Omit<TooltipProps, "ariaLabel" | "label"> & {
+    /**
+     * The wrapper's name; see `Tooltip`'s. Optional here, for a `focusable={false}` hint that only
+     * repeats what its control already says: left out, the group has no name and the control no
+     * description, so a screen reader says the name once.
+     */
+    ariaLabel?: string
+    /** Deprecated alias of `ariaLabel`. */
+    label?: string
+    merge: (...classes: (string | undefined)[]) => string
+  },
 ): JSX.Element {
+  const name = ariaLabel ?? label
   const tooltipId = useId()
   const hovered = useSignal(false)
   const focused = useSignal(false)
@@ -160,7 +171,7 @@ export function TooltipCore(
   // With `focusable={false}` the description goes on the caller's control, not on the group. It is
   // added to the ids the control already has and taken off again when the hint is dismissed.
   useEffect(() => {
-    if (focusable || hidden) return
+    if (focusable || hidden || name === undefined) return
     const control = wrapperRef.current?.querySelector(controlSelector)
     if (!control) return
     const own = control.getAttribute("aria-describedby")
@@ -169,7 +180,7 @@ export function TooltipCore(
       if (own === null) control.removeAttribute("aria-describedby")
       else control.setAttribute("aria-describedby", own)
     }
-  }, [focusable, hidden, tooltipId])
+  }, [focusable, hidden, name, tooltipId])
 
   const surface = (
     <span
@@ -184,7 +195,7 @@ export function TooltipCore(
   )
   const wrapper = {
     class: merge(triggerBase, className),
-    "aria-label": ariaLabel ?? label,
+    "aria-label": name,
     onPointerEnter: () => engage(hovered),
     onPointerLeave: () => hovered.value = false,
     onFocusIn: () => engage(focused),

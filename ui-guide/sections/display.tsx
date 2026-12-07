@@ -1354,7 +1354,7 @@ function PaginationDemo() {
   )
 }
 
-/** One avatar and the caption under it, centred on each other. */
+/** One demo, such as an avatar or a palette's trigger, and the caption under it, centred. */
 function Labelled(
   { caption, e2e, children }: { caption: string; e2e?: string; children: ComponentChildren },
 ) {
@@ -3610,41 +3610,51 @@ function CommandPaletteDemo() {
   )
   return (
     <Stack>
+      {
+        /* Each trigger that is only a magnifier on a phone gets a caption, so the row of icons
+        says which demo is which. */
+      }
       <Cluster>
-        <CommandPalette
-          options={paletteOptions}
-          hotkeys={["mod+p"]}
-          dataE2E="palette-local"
-          labels={{ placeholder: "Jump to…" }}
-          onSelect={(option) => picked.value = option.label}
-        />
-        <CommandPalette
-          search={(query, signal) => {
-            searches.value++
-            const answer = paletteFruitSearch(query, signal, (stale) => {
-              aborted.value = [...aborted.value, stale]
-            })
-            // Counts every answer, a stale one too, so a check knows when the last has landed.
-            const count = () => answered.value++
-            answer.then(count, count)
-            return answer
-          }}
-          hotkeys={[]}
-          dataE2E="palette-remote"
-          labels={{ placeholder: "Find a fruit…" }}
-          onSelect={(option) => pickedRemote.value = option.label}
-        />
+        <Labelled caption="Own options">
+          <CommandPalette
+            options={paletteOptions}
+            hotkeys={["mod+p"]}
+            dataE2E="palette-local"
+            labels={{ placeholder: "Jump to…" }}
+            onSelect={(option) => picked.value = option.label}
+          />
+        </Labelled>
+        <Labelled caption="Pretend server">
+          <CommandPalette
+            search={(query, signal) => {
+              searches.value++
+              const answer = paletteFruitSearch(query, signal, (stale) => {
+                aborted.value = [...aborted.value, stale]
+              })
+              // Counts every answer, a stale one too, so a check knows when the last has landed.
+              const count = () => answered.value++
+              answer.then(count, count)
+              return answer
+            }}
+            hotkeys={[]}
+            dataE2E="palette-remote"
+            labels={{ placeholder: "Find a fruit…" }}
+            onSelect={(option) => pickedRemote.value = option.label}
+          />
+        </Labelled>
       </Cluster>
       {/* Centred on its own row, so the tooltip under the magnifier fits the column. */}
       <Cluster justify="center">
-        <CommandPalette
-          options={paletteOptions}
-          trigger="icon"
-          hotkeys={["mod+shift+k"]}
-          dataE2E="palette-icon"
-          labels={{ placeholder: "Jump to…" }}
-          onSelect={(option) => picked.value = option.label}
-        />
+        <Labelled caption="Icon trigger">
+          <CommandPalette
+            options={paletteOptions}
+            trigger="icon"
+            hotkeys={["mod+shift+k"]}
+            dataE2E="palette-icon"
+            labels={{ placeholder: "Jump to…" }}
+            onSelect={(option) => picked.value = option.label}
+          />
+        </Labelled>
       </Cluster>
       <CommandPalette
         options={paletteComponents}
@@ -3677,28 +3687,32 @@ function CommandPaletteDemo() {
         onChange={(value) => commandsTrigger.value = value}
       />
       <Cluster>
-        <CommandPalette
-          options={paletteCommands(
-            theme.value,
-            () => theme.value = theme.value === "Dark" ? "Light" : "Dark",
-            (label, details) => ran.value = ranText(label, details),
-            () => log.current?.focus(),
-          )}
-          recent={PALETTE_RECENT}
-          hotkeys={[]}
-          dataE2E="palette-recent"
-          labels={{ placeholder: "Run, remembering…" }}
-          onSelect={(option, details) => ran.value = ranText(option.label, details)}
-        />
-        <CommandPalette
-          search={(query, signal, show) =>
-            paletteNoteSearch(query, signal, show, earlyCommands, () => answeredEarly.value++)}
-          debounce={400}
-          hotkeys={[]}
-          dataE2E="palette-early"
-          labels={{ placeholder: "Search notes…" }}
-          onSelect={(option) => pickedEarly.value = option.label}
-        />
+        <Labelled caption="Recent picks">
+          <CommandPalette
+            options={paletteCommands(
+              theme.value,
+              () => theme.value = theme.value === "Dark" ? "Light" : "Dark",
+              (label, details) => ran.value = ranText(label, details),
+              () => log.current?.focus(),
+            )}
+            recent={PALETTE_RECENT}
+            hotkeys={[]}
+            dataE2E="palette-recent"
+            labels={{ placeholder: "Run, remembering…" }}
+            onSelect={(option, details) => ran.value = ranText(option.label, details)}
+          />
+        </Labelled>
+        <Labelled caption="Early answer">
+          <CommandPalette
+            search={(query, signal, show) =>
+              paletteNoteSearch(query, signal, show, earlyCommands, () => answeredEarly.value++)}
+            debounce={400}
+            hotkeys={[]}
+            dataE2E="palette-early"
+            labels={{ placeholder: "Search notes…" }}
+            onSelect={(option) => pickedEarly.value = option.label}
+          />
+        </Labelled>
         <Button
           variant="outline"
           size="sm"
