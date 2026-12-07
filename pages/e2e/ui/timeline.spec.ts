@@ -22,7 +22,8 @@ type Probe = typeof globalThis & {
 
 /**
  * The live timeline of the `Timeline` card, its run started with the demo's button after checking
- * that no step timer was set before the press. The demo's step timer is held back from the first
+ * that no step timer was set and the toolbar said "Paused" before the press, and "Following" after
+ * it. The demo's step timer is held back from the first
  * script on, so a step arrives only when the spec calls `step()`, and the page's clock is paused,
  * so the batching timer fires only when the spec moves it.
  *
@@ -53,15 +54,22 @@ async function livePage(page: Page, { short = false }: { short?: boolean } = {})
   }, LIVE_TIMELINE_TICK_MS)
   await page.reload()
   await page.locator(`html[data-hydrated="true"]`).waitFor()
-  const run = page.locator(`#demo-Timeline [data-e2e="timeline-live-run"]`)
-  await run.scrollIntoViewIfNeeded()
-  same("step timers before the run starts", await heldSteps(page), 0)
-  await run.click()
-  await run.filter({ hasText: "Stop the run" }).waitFor()
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000))
   const card = page.locator("#demo-Timeline")
   const box = card.locator(`[data-e2e="timeline-live-box"]`)
   const live = card.locator(`[data-e2e="timeline-live"]`)
+  /** Throws unless the state reads `word`. */
+  const stateIs = (word: "Following" | "Paused") =>
+    live.locator(`[data-timeline-state="${word.toLowerCase()}"]`, { hasText: word }).waitFor()
+  const run = page.locator(`#demo-Timeline [data-e2e="timeline-live-run"]`)
+  await run.scrollIntoViewIfNeeded()
+  same("step timers before the run starts", await heldSteps(page), 0)
+  // Idle, the toolbar must not claim to follow steps that are not coming.
+  await stateIs("Paused")
+  same("live dots before the run starts", await live.locator(LIVE_DOT).count(), 0)
+  await run.click()
+  await run.filter({ hasText: "Stop the run" }).waitFor()
+  await stateIs("Following")
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000))
   const announcer = live.locator("[data-timeline-announcer]")
   await box.scrollIntoViewIfNeeded()
   // The timeline sets its observer up in an effect, which may wait for the paused clock's next
@@ -171,11 +179,12 @@ async function livePage(page: Page, { short = false }: { short?: boolean } = {})
       }, to)
       await endIs(to === "end" ? "in" : "out")
     },
-    /** Throws unless the state reads `word`. */
-    stateIs: (word: "Following" | "Paused") =>
-      live.locator(`[data-timeline-state="${word.toLowerCase()}"]`, { hasText: word }).waitFor(),
+    stateIs,
   }
 }
+
+/** The toolbar's pulsing dot, drawn only while following. */
+const LIVE_DOT = `[data-timeline-state] > span[aria-hidden="true"]`
 
 /** The entries `livePage` fills the demo to: more than its box shows at once. */
 const FILLED = 4
@@ -464,7 +473,7 @@ export const specs: readonly Spec[] = [
       await page.emulateMedia({ reducedMotion: "reduce" })
       const tl = await livePage(page)
       await tl.scrollBox("end")
-      const dot = tl.live.locator(`[data-timeline-state] > span[aria-hidden="true"]`)
+      const dot = tl.live.locator(LIVE_DOT)
       same(
         "the dot's animation",
         await dot.evaluate((element) => getComputedStyle(element).animationName),
@@ -484,7 +493,7 @@ export const specs: readonly Spec[] = [
     pageId: "ui",
     run: async (page) => {
       const tl = await livePage(page)
-      const dot = tl.live.locator(`[data-timeline-state] > span[aria-hidden="true"]`)
+      const dot = tl.live.locator(LIVE_DOT)
       same(
         "the dot's animation",
         await dot.evaluate((element) => getComputedStyle(element).animationName),
@@ -519,6 +528,44 @@ export const specs: readonly Spec[] = [
       await tl.live.waitFor({ state: "detached" })
       same("step timers after leaving", await heldSteps(page), 0)
       return "0 before Start; 1, 0 after Stop, 1 again, 0 after leaving"
+    },
+  },
+  {
+    name: "Timeline live: the demo's toolbar says Paused until the run starts and after Stop, " +
+      "Pause and Follow leave the run going, and Follow on a stopped run starts it",
+    pageId: "ui",
+    run: async (page) => {
+      // livePage checks Paused with no dot before Start, and Following after it.
+      const tl = await livePage(page, { short: true })
+      const press = (name: "Pause" | "Follow") =>
+        tl.live.getByRole("button", { name, exact: true }).click()
+      // Timer effects and their cleanups wait for the paused clock's next frame, as in livePage.
+      const timers = async () => {
+        await page.clock.runFor(100)
+        return heldSteps(page)
+      }
+
+      await press("Pause")
+      await tl.stateIs("Paused")
+      same("step timers after Pause", await timers(), 1)
+      await tl.run.filter({ hasText: "Stop the run" }).waitFor()
+
+      await press("Follow")
+      await tl.stateIs("Following")
+      same("step timers after Follow", await timers(), 1)
+
+      await tl.run.click()
+      await tl.run.filter({ hasText: "Start the run" }).waitFor()
+      await tl.stateIs("Paused")
+      same("step timers after Stop", await timers(), 0)
+      same("live dots after Stop", await tl.live.locator(LIVE_DOT).count(), 0)
+
+      await press("Follow")
+      await tl.run.filter({ hasText: "Stop the run" }).waitFor()
+      await tl.stateIs("Following")
+      same("step timers after Follow on a stopped run", await timers(), 1)
+      return "Paused idle; Following on Start; Pause and Follow keep 1 timer; Stop pauses; " +
+        "Follow starts the run"
     },
   },
   {
