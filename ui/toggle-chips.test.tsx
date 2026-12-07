@@ -168,7 +168,7 @@ describe("ToggleChips", () => {
     expect(both).toBe(current)
   })
 
-  it("fills a pressed chip with its own colour and shows an unpressed one's as a dot", () => {
+  it("fills and edges a pressed chip with its own dark colour and shows an unpressed one's as a dot", () => {
     const html = render(
       <ToggleChips
         options={[
