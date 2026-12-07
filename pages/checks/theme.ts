@@ -2084,7 +2084,9 @@ async function accentChecks(devtools: Devtools): Promise<void> {
     const card = document.querySelector('#demo-Calendar [data-e2e="calendar-interactive"]')
     card.querySelector('button[data-calendar-date="2026-03-11"]').click()
     await frame()
-    const day = card.querySelector('[data-calendar-date="2026-03-11"][aria-current="date"]')
+    const day = card.querySelector(
+      '[aria-selected="true"] > [data-calendar-date="2026-03-11"]',
+    )
     const dot = card.querySelector('[data-calendar-date="2026-03-12"] span[aria-hidden="true"]')
     const read = async () => {
       await settle(day, dot)
