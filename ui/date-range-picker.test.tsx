@@ -851,3 +851,25 @@ describe("DateRangePicker, withTime, one radio group per field (#264 review 2)",
     expect(fromName).not.toBe(toName)
   })
 })
+
+describe("DateRangePicker, triggerClass", () => {
+  /** The trigger's `class` attribute. */
+  const triggerClassOf = (html: string) => triggerOf(html)[0].match(/class="([^"]*)"/)?.[1] ?? ""
+
+  it("merges triggerClass into the trigger after its defaults, and not into the root", () => {
+    const html = renderPicker({ triggerClass: "h-11 min-w-0" })
+    const classes = triggerClassOf(html).split(" ")
+    expect(classes).toContain("h-11")
+    expect(classes).toContain("min-w-0")
+    expect(classes).not.toContain("min-w-48")
+    expect(classes).toContain("justify-between!")
+    expect(html.slice(0, html.indexOf("<button"))).not.toContain("h-11")
+  })
+
+  it("draws the default trigger classes alone without triggerClass", () => {
+    const classes = triggerClassOf(renderPicker()).split(" ")
+    expect(classes).toContain("min-w-48")
+    expect(classes).not.toContain("h-11")
+    expect(classes).not.toContain("min-w-0")
+  })
+})

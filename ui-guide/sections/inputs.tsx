@@ -2467,6 +2467,12 @@ export const inputDemos = {
         default: "English",
         description: "The words the hint shows for a key, such as Ctrl.",
       },
+      {
+        name: "triggerClass",
+        type: "string",
+        description:
+          "Utilities for the trigger button, merged after its defaults; `class` goes on the root.",
+      },
     ],
     snippet: `<DateRangePicker
   range={range.value}
@@ -2484,6 +2490,9 @@ export const inputDemos = {
 
 // Shows D, a key the app binds itself; the picker binds nothing.
 <DateRangePicker {...props} keyshortcuts={["d"]} />
+
+// Size the trigger button itself; class would go on the root container.
+<DateRangePicker {...props} triggerClass="h-11 min-w-0" />
 
 // Week presets: weeks start on Monday unless firstWeekday says otherwise (7 is Sunday).
 <DateRangePicker

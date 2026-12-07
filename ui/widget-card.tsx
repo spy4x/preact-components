@@ -75,8 +75,10 @@ const WIDGET_CARD_LABELS: Required<Pick<WidgetCardProps, "retryLabel">> = {
  * skeleton, and focus stays there when the data arrives.
  *
  * The skeleton waits `skeletonDelay` before it appears, so a fast load never flashes; the body keeps
- * the loaded card's height in every state, so nothing jumps when the data arrives. While loading, a
- * screen reader hears `loadingLabel` once, not the skeleton.
+ * the loaded card's height in every state, so nothing jumps when the data arrives. One polite status
+ * region, present in every state, tells a screen reader `loadingLabel` while it loads (not the
+ * skeleton) and `errorMessage` when it fails; the error is not an alert, so several failing cards
+ * never interrupt at once.
  *
  * @param props See {@link WidgetCardProps}.
  */
@@ -118,6 +120,9 @@ export function WidgetCard(
   }
   const Heading = `h${headingLevel}` as "h2"
   const showSkeleton = useDelayed(status === "loading", skeletonDelay)
+  // False on the first render, so the status region is inserted empty and its text, set after
+  // mount, is announced even by a card that first appears loading.
+  const mounted = useDelayed(true, 0)
 
   const onTitleClick = (event: MouseEvent) => {
     if (!navigate || !href || event.defaultPrevented || event.button !== 0) return
@@ -169,16 +174,21 @@ export function WidgetCard(
           : null}
       </div>
       <div class={cn("flex min-w-0 flex-col", bodyHeight[size])}>
+        {/* One polite region in every state, so it exists before its text changes. */}
+        <span class="sr-only" role="status">
+          {!mounted
+            ? null
+            : status === "loading"
+            ? loadingLabel
+            : status === "error"
+            ? errorMessage
+            : null}
+        </span>
         {status === "loading"
-          ? (
-            <>
-              <span class="sr-only" role="status">{loadingLabel}</span>
-              {showSkeleton ? <WidgetSkeleton size={size} /> : null}
-            </>
-          )
+          ? showSkeleton ? <WidgetSkeleton size={size} /> : null
           : status === "error"
           ? (
-            <div role="alert" class="flex flex-1 flex-col items-start justify-center gap-2">
+            <div class="flex flex-1 flex-col items-start justify-center gap-2">
               <p class="text-sm text-danger">{errorMessage}</p>
               {onRetry
                 ? <Button variant="secondary" size="sm" onClick={retry}>{retryLabel}</Button>
@@ -230,8 +240,8 @@ export interface WidgetStatProps {
   /** The number, already formatted. */
   value: string | number
   /**
-   * The value's accessible name when the printed one is shortened, such as "1,234,567" for
-   * "1.2M".
+   * What a screen reader reads in place of the printed value when that one is shortened, such as
+   * "1,234,567" for "1.2M". The printed value is then hidden from it.
    */
   valueLabel?: string
   /** Muted lines under the number: what it counts, and its change against the period before. */
@@ -282,9 +292,16 @@ export function WidgetStat({ value, valueLabel, lines = [] }: WidgetStatProps): 
         class={`font-semibold tabular-nums text-foreground wrap-anywhere ${
           valueSize(String(value))
         }`}
-        aria-label={valueLabel}
       >
-        {value}
+        {/* ARIA does not name a paragraph, so the full value is text a screen reader reads. */}
+        {valueLabel
+          ? (
+            <>
+              <span aria-hidden="true">{value}</span>
+              <span class="sr-only">{valueLabel}</span>
+            </>
+          )
+          : value}
       </p>
       {lines.map((line, index) => <p key={index} class="text-sm text-muted">{line}</p>)}
     </div>
@@ -311,21 +328,25 @@ export interface DashboardGridProps {
 
 /**
  * Lays widgets out in their order: consecutive stats share one row that fills the width (two
- * columns on a phone, as many as fit wider), and a full widget takes a row of its own.
+ * columns on a phone, as many as fit wider), and a full widget takes a row of its own. Reordering
+ * the stats inside a row keeps the row and its cards mounted.
  *
  * @param props See {@link DashboardGridProps}.
  */
 export function DashboardGrid(
   { items, label, minStatWidth = "10rem", class: className }: DashboardGridProps,
 ): JSX.Element {
+  // A stat row is keyed by its place among the stat rows, not by the ids in it, so reordering the
+  // stats inside it keeps the row and its cards mounted. The prefixes keep the two kinds apart.
+  let statRows = 0
   return (
     <div role="region" aria-label={label} class={cn("flex flex-col gap-4", className)}>
       {dashboardRows(items).map((row) =>
         row.size === "full"
-          ? <div key={row.items[0].id} class="min-w-0">{row.items[0].content}</div>
+          ? <div key={`full-${row.items[0].id}`} class="min-w-0">{row.items[0].content}</div>
           : (
             <div
-              key={row.items.map((item) => item.id).join(" ")}
+              key={`stats-${statRows++}`}
               class="grid gap-4"
               style={{
                 gridTemplateColumns:
