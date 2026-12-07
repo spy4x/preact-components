@@ -844,6 +844,7 @@ LookPhoto	type	@spy4x/preact-ui	The photo of a `LookTile` or the cover of a `Sto
 LookSize	type	@spy4x/preact-ui	One size of a `LookTile`'s item, such as `"M"`.
 LookTile	component	@spy4x/preact-ui	One look of a shop's catalog: a tall 3:4 photo as the whole card, and under it the name, the price, the sizes and the colours.
 LoopVideo	component	@spy4x/preact-ui	A silent, looping clip that proves a claim on a public page: it plays while at least half of it is on screen, and the visitor can pause it.
+MarkdownText	component	@spy4x/preact-ui	Text written in Markdown, such as a model's answer, rendered from a small, safe subset as Preact nodes.
 MatchableOption	type	@spy4x/preact-ui	What `matchOptions` and `matchOption` read of an option.
 Modal	component	@spy4x/preact-ui	Modal dialog (popup over the page): the platform's `<dialog>` opened with `showModal()` in the top layer, with focus kept inside, Escape to close, a backdrop and the page scroll locked.
 MoneyDisplay	component	@spy4x/preact-ui	Renders an amount in `currency`'s smallest unit as display text, through `Intl.NumberFormat`, in the person's region format: `<MoneyDisplay amount={123456} currency="EUR" />` is `1.234,56 €` under a `FormatContext` for `de-DE` and `€1,234.56` for `en-US`, whatever language the words around it are in.

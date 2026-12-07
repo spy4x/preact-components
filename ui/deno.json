@@ -137,6 +137,7 @@
     "./post-list": "./post-list.tsx",
     "./prev-next": "./prev-next.tsx",
     "./prose": "./prose.tsx",
+    "./markdown-text": "./markdown-text.tsx",
     "./prose-copy": "./prose-copy.tsx",
     "./checklist": "./checklist.ts",
     "./section-heading": "./section-heading.tsx",
