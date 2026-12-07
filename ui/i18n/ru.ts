@@ -413,6 +413,8 @@ export default {
   "LayoutCustomiser.show": "Показать «{title}»",
   "Lightbox.closeLabel": "Закрыть",
   "Lightbox.counterLabel": "{position} из {total}",
+  "Lightbox.fitLabel": "Вписать в экран",
+  "Lightbox.fullSizeLabel": "Показать в полном размере",
   "Lightbox.label": "Просмотр изображений",
   "Lightbox.nextLabel": "Следующее изображение",
   "Lightbox.previousLabel": "Предыдущее изображение",

@@ -5603,7 +5603,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `InlineEdit` (`inline-edit`): `value`, `onSave` (may return a promise), `editLabel?`, `inputLabel?`, `savingLabel?`, `errorMessage?`, `disabled?`, `textId?` (names a heading around it), `dataE2E?`
 - `KanbanBoard` (`kanban-board`): `columns`, `items`, `renderItem`, `itemLabel`, `onMove`, `onOpen?`, `labels?`, `headingLevel?` — controlled; touch or mouse drag, and keyboard moves
 - `LayoutCustomiser` (`layout-customiser`): `open`, `onClose`, `title`, `items` (`{ id, title, hidden }[]`), `onChange(layout)`, `onReset?`, `error?`, `labels?` (`close` names the header's ✕)
-- `Lightbox` (`lightbox`): `images`, `index`, `open`, `onClose`, `onIndexChange`, `label?`, `closeLabel?`, `previousLabel?`, `nextLabel?`, `counterLabel?`, `controls?`, `caption?`
+- `Lightbox` (`lightbox`): `images`, `index`, `open`, `onClose`, `onIndexChange`, `label?`, `closeLabel?`, `previousLabel?`, `nextLabel?`, `fullSizeLabel?`, `fitLabel?`, `counterLabel?`, `controls?`, `caption?`
 - `Link` (`link`): `href`, `navigate?` (router port), `class`, native anchor attrs — a real `<a>`; a plain click goes through `navigate`
 - `ListField` (`list-field`): `id`, `label` (the `<legend>`), `value` (`string[]`), `onChange`, `max?`, `maxLength?`, `name?`, `placeholder?`, `hint?`, `error?`, `disabled?`, `labels?` — Enter adds a line, Backspace in an empty one removes it
 - `LanguageButton` (`language-picker`): The `LanguageDialog` props without `open` and `onClose`, plus `buttonDataE2E?` — a ghost button with `IconGlobe` and the language in use named in itself, opening the dialog; focus returns to it on close
@@ -7110,6 +7110,17 @@ work too: both effects commit in the same batch, so a key pressed in the same ta
 click still finds a listener. Escape itself needs no listener: this dialog never refuses a close, so
 `<dialog>`'s own Escape handling and its `close` event are the whole mechanism, and the `close`
 event is also where focus is restored.
+
+**Tab and Shift+Tab stay inside the dialog**, wrapped by the same listener with `keepTabInside`
+from `ui/modal-internals.ts`, which `HelpPopover` shares: Tab on the last control goes to Close and
+Shift+Tab on Close goes to the last control.
+
+**A scaled-down image can be shown at full size.** When fitting it made the image smaller than its
+natural size, a "Show full size" button (`fullSizeLabel`) appears at the top, opposite Close, or in
+the row with `controls="below"`; a click on the image does the same. At full size the image's box
+scrolls both ways and is a named Tab stop, the button reads "Fit to screen" (`fitLabel`), and a
+swipe pans instead of paging. Another press or click, a new image, or closing fits it again. On a
+phone, below `sm`, the overlaid previous and next sit at the bottom edge, below the image.
 
 **The counter is visible, not only announced.** `counterLabel` decides its wording — an English
 default, `` (position, total) => `${position} of ${total}` ``, and an override prop, the same

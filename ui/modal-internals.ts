@@ -1,6 +1,6 @@
 /**
- * The decisions behind `Modal` and `Lightbox`: backdrop hit-tests, which event carries Escape on a
- * platform, and where focus goes back to on close. Apart from the component so they can be tested
+ * The decisions behind `Modal`, `Lightbox` and `HelpPopover`: backdrop hit-tests, which event
+ * carries Escape on a platform, where Tab wraps, and where focus goes back to on close. Apart from the component so they can be tested
  * without a browser. Not an entry point of the package: an app imports `./modal.tsx` alone.
  *
  * @module
@@ -322,6 +322,56 @@ export function restoreFocus(target: FocusableElement | null): boolean {
   if (!target) return false
   target.focus()
   return true
+}
+
+/** What Tab can stop on: the controls that are neither disabled nor taken out of the order. */
+export const TABBABLE = ":is(a[href], button, input, select, textarea, summary, [tabindex])" +
+  `:not(:disabled, [tabindex^="-"])`
+
+/** `Node.DOCUMENT_POSITION_PRECEDING`, spelled out so this file needs no DOM to load. */
+const PRECEDING = 2
+/** `Node.DOCUMENT_POSITION_FOLLOWING`, the same. */
+const FOLLOWING = 4
+
+/**
+ * Where Tab or Shift+Tab should wrap to inside a dialog, or `undefined` to leave it to the browser.
+ *
+ * Tab with no stop after the focused element (the last stop, or something inside or after it)
+ * wraps to the first stop. Shift+Tab with no stop before it (the first stop, or the dialog itself,
+ * which contains every stop) wraps to the last. Every Tab between two stops is the browser's.
+ *
+ * @param stops The dialog's tab stops, in document order, already filtered to the rendered ones.
+ * @param active `document.activeElement`.
+ * @param backward Whether Shift was held.
+ * @returns The stop to focus, or `undefined` when the browser's own move stays inside.
+ */
+export function tabWrapTarget<T extends Node>(
+  stops: readonly T[],
+  active: Node | null,
+  backward: boolean,
+): T | undefined {
+  const [edge, wrapTo] = backward ? [stops[0], stops.at(-1)] : [stops.at(-1), stops[0]]
+  if (!edge || !wrapTo || !active) return undefined
+  const beyond = backward ? PRECEDING : FOLLOWING
+  if (active !== edge && !(edge.compareDocumentPosition(active) & beyond)) return undefined
+  return wrapTo
+}
+
+/**
+ * Keeps Tab and Shift+Tab inside `container`, as a modal does, by {@link tabWrapTarget}'s rule.
+ * Any other key does nothing. Call it from a `keydown` listener on the container.
+ *
+ * @param event The key press.
+ * @param container The dialog or panel whose rendered {@link TABBABLE} stops Tab cycles through.
+ */
+export function keepTabInside(event: KeyboardEvent, container: Element): void {
+  if (event.key !== "Tab") return
+  const stops = [...container.querySelectorAll<HTMLElement>(TABBABLE)]
+    .filter((stop) => stop.checkVisibility())
+  const target = tabWrapTarget(stops, document.activeElement, event.shiftKey)
+  if (!target) return
+  event.preventDefault()
+  target.focus()
 }
 
 /**

@@ -35,6 +35,75 @@ async function box(
   }
 }
 
+/** Whether two boxes share any pixel. */
+function overlaps(a: Awaited<ReturnType<typeof box>>, b: Awaited<ReturnType<typeof box>>): boolean {
+  return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+}
+
+/** The card's single-image dialog over a 1280 x 800 screenshot, while it is open. */
+const WIDE = `#demo-Lightbox [data-e2e="lightbox-wide"] dialog:modal`
+
+/** Open the wide screenshot at the given window size, once its image has loaded. */
+async function openWide(
+  page: Page,
+  width: number,
+  height: number,
+): Promise<{ dialog: Locator; opener: Locator }> {
+  await page.setViewportSize({ width, height })
+  const card = page.locator("#demo-Lightbox")
+  await card.scrollIntoViewIfNeeded()
+  const opener = card.getByRole("button", { name: "Open a wide screenshot", exact: true })
+  await opener.click()
+  const dialog = page.locator(WIDE)
+  await imageLoaded(page, WIDE)
+  return { dialog, opener }
+}
+
+/** Wait until the image in the dialog `selector` names has loaded. */
+async function imageLoaded(page: Page, selector: string): Promise<void> {
+  await page.waitForFunction(
+    (dialog) => {
+      const img = document.querySelector<HTMLImageElement>(`${dialog} img`)
+      return img !== null && img.complete && img.naturalWidth > 0
+    },
+    selector,
+  )
+}
+
+/** Wait until the button named `name` inside `dialog` has focus. */
+async function focused(page: Page, dialog: Locator, name: string): Promise<void> {
+  await dialog.getByRole("button", { name, exact: true }).and(page.locator(":focus")).waitFor()
+}
+
+/** One finger dragged `dx` sideways from the middle of `target`, through the browser's touch input. */
+async function swipe(page: Page, target: Locator, dx: number): Promise<void> {
+  const from = await box(target)
+  const x = Math.round((from.left + Math.min(from.right, 390)) / 2)
+  const y = Math.round((from.top + from.bottom) / 2)
+  const cdp = await page.context().newCDPSession(page)
+  try {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] })
+    for (const step of [0.25, 0.5, 0.75, 1]) {
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ x: Math.round(x + dx * step), y }],
+      })
+    }
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+  } finally {
+    await cdp.detach()
+  }
+}
+
+/** Throw unless the dialog `selector` names passes axe, contrast aside (see the tall-image spec). */
+async function expectAxeClean(page: Page, selector: string): Promise<void> {
+  const { violations } = await new AxeBuilder({ page }).include(selector)
+    .disableRules(["color-contrast"]).analyze()
+  if (violations.length > 0) {
+    throw new Error(violations.map((rule) => `${rule.id}: ${rule.help}`).join("; "))
+  }
+}
+
 /**
  * Open the lightbox at 390 x 844 and throw unless its `::backdrop` is fully opaque, so no part of
  * the page behind it shows through the dialog's translucent scrim.
@@ -156,6 +225,161 @@ export const specs: readonly Spec[] = [
       const direction = await chip.evaluate((element) => getComputedStyle(element).direction)
       if (direction !== "ltr") throw new Error(`the counter "1 of 3" lays out ${direction}`)
       return "ltr inside a rtl card"
+    },
+  },
+  {
+    name: "Lightbox: Tab from Next wraps to Close and Shift+Tab from Close wraps to Next, so " +
+      "focus never leaves the dialog; an image that fits shows no full-size button",
+    pageId: "ui",
+    run: async (page) => {
+      const dialog = await openLightbox(page, `Open "A purple rectangle"`, 1440, 900)
+      await imageLoaded(page, DIALOG)
+      await focused(page, dialog, "Close")
+      for (const name of ["Previous image", "Next image", "Close"]) {
+        await page.keyboard.press("Tab")
+        await focused(page, dialog, name)
+      }
+      await page.keyboard.press("Shift+Tab")
+      await focused(page, dialog, "Next image")
+      // The 320 x 200 image fits, so no full-size button, and a click on it changes nothing.
+      await dialog.locator("img").click()
+      await page.evaluate(() =>
+        new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      )
+      const toggles = await dialog.getByRole("button", { name: "Show full size" }).count()
+      const regions = await dialog.getByRole("region").count()
+      if (toggles + regions > 0) {
+        throw new Error(`a fitting image shows ${toggles} full-size buttons, ${regions} regions`)
+      }
+      return "Close → Previous → Next → Close, Shift+Tab → Next; no full-size button"
+    },
+  },
+  {
+    name: "Lightbox: at 390 px a 1280 px screenshot opens fitted, shows at 1280 px with its box " +
+      "scrolling sideways after Show full size, and fits again on a click, on close and reopen",
+    pageId: "ui",
+    run: async (page) => {
+      const { dialog, opener } = await openWide(page, 390, 844)
+      const image = dialog.locator("img")
+      const fitted = await image.evaluate((img) => img.getBoundingClientRect().width)
+      if (fitted >= 390) throw new Error(`the fitted image is ${fitted}px wide`)
+      const fullSize = dialog.getByRole("button", { name: "Show full size", exact: true })
+      await fullSize.click()
+      const region = dialog.getByRole("region", { name: "A wide screenshot, 1280 by 800" })
+      await region.waitFor()
+      await dialog.getByRole("button", { name: "Fit to screen", exact: true }).waitFor()
+      const width = await image.evaluate((img: HTMLImageElement) => [
+        img.getBoundingClientRect().width,
+        img.naturalWidth,
+      ])
+      if (Math.round(width[0]) !== 1280 || width[1] !== 1280) {
+        throw new Error(
+          `at full size the image is ${width[0]}px wide, its natural width ${width[1]}`,
+        )
+      }
+      const scroll = await region.evaluate((element) => [element.scrollWidth, element.clientWidth])
+      if (scroll[0] <= scroll[1]) {
+        throw new Error(`the box scrolls ${scroll[0]}px within ${scroll[1]}px: not sideways`)
+      }
+      await expectAxeClean(page, WIDE)
+      // One image: Close, the toggle and the scrolling box, then back to Close.
+      await dialog.getByRole("button", { name: "Close", exact: true }).focus()
+      await page.keyboard.press("Tab")
+      await focused(page, dialog, "Fit to screen")
+      await page.keyboard.press("Tab")
+      await region.and(page.locator(":focus")).waitFor()
+      await page.keyboard.press("Tab")
+      await focused(page, dialog, "Close")
+      await page.keyboard.press("Shift+Tab")
+      await region.and(page.locator(":focus")).waitFor()
+      await image.click()
+      await fullSize.waitFor()
+      if (await dialog.getByRole("region").count() > 0) throw new Error("fitted, the box scrolls")
+      await fullSize.click()
+      await region.waitFor()
+      await page.keyboard.press("Escape")
+      await opener.and(page.locator(":focus")).waitFor()
+      await opener.click()
+      await fullSize.waitFor()
+      if (await dialog.getByRole("region").count() > 0) throw new Error("reopened at full size")
+      return `fitted ${Math.round(fitted)}px, full ${width[0]}px in a ${scroll[1]}px box ` +
+        `scrolling to ${scroll[0]}px, axe clean`
+    },
+  },
+  {
+    name: "Lightbox: at 390 px previous and next sit at the bottom, clear of the image and its " +
+      "caption, and at 1440 px at the middle of the sides",
+    pageId: "ui",
+    run: async (page) => {
+      const dialog = await openLightbox(page, "Open a tall screenshot", 390, 844)
+      await imageLoaded(page, DIALOG)
+      const picture = await box(dialog.locator("img"))
+      const caption = await box(dialog.locator("p", { hasText: "A tall screenshot" }))
+      const found: string[] = []
+      for (const name of ["Previous image", "Next image"]) {
+        const button = await box(dialog.getByRole("button", { name, exact: true }))
+        if (overlaps(button, picture) || button.top < caption.bottom || button.bottom > 844) {
+          throw new Error(
+            `${name} spans ${button.top}–${button.bottom}px; image ${picture.top}–` +
+              `${picture.bottom}px, caption ends ${caption.bottom}px`,
+          )
+        }
+        found.push(`${name} ${button.top}–${button.bottom}px`)
+      }
+      await page.setViewportSize({ width: 1440, height: 900 })
+      const wide = await box(dialog.getByRole("button", { name: "Next image", exact: true }))
+      const middle = (wide.top + wide.bottom) / 2
+      if (Math.abs(middle - 450) > 1) throw new Error(`at 1440 px Next centres at ${middle}px`)
+      return `${found.join(", ")} below a caption ending ${caption.bottom}px; 1440: ${middle}px`
+    },
+  },
+  {
+    name: "Lightbox: a swipe at full size pans and keeps the image; fitted, the same swipe pages",
+    pageId: "ui",
+    run: async (page) => {
+      const dialog = await openLightbox(page, "Open a tall screenshot", 390, 844)
+      await imageLoaded(page, DIALOG)
+      await dialog.getByRole("button", { name: "Show full size", exact: true }).click()
+      const region = dialog.getByRole("region")
+      await region.waitFor()
+      await swipe(page, region, -150)
+      await page.evaluate(() =>
+        new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      )
+      const alt = await dialog.locator("img").getAttribute("alt")
+      if (!alt?.startsWith("A tall screenshot")) {
+        throw new Error(`a full-size swipe paged to ${alt}`)
+      }
+      // The keyboard's way to pan: Right inside the full-size box scrolls it, never pages.
+      await region.focus()
+      await page.keyboard.press("ArrowRight")
+      await page.evaluate(() =>
+        new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      )
+      const keyed = await dialog.locator("img").getAttribute("alt")
+      if (!keyed?.startsWith("A tall screenshot") || !(await region.isVisible())) {
+        throw new Error(`Right in the full-size box paged to ${keyed}`)
+      }
+      await dialog.getByRole("button", { name: "Fit to screen", exact: true }).click()
+      await swipe(page, dialog.locator("img"), -150)
+      await dialog.locator(`img[alt="A purple rectangle"]`).waitFor()
+      return "full size: stayed; fitted: paged to the next image"
+    },
+  },
+  {
+    name: "Lightbox: in a right-to-left page the full-size button and Close swap sides",
+    pageId: "ui",
+    run: async (page) => {
+      await page.locator("#demo-Lightbox").evaluate((element) => element.setAttribute("dir", "rtl"))
+      const { dialog } = await openWide(page, 390, 844)
+      const toggle = await box(dialog.getByRole("button", { name: "Show full size", exact: true }))
+      const close = await box(dialog.getByRole("button", { name: "Close", exact: true }))
+      if (close.right >= toggle.left || toggle.right > 390 - 16 || close.left < 16) {
+        throw new Error(
+          `Close ${close.left}–${close.right}px, toggle ${toggle.left}–${toggle.right}px`,
+        )
+      }
+      return `Close ${close.left}–${close.right}px, full size ${toggle.left}–${toggle.right}px`
     },
   },
 ]
