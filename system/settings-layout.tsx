@@ -60,7 +60,8 @@ export interface SettingsLayoutProps {
    * A section's `id` to show from `md` up while `current` is `null`: its heading over `children` and
    * its nav item in the current look, by CSS alone, so a phone still shows the plain list and no
    * script reads the width. It sets no `aria-current`, since on a phone that address is the list.
-   * Left out, `null` shows `children` with no heading and no current item.
+   * Left out, or naming no section (an app that hides a section by role), `null` shows `children`
+   * with no heading and no current item.
    */
   defaultSection?: string
   /**
@@ -182,9 +183,6 @@ export function SettingsLayout(props: SettingsLayoutProps): JSX.Element {
 
   if (current !== null && !open) {
     throw new Error(`SettingsLayout: no section has the id "${current}"`)
-  }
-  if (defaultSection !== undefined && !fallback) {
-    throw new Error(`SettingsLayout: no section has the id "${defaultSection}"`)
   }
   const regular = sections.filter((section) => section.tone !== "danger")
   const danger = sections.filter((section) => section.tone === "danger")
