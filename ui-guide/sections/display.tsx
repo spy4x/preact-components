@@ -202,7 +202,6 @@ function ImageGalleryDemo() {
           navigation
           navigationVariant="ghost"
           snap="center"
-          counterLabel={slashCounter}
           stripPreviousLabel="Previous slide"
           stripNextLabel="Next slide"
           label={(image) => image.alt}
@@ -224,7 +223,6 @@ function ImageGalleryDemo() {
           navigation
           snap="center"
           slideWidth="orientation"
-          counterLabel={slashCounter}
           lazy
         />
         <DemoNote>
@@ -239,7 +237,6 @@ function ImageGalleryDemo() {
           layout="strip"
           navigation
           slideWidth="orientation"
-          counterLabel={slashCounter}
           lazy
         />
         <DemoNote>
@@ -266,11 +263,6 @@ const stripImages: ImageGalleryImage[] = [
 
 /** A 38-byte, 320×200 teal WebP, so the WebP demos need no asset and no network. */
 const tealWebp = "data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvP8ExAAdQyjYUsf+BiOh/AAA="
-
-/** The strip demos' counter wording, "2 / 5", in place of the default "2 of 5". */
-function slashCounter(position: number, total: number): string {
-  return `${position} / ${total}`
-}
 
 /**
  * Five 16:10 images for the strip with captions and navigation. The fourth also has a WebP source,
