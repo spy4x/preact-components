@@ -5183,6 +5183,11 @@ so the dark `--color-selected-foreground` is the scale's near-black (`oklch(0.1 
 the fill, and `--color-selected-hover` is the lighter step 400, which only raises the label's
 contrast. In the light palette the hover stays step 800.
 
+That near-black label is fixed, so a dark accent takes it below 4.5:1: step 500 follows the
+accent's lightness, and an accent under about OKLCH lightness 0.35 (0.33 to 0.36, by hue and
+chroma) makes step 500 too dark for it. Such an app sets `--color-selected-foreground` to white
+(`oklch(1 0 0)`) in `.dark`, which reaches 4.5:1 on step 500 from about the same lightness down.
+
 Focus: `ring-2 ring-focus ring-offset-2 ring-offset-focus` draws a 2px ring in `--color-ring` (the
 accent, which is what the primary `Button` draws today; step 400 in the dark palette, 6.36:1 on the
 dark canvas) with a 2px gap in `--color-focus-offset` (the canvas). A container drawn in the
