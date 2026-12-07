@@ -240,6 +240,13 @@ describe("Prose", () => {
       ])
     })
 
+    it("keeps the outer name for an empty summary and after a stray closing details tag", () => {
+      expect(names(`<h2 id="limits">Limits</h2><details><summary> </summary>${table}</details>`))
+        .toEqual(['aria-labelledby="limits"'])
+      expect(names(`<h2 id="limits">Limits</h2></details>${table}`))
+        .toEqual(['aria-labelledby="limits"'])
+    })
+
     it("numbers a repeated region name from the second region on", () => {
       expect(names(`<h2 id="limits">Limits</h2>${table}${table}${table}`)).toEqual([
         'aria-labelledby="limits"',
