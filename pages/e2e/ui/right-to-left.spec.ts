@@ -336,7 +336,7 @@ function rightToLeftSpecs(): Spec[] {
         const counter = strip.locator("[data-gallery-counter]")
         await previous.and(page.locator(`[aria-disabled="true"]`)).waitFor()
         await next.click()
-        await counter.getByText("2 / 5", { exact: true }).waitFor().catch(async () => {
+        await counter.getByText("2 of 5", { exact: true }).waitFor().catch(async () => {
           throw new Error(`after Next slide the counter reads "${await counter.textContent()}"`)
         })
         await previous.and(page.locator(`:not([aria-disabled])`)).waitFor()
@@ -344,7 +344,7 @@ function rightToLeftSpecs(): Spec[] {
         if (scrolled >= 0) {
           throw new Error(`the row's scrollLeft is ${scrolled}, not toward the left`)
         }
-        return `counter 2 / 5, scrollLeft ${Math.round(scrolled)}`
+        return `counter 2 of 5, scrollLeft ${Math.round(scrolled)}`
       },
     },
     {

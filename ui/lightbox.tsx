@@ -200,7 +200,7 @@ export interface LightboxProps {
    * How the counter reads, both in its own visible chip and as the tail of the live-region
    * announcement — the label policy in `AGENTS.md` (every user-visible string has an English
    * default and an override prop) applied to the "3 of 8" the issue asks for by name. Defaults to
-   * {@link counterText}: `` (position, total) => `${position} of ${total}` ``.
+   * the `Lightbox.counterLabel` catalog entry, `"3 of 8"` in English.
    */
   counterLabel?: (position: number, total: number) => string
   /**
