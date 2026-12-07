@@ -550,6 +550,24 @@ function paste(field: Locator, text: string): Promise<void> {
   }, text)
 }
 
+/**
+ * Puts `text` in `field` at once, as an autofill does: the value replaced, then an `input` event.
+ * By default it is an `InputEvent` whose `inputType` is `insertReplacementText`, a picked
+ * suggestion; with `plain`, a bare `Event` with no `inputType`, as some browsers send an autofill.
+ */
+function autofill(field: Locator, text: string, plain = false): Promise<void> {
+  return field.evaluate((element: HTMLInputElement, [value, plain]: [string, boolean]) => {
+    element.value = value
+    element.dispatchEvent(
+      plain ? new Event("input", { bubbles: true }) : new InputEvent("input", {
+        inputType: "insertReplacementText",
+        data: value,
+        bubbles: true,
+      }),
+    )
+  }, [text, plain] as [string, boolean])
+}
+
 /** True when `field` has focus and its whole value is selected. */
 function focusedAndSelected(field: Locator): Promise<boolean> {
   return field.evaluate((element: HTMLInputElement) =>
@@ -751,6 +769,22 @@ export const specs: readonly Spec[] = [
       if (await received.textContent() !== "onSubmit received: AAA-BBB") {
         throw new Error(`a second code went out while busy: ${await received.textContent()}`)
       }
+    },
+  },
+  {
+    name: "MailedCodeStep: an autofilled whole code submits by itself, both as a picked " +
+      "suggestion (insertReplacementText) and as an input event with no inputType",
+    pageId: "system",
+    run: async (page) => {
+      // The demo keeps every received code, so the second case waits on a line only it can make.
+      const { demo, field, received } = await openMailedCodeStep(page)
+      await autofill(field, "K7Q-2XM")
+      await received.filter({ hasText: /^Accepted\. onSubmit received: K7Q-2XM$/ }).waitFor()
+      await demo.locator(`[data-e2e="mailed-code-step-change-email"]`).click()
+      const reopened = await openMailedCodeStep(page)
+      await autofill(reopened.field, "K7Q-2XM", true)
+      await received.filter({ hasText: /^Accepted\. onSubmit received: K7Q-2XM, K7Q-2XM$/ })
+        .waitFor()
     },
   },
   {
