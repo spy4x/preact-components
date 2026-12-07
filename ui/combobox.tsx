@@ -1169,6 +1169,9 @@ export function Combobox<T>({
           })}
           aria-autocomplete="list"
           autocomplete="off"
+          // The input holds an option's label or a search query, never prose: a spell-check
+          // underline there only marks codes and names as typos.
+          spellcheck={false}
           onInput={(event) => {
             const text = event.currentTarget.value
             if (!isComposingInput(event)) return onTyped(text)
