@@ -166,12 +166,17 @@ export function ResendButton(
           </p>
         )
         : (
-          <p>
-            {readyText}{" "}
+          <div>
+            <p>{readyText}</p>
+            {
+              /* On a line of its own, pulled back by the ghost padding, so its text starts where
+                 the sentence does. Inline after the sentence, the same pull covered the sentence's
+                 last letter on hover, and without it a wrapped button looked indented. */
+            }
             <Button
               variant="ghost"
               size="sm"
-              class={TOUCH_TARGET}
+              class={cn("-ms-2", TOUCH_TARGET)}
               busy={busy}
               busyLabel={busyLabel}
               onClick={() => {
@@ -183,7 +188,7 @@ export function ResendButton(
             >
               {label}
             </Button>
-          </p>
+          </div>
         )}
     </div>
   )

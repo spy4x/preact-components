@@ -1346,7 +1346,7 @@ function ResendButtonDemo() {
       </Checkbox>
       <Button
         variant="ghost"
-        class="self-start"
+        class="-ms-3 self-start"
         onClick={() => readyAt.value = Date.now() + RESEND_DEMO_COOLDOWN_MS}
       >
         Restart the cooldown
