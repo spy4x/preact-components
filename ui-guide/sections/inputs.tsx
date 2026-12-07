@@ -395,7 +395,94 @@ function DropdownItemDemo() {
       <DropdownItemHotkeyDemo />
       <DropdownItemCheckedDemo />
       <DropdownItemLongLabelDemo />
+      <DropdownItemBusyDemo />
+      <DropdownItemBusyFormsDemo />
     </Stack>
+  )
+}
+
+/** How long the busy demo's Sign out works, like a sign-out that first checks for unsent data. */
+const SIGN_OUT_MS = 3000
+
+/**
+ * `DropdownItem`'s `busy`, paired with `keepOpen`: Sign out works for three seconds, showing a
+ * spinner, and ignores presses and its key `shift+q` meanwhile; focus stays on it throughout.
+ * `pages/e2e/ui/dropdown.spec.ts` presses it while busy and moves the arrow keys from it.
+ */
+function DropdownItemBusyDemo() {
+  const busy = useSignal(false)
+  const runs = useSignal(0)
+  return (
+    <DropdownRow
+      title={<span data-e2e="dropdown-busy-status">Sign out runs: {runs.value}</span>}
+    >
+      <Dropdown
+        trigger="Account"
+        triggerNamedByContent
+        triggerClasses="rounded-md px-3 py-2 text-sm ring-1 ring-subtle"
+        triggerDataE2E="dropdown-busy-trigger"
+        menuLabel="Account"
+      >
+        <DropdownItem onClick={() => {}}>Profile</DropdownItem>
+        <DropdownItem
+          busy={busy.value}
+          keepOpen
+          hotkey="shift+q"
+          onClick={() => {
+            runs.value++
+            busy.value = true
+            setTimeout(() => busy.value = false, SIGN_OUT_MS)
+          }}
+          dataE2E="dropdown-busy-item"
+        >
+          Sign out
+        </DropdownItem>
+        <DropdownItem onClick={() => {}}>Help</DropdownItem>
+      </Dropdown>
+    </DropdownRow>
+  )
+}
+
+/**
+ * A busy item in each form, without `keepOpen`: a press runs nothing, a link does not route, the
+ * submit item does not post, and the menu stays open. The line counts what got through.
+ */
+function DropdownItemBusyFormsDemo() {
+  const pressed = useSignal(0)
+  const routed = useSignal(0)
+  const posted = useSignal(0)
+  return (
+    <DropdownRow
+      title={
+        <span data-e2e="dropdown-busy-forms-status">
+          pressed {pressed.value}, routed {routed.value}, posted {posted.value}
+        </span>
+      }
+    >
+      <Dropdown
+        trigger="Busy items"
+        triggerNamedByContent
+        triggerClasses="rounded-md px-3 py-2 text-sm ring-1 ring-subtle"
+        triggerDataE2E="dropdown-busy-forms-trigger"
+        menuLabel="Busy items"
+      >
+        <DropdownItem busy onClick={() => pressed.value++}>A busy button</DropdownItem>
+        <DropdownItem busy href="#/system" navigate={() => routed.value++}>
+          A busy link
+        </DropdownItem>
+        <form
+          method="post"
+          action="form-demo/"
+          role="none"
+          onSubmit={(event) => {
+            event.preventDefault()
+            posted.value++
+          }}
+        >
+          <DropdownItem busy type="submit">A busy submit button</DropdownItem>
+        </form>
+      </Dropdown>
+    </DropdownRow>
   )
 }
 
@@ -2211,6 +2298,13 @@ export const inputDemos = {
         description:
           'Makes it one choice of a set: a `menuitemradio` with `aria-checked`, a check before its text when `true` and an empty space as wide when `false`. Without JavaScript a checked link says `aria-current="page"` and an unchecked one `"false"`.',
       },
+      {
+        name: "busy",
+        type: "boolean",
+        default: "false",
+        description:
+          "Work it started still runs: a spinner before its label, `aria-busy`, presses and its hotkey ignored, the menu kept open, focus kept. Pair it with `keepOpen`, or the press that starts the work closes the menu.",
+      },
       { name: "class", type: "string", description: "Extra classes, merged over its own." },
     ],
     snippet: `<DropdownItem href="/regions/1/edit">Edit</DropdownItem>
@@ -2223,6 +2317,7 @@ export const inputDemos = {
 <form method="post" action="/sign-out" role="none">
   <DropdownItem type="submit">Sign out</DropdownItem>
 </form>
+<DropdownItem busy={signingOut.value} keepOpen onClick={signOut}>Sign out</DropdownItem>
 {groups.map((group) => (
   <DropdownItem checked={group.id === currentId} onClick={() => switchTo(group.id)}>
     {group.name}

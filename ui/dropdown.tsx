@@ -1,5 +1,5 @@
 import { cn } from "@spy4x/preact-cn"
-import { IconCheck } from "@spy4x/preact-icons"
+import { IconCheck, IconSpinner } from "@spy4x/preact-icons"
 import { useSignal } from "@preact/signals"
 import { type ComponentChildren, createContext, type JSX, type RefObject } from "preact"
 import { useContext, useEffect, useLayoutEffect, useRef } from "preact/hooks"
@@ -286,6 +286,14 @@ export interface DropdownItemProps extends HotkeyProps {
    * without it.
    */
   keepOpen?: boolean
+  /**
+   * Work the item started is still running, such as a sign-out that first checks for unsent
+   * changes. The item shows a spinner before its label (in place of a choice's check or box), sets
+   * `aria-busy` and `aria-disabled`, ignores presses and its `hotkey`, and keeps the menu open,
+   * but stays focusable with its label unchanged. Pair it with `keepOpen`: the press that starts
+   * the work comes before `busy` renders, and without `keepOpen` that press closes the menu.
+   */
+  busy?: boolean
   children: ComponentChildren
 }
 
@@ -316,6 +324,10 @@ export interface DropdownItemProps extends HotkeyProps {
  * posts with or without JavaScript, and the item is still the menu's own once it hydrates.
  * Focus is styled like hover, because focus now moves through these items without a pointer.
  *
+ * `busy` does not set `disabled`, for `Button`'s reason: a disabled button drops focus to
+ * `<body>`. It cancels the press instead, so a link does not navigate and a submit item does not
+ * post, and the arrow keys still reach and leave the item.
+ *
  * @param props See {@link DropdownItemProps}.
  */
 export function DropdownItem(
@@ -337,6 +349,7 @@ export function DropdownItem(
     checked,
     multiple = false,
     keepOpen = false,
+    busy = false,
     children,
   }: DropdownItemProps,
 ): JSX.Element {
@@ -377,12 +390,16 @@ export function DropdownItem(
     ? undefined
     : "false"
   const ariaPressed = !enhanced && box ? checked : undefined
-  const mark = box
+  const mark = busy
+    ? <IconSpinner class="size-4" />
+    : box
     ? <CheckBoxMark checked={checked === true} />
     : choice
     ? checked ? <IconCheck class="size-4" /> : <span class="size-4 shrink-0" aria-hidden="true" />
     : null
-  const stayOpen = keepOpen || box ? "" : undefined
+  // A busy item keeps the menu open, so a press it ignores does not close the menu either.
+  const stayOpen = keepOpen || box || busy ? "" : undefined
+  const ariaBusy = busy ? "true" : undefined
 
   return href !== undefined
     ? (
@@ -398,9 +415,12 @@ export function DropdownItem(
         aria-current={ariaCurrent}
         aria-pressed={ariaPressed}
         aria-keyshortcuts={shortcuts}
+        aria-busy={ariaBusy}
+        aria-disabled={ariaBusy}
         data-e2e={dataE2E}
         data-keep-open={stayOpen}
         onClick={(event) => {
+          if (busy) return event.preventDefault()
           onClick?.()
           followLinkClick(event, { href, navigate })
         }}
@@ -423,9 +443,12 @@ export function DropdownItem(
         aria-current={ariaCurrent}
         aria-pressed={ariaPressed}
         aria-keyshortcuts={shortcuts}
+        aria-busy={ariaBusy}
+        aria-disabled={ariaBusy}
         data-e2e={dataE2E}
         data-keep-open={stayOpen}
-        onClick={onClick}
+        // Cancelling the click also stops a submit item from posting its form.
+        onClick={busy ? (event) => event.preventDefault() : onClick}
       >
         {mark}
         {children}
@@ -476,7 +499,8 @@ const GROUP_OPEN = `details[name="${MENU_GROUP}"][open]`
  *
  * A disabled item is left out rather than focused-but-inert. ARIA allows either, and this is the
  * half a native `<button disabled>` can actually do: it is not focusable at all, so landing on it
- * would silently leave focus where it already was.
+ * would silently leave focus where it already was. A busy item says `aria-disabled` too but stays
+ * in: it keeps its focus while its work runs, and the arrow keys must move on from it.
  *
  * @param panel The panel element, or `null` before it is mounted.
  * @returns The items the arrow keys move between.
@@ -486,7 +510,9 @@ function menuItems(panel: HTMLElement | null): HTMLElement[] {
 
   return Array.from(panel.querySelectorAll<HTMLElement>(MENU_ITEM))
     .filter((item) =>
-      !item.hasAttribute("disabled") && item.getAttribute("aria-disabled") !== "true" &&
+      !item.hasAttribute("disabled") &&
+      (item.getAttribute("aria-disabled") !== "true" ||
+        item.getAttribute("aria-busy") === "true") &&
       // An item hidden at this width, such as one shown on a phone only, takes no focus.
       item.getClientRects().length > 0
     )
