@@ -38,4 +38,39 @@ describe("selectTextareaLine", () => {
     selectTextareaLine(textarea as unknown as HTMLTextAreaElement, 2)
     expect(calls).toEqual(["focus", "select 4-7"])
   })
+
+  it("scrolls the line's row to the middle, measured on a hidden copy with the textarea's styles", () => {
+    const appended: string[] = []
+    let removed = false
+    const copy = {
+      style: {} as Record<string, string>,
+      textContent: "",
+      // Each row of the copy is 20 px tall.
+      get scrollHeight() {
+        return this.textContent.split("\n").length * 20
+      },
+      remove: () => removed = true,
+    }
+    const doc = {
+      defaultView: {
+        getComputedStyle: () => ({ width: "300px", fontSize: "16px", lineHeight: "20px" }),
+      },
+      createElement: () => copy,
+      body: { append: () => appended.push(copy.textContent) },
+    }
+    const textarea = {
+      value: "one\ntwo\nthree",
+      clientHeight: 40,
+      scrollTop: 0,
+      ownerDocument: doc,
+      focus: () => {},
+      setSelectionRange: () => {},
+    }
+    selectTextareaLine(textarea as unknown as HTMLTextAreaElement, 3)
+    // The copy holds the text up to the line's start: three rows, 60 px, minus half of 40 px.
+    expect(appended).toEqual(["one\ntwo\n​"])
+    expect(textarea.scrollTop).toBe(40)
+    expect(copy.style).toMatchObject({ width: "300px", fontSize: "16px", visibility: "hidden" })
+    expect(removed).toBe(true)
+  })
 })
