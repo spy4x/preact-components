@@ -8850,8 +8850,10 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
 ### CurrencyField (`./currency-field`)
 
 - `filterCurrencies(options, query, recent)` is the list `CurrencyField` shows for a query: the
-  `recent` codes first while nothing is typed; the option whose code is the query first, then the
-  rest as `searchEntries` ranks them; for a query of symbols only, the options with that symbol.
+  `recent` codes first while nothing is typed; the option whose code is the query first, then
+  those whose symbol it is in any case (`R$` → BRL), then the rest as `searchEntries` ranks them,
+  the most traded currency first among equal matches (`dollar` → USD); for a query of symbols
+  only, the options with that symbol.
 
 ### MoneyInput (`./money-input`)
 
