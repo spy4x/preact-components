@@ -924,6 +924,46 @@ describe("Devtools", () => {
       expect(devtools.problems().join("\n")).toContain(`"late answer"`)
     })
   })
+
+  it("once drops its own waiter when it times out", async () => {
+    const socket = new FakeSocket()
+    await withFakeSocket(socket, async () => {
+      const connecting = Devtools.connect("ws://fake")
+      socket.onopen?.()
+      const devtools = await connecting
+
+      const outcome = await devtools.once("Page.loadEventFired", 10).catch((error: unknown) =>
+        error
+      )
+
+      expect((outcome as Error).message).toBe("timed out waiting for Page.loadEventFired")
+      expect(devtools.waiterCount).toBe(0)
+    })
+  })
+
+  it("once keeps another waiter for the same event when one times out", async () => {
+    const socket = new FakeSocket()
+    await withFakeSocket(socket, async () => {
+      const connecting = Devtools.connect("ws://fake")
+      socket.onopen?.()
+      const devtools = await connecting
+
+      const short = devtools.once("Fetch.requestPaused", 10).catch((error: unknown) => error)
+      // Caught so a failure below cannot leave it to reject unhandled after the test ends.
+      const long = devtools.once<{ requestId: string }>("Fetch.requestPaused", 1_000).catch((
+        error: unknown,
+      ) => error)
+      expect((await short as Error).message).toBe("timed out waiting for Fetch.requestPaused")
+      expect(devtools.waiterCount).toBe(1)
+
+      socket.onmessage?.({
+        data: JSON.stringify({ method: "Fetch.requestPaused", params: { requestId: "abc" } }),
+      })
+
+      expect(await long).toEqual({ requestId: "abc" })
+      expect(devtools.waiterCount).toBe(0)
+    })
+  })
 })
 
 describe("connect", () => {
