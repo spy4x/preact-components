@@ -1,6 +1,6 @@
 import { join } from "@spy4x/preact-cn/join"
 import { IconAlertTriangle, IconCheck, IconLockClosed } from "@spy4x/preact-icons"
-import { formatMoney } from "@spy4x/platform/universal/money-core"
+import { formatMoney, type MoneyOptions } from "@spy4x/platform/universal/money-core"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import type { ComponentChildren, JSX } from "preact"
 import { useEffect, useId, useRef, useState } from "preact/hooks"
@@ -49,7 +49,7 @@ export type SubscriptionStatusValue = SubscriptionStatus | 1 | 2 | 3 | 4 | 5 | 6
 
 /** A price: an amount in the currency's smallest unit, and how often it is charged. */
 export interface PlanPrice {
-  /** In `currency`'s smallest unit: `1200` is €12.00 for `EUR`. Formatted with `formatMoney`. */
+  /** In `currency`'s smallest unit: `1299` is €12.99 for `EUR`. A whole amount prints as `€12`. */
   amount: number
   /** ISO 4217 code, such as `"EUR"`. */
   currency: string
@@ -215,6 +215,9 @@ export interface PricingTableProps {
   /** Utilities for the outer element, appended to its own and merged with none of them. */
   class?: string
 }
+
+/** A whole price prints without cents (`€9`, not `€9.00`); any other keeps them (`€9.99`). */
+const PRICE_FORMAT: MoneyOptions = { trailingZeroDisplay: `stripIfInteger` }
 
 /** Identifier of an interval in markup: the toggle's values and the CSS that reads them. */
 const INTERVAL_KEYS: Record<BillingInterval, "month" | "year"> = {
@@ -409,7 +412,12 @@ export function PricingTable(
               </div>
               <p class="flex flex-wrap items-baseline gap-1">
                 <span class="text-3xl font-semibold">
-                  {formatMoney(plan.amount, plan.currency, locale ?? translator.language)}
+                  {formatMoney(
+                    plan.amount,
+                    plan.currency,
+                    locale ?? translator.language,
+                    PRICE_FORMAT,
+                  )}
                 </span>
                 {plan.unit
                   ? (
@@ -542,9 +550,9 @@ export interface PlanCardProps {
   /** One short line under the name, such as `"The cloud, run for you"`. */
   description?: string
   /**
-   * The plan's price, shown under its name: an amount formatted with `formatMoney`, or a string the
-   * caller formatted, such as `"Free"` or `"$4 a month"`, shown as given. Left out, the card shows
-   * none.
+   * The plan's price, shown under its name: an amount formatted with `formatMoney`, a whole one
+   * with no cents (`€9`), or a string the caller formatted, such as `"Free"` or `"$4 a month"`,
+   * shown as given. Left out, the card shows none.
    */
   price?: PlanPrice | string
   /** A second price line under the price, such as `"or $40 a year, 2 months free"`. */
@@ -738,7 +746,7 @@ export function PlanCard(
             <span class={join("font-semibold", status === undefined ? "text-3xl" : "text-xl")}>
               {typeof price === "string"
                 ? price
-                : formatMoney(price.amount, price.currency, formatLocale)}
+                : formatMoney(price.amount, price.currency, formatLocale, PRICE_FORMAT)}
             </span>
             {typeof price !== "string" && price.interval !== undefined &&
               words.per[price.interval] && (

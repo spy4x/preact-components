@@ -85,12 +85,32 @@ describe("PricingTable", () => {
   it("formats each price from its smallest unit and names its interval", () => {
     const html = render(<PricingTable plans={[free, proMonth, proYear]} />)
 
-    expect(planItem(html, "pro-month")).toContain("€12.00")
+    expect(planItem(html, "pro-month")).toContain("€12<")
     expect(planItem(html, "pro-month")).toContain("per month")
-    expect(planItem(html, "pro-year")).toContain("€120.00")
+    expect(planItem(html, "pro-year")).toContain("€120<")
     expect(planItem(html, "pro-year")).toContain("per year")
-    expect(planItem(html, "free")).toContain("€0.00")
+    expect(planItem(html, "free")).toContain("€0<")
     expect(planItem(html, "free")).not.toContain("per ")
+  })
+
+  it("prints a whole price without cents", () => {
+    const html = render(<PricingTable plans={[{ ...proMonth, amount: 900 }]} locale="en" />)
+
+    expect(html).toContain(">€9</span>")
+    expect(html).not.toContain("€9.00")
+  })
+
+  it("keeps the cents of a fractional price", () => {
+    const html = render(<PricingTable plans={[{ ...proMonth, amount: 999 }]} locale="en" />)
+
+    expect(html).toContain(">€9.99</span>")
+  })
+
+  it("prints a free plan as €0, without cents", () => {
+    const html = render(<PricingTable plans={[free]} locale="en" />)
+
+    expect(html).toContain(">€0</span>")
+    expect(html).not.toContain("€0.00")
   })
 
   it("names each plan's button after the plan", () => {
@@ -197,7 +217,7 @@ describe("PricingTable", () => {
       expect(html).toContain(word)
     }
     expect(html).toContain('aria-label="Pro wählen"')
-    expect(html).toContain("12,00")
+    expect(html).toContain(">12 €</span>")
     expect(html).not.toContain("Most popular")
   })
 
@@ -238,7 +258,7 @@ describe("PricingTable", () => {
     )
 
     expect(planItem(html, "pro-month")).toContain(
-      '€12.00</span><span class="text-sm text-muted">per member / month</span>',
+      '€12</span><span class="text-sm text-muted">per member / month</span>',
     )
     expect(planItem(html, "pro-year")).toContain(">per member / year</span>")
   })
@@ -307,12 +327,12 @@ describe("PricingTable under a translator", () => {
   it("formats prices in the translator's language when no locale is given", () => {
     const html = inRussian(<PricingTable plans={[proMonth]} />)
     expect(html).toContain("Выбрать")
-    expect(html).toContain("12,00\u00a0€")
-    expect(html).not.toContain("€12.00")
+    expect(html).toContain("12\u00a0€")
+    expect(html).not.toContain("€12")
   })
 
   it("formats prices in the caller's locale over the translator's language", () => {
-    expect(inRussian(<PricingTable plans={[proMonth]} locale="en" />)).toContain("€12.00")
+    expect(inRussian(<PricingTable plans={[proMonth]} locale="en" />)).toContain(">€12</span>")
   })
 })
 
@@ -483,8 +503,27 @@ describe("PlanCard", () => {
       />,
     )
 
-    expect(html).toContain("€120.00")
+    expect(html).toContain(">€120</span>")
     expect(html).toContain("per year")
+  })
+
+  it("prints a whole price without cents", () => {
+    const html = render(<PlanCard {...base} price={{ amount: 900, currency: "EUR" }} locale="en" />)
+
+    expect(html).toContain(">€9</span>")
+    expect(html).not.toContain("€9.00")
+  })
+
+  it("keeps the cents of a fractional price", () => {
+    const html = render(<PlanCard {...base} price={{ amount: 999, currency: "EUR" }} locale="en" />)
+
+    expect(html).toContain(">€9.99</span>")
+  })
+
+  it("shows a string price as given", () => {
+    const html = render(<PlanCard {...base} price="Custom" locale="en" />)
+
+    expect(html).toContain(">Custom</span>")
   })
 
   it("shows no date line without a period end", () => {
@@ -578,7 +617,7 @@ describe("PlanCard on offer", () => {
       <PlanCard planName="Pro" status={SubscriptionStatus.Active} price={price} />,
     )
 
-    expect(current).toMatch(/class="font-semibold text-xl">€12\.00</)
+    expect(current).toMatch(/class="font-semibold text-xl">€12</)
     expect(current).toContain("per month")
   })
 
@@ -741,14 +780,14 @@ describe("PlanCard under a translator", () => {
 
   it("formats the price and the date in the translator's language when no locale is given", () => {
     const html = card()
-    expect(html).toContain("12,00 €")
+    expect(html).toContain("12 €")
     expect(html).toContain("31 октября 2026 г.")
     expect(html).not.toContain("October")
   })
 
   it("formats the price and the date in the caller's locale over the translator's language", () => {
     const html = card("en")
-    expect(html).toContain("€12.00")
+    expect(html).toContain(">€12</span>")
     expect(html).toContain("October 31, 2026")
   })
 })
