@@ -427,6 +427,7 @@ export default {
   "MoneyInput.rangeBetween": "Escribe un importe entre {min} y {max}",
   "MoneyInput.rangeMax": "Escribe {max} o menos",
   "MoneyInput.rangeMin": "Escribe {min} o más",
+  "MoneyInput.tooLargeMessage": "Este importe es demasiado grande",
   "Notice.dismissLabel": "Cerrar",
   "NumberStepper.decrease": "Reducir",
   "NumberStepper.increase": "Aumentar",
