@@ -1,5 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { memoryFileSystem } from "@spy4x/platform/server/testing"
 import {
   buildIdOf,
   serviceWorker,
@@ -178,6 +179,51 @@ describe(`serviceWorker`, () => {
     const { calls, plugin } = fixture({ "index.html": `x` })
     await run(plugin, `/app/dist`)
     expect((calls[0].build as { outDir: string }).outDir).toBe(`/app/dist`)
+  })
+})
+
+/** A plugin that reads the output folder through `fs`, and a recording `build`. */
+function viaFs(fs: ServiceWorkerOptions[`fs`], extra: Partial<ServiceWorkerOptions> = {}) {
+  const calls: Record<string, unknown>[] = []
+  const build = (config: Record<string, unknown>) => Promise.resolve(void calls.push(config))
+  return { calls, plugin: serviceWorker({ entry: `/app/src/sw.ts`, build, fs, ...extra }) }
+}
+
+describe(`serviceWorker file access`, () => {
+  it(`walks a nested output folder and reads each file's bytes through fs`, async () => {
+    const fs = memoryFileSystem({
+      "/app/dist/index.html": `x`,
+      "/app/dist/assets/a.js": `y`,
+      "/app/dist/sw.js": `old worker`,
+    })
+    const { calls, plugin } = viaFs(fs)
+    await run(plugin)
+    const expected = await buildIdOf(
+      new Map([[`/index.html`, bytes(`x`)], [`/assets/a.js`, bytes(`y`)]]),
+    )
+    expect(define(calls[0]).__BUILD_ID__).toBe(JSON.stringify(expected))
+  })
+
+  it(`refuses an fs without readBytes at once, naming the method`, () => {
+    const fs = memoryFileSystem()
+    expect(() => viaFs({ readDir: (dir) => fs.readDir(dir) })).toThrow(`readBytes`)
+  })
+
+  it(`fails when a listed file is gone by the time it is read, rather than skip it`, async () => {
+    const fs = memoryFileSystem({ "/app/dist/index.html": `x` })
+    const { calls, plugin } = viaFs({
+      readDir: (dir) => fs.readDir(dir),
+      readBytes: () => Promise.resolve(null),
+    })
+    await expect(run(plugin)).rejects.toThrow(`/app/dist/index.html`)
+    expect(calls).toHaveLength(0)
+  })
+
+  it(`uses the deprecated readDir and readFile over fs when both are given`, async () => {
+    const { calls, plugin } = fixture({ "index.html": `x` }, { fs: memoryFileSystem() })
+    await run(plugin)
+    const expected = await buildIdOf(new Map([[`/index.html`, bytes(`x`)]]))
+    expect(define(calls[0]).__BUILD_ID__).toBe(JSON.stringify(expected))
   })
 })
 

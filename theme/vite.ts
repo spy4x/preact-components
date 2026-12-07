@@ -16,7 +16,9 @@
  *
  * The plugins are typed structurally ({@link VitePlugin}): this package takes no `vite`
  * dependency, and an object of this shape is accepted wherever Vite takes a plugin. Nothing here
- * calls a Deno-only API; a plugin that reads or writes files takes the reader or writer as an option.
+ * calls a Deno-only API: a plugin that reads or writes files does it through the `FileSystemPort`
+ * (`@spy4x/platform/server/ports`) its `fs` option names, by default `runtimeFileSystem`, which
+ * runs on Deno, Node and Bun.
  *
  * @module
  */
@@ -27,6 +29,8 @@ import { THEME_PREVIEW_CSS } from "./theme-preview-css.ts"
 import { PRESET_CSS } from "./preset-css.ts"
 import { TOKENS_CSS } from "./tokens-css.ts"
 import { canParse, satisfies, tryParse, tryParseRange } from "@std/semver"
+import type { FileSystemPort } from "@spy4x/platform/server/ports"
+import { runtimeFileSystem } from "@spy4x/platform/server/runtime-fs"
 
 /** The part of Rollup's plugin context the hooks below call. */
 export interface VitePluginContext {
@@ -346,11 +350,21 @@ function versionMatches(actual: string, wanted: string): boolean {
 /** Options for {@link npmSpecifiers}. */
 export interface NpmSpecifiersOptions {
   /**
+   * Reads each `package.json`: a `FileSystemPort` from `@spy4x/platform/server/ports`, or any
+   * object with its `readText`. `null` means the file is absent; a rejection fails the build.
+   * Default `runtimeFileSystem` from `@spy4x/platform/server/runtime-fs`, the disk on Deno, Node
+   * and Bun.
+   */
+  fs?: Pick<FileSystemPort, "readText">
+  /**
    * Reads a text file, and rejects when it does not exist: `Deno.readTextFile`, or Node's
    * `(path) => readFile(path, "utf8")`. A rejection whose `name` is `NotFound` (Deno) or whose
-   * `code` is `ENOENT` (Node) means the file is absent; any other rejection fails the build.
+   * `code` is `ENOENT` (Node) means the file is absent; any other rejection fails the build. When
+   * both are given, this one is used and `fs` is ignored.
+   *
+   * @deprecated Use `fs`.
    */
-  readTextFile: (path: string) => Promise<string>
+  readTextFile?: (path: string) => Promise<string>
 }
 
 /** Whether `error` says a file does not exist, in Deno's words or Node's. */
@@ -358,6 +372,23 @@ function isNotFound(error: unknown): boolean {
   if (typeof error !== "object" || error === null) return false
   const { name, code } = error as { name?: unknown; code?: unknown }
   return name === "NotFound" || code === "ENOENT"
+}
+
+/**
+ * The text of a file, or `null` when it is absent, from the deprecated `readTextFile` when it is
+ * given, else from `fs`, else from the runtime's disk.
+ */
+function textReader(options: NpmSpecifiersOptions): (path: string) => Promise<string | null> {
+  const { readTextFile } = options
+  if (!readTextFile) {
+    const fs = options.fs ?? runtimeFileSystem
+    return (path) => fs.readText(path)
+  }
+  return (path) =>
+    readTextFile(path).catch((error: unknown) => {
+      if (isNotFound(error)) return null
+      throw error
+    })
 }
 
 /** The directory part of a `/`-separated path; the path itself at its root. */
@@ -376,7 +407,7 @@ function parentOf(path: string): string {
  * `preact/hooks`).
  */
 async function resolvedVersion(
-  readTextFile: NpmSpecifiersOptions["readTextFile"],
+  readText: (path: string) => Promise<string | null>,
   environment: ViteEnvironment,
   name: string,
   key: string,
@@ -390,13 +421,8 @@ async function resolvedVersion(
     file = source
   }
   for (let dir = parentOf(file); dir !== parentOf(dir); dir = parentOf(dir)) {
-    let text: string
-    try {
-      text = await readTextFile(`${dir}/package.json`)
-    } catch (error) {
-      if (isNotFound(error)) continue
-      throw error
-    }
+    const text = await readText(`${dir}/package.json`)
+    if (text === null) continue
     const manifest = JSON.parse(text) as { name?: string; version?: string }
     if (manifest.name === name && manifest.version) return manifest.version
   }
@@ -419,8 +445,11 @@ async function resolvedVersion(
  *
  * Delete it once denoland/deno-vite-plugin#74 is fixed
  * (https://github.com/denoland/deno-vite-plugin/issues/74): that bug is its only reason to exist.
+ *
+ * @param options See {@link NpmSpecifiersOptions}; with none it reads the disk.
  */
-export function npmSpecifiers(options: NpmSpecifiersOptions): VitePlugin {
+export function npmSpecifiers(options: NpmSpecifiersOptions = {}): VitePlugin {
+  const readText = textReader(options)
   return {
     name: "npm-specifiers",
     enforce: "pre",
@@ -432,7 +461,7 @@ export function npmSpecifiers(options: NpmSpecifiersOptions): VitePlugin {
       const resolved = await this.resolve(bare, importer, { ...resolveOptions, skipSelf: true })
       if (!resolved || version === undefined) return resolved
       const actual = await resolvedVersion(
-        options.readTextFile,
+        readText,
         this.environment,
         name,
         bare,
