@@ -19,6 +19,65 @@ function blogBlockSpecs(): Spec[] {
   const line = (page: Page, n: number) =>
     page.locator("#demo-ListField").getByRole("textbox", { name: `Key point ${n}`, exact: true })
   const value = (page: Page) => page.locator(`[data-e2e="list-field-value"]`)
+  const postList = (page: Page) => page.locator(`#demo-PostList ul[data-e2e="post-list"]`)
+  /**
+   * The demo list's width, where its 1000×420 cover sits against that row's title, the cover's
+   * shape, and how many lines each title of the list takes.
+   */
+  const postListLayout = async (page: Page) => {
+    await postList(page).locator(`img[width="1000"][height="420"]`).scrollIntoViewIfNeeded()
+    return postList(page).evaluate(async (list) => {
+      const img = list.querySelector<HTMLImageElement>(`img[width="1000"][height="420"]`)
+      const title = img?.closest("li")?.querySelector("h2, h3, h4, h5, h6")
+      if (!img || !title) throw new Error("the demo list has no 1000×420 cover with a title")
+      await img.decode()
+      const box = (element: Element) => {
+        const { top, left, right, width, height } = element.getBoundingClientRect()
+        return { top, left, right, width, height }
+      }
+      return {
+        list: list.getBoundingClientRect().width,
+        cover: box(img),
+        title: box(title),
+        natural: img.naturalWidth / img.naturalHeight,
+        fit: getComputedStyle(img).objectFit,
+        titleLines: [...list.querySelectorAll("h2, h3, h4, h5, h6")].map((heading) =>
+          Math.round(
+            heading.getBoundingClientRect().height /
+              parseFloat(getComputedStyle(heading).lineHeight),
+          )
+        ),
+      }
+    })
+  }
+  type PostListLayout = Awaited<ReturnType<typeof postListLayout>>
+  const describe = (shown: PostListLayout) =>
+    `list ${shown.list} px wide; cover ${shown.cover.width}×${shown.cover.height} at ` +
+    `(${shown.cover.left}, ${shown.cover.top}), object-fit ${shown.fit}; title at ` +
+    `(${shown.title.left}, ${shown.title.top}) to ${shown.title.right}; title lines ` +
+    shown.titleLines.join(", ")
+  /** Fails unless the list is under 576 px and the cover spans it, above the title. */
+  const expectStacked = (shown: PostListLayout, width: string) => {
+    const said = describe(shown)
+    if (shown.list >= 576) throw new Error(`the list is not ${width} wide: ${said}`)
+    if (Math.abs(shown.cover.width - shown.list) > 1) {
+      throw new Error(`the cover is not the list's full width: ${said}`)
+    }
+    if (shown.cover.top >= shown.title.top) {
+      throw new Error(`the cover is not above the title: ${said}`)
+    }
+  }
+  /** Fails unless the list is at least 576 px and the cover is 224 px wide, after the title. */
+  const expectBeside = (shown: PostListLayout) => {
+    const said = describe(shown)
+    if (shown.list < 576) throw new Error(`the list is under 576 px: nothing to prove; ${said}`)
+    if (Math.abs(shown.cover.width - 224) > 1) {
+      throw new Error(`the cover is not 224 px wide: ${said}`)
+    }
+    if (shown.cover.left < shown.title.right - 1) {
+      throw new Error(`the cover is not beside the title, after it: ${said}`)
+    }
+  }
   return [
     {
       name:
@@ -116,24 +175,13 @@ function blogBlockSpecs(): Spec[] {
     },
     ...([390, 1280] as const).map((width): Spec => ({
       name: `PostList: a 1000×420 cover shows whole in its own shape, uncropped, at ${width} px` +
-        (width >= 640 ? ", 224 px wide beside the text" : ", full width above the text"),
+        (width === 390 ? ", full width above the text" : ", 224 px wide beside the text"),
       pageId: "ui",
       run: async (page) => {
         await page.setViewportSize({ width, height: 900 })
-        const cover = page.locator(`#demo-PostList img[width="1000"][height="420"]`)
-        await cover.scrollIntoViewIfNeeded()
-        const shown = await cover.evaluate(async (img: HTMLImageElement) => {
-          await img.decode()
-          const box = img.getBoundingClientRect()
-          return {
-            width: box.width,
-            height: box.height,
-            natural: img.naturalWidth / img.naturalHeight,
-            fit: getComputedStyle(img).objectFit,
-          }
-        })
-        const ratio = shown.width / shown.height
-        const said = `${shown.width}×${shown.height}, object-fit ${shown.fit}`
+        const shown = await postListLayout(page)
+        const ratio = shown.cover.width / shown.cover.height
+        const said = describe(shown)
         if (shown.fit === "cover") throw new Error(`the cover is cropped: ${said}`)
         if (Math.abs(ratio / (1000 / 420) - 1) > 0.02) {
           throw new Error(`the cover's box is not 1000:420: ${said}`)
@@ -141,12 +189,39 @@ function blogBlockSpecs(): Spec[] {
         if (Math.abs(ratio / shown.natural - 1) > 0.02) {
           throw new Error(`the cover's box does not match the image's own shape: ${said}`)
         }
-        if (width >= 640 && Math.abs(shown.width - 224) > 1) {
-          throw new Error(`the cover is not 224 px wide beside the text: ${said}`)
-        }
+        // The layout follows the list's width, so the spec checks that the width it names is on
+        // the side of 576 px it expects before it checks the layout.
+        if (width === 390) expectStacked(shown, "below 576 px")
+        else expectBeside(shown)
         return said
       },
     })),
+    {
+      name:
+        "PostList: in a 32rem list on a 1440 px screen, the cover is full width above the text and each title takes at most two lines",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 1440, height: 900 })
+        await postList(page).evaluate((list) => (list.style.width = "32rem"))
+        const shown = await postListLayout(page)
+        expectStacked(shown, "512 px")
+        if (shown.titleLines.some((lines) => lines > 2)) {
+          throw new Error(`a title takes more than two lines: ${describe(shown)}`)
+        }
+        return describe(shown)
+      },
+    },
+    {
+      name:
+        "PostList: in the guide's card on a 1440 px screen, the cover is 224 px wide beside the text",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 1440, height: 900 })
+        const shown = await postListLayout(page)
+        expectBeside(shown)
+        return describe(shown)
+      },
+    },
     ...([360, 390] as const).flatMap((width) =>
       (["ltr", "rtl"] as const).map((dir): Spec => ({
         name: `PostList: at ${width} px, ${dir === "rtl" ? "right-to-left" : "left-to-right"}, ` +
