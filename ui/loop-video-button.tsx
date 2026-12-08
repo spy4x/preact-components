@@ -8,6 +8,7 @@
 import { useSignal } from "@preact/signals"
 import { IconPlaySolid } from "@spy4x/preact-icons"
 import type { JSX } from "preact"
+import { buttonClassesJoined } from "./button-classes.ts"
 import { hintBubbleClasses } from "./hint-bubble.ts"
 
 /**
@@ -35,8 +36,20 @@ function PauseGlyph(): JSX.Element {
   )
 }
 
+/**
+ * Under the clip, the button is the library's icon button at 44 px, in the flow of its row; the
+ * hint is placed against it.
+ */
+const belowWrapClass = "group/loop relative"
+const belowButtonClass = buttonClassesJoined("icon", "none", "size-11")
+
 /** Props of {@link LoopVideoButton}. */
 export interface LoopVideoButtonProps {
+  /**
+   * `"over"` puts it on a scrim at the clip's bottom-end corner; `"below"` puts it in the row
+   * under the clip. Defaults to `"over"`.
+   */
+  placement?: "over" | "below"
   /** Whether the clip plays now: the button then pauses it. */
   playing: boolean
   /** The clip's short name, after the label. */
@@ -50,29 +63,36 @@ export interface LoopVideoButtonProps {
 }
 
 /**
- * The 44 px button at the clip's bottom-end corner, named `{pauseLabel}: {name}` while the clip
- * plays and `{playLabel}: {name}` while it is stopped, with a pause or play glyph. The same words
- * show in a hint above it on hover and focus; Escape hides the hint until the pointer or focus
- * leaves. The hint is hidden from assistive tech, since it repeats the name.
+ * The 44 px button at the clip's bottom-end corner, or in the row under it, named
+ * `{pauseLabel}: {name}` while the clip plays and `{playLabel}: {name}` while it is stopped, with
+ * a pause or play glyph. The same words show in a hint above it on hover and focus; Escape hides
+ * the hint until the pointer or focus leaves. The hint is hidden from assistive tech, since it
+ * repeats the name.
  *
  * @param props See {@link LoopVideoButtonProps}.
- * @returns The button and its hint, positioned in the clip's box.
+ * @returns The button and its hint, positioned in the clip's box or in the row under it.
  */
 export function LoopVideoButton(
-  { playing, name, pauseLabel, playLabel, onToggle }: LoopVideoButtonProps,
+  { placement = "over", playing, name, pauseLabel, playLabel, onToggle }: LoopVideoButtonProps,
 ): JSX.Element {
   const hintHidden = useSignal(false)
   const label = `${playing ? pauseLabel : playLabel}: ${name}`
+  const below = placement === "below"
   return (
     <span
-      class="group/loop absolute end-3 bottom-3"
+      class={below ? belowWrapClass : "group/loop absolute end-3 bottom-3"}
       onKeyDown={(event) => {
         if (event.key === "Escape") hintHidden.value = true
       }}
       onPointerLeave={() => hintHidden.value = false}
       onFocusOut={() => hintHidden.value = false}
     >
-      <button type="button" aria-label={label} class={buttonClass} onClick={onToggle}>
+      <button
+        type="button"
+        aria-label={label}
+        class={below ? belowButtonClass : buttonClass}
+        onClick={onToggle}
+      >
         {playing ? <PauseGlyph /> : <IconPlaySolid class="size-5 translate-x-px" />}
       </button>
       <span aria-hidden="true" hidden={hintHidden.value} class={hintClass}>
