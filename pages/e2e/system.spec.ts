@@ -430,6 +430,27 @@ const unsentDialog = (page: Page, e2e = "unsent-dialog") =>
     `dialog[data-e2e="unsent-dialog"]${e2e === "unsent-dialog" ? "" : ` [data-e2e="${e2e}"]`}`,
   )
 
+/**
+ * Submit the AuthForm round-trip demo with a `late` login from its submit button and wait until
+ * `busy` has ended and focus is back on that button, before the error comes. Throws when the error
+ * is already there, since then the late hand-off was never exercised.
+ */
+async function lateAnswer(page: Page, value: string) {
+  const demo = page.locator(`[data-e2e="auth-form-round-trip"]`)
+  const login = demo.locator(`[data-e2e="auth-form-login"]`)
+  const submit = demo.locator(`[data-e2e="auth-form-submit"]`)
+  const message = demo.locator(`[data-e2e="auth-form-error"]`)
+  await login.scrollIntoViewIfNeeded()
+  await login.fill(value)
+  await demo.locator(`[data-e2e="auth-form-password"]`).fill("hunter2")
+  await submit.focus()
+  await page.keyboard.press("Enter")
+  await submit.and(page.locator(":disabled")).waitFor()
+  await submit.and(page.locator(":enabled:focus")).waitFor()
+  if (await message.count() !== 0) throw new Error(`the error came with busy ending (${value})`)
+  return { login, message }
+}
+
 /** Open the card's dialog from its Sign out button, with or without a change that needs a choice. */
 async function openUnsentDialog(page: Page, withConflict = false): Promise<Locator> {
   const trigger = unsentDemo(page, "unsent-demo-sign-out")
@@ -638,6 +659,36 @@ export const specs: readonly Spec[] = [
       await submit.focus()
       await page.keyboard.press("Enter")
       await login.and(page.locator(":focus")).waitFor()
+    },
+  },
+  {
+    name: "AuthForm: when the error comes a render after busy ends, focus moves on from the " +
+      "submit button to the form-level message, or to the login a field error names",
+    pageId: "system",
+    run: async (page) => {
+      const { login, message } = await lateAnswer(page, "late@example.com")
+      await message.and(page.locator(":focus")).waitFor()
+      await lateAnswer(page, "late-nobody")
+      await message.filter({ hasText: "No account with that login" }).waitFor({ state: "attached" })
+      await login.and(page.locator(":focus")).waitFor()
+    },
+  },
+  {
+    name: "AuthForm: when the reader moves focus to the login after busy ends, an error that " +
+      "comes a render later leaves it there",
+    pageId: "system",
+    run: async (page) => {
+      const { login, message } = await lateAnswer(page, "late@example.com")
+      await login.focus()
+      if (await message.count() !== 0) throw new Error("the error came before focus moved")
+      await message.waitFor()
+      // Preact runs effects after the frame that painted the message; let that frame pass.
+      await page.evaluate(() =>
+        new Promise((done) => requestAnimationFrame(() => setTimeout(done, 50)))
+      )
+      if (!await login.evaluate((el) => el === document.activeElement)) {
+        throw new Error("the late error took the focus from the login")
+      }
     },
   },
   {

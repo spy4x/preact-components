@@ -373,7 +373,7 @@ PushSubscriptionData	type	@spy4x/preact-signals	A push subscription as `PushSubs
 PushSubscriptionLike	type	@spy4x/preact-signals	The slice of `PushSubscription` this store uses.
 PushSubscriptionStore	type	@spy4x/preact-signals	The push state of this device, and the actions that change it.
 PushVisibility	type	@spy4x/preact-signals	Page-visibility port.
-RemoteEvent	type	@spy4x/preact-signals	Event kinds a remote (websocket) feed can announce.
+RemoteEvent	enum	@spy4x/preact-signals	Event kinds a remote (websocket) feed can announce.
 SettingsSaveOutcome	type	@spy4x/preact-signals	Outcome of `SettingsSignals.save`.
 SettingsSaveRequest	type	@spy4x/preact-signals	A save request as the server's `saveSettings` reads it: the version it is based on, the value.
 SettingsSignals	type	@spy4x/preact-signals	A synced settings store.
@@ -388,7 +388,7 @@ ThemePorts	type	@spy4x/preact-signals	Everything the store needs from the outsid
 ThemePreference	type	@spy4x/preact-signals	A stored preference: a resolved theme, or `"system"`.
 ThemeStorage	type	@spy4x/preact-signals	Persistence port.
 ThemeStore	type	@spy4x/preact-signals	A theme store: preference in, resolved theme out, plus the DOM wiring.
-ThemeValue	type	@spy4x/preact-signals	What the user chose in the UI.
+ThemeValue	enum	@spy4x/preact-signals	What the user chose in the UI.
 ToastAction	type	@spy4x/preact-signals	A button on a toast, such as "Undo" after a delete.
 ToastEntry	type	@spy4x/preact-signals	A toast as the store holds it.
 ToastId	type	@spy4x/preact-signals	What identifies one toast: the type `ToastStore.remove` takes.
@@ -660,7 +660,7 @@ BadgeTone	type	@spy4x/preact-ui	What a `Badge` says, by meaning, in the tone nam
 BadgeType	type	@spy4x/preact-ui	Deprecated: Use `BadgeVariant`, which has the same values. The name `variant` had before.
 BadgeVariant	type	@spy4x/preact-ui	Whether a `Badge` is tinted (`filled`, the default) or only outlined.
 BillingHeadingLevel	type	@spy4x/preact-ui	Heading level of a billing component's own heading.
-BillingInterval	type	@spy4x/preact-ui	How often a plan bills.
+BillingInterval	enum	@spy4x/preact-ui	How often a plan bills.
 BrandMark	component	@spy4x/preact-ui	A product's brand mark: a rounded square at `--radius-card`, filled with the brand hue and holding one glyph, followed by the product's name in weight 500 — the construction the design language gives every app's mark (`docs/design-language.md`, "The brand mark").
 BreadcrumbItem	type	@spy4x/preact-ui	One step of a `Breadcrumbs` trail.
 Breadcrumbs	component	@spy4x/preact-ui	Where a page sits on a site, as a trail of links above its `h1`: `Seed › Features › Sign-in`.
@@ -1021,7 +1021,7 @@ SubscribeForm	component	@spy4x/preact-ui	An email sign-up for a public page: one
 SubscribeFormLabels	type	@spy4x/preact-ui	The words of a `SubscribeForm`.
 SubscribeResult	type	@spy4x/preact-ui	What `SubscribeFormProps.onSubmit` resolves to.
 SubscribeStatus	type	@spy4x/preact-ui	Where one `SubscribeForm` is: the result a server rendered after a post without JavaScript, or the one `onSubmit` resolved to.
-SubscriptionStatus	type	@spy4x/preact-ui	Where a subscription stands.
+SubscriptionStatus	enum	@spy4x/preact-ui	Where a subscription stands.
 SwatchChips	component	@spy4x/preact-ui	A choice of colour drawn as chips with a swatch before each colour's name, on native radios, so it works before, or without, any JavaScript.
 SwatchOption	type	@spy4x/preact-ui	One colour of a `SwatchChips` group.
 TIMELINE_ANNOUNCE_MS	constant	@spy4x/preact-ui	How long a `live` timeline gathers new entries before its live region announces them, so a fast stream is one announcement, not one per entry.
@@ -1281,7 +1281,7 @@ DemoRegistry	type	@spy4x/preact-ui-guide	The complete registry: one demo per car
 DemoRouteMatch	type	@spy4x/preact-ui-guide	Matched one demo card: `#/inputs/toggle-switch`, or the legacy `#toggle-switch`.
 GuideAuthor	type	@spy4x/preact-ui-guide	Who made the library, as the host names them: the footer and the header link to them.
 GuidePage	type	@spy4x/preact-ui-guide	One page as the navigation and the page header show it.
-GuidePageId	type	@spy4x/preact-ui-guide	Identifier of one page of the guide, e.g.
+GuidePageId	type	@spy4x/preact-ui-guide	Identifier of one page of the guide, e.g. `"ui"`.
 GuideRouteChange	type	@spy4x/preact-ui-guide	What the shell tells its host after it has shown a route.
 IconGallery	component	@spy4x/preact-ui-guide	Searchable grid of every icon on one wide guide card, each cell copying `<IconName />` on click.
 IconGalleryLabels	type	@spy4x/preact-ui-guide	Every word the gallery prints.

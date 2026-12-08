@@ -16,8 +16,9 @@ Exact signatures and props are not repeated here. Read them from the published p
 
     deno doc jsr:@spy4x/preact-<package>
 
-Each line below is one export: its name, its kind (component, hook, helper, type or constant), a
-one-sentence summary and the specifier to import it from. The specifier `@spy4x/preact-ui/badge`
+Each line below is one export: its name, its kind (component, hook, helper, type, enum or
+constant), a one-sentence summary and the specifier to import it from. An enum is also a runtime
+value: import it without `import type`. The specifier `@spy4x/preact-ui/badge`
 imports the same name as `@spy4x/preact-ui` but pulls in only that module.
 
 More: live guide https://spy4x.github.io/preact-components/ · the full package READMEs https://spy4x.github.io/preact-components/llms-full.txt
@@ -3321,7 +3322,10 @@ a caller flipping the prop in a demo.
 and a disabled button drops the focus of the reader who pressed it to the page body. So when `busy`
 turns off while focus is on the body or still on that button, it moves to the error the answer
 brought: the named field for a field error, the message (`auth-form-error`) for a form-level one,
-and back to the submit button when there is no error. Focus the reader put anywhere else stays.
+and back to the submit button when there is no error. Focus the reader put anywhere else stays. An
+app that clears `busy` first and sets the error in a later render gets the same hand-off: when
+focus went back to the submit button, the next change of the error moves it on from there or the
+body, and that next change, or `busy` turning on, ends the wait.
 
 **`error` accepts a plain string or `{ message, field? }`.** Most auth errors — a wrong password, a
 network the app could not reach — are not more about one field than the other, so a string is the

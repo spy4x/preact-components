@@ -1204,7 +1204,9 @@ function AuthFormInteractiveDemo() {
 /**
  * A sign-in with a pretend server: a submit turns `busy` on, and a moment later the answer turns it
  * off with an error, as an app's own round trip would. The login `nobody` gets a field error on the
- * login, anything else the form-level one, so a check can see where focus lands after each.
+ * login, anything else the form-level one, so a check can see where focus lands after each. A login
+ * that starts with `late` (`late@example.com`, `late-nobody`) gets the same answer in two renders,
+ * as some apps send it: `busy` turns off first, and the error comes 1500 ms later.
  */
 function AuthFormRoundTripDemo() {
   const busy = useSignal(false)
@@ -1219,9 +1221,11 @@ function AuthFormRoundTripDemo() {
         onSignIn={({ login }) => {
           error.value = null
           busy.value = true
+          const answer = login.endsWith("nobody") ? FIELD_ERROR : FORM_ERROR
           setTimeout(() => {
             busy.value = false
-            error.value = login === "nobody" ? FIELD_ERROR : FORM_ERROR
+            if (!login.startsWith("late")) error.value = answer
+            else setTimeout(() => error.value = answer, 1500)
           }, 300)
         }}
       />
@@ -3286,6 +3290,12 @@ useEffect(() => {
         type: "ComponentChildren",
         description: "Buttons that stay in view at every width.",
       },
+      {
+        name: "data-*",
+        type: "string",
+        description:
+          "Any `data-*` attribute, such as an analytics event name, on the root `<header>`; a link takes its own on both of its copies.",
+      },
     ],
     snippet: `<SiteHeader
   brand={<Logo />}
@@ -3296,6 +3306,7 @@ useEffect(() => {
     { label: "Docs", href: "/docs", Icon: IconBookOpen },
   ]}
   actions={<Button size="sm" onClick={() => navigate("/get-started")}>Get started</Button>}
+  data-section="header"
 />`,
     render: () => (
       <Stack gap="md">
@@ -3327,6 +3338,12 @@ useEffect(() => {
         type: "ComponentChildren",
         description: "The bottom line, such as the copyright, under a border.",
       },
+      {
+        name: "data-*",
+        type: "string",
+        description:
+          "Any `data-*` attribute, such as an analytics event name, on the root `<footer>`; a link takes its own on its `<a>`.",
+      },
     ],
     snippet: `<SiteFooter
   brand={<Logo />}
@@ -3339,6 +3356,7 @@ useEffect(() => {
   ]}
   aside={<NewsletterForm />}
   bottom="© 2026 Acme"
+  data-section="footer"
 />`,
     render: () => <SiteFooterDemo />,
   },
