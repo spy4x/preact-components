@@ -35,12 +35,12 @@
  *   package's entry points; one with no declaration in the docs makes the script throw. Types, kinds
  *   and JSDoc come from `deno doc --json` over the entry points ({@linkcode denoDoc}), which
  *   follows every re-export, across packages too.
- * - The kind is the declaration's own kind plus the name: an `interface`, type alias or `enum` is a
- *   `type`; a name starting `use` and a capital is a `hook`; a component by the catalogue's rule
- *   (`isComponent` in `ui-guide/component-kind.ts`: a function named in PascalCase, never a class)
- *   is a `component`; an `UPPER_SNAKE` name or a
- *   non-function variable is a `constant`; anything else is a `helper`. Those five words are the
- *   second field of a line.
+ * - The kind is the declaration's own kind plus the name: an `interface` or type alias is a `type`;
+ *   an `enum` is an `enum`, because it is a runtime value as well as a type; a name starting `use`
+ *   and a capital is a `hook`; a component by the catalogue's rule (`isComponent` in
+ *   `ui-guide/component-kind.ts`: a function named in PascalCase, never a class) is a `component`;
+ *   an `UPPER_SNAKE` name or a non-function variable is a `constant`; anything else is a `helper`.
+ *   Those six words are the second field of a line.
  * - The summary is the first sentence of the declaration's JSDoc. With none, the sentence in the
  *   package README's table row for that name, but only in a column headed like a description
  *   ("What it is", "Summary"): a props or migration table would give a wrong one. A `FooProps` type
@@ -99,8 +99,9 @@ Exact signatures and props are not repeated here. Read them from the published p
 
     deno doc jsr:@spy4x/preact-<package>
 
-Each line below is one export: its name, its kind (component, hook, helper, type or constant), a
-one-sentence summary and the specifier to import it from. The specifier \`@spy4x/preact-ui/badge\`
+Each line below is one export: its name, its kind (component, hook, helper, type, enum or
+constant), a one-sentence summary and the specifier to import it from. An enum is also a runtime
+value: import it without \`import type\`. The specifier \`@spy4x/preact-ui/badge\`
 imports the same name as \`@spy4x/preact-ui\` but pulls in only that module.
 
 More: live guide ${SITE}/ · the full package READMEs ${SITE}/llms-full.txt
@@ -109,7 +110,7 @@ More: live guide ${SITE}/ · the full package READMEs ${SITE}/llms-full.txt
 /** One listed export. */
 export interface Entry {
   name: string
-  kind: "component" | "hook" | "helper" | "type" | "constant"
+  kind: "component" | "hook" | "helper" | "type" | "enum" | "constant"
   /** One sentence, or an empty string when no source gives one. */
   summary: string
   /** Import specifier, for example `@spy4x/preact-ui/badge`. */
@@ -182,7 +183,9 @@ export async function denoDoc(files: URL[]): Promise<Map<string, DocSymbol[]>> {
 }
 
 /**
- * First sentence of a paragraph: up to the first full stop followed by a space or the end.
+ * First sentence of a paragraph: up to the first full stop followed by a space or the end. The full
+ * stop of `e.g.`, `i.e.` and `vs.` never ends it, nor does one followed by a lower-case word, as in
+ * "sizes etc. and colours"; "sizes etc. Next" ends after `etc.`.
  *
  * @param text Prose, possibly across lines, possibly with several paragraphs.
  * @returns The sentence on one line, ending in its full stop; empty for empty input.
@@ -190,7 +193,7 @@ export async function denoDoc(files: URL[]): Promise<Map<string, DocSymbol[]>> {
 export function firstSentence(text: string): string {
   const paragraph = text.trim().split(/\n\s*\n/)[0].replace(/\s+/g, " ")
     .replace(/\{@link(?:code|plain)?\s+([^}\s]+)(?:\s+[^}]*)?\}/g, "`$1`").trim()
-  const end = paragraph.search(/\.(?:\s|$)/)
+  const end = paragraph.search(/(?<!\b(?:e\.g|i\.e|vs))\.(?!\s+[a-z])(?:\s|$)/)
   return (end < 0 ? paragraph : paragraph.slice(0, end + 1)).trim()
 }
 
@@ -233,10 +236,11 @@ export function readmeSummary(readme: string, name: string): string {
  * @param keyword Declaration keyword.
  * @param component Whether the export is a component by the catalogue's own rule, `isComponent` in
  *   `ui-guide/component-kind.ts`, as `readPackages()` reports it.
- * @returns One of the five kinds the files use.
+ * @returns One of the six kinds the files use.
  */
 export function kindOf(name: string, keyword: string, component: boolean): Entry["kind"] {
-  if (["interface", "typeAlias", "enum"].includes(keyword)) return "type"
+  if (keyword === "enum") return "enum"
+  if (["interface", "typeAlias"].includes(keyword)) return "type"
   if (/^use[A-Z]/.test(name)) return "hook"
   if (component) return "component"
   if (/^[A-Z][A-Z0-9_]*$/.test(name)) return "constant"

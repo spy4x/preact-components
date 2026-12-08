@@ -16,8 +16,9 @@ Exact signatures and props are not repeated here. Read them from the published p
 
     deno doc jsr:@spy4x/preact-<package>
 
-Each line below is one export: its name, its kind (component, hook, helper, type or constant), a
-one-sentence summary and the specifier to import it from. The specifier `@spy4x/preact-ui/badge`
+Each line below is one export: its name, its kind (component, hook, helper, type, enum or
+constant), a one-sentence summary and the specifier to import it from. An enum is also a runtime
+value: import it without `import type`. The specifier `@spy4x/preact-ui/badge`
 imports the same name as `@spy4x/preact-ui` but pulls in only that module.
 
 More: live guide https://spy4x.github.io/preact-components/ · the full package READMEs https://spy4x.github.io/preact-components/llms-full.txt
