@@ -27,8 +27,8 @@
  * is decided once, at the moment one is opened: {@link collectSequence} reads every element the
  * container's `imageSelector` currently matches, in DOM order, and that snapshot is what Left,
  * Right and the lightbox's own buttons page through for as long as the dialog stays open. An image
- * that arrives in the container afterward becomes zoomable — the click layer and the
- * `MutationObserver` still cover it — but is not spliced into a sequence already being viewed, the
+ * that arrives in the container afterward, or gains a description there, becomes zoomable — the
+ * click layer and the `MutationObserver` still cover it — but is not spliced into a sequence already being viewed, the
  * same way the source click layer already treats an image arriving after hydration: it works once
  * mounted, not retroactively.
  *
@@ -56,6 +56,8 @@ import { useSignal } from "@preact/signals"
 import { useEffect, useRef } from "preact/hooks"
 import { useLabels } from "./i18n.tsx"
 import {
+  FULL_ALT,
+  FULL_SRC,
   FULL_WEBP,
   fullSrc,
   type ImageElementLike,
@@ -270,8 +272,15 @@ export function ZoomableImages(
     mark()
     // Images that arrive after hydration have always worked for a click, because the click layer is
     // delegated; a Tab stop is an attribute on the image itself, so it needs this to stay true.
+    // A change to what describes an image re-marks too. `markZoomable` writes none of these three
+    // attributes, so its own writes never wake the observer.
     const observer = new MutationObserver(mark)
-    observer.observe(container, { childList: true, subtree: true })
+    observer.observe(container, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["alt", FULL_SRC, FULL_ALT],
+    })
 
     const openAt = (event: Event) => {
       const target = event.target as ImageElementLike | null
