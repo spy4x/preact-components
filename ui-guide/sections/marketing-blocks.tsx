@@ -584,6 +584,28 @@ export const marketingBlockDemos: DemoFragment = {
       { name: "Icon", type: "ComponentType<IconProps>", description: "A glyph in an accent tile." },
       { name: "href", type: "string", description: "Where the link goes; left out, no link." },
       {
+        name: "target",
+        type: "string",
+        description: 'The link\'s `target`, such as `"_blank"`. Ignored without `href`.',
+      },
+      {
+        name: "rel",
+        type: "string",
+        description:
+          'The link\'s `rel`, such as `"noopener"`; none by default. Ignored without `href`.',
+      },
+      {
+        name: "linkAttributes",
+        type: "Record<`data-${string}`, string>",
+        description: "`data-*` attributes for the link, such as an analytics event name.",
+      },
+      {
+        name: "data-*",
+        type: "string",
+        description:
+          'Any `data-*` attribute on the card\'s root; its own `data-e2e="feature-card"` wins.',
+      },
+      {
         name: "linkLabel",
         type: "string",
         default: `"Learn more"`,
@@ -615,6 +637,17 @@ export const marketingBlockDemos: DemoFragment = {
     media={<img src="/admin.png" alt="The admin panel's list of users" />}
   >
     Every feature has its operator view on a host of its own.
+  </FeatureCard>
+  <FeatureCard
+    id="feature-source"
+    title="Open source"
+    href="https://github.com/acme/app"
+    target="_blank"
+    rel="noopener"
+    linkAttributes={{ "data-event": "feature-source" }}
+    data-section="features"
+  >
+    Read the code, run it yourself or send a fix.
   </FeatureCard>
 </div>`,
     render: () => (
