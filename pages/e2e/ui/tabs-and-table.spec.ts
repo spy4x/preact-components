@@ -2,7 +2,7 @@ import { AxeBuilder } from "@axe-core/playwright"
 import type { Locator, Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
 import { scrollRegionSpec } from "../scroll-region.ts"
-import { RING_PALETTES } from "./shared.ts"
+import { contrast, paintedRgb, RING_PALETTES } from "./shared.ts"
 
 /** The ring a focused element draws, and the colours around it, read in the browser. */
 interface DrawnRing {
@@ -14,16 +14,9 @@ interface DrawnRing {
   offset: string
   /** The first opaque background behind the element: what the ring is drawn against outside. */
   behind: string
-  /** Contrast of the ring against `offset`, and against `behind`. */
-  againstOffset: number
-  againstBehind: number
 }
 
-/**
- * Read the ring `ring-2 ring-focus ring-offset-2 ring-offset-focus` draws on an element, with its
- * contrast against both colours it touches. Colours are compared as the browser paints them,
- * through a one-pixel canvas, so an `oklch()` token is measured in sRGB as it is shown.
- */
+/** Read the ring `ring-2 ring-focus ring-offset-2 ring-offset-focus` draws on an element. */
 function drawnRing(element: Element): DrawnRing {
   const resolve = (property: string, value: string) => {
     const probe = document.createElement("span")
@@ -33,23 +26,6 @@ function drawnRing(element: Element): DrawnRing {
     probe.remove()
     return resolved
   }
-  const luminance = (color: string) => {
-    const canvas = document.createElement("canvas")
-    canvas.width = canvas.height = 1
-    const context = canvas.getContext("2d")!
-    context.fillStyle = color
-    context.fillRect(0, 0, 1, 1)
-    const [r, g, b] = context.getImageData(0, 0, 1, 1).data
-    const channel = (value: number) => {
-      const c = value / 255
-      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
-    }
-    return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
-  }
-  const contrast = (a: string, b: string) => {
-    const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x)
-    return (light + 0.05) / (dark + 0.05)
-  }
   let behind = "rgb(255, 255, 255)"
   for (let node = element.parentElement; node; node = node.parentElement) {
     const color = getComputedStyle(node).backgroundColor
@@ -58,16 +34,26 @@ function drawnRing(element: Element): DrawnRing {
       break
     }
   }
-  const ring = resolve("color", "var(--color-ring)")
-  const offset = resolve("color", "var(--color-focus-offset)")
   return {
     shadow: getComputedStyle(element).boxShadow,
-    ring,
-    offset,
+    ring: resolve("color", "var(--color-ring)"),
+    offset: resolve("color", "var(--color-focus-offset)"),
     behind,
-    againstOffset: contrast(ring, offset),
-    againstBehind: contrast(ring, behind),
   }
+}
+
+/**
+ * The contrast of a ring against both colours it touches. Colours are compared as the browser
+ * paints them, through a one-pixel canvas, so an `oklch()` token is measured in sRGB as it is shown.
+ */
+async function ringContrast(
+  page: Page,
+  drawn: DrawnRing,
+): Promise<{ againstOffset: number; againstBehind: number }> {
+  const [ring, offset, behind] = await paintedRgb(page, [[drawn.ring], [drawn.offset], [
+    drawn.behind,
+  ]])
+  return { againstOffset: contrast(ring, offset), againstBehind: contrast(ring, behind) }
 }
 
 /** One element reached with Tab whose focus ring the specs below measure. */
@@ -109,17 +95,18 @@ function focusRingSpecs(target: RingTarget): Spec[] {
           `focused, it draws "${drawn.shadow}"; wanted ${offsetShadow}, ${ringShadow}`,
         )
       }
-      if (drawn.againstOffset < 3 || drawn.againstBehind < 3) {
+      const { againstOffset, againstBehind } = await ringContrast(page, drawn)
+      if (againstOffset < 3 || againstBehind < 3) {
         throw new Error(
-          `the ring ${drawn.ring} is ${drawn.againstOffset.toFixed(2)}:1 against ${drawn.offset} ` +
-            `and ${drawn.againstBehind.toFixed(2)}:1 against ${drawn.behind}; wanted 3:1`,
+          `the ring ${drawn.ring} is ${againstOffset.toFixed(2)}:1 against ${drawn.offset} ` +
+            `and ${againstBehind.toFixed(2)}:1 against ${drawn.behind}; wanted 3:1`,
         )
       }
       await page.keyboard.press("Shift+Tab")
       await element.and(page.locator(":focus")).waitFor({ state: "detached" })
       const blurred = await element.evaluate((node) => getComputedStyle(node).boxShadow)
       if (blurred.includes(ringShadow)) throw new Error(`unfocused, it still draws ${blurred}`)
-      return `${drawn.againstOffset.toFixed(2)}:1 and ${drawn.againstBehind.toFixed(2)}:1`
+      return `${againstOffset.toFixed(2)}:1 and ${againstBehind.toFixed(2)}:1`
     },
   }))
 }
