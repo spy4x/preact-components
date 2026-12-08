@@ -1,5 +1,6 @@
 import { cn } from "@spy4x/preact-cn"
 import { useSignal } from "@preact/signals"
+import { IconChevronDown } from "@spy4x/preact-icons"
 import type { JSX } from "preact"
 import { useEffect, useId, useRef } from "preact/hooks"
 import { Button, buttonClasses } from "./button.tsx"
@@ -607,7 +608,7 @@ export function DateRangePicker(props: AnyDateRangePickerProps): JSX.Element {
             class="ms-auto shrink-0"
           />
         )}
-        <span aria-hidden="true">▾</span>
+        <IconChevronDown class="size-3.5" />
       </button>
       <div
         id={panelId}
