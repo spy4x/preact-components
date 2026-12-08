@@ -93,7 +93,7 @@ function colorFieldSpecs(): Spec[] {
           card(page).locator(`[data-e2e="color-field-saves"]`).getByText(text, { exact: true })
             .waitFor()
         await save.click()
-        await savedIs("saves: 1, saved: #0369a1, group none")
+        await savedIs("Saves: 1, saved: #0369a1, group none")
 
         await openCustom(page)
         const hex = group(page).getByRole("textbox", { name: "Hex code" })
@@ -112,7 +112,7 @@ function colorFieldSpecs(): Spec[] {
         )
         await hex.fill("#zzz")
         await hex.press("Enter")
-        await savedIs("saves: 1, saved: #0369a1, group none")
+        await savedIs("Saves: 1, saved: #0369a1, group none")
         await error.waitFor()
         const bubble = await hex.getAttribute("data-refused-with")
         if (bubble !== message) throw new Error(`the browser's message is "${bubble}"`)
@@ -120,17 +120,17 @@ function colorFieldSpecs(): Spec[] {
         await hex.fill("#12")
         await save.click()
         await hex.and(page.locator(":focus")).waitFor()
-        await savedIs("saves: 1, saved: #0369a1, group none")
+        await savedIs("Saves: 1, saved: #0369a1, group none")
 
         await hex.fill("#59168b")
         await save.click()
-        await savedIs("saves: 2, saved: #59168b, group none")
+        await savedIs("Saves: 2, saved: #59168b, group none")
 
         const groupColour = card(page).getByRole("group", { name: "Group colour" })
         await groupColour.getByTitle("Red").click()
         await groupColour.getByTitle("No group colour").click()
         await save.click()
-        await savedIs("saves: 3, saved: #59168b, group none")
+        await savedIs("Saves: 3, saved: #59168b, group none")
 
         // Custom with nothing typed is no colour, so it refuses the submit too.
         await groupColour.getByTitle("Pick a custom colour").click()
@@ -138,7 +138,56 @@ function colorFieldSpecs(): Spec[] {
         await save.click()
         await groupHex.and(page.locator(":focus")).waitFor()
         await groupColour.getByText(message).waitFor()
-        await savedIs("saves: 3, saved: #59168b, group none")
+        await savedIs("Saves: 3, saved: #59168b, group none")
+      },
+    },
+    {
+      name:
+        "ColorField: Tab through an empty hex field shows no error; a refused submit flags it and Tab away keeps the error, the example colour shown once",
+      pageId: "ui",
+      run: async (page) => {
+        const focused = page.locator(":focus")
+        const groupColour = card(page).getByRole("group", { name: "Group colour" })
+        const custom = groupColour.getByRole("radio", { name: "Pick a custom colour", exact: true })
+        // A test checks the radio itself, as an app's test does, not the swatch drawn over it.
+        await custom.check()
+        const picker = groupColour.getByLabel("Colour picker")
+        const hex = groupColour.getByRole("textbox", { name: "Hex code" })
+        const save = card(page).getByRole("button", { name: "Save", exact: true })
+        const error = groupColour.getByText("Enter # and 6 characters, such as #59168b.")
+        const settled = () =>
+          page.evaluate(() =>
+            new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+          )
+
+        const placeholder = await hex.getAttribute("placeholder")
+        if (placeholder !== "#rrggbb") throw new Error(`the hex placeholder is "${placeholder}"`)
+        const pickerShows = await picker.inputValue()
+        if (pickerShows !== "#000000") throw new Error(`the empty picker shows ${pickerShows}`)
+
+        await custom.focus()
+        await page.keyboard.press("Tab")
+        await picker.and(focused).waitFor()
+        await page.keyboard.press("Tab")
+        await hex.and(focused).waitFor()
+        await page.keyboard.press("Tab")
+        await save.and(focused).waitFor()
+        await settled()
+        if (await error.count() !== 0) {
+          throw new Error("Tab through the empty field showed the error")
+        }
+
+        await save.click()
+        await hex.and(focused).waitFor()
+        await error.waitFor()
+        await page.keyboard.press("Tab")
+        await save.and(focused).waitFor()
+        await settled()
+        if (await error.count() !== 1) {
+          throw new Error("Tab away from the flagged field hid the error")
+        }
+        const examples = (await groupColour.innerHTML()).split("#59168b").length - 1
+        if (examples !== 1) throw new Error(`the example colour shows ${examples} times, not once`)
       },
     },
     {

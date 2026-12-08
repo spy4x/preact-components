@@ -80,14 +80,14 @@ describe("ColorField", () => {
     expect(checked[0]).toContain(`value="custom"`)
     expect(html).toMatch(/background:\s*#59168b/)
     expect(html).toContain(">Hex code</label>")
-    expect(html).toMatch(/<input[^>]*value="#59168b"[^>]*placeholder="#59168b"/)
+    expect(html).toMatch(/<input[^>]*value="#59168b"[^>]*placeholder="#rrggbb"/)
     expect(html).toMatch(/<input type="color"[^>]*aria-label="Colour picker"[^>]*value="#59168b"/)
   })
 
   it("makes the hex field required to a #rrggbb pattern, so a form cannot submit without a colour", () => {
     const html = render(<ColorField value="#59168b" onChange={noop} />)
 
-    const hex = html.match(/<input[^>]*placeholder="#59168b"[^>]*>/)?.[0] ?? ""
+    const hex = html.match(/<input[^>]*placeholder="#rrggbb"[^>]*>/)?.[0] ?? ""
     expect(hex).toMatch(/\srequired(\s|\/|>|=)/)
     expect(hex).toContain(`pattern="#[0-9a-fA-F]{6}"`)
   })

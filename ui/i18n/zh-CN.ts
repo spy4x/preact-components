@@ -38,7 +38,7 @@ export default {
   "ColorField.custom": "自定义颜色",
   "ColorField.hexCode": "HEX 色值",
   "ColorField.hexError": "请输入 # 加 6 个字符，例如 #59168b。",
-  "ColorField.hexPlaceholder": "#59168b",
+  "ColorField.hexPlaceholder": "#rrggbb",
   "ColorField.legend": "颜色",
   "ColorField.none": "无颜色",
   "ColorField.picker": "取色器",

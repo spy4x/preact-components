@@ -48,7 +48,7 @@ export default {
   "ColorField.custom": "اختيار لون مخصص",
   "ColorField.hexCode": "رمز HEX",
   "ColorField.hexError": "أدخل # وبعدها 6 أحرف، مثل #59168b.",
-  "ColorField.hexPlaceholder": "#59168b",
+  "ColorField.hexPlaceholder": "#rrggbb",
   "ColorField.legend": "اللون",
   "ColorField.none": "بلا لون",
   "ColorField.picker": "منتقي الألوان",

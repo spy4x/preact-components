@@ -44,7 +44,7 @@ export default {
   "ColorField.custom": "Выбрать свой цвет",
   "ColorField.hexCode": "HEX-код",
   "ColorField.hexError": "Введите # и 6 символов, например #59168b.",
-  "ColorField.hexPlaceholder": "#59168b",
+  "ColorField.hexPlaceholder": "#rrggbb",
   "ColorField.legend": "Цвет",
   "ColorField.none": "Без цвета",
   "ColorField.picker": "Палитра",

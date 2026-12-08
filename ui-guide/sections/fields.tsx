@@ -967,7 +967,7 @@ function ColorFieldDemo() {
         <Cluster gap="sm">
           <Button type="submit" size="sm">Save</Button>
           <p class="text-xs text-muted" data-e2e="color-field-saves">
-            saves: {saves.value}, saved: {saved.value || "(none)"}
+            Saves: {saves.value}, saved: {saved.value || "(none)"}
           </p>
         </Cluster>
       </Stack>
