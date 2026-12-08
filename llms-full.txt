@@ -3322,7 +3322,10 @@ a caller flipping the prop in a demo.
 and a disabled button drops the focus of the reader who pressed it to the page body. So when `busy`
 turns off while focus is on the body or still on that button, it moves to the error the answer
 brought: the named field for a field error, the message (`auth-form-error`) for a form-level one,
-and back to the submit button when there is no error. Focus the reader put anywhere else stays.
+and back to the submit button when there is no error. Focus the reader put anywhere else stays. An
+app that clears `busy` first and sets the error in a later render gets the same hand-off: when
+focus went back to the submit button, the next change of the error moves it on from there or the
+body, and that next change, or `busy` turning on, ends the wait.
 
 **`error` accepts a plain string or `{ message, field? }`.** Most auth errors — a wrong password, a
 network the app could not reach — are not more about one field than the other, so a string is the
