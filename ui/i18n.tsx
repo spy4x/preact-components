@@ -57,14 +57,17 @@ export const I18nContext: Context<Translator<string>> = createContext<Translator
 
 /**
  * The translator of the nearest `I18nContext`: `useT().t("Pagination.nextLabel")`. Called outside
- * a render, as a test that calls a component as a plain function does, it is English.
+ * a render, as a test that calls a component as a plain function does, it is English. Any other
+ * error, such as `preact/debug`'s "Hook can only be invoked from render methods.", is thrown.
  */
 export function useT(): Translator<string> {
   try {
     return useContext(I18nContext)
-  } catch {
-    // Preact has no component to read the context from: not inside a render.
-    return ENGLISH
+  } catch (error) {
+    // Outside a render Preact has no component and fails reading its context with a `TypeError`,
+    // with or without `preact/debug`, whose guard runs only after that read.
+    if (error instanceof TypeError) return ENGLISH
+    throw error
   }
 }
 
