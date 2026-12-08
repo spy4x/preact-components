@@ -118,10 +118,21 @@ describe("bindScrollRoom", () => {
     return element as unknown as Element
   }
 
-  /** A 390x667 phone page that records its focus listeners and its scrolls. */
+  /**
+   * A 390x667 phone page that records its focus listeners, its scrolls and the listeners of its
+   * phone query, which `turn` fires as the screen turns wider or narrower.
+   */
   function phonePage(phone = true) {
     const listeners = new Set<(event: Event) => void>()
+    const changes = new Set<(event: MediaQueryListEvent) => void>()
     const scrolls: number[] = []
+    const media = {
+      matches: phone,
+      addEventListener: (_type: "change", listener: (event: MediaQueryListEvent) => void) =>
+        changes.add(listener),
+      removeEventListener: (_type: "change", listener: (event: MediaQueryListEvent) => void) =>
+        changes.delete(listener),
+    }
     const page: ScrollRoomPage = {
       document: {
         documentElement: { style: { scrollPaddingBottom: "56px" } },
@@ -129,12 +140,17 @@ describe("bindScrollRoom", () => {
         removeEventListener: (_type, listener) => listeners.delete(listener),
       },
       innerHeight: 667,
-      matchMedia: () => ({ matches: phone }),
+      matchMedia: () => media,
       scrollBy: ({ top }) => scrolls.push(top ?? 0),
     }
     const focus = (target: Element) =>
       listeners.forEach((listen) => listen({ target } as unknown as Event))
-    return { page, listeners, scrolls, focus }
+    const turn = (matches: boolean) => {
+      media.matches = matches
+      changes.forEach((listen) => listen({ matches } as MediaQueryListEvent))
+    }
+    const padding = () => page.document.documentElement.style.scrollPaddingBottom
+    return { page, listeners, changes, scrolls, focus, turn, padding }
   }
 
   const chip = box(446, 490)
@@ -193,5 +209,110 @@ describe("bindScrollRoom", () => {
     expect(listeners.size).toBe(0)
     expect(scrolls).toEqual([40])
     expect(page.document.documentElement.style.scrollPaddingBottom).toBe("56px")
+  })
+
+  it("puts the page's own padding back when focus moves from the form to a control outside it", () => {
+    const { page, focus, padding } = phonePage()
+    bindScrollRoom(stuck, form, page)
+    focus(chip)
+
+    focus(outside)
+
+    expect(padding()).toBe("56px")
+  })
+
+  // A second bar, 167 px high, with its own form and chip.
+  const chipB = box(446, 490)
+  const stuckB = box(500, 667)
+  const formB = box(0, 900, [chipB])
+
+  it("with two bars keeps the second bar's padding when the first unbinds, then restores the page's", () => {
+    const { page, focus, padding } = phonePage()
+    const unbindA = bindScrollRoom(stuck, form, page)
+    const unbindB = bindScrollRoom(stuckB, formB, page)
+    focus(chip)
+    focus(chipB)
+
+    unbindA()
+    expect(padding()).toBe("167px")
+    unbindB()
+    expect(padding()).toBe("56px")
+  })
+
+  it("with two bars, the second bound while the first holds the padding, unbinding the second first restores the page's", () => {
+    const { page, focus, padding } = phonePage()
+    const unbindA = bindScrollRoom(stuck, form, page)
+    focus(chip)
+    const unbindB = bindScrollRoom(stuckB, formB, page)
+    focus(chipB)
+
+    unbindB()
+    expect(padding()).toBe("56px")
+    unbindA()
+    expect(padding()).toBe("56px")
+  })
+
+  it("unbinding a bar that never set the padding leaves the other bar's padding alone", () => {
+    const { page, focus, padding } = phonePage()
+    const unbindA = bindScrollRoom(stuck, form, page)
+    const unbindB = bindScrollRoom(stuckB, formB, page)
+    focus(chip)
+
+    unbindB()
+    expect(padding()).toBe("209px")
+    unbindA()
+    expect(padding()).toBe("56px")
+  })
+
+  it("puts the page's own padding back when the screen turns wider than a phone", () => {
+    const { page, changes, focus, turn, padding } = phonePage()
+    const unbind = bindScrollRoom(stuck, form, page)
+    focus(chip)
+
+    turn(false)
+    expect(padding()).toBe("56px")
+    unbind()
+    expect(changes.size).toBe(0)
+  })
+
+  it("keeps the padding while the screen turns but stays a phone", () => {
+    const { page, focus, turn, padding } = phonePage()
+    bindScrollRoom(stuck, form, page)
+    focus(chip)
+
+    turn(true)
+
+    expect(padding()).toBe("209px")
+  })
+
+  it("puts back the padding the page set after the bar was bound", () => {
+    const { page, focus, padding } = phonePage()
+    bindScrollRoom(stuck, form, page)
+    page.document.documentElement.style.scrollPaddingBottom = "12px"
+    focus(chip)
+
+    focus(outside)
+
+    expect(padding()).toBe("12px")
+  })
+
+  it("leaves the page's own later padding alone when focus outside finds nothing to restore", () => {
+    const { page, focus, padding } = phonePage()
+    bindScrollRoom(stuck, form, page)
+    page.document.documentElement.style.scrollPaddingBottom = "12px"
+
+    focus(outside)
+
+    expect(padding()).toBe("12px")
+  })
+
+  it("works with a page whose phone query has no change events", () => {
+    const { page, focus, padding } = phonePage()
+    const unbind = bindScrollRoom(stuck, form, { ...page, matchMedia: () => ({ matches: true }) })
+    focus(chip)
+    expect(padding()).toBe("209px")
+
+    unbind()
+    expect(padding()).toBe("56px")
   })
 })
