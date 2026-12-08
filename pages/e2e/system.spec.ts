@@ -4,6 +4,7 @@ import type { Locator, Page } from "playwright-core"
 import { axeCleanIn } from "./axe-clean.ts"
 import type { Spec } from "./runner.ts"
 import { scrollRegionSpec } from "./scroll-region.ts"
+import { contrast, paintedRgb } from "./ui/shared.ts"
 
 /** The `InstallPrompt` card, and the words its cases show when an action failed. */
 const INSTALL_DEMO = "#demo-InstallPrompt"
@@ -319,37 +320,11 @@ async function drawRailPalette(page: Page, palette: RailPalette): Promise<void> 
  * The contrast of each `[element, property, pseudo]` colour against the background of `against`,
  * composited the way the eye sees it: each colour over the one under it. Rounded to two decimals.
  */
-function contrastsAgainst(
+async function contrastsAgainst(
   against: Locator,
   colours: Record<string, [selector: string, property: string, pseudo?: string]>,
 ): Promise<Record<string, number>> {
-  return against.evaluate((base, colours) => {
-    const canvas = document.createElement("canvas")
-    canvas.width = canvas.height = 1
-    const context = canvas.getContext("2d", { willReadFrequently: true })
-    if (!context) throw new Error("no 2D canvas to resolve colours with")
-    /** A CSS colour as sRGB bytes, painted over `under` when it is not opaque. */
-    const bytes = (colour: string, under?: number[]): number[] => {
-      context.clearRect(0, 0, 1, 1)
-      if (under) {
-        context.fillStyle = `rgb(${under[0]} ${under[1]} ${under[2]})`
-        context.fillRect(0, 0, 1, 1)
-      }
-      context.fillStyle = colour
-      context.fillRect(0, 0, 1, 1)
-      return [...context.getImageData(0, 0, 1, 1).data]
-    }
-    const luminance = (rgb: number[]) => {
-      const [r, g, b] = rgb.map((byte) => {
-        const v = byte / 255
-        return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
-      })
-      return 0.2126 * r + 0.7152 * g + 0.0722 * b
-    }
-    const ratio = (a: number[], b: number[]) => {
-      const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x)
-      return Math.round((light + 0.05) / (dark + 0.05) * 100) / 100
-    }
+  const { backdrop, drawn } = await against.evaluate((base, colours) => {
     /**
      * The colour `property` names. `focus-ring` is the ring a focused control draws: its outline
      * when it draws one, else the outermost layer of its box-shadow ring, the one the rail meets.
@@ -365,17 +340,27 @@ function contrastsAgainst(
       if (layers.length === 0) throw new Error(`${name}: the focused control draws no ring`)
       return layers.sort((a, b) => b.spread - a.spread)[0].colour as string
     }
-    const backdrop = bytes(getComputedStyle(base).backgroundColor)
-    const result: Record<string, number> = {}
+    const drawn: Record<string, string> = {}
     for (const [name, [selector, property, pseudo]] of Object.entries(colours)) {
       const element = selector === ":focus" ? document.activeElement : base.querySelector(selector)
       if (!element) throw new Error(`${name}: nothing matches ${selector}`)
       const style = getComputedStyle(element, pseudo)
       if (pseudo && style.content === "none") throw new Error(`${name}: ${pseudo} is not drawn`)
-      result[name] = ratio(bytes(colourOf(style, property, name), backdrop), backdrop)
+      drawn[name] = colourOf(style, property, name)
     }
-    return result
+    return { backdrop: getComputedStyle(base).backgroundColor, drawn }
   }, colours)
+  const page = against.page()
+  // The backdrop counts as opaque, and each colour is painted over it.
+  const [[r, g, b]] = await paintedRgb(page, [[backdrop]])
+  const ground = `rgb(${r} ${g} ${b})`
+  const painted = await paintedRgb(page, Object.values(drawn).map((colour) => [ground, colour]))
+  return Object.fromEntries(
+    Object.keys(drawn).map((name, index) => [
+      name,
+      Math.round(contrast(painted[index], [r, g, b, 255]) * 100) / 100,
+    ]),
+  )
 }
 
 /** Throw unless every measured contrast is `minimum` or more, naming the ones that are not. */

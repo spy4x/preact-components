@@ -67,6 +67,16 @@ describe("ListField", () => {
     expect(html.match(/aria-invalid="true"/g)?.length).toBe(2)
   })
 
+  it("shows the error and ties it to the group when there are no lines", () => {
+    const html = render(
+      <ListField id="p" label="Points" value={[]} onChange={noop} error="Add one point." />,
+    )
+    expect(html).not.toContain("<input")
+    expect(html).toMatch(/<fieldset[^>]* aria-describedby="p-error"/)
+    expect(html).toContain('<p id="p-error" class="mt-2 text-sm text-danger" aria-live="polite">')
+    expect(html).toContain("Add one point.")
+  })
+
   it("takes its words from labels", () => {
     const html = render(
       <ListField

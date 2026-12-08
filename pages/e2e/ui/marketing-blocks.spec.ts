@@ -1,7 +1,7 @@
 import { AxeBuilder } from "@axe-core/playwright"
 import type { Spec } from "../runner.ts"
 import { scrollRegionSpec } from "../scroll-region.ts"
-import { axePasses } from "./shared.ts"
+import { axePasses, luminance, paintedRgb } from "./shared.ts"
 
 /**
  * `BrandMark`, `PageHero`, `FaqList`, `FeatureCard`, `Steps` and `WindowFrame`: the blocks of a
@@ -39,20 +39,10 @@ function marketingBlockSpecs(): Spec[] {
       run: async (page) => {
         const terminal = page.locator(`#demo-WindowFrame figure:has([role="group"]) > div`).first()
         await terminal.waitFor()
-        const luminance = await terminal.evaluate((node) => {
-          const canvas = document.createElement("canvas")
-          canvas.width = canvas.height = 1
-          const context = canvas.getContext("2d")!
-          context.fillStyle = getComputedStyle(node).backgroundColor
-          context.fillRect(0, 0, 1, 1)
-          const [r, g, b] = context.getImageData(0, 0, 1, 1).data
-          const channel = (value: number) => {
-            const c = value / 255
-            return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
-          }
-          return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
-        })
-        if (luminance > 0.05) throw new Error(`terminal background luminance ${luminance}`)
+        const fill = await terminal.evaluate((node) => getComputedStyle(node).backgroundColor)
+        const [rgb] = await paintedRgb(page, [[fill]])
+        const dark = luminance(rgb)
+        if (dark > 0.05) throw new Error(`terminal background luminance ${dark}`)
       },
     },
     scrollRegionSpec({
