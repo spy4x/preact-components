@@ -81,6 +81,52 @@ describe("When", () => {
     expect(html).toContain(">vor 3 Tagen</time>")
   })
 
+  describe("in another language", () => {
+    const german = createTranslator({ language: "de", catalogs: [] })
+    const inGerman = (now: number) =>
+      render(
+        <I18nContext.Provider value={german}>
+          <FormatContext.Provider value={utc}>
+            <When at={THREE_DAYS_AGO} now={now} />
+            <When at={LATE_EVENING_UTC} now={now} />
+          </FormatContext.Provider>
+        </I18nContext.Provider>,
+      )
+    /** Counts the `Intl.RelativeTimeFormat`s built while `run` runs: one per formatter. */
+    function countBuilt(run: () => void): number {
+      const intl: { RelativeTimeFormat: typeof Intl.RelativeTimeFormat } = Intl
+      const original = intl.RelativeTimeFormat
+      let built = 0
+      intl.RelativeTimeFormat = class extends original {
+        constructor(...args: ConstructorParameters<typeof original>) {
+          super(...args)
+          built++
+        }
+      }
+      try {
+        run()
+      } finally {
+        intl.RelativeTimeFormat = original
+      }
+      return built
+    }
+
+    it("builds one formatter for every render with the same now, language and format", () => {
+      // A `now` no other test uses, so no formatter for it exists yet.
+      const now = NOW + 1
+      const built = countBuilt(() => {
+        expect(inGerman(now)).toContain(">vor 3 Tagen</time>")
+        expect(inGerman(now)).toContain(">vor 3 Tagen</time>")
+      })
+      expect(built).toBe(1)
+    })
+
+    it("says the new distance when now changes", () => {
+      expect(inGerman(NOW + 2)).toContain(">vor 3 Tagen</time>")
+      expect(inGerman(NOW + 86_400_000)).toContain(">vor 4 Tagen</time>")
+    })
+  })
+
   it("writes epoch milliseconds or a Date as an ISO datetime", () => {
     const epoch = Date.parse(THREE_DAYS_AGO)
     expect(inZone(utc, <When at={epoch} now={NOW} />)).toContain(`datetime="${THREE_DAYS_AGO}"`)
