@@ -15,6 +15,7 @@ import { pageHref } from "@spy4x/preact-ui-guide/routes"
 import { check, describeError } from "../checks/harness.ts"
 import { LOCAL_MAP_TILES_FLAG } from "../src/site.ts"
 import { runInOrder } from "./ordered-pool.ts"
+import { runWithDeadlines, type SpecResult } from "./spec-deadline.ts"
 
 /** One browser check written with Playwright. */
 export interface Spec {
@@ -83,12 +84,6 @@ export async function loadSpecs(): Promise<Spec[]> {
   return specs
 }
 
-/** What one spec came to: the check it records. */
-interface SpecResult {
-  ok: boolean
-  detail: string
-}
-
 /**
  * How many specs run at once, each in its own context. Most of a spec's time is spent loading and
  * hydrating its page (#696): about 3.4 of 6.6 seconds at a load average of 20 to 31, one at a
@@ -133,45 +128,39 @@ export async function runSpecs(target: E2eTarget, specs: readonly Spec[]): Promi
 }
 
 /**
- * Run one spec in a browser context of its own, opened for it and closed after it.
+ * Run one spec in a browser context of its own, opened for it and closed after it. Opening the
+ * context and running the spec share the spec's deadline; closing it has a locator's.
  *
  * @returns The spec's check; never rejects.
  */
-async function runSpec(browser: Browser, target: E2eTarget, spec: Spec): Promise<SpecResult> {
-  const context = await browser.newContext({ colorScheme: spec.colorScheme ?? "light" })
-  context.setDefaultTimeout(ACTION_TIMEOUT_MS * target.cpuThrottle)
-  context.setDefaultNavigationTimeout(NAVIGATION_TIMEOUT_MS * target.cpuThrottle)
-  let deadline: ReturnType<typeof setTimeout> | undefined
-  try {
-    const detail = await Promise.race([
-      (async () => {
-        // The same switch `verify` sets for its own page: the Map card draws a local tile.
-        await context.addInitScript(`globalThis.${LOCAL_MAP_TILES_FLAG} = true`)
-        const page = await context.newPage()
-        if (target.cpuThrottle > 1) {
-          const session = await context.newCDPSession(page)
-          await session.send("Emulation.setCPUThrottlingRate", { rate: target.cpuThrottle })
-        }
-        await page.goto(target.url + pageHref(spec.pageId))
-        await page.locator(`html[data-hydrated="true"]`).waitFor()
-        // Not the page's own `data-guide-page`: it is drawn before the effects of the cards on it
-        // run, and a key pressed in between reaches no listener (#1544).
-        await page.locator(`html[data-shown-page="${spec.pageId}"]`).waitFor({ state: "attached" })
-        return await spec.run(page)
-      })(),
-      new Promise<never>((_, reject) => {
-        const ms = SPEC_TIMEOUT_MS * target.cpuThrottle
-        deadline = setTimeout(() => reject(new Error(`no result after ${ms}ms`)), ms)
-      }),
-    ])
-    return { ok: true, detail: detail ?? "" }
-  } catch (error) {
-    // Playwright's message carries its call log on further lines; the report is one line each.
-    return { ok: false, detail: describeError(error).replace(/\s+/g, " ").trim() }
-  } finally {
-    clearTimeout(deadline)
-    await context.close().catch((error) =>
-      console.error(`e2e: closing the context of "${spec.name}" failed: ${describeError(error)}`)
-    )
-  }
+function runSpec(browser: Browser, target: E2eTarget, spec: Spec): Promise<SpecResult> {
+  return runWithDeadlines({
+    open: async () => {
+      const context = await browser.newContext({ colorScheme: spec.colorScheme ?? "light" })
+      context.setDefaultTimeout(ACTION_TIMEOUT_MS * target.cpuThrottle)
+      context.setDefaultNavigationTimeout(NAVIGATION_TIMEOUT_MS * target.cpuThrottle)
+      return context
+    },
+    run: async (context) => {
+      // The same switch `verify` sets for its own page: the Map card draws a local tile.
+      await context.addInitScript(`globalThis.${LOCAL_MAP_TILES_FLAG} = true`)
+      const page = await context.newPage()
+      if (target.cpuThrottle > 1) {
+        const session = await context.newCDPSession(page)
+        await session.send("Emulation.setCPUThrottlingRate", { rate: target.cpuThrottle })
+      }
+      await page.goto(target.url + pageHref(spec.pageId))
+      await page.locator(`html[data-hydrated="true"]`).waitFor()
+      // Not the page's own `data-guide-page`: it is drawn before the effects of the cards on it
+      // run, and a key pressed in between reaches no listener (#1544).
+      await page.locator(`html[data-shown-page="${spec.pageId}"]`).waitFor({ state: "attached" })
+      return await spec.run(page)
+    },
+    close: (context) => context.close(),
+    closeFailed: (error) =>
+      console.error(`e2e: closing the context of "${spec.name}" failed: ${describeError(error)}`),
+  }, {
+    runMs: SPEC_TIMEOUT_MS * target.cpuThrottle,
+    closeMs: ACTION_TIMEOUT_MS * target.cpuThrottle,
+  })
 }

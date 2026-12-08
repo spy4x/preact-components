@@ -13,8 +13,9 @@
  *
  * Items start in list order, so the earliest item without a recorded result is always running or
  * finished: a result waits for its predecessors at most as long as the slowest of them runs.
- * `work` should not throw — the runner turns a spec's failure into a result — but if it does, the
- * call rejects once the calls already in flight have settled, and no later result is recorded.
+ * `work` and `record` should not throw — the runner turns a spec's failure into a result — but if
+ * either does, no new item starts, no later result is recorded, and the call rejects with that
+ * error once the calls already in flight have settled.
  *
  * @param items What to run, in the order results are recorded.
  * @param workers How many calls may be in flight at once; at least 1.
@@ -47,7 +48,12 @@ export async function runInOrder<T, R>(
       while (!failed && results.has(recorded)) {
         const result = results.get(recorded) as R
         results.delete(recorded)
-        record(result, items[recorded])
+        try {
+          record(result, items[recorded])
+        } catch (error) {
+          failed = true
+          throw error
+        }
         recorded++
       }
     }
