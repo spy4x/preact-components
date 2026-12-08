@@ -138,7 +138,9 @@ language fixes both: the apps feel related, and the work of making one look good
   field or chip, `--radius-primary` 8 px for a button, `--radius-card` 12 px for a card, a dialog,
   a screenshot frame. Pills (`rounded-full`) for avatars, badges and toggle chips only. An app
   does not override them: radius changes how an app feels more than any colour does, so it stays
-  the same everywhere.
+  the same everywhere. A device bezel is exempt: the phone body in `WindowFrame` is `rounded-2xl`,
+  while the screen inside keeps the card radius. The phone's `aspect-[9/19]` is fixed, not a
+  minimum: a taller screenshot does not stretch the frame, the screen cuts off its bottom.
 - **Surfaces: two steps.** The page is `--color-canvas`, a card is `--color-surface` one step
   lighter, with a 1 px `--color-border-subtle` hairline. That step does most of the work a shadow
   would.

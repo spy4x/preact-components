@@ -71,6 +71,12 @@ describe("WindowFrame", () => {
     expect(screen.filter((name) => name.startsWith("rounded"))).toEqual(["rounded-xl"])
   })
 
+  it("rounds the phone's body at the bezel radius, one step above the screen's", () => {
+    const html = render(<WindowFrame variant="phone">x</WindowFrame>)
+    const body = html.match(/<div class="(relative [^"]*\bpt-4\b[^"]*)"><span aria-hidden/)![1]
+    expect(body.split(" ").filter((name) => name.startsWith("rounded"))).toEqual(["rounded-2xl"])
+  })
+
   it("draws the plain frame as the browser's rounded border and surface with no bar", () => {
     const html = render(
       <WindowFrame variant="plain" title="app.example.com">

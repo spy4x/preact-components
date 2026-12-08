@@ -638,6 +638,53 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "AuthForm: a form mounted not busy moves no focus on its first render",
+    pageId: "system",
+    run: async (page) => {
+      await page.locator(`[data-e2e="auth-form-interactive"] [data-e2e="auth-form"]`).waitFor()
+      const focused = await page.evaluate(async () => {
+        // Two frames and a task: past the point Preact runs the mount effects.
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+        await new Promise((done) => setTimeout(done))
+        const active = document.activeElement
+        return { inForm: !!active?.closest(`[data-e2e="auth-form"]`), at: active?.outerHTML ?? "" }
+      })
+      const at = focused.at.slice(0, 80)
+      if (focused.inForm) throw new Error(`focus is inside an AuthForm on load: ${at}`)
+      return `focus on load: ${at}`
+    },
+  },
+  {
+    name: "AuthForm: when busy ends while focus is on a control outside the form, focus stays " +
+      "there, even with a form-level error to show",
+    pageId: "system",
+    run: async (page) => {
+      const demo = page.locator(`[data-e2e="auth-form-interactive"]`)
+      const toggle = demo.locator(`[data-e2e="auth-form-toggle-busy"]`)
+      await toggle.scrollIntoViewIfNeeded()
+      await toggle.focus()
+      await toggle.click()
+      await toggle.filter({ hasText: "(on)" }).waitFor()
+      await demo.locator(`[data-e2e="auth-form-set-form-error"]`).click()
+      await demo.locator(`[data-e2e="auth-form-error"]`).waitFor()
+      await toggle.focus()
+      await toggle.click()
+      await toggle.filter({ hasText: "(off)" }).waitFor()
+      const focused = await page.evaluate(async () => {
+        // Two frames and a task: past the point Preact runs the busy effect.
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+        await new Promise((done) => setTimeout(done))
+        return document.activeElement?.getAttribute("data-e2e") ?? document.activeElement?.tagName
+      })
+      // Back to the demo's starting state: busy is already off; the error goes.
+      await demo.locator(`[data-e2e="auth-form-clear-error"]`).click()
+      await demo.locator(`[data-e2e="auth-form-error"]`).waitFor({ state: "detached" })
+      if (focused !== "auth-form-toggle-busy") {
+        throw new Error(`after busy ended, focus is on ${focused}`)
+      }
+    },
+  },
+  {
     name: "AuthForm: a refused sign-in with a login error prints the message once, under the " +
       "login, and puts focus on the login",
     pageId: "system",
