@@ -769,10 +769,18 @@ function loopVideoSpecs(): Spec[] {
         for (const dir of ["ltr", "rtl"]) {
           await card.evaluate((element, value) => element.setAttribute("dir", value), dir)
           for (const width of [343, 600]) {
-            // The loop's root takes the width; the figure wraps it, whatever the card's width.
+            // The loop's root takes the width, and its figure is lifted to the viewport's top
+            // corner, on the page's background, so no card or column clips it.
             await root.evaluate((element, px) => {
               ;(element as HTMLElement).style.width = `${px}px`
-              ;(element.closest("figure") as HTMLElement).style.width = "max-content"
+              const figure = (element.closest("figure") as HTMLElement).style
+              figure.position = "fixed"
+              figure.insetBlockStart = "0"
+              figure.insetInlineStart = "0"
+              figure.width = "max-content"
+              figure.zIndex = "100"
+              figure.padding = "16px"
+              figure.background = getComputedStyle(document.body).backgroundColor
             }, width)
             const box = await clip.boundingBox()
             const at = await button.boundingBox()
@@ -794,6 +802,11 @@ function loopVideoSpecs(): Spec[] {
           }
         }
         await card.evaluate((element) => element.removeAttribute("dir"))
+        await root.evaluate((element) => {
+          element.removeAttribute("style")
+          element.closest("figure")?.removeAttribute("style")
+        })
+        await frame.scrollIntoViewIfNeeded()
 
         await button.focus()
         await page.keyboard.press("Shift+Tab")
