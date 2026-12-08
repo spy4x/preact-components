@@ -398,6 +398,8 @@ function TokenClassesDemo() {
         </span>
         <span class={`bg-selected-soft-hover text-selected ${swatch}`}>bg-selected-soft-hover</span>
         <span class={`bg-hover ${swatch}`}>bg-hover</span>
+        {/* Danger text on a hovered or focused row: red-700 in light, red-300 in dark. */}
+        <span class={`bg-hover text-danger-on-hover ${swatch}`}>text-danger-on-hover</span>
         <span class={`bg-track ${swatch}`}>bg-track</span>
         <span class={`bg-foreground text-canvas ${swatch}`}>bg-foreground</span>
         <span class={`bg-scrim text-scrim-foreground ${swatch}`}>bg-scrim</span>
@@ -599,6 +601,7 @@ export const surfaceDemos = {
       "bg-selected-hover",
       "bg-selected-soft-hover",
       "bg-hover",
+      "text-danger-on-hover",
       "bg-track",
       "bg-foreground",
       "text-canvas",
