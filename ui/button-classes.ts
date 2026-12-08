@@ -21,6 +21,10 @@ const baseLayout = "inline-flex items-center justify-center"
 const baseLook =
   "rounded-md font-medium transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50"
 
+const pressedTint =
+  "aria-pressed:bg-selected-soft aria-pressed:hover:bg-selected-soft-hover aria-pressed:text-selected"
+const pressedEdge = "aria-pressed:border-selected"
+
 /**
  * The dark primary fill is accent step 600: the one step that stands 3:1 off the gray-900 canvas
  * and still holds the white label at 4.5:1. Its hover darkens to 700, which keeps the label and
@@ -30,6 +34,13 @@ const baseLook =
  * `--color-border-button` border that stands 3:1 off the page and a card in every palette. The
  * outline variant draws the same edge.
  *
+ * A toggle shows its state with `aria-pressed="true"` (#1747). The neutral variants (secondary,
+ * outline, ghost and icon) then take the `--color-selected-soft` tint, its hover step under the
+ * pointer, and the `--color-selected-text` label (`text-selected`); secondary and outline draw
+ * their edge in that colour too (`border-selected`), so the pressed state reads by more than a faint tint. The label holds 4.5:1 on the
+ * tint and the edge 3:1 off the page and a card in both palettes. The filled and the danger
+ * variants keep their look: swap the variant to show a filled one pressed, as `OnOffButtons` does.
+ *
  * The quiet danger text is `--color-danger`, and its hover the `--color-danger-soft` tint: in
  * light red-700 reads 5.8:1 or better on the canvas, a card and the tint; in dark red-400 reads
  * 4.7:1 or better on the gray-800 card, the ink card and the tint over either.
@@ -37,10 +48,12 @@ const baseLook =
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
     "bg-accent-900 text-accent-foreground hover:bg-accent-800 dark:bg-accent-600 dark:hover:bg-accent-700",
-  secondary: "border border-button bg-hover text-foreground hover:bg-track",
-  outline: "border border-button bg-surface text-foreground hover:bg-hover",
-  ghost: "bg-transparent text-foreground hover:bg-hover",
-  icon: "bg-transparent text-muted hover:bg-hover hover:text-foreground",
+  secondary:
+    `border border-button bg-hover text-foreground hover:bg-track ${pressedTint} ${pressedEdge}`,
+  outline:
+    `border border-button bg-surface text-foreground hover:bg-hover ${pressedTint} ${pressedEdge}`,
+  ghost: `bg-transparent text-foreground hover:bg-hover ${pressedTint}`,
+  icon: `bg-transparent text-muted hover:bg-hover hover:text-foreground ${pressedTint}`,
   danger: "bg-danger-fill text-danger-fill-foreground hover:bg-danger-fill-hover",
   "danger-ghost": "bg-transparent text-danger hover:bg-danger-soft",
 }
