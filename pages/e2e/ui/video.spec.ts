@@ -750,6 +750,81 @@ function loopVideoSpecs(): Spec[] {
         }
       },
     },
+    {
+      name: "LoopVideo with its button below: at 343 and 600 px, left to right and right to " +
+        "left, the 44 px button sits under the clip at its inline end; Tab focuses it, Escape " +
+        "hides its hint, axe finds no violation, and a failed clip keeps the empty row",
+      pageId: "ui",
+      run: async (page) => {
+        const card = page.locator("#demo-LoopVideo")
+        const frame = card.locator("figure").filter({ hasText: `buttonPlacement="below"` })
+        const clip = frame.locator("video")
+        const root = frame.locator("div:has(> div > picture)")
+        const button = frame.getByRole("button", {
+          name: /^(Pause|Play) animation: Loop with the button below$/,
+        })
+        await frame.scrollIntoViewIfNeeded()
+        await button.waitFor()
+        const seen: string[] = []
+        for (const dir of ["ltr", "rtl"]) {
+          await card.evaluate((element, value) => element.setAttribute("dir", value), dir)
+          for (const width of [343, 600]) {
+            // The loop's root takes the width; the figure wraps it, whatever the card's width.
+            await root.evaluate((element, px) => {
+              ;(element as HTMLElement).style.width = `${px}px`
+              ;(element.closest("figure") as HTMLElement).style.width = "max-content"
+            }, width)
+            const box = await clip.boundingBox()
+            const at = await button.boundingBox()
+            if (box === null || at === null) throw new Error("the clip or its button has no box")
+            if (Math.round(box.width) !== width) {
+              throw new Error(`the clip is ${box.width} px wide, not ${width}`)
+            }
+            if (at.y < box.y + box.height) {
+              throw new Error(`${dir} ${width}: the button's top ${at.y} is over the clip`)
+            }
+            const end = dir === "ltr" ? box.x + box.width - (at.x + at.width) : at.x - box.x
+            if (Math.abs(end) > 1) {
+              throw new Error(`${dir} ${width}: the button is ${end} px from the clip's end`)
+            }
+            if (at.width < 44 || at.height < 44) {
+              throw new Error(`the button is ${at.width}x${at.height} px`)
+            }
+            seen.push(`${dir} ${width}: button top ${at.y - box.y - box.height} px under the clip`)
+          }
+        }
+        await card.evaluate((element) => element.removeAttribute("dir"))
+
+        await button.focus()
+        await page.keyboard.press("Shift+Tab")
+        await page.keyboard.press("Tab")
+        await button.and(page.locator(":focus-visible")).waitFor()
+        const hint = frame.locator(`[aria-hidden="true"]`).filter({
+          hasText: "animation: Loop with the button below",
+        })
+        await hint.waitFor({ state: "visible" })
+        await page.keyboard.press("Escape")
+        await hint.waitFor({ state: "hidden" })
+        const axe = await axePasses(page, ["#demo-LoopVideo"])
+
+        // The row: the sibling after the clip's box, which holds the poster.
+        const row = frame.locator("div:has(> picture) + div")
+        const rowBox = await row.boundingBox()
+        await clip.evaluate((element) => element.dispatchEvent(new Event("error")))
+        await clip.waitFor({ state: "detached" })
+        if (await frame.getByRole("button").count() > 0) {
+          throw new Error("the failed loop still draws its button")
+        }
+        const failedBox = await row.boundingBox()
+        if (
+          rowBox === null || failedBox === null || failedBox.height !== rowBox.height ||
+          rowBox.height < 44
+        ) {
+          throw new Error(`the row went from ${rowBox?.height} to ${failedBox?.height} px`)
+        }
+        return `${seen.join("; ")}; ${axe}`
+      },
+    },
     ...(["light", "dark"] as const).map((colorScheme): Spec => ({
       name: `LoopVideo: axe finds no violation on the playing and the failed loop, ${colorScheme}`,
       pageId: "ui",
