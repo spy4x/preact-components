@@ -444,6 +444,13 @@ export const marketingBlockDemos: DemoFragment = {
         description: "Load the poster at once, at high priority, for a loop on the first screen.",
       },
       {
+        name: "buttonPlacement",
+        type: `"over" | "below"`,
+        default: `"over"`,
+        description:
+          "Where the button sits: over the clip's bottom-end corner, or below it, at the end of a 44 px row, for a full-bleed clip with content in every corner.",
+      },
+      {
         name: "class",
         type: "string",
         description: "Utilities for the root, joined after its own.",
@@ -478,6 +485,19 @@ export const marketingBlockDemos: DemoFragment = {
             poster={DEMO_LOOP.poster}
             sources={DEMO_LOOP.sources}
             darkSources={DEMO_LOOP.darkSources}
+          />
+        </WindowFrame>
+        <WindowFrame
+          variant="plain"
+          caption={`buttonPlacement="below": the button sits under the clip, off its corners`}
+        >
+          <LoopVideo
+            name="Loop with the button below"
+            title="The same square and bar, with the button under the clip."
+            poster={DEMO_LOOP.poster}
+            sources={DEMO_LOOP.sources}
+            darkSources={DEMO_LOOP.darkSources}
+            buttonPlacement="below"
           />
         </WindowFrame>
         <WindowFrame
