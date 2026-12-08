@@ -628,18 +628,22 @@ async function toastrActionPointerCheck(devtools: Devtools): Promise<void> {
     }
   })()`,
   )
-  if (spot.onAction) {
+  // A loaded machine can answer the move before it applies :hover (#1833), so the move repeats,
+  // alternating with a 1px nudge so Chromium never drops it as no move, until the action reads
+  // hovered, for at most the toast's own life. The hold below is timed only from there.
+  let moves = 0
+  const hovered = spot.onAction && await poll(async () => {
     await devtools.send("Input.dispatchMouseEvent", {
       type: "mouseMoved",
-      x: spot.x,
+      x: spot.x + moves++ % 2,
       y: spot.y,
       button: "none",
       buttons: 0,
     })
-  }
-  const hovered = await devtools.evaluate<boolean>(
-    `globalThis.__verifyUndo?.action?.matches(":hover") ?? false`,
-  )
+    return await devtools.evaluate<boolean>(
+      `globalThis.__verifyUndo?.action?.matches(":hover") ?? false`,
+    )
+  }, pushed.duration)
   const held = await holdsFor(
     () => devtools.evaluate<boolean>(UNDO_PRESENT),
     Math.round(pushed.duration * 1.5),
