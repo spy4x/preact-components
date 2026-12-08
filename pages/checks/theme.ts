@@ -409,6 +409,16 @@ export async function themeChecks(devtools: Devtools): Promise<void> {
       card.style.padding = "12px"
       card.style.background = "var(--color-surface)"
       card.appendChild(button)
+      // Somewhere for Tab to land inside the page. As the last focusable element, the probe sent
+      // Tab out to the browser window, whose late blur could leave the page unfocused after the
+      // Shift+Tab came back, so the probe held focus without :focus-visible (#1833). Set apart so
+      // it never sits under the probe's outline.
+      const tabStop = document.createElement("button")
+      tabStop.type = "button"
+      tabStop.textContent = "Tab stop"
+      tabStop.style.display = "block"
+      tabStop.style.marginTop = "16px"
+      card.appendChild(tabStop)
       document.body.appendChild(card)
 
       const box = button.getBoundingClientRect()
@@ -420,46 +430,51 @@ export async function themeChecks(devtools: Devtools): Promise<void> {
           devtools.evaluate<boolean>(
             `(document.activeElement?.id === "ink-focus-ring-probe") === ${focused}`,
           ),
-        3_000,
+        10_000,
       )
-    for (const type of ["mousePressed", "mouseReleased"]) {
-      await devtools.send("Input.dispatchMouseEvent", {
-        type,
-        x: rect.x,
-        y: rect.y,
-        button: "left",
-        buttons: type === "mousePressed" ? 1 : 0,
-        clickCount: 1,
-      })
+    // Click, Tab away, Shift+Tab back; true once the probe shows its ring. Each step waits for the
+    // one before it, so a late click or Tab cannot start the next key from the wrong element.
+    const tabAwayAndBack = async () => {
+      for (const type of ["mousePressed", "mouseReleased"]) {
+        await devtools.send("Input.dispatchMouseEvent", {
+          type,
+          x: rect.x,
+          y: rect.y,
+          button: "left",
+          buttons: type === "mousePressed" ? 1 : 0,
+          clickCount: 1,
+        })
+      }
+      if (!await probeFocused(true)) return false
+      await pressKey(devtools, "Tab")
+      if (!await probeFocused(false)) return false
+      // Shift+Tab, to come straight back to the button — `pressKey`'s table carries no modifier
+      // keys, so this one dispatch is written directly against the same `Input.dispatchKeyEvent`
+      // it wraps. CDP's Shift bit is 8.
+      for (const type of ["keyDown", "keyUp"]) {
+        await devtools.send("Input.dispatchKeyEvent", {
+          type,
+          key: "Tab",
+          code: "Tab",
+          windowsVirtualKeyCode: 9,
+          nativeVirtualKeyCode: 9,
+          modifiers: 8,
+        })
+      }
+      // Focus can land before the browser applies the :focus-visible styles (#1352), so wait.
+      return await poll(
+        () =>
+          devtools.evaluate<boolean>(`(() => {
+            const button = document.getElementById("ink-focus-ring-probe")
+            return document.activeElement === button && button.matches(":focus-visible") &&
+              getComputedStyle(button).outlineStyle !== "none"
+          })()`),
+        10_000,
+      )
     }
-    await probeFocused(true)
-    await pressKey(devtools, "Tab")
-    await probeFocused(false)
-    // Shift+Tab, to come straight back to the button — `pressKey`'s table carries no modifier keys,
-    // so this one dispatch is written directly against the same `Input.dispatchKeyEvent` it wraps.
-    // CDP's Shift bit is 8.
-    for (const type of ["keyDown", "keyUp"]) {
-      await devtools.send("Input.dispatchKeyEvent", {
-        type,
-        key: "Tab",
-        code: "Tab",
-        windowsVirtualKeyCode: 9,
-        nativeVirtualKeyCode: 9,
-        modifiers: 8,
-      })
-    }
-    // Focus can land before the browser applies the :focus-visible styles, so on a loaded machine
-    // an immediate read saw outline-style none (#1352). Wait for both; on a timeout the read below
-    // still reports which of the two never happened.
-    await poll(
-      () =>
-        devtools.evaluate<boolean>(`(() => {
-          const button = document.getElementById("ink-focus-ring-probe")
-          return document.activeElement === button && button.matches(":focus-visible") &&
-            getComputedStyle(button).outlineStyle !== "none"
-        })()`),
-      3_000,
-    )
+    // One redo on a loaded machine; a second miss falls through to the read below, which reports
+    // which step never happened.
+    if (!await tabAwayAndBack()) await tabAwayAndBack()
     const focusRing = await devtools.evaluate<{
       outlineColor: string
       pageBackground: string
@@ -489,7 +504,7 @@ export async function themeChecks(devtools: Devtools): Promise<void> {
         throw new Error(
           "the probe button never entered :focus-visible — outline-style is none, so " +
             "outlineColor below would be the browser's unrelated default rather than anything " +
-            "preset.css set",
+            "preset.css set (document.hasFocus() is " + document.hasFocus() + ")",
         )
       }
       // .btn applies transition-all, which covers outline-color too, so a read taken right after
