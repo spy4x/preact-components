@@ -507,8 +507,8 @@ the URL with `useUrlFilters` from `@spy4x/preact-signals`.
 - A `searchable` menu opens with a labelled search field on top (`searchLabel`, "Search" by
   default), under the sheet's title on a phone, and outside the menu role, which may hold only
   items. Typing narrows the options by name with `matchesQuery`, as `Combobox` does: case and
-  accents do not count ("cafe" finds "Café"), each word must start a word of the label, and one
-  typo is forgiven. `anyLabel` and `header` stay. With nothing left, a muted "No matches" line
+  accents do not count ("cafe" finds "Café"), each query word must start a word of the label, in
+  any order, and a word of four letters or more may carry one typo. `anyLabel` and `header` stay. With nothing left, a muted "No matches" line
   (`noMatchesLabel`) is announced. Opening focuses the field; Arrow Down reaches the first item,
   Home and End stay in the field, Escape closes the menu and hands focus back to the trigger. The
   query empties when the menu closes. A chosen option the query hides still counts in the trigger
