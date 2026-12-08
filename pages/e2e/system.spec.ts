@@ -643,7 +643,8 @@ export const specs: readonly Spec[] = [
     run: async (page) => {
       await page.locator(`[data-e2e="auth-form-interactive"] [data-e2e="auth-form"]`).waitFor()
       const focused = await page.evaluate(async () => {
-        // Two frames and a task: past the point Preact runs the mount effects.        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+        // Two frames and a task: past the point Preact runs the mount effects.
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
         await new Promise((done) => setTimeout(done))
         const active = document.activeElement
         return { inForm: !!active?.closest(`[data-e2e="auth-form"]`), at: active?.outerHTML ?? "" }
