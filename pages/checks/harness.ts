@@ -1667,22 +1667,29 @@ export class Devtools {
     if (this.#closed) throw this.#closed
 
     return await new Promise<T>((resolve, reject) => {
-      const timer = setTimeout(
-        () => reject(new Error(`timed out waiting for ${method}`)),
-        timeoutMs,
-      )
-      this.#waiters.push({
+      const timer = setTimeout(() => {
+        // Only this waiter goes: another `once` on the same method keeps waiting.
+        this.#waiters = this.#waiters.filter((other) => other !== waiter)
+        reject(new Error(`timed out waiting for ${method}`))
+      }, timeoutMs)
+      const waiter = {
         method,
-        resolve: (params) => {
+        resolve: (params: Record<string, unknown>) => {
           clearTimeout(timer)
           resolve(params as T)
         },
-        reject: (error) => {
+        reject: (error: Error) => {
           clearTimeout(timer)
           reject(error)
         },
-      })
+      }
+      this.#waiters.push(waiter)
     })
+  }
+
+  /** How many `once` and `next` calls are still waiting; it exists for tests and leak checks. */
+  get waiterCount(): number {
+    return this.#waiters.length
   }
 
   /** Everything the browser complained about during the session. */
