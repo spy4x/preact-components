@@ -85,6 +85,8 @@ export async function playClip(
     // starting) cancelled this play, and the reader did not ask for this clip any more.
     if (!(error instanceof DOMException && error.name === "NotAllowedError")) return
     video.muted = true
+    // Refused even muted: the controls stay to start it by hand, and a failed load shows its own
+    // message, so there is nothing to report here.
     await video.play().catch(() => {})
   }
 }

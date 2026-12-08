@@ -111,7 +111,8 @@ export interface ZoomableMarks {
  *
  * A Tab stop and a role are the difference between "clicking this image zooms it" and "activating
  * this image zooms it", and only the second is reachable without a mouse. Idempotent, because a
- * container whose images change calls this again.
+ * container whose images change calls this again: an image described since the last pass is
+ * marked then, and a marked image's name follows its current description.
  *
  * **An image {@link zoomableAlt} resolves to nothing is left exactly as it was.** With the default
  * `fallbackAlt` this never happens — every image gets a real name, `"Image"` at the least — but a
@@ -125,13 +126,16 @@ export interface ZoomableMarks {
 export function markZoomable(container: Element, marks: ZoomableMarks): void {
   for (const element of container.querySelectorAll(marks.imageSelector)) {
     const image = element as HTMLElement
-    if (image.hasAttribute(MARKER)) continue
-
     const alt = openedAlt(
       image as unknown as ImageElementLike,
       image.getAttribute("alt"),
       marks.fallbackAlt,
     )
+    if (image.hasAttribute(MARKER)) {
+      // The name follows a changed description. One that lost it keeps its last name and marks.
+      if (alt) image.setAttribute("aria-label", `${marks.zoomLabel}: ${alt}`)
+      continue
+    }
     if (!alt) continue
     image.setAttribute(MARKER, "")
     image.setAttribute("role", "button")

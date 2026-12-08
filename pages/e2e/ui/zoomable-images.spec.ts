@@ -1,5 +1,6 @@
 import type { Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
+import { axePasses } from "./shared.ts"
 
 /**
  * `ZoomableImages` opens the file an image names in `data-lightbox-src`, and an image without the
@@ -321,6 +322,38 @@ const zoomableUnmountLinkSpec: Spec = {
   },
 }
 
+/**
+ * Under `fallbackAlt=""` an image with no `alt` is no control; once it gains one it becomes a named
+ * Tab stop, and its name follows a later change. The described image added beside it shows the
+ * second container's instance is wired before the `alt` changes.
+ */
+const zoomableGainsAltSpec: Spec = {
+  name: "ZoomableImages: an image that gains an alt under an empty fallbackAlt becomes a named " +
+    "Tab stop, and its name follows a later alt change",
+  pageId: "ui",
+  run: async (page) => {
+    const bare = page.locator(`#demo-ZoomableImages [data-e2e="lightbox-bare"]`)
+    await bare.evaluate((container, dot) =>
+      container.insertAdjacentHTML(
+        "beforeend",
+        `<img data-e2e="bare-probe" alt="A probe" src="${dot}">` +
+          `<img data-e2e="bare-late" src="${dot}">`,
+      ), DOT)
+    await bare.locator(`[data-e2e="bare-probe"][tabindex="0"]`).waitFor()
+    const late = bare.locator(`[data-e2e="bare-late"]`)
+    if (await late.getAttribute("tabindex") !== null) {
+      throw new Error("the image with no alt is already a Tab stop")
+    }
+    await late.evaluate((image) => image.setAttribute("alt", "A described image"))
+    await bare.getByRole("button", { name: "Zoom: A described image", exact: true })
+      .and(page.locator(`[tabindex="0"]`)).waitFor()
+    await late.evaluate((image) => image.setAttribute("alt", "A renamed image"))
+    await bare.getByRole("button", { name: "Zoom: A renamed image", exact: true }).waitFor()
+    const axe = await axePasses(page, [`#demo-ZoomableImages [data-e2e="lightbox-bare"]`])
+    return `marked once described; renamed on the next change; ${axe}`
+  },
+}
+
 export const specs: readonly Spec[] = [
   zoomableCropSpec,
   zoomableFocusSpec,
@@ -330,4 +363,5 @@ export const specs: readonly Spec[] = [
   ...linkRowSpecs,
   zoomableOutsideLinkSpec,
   zoomableUnmountLinkSpec,
+  zoomableGainsAltSpec,
 ]
