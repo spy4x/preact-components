@@ -792,8 +792,8 @@ function loopVideoSpecs(): Spec[] {
               throw new Error(`${dir} ${width}: the button's top ${at.y} is over the clip`)
             }
             const end = dir === "ltr" ? box.x + box.width - (at.x + at.width) : at.x - box.x
-            if (Math.abs(end) > 1) {
-              throw new Error(`${dir} ${width}: the button is ${end} px from the clip's end`)
+            if (Math.abs(end - 8) > 1) {
+              throw new Error(`${dir} ${width}: the button is ${end} px from the clip's end, not 8`)
             }
             if (at.width < 44 || at.height < 44) {
               throw new Error(`the button is ${at.width}x${at.height} px`)

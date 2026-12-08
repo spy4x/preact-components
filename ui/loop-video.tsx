@@ -87,7 +87,8 @@ const fillClass = "block h-full w-full object-cover"
  * `WindowFrame variant="plain"`.
  *
  * @param props The poster, the sources and the names, see {@link LoopVideoProps}.
- * @returns The box with the poster, and after hydration the clip and its button.
+ * @returns The box with the poster, and after hydration the clip and its button; with
+ * `buttonPlacement="below"`, a column of that box and the button's row.
  * @throws When `sources` is empty, or `darkSources` is set without `poster.dark`.
  */
 export function LoopVideo(
@@ -217,8 +218,11 @@ export function LoopVideo(
   return (
     <div class={join("flex flex-col gap-2", className)}>
       {box}
-      {/* Reserved on the server, so the button's arrival moves nothing; empty while it cannot play. */}
-      <div class="flex min-h-11 justify-end">{button}</div>
+      {
+        /* Reserved on the server, so the button's arrival moves nothing; empty while it cannot play.
+          The inset keeps the focus ring inside a frame that clips its content. */
+      }
+      <div class="box-content flex min-h-11 justify-end pe-2 pb-2">{button}</div>
     </div>
   )
 }

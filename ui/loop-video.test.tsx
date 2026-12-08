@@ -79,7 +79,9 @@ describe("LoopVideo", () => {
     expect(html).toMatch(
       /^<div class="flex flex-col gap-2 rounded-lg"><div class="relative block w-full overflow-hidden"><picture/,
     )
-    expect(html).toMatch(/<\/div><div class="flex min-h-11 justify-end"><\/div><\/div>$/)
+    expect(html).toMatch(
+      /<\/div><div class="box-content flex min-h-11 justify-end pe-2 pb-2"><\/div><\/div>$/,
+    )
     expect(html).not.toContain("<button")
     expect(html).toContain(`alt="${PROPS.title}"`)
   })
