@@ -5,6 +5,7 @@ import {
   type Devtools,
   inFreshFrame,
   MISSED,
+  navigateAndLoad,
   openGuidePage,
   PAGE_UNTIL,
   pixelContrast,
@@ -1855,8 +1856,9 @@ async function waitForScrollSettle(
  * a real run under machine load once left a bare `Page.navigate` plus
  * `next("Page.loadEventFired")` waiting past its timeout, which without a `finally` took the whole
  * rest of the `system` block, and the unrestored page took the next block after it too.
- * {@link waitForLoad} is what makes the restoration itself safe to run unconditionally — it turns
- * that same timeout into a reading rather than a second throw.
+ * {@link reloadAndWaitForLoad} and `navigateAndLoad` are what make the restoration itself safe to
+ * run unconditionally — they turn that same timeout into a reading rather than a second throw, and
+ * both start listening for the load before they send the command, so a fast load is not missed.
  *
  * **The restoring reload does not make this function's `finally` block done, because the
  * catalogue's own route effect is not done with the page yet.** Every load — this reload included —
@@ -1930,8 +1932,7 @@ async function authFormNoScriptChecks(devtools: Devtools): Promise<void> {
     // different one, and `Page.navigate` to that identical address was measured not to reliably
     // rehydrate it — sending both in sequence races two navigations against each other, which is
     // worse, so this is the one command rather than a belt-and-braces pair of them.
-    await devtools.send("Page.reload", { ignoreCache: true }).catch(() => {})
-    await waitForLoad(devtools)
+    await reloadAndWaitForLoad(devtools)
 
     // The one case `reload` alone cannot fix: a target miss or a stray navigation left the page
     // somewhere other than where the run was. Checked rather than assumed, and only acted on when
@@ -1943,8 +1944,7 @@ async function authFormNoScriptChecks(devtools: Devtools): Promise<void> {
       false,
     )
     if (strayed) {
-      await devtools.send("Page.navigate", { url: restoreUrl }).catch(() => {})
-      await waitForLoad(devtools)
+      await navigateAndLoad(devtools, restoreUrl)
     }
 
     // Last, and inside the same `finally`: the catalogue's own deep-link scroll, restarted by the
@@ -4885,13 +4885,11 @@ async function siteHeaderNoScriptCheck(devtools: Devtools): Promise<void> {
     visibleLinkCount = linkVisibility.visible
   } finally {
     await devtools.send("Emulation.setScriptExecutionDisabled", { value: false }).catch(() => {})
-    await devtools.send("Page.reload", { ignoreCache: true }).catch(() => {})
-    await waitForLoad(devtools)
+    await reloadAndWaitForLoad(devtools)
 
     const strayed = await read(devtools, `location.href !== ${JSON.stringify(restoreUrl)}`, false)
     if (strayed) {
-      await devtools.send("Page.navigate", { url: restoreUrl }).catch(() => {})
-      await waitForLoad(devtools)
+      await navigateAndLoad(devtools, restoreUrl)
     }
 
     const scrollSettled = await waitForScrollSettle(devtools)
@@ -5053,8 +5051,7 @@ async function siteHeaderHydrationSyncChecks(devtools: Devtools): Promise<void> 
 
     const strayed = await read(devtools, `location.href !== ${JSON.stringify(restoreUrl)}`, false)
     if (strayed) {
-      await devtools.send("Page.navigate", { url: restoreUrl }).catch(() => {})
-      await waitForLoad(devtools)
+      await navigateAndLoad(devtools, restoreUrl)
     }
 
     const scrollSettled = await waitForScrollSettle(devtools)
@@ -6755,8 +6752,7 @@ async function shellUserMenuNoScriptKeyboardCheck(devtools: Devtools): Promise<v
   } finally {
     await devtools.send("Fetch.disable").catch(() => {})
     await devtools.send("Emulation.setScriptExecutionDisabled", { value: false }).catch(() => {})
-    await devtools.send("Page.reload", { ignoreCache: true }).catch(() => {})
-    await waitForLoad(devtools)
+    await reloadAndWaitForLoad(devtools)
     const rehydrated = await rehydrates(devtools)
     const scrollSettled = await waitForScrollSettle(devtools)
     check(
@@ -7726,12 +7722,10 @@ async function railShellNoScriptCheck(devtools: Devtools): Promise<void> {
     )
   } finally {
     await devtools.send("Emulation.setScriptExecutionDisabled", { value: false }).catch(() => {})
-    await devtools.send("Page.reload", { ignoreCache: true }).catch(() => {})
-    await waitForLoad(devtools)
+    await reloadAndWaitForLoad(devtools)
     const strayed = await read(devtools, `location.href !== ${JSON.stringify(restoreUrl)}`, false)
     if (strayed) {
-      await devtools.send("Page.navigate", { url: restoreUrl }).catch(() => {})
-      await waitForLoad(devtools)
+      await navigateAndLoad(devtools, restoreUrl)
     }
     await waitForScrollSettle(devtools)
   }
