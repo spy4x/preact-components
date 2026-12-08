@@ -274,7 +274,8 @@ export const PRESET_CSS: string = `/*
   color: var(--color-info-foreground, oklch(0.97 0.014 254.604));
 }
 
-/* The danger fill, its hover and the label on it (white; --color-danger-foreground is red-50). */
+/* The danger fill, its hover and the label on it: white in both palettes, unlike
+   --color-danger-foreground, the label on \`bg-danger\` (red-50 in light, red-950 in dark). */
 @utility bg-danger-fill {
   background-color: var(--color-danger-fill, oklch(0.577 0.245 27.325));
 }
