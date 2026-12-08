@@ -141,7 +141,7 @@ export function PageHeader(
             control's height itself: that row centres its items and takes no margin. */
         }
         <Heading
-          class="min-w-0 max-w-full self-start text-xl font-semibold text-foreground sm:text-2xl"
+          class="min-w-0 max-w-full self-start text-xl font-medium text-foreground sm:text-2xl"
           title={title}
           data-e2e={titleDataE2E}
         >
