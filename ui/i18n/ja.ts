@@ -38,7 +38,7 @@ export default {
   "ColorField.custom": "好きな色を選ぶ",
   "ColorField.hexCode": "HEXコード",
   "ColorField.hexError": "#と6文字で入力してください（例：#59168b）。",
-  "ColorField.hexPlaceholder": "#59168b",
+  "ColorField.hexPlaceholder": "#rrggbb",
   "ColorField.legend": "色",
   "ColorField.none": "色なし",
   "ColorField.picker": "カラーピッカー",

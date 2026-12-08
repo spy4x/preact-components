@@ -49,7 +49,7 @@ export interface ColorFieldLabels {
   picker?: string
   /** Label of the hex text field, `"Hex code"`. */
   hexCode?: string
-  /** Placeholder of the hex text field, `"#59168b"`. */
+  /** Placeholder of the hex text field, the format hint `"#rrggbb"`. */
   hexPlaceholder?: string
   /** Shown under the hex text field when it holds no `#rrggbb` value. */
   hexError?: string
@@ -112,7 +112,7 @@ const COLOR_FIELD_LABELS: Required<ColorFieldLabels> & { none: string; legend: s
   custom: "Pick a custom colour",
   picker: "Colour picker",
   hexCode: "Hex code",
-  hexPlaceholder: "#59168b",
+  hexPlaceholder: "#rrggbb",
   hexError: "Enter # and 6 characters, such as #59168b.",
 }
 
@@ -128,6 +128,15 @@ const WHEEL = "conic-gradient(#ef4444, #eab308, #22c55e, #06b6d4, #3b82f6, #a855
 const touch = "relative inline-flex size-11 items-center justify-center cursor-pointer"
 
 /**
+ * The native radio, invisible but laid over the whole touch area and above the Custom swatch's
+ * wheel mark, so a click anywhere on it lands on the radio and a test can `check()` it.
+ */
+const radio = "peer absolute inset-0 z-10 m-0 size-full cursor-pointer appearance-none opacity-0"
+
+/** The colour picker's value while no colour is chosen: an empty colour input's own default. */
+const EMPTY_PICKER = "#000000"
+
+/**
  * The 32 px swatch. Checked, it takes a ring in its text colour (the foreground on a filled swatch);
  * with the keyboard on it, the focus ring replaces that colour, so the two states never look alike.
  */
@@ -141,8 +150,8 @@ const swatch = join(
  * A colour picker: preset swatches, an optional "None", and a "Custom" swatch that opens a native
  * colour input and a hex text field.
  *
- * Built like `RadioChips`: a `<fieldset>` named by its `<legend>`, with a visually hidden native
- * radio per swatch, so the group is one tab stop, the arrow keys move the choice and Space checks
+ * Built like `RadioChips`: a `<fieldset>` named by its `<legend>`, with an invisible native
+ * radio over each swatch, so the group is one tab stop, the arrow keys move the choice and Space checks
  * it, with no key handler of its own. A checked swatch shows a check in the text colour that reads
  * on it, so the choice does not rest on colour alone.
  *
@@ -250,7 +259,7 @@ export function ColorField(
   }
 
   /**
-   * One swatch: a hidden radio, the round fill (a CSS `background`, or the surface when left out),
+   * One swatch: an invisible radio over it, the round fill (a CSS `background`, or the surface when left out),
    * an optional `mark` over its corner, and the name for a screen reader.
    */
   const option = (
@@ -263,7 +272,7 @@ export function ColorField(
     <label key={optionValue} class={touch} title={label}>
       <input
         type="radio"
-        class="peer sr-only"
+        class={radio}
         name={groupName}
         value={optionValue}
         checked={selected === optionValue}
@@ -338,7 +347,7 @@ export function ColorField(
                 type="color"
                 class="h-11 w-14 shrink-0 cursor-pointer rounded-md border border-subtle bg-surface p-1"
                 aria-label={text.picker}
-                value={color ?? text.hexPlaceholder}
+                value={color ?? EMPTY_PICKER}
                 onInput={(event) => typeHex(event.currentTarget.value)}
               />
               <Input

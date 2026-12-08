@@ -42,7 +42,7 @@ export default {
   "ColorField.custom": "Choisir une couleur personnalisée",
   "ColorField.hexCode": "Code HEX",
   "ColorField.hexError": "Saisissez # suivi de 6 caractères, par exemple #59168b.",
-  "ColorField.hexPlaceholder": "#59168b",
+  "ColorField.hexPlaceholder": "#rrggbb",
   "ColorField.legend": "Couleur",
   "ColorField.none": "Aucune couleur",
   "ColorField.picker": "Sélecteur de couleur",
