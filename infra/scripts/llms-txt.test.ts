@@ -219,7 +219,7 @@ describe("firstSentence", () => {
     )
   })
 
-  it("reads past i.e. and past a full stop followed by a lower-case word", () => {
+  it("reads past a full stop followed by a lower-case word, as after i.e. or etc.", () => {
     expect(firstSentence("Its size, i.e. width, height etc. and depth. Second one.")).toBe(
       "Its size, i.e. width, height etc. and depth.",
     )
