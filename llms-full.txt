@@ -6011,9 +6011,10 @@ the URL with `useUrlFilters` from `@spy4x/preact-signals`.
 - Under the bar, every active filter is a chip ("Tag: Design") whose remove button ("Remove the
   Design filter") takes that one filter away and moves focus to the chip that took its place, or to
   the search field when it was the last. "Clear filters" clears every menu and toggle (through
-  `onClear` when given, else through each one's `onChange`) and moves focus the same way. Search
-  and sort are not filters, so it leaves them. `count` sits at the end of that row, in a polite
-  live region.
+  `onClear` when given, else through each one's `onChange` in turn, one render apart, so an
+  `onChange` that spreads the state its render saw keeps every change) and moves focus the same
+  way. Search and sort are not filters, so it leaves them. `count` sits at the end of that row, in
+  a polite live region.
 - From `sm` up the search field and every control share one row that wraps, with the search field
   first, and the chips wrap under it. On a phone the field has its own row, the controls scroll
   sideways on theirs and the chips on theirs, each row fading out at an edge that hides more (the
