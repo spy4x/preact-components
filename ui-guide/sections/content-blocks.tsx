@@ -227,7 +227,7 @@ import CodeCopy from "../islands/code-copy.tsx"
         type:
           "{ href, title, description?, publishedAt, readMinutes?, meta?, lang?, dir?, image? }[]",
         description:
-          'The posts, newest first. `publishedAt` is shown as its UTC day. An empty list renders nothing. `meta` (`string[]`) adds plain-text entries to the muted line after the reading time, in the page\'s language, such as "For founders". `lang` marks the title and description, such as an English post on an Arabic page, with `dir="auto"` unless `dir` is given. `image` (`{ src, width, height, srcset?, sizes? }`) is a decorative cover shown whole in the shape its `width` and `height` give, never cropped: full width above the text on a phone, 224 px wide beside it from 640 px; a post without one stays text only.',
+          'The posts, newest first. `publishedAt` is shown as its UTC day. An empty list renders nothing. `meta` (`string[]`) adds plain-text entries to the muted line after the reading time, in the page\'s language, such as "For founders". `lang` marks the title and description, such as an English post on an Arabic page, with `dir="auto"` unless `dir` is given. `image` (`{ src, width, height, srcset?, sizes? }`) is a decorative cover shown whole in the shape its `width` and `height` give, never cropped: full width above the text in a narrow list, 224 px wide beside it once the list itself is at least 576 px (36 rem) wide; a post without one stays text only.',
       },
       {
         name: "eagerFirst",
