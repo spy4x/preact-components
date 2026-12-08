@@ -703,9 +703,10 @@ export const PRESET_CSS: string = `/*
   & :where(thead th) {
     @apply border-strong;
   }
-  /* A table scrolls sideways in its own focusable region, so the page never does. */
+  /* A table scrolls sideways in its own focusable region, so the page never does; \`relative\` makes
+     the region clip absolute children such as \`sr-only\` text too. */
   & :where([data-prose-table]) {
-    @apply overflow-x-auto rounded-sm;
+    @apply relative overflow-x-auto rounded-sm;
   }
   & :where([data-prose-table]:focus-visible) {
     @apply outline-hidden ring-2 ring-focus ring-offset-2 ring-offset-focus;
