@@ -2008,8 +2008,6 @@ export const leaveGuard = createLeaveGuard()
     render: () => <ToastrDemo />,
   },
   ...onboardingDemos,
-  // Last in the section: a narrow card placed before the onboarding cards moves each of them to
-  // the other column, and the Coachmark spec needs its card in the left column at 1280 px.
   ResendButton: {
     summary:
       'The "Not there?" line under "Check your inbox": a countdown sentence, then a button that sends the mail again.',
