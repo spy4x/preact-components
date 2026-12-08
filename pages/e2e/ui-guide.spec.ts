@@ -769,6 +769,7 @@ function cardRowHeightsSpec(): Spec {
           throw new Error(`cards in one row differ in height: ${JSON.stringify(row)}`)
         }
       }
+      return `${shared.length} rows of two cards, each drawn at one height`
     },
   }
 }
