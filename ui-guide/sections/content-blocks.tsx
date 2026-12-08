@@ -1,7 +1,9 @@
 /**
  * The cards of the blocks a blog, a docs site, a changelog and a record's detail page are read
- * in: `Prose` (with `ProseCodeCopy`, which wires its code blocks' copy buttons), `TldrBox`, `PostList`, `LinkChips`, `DocsNav`, `PrevNext`, `ChangeList`, `SectionHeading` and
- * `FactList`. None needs JavaScript; `ProseCodeCopy` adds it to a page that has some. They are spread into the Display section.
+ * in: `Prose` (with `ProseCodeCopy`, which wires its code blocks' copy buttons), `TldrBox`,
+ * `PostList`, `LinkChips`, `DocsNav`, `PrevNext`, `ChangeList`, `SectionHeading` and `FactList`.
+ * None needs JavaScript; `ProseCodeCopy` adds it to a page that has some. They are spread into the
+ * Display section.
  */
 
 import {

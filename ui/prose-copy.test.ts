@@ -70,6 +70,23 @@ describe("enhanceCodeCopy", () => {
     undo()
   })
 
+  it("shows the newer press's outcome when an older copy finishes after it", async () => {
+    const block = codeBlock()
+    const { promise: slowFailure, resolve: failSlowly } = Promise.withResolvers<boolean>()
+    const answers = [slowFailure, Promise.resolve(true)]
+    const undo = enhanceCodeCopy(block.root, () => answers.shift())
+
+    await block.press()
+    await block.press()
+    expect(block.status.textContent).toBe("Copied")
+    failSlowly(false)
+    await new Promise((done) => setTimeout(done, 0))
+
+    expect(block.status.textContent).toBe("Copied")
+    expect(block.attributes.get("data-status")).toBe("copied")
+    undo()
+  })
+
   it("wires a button once when called twice, and hides it again on undo", async () => {
     const block = codeBlock()
     const copied: string[] = []
