@@ -416,17 +416,56 @@ describe("FilterBar's date range", () => {
 
     expect(trigger).toContain("bg-selected-soft")
     expect(html).toMatch(
-      /Created: May 1 – 7<\/span><button[^>]*aria-label="Remove the May 1 – 7 filter"/,
+      /Created: ⁨May 1 – 7⁩<\/span><button[^>]*aria-label="Remove the Created: ⁨May 1 – 7⁩ filter"/,
     )
     expect(chips.map((chip) => chip.label)).toEqual([
       "Tag: Design",
-      "Created: May 1 – 7",
+      "Created: ⁨May 1 – 7⁩",
       "Created by me",
     ])
     chips[1].remove()
     expect(clears).toEqual(["dates"])
     expect(activeFilterChips([], [], { ...dates(MAY), label: "Period" })[0].label).toBe(
-      "Period: 2026-05-01 → 2026-05-07",
+      "Period: ⁨2026-05-01 → 2026-05-07⁩",
+    )
+  })
+
+  it("keeps the range whole and in its own direction, in an isolate, in the chip and its remove name", () => {
+    const [chip] = activeFilterChips([], [], dates(MAY))
+    const html = render(<FilterBar filters={[]} dateRange={dates(MAY)} />)
+
+    // A first-strong isolate with no letters inside runs left to right, so in Arabic the range
+    // stays "2026-05-01 → 2026-05-07" after the label instead of being reordered by the sentence.
+    expect(chip.label).toBe("Dates: ⁨2026-05-01 → 2026-05-07⁩")
+    expect(chip.valueLabel).toBe(chip.label)
+    expect(attrOf(html, /<button[^>]*data-filter-chip-remove[^>]*>/, "aria-label")).toBe(
+      "Remove the Dates: ⁨2026-05-01 → 2026-05-07⁩ filter",
+    )
+  })
+
+  it("leaves an unset date range alone when Clear filters has no onClear of its own", () => {
+    const clears: string[] = []
+    const tagCalls: string[][] = []
+    const clear = clickOf(
+      <FilterBar filters={[tags(["design"], tagCalls)]} dateRange={dates(null, clears)} />,
+      "filter-clear",
+    )
+
+    clear()
+
+    expect(tagCalls).toEqual([[]])
+    expect(clears).toEqual([])
+  })
+
+  it("ends the date trigger in the same chevron icon as a menu's trigger", () => {
+    const html = render(<FilterBar filters={[author(null)]} dateRange={dates(null)} />)
+    const chevron = html.match(/>Author(<svg.*?<\/svg>)<\/summary>/)?.[1]
+    const dateTrigger = html.match(/<button[^>]*data-e2e="filter-dates"[^>]*>.*?<\/button>/)?.[0]
+
+    expect(chevron).toBeTruthy()
+    expect(dateTrigger).not.toContain("▾")
+    expect(dateTrigger?.replace(/ class="[^"]*"/g, "")).toContain(
+      chevron!.replace(/ class="[^"]*"/g, ""),
     )
   })
 
@@ -463,6 +502,13 @@ describe("FilterBar's date range", () => {
     for (const name of ["max-sm:fixed", "max-sm:inset-x-0", "max-sm:bottom-0", "max-sm:top-auto"]) {
       expect(panel).toContain(name)
     }
+  })
+
+  it("makes every field in a sheet 44 px tall on a phone, the date panel's From and To included", () => {
+    const html = render(<FilterBar filters={[]} dateRange={dates(null)} />)
+    const panel = attrOf(html, /<div id="[^"]*-panel"[^>]*>/, "class") ?? ""
+
+    expect(panel).toContain("max-sm:[&_input]:min-h-11")
   })
 })
 

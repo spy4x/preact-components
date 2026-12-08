@@ -10,6 +10,7 @@ import { type Signal, useSignal } from "@preact/signals"
 import type { ComponentChildren, JSX } from "preact"
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "preact/hooks"
 import { badgeClasses } from "./badge.tsx"
+import { isolate } from "./bdi.tsx"
 import { matchesQuery } from "./combobox.tsx"
 import { DateRangePicker, type DateRangePickerProps } from "./date-range-picker.tsx"
 import { Dropdown, DropdownItem } from "./dropdown.tsx"
@@ -180,7 +181,10 @@ export interface FilterBarChip {
   key: string
   /** The chip's text, such as "Tag: Design". */
   label: string
-  /** The chosen thing alone, such as "Design": what the remove button's name says. */
+  /**
+   * What the remove button's name says: the chosen thing alone, such as "Design", or, for a toggle
+   * and the date range, which mean nothing without their own words, the whole chip.
+   */
   valueLabel: string
   /** Takes this one filter away, through its menu's or toggle's `onChange`. */
   remove: () => void
@@ -281,11 +285,14 @@ export function activeFilterChips(
   }
   const range = dateRange?.range
   if (dateRange && range) {
-    const text = dateRange.formatRange?.(range) ?? `${range.from} → ${range.to}`
+    // In its own isolate, the range keeps its order inside a right-to-left label: with no letters
+    // in it, "2026-05-01 → 2026-05-07" runs left to right, whole.
+    const text = isolate(dateRange.formatRange?.(range) ?? `${range.from} → ${range.to}`)
+    const label = `${dateRange.chipLabel ?? dateRange.label ?? FILTER_BAR_DATES}: ${text}`
     chips.push({
       key: dateRange.id,
-      label: `${dateRange.chipLabel ?? dateRange.label ?? FILTER_BAR_DATES}: ${text}`,
-      valueLabel: text,
+      label,
+      valueLabel: label,
       remove: dateRange.onClear,
     })
   }
@@ -362,12 +369,12 @@ const triggerCount =
 /**
  * On a phone the controls row scrolls sideways, which would clip a panel hanging below it, so the
  * panel leaves the row: it is fixed to the bottom of the screen as a sheet, full width, with 44 px
- * rows (every button or link inside it, a `header`'s items included), and a shadow as wide as the screen dims the page behind it the way a dialog's scrim does.
+ * rows (every button, link or field inside it, a `header`'s items and the date fields included), and a shadow as wide as the screen dims the page behind it the way a dialog's scrim does.
  * The shadow takes no clicks, so a press on the dimmed page still reaches `Dropdown`'s outside-press
  * close. From `sm` up it is the ordinary dropdown under its trigger.
  */
 const sheetPanel =
-  "max-sm:fixed max-sm:inset-x-0 max-sm:w-auto max-sm:top-auto max-sm:bottom-0 max-sm:z-50 max-sm:m-0 max-sm:max-h-[70dvh] max-sm:overflow-y-auto max-sm:rounded-t-xl max-sm:rounded-b-none max-sm:pb-4 max-sm:shadow-[0_0_0_100vmax_var(--color-scrim)] max-sm:whitespace-normal max-sm:[&_button]:min-h-11 max-sm:[&_a]:min-h-11 sm:min-w-56"
+  "max-sm:fixed max-sm:inset-x-0 max-sm:w-auto max-sm:top-auto max-sm:bottom-0 max-sm:z-50 max-sm:m-0 max-sm:max-h-[70dvh] max-sm:overflow-y-auto max-sm:rounded-t-xl max-sm:rounded-b-none max-sm:pb-4 max-sm:shadow-[0_0_0_100vmax_var(--color-scrim)] max-sm:whitespace-normal max-sm:[&_button]:min-h-11 max-sm:[&_a]:min-h-11 max-sm:[&_input]:min-h-11 sm:min-w-56"
 
 /**
  * A searchable menu from `sm` up: a steady width while the query narrows the options, and a long

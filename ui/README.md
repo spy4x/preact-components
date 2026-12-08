@@ -508,15 +508,18 @@ the URL with `useUrlFilters` from `@spy4x/preact-signals`.
   default), under the sheet's title on a phone, and outside the menu role, which may hold only
   items. Typing narrows the options by name with `matchesQuery`, as `Combobox` does: case and
   accents do not count ("cafe" finds "Café"), each query word must start a word of the label, in
-  any order, and a word of four letters or more may carry one typo. `anyLabel` and `header` stay. With nothing left, a muted "No matches" line
-  (`noMatchesLabel`) is announced. Opening focuses the field; Arrow Down reaches the first item,
-  Home and End stay in the field, Escape closes the menu and hands focus back to the trigger. The
-  query empties when the menu closes. A chosen option the query hides still counts in the trigger
-  and its chip. A single menu closes on a choice; a `multiple` one stays open with its query.
+  any order, and a word of four letters or more may carry one typo. `anyLabel` and `header` stay.
+  With nothing left, a muted "No matches" line (`noMatchesLabel`) is announced. Opening focuses the
+  field; Arrow Down reaches the first item, Home and End stay in the field, Escape closes the menu
+  and hands focus back to the trigger. The query empties when the menu closes. A chosen option the
+  query hides still counts in the trigger and its chip. A single menu closes on a choice; a
+  `multiple` one stays open with its query.
 - `dateRange` adds a `DateRangePicker` after the menus, on a chip trigger that shows its `label`
   ("Dates" by default) and takes the active tint while a range is set, opening as a sheet on a
   phone. A set range adds a chip ("Dates: 2026-05-01 → 2026-05-07", or `chipLabel` and
-  `formatRange`) whose remove calls `onClear`.
+  `formatRange`) whose remove ("Remove the Dates: 2026-05-01 → 2026-05-07 filter") calls `onClear`.
+  The range sits in a Unicode isolate (`isolate`), so in a right-to-left language it stays whole
+  and left to right after the label.
 - Toggles are one `ToggleChips` group named by `togglesLabel`. The sort menu sits at the end,
   pushed right from `sm` up, with its `label` ("Sort by") shown from `sm` up and always in its name.
   An option with `directions` ("Newest first" / "Oldest first"), with `direction` and
@@ -526,7 +529,7 @@ the URL with `useUrlFilters` from `@spy4x/preact-signals`.
 - Under the bar, every active filter is a chip ("Tag: Design") whose remove button ("Remove the
   Design filter") takes that one filter away and moves focus to the chip that took its place, or to
   the search field when it was the last. "Clear filters" clears every menu, toggle and date range (through
-  `onClear` when given, else through each one's `onChange`) and moves focus the same way. Search
+  `onClear` when given, else through each menu's and toggle's `onChange` and the date range's `onClear`) and moves focus the same way. Search
   and sort are not filters, so it leaves them. `count` sits at the end of that row, in a polite
   live region.
 - From `sm` up the search field and every control share one row that wraps, with the search field

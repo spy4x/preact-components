@@ -554,7 +554,7 @@ function activitySpecs(): Spec[] {
     },
     {
       name: "FilterBar at 390 px: a searchable menu opens as a sheet with its title above a " +
-        "44 px field, and the date range opens as a sheet too",
+        "44 px field, and the date range opens as a sheet too, with 44 px From and To fields",
       pageId: "ui",
       run: async (page) => {
         await page.setViewportSize({ width: 390, height: 844 })
@@ -577,6 +577,10 @@ function activitySpecs(): Spec[] {
 
         await bar.dates.click()
         await sheetAtBottom(page, page.locator(`#${await bar.dates.getAttribute("aria-controls")}`))
+        for (const field of ["date-range-from", "date-range-to"]) {
+          const box = await bar.root.locator(`[data-e2e="${field}"]`).boundingBox()
+          if (!box || box.height < 44) throw new Error(`${field} is ${box?.height} px tall`)
+        }
       },
     },
   ]
