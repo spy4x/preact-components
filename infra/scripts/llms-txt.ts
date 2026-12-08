@@ -117,8 +117,8 @@ export interface Entry {
   specifier: string
   /**
    * The declaration's own keyword: `interface`, `typeAlias`, `enum`, `function`, `class` or
-   * `variable`. {@linkcode describesParameters} reads it, because `kind` does not tell an enum
-   * from an interface or a helper function from a lower-case constant.
+   * `variable`. {@linkcode describesParameters} reads it, because `kind` does not tell a helper
+   * function from a lower-case constant.
    */
   keyword: string
 }
