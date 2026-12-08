@@ -1204,7 +1204,9 @@ function AuthFormInteractiveDemo() {
 /**
  * A sign-in with a pretend server: a submit turns `busy` on, and a moment later the answer turns it
  * off with an error, as an app's own round trip would. The login `nobody` gets a field error on the
- * login, anything else the form-level one, so a check can see where focus lands after each.
+ * login, anything else the form-level one, so a check can see where focus lands after each. A login
+ * that starts with `late` (`late@example.com`, `late-nobody`) gets the same answer in two renders,
+ * as some apps send it: `busy` turns off first, and the error comes 600 ms later.
  */
 function AuthFormRoundTripDemo() {
   const busy = useSignal(false)
@@ -1219,9 +1221,11 @@ function AuthFormRoundTripDemo() {
         onSignIn={({ login }) => {
           error.value = null
           busy.value = true
+          const answer = login.endsWith("nobody") ? FIELD_ERROR : FORM_ERROR
           setTimeout(() => {
             busy.value = false
-            error.value = login === "nobody" ? FIELD_ERROR : FORM_ERROR
+            if (!login.startsWith("late")) error.value = answer
+            else setTimeout(() => error.value = answer, 600)
           }, 300)
         }}
       />
