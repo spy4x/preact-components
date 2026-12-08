@@ -4,7 +4,7 @@
 
 /**
  * Every Tailwind class the published `@spy4x/preact-*` components can render, separated by
- * spaces, for an app's `@source inline("…")` (1542 classes). See README.md →
+ * spaces, for an app's `@source inline("…")` (1545 classes). See README.md →
  * "Install".
  */
 export const COMPONENT_CLASSES: string = [
@@ -67,6 +67,12 @@ export const COMPONENT_CLASSES: string = [
   "@min-[8rem]:text-3xl",
   "@min-[9.75rem]:text-xl",
   "@min-[9rem]:text-2xl",
+  "@xl:flex-row",
+  "@xl:gap-6",
+  "@xl:items-start",
+  "@xl:order-none",
+  "@xl:shrink-0",
+  "@xl:w-56",
   "[&::-moz-range-progress]:bg-[var(--color-muted-foreground,oklch(0.446_0.03_256.802))]",
   "[&::-moz-range-progress]:h-1",
   "[&::-moz-range-progress]:rounded-full",
@@ -1272,7 +1278,6 @@ export const COMPONENT_CLASSES: string = [
   "sm:flex-wrap",
   "sm:gap-2",
   "sm:gap-4",
-  "sm:gap-6",
   "sm:grid-cols-2",
   "sm:grid-cols-3",
   "sm:grid-cols-4",
@@ -1287,7 +1292,6 @@ export const COMPONENT_CLASSES: string = [
   "sm:hover:border-control",
   "sm:inline",
   "sm:items-center",
-  "sm:items-start",
   "sm:justify-between",
   "sm:justify-end",
   "sm:max-h-80",
@@ -1306,7 +1310,6 @@ export const COMPONENT_CLASSES: string = [
   "sm:mt-px",
   "sm:mx-6",
   "sm:not-sr-only",
-  "sm:order-none",
   "sm:overflow-visible",
   "sm:p-6",
   "sm:p-8",
