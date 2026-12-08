@@ -1164,8 +1164,9 @@ the page renders it once as `<CodeCopy />`. It ships Preact and the clipboard he
 ## Storefront: LookTile, StoryTile, LookGrid, SwatchChips and OrderBar
 
 The patterns of a shop's catalog that takes orders by chat ("Storefront" in
-`docs/design-language.md`). `LookTile`, `StoryTile`, `LookGrid` and `SwatchChips` are plain markup and
-CSS, and `OrderBar`'s actions are links or submit buttons, so the catalog works with no JavaScript.
+`docs/design-language.md`). `LookTile`, `StoryTile`, `LookGrid` and `SwatchChips` are plain markup
+and CSS, and `OrderBar`'s actions are links or submit buttons, so the catalog works with no
+JavaScript.
 
 ```tsx
 <LookGrid label="New in">
