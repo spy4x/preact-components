@@ -2958,4 +2958,25 @@ export const specs: readonly Spec[] = [
       return `icon 16×16 px; ${axe}`
     },
   },
+  {
+    name: "SWUpdater under an Arabic translator: the bar's buttons read the system catalog's " +
+      "Arabic words",
+    pageId: "system",
+    run: async (page) => {
+      await page.locator(`[data-e2e="sw-updater-arabic"]`).check()
+      // The quiet demo sets only `labels.message`, so both buttons fall back to the translator.
+      const quiet = `#demo-SWUpdater [data-e2e="sw-updater-direction"][dir="rtl"] ` +
+        `[data-e2e="sw-quiet"]`
+      await page.locator(`${quiet} [data-e2e="sw-quiet-announce"]`).click()
+      const buttons = page.locator(`${quiet} [role="status"] button`)
+      await buttons.first().waitFor()
+      const said = (await buttons.allTextContents()).map((text) => text.trim())
+      const expected = ["إعادة التحميل", "إخفاء"]
+      if (JSON.stringify(said) !== JSON.stringify(expected)) {
+        throw new Error(`the bar's buttons read ${JSON.stringify(said)}`)
+      }
+      const axe = await axeCleanIn(page, quiet)
+      return `buttons ${JSON.stringify(said)}; ${axe}`
+    },
+  },
 ]
