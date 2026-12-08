@@ -35,8 +35,8 @@ Extracted from earlier source applications.
 | `SEOHead`             | `seo-head`              | `title`, `description`, `canonical`, `alternates?`, `crumbs?`, `ogImage?`, `imageAlt?`, `imageWidth?`, `imageHeight?`, `jsonLd?`, `noindex?`, `twitterCard?`, `twitterCreator?`                                                                |
 | `SWUpdater`           | `sw-updater`            | `scriptUrl?`, `container?`, `labels?`, `updateMessage?`, `reload?`, `onUpdate?`                                                                                                                                                                |
 | `Calendar`            | `calendar`              | `monthAnchor`, `minDate`, `maxDate`, `availableByDate`, `onSelectDate?`                                                                                                                                                                        |
-| `SiteHeader`          | `site-header`           | `links?`, `currentPath?`, `brand`, `actions?`, `labels?`                                                                                                                                                                                       |
-| `SiteFooter`          | `site-footer`           | `groups`, `brand?`, `aside?`, `bottom?`, `class?`                                                                                                                                                                                              |
+| `SiteHeader`          | `site-header`           | `links?`, `currentPath?`, `brand`, `actions?`, `labels?`, `data-*?` (on the root `<header>`; a link's own `data-*` go on both its copies)                                                                                                      |
+| `SiteFooter`          | `site-footer`           | `groups`, `brand?`, `aside?`, `bottom?`, `class?`, `data-*?` (on the root `<footer>`; a link's own `data-*` go on its `<a>`)                                                                                                                   |
 | `Shell` (deprecated)  | `shell`                 | `navItems`, `currentPath?`, `brand`, `user`, `userMenuItems?`, `status?`, `navigate?`, `sidebarTop?`, `sidebarBottom?`, `collapsed?`, `onCollapsedChange?`, `children`, `labels?`, `class?`                                                    |
 | `StateInit`           | `state-init`            | `data`, `id?` — paired with `readStateInit(id?, source?)`                                                                                                                                                                                      |
 | `Rail`                | `rail`                  | `variant?`, `items`, `currentKey?`, `currentPath?`, `primary?`, `navigate?`, `onSelect?`, `navigateLink?` (deprecated), `top?`, `bottom?`, `moreTab?`, `tabBarNotice?`, `children`, `footer?`, `labels?`, `class?`                             |
@@ -630,7 +630,7 @@ menu button, because a button that opens an empty panel is a dead control. What 
 on the left and `actions` on the right: the top bar of a single-page tool, in the design language's
 shell table.
 
-**Every link, and every word of `brand`, is the caller's.** `links` is `{ label, href, Icon?, external?, externalHint? }`, and
+**Every link, and every word of `brand`, is the caller's.** `links` is `{ label, href, Icon?, external?, externalHint?, data-*? }`, and
 nothing here writes a `href`, a label or a brand string of its own — `brand` is rendered exactly as
 given, with no anchor of this component's own wrapped around it, because inventing one would mean
 inventing the `href` it points at.
@@ -748,7 +748,8 @@ server-only page and with scripts off.
 A link with `external: true` gets an `IconExternalLink`, hidden from assistive tech, after its label.
 Its `externalHint` ("(opens example.com)") follows as screen-reader-only text, since the icon says
 nothing to a screen reader.
-It still opens in the same tab: leaving the page is the visitor's choice.
+It still opens in the same tab: leaving the page is the visitor's choice. A link's `data-*` keys,
+such as `data-umami-event`, go on its `<a>`.
 
 **Layout.** On a phone the groups sit two to a row and `aside` takes the full width below them;
 from `lg` up the groups share one row and `aside` takes its last third, or the groups take the whole
@@ -979,7 +980,8 @@ With a section open, only that section shows, under a "Back to {title}" link to 
 app draws an overview there, or names a section in `defaultSection`: from `md` up its heading tops
 `children` and its item wears the current look, by `md:` classes alone, while a phone still shows
 the list. That item gets no `aria-current`, since on a phone the address is the list. An id there
-that names no section throws.
+that names no section counts as none, so an app that hides a section by role can keep it as the
+default.
 
 **Focus follows the change of section.** When `current` becomes a section, focus moves to its
 heading (`tabindex="-1"`); when it goes back to `null`, to the nav item of the section that was

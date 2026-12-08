@@ -146,6 +146,16 @@ describe("Badge", () => {
   it("draws no focus ring on a badge without href", () => {
     expect(render(<Badge text="x" />)).not.toContain("focus-visible:")
   })
+
+  it("passes a data attribute to the span of a badge without href", () => {
+    const html = render(<Badge text="new" data-umami-event="badge-new" />)
+    expect(html).toMatch(/^<span [^>]*data-umami-event="badge-new"/)
+  })
+
+  it("passes a data attribute to the link of a badge with href", () => {
+    const html = render(<Badge text="new" href="/changelog" data-umami-event="badge-new" />)
+    expect(html).toMatch(/^<a [^>]*data-umami-event="badge-new"/)
+  })
 })
 
 describe("Badge's deprecated color and type", () => {

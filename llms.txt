@@ -1112,6 +1112,7 @@ counterText	helper	@spy4x/preact-ui	The English text of an image counter in a `L
 createHotkeyListener	helper	@spy4x/preact-ui	The `keydown` listener `useHotkeys` attaches, on its own: it reads the bindings on every press, runs the first that matches and cancels the press's default action.
 createLeaveGuard	helper	@spy4x/preact-ui	Creates a `LeaveGuard`: the "leave with unsaved changes?" question for navigation an app starts from code, such as a sidebar button or a redirect.
 dashboardRows	helper	@spy4x/preact-ui	Groups widgets into rows, in order: each run of consecutive stats is one row, and each full widget is a row of its own.
+dataAttributes	helper	@spy4x/preact-ui	Pick the `data-*` keys out of an object, such as a component's props, so a component can spread a caller's analytics or test hooks onto its root without spreading every other prop with them.
 dateRangePresets	helper	@spy4x/preact-ui	Canonical presentation order: single days and rolling day counts, then the last 12 months, then calendar periods from the shortest (weeks) to the longest, then custom.
 defaultCommandPaletteLabels	helper	@spy4x/preact-ui	English defaults for every `CommandPaletteLabels` entry.
 defaultCommandPaletteMatchLabels	helper	@spy4x/preact-ui	English defaults for the words `showMatch` puts beside a result, one per `CommandPaletteMatchKind`.
