@@ -24,7 +24,7 @@
  * function export named in PascalCase. An exported enum or class is named like a component and is
  * not one, so it needs no row; the package README names it among its helpers instead. The
  * catalogued packages are the ones the guide gives cards to; `icons/` is left out on purpose,
- * because its 122 glyphs are listed by the guide's gallery, which reads them from the module.
+ * because its 120 glyphs are listed by the guide's gallery, which reads them from the module.
  *
  * `export-lists.test.ts` runs this against the real tree, so `deno task check` fails on any drift.
  * Run it by hand for the list of problems:

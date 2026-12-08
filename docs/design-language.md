@@ -473,8 +473,9 @@ near-black label (`--color-accent-foreground`) and appears on that one action on
 ### The brand mark
 
 Every app's mark has the same construction: a rounded square at `--radius-card`, filled with the
-brand hue, holding one simple white glyph, followed by the app's name in Geist 500. The same
-square, without the name, is the favicon (an SVG) and the PWA icon. The mark belongs to the
+brand hue, holding one simple glyph in the accent's text colour (`--color-accent-foreground`),
+followed by the app's name in Geist 500. The same square, without the name, is the favicon (an
+SVG) and the PWA icon. The mark belongs to the
 favicon, the PWA icon and the public site; a signed-in app's chrome draws none, because its
 sidebar starts with the workspace switcher. The `<title>` and manifest name say the product's
 name, never "template".
@@ -555,8 +556,8 @@ copied from.
 
 Smallest change first, and whether it is needed now.
 
-1. **Icons mix stroke widths.** 65 glyphs draw at 2, 41 at 1.5 and 10 at other widths, so two
-   icons side by side can look like two sets. The fix is to redraw the 1.5 and odd ones at one
+1. **Icons mix stroke widths.** Of the 120 glyphs, 68 draw at 2, 36 at 1.5, 9 at other widths
+   and 7 are filled, so two icons side by side can look like two sets. The fix is to redraw the 1.5 and odd ones at one
    width (2, the majority). **Needed with the first app that aligns,** because that is when the
    mix shows up on one screen.
 2. **The filled `Badge` is a saturated block.** A quiet tint (a light fill in the tone's colour
