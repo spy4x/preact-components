@@ -680,8 +680,8 @@ ignore it and break between any two characters, as before.
   in `:root`, after the preset, so no weight is faked. No token of this package is needed.
 - **Radius.** `--radius-primary` (`rounded-primary`, 0.5rem) is the shape of a button and most
   controls; `--radius-control` (`rounded-control`, 0.375rem) is a small field or chip and
-  `--radius-card` (`rounded-card`, 0.75rem) a card, `Card` and `.pc-card` included. An app whose controls use `rounded-lg` sets
-  `--radius-control: 0.5rem`. Pills stay `rounded-full`.
+  `--radius-card` (`rounded-card`, 0.75rem) a card, `Card`, `.pc-card` and `.pc-kpi` included. An
+  app whose controls use `rounded-lg` sets `--radius-control: 0.5rem`. Pills stay `rounded-full`.
 - **Shadows.** `--shadow-raised` (`shadow-raised`) is a card's and `--shadow-popover`
   (`shadow-popover`) a menu's, dialog's or tooltip's. `none` gives flat chrome with hairline
   borders, or a popover-only shadow: set `--shadow-raised: none`.

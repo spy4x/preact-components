@@ -1200,7 +1200,7 @@ export const PRESET_CSS: string = `/*
 
 @utility pc-kpi {
   @apply flex flex-col gap-1 border px-4 py-3;
-  border-radius: var(--radius-primary, 0.5rem);
+  border-radius: var(--radius-card, 0.75rem);
   border-color: var(--color-border-subtle, oklch(0.928 0.006 264.531));
   background-color: var(--color-surface, oklch(1 0 0));
 }
