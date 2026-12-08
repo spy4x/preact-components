@@ -41,7 +41,7 @@ and the <code>enqueueJob</code> call.</p>
 <tbody><tr><td><code>apps/api/features/jobs/transports.test.ts</code></td><td>The tests of the HTTP and WebSocket routes that queue and rerun a job</td></tr><tr><td><code>apps/api/features/jobs/repository.ts</code></td><td>The queries that claim, finish and retry a run</td></tr></tbody></table>
 <h4 id="guide-prose-runs">Runs per month</h4>
 <table><thead><tr><th>Job</th><th>May</th><th>Jun</th><th>Jul</th><th>Aug</th><th>Sep</th><th>Oct</th></tr></thead>
-<tbody><tr><td>Email</td><td>1,204</td><td>1,318</td><td>1,277</td><td>1,402</td><td>1,511</td><td>1,630</td></tr><tr><td>Report</td><td>31</td><td>30</td><td>31</td><td>31</td><td>30</td><td>31</td></tr></tbody></table>
+<tbody><tr><td>Email</td><td>1,204</td><td>1,318</td><td>1,277</td><td>1,402</td><td>1,511</td><td>1,630</td></tr><tr><td>Report</td><td>31</td><td>30</td><td>31</td><td>31</td><td>30</td><td><a href="https://status.example.com/jobs/report" target="_blank" rel="noopener">31<span class="sr-only"> (opens in a new tab)</span></a></td></tr></tbody></table>
 <ol><li>Define the job.</li><li>Queue it.</li></ol>
 <hr>
 <p>That is all it takes.</p>`
