@@ -56,15 +56,16 @@ function blogBlockSpecs(): Spec[] {
     `(${shown.cover.left}, ${shown.cover.top}), object-fit ${shown.fit}; title at ` +
     `(${shown.title.left}, ${shown.title.top}) to ${shown.title.right}; title lines ` +
     shown.titleLines.join(", ")
-  /** Fails unless the list is under 576 px and the cover spans it, above the title. */
+  /** Fails unless the list is under 576 px and the cover spans it, wholly above the title. */
   const expectStacked = (shown: PostListLayout, width: string) => {
     const said = describe(shown)
     if (shown.list >= 576) throw new Error(`the list is not ${width} wide: ${said}`)
     if (Math.abs(shown.cover.width - shown.list) > 1) {
       throw new Error(`the cover is not the list's full width: ${said}`)
     }
-    if (shown.cover.top >= shown.title.top) {
-      throw new Error(`the cover is not above the title: ${said}`)
+    // The cover's bottom, not its top: a full-width cover in a row also starts above the title.
+    if (shown.cover.top + shown.cover.height > shown.title.top + 1) {
+      throw new Error(`the cover does not end above the title: ${said}`)
     }
   }
   /** Fails unless the list is at least 576 px and the cover is 224 px wide, after the title. */
