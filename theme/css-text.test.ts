@@ -101,6 +101,8 @@ const EXPECTED_ROOT_TOKENS: Record<string, string> = {
   // canvas; the fills below keep the steps the text tokens used to have.
   "--color-danger": "oklch(0.505 0.213 27.518)",
   "--color-danger-foreground": "oklch(0.971 0.013 17.38)",
+  // #758: danger text on a hovered or focused row.
+  "--color-danger-on-hover": "oklch(0.505 0.213 27.518)",
   "--color-warning": "oklch(0.553 0.195 38.402)",
   // #431: a dark label, because orange-50 read 3.37:1 on the orange-600 fill.
   "--color-warning-foreground": "oklch(0.13 0.028 261.692)",
@@ -164,6 +166,8 @@ const EXPECTED_DARK_TOKENS: Record<string, string> = {
   "--color-danger": "oklch(0.704 0.191 22.216)",
   // #695: a dark label on that colour as a fill, where red-50 read 2.65:1.
   "--color-danger-foreground": "oklch(0.258 0.092 26.042)",
+  // #758: red-300 on the gray-700 of a hovered row, where red-400 read 3.56:1.
+  "--color-danger-on-hover": "oklch(0.808 0.114 19.571)",
   "--color-warning": "oklch(0.75 0.183 55.934)",
   "--color-success": "oklch(0.792 0.209 151.711)",
   "--color-warning-fill": "oklch(0.646 0.222 41.116)",

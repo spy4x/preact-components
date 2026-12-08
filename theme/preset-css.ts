@@ -232,6 +232,11 @@ export const PRESET_CSS: string = `/*
   color: var(--color-danger, oklch(0.505 0.213 27.518));
 }
 
+/* Danger text on a hovered or focused row, which --color-danger does not clear in dark. */
+@utility text-danger-on-hover {
+  color: var(--color-danger-on-hover, oklch(0.505 0.213 27.518));
+}
+
 @utility text-warning {
   color: var(--color-warning, oklch(0.553 0.195 38.402));
 }
