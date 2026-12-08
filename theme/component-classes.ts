@@ -350,7 +350,7 @@ export const COMPONENT_CLASSES: string = [
   "dark:[--color-focus-offset:var(--color-canvas)]",
   "dark:[color-scheme:dark]",
   "dark:[tr:hover>&]:text-red-300",
-  "dark:bg-(--color-selected-foreground)",
+  "dark:bg-[var(--color-selected-foreground,var(--color-accent-foreground))]",
   "dark:bg-[var(--color-surface-active,var(--color-selected-soft))]",
   "dark:bg-accent-400",
   "dark:bg-accent-600",
