@@ -476,8 +476,8 @@ Every app's mark has the same construction: a rounded square at `--radius-card`,
 brand hue, holding one simple glyph in the accent's text colour (`--color-accent-foreground`),
 followed by the app's name in Geist 500. The same square, without the name, is the favicon (an
 SVG) and the PWA icon. The mark belongs to the favicon, the PWA icon and the public site; a
-signed-in app's chrome draws none, because its sidebar starts with the workspace switcher. The `<title>` and manifest name say the product's
-name, never "template".
+signed-in app's chrome draws none, because its sidebar starts with the workspace switcher. The
+`<title>` and manifest name say the product's name, never "template".
 
 ## Taste
 
