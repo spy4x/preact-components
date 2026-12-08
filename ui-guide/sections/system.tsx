@@ -3286,6 +3286,12 @@ useEffect(() => {
         type: "ComponentChildren",
         description: "Buttons that stay in view at every width.",
       },
+      {
+        name: "data-*",
+        type: "string",
+        description:
+          "Any `data-*` attribute, such as an analytics event name, on the root `<header>`; a link takes its own on both of its copies.",
+      },
     ],
     snippet: `<SiteHeader
   brand={<Logo />}
@@ -3296,6 +3302,7 @@ useEffect(() => {
     { label: "Docs", href: "/docs", Icon: IconBookOpen },
   ]}
   actions={<Button size="sm" onClick={() => navigate("/get-started")}>Get started</Button>}
+  data-section="header"
 />`,
     render: () => (
       <Stack gap="md">
@@ -3327,6 +3334,12 @@ useEffect(() => {
         type: "ComponentChildren",
         description: "The bottom line, such as the copyright, under a border.",
       },
+      {
+        name: "data-*",
+        type: "string",
+        description:
+          "Any `data-*` attribute, such as an analytics event name, on the root `<footer>`; a link takes its own on its `<a>`.",
+      },
     ],
     snippet: `<SiteFooter
   brand={<Logo />}
@@ -3339,6 +3352,7 @@ useEffect(() => {
   ]}
   aside={<NewsletterForm />}
   bottom="© 2026 Acme"
+  data-section="footer"
 />`,
     render: () => <SiteFooterDemo />,
   },
