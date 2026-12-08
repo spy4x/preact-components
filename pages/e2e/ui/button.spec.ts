@@ -133,17 +133,21 @@ function pressedSpecs(): Spec[] {
         const off = await page.locator(`#demo-Button button[title="${variant} md"]`)
           .evaluate(drawnEdge)
         const label = await pressed.evaluate((element) => getComputedStyle(element).color)
-        const [fill, text, border, behind, surface] = await paintedRgb(page, [
+        // The tint is translucent in dark, so the label is measured on it over the stage and over
+        // a card's surface, and the lower ratio counts.
+        const [onStage, onSurface, text, border, behind, surface] = await paintedRgb(page, [
           [on.behind, on.fill],
-          [on.behind, on.fill, label],
+          [on.surface, on.fill],
+          [label],
           [on.border],
           [on.behind],
           [on.surface],
         ])
+        const labelRatio = Math.min(contrast(text, onStage), contrast(text, onSurface))
         const facts = `${variant}: fill ${on.fill} (unpressed ${off.fill}), border ${on.border} ` +
-          `(unpressed ${off.border}), label ${contrast(text, fill).toFixed(2)}:1`
+          `(unpressed ${off.border}), label ${labelRatio.toFixed(2)}:1`
         if (on.fill === off.fill) throw new Error(`${facts}; the fill does not change`)
-        if (contrast(text, fill) < 4.5) throw new Error(`${facts}; wanted the label at 4.5:1`)
+        if (labelRatio < 4.5) throw new Error(`${facts}; wanted the label at 4.5:1`)
         if (bordered) {
           const edge = Math.min(contrast(border, behind), contrast(border, surface))
           if (on.border === off.border) throw new Error(`${facts}; the edge does not change`)
