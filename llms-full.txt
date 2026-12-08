@@ -8408,6 +8408,10 @@ What it cannot do:
   on "Stay", the second Back is held and asked again. Cancelling the step with the `navigate` event
   would not help: in a test page, Chromium sent that second Back as not cancelable, so it could not
   be stopped.
+- On Chrome for Android (tried in Chrome 145), the system Back does not close the dialog. Pressed
+  while the dialog is open, even right after a tap in the page, it skips every entry of the app in
+  the same way, so only the browser's own `beforeunload` question asks: "Cancel" there keeps the
+  dialog and the changes. Tapping "Stay" and then pressing Back holds the step and asks again.
 - Two forms with changes on one page must share one `leaveGuard`: then one dialog asks for both.
   Without it each guard holds the step on its own, and "Leave" in the first dialog is asked again
   by the second.
