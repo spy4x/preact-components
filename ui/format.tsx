@@ -59,7 +59,7 @@ export const WHEN_LABELS: WhenLabels = {
   // `TimeFormatter.ago` reads every future moment as "a moment ago", so the future takes `Intl`'s.
   relative: (at, now) =>
     at.getTime() > now
-      ? createFormatters({ locale: "en" }, { now: () => now }).relative(at)
+      ? formattersAt("en", undefined, undefined, now).relative(at)
       : new TimeFormatter({ clock: { now: () => now } }).ago(at),
 }
 
@@ -210,8 +210,8 @@ function isEnglish(language: string): boolean {
 }
 
 /**
- * The formatter {@link relativeTo} built last and what for. One is enough: the dates of a list
- * share one `now`, language and format, so every `When` of every render of it reuses this one.
+ * The formatters `When` built last for a distance, and what for. One is enough: the dates of a list
+ * share one `now`, language and format, so every `When` of every render of it reuses these.
  */
 let lastRelative: { key: string; formatters: Formatters } | undefined
 
@@ -224,15 +224,24 @@ function relativeTo(format: Formatters, language: string, at: Date, now?: number
   const sameLanguage =
     new Intl.Locale(format.locale).language === new Intl.Locale(language).language
   if (now === undefined && sameLanguage) return format.relative(at)
-  const key = [format.timeZone, format.hourCycle, language, now].join(" ")
+  return formattersAt(language, format.timeZone, format.hourCycle, now).relative(at)
+}
+
+/** Formatters in `locale`, zone and clock, set to `now`: {@link lastRelative} when it fits. */
+function formattersAt(
+  locale: string,
+  timeZone: Formatters["timeZone"] | undefined,
+  hourCycle: Formatters["hourCycle"] | undefined,
+  now: number | undefined,
+): Formatters {
+  const key = [locale, timeZone, hourCycle, now].join(" ")
   if (lastRelative?.key !== key) {
-    const formatters = createFormatters(
-      { locale: language, timeZone: format.timeZone, hourCycle: format.hourCycle },
-      { now: () => now ?? Date.now() },
-    )
+    const formatters = createFormatters({ locale, timeZone, hourCycle }, {
+      now: () => now ?? Date.now(),
+    })
     lastRelative = { key, formatters }
   }
-  return lastRelative.formatters.relative(at)
+  return lastRelative.formatters
 }
 
 function toDate(value: DateInput): Date | null {

@@ -121,6 +121,23 @@ describe("When", () => {
       expect(built).toBe(1)
     })
 
+    it("builds one formatter for English future moments with the same now", () => {
+      const now = NOW + 3
+      const inThreeDays = new Date(now + 3 * 86_400_000)
+      const inEnglish = () =>
+        render(
+          <FormatContext.Provider value={utc}>
+            <When at={inThreeDays} now={now} />
+            <When at={inThreeDays} now={now} />
+          </FormatContext.Provider>,
+        )
+      const built = countBuilt(() => {
+        expect(inEnglish()).toContain(">in 3 days</time>")
+        expect(inEnglish()).toContain(">in 3 days</time>")
+      })
+      expect(built).toBe(1)
+    })
+
     it("says the new distance when now changes", () => {
       expect(inGerman(NOW + 2)).toContain(">vor 3 Tagen</time>")
       expect(inGerman(NOW + 86_400_000)).toContain(">vor 4 Tagen</time>")
