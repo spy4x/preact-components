@@ -55,6 +55,7 @@ import {
   type StatusMarkStatus,
   type TabItem,
   Table,
+  TableCellLabel,
   Tabs,
   Timeline,
   type TimelineItem,
@@ -982,6 +983,63 @@ function TableDemo() {
             />
           </td>
           <td class="text-end tabular-nums">{row.amount}</td>
+        </>
+      ))}
+      footerSlot={
+        <tr class="text-sm font-medium">
+          <td colspan={3} class="px-6 py-3 text-end">Net</td>
+          <td class="px-6 py-3 text-end tabular-nums">
+            {tableRows.reduce((total, row) => total + row.amount, 0)}
+          </td>
+        </tr>
+      }
+    />
+  )
+}
+
+/**
+ * The same transactions with `stacked`: below `sm` each row is a card, and `TableCellLabel` names
+ * each value there, since the header is read by screen readers only. From `sm` up it is the table
+ * above, net row included.
+ */
+function StackedTableDemo() {
+  return (
+    <Table
+      stacked
+      rowDataE2E="ui-guide-stacked-row"
+      caption="February transactions, one card per row on a phone"
+      captionClass="sr-only"
+      headerSlot={
+        <>
+          <th scope="col" class="text-start">Date</th>
+          <th scope="col" class="text-start">Merchant</th>
+          <th scope="col" class="text-start">Status</th>
+          <th scope="col" class="text-end">Amount</th>
+        </>
+      }
+      bodyKeys={tableRows.map((row) => row.date)}
+      bodySlots={tableRows.map((row) => (
+        <>
+          <td class="whitespace-nowrap tabular-nums">
+            <TableCellLabel>Date</TableCellLabel> {row.date}
+          </td>
+          <td class="font-medium">
+            <TableCellLabel>Merchant</TableCellLabel>{" "}
+            <span class="inline-flex items-center gap-2">
+              <Avatar name={row.merchant} alt="" size="xs" />
+              {row.merchant}
+            </span>
+          </td>
+          <td class="whitespace-nowrap">
+            <TableCellLabel>Status</TableCellLabel>{" "}
+            <Badge
+              text={row.status ? "cleared" : "pending"}
+              tone={row.status ? "success" : "neutral"}
+            />
+          </td>
+          <td class="tabular-nums sm:text-end">
+            <TableCellLabel>Amount</TableCellLabel> {row.amount}
+          </td>
         </>
       ))}
       footerSlot={
@@ -2199,6 +2257,12 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         type: "string",
         description: "Classes for the caption, such as `sr-only` to hide it visually.",
       },
+      {
+        name: "stacked",
+        type: "boolean",
+        description:
+          "On a phone, one card per row instead of a sideways scroll; name each value with `TableCellLabel`. Off by default.",
+      },
     ],
     snippet: `<Table
   caption="February transactions"
@@ -2207,8 +2271,21 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
   bodySlots={rows.map((row) => <td>{row.merchant}</td>)}
   bodyKeys={rows.map((row) => row.id)}
   footerSlot={<tr>…</tr>}
+/>
+
+<Table
+  stacked
+  headerSlot={<th scope="col">Merchant</th>}
+  bodySlots={rows.map((row) => (
+    <td><TableCellLabel>Merchant</TableCellLabel> {row.merchant}</td>
+  ))}
 />`,
-    render: () => <TableDemo />,
+    render: () => (
+      <Stack gap="lg">
+        <TableDemo />
+        <StackedTableDemo />
+      </Stack>
+    ),
   },
   DataTable: {
     summary:

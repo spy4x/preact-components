@@ -134,12 +134,12 @@ function injectedBy(problems: string[]): string[] {
   return problems.filter((problem) => !shipped.has(problem))
 }
 
-/** The shipped allow-list with one package's entries replaced. */
+/** The shipped allow-list with entries added to one package's. */
 function allowing(
   id: PackageId,
   entries: AllowedExport[],
 ): Record<PackageId, readonly AllowedExport[]> {
-  return { ...COMPONENTS_WITHOUT_CARD, [id]: entries }
+  return { ...COMPONENTS_WITHOUT_CARD, [id]: [...COMPONENTS_WITHOUT_CARD[id], ...entries] }
 }
 
 /** The shipped READMEs with one package's text extended. */

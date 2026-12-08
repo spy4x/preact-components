@@ -45,10 +45,31 @@ export interface TableProps {
   rowDataE2E?: string
   /** Props for body row `index`, such as `useRowCursor`'s `rowProps`. */
   rowProps?: (index: number) => RowCursorRowProps
+  /**
+   * Below `sm`, draw each body row as a card of its own, its cells one under another, instead of
+   * a table that scrolls sideways. The header is then read by screen readers only, so give each
+   * cell its column's name with {@link TableCellLabel}. From `sm` up nothing changes. Default
+   * `false`.
+   */
+  stacked?: boolean
   class?: string
 }
 
 const wrapper = "bg-surface ring-1 ring-subtle rounded-lg pb-px overflow-x-auto"
+
+/**
+ * The classes `stacked` adds below `sm`, on the elements `Table` draws itself. Ported from the
+ * stopgap an app wrote with descendant selectors before `Table` had this mode.
+ */
+const stackedClass = {
+  frame: "max-sm:bg-transparent max-sm:ring-0",
+  table: "max-sm:block max-sm:divide-y-0 max-sm:bg-transparent",
+  head: "max-sm:sr-only",
+  body: "max-sm:flex max-sm:flex-col max-sm:gap-3 max-sm:divide-y-0 max-sm:bg-transparent",
+  row:
+    "max-sm:flex max-sm:flex-col max-sm:gap-3 max-sm:pc-card max-sm:shadow-raised max-sm:p-4 max-sm:*:p-0",
+  foot: "max-sm:block max-sm:bg-transparent",
+}
 
 /** The components' focus ring, drawn while the scroll area is a Tab stop and a keyboard is on it. */
 const scrollerFocus =
@@ -127,12 +148,21 @@ function TableCaption(
 
 /**
  * Data table: a table shell with header, body and optional footer slots that scrolls sideways on a
- * narrow screen, the caller rendering every cell.
+ * narrow screen, or turns each row into a card there with `stacked`, the caller rendering every
+ * cell.
  *
  * Rows are rendered from `bodySlots`, so the caller keeps control of cell content while the
  * primitive owns the divider, hover and spacing utilities. The wrapper scrolls horizontally
  * instead of overflowing the page on narrow screens. Pass `bodyKeys` whenever rows can reorder
  * and carry state of their own; without it a body row is keyed by its position.
+ *
+ * With `stacked`, below `sm` the header is visually hidden, each body row is a card (`pc-card`
+ * with the raised shadow) with its cells one under another, and the footer is a plain block under
+ * the cards; put a {@link TableCellLabel} before each value. The table, its row groups and the
+ * rows `Table` draws get explicit roles, so a browser that drops a table's roles when CSS changes
+ * its display still exposes a table. The caller's cells keep working as written: `<th scope="col">`
+ * in the header still names each column, and `<td>` stays a cell, without roles of their own
+ * (Chromium's accessibility tree, read by `pages/e2e/ui/table.spec.ts`, shows both).
  *
  * While the table is wider than its wrapper, the wrapper is a Tab stop, so a keyboard can reach it
  * and scroll it with the arrow keys, and it draws the components' focus ring. With a `caption` it is
@@ -152,6 +182,7 @@ export function Table(
     captionClass,
     rowDataE2E,
     rowProps,
+    stacked = false,
     class: className,
   }: TableProps,
 ): JSX.Element {
@@ -163,24 +194,35 @@ export function Table(
   }
 
   const named = hasCaption(caption)
+  // Explicit roles only in stacked mode: a browser may drop a table's roles once CSS changes its
+  // display, and without `stacked` the markup stays exactly as it always was.
+  const role = (value: "table" | "rowgroup" | "row") => stacked ? value : undefined
+  const phone = (key: keyof typeof stackedClass) => stacked ? stackedClass[key] : undefined
 
   return (
-    <ScrollFrame named={named} class={className}>
-      <table class="min-w-full divide-y divide-subtle">
+    <ScrollFrame named={named} class={cn(phone("frame"), className)}>
+      <table role={role("table")} class={cn("min-w-full divide-y divide-subtle", phone("table"))}>
         {named && <TableCaption class={captionClass}>{caption}</TableCaption>}
-        <thead class="bg-canvas">
-          <tr class="*:whitespace-nowrap *:px-6 *:py-3 text-sm font-medium text-foreground">
+        <thead role={role("rowgroup")} class={cn("bg-canvas", phone("head"))}>
+          <tr
+            role={role("row")}
+            class="*:whitespace-nowrap *:px-6 *:py-3 text-sm font-medium text-foreground"
+          >
             {headerSlot}
           </tr>
         </thead>
-        <tbody class="divide-y divide-subtle bg-surface pc-focus-offset-surface">
+        <tbody
+          role={role("rowgroup")}
+          class={cn("divide-y divide-subtle bg-surface pc-focus-offset-surface", phone("body"))}
+        >
           {bodySlots.map((bodySlot, index) => {
             const extra = rowProps?.(index)
             return (
               <tr
                 key={bodyKeys === undefined ? index : bodyKeys[index]}
+                role={role("row")}
                 {...extra}
-                class={cn("text-sm *:px-6 *:py-4 hover:bg-hover", extra?.class)}
+                class={cn("text-sm *:px-6 *:py-4 hover:bg-hover", phone("row"), extra?.class)}
                 data-e2e={rowDataE2E}
               >
                 {bodySlot}
@@ -188,8 +230,23 @@ export function Table(
             )
           })}
         </tbody>
-        {footerSlot && <tfoot class="bg-canvas">{footerSlot}</tfoot>}
+        {footerSlot && (
+          <tfoot role={role("rowgroup")} class={cn("bg-canvas", phone("foot"))}>
+            {footerSlot}
+          </tfoot>
+        )}
       </table>
     </ScrollFrame>
   )
+}
+
+/**
+ * A column's name shown before a cell's value inside a phone card of a `stacked` {@link Table},
+ * hidden from `sm` up, where the header names the column.
+ *
+ * Hidden from screen readers too: they already hear the name from the table's header, which
+ * `stacked` hides only visually.
+ */
+export function TableCellLabel({ children }: { children: ComponentChildren }): JSX.Element {
+  return <span aria-hidden="true" class="text-sm text-muted sm:hidden">{children}</span>
 }
