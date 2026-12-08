@@ -226,13 +226,15 @@ describe("bindScrollRoom", () => {
   const stuckB = box(500, 667)
   const formB = box(0, 900, [chipB])
 
-  it("with two bars keeps the second bar's padding when the first unbinds, then restores the page's", () => {
+  it("with two bars keeps the last focused bar's padding when the other unbinds, then restores the page's", () => {
     const { page, focus, padding } = phonePage()
-    const unbindA = bindScrollRoom(stuck, form, page)
+    // Bound first, so the second bar takes the padding before the first lets it go.
     const unbindB = bindScrollRoom(stuckB, formB, page)
+    const unbindA = bindScrollRoom(stuck, form, page)
     focus(chip)
     focus(chipB)
 
+    expect(padding()).toBe("167px")
     unbindA()
     expect(padding()).toBe("167px")
     unbindB()
