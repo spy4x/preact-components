@@ -741,12 +741,14 @@ function codeToggleFocusSpec(): Spec {
 /**
  * Two cards side by side in the guide's grid are drawn at one height, so a short demo next to a
  * tall one leaves no ragged edge. It replaces the string check in `ui-guide/shell.test.tsx`, which
- * only proved the grid had no `items-start` class.
+ * only proved the grid had no `items-start` class. It runs on the `ui` page, whose dozens of
+ * half-width cards always leave some pair in one row, however its cards are added or reordered: on
+ * the `charts` page one wide card between two half cards left no pair at all (#1005).
  */
 function cardRowHeightsSpec(): Spec {
   return {
     name: "Guide shell: the cards of one grid row are drawn at the same height",
-    pageId: "charts",
+    pageId: "ui",
     run: async (page) => {
       await page.setViewportSize({ width: 1440, height: 900 })
       const boxes = await page.locator(`article[id^="demo-"]`)
