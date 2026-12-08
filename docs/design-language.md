@@ -475,9 +475,8 @@ near-black label (`--color-accent-foreground`) and appears on that one action on
 Every app's mark has the same construction: a rounded square at `--radius-card`, filled with the
 brand hue, holding one simple glyph in the accent's text colour (`--color-accent-foreground`),
 followed by the app's name in Geist 500. The same square, without the name, is the favicon (an
-SVG) and the PWA icon. The mark belongs to the
-favicon, the PWA icon and the public site; a signed-in app's chrome draws none, because its
-sidebar starts with the workspace switcher. The `<title>` and manifest name say the product's
+SVG) and the PWA icon. The mark belongs to the favicon, the PWA icon and the public site; a
+signed-in app's chrome draws none, because its sidebar starts with the workspace switcher. The `<title>` and manifest name say the product's
 name, never "template".
 
 ## Taste
@@ -557,9 +556,9 @@ copied from.
 Smallest change first, and whether it is needed now.
 
 1. **Icons mix stroke widths.** Of the 120 glyphs, 68 draw at 2, 36 at 1.5, 9 at other widths
-   and 7 are filled, so two icons side by side can look like two sets. The fix is to redraw the 1.5 and odd ones at one
-   width (2, the majority). **Needed with the first app that aligns,** because that is when the
-   mix shows up on one screen.
+   and 7 are filled, so two icons side by side can look like two sets. The fix is to redraw the
+   1.5 and odd ones at one width (2, the majority). **Needed with the first app that aligns,**
+   because that is when the mix shows up on one screen.
 2. **The filled `Badge` is a saturated block.** A quiet tint (a light fill in the tone's colour
    with the tone's text colour) is what the taste table asks for. The smallest change is to make
    the existing filled style that tint, using the `*-soft` tokens the theme already has. **Needed
