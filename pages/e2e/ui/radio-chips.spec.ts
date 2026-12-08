@@ -5,8 +5,8 @@ import { axePasses } from "./shared.ts"
 /**
  * `RadioChips`: native radios drawn as chips. Arrow keys move the choice within one tab stop and
  * skip the disabled chip, the page's own `:has(#id:checked)` CSS follows the choice, the checked
- * chip shows the accent fill and the focus ring, the hint describes the group, and axe passes in
- * both palettes.
+ * chip shows the accent fill and the focus ring, the hint describes the group, a controlled group
+ * calls `onChange` with the picked value, and axe passes in the light, dark and ink palettes.
  */
 function radioChipsSpecs(): Spec[] {
   const card = (page: Page) => page.locator("#demo-RadioChips")
@@ -89,12 +89,44 @@ function radioChipsSpecs(): Spec[] {
         }
       },
     },
-    ...(["light", "dark"] as const).map((colorScheme): Spec => ({
+    {
       name:
-        `RadioChips: axe finds no violation on the chips, text colour contrast included, ${colorScheme}`,
+        "RadioChips: a click and an arrow key call a controlled group's onChange with the picked value, and a group with no onChange picks without an error",
       pageId: "ui",
-      colorScheme,
       run: async (page) => {
+        const errors: string[] = []
+        page.on("pageerror", (error) => errors.push(error.message))
+        // The I18nContext card owns its language through `value` and `onChange`: the words under
+        // the chips change language only when `onChange` carries that language's value.
+        const i18n = page.locator("#demo-I18nContext")
+        const group = i18n.getByRole("group", { name: "Language" })
+        const words = (language: string) => i18n.locator(`div[lang="${language}"]`)
+        await group.getByRole("radio", { name: "Deutsch", checked: true }).waitFor()
+        await words("de").waitFor()
+
+        await group.getByText("العربية", { exact: true }).click()
+        await words("ar").waitFor()
+        await group.getByRole("radio", { name: "العربية", checked: true }).focus()
+        await page.keyboard.press("ArrowLeft")
+        await words("de").waitFor()
+
+        // The RadioChips card passes no `onChange`, so its radios must carry no handler to call.
+        await card(page).getByText("Read only", { exact: true }).click()
+        await card(page).getByRole("radio", { name: "Read only", checked: true }).waitFor()
+        if (errors.length > 0) throw new Error(`the page threw: ${errors.join(" | ")}`)
+        return "click to ar, ArrowLeft to de, uncontrolled pick with no error"
+      },
+    },
+    ...(["light", "dark", "ink"] as const).map((palette): Spec => ({
+      name:
+        `RadioChips: axe finds no violation on the chips, text colour contrast included, ${palette}`,
+      pageId: "ui",
+      colorScheme: palette === "light" ? "light" : "dark",
+      run: async (page) => {
+        if (palette === "ink") {
+          await page.evaluate(() => document.documentElement.setAttribute("data-theme", "ink"))
+          await page.locator(`html.dark[data-theme="ink"]`).waitFor({ state: "attached" })
+        }
         await card(page).getByRole("radio", { name: "All tools", checked: true }).waitFor()
         return await axePasses(page, ["#demo-RadioChips"])
       },
