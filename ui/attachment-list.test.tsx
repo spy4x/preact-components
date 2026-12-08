@@ -12,6 +12,7 @@ import {
   type AttachmentItem,
   AttachmentList,
 } from "./attachment-list.tsx"
+import { viewedIndex } from "./attachment-viewing.ts"
 
 const image: AttachmentItem = {
   id: "a1",
@@ -329,5 +330,37 @@ describe("attachmentImages", () => {
       { id: "a1", src: "full.png", alt: "tickets.png" },
       { id: "a3", src: "map.jpg", alt: "map.jpg" },
     ])
+  })
+})
+
+describe("viewedIndex", () => {
+  const a = image
+  const b = { ...image, id: "b", name: "b.png", src: "b.png" }
+  /** The image the lightbox shows for `items` while it views `viewing`, or null when closed. */
+  function shown(items: AttachmentItem[], viewing: string | null): string | null {
+    const images = attachmentImages(items)
+    const index = viewedIndex(images, viewing)
+    return index === null ? null : images[index].id
+  }
+
+  it("keeps showing the viewed image when a row before it is removed", () => {
+    expect(shown([a, pdf, b], "b")).toBe("b")
+    expect(shown([pdf, b], "b")).toBe("b")
+  })
+
+  it("keeps showing the viewed image when an image is added before it", () => {
+    const c = { ...image, id: "c", name: "c.png", src: "c.png" }
+    expect(shown([c, a, b], "b")).toBe("b")
+  })
+
+  it("closes when the viewed image leaves the list or stops being a ready image", () => {
+    expect(viewedIndex(attachmentImages([a, pdf]), "b")).toBeNull()
+    expect(viewedIndex(attachmentImages([a, { ...b, status: "checking" }]), "b")).toBeNull()
+    expect(viewedIndex(attachmentImages([]), "b")).toBeNull()
+  })
+
+  it("stays closed when the list changes while nothing is viewed", () => {
+    expect(viewedIndex(attachmentImages([a, b]), null)).toBeNull()
+    expect(viewedIndex(attachmentImages([b]), null)).toBeNull()
   })
 })
