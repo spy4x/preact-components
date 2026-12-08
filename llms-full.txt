@@ -8769,6 +8769,12 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
 - Which offered files a `FileInput` keeps, and the English defaults of its message labels, live in
   `ui/file-input-internals.ts`, which is not an entry point.
 
+### FilterBar (`./filter-bar`)
+
+- `nextToClear(filters, toggles, last?)` is exported for the package's own components and tests:
+  the control the default "Clear filters" clears next, the first menu with a value, in order, else
+  the first pressed toggle, or `null` when nothing is on or when `last` is still on.
+
 ### I18n (`./i18n`)
 
 - `ENGLISH` is the translator every component reads without an `I18nContext` provider. It knows
