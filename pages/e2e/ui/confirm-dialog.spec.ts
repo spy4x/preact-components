@@ -196,6 +196,7 @@ function confirmDialogBusyFallbackSpecs(): Spec[] {
             Object.defineProperty(HTMLDialogElement.prototype, "closedBy", e2eClosedBy)
           }
           element.removeAttribute("closedby")
+          element.dataset.e2eFallback = ""
           element.addEventListener("cancel", () => element.dataset.e2eCancelled = "", {
             once: true,
           })
@@ -208,11 +209,13 @@ function confirmDialogBusyFallbackSpecs(): Spec[] {
         await confirm.and(page.locator('[aria-busy="true"]')).waitFor()
         await page.keyboard.press("Escape")
 
-        // Matches only after the platform's close: the attribute is set by the `close` listener.
-        const back = page.locator("dialog[data-e2e-closed]:modal")
+        // The role locator skips a closed dialog, so the readings go through the marked element.
+        // `back` matches only after the platform's close: `data-e2e-closed` comes from its event.
+        const panel = page.locator("dialog[data-e2e-fallback]")
+        const back = panel.and(page.locator("[data-e2e-closed]:modal"))
           .locator('[data-e2e="confirm-dialog-confirm"][aria-busy="true"]')
         await back.waitFor().catch(() => undefined)
-        const seen = await dialog.evaluate((element): EscapeReading => ({
+        const seen = await panel.evaluate((element): EscapeReading => ({
           cancelled: element.dataset.e2eCancelled !== undefined,
           closed: element.dataset.e2eClosed !== undefined,
           modal: element.matches(":modal"),
