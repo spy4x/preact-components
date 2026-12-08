@@ -114,7 +114,7 @@ without anyone listing it. An unknown name, an empty list, a list that names eve
 its own limits (see "How long a run may take"), repeats the static phase and the startup checks,
 and ends with its own `FILTERED:` line. All three green is a full run; one or two are not.
 
-CI runs `ui` and the nine blocks as one step each, and `e2e` as four shards, two at a time
+CI runs `ui` and the nine blocks as one step each, and `e2e` as eight shards, two at a time
 (see "Shards of the e2e part" below). On a workstation, use the parts when other browser runs share
 the machine: run them one after another, or side by side in three terminals. One command is still
 fine on a quiet machine.
@@ -179,7 +179,7 @@ the longest spec took 32 seconds at a load average of 30 to 37.
 `--e2e-shard=<index>/<count>` runs one shard of the `e2e` block's specs (#975):
 
 ```bash
-deno task --cwd pages verify --only=e2e --e2e-shard=1/4   # and 2/4, 3/4, 4/4
+deno task --cwd pages verify --only=e2e --e2e-shard=1/8   # and 2/8 … 8/8, as CI runs it
 ```
 
 The specs are dealt out by their place in the run order, one to each shard in turn
@@ -198,6 +198,14 @@ Measured on 2026-10-23 on 16 cores at a load average of 2 to 9, with 442 specs:
 | ------------------------- | ------------------- | ---------------------------------------------------------------------------------- |
 | `--only=e2e`, unsharded   | 334s                | 482: 442 specs and 40 static and startup checks                                    |
 | `--e2e-shard=1/4` … `4/4` | 88s, 100s, 97s, 97s | 151, 151, 150, 150: 111, 111, 110, 110 specs and 40 static and startup checks each |
+
+Why eight (#1830): with 1058 specs, a shard of four took 672 to 981 seconds in green CI runs
+(pipelines 5207, 5231) and ran past the 30-minute ceiling in 11 of the 13 runs that reached e2e
+from pipeline 5162 to 5251, with 58 pipelines queued when #1830 was filed, still finishing
+checks: pipeline 5251's first shard had 289 of its 299 checks done. The `ui` and `rest` parts of those same runs finished in 364 to 648 seconds. Eight
+shards halve each step's work, so at that load a shard needs about half the ceiling, and the
+ceiling and the 150-second limit still stop a stuck shard. Each extra step costs about 25 seconds
+of startup before its first spec.
 
 ### Running under load
 
@@ -246,7 +254,7 @@ This is also the repository's browser test path, and CI runs it. `.woodpecker/wo
 push to `main`. The build and `verify` run on ready pull requests (unless every changed file is
 Markdown) and on the nightly cron run, which pushes to ntfy when a step fails; a push to `main`
 skips them, because its pull request already ran them. They run in Playwright's image, which ships
-Chromium. `verify` runs there as six steps: `ui`, four shards of `e2e` and the other nine blocks
+Chromium. `verify` runs there as ten steps: `ui`, eight shards of `e2e` and the other nine blocks
 (see "Running a full run in parts"). The Pages deploy waits for the push build, so a red check or a
 red publish dry-run blocks the publish; a red part of `verify` blocks the pull request's merge
 instead.
@@ -295,8 +303,8 @@ longest part, `ui`, takes about 330s, well under half of it. At a load average o
 `ui` part took 728s, four fifths of the ceiling (2026-10-14). `e2e`, which did not fit in it at a
 load average of 20 to 31 when it ran one spec at a time, took 398s at 30 to 37 beside another part
 once it ran four at a time. It later ran past the ceiling in CI when other pipelines shared the
-agent, and runs as four shards since (#975). The tables in "Running a full run in parts" have
-every time.
+agent, and ran as four shards (#975), then eight (#1830). The tables in "Running a full run in
+parts" have every time.
 
 When a run stops on either limit, read the named last check before raising a number: a stall
 after a check that usually takes a second is a hang to fix, not a limit to widen.

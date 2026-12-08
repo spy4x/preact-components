@@ -59,7 +59,7 @@
  * together run every block exactly once, each part with its own browser and its own limits.
  * `--except` names the blocks the other parts took, so a block added to `PACKAGE_BLOCKS` later
  * lands in the last part without anyone listing it. The `e2e` part may be split further into
- * shards with `--e2e-shard` (#975), and CI runs it as four: `E2E_SHARD`'s own doc below.
+ * shards with `--e2e-shard` (#975), and CI runs it as eight: `E2E_SHARD`'s own doc below.
  */
 
 import { dirname, join } from "node:path"
