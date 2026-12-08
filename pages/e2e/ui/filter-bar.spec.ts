@@ -540,9 +540,10 @@ function activitySpecs(): Spec[] {
 
         await bar.pickMarch()
         await bar.dates.and(page.locator(".bg-selected-soft")).waitFor()
-        await bar.root.getByText("Dates: 2026-03-02 → 2026-03-05").waitFor()
-        await bar.root.getByRole("button", { name: "Remove the 2026-03-02 → 2026-03-05 filter" })
-          .click()
+        // The range sits in a first-strong isolate (U+2068 … U+2069), so it reads whole in Arabic.
+        const range = "⁨2026-03-02 → 2026-03-05⁩"
+        await bar.root.getByText(`Dates: ${range}`).waitFor()
+        await bar.root.getByRole("button", { name: `Remove the Dates: ${range} filter` }).click()
         await bar.stateHas("dates: (any day)")
 
         await bar.event.click()
