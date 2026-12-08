@@ -37,9 +37,10 @@ const pressedEdge = "aria-pressed:border-selected"
  * A toggle shows its state with `aria-pressed="true"` (#1747). The neutral variants (secondary,
  * outline, ghost and icon) then take the `--color-selected-soft` tint, its hover step under the
  * pointer, and the `--color-selected-text` label (`text-selected`); secondary and outline draw
- * their edge in that colour too (`border-selected`), so the pressed state reads by more than a faint tint. The label holds 4.5:1 on the
- * tint and the edge 3:1 off the page and a card in both palettes. The filled and the danger
- * variants keep their look: swap the variant to show a filled one pressed, as `OnOffButtons` does.
+ * their edge in that colour too (`border-selected`), so the pressed state reads by more than a
+ * faint tint. The label holds 4.5:1 on the tint and the edge 3:1 off the page and a card in both
+ * palettes. The filled and the danger variants keep their look: swap the variant to show a filled
+ * one pressed, as `OnOffButtons` does.
  *
  * The quiet danger text is `--color-danger`, and its hover the `--color-danger-soft` tint: in
  * light red-700 reads 5.8:1 or better on the canvas, a card and the tint; in dark red-400 reads
