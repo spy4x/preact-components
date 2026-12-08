@@ -277,7 +277,10 @@ function coachmarkSpecs(): Spec[] {
         "back to its opener",
       pageId: "ui",
       run: async (page) => {
-        const { target, surface, toggle, close, closed } = await coachmarkCard(page, 1280, 800)
+        const { target, surface, toggle, close, closed, pin } = await coachmarkCard(page, 1280, 800)
+        // Pinned near the left edge, so the hint has room on its right whichever grid column the
+        // card sits in (#1005). Enter reaches the toggle even if the pinned target covers it.
+        await pin("top: 120px; left: 12px")
         await toggle.press("Enter")
         await surface.and(page.locator(`:popover-open:not([data-coachmark-mode="sheet"])`))
           .waitFor()

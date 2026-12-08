@@ -32,6 +32,7 @@ import {
   phaseVerdict,
   pixelContrast,
   poll,
+  readOr,
   relativeLuminance,
   reloadAndHydrate,
   ringGapProbePoints,
@@ -923,6 +924,94 @@ describe("Devtools", () => {
 
       expect(devtools.problems().join("\n")).toContain(`"late answer"`)
     })
+  })
+
+  it("once drops its own waiter when it times out", async () => {
+    const socket = new FakeSocket()
+    await withFakeSocket(socket, async () => {
+      const connecting = Devtools.connect("ws://fake")
+      socket.onopen?.()
+      const devtools = await connecting
+
+      const outcome = await devtools.once("Page.loadEventFired", 10).catch((error: unknown) =>
+        error
+      )
+
+      expect((outcome as Error).message).toBe("timed out waiting for Page.loadEventFired")
+      expect(devtools.waiterCount).toBe(0)
+    })
+  })
+
+  it("once keeps another waiter for the same event when one times out", async () => {
+    const socket = new FakeSocket()
+    await withFakeSocket(socket, async () => {
+      const connecting = Devtools.connect("ws://fake")
+      socket.onopen?.()
+      const devtools = await connecting
+
+      const short = devtools.once("Fetch.requestPaused", 10).catch((error: unknown) => error)
+      // Caught so a failure below cannot leave it to reject unhandled after the test ends.
+      const long = devtools.once<{ requestId: string }>("Fetch.requestPaused", 1_000).catch((
+        error: unknown,
+      ) => error)
+      expect((await short as Error).message).toBe("timed out waiting for Fetch.requestPaused")
+      expect(devtools.waiterCount).toBe(1)
+
+      socket.onmessage?.({
+        data: JSON.stringify({ method: "Fetch.requestPaused", params: { requestId: "abc" } }),
+      })
+
+      expect(await long).toEqual({ requestId: "abc" })
+      expect(devtools.waiterCount).toBe(0)
+    })
+  })
+})
+
+describe("readOr", () => {
+  /** A page whose every evaluation rejects with `error`. */
+  function rejecting(error: Error): PageReader {
+    return { evaluate: () => Promise.reject(error) }
+  }
+
+  it("names the reading after a protocol error that does not name its expression", async () => {
+    const errors: string[] = []
+
+    const value = await readOr(
+      rejecting(new Error("Inspected target navigated or closed")),
+      `document.title`,
+      "fallback",
+      errors,
+    )
+
+    expect(value).toBe("fallback")
+    expect(errors).toEqual(["Inspected target navigated or closed — reading document.title"])
+  })
+
+  it("collapses a long multi-line reading to its first 80 characters", async () => {
+    const errors: string[] = []
+    const expression = `
+      (() => {
+        const items = [...document.querySelectorAll("[data-zoomable] img")]
+        return items.map((item) => item.getBoundingClientRect().width)
+      })()
+    `
+
+    await readOr(rejecting(new Error("Target closed")), expression, [], errors)
+
+    expect(errors).toEqual([
+      "Target closed — reading " +
+      `(() => { const items = [...document.querySelectorAll("[data-zoomable] img")] ret`,
+    ])
+  })
+
+  it("keeps a page exception that already names its expression unchanged", async () => {
+    const errors: string[] = []
+    const message = "ReferenceError: missing is not defined in expression: missing.value"
+
+    const value = await readOr(rejecting(new Error(message)), `missing.value`, 0, errors)
+
+    expect(value).toBe(0)
+    expect(errors).toEqual([message])
   })
 })
 
