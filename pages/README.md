@@ -201,11 +201,12 @@ Measured on 2026-10-23 on 16 cores at a load average of 2 to 9, with 442 specs:
 
 Why eight (#1830): with 1058 specs, a shard of four took 672 to 981 seconds in green CI runs
 (pipelines 5207, 5231) and ran past the 30-minute ceiling in 11 of the 13 runs that reached e2e
-from pipeline 5162 to 5251, with 58 pipelines queued when #1830 was filed, still finishing
-checks: pipeline 5251's first shard had 289 of its 299 checks done. The `ui` and `rest` parts of those same runs finished in 364 to 648 seconds. Eight
-shards halve each step's work, so at that load a shard needs about half the ceiling, and the
-ceiling and the 150-second limit still stop a stuck shard. Each extra step costs about 25 seconds
-of startup before its first spec.
+from pipeline 5162 to 5251, while 58 pipelines were queued on the agent. Those shards were slow,
+not stuck: pipeline 5251's first shard had 289 of its 299 checks done when the ceiling stopped it.
+The `ui` and `rest` parts of the same runs finished in 364 to 648 seconds. Eight shards halve each
+step's work, so at that load a shard needs about half the ceiling, and the ceiling and the
+150-second limit still stop a stuck shard. Each extra step costs about 25 seconds of startup
+before its first spec.
 
 ### Running under load
 
