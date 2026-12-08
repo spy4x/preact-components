@@ -17,12 +17,15 @@ import { IconBars3, IconExternalLink, type IconProps, IconXMark } from "@spy4x/p
 import type { ComponentChildren, ComponentType, JSX } from "preact"
 import { useId } from "preact/hooks"
 import { barFocusOffset, useMobilePanel } from "./mobile-panel.ts"
+import { dataAttributes } from "@spy4x/preact-ui/data-attributes"
 import { MENU_GROUP } from "@spy4x/preact-ui/dropdown"
 import { useT } from "@spy4x/preact-ui/i18n"
 import { translate } from "./i18n.ts"
 
 /** One entry of {@link SiteHeaderProps.links}. */
 export interface SiteHeaderLink {
+  /** Any `data-*` attribute, such as an analytics event name, put on both copies of the link. */
+  [dataAttribute: `data-${string}`]: string | undefined
   /** Visible text and the link's accessible name. */
   label: string
   href: string
@@ -56,6 +59,8 @@ export interface SiteHeaderLabels {
 }
 
 export interface SiteHeaderProps {
+  /** Any `data-*` attribute, such as an analytics event name, put on the root `<header>`. */
+  [dataAttribute: `data-${string}`]: string | undefined
   /**
    * The links, in display order. Rendered once inline for large screens and once in the panel.
    * Empty or left out, the bar draws no `<nav>` and no menu button: just `brand` and `actions`, the
@@ -109,6 +114,7 @@ function SiteHeaderNavLink(
 
   return (
     <a
+      {...dataAttributes(link)}
       href={href}
       aria-current={current ? "page" : undefined}
       class={cn(linkClasses, onClick && "min-h-11", current && activeLinkClasses)}
@@ -175,6 +181,7 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
 
   return (
     <header
+      {...dataAttributes(props)}
       class={cn(
         "relative border-b border-subtle bg-surface dark:bg-canvas print:hidden",
         barFocusOffset,

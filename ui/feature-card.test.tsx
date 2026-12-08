@@ -84,4 +84,34 @@ describe("FeatureCard", () => {
     const html = render(<FeatureCard id="a" title="A" class="shadow-raised">Text.</FeatureCard>)
     expect(html).toMatch(/^<div [^>]*class="pc-card [^"]*\bshadow-raised\b/)
   })
+
+  it("passes a data attribute to the card's root and keeps its own data-e2e", () => {
+    const html = render(
+      <FeatureCard id="a" title="A" data-umami-event="feature-a" data-e2e="other">
+        Text.
+      </FeatureCard>,
+    )
+    expect(html).toMatch(/^<div [^>]*data-umami-event="feature-a"/)
+    expect(html).toMatch(/^<div [^>]*data-e2e="feature-card"/)
+    expect(html).not.toContain(`data-e2e="other"`)
+  })
+
+  it("gives its link the linkAttributes, target and rel", () => {
+    const html = render(
+      <FeatureCard
+        id="a"
+        title="A"
+        href="https://example.com"
+        target="_blank"
+        rel="noopener"
+        linkAttributes={{ "data-umami-event": "feature-a-link" }}
+      >
+        Text.
+      </FeatureCard>,
+    )
+    const link = html.match(/<a [^>]*>/)?.[0] ?? ""
+    expect(link).toContain(`data-umami-event="feature-a-link"`)
+    expect(link).toContain(`target="_blank"`)
+    expect(link).toContain(`rel="noopener"`)
+  })
 })
