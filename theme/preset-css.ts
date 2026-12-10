@@ -232,6 +232,11 @@ export const PRESET_CSS: string = `/*
   color: var(--color-danger, oklch(0.505 0.213 27.518));
 }
 
+/* Danger text on a hovered or focused row, which --color-danger does not clear in dark. */
+@utility text-danger-on-hover {
+  color: var(--color-danger-on-hover, oklch(0.505 0.213 27.518));
+}
+
 @utility text-warning {
   color: var(--color-warning, oklch(0.553 0.195 38.402));
 }
@@ -269,7 +274,8 @@ export const PRESET_CSS: string = `/*
   color: var(--color-info-foreground, oklch(0.97 0.014 254.604));
 }
 
-/* The danger fill, its hover and the label on it (white; --color-danger-foreground is red-50). */
+/* The danger fill, its hover and the label on it: white in both palettes, unlike
+   --color-danger-foreground, the label on \`bg-danger\` (red-50 in light, red-950 in dark). */
 @utility bg-danger-fill {
   background-color: var(--color-danger-fill, oklch(0.577 0.245 27.325));
 }
@@ -1200,7 +1206,7 @@ export const PRESET_CSS: string = `/*
 
 @utility pc-kpi {
   @apply flex flex-col gap-1 border px-4 py-3;
-  border-radius: var(--radius-primary, 0.5rem);
+  border-radius: var(--radius-card, 0.75rem);
   border-color: var(--color-border-subtle, oklch(0.928 0.006 264.531));
   background-color: var(--color-surface, oklch(1 0 0));
 }

@@ -47,6 +47,7 @@ export const documentedClasses: Record<string, string[]> = {
     "bg-selected-hover",
     "bg-selected-soft-hover",
     "bg-hover",
+    "text-danger-on-hover",
     "bg-track",
     "bg-foreground",
     "text-canvas",

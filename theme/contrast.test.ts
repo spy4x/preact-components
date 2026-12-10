@@ -97,6 +97,12 @@ const PAIRS: Pair[] = [
     use: "secondary text in a hovered row or a table's head",
   },
   {
+    front: "--color-danger-on-hover",
+    back: "--color-hover",
+    minimum: TEXT,
+    use: "`text-danger-on-hover`, a danger item in a hovered or focused row",
+  },
+  {
     front: "--color-primary-foreground",
     back: "--color-primary",
     minimum: TEXT,

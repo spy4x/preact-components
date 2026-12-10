@@ -680,8 +680,8 @@ ignore it and break between any two characters, as before.
   in `:root`, after the preset, so no weight is faked. No token of this package is needed.
 - **Radius.** `--radius-primary` (`rounded-primary`, 0.5rem) is the shape of a button and most
   controls; `--radius-control` (`rounded-control`, 0.375rem) is a small field or chip and
-  `--radius-card` (`rounded-card`, 0.75rem) a card, `Card` and `.pc-card` included. An app whose controls use `rounded-lg` sets
-  `--radius-control: 0.5rem`. Pills stay `rounded-full`.
+  `--radius-card` (`rounded-card`, 0.75rem) a card, `Card`, `.pc-card` and `.pc-kpi` included. An
+  app whose controls use `rounded-lg` sets `--radius-control: 0.5rem`. Pills stay `rounded-full`.
 - **Shadows.** `--shadow-raised` (`shadow-raised`) is a card's and `--shadow-popover`
   (`shadow-popover`) a menu's, dialog's or tooltip's. `none` gives flat chrome with hairline
   borders, or a popover-only shadow: set `--shadow-raised: none`.
@@ -758,7 +758,11 @@ repainted `--color-danger` also wants a matching `--color-danger-soft`, the back
 draws its message on.
 `bg-danger`, `border-danger` and the unknown map marker read the danger text colour itself. A label
 on `bg-danger` takes `--color-danger-foreground`: red-50 in light (5.88:1 on red-700) and red-950 in
-dark (5.58:1 on red-400). `border-warning` and `border-success` read the warning and success text
+dark (5.58:1 on red-400). Danger text on a hovered or focused row (a menu's delete item, a
+table's row action) takes `text-danger-on-hover`, `--color-danger-on-hover`: red-700 in light
+(5.8:1 on the gray-100 of `--color-hover`) and red-300 in dark (5.4:1 on its gray-700, where
+red-400 reads 3.56:1). An app that repaints `--color-danger` or `--color-hover` sets it too.
+`border-warning` and `border-success` read the warning and success text
 colours, `--color-warning` and `--color-success`, for a box's outline. `--color-danger-soft`,
 `--color-info-soft`, `--color-warning-soft` and `--color-success-soft` are the tinted backgrounds of an error or a
 `Notice`: the 50 step of each hue in light, the text hue at 25–30% over the page in dark. A
