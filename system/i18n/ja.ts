@@ -58,6 +58,8 @@ export default {
   "InstallPrompt.dismiss": "今はしない",
   "InstallPrompt.failed": "うまくいきませんでした。もう一度お試しください。",
   "InstallPrompt.install": "インストール",
+  "InstallPrompt.installGone":
+    "インストール画面が開きませんでした。あとでブラウザのメニューからアプリをインストールできます。",
   "InstallPrompt.iosAfter": "をタップし、「ホーム画面に追加」を選んでください。",
   "InstallPrompt.iosBefore": "共有ボタン",
   "InstallPrompt.iosInApp":

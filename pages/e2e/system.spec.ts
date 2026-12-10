@@ -9,6 +9,31 @@ import { contrast, paintedRgb } from "./ui/shared.ts"
 /** The `InstallPrompt` card, and the words its cases show when an action failed. */
 const INSTALL_DEMO = "#demo-InstallPrompt"
 const INSTALL_FAILED = "That didn't work. Try again."
+const INSTALL_GONE =
+  "The install didn't open. You can install the app later from your browser's menu."
+
+/** What an install card shows: its status line, its buttons, and where focus is. */
+const readInstallCard = (card: Locator) =>
+  card.evaluate((element) => ({
+    status: element.querySelector('[role="status"]')?.textContent,
+    buttons: [...element.querySelectorAll("button")].map((button) => button.textContent).join("|"),
+    focus: document.activeElement?.textContent?.trim(),
+    inCard: element.contains(document.activeElement),
+  }))
+
+/**
+ * Fires the prompt case's event whose dialog fails to open, presses Install with Enter and waits
+ * for the card to say the offer has ended. Returns the card.
+ */
+async function failInstallDialog(page: Page): Promise<Locator> {
+  const part = page.locator(`${INSTALL_DEMO} [data-e2e="install-prompt"]`)
+  await part.locator('[data-e2e="install-offer-broken"]').click()
+  const card = part.getByRole("region", { name: "Install this app in your browser" })
+  await card.getByRole("button", { name: "Install" }).press("Enter")
+  await card.locator(".text-danger", { hasText: INSTALL_GONE }).waitFor()
+  await part.locator('[data-e2e="install-mode"]', { hasText: "mode: unavailable" }).waitFor()
+  return card
+}
 
 /** The `ConflictChooser` card, its inline chooser, and the words a failed choice shows. */
 const CONFLICT_DEMO = "#demo-ConflictChooser"
@@ -2529,7 +2554,9 @@ export const specs: readonly Spec[] = [
     run: async (page) => {
       const part = page.locator('#demo-InstallPrompt [data-e2e="install-unmount"]')
       await part.scrollIntoViewIfNeeded()
-      const card = part.getByRole("region", { name: "Install this app" })
+      const card = part.getByRole("region", {
+        name: "Install this app, then let the caller unmount it",
+      })
       const hiddenAtMount = await card.count()
       await part.locator('[data-e2e="install-offer"]').click()
       const notNow = card.getByRole("button", { name: "Not now" })
@@ -2564,29 +2591,118 @@ export const specs: readonly Spec[] = [
     },
   },
   {
-    name: "InstallPrompt: when the install dialog fails to open, the card stays and says it did " +
-      "not work, focus stays on Install, and nothing is left uncaught",
+    name: "InstallPrompt: when the install dialog fails to open and the offer ends, the card " +
+      "stays and says to install from the browser's menu, with no Install button to retry, " +
+      "focus on Not now, nothing uncaught, and an axe-clean demo",
     pageId: "system",
     run: async (page) => {
       const errors: string[] = []
       page.on("pageerror", (error) => errors.push(error.message))
-      const part = page.locator(`${INSTALL_DEMO} [data-e2e="install-prompt"]`)
-      await part.locator('[data-e2e="install-offer-broken"]').click()
-      const card = part.getByRole("region", { name: "Install this app" })
-      await card.getByRole("button", { name: "Install" }).press("Enter")
-      await card.locator(".text-danger", { hasText: INSTALL_FAILED }).waitFor()
-      await part.locator('[data-e2e="install-mode"]', { hasText: "mode: unavailable" }).waitFor()
-      const seen = await card.evaluate((element) => ({
-        status: element.querySelector('[role="status"]')?.textContent,
-        focus: document.activeElement?.textContent?.trim(),
-        inCard: element.contains(document.activeElement),
-      }))
-      if (seen.status !== INSTALL_FAILED || seen.focus !== "Install" || !seen.inCard) {
+      const card = await failInstallDialog(page)
+      const seen = await readInstallCard(card)
+      if (seen.status !== INSTALL_GONE || seen.buttons !== "Not now" || seen.focus !== "Not now") {
         throw new Error(`after the failed dialog: ${JSON.stringify(seen)}`)
       }
       if (errors.length > 0) throw new Error(`uncaught: ${errors.join("; ")}`)
-      const axe = await axeCleanIn(page, `${INSTALL_DEMO} [data-e2e="install-prompt"] section`)
-      return `card kept with "${seen.status}", focus on Install, mode unavailable; axe: ${axe}`
+      const axe = await axeCleanIn(page, INSTALL_DEMO)
+      return `card kept with "${seen.status}", only Not now, focused; the demo's axe: ${axe}`
+    },
+  },
+  {
+    name: "InstallPrompt: on 390 and 360 px phones, the ended offer's sentence wraps inside the " +
+      "card and Not now stays 44 px tall",
+    pageId: "system",
+    run: async (page) => {
+      const seen = []
+      await page.setViewportSize({ width: 390, height: 800 })
+      const card = await failInstallDialog(page)
+      for (const width of [390, 360]) {
+        await page.setViewportSize({ width, height: 800 })
+        const fit = await card.evaluate((element) => {
+          const box = element.getBoundingClientRect()
+          const sentence = element.querySelector(".text-danger") as HTMLElement
+          const line = parseFloat(getComputedStyle(sentence).lineHeight)
+          const words = sentence.getBoundingClientRect()
+          const notNow = element.querySelector("button") as HTMLElement
+          return {
+            inside: words.left >= box.left && words.right <= box.right &&
+              box.right <= document.documentElement.clientWidth,
+            lines: Math.round(words.height / line),
+            notNow: notNow.getBoundingClientRect().height,
+          }
+        })
+        if (!fit.inside || fit.lines < 2 || fit.notNow < 44) {
+          throw new Error(`at ${width} px: ${JSON.stringify(fit)}`)
+        }
+        seen.push(`${width} px: ${fit.lines} lines, Not now ${fit.notNow} px`)
+      }
+      return seen.join("; ")
+    },
+  },
+  {
+    name: "InstallPrompt: Not now on a card whose install dialog failed hides it, stores the " +
+      "dismissal, and hands focus to returnFocus",
+    pageId: "system",
+    run: async (page) => {
+      const card = await failInstallDialog(page)
+      await card.getByRole("button", { name: "Not now" }).press("Enter")
+      await card.waitFor({ state: "detached" })
+      const part = page.locator(`${INSTALL_DEMO} [data-e2e="install-prompt"]`)
+      const state = await part.locator('[data-e2e="install-mode"]').textContent()
+      const focused = await page.evaluate(() => document.activeElement?.getAttribute("data-e2e"))
+      if (focused !== "install-mode" || state !== "mode: unavailable, dismissed: true") {
+        throw new Error(`after Not now: focus on ${focused}, ${state}`)
+      }
+      return `card gone, ${state}, focus on the returnFocus line`
+    },
+  },
+  {
+    name: "InstallPrompt: a caller's Install that fails while the offer stays says try again and " +
+      "keeps Install, and the pressed toggle looks pressed",
+    pageId: "system",
+    run: async (page) => {
+      const part = page.locator(`${INSTALL_DEMO} [data-e2e="install-caller"]`)
+      await part.scrollIntoViewIfNeeded()
+      const toggle = part.locator('[data-e2e="install-keep-offer"]')
+      const fill = () => toggle.evaluate((element) => getComputedStyle(element).backgroundColor)
+      const off = await fill()
+      await toggle.click()
+      await page.mouse.move(0, 0)
+      await part.locator('[data-e2e="install-keep-offer"][aria-pressed="true"]').waitFor()
+      const on = await fill()
+      const card = part.getByRole("region", { name: "Install this app from your own store" })
+      await card.getByRole("button", { name: "Install" }).press("Enter")
+      await card.locator(".text-danger", { hasText: INSTALL_FAILED }).waitFor()
+      const seen = await readInstallCard(card)
+      const state = await part.locator('[data-e2e="install-mode"]').textContent()
+      if (
+        seen.status !== INSTALL_FAILED || seen.buttons !== "Install|Not now" ||
+        state !== "mode: prompt" || off === on
+      ) {
+        throw new Error(`after a kept offer failed: ${JSON.stringify({ seen, state, off, on })}`)
+      }
+      return `"${seen.status}" with Install and Not now, ${state}; toggle ${off} → ${on}`
+    },
+  },
+  {
+    name: "InstallPrompt: a caller's Install that resolves unavailable and ends the offer keeps " +
+      "the card, says to install from the browser's menu, and drops Install",
+    pageId: "system",
+    run: async (page) => {
+      const part = page.locator(`${INSTALL_DEMO} [data-e2e="install-caller"]`)
+      await part.scrollIntoViewIfNeeded()
+      const card = part.getByRole("region", { name: "Install this app from your own store" })
+      await card.getByRole("button", { name: "Install" }).press("Enter")
+      await card.locator(".text-danger", { hasText: INSTALL_GONE }).waitFor()
+      const seen = await readInstallCard(card)
+      const state = await part.locator('[data-e2e="install-mode"]').textContent()
+      if (
+        seen.status !== INSTALL_GONE || seen.buttons !== "Not now" || !seen.inCard ||
+        state !== "mode: unavailable"
+      ) {
+        throw new Error(`after "unavailable": ${JSON.stringify({ seen, state })}`)
+      }
+      return `card kept with "${seen.status}", only Not now, focus in the card, ${state}`
     },
   },
   {
@@ -2598,7 +2714,7 @@ export const specs: readonly Spec[] = [
       page.on("pageerror", (error) => errors.push(error.message))
       const part = page.locator(`${INSTALL_DEMO} [data-e2e="install-ios"]`)
       await part.locator('[data-e2e="install-throw-next"]').click()
-      const card = part.getByRole("region", { name: "Install this app" })
+      const card = part.getByRole("region", { name: "Install this app on your iPhone" })
       await card.getByRole("button", { name: "Not now" }).press("Enter")
       await card.locator(".text-danger", { hasText: INSTALL_FAILED }).waitFor()
       const state = await part.locator('[data-e2e="install-mode"]').textContent()

@@ -65,6 +65,8 @@ export default {
   "InstallPrompt.dismiss": "Agora não",
   "InstallPrompt.failed": "Não deu certo. Tente de novo.",
   "InstallPrompt.install": "Instalar",
+  "InstallPrompt.installGone":
+    "A instalação não abriu. Você pode instalar o app depois pelo menu do navegador.",
   "InstallPrompt.iosAfter": "e depois em Adicionar à Tela de Início.",
   "InstallPrompt.iosBefore": "Toque em",
   "InstallPrompt.iosInApp":

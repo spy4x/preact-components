@@ -2605,6 +2605,9 @@ const IPHONE_IN_APP = {
   userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile/15E148 Instagram 309.0",
 }
 const DESKTOP = { userAgent: "Mozilla/5.0 (X11; Linux x86_64) Chrome/130.0 Safari/537.36" }
+/** The install demo's toggle buttons, tinted while pressed so on and off look different. */
+const PRESSED =
+  "aria-pressed:bg-selected-soft aria-pressed:text-selected aria-pressed:hover:bg-selected-soft-hover"
 
 /**
  * A stand-in window for `createInstallPrompt`: it fires `beforeinstallprompt` when the card asks,
@@ -2641,17 +2644,20 @@ function fakeInstallWindow() {
  * line when the card leaves. "Fail the next Not now" makes the stored flag's next write reject, and
  * "Block storage on the next Not now" makes it throw at once, as blocked `localStorage` does.
  * With `unmountKey`, pressing U inside the card makes the caller unmount it rather than hide it.
+ * `title` names this case's card, so the cards on the page do not share one region name.
  */
 function InstallCase(
-  { name, navigator, standalone, offer, failToggle, unmountKey }: {
+  { name, navigator, standalone, offer, failToggle, unmountKey, title }: {
     name: string
     navigator: { userAgent: string }
     standalone: boolean
     offer?: boolean
     failToggle?: boolean
     unmountKey?: boolean
+    title?: string
   },
 ) {
+  const labels = title ? { title } : undefined
   const fake = useRef(fakeInstallWindow()).current
   const failNext = useSignal(false)
   const throwNext = useSignal(false)
@@ -2693,6 +2699,7 @@ function InstallCase(
                   onInstall={store.install}
                   onDismiss={store.dismiss}
                   returnFocus={() => stateLine.current}
+                  labels={labels}
                 />
               )
               : null}
@@ -2704,6 +2711,7 @@ function InstallCase(
             onInstall={store.install}
             onDismiss={store.dismiss}
             returnFocus={() => stateLine.current}
+            labels={labels}
           />
         )}
       {unmountKey
@@ -2748,6 +2756,7 @@ function InstallCase(
                   variant="outline"
                   size="sm"
                   data-e2e="install-fail-next"
+                  class={PRESSED}
                   aria-pressed={failNext.value}
                   onClick={() => (failNext.value = !failNext.value)}
                 >
@@ -2761,6 +2770,7 @@ function InstallCase(
                   variant="outline"
                   size="sm"
                   data-e2e="install-throw-next"
+                  class={PRESSED}
                   aria-pressed={throwNext.value}
                   onClick={() => (throwNext.value = !throwNext.value)}
                 >
@@ -2775,15 +2785,82 @@ function InstallCase(
   )
 }
 
-/** The four cases `createInstallPrompt` tells apart, each on its own fake browser. */
+/**
+ * The card on a caller's own store instead of `createInstallPrompt`. Install either reports that
+ * there was no dialog to open, ending the offer, or, with "Keep the offer when Install fails"
+ * pressed, rejects while the offer stays, so the card invites a second try.
+ */
+function InstallCallerCase() {
+  const mode = useSignal<"prompt" | "unavailable">("prompt")
+  const keep = useSignal(false)
+  const stateLine = useRef<HTMLParagraphElement>(null)
+  const install = () => {
+    if (keep.value) return Promise.reject(new Error("The demo's dialog did not open"))
+    mode.value = "unavailable"
+    return Promise.resolve("unavailable")
+  }
+  return (
+    <Stack gap="sm" data-e2e="install-caller">
+      <InstallPrompt
+        mode={mode.value}
+        onInstall={install}
+        onDismiss={() => {
+          mode.value = "unavailable"
+        }}
+        returnFocus={() => stateLine.current}
+        labels={{ title: "Install this app from your own store" }}
+      />
+      <p ref={stateLine} tabIndex={-1} class="text-sm text-muted" data-e2e="install-mode">
+        mode: {mode.value}
+      </p>
+      <Cluster gap="sm">
+        <Button
+          variant="outline"
+          size="sm"
+          data-e2e="install-keep-offer"
+          class={PRESSED}
+          aria-pressed={keep.value}
+          onClick={() => (keep.value = !keep.value)}
+        >
+          Keep the offer when Install fails
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          data-e2e="install-offer-again"
+          onClick={() => (mode.value = "prompt")}
+        >
+          Offer again
+        </Button>
+      </Cluster>
+    </Stack>
+  )
+}
+
+/**
+ * The four cases `createInstallPrompt` tells apart, each on its own fake browser, and a caller's
+ * own store. Each card but the Arabic-capable one has its own title, so no two share a region name.
+ */
 function InstallPromptDemo() {
   return (
     <Stack gap="xl">
       <Part title="A browser with an install dialog">
-        <InstallCase name="prompt" navigator={DESKTOP} standalone={false} offer />
+        <InstallCase
+          name="prompt"
+          navigator={DESKTOP}
+          standalone={false}
+          offer
+          title="Install this app in your browser"
+        />
       </Part>
       <Part title="iPhone: no dialog, so the steps">
-        <InstallCase name="ios" navigator={IPHONE} standalone={false} failToggle />
+        <InstallCase
+          name="ios"
+          navigator={IPHONE}
+          standalone={false}
+          failToggle
+          title="Install this app on your iPhone"
+        />
       </Part>
       <Part title="iPhone, in an app's own browser: open Safari first">
         <ArabicSwitch name="install-ios-in-app">
@@ -2794,7 +2871,17 @@ function InstallPromptDemo() {
         <InstallCase name="installed" navigator={IPHONE} standalone />
       </Part>
       <Part title="Unmounted by the caller after it mounted hidden">
-        <InstallCase name="unmount" navigator={DESKTOP} standalone={false} offer unmountKey />
+        <InstallCase
+          name="unmount"
+          navigator={DESKTOP}
+          standalone={false}
+          offer
+          unmountKey
+          title="Install this app, then let the caller unmount it"
+        />
+      </Part>
+      <Part title="A caller's own store: no dialog ends the offer, a kept offer can retry">
+        <InstallCallerCase />
       </Part>
     </Stack>
   )

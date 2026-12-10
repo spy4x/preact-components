@@ -1206,8 +1206,10 @@ plain values and callbacks, so they work with any outbox and ship on their own.
   element `returnFocus` returns, which must be focusable: a button, or an element with
   `tabIndex={-1}`; `pageHeading` from the `route-announcer` subpath is the page's heading, for a
   card above the page. Without one, focus falls to the page body. An `onInstall` or `onDismiss`
-  that rejects or throws shows `labels.failed` in the card; when the install dialog fails to open
-  and the store turns `unavailable`, the card stays to say so, with focus on Install.
+  that rejects or throws shows `labels.failed` in the card. When the install dialog fails to open,
+  or `onInstall` resolves `"unavailable"`, and the mode turns `unavailable`, the offer has ended: the
+  card stays with `labels.installGone` (install later from the browser's menu) and no Install
+  button, and focus moves to Not now.
   `DEFAULT_INSTALL_PROMPT_LABELS` holds its English words.
 - **`PushSettings`** is the block in an app's settings that says whether this device gets
   notifications and turns them on or off. It shows one state: `checking`, `unsupported`,
