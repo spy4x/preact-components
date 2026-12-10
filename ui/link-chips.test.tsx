@@ -54,7 +54,7 @@ describe("LinkChips", () => {
 
     // ToggleChips' own layout, which lays its check over the chip and narrows it on a phone, is
     // not LinkChips': a link chip keeps the shared chip's `px-3`.
-    const own = ["relative", "justify-center", "min-w-11", "px-2", "sm:ps-3", "sm:pe-4"]
+    const own = ["relative", "min-w-11", "px-2", "sm:ps-3", "sm:pe-4"]
     const shared = (classes: string[]) =>
       [...classes.filter((name) => !own.includes(name)), "px-3"].sort()
 
