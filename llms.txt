@@ -693,7 +693,7 @@ Cluster	component	@spy4x/preact-ui	Children in a row that wraps, a named `gap` a
 ClusterAlign	type	@spy4x/preact-ui	How a `Cluster`'s children line up across the row.
 ClusterJustify	type	@spy4x/preact-ui	Where a `Cluster`'s children sit along the row.
 Coachmark	component	@spy4x/preact-ui	One hint anchored to one element of the page, shown while the app says `open`.
-CoachmarkCloseReason	type	@spy4x/preact-ui	Why a coachmark asked to close: Escape anywhere on the page, or its own × button.
+CoachmarkCloseReason	type	@spy4x/preact-ui	Why a coachmark asked to close: Escape anywhere on the page, its own × button, or its Go to button, which has just clicked the target.
 CoachmarkPlacement	type	@spy4x/preact-ui	Side of the target a coachmark sits on.
 CoachmarkTarget	type	@spy4x/preact-ui	The element a coachmark points at: a CSS selector, which names its first visible match, or a ref the app holds.
 ColorField	component	@spy4x/preact-ui	A colour picker: preset swatches, an optional "None", and a "Custom" swatch that opens a native colour input and a hex text field.
@@ -1060,7 +1060,7 @@ ToggleSwitch	component	@spy4x/preact-ui	Toggle switch: a controlled on/off butto
 Tooltip	component	@spy4x/preact-ui	Supplementary hint attached to a trigger, revealed on hover and on keyboard focus.
 TooltipPlacement	type	@spy4x/preact-ui	Side of the trigger the tooltip is anchored to.
 Tour	component	@spy4x/preact-ui	A guided tour: one `Coachmark` for the step at `index`, with the step count, Skip, Back and Next (Done on the last step).
-TourCloseReason	type	@spy4x/preact-ui	Why a tour asked to close: Done on the last step, Skip or × on any step, or Escape.
+TourCloseReason	type	@spy4x/preact-ui	Why a tour asked to close: Done on the last step, Skip or × on any step, Escape, or Go to, which has just clicked the step's target.
 TourStep	type	@spy4x/preact-ui	One stop of a `Tour`.
 UiKey	type	@spy4x/preact-ui	A key of the `ui` package's own catalog, `"Pagination.previous"`.
 UnsavedClick	type	@spy4x/preact-ui	The parts of a click that decide whether the browser would follow a link in this tab.

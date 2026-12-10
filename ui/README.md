@@ -73,7 +73,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `CardHeader` (`card`): `title`, `action` and `headingLevel?` (`2`–`6`: the title becomes that heading; plain text without it), or `children`; `class`
 - `ChangeList` (`change-list`): `months` (`{ id, title, added, fixed, note? }[]`, newest first; entries `{ text, number?, href? }`), `headingLevel?` (`2` default), `labels?` — new things open, fixes in a counted `<details>`, an anchor on every heading; no JavaScript
 - `Checkbox` (`checkbox`): `children` (the label), `labelClass`, `shape?` (`"square"` or `"round"`), native checkbox attrs; forwards `ref`
-- `Coachmark` (`coachmark`): `open`, `target` (a ref, or a CSS selector, which names its first visible match), `title`, `children?`, `placement?` (default `"bottom"`), `onClose` (`"escape"` or `"close"`), `closeLabel?`, `goToLabel?`, `footer?`, `describedBy?`, `class?`
+- `Coachmark` (`coachmark`): `open`, `target` (a ref, or a CSS selector, which names its first visible match), `title`, `children?`, `placement?` (default `"bottom"`), `onClose` (`"escape"`, `"close"` or `"goto"`), `closeLabel?`, `goToLabel?`, `footer?`, `describedBy?`, `class?`
 - `Cluster` (`layout`): `gap?` (default `sm`), `align?`, `justify?`, `as?`, `class?` — a wrapping row
 - `ColorField` (`color-field`): `value` (`#rrggbb` or `null`), `onChange`, `presets?` (`COLOR_PRESETS`, 16 swatches), `allowNone?`, `noneLabel?`, `legend?`, `hint?`, `error?`, `preview?(color, textColor)`, `labels?` — round swatches on native radios, plus "Custom" with a colour input and a hex field
 - `Combobox` (`combobox`): `items`, `value`, `onChange`, `getLabel?`, `aliasesOf?`, `filter?` (default: `searchEntries` over label and aliases), `groupOf?`, `isGroupLead?`, `onCreate?` (may return a promise), `loading?`, `loadingMessage?`, `ariaLabel?`, `aria-labelledby?`, `id?`, `required?`, `requiredMessage?`, `autoFocus?`
@@ -198,7 +198,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `ToggleField` (`toggle-field`): `id`, `label`, `value`, `onChange` (deprecated `onToggle`), `description?`, `error?`
 - `ToggleSwitch` (`toggle-switch`): `value`, `onChange` (deprecated `onToggle`), `disabled`, `ariaLabel` (deprecated `label`), `aria-invalid?`; no `required`: a switch is never empty
 - `Tooltip` (`tooltip`): `content`, `ariaLabel` (deprecated `label`), `placement`, `focusable`
-- `Tour` (`tour`): `steps` (`{ id, target, title, body?, placement? }`), `open`, `index`, `onIndexChange`, `onClose` (`"done"`, `"skip"` or `"escape"`), `nextLabel?`, `backLabel?`, `skipLabel?`, `doneLabel?`, `stepLabel?`, `closeLabel?`, `goToLabel?`
+- `Tour` (`tour`): `steps` (`{ id, target, title, body?, placement? }`), `open`, `index`, `onIndexChange`, `onClose` (`"done"`, `"skip"`, `"escape"` or `"goto"`), `nextLabel?`, `backLabel?`, `skipLabel?`, `doneLabel?`, `stepLabel?`, `closeLabel?`, `goToLabel?`
 - `UpgradePrompt` (`billing`): `href`, `navigate?` (router port), `labels?` (`title`, `message`, `action`) — draws no box, so it sits inside a card
 - `UnsavedGuard` (`unsaved-guard`): `when`, `navigate` (router port), `owns(url)` (which addresses the router handles), `onDiscard?`, `labels?`, `leaveGuard?` (guards navigation started from code) — asks before leaving with unsaved changes, by a link, from code, by Back or Forward, or by closing the tab
 - `UsageMeter` (`usage-meter`): `used`, `limit`, `format`, `label`, `warnAt?` (80), `labels?`, `locale?` — the figures, a bar and a line saying what is left or how far over; `role="meter"`
@@ -3031,15 +3031,16 @@ step is shown its target has an outline and `aria-describedby` pointing at the s
 goes back to what it was afterwards.
 
 It is not modal: Tab is not trapped and the page stays usable. Opening focuses the heading, and so
-does every new step. The last control, Go to, focuses the target and leaves the step open. Escape
-asks to close, unless a modal dialog is open or the key came from inside a dialog, so Escape in a
-`Modal` the step opened closes only that dialog. On close, focus returns to where it was when the
-tour opened, unless the user has already moved it somewhere else. The step's dialog is described by
+does every new step. The last control, Go to, focuses the target and clicks it, so a link is
+followed and a button opens what it opens, then asks to close with `"goto"`. Escape asks to close,
+unless a modal dialog is open or the key came from inside a dialog, so Escape in a `Modal` the step
+opened closes only that dialog. On close, focus returns to where it was when the tour opened,
+unless the user has already moved it somewhere else; after Go to it stays where the click put it. The step's dialog is described by
 its text and, in `Tour`, its step count, so a screen reader announces both.
 
 The step is a `role="dialog"`, so while focus is inside it the page's `useHotkeys` bindings do not
 fire unless a binding sets `inDialogs`. They fire again once focus leaves the step: Tab moves on to
-the page, and Go to focuses the target.
+the page, and Go to closes the step.
 
 A target that is off-screen is scrolled into view at once. If the page is still running a smooth
 scroll of its own at that moment, that scroll can win and leave the target off-screen; the step then

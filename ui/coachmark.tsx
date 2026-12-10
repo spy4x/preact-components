@@ -10,8 +10,11 @@ import { translate, useLabels, useT } from "./i18n.tsx"
 /** Side of the target a coachmark sits on. */
 export type CoachmarkPlacement = CoachmarkSide
 
-/** Why a coachmark asked to close: Escape anywhere on the page, or its own × button. */
-export type CoachmarkCloseReason = "escape" | "close"
+/**
+ * Why a coachmark asked to close: Escape anywhere on the page, its own × button, or its Go to
+ * button, which has just clicked the target.
+ */
+export type CoachmarkCloseReason = "escape" | "close" | "goto"
 
 /**
  * The element a coachmark points at: a CSS selector, which names its first visible match, or a ref
@@ -33,13 +36,14 @@ export interface CoachmarkProps {
    * shifts along the target to stay inside the viewport.
    */
   placement?: CoachmarkPlacement
-  /** Called on Escape and on the × button. The app sets `open` to `false`. */
+  /** Called on Escape, on the × button and on Go to. The app sets `open` to `false`. */
   onClose: (reason: CoachmarkCloseReason) => void
   /** The × button's accessible name. Defaults to `"Close"`. */
   closeLabel?: string
   /**
-   * The label of the button that moves focus to the target, given the target's own name. Defaults
-   * to `Go to <name>`, or `"Go to the highlighted control"` when the target has no name.
+   * The label of the button that focuses and clicks the target, then asks to close with `"goto"`,
+   * given the target's own name. Defaults to `Go to <name>`, or `"Go to the highlighted control"`
+   * when the target has no name.
    */
   goToLabel?: (targetName: string) => string
   /** The coachmark's own controls, such as `Tour`'s Back and Next, between the body and Go to. */
@@ -113,7 +117,6 @@ interface Saved {
   outline: string
   outlineOffset: string
   describedBy: string | null
-  addedTabIndex: boolean
 }
 
 /** The English words of `Coachmark`, each one a prop of its own. */
@@ -141,11 +144,13 @@ const COACHMARK_LABELS: Required<Pick<CoachmarkProps, "closeLabel">> = {
  *
  * The coachmark is not modal: the page stays usable, and Tab is not trapped. Opening it remembers
  * the focused element and focuses the heading; a new target or title focuses the heading again.
- * The last control, Go to, focuses the target and leaves the coachmark open. Escape anywhere on the
- * page asks to close, unless something already handled it, a modal dialog is open or the key came
- * from inside a dialog, so Escape meant for a `Modal` closes only that. On close, focus goes back
- * to the remembered element, or to the target when that element is gone, but only when focus was
- * in the coachmark, on its target or nowhere: a user who has moved on keeps their place.
+ * The last control, Go to, focuses the target and clicks it, so a link is followed and a button
+ * opens what it opens, then asks to close with `"goto"`; that close leaves focus where the click
+ * put it. Escape anywhere on the page asks to close, unless something already handled it, a modal
+ * dialog is open or the key came from inside a dialog, so Escape meant for a `Modal` closes only
+ * that. On any other close, focus goes back to the remembered element, or to the target when that
+ * element is gone, but only when focus was in the coachmark, on its target or nowhere: a user who
+ * has moved on keeps their place.
  *
  * The dialog is named by its heading and described by its body and `describedBy`. An off-screen
  * target is scrolled into view at once; if the page is still running a smooth scroll of its own,
@@ -194,13 +199,21 @@ export function Coachmark(
   openRef.current = open
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
+  /** Whether the last close asked for was Go to's: that close leaves focus where Go to put it. */
+  const wentToRef = useRef(false)
+  const requestClose = (reason: CoachmarkCloseReason) => {
+    wentToRef.current = reason === "goto"
+    onCloseRef.current(reason)
+  }
 
   // Open and close: remember focus on open, hand it back on close. Declared first, so on close it
   // runs while the surface is still shown and on open it records focus before the heading takes it.
   useLayoutEffect(() => {
     if (!open) return
+    wentToRef.current = false
     const remembered = document.activeElement
     return () => {
+      if (wentToRef.current) return
       const active = document.activeElement
       const surface = surfaceRef.current
       const ours = active === null || active === document.body ||
@@ -236,7 +249,6 @@ export function Coachmark(
         outline: element.style.outline,
         outlineOffset: element.style.outlineOffset,
         describedBy: element.getAttribute("aria-describedby"),
-        addedTabIndex: false,
       }
       element.style.outline = `2px solid ${TARGET_RING}`
       element.style.outlineOffset = "2px"
@@ -284,7 +296,6 @@ export function Coachmark(
         element.style.outlineOffset = saved.outlineOffset
         if (saved.describedBy === null) element.removeAttribute("aria-describedby")
         else element.setAttribute("aria-describedby", saved.describedBy)
-        if (saved.addedTabIndex) element.removeAttribute("tabindex")
       }
       savedRef.current = null
       targetRef.current = null
@@ -314,20 +325,25 @@ export function Coachmark(
       // open.
       if (document.querySelector("dialog:modal") !== null) return
       if (event.target instanceof Element && event.target.closest("dialog") !== null) return
-      onCloseRef.current("escape")
+      requestClose("escape")
     }
     document.addEventListener("keydown", onKey)
     return () => document.removeEventListener("keydown", onKey)
   }, [])
 
+  // Go to activates the target and asks to close. Focus stays where the target's click left it, so
+  // the close does not hand it back. A target that cannot take focus gets a tabindex for as long as
+  // it holds focus: taking it away on close would drop focus to the page.
   const goTo = () => {
     const element = targetRef.current
     if (element === null) return
     if (element.tabIndex < 0 && !element.hasAttribute("tabindex")) {
       element.setAttribute("tabindex", "-1")
-      if (savedRef.current) savedRef.current.addedTabIndex = true
+      element.addEventListener("blur", () => element.removeAttribute("tabindex"), { once: true })
     }
     element.focus()
+    element.click()
+    requestClose("goto")
   }
 
   const style = mode.value === "measured"
@@ -365,7 +381,7 @@ export function Coachmark(
             size="sm"
             aria-label={closeLabel}
             title={closeLabel}
-            onClick={() => onClose("close")}
+            onClick={() => requestClose("close")}
           >
             <IconXMark class="size-4" />
           </Button>
