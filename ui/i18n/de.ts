@@ -356,7 +356,7 @@ export default {
   "Kbd.backspace": "Backspace",
   "Kbd.command": "Command",
   "Kbd.control": "Control",
-  "Kbd.ctrl": "Ctrl",
+  "Kbd.ctrl": "Strg",
   "Kbd.delete": "Delete",
   "Kbd.down": "Pfeil nach unten",
   "Kbd.enter": "Enter",
