@@ -97,6 +97,71 @@ function edgeSpec(
   }
 }
 
+/** The variants that tint a pressed toggle, and whether each draws an edge. */
+const PRESSABLE = [["secondary", true], ["outline", true], ["ghost", false], [
+  "icon",
+  false,
+]] as const
+
+/**
+ * Specs proving a pressed secondary, outline, ghost or icon toggle looks pressed with the pointer
+ * away (#1747): its fill differs from the same variant unpressed, and a bordered one's edge too;
+ * its label stands 4.5:1 off the tint painted over the stage, and a bordered one's edge 3:1 off the
+ * stage and a card's surface.
+ *
+ * @returns One spec per palette.
+ */
+function pressedSpecs(): Spec[] {
+  return RING_PALETTES.map((palette) => ({
+    name: `Button pressed: a neutral toggle stands apart from an unpressed one, ${palette}`,
+    pageId: "ui",
+    colorScheme: palette === "light" ? "light" : "dark",
+    run: async (page) => {
+      if (palette === "ink") {
+        await page.evaluate(() => document.documentElement.setAttribute("data-theme", "ink"))
+        await page.locator(`html.dark[data-theme="ink"]`).waitFor({ state: "attached" })
+      }
+      await page.mouse.move(0, 0)
+      const evidence = []
+      for (const [variant, bordered] of PRESSABLE) {
+        const pressed = page.locator(`#demo-Button button[title="${variant} pressed"]`)
+        await pressed.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+        if (await pressed.evaluate((element) => element.matches(":hover"))) {
+          throw new Error(`the pointer rests on "${variant} pressed"`)
+        }
+        const on = await pressed.evaluate(drawnEdge)
+        const off = await page.locator(`#demo-Button button[title="${variant} md"]`)
+          .evaluate(drawnEdge)
+        const label = await pressed.evaluate((element) => getComputedStyle(element).color)
+        // The tint is translucent in dark, so the label is measured on it over the stage and over
+        // a card's surface, and the lower ratio counts.
+        const [onStage, onSurface, text, border, behind, surface] = await paintedRgb(page, [
+          [on.behind, on.fill],
+          [on.surface, on.fill],
+          [label],
+          [on.border],
+          [on.behind],
+          [on.surface],
+        ])
+        const labelRatio = Math.min(contrast(text, onStage), contrast(text, onSurface))
+        const facts = `${variant}: fill ${on.fill} (unpressed ${off.fill}), border ${on.border} ` +
+          `(unpressed ${off.border}), label ${labelRatio.toFixed(2)}:1`
+        if (on.fill === off.fill) throw new Error(`${facts}; the fill does not change`)
+        if (labelRatio < 4.5) throw new Error(`${facts}; wanted the label at 4.5:1`)
+        if (bordered) {
+          const edge = Math.min(contrast(border, behind), contrast(border, surface))
+          if (on.border === off.border) throw new Error(`${facts}; the edge does not change`)
+          if (edge < 3) throw new Error(`${facts}, edge ${edge.toFixed(2)}:1; wanted 3:1`)
+          evidence.push(`${facts}, edge ${edge.toFixed(2)}:1`)
+        } else {
+          evidence.push(facts)
+        }
+      }
+      return evidence.join("; ")
+    },
+  }))
+}
+
 /** The text variants, bordered or not, that must share one height at each size (#825). */
 const TEXT_VARIANTS = ["primary", "secondary", "outline", "ghost", "danger", "danger-ghost"]
 
@@ -173,5 +238,6 @@ function heightSpecs(): Spec[] {
 
 export const specs: readonly Spec[] = [
   ...edgeSpecs(),
+  ...pressedSpecs(),
   ...heightSpecs(),
 ]

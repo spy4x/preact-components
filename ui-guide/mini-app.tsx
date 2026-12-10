@@ -194,7 +194,7 @@ export function MiniApp(): JSX.Element {
               size="sm"
               aria-pressed={filter === entry}
               onClick={() => filterState.value = entry}
-              class="justify-between! aria-pressed:bg-selected-soft aria-pressed:text-selected aria-pressed:hover:bg-selected-soft-hover"
+              class="justify-between!"
             >
               <span>{entry === "all" ? "All projects" : STATUS[entry].label}</span>
               <span class="text-xs text-muted tabular-nums">

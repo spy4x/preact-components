@@ -234,8 +234,11 @@ const dateInputClasses =
 
 const fieldLabelClasses = "block text-xs font-medium text-foreground"
 
-/** Important (`!`): they replace the `ghost` button's own fill and weight, which `Button` appends to. */
-const pressedPresetClasses = "bg-hover! font-semibold!"
+/**
+ * Important (`!`): they replace the `ghost` button's own fill and weight, which `Button` appends
+ * to, and its pressed label colour, which reads 3.7:1 on `bg-hover` in dark (#1747).
+ */
+const pressedPresetClasses = "bg-hover! font-semibold! text-foreground!"
 
 const occurrenceClasses = "mt-1 space-y-1 text-xs text-foreground"
 

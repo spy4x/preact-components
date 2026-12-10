@@ -49,7 +49,7 @@ describe("DecisionCard", () => {
     expect(tags.length).toBe(3)
     for (const tag of tags) {
       expect(classOf(tag)).toBe(classOf(tags[0]))
-      expect(tag).not.toMatch(/aria-pressed|aria-checked|aria-current|autofocus/)
+      expect(tag).not.toMatch(/\s(aria-pressed|aria-checked|aria-current|autofocus)[=\s>]/)
     }
   })
 
