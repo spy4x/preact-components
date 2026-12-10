@@ -29,7 +29,10 @@ export interface ConflictItem {
   label: ComponentChildren
   /** Why it was not taken. Picks the explanation and the buttons. */
   reason: ConflictKind
-  /** Replaces the explanation, such as the server's own reason for a refusal. */
+  /**
+   * Replaces the explanation, such as the server's own reason for a refusal. It renders in a
+   * `<div>` at full text colour, so it may hold block content such as both versions side by side.
+   */
   message?: ComponentChildren
   /**
    * Whether "Keep mine" is offered. Defaults to `true` only for `version`. A `gone` item opts in
@@ -260,9 +263,13 @@ export function ConflictChooser(
                 >
                   <div class="flex min-w-0 flex-col gap-1">
                     <p class="font-medium break-words">{item.label}</p>
-                    <p class="text-sm text-muted">
-                      {item.message ?? words.explanation[item.reason]}
-                    </p>
+                    {
+                      /* A caller's message can hold block content (both versions side by side)
+                         and is the person's own text, so it sits in a div at full colour. */
+                      item.message == null
+                        ? <p class="text-sm text-muted">{words.explanation[item.reason]}</p>
+                        : <div class="text-sm">{item.message}</div>
+                    }
                     {failedItem === item ? <p class="text-sm text-danger">{words.failed}</p> : null}
                   </div>
                   <div class="flex flex-wrap gap-2">
