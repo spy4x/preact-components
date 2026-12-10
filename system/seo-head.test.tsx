@@ -316,6 +316,20 @@ describe("the hreflang alternates seoHeadTags publishes", () => {
     expect(locales).toEqual(["de"])
   })
 
+  it("never names x-default in og:locale:alternate, even when it points at another page", () => {
+    const locales = seoHeadTags({
+      ...PAGE,
+      alternates: [
+        { lang: "de", url: "https://acme.example/de/products/widgets" },
+        { lang: "X-Default", url: "https://acme.example/choose-language" },
+      ],
+    })
+      .filter((tag) => tag.attrs.property === "og:locale:alternate")
+      .map((tag) => tag.attrs.content)
+
+    expect(locales).toEqual(["de"])
+  })
+
   it("puts og:locale:alternate right after og:locale", () => {
     const keys = seoHeadTags({ ...PAGE, alternates: ALTERNATES }).map((tag) => tag.attrs.property)
     const locale = keys.indexOf("og:locale")
