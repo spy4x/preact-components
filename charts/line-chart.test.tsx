@@ -34,6 +34,17 @@ function xLabels(html: string): string[] {
   )
 }
 
+/** The text and `top` percentage of every Y label, top to bottom as rendered. */
+function yLabels(html: string): { text: string; top: number }[] {
+  return [...html.matchAll(/-translate-y-1\/2[^"]*" style="top:([-\d.]+)%;?">([^<]+)</g)]
+    .map(([, top, text]) => ({ text, top: Number(top) }))
+}
+
+/** The `top` percentage of every grid line. */
+function gridTops(html: string): number[] {
+  return [...html.matchAll(/border-dashed" style="top:([-\d.]+)%/g)].map(([, top]) => Number(top))
+}
+
 describe("LineChart", () => {
   it("draws each series as a path across the plot, scaled to the Y domain", () => {
     const html = render(<LineChart series={twoPoints} yDomain={[0, 10]} title="Runs" />)
@@ -47,6 +58,39 @@ describe("LineChart", () => {
 
     // Rounded outward to its ticks the domain would end at 30 and draw 10 at 666.7, not 600.
     expect(linePaths(html)).toEqual(["M0.0,1000.0 L1000.0,600.0"])
+    expect(yLabels(html).map(({ text }) => text).sort()).toEqual(["0", "10", "20"])
+  })
+
+  it("draws no Y label or grid line above a fixed Y domain that ends between ticks", () => {
+    const html = render(<LineChart series={twoPoints} yDomain={[0, 72]} />)
+    const labels = yLabels(html)
+
+    expect(labels.map(({ text }) => text).sort()).toEqual(["0", "20", "40", "60"])
+    for (const top of [...labels.map(({ top }) => top), ...gridTops(html)]) {
+      expect(top).toBeGreaterThanOrEqual(0)
+      expect(top).toBeLessThanOrEqual(100)
+    }
+    expect(gridTops(html)).toHaveLength(4)
+  })
+
+  it("draws no Y label below a fixed Y domain that starts between ticks", () => {
+    const series: LineSeries[] = [{
+      name: "Runs",
+      points: [{ x: "Jan", y: -7 }, { x: "Feb", y: 13 }],
+    }]
+    const html = render(<LineChart series={series} yDomain={[-7, 13]} />)
+
+    expect(yLabels(html).map(({ text }) => text).sort()).toEqual(["-4", "0", "12", "4", "8"])
+  })
+
+  it("labels the two ends of a fixed Y domain that holds fewer than two ticks", () => {
+    const series: LineSeries[] = [{
+      name: "Runs",
+      points: [{ x: "Jan", y: 1.2 }, { x: "Feb", y: 1.8 }],
+    }]
+    const html = render(<LineChart series={series} yDomain={[1.1, 1.9]} yTicks={1} />)
+
+    expect(yLabels(html)).toEqual([{ text: "1.1", top: 100 }, { text: "1.9", top: 0 }])
   })
 
   it("grows a fixed Y domain to hold a value above it", () => {
