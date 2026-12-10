@@ -72,6 +72,17 @@ function fileSpecs(): Spec[] {
       },
     },
     {
+      name: "FileInput: a file chosen through the browser shows its size in its row",
+      pageId: "ui",
+      run: async (page) => {
+        await page.locator("#guide-file-input")
+          .setInputFiles(chosenFile("size.png", "image/png", 1536))
+        const row = page.locator("#demo-FileInput li", { hasText: "size.png" })
+        // `formatBytes(1536, "en")`: the guide speaks English.
+        await row.getByText("1.5 KB", { exact: true }).waitFor()
+      },
+    },
+    {
       name:
         "AttachmentList: Attach files adds every choice and empties its input, so the same file can come again",
       pageId: "ui",
