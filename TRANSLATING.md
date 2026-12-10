@@ -9,8 +9,10 @@ form per plural category of the language.
 ## The loop
 
 1. Change the English in `en.ts`, and the same English in the component's code: a component
-   without a provider shows the English written in its own code, and the guide's test holds the
-   two equal.
+   without a provider shows the English written in its own code. Two tests hold the two equal:
+   the guide's test for what its demos render, and `infra/scripts/english-defaults.test.ts` for
+   every default its scanner can read in the source. A default neither sees (a key built at run
+   time, a computed text that no demo renders) is yours to keep equal.
 2. Run `deno task test`. The catalog test (`ui/i18n/catalogs.test.ts`) lists every message that
    is missing, extra, empty, or out of date because its English changed, and every one whose
    placeholders, tags or plural forms differ from the English.
