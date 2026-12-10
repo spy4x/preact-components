@@ -3034,7 +3034,7 @@ useEffect(() => {
         name: "notifications",
         type: "AppShellNotifications",
         description:
-          "The bell's `href` and `unread` count, spoken in its name. `keyshortcuts` names the keys the app binds to it, as an item's do: the first in its tooltip, such as \"Notifications (G I)\", and each single press announced; a sequence is not announced.",
+          "The bell's `href` and `unread` count, spoken in its name. `keyshortcuts` names the keys the app binds to it, as an item's do: the first in its tooltip, such as \"Notifications (G then I)\", and each single press announced; a sequence is not announced.",
       },
       {
         name: "connection",

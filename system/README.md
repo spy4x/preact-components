@@ -1468,8 +1468,9 @@ no `href` carries `data-rail-close`, so choosing it closes the sheet.
 combinations or sequences the app binds to what the entry does, written the way `useHotkeys` takes
 them. The rail binds nothing: the entry announces every combination in `aria-keyshortcuts`, in
 every place, and the icons variant's tooltip shows the first after the label as the platform writes
-it, "Search (Ctrl+K)" or "Search (⌘K)", with a space between a sequence's presses, "Transactions
-(G X)". The labels variant's column draws the first under the label with `Kbd` instead, only where
+it, "Search (Ctrl+K)" or "Search (⌘K)", with the word "then" between a sequence's presses as `Kbd`
+writes them, "Transactions (G then X)", and the `+` key as "Plus" outside Apple platforms, "Zoom
+(Ctrl+Plus)". Its words are `labels.kbd` over the `Kbd.*` catalog keys. The labels variant's column draws the first under the label with `Kbd` instead, only where
 the main pointer is fine, and hidden from screen readers. A sequence is shown but not announced,
 since the attribute has no syntax for one; an entry with only sequences has no `aria-keyshortcuts`.
 `labels.kbd` overrides the words, such as "Ctrl". The phone's tab and sheet row show no hint.
@@ -1590,7 +1591,7 @@ draws no brand mark and no top bar: the page starts with its own `PageHeader`.
 - **The bottom zone,** in order: the connection while it is news (`"idle"`, `"closed"` or `"reconnecting"`), a
   warning cell with a tooltip; the bell, a link named with its count ("Notifications, 3 unread"),
   with `notifications.keyshortcuts` treated like an item's `keyshortcuts`: announced in the rail
-  and the sheet, the first in its tooltip ("Notifications (G I)"), never bound;
+  and the sheet, the first in its tooltip ("Notifications (G then I)"), never bound;
   and the account, `AccountMenu` drawn as the avatar with its `header` row, opening beside the
   column. While `account.user` is unknown, a plain placeholder stands in its place and no menu is
   drawn; it fades in only after 300 ms, so a fast load shows nothing.

@@ -2195,6 +2195,8 @@ both `useHotkeys` and `ShortcutsDialog`, so the dialog lists only keys that work
 A sequence, written as its presses separated by whitespace (`"g t"`), draws each press that way with
 the word "then" between them, so it is read "G then T"; `labels.then` changes the word.
 Write the `+` key in a sequence as `plus` (`"g plus"`): `"g +"` reads as an unfinished combination.
+The `+` key draws as a "Plus" cap outside Apple platforms, so it reads "Ctrl + Plus", not "Ctrl +
++"; on Apple platforms it is the glyph `+`, named Plus. `labels.plus` changes the word.
 The server and the first browser render draw Ctrl, and an effect switches to ⌘ on an Apple
 platform, unless `apple` says which. A glyph such as ⌘ is hidden from screen readers and followed
 by its name in visually hidden text. `keyFaces(keys, apple, labels)` returns the text and the name

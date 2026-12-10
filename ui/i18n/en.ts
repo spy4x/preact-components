@@ -360,6 +360,7 @@ export default {
   "Kbd.left": "Left arrow",
   "Kbd.meta": "Meta",
   "Kbd.option": "Option",
+  "Kbd.plus": "Plus",
   "Kbd.right": "Right arrow",
   "Kbd.shift": "Shift",
   "Kbd.space": "Space",

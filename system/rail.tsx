@@ -110,7 +110,7 @@ export interface RailItem {
    * such as `["mod+k", "/"]` for a search the app opens from anywhere. The rail does not bind them:
    * the app does. The entry announces them all in `aria-keyshortcuts`, and the icons variant's
    * tooltip shows the first one after the label as the platform writes it: "Search (Ctrl+K)", or
-   * "Search (⌘K)" on Apple platforms. A sequence such as `"g x"` is shown, "Transactions (G X)",
+   * "Search (⌘K)" on Apple platforms. A sequence such as `"g x"` is shown, "Transactions (G then X)",
    * but not announced: the attribute has no syntax for one. The labels variant's column draws the
    * first under the label with `Kbd` instead, only where the main pointer is fine, and hidden from
    * screen readers. The phone's tab and sheet row show no hint, since a touch screen has no keys to
@@ -161,7 +161,10 @@ export interface RailLabels {
    * number, so "Notifications, 3"; `(count) => \`${count} unread\`` gives "Notifications, 3 unread".
    */
   counter?: (count: number) => string
-  /** The words a key shortcut's hint shows in a tooltip, such as "Ctrl"; see `KBD_LABELS`. */
+  /**
+   * The words a key shortcut's hint shows in a tooltip, such as "Ctrl" or "then"; see
+   * `KBD_LABELS`. Left out, each comes from the `Kbd.*` catalog keys, as in `Kbd`.
+   */
   kbd?: Partial<KbdLabels>
 }
 
