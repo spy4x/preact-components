@@ -168,8 +168,10 @@ FileInput.wrongType	3cc7f2ae4d7fb254
 FilterBar.chipsLabel	213a9822c38a965c
 FilterBar.clearLabel	7179ea0035fca783
 FilterBar.clearSearch	3b7ea51793e9d906
+FilterBar.dates	78963905f399ce6f
 FilterBar.doneLabel	11a6767d5674c7e4
 FilterBar.label	e22a0d3776a16917
+FilterBar.noMatches	2df01a03ff43400b
 FilterBar.order	6be090825c997103
 FilterBar.remove	babe16a5461fc09b
 FilterBar.search	49c266baaaa70981

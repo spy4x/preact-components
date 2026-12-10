@@ -774,6 +774,7 @@ export {
   activeFilterChips,
   FilterBar,
   type FilterBarChip,
+  type FilterBarDateRange,
   type FilterBarMenu,
   type FilterBarMultipleMenu,
   type FilterBarOption,
