@@ -139,6 +139,15 @@ describe("FilterBar", () => {
     expect(attrOf(typed, /<button[^>]*aria-label="Clear search"[^>]*>/, "type")).toBe("button")
   })
 
+  it("caps the search field at maxLength when one is set, and leaves it uncapped otherwise", () => {
+    const search = { value: "", onChange: () => {} }
+    const capped = render(<FilterBar search={{ ...search, maxLength: 5 }} />)
+    const open = render(<FilterBar search={search} />)
+
+    expect(attrOf(capped, /<input[^>]*>/, "maxlength")).toBe("5")
+    expect(open).not.toMatch(/<input[^>]*maxlength/i)
+  })
+
   it("keeps an active trigger's label with a count badge, names the choice for a screen reader, and tints it instead of filling it with the accent", () => {
     const html = render(<FilterBar filters={[tags(["design", "plans"]), author(null)]} />)
     const active = attrOf(html, /<summary[^>]*data-e2e="filter-tags"[^>]*>/, "class") ?? ""
