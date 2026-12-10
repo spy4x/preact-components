@@ -72,6 +72,9 @@ const ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   // A modal around a combobox, after the modal's close button stopped rendering `Button`: 44.0 KB
   // (#1477).
   "island-modal-combobox.tsx": 46_000,
+  // A dashboard: a `KpiGrid` of two `Kpi` cards, a `LineChart` and a `DonutChart`, their
+  // tooltips and i18n labels included: 41.4 KB (#983).
+  "island-dashboard-charts.tsx": 43_000,
 }
 
 /**
@@ -174,6 +177,7 @@ describe("a browser bundle of a library component", () => {
       // `cn`'s module imported but `cn` never called: its merge function is built on first call, so
       // the bundler drops it (#1471 built it at load time, which kept it in every importer).
       "island-cn-unused.tsx",
+      "island-dashboard-charts.tsx",
     ]
   ) {
     it(`carries no tailwind-merge, and stays under the ceiling, for ${fixture}`, async () => {

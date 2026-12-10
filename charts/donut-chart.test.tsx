@@ -219,10 +219,10 @@ describe("DonutChart", () => {
       .toMatch(/<h2 class="[^"]*">Orders<\/h2>/)
   })
 
-  it("lets a caller's class replace a default utility instead of adding to it", () => {
-    const html = render(<DonutChart data={data} class="gap-2" />)
-
-    expect(html).toMatch(/^<div class="[^"]*\bgap-2\b/)
-    expect(html).not.toContain("gap-6")
+  it("appends a caller's class instead of merging it, with data and without", () => {
+    expect(render(<DonutChart data={data} class="gap-2" />))
+      .toMatch(/^<div class="relative flex flex-wrap items-center gap-6 [^"]* gap-2"/)
+    expect(render(<DonutChart data={[]} class="gap-4" />))
+      .toMatch(/^<div class="flex flex-col gap-2 gap-4"/)
   })
 })

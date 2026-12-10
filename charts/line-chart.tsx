@@ -1,6 +1,6 @@
 import type { JSX } from "preact"
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks"
-import { twMerge } from "tailwind-merge"
+import { join } from "@spy4x/preact-cn/join"
 import { useLabels } from "@spy4x/preact-ui/i18n"
 import {
   CHART_PALETTE_CLASS,
@@ -124,6 +124,10 @@ export interface LineChartProps {
   dataTable?: boolean
   /** Heading of the hidden table's first column, the X positions. Defaults to `"Point"`. */
   xLabel?: string
+  /**
+   * Added after the chart's own classes, not merged over them (`join`, so an island that renders
+   * it carries no tailwind-merge). To replace one of its own, mark yours important: `gap-4!`.
+   */
   class?: string
 }
 
@@ -329,7 +333,7 @@ export function LineChart({
 
   if ((!bounds || plotted.length === 0) && !isLoading) {
     return (
-      <div class={twMerge("flex flex-col gap-2", className)}>
+      <div class={join("flex flex-col gap-2", className)}>
         {title ? <Heading class="text-sm font-medium">{title}</Heading> : null}
         <p class="text-sm" style={{ color: textColor }}>{emptyLabel}</p>
       </div>
@@ -341,7 +345,7 @@ export function LineChart({
   return (
     <div
       ref={rootRef}
-      class={twMerge("relative flex flex-col gap-2", CHART_PALETTE_CLASS, className)}
+      class={join("relative flex flex-col gap-2", CHART_PALETTE_CLASS, className)}
       data-chart="line"
       aria-busy={isLoading ? "true" : undefined}
     >
