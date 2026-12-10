@@ -599,6 +599,12 @@ describe("Combobox markup", () => {
     expect(html).toContain('aria-autocomplete="list"')
   })
 
+  it("turns spell-check off on the input, which holds a label or a query, never prose", () => {
+    const html = render(<Combobox items={items} value="ETH" onChange={() => {}} />)
+
+    expect(html.match(/<input[^>]*>/)?.[0]).toContain('spellcheck="false"')
+  })
+
   it("carries no active descendant while closed", () => {
     expect(render(<Combobox items={items} value="ETH" onChange={() => {}} />))
       .not.toContain("aria-activedescendant")
