@@ -83,6 +83,35 @@ export const specs: readonly Spec[] = [
       return evidence
     },
   })),
+  ...([360, 390] as const).map((width): Spec => ({
+    name: `UsageMeter: at ${width} px, a wrapped figure's last line is no lone word`,
+    pageId: "ui",
+    run: async (page) => {
+      await measureFigure(page, width, "ltr", "New car")
+      const meter = page.locator(`[data-e2e="guide-usage-meter"] [role="meter"]`).filter({
+        has: page.locator("span[id]", { hasText: /^New car$/ }),
+      })
+      const widths = await meter.evaluate((element) => {
+        const figure = element.querySelector("span[id]")?.nextElementSibling
+        if (!figure) throw new Error("the meter has no figure")
+        const range = document.createRange()
+        range.selectNodeContents(figure)
+        const lines = new Map<number, number>()
+        for (const rect of range.getClientRects()) {
+          const top = Math.round(rect.top)
+          lines.set(top, (lines.get(top) ?? 0) + rect.width)
+        }
+        return [...lines.entries()].sort(([a], [b]) => a - b).map(([, w]) => Math.round(w))
+      })
+      const evidence = `line widths ${widths.join(", ")} px`
+      if (widths.length < 2) throw new Error(`the figure did not wrap: ${evidence}`)
+      const last = widths[widths.length - 1]
+      if (last < Math.max(...widths) * 0.4) {
+        throw new Error(`the last line is far shorter than the others: ${evidence}`)
+      }
+      return evidence
+    },
+  })),
   {
     name: "UsageMeter: at 360 px, a short figure sits on the label's line at the meter's end",
     pageId: "ui",
