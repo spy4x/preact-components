@@ -1045,8 +1045,12 @@ decorative, `alt=""` and `aria-hidden="true"`. The poster is lazy unless `eager`
 not merged. Any other attribute, such as a `data-*` analytics attribute, goes onto the play link.
 
 A page that shows it needs `frame-src https://www.youtube-nocookie.com` in its
-Content-Security-Policy, and a referrer policy that sends at least the origin (the browser default
-does): YouTube's player refuses an embed that sends no referrer.
+Content-Security-Policy. YouTube's player refuses an embed that sends no referrer, so the iframe
+sets its own `referrerpolicy="strict-origin-when-cross-origin"`: a page-wide `no-referrer` does not
+break it.
+
+`videoId` must be 11 letters, digits, `-` or `_`, the `v` of the watch URL. Anything else, such as
+an empty string or a full URL, throws, so a typo fails at render instead of linking nowhere.
 
 ```tsx
 <YouTubeVideo
