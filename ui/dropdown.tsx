@@ -602,9 +602,11 @@ export function Dropdown(props: DropdownProps): JSX.Element {
 
   // A single-choice menu opens on its current choice, so the keyboard starts where the check mark
   // is (#1417); any other menu, or one whose choice is hidden at this width, on its first item. A
-  // checked box is no current choice: a menu of boxes still opens at the top.
+  // checked box is no current choice: a menu of boxes still opens at the top. An Escape that came
+  // before this effect ran has closed the menu and given the trigger its focus, so a menu closed
+  // since this render takes none: the render that hides it would drop focus to the page (#1399).
   useEffect(() => {
-    if (!open) return
+    if (!open || !isOpen.peek()) return
     const items = menuItems(panelRef.current)
     const checked = items.find((item) => item.matches(CHECKED_RADIO))
     ;(checked ?? items[0])?.focus()

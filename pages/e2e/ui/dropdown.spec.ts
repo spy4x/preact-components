@@ -384,8 +384,70 @@ const rowHeightSpec: Spec = {
   },
 }
 
+/**
+ * Escape pressed with no wait after the click that opens the menu, before the effect that moves
+ * focus into it has run, still hands focus back to the trigger (#1399).
+ *
+ * Whether real input lands before that effect hangs on the machine's speed: on a busy one every
+ * press came after it and the bug never showed. So the first try clicks and presses Escape in one
+ * task of the page, which always comes before the effect; the untrusted key event still reaches
+ * the menu's own listener. Then 40 tries with real input, as a person would press.
+ *
+ * It drives `AppShell`'s account menu, where the bug was found. On the `ui` page's Dropdown cards
+ * focus was already inside the menu one microtask after the click, before any Escape could arrive:
+ * a second render in the same flush ran the pending focus effect at once.
+ */
+const earlyEscapeSpec: Spec = {
+  name: "Dropdown: Escape straight after the click that opens the menu closes it and leaves " +
+    "focus on its trigger, in one page task and in 40 tries with real input",
+  pageId: "system",
+  run: async (page) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const card = page.locator("#demo-AppShell")
+    const trigger = card.locator(`[data-e2e="account-menu-button"]`)
+    // The first row of the menu, shown only while it is open.
+    const menuHeader = card.locator(`[data-e2e="account-menu-header"]`)
+    await trigger.scrollIntoViewIfNeeded()
+    const focusOnTrigger = async (how: string) => {
+      await menuHeader.waitFor({ state: "hidden" })
+      const active = await trigger.evaluate((element) =>
+        element === document.activeElement ? "" : document.activeElement?.tagName ?? "nothing"
+      )
+      if (active) throw new Error(`${how}: focus went to ${active}, not the trigger`)
+    }
+
+    // Escape goes in once the render has shown the menu, a microtask after the click, while the
+    // effect that moves focus into it still waits for a frame.
+    const atEscape = await trigger.evaluate(async (element: HTMLElement) => {
+      element.focus()
+      element.click()
+      for (let i = 0; i < 20 && element.getAttribute("aria-expanded") !== "true"; i++) {
+        await Promise.resolve()
+      }
+      const state = `expanded ${element.getAttribute("aria-expanded")}, focus on ` +
+        (document.activeElement === element ? "the trigger" : document.activeElement?.tagName)
+      element.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
+      return state
+    })
+    if (atEscape !== "expanded true, focus on the trigger") {
+      throw new Error(`the one-task try did not press Escape before the focus move: ${atEscape}`)
+    }
+    await focusOnTrigger("click and Escape in one page task")
+
+    const tries = 40
+    for (let i = 1; i <= tries; i++) {
+      await trigger.focus()
+      await trigger.click()
+      await page.keyboard.press("Escape")
+      await focusOnTrigger(`real input, try ${i} of ${tries}`)
+    }
+    return `focus on the trigger after the one-task try and ${tries} of ${tries} real tries`
+  },
+}
+
 export const specs: readonly Spec[] = [
   ...dropdownSheetSpecs(),
+  earlyEscapeSpec,
   ...openFocusSpecs(),
   rowHeightSpec,
   opensDownSpec,
