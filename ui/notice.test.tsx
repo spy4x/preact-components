@@ -144,6 +144,17 @@ describe("Notice", () => {
     expect(html.indexOf("On 12 October.")).toBeLessThan(html.indexOf("Renew"))
   })
 
+  it("centres the glyph and the text as one group on the row, beside a top-aligned action", () => {
+    const html = render(
+      <Notice title="Plan ends" action={<a href="/billing">Renew</a>}>On 12 October.</Notice>,
+    )
+
+    expect(rootTag(html)).toMatch(/class="[^"]*\bitems-start\b/)
+    expect(html).toMatch(
+      /^<div [^>]*><div class="flex min-w-8 flex-1 items-start gap-3 self-center"><svg /,
+    )
+  })
+
   it("renders with an action alone", () => {
     expect(render(<Notice action={<a href="/billing">Renew</a>} />)).toContain("Renew")
   })
