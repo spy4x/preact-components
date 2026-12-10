@@ -732,8 +732,13 @@ export const PRESET_CSS: string = `/*
   & :where([data-prose-heading]) + :where(*) {
     @apply mt-3;
   }
+  /*
+   * A 44 px touch target under a coarse pointer, as \`SectionHeading\`'s anchor; the negative block
+   * margin takes back what the box adds to the 28 px line, so the heading row keeps its height.
+   */
   & [data-prose-anchor] {
-    @apply rounded-sm px-1 font-normal text-muted no-underline opacity-0;
+    @apply inline-flex items-center justify-center rounded-sm px-1 font-normal text-muted
+      no-underline opacity-0 pointer-coarse:-my-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11;
   }
   & [data-prose-heading]:hover [data-prose-anchor],
   & [data-prose-anchor]:focus-visible {

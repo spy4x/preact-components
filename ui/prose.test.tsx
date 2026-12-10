@@ -187,4 +187,18 @@ describe("Prose", () => {
       /@media \(hover: none\) \{\s*& \[data-prose-anchor\] \{\s*@apply opacity-100/,
     )
   })
+
+  it("makes a heading's anchor a 44 px touch target under a coarse pointer, in the line", () => {
+    const anchor = /\n {2}& \[data-prose-anchor\] \{\s*@apply ([^;]*);/.exec(proseCss)?.[1] ?? ""
+    for (
+      const utility of [
+        "inline-flex",
+        "items-center",
+        "justify-center",
+        "pointer-coarse:min-h-11",
+        "pointer-coarse:min-w-11",
+        "pointer-coarse:-my-2",
+      ]
+    ) expect(anchor.split(/\s+/)).toContain(utility)
+  })
 })

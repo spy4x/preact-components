@@ -57,6 +57,7 @@ import { specs as marketingBlocks } from "./ui/marketing-blocks.spec.ts"
 import { specs as pageHero } from "./ui/page-hero.spec.ts"
 import { specs as blogBlocks } from "./ui/blog-blocks.spec.ts"
 import { specs as docsBlocks } from "./ui/docs-blocks.spec.ts"
+import { specs as breadcrumbs } from "./ui/breadcrumbs.spec.ts"
 import { specs as storefront } from "./ui/storefront.spec.ts"
 import { specs as file } from "./ui/file.spec.ts"
 import { specs as statusMark } from "./ui/status-mark.spec.ts"
@@ -147,6 +148,7 @@ export const specsByFile: Readonly<Record<string, readonly Spec[]>> = {
   "page-hero": pageHero,
   "blog-blocks": blogBlocks,
   "docs-blocks": docsBlocks,
+  breadcrumbs,
   storefront,
   file,
   "screen-tour": screenTour,
