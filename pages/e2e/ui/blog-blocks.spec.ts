@@ -190,6 +190,85 @@ function blogBlockSpecs(): Spec[] {
         },
       }))
     ),
+    ...([390, 1280] as const).flatMap((width) =>
+      (["ltr", "rtl"] as const).map((dir): Spec => ({
+        name: `PostList: at ${width} px, ${dir === "rtl" ? "right-to-left" : "left-to-right"}, ` +
+          `a title's focus ring clears its row's text on both sides, with or without a cover, ` +
+          `and neither the page nor its card scrolls sideways`,
+        pageId: "ui",
+        run: async (page) => {
+          await page.setViewportSize({ width, height: 900 })
+          const card = page.locator("#demo-PostList")
+          if (dir === "rtl") await card.evaluate((element) => element.setAttribute("dir", "rtl"))
+          const links = card.locator("li h4 a")
+          const count = await links.count()
+          const said: string[] = []
+          let covers = 0
+          for (let n = 0; n < count; n++) {
+            const link = links.nth(n)
+            await link.focus()
+            await page.keyboard.press("Shift+Tab")
+            await page.keyboard.press("Tab")
+            await link.and(page.locator(":focus-visible")).waitFor()
+            const shown = await link.evaluate((a) => {
+              const row = a.closest("li")!.getBoundingClientRect()
+              const ring = getComputedStyle(a, "::after")
+              const demo = a.closest(`[data-card-part="demo"]`)!
+              return {
+                cover: a.closest("li")!.querySelector("img") !== null,
+                shadow: ring.boxShadow,
+                // `left` and `right` of the stretched `::after`, against the row it fills.
+                left: row.left + parseFloat(ring.left),
+                right: row.right - parseFloat(ring.right),
+                rowLeft: row.left,
+                rowRight: row.right,
+                scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+                // The guide's demo area scrolls sideways, so a ring past it would be cut off.
+                demo: demo.scrollWidth - demo.clientWidth,
+              }
+            })
+            if (shown.cover) covers++
+            const row = `row ${n + 1} (${shown.cover ? "cover" : "no cover"})`
+            if (shown.shadow === "none") throw new Error(`${row}: the focused title has no ring`)
+            const gaps = [shown.rowLeft - shown.left, shown.right - shown.rowRight]
+            said.push(`${row}: ring ${gaps.map((gap) => `${gap} px`).join(" and ")} out`)
+            if (gaps.some((gap) => gap < 4)) {
+              throw new Error(`the ring touches the row's text: ${said.join("; ")}`)
+            }
+            if (shown.scroll > 0) throw new Error(`the page scrolls sideways by ${shown.scroll} px`)
+            if (shown.demo > 0) throw new Error(`the demo scrolls sideways by ${shown.demo} px`)
+          }
+          // Both branches must be measured, or the spec proves less than its name says.
+          if (covers === 0 || covers === count) {
+            throw new Error(`the demo needs rows with and without a cover: ${said.join("; ")}`)
+          }
+          return said.join("; ")
+        },
+      }))
+    ),
+    {
+      name:
+        "FactList: in a 360 px card at a desktop viewport, “Waiting to retry” stays on one line",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 1280, height: 900 })
+        const card = page.locator("#demo-FactList")
+        await card.evaluate((element: HTMLElement) => element.style.width = "360px")
+        const label = card.locator("dt").filter({ hasText: "Waiting to retry" })
+        await label.scrollIntoViewIfNeeded()
+        const shown = await label.evaluate((dt) => ({
+          card: dt.closest("#demo-FactList")!.getBoundingClientRect().width,
+          lines: Math.round(
+            dt.getBoundingClientRect().height / parseFloat(getComputedStyle(dt).lineHeight),
+          ),
+          width: dt.getBoundingClientRect().width,
+        }))
+        const said = `card ${shown.card} px, label ${shown.width} px wide on ${shown.lines} line(s)`
+        if (shown.card > 360) throw new Error(`the card is not narrowed to 360 px: ${said}`)
+        if (shown.lines !== 1) throw new Error(`“Waiting to retry” wraps: ${said}`)
+        return said
+      },
+    },
     ...(["light", "dark"] as const).map((palette): Spec => ({
       name: `Prose, TldrBox, PostList, FactList, ListField and DateTimeField: axe finds no ` +
         `violation, their text's contrast included, ${palette}`,

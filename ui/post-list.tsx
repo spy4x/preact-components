@@ -97,11 +97,15 @@ export interface PostListProps {
   class?: string
 }
 
-/** The title link: the whole row is its target, through a stretched `::after`. */
+/**
+ * The title link: the whole row is its target, through a stretched `::after`. The row has no side
+ * padding, so the `::after` reaches 8 px past each side to keep the focus ring off the text. The
+ * list needs 10 px of room on each side, or a box with `overflow: hidden` clips the ring.
+ */
 const LINK =
   "rounded-sm text-foreground underline-offset-4 hover:underline focus-visible:outline-hidden " +
-  "after:absolute after:inset-0 after:rounded-primary focus-visible:after:ring-2 " +
-  "focus-visible:after:ring-focus"
+  "after:absolute after:inset-y-0 after:-inset-x-2 after:rounded-primary " +
+  "focus-visible:after:ring-2 focus-visible:after:ring-focus"
 
 /** A row with a cover: the cover on top on a phone, beside the text from 640 px. */
 const ROW_WITH_IMAGE =
