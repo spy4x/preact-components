@@ -109,6 +109,69 @@ describe("staticFiles", () => {
     expect(await (await staticApp()("/")).text()).toBe("next")
   })
 
+  it("serves a file whose address has an encoded slash", async () => {
+    expect(await (await staticApp()("/assets%2Fclient-x1.js")).text()).toBe("body")
+    expect(opened).toEqual(["/srv/dist/client/assets/client-x1.js"])
+  })
+
+  it("serves a file whose address has doubled slashes, typed or encoded", async () => {
+    // The app collapses typed ones first; encoded ones appear only once this middleware decodes.
+    for (
+      const path of [
+        "//logo.svg",
+        "/assets//client-x1.js",
+        "/%2Flogo.svg",
+        "/assets%2F%2Fclient-x1.js",
+      ]
+    ) {
+      expect(await (await staticApp()(path)).text(), path).toBe("body")
+    }
+    expect(opened).toEqual([
+      "/srv/dist/client/logo.svg",
+      "/srv/dist/client/assets/client-x1.js",
+      "/srv/dist/client/logo.svg",
+      "/srv/dist/client/assets/client-x1.js",
+    ])
+  })
+
+  it("serves the file a .. segment resolves to, as the URL parser resolves it first", async () => {
+    for (const path of ["/../logo.svg", "/assets/../logo.svg", "/%2e%2e/logo.svg"]) {
+      expect(await (await staticApp()(path)).text(), path).toBe("body")
+    }
+    expect(opened).toEqual(Array(3).fill("/srv/dist/client/logo.svg"))
+  })
+
+  it("passes a .. segment hidden behind encoded slashes on, without opening a file", async () => {
+    expect(await (await staticApp()("/assets%2F..%2Flogo.svg")).text()).toBe("next")
+    expect(opened).toEqual([])
+  })
+
+  it("passes an address with a malformed escape on, without opening a file", async () => {
+    expect(await (await staticApp()("/%E0%A4%A")).text()).toBe("next")
+    expect(opened).toEqual([])
+  })
+
+  it("lets an error other than a malformed escape reach the app, which answers 500", async () => {
+    const scope = globalThis as { decodeURIComponent: (text: string) => string }
+    const decode = scope.decodeURIComponent
+    const logError = console.error
+    const errors: unknown[] = []
+    const failure = new TypeError("decode broke")
+    scope.decodeURIComponent = () => {
+      throw failure
+    }
+    console.error = (error: unknown) => errors.push(error)
+    try {
+      const response = await staticApp()("/logo.svg")
+      expect(response.status).toBe(500)
+    } finally {
+      scope.decodeURIComponent = decode
+      console.error = logError
+    }
+    expect(errors).toEqual([failure])
+    expect(opened).toEqual([])
+  })
+
   it("answers a missing /favicon.ico with 404 instead of a page", async () => {
     expect((await staticApp()("/favicon.ico")).status).toBe(404)
   })
