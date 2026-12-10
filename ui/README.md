@@ -131,7 +131,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `LoadingSpinner` (`loading-spinner`): `label`, `loadingLabel?` (hidden word without a `label`, default `"Loading"`), `size`; stands still under reduced motion
 - `LookGrid` (`look-grid`): `children` (the looks), `label?` — aligned columns: one on a phone, two from `md`, three from `lg`; a child with `lead` (a lead `StoryTile`) spans two from `lg`; no JavaScript
 - `LookTile` (`look-tile`): `href`, `name`, `price`, `photo` (`{ variants, alt, sizes? }`), `sizes?` (`{ label, soldOut? }[]`), `chosenSize?`, `colors?` (`{ name, color }[]`, `color` a `#rrggbb` hex drawn as an SVG fill, so a strict `style-src` allows it; any other form is left out), `soldOut?`, `viewTransitionName?`, `priority?`, `headingLevel?`, `labels?` — a 3:4 photo as the card, one link; no JavaScript
-- `LoopVideo` (`loop-video`): `poster` (`{ src, srcset?, sizes?, width, height, dark? }`), `sources` and `darkSources?` (`{ src, type }[]`, WebM first), `title` (the video's name), `name` (the button says "Pause animation: {name}"), `pauseLabel?`, `playLabel?`, `eager?` (a first-screen poster), `class?` — a silent loop that plays while half of it is in view
+- `LoopVideo` (`loop-video`): `poster` (`{ src, srcset?, sizes?, width, height, dark? }`), `sources` and `darkSources?` (`{ src, type }[]`, WebM first), `title` (the video's name), `name` (the button says "Pause animation: {name}"), `pauseLabel?`, `playLabel?`, `eager?` (a first-screen poster), `buttonPlacement?` (`"over"`, the default, or `"below"` the clip), `class?` — a silent loop that plays while half of it is in view
 - `Modal` (`modal`): `open?` or `defaultOpen?`, `onClose?`, `title?` or `ariaLabel?`, `children`, `footer?` (laid out as `DialogActions`), `cancelLabel?`
 - `MoneyDisplay` (`money-display`): `amount` (smallest unit), `currency`, `locale?` (default: the region of `FormatContext`), `decimals?`, `tone?` (`"plain"`, `"negative"`, `"signed"`), `colorNegative?` (deprecated), `class?`
 - `MoneyInput` (`money-input`): `value` (smallest unit or `null`), `onChange`, `currency`, `locale?` (default: the region of `FormatContext`), `decimals?`, `min?`, `max?`, `name?`, `id?`, `invalidMessage?`, `tooLargeMessage?`, `rangeMessage?`, `decimalsMessage?`, `required?`, `autoFocus?`, `class?` (the bordered box)
@@ -1006,7 +1006,15 @@ the first words), and shows the same words in a hint on hover and focus, which E
 pause by the visitor holds for the rest of the visit, also when the clip scrolls back into view;
 nothing is stored. Under `prefers-reduced-motion: reduce` the clip never starts by itself: a press
 plays it once, and it stops on its last frame. When no source can play, the poster stays and the
-button goes away. The poster is lazy unless `eager` makes it load at once with
+button goes away.
+
+A full-bleed clip has content in every corner, which the button would hide. With
+`buttonPlacement="below"` the root is a column instead: the clip's box, then a row 8 px under it
+that holds the button at its inline end, in the library's `icon` button look at 44 px. The server
+renders the row at its 44 px height, empty, so the button's arrival after hydration moves nothing;
+the row stays empty when no source can play. The name, the hint and Escape work as over the clip.
+
+The poster is lazy unless `eager` makes it load at once with
 `fetchpriority="high"`, for a loop on the first screen such as a home hero's. `class` is joined,
 not merged. It fits inside `WindowFrame variant="plain"`.
 

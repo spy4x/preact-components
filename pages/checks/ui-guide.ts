@@ -409,10 +409,11 @@ const TEXT_DRAWN_IN_BROWSER: Record<string, DrawnInBrowser> = {
   },
   "demo-LoopVideo": {
     selector: `[class~="group/loop"]`,
-    parts: 1,
+    parts: 2,
     reason: "LoopVideo draws its pause button, and the hint that repeats the button's name, only " +
-      "after hydration: the served card is the still alone. The card's unplayable loop fails at " +
-      "once in the browser and draws no button",
+      "after hydration: the served card is the still alone, so both playable loops, the button " +
+      "over the clip and the one below it, differ. The card's unplayable loop fails at once in " +
+      "the browser and draws no button",
   },
   "demo-LeafletMap": {
     selector: `[data-e2e="map-slot"]`,

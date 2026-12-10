@@ -1,6 +1,7 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { render } from "preact-render-to-string"
+import { buttonClassesJoined } from "./button-classes.ts"
 import { LoopVideo, type LoopVideoProps } from "./loop-video.tsx"
 import { LoopVideoButton } from "./loop-video-button.tsx"
 
@@ -62,6 +63,29 @@ describe("LoopVideo", () => {
     expect(eager).toContain('fetchpriority="high"')
   })
 
+  it("puts the button over the clip by default: the root is the clip's box, with no row", () => {
+    const html = render(<LoopVideo {...PROPS} class="rounded-lg" />)
+    expect(html).toMatch(/^<div class="relative block w-full overflow-hidden rounded-lg"><picture/)
+    expect(html).not.toContain("min-h-11")
+  })
+
+  it("renders the same markup with buttonPlacement over as without it", () => {
+    expect(render(<LoopVideo {...PROPS} buttonPlacement="over" class="rounded-lg" />))
+      .toBe(render(<LoopVideo {...PROPS} class="rounded-lg" />))
+  })
+
+  it("below: a column of the clip's box and an empty row reserved 44 px high on the server", () => {
+    const html = render(<LoopVideo {...PROPS} buttonPlacement="below" class="rounded-lg" />)
+    expect(html).toMatch(
+      /^<div class="flex flex-col gap-2 rounded-lg"><div class="relative block w-full overflow-hidden"><picture/,
+    )
+    expect(html).toMatch(
+      /<\/div><div class="box-content flex min-h-11 justify-end pe-2 pb-2"><\/div><\/div>$/,
+    )
+    expect(html).not.toContain("<button")
+    expect(html).toContain(`alt="${PROPS.title}"`)
+  })
+
   it("throws without a source", () => {
     expect(() => render(<LoopVideo {...PROPS} sources={[]} />)).toThrow(
       "LoopVideo needs at least one source",
@@ -75,9 +99,14 @@ describe("LoopVideo", () => {
 })
 
 describe("LoopVideoButton", () => {
-  const button = (playing: boolean, labels: { pauseLabel?: string; playLabel?: string } = {}) =>
+  const button = (
+    playing: boolean,
+    labels: { pauseLabel?: string; playLabel?: string } = {},
+    placement?: "over" | "below",
+  ) =>
     render(
       <LoopVideoButton
+        placement={placement}
         playing={playing}
         name="Realtime sync"
         pauseLabel={labels.pauseLabel ?? "Pause animation"}
@@ -113,5 +142,21 @@ describe("LoopVideoButton", () => {
     const html = button(true)
     expect(html).toMatch(/^<span class="group\/loop absolute end-3 bottom-3">/)
     expect(html).toMatch(/<button [^>]*class="[^"]*\bsize-11\b[^"]*\brounded-full\b/)
+  })
+
+  it("below the clip is in the flow, with the library's 44 px icon button look", () => {
+    const html = button(true, {}, "below")
+    expect(html).toMatch(/^<span class="group\/loop relative">/)
+    expect(html).not.toContain("absolute end-3")
+    expect(html).toContain(`class="${buttonClassesJoined("icon", "none", "size-11")}"`)
+    expect(html).toMatch(/<button [^>]*class="[^"]*\bfocus-visible:ring-2\b/)
+  })
+
+  it("keeps its name and its end-aligned hint the same in both placements", () => {
+    const tail = (html: string) => html.slice(html.indexOf("aria-label="))
+    const hint = (html: string) => html.slice(html.indexOf("<span aria-hidden"))
+    expect(hint(button(true, {}, "below"))).toBe(hint(button(true)))
+    expect(tail(button(false, {}, "below"))).toMatch(/^aria-label="Play animation: Realtime sync"/)
+    expect(hint(button(true))).toMatch(/\bbottom-full end-0\b/)
   })
 })
