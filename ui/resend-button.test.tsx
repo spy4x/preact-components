@@ -69,6 +69,12 @@ describe("ResendButton", () => {
     expect(status).toMatch(/>\s*<\/p>$/)
   })
 
+  it("puts the button on a line of its own, pulled back so its text starts with the sentence", () => {
+    const html = render(<ResendButton onResend={noop} />)
+    expect(html).toContain("Not there? Check your spam folder, or</p>")
+    expect(part(html, "button", "resend-button-send")).toMatch(/class="[^"]*(?<!\S)-ms-2(?!\S)/)
+  })
+
   it("gives the button a 44 px touch target on a phone", () => {
     const html = render(<ResendButton onResend={noop} />)
     expect(part(html, "button", "resend-button-send")).toContain("min-h-11")
