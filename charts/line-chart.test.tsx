@@ -262,7 +262,23 @@ describe("LineChart", () => {
     ])
   })
 
-  it("draws a point marked hollow as an unfilled ring in the series colour, with the same tooltip", () => {
+  it("draws the gap note's dashed swatch as wide as a dashed series' swatch", () => {
+    const series: LineSeries[] = [{
+      name: "Last year",
+      dashed: true,
+      points: [{ x: "a", y: 2 }, { x: "b", y: null }, { x: "c", y: 2 }],
+    }, twoPoints[0]]
+    const dashed = [
+      ...render(<LineChart series={series} />).matchAll(
+        /<span class="inline-block ([^"]*) border-t-2 border-dashed"/g,
+      ),
+    ].map(([, width]) => width)
+
+    // The series' swatch first, then the gap note's.
+    expect(dashed).toEqual(["w-6", "w-6"])
+  })
+
+  it("draws a point marked hollow as a 10 px unfilled ring in the series colour, a filled one 8 px, with the same tooltip", () => {
     const series: LineSeries[] = [{
       name: "Runs",
       color: "teal",
@@ -277,10 +293,14 @@ describe("LineChart", () => {
     expect(dots.map((dot) => dot.title)).toEqual(["Runs Jan: 0", "Runs Feb: 10"])
     expect(dots[0].style).toContain("background:teal")
     expect(dots[0].classes).not.toContain("border-2")
+    expect(dots[0].classes.split(" ")).toContain("size-2")
     expect(dots[0].rest).not.toContain("data-chart-hollow")
     expect(dots[1].style).toContain("border-color:teal")
     expect(dots[1].style).toContain("background:none")
     expect(dots[1].classes).toContain("border-2")
+    // The ring's 2 px border eats into its inside: 10 px keeps it as visible as a filled dot.
+    expect(dots[1].classes.split(" ")).toContain("size-2.5")
+    expect(dots[1].classes.split(" ")).not.toContain("size-2")
     expect(dots[1].rest).toContain("data-chart-hollow")
   })
 
