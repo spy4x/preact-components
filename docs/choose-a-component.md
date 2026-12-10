@@ -89,5 +89,7 @@ Need → component → where to see it used. `ui/` is `@spy4x/preact-ui`, `syste
   (`ui/error-state.tsx`). Example: `ui-guide/sections/feedback.tsx`.
 - One item of a queue to answer (a decision, a question, a to-do) → `DecisionCard`
   (`ui/decision-card.tsx`). Example: `ui-guide/sections/decision-card.tsx`.
+- Many rows to work through, each with a next step → the "work queue" pattern, built from
+  `Dropdown`, `Field` and `Toastr`: [design language](./design-language.md#component-patterns).
 - A record's details → `FactList` (`ui/fact-list.tsx`). Example:
   `ui-guide/sections/content-blocks.tsx`.

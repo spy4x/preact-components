@@ -8908,6 +8908,8 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
 
 - `languageName(tag)` is a language's name in that language, first letter capitalised for it:
   `"Русский"` for `"ru"`; a tag `Intl` cannot read comes back unchanged.
+- `languageNameIn(tag, inLanguage)` is a language's name for a reader of `inLanguage`, capitalised
+  for that reader: `"Russian"` for `("ru", "en")`; `null` when `Intl` cannot read either tag.
 
 ### Link (`./link`)
 

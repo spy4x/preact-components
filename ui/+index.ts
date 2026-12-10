@@ -336,6 +336,7 @@ export {
   type LanguageDialogLabels,
   type LanguageDialogProps,
   languageName,
+  languageNameIn,
   LanguagePicker,
   type LanguagePickerLabels,
   type LanguagePickerProps,
