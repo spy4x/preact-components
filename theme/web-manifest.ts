@@ -9,6 +9,8 @@
  */
 
 import type { VitePlugin } from "./vite.ts"
+import type { FileSystemPort } from "@spy4x/platform/server/ports"
+import { runtimeFileSystem } from "@spy4x/platform/server/runtime-fs"
 
 /** One manifest icon. */
 export interface WebManifestIcon {
@@ -108,8 +110,19 @@ export function buildWebManifest(input: WebManifestInput, base = "/"): WebManife
 export interface WebManifestOptions {
   /** The manifest's fields; see {@link buildWebManifest} for the defaults and what it requires. */
   manifest: WebManifestInput
-  /** Writes a text file: `Deno.writeTextFile`. */
-  writeTextFile: (path: string, text: string) => Promise<void>
+  /**
+   * Writes the manifest into the output folder: a `FileSystemPort` from
+   * `@spy4x/platform/server/ports`, or any object with its `writeText`. Default
+   * `runtimeFileSystem` from `@spy4x/platform/server/runtime-fs`, the disk on Deno, Node and Bun.
+   */
+  fs?: Pick<FileSystemPort, "writeText">
+  /**
+   * Writes a text file: `Deno.writeTextFile`. When both are given, this one writes and `fs` does
+   * not.
+   *
+   * @deprecated Use `fs`.
+   */
+  writeTextFile?: (path: string, text: string) => Promise<void>
   /** The file's name in the output folder. Defaults to `manifest.webmanifest`. */
   fileName?: string
 }
@@ -124,6 +137,8 @@ export interface WebManifestOptions {
  */
 export function webManifest(options: WebManifestOptions): VitePlugin {
   const fileName = options.fileName ?? "manifest.webmanifest"
+  const fs = options.fs ?? runtimeFileSystem
+  const write = options.writeTextFile ?? ((path: string, text: string) => fs.writeText(path, text))
   let base = "/"
   let root = ""
   let outDir = ""
@@ -149,7 +164,7 @@ export function webManifest(options: WebManifestOptions): VitePlugin {
     async writeBundle() {
       const dir = this?.environment?.config.build.outDir ?? outDir
       const out = dir.startsWith("/") ? dir : `${root}/${dir.replace(/^\.\//, "")}`
-      await options.writeTextFile(`${out}/${fileName}`, text)
+      await write(`${out}/${fileName}`, text)
     },
   }
 }

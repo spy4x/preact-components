@@ -1,7 +1,8 @@
 /**
  * A real `vite build` with `serviceWorker` listed before `webManifest`, the order `spy4x/template`
  * and the README use. Rollup starts `writeBundle` hooks in plugin order and runs them in parallel,
- * so this proves the worker hashes the folder only after the manifest is in it.
+ * so this proves the worker hashes the folder only after the manifest is in it. Neither plugin is
+ * given an `fs`, so both reach the real disk through their default, `runtimeFileSystem`.
  *
  * It writes to a temporary folder and Vite starts esbuild, so it runs on its own with
  * `--allow-write` and `--allow-run` (the root `test` task).
@@ -35,10 +36,8 @@ async function buildIdWith(manifest: WebManifestInput): Promise<string> {
         serviceWorker({
           entry: `${root}/sw.js`,
           build: (config) => build(config),
-          readDir: Deno.readDir,
-          readFile: Deno.readFile,
         }),
-        webManifest({ manifest, writeTextFile: Deno.writeTextFile }),
+        webManifest({ manifest }),
       ],
     })
     const worker = await Deno.readTextFile(`${root}/dist/sw.js`)

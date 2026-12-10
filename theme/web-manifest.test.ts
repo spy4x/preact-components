@@ -1,5 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { memoryFileSystem } from "@spy4x/platform/server/testing"
 import type { ViteMiddleware, VitePlugin } from "./vite.ts"
 import { buildWebManifest, webManifest, type WebManifestInput } from "./web-manifest.ts"
 
@@ -99,6 +100,30 @@ function writeBundle(plugin: VitePlugin, outDir?: string) {
   const handler = typeof hook === "function" ? hook : hook.handler
   return handler.call(outDir ? { environment: { config: { build: { outDir } } } } : {})
 }
+
+describe("webManifest file access", () => {
+  it("writes the manifest through fs", async () => {
+    const fs = memoryFileSystem({ "/app/dist/index.html": "<p>" })
+    const plugin = webManifest({ manifest: { name: "Tasks", icons }, fs })
+    plugin.configResolved!({ command: "build", root: "/app", build: { outDir: "dist" } })
+    await writeBundle(plugin)
+    expect(JSON.parse(fs.files.get("/app/dist/manifest.webmanifest")!).name).toBe("Tasks")
+  })
+
+  it("uses the deprecated writeTextFile over fs when both are given", async () => {
+    const written: string[] = []
+    const fs = memoryFileSystem({ "/app/dist/index.html": "<p>" })
+    const plugin = webManifest({
+      manifest: { name: "Tasks", icons },
+      writeTextFile: (path) => Promise.resolve(void written.push(path)),
+      fs,
+    })
+    plugin.configResolved!({ command: "build", root: "/app", build: { outDir: "dist" } })
+    await writeBundle(plugin)
+    expect(written).toEqual(["/app/dist/manifest.webmanifest"])
+    expect(fs.files.has("/app/dist/manifest.webmanifest")).toBe(false)
+  })
+})
 
 describe("webManifest", () => {
   it("writes the manifest into the output folder after a build", async () => {
