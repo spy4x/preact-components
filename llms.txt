@@ -1242,6 +1242,7 @@ enhancedFormMessage	helper	@spy4x/preact-ui/enhanced-form	The live region's text
 FieldCount	type	@spy4x/preact-ui/field	The character count of a `Field` whose text has a limit: "1,850 / 2,000" at the hint row's inline end, shown only near the limit so a short text stays quiet.
 FieldLabelFor	type	@spy4x/preact-ui/field	What `Field`'s own label points at through `for`.
 labelTarget	helper	@spy4x/preact-ui/field	The `for` value of `Field`'s label, given the caller's `FieldProps.labelFor`.
+nextToClear	helper	@spy4x/preact-ui/filter-bar	The next control the default Clear filters clears: the first menu with a value, in order, else the first pressed toggle.
 default	helper	@spy4x/preact-ui/i18n/ar	The `ui` catalog in ar: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
 default	helper	@spy4x/preact-ui/i18n/de	The `ui` catalog in de: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.
 default	helper	@spy4x/preact-ui/i18n/en	The `ui` catalog in en: `createTranslator({ catalogs: [{ source: en, translation: this }] })`.

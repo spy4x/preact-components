@@ -8,6 +8,7 @@ import {
   type FilterBarSingleMenu,
   type FilterBarToggle,
   filterTriggerLabel,
+  nextToClear,
 } from "./filter-bar.tsx"
 
 /** The value of `name` on the first tag in `html` that matches `tag`, unescaped, or `undefined`. */
@@ -109,6 +110,60 @@ describe("activeFilterChips", () => {
     expect(tagCalls).toEqual([["plans"]])
     expect(authorCalls).toEqual([null])
     expect(toggleCalls).toEqual([false])
+  })
+})
+
+describe("nextToClear", () => {
+  it("is done when no filter is on", () => {
+    expect(nextToClear([tags([]), author(null)], [mine(false)])).toBeNull()
+  })
+
+  it("clears the first active menu before a pressed toggle, emptying a multiple menu", () => {
+    const tagCalls: string[][] = []
+    const toggleCalls: boolean[] = []
+    const next = nextToClear([tags(["design"], tagCalls)], [mine(true, toggleCalls)])
+
+    next?.clear()
+
+    expect(next?.key).toBe("menu:tags")
+    expect(tagCalls).toEqual([[]])
+    expect(toggleCalls).toEqual([])
+  })
+
+  it("clears a single menu with a choice to null", () => {
+    const authorCalls: (string | null)[] = []
+    const next = nextToClear([tags([]), author("maya", authorCalls)], [mine(false)])
+
+    next?.clear()
+
+    expect(next?.key).toBe("menu:author")
+    expect(authorCalls).toEqual([null])
+  })
+
+  it("unpresses a pressed toggle when no menu is on", () => {
+    const toggleCalls: boolean[] = []
+    const next = nextToClear([tags([]), author(null)], [mine(true, toggleCalls)])
+
+    next?.clear()
+
+    expect(next?.key).toBe("toggle:mine")
+    expect(toggleCalls).toEqual([false])
+  })
+
+  it("stops when the control it cleared last is still on, because the caller refused", () => {
+    expect(nextToClear([tags(["design"])], [mine(true)], "menu:tags")).toBeNull()
+  })
+
+  it("moves on to the next active control once the last one is cleared", () => {
+    expect(nextToClear([tags([])], [mine(true)], "menu:tags")?.key).toBe("toggle:mine")
+  })
+
+  it("counts an empty multiple menu, a null single menu and an unpressed toggle as off", () => {
+    const off = [tags([]), author(null)]
+
+    expect(nextToClear(off, [mine(false)])).toBeNull()
+    expect(nextToClear(off, [mine(false)], "menu:tags")).toBeNull()
+    expect(nextToClear(off, [mine(false)], "toggle:mine")).toBeNull()
   })
 })
 
