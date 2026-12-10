@@ -3053,7 +3053,8 @@ work with any provider. `SubscriptionStatus` has the same six members and number
 and `BillingInterval`'s `Month` and `Year` match its `BillingPeriod`'s `Monthly` and `Yearly`.
 `status` and `interval` also take the plain numbers, so an app passes a same-valued enum of its
 own, or that package's, without a cast. Amounts are integers
-in the currency's smallest unit, formatted with `formatMoney` from `@spy4x/platform`.
+in the currency's smallest unit, formatted with `formatMoney` from `@spy4x/platform`. A whole price
+prints without cents ("€9", not "€9.00"); any other keeps them ("€9.99").
 
 `PricingTable` lists each price as its own plan: a plan sold monthly and yearly is two entries with
 two IDs, and a plan with no `interval` (a free plan) shows under both. Every "Choose" is a
@@ -3064,7 +3065,7 @@ reaches it and the arrow keys move it, and a CSS `:has(:checked)` rule hides the
 plans, so it works with no script too. The checked option shows a check icon and bolder text, so
 the choice does not rest on its fill. The highlighted plan is raised and labelled "Most popular" in
 words, right after its heading. A plan with a `unit` (`"member"`, in the caller's language) says
-what one price buys: "€9.00 per member / month" in place of "€9.00 per month".
+what one price buys: "€9 per member / month" in place of "€9 per month".
 
 `PlanCard` shows the current plan, its status in words, and a date line chosen by status ("Renews
 on", "Ends on", "Trial ends on", "Ended on"). A past-due or incomplete plan shows a warning sentence
