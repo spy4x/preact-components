@@ -93,4 +93,4 @@ Storefront, the Component patterns table, Taste.
 
 - An app chooses only its brand hue (personal sites: warm neutrals, a serif).
 - Hue lightness 0.38–0.5, at least 30° from other apps, clear of status hues.
-- The mark is a rounded square in the hue with a white glyph, then the name.
+- The mark is a rounded square in the hue with a glyph in the accent's text colour, then the name.
