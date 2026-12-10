@@ -35,6 +35,9 @@ import { useLabels } from "./i18n.tsx"
  * `Modal`, so the first press closes the list and the second closes the dialog. A closed combobox
  * lets `Escape` bubble, so the dialog around it still closes on one press.
  *
+ * Focus alone never opens the list, whether Tab, `autofocus` or code moved it; a click on the
+ * input, typing or an opening key below does.
+ *
  * | Key                   | Closed                                    | Open                                    |
  * | --------------------- | ----------------------------------------- | --------------------------------------- |
  * | `ArrowDown`           | opens, activates the first option         | activates the next option, wrapping     |
@@ -490,9 +493,8 @@ export interface ComboboxProps<T> extends ComboboxNamingProps {
   /** Shown in the input while nothing is selected. English default, `"Choose…"`; override at will. */
   placeholder?: string
   /**
-   * Renders `autofocus` on the input, so a `Modal` focuses it on open. That first focus leaves the
-   * list closed, so it does not cover the dialog; typing, an arrow key or a click opens it, and
-   * every later focus opens it as usual.
+   * Renders `autofocus` on the input, so a `Modal` focuses it on open. Like any focus, it leaves
+   * the list closed; typing, an arrow key or a click opens it.
    */
   autoFocus?: boolean
   /**
@@ -753,10 +755,6 @@ export function Combobox<T>({
   const rootRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
-  /** `true` while the clear button moves focus back to the input, which then opens nothing. */
-  const quietFocus = useRef(false)
-  /** `true` until the first focus of an `autoFocus` input, the one `autofocus` gives it. */
-  const autofocusPending = useRef(autoFocus === true)
   /** Whether the last render had nothing to show, so the next one can tell arrival from a change. */
   const wasEmpty = useRef(true)
   /** Whether the open list has already shown a highlight, so the next one is a move, not an open. */
@@ -1178,22 +1176,11 @@ export function Combobox<T>({
             setQuery(text)
             isOpen.value = true
           }}
-          onFocus={() => {
-            // Focus opens the list with the same starting highlight, which is what makes a click on
-            // the input behave like the ARIA combobox pattern expects. The focus `autofocus` gives
-            // on mount, or when a `Modal` opens, is no request for the list: opened there, it
-            // covered the dialog's buttons. A click still opens it, through `onClick`.
-            if (autofocusPending.current) {
-              autofocusPending.current = false
-              return
-            }
-            if (!quietFocus.current) openList()
-          }}
-          onClick={() => {
-            // A second click while the input already has focus fires no `onFocus`, so reopening has
-            // to hang off the click as well.
-            openList()
-          }}
+          // Focus alone opens nothing, whatever moved it: Tab, `autofocus`, or a form's code that
+          // focuses an invalid field after a refused save, where an open list covered the error
+          // and emptied the field. A click, typing or an arrow key is the request, as in the ARIA
+          // editable combobox examples and a native select.
+          onClick={openList}
           onKeyDown={handleKeyDown}
           // Only one thing counts as "still here": focus staying on the input. A `Tab` from the input
           // can land on a descendant, the clear button, and that is a leave, not a stay.
@@ -1215,10 +1202,8 @@ export function Combobox<T>({
                 setQuery("")
                 if (isOpen.value) close()
                 // The button goes with the selection, so focus would fall to the page. It returns
-                // to the input, without opening the list: this render still holds the old choice.
-                quietFocus.current = true
+                // to the input, where focus opens nothing.
                 inputRef.current?.focus()
-                quietFocus.current = false
               }}
             >
               <IconXMark class="size-4" />

@@ -181,7 +181,8 @@ Tailwind's `duration-150` and `ease-out` express all of this; there are no motio
   with a fixed `gray-*`, `white` or `black` (the theme README, "Replacing fixed colours", lists the
   swaps).
 - **Status colours** are the library's danger, warning, success and info tokens in every app. They
-  are never the brand hue, and the brand hue is never one of them.
+  are never the brand hue, and the brand hue is never one of them, except info blue (see "Clear of
+  the status hues" under the hue rules).
 - **The accent is for the one primary action and for "current".** One accent-filled button per
   view. Links, headings, icons and borders are not accent-coloured by default; a link is
   foreground text with an underline on hover.
@@ -429,7 +430,10 @@ Rules for picking it:
   so the hex value and the OKLCH value name the same colour.
 - **At least 30° of hue from every other app's hue**, so two apps never look alike in a tab bar.
 - **Clear of the status hues**: red (about 25°), orange and amber (about 50 to 75°) and green (about
-  140 to 155°). A brand that reads as "error" or "done" weakens both.
+  140 to 155°). A brand that reads as "error" or "done" weakens both. Info blue (about 255 to
+  265°) is the one status hue a brand may share, as pursekin does at 262°: info is neutral news,
+  never a warning or a success, and it always comes with a glyph and a word (`Notice`'s info icon,
+  `StatusMark`'s shape and label), so it never relies on colour alone.
 - **Everything with a colour uses it:** the primary button, the brand mark, the favicon, the PWA
   icon, the selected state. No second accent hides in a dashboard or a logo.
 
