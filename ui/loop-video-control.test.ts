@@ -139,6 +139,41 @@ describe("controlLoop", () => {
     expect(clip.currentTime).toBe(1.5)
   })
 
+  it("keeps the first saved time when a paused clip reloads twice before its metadata", () => {
+    const { clip, control } = setup()
+    control.view(true)
+    control.toggle()
+    clip.currentTime = 12
+    control.reload()
+    control.reload()
+    clip.dispatchEvent(new Event("loadedmetadata"))
+    expect(clip.currentTime).toBe(12)
+    expect(clip.paused).toBe(true)
+  })
+
+  it("saves the new time on a reload after the earlier one restored its time", () => {
+    const { clip, control } = setup()
+    control.view(true)
+    clip.currentTime = 12
+    control.reload()
+    clip.dispatchEvent(new Event("loadedmetadata"))
+    clip.currentTime = 20
+    control.reload()
+    clip.dispatchEvent(new Event("loadedmetadata"))
+    expect(clip.currentTime).toBe(20)
+  })
+
+  it("leaves no listener on the clip once stopped, a pending restore included", () => {
+    const { clip, reports, control } = setup()
+    clip.currentTime = 12
+    control.reload()
+    control.stop()
+    clip.dispatchEvent(new Event("loadedmetadata"))
+    expect(clip.currentTime).toBe(0)
+    for (const name of ["play", "pause", "ended"]) clip.dispatchEvent(new Event(name))
+    expect(reports).toEqual([])
+  })
+
   it("ignores a refused play, such as a pause that cancels it", async () => {
     const clip = new FakeClip()
     clip.play = () => Promise.reject(new DOMException("", "AbortError"))
