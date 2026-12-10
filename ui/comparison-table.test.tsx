@@ -86,6 +86,32 @@ describe("ComparisonTable", () => {
     expect(html.match(/<td class="[^"]*bg-selected-soft/g)?.length).toBe(rows.length)
   })
 
+  const DENSITY = [
+    { count: 2, capped: false },
+    { count: 3, capped: false },
+    { count: 4, capped: true },
+    { count: 5, capped: true },
+  ]
+  for (const { count, capped } of DENSITY) {
+    const claim = capped ? "caps each product name at 5rem from sm" : "keeps each name on one line"
+    it(`with ${count} products, ${claim}`, () => {
+      const names = Array.from({ length: count }, (_, index) => `Product ${index}`)
+      const html = table({
+        products: names,
+        rows: [{ capability: "Sync", values: names.map(() => "yes" as const) }],
+      })
+      const headers = [...html.matchAll(/<th scope="col" class="([^"]*)"[^>]*>(.*?)<\/th>/g)]
+        .slice(1)
+      expect(headers.length).toBe(count)
+      for (const [index, [, classes, inner]] of headers.entries()) {
+        const span = `<span class="block sm:w-max sm:max-w-20">${names[index]}</span>`
+        expect(classes.includes("sm:whitespace-nowrap")).toBe(!capped)
+        expect(inner.startsWith(capped ? span : names[index])).toBe(true)
+        if (!capped) expect(inner).not.toContain("sm:max-w-20")
+      }
+    })
+  }
+
   it("dates the method with the locale's long date, in UTC unless told otherwise", () => {
     expect(table()).toContain("Checked on October 1, 2026. against each")
     expect(table({ locale: "de" })).toContain("Checked on 1. Oktober 2026.")

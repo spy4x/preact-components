@@ -172,7 +172,9 @@ const SOURCE_LINK =
  * under its name besides being tinted. A row with a `source` links it under the capability, in the
  * same tab, so every claim names the page it was checked against. It renders on the server and
  * needs no JavaScript. Product names wrap below the `sm` breakpoint, so two products fit beside
- * their capabilities at 390 px. A table wider than its screen scrolls sideways inside its own
+ * their capabilities at 390 px. From `sm`, up to three product names stay on one line; with four or
+ * more, a name longer than 5rem wraps, so the capability column and its notes keep the room. A
+ * table wider than its screen scrolls sideways inside its own
  * focusable container with the capability column held in place and a shadow at the right edge
  * while more lies that way; the page itself never scrolls sideways.
  *
@@ -213,6 +215,8 @@ export function ComparisonTable(
   const date = new Intl.DateTimeFormat(locale ?? language, { dateStyle: "long", timeZone }).format(
     checkedOn,
   ).replace(/\.$/, "")
+  // Four or more products: from `sm` a name wraps at 5rem, so the capability column keeps the room.
+  const dense = products.length >= 4
 
   return (
     <div class={cn("flex min-w-0 max-w-full flex-col gap-4", className)}>
@@ -255,12 +259,13 @@ export function ComparisonTable(
                   scope="col"
                   class={cn(
                     CELL,
-                    "text-start align-top font-semibold text-foreground max-sm:min-w-24 sm:whitespace-nowrap",
+                    "text-start align-top font-semibold text-foreground max-sm:min-w-24",
+                    !dense && "sm:whitespace-nowrap",
                     index === 0 ? OURS : index === products.length - 1 && HEADER_HINT_COVER,
                   )}
                   data-ours={index === 0 ? "" : undefined}
                 >
-                  {product}
+                  {dense ? <span class="block sm:w-max sm:max-w-20">{product}</span> : product}
                   {index === 0 && (
                     <span class="block text-xs font-medium text-foreground">
                       {words.ours}

@@ -14,9 +14,10 @@ import type { DemoFragment } from "../registry.ts"
 
 /**
  * Placeholders that cannot be anyone's brand: the guide names no real product. The caption is long
- * on purpose, so the 375 px check proves a long title is never cut off.
+ * on purpose, so the 375 px check proves a long title is never cut off. One product name is long
+ * too: with four products it wraps on a desktop, so the capability column keeps the room.
  */
-const PRODUCTS = ["Our app", "Product A", "Product B", "Product C"] as const
+const PRODUCTS = ["Our app", "Product A", "Product B", "Product C, the hosted edition"] as const
 
 const ROWS: ComparisonRow[] = [
   {
@@ -36,7 +37,8 @@ const ROWS: ComparisonRow[] = [
 
 /**
  * Two products, one with a long name, beside long capabilities and a note: the shape of a page that
- * compares one offer with doing it yourself. At 390 px both columns must fit without scrolling.
+ * compares one offer with doing it yourself. At 390 px both columns must fit without scrolling; on a
+ * desktop the long name stays on one line.
  */
 const PAIR = ["Our app", "A spreadsheet you keep on your own"] as const
 
