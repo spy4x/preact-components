@@ -144,7 +144,113 @@ function confirmDialogSecondActionSpecs(): Spec[] {
   ]
 }
 
+/** What the page saw of the busy panel around an Escape press. */
+interface EscapeReading {
+  cancelled: boolean
+  closed: boolean
+  modal: boolean
+  busy: boolean
+  bodyOverflow: string
+}
+
+/**
+ * On a browser that ignores `closedby`, as shipping Safari does, the platform closes a busy
+ * `ConfirmDialog` on Escape before anything can refuse it, and `Modal` must show it again: open,
+ * modal and busy. Once the request ends and the demo unmounts the panel, the scroll lock must be
+ * released.
+ *
+ * Chromium stands in for that engine: `closedBy` is taken off `HTMLDialogElement.prototype` before
+ * the panel mounts and put back once it is open, and the `closedby` attribute is stripped from the
+ * open panel. Trigger and confirm are real clicks, because Chromium fires `cancel` for Escape only
+ * after a user activation.
+ *
+ * The page's clock is held from before the confirm click: the demo's request is a two-second
+ * `setTimeout`, and on a loaded host the Escape and the readings after it could outlast it, so
+ * the panel would unmount before "shown again" can be seen (#1829). `runFor` ends the request
+ * only once the readings are taken.
+ */
+function confirmDialogBusyFallbackSpecs(): Spec[] {
+  return [
+    {
+      name:
+        "ConfirmDialog without closedby: a real Escape on the busy dialog is undone, it stays open, modal and busy, and the scroll lock is released once it unmounts",
+      pageId: "ui",
+      run: async (page) => {
+        const hidden = await page.evaluate(() => {
+          const proto = HTMLDialogElement.prototype
+          const descriptor = Object.getOwnPropertyDescriptor(proto, "closedBy")
+          if (descriptor === undefined) return false
+          Object.assign(globalThis, { e2eClosedBy: descriptor })
+          delete (proto as Partial<HTMLDialogElement>).closedBy
+          return !("closedBy" in proto)
+        })
+        if (!hidden) throw new Error("HTMLDialogElement.prototype has no closedBy to take away")
+
+        const dialog = page.getByRole("alertdialog", { name: "Delete invoice INV-0007?" })
+        await page.locator("#demo-ConfirmDialog")
+          .getByRole("button", { name: "Delete invoice", exact: true }).click()
+        await dialog.and(page.locator("dialog:modal")).waitFor()
+        await dialog.evaluate((element) => {
+          const { e2eClosedBy } = globalThis as { e2eClosedBy?: PropertyDescriptor }
+          if (e2eClosedBy) {
+            Object.defineProperty(HTMLDialogElement.prototype, "closedBy", e2eClosedBy)
+          }
+          element.removeAttribute("closedby")
+          element.dataset.e2eFallback = ""
+          element.addEventListener("cancel", () => element.dataset.e2eCancelled = "", {
+            once: true,
+          })
+          element.addEventListener("close", () => element.dataset.e2eClosed = "", { once: true })
+        })
+
+        await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000))
+        const confirm = dialog.locator('[data-e2e="confirm-dialog-confirm"]')
+        await confirm.click()
+        await confirm.and(page.locator('[aria-busy="true"]')).waitFor()
+        await page.keyboard.press("Escape")
+
+        // The role locator skips a closed dialog, so the readings go through the marked element.
+        // `back` matches only after the platform's close: `data-e2e-closed` comes from its event.
+        const panel = page.locator("dialog[data-e2e-fallback]")
+        const back = panel.and(page.locator("[data-e2e-closed]:modal"))
+          .locator('[data-e2e="confirm-dialog-confirm"][aria-busy="true"]')
+        await back.waitFor().catch(() => undefined)
+        const seen = await panel.evaluate((element): EscapeReading => ({
+          cancelled: element.dataset.e2eCancelled !== undefined,
+          closed: element.dataset.e2eClosed !== undefined,
+          modal: element.matches(":modal"),
+          busy: element.querySelector('[data-e2e="confirm-dialog-confirm"]')
+            ?.getAttribute("aria-busy") === "true",
+          bodyOverflow: document.body.style.overflow,
+        }))
+        if (!seen.cancelled || !seen.closed) {
+          throw new Error(`the platform did not close the panel on Escape: ${JSON.stringify(seen)}`)
+        }
+        if (!seen.modal || !seen.busy || seen.bodyOverflow !== "hidden") {
+          throw new Error(
+            `the platform closed the busy panel and it was not shown again, modal, ` +
+              `busy and locked: ${JSON.stringify(seen)}`,
+          )
+        }
+
+        await page.clock.runFor(2_000)
+        await dialog.waitFor({ state: "detached" })
+        const lock = await page.evaluate(() => ({
+          body: document.body.style.overflow,
+          root: document.documentElement.style.overflow,
+        }))
+        if (lock.body !== "" || lock.root !== "") {
+          throw new Error(
+            `after the request ended the scroll lock is held: ${JSON.stringify(lock)}`,
+          )
+        }
+      },
+    },
+  ]
+}
+
 export const specs: readonly Spec[] = [
   ...confirmDialogNameSpecs(),
   ...confirmDialogSecondActionSpecs(),
+  ...confirmDialogBusyFallbackSpecs(),
 ]
