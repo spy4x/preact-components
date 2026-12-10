@@ -134,7 +134,10 @@ export type SortDirection = `asc` | `desc`
 export interface FilterBarSortOption {
   value: string
   label: string
-  /** The words of each direction for this order, such as "Newest first" and "Oldest first". */
+  /**
+   * The words of each direction for this order, such as "Newest first" and "Oldest first". The
+   * trigger shows the current one after the order from `sm` up, and an arrow on a phone.
+   */
   directions?: Record<SortDirection, string>
 }
 
@@ -635,10 +638,15 @@ export function FilterBar(props: FilterBarProps): JSX.Element {
             {directions && sort.direction
               ? (
                 <>
+                  {/* A phone shows the arrow; from `sm` up the words show after a dot. */}
                   {sort.direction === `asc`
-                    ? <IconArrowUp class="size-3.5" aria-hidden="true" />
-                    : <IconArrowDown class="size-3.5" aria-hidden="true" />}
-                  <span class="sr-only">, {directions[sort.direction]}</span>
+                    ? <IconArrowUp class="size-3.5 sm:hidden" aria-hidden="true" />
+                    : <IconArrowDown class="size-3.5 sm:hidden" aria-hidden="true" />}
+                  <span class="max-sm:sr-only">
+                    <span class="sr-only">,{` `}</span>
+                    <span class="text-muted" aria-hidden="true">·{` `}</span>
+                    {directions[sort.direction]}
+                  </span>
                 </>
               )
               : null}
