@@ -3363,7 +3363,10 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
 - `bindScrollRoom(bar, scope, page)` is exported for the package's own components and tests: it
   listens on `page` (a `ScrollRoomPage`, `window` in a browser) for focus in `scope` and keeps a focused
   control above the bar while the bar is stuck to the bottom of a phone's screen. It returns the
-  unbind, which removes the listener and restores the page's `scroll-padding-bottom`.
+  unbind, which removes its listeners. The page's own `scroll-padding-bottom` is saved once per
+  page when the first bar sets its height, and put back when the last bar lets go: on focus outside
+  its form, when the screen turns wider than a phone, or on unbind. A bar that set nothing leaves
+  the padding alone, so padding the page changes itself stays.
 
 ### ImageGallery (`./image-gallery`)
 
