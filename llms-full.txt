@@ -7618,7 +7618,10 @@ the name (two lines at most, broken anywhere), and a line that says where the fi
 | `"ready"`     | kind, size and `detail`: "Image · 820 KB · Maya Chen"        | a `MoreMenu`: Download, Remove |
 
 A ready image with a `src` opens in `Lightbox`, which pages through every ready image of the list in
-order (`attachmentImages`); a ready file's name calls `onDownload`. That open or download target
+order (`attachmentImages`). A change to `items` while it is open keeps it on the same image; when
+that image leaves the list or stops being a ready image, it closes, and focus moves as after a
+removal (below), or into the file's row when the file stayed. A ready file's name calls
+`onDownload`. That open or download target
 covers the tile, the name and the meta line, and is described by the meta line, so a row has at most
 two tab stops. The name is cut to two lines and carries the whole of it in a `title`. When the
 control that holds focus goes because its row changed state (Retry gives way to "Checking…", Cancel
