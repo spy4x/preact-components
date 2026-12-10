@@ -8,7 +8,10 @@ import { useLabels } from "./i18n.tsx"
 export interface ProseLabels {
   /** The name of every heading's anchor link. Default: `"Link to this section"`. */
   anchor: string
-  /** The name of a table's scroll region when no heading comes before the table. Default: `"Table"`. */
+  /**
+   * The name of a table's scroll region when the table has no caption and no heading or
+   * `<details>` summary comes before it. Default: `"Table"`.
+   */
   table: string
   /** The name and tooltip of a code block's copy button. Default: `"Copy"`. */
   copy: string
@@ -59,10 +62,22 @@ export interface ProseProps {
   class?: string
 }
 
-/** A heading `h2` to `h4` with its content, or a whole table, in document order. */
-const BLOCKS = /<h([2-4])\b([^>]*)>[\s\S]*?<\/h\1>|<table\b[\s\S]*?<\/table>/g
-/** The `id` attribute of an opening tag's attributes. */
-const ID = /\bid="([^"]+)"/
+/** A heading `h2` to `h4` with its attributes and content. */
+const HEADING = /<h([2-4])\b([^>]*)>([\s\S]*?)<\/h\1>/g
+/**
+ * In document order: a heading, a whole table, a `<summary>` with its content, or a `<details>`
+ * opening or closing tag.
+ */
+const BLOCKS = new RegExp(
+  `${HEADING.source}|<table\\b[\\s\\S]*?<\\/table>|<summary(?:\\s[^>]*)?>([\\s\\S]*?)<\\/summary>|<details(?:\\s[^>]*)?>|<\\/details>`,
+  "g",
+)
+/** The `id` attribute of an opening tag's attributes, never one ending in `id` like `data-id`. */
+const ID = /(?:^|\s)id="([^"]+)"/
+/** A table's caption content. */
+const CAPTION = /<caption(?:\s[^>]*)?>([\s\S]*?)<\/caption>/
+/** Any tag. */
+const TAG = /<[^>]*>/g
 
 /** A `<pre>` element with its attributes and content. */
 const PRE = /<pre\b([^>]*)>([\s\S]*?)<\/pre>/g
@@ -91,27 +106,73 @@ function attribute(value: string): string {
 }
 
 /**
- * `html` with each table in a focusable scroll region named after the heading before it, and, when
- * `anchors` is set, each `h2` and `h3` with an `id` followed by a link to itself.
+ * The text of an HTML fragment for a double-quoted attribute: tags stripped, whitespace collapsed
+ * and trimmed, `"` escaped. Entities stay as written, so none is escaped twice.
+ */
+function text(fragment: string): string {
+  return fragment.replace(TAG, "").replace(/\s+/g, " ").trim().replace(/"/g, "&quot;")
+}
+
+/** What names the next table: a heading (with its `id`, if any) or a summary's text. */
+interface TableNamer {
+  id?: string
+  text: string
+}
+
+/**
+ * `html` with each table in a focusable scroll region and, when `anchors` is set, each `h2` and
+ * `h3` with an `id` followed by a link to itself. A region takes the first name that applies: the
+ * table's caption, else whichever comes last before it of a heading (by `id` when it has one) and
+ * the summary of the `<details>` it sits in, else `words.table`; a `<details>` restores the outer
+ * name when it closes. A name an earlier region already took gets a number: "Limits", "Limits 2".
  */
 function enhance(html: string, anchors: boolean, words: ProseLabels): string {
-  let heading: string | undefined
-  return html.replace(BLOCKS, (block: string, level?: string, attributes?: string) => {
-    if (level === undefined) {
-      const name = heading === undefined
-        ? `aria-label="${attribute(words.table)}"`
-        : `aria-labelledby="${heading}"`
-      return `<div data-prose-table="" role="region" tabindex="0" ${name}>${block}</div>`
-    }
-    const id = ID.exec(attributes ?? "")?.[1]
-    if (id === undefined) return block
-    heading = id
-    if (!anchors || level === "4") return block
+  let namer: TableNamer | undefined
+  const outer: (TableNamer | undefined)[] = []
+  const taken = new Map<string, number>()
+  const heading = (block: string, level: string, attributes: string, content: string) => {
+    const id = ID.exec(attributes)?.[1]
+    namer = { id, text: text(content) }
+    if (id === undefined || !anchors || level === "4") return block
     const link = `<a data-prose-anchor="" href="#${id}" aria-label="${
       attribute(words.anchor)
     }"><span aria-hidden="true">#</span></a>`
     return `<div data-prose-heading="">${block}${link}</div>`
-  })
+  }
+  return html.replace(
+    BLOCKS,
+    (block: string, level?: string, attributes?: string, content?: string, summary?: string) => {
+      if (level !== undefined) return heading(block, level, attributes ?? "", content ?? "")
+      if (summary !== undefined) {
+        let headed = false
+        const inner = summary.replace(HEADING, (match, l: string, a: string, c: string) => {
+          headed = true
+          return heading(match, l, a, c)
+        })
+        const summaryText = text(summary)
+        if (!headed && summaryText) namer = { text: summaryText }
+        return `${block.slice(0, block.indexOf(">") + 1)}${inner}</summary>`
+      }
+      if (block.startsWith("<details")) {
+        outer.push(namer)
+        return block
+      }
+      if (block === "</details>") {
+        if (outer.length > 0) namer = outer.pop()
+        return block
+      }
+      const caption = text(CAPTION.exec(block)?.[1] ?? "")
+      const label = caption || namer?.text || attribute(words.table)
+      const count = (taken.get(label) ?? 0) + 1
+      taken.set(label, count)
+      const name = count > 1
+        ? `aria-label="${label} ${count}"`
+        : !caption && namer?.id !== undefined
+        ? `aria-labelledby="${namer.id}"`
+        : `aria-label="${label}"`
+      return `<div data-prose-table="" role="region" tabindex="0" ${name}>${block}</div>`
+    },
+  )
 }
 
 /**
@@ -149,8 +210,12 @@ function enhanceCode(html: string, copy: boolean, words: ProseLabels): string {
  * stays outside; the body starts at `h2`. Headings scroll to clear a sticky header when a
  * table-of-contents link targets their `id`.
  *
- * In `html`, each table goes in its own scroll region, focusable and named after the heading
- * before it, so a wide table scrolls by itself, from the keyboard too, and the page never does.
+ * In `html`, each table goes in its own scroll region, focusable, so a wide table scrolls by
+ * itself, from the keyboard too, and the page never does. The region is named by the table's
+ * caption, else the nearest heading before it or the summary of the `<details>` it sits in,
+ * whichever comes later, else `labels.table`; after a `<details>` closes, the name from before it
+ * applies again. A name an earlier region already took gets a number, so two tables under
+ * "Limits" read "Limits" and "Limits 2".
  * With `anchors`, each `h2` and `h3` gets a "Link to this section" link beside it, outside the
  * heading so the heading's name stays its text.
  *

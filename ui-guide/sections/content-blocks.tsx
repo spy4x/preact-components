@@ -134,7 +134,7 @@ export const contentBlockDemos: DemoFragment = {
         type: "boolean",
         default: "false",
         description:
-          "A “Link to this section” link beside every `h2` and `h3` with an `id`, shown on hover and on focus. Tables always scroll in their own focusable region, named after the heading before them.",
+          "A “Link to this section” link beside every `h2` and `h3` with an `id`, shown on hover and on focus. Tables always scroll in their own focusable region, named by their caption, else the nearest heading or `<details>` summary before them, numbered when a name repeats.",
       },
       {
         name: "copyCode",
@@ -147,7 +147,7 @@ export const contentBlockDemos: DemoFragment = {
         name: "labels",
         type: "{ anchor?, table?, copy?, copied?, copyFailed? }",
         description:
-          `The anchor's name, the name of a table region with no heading before it, and the copy button's name and announcements.`,
+          `The anchor's name, the name of a table region with no caption, heading or summary before it, and the copy button's name and announcements.`,
       },
     ],
     snippet: `<Prose as="article" html={renderedMarkdown} anchors copyCode />`,
