@@ -89,6 +89,7 @@ const PAIRS: Pair[] = [
       use: "a secondary button's edge, an EmptyState's dashed edge",
     },
     { front: "--color-selected", back, minimum: NON_TEXT, use: "a checked control, an on switch" },
+    { front: "--color-primary-fill", back, minimum: NON_TEXT, use: "the primary button's fill" },
   ]),
   {
     front: "--color-muted-foreground",
@@ -100,7 +101,19 @@ const PAIRS: Pair[] = [
     front: "--color-primary-foreground",
     back: "--color-primary",
     minimum: TEXT,
+    use: "the preset `.btn-primary` button's label",
+  },
+  {
+    front: "--color-primary-fill-foreground",
+    back: "--color-primary-fill",
+    minimum: TEXT,
     use: "the primary button's label",
+  },
+  {
+    front: "--color-primary-fill-foreground",
+    back: "--color-primary-fill-hover",
+    minimum: TEXT,
+    use: "the primary button's label under the pointer",
   },
   {
     front: "--color-selected-foreground",
