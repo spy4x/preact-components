@@ -68,6 +68,7 @@ import { specs as avatar } from "./ui/avatar.spec.ts"
 import { specs as commandPalette } from "./ui/command-palette.spec.ts"
 import { specs as siteSearch } from "./ui/site-search.spec.ts"
 import { specs as tabsAndTable } from "./ui/tabs-and-table.spec.ts"
+import { specs as dataTable } from "./ui/data-table.spec.ts"
 import { specs as table } from "./ui/table.spec.ts"
 import { specs as tabs } from "./ui/tabs.spec.ts"
 import { specs as feedback } from "./ui/feedback.spec.ts"
@@ -154,6 +155,7 @@ export const specsByFile: Readonly<Record<string, readonly Spec[]>> = {
   "command-palette": commandPalette,
   "site-search": siteSearch,
   "tabs-and-table": tabsAndTable,
+  "data-table": dataTable,
   table,
   tabs,
   feedback,
