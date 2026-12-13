@@ -965,6 +965,12 @@ that room.
 Inside an `overflow` container, such as the phone overlay, the panel can be clipped; a caller that
 puts `AccountMenu` in a scrolling overlay leaves room below or above it.
 
+**`dataE2E` names the trigger and scopes the menu's own hooks.** Left out, the trigger carries
+`"account-menu-button"` and the menu's hooks are `"account-menu-header"`, `"account-menu-language"`,
+`"account-menu-theme"` and `"account-menu-theme-{system,light,dark}"`. Given — such as per
+placement in `RailShell` — the same value prefixes those hooks (stripping a trailing `"-button"`),
+so two menus on one page never repeat a `data-e2e` name.
+
 ## The `SettingsLayout` contract
 
 `SettingsLayout` (#932) is a settings page split into sub-pages, such as a profile with Account,
