@@ -107,4 +107,13 @@ describe("ui-text/no-literal", () => {
       `Text "This sentence is far too long to quote …" is not translated @ ${text}`,
     ])
   })
+
+  it("trims leading and trailing white space from the reported range", () => {
+    const source = "export const a = <p>\n  Welcome back  \n</p>"
+    const findings = Deno.lint.runPlugin(plugin, "screen.tsx", source)
+    const start = source.indexOf("Welcome back")
+    expect(findings.map((finding) => finding.range)).toEqual([
+      [start, start + "Welcome back".length],
+    ])
+  })
 })
