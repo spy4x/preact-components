@@ -120,12 +120,15 @@ describe("LinkChips", () => {
     expect(classes).not.toContain("flex-wrap")
   })
 
-  it("clips the hidden units inside the row and scrolls a focused chip clear of the fade", () => {
-    const classes = rowClasses(render(<LinkChips ariaLabel="Topics" options={topics} />))
+  it("clips the hidden units inside the row and marks it for progressive enhancement with no inline script", () => {
+    const html = render(<LinkChips ariaLabel="Topics" options={topics} />)
+    const classes = rowClasses(html)
 
     // `sr-only` is absolute: without a positioned row it escapes the scroller and widens the page.
     expect(classes).toContain("relative")
     expect(classes).toEqual(expect.arrayContaining(["scroll-ps-1", "scroll-pe-8"]))
+    expect(html).toContain("<ul data-link-chips")
+    expect(html).not.toContain("<script")
   })
 
   it("renders hrefs as given, escaped, and labels in the caller's case", () => {

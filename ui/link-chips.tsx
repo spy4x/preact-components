@@ -1,6 +1,8 @@
 import { cn } from "@spy4x/preact-cn"
 import type { JSX } from "preact"
+import { useEffect, useRef } from "preact/hooks"
 import { badgeClasses } from "./badge.tsx"
+import { enhanceLinkChips } from "./link-chips-scroll.tsx"
 import { CHIP, CHIP_UNPRESSED } from "./plain-classes.ts"
 
 /** One chip of a {@link LinkChips} row: a link, with an optional count after its label. */
@@ -41,20 +43,31 @@ const row =
 
 /**
  * A row of chips that are links, for a filter a server renders, such as a blog index's topics: it
- * needs no JavaScript.
+ * works as plain links without JavaScript, and progressively enhances scrolling once scripts run.
  *
  * The row is a `<nav>` named by `ariaLabel`, each chip an `<a>` in a list. The current chip carries
  * `aria-current="page"`, `ToggleChips`' pressed fill and the semibold weight, so it is marked by
  * more than colour; every other chip carries `aria-current="false"`, so a renderer that marks a
  * link to the current URL on its own cannot mark it too, and looks like an unpressed `ToggleChips`
  * chip. A count follows the label in tabular figures, then the hidden `countUnit` text. Chips are
- * 44 px tall on a phone, where the row scrolls sideways inside itself instead of the page.
+ * 44 px tall on a phone, where the row scrolls sideways inside itself instead of the page. When
+ * hydrated (or paired with `LinkChipsScroll` / `enhanceLinkChips` from
+ * `@spy4x/preact-ui/link-chips-scroll` on a server-rendered page), keyboard Tab onto a partly
+ * hidden chip scrolls it clear of the fade and focus-ring padding, and an off-screen current chip
+ * scrolls into view on load.
  */
 export function LinkChips(props: LinkChipsProps): JSX.Element {
   const { options, ariaLabel, countUnit, class: className } = props
+  const navRef = useRef<HTMLElement>(null)
+  const currentHref = options.find((option) => option.current === true)?.href
+  useEffect(() => {
+    const nav = navRef.current
+    if (!nav) return
+    return enhanceLinkChips(nav)
+  }, [currentHref])
   return (
-    <nav aria-label={ariaLabel} class={cn("min-w-0", className)}>
-      <ul class={row}>
+    <nav ref={navRef} aria-label={ariaLabel} class={cn("min-w-0", className)}>
+      <ul data-link-chips="" class={row}>
         {options.map((option) => {
           const current = option.current === true
           const { count } = option
