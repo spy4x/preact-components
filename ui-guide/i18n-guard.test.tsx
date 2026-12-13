@@ -155,23 +155,42 @@ async function sourcesOf(dir: URL): Promise<string[]> {
 /**
  * The texts a source file writes out: quoted strings, template strings and JSX text, each as a
  * pattern that matches a whole rendered run. A `${…}` or `{…}` slot matches any text; a pattern
- * with fewer than two words outside its slots is dropped, since it would match a caller's text.
+ * with slots needs whitespace and a word with a lowercase letter outside its slots, which keeps
+ * one-word placeholder messages (`Remove ${name}`, `${count} unread`, `${used} of ${limit}`) while
+ * dropping formats (`UTC${sign}${hh}`) and identifier templates (`data-${name}`, `${id}-error`).
  */
+function toPattern(text: string, slot: RegExp): string | null {
+  const pieces = text.replace(/\{" "\}/g, " ").replace(/\s+/g, " ").trim().split(slot)
+  if (pieces.length > 1) {
+    if (!pieces.some((piece) => /\s/.test(piece))) return null
+    if (!pieces.some((piece) => /\p{L}\p{Ll}/u.test(piece))) return null
+  } else if (!/\p{L}{2}/u.test(pieces[0])) return null
+  return pieces.map((piece) => piece.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".+")
+}
+
 export function literalPatterns(source: string): RegExp[] {
   const found = new Set<string>()
   const add = (text: string, slot: RegExp) => {
-    const pieces = text.replace(/\s+/g, " ").trim().split(slot)
-    // A pattern with slots needs two words around them: `UTC${sign}${hh}` is a format, and
-    // `Remove ${name}` would match a caller's own "Remove Ada".
-    if (pieces.length > 1) {
-      if ((pieces.join(" ").match(/\p{L}{2,}/gu) ?? []).length < 2) return
-      if (!pieces.some((piece) => /\p{Ll}{2}/u.test(piece))) return
-    } else if (!/\p{L}{2}/u.test(pieces[0])) return
-    found.add(pieces.map((piece) => piece.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".+"))
+    const pattern = toPattern(text, slot)
+    if (pattern) found.add(pattern)
   }
   for (const match of source.matchAll(/"((?:[^"\\\n]|\\.)*)"/g)) add(match[1], /(?!)/)
   for (const match of source.matchAll(/`((?:[^`\\]|\\.)*)`/g)) add(match[1], /\$\{[^}]*\}/)
-  for (const match of source.matchAll(/>([^<>]*\p{L}[^<>]*)</gu)) add(match[1], /\{[^{}]*\}/)
+  for (const match of source.matchAll(/(?<!=)>([^<>]*\p{L}[^<>]*)</gu)) add(match[1], /\{[^{}]*\}/)
+  return [...found].map((pattern) => new RegExp(`^${pattern}$`, "u"))
+}
+
+/** The interpolated template and JSX patterns the guide's sources write, for caller text lookup. */
+export function slotPatterns(source: string): RegExp[] {
+  const found = new Set<string>()
+  const add = (text: string, slot: RegExp) => {
+    const pieces = text.replace(/\{" "\}/g, " ").replace(/\s+/g, " ").trim().split(slot)
+    if (pieces.length <= 1) return
+    const pattern = toPattern(text, slot)
+    if (pattern) found.add(pattern)
+  }
+  for (const match of source.matchAll(/`((?:[^`\\]|\\.)*)`/g)) add(match[1], /\$\{[^}]*\}/)
+  for (const match of source.matchAll(/(?<!=)>([^<>]*\p{L}[^<>]*)</gu)) add(match[1], /\{[^{}]*\}/)
   return [...found].map((pattern) => new RegExp(`^${pattern}$`, "u"))
 }
 
@@ -181,17 +200,28 @@ export function writtenTexts(source: string): Set<string> {
   const add = (text: string) => texts.add(text.replace(/\s+/g, " ").trim())
   for (const match of source.matchAll(/"((?:[^"\\\n]|\\.)*)"/g)) add(match[1])
   for (const match of source.matchAll(/`((?:[^`\\]|\\.)*)`/g)) add(match[1])
-  for (const match of source.matchAll(/>([^<>{}]*)[<{]/g)) add(match[1])
+  for (const match of source.matchAll(/(?<!=)>([^<>{}]*)[<{]/g)) add(match[1])
   return texts
 }
 
-/** The English of every message of the component `name`: the catalog keys `<name>.…`. */
-function ownWords(name: string): Set<string> {
-  return new Set(
-    Object.entries({ ...uiEn, ...systemEn, ...crudEn, ...chartsEn, ...mapEn })
-      .filter(([key]) => key.startsWith(`${name}.`))
-      .flatMap(([, message]) => typeof message === "string" ? [message] : Object.values(message)),
-  )
+const ALL_ENGLISH = { ...uiEn, ...systemEn, ...crudEn, ...chartsEn, ...mapEn }
+
+/** The English messages of the component `name` (`<name>.…`), split into exact and slot forms. */
+function ownWords(name: string): { exact: ReadonlySet<string>; slots: readonly RegExp[] } {
+  const exact = new Set<string>()
+  const slots = new Set<string>()
+  for (const [key, message] of Object.entries(ALL_ENGLISH)) {
+    if (!key.startsWith(`${name}.`)) continue
+    for (const text of typeof message === "string" ? [message] : Object.values(message)) {
+      if (/\{[^{}]*\}/.test(text)) {
+        const pattern = toPattern(text, /\{[^{}]*\}/)
+        if (pattern) slots.add(pattern)
+      } else {
+        exact.add(text)
+      }
+    }
+  }
+  return { exact, slots: [...slots].map((pattern) => new RegExp(`^${pattern}$`, "u")) }
 }
 
 /**
@@ -207,6 +237,43 @@ const CALLER_WORDS: Readonly<Record<string, readonly string[]>> = {
   DateRangePicker: ["Date range", "From", "To", "Cancel", "Apply"],
   // The AttachmentList demo's own heading over the list, "Attachments 7 of 10".
   AttachmentList: ["Attachments"],
+  // The CrudEditor UUID demo's row buttons, `Edit {row.name}`, match CrudEditor's "Edit {entity}".
+  CrudEditor: ["Edit Billing", "Edit Payroll"],
+}
+
+/** Untranslated component runs in `html` for demo `name`, excluding caller text from the guide. */
+export function findUntranslated(
+  name: string,
+  html: string,
+  sources: {
+    packageName: string
+    component: readonly RegExp[]
+    guideExact: ReadonlySet<string>
+    guideSlots: readonly RegExp[]
+  },
+): string[] {
+  const own = ownWords(name)
+  const found: string[] = []
+  for (const text of readableTexts(html)) {
+    for (const run of untranslatedRuns(text)) {
+      // A text the guide writes is the caller's, unless it matches a message of the demo's own
+      // component.
+      if (sources.guideExact.has(run) && !own.exact.has(run)) continue
+      if (
+        !sources.guideExact.has(run) &&
+        sources.guideSlots.some((pattern) => pattern.test(run)) &&
+        !own.slots.some((pattern) => pattern.test(run))
+      ) continue
+      if (CALLER_WORDS[name]?.includes(run)) continue
+      const pattern = sources.component.find((candidate) => candidate.test(run))
+      if (pattern) {
+        found.push(
+          `${name}: ${JSON.stringify(run)} (${sources.packageName} source ${pattern.source})`,
+        )
+      }
+    }
+  }
+  return found
 }
 
 /**
@@ -231,29 +298,25 @@ for (const pkg of PACKAGES) {
       const component = (await sourcesOf(new URL(`../${pkg.name}/`, import.meta.url))).flatMap(
         literalPatterns,
       )
-      const guide = new Set(
-        [
-          ...await sourcesOf(new URL("./", import.meta.url)),
-          ...await sourcesOf(new URL("./sections/", import.meta.url)),
-        ].flatMap((source) => [...writtenTexts(source)]),
-      )
+      const guideSources = [
+        ...await sourcesOf(new URL("./", import.meta.url)),
+        ...await sourcesOf(new URL("./sections/", import.meta.url)),
+      ]
+      const guideExact = new Set(guideSources.flatMap((source) => [...writtenTexts(source)]))
+      const guideSlots = guideSources.flatMap(slotPatterns)
       const found: string[] = []
       for (const name of names) {
         const html = render(
           <I18nContext.Provider value={PSEUDO}>{demoRegistry[name].render()}</I18nContext.Provider>,
         )
-        for (const text of readableTexts(html)) {
-          for (const run of untranslatedRuns(text)) {
-            // A text the guide writes is the caller's, unless it is a word of the demo's own
-            // component.
-            if (guide.has(run) && !ownWords(name).has(run)) continue
-            if (CALLER_WORDS[name]?.includes(run)) continue
-            const pattern = component.find((candidate) => candidate.test(run))
-            if (pattern) {
-              found.push(`${name}: ${JSON.stringify(run)} (${pkg.name} source ${pattern.source})`)
-            }
-          }
-        }
+        found.push(
+          ...findUntranslated(name, html, {
+            packageName: pkg.name,
+            component,
+            guideExact,
+            guideSlots,
+          }),
+        )
       }
       expect([...new Set(found)]).toEqual([])
     })
@@ -321,5 +384,92 @@ describe("untranslatedRuns", () => {
   it("keeps only the runs outside the pseudo brackets that hold letters", () => {
     expect(untranslatedRuns("⟦Ñéxt~~⟧ 3 / 4 Left")).toEqual(["3 / 4 Left"])
     expect(untranslatedRuns("⟦Pááge⟧ 3")).toEqual([])
+  })
+})
+
+describe("literalPatterns", () => {
+  it("keeps one-word placeholder messages from template strings and JSX text", () => {
+    const cases: readonly [string, string][] = [
+      ["const a = `Remove ${name}`", "Remove tickets.png"],
+      ["const a = `${count} unread`", "3 unread"],
+      ["const a = `${used} of ${limit}`", "3 of 8"],
+      ["const a = `Uploading, ${percent}%`", "Uploading, 70%"],
+      ["const a = `In ${place}`", "In Porto"],
+      ["<span>{count} left</span>", "2 left"],
+      ['<span>{a} of{" "}\n{b}</span>', "3 of 8"],
+    ]
+    for (const [source, sample] of cases) {
+      const patterns = literalPatterns(source)
+      expect(patterns.some((pattern) => pattern.test(sample))).toBe(true)
+    }
+  })
+
+  it("drops format and identifier templates with slots", () => {
+    const ignored = [
+      "const a = `UTC${sign}${hh}`",
+      "const a = `UTC ${sign}${hh}`",
+      "const a = `data-${name}`",
+      "const a = `${id}-error`",
+      "const a = `${x}px`",
+      "const a = `${a} — ${b}`",
+    ]
+    for (const source of ignored) {
+      expect(literalPatterns(source)).toEqual([])
+    }
+  })
+
+  it("keeps plain literal words", () => {
+    const patterns = literalPatterns('const a = "Cancel"')
+    expect(patterns.some((pattern) => pattern.test("Cancel"))).toBe(true)
+  })
+})
+
+describe("findUntranslated", () => {
+  it("flags an untranslated one-word placeholder message of the demo's own component", () => {
+    const component = literalPatterns("const label = `Remove ${name}`")
+    const guideSlots = slotPatterns("<Button>Remove {name}</Button>")
+    const hits = findUntranslated(
+      "AttachmentList",
+      '<button aria-label="Remove tickets.png">x</button>',
+      { packageName: "ui", component, guideExact: new Set(), guideSlots },
+    )
+    expect(hits).toEqual(['AttachmentList: "Remove tickets.png" (ui source ^Remove .+$)'])
+  })
+
+  it("flags an untranslated counter suffix on AppShell even when another demo writes it", () => {
+    const component = literalPatterns("const counter = `${count} unread`")
+    const guideSlots = slotPatterns("const counter = `${count} unread`")
+    const hits = findUntranslated(
+      "AppShell",
+      '<a aria-label="⟦Ñóótíífíícáátííóóñš~~⟧, 3 unread">3</a>',
+      { packageName: "system", component, guideExact: new Set(), guideSlots },
+    )
+    expect(hits).toEqual(['AppShell: ", 3 unread" (system source ^.+ unread$)'])
+  })
+
+  it("allows caller text from the guide when it is not the demo's own message", () => {
+    const component = literalPatterns("const label = `Remove ${name}`")
+    const guideSlots = slotPatterns("<Button>Remove {name}</Button>")
+    const hits = findUntranslated(
+      "ErrorState",
+      "<button>Remove Ada</button>",
+      { packageName: "ui", component, guideExact: new Set(), guideSlots },
+    )
+    expect(hits).toEqual([])
+  })
+
+  it("allows an exact guide literal that only happens to match a slot message", () => {
+    const component = literalPatterns("const label = `Change ${setting}`")
+    const hits = findUntranslated(
+      "CurrencyField",
+      "<button>Change default currency</button>",
+      {
+        packageName: "ui",
+        component,
+        guideExact: new Set(["Change default currency"]),
+        guideSlots: [],
+      },
+    )
+    expect(hits).toEqual([])
   })
 })
