@@ -515,8 +515,8 @@ export default {
   "QuickAdd.submit": "Ajouter",
   "QuickAdd.tag": "Étiquette {name}",
   "ResendButton.busyLabel": "Envoi…",
-  "ResendButton.label": "renvoyez-le",
-  "ResendButton.readyText": "Rien reçu ? Vérifiez vos spams, ou",
+  "ResendButton.label": "Renvoyez-le",
+  "ResendButton.readyText": "Rien reçu ? Vérifiez vos spams.",
   "ResendButton.sentText": "C’est renvoyé. Vérifiez votre boîte de réception.",
   "ResendButton.waitingText": {
     "one": "Rien reçu ? Vérifiez vos spams. Vous pourrez le renvoyer dans {count} seconde.",
