@@ -77,7 +77,7 @@ import { chartsChecks } from "./checks/charts.ts"
 import { crudChecks } from "./checks/crud.ts"
 import { type E2eTarget, loadSpecs, runSpecs, type Spec } from "./e2e/runner.ts"
 import { byName, parseRepeat, repeated } from "./e2e/select.ts"
-import { inShard, parseShard } from "./e2e/shard.ts"
+import { inShard, readShardArg, shardedRunLine, shardRefusal } from "./e2e/shard.ts"
 import {
   BlockOutcome,
   centreInView,
@@ -240,11 +240,7 @@ const EXCEPT = blockNamesOf("--except=")
  * shard. A shard records only its specs' checks, so the shards' spec checks add up to the
  * unsharded part's.
  */
-const E2E_SHARD = (() => {
-  const arg = Deno.args.find((value) => value.startsWith("--e2e-shard="))
-  if (!arg) return undefined
-  return parseShard(arg.slice("--e2e-shard=".length)) ?? null
-})()
+const E2E_SHARD = readShardArg(Deno.args)
 
 /**
  * `--component=tag-input` runs only one `ui/` component's checks: the `ui` block's from
@@ -927,20 +923,11 @@ async function browserPhase(): Promise<void> {
     }
     activeBlocks = PACKAGE_BLOCKS.filter((block) => block.name === "e2e")
   }
-  if (E2E_SHARD === null) {
-    check(
-      "--e2e-shard names a shard such as 2/4",
-      false,
-      "the value is not index/count, 1 <= index <= count",
-    )
-    return
-  }
-  if (E2E_SHARD && !activeBlocks.some((block) => block.name === "e2e")) {
-    check(
-      "--e2e-shard is passed only to a run with the e2e block",
-      false,
-      "this run has no e2e block",
-    )
+  const hasE2e = activeBlocks.some((block) => block.name === "e2e")
+  const e2eSpecCount = E2E_SHARD && hasE2e ? (await specsInScope(true)).length : undefined
+  const refusal = shardRefusal(E2E_SHARD, hasE2e, e2eSpecCount)
+  if (refusal) {
+    check(refusal.check, false, refusal.detail)
     return
   }
   if (Number.isNaN(REPEAT) || (REPEAT > 1 && !activeBlocks.some((block) => block.name === "e2e"))) {
@@ -1603,6 +1590,12 @@ function onPage(
 let e2eTarget: E2eTarget | undefined
 
 /**
+ * Whether the `e2e` block actually ran a non-empty shard — so {@link filteredRunNote} never prints
+ * `SHARDED:` for a refused run or one whose browser never started (#1781).
+ */
+let e2eShardRan = false
+
+/**
  * Run every Playwright spec under `pages/e2e/`. The runner reads the directory, so no list here
  * can leave a spec file out.
  *
@@ -1620,6 +1613,7 @@ async function e2eSpecs(): Promise<void> {
       `e2e shard ${E2E_SHARD.index}/${E2E_SHARD.count} has none of ${specs.length} specs`,
     )
   }
+  e2eShardRan = true
   console.log(
     `e2e shard ${E2E_SHARD.index}/${E2E_SHARD.count}: ${shard.length} of ${specs.length} specs`,
   )
@@ -1696,9 +1690,7 @@ const PACKAGE_BLOCKS: readonly CheckBlock<Devtools>[] = [
  * which is the defect this replaces.
  */
 function filteredRunNote(): string | undefined {
-  const sharded = E2E_SHARD
-    ? `SHARDED: e2e ran shard ${E2E_SHARD.index}/${E2E_SHARD.count} of its specs (--e2e-shard)`
-    : undefined
+  const sharded = shardedRunLine(E2E_SHARD, e2eShardRan)
   const filtered = ONLY || EXCEPT || COMPONENT !== undefined || GREP !== undefined
     ? filteredRunLine(PACKAGE_BLOCKS.map((block) => block.name), ranBlockNames()) +
       (GREP === undefined || !ranBlockNames().includes("e2e")
@@ -1710,6 +1702,33 @@ function filteredRunNote(): string | undefined {
     : undefined
   return [filtered, sharded, repeatedLine].filter((line) => line !== undefined).join("\n") ||
     undefined
+}
+
+/**
+ * Refuse an invalid `--e2e-shard` value, a shard paired with `--static` or a run without the `e2e`
+ * block, or an empty shard before touching `dist/` or starting a browser (#1781).
+ */
+async function checkShardArgs(): Promise<boolean> {
+  if (E2E_SHARD === undefined) return true
+  const hasE2e = !Deno.args.includes("--static") && (() => {
+    if (ONLY && EXCEPT) return false
+    if (ONLY) return ONLY.includes("e2e")
+    if (EXCEPT) return !EXCEPT.includes("e2e")
+    if (GREP !== undefined) return true
+    if (COMPONENT !== undefined) {
+      return Object.keys(specsByFile).some((file) => ofComponent(file, COMPONENT))
+    }
+    return true
+  })()
+  const specCount = E2E_SHARD && hasE2e ? (await specsInScope(true)).length : undefined
+  const refusal = shardRefusal(E2E_SHARD, hasE2e, specCount)
+  if (!refusal) return true
+  check(refusal.check, false, refusal.detail)
+  return false
+}
+
+if (!(await checkShardArgs())) {
+  report()
 }
 
 if (!(await checkBuildFingerprint())) {
