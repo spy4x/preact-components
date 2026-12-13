@@ -4,6 +4,7 @@ import { THEME_AUTO_ATTRIBUTE } from "@spy4x/preact-signals/theme"
 import type { Page } from "playwright-core"
 import type { Spec } from "./runner.ts"
 import { scrollRegionSpec } from "./scroll-region.ts"
+import { axeClean, contrast, paintedRgb, RING_PALETTES } from "./ui/shared.ts"
 
 /** The outline a form control draws, and the colour `--color-ring` resolves to beside it. */
 interface Outline {
@@ -686,6 +687,7 @@ export const specs: readonly Spec[] = [
     },
   },
   ...primaryMutedSpecs(),
+  ...btnFocusRingSpecs(),
 ]
 
 /** How a spec draws the root: the light palette, `.dark`, ink, or the auto-dark marker. */
@@ -983,4 +985,125 @@ function inputIconHoverSpec(): Spec {
       }
     },
   }
+}
+
+/** The `.btn` variants whose keyboard focus ring must clear 3:1 in every palette. */
+const BTN_FOCUS_CLASSES = [
+  "btn-primary",
+  "btn-danger",
+  "btn-danger-outline",
+  "btn-warning",
+  "btn-warning-outline",
+  "btn-success",
+  "btn-success-outline",
+] as const
+
+/**
+ * Specs proving a keyboard-focused `.btn` draws the house ring (`--color-ring` in light,
+ * `--color-focus-ring` / `--color-primary-muted` under `.dark`), tone buttons keep their own tone
+ * ring, every ring clears 3:1 on both the page and a card, and the buttons pass axe (#297, #1728).
+ *
+ * @returns One spec per palette (`light`, `dark`, `ink`).
+ */
+function btnFocusRingSpecs(): Spec[] {
+  return RING_PALETTES.map((palette): Spec => ({
+    name: `theme: focused .btn draws the house ring and clears 3:1 on page and card, ${palette}`,
+    pageId: "theme",
+    colorScheme: palette === "light" ? "light" : "dark",
+    run: async (page) => {
+      if (palette === "ink") {
+        await page.evaluate(() => document.documentElement.setAttribute("data-theme", "ink"))
+        await page.locator(`html.dark[data-theme="ink"]`).waitFor({ state: "attached" })
+      }
+      await page.evaluate((classes) => {
+        const card = document.createElement("div")
+        card.setAttribute("data-e2e", "btn-focus-probe")
+        card.style.cssText =
+          "position: fixed; top: 8px; left: 8px; z-index: 9999; padding: 12px; background: var(--color-surface); display: flex; gap: 8px; flex-wrap: wrap;"
+        const lead = document.createElement("button")
+        lead.type = "button"
+        lead.textContent = "Before"
+        lead.setAttribute("data-e2e", "btn-focus-lead")
+        card.append(lead)
+        for (const variant of classes) {
+          const button = document.createElement("button")
+          button.type = "button"
+          button.className = `btn ${variant}`
+          button.textContent = variant
+          button.setAttribute("data-e2e", `btn-focus-${variant}`)
+          card.append(button)
+        }
+        document.body.prepend(card)
+      }, BTN_FOCUS_CLASSES)
+
+      await axeClean(page, `[data-e2e="btn-focus-probe"]`)
+
+      const lead = page.locator(`[data-e2e="btn-focus-lead"]`)
+      await lead.focus()
+      const summary: string[] = []
+      for (const variant of BTN_FOCUS_CLASSES) {
+        const button = page.locator(`[data-e2e="btn-focus-${variant}"]`)
+        await page.keyboard.press("Tab")
+        await button.and(page.locator(":focus-visible")).waitFor()
+        await button.evaluate((element) =>
+          Promise.all(
+            element.getAnimations().map((animation) => animation.finished.catch(() => {})),
+          )
+        )
+        const drawn = await button.evaluate((element) => {
+          const resolve = (value: string) => {
+            const probe = document.createElement("span")
+            probe.style.color = value
+            element.after(probe)
+            const colour = getComputedStyle(probe).color
+            probe.remove()
+            return colour
+          }
+          const style = getComputedStyle(element)
+          return {
+            style: style.outlineStyle,
+            width: style.outlineWidth,
+            offset: style.outlineOffset,
+            color: style.outlineColor,
+            page: getComputedStyle(document.body).backgroundColor,
+            card: getComputedStyle(element.parentElement!).backgroundColor,
+            lightRing: resolve("var(--color-ring)"),
+            darkRing: resolve(
+              "var(--color-focus-ring, var(--color-primary-muted, oklch(0.714 0.203 305.504)))",
+            ),
+          }
+        })
+        if (drawn.style !== "solid" || drawn.width !== "2px" || drawn.offset !== "2px") {
+          throw new Error(
+            `.btn.${variant} in ${palette} drew ${drawn.width} ${drawn.style} offset ${drawn.offset}; wanted 2px solid offset 2px`,
+          )
+        }
+        const [outlineRgb, pageRgb, cardRgb] = await paintedRgb(
+          page,
+          [[drawn.color], [drawn.page], [drawn.card]],
+        )
+        const ratio = Math.min(contrast(outlineRgb, pageRgb), contrast(outlineRgb, cardRgb))
+        if (ratio < 3) {
+          throw new Error(
+            `.btn.${variant} in ${palette}: outline ${drawn.color} vs page ${drawn.page} and card ${drawn.card} is ${
+              ratio.toFixed(2)
+            }:1; wanted 3:1`,
+          )
+        }
+        const houseRing = palette === "light" ? drawn.lightRing : drawn.darkRing
+        if (variant === "btn-primary" && drawn.color !== houseRing) {
+          throw new Error(
+            `.btn.btn-primary in ${palette} drew ${drawn.color}; wanted house ring ${houseRing}`,
+          )
+        }
+        if (variant !== "btn-primary" && drawn.color === houseRing) {
+          throw new Error(
+            `.btn.${variant} in ${palette} fell back to house ring ${houseRing} instead of its tone ring`,
+          )
+        }
+        summary.push(`${variant} ${ratio.toFixed(2)}:1`)
+      }
+      return summary.join(", ")
+    },
+  }))
 }

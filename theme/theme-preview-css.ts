@@ -37,7 +37,7 @@ export const THEME_PREVIEW_CSS: string = `/*
     --color-border-subtle: oklch(0.928 0.006 264.531);
     --color-border-control: oklch(0.872 0.01 258.338);
     --color-border-strong: oklch(0.707 0.022 261.325);
-    --color-border-button: oklch(0.551 0.027 264.364);
+    --color-border-button: oklch(0.64 0.025 264.364);
     --color-border-frame: transparent;
     --color-foreground: oklch(0.13 0.028 261.692);
     --color-muted-foreground: oklch(0.446 0.03 256.802);
@@ -92,7 +92,7 @@ export const THEME_PREVIEW_CSS: string = `/*
     --color-border-subtle: oklch(0.928 0.006 264.531);
     --color-border-control: oklch(0.872 0.01 258.338);
     --color-border-strong: oklch(0.707 0.022 261.325);
-    --color-border-button: oklch(0.551 0.027 264.364);
+    --color-border-button: oklch(0.64 0.025 264.364);
     --color-border-frame: transparent;
     --color-foreground: oklch(0.13 0.028 261.692);
     --color-muted-foreground: oklch(0.446 0.03 256.802);
