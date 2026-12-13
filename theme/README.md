@@ -484,6 +484,11 @@ The plugin runs on `deno lint` with no flag; this repository checks it on Deno 2
 repository does not turn it on for itself: the guide's demos and the tests spell out their sample
 text in English on purpose.
 
+`DenoLintPlugin`, `DenoLintRuleContext` and `DenoLintNode` type the slice of Deno's lint API shared
+by this plugin and `@spy4x/preact-system/boundary` (Deno declares the full API only in its unstable
+library, which a published module may not reference). The older names `UiTextLintPlugin`,
+`UiTextRuleContext` and `UiTextLintNode` stay exported as deprecated aliases.
+
 ## Theming
 
 Every colour, radius and font in `preset.css` is read as
