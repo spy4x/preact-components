@@ -454,7 +454,9 @@ item does: it follows the same rule and posts with or without JavaScript.
 One menu is open at a time. The fallback `<details>` carries `name="pc-menu"`, `MENU_GROUP`, the
 exclusive group `SiteHeader`'s mobile menu joins too, so the browser closes the others as one
 opens, with no JavaScript. A hydrated `Dropdown` closes the group's open members as it opens, and a
-press outside closes it. `MENU_GROUP` is exported for any other `<details>` menu that should join.
+press outside closes it. Pass `scrimClasses` when the panel acts as a sheet (such as a phone sheet
+below `sm`) to draw a backdrop element behind the open panel whose tap closes the menu without
+reaching the page underneath; left out, an outside press still reaches its target. `MENU_GROUP` is exported for any other `<details>` menu that should join.
 
 `vertical` defaults to `"auto"`, which prefers down. The menu flips up only when it does not fit
 below its trigger but fits above it, as for the last row of a long table. When it fits neither
@@ -521,7 +523,7 @@ the URL with `useUrlFilters` from `@spy4x/preact-signals`.
   first, and the chips wrap under it. On a phone the field has its own row, the controls scroll
   sideways on theirs and the chips on theirs, each row fading out at an edge that hides more (the
   fade lifts while a menu is open), every control is 44 px tall, and a menu opens as a sheet fixed to the bottom of the screen, with a
-  visible title and 44 px items, because a panel hanging from a scrolling row would be clipped.
+  visible title, 44 px items and a scrim whose tap closes the sheet without activating the page behind it, because a panel hanging from a scrolling row would be clipped. From `sm` up, outside presses keep click-through.
 
 `activeFilterChips(filters, toggles)` returns the chips the bar draws, each with its `label`,
 `valueLabel` and a `remove()` that calls the right `onChange`. `filterTriggerLabel(menu)` returns
