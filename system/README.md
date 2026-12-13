@@ -965,6 +965,12 @@ that room.
 Inside an `overflow` container, such as the phone overlay, the panel can be clipped; a caller that
 puts `AccountMenu` in a scrolling overlay leaves room below or above it.
 
+**`dataE2E` names the trigger and scopes the menu's own hooks.** Left out, the trigger carries
+`"account-menu-button"` and the menu's hooks are `"account-menu-header"`, `"account-menu-language"`,
+`"account-menu-theme"` and `"account-menu-theme-{system,light,dark}"`. Given — such as per
+placement in `RailShell` — the same value prefixes those hooks (stripping a trailing `"-button"`),
+so two menus on one page never repeat a `data-e2e` name.
+
 ## The `SettingsLayout` contract
 
 `SettingsLayout` (#932) is a settings page split into sub-pages, such as a profile with Account,
@@ -1534,10 +1540,13 @@ Home". The rail does not check this.
 
 **Nothing covers the page.** The column is a column in the layout. The tab bar sticks to the bottom
 but keeps its place in the flow, pads itself by the bottom safe-area inset, and below `md` gives the
-root element the tab bar's scroll padding, so a control tabbed to near the bottom scrolls into view
-above it. A 24 px band above the bar, the bar's own surface faded in, takes taps for neither the
-page nor a tab, so a page link half under the dock's top edge is never a tap away from a tab, as
-axe's `target-size` rule asks. One case stays open: a link peeking out under the bar's last pixels,
+root element the tab bar's scroll padding (`pc-scroll-pb-tab-bar`, setting `scroll-padding-bottom`
+to `--pc-tab-bar-room`), so a control tabbed to near the bottom scrolls into view above it. Because
+that selector targets `:root:has(...)`, it overrides any `scroll-padding-bottom` the app set on
+`html` below `md`; an app that needs extra scroll room on `:root` there adds it onto
+`--pc-tab-bar-room` with a more specific rule or on its own scroll container. A 24 px band above
+the bar, the bar's own surface faded in, takes taps for neither the page nor a tab, so a page link
+half under the dock's top edge is never a tap away from a tab, as axe's `target-size` rule asks. One case stays open: a link peeking out under the bar's last pixels,
 past the window's foot, still fails that rule where the device reports no bottom inset.
 `tabBarNotice` is drawn right above the bar, such as an offline strip. Inside a bounded, scrolling
 container, pass `class="min-h-full"` in place of the default `min-h-dvh`, and that container becomes

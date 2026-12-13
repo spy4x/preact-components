@@ -122,6 +122,7 @@
     "./quick-add": "./quick-add.tsx",
     "./toggle-chips": "./toggle-chips.tsx",
     "./link-chips": "./link-chips.tsx",
+    "./link-chips-scroll": "./link-chips-scroll.tsx",
     "./kanban-board": "./kanban-board.tsx",
     "./sortable-list": "./sortable-list.tsx",
     "./widget-card": "./widget-card.tsx",

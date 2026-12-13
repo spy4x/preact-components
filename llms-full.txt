@@ -3780,6 +3780,12 @@ that room.
 Inside an `overflow` container, such as the phone overlay, the panel can be clipped; a caller that
 puts `AccountMenu` in a scrolling overlay leaves room below or above it.
 
+**`dataE2E` names the trigger and scopes the menu's own hooks.** Left out, the trigger carries
+`"account-menu-button"` and the menu's hooks are `"account-menu-header"`, `"account-menu-language"`,
+`"account-menu-theme"` and `"account-menu-theme-{system,light,dark}"`. Given — such as per
+placement in `RailShell` — the same value prefixes those hooks (stripping a trailing `"-button"`),
+so two menus on one page never repeat a `data-e2e` name.
+
 ## The `SettingsLayout` contract
 
 `SettingsLayout` (#932) is a settings page split into sub-pages, such as a profile with Account,
@@ -4349,10 +4355,13 @@ Home". The rail does not check this.
 
 **Nothing covers the page.** The column is a column in the layout. The tab bar sticks to the bottom
 but keeps its place in the flow, pads itself by the bottom safe-area inset, and below `md` gives the
-root element the tab bar's scroll padding, so a control tabbed to near the bottom scrolls into view
-above it. A 24 px band above the bar, the bar's own surface faded in, takes taps for neither the
-page nor a tab, so a page link half under the dock's top edge is never a tap away from a tab, as
-axe's `target-size` rule asks. One case stays open: a link peeking out under the bar's last pixels,
+root element the tab bar's scroll padding (`pc-scroll-pb-tab-bar`, setting `scroll-padding-bottom`
+to `--pc-tab-bar-room`), so a control tabbed to near the bottom scrolls into view above it. Because
+that selector targets `:root:has(...)`, it overrides any `scroll-padding-bottom` the app set on
+`html` below `md`; an app that needs extra scroll room on `:root` there adds it onto
+`--pc-tab-bar-room` with a more specific rule or on its own scroll container. A 24 px band above
+the bar, the bar's own surface faded in, takes taps for neither the page nor a tab, so a page link
+half under the dock's top edge is never a tap away from a tab, as axe's `target-size` rule asks. One case stays open: a link peeking out under the bar's last pixels,
 past the window's foot, still fails that rule where the device reports no bottom inset.
 `tabBarNotice` is drawn right above the bar, such as an offline strip. Inside a bounded, scrolling
 container, pass `class="min-h-full"` in place of the default `min-h-dvh`, and that container becomes
@@ -5712,7 +5721,8 @@ Each line: the component, its subpath, then its ports and key props.
 - `TldrBox` (`tldr-box`): `items`, `title?` ("In short"), `headingLevel?` (`2` default), `id?`, `class?` — a named `<section>` in a hairline box; nothing for no items
 - `Toastr` (`toastr`): `toasts` (each may carry an `action`, with its own `dataE2E`), `onDismiss`, `corner`, `label`, `dismissLabel`, `dataE2E`
 - `ToggleChips` (`toggle-chips`): `options`, `value`, `onChange`, `mode?` (`multiple`/`single`), `ariaLabel?` (deprecated `label`), `tone?` (deprecated `color`) — pressable `Badge`-look chips with `aria-pressed`
-- `LinkChips` (`link-chips`): `options` (`{ href, label, count?, current? }[]`), `ariaLabel`, `countUnit?`, `class?` — a `<nav>` of link chips for a server-rendered filter, no JavaScript; the current one has `aria-current="page"`
+- `LinkChips` (`link-chips`): `options` (`{ href, label, count?, current? }[]`), `ariaLabel`, `countUnit?`, `class?` — a `<nav>` of link chips for a server-rendered filter, plain links without JavaScript; the current one has `aria-current="page"`; scrolls focused and current chips clear of the phone fade when hydrated or paired with `LinkChipsScroll`
+- `LinkChipsScroll` (`link-chips-scroll`): renders nothing; wires every server-rendered `LinkChips` row on the page through `enhanceLinkChips`, as a tiny island under a strict CSP
 - `ToggleField` (`toggle-field`): `id`, `label`, `value`, `onChange` (deprecated `onToggle`), `description?`, `error?`
 - `ToggleSwitch` (`toggle-switch`): `value`, `onChange` (deprecated `onToggle`), `disabled`, `ariaLabel` (deprecated `label`), `aria-invalid?`; no `required`: a switch is never empty
 - `Tooltip` (`tooltip`): `content`, `ariaLabel` (deprecated `label`), `placement`, `focusable`
@@ -6990,9 +7000,9 @@ is no English default; `captionHidden` keeps it for assistive tech while hiding 
 `captionClass` pair for this — omitted, it renders nothing, so every existing `Table` caller is
 unaffected.
 
-**`empty` replaces the whole body, not just one cell's worth**, when `rows` is empty: a single row
-spanning every column, defaulting to `<EmptyState title="No rows to show" />`. The header stays, so a
-sortable column stays clickable even when a filter elsewhere on the page is what emptied the list.
+**`empty` replaces the table, outside any scroll area**, when `rows` is empty, defaulting to
+`<EmptyState title="No rows to show" />`. Drawing it in place of the scrolling table keeps its
+message whole on narrow screens and avoids a header-only table with no data cells.
 
 **`rowKey` is each row's identity.** `DataTable` hands it to `Table` as `bodyKeys`, so every
 `<tr>` is keyed by the row it shows rather than by its position: a sort or a page turn moves the
@@ -8209,6 +8219,14 @@ Chips are 44 px tall below 640 px, where the row stays on one line, scrolls side
 and fades its inline-end edge with a CSS mask (flipped in right-to-left); the page never scrolls
 sideways. From 640 px the row wraps.
 
+When hydrated, `LinkChips` wires its row through `enhanceLinkChips` so keyboard Tab onto a partly
+hidden chip scrolls it clear of the fade and focus-ring padding (in both left-to-right and
+right-to-left layouts), and a page whose current chip sits off screen loads with it in view without
+scrolling the page. On a server-rendered page that does not hydrate `LinkChips` itself, re-export
+`LinkChipsScroll` from `@spy4x/preact-ui/link-chips-scroll` as a tiny island (no inline `<script>`,
+so it works under `script-src 'self'`) or call `enhanceLinkChips()`. Without JavaScript the chips
+stay plain links.
+
 ## KanbanBoard
 
 A board of columns whose cards move between and within the columns. It is controlled: `items` in,
@@ -8844,6 +8862,14 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
 - `enhanceCodeCopy(root, copy)` reveals and wires every copy button `Prose` drew with `copyCode`
   inside `root` (default `document`), once each, and returns a function that hides and unwires
   them; `ProseCodeCopy` calls it on mount.
+
+### LinkChipsScroll (`./link-chips-scroll`)
+
+- `enhanceLinkChips(root)` wires every `LinkChips` row (`ul[data-link-chips]`) inside `root`
+  (default `document`), once each, so keyboard focus (`:focus-visible`) on a partly hidden chip and
+  an off-screen current chip (`aria-current="page"`) on load both scroll the row sideways clear of
+  the fade and focus-ring padding without scrolling the page. Returns a function that unwires the
+  rows it wired; `LinkChips` and `LinkChipsScroll` call it on mount.
 
 ### Checklist (`./checklist`)
 

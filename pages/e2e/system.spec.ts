@@ -1429,6 +1429,40 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "RailShell: AccountMenu theme items keep unique data-e2e names across the rail and " +
+      "the overlay (#1801)",
+    pageId: "system",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      const trigger = rail(page, "rail-shell-demo-account-menu-rail")
+      await trigger.scrollIntoViewIfNeeded()
+      await trigger.click()
+      for (const place of ["rail", "overlay"]) {
+        for (const theme of ["system", "light", "dark"]) {
+          const count = await rail(page, `rail-shell-demo-account-menu-${place}-theme-${theme}`)
+            .count()
+          if (count !== 1) {
+            throw new Error(
+              `expected 1 rail-shell-demo-account-menu-${place}-theme-${theme}, found ${count}`,
+            )
+          }
+        }
+      }
+      if (await rail(page, "account-menu-theme-dark").count() !== 0) {
+        throw new Error("unscoped account-menu-theme-dark appeared inside RailShell")
+      }
+      const dark = rail(page, "rail-shell-demo-account-menu-rail-theme-dark")
+      await dark.click()
+      await trigger.click()
+      if (await dark.getAttribute("aria-checked") !== "true") {
+        throw new Error("Dark is not checked after clicking its scoped data-e2e hook")
+      }
+      await expectAxeClean(page, `${RAIL} [data-e2e="rail-shell-column"]`)
+      await page.keyboard.press("Escape")
+      return "each theme item data-e2e unique; rail Dark item clicked and checked"
+    },
+  },
+  {
     name: "RailShell: the column with its slots passes axe at 1440 px, colour contrast included",
     pageId: "system",
     run: async (page) => {
