@@ -112,7 +112,7 @@ describe("LinkChips", () => {
       "flex-nowrap",
       "overflow-x-auto",
       "py-1",
-      "pe-8",
+      "pe-12",
       "max-sm:ltr:[mask-image:linear-gradient(to_left,transparent,#000_2rem)]",
       "max-sm:rtl:[mask-image:linear-gradient(to_right,transparent,#000_2rem)]",
       "sm:flex-wrap",
@@ -126,7 +126,7 @@ describe("LinkChips", () => {
 
     // `sr-only` is absolute: without a positioned row it escapes the scroller and widens the page.
     expect(classes).toContain("relative")
-    expect(classes).toEqual(expect.arrayContaining(["scroll-ps-1", "scroll-pe-8"]))
+    expect(classes).toEqual(expect.arrayContaining(["scroll-ps-1", "scroll-pe-12"]))
     expect(html).toContain("<ul data-link-chips")
     expect(html).not.toContain("<script")
   })

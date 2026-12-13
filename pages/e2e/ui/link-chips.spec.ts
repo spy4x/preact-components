@@ -33,11 +33,12 @@ async function measureChip(page: Page, selector: string, index: number) {
   }, index)
 }
 
-/** Whether `chip` sits wholly clear of the start ring padding and the inline-end fade. */
+/** Whether `chip` and its 4 px focus ring sit wholly clear of the start clip and inline-end fade. */
 function isClearOfFade(measured: Awaited<ReturnType<typeof measureChip>>): boolean {
   const { row, chip, rtl } = measured
-  const safeLeft = row.left + (rtl ? FADE_PX : RING_PAD_PX)
-  const safeRight = row.right - (rtl ? RING_PAD_PX : FADE_PX)
+  const endClearance = FADE_PX + RING_PAD_PX
+  const safeLeft = row.left + (rtl ? endClearance : RING_PAD_PX)
+  const safeRight = row.right - (rtl ? RING_PAD_PX : endClearance)
   return chip.left >= safeLeft - 0.5 &&
     chip.right <= safeRight + 0.5 &&
     chip.top >= row.top + RING_PAD_PX - 0.5 &&

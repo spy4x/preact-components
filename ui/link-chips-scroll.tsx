@@ -5,7 +5,7 @@ const wired = new WeakMap<Element, () => void>()
 
 /**
  * Scroll `row` sideways so `chip` sits wholly inside the row's scroll-padding box — clear of the
- * inline-start focus-ring room (`scroll-ps-1`) and the inline-end fade (`scroll-pe-8`), in both
+ * inline-start focus-ring room (`scroll-ps-1`) and the inline-end fade (`scroll-pe-12`), in both
  * left-to-right and right-to-left layouts. Never scrolls the page or any ancestor, unlike
  * `scrollIntoView`.
  *
