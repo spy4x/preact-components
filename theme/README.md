@@ -633,10 +633,12 @@ does not (4.4:1).
 
 Focus rings follow the accent. A focused `.pc-input`, `.pc-select` or `.pc-textarea` turns its
 border `--color-primary-muted` and draws the components' ring around it, a 2px outline in
-`--color-ring` with a 2px gap, as `Button` does. A focused `.btn` under `.dark` draws its outline in
-`--color-primary-muted`; in the light palette a `.btn` keeps the browser's own ring. To give focus rings a colour of their own, set `--color-focus-ring`:
-every one of those rules reads it first. The tone buttons (`.btn-danger`, `.btn-warning`,
-`.btn-success` and their `-outline` forms) draw their own tone's ring and read neither token.
+`--color-ring` with a 2px gap, as `Button` does. A focused `.btn` draws `--color-ring` in the light
+palette (the house ring, as plain links and components do) and `--color-primary-muted` under
+`.dark`. To give the form fields and dark `.btn` focus rings a colour of their own, set
+`--color-focus-ring`: every one of those rules reads it first. The tone buttons (`.btn-danger`,
+`.btn-warning`, `.btn-success` and their `-outline` forms) draw their own tone's ring and read
+neither token.
 A `.pc-checkbox` reached with the keyboard draws the components' ring instead, a 2px outline in
 `--color-ring` with a 2px gap, as the round `Checkbox` does.
 

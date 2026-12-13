@@ -395,7 +395,9 @@ shopper sees is the colour that arrives.
 
 WCAG 2.2 AA in both palettes, checked, not assumed:
 
-- Text 4.5:1, large text and control boundaries 3:1, on every surface it can sit on.
+- Text 4.5:1, large text and control boundaries 3:1, on every surface it can sit on (`border-button`
+  sits just above 3:1 on both surface and canvas, so button edges cannot lighten to `border-control`'s
+  hairline).
 - Everything works from the keyboard, focus is always visible (the library's ring, 2 px with a
   2 px gap), and focus moves on purpose after a step, a dialog or an error.
 - Touch targets at least 44 px on a phone (`min-h-11`); 36 px from `sm` with a pointer.

@@ -98,9 +98,10 @@ export const TOKENS_CSS: string = `/*
     --color-border-subtle: oklch(0.928 0.006 264.531); /* gray-200 */
     --color-border-control: oklch(0.872 0.01 258.338); /* gray-300 */
     --color-border-strong: oklch(0.707 0.022 261.325); /* gray-400: a checkbox, a divider that must show */
-    /* A secondary button's edge: gray-500, 4.84:1 on white and 4.39:1 on the canvas. gray-400 reads
-       only 2.36:1 on the canvas, below the 3:1 a control's boundary needs (spy4x/seed#172). */
-    --color-border-button: oklch(0.551 0.027 264.364); /* gray-500 */
+    /* A secondary or outline button's edge: lightest neutral that clears WCAG 3:1 on both white
+       (3.37:1) and the gray-100 canvas (3.06:1). gray-400 reads 2.36:1 on the canvas, below 3:1
+       (spy4x/seed#172), while gray-500 (4.84:1 / 4.39:1) was heavier than needed (#1728). */
+    --color-border-button: oklch(0.64 0.025 264.364);
     /* The edge of \`WindowFrame\`'s plain and browser frames: none in light, where a large shadow
        sets the frame off the page; the subtle border in dark, where that shadow does not show. */
     --color-border-frame: transparent;

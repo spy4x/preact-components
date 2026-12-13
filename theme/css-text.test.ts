@@ -130,8 +130,8 @@ const EXPECTED_ROOT_TOKENS: Record<string, string> = {
   "--color-scrim-strong": `oklch(0 0 0 / 0.9)`,
   "--color-scrim-foreground": `oklch(1 0 0)`,
   "--color-border-strong": `oklch(0.707 0.022 261.325)`,
-  // spy4x/seed#172: a secondary button's edge, 3:1 against the page.
-  "--color-border-button": `oklch(0.551 0.027 264.364)`,
+  // spy4x/seed#172, #1728: a secondary button's edge, lightest neutral at 3:1 against the page.
+  "--color-border-button": `oklch(0.64 0.025 264.364)`,
   "--color-danger-fill": `oklch(0.577 0.245 27.325)`,
   "--color-danger-fill-hover": `oklch(0.505 0.213 27.518)`,
   "--color-danger-fill-foreground": `oklch(1 0 0)`,
@@ -228,5 +228,14 @@ describe("preset.css border-frame, after #978", () => {
     expect(rule.trim()).toBe(
       `border-color: var(--color-border-frame, var(--color-border-subtle, ${subtle}));`,
     )
+  })
+})
+
+describe("preset.css border-button, after #1728", () => {
+  it("falls back to tokens.css's light --color-border-button", () => {
+    const rule = PRESET_CSS.match(/@utility border-button \{([^}]*)\}/)?.[1] ?? ""
+    const button = parseBlock(TOKENS_CSS, ":root")["--color-border-button"]
+
+    expect(rule.trim()).toBe(`border-color: var(--color-border-button, ${button});`)
   })
 })
