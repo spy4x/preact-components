@@ -3179,6 +3179,145 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "SiteFooter at 1440 px: columns size to their content with a steady gap (#1729)",
+    pageId: "system",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      const demo = page.locator('[data-e2e="site-footer-demo"]')
+      await demo.scrollIntoViewIfNeeded()
+      const columns = await demo.locator("footer nav").evaluateAll((elements) =>
+        elements.map((element) => {
+          const rect = element.getBoundingClientRect()
+          const range = document.createRange()
+          let contentWidth = 0
+          for (const item of element.querySelectorAll("h2, a")) {
+            range.selectNodeContents(item)
+            contentWidth = Math.max(contentWidth, range.getBoundingClientRect().width)
+          }
+          return {
+            label: element.getAttribute("aria-label") ?? "",
+            left: rect.left,
+            right: rect.right,
+            top: rect.top,
+            width: rect.width,
+            contentWidth,
+          }
+        })
+      )
+      if (columns.length < 3) {
+        throw new Error(`expected at least 3 footer columns, got ${columns.length}`)
+      }
+      for (const column of columns) {
+        if (Math.abs(column.top - columns[0].top) > 1) {
+          throw new Error(
+            `${column.label} wrapped onto another row (top ${column.top} vs ${columns[0].top})`,
+          )
+        }
+        if (column.width > column.contentWidth + 12) {
+          throw new Error(
+            `${column.label} is ${Math.round(column.width)} px wide for ${
+              Math.round(column.contentWidth)
+            } px of content`,
+          )
+        }
+      }
+      if (!(columns[0].width < columns[2].width)) {
+        throw new Error(
+          `short first column (${columns[0].label}, ${Math.round(columns[0].width)} px) is not ` +
+            `narrower than wider column (${columns[2].label}, ${Math.round(columns[2].width)} px)`,
+        )
+      }
+      const gap1 = columns[1].left - columns[0].right
+      const gap2 = columns[2].left - columns[1].right
+      if (Math.abs(gap1 - 48) > 1 || Math.abs(gap2 - 48) > 1) {
+        throw new Error(
+          `column gaps are ${Math.round(gap1)} px and ${Math.round(gap2)} px; wanted steady 48 px`,
+        )
+      }
+      const axe = await axeCleanIn(page, '[data-e2e="site-footer-demo"]')
+      return `${columns.map((c) => `${c.label} ${Math.round(c.width)}px`).join(", ")}; gaps ${
+        Math.round(gap1)
+      }px, ${Math.round(gap2)}px; ${axe}`
+    },
+  },
+  ...(["light", "dark"] as const).map((colorScheme): Spec => ({
+    name: `SiteFooter links reached with Tab draw the house focus ring in ${colorScheme} (#1729)`,
+    pageId: "system",
+    colorScheme,
+    run: async (page) => {
+      const links = page.locator('[data-e2e="site-footer-demo"] footer nav a')
+      const count = await links.count()
+      if (count === 0) throw new Error("SiteFooter demo has no links")
+      const readOutline = (locator: ReturnType<typeof links.nth>) =>
+        locator.evaluate((element) => {
+          const probe = document.createElement("span")
+          probe.style.color = "var(--color-ring)"
+          element.after(probe)
+          const ringToken = getComputedStyle(probe).color
+          probe.remove()
+          const style = getComputedStyle(element)
+          return {
+            style: style.outlineStyle,
+            width: style.outlineWidth,
+            offset: style.outlineOffset,
+            color: style.outlineColor,
+            radius: style.borderTopLeftRadius,
+            ringToken,
+          }
+        })
+
+      for (let i = 0; i < count; i++) {
+        const link = links.nth(i)
+        await link.scrollIntoViewIfNeeded()
+        const before = await readOutline(link)
+        if (before.style !== "none") {
+          throw new Error(`link ${i} draws a ${before.style} outline before focus`)
+        }
+        await link.focus()
+        await page.keyboard.press("Shift+Tab")
+        await page.keyboard.press("Tab")
+        await link.and(page.locator(":focus-visible")).waitFor()
+        const focused = await readOutline(link)
+        if (
+          focused.style !== "solid" || focused.width !== "2px" || focused.offset !== "2px" ||
+          focused.color !== focused.ringToken || focused.radius === "0px"
+        ) {
+          throw new Error(
+            `link ${i} focused draws ${focused.width} ${focused.style} ${focused.color} ` +
+              `(offset ${focused.offset}, radius ${focused.radius}); ` +
+              `wanted 2px solid ${focused.ringToken}, offset 2px, rounded`,
+          )
+        }
+      }
+
+      // Also verify the ring holds without `.theme-base` on <body>.
+      const first = links.first()
+      await page.evaluate(() => document.body.classList.remove("theme-base"))
+      try {
+        await first.focus()
+        await page.keyboard.press("Shift+Tab")
+        await page.keyboard.press("Tab")
+        await first.and(page.locator(":focus-visible")).waitFor()
+        const withoutBase = await readOutline(first)
+        if (
+          withoutBase.style !== "solid" || withoutBase.width !== "2px" ||
+          withoutBase.offset !== "2px" || withoutBase.color !== withoutBase.ringToken
+        ) {
+          throw new Error(
+            `without .theme-base, focused link draws ${withoutBase.width} ${withoutBase.style} ` +
+              `${withoutBase.color} (offset ${withoutBase.offset}); ` +
+              `wanted 2px solid ${withoutBase.ringToken}, offset 2px`,
+          )
+        }
+      } finally {
+        await page.evaluate(() => document.body.classList.add("theme-base"))
+      }
+
+      const axe = await axeCleanIn(page, '[data-e2e="site-footer-demo"]')
+      return `${count} links in ${colorScheme}, with and without .theme-base; ${axe}`
+    },
+  })),
+  {
     name: "SWUpdater under an Arabic translator: the bar's buttons read the system catalog's " +
       "Arabic words",
     pageId: "system",
