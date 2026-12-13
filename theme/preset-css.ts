@@ -78,6 +78,16 @@ export const PRESET_CSS: string = `/*
     outline: 2px solid var(--color-ring, var(--color-accent-900, oklch(0.381 0.176 304.987)));
     outline-offset: 2px;
   }
+
+  /*
+   * A heading focused by code (\`tabindex="-1"\`, such as a page title after navigation) is not a
+   * control and draws no outline. A heading in the tab order (\`tabindex="0"\`) keeps its focus
+   * indicator, and a heading carrying its own focus utility keeps it: this layer is under the
+   * utilities.
+   */
+  :where(.theme-base) :where(h1, h2, h3, h4, h5, h6)[tabindex="-1"]:focus {
+    outline: none;
+  }
 }
 
 /*
