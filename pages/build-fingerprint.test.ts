@@ -42,6 +42,10 @@ Deno.test("isCovered accepts a server package source", () => {
   assertEquals(isCovered("server/app.ts"), true)
 })
 
+Deno.test("isCovered accepts a workspace package stylesheet", () => {
+  assertEquals(isCovered("theme/preset.css"), true)
+})
+
 Deno.test("WORKSPACE_DIRECTORIES matches the workspace in deno.jsonc", async () => {
   assertEquals([...WORKSPACE_DIRECTORIES].sort(), (await workspaceMembers()).sort())
 })
