@@ -498,9 +498,9 @@ function CardDemo() {
 }
 
 /**
- * `Progress` in every tone, then the two readings worth knowing: one past `max`, which fills the
- * track rather than overflowing it, and none at all, which draws a bare track. Last, a bar with no
- * caption, named by `ariaLabel`.
+ * `Progress` in every tone, then the readings worth knowing: one past `max`, which fills the track
+ * rather than overflowing it, 0%, and none at all, which draws a striped indeterminate bar so it
+ * never reads as 0%. Last, a bar with no caption, named by `ariaLabel`.
  */
 function ProgressDemo() {
   return (
@@ -509,6 +509,7 @@ function ProgressDemo() {
         <Progress key={tone} id={`guide-progress-${tone}`} label={label} value={68} tone={tone} />
       ))}
       <Progress id="guide-progress-clamped" label="Past the maximum (140 of 100)" value={140} />
+      <Progress id="guide-progress-zero" label="Not started" value={0} />
       <Progress id="guide-progress-indeterminate" label="No reading yet" value={null} />
       <Progress ariaLabel="Uncaptioned upload" value={30} />
     </Stack>
@@ -2103,13 +2104,14 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
   },
   Progress: {
     summary:
-      "A progress bar with an optional caption, which draws a bare track while there is no reading.",
+      "A progress bar with an optional caption, which draws a striped indeterminate bar while there is no reading.",
     wide: true,
     props: [
       {
         name: "value",
         type: "number | null",
-        description: "The reading; kept between 0 and `max`, and none draws a bare track.",
+        description:
+          "The reading; kept between 0 and `max`, and none draws a striped indeterminate bar.",
       },
       { name: "max", type: "number", default: "100", description: "The value of a full bar." },
       {

@@ -181,11 +181,45 @@ describe("Progress", () => {
     expect(html).not.toContain("width:")
   })
 
-  it("omits aria-valuenow and the fill when max is unmeasurable", () => {
+  it("omits aria-valuenow and renders the indeterminate fill when max is unmeasurable", () => {
     const html = render(<Progress ariaLabel="Saved" value={5} max={0} />)
 
     expect(html).not.toContain("aria-valuenow")
     expect(html).not.toContain("width:")
+    expect(html).toContain("repeating-linear-gradient")
+  })
+
+  it("draws a striped, motion-safe pulsing fill for an indeterminate reading, distinct from 0%", () => {
+    const zero = render(<Progress ariaLabel="Saved" value={0} />)
+    const indeterminate = render(<Progress ariaLabel="Saved" value={null} />)
+
+    expect(zero).toContain("width:0%")
+    expect(zero).not.toContain("repeating-linear-gradient")
+    expect(zero).not.toContain("motion-safe:animate-pulse")
+
+    expect(indeterminate).not.toContain("width:")
+    expect(indeterminate).toContain("w-full")
+    expect(indeterminate).toContain("repeating-linear-gradient")
+    expect(indeterminate).toContain("motion-safe:animate-pulse")
+    expect(indeterminate).toContain("transition-none")
+    expect(indeterminate).toContain("bg-primary")
+  })
+
+  it("paints an indeterminate bar with the chosen tone and no hardcoded colour", () => {
+    for (
+      const [tone, atom] of [
+        ["primary", "bg-primary"],
+        ["success", "bg-success"],
+        ["warning", "bg-warning"],
+        ["danger", "bg-danger"],
+      ] as const
+    ) {
+      const html = render(<Progress ariaLabel="Saved" value={null} tone={tone} />)
+
+      expect(html).toContain(atom)
+      expect(html).toContain("repeating-linear-gradient")
+      expect(html).not.toContain("bg-gradient")
+    }
   })
 
   it("falls back to ARIA's implicit range when max is unmeasurable", () => {

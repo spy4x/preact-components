@@ -135,6 +135,58 @@ function feedbackComponentSpecs(): Spec[] {
       },
     },
     {
+      name:
+        "Progress: an indeterminate bar is visibly different from 0% and 100%, in normal and reduced motion",
+      pageId: "ui",
+      run: async (page) => {
+        const measure = (id: string) =>
+          page.locator(`#${id}`).evaluate((track) => {
+            const fill = track.firstElementChild
+            if (fill === null) return null
+            const style = getComputedStyle(fill)
+            return {
+              trackWidth: track.getBoundingClientRect().width,
+              fillWidth: fill.getBoundingClientRect().width,
+              maskImage: style.maskImage,
+              animationName: style.animationName,
+              transitionProperty: style.transitionProperty,
+              backgroundColor: style.backgroundColor,
+            }
+          })
+
+        const zero = await measure("guide-progress-zero")
+        const full = await measure("guide-progress-clamped")
+        const indeterminate = await measure("guide-progress-indeterminate")
+
+        if (zero === null || zero.fillWidth !== 0 || zero.maskImage !== "none") {
+          throw new Error(`0% bar look: ${JSON.stringify(zero)}`)
+        }
+        if (full === null || full.fillWidth <= 0 || full.maskImage !== "none") {
+          throw new Error(`100% bar look: ${JSON.stringify(full)}`)
+        }
+        if (
+          indeterminate === null || indeterminate.fillWidth <= 0 ||
+          indeterminate.fillWidth < indeterminate.trackWidth - 1 ||
+          !indeterminate.maskImage.includes("repeating-linear-gradient") ||
+          indeterminate.animationName === "none"
+        ) {
+          throw new Error(`indeterminate bar look: ${JSON.stringify(indeterminate)}`)
+        }
+
+        await page.emulateMedia({ reducedMotion: "reduce" })
+        const reduced = await measure("guide-progress-indeterminate")
+        if (
+          reduced === null || reduced.fillWidth <= 0 ||
+          !reduced.maskImage.includes("repeating-linear-gradient") ||
+          reduced.animationName !== "none" || reduced.transitionProperty !== "none"
+        ) {
+          throw new Error(`indeterminate bar under reduced motion: ${JSON.stringify(reduced)}`)
+        }
+        return `zero ${zero.fillWidth}px; indeterminate ${Math.round(indeterminate.fillWidth)}px ` +
+          `striped (${indeterminate.animationName} → ${reduced.animationName} under reduced motion)`
+      },
+    },
+    {
       name: "ZoomableImages: a second [data-lightbox] container zooms, and a parent re-render " +
         "leaves the focused image focused and its marks untouched",
       pageId: "ui",
