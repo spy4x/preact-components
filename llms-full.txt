@@ -5577,7 +5577,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `BrandMark` (`brand-mark`): `Icon` (any icon component, such as `IconSprout`), `name` — a tile at `--radius-card` in the accent, then the name; for a public site's header
 - `Breadcrumbs` (`breadcrumbs`): `items` (`{ label, href? }`; the last one without `href` is the current page, `aria-current="page"`), `label?` ("Breadcrumb"), `class?` — a named `<nav>` with an ordered list, chevrons between steps that turn around right to left
 - `Button` (`button`): `variant`, `size` (`"none"` leaves sizing to `class`), `busy`, `busyLabel`, `class` (merged: a caller's utility wins), native button attrs; `href?` and `navigate?` (router port) render a link; `hotkey?`, `keyshortcuts?` (keys the app binds itself: shown and announced, never bound), `hotkeyHint?`, `kbdLabels?`
-- `Card` (`card`): `children`, `class` — a bordered surface; forwards `ref` to its `<div>`
+- `Card` (`card`): `children`, `class` — a bordered surface with the light-only raised shadow; forwards `ref` to its `<div>`
 - `CardBody` (`card`): `children`, `class`
 - `CardFooter` (`card`): `children`, `class`
 - `CardHeader` (`card`): `title`, `action` and `headingLevel?` (`2`–`6`: the title becomes that heading; plain text without it), or `children`; `class`

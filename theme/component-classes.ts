@@ -4,7 +4,7 @@
 
 /**
  * Every Tailwind class the published `@spy4x/preact-*` components can render, separated by
- * spaces, for an app's `@source inline("…")` (1542 classes). See README.md →
+ * spaces, for an app's `@source inline("…")` (1545 classes). See README.md →
  * "Install".
  */
 export const COMPONENT_CLASSES: string = [
@@ -623,6 +623,9 @@ export const COMPONENT_CLASSES: string = [
   "has-[:focus-visible]:ring-focus",
   "has-[:focus-visible]:ring-offset-2",
   "has-[:focus-visible]:ring-offset-focus",
+  "has-[>[role=group]:focus-visible]:ring-2",
+  "has-[>[role=group]:focus-visible]:ring-focus",
+  "has-[>[role=group]:focus-visible]:ring-inset",
   "has-[[aria-expanded=true]]:data-[fade]:[mask-image:none]",
   "hidden",
   "hover:bg-[var(--color-hover,oklch(0.967_0.003_264.542))]",
@@ -1187,6 +1190,7 @@ export const COMPONENT_CLASSES: string = [
   "rounded-[var(--radius-control,0.375rem)]",
   "rounded-[var(--radius-primary,0.5rem)]",
   "rounded-b-none",
+  "rounded-b-xl",
   "rounded-card",
   "rounded-control",
   "rounded-e-none",

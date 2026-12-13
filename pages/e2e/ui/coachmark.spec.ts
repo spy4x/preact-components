@@ -1,5 +1,6 @@
 import type { Locator, Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
+import { axePasses } from "./shared.ts"
 
 /** Where a coachmark spec pins the demo's target: CSS insets from the viewport's edges. */
 interface CoachmarkCorner {
@@ -470,6 +471,30 @@ function coachmarkSpecs(): Spec[] {
         return found
       },
     },
+    ...(["light", "dark"] as const).map((palette): Spec => ({
+      name: `Tour at 1440 px (${palette}): Go to has a clear bordered button style and axe passes`,
+      pageId: "ui",
+      colorScheme: palette,
+      run: async (page) => {
+        const { step, skip } = await startedTour(page, 1440, 900)
+        const goTo = step.getByRole("button", { name: "Go to Search", exact: true })
+        await goTo.waitFor()
+        const box = await goTo.evaluate((node) => {
+          const style = getComputedStyle(node)
+          return {
+            borderStyle: style.borderTopStyle,
+            borderWidth: parseFloat(style.borderTopWidth) || 0,
+            borderColor: style.borderTopColor,
+          }
+        })
+        if (box.borderStyle === "none" || box.borderWidth < 1) {
+          throw new Error(`Go to reads as borderless text: ${JSON.stringify(box)}`)
+        }
+        const axe = await axePasses(page, ["#demo-Tour [data-coachmark-mode]"])
+        await skip.click()
+        return `border ${box.borderWidth}px ${box.borderStyle} ${box.borderColor}; ${axe}`
+      },
+    })),
   ]
 }
 
