@@ -35,6 +35,7 @@ import {
   readOr,
   relativeLuminance,
   reloadAndHydrate,
+  resolveActiveBlocks,
   ringGapProbePoints,
   Run,
   samePixel,
@@ -483,6 +484,80 @@ describe("selectBlocks", () => {
     expect(selection.selected).toEqual([])
     expect(selection.excluded.map((block) => block.name)).toEqual(["theme", "ui"])
     expect(selection.unknown).toEqual([])
+  })
+})
+
+describe("resolveActiveBlocks", () => {
+  const all = [passing("theme"), passing("icons"), passing("ui"), passing("e2e")]
+
+  it("returns every block when neither --only nor --except is passed", () => {
+    const result = resolveActiveBlocks(all, {})
+
+    expect(result).toEqual({ ok: true, blocks: all })
+  })
+
+  it("returns every block except the named ones for --except (#1805)", () => {
+    const result = resolveActiveBlocks(all, { except: ["ui", "e2e"] })
+
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      expect(result.blocks.map((block) => block.name)).toEqual(["theme", "icons"])
+    }
+  })
+
+  it("returns only the named blocks in original order for --only", () => {
+    const result = resolveActiveBlocks(all, { only: ["e2e", "theme"] })
+
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      expect(result.blocks.map((block) => block.name)).toEqual(["theme", "e2e"])
+    }
+  })
+
+  it("refuses --only and --except passed together", () => {
+    const result = resolveActiveBlocks(all, { only: ["ui"], except: ["e2e"] })
+
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.check).toBe("--only and --except are not passed together")
+    }
+  })
+
+  it("refuses an unknown or empty --only list", () => {
+    const unknown = resolveActiveBlocks(all, { only: ["bogus"] })
+    expect(unknown.ok).toBe(false)
+    if (!unknown.ok) {
+      expect(unknown.check).toBe("--only names only known package blocks")
+      expect(unknown.detail).toContain("bogus")
+    }
+
+    const empty = resolveActiveBlocks(all, { only: [] })
+    expect(empty.ok).toBe(false)
+    if (!empty.ok) {
+      expect(empty.check).toBe("--only names at least one known package block")
+    }
+  })
+
+  it("refuses an unknown, empty, or all-matching --except list", () => {
+    const unknown = resolveActiveBlocks(all, { except: ["bogus"] })
+    expect(unknown.ok).toBe(false)
+    if (!unknown.ok) {
+      expect(unknown.check).toBe("--except names only known package blocks, and at least one")
+      expect(unknown.detail).toContain("bogus")
+    }
+
+    const empty = resolveActiveBlocks(all, { except: [] })
+    expect(empty.ok).toBe(false)
+    if (!empty.ok) {
+      expect(empty.check).toBe("--except names only known package blocks, and at least one")
+      expect(empty.detail).toContain("--except was empty")
+    }
+
+    const allExcluded = resolveActiveBlocks(all, { except: ["theme", "icons", "ui", "e2e"] })
+    expect(allExcluded.ok).toBe(false)
+    if (!allExcluded.ok) {
+      expect(allExcluded.check).toBe("--except leaves at least one package block to run")
+    }
   })
 })
 

@@ -314,6 +314,85 @@ export function selectBlocks<Context>(
   }
 }
 
+/** Options controlling which package blocks {@link resolveActiveBlocks} selects. */
+export interface BlockFilter {
+  /** Block names passed to `--only`, or `undefined` when the flag was omitted. */
+  readonly only?: readonly string[]
+  /** Block names passed to `--except`, or `undefined` when the flag was omitted. */
+  readonly except?: readonly string[]
+}
+
+/** Result of resolving `--only` and `--except` against a full list of package blocks. */
+export type ActiveBlocksResult<Context> =
+  | { readonly ok: true; readonly blocks: readonly CheckBlock<Context>[] }
+  | { readonly ok: false; readonly check: string; readonly detail: string }
+
+/**
+ * Resolve `--only` and `--except` into the package blocks a run should execute, or a failed check
+ * describing why the flags are invalid.
+ *
+ * Pure so the `--except` / `--only` branch choice (including that `--except` runs
+ * {@link BlockSelection.excluded} rather than `selected`) is covered by unit tests without a
+ * browser, and so `verify.ts` can validate both flags before branching on `--static` (#1805).
+ *
+ * @param all Every package block, in run order.
+ * @param filter Parsed `--only` and `--except` lists.
+ */
+export function resolveActiveBlocks<Context>(
+  all: readonly CheckBlock<Context>[],
+  filter: BlockFilter,
+): ActiveBlocksResult<Context> {
+  const { only, except } = filter
+  if (only && except) {
+    return {
+      ok: false,
+      check: "--only and --except are not passed together",
+      detail: "both were passed",
+    }
+  }
+  if (except) {
+    const selection = selectBlocks(all, except)
+    if (except.length === 0 || selection.unknown.length > 0) {
+      return {
+        ok: false,
+        check: "--except names only known package blocks, and at least one",
+        detail: `${
+          except.length === 0 ? "--except was empty" : `unknown: ${selection.unknown.join(", ")}`
+        } — known blocks: ${all.map((block) => block.name).join(", ")}`,
+      }
+    }
+    if (selection.excluded.length === 0) {
+      return {
+        ok: false,
+        check: "--except leaves at least one package block to run",
+        detail: "it named every block",
+      }
+    }
+    return { ok: true, blocks: selection.excluded }
+  }
+  if (only) {
+    if (only.length === 0) {
+      return {
+        ok: false,
+        check: "--only names at least one known package block",
+        detail: "--only was empty",
+      }
+    }
+    const selection = selectBlocks(all, only)
+    if (selection.unknown.length > 0) {
+      return {
+        ok: false,
+        check: "--only names only known package blocks",
+        detail: `unknown: ${selection.unknown.join(", ")} — known blocks: ${
+          all.map((block) => block.name).join(", ")
+        }`,
+      }
+    }
+    return { ok: true, blocks: selection.selected }
+  }
+  return { ok: true, blocks: all }
+}
+
 /** The ledger the script itself writes to; `harness.test.ts` builds its own instead. */
 const currentRun = new Run()
 
