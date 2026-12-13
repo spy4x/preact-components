@@ -1,10 +1,12 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { render } from "preact-render-to-string"
-import type { ComponentChildren } from "preact"
-import { createTranslator } from "@spy4x/platform/universal/i18n"
+import { type ComponentChildren, options, type VNode } from "preact"
+import { createTranslator, type Translator } from "@spy4x/platform/universal/i18n"
 import { IconHome } from "@spy4x/preact-icons"
+import { Dropdown } from "@spy4x/preact-ui/dropdown"
 import { I18nContext } from "@spy4x/preact-ui/i18n"
+import { PasswordInput } from "@spy4x/preact-ui/password-input"
 import uiDe from "@spy4x/preact-ui/i18n/de"
 import uiEn from "@spy4x/preact-ui/i18n/en"
 import { AccountMenu } from "./account-menu.tsx"
@@ -56,6 +58,38 @@ const RUSSIAN = createTranslator({
 
 function inGerman(children: ComponentChildren): string {
   return render(<I18nContext.Provider value={GERMAN}>{children}</I18nContext.Provider>)
+}
+
+/**
+ * Renders `build()` to HTML while recording label props that child `ui` components only emit after
+ * hydration (`Dropdown.menuLabel` and `PasswordInput.labels`), so drift in those keys still fails
+ * a server-render comparison.
+ */
+function renderSnapshot(build: () => ComponentChildren): {
+  html: string
+  dropdownMenuLabels: unknown[]
+  passwordLabels: unknown[]
+} {
+  const dropdownMenuLabels: unknown[] = []
+  const passwordLabels: unknown[] = []
+  const previous = options.vnode
+  options.vnode = (vnode: VNode) => {
+    if (vnode.type === Dropdown) {
+      dropdownMenuLabels.push((vnode.props as { menuLabel?: unknown }).menuLabel)
+    } else if (vnode.type === PasswordInput) {
+      passwordLabels.push((vnode.props as { labels?: unknown }).labels)
+    }
+    previous?.(vnode)
+  }
+  try {
+    return {
+      html: render(<>{build()}</>),
+      dropdownMenuLabels,
+      passwordLabels,
+    }
+  } finally {
+    options.vnode = previous
+  }
 }
 
 /** The accessible names of the calendar's days, by date. */
@@ -215,13 +249,16 @@ describe("the system components under a translator", () => {
 })
 
 describe("system English defaults match system/i18n/en.ts", () => {
-  it("keeps every exported DEFAULT_*_LABELS object and describeCalendarDay equal to en.ts", () => {
+  const visitExportedDefaults = (
+    translator: Translator<string>,
+    visit: (actual: string, expected: string) => void,
+  ) => {
     const check = (
       key: keyof typeof systemEn,
       actual: string,
-      values?: Record<string, unknown>,
+      values?: Record<string, string | number>,
     ) => {
-      expect(actual).toBe(FULL_ENGLISH.t(key, values as Record<string, string | number>))
+      visit(actual, translator.t(key, values))
     }
 
     for (const [field, value] of Object.entries(DEFAULT_INSTALL_PROMPT_LABELS)) {
@@ -341,100 +378,170 @@ describe("system English defaults match system/i18n/en.ts", () => {
         { label: "4 Aug", count },
       )
     }
+  }
+
+  const language = { languages: ["en"] as const, current: "en", onChange: () => {} }
+  const fixtures: (() => ComponentChildren)[] = [
+    () => (
+      <AccountMenu
+        user={{ name: "Ada" }}
+        items={[]}
+        language={language}
+        onThemeChange={() => {}}
+      />
+    ),
+    () => (
+      <AppShell
+        items={[{ key: "home", label: "Home", href: "/", Icon: IconHome }]}
+        account={{
+          user: { name: "Ada" },
+          tag: "Admin",
+          items: [],
+          language,
+          onThemeChange: () => {},
+        }}
+        notifications={{ href: "/notifications", unread: 1 }}
+        connection="closed"
+      >
+        page
+      </AppShell>
+    ),
+    () => (
+      <AppShell
+        items={[{ key: "home", label: "Home", href: "/", Icon: IconHome }]}
+        account={{ user: { name: "Ada" }, items: [] }}
+        notifications={{ href: "/notifications", unread: 3 }}
+        connection="reconnecting"
+      >
+        page
+      </AppShell>
+    ),
+    () => (
+      <AppShell
+        items={[{ key: "home", label: "Home", href: "/", Icon: IconHome }]}
+        account={{ user: { name: "Ada" }, items: [] }}
+        connection="idle"
+      >
+        page
+      </AppShell>
+    ),
+    () => (
+      <AppShell
+        items={[{ key: "home", label: "Home", href: "/", Icon: IconHome }]}
+        account={{ user: { name: "Ada" }, items: [] }}
+        connection="connecting"
+      >
+        page
+      </AppShell>
+    ),
+    () => (
+      <AppShell
+        items={[{ key: "home", label: "Home", href: "/", Icon: IconHome }]}
+        account={{ user: { name: "Ada" }, items: [] }}
+        connection="open"
+      >
+        page
+      </AppShell>
+    ),
+    () => <AuthForm mode="sign-in" step="credentials" onModeChange={() => {}} />,
+    () => <AuthForm mode="sign-up" step="credentials" onModeChange={() => {}} busy />,
+    () => <AuthForm mode="sign-in" step="one-time-code" />,
+    () => (
+      <Calendar
+        monthAnchor="2026-08-01"
+        minDate="2026-08-03"
+        maxDate="2026-08-20"
+        today="2026-08-03"
+        availableByDate={{ "2026-08-04": 1, "2026-08-05": 2, "2026-08-06": 0 }}
+      />
+    ),
+    () => (
+      <Rail
+        items={[{ key: "inbox", label: "Inbox", href: "/inbox", counter: 3 }]}
+        moreTab={{ counter: 2 }}
+        top={() => <span />}
+      >
+        page
+      </Rail>
+    ),
+    () => (
+      <SettingsLayout
+        title="Settings"
+        href="/settings"
+        sections={[{ id: "profile", label: "Profile", href: "/settings/profile" }]}
+        current="profile"
+      >
+        body
+      </SettingsLayout>
+    ),
+    () => (
+      <Shell
+        navItems={[{ name: "Home", href: "/" }]}
+        brand="App"
+        user={{ name: "Ada" }}
+        onCollapsedChange={() => {}}
+      >
+        body
+      </Shell>
+    ),
+    () => <SiteHeader brand="Site" links={[{ label: "Docs", href: "/docs" }]} />,
+  ]
+
+  it("keeps every exported DEFAULT_*_LABELS object and describeCalendarDay equal to en.ts", () => {
+    visitExportedDefaults(FULL_ENGLISH, (actual, expected) => {
+      expect(actual).toBe(expected)
+    })
   })
 
   it("renders the same English with the English catalog as without a provider across states", () => {
-    const language = { languages: ["en"] as const, current: "en", onChange: () => {} }
-    const fixtures: (() => ComponentChildren)[] = [
-      () => (
-        <AccountMenu
-          user={{ name: "Ada" }}
-          items={[]}
-          language={language}
-          onThemeChange={() => {}}
-        />
-      ),
-      () => (
-        <AppShell
-          items={[{ key: "home", label: "Home", href: "/", Icon: IconHome }]}
-          account={{
-            user: { name: "Ada" },
-            tag: "Admin",
-            items: [],
-            language,
-            onThemeChange: () => {},
-          }}
-          notifications={{ href: "/notifications", unread: 1 }}
-          connection="closed"
-        >
-          page
-        </AppShell>
-      ),
-      () => (
-        <AppShell
-          items={[{ key: "home", label: "Home", href: "/", Icon: IconHome }]}
-          account={{ user: { name: "Ada" }, items: [] }}
-          notifications={{ href: "/notifications", unread: 3 }}
-          connection="reconnecting"
-        >
-          page
-        </AppShell>
-      ),
-      () => (
-        <AppShell
-          items={[{ key: "home", label: "Home", href: "/", Icon: IconHome }]}
-          account={{ user: { name: "Ada" }, items: [] }}
-          connection="idle"
-        >
-          page
-        </AppShell>
-      ),
-      () => <AuthForm mode="sign-in" step="credentials" onModeChange={() => {}} />,
-      () => <AuthForm mode="sign-up" step="credentials" onModeChange={() => {}} busy />,
-      () => <AuthForm mode="sign-in" step="one-time-code" />,
-      () => (
-        <Calendar
-          monthAnchor="2026-08-01"
-          minDate="2026-08-03"
-          maxDate="2026-08-20"
-          today="2026-08-03"
-          availableByDate={{ "2026-08-04": 1, "2026-08-05": 2, "2026-08-06": 0 }}
-        />
-      ),
-      () => (
-        <Rail
-          items={[{ key: "inbox", label: "Inbox", href: "/inbox", counter: 3 }]}
-          moreTab={{ counter: 2 }}
-          top={() => <span />}
-        >
-          page
-        </Rail>
-      ),
-      () => (
-        <SettingsLayout
-          title="Settings"
-          href="/settings"
-          sections={[{ id: "profile", label: "Profile", href: "/settings/profile" }]}
-          current="profile"
-        >
-          body
-        </SettingsLayout>
-      ),
-      () => (
-        <Shell
-          navItems={[{ name: "Home", href: "/" }]}
-          brand="App"
-          user={{ name: "Ada" }}
-          onCollapsedChange={() => {}}
-        >
-          body
-        </Shell>
-      ),
-      () => <SiteHeader brand="Site" links={[{ label: "Docs", href: "/docs" }]} />,
-    ]
     for (const fixture of fixtures) {
-      expect(render(<I18nContext.Provider value={FULL_ENGLISH}>{fixture()}</I18nContext.Provider>))
-        .toBe(render(<>{fixture()}</>))
+      expect(
+        renderSnapshot(() => (
+          <I18nContext.Provider value={FULL_ENGLISH}>{fixture()}</I18nContext.Provider>
+        )),
+      ).toEqual(renderSnapshot(fixture))
     }
+  })
+
+  it("exercises every key and plural form in system/i18n/en.ts so no drift can hide", () => {
+    const expectedTokens: string[] = []
+    const tagged: Record<string, string | Record<string, string>> = {}
+    for (const [key, value] of Object.entries(systemEn)) {
+      if (typeof value === "string") {
+        expectedTokens.push(key)
+        tagged[key] = `${value} ⟦${key}⟧`
+      } else {
+        const forms: Record<string, string> = {}
+        for (const [form, text] of Object.entries(value)) {
+          const token = `${key}#${form}`
+          expectedTokens.push(token)
+          forms[form] = `${text} ⟦${token}⟧`
+        }
+        tagged[key] = forms
+      }
+    }
+    const probe = createTranslator({
+      language: "en",
+      catalogs: [{ source: uiEn }, { source: systemEn, translation: tagged }],
+    })
+    const seen: string[] = []
+    visitExportedDefaults(probe, (_actual, expected) => {
+      seen.push(expected)
+    })
+    for (const fixture of fixtures) {
+      seen.push(
+        JSON.stringify(
+          renderSnapshot(() => (
+            <I18nContext.Provider value={probe}>{fixture()}</I18nContext.Provider>
+          )),
+        ),
+      )
+    }
+    const combined = seen.join("\n")
+    const missing = expectedTokens.filter((token) => !combined.includes(`⟦${token}⟧`))
+    expect(
+      missing,
+      "Every key and plural form in system/i18n/en.ts must appear in the English parity checks in system/i18n.test.tsx; add a fixture, prop capture or default check for each missing entry.",
+    ).toEqual([])
   })
 })
