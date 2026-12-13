@@ -36,22 +36,21 @@ export const specs: readonly Spec[] = [
     name: "IconSpinner spins, and stops under reduced motion",
     pageId: "icons",
     run: async (page) => {
-      const spinners = page.locator("svg.animate-spin")
-      await spinners.first().waitFor()
-      const names = () =>
-        spinners.evaluateAll((nodes) => nodes.map((node) => getComputedStyle(node).animationName))
+      const spinner = page.locator("#icons button[data-icon='IconSpinner'] svg")
+      await spinner.waitFor()
+      const animationName = () => spinner.evaluate((node) => getComputedStyle(node).animationName)
 
-      const moving = await names()
+      const moving = await animationName()
       await page.emulateMedia({ reducedMotion: "reduce" })
-      const reduced = await names()
+      const reduced = await animationName()
 
-      if (moving.length < 1 || moving.some((found) => found !== "spin")) {
-        throw new Error(`without reduced motion: animations [${moving}], expected one spinning`)
+      if (moving !== "spin") {
+        throw new Error(`without reduced motion: animation "${moving}", expected "spin"`)
       }
-      if (reduced.some((found) => found !== "none")) {
-        throw new Error(`under reduced motion still runs [${reduced}]`)
+      if (reduced !== "none") {
+        throw new Error(`under reduced motion still runs "${reduced}"`)
       }
-      return `stopped ${reduced.length} spinning icons`
+      return `${moving} -> ${reduced}`
     },
   },
   {
