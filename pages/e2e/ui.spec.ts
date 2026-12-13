@@ -87,6 +87,7 @@ import { specs as helpPopover } from "./ui/help-popover.spec.ts"
 import { specs as enhancedForm } from "./ui/enhanced-form.spec.ts"
 import { specs as keyshortcuts } from "./ui/keyshortcuts.spec.ts"
 import { specs as planCard } from "./ui/plan-card.spec.ts"
+import { specs as pricingTable } from "./ui/pricing-table.spec.ts"
 import { specs as imageGallery } from "./ui/image-gallery.spec.ts"
 import { specs as checkbox } from "./ui/checkbox.spec.ts"
 
@@ -176,6 +177,7 @@ export const specsByFile: Readonly<Record<string, readonly Spec[]>> = {
   "row-cursor": rowCursor,
   "enhanced-form": enhancedForm,
   "plan-card": planCard,
+  "pricing-table": pricingTable,
   "image-gallery": imageGallery,
   checkbox,
 }
