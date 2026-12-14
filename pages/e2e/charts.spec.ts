@@ -762,7 +762,8 @@ function lateDataSpec(): Spec {
       const card = page.locator("#demo-LineChart")
       const early = card.locator(`[data-e2e="chart-30-days"]`)
       const late = card.locator(`[data-e2e="chart-loads-late"]`)
-      // The plot appears once the demo hands the chart its data after mounting it empty.
+      // The chart mounted empty; the plot appears once the button hands it its data.
+      await late.locator(`[data-e2e="chart-load"]`).click()
       await late.locator(`[data-chart="line"]`).waitFor()
       for (const frame of [early, late]) {
         await frame.evaluate((element) => {

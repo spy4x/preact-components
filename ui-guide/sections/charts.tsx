@@ -23,7 +23,7 @@ import { KpiGrid } from "@spy4x/preact-charts/kpi"
 import { LineChart, type LineSeries } from "@spy4x/preact-charts/line-chart"
 import { type RankedBarColumns, RankedBars } from "@spy4x/preact-charts/ranked-bars"
 import { useSignal } from "@preact/signals"
-import { useEffect } from "preact/hooks"
+import { Button } from "@spy4x/preact-ui/button"
 import { entries } from "../record.ts"
 import type { DemoFragment } from "../registry.ts"
 import { ArabicSwitch } from "./arabic-demo.tsx"
@@ -69,19 +69,26 @@ const signups = [{
 }]
 
 /**
- * The 30 days of sign-ups again, handed over only after the chart mounted empty, the way an app's
- * fetched data arrives (#1879).
+ * The 30 days of sign-ups again, handed over only when the visitor asks, so the chart mounts empty
+ * first, the way it does while an app fetches its data (#1879).
  */
 function LateLineChart() {
   const series = useSignal<LineSeries[]>([])
-  useEffect(() => {
-    series.value = signups
-  }, [])
   return (
-    <div data-e2e="chart-loads-late">
+    <div data-e2e="chart-loads-late" class="flex flex-col items-start gap-2">
+      <Button
+        variant="secondary"
+        disabled={series.value.length > 0}
+        onClick={() => series.value = signups}
+        data-e2e="chart-load"
+      >
+        Load sign-ups
+      </Button>
       <LineChart
+        class="self-stretch"
         series={series.value}
-        title="Sign-ups per day, loaded after the page"
+        title="Sign-ups per day"
+        emptyLabel="No sign-ups loaded yet."
         height={160}
         valueFormat={(value) => value.toFixed(0)}
       />
