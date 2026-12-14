@@ -908,6 +908,33 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "CrudEditor: text typed while a save is in flight stays in the form after the save",
+    pageId: "crud",
+    run: async (page) => {
+      const demo = page.locator(`#demo-CrudEditor [data-e2e="archive-demo"]`)
+      const form = demo.locator("form").first()
+      const name = demo.getByLabel("Name", { exact: true })
+      const stored = demo.locator(`[data-e2e="stored"]`)
+      const hold = demo.locator(`[data-e2e="hold-save"]`)
+
+      await waitForValue(page, name, "Design")
+      await hold.click()
+      await hold.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await name.fill("Design v2")
+      await name.press("Enter")
+      await form.and(page.locator(`[aria-busy="true"]`)).waitFor()
+      await name.fill("Design v3")
+
+      await hold.dispatchEvent("click")
+      await stored.filter({ hasText: `update #1 ("Design" → "Design v2")` }).waitFor()
+      await form.and(page.locator(`:not([aria-busy])`)).waitFor()
+      await waitForValue(page, name, "Design v3")
+
+      await name.press("Enter")
+      await stored.filter({ hasText: `team #1 in the store: "Design v3"` }).waitFor()
+    },
+  },
+  {
     name: "CrudEditor: a new schema re-validates the form at once, without a change to a field",
     pageId: "crud",
     run: async (page) => {

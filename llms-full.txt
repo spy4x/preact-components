@@ -656,7 +656,9 @@ The harness is the six parts, once:
    (`saveErrorLabel` replaces the first part) and stays until the next save. While the save is in
    flight the form and Save are `aria-busy`, and Save is `aria-disabled` and ignores presses, but
    nothing is natively disabled: the field or the Save that had focus keeps it, so a keyboard user
-   is not thrown to the top of the page. A second submit is refused until the store answers.
+   is not thrown to the top of the page. A second submit is refused until the store answers. Text
+   typed while the save is in flight stays in the form: a successful update reloads the row from
+   the store only when nothing changed since Save was pressed.
 6. **Chrome**: page title, error line, card, footer with the archive toggle, Cancel and Save, and the
    dependency block. The error line is an `ErrorState` (a `role="alert"`) saying `notFoundLabel`
    when `editId` names a row the store does not hold; the card then gives way to Cancel alone, so

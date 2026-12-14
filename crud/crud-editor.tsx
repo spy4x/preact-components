@@ -561,14 +561,17 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
     saveError.value = ""
     // The row this save belongs to. The editor may show another row by the time the store answers.
     const savedKey = loadedKey.current
+    // The fields stay editable while the save is in flight. `setField` writes a new object, so a
+    // form that still holds this one had no edit since; one that does not keeps the newer text.
+    const sent = vm.value
 
     const outcome = props.mode === "add"
-      ? await submitEditor({ mode: "add", store, value: vm.value })
+      ? await submitEditor({ mode: "add", store, value: sent })
       : await submitEditor({
         mode: "edit",
         id: props.editId,
         store,
-        value: vm.value,
+        value: sent,
         blocked: blocked.value.length,
       })
 
@@ -581,7 +584,7 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
       const label = words.saveErrorLabel
       saveError.value = outcome.error.message ? `${label}: ${outcome.error.message}` : label
     }
-    if (outcome.updated) loadFromStore()
+    if (outcome.updated && vm.peek() === sent) loadFromStore()
   }
 
   // English lowercases a common noun inside a title; German keeps it capitalised.
