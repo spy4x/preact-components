@@ -496,7 +496,7 @@ export default {
   "QuickAdd.tag": "Tag {name}",
   "ResendButton.busyLabel": "Sending…",
   "ResendButton.label": "Send it again",
-  "ResendButton.readyText": "Not there? Check your spam folder, or",
+  "ResendButton.readyText": "Not there? Check your spam folder.",
   "ResendButton.sentText": "Sent again. Check your inbox.",
   "ResendButton.waitingText": {
     "one": "Not there? Check your spam folder. You can send it again in {count} second.",

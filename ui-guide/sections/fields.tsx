@@ -1035,22 +1035,39 @@ function IconPickerDemo() {
 /** A server-rendered single choice: page CSS reads the checked radio, no script needed. */
 function RadioChipsDemo() {
   return (
-    <div class="flex flex-col gap-3 [&:has(#radio-chips-read-only:checked)_[data-tool=delete]]:hidden">
-      <RadioChips
-        legend="Which tools the server offers"
-        hint="Read only hides the tools that change data."
-        name="demo-radio-chips-mode"
-        defaultValue="all"
-        options={[
-          { value: "all", label: "All tools", id: "radio-chips-all" },
-          { value: "read-only", label: "Read only", id: "radio-chips-read-only" },
-          { value: "none", label: "None", disabled: true },
-        ]}
-      />
-      <p class="text-xs text-muted" data-e2e="radio-chips-tools">
-        <span>list_events</span> <span data-tool="delete">· delete_event</span>
-      </p>
-    </div>
+    <Stack gap="md">
+      <div class="flex flex-col gap-3 [&:has(#radio-chips-read-only:checked)_[data-tool=delete]]:hidden">
+        <RadioChips
+          legend="Which tools the server offers"
+          hint="Read only hides the tools that change data."
+          name="demo-radio-chips-mode"
+          defaultValue="all"
+          options={[
+            { value: "all", label: "All tools", id: "radio-chips-all" },
+            { value: "read-only", label: "Read only", id: "radio-chips-read-only" },
+            { value: "none", label: "None", disabled: true },
+          ]}
+        />
+        <p class="text-xs text-muted" data-e2e="radio-chips-tools">
+          <span>list_events</span> <span data-tool="delete">· delete_event</span>
+        </p>
+      </div>
+      <div class="flex flex-col gap-2">
+        <DemoNote>
+          With <code>hideLegend</code>, the legend names the group for screen readers only.
+        </DemoNote>
+        <RadioChips
+          legend="Billing period"
+          hideLegend
+          name="demo-radio-chips-period"
+          defaultValue="monthly"
+          options={[
+            { value: "monthly", label: "Monthly" },
+            { value: "yearly", label: "Yearly" },
+          ]}
+        />
+      </div>
+    </Stack>
   )
 }
 

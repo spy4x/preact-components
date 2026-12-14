@@ -573,10 +573,21 @@ actions column, empty state (on the real `buildModelStore` too) and paging (`cru
 ## Translations
 
 Every word the list and the editors show comes from this package's catalog,
-`@spy4x/preact-crud/i18n/<language>`, in `ar`, `de`, `en`, `es`, `pt-BR` and `ru`. It is read from
-the same `I18nContext` as the `ui` components (see "Translations" in `@spy4x/preact-ui`), so an app
-adds it beside the `ui` catalog in one `createTranslator`. Each language subpath, `./i18n/de` and
-the rest, has one `default` export: that language's catalog.
+`@spy4x/preact-crud/i18n/<language>`, in `ar`, `de`, `en`, `es`, `fr`, `ja`, `pt-BR`, `ru` and
+`zh-CN`. It is read from the same `I18nContext` as the `ui` components (see "Translations" in
+`@spy4x/preact-ui`), so an app adds it beside the `ui` catalog in one `createTranslator`:
+
+```ts
+import crudDe from "@spy4x/preact-crud/i18n/de"
+import crudEn from "@spy4x/preact-crud/i18n/en"
+
+createTranslator({
+  language: "de",
+  catalogs: [{ source: uiEn, translation: uiDe }, { source: crudEn, translation: crudDe }],
+})
+```
+
+Each language subpath, `./i18n/de` and the rest, has one `default` export: that language's catalog.
 
 Each key is `<Component>.<field>`: `CrudList.emptyTitle`, `CrudEditor.saveLabel`. A sentence that
 names the entity is one message with `{entity}` (`CrudEditor.addTitle`, "Add {entity}"), so a

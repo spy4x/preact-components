@@ -547,7 +547,7 @@ export default {
   "QuickAdd.tag": "الوسم: {name}",
   "ResendButton.busyLabel": "جارٍ الإرسال…",
   "ResendButton.label": "أعد الإرسال",
-  "ResendButton.readyText": "لم تصلك الرسالة؟ تحقّق من مجلد الرسائل غير المرغوب فيها، أو",
+  "ResendButton.readyText": "لم تصلك الرسالة؟ تحقّق من مجلد الرسائل غير المرغوب فيها.",
   "ResendButton.sentText": "أرسلناها مجددًا. تحقّق من بريدك الوارد.",
   "ResendButton.waitingText": {
     "zero": "لم تصلك الرسالة؟ تحقّق من مجلد الرسائل غير المرغوب فيها. يمكنك إعادة الإرسال الآن.",

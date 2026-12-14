@@ -10,11 +10,17 @@ import { DependencyGraph } from "./dependency-graph.tsx"
 import { DonutChart } from "./donut-chart.tsx"
 import chartsDe from "./i18n/de.ts"
 import chartsEn from "./i18n/en.ts"
+import chartsRu from "./i18n/ru.ts"
 import { LineChart } from "./line-chart.tsx"
 
 const GERMAN = createTranslator({
   language: "de",
   catalogs: [{ source: chartsEn, translation: chartsDe }],
+})
+
+const RUSSIAN = createTranslator({
+  language: "ru",
+  catalogs: [{ source: chartsEn, translation: chartsRu }],
 })
 
 function inGerman(children: ComponentChildren): string {
@@ -67,6 +73,10 @@ describe("the charts under a translator", () => {
       .toBe("Unverändert gegenüber gestern")
     expect(changeText({ current: 1500, previous: 0 }, "Vormonat", "de-DE", GERMAN))
       .toBe("+1.500 gegenüber Vormonat")
+    expect(changeText({ current: 5, previous: 5 }, "вчера", "ru-RU", RUSSIAN))
+      .toBe("Без изменений относительно вчера")
+    expect(changeText({ current: 12, previous: 9 }, "прошлых 7 дней", "ru-RU", RUSSIAN))
+      .toBe("+3 относительно прошлых 7 дней")
     expect(changeText({ current: 5, previous: 5 }, "yesterday")).toBe("No change vs yesterday")
   })
 })

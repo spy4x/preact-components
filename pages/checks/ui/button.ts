@@ -205,12 +205,10 @@ const PRIMARY_HELPERS = `
 `
 
 /**
- * In the dark palette a primary Button at rest stands 3:1 off the gray-900 canvas and keeps its
- * label at 4.5:1 (#397), and in the light palette it is still accent step 900. Then a real pointer
- * rests on it in dark: the hovered fill must differ from the resting one and keep the label at
- * 4.5:1. The hovered fill is not held to 3:1 on the canvas: it shows only under the pointer, and
- * no accent step but the resting fill's own both stands 3:1 off the canvas and holds a white label
- * at 4.5:1; its ratio is printed.
+ * In the dark palette a primary Button at rest stands 3:1 off both the gray-900 canvas and the
+ * gray-800 surface and keeps its label at 4.5:1 (#397, #1797), and in the light palette it is
+ * still accent step 900. Then a real pointer rests on it in dark: the hovered fill must differ
+ * from the resting one and keep the label at 4.5:1.
  *
  * @param devtools The connected session, on a hydrated page.
  */
@@ -251,10 +249,10 @@ export async function primaryButtonFillCheck(devtools: Devtools): Promise<void> 
   )
   const { found, light, dark } = reading
   check(
-    "in the dark palette a primary Button stands 3:1 off the canvas with its label at 4.5:1, " +
-      "and its light fill is unchanged",
-    found && !reading.hovered && dark.onCanvas >= 3 && dark.label >= 4.5 && light.isStep900 &&
-      light.label >= 4.5,
+    "in the dark palette a primary Button stands 3:1 off the canvas and surface with its label " +
+      "at 4.5:1, and its light fill is unchanged",
+    found && !reading.hovered && dark.onCanvas >= 3 && dark.onSurface >= 3 && dark.label >= 4.5 &&
+      light.isStep900 && light.label >= 4.5,
     !found
       ? "the Button card has no button"
       : reading.hovered

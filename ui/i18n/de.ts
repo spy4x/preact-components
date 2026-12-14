@@ -501,8 +501,8 @@ export default {
   "QuickAdd.submit": "Hinzufügen",
   "QuickAdd.tag": "Tag {name}",
   "ResendButton.busyLabel": "Wird gesendet …",
-  "ResendButton.label": "erneut senden",
-  "ResendButton.readyText": "Nicht angekommen? Schau im Spam-Ordner nach oder",
+  "ResendButton.label": "Erneut senden",
+  "ResendButton.readyText": "Nicht angekommen? Schau im Spam-Ordner nach.",
   "ResendButton.sentText": "Erneut gesendet. Schau in dein Postfach.",
   "ResendButton.waitingText": {
     "one":
