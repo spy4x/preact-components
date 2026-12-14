@@ -555,10 +555,10 @@ useRouteAnnouncer	hook	@spy4x/preact-system	On a route change, set `document.tit
 watchForUpdate	helper	@spy4x/preact-system	Watch a registration for an update and report each waiting worker once.
 AuthFormModeHrefs	type	@spy4x/preact-system/auth-form	The page of each mode, for `AuthFormProps.modeHrefs`.
 TwitterCard	type	@spy4x/preact-system/head	`twitter:card` value a page can publish.
-BoundaryLintNode	type	@spy4x/preact-system/boundary	One node of Deno's lint syntax tree, as much of it as the rule reads.
-BoundaryLintPlugin	type	@spy4x/preact-system/boundary	A Deno lint plugin, typed as far as `boundaryPlugin` builds one.
+BoundaryLintNode	type	@spy4x/preact-system/boundary	Deprecated: Use `DenoLintNode` from `@spy4x/preact-theme/lint`. One node of Deno's lint syntax tree.
+BoundaryLintPlugin	type	@spy4x/preact-system/boundary	Deprecated: Use `DenoLintPlugin` from `@spy4x/preact-theme/lint`. A Deno lint plugin, typed as far as `boundaryPlugin` builds one.
 BoundaryOptions	type	@spy4x/preact-system/boundary	What `boundaryPlugin` and `checkModule` forbid.
-BoundaryRuleContext	type	@spy4x/preact-system/boundary	What a rule gets from Deno's linter: the file it runs over, and a way to report.
+BoundaryRuleContext	type	@spy4x/preact-system/boundary	Deprecated: Use `DenoLintRuleContext` from `@spy4x/preact-theme/lint`. What a rule gets from Deno's linter.
 BoundaryViolation	type	@spy4x/preact-system/boundary	One place `checkModule` found a module breaking the boundary.
 DEFAULT_FORBIDDEN_GLOBALS	constant	@spy4x/preact-system/boundary	Globals a screen must not read by default: each fetches, routes or reads the page.
 DEFAULT_FORBIDDEN_NAMES	constant	@spy4x/preact-system/boundary	Exports app code must not import by default: `RailShell` and the deprecated `Shell`, because every app draws `AppShell`, which owns the frame, so no app builds its own chrome around the rail or draws a second frame.
@@ -635,10 +635,13 @@ preactThemeCss	helper	@spy4x/preact-theme/vite	Gives the app's stylesheet the `@
 requireComponentCss	helper	@spy4x/preact-theme/vite	Fails `vite build` when the CSS it wrote lacks the library's classes.
 serviceWorker	helper	@spy4x/preact-theme/vite	Builds the worker at `entry` into the output folder once the app build is written, as one classic script (`iife`).
 webManifest	helper	@spy4x/preact-theme/vite	Writes the manifest into the output folder in `writeBundle`, once the app build is written, and serves it from the dev server at `/<fileName>` (under Vite's `base`).
+DenoLintNode	type	@spy4x/preact-theme/lint	One node of Deno's lint syntax tree, as much of it as these rules read.
+DenoLintPlugin	type	@spy4x/preact-theme/lint	A Deno lint plugin, typed as far as these rules build one.
+DenoLintRuleContext	type	@spy4x/preact-theme/lint	What a rule gets from Deno's linter: the file, its source and comments, and a way to report.
 TRANSLATED_ATTRIBUTES	constant	@spy4x/preact-theme/lint	The attributes whose literal text the rule flags: each is read or heard by a person.
-UiTextLintNode	type	@spy4x/preact-theme/lint	One node of Deno's lint syntax tree, as much of it as the rule reads.
-UiTextLintPlugin	type	@spy4x/preact-theme/lint	A Deno lint plugin, typed as far as this module builds one.
-UiTextRuleContext	type	@spy4x/preact-theme/lint	What the rule gets from Deno's linter: the source, its comments and a way to report.
+UiTextLintNode	type	@spy4x/preact-theme/lint	Deprecated: Use `DenoLintNode`. One node of Deno's lint syntax tree.
+UiTextLintPlugin	type	@spy4x/preact-theme/lint	Deprecated: Use `DenoLintPlugin`. A Deno lint plugin.
+UiTextRuleContext	type	@spy4x/preact-theme/lint	Deprecated: Use `DenoLintRuleContext`. What a rule gets from Deno's linter.
 default	helper	@spy4x/preact-theme/lint	The `ui-text` plugin for `deno lint`, with its one rule, `no-literal`.
 ATTACHMENT_LIST_LABELS	constant	@spy4x/preact-ui	The English words `AttachmentList` shows when the caller passes none and no catalog.
 AddTagsResult	type	@spy4x/preact-ui	What `addTags` did with the texts it was given.
