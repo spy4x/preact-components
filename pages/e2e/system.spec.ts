@@ -55,6 +55,37 @@ function focusedConflictButton(page: Page): Promise<string> {
   })
 }
 
+/** The `SyncStatus` card. */
+const SYNC_DEMO = "#demo-SyncStatus"
+
+/** The mounted `SyncStatus`'s Retry button. */
+const syncRetry = (page: Page) =>
+  page.locator(`${SYNC_DEMO} [data-e2e="sync-mount"] > [data-sync-state] > button`)
+
+/** Waits for the mounted `SyncStatus` to show one state. */
+const syncStateIs = (page: Page, state: string) =>
+  page.locator(`${SYNC_DEMO} [data-e2e="sync-mount"] > [data-sync-state="${state}"]`).waitFor()
+
+/**
+ * Fails unless each of `count` buttons is at least 44 px tall at a 390 px phone width and at least
+ * 36 px tall at 1280 px, the sizes `TOUCH_TARGET` gives. Returns the heights it measured.
+ */
+async function touchTargets(page: Page, buttons: Locator, count: number): Promise<string> {
+  const seen: string[] = []
+  for (const [width, least] of [[390, 44], [1280, 36]]) {
+    await page.setViewportSize({ width, height: 844 })
+    await buttons.nth(count - 1).waitFor()
+    const heights = await buttons.evaluateAll((all) =>
+      all.map((button) => button.getBoundingClientRect().height)
+    )
+    if (heights.length !== count || heights.some((height) => height < least)) {
+      throw new Error(`at ${width} px the buttons are ${heights.join(", ")} px tall; want ${least}`)
+    }
+    seen.push(`${width} px: ${heights.join(", ")}`)
+  }
+  return seen.join("; ")
+}
+
 /** The `SavedCopyNotice` card and the live region of the notice mounted in it. */
 const SAVED_COPY = "#demo-SavedCopyNotice"
 const SAVED_COPY_REGION = `${SAVED_COPY} [role="status"][data-e2e="saved-copy-notice"]`
@@ -3336,6 +3367,88 @@ export const specs: readonly Spec[] = [
       }
       const axe = await axeCleanIn(page, quiet)
       return `buttons ${JSON.stringify(said)}; ${axe}`
+    },
+  },
+  ...(["onUpdate", "onError"] as const).map((port): Spec => ({
+    name:
+      `SWUpdater calls the ${port} it was last given, not the one from its first render (#1880)`,
+    pageId: "system",
+    run: async (page) => {
+      const demo = page.locator(`#demo-SWUpdater [data-e2e="sw-handlers"]`)
+      await demo.locator(`[data-e2e="sw-handlers-swap"]`).click()
+      await demo.locator(`[data-e2e="sw-handlers-swap"][aria-pressed="true"]`).waitFor()
+      const press = port === "onUpdate" ? "sw-handlers-succeed" : "sw-handlers-fail"
+      await demo.locator(`[data-e2e="${press}"]`).click()
+      const ran = demo.locator(`[data-e2e="sw-handlers-ran"]`)
+      await ran.getByText(`${port}: `).waitFor()
+      const said = (await ran.textContent())?.trim()
+      if (said !== `${port}: second`) throw new Error(`the demo's line reads "${said}"`)
+      const axe = await axeCleanIn(page, `#demo-SWUpdater [data-e2e="sw-handlers"]`)
+      return `${said}; ${axe}`
+    },
+  })),
+  {
+    name: "SWUpdater's Reload and Dismiss are at least 44 px tall on a phone and 36 px from sm " +
+      "up (#1880)",
+    pageId: "system",
+    run: async (page) => {
+      const quiet = `#demo-SWUpdater [data-e2e="sw-quiet"]`
+      await page.locator(`${quiet} [data-e2e="sw-quiet-announce"]`).click()
+      const buttons = page.locator(`${quiet} [role="status"] button`)
+      return await touchTargets(page, buttons, 2)
+    },
+  },
+  {
+    name: "SyncStatus's Retry is at least 44 px tall on a phone and 36 px from sm up (#1880)",
+    pageId: "system",
+    run: async (page) => {
+      await page.locator(`${SYNC_DEMO} [data-e2e="sync-fail"]`).click()
+      return await touchTargets(page, syncRetry(page), 1)
+    },
+  },
+  {
+    name: "SyncStatus: a Retry that leaves the sync failed is not busy, and a later automatic " +
+      "sync shows no busy Retry (#1880)",
+    pageId: "system",
+    run: async (page) => {
+      await page.locator(`${SYNC_DEMO} [data-e2e="sync-fail"]`).click()
+      await page.locator(`${SYNC_DEMO} [data-e2e="sync-retry-stuck"]`).click()
+      await syncRetry(page).click()
+      await syncStateIs(page, "failed")
+      await syncRetry(page).and(page.locator(`:not([aria-busy="true"])`)).waitFor()
+      await page.locator(`${SYNC_DEMO} [data-e2e="sync-start"]`).click()
+      await syncStateIs(page, "syncing")
+      const left = await syncRetry(page).count()
+      if (left !== 0) throw new Error(`an automatic sync shows ${left} Retry button`)
+      return await axeCleanIn(page, SYNC_DEMO)
+    },
+  },
+  {
+    name: "SyncStatus: an automatic sync after a failure shows no Retry while it runs (#1880)",
+    pageId: "system",
+    run: async (page) => {
+      await page.locator(`${SYNC_DEMO} [data-e2e="sync-fail"]`).click()
+      await syncRetry(page).waitFor()
+      await page.locator(`${SYNC_DEMO} [data-e2e="sync-start"]`).click()
+      await syncStateIs(page, "syncing")
+      const left = await syncRetry(page).count()
+      if (left !== 0) throw new Error(`an automatic sync shows ${left} Retry button`)
+      return "no Retry while syncing"
+    },
+  },
+  {
+    name: "SyncStatus: a Retry whose sync fails again comes back as a Retry that is not busy " +
+      "(#1880)",
+    pageId: "system",
+    run: async (page) => {
+      await page.locator(`${SYNC_DEMO} [data-e2e="sync-fail"]`).click()
+      await syncRetry(page).click()
+      await syncStateIs(page, "syncing")
+      await syncRetry(page).and(page.locator(`[aria-busy="true"]`)).waitFor()
+      await page.locator(`${SYNC_DEMO} [data-e2e="sync-fail"]`).click()
+      await syncStateIs(page, "failed")
+      await syncRetry(page).and(page.locator(`:not([aria-busy="true"])`)).waitFor()
+      return "Retry back and not busy"
     },
   },
 ]
