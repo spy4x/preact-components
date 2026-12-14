@@ -196,6 +196,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `ToggleChips` (`toggle-chips`): `options`, `value`, `onChange`, `mode?` (`multiple`/`single`), `ariaLabel?` (deprecated `label`), `tone?` (deprecated `color`) — pressable `Badge`-look chips with `aria-pressed`
 - `LinkChips` (`link-chips`): `options` (`{ href, label, count?, current? }[]`), `ariaLabel`, `countUnit?`, `class?` — a `<nav>` of link chips for a server-rendered filter, plain links without JavaScript; the current one has `aria-current="page"`; scrolls focused and current chips clear of the phone fade when hydrated or paired with `LinkChipsScroll`
 - `LinkChipsScroll` (`link-chips-scroll`): renders nothing; wires every server-rendered `LinkChips` row on the page through `enhanceLinkChips`, as a tiny island under a strict CSP
+- `Turnstile` (`turnstile`): `siteKey?` (empty renders nothing), `onToken?(token | null)`, `resetKey?`, `theme?` (`auto`/`light`/`dark`), `language?`, `label?`, `loadError?`, `class?` — Cloudflare's bot check for a public form; `turnstileField(siteKey, options?)` is the server-rendered form
 - `ToggleField` (`toggle-field`): `id`, `label`, `value`, `onChange` (deprecated `onToggle`), `description?`, `error?`
 - `ToggleSwitch` (`toggle-switch`): `value`, `onChange` (deprecated `onToggle`), `disabled`, `ariaLabel` (deprecated `label`), `aria-invalid?`; no `required`: a switch is never empty
 - `Tooltip` (`tooltip`): `content`, `ariaLabel` (deprecated `label`), `placement`, `focusable`
@@ -1586,6 +1587,27 @@ browser's own autofill heuristics reach for) names the field and is `name`'s def
 `honeypotFilled(formData)` reads it back, in the page or in the handler a no-JavaScript post
 reaches. A submit whose honeypot carries a value should resolve as if it had succeeded, because telling a bot it was
 caught only teaches it which field to leave alone next time.
+
+A honeypot stops simple bots only. A public form that mails a typed address also takes a bot check
+from `turnstile`, Cloudflare Turnstile's page half. Cloudflare's widget adds a hidden
+`cf-turnstile-response` field to the form, so the post carries its token; the server must verify
+that token with Cloudflare's siteverify before it sends anything.
+
+- `Turnstile` is for a page with JavaScript. An effect loads Cloudflare's script once per page and
+  renders the widget in a group named "Bot check". `onToken` gets the token, and `null` when it
+  expires (the widget then resets itself), fails or resets. Change `resetKey` to reset it after a
+  submit the server refused. An empty `siteKey` renders nothing and loads nothing, so an app without
+  keys works as before. A script that does not load shows `loadError` as an alert.
+- `turnstileField(siteKey, { theme?, language?, label? })` is for a server-rendered page: the
+  `cf-turnstile` box and Cloudflare's script tag, which renders the widget and refreshes an expired
+  token itself. Each call brings its own script tag, so a page carries at most one. It returns
+  `null` for an empty site key.
+
+Cloudflare's test site keys work on any host: `1x00000000000000000000AA` always passes,
+`2x00000000000000000000AB` always fails and `3x00000000000000000000FF` forces an interactive
+challenge. A page with a Content Security Policy allows `https://challenges.cloudflare.com` in both
+`script-src` and `frame-src`
+([Cloudflare's CSP reference](https://developers.cloudflare.com/turnstile/reference/content-security-policy/)).
 
 ## SubscribeForm
 
