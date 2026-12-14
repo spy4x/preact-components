@@ -251,6 +251,7 @@ export {
 } from "./format.tsx"
 export { HelpPopover, type HelpPopoverProps } from "./help-popover.tsx"
 export { honeypotField } from "./honeypot.tsx"
+export { HoverCard, type HoverCardProps } from "./hover-card.tsx"
 export {
   ImageGallery,
   type ImageGalleryBaseProps,

@@ -4,7 +4,7 @@
 
 /**
  * Every Tailwind class the published `@spy4x/preact-*` components can render, separated by
- * spaces, for an app's `@source inline("…")` (1548 classes). See README.md →
+ * spaces, for an app's `@source inline("…")` (1556 classes). See README.md →
  * "Install".
  */
 export const COMPONENT_CLASSES: string = [
@@ -414,6 +414,7 @@ export const COMPONENT_CLASSES: string = [
   "divide-subtle",
   "divide-y",
   "duration-0",
+  "duration-100",
   "duration-150",
   "duration-200",
   "duration-300",
@@ -672,6 +673,7 @@ export const COMPONENT_CLASSES: string = [
   "inline-flex",
   "inset-0",
   "inset-[15%]",
+  "inset-auto",
   "inset-x-0",
   "inset-x-3",
   "inset-y-0",
@@ -895,6 +897,7 @@ export const COMPONENT_CLASSES: string = [
   "max-w-[80vw]",
   "max-w-[90vw]",
   "max-w-[calc(100cqi-3rem)]",
+  "max-w-[calc(100vw-2rem)]",
   "max-w-full",
   "max-w-md",
   "max-w-none",
@@ -1034,8 +1037,10 @@ export const COMPONENT_CLASSES: string = [
   "opacity-100",
   "opacity-30",
   "opacity-50",
+  "open:duration-150",
   "open:flex",
   "open:flex-col",
+  "open:opacity-100",
   "order-first",
   "origin-bottom-left",
   "origin-bottom-right",
@@ -1382,6 +1387,7 @@ export const COMPONENT_CLASSES: string = [
   "start-[var(--rail-tip-x)]",
   "start-full",
   "starting:opacity-0",
+  "starting:open:opacity-0",
   "static",
   "static!",
   "sticky",
@@ -1471,10 +1477,12 @@ export const COMPONENT_CLASSES: string = [
   "tracking-wide",
   "transform",
   "transition",
+  "transition-[opacity,display,overlay]",
   "transition-[translate,opacity]",
   "transition-[visibility]",
   "transition-[width]",
   "transition-colors",
+  "transition-discrete",
   "transition-none",
   "transition-opacity",
   "transition-shadow",
