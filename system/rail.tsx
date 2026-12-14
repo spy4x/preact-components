@@ -637,7 +637,7 @@ export function Rail(props: RailProps): JSX.Element {
                   type="button"
                   aria-haspopup="dialog"
                   aria-controls={dialogId}
-                  aria-label={countedName(moreLabel, moreTab?.counter, counterWords)}
+                  aria-label={countedName(moreLabel, moreTab?.counter, counterWords, translator)}
                   command="show-modal"
                   commandfor={dialogId}
                   class={cn(

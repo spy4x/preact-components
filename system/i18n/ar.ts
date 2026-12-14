@@ -117,6 +117,7 @@ export default {
   "PushSettings.unavailable": "الإشعارات غير مُعدّة لهذا التطبيق بعد.",
   "PushSettings.unsupported": "هذا المتصفح لا يدعم الإشعارات.",
   "Rail.close": "إغلاق",
+  "Rail.countedName": "{label}، {counter}",
   "Rail.more": "المزيد",
   "Rail.nav": "التنقل الرئيسي",
   "Rail.sidebar": "الشريط الجانبي",
