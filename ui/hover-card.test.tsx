@@ -7,19 +7,21 @@ import { placeHoverCard } from "./hover-card-place.ts"
 describe("HoverCard", () => {
   it("renders only the trigger on the server, so it works as a plain link", () => {
     const html = render(
-      <HoverCard label="Groceries" trigger={<a href="/categories/groceries">Groceries</a>}>
-        <p>Spent this month</p>
+      <HoverCard label="Mobile app" trigger={<a href="/projects/app">Mobile app</a>}>
+        <p>Five open tasks</p>
       </HoverCard>,
     )
-    expect(html).toContain(`<a href="/categories/groceries">Groceries</a>`)
-    expect(html).not.toContain("Spent this month")
+    expect(html).toContain(`<a href="/projects/app">Mobile app</a>`)
+    expect(html).not.toContain("Five open tasks")
     expect(html).not.toContain("popover")
     expect(html).not.toContain(`role="dialog"`)
   })
 
   it("gives the trigger neither aria-expanded nor aria-describedby", () => {
     const html = render(
-      <HoverCard label="Rent" trigger={<a href="/rent">Rent</a>}>Due on the 1st</HoverCard>,
+      <HoverCard label="Annual report" trigger={<a href="/projects/report">Annual report</a>}>
+        Due on 20 March
+      </HoverCard>,
     )
     expect(html).not.toContain("aria-expanded")
     expect(html).not.toContain("aria-describedby")

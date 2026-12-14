@@ -64,7 +64,7 @@ const panelClasses =
  * The card is a non-modal `role="dialog"` named by `label`, in the browser's top layer
  * (`popover="manual"`), so a scrolling table cannot clip it. It sits below the trigger,
  * start-aligned, flips above it by `Dropdown`'s rule, shifts sideways into the viewport, and closes
- * when anything scrolls. Rendered on the server, and in a browser without the Popover API, there is
+ * when anything scrolls, handing focus back to the trigger as Escape does. Rendered on the server, and in a browser without the Popover API, there is
  * no card: the trigger is a plain link.
  */
 export function HoverCard(
@@ -113,21 +113,30 @@ export function HoverCard(
   // Once, for the component's life, reading the card's state at event time. Capture phase, so
   // Escape is claimed before a `Modal` around the card hears it, and a scroll inside any box, such
   // as a table scrolling sideways, is seen too.
+  // Both close the card and, when focus was in it, hand focus back to the trigger rather than lose
+  // it to the page.
   useEffect(() => {
+    const dismiss = () => {
+      const inside = cardRef.current?.contains(document.activeElement) === true
+      hide()
+      if (inside) triggerElement()?.focus({ preventScroll: true })
+    }
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || isImeKeyPress(event) || !isOpen()) return
       event.preventDefault()
       event.stopPropagation()
-      const inside = cardRef.current?.contains(document.activeElement) === true
-      hide()
-      if (inside) triggerElement()?.focus()
+      dismiss()
+    }
+    const onScroll = () => {
+      clearTimeout(openTimer.current)
+      if (isOpen()) dismiss()
     }
     document.addEventListener("keydown", onKey, true)
-    document.addEventListener("scroll", hide, true)
+    document.addEventListener("scroll", onScroll, true)
     live.value = "showPopover" in HTMLElement.prototype
     return () => {
       document.removeEventListener("keydown", onKey, true)
-      document.removeEventListener("scroll", hide, true)
+      document.removeEventListener("scroll", onScroll, true)
       stopTimers()
     }
   }, [])
