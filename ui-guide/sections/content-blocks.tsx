@@ -2,9 +2,9 @@
  * The cards of the blocks a blog, a docs site, a changelog and a record's detail page are read
  * in: `Prose` (with `ProseCodeCopy`, which wires its code blocks' copy buttons), `MarkdownText`,
  * `TldrBox`, `PostList`, `LinkChips` (with `LinkChipsScroll`, which keeps focused and current
- * chips clear of the phone fade), `DocsNav`, `PrevNext`, `ChangeList`, `SectionHeading` and `FactList`.
- * None needs JavaScript; `ProseCodeCopy` and `LinkChipsScroll` add it to a page that has some.
- * They are spread into the Display section.
+ * chips clear of the phone fade), `DocsNav`, `PrevNext`, `ChangeList`, `SectionHeading` and
+ * `FactList`. None needs JavaScript; `ProseCodeCopy` and `LinkChipsScroll` add it to a page that
+ * has some. They are spread into the Display section.
  */
 
 import {
