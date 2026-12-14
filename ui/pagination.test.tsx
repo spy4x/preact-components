@@ -464,6 +464,22 @@ describe("Pagination", () => {
     expect(html).toContain("justify-center")
   })
 
+  it("sizes every control to the touch target: 44 px on a phone, 36 px from sm", () => {
+    // Page 1 and page 3 of 3 between them show each end disabled and enabled, and a current and an
+    // other page number.
+    for (const page of [1, 3]) {
+      const html = render(<Pagination page={page} pageCount={3} onChange={() => {}} />)
+      const buttons = html.match(/<button[^>]*>/g) ?? []
+      expect(buttons.length).toBe(5)
+      for (const button of buttons) {
+        for (const token of ["min-h-11", "sm:min-h-9", "min-w-11", "sm:min-w-9"]) {
+          expect(button).toMatch(new RegExp(`(?<![\\w-])${token}(?![\\w-])`))
+        }
+        expect(button).not.toMatch(/(?<![:\w-])min-h-8(?![\w-])/)
+      }
+    }
+  })
+
   it("defaults every control to type button so none submits a form", () => {
     const html = render(<Pagination page={2} pageCount={3} onChange={() => {}} />)
 

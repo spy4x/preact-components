@@ -161,6 +161,9 @@ function windowAround(current: number, pageCount: number): { from: number; to: n
  */
 const ariaDisabledClasses = "aria-disabled:pointer-events-none aria-disabled:opacity-50"
 
+/** Touch-target width to match `size="md"`'s height: `docs/design-rules.md`, "Touch targets". */
+const TOUCH_WIDTH = "min-w-11 sm:min-w-9"
+
 /**
  * `flex-wrap`: on a phone the page numbers wrap between Previous and Next rather than running past
  * the page edge; the two controls keep their places on either side.
@@ -254,8 +257,8 @@ export function Pagination(
       {showsControls && (
         <Button
           variant="outline"
-          size="sm"
-          class={ariaDisabledClasses}
+          size="md"
+          class={cn(TOUCH_WIDTH, ariaDisabledClasses)}
           aria-disabled={atStart ? "true" : undefined}
           aria-label={previousAriaLabel}
           onClick={() => {
@@ -277,10 +280,10 @@ export function Pagination(
               <li key={item.page}>
                 <Button
                   variant="outline"
-                  size="sm"
+                  size="md"
                   aria-current={item.page === current ? "page" : undefined}
                   aria-label={pageLabel(item.page)}
-                  class={item.page === current ? CURRENT_PAGE : undefined}
+                  class={cn(TOUCH_WIDTH, item.page === current && CURRENT_PAGE)}
                   onClick={() => onChange(item.page)}
                 >
                   {item.page}
@@ -292,8 +295,8 @@ export function Pagination(
       {showsControls && (
         <Button
           variant="outline"
-          size="sm"
-          class={ariaDisabledClasses}
+          size="md"
+          class={cn(TOUCH_WIDTH, ariaDisabledClasses)}
           aria-disabled={atEnd ? "true" : undefined}
           aria-label={nextAriaLabel}
           onClick={() => {
