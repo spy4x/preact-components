@@ -143,13 +143,16 @@ export function PageHero(
       {eyebrow && <p class="font-mono text-sm font-medium text-primary">{eyebrow}</p>}
       <h1
         class={home
-          ? "max-w-3xl text-4xl font-bold tracking-tight text-balance text-foreground lg:text-6xl"
-          : "max-w-3xl text-3xl font-semibold tracking-tight text-balance text-foreground " +
-            "lg:text-5xl"}
+          ? "max-w-3xl text-4xl font-bold tracking-tight text-balance wrap-anywhere " +
+            "text-foreground lg:text-6xl"
+          : "max-w-3xl text-3xl font-semibold tracking-tight text-balance wrap-anywhere " +
+            "text-foreground lg:text-5xl"}
       >
         {title}
       </h1>
-      {lead && <p class="max-w-2xl text-lg text-muted text-pretty lg:text-xl">{lead}</p>}
+      {lead && (
+        <p class="max-w-2xl text-lg text-muted text-pretty wrap-anywhere lg:text-xl">{lead}</p>
+      )}
     </>
   )
   const meta = (author || updated || hasNote) && (

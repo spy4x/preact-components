@@ -2052,8 +2052,8 @@ export const leaveGuard = createLeaveGuard()
       {
         name: "readyText",
         type: "ComponentChildren",
-        default: `"Not there? Check your spam folder, or"`,
-        description: "The words before the button.",
+        default: `"Not there? Check your spam folder."`,
+        description: "The sentence before the button.",
       },
       {
         name: "sentText",

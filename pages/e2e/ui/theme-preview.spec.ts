@@ -63,7 +63,7 @@ function themePreviewSpecs(): Spec[] {
       pageId: "ui",
       colorScheme,
       run: async (page) => {
-        // Save's `dark:bg-accent-600`, the Badge's soft surface and text, and the checkbox's
+        // Save's `--color-primary-fill`, the Badge's soft surface and text, and the checkbox's
         // `@variant dark { color-scheme: dark }` all follow the frame. Buttons change at once, with
         // no transition.
         const look = () =>

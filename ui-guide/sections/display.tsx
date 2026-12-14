@@ -24,6 +24,7 @@ import {
   DataTable,
   describedImages,
   Elapsed,
+  EmptyState,
   Field,
   FormatContext,
   Grid,
@@ -1126,6 +1127,39 @@ function DataTableDemo() {
       </Stack>
       <DataTableServerDemo />
       <DataTableCursorDemo />
+      <DataTableEmptyDemo />
+    </Stack>
+  )
+}
+
+/**
+ * An empty `DataTable` whose columns would overflow a 390 px screen: the empty state replaces the
+ * scrolling table so its message wraps inside the viewport instead of clipping at the right edge.
+ */
+function DataTableEmptyDemo() {
+  return (
+    <Stack gap="sm" data-e2e="data-table-empty">
+      <DataTable
+        caption="Filtered invoices"
+        columns={[
+          { key: "date", header: "Invoice date", sortable: true },
+          { key: "merchant", header: "Merchant name", sortable: true },
+          { key: "amount", header: "Amount due", sortable: true, align: "right" },
+          { id: "status", header: "Payment status", render: () => null },
+          { id: "actions", header: "Row actions", render: () => null },
+        ]}
+        rows={[]}
+        rowKey={(row: DataTableInvoice) => row.id}
+        sort={[]}
+        onSortChange={() => {}}
+        empty={
+          <EmptyState
+            headingLevel={4}
+            title="No matching invoices"
+            description="Try a different search or clear your filters."
+          />
+        }
+      />
     </Stack>
   )
 }

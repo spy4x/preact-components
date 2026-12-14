@@ -131,10 +131,11 @@ export interface LineChartProps {
 const SPAN = 1000
 
 /**
- * The X axis width, in pixels, the labels are chosen for before the browser measures it: a phone's
- * axis, so a chart seen with no JavaScript never draws two labels on top of each other there.
+ * The X axis width, in pixels, the labels are chosen for before the browser measures it: a narrow
+ * phone's axis inside a padded card, so a chart seen with no JavaScript never draws two labels on
+ * top of each other there.
  */
-const ASSUMED_LABEL_WIDTH = 280
+const ASSUMED_LABEL_WIDTH = 200
 
 /** The tooltip box; hidden with `invisible` while no point is active. */
 const TOOLTIP_CLASSES =

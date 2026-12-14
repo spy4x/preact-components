@@ -102,9 +102,9 @@ import {
   ranBlockNames,
   reloadAndHydrate,
   report,
+  resolveActiveBlocks,
   Run,
   runBlocks,
-  selectBlocks,
   settledScroll,
   type ViewportPoint,
 } from "./checks/harness.ts"
@@ -115,6 +115,7 @@ import {
   ChromiumLifecycle,
   type ChromiumSession,
   shutdownChromium,
+  spawnChromium,
   withOneRetry,
 } from "./launch.ts"
 import { pagesChecks } from "./checks/pages.ts"
@@ -712,46 +713,23 @@ async function launchOnce(
   let process: Deno.ChildProcess | undefined
 
   try {
-    process = new Deno.Command(chromium, {
-      args: [
-        "--headless=new",
-        "--no-sandbox",
-        "--disable-gpu",
-        "--disable-dev-shm-usage",
-        "--no-first-run",
-        // Keep the checks silent: a demo such as `YouTubeVideo` autoplays once it is pressed, and
-        // headless Chromium plays its sound through the machine's speakers.
-        "--mute-audio",
-        // Keep every browser's viewport the same height. Chrome for Testing, the build in
-        // Playwright's CI image, shows an info bar that took 56px off the page (780×437 against
-        // 780×493), and a Combobox's last row fell below the fold.
-        "--disable-infobars",
-        // Tell the browser it has a mouse. Headless Chromium otherwise answers `(hover: none)` and
-        // `(pointer: none)`, and Tailwind compiles every `hover:` and `group-hover:` utility inside
-        // `@media (hover: hover)` — so without this flag not one hover style in the library applies
-        // in any check, and a tooltip that appears on hover cannot be shown by hovering. The two
-        // emulation routes were both measured not to cover these features: neither
-        // `Emulation.setEmulatedMedia` (with `hover`/`pointer` and with `any-hover`/`any-pointer`)
-        // nor a device-metrics override changes what `matchMedia` answers. `2` is Blink's
-        // "hover" hover type and `4` its "fine" pointer type. `hoverCapability` below is the check
-        // that this flag is still doing its job.
-        "--blink-settings=primaryHoverType=2,availableHoverTypes=2," +
-        "primaryPointerType=4,availablePointerTypes=4",
-        "--remote-debugging-port=0",
-        `--user-data-dir=${profile}`,
-        "about:blank",
-      ],
-      // Deliberately *not* `detached: true`, and this is the second time this line has been
-      // written: an earlier version of this fix spawned Chromium detached, in its own session, so
-      // that `shutdownChromium` could reach its whole process-group with one signal. A review of
-      // that fix measured the cost: a signal sent to this script's own process group — `timeout`,
-      // Ctrl-C — no longer reached Chromium at all, because it was no longer a member of that group.
-      // `timeout 25 deno task --cwd pages verify` left ten of its processes running. Sharing this
-      // process's group instead is what lets those signals reach Chromium directly; `shutdownChromium`
-      // no longer depends on a process group at all — see its own doc.
-      stdout: "null",
-      stderr: "null",
-    }).spawn()
+    process = spawnChromium(chromium, profile, [
+      // Keep every browser's viewport the same height. Chrome for Testing, the build in
+      // Playwright's CI image, shows an info bar that took 56px off the page (780×437 against
+      // 780×493), and a Combobox's last row fell below the fold.
+      "--disable-infobars",
+      // Tell the browser it has a mouse. Headless Chromium otherwise answers `(hover: none)` and
+      // `(pointer: none)`, and Tailwind compiles every `hover:` and `group-hover:` utility inside
+      // `@media (hover: hover)` — so without this flag not one hover style in the library applies
+      // in any check, and a tooltip that appears on hover cannot be shown by hovering. The two
+      // emulation routes were both measured not to cover these features: neither
+      // `Emulation.setEmulatedMedia` (with `hover`/`pointer` and with `any-hover`/`any-pointer`)
+      // nor a device-metrics override changes what `matchMedia` answers. `2` is Blink's
+      // "hover" hover type and `4` its "fine" pointer type. `hoverCapability` below is the check
+      // that this flag is still doing its job.
+      "--blink-settings=primaryHoverType=2,availableHoverTypes=2," +
+      "primaryPointerType=4,availablePointerTypes=4",
+    ])
 
     lifecycle.trackAttempt({ process, profile })
 
@@ -840,57 +818,11 @@ async function launchChromium(
  * whichever fires first does the actual killing, and a second caller awaits that same completion
  * instead of returning early.
  */
-async function browserPhase(): Promise<void> {
-  // `--only` is resolved and validated before `commitBlocks`, for the same reason that call is
-  // already first: an unknown block name is a misconfiguration this phase should refuse before it
-  // goes anywhere near a browser, not a failure buried among checks that never had anything to do
-  // with it.
-  let activeBlocks = PACKAGE_BLOCKS
-  if (ONLY && EXCEPT) {
-    check("--only and --except are not passed together", false, "both were passed")
-    return
-  }
-  if (EXCEPT) {
-    // The same three refusals as `--only` below, for the same reason: a part of a split run that
-    // quietly ran no block, or fewer than it was meant to, would report a spotless short run.
-    const selection = selectBlocks(PACKAGE_BLOCKS, EXCEPT)
-    if (EXCEPT.length === 0 || selection.unknown.length > 0) {
-      check(
-        "--except names only known package blocks, and at least one",
-        false,
-        `${
-          EXCEPT.length === 0 ? "--except was empty" : `unknown: ${selection.unknown.join(", ")}`
-        }` +
-          ` — known blocks: ${PACKAGE_BLOCKS.map((block) => block.name).join(", ")}`,
-      )
-      return
-    }
-    if (selection.excluded.length === 0) {
-      check("--except leaves at least one package block to run", false, "it named every block")
-      return
-    }
-    activeBlocks = selection.excluded
-  }
-  if (ONLY) {
-    // `--only=` with nothing after the `=` parses to an empty list rather than `undefined` — still
-    // truthy, so still worth its own name here rather than silently selecting zero blocks and
-    // reporting a spotless "0/0 checks passed" for a run that touched nothing.
-    if (ONLY.length === 0) {
-      check("--only names at least one known package block", false, "--only was empty")
-      return
-    }
-    const selection = selectBlocks(PACKAGE_BLOCKS, ONLY)
-    if (selection.unknown.length > 0) {
-      check(
-        "--only names only known package blocks",
-        false,
-        `unknown: ${selection.unknown.join(", ")} — known blocks: ` +
-          PACKAGE_BLOCKS.map((block) => block.name).join(", "),
-      )
-      return
-    }
-    activeBlocks = selection.selected
-  }
+async function browserPhase(initialBlocks: readonly CheckBlock<Devtools>[]): Promise<void> {
+  // `--only` and `--except` were already resolved and validated before `--static` and before this
+  // phase starts (#1805). Narrower filters (`--component`, `--grep`, `--e2e-shard`, `--repeat`)
+  // still run before `commitBlocks`, so a misconfiguration fails before launching a browser.
+  let activeBlocks = initialBlocks
   if (COMPONENT !== undefined) {
     const blocks = [
       UI_CHECK_FILES.some((file) => ofComponent(file, COMPONENT)) ? "ui" : undefined,
@@ -1718,7 +1650,11 @@ if (!(await checkBuildFingerprint())) {
 
 await staticPhase()
 let note: string | undefined
-if (Deno.args.includes("--static")) {
+const blockChoice = resolveActiveBlocks(PACKAGE_BLOCKS, { only: ONLY, except: EXCEPT })
+if (!blockChoice.ok) {
+  check(blockChoice.check, false, blockChoice.detail)
+  note = filteredRunNote()
+} else if (Deno.args.includes("--static")) {
   console.log("\n--static — browser phase left out on purpose")
 } else if (Number.isNaN(CPU_THROTTLE)) {
   check(
@@ -1727,7 +1663,7 @@ if (Deno.args.includes("--static")) {
     "the value is not a number of at least 1",
   )
 } else {
-  await browserPhase()
+  await browserPhase(blockChoice.blocks)
   const throttled = CPU_THROTTLE > 1
     ? `THROTTLED: the page ran ${CPU_THROTTLE} times slower (--cpu-throttle) — not a CI run`
     : undefined

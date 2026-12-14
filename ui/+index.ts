@@ -621,6 +621,7 @@ export {
   type ToggleChipsSingleProps,
 } from "./toggle-chips.tsx"
 export { type LinkChipOption, LinkChips, type LinkChipsProps } from "./link-chips.tsx"
+export { enhanceLinkChips, LinkChipsScroll } from "./link-chips-scroll.tsx"
 export {
   defaultKanbanLabels,
   KanbanBoard,
