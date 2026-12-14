@@ -66,6 +66,13 @@ const track =
 /** The width change animates, except for a person who asked for reduced motion. */
 const fill =
   "h-full rounded-full transition-[width] duration-300 ease-out motion-reduce:transition-none"
+/**
+ * Striped full-width fill for an unknown reading, so indeterminate reads as ongoing work rather
+ * than 0% or 100% in every tone and palette. Pulses when motion is allowed, and stays striped with
+ * no transition or animation under reduced motion.
+ */
+const indeterminateFill = "h-full w-full rounded-full transition-none motion-safe:animate-pulse " +
+  "[mask-image:repeating-linear-gradient(-45deg,#000_0_0.375rem,transparent_0.375rem_0.75rem)]"
 
 /**
  * Clamp a progress reading into `0…max` and derive its completion fraction.
@@ -129,16 +136,14 @@ export function formatProgressPercent(fraction: number): string {
 }
 
 /**
- * Determinate progress bar, or an indeterminate track when the reading is unknown.
+ * Determinate progress bar, or a striped indeterminate bar when the reading is unknown.
  *
  * The fill width is inline, so the server-rendered markup is already correct and the CSS
  * transition animates later changes.
  *
- * There is no separate indeterminate variant: no consumer needs one yet, and an animated
- * indeterminate track would need keyframes in `theme/`, which this package does not own. A
- * caller that has no reading yet passes `value={undefined}` (or `NaN`) and gets the track with
- * `aria-valuenow` omitted, which is the honest DOM. Deterministic consumers want a determinate
- * bar, so that is what this renders.
+ * A caller that has no reading yet passes `value={undefined}`, `null` or `NaN` (or a non-positive
+ * `max`) and gets a full-width diagonal-striped fill that pulses when motion is allowed, with
+ * `aria-valuenow` omitted, so indeterminate work never reads as 0%.
  *
  * @see clampProgress for the out-of-range and unmeasurable cases.
  */
@@ -192,12 +197,14 @@ export function Progress({
         aria-valuemin={0}
         aria-valuemax={valuemax}
       >
-        {fraction !== null && (
-          <div
-            class={cn(fill, toneClasses[tone])}
-            style={{ width: `${progressWidthPercent(fraction)}%` }}
-          />
-        )}
+        {fraction !== null
+          ? (
+            <div
+              class={cn(fill, toneClasses[tone])}
+              style={{ width: `${progressWidthPercent(fraction)}%` }}
+            />
+          )
+          : <div class={cn(indeterminateFill, toneClasses[tone])} />}
       </div>
     </div>
   )
