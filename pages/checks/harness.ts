@@ -700,8 +700,55 @@ export async function pointerToCorner(devtools: Devtools): Promise<ViewportPoint
  */
 export class DevtoolsClosedError extends Error {}
 
+/** Multiplier applied to shared polling, scroll, and page-load budgets (`--cpu-throttle`). */
+let currentTimeoutScale = 1
+
+/** Build the page-side {@link PAGE_UNTIL} helper source with `scale` baked into its deadline. */
+function pageUntilSource(scale: number): string {
+  return `(async (ready, timeoutMs = 3000) => {
+  const deadline = Date.now() + timeoutMs * ${scale}
+  while (true) {
+    try {
+      if (ready()) return true
+    } catch {
+      // Not there yet.
+    }
+    if (Date.now() >= deadline) return false
+    await new Promise((done) => setTimeout(done, 20))
+  }
+})`
+}
+
 /**
- * Poll `predicate` until it is true or the budget runs out.
+ * Set the multiplier applied to shared polling, scroll, and page-load budgets ({@link poll},
+ * {@link PAGE_UNTIL}, {@link settledScroll}, {@link centreInView}, {@link openGuidePage},
+ * {@link frameOverviewHydrates}, {@link reloadAndHydrate}, {@link navigateAndLoad}).
+ *
+ * `verify.ts` sets this to `--cpu-throttle` when throttling the page, and resets it to `1` on
+ * teardown.
+ *
+ * @param scale Finite multiplier of at least `1`.
+ */
+export function setTimeoutScale(scale: number): void {
+  if (!Number.isFinite(scale) || scale < 1) {
+    throw new Error(`timeout scale must be a finite number of at least 1, got ${scale}`)
+  }
+  currentTimeoutScale = scale
+  PAGE_UNTIL = pageUntilSource(scale)
+}
+
+/** Current timeout multiplier (`1` at full speed). */
+export function timeoutScale(): number {
+  return currentTimeoutScale
+}
+
+/** Scale `timeoutMs` by the active {@link timeoutScale}. */
+export function scaleTimeout(timeoutMs: number): number {
+  return timeoutMs * currentTimeoutScale
+}
+
+/**
+ * Poll `predicate` until it is true or the budget runs out (scaled by {@link timeoutScale}).
  *
  * A predicate that throws is normally treated as "not ready yet" and retried — most callers use
  * `evaluate` on an element that may not exist for the first few hundred milliseconds. A
@@ -712,7 +759,7 @@ export class DevtoolsClosedError extends Error {}
  * about the browser). Rethrowing immediately instead lets that failure surface as what it is.
  */
 export async function poll(predicate: () => Promise<boolean>, timeoutMs: number): Promise<boolean> {
-  const deadline = Date.now() + timeoutMs
+  const deadline = Date.now() + scaleTimeout(timeoutMs)
   while (Date.now() < deadline) {
     try {
       if (await predicate()) return true
@@ -732,24 +779,13 @@ export async function poll(predicate: () => Promise<boolean>, timeoutMs: number)
  *
  * It is for a probe that changes the page and reads the result inside one expression, where a
  * fixed `setTimeout` used to stand in for "long enough". It resolves `true` as soon as `ready`
- * returns a truthy value and `false` once `timeoutMs` (3 seconds unless given) has passed; a
- * `ready` that throws counts as not ready yet. The caller still reads and reports the page's
- * state afterwards, so a `false` shows up as the check's own failure with its own detail.
- * Keep the budgets inside one expression well under {@link Devtools.callTimeoutMs}, or the
- * whole call times out before the check can say what it saw.
+ * returns a truthy value and `false` once `timeoutMs` (3 seconds unless given, multiplied by
+ * {@link timeoutScale}) has passed; a `ready` that throws counts as not ready yet. The caller
+ * still reads and reports the page's state afterwards, so a `false` shows up as the check's own
+ * failure with its own detail. Keep the budgets inside one expression well under
+ * {@link Devtools.callTimeoutMs}, or the whole call times out before the check can say what it saw.
  */
-export const PAGE_UNTIL = `(async (ready, timeoutMs = 3000) => {
-  const deadline = Date.now() + timeoutMs
-  while (true) {
-    try {
-      if (ready()) return true
-    } catch {
-      // Not there yet.
-    }
-    if (Date.now() >= deadline) return false
-    await new Promise((done) => setTimeout(done, 20))
-  }
-})`
+export let PAGE_UNTIL = pageUntilSource(1)
 
 /** The one thing {@link settledScroll} needs from a session: a page read. `Devtools` has it. */
 export interface PageReader {
@@ -844,6 +880,9 @@ export async function centreInView(
   const target = await page.evaluate<number | null>(`(() => {
     const element = ${element}
     if (element === null || element === undefined) return null
+    // Scroll first so any instant inner scroll container updates the element's position before we
+    // compute where the document's own smooth scroll will come to rest.
+    element.scrollIntoView({ block: "center" })
     const box = element.getBoundingClientRect()
     const style = getComputedStyle(element)
     const above = parseFloat(style.scrollMarginTop) || 0
@@ -852,11 +891,32 @@ export async function centreInView(
     const viewport = document.documentElement.clientHeight
     const middle = top + (box.height + above + below) / 2 - viewport / 2
     const bottom = document.documentElement.scrollHeight - viewport
-    element.scrollIntoView({ block: "center" })
     return Math.round(Math.min(Math.max(middle, 0), bottom))
   })()`)
   if (target === null) return false
   return await settledScroll(page, { target, timeoutMs })
+}
+
+/**
+ * Scroll an element to the middle of the viewport, and throw a concrete error if it does not come
+ * to rest there.
+ *
+ * Throwing twin of {@link centreInView} for callers inside an isolated drill or throwing check
+ * block that cannot continue against stale coordinates.
+ *
+ * @param page The connected session.
+ * @param element A page expression for the element, which may evaluate to `null`.
+ * @param timeoutMs How long the page gets to come to rest on the target (scaled by
+ *                  {@link timeoutScale}).
+ */
+export async function requireCentreInView(
+  page: PageReader,
+  element: string,
+  timeoutMs = 3_000,
+): Promise<void> {
+  if (!await centreInView(page, element, timeoutMs)) {
+    throw new Error(`${element} did not come to rest in view within ${scaleTimeout(timeoutMs)}ms`)
+  }
 }
 
 /**
@@ -1269,7 +1329,11 @@ export async function openGuidePage(
     () => page.evaluate<boolean>(`document.querySelector(${selector}) !== null`),
     timeoutMs,
   )
-  if (!shown) throw new Error(`the guide did not show its ${pageId} page within ${timeoutMs}ms`)
+  if (!shown) {
+    throw new Error(
+      `the guide did not show its ${pageId} page within ${scaleTimeout(timeoutMs)}ms`,
+    )
+  }
   await page.evaluate(`(globalThis.scrollTo({ top: 0, behavior: "instant" }), null)`)
   await settledScroll(page, { target: 0 })
 }
@@ -1398,13 +1462,18 @@ export async function frameOverviewHydrates(devtools: Devtools, frame: string): 
     15_000,
   )
   if (!ready) {
-    check("the guide's overview, loaded fresh in a frame, hydrates", false, "not within 15s")
+    check(
+      "the guide's overview, loaded fresh in a frame, hydrates",
+      false,
+      `not within ${Math.round(scaleTimeout(15_000) / 1000)}s`,
+    )
     return false
   }
   // A fixed wait on purpose: the callers prove that a script is NOT fetched, and there is no event
   // for a load that never starts. Nothing on the overview should start one after hydration; this
-  // gives anything that would a second to show up in the list before the caller reads it.
-  await new Promise((resolve) => setTimeout(resolve, 1_000))
+  // gives anything that would a second (scaled by `timeoutScale`) to show up in the list before the
+  // caller reads it.
+  await new Promise((resolve) => setTimeout(resolve, scaleTimeout(1_000)))
   return true
 }
 
@@ -1456,7 +1525,8 @@ export async function navigateAndLoad(
   url: string,
   timeoutMs = 20_000,
 ): Promise<boolean> {
-  const loaded = devtools.next("Page.loadEventFired", timeoutMs).then(() => true, () => false)
+  const loaded = devtools.next("Page.loadEventFired", scaleTimeout(timeoutMs))
+    .then(() => true, () => false)
   const answer = await devtools.send<{ loaderId?: string }>("Page.navigate", { url })
     .catch(() => undefined)
   if (!answer?.loaderId) await devtools.send("Page.reload", { ignoreCache: true }).catch(() => {})
@@ -1588,7 +1658,7 @@ export class Devtools {
    * `--cpu-throttle`: a slowed page can take longer than {@link Devtools.DEFAULT_CALL_TIMEOUT_MS}
    * to answer one healthy call — a theme contrast sweep took over 15s at a throttle of 4 (#466).
    */
-  callTimeoutMs = Devtools.DEFAULT_CALL_TIMEOUT_MS
+  callTimeoutMs = scaleTimeout(Devtools.DEFAULT_CALL_TIMEOUT_MS)
 
   #socket: WebSocket
   #nextId = 0

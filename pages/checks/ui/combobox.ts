@@ -62,7 +62,14 @@ export async function comboboxChecks(devtools: Devtools): Promise<void> {
  */
 async function comboboxRowHeightCheck(devtools: Devtools): Promise<void> {
   await devtools.evaluate<null>(comboboxSetup("guide-combobox-coin"))
-  await scrollToParked(devtools)
+  if (!await scrollToParked(devtools)) {
+    check(
+      "every Combobox option row is at least 44 px tall",
+      false,
+      "the Combobox field never came to rest in view",
+    )
+    return
+  }
   const field = `globalThis.__verifyCombobox?.input ?? null`
   const landing = await clickAt(devtools, await aimAt(devtools, field), field)
   await poll(() => devtools.evaluate<boolean>(`${COMBOBOX_STATE}.expanded === "true"`), 3_000)
@@ -96,7 +103,14 @@ async function comboboxRowHeightCheck(devtools: Devtools): Promise<void> {
  */
 async function imeComboboxCheck(devtools: Devtools): Promise<void> {
   await devtools.evaluate<null>(comboboxSetup("guide-combobox-coin"))
-  await scrollToParked(devtools)
+  if (!await scrollToParked(devtools)) {
+    check(
+      "an open Combobox ignores the Enter and Escape that end an input method's composition",
+      false,
+      "the Combobox field never came to rest in view",
+    )
+    return
+  }
   const field = `globalThis.__verifyCombobox?.input ?? null`
   const read = () => devtools.evaluate<ComboboxReading>(COMBOBOX_STATE)
   const landing = await clickAt(devtools, await aimAt(devtools, field), field)
@@ -173,7 +187,14 @@ async function imeComboboxCheck(devtools: Devtools): Promise<void> {
  */
 async function arrivingOptionsCheck(devtools: Devtools): Promise<void> {
   await devtools.evaluate<null>(comboboxSetup("guide-combobox-empty"))
-  await scrollToParked(devtools)
+  if (!await scrollToParked(devtools)) {
+    check(
+      "a Combobox follows its list under an open popup, in both directions",
+      false,
+      "the Combobox field never came to rest in view",
+    )
+    return
+  }
 
   // A scripted press of the card's own control, the way the Toastr checks press theirs: nothing
   // here is a claim about that button. What is under test starts at the field below it.
@@ -289,7 +310,14 @@ async function arrivingOptionsCheck(devtools: Devtools): Promise<void> {
  */
 async function untouchedComboboxCheck(devtools: Devtools): Promise<void> {
   await devtools.evaluate<null>(comboboxSetup("guide-combobox-empty"))
-  await scrollToParked(devtools)
+  if (!await scrollToParked(devtools)) {
+    check(
+      "a Combobox with no options says nothing until it is opened, and answers only then",
+      false,
+      "the Combobox field never came to rest in view",
+    )
+    return
+  }
   const untouched = await devtools.evaluate<ComboboxReading>(COMBOBOX_STATE)
 
   const aim = await aimAt(devtools, `globalThis.__verifyCombobox?.input ?? null`)
@@ -364,7 +392,14 @@ async function untouchedComboboxCheck(devtools: Devtools): Promise<void> {
  */
 async function reopenCheck(devtools: Devtools): Promise<void> {
   await devtools.evaluate<null>(comboboxSetup("guide-combobox-coin"))
-  await scrollToParked(devtools)
+  if (!await scrollToParked(devtools)) {
+    check(
+      "reopening a Combobox highlights its selection, not a row an abandoned query chose",
+      false,
+      "the Combobox field never came to rest in view",
+    )
+    return
+  }
 
   const field = `globalThis.__verifyCombobox?.input ?? null`
   const opened = await clickAt(devtools, await aimAt(devtools, field), field)
@@ -523,7 +558,14 @@ const FETCH_STATE = `(() => {
  */
 async function fetchingComboboxCheck(devtools: Devtools): Promise<void> {
   await devtools.evaluate<null>(comboboxSetup("guide-combobox-fetch"))
-  await scrollToParked(devtools)
+  if (!await scrollToParked(devtools)) {
+    check(
+      'a Combobox that is loading says so, not "No matches", and says "No matches" once the fetch finds nothing',
+      false,
+      "the Combobox field never came to rest in view",
+    )
+    return
+  }
   const parked = await devtools.evaluate<boolean>(FETCH_PARK)
   let walk: FetchWalk = { ok: false, texts: [], same: false, describedBy: [] }
   let landed = false
@@ -622,7 +664,14 @@ const COMBOBOX_OPTIONS = `(() => {
  */
 async function compositionComboboxCheck(devtools: Devtools): Promise<void> {
   await devtools.evaluate<null>(comboboxSetup("guide-combobox-coin"))
-  await scrollToParked(devtools)
+  if (!await scrollToParked(devtools)) {
+    check(
+      "an input method's steps leave the Combobox list unchanged, and the finished word filters it",
+      false,
+      "the Combobox field never came to rest in view",
+    )
+    return
+  }
   const field = `(globalThis.__verifyCombobox?.input ?? null)`
   const landing = await clickAt(devtools, await aimAt(devtools, field), field)
   await poll(() => devtools.evaluate<boolean>(`${COMBOBOX_STATE}.expanded === "true"`), 3_000)
