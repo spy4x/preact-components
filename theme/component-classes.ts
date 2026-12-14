@@ -4,7 +4,7 @@
 
 /**
  * Every Tailwind class the published `@spy4x/preact-*` components can render, separated by
- * spaces, for an app's `@source inline("…")` (1542 classes). See README.md →
+ * spaces, for an app's `@source inline("…")` (1545 classes). See README.md →
  * "Install".
  */
 export const COMPONENT_CLASSES: string = [
@@ -237,6 +237,8 @@ export const COMPONENT_CLASSES: string = [
   "bg-on-scrim",
   "bg-on-scrim-strong",
   "bg-primary",
+  "bg-primary-fill",
+  "bg-primary-fill-hover",
   "bg-primary-muted",
   "bg-scrim",
   "bg-scrim-strong",
@@ -634,6 +636,7 @@ export const COMPONENT_CLASSES: string = [
   "hover:bg-on-scrim!",
   "hover:bg-on-scrim-strong",
   "hover:bg-orange-100",
+  "hover:bg-primary-fill-hover",
   "hover:bg-selected-hover",
   "hover:bg-selected-hover!",
   "hover:bg-selected-soft-hover",
@@ -1428,6 +1431,7 @@ export const COMPONENT_CLASSES: string = [
   "text-placeholder",
   "text-pretty",
   "text-primary",
+  "text-primary-fill-foreground",
   "text-primary-foreground",
   "text-red-600",
   "text-red-700",
