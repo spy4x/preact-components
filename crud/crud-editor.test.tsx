@@ -347,3 +347,70 @@ describe("CrudEditor header", () => {
     expect(loading).toContain(`aria-busy="true"`)
   })
 })
+
+describe("CrudEditor while saving", () => {
+  const editor = (
+    { saving = false, canChange, mode = "add" }: {
+      saving?: boolean
+      canChange?: () => boolean
+      mode?: "add" | "edit"
+    },
+  ) => {
+    const fake = fakeStore().store
+    const store = {
+      ...fake,
+      op: { ...fake.op, create: signal({ inProgress: saving, result: null, error: null }) },
+    }
+    return render(
+      mode === "add"
+        ? (
+          <CrudEditor
+            store={store}
+            mode="add"
+            blank={region()}
+            entity="Region"
+            cancelHref="/x"
+            {...{ canChange }}
+          >
+            {() => <input name="name" />}
+          </CrudEditor>
+        )
+        : (
+          <CrudEditor
+            store={store}
+            mode="edit"
+            editId={3}
+            blank={region()}
+            entity="Region"
+            cancelHref="/x"
+          >
+            {() => <input name="name" />}
+          </CrudEditor>
+        ),
+    )
+  }
+  const save = (html: string) => html.match(/<button type="submit"[^>]*>/)?.[0] ?? ""
+
+  it("keeps Save focusable but busy and the fields enabled while the save is in flight", () => {
+    const html = editor({ saving: true })
+
+    expect(save(html)).toContain(`aria-busy="true"`)
+    expect(save(html)).toContain(`aria-disabled="true"`)
+    expect(save(html)).not.toMatch(/\sdisabled/)
+    expect(html).toMatch(/<form[^>]*aria-busy="true"/)
+    expect(html).toContain("<fieldset>")
+  })
+
+  it("leaves an idle Save without busy attributes, and the form not busy", () => {
+    const html = editor({})
+
+    expect(save(html)).not.toContain("aria-busy")
+    expect(save(html)).not.toContain("aria-disabled")
+    expect(html).not.toMatch(/<form[^>]*aria-busy/)
+  })
+
+  it("disables the fields for a viewer who may not change the row, and for a rowless edit", () => {
+    expect(editor({ canChange: () => false })).toContain("<fieldset disabled")
+    expect(editor({ mode: "edit" })).toContain("<fieldset disabled")
+  })
+})

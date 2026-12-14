@@ -2745,6 +2745,9 @@ top and the column's remaining length is the bottom. Within a column, cards show
 - **A move the caller refuses**: the board shows the card where `items` puts it. Focus stays on
   the dropped card until it arrives in its new column or the reader moves focus somewhere else;
   the board never pulls focus back after that.
+- **Live updates**: when `columns` or `items` change under a held card, so that any card or column
+  is added, removed, moved or reordered, the hold ends with no `onMove`. The card shows where
+  `items` puts it and the cancel is announced; a held card that is gone is announced by nothing.
 - A card's body comes from `renderItem`, inside the card's own focusable control, so keep buttons
   and links out of it.
 

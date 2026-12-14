@@ -278,6 +278,11 @@ const teamCrossFieldSchema = type({
   row.name !== row.notes || ctx.reject({ message: "Name must differ from Notes" })
 )
 
+/** A stricter schema a demo swaps in, to show that a new `schema` re-validates the form at once. */
+const bigTeamSchema = teamCrossFieldSchema.and({
+  members: type("number > 10").configure({ message: "A team needs more than 10 members" }),
+})
+
 /** One editor's own model and validation signals. Local to a demo, never module-level. */
 function useTeamForm(initial: Team = blankTeam()) {
   const vm = useSignal<Team>(initial)
@@ -599,6 +604,7 @@ function CrudEditorArchiveDemo() {
   const worded = useSignal(false)
   const missing = useSignal(false)
   const other = useSignal(false)
+  const strict = useSignal(false)
   // Keeps the list loading, the way a cold edit link meets a store that has not answered yet.
   const loading = useSignal(false)
   // Holds the store's answer to an update until released, so a row can be switched mid-save.
@@ -608,17 +614,29 @@ function CrudEditorArchiveDemo() {
     holdingSave.value = next
     if (!next) heldSaves.splice(0).forEach((release) => release())
   }
+  // The row whose held update is in flight, reported through `op.update` as a real store does.
+  const savingId = useSignal<string | number | null>(null)
   const demoStore = useMemo<CrudEditorStore<Team>>(() => ({
     ...store,
-    update: (id, data) =>
-      holdingSave.value
-        ? new Promise((resolve) => heldSaves.push(() => resolve(store.update(id, data))))
-        : store.update(id, data),
+    update: (id, data) => {
+      if (!holdingSave.value) return store.update(id, data)
+      savingId.value = id
+      return new Promise((resolve) =>
+        heldSaves.push(() => {
+          savingId.value = null
+          resolve(store.update(id, data))
+        })
+      )
+    },
     one: {
       byId: (id) => computed(() => loading.value ? undefined : store.one.byId(id).value),
     },
     op: {
       ...store.op,
+      update: (id) =>
+        computed(() =>
+          savingId.value === id ? { inProgress: true, result: null, error: null } : undefined
+        ),
       list: computed(() =>
         loading.value ? { inProgress: true, result: null, error: null } : store.op.list.value
       ),
@@ -684,6 +702,15 @@ function CrudEditorArchiveDemo() {
         >
           View as someone who may not change the team
         </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          aria-pressed={strict.value}
+          data-e2e="strict-schema"
+          onClick={() => strict.value = !strict.value}
+        >
+          Require more than 10 members
+        </Button>
       </Cluster>
       {
         // Above the editor, so the editor stays the demo's last child: nothing may sit under its form.
@@ -704,7 +731,7 @@ function CrudEditorArchiveDemo() {
         mode="edit"
         editId={editId}
         blank={blankTeam()}
-        schema={teamCrossFieldSchema}
+        schema={strict.value ? bigTeamSchema : teamCrossFieldSchema}
         entity="Team"
         title="Edit a team"
         headingLevel={4}
