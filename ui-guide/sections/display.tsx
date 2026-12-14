@@ -3347,10 +3347,13 @@ function KanbanBoardDemo() {
   const refuse = useSignal(false)
 
   // A browser spec changes the board's data while a card is held, as a live update would, without
-  // moving focus: an event with `{ columns?: column ids, removeItem?: item id }`.
+  // moving focus: an event with `{ columns?: column ids, removeItem?: item id, moveItem?: { id,
+  // column } }`. `moveItem` changes only the item's column and keeps its place in the items.
   useEffect(() => {
     const change = (event: Event) => {
-      const { detail } = event as CustomEvent<{ columns?: string[]; removeItem?: string }>
+      const { detail } = event as CustomEvent<
+        { columns?: string[]; removeItem?: string; moveItem?: { id: string; column: string } }
+      >
       if (detail.columns !== undefined) {
         columns.value = detail.columns.flatMap((id) =>
           kanbanColumns.filter((column) => column.id === id)
@@ -3358,6 +3361,12 @@ function KanbanBoardDemo() {
       }
       if (detail.removeItem !== undefined) {
         tasks.value = tasks.value.filter((task) => task.id !== detail.removeItem)
+      }
+      const move = detail.moveItem
+      if (move !== undefined) {
+        tasks.value = tasks.value.map((task) =>
+          task.id === move.id ? { ...task, column: move.column } : task
+        )
       }
     }
     document.addEventListener("kanban-demo-change", change)
