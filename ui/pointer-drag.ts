@@ -94,7 +94,7 @@ export interface PointerDrag {
   pressing: () => boolean
   /**
    * Ends any press at once and calls no step. When the press was already a drag, the click its
-   * release fires is swallowed, as after a drop, so the pointer still held does not open the card.
+   * release fires is swallowed, as after a drop, so the drag does not also open what it dragged.
    */
   end: () => void
 }

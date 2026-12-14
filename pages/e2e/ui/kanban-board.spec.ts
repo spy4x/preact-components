@@ -490,8 +490,8 @@ function kanbanLiveUpdateSpecs(): Spec[] {
         await page.mouse.down()
         await page.mouse.move(to.x, to.y, { steps: 10 })
         await kanban.card.locator(`[data-kanban-column="doing"] [data-kanban-indicator]`).waitFor()
-        // Done goes, To do stays in place: a column moved in the page would take the pressed card
-        // out of the document, and Chromium then fires no click at all.
+        // Done goes and To do stays in place: when the columns were reordered instead, this spec
+        // passed even without the fix, as the release fired no click on the card.
         await kanban.change({ columns: ["todo", "doing", "review"] })
         await kanban.liveIs("Write the release notes is back in To do, position 1 of 3.")
         const back = await kanban.middle(kanban.handle("notes"))
