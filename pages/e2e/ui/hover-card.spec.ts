@@ -235,7 +235,17 @@ async function touchNeverOpens(page: Page): Promise<string> {
     if (opened.length > 0) throw new Error("a tap opened the card")
     const followed = await touch.evaluate(() => document.documentElement.dataset.followed)
     if (followed !== "true") throw new Error(`the tap's link was not followed (${followed})`)
-    return "a tap followed the link and opened no card"
+    // A tap sends no pointermove, so this reaches the touch check a tap never does: a finger
+    // sliding over the name with no button held.
+    await parts(touch, "website").trigger.dispatchEvent("pointermove", {
+      pointerType: "touch",
+      buttons: 0,
+      bubbles: true,
+    })
+    await touch.waitForTimeout(OPEN_DELAY + 200)
+    const moved = (await log(touch)).toggles.filter((t) => t.state === "open")
+    if (moved.length > 0) throw new Error("a touch movement opened the card")
+    return "a tap followed the link, and neither it nor a touch movement opened a card"
   } finally {
     await context.close()
   }

@@ -38,7 +38,7 @@ const FOCUSABLE =
  * 150 ms and out over 100 ms, and not at all under reduced motion.
  */
 const cardClasses =
-  "fixed inset-auto m-0 w-72 max-w-[calc(100vw-2rem)] overflow-visible border-0 bg-transparent p-0 py-2 text-foreground outline-hidden opacity-0 transition-[opacity,display,overlay] transition-discrete duration-100 ease-out open:opacity-100 open:duration-150 starting:open:opacity-0 motion-reduce:transition-none"
+  "fixed inset-auto m-0 w-72 max-w-[calc(100vw-2rem)] overflow-visible border-0 bg-transparent p-0 py-2 text-start text-sm font-normal whitespace-normal text-foreground outline-hidden opacity-0 transition-[opacity,display,overlay] transition-discrete duration-100 ease-out open:opacity-100 open:duration-150 starting:open:opacity-0 motion-reduce:transition-none"
 
 /** The visible panel, the surface of `Dropdown`'s menu. */
 const panelClasses =
