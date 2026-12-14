@@ -11,12 +11,14 @@
  * workspace's `deno.json`: with a lint plugin in the workspace config, the `deno info` calls a Vite
  * plugin makes at startup stalled on the `node_modules` lock, and the app never started.
  *
- * `checkModule` calls `Deno.lint.runPlugin`, which Deno provides only under `deno test`. The types
- * here describe only the slice of Deno's lint API the rule uses: Deno declares the rest in its
+ * `checkModule` calls `Deno.lint.runPlugin`, which Deno provides only under `deno test`. The lint
+ * plugin types come from `@spy4x/preact-theme/lint`: Deno declares the full API only in its
  * unstable library, which a published module may not reference.
  *
  * @module
  */
+
+import type { DenoLintNode, DenoLintPlugin, DenoLintRuleContext } from "@spy4x/preact-theme/lint"
 
 /** Import sources a screen must not use by default: signals stores and the router. */
 export const DEFAULT_FORBIDDEN_PACKAGES: readonly string[] = [
@@ -151,35 +153,25 @@ export function forbiddenImport(
 }
 
 /**
- * One node of Deno's lint syntax tree, as much of it as the rule reads. Every other field is read
- * by name and narrowed where it is used, so each of Deno's own node types fits this shape.
+ * One node of Deno's lint syntax tree.
+ *
+ * @deprecated Use `DenoLintNode` from `@spy4x/preact-theme/lint`.
  */
-export interface BoundaryLintNode {
-  /** The node's kind, such as `"Identifier"` or `"ImportDeclaration"`. */
-  type: string
-  /** Start and end character offsets in the source. */
-  range: [number, number]
-  /** The node that contains this one. */
-  parent: unknown
-}
+export type BoundaryLintNode = DenoLintNode
 
-/** What a rule gets from Deno's linter: the file it runs over, and a way to report. */
-export interface BoundaryRuleContext {
-  /** Absolute path of the module being linted. */
-  filename: string
-  /** Record one violation over a range of the source. */
-  report(violation: { range: [number, number]; message: string }): void
-}
+/**
+ * What a rule gets from Deno's linter.
+ *
+ * @deprecated Use `DenoLintRuleContext` from `@spy4x/preact-theme/lint`.
+ */
+export type BoundaryRuleContext = DenoLintRuleContext
 
-/** A Deno lint plugin, typed as far as {@link boundaryPlugin} builds one. */
-export interface BoundaryLintPlugin {
-  /** The plugin name; a rule's id is `<name>/<rule>`. */
-  name: string
-  /** Each rule builds its node visitors from the context. */
-  rules: Record<string, {
-    create(context: BoundaryRuleContext): Record<string, (node: BoundaryLintNode) => void>
-  }>
-}
+/**
+ * A Deno lint plugin, typed as far as {@link boundaryPlugin} builds one.
+ *
+ * @deprecated Use `DenoLintPlugin` from `@spy4x/preact-theme/lint`.
+ */
+export type BoundaryLintPlugin = DenoLintPlugin
 
 /** A field of a node that this module's types do not declare, or `undefined`. */
 function field(node: unknown, name: string): unknown {
@@ -189,7 +181,7 @@ function field(node: unknown, name: string): unknown {
 }
 
 /** The specifier an import, a re-export or a dynamic import names, when it is a plain string. */
-function sourceOf(node: BoundaryLintNode): string | null {
+function sourceOf(node: DenoLintNode): string | null {
   const source = field(node, "source")
   const value = field(source, "value")
   return field(source, "type") === "Literal" && typeof value === "string" ? value : null
@@ -199,7 +191,7 @@ function sourceOf(node: BoundaryLintNode): string | null {
  * The exported names an import or a re-export takes from its source: each specifier's imported
  * name, or, in a re-export, its local one. A default or namespace import takes no name.
  */
-function importedNames(node: BoundaryLintNode): string[] {
+function importedNames(node: DenoLintNode): string[] {
   const specifiers = field(node, "specifiers")
   if (!Array.isArray(specifiers)) return []
   return specifiers.flatMap((specifier) => {
@@ -215,7 +207,7 @@ function importedNames(node: BoundaryLintNode): string[] {
 }
 
 /** Whether an identifier here names a variable, rather than a property or a key. */
-function isReference(node: BoundaryLintNode): boolean {
+function isReference(node: DenoLintNode): boolean {
   const parent = node.parent
   const type = field(parent, "type")
   const computed = field(parent, "computed") === true
@@ -245,7 +237,7 @@ const DECLARING_FIELD: Record<string, string> = {
  * Whether an identifier declares a name of the module's own: a variable, a function or class, a
  * parameter, a destructured name, a caught error or an import.
  */
-function isBinding(node: BoundaryLintNode): boolean {
+function isBinding(node: DenoLintNode): boolean {
   const parent = node.parent
   const type = String(field(parent, "type"))
   const params = field(parent, "params")
@@ -259,7 +251,7 @@ function isBinding(node: BoundaryLintNode): boolean {
 }
 
 /** Whether an identifier is a property read off the global object, as in `globalThis.fetch`. */
-function isGlobalProperty(node: BoundaryLintNode): boolean {
+function isGlobalProperty(node: DenoLintNode): boolean {
   const parent = node.parent
   if (field(parent, "type") !== "MemberExpression" || field(parent, "property") !== node) {
     return false
@@ -276,14 +268,14 @@ function isGlobalProperty(node: BoundaryLintNode): boolean {
  * `Deno.lint.runPlugin`, or list that module under `lint.plugins` (see the module note on why a
  * test is the safer place).
  */
-export function boundaryPlugin(options: BoundaryOptions = {}): BoundaryLintPlugin {
+export function boundaryPlugin(options: BoundaryOptions = {}): DenoLintPlugin {
   const globals = new Set(options.forbiddenGlobals ?? DEFAULT_FORBIDDEN_GLOBALS)
   return {
     name: "ui",
     rules: {
       boundary: {
         create(context) {
-          const checkSource = (node: BoundaryLintNode) => {
+          const checkSource = (node: DenoLintNode) => {
             const source = sourceOf(node)
             if (source === null) return
             const reason = forbiddenImport(source, context.filename, options) ??
@@ -294,7 +286,7 @@ export function boundaryPlugin(options: BoundaryOptions = {}): BoundaryLintPlugi
           // global: its reads are reported only off the global object. One scope per module keeps
           // the rule short; a module that shadows a global in one function is left alone in all.
           const declared = new Set<string>()
-          const reads: { name: string; node: BoundaryLintNode; global: boolean }[] = []
+          const reads: { name: string; node: DenoLintNode; global: boolean }[] = []
           return {
             ImportDeclaration: checkSource,
             ExportNamedDeclaration: checkSource,
@@ -325,7 +317,7 @@ export function boundaryPlugin(options: BoundaryOptions = {}): BoundaryLintPlugi
 
 /** `Deno.lint.runPlugin`, declared here because Deno types it only in its unstable library. */
 type RunPlugin = (
-  plugin: BoundaryLintPlugin,
+  plugin: DenoLintPlugin,
   filename: string,
   source: string,
 ) => { message: string; range: [number, number] }[]

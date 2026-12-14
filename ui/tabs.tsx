@@ -118,12 +118,14 @@ const tabIdle = "border-transparent text-muted hover:border-control hover:text-f
 
 /**
  * A panel is a Tab stop (`tabindex="0"`), as the ARIA tabs pattern asks when a panel may start with
- * no focusable element of its own, so it draws the components' focus ring when a keyboard lands on
- * it: 2px of `--color-ring` (`ring-focus`), set off by the page colour (`ring-offset-focus`). The
- * browser's own outline is hidden because the ring replaces it.
+ * no focusable element of its own, so it draws a 2px inset focus ring of `--color-ring`
+ * (`ring-focus`) when a keyboard lands on it. Inset keeps the ring inside the panel's box, `mt-2`
+ * clears the tab row's border and active underline, and `p-2` keeps space around the panel content
+ * inside the ring while preserving the 16px vertical rhythm below the tab row. The browser's own
+ * outline is hidden because the ring replaces it.
  */
 const panelBase =
-  "pt-4 text-sm text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus"
+  "mt-2 rounded-md p-2 text-sm text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
 
 /** `id` of the tab button controlling panel `tabId`. */
 function tabElementId(tabId: string): string {

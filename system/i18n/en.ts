@@ -102,6 +102,7 @@ export default {
   "PushSettings.unavailable": "Notifications aren't set up for this app yet.",
   "PushSettings.unsupported": "This browser can't show notifications.",
   "Rail.close": "Close",
+  "Rail.countedName": "{label}, {counter}",
   "Rail.more": "More",
   "Rail.nav": "Main navigation",
   "Rail.sidebar": "Sidebar",
