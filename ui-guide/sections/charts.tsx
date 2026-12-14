@@ -23,6 +23,7 @@ import { KpiGrid } from "@spy4x/preact-charts/kpi"
 import { LineChart, type LineSeries } from "@spy4x/preact-charts/line-chart"
 import { type RankedBarColumns, RankedBars } from "@spy4x/preact-charts/ranked-bars"
 import { useSignal } from "@preact/signals"
+import { useEffect } from "preact/hooks"
 import { entries } from "../record.ts"
 import type { DemoFragment } from "../registry.ts"
 import { ArabicSwitch } from "./arabic-demo.tsx"
@@ -66,6 +67,27 @@ const signups = [{
     y: [12, 15, 9, 14, 18, 22, 17][day % 7] + day,
   })),
 }]
+
+/**
+ * The 30 days of sign-ups again, handed over only after the chart mounted empty, the way an app's
+ * fetched data arrives (#1879).
+ */
+function LateLineChart() {
+  const series = useSignal<LineSeries[]>([])
+  useEffect(() => {
+    series.value = signups
+  }, [])
+  return (
+    <div data-e2e="chart-loads-late">
+      <LineChart
+        series={series.value}
+        title="Sign-ups per day, loaded after the page"
+        height={160}
+        valueFormat={(value) => value.toFixed(0)}
+      />
+    </div>
+  )
+}
 
 /** Four slices summing to 100, so the legend percentages read as a whole. */
 const traffic: { label: string; value: number; href?: string }[] = [
@@ -579,6 +601,7 @@ export const chartsDemos = {
               valueFormat={(value) => value.toFixed(0)}
             />
           </div>
+          <LateLineChart />
         </div>
       </ArabicSwitch>
     ),
