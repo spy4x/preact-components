@@ -102,9 +102,9 @@ import {
   ranBlockNames,
   reloadAndHydrate,
   report,
+  resolveActiveBlocks,
   Run,
   runBlocks,
-  selectBlocks,
   settledScroll,
   type ViewportPoint,
 } from "./checks/harness.ts"
@@ -840,57 +840,11 @@ async function launchChromium(
  * whichever fires first does the actual killing, and a second caller awaits that same completion
  * instead of returning early.
  */
-async function browserPhase(): Promise<void> {
-  // `--only` is resolved and validated before `commitBlocks`, for the same reason that call is
-  // already first: an unknown block name is a misconfiguration this phase should refuse before it
-  // goes anywhere near a browser, not a failure buried among checks that never had anything to do
-  // with it.
-  let activeBlocks = PACKAGE_BLOCKS
-  if (ONLY && EXCEPT) {
-    check("--only and --except are not passed together", false, "both were passed")
-    return
-  }
-  if (EXCEPT) {
-    // The same three refusals as `--only` below, for the same reason: a part of a split run that
-    // quietly ran no block, or fewer than it was meant to, would report a spotless short run.
-    const selection = selectBlocks(PACKAGE_BLOCKS, EXCEPT)
-    if (EXCEPT.length === 0 || selection.unknown.length > 0) {
-      check(
-        "--except names only known package blocks, and at least one",
-        false,
-        `${
-          EXCEPT.length === 0 ? "--except was empty" : `unknown: ${selection.unknown.join(", ")}`
-        }` +
-          ` — known blocks: ${PACKAGE_BLOCKS.map((block) => block.name).join(", ")}`,
-      )
-      return
-    }
-    if (selection.excluded.length === 0) {
-      check("--except leaves at least one package block to run", false, "it named every block")
-      return
-    }
-    activeBlocks = selection.excluded
-  }
-  if (ONLY) {
-    // `--only=` with nothing after the `=` parses to an empty list rather than `undefined` — still
-    // truthy, so still worth its own name here rather than silently selecting zero blocks and
-    // reporting a spotless "0/0 checks passed" for a run that touched nothing.
-    if (ONLY.length === 0) {
-      check("--only names at least one known package block", false, "--only was empty")
-      return
-    }
-    const selection = selectBlocks(PACKAGE_BLOCKS, ONLY)
-    if (selection.unknown.length > 0) {
-      check(
-        "--only names only known package blocks",
-        false,
-        `unknown: ${selection.unknown.join(", ")} — known blocks: ` +
-          PACKAGE_BLOCKS.map((block) => block.name).join(", "),
-      )
-      return
-    }
-    activeBlocks = selection.selected
-  }
+async function browserPhase(initialBlocks: readonly CheckBlock<Devtools>[]): Promise<void> {
+  // `--only` and `--except` were already resolved and validated before `--static` and before this
+  // phase starts (#1805). Narrower filters (`--component`, `--grep`, `--e2e-shard`, `--repeat`)
+  // still run before `commitBlocks`, so a misconfiguration fails before launching a browser.
+  let activeBlocks = initialBlocks
   if (COMPONENT !== undefined) {
     const blocks = [
       UI_CHECK_FILES.some((file) => ofComponent(file, COMPONENT)) ? "ui" : undefined,
@@ -1718,7 +1672,11 @@ if (!(await checkBuildFingerprint())) {
 
 await staticPhase()
 let note: string | undefined
-if (Deno.args.includes("--static")) {
+const blockChoice = resolveActiveBlocks(PACKAGE_BLOCKS, { only: ONLY, except: EXCEPT })
+if (!blockChoice.ok) {
+  check(blockChoice.check, false, blockChoice.detail)
+  note = filteredRunNote()
+} else if (Deno.args.includes("--static")) {
   console.log("\n--static — browser phase left out on purpose")
 } else if (Number.isNaN(CPU_THROTTLE)) {
   check(
@@ -1727,7 +1685,7 @@ if (Deno.args.includes("--static")) {
     "the value is not a number of at least 1",
   )
 } else {
-  await browserPhase()
+  await browserPhase(blockChoice.blocks)
   const throttled = CPU_THROTTLE > 1
     ? `THROTTLED: the page ran ${CPU_THROTTLE} times slower (--cpu-throttle) — not a CI run`
     : undefined
