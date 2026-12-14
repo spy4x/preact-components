@@ -28,6 +28,7 @@ import {
   type SubscribeStatus,
   TagInput,
   Textarea,
+  Turnstile,
   useFocusOnChange,
   useFocusOnError,
 } from "@spy4x/preact-ui"
@@ -614,6 +615,100 @@ function SubscribeFormDemo() {
   )
 }
 
+/** Cloudflare's public test site key: the check always passes, and the widget is visible. */
+const TURNSTILE_TEST_SITE_KEY = "1x00000000000000000000AA"
+
+/**
+ * Two widgets, light and dark, with no site key until the visitor asks for one: the guide page
+ * makes no request to Cloudflare on load, so its own checks never depend on a third party. The
+ * browser spec stubs Cloudflare's script after pressing the button.
+ */
+function TurnstileDemo() {
+  const siteKey = useSignal("")
+  const resets = useSignal(0)
+  const tokens = useSignal<Record<string, boolean>>({})
+  return (
+    <Stack gap="md" class="max-w-md" data-e2e="turnstile-demo">
+      <DemoNote>
+        Without a site key it renders nothing and loads nothing. The button gives both widgets
+        Cloudflare's test key, which always passes.
+      </DemoNote>
+      <Cluster>
+        <Button
+          variant="secondary"
+          disabled={siteKey.value !== ""}
+          onClick={() => siteKey.value = TURNSTILE_TEST_SITE_KEY}
+          data-e2e="turnstile-load"
+        >
+          Use the test key
+        </Button>
+        <Button variant="secondary" onClick={() => resets.value++} data-e2e="turnstile-reset">
+          Reset
+        </Button>
+      </Cluster>
+      {(["light", "dark"] as const).map((theme) => (
+        <Stack gap="sm" key={theme} data-e2e={`turnstile-${theme}`}>
+          <Turnstile
+            siteKey={siteKey.value}
+            theme={theme}
+            resetKey={resets.value}
+            onToken={(token) =>
+              tokens.value = { ...tokens.value, [theme]: token !== null }}
+          />
+          <Count e2e={`turnstile-token-${theme}`}>
+            {theme} token: {tokens.value[theme] ? "received" : "none"}
+          </Count>
+        </Stack>
+      ))}
+    </Stack>
+  )
+}
+
+const turnstileCard = {
+  summary:
+    "Cloudflare's bot check for a public form that mails a typed address: the widget puts a token in the form, and the server verifies it before sending.",
+  props: [
+    {
+      name: "siteKey",
+      type: "string",
+      description: "The site key. Missing or empty renders nothing and loads no script.",
+    },
+    {
+      name: "onToken",
+      type: "(token: string | null) => void",
+      description:
+        "Gets the token on success, and `null` on expiry, error, reset or a failed load.",
+    },
+    {
+      name: "resetKey",
+      type: "unknown",
+      description: "A new value resets the widget, as after a submit the server refused.",
+    },
+    {
+      name: "theme / language",
+      type: `"auto" | "light" | "dark" / string`,
+      default: `"auto" / "auto"`,
+      description: "The widget's palette and language; `auto` follows the visitor.",
+    },
+    {
+      name: "label / loadError",
+      type: "string",
+      description:
+        "The group's accessible name, and the alert shown when the script does not load.",
+    },
+    { name: "class", type: "string", description: "Classes on the group." },
+  ],
+  snippet: `<Turnstile
+  siteKey={env.TURNSTILE_SITE_KEY}
+  resetKey={attempt}
+  onToken={(token) => turnstileToken.value = token}
+/>
+
+// A server-rendered page: one per page.
+{turnstileField(siteKey, { label: t("Turnstile.label") })}`,
+  render: () => <TurnstileDemo />,
+} satisfies DemoFragment[string]
+
 export const enhancedFormDemos = {
   SubscribeForm: {
     summary:
@@ -731,4 +826,5 @@ export const enhancedFormDemos = {
 </EnhancedForm>`,
     render: () => <EnhancedFormCard />,
   },
+  Turnstile: turnstileCard,
 } satisfies DemoFragment
