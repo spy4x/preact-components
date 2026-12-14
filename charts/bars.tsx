@@ -177,9 +177,9 @@ export function Bars({
                           <span
                             aria-hidden="true"
                             data-bars-reference
-                            class="absolute -inset-y-1 border-l-2 border-dashed"
+                            class="absolute -inset-y-1 border-s-2 border-dashed"
                             style={{
-                              left: `${barPercent(reference.value, top)}%`,
+                              insetInlineStart: `${barPercent(reference.value, top)}%`,
                               borderColor: textColor,
                             }}
                           />
@@ -187,7 +187,7 @@ export function Bars({
                       )
                       : bar}
                     <span
-                      class="min-w-[4.5rem] text-right tabular-nums"
+                      class="min-w-[4.5rem] text-end tabular-nums"
                       style={{ color: textColor }}
                     >
                       {format(total)}
@@ -229,7 +229,7 @@ export function Bars({
             <li class="flex items-center gap-2">
               <span
                 aria-hidden="true"
-                class="h-4 border-l-2 border-dashed"
+                class="h-4 border-s-2 border-dashed"
                 style={{ borderColor: textColor }}
               />
               {`${reference.label}: ${format(reference.value)}`}

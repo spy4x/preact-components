@@ -260,18 +260,23 @@ describe("Bars, reference", () => {
     const html = render(<Bars data={data} reference={{ value: 2, label: "Target" }} />)
     expect(count(html, "data-bars-reference")).toBe(2)
     expect(html).toMatch(
-      /data-bars-reference="true" class="[^"]*border-dashed[^"]*" style="left:50%/,
+      /data-bars-reference="true" class="[^"]*border-s-2 border-dashed[^"]*" style="inset-inline-start:50%/,
     )
     expect(html).toMatch(
-      /<li class="flex items-center gap-2"><span[^>]*border-dashed[^>]*><\/span>Target: 2<\/li>/,
+      /<li class="flex items-center gap-2"><span[^>]*border-s-2 border-dashed[^>]*><\/span>Target: 2<\/li>/,
     )
+  })
+
+  it("aligns each row's total to the row's end edge, so it mirrors right to left", () => {
+    const html = render(<Bars data={data} />)
+    expect(count(html, `class="min-w-[4.5rem] text-end tabular-nums"`)).toBe(2)
   })
 
   it("stretches the scale so a reference above every bar stays inside the track", () => {
     const html = render(<Bars data={data} reference={{ value: 8, label: "Target" }} />)
     expect(html).toContain("width:50%")
     expect(html).toContain("width:25%")
-    expect(html).toMatch(/data-bars-reference="true"[^>]*style="left:100%/)
+    expect(html).toMatch(/data-bars-reference="true"[^>]*style="inset-inline-start:100%/)
   })
 
   it("draws no legend for a plain list", () => {
