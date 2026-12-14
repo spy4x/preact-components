@@ -216,7 +216,7 @@ const CALLER_WORDS: Readonly<Record<string, readonly string[]>> = {
 const PACKAGES = [
   { name: "ui", minimum: 50 },
   { name: "system", minimum: 10 },
-  { name: "crud", minimum: 2 },
+  { name: "crud", minimum: 9 },
   { name: "charts", minimum: 2 },
   { name: "map", minimum: 0 },
 ] as const
