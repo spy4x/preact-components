@@ -608,17 +608,29 @@ function CrudEditorArchiveDemo() {
     holdingSave.value = next
     if (!next) heldSaves.splice(0).forEach((release) => release())
   }
+  // The row whose held update is in flight, reported through `op.update` as a real store does.
+  const savingId = useSignal<string | number | null>(null)
   const demoStore = useMemo<CrudEditorStore<Team>>(() => ({
     ...store,
-    update: (id, data) =>
-      holdingSave.value
-        ? new Promise((resolve) => heldSaves.push(() => resolve(store.update(id, data))))
-        : store.update(id, data),
+    update: (id, data) => {
+      if (!holdingSave.value) return store.update(id, data)
+      savingId.value = id
+      return new Promise((resolve) =>
+        heldSaves.push(() => {
+          savingId.value = null
+          resolve(store.update(id, data))
+        })
+      )
+    },
     one: {
       byId: (id) => computed(() => loading.value ? undefined : store.one.byId(id).value),
     },
     op: {
       ...store.op,
+      update: (id) =>
+        computed(() =>
+          savingId.value === id ? { inProgress: true, result: null, error: null } : undefined
+        ),
       list: computed(() =>
         loading.value ? { inProgress: true, result: null, error: null } : store.op.list.value
       ),

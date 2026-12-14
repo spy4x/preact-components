@@ -652,12 +652,15 @@ The harness is the six parts, once:
 5. **Submit**: an add calls `create` and hands the new row to `onCreated` (navigate from there); an
    edit calls `update` and reloads the row from the store. A save the store refuses, or one that
    throws, is shown above Save in an `ErrorState` (a `role="alert"`) as `Couldn't save: <the store's message>`
-   (`saveErrorLabel` replaces the first part) and stays until the next save.
+   (`saveErrorLabel` replaces the first part) and stays until the next save. While the save is in
+   flight the form and Save are `aria-busy`, and Save is `aria-disabled` and ignores presses, but
+   nothing is natively disabled: the field or the Save that had focus keeps it, so a keyboard user
+   is not thrown to the top of the page. A second submit is refused until the store answers.
 6. **Chrome**: page title, error line, card, footer with the archive toggle, Cancel and Save, and the
    dependency block. The error line is an `ErrorState` (a `role="alert"`) saying `notFoundLabel`
    when `editId` names a row the store does not hold; the card then gives way to Cancel alone, so
    there is no empty form under the message and still a way back. A viewer `canChange` refuses gets the fields disabled and a footer with Cancel
-   alone, so there is still a way back. Save is live only when the form is initialised, valid, idle and unblocked. Any
+   alone, so there is still a way back. Save is enabled only when the form is initialised, valid and unblocked, and busy (not disabled) while a save is in flight. Any
    `FORM_FIELD` message from part 2 renders as a live region above Save — present on every
    render, empty until such an issue arrives, and named by Save's `aria-describedby` at all times, so
    a screen-reader user who reaches the (possibly disabled) button is told why. arktype's default

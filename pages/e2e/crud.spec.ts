@@ -854,6 +854,59 @@ export const specs: readonly Spec[] = [
       await waitForValue(page, name, "Design v2")
     },
   },
+  ...(["Enter", "Space"] as const).map((key): Spec => ({
+    name:
+      `CrudEditor: ${key} on Save keeps focus on the busy Save until the store answers, and a second press saves nothing more`,
+    pageId: "crud",
+    run: async (page) => {
+      const demo = page.locator(`#demo-CrudEditor [data-e2e="archive-demo"]`)
+      const stored = demo.locator(`[data-e2e="stored"]`)
+      const hold = demo.locator(`[data-e2e="hold-save"]`)
+      const save = demo.getByRole("button", { name: "Save the team" })
+      const focused = page.locator(":focus")
+
+      await waitForValue(page, demo.getByLabel("Name", { exact: true }), "Design")
+      await hold.click()
+      await hold.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await save.focus()
+      await save.and(focused).waitFor()
+      await page.keyboard.press(key)
+      await save.and(page.locator(`[aria-busy="true"][aria-disabled="true"]`)).waitFor()
+      await save.and(focused).waitFor()
+      await page.keyboard.press(key)
+
+      // Released by a dispatched click, which moves no focus, unlike a pointer click on the toggle.
+      await hold.dispatchEvent("click")
+      await stored.filter({ hasText: `update #1 ("Design" → "Design")` }).waitFor()
+      await save.and(page.locator(":not([aria-busy])")).waitFor()
+      await save.and(focused).waitFor()
+      const updates = (await stored.textContent() ?? "").split("update #").length - 1
+      if (updates !== 1) throw new Error(`the store logged ${updates} updates for one save`)
+    },
+  })),
+  {
+    name: "CrudEditor: Enter in a field keeps focus in that field while the save is in flight",
+    pageId: "crud",
+    run: async (page) => {
+      const demo = page.locator(`#demo-CrudEditor [data-e2e="archive-demo"]`)
+      const form = demo.locator("form").first()
+      const name = demo.getByLabel("Name", { exact: true })
+      const stored = demo.locator(`[data-e2e="stored"]`)
+      const hold = demo.locator(`[data-e2e="hold-save"]`)
+
+      await waitForValue(page, name, "Design")
+      await hold.click()
+      await hold.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await name.fill("Design v2")
+      await name.press("Enter")
+      await form.and(page.locator(`[aria-busy="true"]`)).waitFor()
+      await name.and(page.locator(":focus")).waitFor()
+
+      await hold.dispatchEvent("click")
+      await stored.filter({ hasText: `update #1 ("Design" → "Design v2")` }).waitFor()
+      await name.and(page.locator(":focus")).waitFor()
+    },
+  },
   {
     name: "CrudEditor: in add mode Save is enabled while the last field still has focus",
     pageId: "crud",

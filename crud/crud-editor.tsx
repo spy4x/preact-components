@@ -477,6 +477,8 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
   const stateInput = editorStateInput((signal) => signal.value)
   const state = editorState(stateInput)
   const editable = stateInput.canChange
+  // A save in flight, read from the store rather than from `state.busy`, which a viewer also sets.
+  const saving = stateInput.inProgress
   // An edit form with no row in it yet — the list is loading, or the row was not found — takes no
   // input: whatever was typed into the blank form would be thrown away when the row arrives.
   const rowless = props.mode === "edit" && !initialized.value
@@ -597,10 +599,17 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
         : (
           <form
             class="pc-card"
-            aria-busy={waiting || undefined}
+            aria-busy={waiting || saving || undefined}
             onSubmit={submit}
           >
-            <fieldset disabled={state.busy || rowless}>
+            {
+              /*
+              Not disabled while a save is in flight: a disabled control drops focus to `<body>`, so
+              the field or the Save a keyboard user pressed Enter on keeps it. `readyToSave` refuses
+              a second submit until the store answers.
+            */
+            }
+            <fieldset disabled={!editable || rowless}>
               <div class="pc-card-body">
                 {waiting
                   ? skeletonShown.value && (
@@ -668,13 +677,18 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
 
                 <a href={cancelHref} class="btn btn-link ms-auto">{words.cancelLabel}</a>
                 {editable && (
+                  // Busy the way `Button` is (`aria-busy`, `aria-disabled`, a press ignored), so it
+                  // stays focusable; `Button` itself would change the `btn btn-primary` look.
                   <button
                     type="submit"
                     class="btn btn-primary"
                     aria-describedby={formIssueId}
-                    disabled={!state.saveEnabled}
+                    aria-busy={saving || undefined}
+                    aria-disabled={saving || undefined}
+                    onClick={saving ? (event) => event.preventDefault() : undefined}
+                    disabled={!saving && !state.saveEnabled}
                   >
-                    {state.busy && <IconSpinner />}
+                    {saving && <IconSpinner />}
                     {words.saveLabel}
                   </button>
                 )}
