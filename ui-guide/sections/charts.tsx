@@ -78,7 +78,6 @@ function LateLineChart() {
     <div data-e2e="chart-loads-late" class="flex flex-col items-start gap-2">
       <Button
         variant="secondary"
-        disabled={series.value.length > 0}
         onClick={() => series.value = signups}
         data-e2e="chart-load"
       >
