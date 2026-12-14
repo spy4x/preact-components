@@ -490,17 +490,20 @@ describe("Pagination", () => {
     }
   })
 
-  it("puts the page list on its own full-width first row below sm, back in line from sm", () => {
+  it("lays out by its own width: the page list on a full-width first row until @xl", () => {
     const html = render(<Pagination page={12} pageCount={24} onChange={() => {}} />)
     const nav = html.match(/<nav[^>]*>/)?.[0] ?? ""
     const list = html.match(/<ul[^>]*>/)?.[0] ?? ""
 
-    for (const token of ["flex-wrap", "sm:flex-nowrap"]) {
+    for (const token of ["@container", "flex-wrap"]) {
       expect(nav).toMatch(new RegExp(`(?<![\\w-])${token}(?![\\w-])`))
     }
-    for (const token of ["order-first", "w-full", "sm:order-none", "sm:w-auto"]) {
+    for (const token of ["order-first", "w-full", "@xl:order-none", "@xl:w-auto"]) {
       expect(list).toMatch(new RegExp(`(?<![\\w-])${token}(?![\\w-])`))
     }
+    // The viewport says nothing about the room a pager has, so no layout class reads it.
+    expect(nav).not.toContain("sm:")
+    expect(list).not.toContain("sm:")
     // Tab order stays Previous, numbers, Next: only CSS moves the list.
     expect(html.indexOf("Previous")).toBeLessThan(html.indexOf("<ul"))
     expect(html.indexOf("<ul")).toBeLessThan(html.indexOf(">Next<"))
