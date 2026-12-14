@@ -181,7 +181,10 @@ export interface LightboxProps {
   index: number
   /** Whether the dialog is open. */
   open: boolean
-  /** Close-request port: a real Escape press, a backdrop click, or the close control. */
+  /**
+   * Close-request port: a real Escape press, a backdrop click, or the close control. Not called
+   * when the caller closes the dialog itself, by setting `open` to `false` or unmounting it.
+   */
   onClose: () => void
   /** Called with the new position when Left/Right or the previous/next buttons are used. */
   onIndexChange: (index: number) => void
@@ -337,17 +340,25 @@ export function Lightbox(
   //
   // A layout effect, so the dialog is open as soon as the render the click started has run: a
   // caller that reads `dialog[open]` right after its click must not wait for the next paint.
+  //
+  // The caller closes it through the cleanup, which runs when `canOpen` turns false and on unmount
+  // alike. That close is the caller's own, not a request, so `closedByCaller` keeps `onClose` out
+  // of the `close` event it fires. Focus is restored right there: an unmounted dialog may hear no
+  // `close` event, and its trigger can take focus only once the modal dialog has let go.
   const canOpen = open && total > 0
+  const closedByCaller = useRef(false)
   useLayoutEffect(() => {
     const dialog = dialogRef.current
-    if (!dialog) return
-    if (canOpen) {
-      if (!dialog.open) {
-        restoreTarget.current = document.activeElement as FocusableElement | null
-        dialog.showModal()
-      }
-    } else if (dialog.open) {
+    if (!dialog || !canOpen) return
+    if (!dialog.open) {
+      restoreTarget.current = document.activeElement as FocusableElement | null
+      dialog.showModal()
+    }
+    return () => {
+      if (!dialog.open) return
+      closedByCaller.current = true
       dialog.close()
+      returnFocus()
     }
   }, [canOpen])
 
@@ -410,10 +421,16 @@ export function Lightbox(
   // below and re-running `imageGalleryChecks` left its focus-return check green — Chromium restored
   // focus on its own. The call stays anyway, for an engine that does not, and costs nothing beyond a
   // `focus()` on an element that already has it.
-  const handleClose = () => {
-    onClose()
+  function returnFocus() {
     if (shouldRetargetFocus(restoreTarget.current)) restoreFocus(restoreTarget.current)
     restoreTarget.current = null
+  }
+  // Every `close` event: a close request (Escape, the backdrop, the close control) goes to
+  // `onClose`; the caller's own close, through `open` or an unmount, does not.
+  const handleClose = () => {
+    if (closedByCaller.current) closedByCaller.current = false
+    else onClose()
+    returnFocus()
   }
 
   // The counter portion is only part of the announcement — and only rendered as its own visible
