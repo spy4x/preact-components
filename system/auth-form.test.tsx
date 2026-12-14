@@ -421,4 +421,26 @@ describe("AuthForm", () => {
     expect(render(<AuthForm {...base} />)).not.toContain("auth-form-footer")
     expect(render(<AuthForm {...base} footer={null} />)).not.toContain("auth-form-footer")
   })
+
+  it("puts beforeSubmit after the password and before the submit button, so the button stays last", () => {
+    for (const mode of ["sign-in", "sign-up"] as const) {
+      const html = render(
+        <AuthForm {...base} mode={mode} beforeSubmit={<div data-e2e="bot-check">check</div>} />,
+      )
+      const slot = html.indexOf(
+        '<div data-e2e="auth-form-before-submit"><div data-e2e="bot-check">',
+      )
+      expect(slot).toBeGreaterThan(html.indexOf('data-e2e="auth-form-password"'))
+      expect(slot).toBeLessThan(html.indexOf('data-e2e="auth-form-submit"'))
+    }
+  })
+
+  it("renders no beforeSubmit wrapper without one, nor on the one-time-code step", () => {
+    expect(render(<AuthForm {...base} />)).not.toContain("auth-form-before-submit")
+    expect(render(<AuthForm {...base} beforeSubmit={null} />)).not.toContain(
+      "auth-form-before-submit",
+    )
+    expect(render(<AuthForm {...base} step="one-time-code" beforeSubmit={<p>check</p>} />))
+      .not.toContain("auth-form-before-submit")
+  })
 })
