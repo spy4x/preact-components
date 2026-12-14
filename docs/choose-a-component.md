@@ -62,6 +62,10 @@ Need → component → where to see it used. `ui/` is `@spy4x/preact-ui`, `syste
 - How a page or a setting works, with worked examples, read and closed → `HelpPopover`
   (`ui/help-popover.tsx`); no JavaScript needed. A form or a decision is a `Modal`; one short hint
   on a control is a `Tooltip` (`ui/tooltip.tsx`). Example: `ui-guide/sections/feedback.tsx`.
+- Facts and quick actions for a named thing in a list, shown when a mouse rests on its name →
+  `HoverCard` (`ui/hover-card.tsx`): the thing's name as a title, facts the row does not show,
+  ghost-button actions, none destructive. Never the only way to an action, since touch never opens
+  it: the row's menu has them too. Example: `ui-guide/sections/hover-card.tsx`.
 - A menu of actions → `Dropdown` and `DropdownItem` (`ui/dropdown.tsx`). Example:
   `ui-guide/sections/crud.tsx`.
 - A toast → `Toastr` (`ui/toastr.tsx`) fed by `createToastStore` (`signals/toast.ts`). Example:
