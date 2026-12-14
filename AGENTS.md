@@ -86,6 +86,9 @@ one `needs-decision` issue, so they do not hold back the rest of their area.
 - Heavy tasks (`check`, `pages` `verify` and `screenshots`, `demo-video`) go through
   `infra/scripts/heavy.sh`: they wait for a slot of the machine-wide limiter when the machine has
   one, and run plainly elsewhere (CI).
+- `check`, `fmt` and `fmt:check` run on the Deno version CI pins (`infra/scripts/pinned-deno.sh`),
+  downloaded once into `~/.cache/deno-pinned/<version>/`, because another `deno fmt` version
+  formats some files differently.
 - **Behaviour needs a browser check.** String-render tests never run an effect, a ref, a key press,
   a focus change or a timer. A new browser check, or one you edit, is a Playwright spec in
   `pages/e2e/<package>.spec.ts` with axe-core; untouched ones stay in `pages/checks/`. Read
