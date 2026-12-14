@@ -109,7 +109,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `FilterBar` (`filter-bar`): `search?` (`value`, `onChange`, `label?`, `hotkeyHint?`, `delay?`), `filters?` (menus: `id`, `label`, `options`, `value`, `onChange`, `multiple?`, `chipLabel?`, `anyLabel?`, `header?`), `toggles?`, `sort?`, `count?`, `onClear?`, labels — a `search` landmark with removable filter chips
 - `FormatContext` (`format`): Preact context: `<FormatContext.Provider value={createFormatters(settings)}>`; `When`, `OnDay` and `useFormat()` read it; without a provider, this device's format
 - `Grid` (`layout`): `gap?` (default `md`), `minColumnWidth?` (`sm`/`md`/`lg`), `as?`, `class?` — equal columns that fill the row
-- `HelpPopover` (`help-popover`): `label` (the trigger's text), `title`, `children`, `closeLabel?`, `id?`, `class?`, `dataE2E?` — a ghost help button opening a native `popover` panel; Escape, a click outside and the close button close it, with no JavaScript; once hydrated, Tab and Shift+Tab wrap inside the open panel
+- `HelpPopover` (`help-popover`): `label` (the trigger's text), `title`, `children`, `closeLabel?`, `id?`, `class?`, `dataE2E?` — a ghost help button opening a native `popover` panel; Escape, a click outside and the close button close it, with no JavaScript; once hydrated, Tab and Shift+Tab wrap inside the open panel, and the Escape that closes it does not reach a `Modal` around it
 - `I18nContext` (`i18n`): Preact context: `<I18nContext.Provider value={createTranslator({ language, catalogs })}>`; every component reads its words from it through `useLabels`, an app's own screens through `useT()`; without a provider, English
 - `IconPicker` (`icon-picker`): `value` (an id from `@spy4x/preact-icons/registry`, or `null`), `onChange`, `icons?` (`CATEGORY_ICONS`), `allowNone?`, `noneLabel?`, `legend?`, `hint?`, `error?`, `name?`, `labels?`, `disabled?` — a search box over a grid of icon tiles on native radios; search finds names and aliases in the reader's language and in English
 - `ImageGallery` (`image-gallery`): `images` (`{ src, alt, thumbSrc?, webpSrc?, width?, height? }[]`), lightbox labels, `controls?`, `layout?`, `hero?`, `lazy?`, `captions?`, `navigation?`, `navigationVariant?`, `snap?`, `slideWidth?`
@@ -583,7 +583,8 @@ end of the line, to the right in a left-to-right page and to the left in a right
 
 While a hint is on screen its box — the bridge to the trigger included — sits over whatever is behind
 it and takes the clicks that would have gone there. It is inert again the moment the hint is hidden.
-The reveal itself is Tailwind's `group-hover` and `group-focus-within`, and Tailwind compiles every
+The reveal itself is Tailwind's `group-hover/tooltip` and `group-focus-within/tooltip`, a named
+group, so hovering a caller's own `.group` around the trigger reveals nothing. Tailwind compiles every
 hover style inside `@media (hover: hover)`: on a device that reports no hover-capable pointer the
 hint is reached by focus only, which is the right behaviour on a touch screen. The browser checks
 drive both paths: one moves a real pointer onto the trigger and asserts the hint appears and then
@@ -1633,7 +1634,8 @@ have. A listener gated on `open` instead, registered in an effect keyed to it al
 work too: both effects commit in the same batch, so a key pressed in the same task as the opening
 click still finds a listener. Escape itself needs no listener: this dialog never refuses a close, so
 `<dialog>`'s own Escape handling and its `close` event are the whole mechanism, and the `close`
-event is also where focus is restored.
+event is also where focus is restored. When the caller closes the dialog itself, by setting `open`
+to `false` or by unmounting it, `onClose` is not called and focus still goes back to the trigger.
 
 **The counter is visible, not only announced.** `counterLabel` decides its wording — an English
 default, `` (position, total) => `${position} of ${total}` ``, and an override prop, the same
