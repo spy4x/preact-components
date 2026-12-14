@@ -438,12 +438,23 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
     if (!initialized.value) loadFromStore()
   })
 
-  useSignalEffect(() => {
-    if (!initialized.value) return
+  /** Validate `value` and store the result, unless it equals what the form already shows. */
+  function revalidate(value: M): void {
     const current = vl.peek()
-    const next = runValidation(vm.value, current)
+    const next = runValidation(value, current)
     if (!sameValidation(next, current)) vl.value = next
+  }
+
+  useSignalEffect(() => {
+    if (initialized.value) revalidate(vm.value)
   })
+
+  // The effect above re-runs on a change to the form, not to the rules: a new `schema` or `validate`
+  // is applied here. Running again on mount, or on an inline `validate` with a new identity every
+  // render, writes nothing, because `revalidate` skips a result equal to the one shown.
+  useEffect(() => {
+    if (initialized.peek()) revalidate(vm.peek())
+  }, [schema, validate])
 
   /**
    * Read one signal through whichever accessor the caller wants — `.value` for the render below,

@@ -908,6 +908,26 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "CrudEditor: a new schema re-validates the form at once, without a change to a field",
+    pageId: "crud",
+    run: async (page) => {
+      const demo = page.locator(`#demo-CrudEditor [data-e2e="archive-demo"]`)
+      const strict = demo.locator(`[data-e2e="strict-schema"]`)
+      const save = demo.getByRole("button", { name: "Save the team" })
+      const issue = demo.getByText("A team needs more than 10 members")
+
+      await waitForValue(page, demo.getByLabel("Name", { exact: true }), "Design")
+      await save.and(page.locator(":enabled")).waitFor()
+      await strict.click()
+      await issue.waitFor()
+      await save.and(page.locator(":disabled")).waitFor()
+
+      await strict.click()
+      await issue.waitFor({ state: "detached" })
+      await save.and(page.locator(":enabled")).waitFor()
+    },
+  },
+  {
     name: "CrudEditor: in add mode Save is enabled while the last field still has focus",
     pageId: "crud",
     run: async (page) => {

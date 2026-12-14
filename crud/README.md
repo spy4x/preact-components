@@ -224,7 +224,8 @@ The harness is the six parts, once:
    found leaves the fields disabled. Either way nothing typed into a blank form is lost.
 2. **Validate on every change** with arktype, plus the caller's own checks through `validate`, which
    runs after the schema and may read signals — that is how a check against a not-yet-loaded
-   collection fixes itself. A rule that compares two fields, or a value arktype rejects before it
+   collection fixes itself. A new `schema` or `validate` re-validates the form at once, without
+   waiting for the next change. A rule that compares two fields, or a value arktype rejects before it
    becomes an object, has no field row of its own to report against; `validateSchema` files that
    under `FORM_FIELD` (from `@spy4x/validation/model`) instead of dropping it, and the editor shows
    it as a form-level message — see part 6.
