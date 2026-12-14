@@ -80,7 +80,6 @@ import { byName, parseRepeat, repeated } from "./e2e/select.ts"
 import { inShard, readShardArg, shardedRunLine, shardRefusal } from "./e2e/shard.ts"
 import {
   BlockOutcome,
-  centreInView,
   check,
   type CheckBlock,
   commitBlocks,
@@ -102,9 +101,12 @@ import {
   ranBlockNames,
   reloadAndHydrate,
   report,
+  requireCentreInView,
   resolveActiveBlocks,
   Run,
   runBlocks,
+  scaleTimeout,
+  setTimeoutScale,
   settledScroll,
   type ViewportPoint,
 } from "./checks/harness.ts"
@@ -294,9 +296,10 @@ function blockNamesOf(prefix: string): string[] | undefined {
  * five full runs at a load average near 20 and five near 65 all passed, while throttled runs found
  * a check that read focus one effect too early and a scroll helper that lost to a smooth scroll the
  * page already had running. A check that fails only here is reading before the page has finished,
- * and is fixed the same way as any other. Both browser-phase limits are multiplied by the same
- * rate, so a slower page is not reported as a hung one. Like `--only`, it is a tool for reproducing
- * a failure, never a substitute for a CI run, and the run's last line says it was throttled.
+ * and is fixed the same way as any other. Browser-phase limits, single DevTools call budgets, and
+ * shared polling, scroll, and page-load budgets are all multiplied by the same rate, so a slower
+ * page is not reported as a hung one. Like `--only`, it is a tool for reproducing a failure, never
+ * a substitute for a CI run, and the run's last line says it was throttled.
  */
 const CPU_THROTTLE = (() => {
   const arg = Deno.args.find((value) => value.startsWith("--cpu-throttle="))
@@ -926,8 +929,9 @@ async function browserPhase(initialBlocks: readonly CheckBlock<Devtools>[]): Pro
         await devtools.send("Page.addScriptToEvaluateOnNewDocument", {
           source: `globalThis.${LOCAL_MAP_TILES_FLAG} = true`,
         })
+        setTimeoutScale(CPU_THROTTLE)
         if (CPU_THROTTLE > 1) {
-          devtools.callTimeoutMs = Devtools.DEFAULT_CALL_TIMEOUT_MS * CPU_THROTTLE
+          devtools.callTimeoutMs = scaleTimeout(Devtools.DEFAULT_CALL_TIMEOUT_MS)
           await devtools.send("Emulation.setCPUThrottlingRate", { rate: CPU_THROTTLE })
         }
 
@@ -982,7 +986,9 @@ async function browserPhase(initialBlocks: readonly CheckBlock<Devtools>[]): Pro
             `the catalogue holds at the top of the page for ${HOLD_MS}ms after hydration and a settle`,
             settled && heldAtTop,
             !settled
-              ? `scrollY was at ${landedAt} and still changing 10s after hydration`
+              ? `scrollY was at ${landedAt} and still changing ${
+                Math.round(scaleTimeout(10_000) / 1000)
+              }s after hydration`
               : heldAtTop
               ? `scrollY held at 0 for ${HOLD_MS}ms, read every ${HOLD_INTERVAL_MS}ms`
               : `scrollY moved to ${landedAt} during the ${HOLD_MS}ms hold after hydration`,
@@ -1007,6 +1013,7 @@ async function browserPhase(initialBlocks: readonly CheckBlock<Devtools>[]): Pro
         check("the browser phase ran to completion", false, describeError(error))
       } finally {
         await teardown()
+        setTimeoutScale(1)
       }
     })()
 
@@ -1354,7 +1361,7 @@ async function dialogLeftOpenDrill(devtools: Devtools): Promise<void> {
     [{
       name: "recovery drill",
       run: async () => {
-        await centreInView(devtools, `document.querySelector("#demo-Modal")`)
+        await requireCentreInView(devtools, `document.querySelector("#demo-Modal")`)
         await devtools.evaluate(`((${MODAL_TRIGGER})?.focus(), null)`)
         await pressKey(devtools, "Enter")
         await poll(() => devtools.evaluate<boolean>(MODAL_SHOWN), 3_000)
@@ -1410,9 +1417,11 @@ async function dialogLeftOpenDrill(devtools: Devtools): Promise<void> {
   const closedAgain = await poll(async () => !await devtools.evaluate<boolean>(MODAL_SHOWN), 3_000)
 
   const dirty = dirt.modalOpen && dirt.focusInside && dirt.pointerOnDialog && dirt.scrollY > 0
+  const drillThrow = drill.checks.find((entry) => !entry.ok)?.detail ?? ""
   const dirtDetail =
     `left behind: Modal open=${dirt.modalOpen}, focus inside=${dirt.focusInside}, ` +
-    `pointer on it=${dirt.pointerOnDialog}, scrollY=${dirt.scrollY}`
+    `pointer on it=${dirt.pointerOnDialog}, scrollY=${dirt.scrollY}` +
+    (!dirty && drillThrow && !drillThrow.includes("deliberate throw") ? ` (${drillThrow})` : "")
   const stopped = drill.blocks.get("recovery drill") === BlockOutcome.StoppedPartWay
 
   check(
