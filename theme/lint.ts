@@ -17,9 +17,10 @@
  * and starts each file it has yet to translate with a `deno-lint-ignore-file ui-text/no-literal`
  * comment (README → "Untranslated text").
  *
- * The types here describe only the slice of Deno's lint API the rule reads: Deno declares the rest
- * in its unstable library, which a published module may not reference. `lint.test.ts` holds the
- * plugin to Deno's own `Deno.lint.Plugin`.
+ * The types here describe only the slice of Deno's lint API these rules read: Deno declares the
+ * rest in its unstable library, which a published module may not reference. `lint.test.ts` holds
+ * the plugin to Deno's own `Deno.lint.Plugin`, and `@spy4x/preact-system/boundary` imports the
+ * same types from here.
  *
  * @module
  */
@@ -34,24 +35,28 @@ export const TRANSLATED_ATTRIBUTES: readonly string[] = [
 ]
 
 /**
- * One node of Deno's lint syntax tree, as much of it as the rule reads. Every other field is read
- * by name and narrowed where it is used, so each of Deno's own node types fits this shape.
+ * One node of Deno's lint syntax tree, as much of it as these rules read. Every other field is
+ * read by name and narrowed where it is used, so each of Deno's own node types fits this shape.
  */
-export interface UiTextLintNode {
-  /** The node's kind, such as `"JSXText"` or `"JSXAttribute"`. */
+export interface DenoLintNode {
+  /** The node's kind, such as `"Identifier"`, `"ImportDeclaration"` or `"JSXText"`. */
   type: string
   /** Start and end character offsets in the source. */
   range: [number, number]
+  /** The node that contains this one, or `undefined` on the root `Program` node. */
+  parent?: unknown
 }
 
-/** What the rule gets from Deno's linter: the source, its comments and a way to report. */
-export interface UiTextRuleContext {
+/** What a rule gets from Deno's linter: the file, its source and comments, and a way to report. */
+export interface DenoLintRuleContext {
+  /** Absolute path of the module being linted. */
+  filename: string
   /** The file being linted. */
   sourceCode: {
     /** The whole source text. */
     text: string
     /** The nodes that contain `node`, outermost first. */
-    getAncestors(node: UiTextLintNode): UiTextLintNode[]
+    getAncestors(node: DenoLintNode): DenoLintNode[]
     /** Every comment in the source, with its kind (`"Line"` or `"Block"`) and text. */
     getAllComments(): { type: string; value: string; range: [number, number] }[]
   }
@@ -59,15 +64,36 @@ export interface UiTextRuleContext {
   report(finding: { range: [number, number]; message: string; hint?: string }): void
 }
 
-/** A Deno lint plugin, typed as far as this module builds one. */
-export interface UiTextLintPlugin {
+/** A Deno lint plugin, typed as far as these rules build one. */
+export interface DenoLintPlugin {
   /** The plugin name; a rule's id is `<name>/<rule>`. */
   name: string
   /** Each rule builds its node visitors from the context. */
   rules: Record<string, {
-    create(context: UiTextRuleContext): Record<string, (node: UiTextLintNode) => void>
+    create(context: DenoLintRuleContext): Record<string, (node: DenoLintNode) => void>
   }>
 }
+
+/**
+ * One node of Deno's lint syntax tree.
+ *
+ * @deprecated Use {@link DenoLintNode}.
+ */
+export type UiTextLintNode = DenoLintNode
+
+/**
+ * What a rule gets from Deno's linter.
+ *
+ * @deprecated Use {@link DenoLintRuleContext}.
+ */
+export type UiTextRuleContext = DenoLintRuleContext
+
+/**
+ * A Deno lint plugin.
+ *
+ * @deprecated Use {@link DenoLintPlugin}.
+ */
+export type UiTextLintPlugin = DenoLintPlugin
 
 /** Elements whose text is code a browser runs or applies, never shown to a person. */
 const CODE_ELEMENTS = ["style", "script"]
@@ -104,7 +130,7 @@ function nameOf(node: unknown): string {
 }
 
 /** Whether a JSX element carries `translate="no"`. */
-function markedUntranslated(element: UiTextLintNode): boolean {
+function markedUntranslated(element: DenoLintNode): boolean {
   const attributes = field(field(element, "openingElement"), "attributes")
   return Array.isArray(attributes) &&
     attributes.some((attribute) =>
@@ -117,7 +143,7 @@ function markedUntranslated(element: UiTextLintNode): boolean {
  * Whether text is left alone, given its ancestors: an element it sits in, the one it belongs to
  * included, carries `translate="no"`, or is a `<style>` or `<script>`.
  */
-function exempt(ancestors: readonly UiTextLintNode[]): boolean {
+function exempt(ancestors: readonly DenoLintNode[]): boolean {
   return ancestors.some((node) =>
     node.type === "JSXElement" &&
     (markedUntranslated(node) ||
@@ -140,8 +166,8 @@ const IGNORE = "deno-lint-ignore ui-text/no-literal"
 
 /** `ui-text/no-literal`: flags UI text written into JSX instead of taken from a translation. */
 function createNoLiteral(
-  context: UiTextRuleContext,
-): Record<string, (node: UiTextLintNode) => void> {
+  context: DenoLintRuleContext,
+): Record<string, (node: DenoLintNode) => void> {
   const source = context.sourceCode.text
   /** The 0-based line of an offset in the source. */
   const lineOf = (offset: number) => source.slice(0, offset).split("\n").length - 1
@@ -158,7 +184,7 @@ function createNoLiteral(
   )
 
   /** Report `text` at `node` unless it has no letter, is ignored or sits in an exempt element. */
-  function check(node: UiTextLintNode, text: string | undefined, where: string): void {
+  function check(node: DenoLintNode, text: string | undefined, where: string): void {
     if (text === undefined || !LETTER.test(text)) return
     const raw = source.slice(node.range[0], node.range[1])
     const start = node.range[0] + (raw.length - raw.trimStart().length)
@@ -176,7 +202,7 @@ function createNoLiteral(
       check(node, String(field(node, "value")), "Text")
     },
     JSXExpressionContainer(node) {
-      if (field(field(node, "parent"), "type") === "JSXAttribute") return
+      if (field(node.parent, "type") === "JSXAttribute") return
       check(node, literalText(field(node, "expression")), "Text")
     },
     JSXAttribute(node) {
@@ -191,7 +217,7 @@ function createNoLiteral(
  * The `ui-text` plugin for `deno lint`, with its one rule, `no-literal`. Its name has letters and
  * a hyphen only, because `deno lint` refuses a plugin name with a digit in it.
  */
-const plugin: UiTextLintPlugin = {
+const plugin: DenoLintPlugin = {
   name: "ui-text",
   rules: { "no-literal": { create: createNoLiteral } },
 }
