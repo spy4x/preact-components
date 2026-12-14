@@ -478,6 +478,41 @@ function kanbanLiveUpdateSpecs(): Spec[] {
       },
     },
     {
+      name: "KanbanBoard: a mouse drag ended by a live update and released over the dragged card " +
+        "does not open it, and the next plain click on a card does (#1890)",
+      pageId: "ui",
+      run: async (page) => {
+        const noErrors = pageErrors(page)
+        const kanban = await kanbanDemo(page)
+        const from = await kanban.middle(kanban.handle("notes"))
+        const to = await kanban.middle(kanban.list("doing"))
+        await page.mouse.move(from.x, from.y)
+        await page.mouse.down()
+        await page.mouse.move(to.x, to.y, { steps: 10 })
+        await kanban.card.locator(`[data-kanban-column="doing"] [data-kanban-indicator]`).waitFor()
+        // Done goes, To do stays in place: a column moved in the page would take the pressed card
+        // out of the document, and Chromium then fires no click at all.
+        await kanban.change({ columns: ["todo", "doing", "review"] })
+        await kanban.liveIs("Write the release notes is back in To do, position 1 of 3.")
+        const back = await kanban.middle(kanban.handle("notes"))
+        await page.mouse.move(back.x, back.y, { steps: 10 })
+        await page.mouse.up()
+        await twoFrames(page)
+        noErrors()
+        const after = await kanban.read()
+        if (after.opened !== "Last card opened through onOpen: none yet") {
+          throw new Error(`the release opened the card: ${after.opened}`)
+        }
+        if (after.lastMove !== "Last move through onMove: none yet") {
+          throw new Error(`the release reported a move: ${after.lastMove}`)
+        }
+        await kanban.handle("icons").click()
+        await kanban.card.getByText("Last card opened through onOpen: Draw the empty-state icon", {
+          exact: true,
+        }).waitFor()
+      },
+    },
+    {
       name:
         "KanbanBoard: once the card held by keyboard leaves the items, a mouse drag of another " +
         "card works and reports its move",

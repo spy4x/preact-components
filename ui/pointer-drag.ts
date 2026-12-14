@@ -92,7 +92,10 @@ export interface PointerDrag {
   onPointerDown: (event: PointerEvent, id: string) => void
   /** Whether a press, dragging or not yet, is under way. */
   pressing: () => boolean
-  /** Ends any press at once and calls no step. */
+  /**
+   * Ends any press at once and calls no step. When the press was already a drag, the click its
+   * release fires is swallowed, as after a drop, so the pointer still held does not open the card.
+   */
   end: () => void
 }
 
@@ -127,7 +130,8 @@ const HOLD_TOLERANCE = 8
  * browser that had no touch screen when the page loaded.
  *
  * Release drops, and Escape or a pointer the browser cancels puts back. The click a release fires
- * after a drag is swallowed, so a drag never also opens what it dragged. Unmounting mid-drag
+ * after a drag is swallowed, so a drag never also opens what it dragged; that holds too when the
+ * component calls `end` mid-drag, as a live update under the drag does. Unmounting mid-drag
  * leaves no listener, timer or frame loop behind.
  *
  * @param steps What the component does at each step; the latest render's are used.
@@ -143,6 +147,7 @@ export function usePointerDrag(
   latest.current = steps
   const press = useRef<Press | null>(null)
 
+  /** Ends any press: its listeners, hold timer and frame loop. Swallows no click. */
   const end = () => {
     press.current?.stop.abort()
     press.current = null
@@ -172,29 +177,12 @@ export function usePointerDrag(
     latest.current.move(current.lastX, current.lastY)
   }
 
-  /**
-   * End a drag through `step`. After a release, the next pointer click is swallowed, so the drag
-   * does not also open or press what it dragged. It is the next click unless a press comes first:
-   * a touch release often fires no click at all. A click with no pointer behind it (`detail` 0,
-   * from a screen reader or a key) is never swallowed.
-   */
+  /** End a drag through `step`; after a release, swallow its click. */
   const finish = (step: "drop" | "cancel", released: boolean) => {
     const current = press.current
     end()
     if (current === null || !current.dragging) return
-    if (released) {
-      const swallow = new AbortController()
-      globalThis.addEventListener("click", (event) => {
-        if (event.detail === 0) return
-        event.preventDefault()
-        event.stopPropagation()
-        swallow.abort()
-      }, { capture: true, signal: swallow.signal })
-      globalThis.addEventListener("pointerdown", () => swallow.abort(), {
-        capture: true,
-        signal: swallow.signal,
-      })
-    }
+    if (released) swallowNextClick()
     latest.current[step](current.id)
   }
 
@@ -253,8 +241,32 @@ export function usePointerDrag(
   return {
     onPointerDown,
     pressing: () => press.current !== null,
-    end,
+    end: () => {
+      const dragging = press.current?.dragging === true
+      end()
+      if (dragging) swallowNextClick()
+    },
   }
+}
+
+/**
+ * Swallow the next pointer click, so a drag that just ended does not also open or press what it
+ * dragged. It is the next click unless a press comes first: a touch release often fires no click
+ * at all. A click with no pointer behind it (`detail` 0, from a screen reader or a key) is never
+ * swallowed.
+ */
+function swallowNextClick(): void {
+  const swallow = new AbortController()
+  globalThis.addEventListener("click", (event) => {
+    if (event.detail === 0) return
+    event.preventDefault()
+    event.stopPropagation()
+    swallow.abort()
+  }, { capture: true, signal: swallow.signal })
+  globalThis.addEventListener("pointerdown", () => swallow.abort(), {
+    capture: true,
+    signal: swallow.signal,
+  })
 }
 
 /** What {@link useKeptFocus} hands a component. */
