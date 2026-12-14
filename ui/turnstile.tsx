@@ -94,10 +94,25 @@ enum WidgetProblem {
   Expired = 3,
 }
 
-/** The line under the widget that says what went wrong; nothing when nothing did. */
-function problemLine(message: string | undefined): JSX.Element | null {
-  return message ? <p role="alert" class="mt-2 text-sm text-danger">{message}</p> : null
+/**
+ * The line under the widget that says what went wrong. It stays in the page, empty and with no
+ * height when nothing did, so a screen reader announces the text that appears in it.
+ */
+function problemLine(message: string | undefined): JSX.Element {
+  return <p role="alert" class="mt-2 text-sm text-danger empty:mt-0">{message || ""}</p>
 }
+
+/**
+ * The widget's height, kept before Cloudflare draws it so the form below does not jump. Cloudflare
+ * documents 65 px for the normal and flexible sizes; its testing keys draw a few pixels more.
+ */
+const WIDGET_HEIGHT = "min-h-[65px]"
+
+/**
+ * How long an expired token may wait for its renewal before the problem line says it expired. The
+ * widget usually renews it at once, and a message that flashes and vanishes only confuses.
+ */
+const EXPIRY_GRACE_MS = 3_000
 
 /**
  * Cloudflare Turnstile, rendered explicitly by an effect, inside a group named for screen readers.
@@ -128,7 +143,7 @@ export function Turnstile(props: TurnstileProps): JSX.Element | null {
     translate(
       translator,
       "Turnstile.expired",
-      "The bot check expired. Confirm again before you send the form.",
+      "The bot check expired. Check the box again before you send the form.",
     )
   const failed = useSignal(false)
   const problem = useSignal(WidgetProblem.None)
@@ -136,12 +151,23 @@ export function Turnstile(props: TurnstileProps): JSX.Element | null {
   const widget = useRef<{ api: TurnstileApi; id: string } | null>(null)
   const onToken = useRef(props.onToken)
   onToken.current = props.onToken
+  const expiry = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const setProblem = (next: WidgetProblem) => {
+    clearTimeout(expiry.current)
+    problem.value = next
+  }
+  // Set when a drawn widget is removed, so a redraw tells the page its old token is gone.
+  const removed = useRef(false)
 
   useEffect(() => {
+    if (removed.current) {
+      removed.current = false
+      onToken.current?.(null)
+    }
     if (!siteKey) return
     let unmounted = false
     failed.value = false
-    problem.value = WidgetProblem.None
+    setProblem(WidgetProblem.None)
     loadTurnstile().then((api) => {
       if (unmounted || container.current === null) return
       const id = api.render(container.current, {
@@ -151,16 +177,17 @@ export function Turnstile(props: TurnstileProps): JSX.Element | null {
         ...(action ? { action } : {}),
         size: "flexible",
         callback: (token: string) => {
-          problem.value = WidgetProblem.None
+          setProblem(WidgetProblem.None)
           onToken.current?.(token)
         },
         "expired-callback": () => {
-          problem.value = WidgetProblem.Expired
+          setProblem(WidgetProblem.None)
+          expiry.current = setTimeout(() => problem.value = WidgetProblem.Expired, EXPIRY_GRACE_MS)
           onToken.current?.(null)
           if (widget.current) widget.current.api.reset(widget.current.id)
         },
         "error-callback": () => {
-          problem.value = WidgetProblem.Failed
+          setProblem(WidgetProblem.Failed)
           onToken.current?.(null)
         },
       })
@@ -172,7 +199,11 @@ export function Turnstile(props: TurnstileProps): JSX.Element | null {
     })
     return () => {
       unmounted = true
-      if (widget.current) widget.current.api.remove(widget.current.id)
+      clearTimeout(expiry.current)
+      if (widget.current) {
+        widget.current.api.remove(widget.current.id)
+        removed.current = true
+      }
       widget.current = null
     }
   }, [siteKey, theme, language, action])
@@ -184,7 +215,7 @@ export function Turnstile(props: TurnstileProps): JSX.Element | null {
       return
     }
     if (widget.current) widget.current.api.reset(widget.current.id)
-    problem.value = WidgetProblem.None
+    setProblem(WidgetProblem.None)
     onToken.current?.(null)
   }, [resetKey])
 
@@ -196,7 +227,9 @@ export function Turnstile(props: TurnstileProps): JSX.Element | null {
     : undefined
   return (
     <div role="group" aria-label={label} class={className}>
-      {failed.value ? <Notice tone="danger" urgent>{loadError}</Notice> : <div ref={container} />}
+      {failed.value
+        ? <Notice tone="danger" urgent>{loadError}</Notice>
+        : <div ref={container} class={WIDGET_HEIGHT} />}
       {problemLine(props.error || own)}
     </div>
   )
@@ -236,7 +269,7 @@ export function turnstileField(
   return (
     <div role="group" aria-label={label}>
       <div
-        class="cf-turnstile"
+        class={`cf-turnstile ${WIDGET_HEIGHT}`}
         data-sitekey={siteKey}
         data-theme={theme}
         data-language={language}

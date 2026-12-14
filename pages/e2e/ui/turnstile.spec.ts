@@ -75,6 +75,15 @@ function card(page: Page) {
   return page.locator(`[data-e2e="turnstile-demo"]`)
 }
 
+/** How long `Turnstile` waits for a renewed token before it says the old one expired. */
+const EXPIRY_GRACE_MS = 3_000
+
+/** The problem line of one demo widget: an alert that is always there, empty without a problem. */
+function problemLine(page: Page, theme: "light" | "dark") {
+  return card(page).locator(`[data-e2e="turnstile-${theme}"]`).getByRole("group")
+    .getByRole("alert")
+}
+
 /** Presses the card's button that hands both widgets the test key, and waits for both to draw. */
 async function loadWidgets(page: Page): Promise<void> {
   const button = card(page).locator(`[data-e2e="turnstile-load"]`)
@@ -134,7 +143,7 @@ export const specs: readonly Spec[] = [
     run: async (page) => {
       await stubScript(page)
       await loadWidgets(page)
-      await card(page).locator(`[data-e2e="turnstile-reset"]`).focus()
+      await card(page).locator(`[data-e2e="turnstile-spanish"]`).focus()
       await page.keyboard.press("Tab")
       await card(page).locator(`[data-e2e="turnstile-light"] input[type="checkbox"]:focus`)
         .waitFor()
@@ -169,29 +178,105 @@ export const specs: readonly Spec[] = [
     },
   },
   {
-    name: "Turnstile: an error and an expiry each say so as an alert in that widget's group, " +
-      "and a new token clears the line",
+    name: "Turnstile: an error says so in the widget's alert line, which stays in place, " +
+      "and a new token empties it",
     pageId: "ui",
     run: async (page) => {
       await stubScript(page)
       await loadWidgets(page)
-      const light = card(page).locator(`[data-e2e="turnstile-light"]`).getByRole("group")
-      const problem = (text: string) => light.getByRole("alert").filter({ hasText: text })
+      const line = problemLine(page, "light")
+      if (await line.textContent() !== "") throw new Error("the line is not empty at first")
 
       await fire(page, "0", "error-callback")
-      await problem("The bot check failed. Try it again, or reload the page.").waitFor()
+      await line.filter({ hasText: "The bot check failed. Try it again, or reload the page." })
+        .waitFor()
       await fire(page, "0", "callback", "token-d")
-      await light.getByRole("alert").waitFor({ state: "detached" })
-
-      await fire(page, "0", "expired-callback")
-      await problem("The bot check expired. Confirm again before you send the form.").waitFor()
-      const dark = card(page).locator(`[data-e2e="turnstile-dark"]`)
-      if (await dark.getByRole("alert").count() > 0) {
+      await line.filter({ hasText: /^$/ }).waitFor({ state: "attached" })
+      if (await problemLine(page, "dark").textContent() !== "") {
         throw new Error("the dark widget shows a problem")
       }
+    },
+  },
+  {
+    name: "Turnstile: an expiry the widget renews at once shows nothing, and one it does not " +
+      "renew says so after the grace period",
+    pageId: "ui",
+    run: async (page) => {
+      await stubScript(page)
+      await loadWidgets(page)
+      const line = problemLine(page, "light")
+
+      await fire(page, "0", "expired-callback")
+      await fire(page, "0", "callback", "token-renewed")
+      await page.waitForTimeout(EXPIRY_GRACE_MS + 500)
+      if (await line.textContent() !== "") throw new Error("a renewed expiry showed a problem")
+
+      await fire(page, "0", "expired-callback")
+      await page.waitForTimeout(EXPIRY_GRACE_MS / 2)
+      if (await line.textContent() !== "") throw new Error("the expiry showed before its grace")
+      await line.filter({
+        hasText: "The bot check expired. Check the box again before you send the form.",
+      }).waitFor()
       await axeClean(page)
       await fire(page, "0", "callback", "token-e")
-      await light.getByRole("alert").waitFor({ state: "detached" })
+      await line.filter({ hasText: /^$/ }).waitFor({ state: "attached" })
+    },
+  },
+  {
+    name: "Turnstile: the page's error takes the problem line over the widget's own message, " +
+      "and the Reset button empties the widget's message",
+    pageId: "ui",
+    run: async (page) => {
+      await stubScript(page)
+      await loadWidgets(page)
+      const line = problemLine(page, "light")
+      await fire(page, "0", "error-callback")
+      const refuse = card(page).locator(`[data-e2e="turnstile-refuse"]`)
+      await refuse.click()
+      await line.filter({ hasText: "The server refused the bot check. Check the box again." })
+        .waitFor()
+      await refuse.click()
+      await line.filter({ hasText: "The bot check failed. Try it again, or reload the page." })
+        .waitFor()
+      await card(page).locator(`[data-e2e="turnstile-reset"]`).click()
+      await line.filter({ hasText: /^$/ }).waitFor({ state: "attached" })
+    },
+  },
+  {
+    name: "Turnstile: a new language draws both widgets again and drops their old tokens",
+    pageId: "ui",
+    run: async (page) => {
+      await stubScript(page)
+      await loadWidgets(page)
+      await fire(page, "0", "callback", "token-f")
+      await fire(page, "1", "callback", "token-g")
+      await tokenLine(page, "dark", "received").waitFor()
+      await card(page).locator(`[data-e2e="turnstile-spanish"]`).click()
+      await tokenLine(page, "light", "none").waitFor()
+      await tokenLine(page, "dark", "none").waitFor()
+      const { renders, removes } = await calls(page)
+      const languages = renders.map((r) => r.language).join()
+      if (languages !== "auto,auto,es,es" || removes.toSorted().join() !== "0,1") {
+        throw new Error(`renders ${languages}, removes ${removes.join(", ")}`)
+      }
+    },
+  },
+  {
+    name: "Turnstile: the group keeps the widget's height while Cloudflare's script loads",
+    pageId: "ui",
+    run: async (page) => {
+      let release = () => {}
+      const held = new Promise<void>((resolve) => release = resolve)
+      await page.route(SCRIPT, async (route) => {
+        await held
+        await route.fulfill({ contentType: "text/javascript", body: STUB })
+      })
+      await card(page).locator(`[data-e2e="turnstile-load"]`).click()
+      const group = card(page).locator(`[data-e2e="turnstile-light"]`).getByRole("group")
+      await group.waitFor()
+      const before = (await group.boundingBox())?.height ?? 0
+      release()
+      if (before < 65) throw new Error(`the group is ${before} px tall before the script loads`)
     },
   },
   {

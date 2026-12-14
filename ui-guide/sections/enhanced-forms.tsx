@@ -627,11 +627,14 @@ function TurnstileDemo() {
   const siteKey = useSignal("")
   const resets = useSignal(0)
   const tokens = useSignal<Record<string, boolean>>({})
+  const refused = useSignal(false)
+  const spanish = useSignal(false)
   return (
     <Stack gap="md" class="max-w-md" data-e2e="turnstile-demo">
       <DemoNote>
         Without a site key it renders nothing and loads nothing. The button gives both widgets
-        Cloudflare's test key, which always passes.
+        Cloudflare's test key, which always passes. The light widget can show a server refusal, and
+        a new language draws both again.
       </DemoNote>
       <Cluster>
         <Button
@@ -645,12 +648,32 @@ function TurnstileDemo() {
         <Button variant="secondary" onClick={() => resets.value++} data-e2e="turnstile-reset">
           Reset
         </Button>
+        <Button
+          variant="secondary"
+          aria-pressed={refused.value}
+          onClick={() => refused.value = !refused.value}
+          data-e2e="turnstile-refuse"
+        >
+          Show a server refusal
+        </Button>
+        <Button
+          variant="secondary"
+          aria-pressed={spanish.value}
+          onClick={() => spanish.value = !spanish.value}
+          data-e2e="turnstile-spanish"
+        >
+          Draw in Spanish
+        </Button>
       </Cluster>
       {(["light", "dark"] as const).map((theme) => (
         <Stack gap="sm" key={theme} data-e2e={`turnstile-${theme}`}>
           <Turnstile
             siteKey={siteKey.value}
             theme={theme}
+            language={spanish.value ? "es" : "auto"}
+            error={refused.value && theme === "light"
+              ? "The server refused the bot check. Check the box again."
+              : undefined}
             action="guide-demo"
             resetKey={resets.value}
             onToken={(token) =>
@@ -713,7 +736,7 @@ const turnstileCard = {
       name: "failedMessage / expiredMessage",
       type: "string",
       description:
-        "The problem line after Cloudflare reports an error, or after a token expires. A new token clears it.",
+        "The problem line after Cloudflare reports an error, or after an expired token is not renewed within 3 seconds. A new token or a reset empties it.",
     },
     { name: "class", type: "string", description: "Classes on the group." },
   ],

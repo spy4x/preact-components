@@ -31,11 +31,16 @@ describe("Turnstile", () => {
       .toContain('aria-label="Human check"')
   })
 
-  it("shows the page's error as an alert inside the group, after the widget", () => {
+  it("reserves the widget's height before Cloudflare draws it, so the form does not jump", () => {
+    expect(render(<Turnstile siteKey={TEST_SITE_KEY} />))
+      .toMatch(/role="group"[^>]*><div class="min-h-\[65px\]"><\/div>/)
+  })
+
+  it("shows the page's error in the alert after the widget, which stays empty without one", () => {
     const html = render(<Turnstile siteKey={TEST_SITE_KEY} error="Confirm you are a person" />)
 
-    expect(html).toMatch(/role="group"[^>]*>.*<div><\/div><p role="alert"[^>]*>Confirm you are a/)
-    expect(render(<Turnstile siteKey={TEST_SITE_KEY} />)).not.toContain('role="alert"')
+    expect(html).toMatch(/role="group"[^>]*>.*<\/div><p role="alert"[^>]*>Confirm you are a/)
+    expect(render(<Turnstile siteKey={TEST_SITE_KEY} />)).toMatch(/<p role="alert"[^>]*><\/p>/)
   })
 })
 
@@ -49,7 +54,7 @@ describe("turnstileField", () => {
 
     expect(html).toContain('role="group"')
     expect(html).toContain('aria-label="Bot-Check"')
-    expect(html).toContain('class="cf-turnstile"')
+    expect(html).toContain('class="cf-turnstile ')
     expect(html).toContain(`data-sitekey="${TEST_SITE_KEY}"`)
     expect(html).toContain('data-theme="dark"')
     expect(html).toContain('data-language="de"')
@@ -72,11 +77,15 @@ describe("turnstileField", () => {
     expect(field(TEST_SITE_KEY)).not.toContain("data-action")
   })
 
-  it("shows the page's error as an alert inside the group, after the box", () => {
+  it("shows the page's error in the alert after the box, which stays empty without one", () => {
     const html = field(TEST_SITE_KEY, { error: "Confirm you are a person" })
 
-    expect(html).toMatch(/class="cf-turnstile"[^>]*><\/div><p role="alert"[^>]*>Confirm you are/)
-    expect(field(TEST_SITE_KEY)).not.toContain('role="alert"')
+    expect(html).toMatch(/class="cf-turnstile[^>]*><\/div><p role="alert"[^>]*>Confirm you are/)
+    expect(field(TEST_SITE_KEY)).toMatch(/<p role="alert"[^>]*><\/p>/)
+  })
+
+  it("reserves the widget's height before Cloudflare's script draws it", () => {
+    expect(field(TEST_SITE_KEY)).toContain('class="cf-turnstile min-h-[65px]"')
   })
 
   it("escapes a site key into the attribute instead of breaking out of it", () => {

@@ -7149,10 +7149,15 @@ that token with Cloudflare's siteverify before it sends anything.
   expires (the widget then resets itself), fails or resets. Change `resetKey` to reset it after a
   submit the server refused. An empty `siteKey` renders nothing and loads nothing, so an app without
   keys works as before. A script that does not load shows `loadError` as an alert.
-  - After an error or an expiry, the widget's problem line under it says so (`failedMessage`,
-    `expiredMessage`) as an alert; a new token clears it. The page's own `error`, such as the
-    server's refusal of the last submit, takes that line instead, so a refusal is never shown on
-    another field.
+  - The group keeps the widget's height (65 px, Cloudflare's documented size) before the script
+    draws it, so the form below does not jump.
+  - The problem line under the widget is an alert that stays in the page, empty and with no height
+    until something goes wrong. It says so after an error (`failedMessage`), and after an expiry
+    the widget did not renew within 3 seconds (`expiredMessage`). A new token or a `resetKey`
+    change empties it. The page's own `error`, such as the server's refusal of the last submit,
+    takes that line instead, so a refusal is never shown on another field.
+  - A new `theme`, `language` or `action` draws the widget again and calls `onToken(null)`, since
+    the old widget's token is gone.
   - `action` names the form; siteverify returns it, so the server can refuse a token solved on
     another form. A new `theme` draws the widget again, so passing the page's theme follows its
     theme switch.

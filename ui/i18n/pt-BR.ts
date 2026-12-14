@@ -614,7 +614,7 @@ export default {
   "Tour.skipLabel": "Pular o tour",
   "Tour.stepLabel": "Passo {step} de {total}",
   "Turnstile.expired":
-    "A verificação anti-robô expirou. Confirme de novo antes de enviar o formulário.",
+    "A verificação anti-robô expirou. Marque a caixa de novo antes de enviar o formulário.",
   "Turnstile.failed": "A verificação anti-robô falhou. Tente de novo ou recarregue a página.",
   "Turnstile.label": "Verificação anti-robô",
   "Turnstile.loadError":
