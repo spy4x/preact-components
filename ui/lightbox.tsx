@@ -342,9 +342,9 @@ export function Lightbox(
   // caller that reads `dialog[open]` right after its click must not wait for the next paint.
   //
   // The caller closes it through the cleanup, which runs when `canOpen` turns false and on unmount
-  // alike. That close is the caller's own, not a request, so `closedByCaller` keeps `onClose` out
-  // of the `close` event it fires. Focus is restored right there: an unmounted dialog may hear no
-  // `close` event, and its trigger can take focus only once the modal dialog has let go.
+  // alike: removing an open dialog fires no `close` event, so the unmount closes it first, and
+  // `handleClose` restores focus. That close is the caller's own, not a request, so
+  // `closedByCaller` keeps `onClose` out of it.
   const canOpen = open && total > 0
   const closedByCaller = useRef(false)
   useLayoutEffect(() => {
@@ -358,7 +358,6 @@ export function Lightbox(
       if (!dialog.open) return
       closedByCaller.current = true
       dialog.close()
-      returnFocus()
     }
   }, [canOpen])
 
@@ -421,16 +420,13 @@ export function Lightbox(
   // below and re-running `imageGalleryChecks` left its focus-return check green — Chromium restored
   // focus on its own. The call stays anyway, for an engine that does not, and costs nothing beyond a
   // `focus()` on an element that already has it.
-  function returnFocus() {
-    if (shouldRetargetFocus(restoreTarget.current)) restoreFocus(restoreTarget.current)
-    restoreTarget.current = null
-  }
   // Every `close` event: a close request (Escape, the backdrop, the close control) goes to
   // `onClose`; the caller's own close, through `open` or an unmount, does not.
   const handleClose = () => {
     if (closedByCaller.current) closedByCaller.current = false
     else onClose()
-    returnFocus()
+    if (shouldRetargetFocus(restoreTarget.current)) restoreFocus(restoreTarget.current)
+    restoreTarget.current = null
   }
 
   // The counter portion is only part of the announcement — and only rendered as its own visible
