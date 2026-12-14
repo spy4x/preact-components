@@ -574,6 +574,8 @@ export default {
   "Tour.nextLabel": "下一步",
   "Tour.skipLabel": "跳过引导",
   "Tour.stepLabel": "第 {step} 步，共 {total} 步",
+  "Turnstile.label": "人机验证",
+  "Turnstile.loadError": "人机验证没能加载。请刷新页面后重试。",
   "UnsavedGuard.leave": "离开",
   "UnsavedGuard.message": "你有未保存的更改。现在离开的话，这些更改会丢失。",
   "UnsavedGuard.stay": "留在此页",

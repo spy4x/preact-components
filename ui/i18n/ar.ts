@@ -656,6 +656,8 @@ export default {
   "Tour.nextLabel": "التالي",
   "Tour.skipLabel": "تخطي الجولة",
   "Tour.stepLabel": "الخطوة {step} من {total}",
+  "Turnstile.label": "التحقق من أنك لست روبوتًا",
+  "Turnstile.loadError": "تعذّر تحميل التحقق من أنك لست روبوتًا. أعد تحميل الصفحة وحاول مرة أخرى.",
   "UnsavedGuard.leave": "المغادرة",
   "UnsavedGuard.message": "لديك تغييرات غير محفوظة. إذا غادرت الآن فستفقدها.",
   "UnsavedGuard.stay": "البقاء",

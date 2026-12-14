@@ -602,6 +602,9 @@ export default {
   "Tour.nextLabel": "Weiter",
   "Tour.skipLabel": "Tour überspringen",
   "Tour.stepLabel": "Schritt {step} von {total}",
+  "Turnstile.label": "Bot-Prüfung",
+  "Turnstile.loadError":
+    "Die Bot-Prüfung konnte nicht geladen werden. Lade die Seite neu und versuche es noch einmal.",
   "UnsavedGuard.leave": "Verlassen",
   "UnsavedGuard.message":
     "Du hast ungespeicherte Änderungen. Wenn du jetzt gehst, sind sie verloren.",

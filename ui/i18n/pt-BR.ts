@@ -613,6 +613,9 @@ export default {
   "Tour.nextLabel": "Próximo",
   "Tour.skipLabel": "Pular o tour",
   "Tour.stepLabel": "Passo {step} de {total}",
+  "Turnstile.label": "Verificação anti-robô",
+  "Turnstile.loadError":
+    "Não foi possível carregar a verificação anti-robô. Recarregue a página e tente de novo.",
   "UnsavedGuard.leave": "Sair",
   "UnsavedGuard.message": "Você tem alterações não salvas. Se sair agora, vai perdê-las.",
   "UnsavedGuard.stay": "Ficar",

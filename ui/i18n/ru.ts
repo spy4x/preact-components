@@ -628,6 +628,9 @@ export default {
   "Tour.nextLabel": "Далее",
   "Tour.skipLabel": "Пропустить",
   "Tour.stepLabel": "Шаг {step} из {total}",
+  "Turnstile.label": "Проверка на робота",
+  "Turnstile.loadError":
+    "Не удалось загрузить проверку на робота. Перезагрузите страницу и попробуйте ещё раз.",
   "UnsavedGuard.leave": "Уйти",
   "UnsavedGuard.message": "Изменения не сохранены. Если уйти сейчас, они пропадут.",
   "UnsavedGuard.stay": "Остаться",

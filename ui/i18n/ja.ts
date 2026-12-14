@@ -583,6 +583,9 @@ export default {
   "Tour.nextLabel": "次へ",
   "Tour.skipLabel": "ツアーをスキップ",
   "Tour.stepLabel": "ステップ{step}/{total}",
+  "Turnstile.label": "ボット対策の確認",
+  "Turnstile.loadError":
+    "ボット対策の確認を読み込めませんでした。ページを再読み込みして、もう一度お試しください。",
   "UnsavedGuard.leave": "移動する",
   "UnsavedGuard.message": "保存していない変更があります。今移動すると、変更は失われます。",
   "UnsavedGuard.stay": "このページに残る",

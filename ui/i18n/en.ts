@@ -592,6 +592,8 @@ export default {
   "Tour.nextLabel": "Next",
   "Tour.skipLabel": "Skip tour",
   "Tour.stepLabel": "Step {step} of {total}",
+  "Turnstile.label": "Bot check",
+  "Turnstile.loadError": "The bot check did not load. Reload the page to try again.",
   "UnsavedGuard.leave": "Leave",
   "UnsavedGuard.message": "You have unsaved changes. If you leave now, you'll lose them.",
   "UnsavedGuard.stay": "Stay",
