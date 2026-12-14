@@ -404,7 +404,7 @@ const TEXT_DRAWN_IN_BROWSER: Record<string, DrawnInBrowser> = {
     parts: 3,
     reason:
       "LineChart fits its X labels to its axis: the server cannot measure, so it picks them " +
-      "for a phone's 280 px axis, and the browser measures the real axis and picks again, so a " +
+      "for a phone's 200 px axis, and the browser measures the real axis and picks again, so a " +
       "wider card shows more dates; each of the card's three charts has one such label row",
   },
   "demo-LoopVideo": {

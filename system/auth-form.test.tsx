@@ -278,17 +278,17 @@ describe("AuthForm", () => {
   })
 
   it("draws the credentials submit as the primary button unless the caller picks a variant", () => {
-    expect(submitButtonTag(render(<AuthForm {...base} />))).toContain("bg-accent-900")
+    expect(submitButtonTag(render(<AuthForm {...base} />))).toContain("bg-primary-fill")
     const secondary = submitButtonTag(
       render(<AuthForm {...base} mode="sign-up" submitVariant="secondary" />),
     )
-    expect(secondary).not.toContain("bg-accent-900")
+    expect(secondary).not.toContain("bg-primary-fill")
     expect(secondary).toContain("bg-hover")
   })
 
   it("keeps the one-time-code submit primary whatever variant the credentials submit has", () => {
     const html = render(<AuthForm {...base} step="one-time-code" submitVariant="secondary" />)
-    expect(submitButtonTag(html)).toContain("bg-accent-900")
+    expect(submitButtonTag(html)).toContain("bg-primary-fill")
   })
 
   it("accepts a partial labels override, keeping the rest of the defaults", () => {

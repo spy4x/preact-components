@@ -3267,6 +3267,7 @@ useEffect(() => {
         theme={theme}
         onThemeChange={setTheme}
         signOut={{ label: "Sign out", action: "/sign-out" }}
+        dataE2E={\`account-menu-\${place}\`}
       />
     </>
   )}
@@ -3336,6 +3337,12 @@ useEffect(() => {
         type: "string / string[]",
         description:
           'Makes the header row (avatar, name, e-mail) the first item, a link such as to the profile. `headerKeyshortcuts` shows the first key the app binds to it at its right and announces each single press; a sequence such as `"g p"` is shown, not announced.',
+      },
+      {
+        name: "dataE2E",
+        type: "string",
+        description:
+          'Sets `data-e2e` on the trigger (default `"account-menu-button"`) and scopes the menu\'s header, language and theme hooks with the same prefix (stripping a trailing `"-button"`).',
       },
     ],
     snippet: `<AccountMenu
