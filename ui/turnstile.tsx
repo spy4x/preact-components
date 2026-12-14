@@ -58,19 +58,45 @@ function loadTurnstile(): Promise<TurnstileApi> {
 export interface TurnstileProps {
   /** The site key from Cloudflare's dashboard. Missing or empty renders nothing and loads nothing. */
   siteKey?: string
-  /** Defaults to `"auto"`, which follows the visitor's system setting. */
+  /**
+   * Defaults to `"auto"`, which follows the visitor's system setting. A new value after mount draws
+   * the widget again in it, so a page passes its own theme to follow the page's theme switch.
+   */
   theme?: TurnstileTheme
   /** The widget's language, such as `"de"`. Defaults to `"auto"`, the visitor's browser language. */
   language?: string
+  /**
+   * The form's name, which siteverify returns, so the server can refuse a token solved on another
+   * form. Up to 32 letters, digits, `_` and `-`.
+   */
+  action?: string
   /** Called with the token when the check passes, and with `null` when it expires, fails or resets. */
   onToken?: (token: string | null) => void
   /** Any value; a change after mount resets the widget, as after a submit the server refused. */
   resetKey?: unknown
+  /** The page's message on the widget's problem line, such as the server's refusal. Wins over both. */
+  error?: string
   /** The group's accessible name. Defaults to `"Bot check"`. */
   label?: string
   /** Shown when the script does not load. Defaults to the catalog's `Turnstile.loadError`. */
   loadError?: string
+  /** Shown after Cloudflare reports an error. Defaults to the catalog's `Turnstile.failed`. */
+  failedMessage?: string
+  /** Shown after a token expires. Defaults to the catalog's `Turnstile.expired`. */
+  expiredMessage?: string
   class?: string
+}
+
+/** What the widget last reported, beyond a token. */
+enum WidgetProblem {
+  None = 1,
+  Failed = 2,
+  Expired = 3,
+}
+
+/** The line under the widget that says what went wrong; nothing when nothing did. */
+function problemLine(message: string | undefined): JSX.Element | null {
+  return message ? <p role="alert" class="mt-2 text-sm text-danger">{message}</p> : null
 }
 
 /**
@@ -83,7 +109,7 @@ export interface TurnstileProps {
  * @param props The site key and options, see {@link TurnstileProps}.
  */
 export function Turnstile(props: TurnstileProps): JSX.Element | null {
-  const { siteKey, theme = "auto", language = "auto", resetKey, class: className } = props
+  const { siteKey, theme = "auto", language = "auto", action, resetKey, class: className } = props
   const translator = useT()
   const label = props.label ?? translate(translator, "Turnstile.label", "Bot check")
   const loadError = props.loadError ??
@@ -92,7 +118,20 @@ export function Turnstile(props: TurnstileProps): JSX.Element | null {
       "Turnstile.loadError",
       "The bot check did not load. Reload the page to try again.",
     )
+  const failedMessage = props.failedMessage ??
+    translate(
+      translator,
+      "Turnstile.failed",
+      "The bot check failed. Try it again, or reload the page.",
+    )
+  const expiredMessage = props.expiredMessage ??
+    translate(
+      translator,
+      "Turnstile.expired",
+      "The bot check expired. Confirm again before you send the form.",
+    )
   const failed = useSignal(false)
+  const problem = useSignal(WidgetProblem.None)
   const container = useRef<HTMLDivElement>(null)
   const widget = useRef<{ api: TurnstileApi; id: string } | null>(null)
   const onToken = useRef(props.onToken)
@@ -102,19 +141,28 @@ export function Turnstile(props: TurnstileProps): JSX.Element | null {
     if (!siteKey) return
     let unmounted = false
     failed.value = false
+    problem.value = WidgetProblem.None
     loadTurnstile().then((api) => {
       if (unmounted || container.current === null) return
       const id = api.render(container.current, {
         sitekey: siteKey,
         theme,
         language,
+        ...(action ? { action } : {}),
         size: "flexible",
-        callback: (token: string) => onToken.current?.(token),
+        callback: (token: string) => {
+          problem.value = WidgetProblem.None
+          onToken.current?.(token)
+        },
         "expired-callback": () => {
+          problem.value = WidgetProblem.Expired
           onToken.current?.(null)
           if (widget.current) widget.current.api.reset(widget.current.id)
         },
-        "error-callback": () => onToken.current?.(null),
+        "error-callback": () => {
+          problem.value = WidgetProblem.Failed
+          onToken.current?.(null)
+        },
       })
       if (id !== undefined) widget.current = { api, id }
     }, () => {
@@ -127,7 +175,7 @@ export function Turnstile(props: TurnstileProps): JSX.Element | null {
       if (widget.current) widget.current.api.remove(widget.current.id)
       widget.current = null
     }
-  }, [siteKey, theme, language])
+  }, [siteKey, theme, language, action])
 
   const firstReset = useRef(true)
   useEffect(() => {
@@ -136,13 +184,20 @@ export function Turnstile(props: TurnstileProps): JSX.Element | null {
       return
     }
     if (widget.current) widget.current.api.reset(widget.current.id)
+    problem.value = WidgetProblem.None
     onToken.current?.(null)
   }, [resetKey])
 
   if (!siteKey) return null
+  const own = problem.value === WidgetProblem.Failed
+    ? failedMessage
+    : problem.value === WidgetProblem.Expired
+    ? expiredMessage
+    : undefined
   return (
     <div role="group" aria-label={label} class={className}>
       {failed.value ? <Notice tone="danger" urgent>{loadError}</Notice> : <div ref={container} />}
+      {problemLine(props.error || own)}
     </div>
   )
 }
@@ -153,6 +208,10 @@ export interface TurnstileFieldOptions {
   theme?: TurnstileTheme
   /** Defaults to `"auto"`, the visitor's browser language. */
   language?: string
+  /** The form's name, which siteverify returns; see {@link TurnstileProps.action}. */
+  action?: string
+  /** The page's message under the box, such as the server's refusal of the last post. */
+  error?: string
   /** The group's accessible name. Defaults to `"Bot check"`. */
   label?: string
 }
@@ -170,7 +229,8 @@ export interface TurnstileFieldOptions {
  */
 export function turnstileField(
   siteKey: string,
-  { theme = "auto", language = "auto", label = "Bot check" }: TurnstileFieldOptions = {},
+  { theme = "auto", language = "auto", action, error, label = "Bot check" }: TurnstileFieldOptions =
+    {},
 ): JSX.Element | null {
   if (!siteKey) return null
   return (
@@ -180,8 +240,10 @@ export function turnstileField(
         data-sitekey={siteKey}
         data-theme={theme}
         data-language={language}
+        data-action={action || undefined}
         data-size="flexible"
       />
+      {problemLine(error)}
       <script src={SCRIPT_URL} async defer />
     </div>
   )

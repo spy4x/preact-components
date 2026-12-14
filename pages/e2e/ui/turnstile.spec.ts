@@ -35,7 +35,14 @@ const STUB = `
 `
 
 interface Calls {
-  renders: { id: string; sitekey: string; theme: string; language: string; size: string }[]
+  renders: {
+    id: string
+    sitekey: string
+    theme: string
+    language: string
+    size: string
+    action: string
+  }[]
   resets: string[]
   removes: string[]
 }
@@ -112,9 +119,10 @@ export const specs: readonly Spec[] = [
       if (requests() !== 1) throw new Error(`the script was requested ${requests()} times`)
       await card(page).getByRole("group", { name: "Bot check", exact: true }).nth(1).waitFor()
       const { renders, resets } = await calls(page)
-      const seen = renders.map((r) => `${r.sitekey} ${r.theme} ${r.language} ${r.size}`).join(", ")
-      const expected = "1x00000000000000000000AA light auto flexible, " +
-        "1x00000000000000000000AA dark auto flexible"
+      const seen = renders.map((r) => `${r.sitekey} ${r.theme} ${r.language} ${r.size} ${r.action}`)
+        .join(", ")
+      const expected = "1x00000000000000000000AA light auto flexible guide-demo, " +
+        "1x00000000000000000000AA dark auto flexible guide-demo"
       if (seen !== expected) throw new Error(`render got ${seen}`)
       if (resets.length > 0) throw new Error(`the first mount reset ${resets.join(", ")}`)
     },
@@ -158,6 +166,32 @@ export const specs: readonly Spec[] = [
       await tokenLine(page, "light", "none").waitFor()
       const { resets } = await calls(page)
       if (resets.toSorted().join() !== "0,1") throw new Error(`Reset reset ${resets.join(", ")}`)
+    },
+  },
+  {
+    name: "Turnstile: an error and an expiry each say so as an alert in that widget's group, " +
+      "and a new token clears the line",
+    pageId: "ui",
+    run: async (page) => {
+      await stubScript(page)
+      await loadWidgets(page)
+      const light = card(page).locator(`[data-e2e="turnstile-light"]`).getByRole("group")
+      const problem = (text: string) => light.getByRole("alert").filter({ hasText: text })
+
+      await fire(page, "0", "error-callback")
+      await problem("The bot check failed. Try it again, or reload the page.").waitFor()
+      await fire(page, "0", "callback", "token-d")
+      await light.getByRole("alert").waitFor({ state: "detached" })
+
+      await fire(page, "0", "expired-callback")
+      await problem("The bot check expired. Confirm again before you send the form.").waitFor()
+      const dark = card(page).locator(`[data-e2e="turnstile-dark"]`)
+      if (await dark.getByRole("alert").count() > 0) {
+        throw new Error("the dark widget shows a problem")
+      }
+      await axeClean(page)
+      await fire(page, "0", "callback", "token-e")
+      await light.getByRole("alert").waitFor({ state: "detached" })
     },
   },
   {

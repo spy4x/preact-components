@@ -583,6 +583,10 @@ export default {
   "Tour.nextLabel": "次へ",
   "Tour.skipLabel": "ツアーをスキップ",
   "Tour.stepLabel": "ステップ{step}/{total}",
+  "Turnstile.expired":
+    "ボット対策の確認の有効期限が切れました。フォームを送信する前に、もう一度確認してください。",
+  "Turnstile.failed":
+    "ボット対策の確認に失敗しました。もう一度お試しいただくか、ページを再読み込みしてください。",
   "Turnstile.label": "ボット対策の確認",
   "Turnstile.loadError":
     "ボット対策の確認を読み込めませんでした。ページを再読み込みして、もう一度お試しください。",

@@ -616,6 +616,9 @@ export default {
   "Tour.nextLabel": "Suivant",
   "Tour.skipLabel": "Passer la visite",
   "Tour.stepLabel": "Étape {step} sur {total}",
+  "Turnstile.expired":
+    "La vérification anti-robot a expiré. Refaites-la avant d’envoyer le formulaire.",
+  "Turnstile.failed": "La vérification anti-robot a échoué. Réessayez ou rechargez la page.",
   "Turnstile.label": "Vérification anti-robot",
   "Turnstile.loadError":
     "La vérification anti-robot n’a pas pu se charger. Rechargez la page pour réessayer.",

@@ -30,6 +30,13 @@ describe("Turnstile", () => {
     expect(render(<Turnstile siteKey={TEST_SITE_KEY} label="Human check" />))
       .toContain('aria-label="Human check"')
   })
+
+  it("shows the page's error as an alert inside the group, after the widget", () => {
+    const html = render(<Turnstile siteKey={TEST_SITE_KEY} error="Confirm you are a person" />)
+
+    expect(html).toMatch(/role="group"[^>]*>.*<div><\/div><p role="alert"[^>]*>Confirm you are a/)
+    expect(render(<Turnstile siteKey={TEST_SITE_KEY} />)).not.toContain('role="alert"')
+  })
 })
 
 describe("turnstileField", () => {
@@ -58,6 +65,18 @@ describe("turnstileField", () => {
     expect(html).toContain('data-theme="auto"')
     expect(html).toContain('data-language="auto"')
     expect(html).toContain('aria-label="Bot check"')
+  })
+
+  it("names the form in data-action only when given one, for the server to compare", () => {
+    expect(field(TEST_SITE_KEY, { action: "subscribe" })).toContain('data-action="subscribe"')
+    expect(field(TEST_SITE_KEY)).not.toContain("data-action")
+  })
+
+  it("shows the page's error as an alert inside the group, after the box", () => {
+    const html = field(TEST_SITE_KEY, { error: "Confirm you are a person" })
+
+    expect(html).toMatch(/class="cf-turnstile"[^>]*><\/div><p role="alert"[^>]*>Confirm you are/)
+    expect(field(TEST_SITE_KEY)).not.toContain('role="alert"')
   })
 
   it("escapes a site key into the attribute instead of breaking out of it", () => {

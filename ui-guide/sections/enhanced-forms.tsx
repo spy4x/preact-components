@@ -651,6 +651,7 @@ function TurnstileDemo() {
           <Turnstile
             siteKey={siteKey.value}
             theme={theme}
+            action="guide-demo"
             resetKey={resets.value}
             onToken={(token) =>
               tokens.value = { ...tokens.value, [theme]: token !== null }}
@@ -691,21 +692,43 @@ const turnstileCard = {
       description: "The widget's palette and language; `auto` follows the visitor.",
     },
     {
+      name: "action",
+      type: "string",
+      description:
+        "The form's name, which siteverify returns, so the server can refuse a token solved on another form.",
+    },
+    {
+      name: "error",
+      type: "string",
+      description:
+        "The page's message on the widget's problem line, such as the server's refusal. Wins over the widget's own.",
+    },
+    {
       name: "label / loadError",
       type: "string",
       description:
         "The group's accessible name, and the alert shown when the script does not load.",
     },
+    {
+      name: "failedMessage / expiredMessage",
+      type: "string",
+      description:
+        "The problem line after Cloudflare reports an error, or after a token expires. A new token clears it.",
+    },
     { name: "class", type: "string", description: "Classes on the group." },
   ],
   snippet: `<Turnstile
   siteKey={env.TURNSTILE_SITE_KEY}
+  action="subscribe"
+  theme={theme}
   resetKey={attempt}
+  error={serverRefusal}
   onToken={(token) => turnstileToken.value = token}
 />
 
 // A server-rendered page: one per page.
-{turnstileField(siteKey, { label: t("Turnstile.label") })}`,
+{turnstileField(siteKey, { action: "subscribe", label: t("Turnstile.label") })}`,
+  wide: false,
   render: () => <TurnstileDemo />,
 } satisfies DemoFragment[string]
 

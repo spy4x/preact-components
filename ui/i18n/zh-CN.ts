@@ -574,6 +574,8 @@ export default {
   "Tour.nextLabel": "下一步",
   "Tour.skipLabel": "跳过引导",
   "Tour.stepLabel": "第 {step} 步，共 {total} 步",
+  "Turnstile.expired": "人机验证已过期。请在提交表单前重新验证。",
+  "Turnstile.failed": "人机验证没有通过。请再试一次，或刷新页面。",
   "Turnstile.label": "人机验证",
   "Turnstile.loadError": "人机验证没能加载。请刷新页面后重试。",
   "UnsavedGuard.leave": "离开",
