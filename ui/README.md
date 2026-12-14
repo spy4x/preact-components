@@ -305,10 +305,12 @@ every other variant carries `role="status"`. Both roles imply `aria-atomic`, so 
 the whole toast rather than the one text node that changed.
 
 The timer pauses while the pointer is over the stack or focus is inside it, and resumes with the
-time it had left when they leave — a toast is reachable by keyboard instead of a race. Moving focus
-_within_ the stack, from a link in a toast's body to its dismiss control, does not resume it.
-Raising a toast's `duration` while it is on screen is the one thing that refills the budget rather
-than continuing it, which is how a caller extends a toast it has already shown.
+time it had left once both have left — a toast is reachable by keyboard instead of a race. The
+pointer leaving does not resume a toast that focus is still inside, nor focus leaving one the
+pointer still rests on. Moving focus _within_ the stack, from a link in a toast's body to its
+dismiss control, does not resume it. Raising a toast's `duration` while it is on screen is the one
+thing that refills the budget rather than continuing it, which is how a caller extends a toast it
+has already shown.
 
 A toast can carry one `action`, a `ToastAction` of `{ label, onAction, dataE2E? }`, for "Note
 deleted. Undo". It renders as a real `<button>` named by its visible label alone, on its own line
