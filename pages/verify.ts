@@ -77,7 +77,7 @@ import { chartsChecks } from "./checks/charts.ts"
 import { crudChecks } from "./checks/crud.ts"
 import { type E2eTarget, loadSpecs, runSpecs, type Spec } from "./e2e/runner.ts"
 import { byName, parseRepeat, repeated } from "./e2e/select.ts"
-import { inShard, parseShard } from "./e2e/shard.ts"
+import { inShard, readShardArg, shardedRunLine, shardRefusal } from "./e2e/shard.ts"
 import {
   BlockOutcome,
   centreInView,
@@ -102,9 +102,9 @@ import {
   ranBlockNames,
   reloadAndHydrate,
   report,
+  resolveActiveBlocks,
   Run,
   runBlocks,
-  selectBlocks,
   settledScroll,
   type ViewportPoint,
 } from "./checks/harness.ts"
@@ -115,6 +115,7 @@ import {
   ChromiumLifecycle,
   type ChromiumSession,
   shutdownChromium,
+  spawnChromium,
   withOneRetry,
 } from "./launch.ts"
 import { pagesChecks } from "./checks/pages.ts"
@@ -240,11 +241,7 @@ const EXCEPT = blockNamesOf("--except=")
  * shard. A shard records only its specs' checks, so the shards' spec checks add up to the
  * unsharded part's.
  */
-const E2E_SHARD = (() => {
-  const arg = Deno.args.find((value) => value.startsWith("--e2e-shard="))
-  if (!arg) return undefined
-  return parseShard(arg.slice("--e2e-shard=".length)) ?? null
-})()
+const E2E_SHARD = readShardArg(Deno.args)
 
 /**
  * `--component=tag-input` runs only one `ui/` component's checks: the `ui` block's from
@@ -712,46 +709,23 @@ async function launchOnce(
   let process: Deno.ChildProcess | undefined
 
   try {
-    process = new Deno.Command(chromium, {
-      args: [
-        "--headless=new",
-        "--no-sandbox",
-        "--disable-gpu",
-        "--disable-dev-shm-usage",
-        "--no-first-run",
-        // Keep the checks silent: a demo such as `YouTubeVideo` autoplays once it is pressed, and
-        // headless Chromium plays its sound through the machine's speakers.
-        "--mute-audio",
-        // Keep every browser's viewport the same height. Chrome for Testing, the build in
-        // Playwright's CI image, shows an info bar that took 56px off the page (780×437 against
-        // 780×493), and a Combobox's last row fell below the fold.
-        "--disable-infobars",
-        // Tell the browser it has a mouse. Headless Chromium otherwise answers `(hover: none)` and
-        // `(pointer: none)`, and Tailwind compiles every `hover:` and `group-hover:` utility inside
-        // `@media (hover: hover)` — so without this flag not one hover style in the library applies
-        // in any check, and a tooltip that appears on hover cannot be shown by hovering. The two
-        // emulation routes were both measured not to cover these features: neither
-        // `Emulation.setEmulatedMedia` (with `hover`/`pointer` and with `any-hover`/`any-pointer`)
-        // nor a device-metrics override changes what `matchMedia` answers. `2` is Blink's
-        // "hover" hover type and `4` its "fine" pointer type. `hoverCapability` below is the check
-        // that this flag is still doing its job.
-        "--blink-settings=primaryHoverType=2,availableHoverTypes=2," +
-        "primaryPointerType=4,availablePointerTypes=4",
-        "--remote-debugging-port=0",
-        `--user-data-dir=${profile}`,
-        "about:blank",
-      ],
-      // Deliberately *not* `detached: true`, and this is the second time this line has been
-      // written: an earlier version of this fix spawned Chromium detached, in its own session, so
-      // that `shutdownChromium` could reach its whole process-group with one signal. A review of
-      // that fix measured the cost: a signal sent to this script's own process group — `timeout`,
-      // Ctrl-C — no longer reached Chromium at all, because it was no longer a member of that group.
-      // `timeout 25 deno task --cwd pages verify` left ten of its processes running. Sharing this
-      // process's group instead is what lets those signals reach Chromium directly; `shutdownChromium`
-      // no longer depends on a process group at all — see its own doc.
-      stdout: "null",
-      stderr: "null",
-    }).spawn()
+    process = spawnChromium(chromium, profile, [
+      // Keep every browser's viewport the same height. Chrome for Testing, the build in
+      // Playwright's CI image, shows an info bar that took 56px off the page (780×437 against
+      // 780×493), and a Combobox's last row fell below the fold.
+      "--disable-infobars",
+      // Tell the browser it has a mouse. Headless Chromium otherwise answers `(hover: none)` and
+      // `(pointer: none)`, and Tailwind compiles every `hover:` and `group-hover:` utility inside
+      // `@media (hover: hover)` — so without this flag not one hover style in the library applies
+      // in any check, and a tooltip that appears on hover cannot be shown by hovering. The two
+      // emulation routes were both measured not to cover these features: neither
+      // `Emulation.setEmulatedMedia` (with `hover`/`pointer` and with `any-hover`/`any-pointer`)
+      // nor a device-metrics override changes what `matchMedia` answers. `2` is Blink's
+      // "hover" hover type and `4` its "fine" pointer type. `hoverCapability` below is the check
+      // that this flag is still doing its job.
+      "--blink-settings=primaryHoverType=2,availableHoverTypes=2," +
+      "primaryPointerType=4,availablePointerTypes=4",
+    ])
 
     lifecycle.trackAttempt({ process, profile })
 
@@ -840,57 +814,11 @@ async function launchChromium(
  * whichever fires first does the actual killing, and a second caller awaits that same completion
  * instead of returning early.
  */
-async function browserPhase(): Promise<void> {
-  // `--only` is resolved and validated before `commitBlocks`, for the same reason that call is
-  // already first: an unknown block name is a misconfiguration this phase should refuse before it
-  // goes anywhere near a browser, not a failure buried among checks that never had anything to do
-  // with it.
-  let activeBlocks = PACKAGE_BLOCKS
-  if (ONLY && EXCEPT) {
-    check("--only and --except are not passed together", false, "both were passed")
-    return
-  }
-  if (EXCEPT) {
-    // The same three refusals as `--only` below, for the same reason: a part of a split run that
-    // quietly ran no block, or fewer than it was meant to, would report a spotless short run.
-    const selection = selectBlocks(PACKAGE_BLOCKS, EXCEPT)
-    if (EXCEPT.length === 0 || selection.unknown.length > 0) {
-      check(
-        "--except names only known package blocks, and at least one",
-        false,
-        `${
-          EXCEPT.length === 0 ? "--except was empty" : `unknown: ${selection.unknown.join(", ")}`
-        }` +
-          ` — known blocks: ${PACKAGE_BLOCKS.map((block) => block.name).join(", ")}`,
-      )
-      return
-    }
-    if (selection.excluded.length === 0) {
-      check("--except leaves at least one package block to run", false, "it named every block")
-      return
-    }
-    activeBlocks = selection.excluded
-  }
-  if (ONLY) {
-    // `--only=` with nothing after the `=` parses to an empty list rather than `undefined` — still
-    // truthy, so still worth its own name here rather than silently selecting zero blocks and
-    // reporting a spotless "0/0 checks passed" for a run that touched nothing.
-    if (ONLY.length === 0) {
-      check("--only names at least one known package block", false, "--only was empty")
-      return
-    }
-    const selection = selectBlocks(PACKAGE_BLOCKS, ONLY)
-    if (selection.unknown.length > 0) {
-      check(
-        "--only names only known package blocks",
-        false,
-        `unknown: ${selection.unknown.join(", ")} — known blocks: ` +
-          PACKAGE_BLOCKS.map((block) => block.name).join(", "),
-      )
-      return
-    }
-    activeBlocks = selection.selected
-  }
+async function browserPhase(initialBlocks: readonly CheckBlock<Devtools>[]): Promise<void> {
+  // `--only` and `--except` were already resolved and validated before `--static` and before this
+  // phase starts (#1805). Narrower filters (`--component`, `--grep`, `--e2e-shard`, `--repeat`)
+  // still run before `commitBlocks`, so a misconfiguration fails before launching a browser.
+  let activeBlocks = initialBlocks
   if (COMPONENT !== undefined) {
     const blocks = [
       UI_CHECK_FILES.some((file) => ofComponent(file, COMPONENT)) ? "ui" : undefined,
@@ -927,20 +855,11 @@ async function browserPhase(): Promise<void> {
     }
     activeBlocks = PACKAGE_BLOCKS.filter((block) => block.name === "e2e")
   }
-  if (E2E_SHARD === null) {
-    check(
-      "--e2e-shard names a shard such as 2/4",
-      false,
-      "the value is not index/count, 1 <= index <= count",
-    )
-    return
-  }
-  if (E2E_SHARD && !activeBlocks.some((block) => block.name === "e2e")) {
-    check(
-      "--e2e-shard is passed only to a run with the e2e block",
-      false,
-      "this run has no e2e block",
-    )
+  const hasE2e = activeBlocks.some((block) => block.name === "e2e")
+  const e2eSpecCount = E2E_SHARD && hasE2e ? (await specsInScope(true)).length : undefined
+  const refusal = shardRefusal(E2E_SHARD, hasE2e, e2eSpecCount)
+  if (refusal) {
+    check(refusal.check, false, refusal.detail)
     return
   }
   if (Number.isNaN(REPEAT) || (REPEAT > 1 && !activeBlocks.some((block) => block.name === "e2e"))) {
@@ -1603,6 +1522,12 @@ function onPage(
 let e2eTarget: E2eTarget | undefined
 
 /**
+ * Whether the `e2e` block actually ran a non-empty shard — so {@link filteredRunNote} never prints
+ * `SHARDED:` for a refused run or one whose browser never started (#1781).
+ */
+let e2eShardRan = false
+
+/**
  * Run every Playwright spec under `pages/e2e/`. The runner reads the directory, so no list here
  * can leave a spec file out.
  *
@@ -1620,6 +1545,7 @@ async function e2eSpecs(): Promise<void> {
       `e2e shard ${E2E_SHARD.index}/${E2E_SHARD.count} has none of ${specs.length} specs`,
     )
   }
+  e2eShardRan = true
   console.log(
     `e2e shard ${E2E_SHARD.index}/${E2E_SHARD.count}: ${shard.length} of ${specs.length} specs`,
   )
@@ -1696,9 +1622,7 @@ const PACKAGE_BLOCKS: readonly CheckBlock<Devtools>[] = [
  * which is the defect this replaces.
  */
 function filteredRunNote(): string | undefined {
-  const sharded = E2E_SHARD
-    ? `SHARDED: e2e ran shard ${E2E_SHARD.index}/${E2E_SHARD.count} of its specs (--e2e-shard)`
-    : undefined
+  const sharded = shardedRunLine(E2E_SHARD, e2eShardRan)
   const filtered = ONLY || EXCEPT || COMPONENT !== undefined || GREP !== undefined
     ? filteredRunLine(PACKAGE_BLOCKS.map((block) => block.name), ranBlockNames()) +
       (GREP === undefined || !ranBlockNames().includes("e2e")
@@ -1712,13 +1636,44 @@ function filteredRunNote(): string | undefined {
     undefined
 }
 
+/**
+ * Refuse an invalid `--e2e-shard` value, a shard paired with `--static` or a run without the `e2e`
+ * block, or an empty shard before touching `dist/` or starting a browser (#1781).
+ */
+async function checkShardArgs(): Promise<boolean> {
+  if (E2E_SHARD === undefined) return true
+  const hasE2e = !Deno.args.includes("--static") && (() => {
+    if (ONLY && EXCEPT) return false
+    if (ONLY) return ONLY.includes("e2e")
+    if (EXCEPT) return !EXCEPT.includes("e2e")
+    if (GREP !== undefined) return true
+    if (COMPONENT !== undefined) {
+      return Object.keys(specsByFile).some((file) => ofComponent(file, COMPONENT))
+    }
+    return true
+  })()
+  const specCount = E2E_SHARD && hasE2e ? (await specsInScope(true)).length : undefined
+  const refusal = shardRefusal(E2E_SHARD, hasE2e, specCount)
+  if (!refusal) return true
+  check(refusal.check, false, refusal.detail)
+  return false
+}
+
+if (!(await checkShardArgs())) {
+  report()
+}
+
 if (!(await checkBuildFingerprint())) {
   report()
 }
 
 await staticPhase()
 let note: string | undefined
-if (Deno.args.includes("--static")) {
+const blockChoice = resolveActiveBlocks(PACKAGE_BLOCKS, { only: ONLY, except: EXCEPT })
+if (!blockChoice.ok) {
+  check(blockChoice.check, false, blockChoice.detail)
+  note = filteredRunNote()
+} else if (Deno.args.includes("--static")) {
   console.log("\n--static — browser phase left out on purpose")
 } else if (Number.isNaN(CPU_THROTTLE)) {
   check(
@@ -1727,7 +1682,7 @@ if (Deno.args.includes("--static")) {
     "the value is not a number of at least 1",
   )
 } else {
-  await browserPhase()
+  await browserPhase(blockChoice.blocks)
   const throttled = CPU_THROTTLE > 1
     ? `THROTTLED: the page ran ${CPU_THROTTLE} times slower (--cpu-throttle) — not a CI run`
     : undefined

@@ -319,4 +319,31 @@ describe("CrudEditor header", () => {
       /<h1[^>]*title="Add region"><em>Region for site ABC<\/em><\/h1>/,
     )
   })
+
+  it("shows notFoundLabel on a settled empty store, and stays waiting while op.list is still loading", () => {
+    const withList = (list: { inProgress: boolean; result: Region[] | null; error: null }) =>
+      render(
+        <CrudEditor
+          store={{
+            ...fakeStore().store,
+            op: { ...fakeStore().store.op, list: signal(list) },
+          }}
+          mode="edit"
+          editId={99}
+          blank={region()}
+          entity="Region"
+          cancelHref="/regions"
+        >
+          {() => null}
+        </CrudEditor>,
+      )
+
+    const settled = withList({ inProgress: false, result: [], error: null })
+    expect(settled).toContain("Couldn't find this Region")
+    expect(settled).not.toContain("<form")
+
+    const loading = withList({ inProgress: true, result: null, error: null })
+    expect(loading).not.toContain("Couldn't find this Region")
+    expect(loading).toContain(`aria-busy="true"`)
+  })
 })

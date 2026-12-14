@@ -96,6 +96,7 @@ export default {
   "PushSettings.unavailable": "此应用尚未配置通知。",
   "PushSettings.unsupported": "此浏览器无法显示通知。",
   "Rail.close": "关闭",
+  "Rail.countedName": "{label}，{counter}",
   "Rail.more": "更多",
   "Rail.nav": "主导航",
   "Rail.sidebar": "侧边栏",

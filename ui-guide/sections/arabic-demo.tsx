@@ -1,6 +1,6 @@
 /**
- * A switch that shows a card's demo in Arabic, right to left, for the `system` and `crud` cards
- * (#876): the components' own words come from the Arabic catalogs, and the demo sits in
+ * A switch that shows a card's demo in Arabic, right to left, for the `charts`, `system` and `crud`
+ * cards (#876): the components' own words come from the Arabic catalogs, and the demo sits in
  * `lang="ar" dir="rtl"`, so a reviewer sees the mirrored layout with real Arabic text. Off, the
  * demo renders as it always has, in the language of the page around it.
  */
@@ -8,6 +8,8 @@
 import { createTranslator, type Translator } from "@spy4x/platform/universal/i18n"
 import { useSignal } from "@preact/signals"
 import { I18nContext } from "@spy4x/preact-ui"
+import chartsEn from "@spy4x/preact-charts/i18n/en"
+import chartsAr from "@spy4x/preact-charts/i18n/ar"
 import uiEn from "@spy4x/preact-ui/i18n/en"
 import uiAr from "@spy4x/preact-ui/i18n/ar"
 import systemEn from "@spy4x/preact-system/i18n/en"
@@ -18,12 +20,13 @@ import type { ComponentChildren, JSX } from "preact"
 
 let arabic: Translator<string> | undefined
 
-/** The `ui`, `system` and `crud` translator for Arabic, made once. */
+/** The `ui`, `charts`, `system` and `crud` translator for Arabic, made once. */
 function arabicTranslator(): Translator<string> {
   arabic ??= createTranslator({
     language: "ar",
     catalogs: [
       { source: uiEn, translation: uiAr },
+      { source: chartsEn, translation: chartsAr },
       { source: systemEn, translation: systemAr },
       { source: crudEn, translation: crudAr },
     ],

@@ -480,7 +480,7 @@ export default {
   "QuickAdd.tag": "标签{name}",
   "ResendButton.busyLabel": "正在发送…",
   "ResendButton.label": "重新发送",
-  "ResendButton.readyText": "没收到？请检查垃圾邮件文件夹，或",
+  "ResendButton.readyText": "没收到？请检查垃圾邮件文件夹。",
   "ResendButton.sentText": "已重新发送，请查看收件箱。",
   "ResendButton.waitingText": {
     "other": "没收到？请检查垃圾邮件文件夹。{count} 秒后可以重新发送。",

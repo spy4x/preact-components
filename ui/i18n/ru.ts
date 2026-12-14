@@ -526,8 +526,8 @@ export default {
   "QuickAdd.submit": "Добавить",
   "QuickAdd.tag": "Метка: {name}",
   "ResendButton.busyLabel": "Отправляем…",
-  "ResendButton.label": "отправьте ещё раз",
-  "ResendButton.readyText": "Не пришло? Загляните в «Спам» или",
+  "ResendButton.label": "Отправьте ещё раз",
+  "ResendButton.readyText": "Не пришло? Загляните в «Спам».",
   "ResendButton.sentText": "Отправили ещё раз. Проверьте почту.",
   "ResendButton.waitingText": {
     "one": "Не пришло? Загляните в «Спам». Отправить ещё раз можно через {count} секунду.",

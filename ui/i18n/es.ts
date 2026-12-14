@@ -513,8 +513,8 @@ export default {
   "QuickAdd.submit": "Añadir",
   "QuickAdd.tag": "Etiqueta {name}",
   "ResendButton.busyLabel": "Enviando…",
-  "ResendButton.label": "vuelve a enviarlo",
-  "ResendButton.readyText": "¿No te ha llegado? Revisa la carpeta de spam o",
+  "ResendButton.label": "Vuelve a enviarlo",
+  "ResendButton.readyText": "¿No te ha llegado? Revisa la carpeta de spam.",
   "ResendButton.sentText": "Enviado de nuevo. Revisa tu bandeja de entrada.",
   "ResendButton.waitingText": {
     "one":

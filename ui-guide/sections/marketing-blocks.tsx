@@ -325,7 +325,13 @@ export const marketingBlockDemos: DemoFragment = {
       {
         name: "title",
         type: "string",
-        description: "What the clip shows; the link is named `Play video: {title}`.",
+        description: "What the clip shows. It names the play link and the video.",
+      },
+      {
+        name: "playLabel",
+        type: "string",
+        default: `"Play video"`,
+        description: "Words before the title in the play link's name.",
       },
       {
         name: "eager",
@@ -344,6 +350,17 @@ export const marketingBlockDemos: DemoFragment = {
         type: "string",
         default: `"The video didn't load."`,
         description: "Shown in the clip's box, with a link to the file, when no source can play.",
+      },
+      {
+        name: "openFileLabel",
+        type: "string",
+        default: `"Open the video file"`,
+        description: "The link to the first source under `errorLabel`.",
+      },
+      {
+        name: "class",
+        type: "string",
+        description: "Utilities for the root, joined after its own.",
       },
       {
         name: "...rest",
@@ -782,15 +799,15 @@ export const marketingBlockDemos: DemoFragment = {
 // @import "@spy4x/preact-theme/theme-preview.css";
 <ThemePreview>
   <Button variant="primary">Save</Button>
-  <Badge text="Live" tone="success" />
+  <Badge text="Live" tone="success" variant="outline" class="bg-success-soft" />
 </ThemePreview>`,
     render: () => (
       <ThemePreview name="ui-guide-theme-preview">
         <div class="flex flex-col gap-4">
           <div class="flex flex-wrap items-center gap-3">
-            <Button variant="primary">Save</Button>
-            <Button variant="secondary">Cancel</Button>
-            <Badge text="Live" tone="success" />
+            <Button variant="primary" class="transition-none">Save</Button>
+            <Button variant="secondary" class="transition-none">Cancel</Button>
+            <Badge text="Live" tone="success" variant="outline" class="bg-success-soft" />
           </div>
           <Field id="theme-preview-email" label="Email">
             <Input type="email" placeholder="you@example.com" />
