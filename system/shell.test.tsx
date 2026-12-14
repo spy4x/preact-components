@@ -114,11 +114,14 @@ describe("Shell", () => {
 
   it("draws the user menu trigger as the avatar alone, without the e-mail", () => {
     const html = render(<Shell navItems={navItems} brand="Acme" user={user}>page</Shell>)
-    const start = html.indexOf(`data-e2e="shell-user-menu-button"`)
-    const trigger = html.slice(start, html.indexOf(`</button>`, start))
+    const start = html.indexOf('data-e2e="shell-user-menu-button"')
+    const end = html.indexOf("</summary>", start)
     expect(start).toBeGreaterThan(-1)
-    expect(trigger).toContain(`AL`)
+    expect(end).toBeGreaterThan(start)
+    const trigger = html.slice(start, end)
+    expect(trigger).toContain("AL")
     expect(trigger).not.toContain(user.email)
+    expect(trigger).not.toContain("<svg")
   })
 
   it("names the hydrated user menu by labels.userMenu, or Account menu by default", () => {
@@ -261,6 +264,17 @@ describe("Shell", () => {
     expect(attr(mainTag, "id")).toBe(targetId)
     expect(attr(mainTag, "tabindex")).toBe("-1")
     expect(html).toContain("the page")
+  })
+
+  it("names the mobile menu button by labels.menu, or Menu by default", () => {
+    const menuButton = (labels?: { menu: string }) => {
+      const html = render(
+        <Shell navItems={navItems} brand="Acme" user={null} labels={labels}>page</Shell>,
+      )
+      return html.match(/<summary[^>]*data-e2e="shell-menu-button"[^>]*>/)?.[0] ?? ""
+    }
+    expect(attr(menuButton(), "aria-label")).toBe("Menu")
+    expect(attr(menuButton({ menu: "Ouvrir le menu" }), "aria-label")).toBe("Ouvrir le menu")
   })
 
   it("takes a labels override for every string it prints", () => {

@@ -4,7 +4,7 @@
 
 /**
  * Every Tailwind class the published `@spy4x/preact-*` components can render, separated by
- * spaces, for an app's `@source inline("…")` (1543 classes). See README.md →
+ * spaces, for an app's `@source inline("…")` (1547 classes). See README.md →
  * "Install".
  */
 export const COMPONENT_CLASSES: string = [
@@ -145,6 +145,7 @@ export const COMPONENT_CLASSES: string = [
   "[@media(scripting:enabled)]:invisible",
   "[@media(scripting:enabled)]:opacity-0",
   "[@media(scripting:enabled)]:top-0",
+  "[[data-theme=ink]_&]:bg-track",
   "[[data-theme=ink]_&]:hover:bg-(--color-surface-card)",
   "[counter-increment:step]",
   "[counter-reset:step]",
@@ -237,6 +238,8 @@ export const COMPONENT_CLASSES: string = [
   "bg-on-scrim",
   "bg-on-scrim-strong",
   "bg-primary",
+  "bg-primary-fill",
+  "bg-primary-fill-hover",
   "bg-primary-muted",
   "bg-scrim",
   "bg-scrim-strong",
@@ -634,6 +637,7 @@ export const COMPONENT_CLASSES: string = [
   "hover:bg-on-scrim!",
   "hover:bg-on-scrim-strong",
   "hover:bg-orange-100",
+  "hover:bg-primary-fill-hover",
   "hover:bg-selected-hover",
   "hover:bg-selected-hover!",
   "hover:bg-selected-soft-hover",
@@ -1096,7 +1100,6 @@ export const COMPONENT_CLASSES: string = [
   "pe-2",
   "pe-3",
   "pe-4",
-  "pe-8",
   "peer-checked:bg-selected-soft",
   "peer-checked:ring-2",
   "peer-checked:ring-current",
@@ -1208,7 +1211,7 @@ export const COMPONENT_CLASSES: string = [
   "row-start-1",
   "rtl:-scale-x-100",
   "scroll-mt-16",
-  "scroll-pe-8",
+  "scroll-pe-12",
   "scroll-ps-1",
   "scroll-px-1",
   "scroll-px-8",
@@ -1429,6 +1432,7 @@ export const COMPONENT_CLASSES: string = [
   "text-placeholder",
   "text-pretty",
   "text-primary",
+  "text-primary-fill-foreground",
   "text-primary-foreground",
   "text-red-600",
   "text-red-700",

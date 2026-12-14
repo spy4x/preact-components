@@ -1,9 +1,10 @@
 /**
  * The cards of the blocks a blog, a docs site, a changelog and a record's detail page are read
  * in: `Prose` (with `ProseCodeCopy`, which wires its code blocks' copy buttons), `TldrBox`,
- * `PostList`, `LinkChips`, `DocsNav`, `PrevNext`, `ChangeList`, `SectionHeading` and `FactList`.
- * None needs JavaScript; `ProseCodeCopy` adds it to a page that has some. They are spread into the
- * Display section.
+ * `PostList`, `LinkChips` (with `LinkChipsScroll`, which keeps focused and current chips clear of
+ * the phone fade), `DocsNav`, `PrevNext`, `ChangeList`, `SectionHeading` and `FactList`.
+ * None needs JavaScript; `ProseCodeCopy` and `LinkChipsScroll` add it to a page that has some.
+ * They are spread into the Display section.
  */
 
 import {
@@ -11,6 +12,7 @@ import {
   DocsNav,
   FactList,
   LinkChips,
+  LinkChipsScroll,
   PostList,
   PrevNext,
   Prose,
@@ -82,6 +84,12 @@ const TOPICS = [
   { href: "#demo-LinkChips-design", label: "Design", count: 1 },
   { href: "#demo-LinkChips-scars", label: "Scars", count: 0 },
 ]
+
+/** Same topics with a current chip beyond a phone's first screen width, to prove scroll on load. */
+const TOPICS_LATE_CURRENT = TOPICS.map((topic) => ({
+  ...topic,
+  current: topic.label === "Design",
+}))
 
 const POSTS = [
   {
@@ -255,7 +263,7 @@ import CodeCopy from "../islands/code-copy.tsx"
   },
   LinkChips: {
     summary:
-      "A blog index's topic filter as a row of link chips, each with a count and the current one marked; no JavaScript.",
+      "A blog index's topic filter as a row of link chips, each with a count and the current one marked; plain links without JavaScript, progressively enhanced to keep focused and current chips clear of the phone fade.",
     wide: true,
     props: [
       {
@@ -292,6 +300,29 @@ import CodeCopy from "../islands/code-copy.tsx"
         countUnit={(n) => n === 1 ? " post" : " posts"}
         options={TOPICS}
       />
+    ),
+  },
+  LinkChipsScroll: {
+    summary:
+      "Wires server-rendered `LinkChips` rows so Tab onto a partly hidden chip and an off-screen current chip scroll clear of the phone fade: renders nothing, so a server-rendered page makes it a tiny island.",
+    wide: true,
+    props: [],
+    snippet: `// islands/link-chips-scroll.tsx
+export { LinkChipsScroll as default } from "@spy4x/preact-ui/link-chips-scroll"
+
+// a route
+import LinkChipsScroll from "../islands/link-chips-scroll.tsx"
+<LinkChips ariaLabel="Topics" options={topics} />
+<LinkChipsScroll />`,
+    render: () => (
+      <div data-e2e="link-chips-scroll">
+        <LinkChips
+          ariaLabel="Topics with off-screen current"
+          countUnit={(n) => n === 1 ? " post" : " posts"}
+          options={TOPICS_LATE_CURRENT}
+        />
+        <LinkChipsScroll />
+      </div>
     ),
   },
   DocsNav: {

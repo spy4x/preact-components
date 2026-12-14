@@ -382,6 +382,12 @@ describe("Progress", () => {
     expect(render(<Progress ariaLabel="Saved" value={50} />)).toContain("dark:bg-hover")
   })
 
+  it("switches the track back to bg-track under ink so it stands off a card (#1800)", () => {
+    expect(render(<Progress ariaLabel="Saved" value={50} />)).toContain(
+      "[[data-theme=ink]_&amp;]:bg-track",
+    )
+  })
+
   it("appends a caller class", () => {
     expect(render(<Progress ariaLabel="Saved" value={50} class="mt-4" />)).toContain("mt-4")
   })
