@@ -4,6 +4,7 @@ import type { ComponentChildren, JSX } from "preact"
 import { useId } from "preact/hooks"
 import { Button } from "./button.tsx"
 import { useLabels } from "./i18n.tsx"
+import { isPlainEscape } from "./ime.ts"
 import { TOUCH_TARGET } from "./touch-target.ts"
 
 export interface HelpPopoverProps {
@@ -49,13 +50,22 @@ const TABBABLE = ":is(a[href], button, input, select, textarea, summary, [tabind
   `:not(:disabled, [tabindex^="-"])`
 
 /**
- * Once hydrated, keeps Tab and Shift+Tab inside the open panel, as a modal does: Tab with no stop
+ * Once hydrated, stops an Escape on the open panel at the panel, so it closes the panel and not
+ * also a `Modal` around it; an Escape the input method takes is left alone.
+ *
+ * Keeps Tab and Shift+Tab inside the open panel, as a modal does: Tab with no stop
  * after the focused element (the last stop, or inside it) moves to the first stop, and Shift+Tab
  * with no stop before it (the first stop, or the heading) moves to the last. Every other key, and
  * every Tab between two stops, is left to the browser. A closed panel draws nothing, so nothing in
  * it has focus and no key reaches this handler.
  */
-function keepTabInside(event: JSX.TargetedKeyboardEvent<HTMLElement>) {
+function keepKeysInside(event: JSX.TargetedKeyboardEvent<HTMLElement>) {
+  if (isPlainEscape(event) && event.currentTarget.matches(":popover-open")) {
+    // The platform closes the panel on this press; a `Modal` or `Drawer` around it must not hear
+    // it too. No `preventDefault()`: that would cancel the platform's close.
+    event.stopPropagation()
+    return
+  }
   if (event.key !== "Tab") return
   const stops = [...event.currentTarget.querySelectorAll<HTMLElement>(TABBABLE)]
     .filter((stop) => stop.checkVisibility())
@@ -72,7 +82,7 @@ function keepTabInside(event: JSX.TargetedKeyboardEvent<HTMLElement>) {
 
 /**
  * Once hydrated, hides the open panel `panelId` after focus leaves it, so focus never sits on a
- * control the panel covers. Tab and Shift+Tab wrap inside (`keepTabInside`), so this is the
+ * control the panel covers. Tab and Shift+Tab wrap inside (`keepKeysInside`), so this is the
  * fallback for focus moved out some other way: by a script or by assistive technology. It looks
  * once focus has moved. It leaves the
  * panel open when focus went nowhere (a click on plain text, which light dismiss handles), or to
@@ -100,8 +110,8 @@ function hideWhenFocusLeaves(panelId: string) {
  * `popovertarget` with `popovertargetaction="hide"`. On open, focus moves to the heading
  * (`autofocus` with `tabindex="-1"`), so a screen reader starts at the title and Tab reaches the
  * close button, then the body, which is focusable so a keyboard can scroll it. Once hydrated, Tab
- * and Shift+Tab wrap inside the open panel, as in a modal, and focus moved out another way hides
- * it. Without JavaScript the browser keeps no focus inside a popover, so Tab can leave the panel
+ * and Shift+Tab wrap inside the open panel, as in a modal, focus moved out another way hides it,
+ * and the Escape that closes it goes no further, so a `Modal` around it stays open. Without JavaScript the browser keeps no focus inside a popover, so Tab can leave the panel
  * for the page under it. It renders the same on the server and after hydration.
  *
  * Use it for help a person reads and closes, beside the thing it explains. A form or a decision
@@ -142,7 +152,7 @@ export function HelpPopover({
         aria-labelledby={titleId}
         data-e2e={dataE2E ? `${dataE2E}-panel` : undefined}
         class={cn(surfaceClasses, className)}
-        onKeyDown={keepTabInside}
+        onKeyDown={keepKeysInside}
         onFocusOut={() => hideWhenFocusLeaves(panelId)}
       >
         <div class="flex items-start justify-between gap-4 border-b border-subtle px-6 py-4">

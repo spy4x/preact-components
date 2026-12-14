@@ -592,8 +592,8 @@ function HelpPopoverDemo() {
 
 /**
  * A dialog around a form whose fields each open a popup: a `Combobox` list, a `TagInput` suggestion
- * list and a `DateRangePicker` panel. Escape with one of them open closes only that popup, so the
- * form's draft survives; the next Escape closes the dialog. The City and Tags fields and an info
+ * list, a `DateRangePicker` panel and a `HelpPopover`. Escape with one of them open closes only
+ * that popup, so the form's draft survives; the next Escape closes the dialog. The City and Tags fields and an info
  * button carry a `Tooltip`, whose shown hint takes one Escape of its own before the dialog's.
  */
 function ModalFormDialog({ onClose }: { onClose: () => void }) {
@@ -613,8 +613,9 @@ function ModalFormDialog({ onClose }: { onClose: () => void }) {
       <Stack gap="sm">
         <div class="flex items-start gap-2">
           <p class="flex-1 text-sm text-muted">
-            Open a list or the date panel, then press Escape: only that closes. A hint shown on a
-            field or the info button goes the same way. Press Escape again to close the dialog.
+            Open a list, the date panel or the help, then press Escape: only that closes. A hint
+            shown on a field or the info button goes the same way. Press Escape again to close the
+            dialog.
           </p>
           <Tooltip
             ariaLabel="About Escape"
@@ -660,6 +661,14 @@ function ModalFormDialog({ onClose }: { onClose: () => void }) {
           presets={formPresets}
           dataE2E="guide-modal-form-dates"
         />
+        <HelpPopover
+          label="How the dates work"
+          title="How the dates work"
+          id="guide-modal-form-help"
+          dataE2E="guide-modal-form-help"
+        >
+          <p>The trip starts on the first day and ends on the last, both in Paris time.</p>
+        </HelpPopover>
       </Stack>
     </Modal>
   )
@@ -1748,7 +1757,7 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
   },
   HelpPopover: {
     summary:
-      "A help button that opens a short explanation in a panel, on the browser's own `popover`: it opens, closes on Escape or a click outside, and returns focus with no JavaScript; once hydrated, Tab and Shift+Tab wrap inside the open panel.",
+      "A help button that opens a short explanation in a panel, on the browser's own `popover`: it opens, closes on Escape or a click outside, and returns focus with no JavaScript; once hydrated, Tab and Shift+Tab wrap inside the open panel, and the Escape that closes it leaves a `Modal` around it open.",
     wide: false,
     props: [
       {
