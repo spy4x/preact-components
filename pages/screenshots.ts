@@ -22,7 +22,7 @@
 
 import { join } from "@std/path"
 import { connect, debuggingPort, type Devtools, poll } from "./checks/harness.ts"
-import { shutdownChromium } from "./launch.ts"
+import { shutdownChromium, spawnChromium } from "./launch.ts"
 import { serveDist } from "./serve.ts"
 import { DEFAULT_BASE, normalizeBase } from "./src/site.ts"
 
@@ -232,24 +232,7 @@ async function main(): Promise<void> {
   }
 
   try {
-    process = new Deno.Command(chromium, {
-      args: [
-        "--headless=new",
-        "--no-sandbox",
-        "--disable-gpu",
-        "--disable-dev-shm-usage",
-        "--no-first-run",
-        // Keep the checks silent: a demo such as `YouTubeVideo` autoplays once it is pressed, and
-        // headless Chromium plays its sound through the machine's speakers.
-        "--mute-audio",
-        "--hide-scrollbars",
-        "--remote-debugging-port=0",
-        `--user-data-dir=${profile}`,
-        "about:blank",
-      ],
-      stdout: "null",
-      stderr: "null",
-    }).spawn()
+    process = spawnChromium(chromium, profile, ["--hide-scrollbars"])
     devtools = await connect(await debuggingPort(profile))
     await devtools.send("Page.enable", {})
     if (ARGS.review && !ARGS.out) throw new Error("--review needs --out=<directory>")

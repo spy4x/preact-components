@@ -115,6 +115,7 @@ import {
   ChromiumLifecycle,
   type ChromiumSession,
   shutdownChromium,
+  spawnChromium,
   withOneRetry,
 } from "./launch.ts"
 import { pagesChecks } from "./checks/pages.ts"
@@ -712,46 +713,23 @@ async function launchOnce(
   let process: Deno.ChildProcess | undefined
 
   try {
-    process = new Deno.Command(chromium, {
-      args: [
-        "--headless=new",
-        "--no-sandbox",
-        "--disable-gpu",
-        "--disable-dev-shm-usage",
-        "--no-first-run",
-        // Keep the checks silent: a demo such as `YouTubeVideo` autoplays once it is pressed, and
-        // headless Chromium plays its sound through the machine's speakers.
-        "--mute-audio",
-        // Keep every browser's viewport the same height. Chrome for Testing, the build in
-        // Playwright's CI image, shows an info bar that took 56px off the page (780×437 against
-        // 780×493), and a Combobox's last row fell below the fold.
-        "--disable-infobars",
-        // Tell the browser it has a mouse. Headless Chromium otherwise answers `(hover: none)` and
-        // `(pointer: none)`, and Tailwind compiles every `hover:` and `group-hover:` utility inside
-        // `@media (hover: hover)` — so without this flag not one hover style in the library applies
-        // in any check, and a tooltip that appears on hover cannot be shown by hovering. The two
-        // emulation routes were both measured not to cover these features: neither
-        // `Emulation.setEmulatedMedia` (with `hover`/`pointer` and with `any-hover`/`any-pointer`)
-        // nor a device-metrics override changes what `matchMedia` answers. `2` is Blink's
-        // "hover" hover type and `4` its "fine" pointer type. `hoverCapability` below is the check
-        // that this flag is still doing its job.
-        "--blink-settings=primaryHoverType=2,availableHoverTypes=2," +
-        "primaryPointerType=4,availablePointerTypes=4",
-        "--remote-debugging-port=0",
-        `--user-data-dir=${profile}`,
-        "about:blank",
-      ],
-      // Deliberately *not* `detached: true`, and this is the second time this line has been
-      // written: an earlier version of this fix spawned Chromium detached, in its own session, so
-      // that `shutdownChromium` could reach its whole process-group with one signal. A review of
-      // that fix measured the cost: a signal sent to this script's own process group — `timeout`,
-      // Ctrl-C — no longer reached Chromium at all, because it was no longer a member of that group.
-      // `timeout 25 deno task --cwd pages verify` left ten of its processes running. Sharing this
-      // process's group instead is what lets those signals reach Chromium directly; `shutdownChromium`
-      // no longer depends on a process group at all — see its own doc.
-      stdout: "null",
-      stderr: "null",
-    }).spawn()
+    process = spawnChromium(chromium, profile, [
+      // Keep every browser's viewport the same height. Chrome for Testing, the build in
+      // Playwright's CI image, shows an info bar that took 56px off the page (780×437 against
+      // 780×493), and a Combobox's last row fell below the fold.
+      "--disable-infobars",
+      // Tell the browser it has a mouse. Headless Chromium otherwise answers `(hover: none)` and
+      // `(pointer: none)`, and Tailwind compiles every `hover:` and `group-hover:` utility inside
+      // `@media (hover: hover)` — so without this flag not one hover style in the library applies
+      // in any check, and a tooltip that appears on hover cannot be shown by hovering. The two
+      // emulation routes were both measured not to cover these features: neither
+      // `Emulation.setEmulatedMedia` (with `hover`/`pointer` and with `any-hover`/`any-pointer`)
+      // nor a device-metrics override changes what `matchMedia` answers. `2` is Blink's
+      // "hover" hover type and `4` its "fine" pointer type. `hoverCapability` below is the check
+      // that this flag is still doing its job.
+      "--blink-settings=primaryHoverType=2,availableHoverTypes=2," +
+      "primaryPointerType=4,availablePointerTypes=4",
+    ])
 
     lifecycle.trackAttempt({ process, profile })
 
