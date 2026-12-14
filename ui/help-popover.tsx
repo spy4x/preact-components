@@ -111,8 +111,9 @@ function hideWhenFocusLeaves(panelId: string) {
  * (`autofocus` with `tabindex="-1"`), so a screen reader starts at the title and Tab reaches the
  * close button, then the body, which is focusable so a keyboard can scroll it. Once hydrated, Tab
  * and Shift+Tab wrap inside the open panel, as in a modal, focus moved out another way hides it,
- * and the Escape that closes it goes no further, so a `Modal` around it stays open. Without JavaScript the browser keeps no focus inside a popover, so Tab can leave the panel
- * for the page under it. It renders the same on the server and after hydration.
+ * and the Escape that closes it goes no further, so a `Modal` around it stays open. Without
+ * JavaScript the browser keeps no focus inside a popover, so Tab can leave the panel for the page
+ * under it. It renders the same on the server and after hydration.
  *
  * Use it for help a person reads and closes, beside the thing it explains. A form or a decision
  * goes in a `Modal`; one short hint on a control is a `Tooltip`.
