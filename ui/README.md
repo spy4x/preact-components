@@ -1473,9 +1473,9 @@ is no English default; `captionHidden` keeps it for assistive tech while hiding 
 `captionClass` pair for this — omitted, it renders nothing, so every existing `Table` caller is
 unaffected.
 
-**`empty` replaces the whole body, not just one cell's worth**, when `rows` is empty: a single row
-spanning every column, defaulting to `<EmptyState title="No rows to show" />`. The header stays, so a
-sortable column stays clickable even when a filter elsewhere on the page is what emptied the list.
+**`empty` replaces the table, outside any scroll area**, when `rows` is empty, defaulting to
+`<EmptyState title="No rows to show" />`. Drawing it in place of the scrolling table keeps its
+message whole on narrow screens and avoids a header-only table with no data cells.
 
 **`rowKey` is each row's identity.** `DataTable` hands it to `Table` as `bodyKeys`, so every
 `<tr>` is keyed by the row it shows rather than by its position: a sort or a page turn moves the
@@ -2745,6 +2745,9 @@ top and the column's remaining length is the bottom. Within a column, cards show
 - **A move the caller refuses**: the board shows the card where `items` puts it. Focus stays on
   the dropped card until it arrives in its new column or the reader moves focus somewhere else;
   the board never pulls focus back after that.
+- **Live updates**: when `columns` or `items` change under a held card, so that any card or column
+  is added, removed, moved or reordered, the hold ends with no `onMove`. The card shows where
+  `items` puts it and the cancel is announced; a held card that is gone is announced by nothing.
 - A card's body comes from `renderItem`, inside the card's own focusable control, so keep buttons
   and links out of it.
 

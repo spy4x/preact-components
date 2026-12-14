@@ -108,6 +108,7 @@ export default {
     "Les notifications ne sont pas encore configurées pour cette application.",
   "PushSettings.unsupported": "Ce navigateur ne peut pas afficher de notifications.",
   "Rail.close": "Fermer",
+  "Rail.countedName": "{label}, {counter}",
   "Rail.more": "Plus",
   "Rail.nav": "Navigation principale",
   "Rail.sidebar": "Barre latérale",

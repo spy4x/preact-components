@@ -393,8 +393,9 @@ to understand one of them; a new check does not use these helpers.
   passed to `check(...)` in the package's file, and the spec names in `e2e/`. A component with no
   check in either is unproven.
 - **Build first.** Run `deno task --cwd pages build` before `verify` after any change to a file the
-  build reads; `verify` refuses a stale `dist/` (see "Commands"). A change only to `e2e/`,
-  `checks/`, `verify.ts` or `playwright/` needs no rebuild.
+  build reads; `verify` refuses a stale `dist/` (see "Commands"). A change only to `playwright/` or
+  to non-build files under `pages/` (`e2e/`, `checks/`, `verify.ts`, `launch.ts`, `serve.ts`,
+  `screenshots.ts`, tests outside `pages/src/`) needs no rebuild.
 - **Mutations.** Prove a mutation in its own throwaway worktree, at a path no other run uses, and
   never rebuild a worktree while a `verify` is still running against it. Use the narrowest run:
   one `build` per mutated source file (none for a mutation in a spec or a check), then

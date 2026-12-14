@@ -279,6 +279,23 @@ export const PRESET_CSS: string = `/*
   color: var(--color-info-foreground, oklch(0.97 0.014 254.604));
 }
 
+/* The primary button fill, its hover and the label on it: accent step 900/800 in light, step
+   500/400 with near-black in dark, so the fill stands 3:1 off a card as well as the page. */
+@utility bg-primary-fill {
+  background-color: var(--color-primary-fill, var(--color-accent-900, oklch(0.381 0.176 304.987)));
+}
+
+@utility bg-primary-fill-hover {
+  background-color: var(
+    --color-primary-fill-hover,
+    var(--color-accent-800, oklch(0.438 0.218 303.724))
+  );
+}
+
+@utility text-primary-fill-foreground {
+  color: var(--color-primary-fill-foreground, var(--color-accent-foreground, oklch(1 0 0)));
+}
+
 /* The danger fill, its hover and the label on it (white; --color-danger-foreground is red-50). */
 @utility bg-danger-fill {
   background-color: var(--color-danger-fill, oklch(0.577 0.245 27.325));

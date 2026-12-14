@@ -62,14 +62,17 @@ interface RingTarget {
   what: string
   /** The viewport's width in pixels. */
   width: number
+  /** `true` for a 2px inset ring with no outward offset band. */
+  inset?: boolean
   /** Puts the keyboard focus on the element with real key presses and returns it. */
   reach: (page: Page) => Promise<Locator>
 }
 
 /**
- * Specs proving an element a keyboard lands on draws the components' focus ring, 2px of
- * `--color-ring` set 2px off it, at 3:1 or more against the offset band and the page behind, in
- * the light, dark and ink palettes; and that it draws no ring before the focus arrives.
+ * Specs proving an element a keyboard lands on draws the components' 2px focus ring of
+ * `--color-ring` — either set 2px off it (`inset` omitted) or inset inside it (`inset: true`) —
+ * at 3:1 or more against the colours it touches, in the light, dark and ink palettes; and that it
+ * draws no ring before the focus arrives.
  *
  * @param target The element and how a keyboard reaches it.
  * @returns One spec per palette.
@@ -88,15 +91,28 @@ function focusRingSpecs(target: RingTarget): Spec[] {
       }
       const element = await target.reach(page)
       const drawn = await element.evaluate(drawnRing)
-      const ringShadow = `${drawn.ring} 0px 0px 0px 4px`
+      const ringShadow = target.inset
+        ? `${drawn.ring} 0px 0px 0px 2px inset`
+        : `${drawn.ring} 0px 0px 0px 4px`
       const offsetShadow = `${drawn.offset} 0px 0px 0px 2px`
-      if (!drawn.shadow.includes(ringShadow) || !drawn.shadow.includes(offsetShadow)) {
+      if (target.inset) {
+        if (!drawn.shadow.includes(ringShadow)) {
+          throw new Error(`focused, it draws "${drawn.shadow}"; wanted ${ringShadow}`)
+        }
+      } else if (!drawn.shadow.includes(ringShadow) || !drawn.shadow.includes(offsetShadow)) {
         throw new Error(
           `focused, it draws "${drawn.shadow}"; wanted ${offsetShadow}, ${ringShadow}`,
         )
       }
       const { againstOffset, againstBehind } = await ringContrast(page, drawn)
-      if (againstOffset < 3 || againstBehind < 3) {
+      if (target.inset) {
+        if (againstBehind < 3) {
+          throw new Error(
+            `the ring ${drawn.ring} is ${againstBehind.toFixed(2)}:1 against ${drawn.behind}; ` +
+              "wanted 3:1",
+          )
+        }
+      } else if (againstOffset < 3 || againstBehind < 3) {
         throw new Error(
           `the ring ${drawn.ring} is ${againstOffset.toFixed(2)}:1 against ${drawn.offset} ` +
             `and ${againstBehind.toFixed(2)}:1 against ${drawn.behind}; wanted 3:1`,
@@ -106,7 +122,9 @@ function focusRingSpecs(target: RingTarget): Spec[] {
       await element.and(page.locator(":focus")).waitFor({ state: "detached" })
       const blurred = await element.evaluate((node) => getComputedStyle(node).boxShadow)
       if (blurred.includes(ringShadow)) throw new Error(`unfocused, it still draws ${blurred}`)
-      return `${againstOffset.toFixed(2)}:1 and ${againstBehind.toFixed(2)}:1`
+      return target.inset
+        ? `${againstBehind.toFixed(2)}:1`
+        : `${againstOffset.toFixed(2)}:1 and ${againstBehind.toFixed(2)}:1`
     },
   }))
 }
@@ -151,7 +169,70 @@ function tabsAndTableKeyboardSpecs(): Spec[] {
       key: "ArrowRight",
       width: 390,
     }),
-    ...focusRingSpecs({ what: "A Tabs panel", width: 1440, reach: reachTabPanel }),
+    ...focusRingSpecs({ what: "A Tabs panel", width: 1440, inset: true, reach: reachTabPanel }),
+    {
+      name: "Tabs panel focus ring sits below the tab row and has side padding inside the ring",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 1440, height: 800 })
+        const card = page.locator("#demo-Tabs")
+        const notes: string[] = []
+        for (const tabName of ["Overview", "Profile"]) {
+          const tab = card.getByRole("tab", { name: tabName, exact: true })
+          const panel = card.getByRole("tabpanel", { name: tabName, exact: true })
+          await tab.focus()
+          await page.keyboard.press("Tab")
+          await panel.and(page.locator(":focus-visible")).waitFor()
+
+          const geometry = await panel.evaluate((panelEl) => {
+            const tabEl = document.getElementById(panelEl.getAttribute("aria-labelledby") ?? "")
+            const rowEl = tabEl?.closest<HTMLElement>('[role="tablist"]')
+            const ruleEl = rowEl?.parentElement?.classList.contains("border-b")
+              ? rowEl.parentElement
+              : rowEl
+            if (!tabEl || !ruleEl) throw new Error("missing tab or tablist for focused panel")
+            const style = getComputedStyle(panelEl)
+            const shadow = style.boxShadow
+            const inset = shadow.includes("inset")
+            const panelRect = panelEl.getBoundingClientRect()
+            const tabRect = tabEl.getBoundingClientRect()
+            const ruleRect = ruleEl.getBoundingClientRect()
+            // An outward ring with 2px offset reaches 4px past the panel's top edge.
+            const ringTop = inset ? panelRect.top : panelRect.top - 4
+            return {
+              inset,
+              ringTop,
+              tabBottom: tabRect.bottom,
+              ruleBottom: ruleRect.bottom,
+              paddingLeft: parseFloat(style.paddingLeft),
+              paddingRight: parseFloat(style.paddingRight),
+            }
+          })
+
+          if (!geometry.inset) {
+            throw new Error(`${tabName} panel draws an outward focus ring instead of an inset one`)
+          }
+          const barrier = Math.max(geometry.tabBottom, geometry.ruleBottom)
+          if (geometry.ringTop <= barrier + 0.5) {
+            throw new Error(
+              `${tabName} panel's focus ring starts at ${geometry.ringTop.toFixed(1)}px, ` +
+                `overlapping the tab row ending at ${barrier.toFixed(1)}px`,
+            )
+          }
+          if (geometry.paddingLeft < 8 || geometry.paddingRight < 8) {
+            throw new Error(
+              `${tabName} panel has ${geometry.paddingLeft}px/${geometry.paddingRight}px side ` +
+                "padding, leaving no clear space inside the inset focus ring",
+            )
+          }
+          notes.push(
+            `${tabName}: ${(geometry.ringTop - barrier).toFixed(0)}px below tab row, ` +
+              `${geometry.paddingLeft}px side padding`,
+          )
+        }
+        return notes.join("; ")
+      },
+    },
     ...focusRingSpecs({
       what: "Table's scroll area at 390px",
       width: 390,

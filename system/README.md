@@ -755,9 +755,11 @@ It still opens in the same tab: leaving the page is the visitor's choice. A link
 such as `data-umami-event`, go on its `<a>`.
 
 **Layout.** On a phone the groups sit two to a row and `aside` takes the full width below them;
-from `lg` up the groups share one row and `aside` takes its last third, or the groups take the whole
-row when there is no `aside`. Each link is `py-3` around a `text-sm` line on a phone, 44 px tall,
-and `py-1` from `lg` up. Colours are the theme's tokens, the same as `SiteHeader`'s bar.
+from `lg` up each group sizes to its content with a steady `gap-x-12` (48 px) gap in a wrapping row
+and `aside` takes the last third, or the groups take the whole row when there is no `aside`. Each
+link is `py-3` around a `text-sm` line on a phone, 44 px tall, and `py-1` from `lg` up, and draws
+the house focus ring (2 px `--color-ring` at a 2 px offset) on keyboard focus even without
+`.theme-base`. Colours are the theme's tokens, the same as `SiteHeader`'s bar.
 
 **Every word is the caller's**, and a slot that is not given draws no element at all.
 
@@ -1068,11 +1070,12 @@ the app's own code, or that reads `fetch`, `window`, `document` or another brows
   result as the default export of a module of your own to run it with `deno lint`.
 - `forbiddenImport(source, filename, options)` is the import half on its own: why a specifier is
   forbidden, or `null`.
-- `BoundaryLintPlugin`, `BoundaryRuleContext` and `BoundaryLintNode` type the slice of Deno's lint
-  API the rule uses. Deno declares the full API only in its unstable library, which a published
-  module may not reference. `boundary-types.test.ts`, which is not published, holds
-  `boundaryPlugin()` to Deno's own `Deno.lint.Plugin` type, so the result passes straight to
-  `Deno.lint.runPlugin` or a plugin module's default export.
+- `BoundaryLintPlugin`, `BoundaryRuleContext` and `BoundaryLintNode` are deprecated aliases of
+  `DenoLintPlugin`, `DenoLintRuleContext` and `DenoLintNode` from `@spy4x/preact-theme/lint`, which
+  type the slice of Deno's lint API these rules use (Deno declares the full API only in its unstable
+  library, which a published module may not reference). `boundary-types.test.ts`, which is not
+  published, holds `boundaryPlugin()` to Deno's own `Deno.lint.Plugin` type, so the result passes
+  straight to `Deno.lint.runPlugin` or a plugin module's default export.
 - `BoundaryOptions` holds four lists. `forbiddenPackages` defaults to
   `DEFAULT_FORBIDDEN_PACKAGES` (`@preact/signals`, `@preact/signals-core`,
   `@spy4x/preact-signals`, `wouter-preact`); a subpath, a version or a `jsr:`/`npm:` prefix of one
@@ -1540,10 +1543,13 @@ Home". The rail does not check this.
 
 **Nothing covers the page.** The column is a column in the layout. The tab bar sticks to the bottom
 but keeps its place in the flow, pads itself by the bottom safe-area inset, and below `md` gives the
-root element the tab bar's scroll padding, so a control tabbed to near the bottom scrolls into view
-above it. A 24 px band above the bar, the bar's own surface faded in, takes taps for neither the
-page nor a tab, so a page link half under the dock's top edge is never a tap away from a tab, as
-axe's `target-size` rule asks. One case stays open: a link peeking out under the bar's last pixels,
+root element the tab bar's scroll padding (`pc-scroll-pb-tab-bar`, setting `scroll-padding-bottom`
+to `--pc-tab-bar-room`), so a control tabbed to near the bottom scrolls into view above it. Because
+that selector targets `:root:has(...)`, it overrides any `scroll-padding-bottom` the app set on
+`html` below `md`; an app that needs extra scroll room on `:root` there adds it onto
+`--pc-tab-bar-room` with a more specific rule or on its own scroll container. A 24 px band above
+the bar, the bar's own surface faded in, takes taps for neither the page nor a tab, so a page link
+half under the dock's top edge is never a tap away from a tab, as axe's `target-size` rule asks. One case stays open: a link peeking out under the bar's last pixels,
 past the window's foot, still fails that rule where the device reports no bottom inset.
 `tabBarNotice` is drawn right above the bar, such as an offline strip. Inside a bounded, scrolling
 container, pass `class="min-h-full"` in place of the default `min-h-dvh`, and that container becomes

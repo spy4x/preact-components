@@ -24,6 +24,7 @@ import {
   DataTable,
   describedImages,
   Elapsed,
+  EmptyState,
   Field,
   FormatContext,
   Grid,
@@ -79,7 +80,7 @@ import { createFormatters } from "@spy4x/time/format"
 import { serializeSort, type SortRule } from "@spy4x/platform/universal/sort"
 import { useSignal } from "@preact/signals"
 import { type ComponentChildren, Fragment } from "preact"
-import { useId, useRef } from "preact/hooks"
+import { useEffect, useId, useRef } from "preact/hooks"
 import {
   IconLogout,
   IconMoon,
@@ -103,7 +104,12 @@ import { storefrontDemos } from "./storefront.tsx"
 import { attachmentDemos } from "./attachments.tsx"
 import { LiveTimelineDemo } from "./timeline-live.tsx"
 import { ZoomableImages } from "@spy4x/preact-ui/zoomable-images"
-import { KanbanBoard, type KanbanItem, moveKanbanItem } from "@spy4x/preact-ui/kanban-board"
+import {
+  KanbanBoard,
+  type KanbanColumn,
+  type KanbanItem,
+  moveKanbanItem,
+} from "@spy4x/preact-ui/kanban-board"
 import { type SortableItem, SortableList } from "@spy4x/preact-ui/sortable-list"
 import type { DemoFragment } from "../registry.ts"
 import {
@@ -1126,6 +1132,39 @@ function DataTableDemo() {
       </Stack>
       <DataTableServerDemo />
       <DataTableCursorDemo />
+      <DataTableEmptyDemo />
+    </Stack>
+  )
+}
+
+/**
+ * An empty `DataTable` whose columns would overflow a 390 px screen: the empty state replaces the
+ * scrolling table so its message wraps inside the viewport instead of clipping at the right edge.
+ */
+function DataTableEmptyDemo() {
+  return (
+    <Stack gap="sm" data-e2e="data-table-empty">
+      <DataTable
+        caption="Filtered invoices"
+        columns={[
+          { key: "date", header: "Invoice date", sortable: true },
+          { key: "merchant", header: "Merchant name", sortable: true },
+          { key: "amount", header: "Amount due", sortable: true, align: "right" },
+          { id: "status", header: "Payment status", render: () => null },
+          { id: "actions", header: "Row actions", render: () => null },
+        ]}
+        rows={[]}
+        rowKey={(row: DataTableInvoice) => row.id}
+        sort={[]}
+        onSortChange={() => {}}
+        empty={
+          <EmptyState
+            headingLevel={4}
+            title="No matching invoices"
+            description="Try a different search or clear your filters."
+          />
+        }
+      />
     </Stack>
   )
 }
@@ -3301,15 +3340,34 @@ const kanbanTasks: readonly DemoTask[] = [
 
 /** The board with its own items, the last move `onMove` reported, and a reset. */
 function KanbanBoardDemo() {
+  const columns = useSignal<readonly KanbanColumn[]>(kanbanColumns)
   const tasks = useSignal<readonly DemoTask[]>(kanbanTasks)
   const last = useSignal("none yet")
   const opened = useSignal("none yet")
   const refuse = useSignal(false)
 
+  // A browser spec changes the board's data while a card is held, as a live update would, without
+  // moving focus: an event with `{ columns?: column ids, removeItem?: item id }`.
+  useEffect(() => {
+    const change = (event: Event) => {
+      const { detail } = event as CustomEvent<{ columns?: string[]; removeItem?: string }>
+      if (detail.columns !== undefined) {
+        columns.value = detail.columns.flatMap((id) =>
+          kanbanColumns.filter((column) => column.id === id)
+        )
+      }
+      if (detail.removeItem !== undefined) {
+        tasks.value = tasks.value.filter((task) => task.id !== detail.removeItem)
+      }
+    }
+    document.addEventListener("kanban-demo-change", change)
+    return () => document.removeEventListener("kanban-demo-change", change)
+  }, [])
+
   return (
     <Stack gap="sm">
       <KanbanBoard
-        columns={kanbanColumns}
+        columns={columns.value}
         items={tasks.value}
         renderItem={(task) => task.title}
         itemLabel={(task) => task.title}
@@ -3336,6 +3394,7 @@ function KanbanBoardDemo() {
             variant="outline"
             data-e2e="kanban-reset"
             onClick={() => {
+              columns.value = kanbanColumns
               tasks.value = kanbanTasks
               last.value = "none yet"
               opened.value = "none yet"
