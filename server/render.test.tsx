@@ -197,6 +197,16 @@ describe("active links", () => {
     const html = await (await render(<a href="/about">About</a>, "/pricing")).text()
     expect(html).not.toContain("aria-current")
   })
+
+  it("keeps a caller's own aria-current on a link to the current page", async () => {
+    const html = await (await render(
+      <a href="/pricing" aria-current="step">Pricing</a>,
+      "/pricing",
+    )).text()
+    expect(html).toContain(`aria-current="step"`)
+    expect(html).not.toContain(`aria-current="page"`)
+    expect(html).not.toContain("data-current")
+  })
 })
 
 describe("islands", () => {

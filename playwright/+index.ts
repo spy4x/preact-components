@@ -182,9 +182,10 @@ export async function expectNotCovered(locator: LayoutLocator): Promise<void> {
  * container and the viewport's width, no text in it may be clipped, and its content must not spill
  * out of it. A position past the edge of a box a person can scroll is no overflow on that axis. A
  * box whose `overflow-y` alone is `auto`, `scroll` or `hidden` counts as scrolling sideways too,
- * because the browser then computes its `overflow-x` as `auto`, so inside a drawer, a side panel
- * or the rail's list the viewport-width check is skipped.
- * Every language is checked before the check fails, and the original viewport is restored either
+ * because the browser then computes its `overflow-x` as `auto`. So inside a drawer, a side panel
+ * or the rail's list, the outermost box that scrolls sideways must stay inside the viewport's width
+ * instead of the element. A password is measured by its dots, and a field's typed value is named
+ * by its length in a failure, never printed. Every language is checked before the check fails, and the original viewport is restored either
  * way. One pixel of rounding is allowed.
  *
  * @example
@@ -262,14 +263,18 @@ async function findFitProblems<Page extends LayoutPage>(
       fit.scrollDepth.x >= container.depth,
       fit.scrollDepth.y >= container.depth,
     )
-    const viewport = withoutEdges(
-      { left: 0, right: width, top: 0, bottom: 0 },
-      fit.scrollDepth.x >= 0,
-      true,
-    )
+    const viewport = { left: 0, right: width, top: -Infinity, bottom: Infinity }
+    // Inside a box that scrolls sideways, a person can scroll to the target, but not to a part of
+    // the outermost such box that passes the viewport.
+    const box = fit.scrollBox
+    const viewportOverflow = box
+      ? describeOverflow(box.edges, viewport, "the viewport").map((overflow) =>
+        `its scrolling box ${box.name} ${overflow}`
+      )
+      : describeOverflow(fit.edges, viewport, "the viewport")
     return [
       ...describeOverflow(fit.edges, containerEdges, "its container"),
-      ...describeOverflow(fit.edges, viewport, "the viewport"),
+      ...viewportOverflow,
       ...fit.clipped,
     ]
   } catch (error) {
@@ -313,6 +318,8 @@ interface Fit extends MeasuredBox {
   parent: MeasuredBox
   /** The depth of the nearest ancestor a person can scroll on each axis; -1 when there is none. */
   scrollDepth: { x: number; y: number }
+  /** The outermost ancestor, short of the page, a person can scroll sideways; null when none. */
+  scrollBox: { edges: Edges; name: string } | null
   /** A sentence for each way text is clipped or content spills out. */
   clipped: string[]
 }
@@ -340,12 +347,17 @@ function measureFit(element: HTMLElement): Fit {
   const html = document.documentElement
   const isPage = (of: Element) =>
     of === html || (of === document.body && getComputedStyle(html).overflow === "visible")
+  const nameOf = (of: Element) =>
+    of.tagName.toLowerCase() + (of.id ? `#${of.id}` : of.classList[0] ? `.${of.classList[0]}` : "")
   const scrollDepth = { x: -1, y: -1 }
+  let scrollBox: Fit["scrollBox"] = null
   for (let node = parentOf(element); node; node = parentOf(node)) {
     if (isPage(node)) continue
     const { overflowX, overflowY } = getComputedStyle(node)
     if (scrollDepth.x < 0 && scrolls(overflowX)) scrollDepth.x = depthOf(node)
     if (scrollDepth.y < 0 && scrolls(overflowY)) scrollDepth.y = depthOf(node)
+    // The walk goes outwards, so the last box that scrolls sideways is the outermost one.
+    if (scrolls(overflowX)) scrollBox = { edges: edgesOf(node), name: nameOf(node) }
   }
   const pixels = (value: number) => Math.round(value * 10) / 10
   const clipped: string[] = []
@@ -362,8 +374,17 @@ function measureFit(element: HTMLElement): Fit {
     ["text", "search", "email", "url", "tel", "password", "number"].includes(field.type)
 
   if (isTextArea || isTextInput) {
-    // A browser reports no overflow for a placeholder, so its text is measured instead.
-    const text = field.value || field.placeholder
+    // A browser reports no overflow for a placeholder, so its text is measured instead. A password
+    // shows one dot per character, and a typed value may be a secret, so no message prints it.
+    const length = [...field.value].length
+    const text = !field.value
+      ? field.placeholder
+      : field.type === "password"
+      ? "•".repeat(length)
+      : field.value
+    const named = field.value
+      ? `its value of ${length} character${length === 1 ? "" : "s"}`
+      : `"${text}"`
     const textStyle = getComputedStyle(element, field.value ? undefined : "::placeholder")
     useFont(textStyle)
     const width = field.clientWidth - parseFloat(style.paddingLeft) -
@@ -388,7 +409,7 @@ function measureFit(element: HTMLElement): Fit {
       const needed = canvas.measureText(text).width
       if (needed > width + 1) {
         clipped.push(
-          `its text is clipped: "${text}" needs ${pixels(needed)} px, ` +
+          `its text is clipped: ${named} needs ${pixels(needed)} px, ` +
             `the box has ${pixels(width)} px`,
         )
       }
@@ -432,10 +453,8 @@ function measureFit(element: HTMLElement): Fit {
       if (inner.clientWidth <= 1 || inner.clientHeight <= 1) continue
       for (const { axis, overflow, needs, has } of overflowsOf(inner)) {
         if (overflow === "visible") continue
-        const name = inner.tagName.toLowerCase() +
-          (inner.id ? `#${inner.id}` : inner.classList[0] ? `.${inner.classList[0]}` : "")
         clipped.push(
-          `the text of ${name} is clipped: it needs ${needs} px of ${axis}, ` +
+          `the text of ${nameOf(inner)} is clipped: it needs ${needs} px of ${axis}, ` +
             `the box has ${has} px`,
         )
       }
@@ -448,6 +467,7 @@ function measureFit(element: HTMLElement): Fit {
     depth: depthOf(element),
     parent: { edges: edgesOf(parent), depth: depthOf(parent) },
     scrollDepth,
+    scrollBox,
     clipped,
   }
 }

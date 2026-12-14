@@ -68,6 +68,8 @@ import { specs as avatar } from "./ui/avatar.spec.ts"
 import { specs as commandPalette } from "./ui/command-palette.spec.ts"
 import { specs as siteSearch } from "./ui/site-search.spec.ts"
 import { specs as tabsAndTable } from "./ui/tabs-and-table.spec.ts"
+import { specs as dataTable } from "./ui/data-table.spec.ts"
+import { specs as table } from "./ui/table.spec.ts"
 import { specs as tabs } from "./ui/tabs.spec.ts"
 import { specs as feedback } from "./ui/feedback.spec.ts"
 import { specs as kanbanBoard } from "./ui/kanban-board.spec.ts"
@@ -86,7 +88,9 @@ import { specs as helpPopover } from "./ui/help-popover.spec.ts"
 import { specs as enhancedForm } from "./ui/enhanced-form.spec.ts"
 import { specs as keyshortcuts } from "./ui/keyshortcuts.spec.ts"
 import { specs as planCard } from "./ui/plan-card.spec.ts"
+import { specs as pricingTable } from "./ui/pricing-table.spec.ts"
 import { specs as imageGallery } from "./ui/image-gallery.spec.ts"
+import { specs as checkbox } from "./ui/checkbox.spec.ts"
 
 /** Each file's specs, by its name under `e2e/ui/` without `.spec.ts`. */
 export const specsByFile: Readonly<Record<string, readonly Spec[]>> = {
@@ -152,6 +156,8 @@ export const specsByFile: Readonly<Record<string, readonly Spec[]>> = {
   "command-palette": commandPalette,
   "site-search": siteSearch,
   "tabs-and-table": tabsAndTable,
+  "data-table": dataTable,
+  table,
   tabs,
   feedback,
   "kanban-board": kanbanBoard,
@@ -173,7 +179,9 @@ export const specsByFile: Readonly<Record<string, readonly Spec[]>> = {
   "row-cursor": rowCursor,
   "enhanced-form": enhancedForm,
   "plan-card": planCard,
+  "pricing-table": pricingTable,
   "image-gallery": imageGallery,
+  checkbox,
 }
 
 export const specs: readonly Spec[] = Object.values(specsByFile).flat()

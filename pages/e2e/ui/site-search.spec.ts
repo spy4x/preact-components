@@ -1,4 +1,5 @@
 import { AxeBuilder } from "@axe-core/playwright"
+import { createIndex } from "@spy4x/search"
 import type { Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
 import { siteSearchDemoEntries } from "../../../ui-guide/sections/site-search-entries.ts"
@@ -25,6 +26,7 @@ function siteSearch(page: Page, e2e = "site-search") {
     field: dialog.getByRole("combobox"),
     trigger: card.locator(`[data-e2e="${e2e}-open"]`),
     options: dialog.getByRole("option"),
+    status: dialog.locator(`[data-e2e="${e2e}-status"]`),
     /** Waits until the status line shows `text` where a sighted reader sees it. */
     shows: (text: string) =>
       dialog.locator(`[data-e2e="${e2e}-status"]:not(.sr-only)`).filter({ hasText: text })
@@ -386,12 +388,96 @@ export const specs: readonly Spec[] = [
       await search.field.and(page.locator(":focus")).waitFor()
       await page.keyboard.type("p")
       await search.shows("Search couldn't load. Check your connection and type again.")
+      // In the danger colour, so it does not look like "Nothing for …".
+      const tone = await search.status.getAttribute("class")
+      if (!tone?.split(" ").includes("text-danger")) {
+        throw new Error(`the error is styled "${tone}", not text-danger`)
+      }
       const failed = requests
       failing = false
       await page.keyboard.type("alette")
       await search.options.filter({ hasText: "Command palette" }).waitFor()
       if (requests <= failed) throw new Error(`no fetch after the failure: ${requests} in all`)
       return `${failed} failed fetches, then ${requests - failed} more`
+    },
+  },
+  {
+    name:
+      "SiteSearch: while the index fails, moving the pointer or focus inside the open palette " +
+      "fetches it no more, and the next keystroke does",
+    pageId: "ui",
+    run: async (page) => {
+      let requests = 0
+      await page.route(INDEX, (route) => {
+        requests++
+        return route.fulfill({ status: 500, body: "down" })
+      })
+      const search = siteSearch(page)
+      await search.trigger.click()
+      await search.field.and(page.locator(":focus")).waitFor()
+      await page.keyboard.type("p")
+      await search.shows("Search couldn't load. Check your connection and type again.")
+      const before = requests
+      const box = await search.dialog.boundingBox()
+      if (box === null) throw new Error("the dialog has no box")
+      for (let step = 1; step <= 8; step++) {
+        await page.mouse.move(box.x + box.width * step / 9, box.y + box.height * step / 9)
+      }
+      await search.dialog.locator(`[data-e2e="site-search-close"]`).focus()
+      await search.field.focus()
+      // Long enough for a fetch started by those moves to reach the route.
+      await page.waitForTimeout(300)
+      if (requests !== before) {
+        throw new Error(`moving inside the palette fetched ${requests - before} more times`)
+      }
+      await page.keyboard.type("a")
+      const deadline = Date.now() + 5000
+      while (requests === before && Date.now() < deadline) await page.waitForTimeout(50)
+      if (requests === before) throw new Error("the keystroke after the failure fetched nothing")
+      return `${before} fetches before the moves, none during them, ${requests - before} after`
+    },
+  },
+  {
+    name: "SiteSearch: a same-page result whose hash is not valid percent-encoding focuses its " +
+      "heading, and two entries for one page list as two rows with distinct ids",
+    pageId: "ui",
+    run: async (page) => {
+      const entries = [
+        { label: "Percent heading", href: "#100%" },
+        { label: "Twin page one", href: "#demo-Tabs" },
+        { label: "Twin page two", href: "#demo-Tabs" },
+      ]
+      await page.route(
+        INDEX,
+        (route) =>
+          route.fulfill({
+            contentType: "application/json",
+            body: JSON.stringify(createIndex(entries)),
+          }),
+      )
+      const errors: string[] = []
+      page.on("pageerror", (error) => errors.push(error.message))
+      await page.evaluate(() => {
+        const heading = document.createElement("h2")
+        heading.id = "100%"
+        heading.textContent = "One hundred per cent"
+        document.querySelector("#demo-SiteSearch")?.append(heading)
+      })
+      const search = siteSearch(page)
+      await search.trigger.click()
+      await search.field.fill("twin")
+      await search.options.nth(1).waitFor()
+      const ids = await search.options.evaluateAll((rows) => rows.map((row) => row.id))
+      if (ids.length !== 2 || ids[0] === ids[1]) {
+        throw new Error(`the two rows for one page have ids ${JSON.stringify(ids)}`)
+      }
+      await search.field.fill("percent")
+      await search.options.filter({ hasText: "Percent heading" }).waitFor()
+      await page.keyboard.press("Enter")
+      await search.dialog.waitFor({ state: "hidden" })
+      await page.locator(`[id="100%"]:focus`).waitFor()
+      if (errors.length > 0) throw new Error(`the page threw: ${errors.join("; ")}`)
+      return `row ids ${JSON.stringify(ids)}`
     },
   },
   {
@@ -458,6 +544,10 @@ export const specs: readonly Spec[] = [
       await search.shows("Nothing for “qqxqq”")
       const listed = await search.options.count()
       if (listed !== 0) throw new Error(`"qqxqq" lists ${listed} rows`)
+      const tone = await search.status.getAttribute("class")
+      if (!tone?.split(" ").includes("text-muted")) {
+        throw new Error(`the empty state is styled "${tone}", not text-muted`)
+      }
     },
   },
   {
@@ -558,13 +648,15 @@ export const specs: readonly Spec[] = [
   },
   {
     name: "SiteSearch icon trigger: after hydration, hovering or focusing the magnifier shows a " +
-      "tooltip with its name, and the button it becomes is described by it",
+      "tooltip with its name, and a screen reader hears that name once: on the button, not on " +
+      "its group or in a description",
     pageId: "ui",
     run: async (page) => {
       await page.setViewportSize({ width: 1280, height: 800 })
       const card = page.locator("#demo-SiteSearch")
       const trigger = card.locator(`button[data-e2e="site-search-icon-open"]`)
-      const tip = card.getByRole("group", { name: "Search…" }).locator(`[role="tooltip"]`)
+      const tip = card.locator(`[role="group"]:has(> [data-e2e="site-search-icon-open"])`)
+        .locator(`[role="tooltip"]`)
       await trigger.scrollIntoViewIfNeeded()
       await trigger.hover()
       await tip.filter({ hasText: "Search…" }).waitFor()
@@ -577,9 +669,31 @@ export const specs: readonly Spec[] = [
       await tip.waitFor({ state: "hidden" })
       await trigger.focus()
       await tip.waitFor()
-      const described = await trigger.getAttribute("aria-describedby")
-      if (described === null || described !== await tip.getAttribute("id")) {
-        throw new Error(`the button is described by "${described}", not the tooltip`)
+      // Read from Chromium's own accessibility tree, the one a screen reader gets.
+      const cdp = await page.context().newCDPSession(page)
+      try {
+        const { root } = await cdp.send("DOM.getDocument", { depth: 0 })
+        const { nodeId } = await cdp.send("DOM.querySelector", {
+          nodeId: root.nodeId,
+          selector: `#demo-SiteSearch button[data-e2e="site-search-icon-open"]`,
+        })
+        const { nodes } = await cdp.send("Accessibility.getPartialAXTree", {
+          nodeId,
+          fetchRelatives: true,
+        })
+        const button = nodes.find((node) => node.role?.value === "button")
+        const group = nodes.find((node) => node.nodeId === button?.parentId)
+        const heard = {
+          name: button?.name?.value,
+          description: button?.description?.value ?? "",
+          group: group?.name?.value ?? "",
+        }
+        if (heard.name !== "Search…" || heard.description !== "" || heard.group !== "") {
+          throw new Error(`a screen reader hears ${JSON.stringify(heard)}`)
+        }
+        return JSON.stringify(heard)
+      } finally {
+        await cdp.detach()
       }
     },
   },

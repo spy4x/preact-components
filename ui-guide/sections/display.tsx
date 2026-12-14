@@ -24,6 +24,7 @@ import {
   DataTable,
   describedImages,
   Elapsed,
+  EmptyState,
   Field,
   FormatContext,
   Grid,
@@ -55,6 +56,7 @@ import {
   type StatusMarkStatus,
   type TabItem,
   Table,
+  TableCellLabel,
   Tabs,
   Timeline,
   type TimelineItem,
@@ -202,7 +204,6 @@ function ImageGalleryDemo() {
           navigation
           navigationVariant="ghost"
           snap="center"
-          counterLabel={slashCounter}
           stripPreviousLabel="Previous slide"
           stripNextLabel="Next slide"
           label={(image) => image.alt}
@@ -224,7 +225,6 @@ function ImageGalleryDemo() {
           navigation
           snap="center"
           slideWidth="orientation"
-          counterLabel={slashCounter}
           lazy
         />
         <DemoNote>
@@ -239,7 +239,6 @@ function ImageGalleryDemo() {
           layout="strip"
           navigation
           slideWidth="orientation"
-          counterLabel={slashCounter}
           lazy
         />
         <DemoNote>
@@ -266,11 +265,6 @@ const stripImages: ImageGalleryImage[] = [
 
 /** A 38-byte, 320×200 teal WebP, so the WebP demos need no asset and no network. */
 const tealWebp = "data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvP8ExAAdQyjYUsf+BiOh/AAA="
-
-/** The strip demos' counter wording, "2 / 5", in place of the default "2 of 5". */
-function slashCounter(position: number, total: number): string {
-  return `${position} / ${total}`
-}
 
 /**
  * Five 16:10 images for the strip with captions and navigation. The fourth also has a WebP source,
@@ -335,11 +329,11 @@ const belowLightboxImages: LightboxImage[] = [
 ]
 
 /**
- * `Lightbox` on its own, outside `ImageGallery`. The first four buttons stand in for whatever
+ * `Lightbox` on its own, outside `ImageGallery`. The first three buttons stand in for whatever
  * trigger a caller already has, each opening the dialog on a different position, so `index` and
- * `open` are visibly the caller's own state; the fourth opens the tall screenshot with a two-line
- * caption. The fifth button tries to open a second, separate `Lightbox` fed
- * one undescribed image, which refuses to open.
+ * `open` are visibly the caller's own state; the third opens the tall screenshot with a two-line
+ * caption. The fourth button tries to open a second, separate `Lightbox` fed one undescribed
+ * image, which refuses to open, and the fifth opens a third one with its controls below.
  */
 function LightboxDemo() {
   const openIndex = useSignal<number | null>(null)
@@ -349,7 +343,8 @@ function LightboxDemo() {
   return (
     <Stack gap="sm">
       <Cluster>
-        {lightboxImages.slice(0, 3).map((image, index) => (
+        {/* Only described images get a button: a blank `alt` would label it `Open "  "`. */}
+        {lightboxImages.slice(0, 3).filter((image) => image.alt.trim()).map((image, index) => (
           <Button
             key={image.src}
             variant="outline"
@@ -524,20 +519,33 @@ function ProgressDemo() {
 /** Euros from cents, the way a finance app stores them. */
 const euros = (cents: number) => formatMoney(cents, "EUR", "en-GB")
 
-/** One budget per state of `UsageMeter`, then a long label, then a limit of nothing. */
-const usageMeterBudgets: readonly { label: string; used: number; limit: number }[] = [
+/** Indonesian rupiah from sen, whose long numbers make a figure wider than a phone's row. */
+const rupiah = (sen: number) => formatMoney(sen, "IDR", "id-ID")
+
+/**
+ * One budget per state of `UsageMeter`, then a long label, then a limit of nothing, then a figure
+ * too long for one line on a phone.
+ */
+const usageMeterBudgets: readonly {
+  label: string
+  used: number
+  limit: number
+  format?: (amount: number) => string
+}[] = [
   { label: "Groceries", used: 21_200, limit: 50_000 },
   { label: "Restaurants", used: 48_200, limit: 50_000 },
   { label: "Fuel", used: 50_000, limit: 50_000 },
   { label: "Clothes", used: 51_200, limit: 50_000 },
   { label: "Home improvement, garden supplies and workshop tools", used: 120_000, limit: 50_000 },
   { label: "Gifts, with no budget", used: 4_000, limit: 0 },
+  { label: "New car", used: 123_456_789_000, limit: 150_000_000_000, format: rupiah },
 ]
 
 /**
  * `UsageMeter` well under its limit, close to it, at it and past it: the state line and the fill's
  * colour change at each step, and past the limit a tick marks where the limit falls. Then a label
- * too long for the row, and a limit of 0, which has no percentage.
+ * too long for the row, a limit of 0, which has no percentage, and a figure too long for one line
+ * on a phone, which wraps and stays inside the card.
  */
 function UsageMeterDemo() {
   return (
@@ -549,7 +557,7 @@ function UsageMeterDemo() {
               label={budget.label}
               used={budget.used}
               limit={budget.limit}
-              format={euros}
+              format={budget.format ?? euros}
             />
           </CardBody>
         </Card>
@@ -990,6 +998,63 @@ function TableDemo() {
   )
 }
 
+/**
+ * The same transactions with `stacked`: below `sm` each row is a card, and `TableCellLabel` names
+ * each value there, since the header is read by screen readers only. From `sm` up it is the table
+ * above, net row included.
+ */
+function StackedTableDemo() {
+  return (
+    <Table
+      stacked
+      rowDataE2E="ui-guide-stacked-row"
+      caption="February transactions, one card per row on a phone"
+      captionClass="sr-only"
+      headerSlot={
+        <>
+          <th scope="col" class="text-start">Date</th>
+          <th scope="col" class="text-start">Merchant</th>
+          <th scope="col" class="text-start">Status</th>
+          <th scope="col" class="text-end">Amount</th>
+        </>
+      }
+      bodyKeys={tableRows.map((row) => row.date)}
+      bodySlots={tableRows.map((row) => (
+        <>
+          <td class="whitespace-nowrap tabular-nums">
+            <TableCellLabel>Date</TableCellLabel> {row.date}
+          </td>
+          <td class="font-medium">
+            <TableCellLabel>Merchant</TableCellLabel>{" "}
+            <span class="inline-flex items-center gap-2">
+              <Avatar name={row.merchant} alt="" size="xs" />
+              {row.merchant}
+            </span>
+          </td>
+          <td class="whitespace-nowrap">
+            <TableCellLabel>Status</TableCellLabel>{" "}
+            <Badge
+              text={row.status ? "cleared" : "pending"}
+              tone={row.status ? "success" : "neutral"}
+            />
+          </td>
+          <td class="tabular-nums sm:text-end">
+            <TableCellLabel>Amount</TableCellLabel> {row.amount}
+          </td>
+        </>
+      ))}
+      footerSlot={
+        <tr class="text-sm font-medium">
+          <td colspan={3} class="px-6 py-3 text-end">Net</td>
+          <td class="px-6 py-3 text-end tabular-nums">
+            {tableRows.reduce((total, row) => total + row.amount, 0)}
+          </td>
+        </tr>
+      }
+    />
+  )
+}
+
 /** One row's `amount` is `null`, so the demo also shows that a blank cell still sorts. */
 const dataTableRows: DataTableInvoice[] = [
   { id: "inv-1", date: "2026-02-01", merchant: "Coffee & Co", amount: -450 },
@@ -1062,6 +1127,39 @@ function DataTableDemo() {
       </Stack>
       <DataTableServerDemo />
       <DataTableCursorDemo />
+      <DataTableEmptyDemo />
+    </Stack>
+  )
+}
+
+/**
+ * An empty `DataTable` whose columns would overflow a 390 px screen: the empty state replaces the
+ * scrolling table so its message wraps inside the viewport instead of clipping at the right edge.
+ */
+function DataTableEmptyDemo() {
+  return (
+    <Stack gap="sm" data-e2e="data-table-empty">
+      <DataTable
+        caption="Filtered invoices"
+        columns={[
+          { key: "date", header: "Invoice date", sortable: true },
+          { key: "merchant", header: "Merchant name", sortable: true },
+          { key: "amount", header: "Amount due", sortable: true, align: "right" },
+          { id: "status", header: "Payment status", render: () => null },
+          { id: "actions", header: "Row actions", render: () => null },
+        ]}
+        rows={[]}
+        rowKey={(row: DataTableInvoice) => row.id}
+        sort={[]}
+        onSortChange={() => {}}
+        empty={
+          <EmptyState
+            headingLevel={4}
+            title="No matching invoices"
+            description="Try a different search or clear your filters."
+          />
+        }
+      />
     </Stack>
   )
 }
@@ -1348,7 +1446,7 @@ function PaginationDemo() {
   )
 }
 
-/** One avatar and the caption under it, centred on each other. */
+/** One demo, such as an avatar or a palette's trigger, and the caption under it, centred. */
 function Labelled(
   { caption, e2e, children }: { caption: string; e2e?: string; children: ComponentChildren },
 ) {
@@ -2193,6 +2291,12 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         type: "string",
         description: "Classes for the caption, such as `sr-only` to hide it visually.",
       },
+      {
+        name: "stacked",
+        type: "boolean",
+        description:
+          "On a phone, one card per row instead of a sideways scroll; name each value with `TableCellLabel`. Off by default.",
+      },
     ],
     snippet: `<Table
   caption="February transactions"
@@ -2201,8 +2305,21 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
   bodySlots={rows.map((row) => <td>{row.merchant}</td>)}
   bodyKeys={rows.map((row) => row.id)}
   footerSlot={<tr>…</tr>}
+/>
+
+<Table
+  stacked
+  headerSlot={<th scope="col">Merchant</th>}
+  bodySlots={rows.map((row) => (
+    <td><TableCellLabel>Merchant</TableCellLabel> {row.merchant}</td>
+  ))}
 />`,
-    render: () => <TableDemo />,
+    render: () => (
+      <Stack gap="lg">
+        <TableDemo />
+        <StackedTableDemo />
+      </Stack>
+    ),
   },
   DataTable: {
     summary:
@@ -3604,41 +3721,51 @@ function CommandPaletteDemo() {
   )
   return (
     <Stack>
+      {
+        /* Each trigger that is only a magnifier on a phone gets a caption, so the row of icons
+        says which demo is which. */
+      }
       <Cluster>
-        <CommandPalette
-          options={paletteOptions}
-          hotkeys={["mod+p"]}
-          dataE2E="palette-local"
-          labels={{ placeholder: "Jump to…" }}
-          onSelect={(option) => picked.value = option.label}
-        />
-        <CommandPalette
-          search={(query, signal) => {
-            searches.value++
-            const answer = paletteFruitSearch(query, signal, (stale) => {
-              aborted.value = [...aborted.value, stale]
-            })
-            // Counts every answer, a stale one too, so a check knows when the last has landed.
-            const count = () => answered.value++
-            answer.then(count, count)
-            return answer
-          }}
-          hotkeys={[]}
-          dataE2E="palette-remote"
-          labels={{ placeholder: "Find a fruit…" }}
-          onSelect={(option) => pickedRemote.value = option.label}
-        />
+        <Labelled caption="Own options">
+          <CommandPalette
+            options={paletteOptions}
+            hotkeys={["mod+p"]}
+            dataE2E="palette-local"
+            labels={{ placeholder: "Jump to…" }}
+            onSelect={(option) => picked.value = option.label}
+          />
+        </Labelled>
+        <Labelled caption="Pretend server">
+          <CommandPalette
+            search={(query, signal) => {
+              searches.value++
+              const answer = paletteFruitSearch(query, signal, (stale) => {
+                aborted.value = [...aborted.value, stale]
+              })
+              // Counts every answer, a stale one too, so a check knows when the last has landed.
+              const count = () => answered.value++
+              answer.then(count, count)
+              return answer
+            }}
+            hotkeys={[]}
+            dataE2E="palette-remote"
+            labels={{ placeholder: "Find a fruit…" }}
+            onSelect={(option) => pickedRemote.value = option.label}
+          />
+        </Labelled>
       </Cluster>
       {/* Centred on its own row, so the tooltip under the magnifier fits the column. */}
       <Cluster justify="center">
-        <CommandPalette
-          options={paletteOptions}
-          trigger="icon"
-          hotkeys={["mod+shift+k"]}
-          dataE2E="palette-icon"
-          labels={{ placeholder: "Jump to…" }}
-          onSelect={(option) => picked.value = option.label}
-        />
+        <Labelled caption="Icon trigger">
+          <CommandPalette
+            options={paletteOptions}
+            trigger="icon"
+            hotkeys={["mod+shift+k"]}
+            dataE2E="palette-icon"
+            labels={{ placeholder: "Jump to…" }}
+            onSelect={(option) => picked.value = option.label}
+          />
+        </Labelled>
       </Cluster>
       <CommandPalette
         options={paletteComponents}
@@ -3671,28 +3798,32 @@ function CommandPaletteDemo() {
         onChange={(value) => commandsTrigger.value = value}
       />
       <Cluster>
-        <CommandPalette
-          options={paletteCommands(
-            theme.value,
-            () => theme.value = theme.value === "Dark" ? "Light" : "Dark",
-            (label, details) => ran.value = ranText(label, details),
-            () => log.current?.focus(),
-          )}
-          recent={PALETTE_RECENT}
-          hotkeys={[]}
-          dataE2E="palette-recent"
-          labels={{ placeholder: "Run, remembering…" }}
-          onSelect={(option, details) => ran.value = ranText(option.label, details)}
-        />
-        <CommandPalette
-          search={(query, signal, show) =>
-            paletteNoteSearch(query, signal, show, earlyCommands, () => answeredEarly.value++)}
-          debounce={400}
-          hotkeys={[]}
-          dataE2E="palette-early"
-          labels={{ placeholder: "Search notes…" }}
-          onSelect={(option) => pickedEarly.value = option.label}
-        />
+        <Labelled caption="Recent picks">
+          <CommandPalette
+            options={paletteCommands(
+              theme.value,
+              () => theme.value = theme.value === "Dark" ? "Light" : "Dark",
+              (label, details) => ran.value = ranText(label, details),
+              () => log.current?.focus(),
+            )}
+            recent={PALETTE_RECENT}
+            hotkeys={[]}
+            dataE2E="palette-recent"
+            labels={{ placeholder: "Run, remembering…" }}
+            onSelect={(option, details) => ran.value = ranText(option.label, details)}
+          />
+        </Labelled>
+        <Labelled caption="Early answer">
+          <CommandPalette
+            search={(query, signal, show) =>
+              paletteNoteSearch(query, signal, show, earlyCommands, () => answeredEarly.value++)}
+            debounce={400}
+            hotkeys={[]}
+            dataE2E="palette-early"
+            labels={{ placeholder: "Search notes…" }}
+            onSelect={(option) => pickedEarly.value = option.label}
+          />
+        </Labelled>
         <Button
           variant="outline"
           size="sm"

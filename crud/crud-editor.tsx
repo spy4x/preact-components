@@ -381,7 +381,7 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
   const vm = useSignal<M>(structuredClone(blank))
   const vl = useSignal<ValidationModel<M>>({})
   const initialized = useSignal(false)
-  const error = useSignal("")
+  const missing = useSignal(false)
   const saveError = useSignal("")
   const blocked = useSignal<DeletionDependency[]>([])
   const formIssueId = useId()
@@ -398,16 +398,14 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
       // `undefined` also means "not loaded yet": say "not found" only once the list has settled,
       // or failed. A store with no `op.list` cannot tell the two apart, so it is told at once.
       const load = store.op.list?.value
-      error.value = load === undefined || listSettled(load) || load.error !== null
-        ? notFoundLabel ?? words.notFoundLabel(entity)
-        : ""
+      missing.value = load === undefined || listSettled(load) || load.error !== null
       return
     }
 
     // Cloned, because the form mutates what it holds: an edit that was never submitted must not
     // reach the store the rest of the page reads from.
     vm.value = structuredClone(row)
-    error.value = ""
+    missing.value = false
     initialized.value = true
   }
 
@@ -428,7 +426,7 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
     loadedKey.current = rowKey
     vm.value = structuredClone(blank)
     vl.value = {}
-    error.value = ""
+    missing.value = false
     saveError.value = ""
     blocked.value = []
     initialized.value = false
@@ -482,13 +480,18 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
   // An edit form with no row in it yet — the list is loading, or the row was not found — takes no
   // input: whatever was typed into the blank form would be thrown away when the row arrives.
   const rowless = props.mode === "edit" && !initialized.value
+  const editRow = props.mode === "edit" ? store.one.byId(props.editId).value : undefined
+  const load = props.mode === "edit" ? store.op.list?.value : undefined
   // Rowless because the row is not there: the message stands alone, with no form under it.
-  const notFound = rowless && error.value !== ""
+  // Computed on render from `words` rather than stored in a signal so a settled store renders the
+  // error on the first pass (including SSR) and a language change updates the wording at once.
+  const notFound = rowless && editRow === undefined &&
+    (missing.value || (load !== undefined && (listSettled(load) || load.error !== null)))
+  const notFoundMessage = notFound ? (notFoundLabel ?? words.notFoundLabel(entity)) : ""
   // Rowless because the row has not arrived, rather than because it is not there: the fields give
   // way to a skeleton. A row the store already holds is copied in by the effect above before the
   // next paint, so it never flashes the skeleton.
-  const waiting = props.mode === "edit" && !initialized.value && error.value === "" &&
-    store.one.byId(props.editId).value === undefined
+  const waiting = rowless && !notFound && editRow === undefined
   // The design language's loading rule: nothing for the first 300 ms, then the skeleton.
   const skeletonShown = useSignal(false)
   useEffect(() => {
@@ -588,7 +591,7 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
         otherwise lives in the form's footer and is the way back.
       */
       }
-      <ErrorState message={error.value} class="mx-0 max-w-none text-start" />
+      <ErrorState message={notFoundMessage} class="mx-0 max-w-none text-start" />
       {notFound
         ? <a href={cancelHref} class="btn btn-link self-start">{words.cancelLabel}</a>
         : (

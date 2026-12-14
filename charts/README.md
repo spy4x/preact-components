@@ -192,7 +192,8 @@ The re-exported `ticks` changed with ts-libs 1.4.0 too: every tick now lands on 
 tick. `LineChart` calls `ticks` when a caller passes an explicit `yDomain`, so such a chart with a
 `yTicks` other than 1, 5 or 10 draws its gridlines in new places. An explicit `yDomain` that does
 not hold every value and the `referenceValue` grows to hold them, rounded outward to whole ticks,
-so no line or marker is drawn outside the plot; one that holds them is kept exactly.
+so no line or marker is drawn outside the plot; one that holds them is kept exactly and draws only
+the ticks inside it (`[0, 72]` labels 0 to 60, not 80), or its two ends when fewer than two fit.
 
 ## Helpers
 
@@ -244,9 +245,12 @@ that must work without it, give the row an `href` instead.
 
 `DependencyGraph` draws boxes joined by curved arrows as one SVG, finished on the server: `from`
 is the node that comes first, on the left, and `to` the one that waits on it. Hovering a node, or
-focusing one that has `href`, keeps the nodes and edges before and after it and dims the rest with
-a scoped stylesheet (`:has()`), so the highlight needs no script; past 50,000 chain memberships it
-is left out instead of bloating the markup. Nodes with `href` are links, in Tab order column by
+focusing one that has `href`, keeps the nodes and edges before and after it and dims the rest to
+half opacity, where a label still reads 3:1, with a scoped stylesheet (`:has()`), so the highlight
+needs no script; past 50,000 chain memberships it is left out instead of bloating the markup. A
+label takes up to two lines and is cut with an ellipsis after them; the box's `title` and the
+hidden list give it whole. A focused box's ring stands 4 px off its outline, so it never reads as
+an `accent` outline. Nodes with `href` are links, in Tab order column by
 column; a visually hidden list after the graph says what each node depends on and what needs it.
 The frame scrolls sideways inside its parent and is a Tab stop. An empty `nodes` prints
 `emptyLabel`.

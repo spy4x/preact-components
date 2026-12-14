@@ -127,6 +127,11 @@ interface DateRangePickerSharedProps {
   now?: Date
   /** Extra utilities for the root container. */
   class?: string
+  /**
+   * Extra utilities for the trigger button, merged after its defaults, so one such as `min-w-0` or
+   * `h-11` replaces the default it conflicts with.
+   */
+  triggerClass?: string
   /** Sets `data-e2e` on the trigger. */
   dataE2E?: string
   /**
@@ -308,7 +313,16 @@ function rangeText<R extends { from: string; to: string }>(
  * @param props See {@link AnyDateRangePickerProps}.
  */
 export function DateRangePicker(props: AnyDateRangePickerProps): JSX.Element {
-  const { timeZone, labels, now, class: className, dataE2E, keyshortcuts = [], kbdLabels } = props
+  const {
+    timeZone,
+    labels,
+    now,
+    class: className,
+    triggerClass,
+    dataE2E,
+    keyshortcuts = [],
+    kbdLabels,
+  } = props
   const apple = useApplePlatform()
   const showsKey = keyshortcuts.length > 0
   const isOpen = useSignal(false)
@@ -572,7 +586,11 @@ export function DateRangePicker(props: AnyDateRangePickerProps): JSX.Element {
       <button
         type="button"
         ref={triggerRef}
-        class={buttonClasses("outline", "sm", "min-w-48 justify-between! truncate")}
+        class={buttonClasses(
+          "outline",
+          "sm",
+          cn("min-w-48 justify-between! truncate", triggerClass),
+        )}
         onClick={togglePanel}
         aria-expanded={isOpen.value}
         aria-controls={panelId}

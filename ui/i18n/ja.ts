@@ -38,7 +38,7 @@ export default {
   "ColorField.custom": "好きな色を選ぶ",
   "ColorField.hexCode": "HEXコード",
   "ColorField.hexError": "#と6文字で入力してください（例：#59168b）。",
-  "ColorField.hexPlaceholder": "#59168b",
+  "ColorField.hexPlaceholder": "#rrggbb",
   "ColorField.legend": "色",
   "ColorField.none": "色なし",
   "ColorField.picker": "カラーピッカー",
@@ -399,6 +399,7 @@ export default {
   "MoneyInput.rangeBetween": "{min}から{max}までの金額を入力してください",
   "MoneyInput.rangeMax": "{max}以下で入力してください",
   "MoneyInput.rangeMin": "{min}以上で入力してください",
+  "MoneyInput.tooLargeMessage": "金額が大きすぎます",
   "Notice.dismissLabel": "閉じる",
   "NumberStepper.decrease": "減らす",
   "NumberStepper.increase": "増やす",
@@ -486,7 +487,7 @@ export default {
   "QuickAdd.tag": "タグ：{name}",
   "ResendButton.busyLabel": "送信中…",
   "ResendButton.label": "もう一度送信する",
-  "ResendButton.readyText": "届いていませんか？迷惑メールフォルダを確認するか、",
+  "ResendButton.readyText": "届いていませんか？迷惑メールフォルダを確認してください。",
   "ResendButton.sentText": "もう一度送信しました。受信トレイを確認してください。",
   "ResendButton.waitingText": {
     "other":
