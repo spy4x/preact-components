@@ -195,8 +195,9 @@ because it reads `/usr/bin/ldd` to decide. That build scans none of the named fi
 ships without the components' classes while the build still exits 0 (#323).
 
 `COMPONENT_CLASSES` is generated from every published package's sources and lists only names that
-compile to CSS against `tailwindcss` and this preset; `component-classes.test.ts` fails when it
-falls out of date. It carries every package's classes, used or not, so an app that renders only
+compile to CSS against `tailwindcss` and this preset. Each package's list is its own file,
+`theme/classes/<package>.ts`, and `component-classes.ts` joins them; `component-classes.test.ts`
+fails when one falls out of date and names the package. It carries every package's classes, used or not, so an app that renders only
 some of the components still gets CSS for all of them.
 
 `@tailwindcss/forms` is optional: the preset's own form rules render without it,
@@ -1016,8 +1017,12 @@ in a second process with `--allow-ffi` added, because it runs Tailwind's class
 scanner, a native addon; no other test gets that grant.
 
 `component-classes.test.ts` holds `COMPONENT_CLASSES` to the packages' sources: it fails when a
-component gains or loses a class and `component-classes.ts` was not regenerated. The same
-`deno task --cwd theme generate` below rewrites it.
+component gains or loses a class and its package's list in `theme/classes/<package>.ts` was not
+regenerated, and names that package. It also fails on a list left behind for a removed package.
+The same `deno task --cwd theme generate` below rewrites the lists, deletes a removed package's
+list and rewrites `component-classes.ts`, which joins them and changes only when a package joins
+or leaves. A class change in one package touches that package's list alone, so two pull requests
+that change classes in different packages do not conflict.
 
 `infra/scripts/fixed-colours.test.ts` (with `fixed-colours.ts`, its checker) fails on a fixed gray,
 slate, zinc, neutral, stone, white or black colour class in a component's source, except in the
