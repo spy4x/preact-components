@@ -50,6 +50,7 @@ InstallPrompt.body	521be54631dab7e1
 InstallPrompt.dismiss	a0e63d7c7125d29a
 InstallPrompt.failed	d010a8621f3358d1
 InstallPrompt.install	569ca49f4aaf7846
+InstallPrompt.installGone	ff876bca94bb284c
 InstallPrompt.iosAfter	33d5944f308359cb
 InstallPrompt.iosBefore	464d23b54f26916c
 InstallPrompt.iosInApp	3b5421d398870735
@@ -83,6 +84,7 @@ PushSettings.turnedOn	f42e2d852afc0f84
 PushSettings.unavailable	ca73538f898e462b
 PushSettings.unsupported	bc0e2fee64e9f5a0
 Rail.close	7d9eb7acb13e2462
+Rail.countedName	ab2d48bbc899847f
 Rail.more	d47d7cb0e4f8fd2b
 Rail.nav	eb355944b92d1058
 Rail.sidebar	f7efa7bc1fc535ab

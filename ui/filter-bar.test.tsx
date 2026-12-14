@@ -295,6 +295,7 @@ describe("FilterBar", () => {
     for (const name of ["max-sm:fixed", "max-sm:inset-x-0", "max-sm:bottom-0", "max-sm:top-auto"]) {
       expect(panel).toContain(name)
     }
+    expect(panel).not.toContain("100vmax")
     expect(html).toMatch(/<div aria-hidden="true" class="[^"]*sm:hidden[^"]*">Tags<\/div>/)
   })
 

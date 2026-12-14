@@ -9,7 +9,7 @@ import type { KpiTone } from "./kpi.tsx"
 export interface GraphNode {
   /** Unique key; edges name nodes by it. A second node with the same `id` is left out. */
   id: string
-  /** The text in the box, cut with an ellipsis where the box ends and given in full on hover. */
+  /** The text in the box, on up to two lines, cut with an ellipsis after them; in full on hover. */
   label: string
   /** Makes the box a link, and a Tab stop. */
   href?: string
@@ -23,7 +23,7 @@ export interface GraphNode {
   description?: string
 }
 
-/** One arrow of a {@link DependencyGraph}: `from` comes first and is drawn to the left of `to`. */
+/** One arrow of a {@link DependencyGraph}: `from` comes first and is drawn before `to`. */
 export interface GraphEdge {
   /** The `id` of the node that comes first. */
   from: string
@@ -77,7 +77,7 @@ export interface GraphLayout {
 const ORDER_PASSES = 4
 
 /**
- * Lays a directed graph out in columns, left to right, without a layout library.
+ * Lays a directed graph out in columns, from the first step to the last, without a layout library.
  *
  * A node's column is the length of the longest chain of edges that ends at it. Within each column,
  * a few barycentre passes sort the nodes by the average row of their neighbours, first those to the
@@ -245,11 +245,17 @@ export interface DependencyGraphProps {
 }
 
 const NODE_WIDTH = 184
-const NODE_HEIGHT = 56
+/** Room for a label of two lines and a badge under it. */
+const NODE_HEIGHT = 72
 const COLUMN_GAP = 64
 const ROW_GAP = 16
-/** Room around the boxes for the focus ring and the arrowheads. */
+/** Room around the boxes for the focus ring, its 4 px gap and the arrowheads. */
 const MARGIN = 8
+/**
+ * The opacity of what is out of the hovered or focused node's chains: a dimmed label still reads
+ * 3:1 or more against its box in the light, dark and ink palettes, where `.4` gave 2.8:1 in light.
+ */
+const DIM_OPACITY = ".5"
 /** Room under the boxes for the loops of edges that close a cycle. */
 const LOOP_ROOM = 48
 /**
@@ -333,7 +339,7 @@ function highlightCss(count: number): string {
   const active = ":is(:hover,:focus-visible)"
   const rules = [
     `@media (prefers-reduced-motion: no-preference){[data-chain]{transition:opacity 150ms ease-out}}`,
-    `:scope:has([data-node]${active}) [data-chain]{opacity:.2}`,
+    `:scope:has([data-node]${active}) [data-chain]{opacity:${DIM_OPACITY}}`,
   ]
   for (let node = 0; node < count; node++) {
     rules.push(`:scope:has([data-node="${node}"]${active}) [data-chain~="${node}"]{opacity:1}`)
@@ -350,13 +356,17 @@ const reveal = (event: JSX.TargetedFocusEvent<Element>) =>
   event.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" })
 
 /**
- * A server-rendered SVG graph of boxes joined by arrows, laid out left to right by
- * {@link layoutGraph}: what comes first on the left, what waits on it to the right.
+ * A server-rendered SVG graph of boxes joined by arrows, laid out by {@link layoutGraph} in the
+ * page's reading direction: what comes first at the start, what waits on it after it.
+ *
+ * On a right-to-left page the drawing is mirrored with CSS, so the first step sits at the right,
+ * where the frame's scroll starts, and the arrows point leftwards; each box's text is turned back
+ * and reads right to left, while a label or badge in a left-to-right script keeps its own order.
  *
  * Edges are curves with arrowheads, dashed for `style: "dashed"`, coloured by tone; an edge that
- * closes a cycle loops under the boxes. Hovering a node, or focusing one that is a link, keeps the
- * nodes and edges before and after it and dims the rest, with CSS alone, so it works without any
- * script. A node with `href` is a link named by its label, badge and description, and Tab moves
+ * closes a cycle loops under the boxes. A label takes up to two lines, then an ellipsis. Hovering a
+ * node, or focusing one that is a link, keeps the nodes and edges before and after it and dims the
+ * rest to half opacity, with CSS alone, so it works without any script. A node with `href` is a link named by its label, badge and description, and Tab moves
  * through the links column by column. A list only screen readers read follows the graph and says
  * what each node depends on and what needs it. The frame scrolls sideways inside its parent and
  * never widens the page; it is a Tab stop, so a keyboard can scroll it too. Once hydrated, a
@@ -442,7 +452,13 @@ export function DependencyGraph({
         class="max-w-full overflow-x-auto rounded-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus"
       >
         {chain && <style dangerouslySetInnerHTML={{ __html: highlightCss(layout.nodes.length) }} />}
-        <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} class="max-w-none">
+        {/* Mirrored right to left: the first step sits where the frame's scroll starts. */}
+        <svg
+          width={width}
+          height={height}
+          viewBox={`0 0 ${width} ${height}`}
+          class="max-w-none [&:dir(rtl)]:-scale-x-100"
+        >
           <defs aria-hidden="true">
             {TONES.map((tone) => (
               <marker
@@ -484,30 +500,38 @@ export function DependencyGraph({
             const full = [node.label, node.badge, node.description].filter(Boolean).join(", ")
             const x = left(placed)
             const y = top(placed)
-            // The box is HTML in a `foreignObject`: the label cuts itself to the box's real width,
-            // and axe can read the text's contrast against the box's own background.
+            // The box is HTML in a `foreignObject`: the label wraps and cuts itself to the box's
+            // real width, and axe can read the text's contrast against the box's own background.
+            // The ring stands 4 px off the outline, so in dark a focused box never reads as an
+            // `accent` one, whose outline is the same lilac.
             const body = (
               <foreignObject
-                x={x - 4}
-                y={y - 4}
-                width={NODE_WIDTH + 8}
-                height={NODE_HEIGHT + 8}
+                x={x - MARGIN}
+                y={y - MARGIN}
+                width={NODE_WIDTH + MARGIN * 2}
+                height={NODE_HEIGHT + MARGIN * 2}
               >
-                <div class="h-full p-1">
+                {/* Turned back from the mirrored drawing, so the text reads unflipped. */}
+                <div class="h-full p-2 [&:dir(rtl)]:-scale-x-100">
                   <div
                     title={full}
                     class={join(
                       "flex h-full min-w-0 flex-col justify-center gap-1 rounded-lg border-current bg-surface px-3",
-                      "group-focus-visible:ring-2 group-focus-visible:ring-focus group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-focus",
+                      "group-focus-visible:ring-2 group-focus-visible:ring-focus group-focus-visible:ring-offset-4 group-focus-visible:ring-offset-focus",
                       node.emphasis ? "border-3" : "border",
                       TONE_CLASSES[tone],
                     )}
                   >
-                    <div class="flex min-w-0 items-center gap-2">
-                      <span class="size-2 shrink-0 rounded-full bg-current" />
+                    <div class="flex min-w-0 items-start gap-2">
+                      {/* As tall as a line, so the dot sits by the first of two. */}
+                      <span class="flex h-5 shrink-0 items-center">
+                        <span class="size-2 rounded-full bg-current" />
+                      </span>
+                      {/* Its own text's direction: English on an Arabic page ends in the ellipsis. */}
                       <span
+                        dir="auto"
                         class={join(
-                          "truncate text-sm text-foreground",
+                          "line-clamp-2 min-w-0 text-sm wrap-break-word text-foreground",
                           node.emphasis ? "font-semibold" : "font-medium",
                         )}
                       >
@@ -517,7 +541,12 @@ export function DependencyGraph({
                     {/* A space, so the link's text reads "Label Badge", which its name contains. */}
                     {node.badge && " "}
                     {node.badge && (
-                      <span class="truncate ps-4 text-xs text-muted">{node.badge}</span>
+                      // The indent and the side follow the page's direction, the text its own.
+                      <span class="flex min-w-0 ps-4">
+                        <span dir="auto" class="min-w-0 truncate text-xs text-muted">
+                          {node.badge}
+                        </span>
+                      </span>
                     )}
                   </div>
                 </div>

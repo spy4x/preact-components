@@ -19,6 +19,7 @@ function render(node: ComponentChildren, locale = "en-US"): string {
 }
 
 const INVALID = "Enter a valid amount"
+const TOO_LARGE = "This amount is too large"
 
 /**
  * Locales exercised by the round-trip test below — matches ts-libs'
@@ -143,10 +144,45 @@ describe("resolveMoneyInputEdit", () => {
     expect("value" in edit).toBe(false)
   })
 
-  it("refuses an amount beyond Number.MAX_SAFE_INTEGER the same way", () => {
-    expect(resolveMoneyInputEdit("99999999999999999", "USD", "en", {}, INVALID)).toEqual({
-      message: INVALID,
+  it("refuses an amount beyond Number.MAX_SAFE_INTEGER as too large, and leaves value unset", () => {
+    const edit = resolveMoneyInputEdit("99999999999999999", "USD", "en", {}, INVALID)
+    expect(edit).toEqual({ message: TOO_LARGE })
+    expect("value" in edit).toBe(false)
+  })
+
+  it("uses the caller's own tooLargeMessage", () => {
+    const edit = resolveMoneyInputEdit("99999999999999999", "USD", "en", {}, INVALID, undefined, {
+      tooLargeMessage: "Too big",
     })
+    expect(edit).toEqual({ message: "Too big" })
+  })
+
+  it("refuses a negative amount beyond the safe range as too large", () => {
+    expect(resolveMoneyInputEdit("-99999999999999999", "USD", "en", {}, INVALID)).toEqual({
+      message: TOO_LARGE,
+    })
+  })
+
+  it("accepts exactly Number.MAX_SAFE_INTEGER cents and refuses one cent more as too large", () => {
+    expect(resolveMoneyInputEdit("90071992547409.91", "USD", "en", {}, INVALID)).toEqual({
+      value: 9007199254740991,
+      message: undefined,
+    })
+    expect(resolveMoneyInputEdit("90071992547409.92", "USD", "en", {}, INVALID)).toEqual({
+      message: TOO_LARGE,
+    })
+  })
+
+  it("keeps invalidMessage for text that cannot be parsed, even with a tooLargeMessage", () => {
+    const edit = resolveMoneyInputEdit("abc", "USD", "en", {}, INVALID, undefined, {
+      tooLargeMessage: "Too big",
+    })
+    expect(edit).toEqual({ message: INVALID })
+  })
+
+  it("says too large rather than out of range when the amount also exceeds max", () => {
+    expect(resolveMoneyInputEdit("99999999999999999", "USD", "en", { max: 500 }, INVALID))
+      .toEqual({ message: TOO_LARGE })
   })
 
   it("refuses an amount below min, through rangeMessage", () => {

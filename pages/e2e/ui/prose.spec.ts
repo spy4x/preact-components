@@ -165,7 +165,8 @@ export const specs: readonly Spec[] = [
       const gap = await card.evaluate((node) => {
         const pre = node.querySelector("pre")
         const control = node.querySelector("[data-prose-copy]")
-        if (!pre || !control) return Number.NaN
+        if (!pre) throw new Error("the code card has no <pre>")
+        if (!control) throw new Error("the code card has no copy button")
         const line = document.createRange()
         line.selectNodeContents(pre)
         return line.getClientRects()[0].top - control.getBoundingClientRect().bottom

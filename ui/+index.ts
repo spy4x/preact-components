@@ -150,6 +150,7 @@ export {
   type DataTableServerProps,
   rowKeyAttribute,
 } from "./data-table.tsx"
+export { dataAttributes } from "./data-attributes.ts"
 export {
   type AnyDateRangePickerProps,
   DateRangePicker,
@@ -477,7 +478,7 @@ export {
   type TimelineProps,
   type TimelineTone,
 } from "./timeline.tsx"
-export { Table, type TableProps } from "./table.tsx"
+export { Table, TableCellLabel, type TableProps } from "./table.tsx"
 export { nextTabIndex, type TabItem, Tabs, type TabsProps } from "./tabs.tsx"
 export {
   addTags,
@@ -620,6 +621,7 @@ export {
   type ToggleChipsSingleProps,
 } from "./toggle-chips.tsx"
 export { type LinkChipOption, LinkChips, type LinkChipsProps } from "./link-chips.tsx"
+export { enhanceLinkChips, LinkChipsScroll } from "./link-chips-scroll.tsx"
 export {
   defaultKanbanLabels,
   KanbanBoard,

@@ -364,7 +364,10 @@ function FieldIssueDemo() {
   )
 }
 
-/** One editor in `mode="add"`, with its slot functions, and the write it performed printed below. */
+/**
+ * One editor in `mode="add"`, with its slot functions, and the write it performed printed below.
+ * A held create and a switch to editing team #1 show that a late answer does not call `onCreated`.
+ */
 function CrudEditorDemo() {
   // `useMemo` rather than a bare call: a save writes the `created` signal this component reads, so a
   // save re-renders the card, and a fresh `makeTeamStore()` on that render would reset the log.
@@ -372,33 +375,63 @@ function CrudEditorDemo() {
   const created = useSignal("nothing created yet")
   // The same store with a `create` the button below can make fail, the way a server would.
   const refusing = useSignal(false)
+  // Holds the store's answer to a create until released, so the editor can leave add mode mid-save.
+  const holdingCreate = useSignal(false)
+  const heldCreates = useMemo<(() => void)[]>(() => [], [])
+  const setHoldingCreate = (next: boolean) => {
+    holdingCreate.value = next
+    if (!next) heldCreates.splice(0).forEach((release) => release())
+  }
+  const editing = useSignal(false)
   const demoStore = useMemo<CrudEditorStore<Team>>(() => ({
     ...store,
     create: (data) =>
       refusing.value
         ? Promise.resolve({ error: { message: "the server refused the row" }, result: null })
+        : holdingCreate.value
+        ? new Promise((resolve) => heldCreates.push(() => resolve(store.create(data))))
         : store.create(data),
   }), [])
 
   return (
     <Stack>
-      <Button
-        variant="outline"
-        size="sm"
-        class="self-start"
-        aria-pressed={refusing.value}
-        data-e2e="refuse-saves"
-        onClick={() => refusing.value = !refusing.value}
-      >
-        Make the store refuse every save
-      </Button>
+      <Cluster>
+        <Button
+          variant="outline"
+          size="sm"
+          aria-pressed={refusing.value}
+          data-e2e="refuse-saves"
+          onClick={() => refusing.value = !refusing.value}
+        >
+          Make the store refuse every save
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          aria-pressed={holdingCreate.value}
+          data-e2e="hold-create"
+          onClick={() => setHoldingCreate(!holdingCreate.value)}
+        >
+          Hold the store's answer to creates
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          aria-pressed={editing.value}
+          data-e2e="edit-instead"
+          onClick={() => editing.value = !editing.value}
+        >
+          Edit team #1 in the same editor
+        </Button>
+      </Cluster>
       <CrudEditor
+        // Not keyed: leaving add mode reloads the same mounted editor, as a router that keeps it does.
         store={demoStore}
-        mode="add"
+        {...(editing.value ? { mode: "edit", editId: 1 } as const : { mode: "add" } as const)}
         blank={blankTeam()}
         schema={teamCrossFieldSchema}
         entity="Team"
-        title="Add a team"
+        title={editing.value ? "Edit a team" : "Add a team"}
         headingLevel={4}
         cancelHref="#crud"
         canChange={() => true}

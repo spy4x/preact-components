@@ -60,6 +60,41 @@ export const specs: readonly Spec[] = [
   },
   {
     name:
+      "CrudEditor: a create that answers after the editor left add mode does not call onCreated",
+    pageId: "crud",
+    run: async (page) => {
+      const card = page.locator("#demo-CrudEditor")
+      const form = card.locator("form").first()
+      const name = form.getByLabel("Name", { exact: true })
+      const model = card.locator(`[data-e2e="model"]`)
+      const hold = card.locator(`[data-e2e="hold-create"]`)
+
+      await hold.click()
+      await hold.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await name.fill("Night shift")
+      await page.keyboard.press("Tab")
+      await form.getByRole("button", { name: "Save" }).click()
+      await card.locator(`[data-e2e="edit-instead"]`).click()
+      await waitForValue(page, name, "Design")
+
+      // The create's answer arrives while team #1 is on screen.
+      await hold.click()
+      await model.filter({ hasText: `the create port logged: create #100 "Night shift"` })
+        .waitFor()
+      // Two frames: time for an `onCreated` call and the render it causes, had there been one.
+      await page.evaluate(() =>
+        new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      )
+      const said = (await model.locator("p").first().textContent())?.trim()
+      if (said !== "onCreated received: nothing created yet") {
+        throw new Error(`the demo said ${said}`)
+      }
+      await waitForValue(page, name, "Design")
+      return said
+    },
+  },
+  {
+    name:
       "CrudEditor: a read-only viewer keeps Cancel, which leads back, and loses Save and archive",
     pageId: "crud",
     run: async (page) => {

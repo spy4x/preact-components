@@ -42,7 +42,7 @@ export default {
   "ColorField.custom": "Elegir otro color",
   "ColorField.hexCode": "Código HEX",
   "ColorField.hexError": "Escribe # y 6 caracteres, por ejemplo #59168b.",
-  "ColorField.hexPlaceholder": "#59168b",
+  "ColorField.hexPlaceholder": "#rrggbb",
   "ColorField.legend": "Color",
   "ColorField.none": "Sin color",
   "ColorField.picker": "Selector de color",
@@ -427,6 +427,7 @@ export default {
   "MoneyInput.rangeBetween": "Escribe un importe entre {min} y {max}",
   "MoneyInput.rangeMax": "Escribe {max} o menos",
   "MoneyInput.rangeMin": "Escribe {min} o más",
+  "MoneyInput.tooLargeMessage": "Este importe es demasiado grande",
   "Notice.dismissLabel": "Cerrar",
   "NumberStepper.decrease": "Reducir",
   "NumberStepper.increase": "Aumentar",
@@ -512,8 +513,8 @@ export default {
   "QuickAdd.submit": "Añadir",
   "QuickAdd.tag": "Etiqueta {name}",
   "ResendButton.busyLabel": "Enviando…",
-  "ResendButton.label": "vuelve a enviarlo",
-  "ResendButton.readyText": "¿No te ha llegado? Revisa la carpeta de spam o",
+  "ResendButton.label": "Vuelve a enviarlo",
+  "ResendButton.readyText": "¿No te ha llegado? Revisa la carpeta de spam.",
   "ResendButton.sentText": "Enviado de nuevo. Revisa tu bandeja de entrada.",
   "ResendButton.waitingText": {
     "one":

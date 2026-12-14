@@ -136,7 +136,8 @@ export interface SiteSearchProps {
  * key typed on the page meanwhile in its field. When the
  * code fails to load, an opening goes to `/search?q=` with what was typed, as the link does before
  * hydration, and a failed early load is forgotten. The index is fetched as the palette loads,
- * then kept; a failed fetch shows the error and the next keystroke tries again. Entries that would
+ * then kept; a failed fetch shows the error, and the next keystroke, or the pointer or focus
+ * reaching the trigger again, tries again. Entries that would
  * link off the site, or to `javascript:`, are never listed. Until the page hydrates the trigger is
  * a link to `/search?q=`, which the site serves.
  *
@@ -214,6 +215,21 @@ export function SiteSearch(props: SiteSearchProps): JSX.Element {
   }
 
   /**
+   * {@link reach}, when the pointer or focus comes onto the trigger's button from elsewhere: never
+   * for one moving inside the open palette, or a failing index would be fetched on every row it
+   * crosses. Kept here, so the palette's island carries no handler for it.
+   */
+  const reachTrigger = (event: PointerEvent | FocusEvent) => {
+    const trigger = button.current
+    const from = event.relatedTarget
+    if (
+      trigger?.contains(event.target as Node) && !(from instanceof Node && trigger.contains(from))
+    ) {
+      reach()
+    }
+  }
+
+  /**
    * Opens the palette with `typed` in the field, or with nothing: at once once it has loaded,
    * else as soon as it has, with every key typed on the page meanwhile.
    */
@@ -266,7 +282,7 @@ export function SiteSearch(props: SiteSearchProps): JSX.Element {
 
   const Palette = palette.value?.Palette
   return (
-    <div class="contents" onPointerOver={reach} onFocusIn={reach}>
+    <div class="contents" onPointerOver={reachTrigger} onFocusIn={reachTrigger}>
       <PaletteTrigger
         shape={trigger}
         placeholder={placeholder}
