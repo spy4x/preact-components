@@ -3581,9 +3581,11 @@ It still opens in the same tab: leaving the page is the visitor's choice. A link
 such as `data-umami-event`, go on its `<a>`.
 
 **Layout.** On a phone the groups sit two to a row and `aside` takes the full width below them;
-from `lg` up the groups share one row and `aside` takes its last third, or the groups take the whole
-row when there is no `aside`. Each link is `py-3` around a `text-sm` line on a phone, 44 px tall,
-and `py-1` from `lg` up. Colours are the theme's tokens, the same as `SiteHeader`'s bar.
+from `lg` up each group sizes to its content with a steady `gap-x-12` (48 px) gap in a wrapping row
+and `aside` takes the last third, or the groups take the whole row when there is no `aside`. Each
+link is `py-3` around a `text-sm` line on a phone, 44 px tall, and `py-1` from `lg` up, and draws
+the house focus ring (2 px `--color-ring` at a 2 px offset) on keyboard focus even without
+`.theme-base`. Colours are the theme's tokens, the same as `SiteHeader`'s bar.
 
 **Every word is the caller's**, and a slot that is not given draws no element at all.
 
