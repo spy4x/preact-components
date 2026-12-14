@@ -67,6 +67,8 @@ const ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   "island-explorable-bars.tsx": 37_000,
   // Below the default: a docs page's only island, Preact and the clipboard helper alone. 14.1 KB.
   "island-prose-code-copy.tsx": 16_000,
+  // Below the default: a server-rendered blog index's tiny island, Preact hooks alone.
+  "island-link-chips-scroll.tsx": 16_000,
   // Tabs, the frame chrome, a lightbox and signals, after `buttonClassesJoined`: 36.3 KB (#1477).
   "island-screen-tour.tsx": 38_000,
   // A modal around a combobox, after the modal's close button stopped rendering `Button`: 44.0 KB
@@ -166,6 +168,7 @@ describe("a browser bundle of a library component", () => {
       "island-toastr.tsx",
       "island-explorable-bars.tsx",
       "island-prose-code-copy.tsx",
+      "island-link-chips-scroll.tsx",
       // An article with copy buttons, its icons written without a server renderer: 17.2 KB (#1174).
       "island-prose.tsx",
       // A link styled as a button: 12.1 KB, Preact and the class tables alone (#1367).

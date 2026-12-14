@@ -487,7 +487,7 @@ export default {
   "QuickAdd.tag": "タグ：{name}",
   "ResendButton.busyLabel": "送信中…",
   "ResendButton.label": "もう一度送信する",
-  "ResendButton.readyText": "届いていませんか？迷惑メールフォルダを確認するか、",
+  "ResendButton.readyText": "届いていませんか？迷惑メールフォルダを確認してください。",
   "ResendButton.sentText": "もう一度送信しました。受信トレイを確認してください。",
   "ResendButton.waitingText": {
     "other":

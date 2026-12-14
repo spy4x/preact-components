@@ -78,6 +78,16 @@ export const PRESET_CSS: string = `/*
     outline: 2px solid var(--color-ring, var(--color-accent-900, oklch(0.381 0.176 304.987)));
     outline-offset: 2px;
   }
+
+  /*
+   * A heading focused by code (\`tabindex="-1"\`, such as a page title after navigation) is not a
+   * control and draws no outline. A heading in the tab order (\`tabindex="0"\`) keeps its focus
+   * indicator, and a heading carrying its own focus utility keeps it: this layer is under the
+   * utilities.
+   */
+  :where(.theme-base) :where(h1, h2, h3, h4, h5, h6)[tabindex="-1"]:focus {
+    outline: none;
+  }
 }
 
 /*
@@ -267,6 +277,23 @@ export const PRESET_CSS: string = `/*
 
 @utility text-info-foreground {
   color: var(--color-info-foreground, oklch(0.97 0.014 254.604));
+}
+
+/* The primary button fill, its hover and the label on it: accent step 900/800 in light, step
+   500/400 with near-black in dark, so the fill stands 3:1 off a card as well as the page. */
+@utility bg-primary-fill {
+  background-color: var(--color-primary-fill, var(--color-accent-900, oklch(0.381 0.176 304.987)));
+}
+
+@utility bg-primary-fill-hover {
+  background-color: var(
+    --color-primary-fill-hover,
+    var(--color-accent-800, oklch(0.438 0.218 303.724))
+  );
+}
+
+@utility text-primary-fill-foreground {
+  color: var(--color-primary-fill-foreground, var(--color-accent-foreground, oklch(1 0 0)));
 }
 
 /* The danger fill, its hover and the label on it (white; --color-danger-foreground is red-50). */
