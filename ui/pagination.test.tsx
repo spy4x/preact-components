@@ -480,6 +480,32 @@ describe("Pagination", () => {
     }
   })
 
+  it("keeps Previous and Next as wide as their labels, never shrunk by the page list", () => {
+    for (const page of [1, 2, 3]) {
+      const html = render(<Pagination page={page} pageCount={3} onChange={() => {}} />)
+      for (const name of ["Previous page", "Next page"]) {
+        const button = html.match(new RegExp(`<button[^>]*aria-label="${name}"[^>]*>`))?.[0] ?? ""
+        expect(button).toMatch(/(?<![:\w-])shrink-0(?![\w-])/)
+      }
+    }
+  })
+
+  it("puts the page list on its own full-width first row below sm, back in line from sm", () => {
+    const html = render(<Pagination page={12} pageCount={24} onChange={() => {}} />)
+    const nav = html.match(/<nav[^>]*>/)?.[0] ?? ""
+    const list = html.match(/<ul[^>]*>/)?.[0] ?? ""
+
+    for (const token of ["flex-wrap", "sm:flex-nowrap"]) {
+      expect(nav).toMatch(new RegExp(`(?<![\\w-])${token}(?![\\w-])`))
+    }
+    for (const token of ["order-first", "w-full", "sm:order-none", "sm:w-auto"]) {
+      expect(list).toMatch(new RegExp(`(?<![\\w-])${token}(?![\\w-])`))
+    }
+    // Tab order stays Previous, numbers, Next: only CSS moves the list.
+    expect(html.indexOf("Previous")).toBeLessThan(html.indexOf("<ul"))
+    expect(html.indexOf("<ul")).toBeLessThan(html.indexOf(">Next<"))
+  })
+
   it("defaults every control to type button so none submits a form", () => {
     const html = render(<Pagination page={2} pageCount={3} onChange={() => {}} />)
 

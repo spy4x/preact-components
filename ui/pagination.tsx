@@ -165,10 +165,21 @@ const ariaDisabledClasses = "aria-disabled:pointer-events-none aria-disabled:opa
 const TOUCH_WIDTH = "min-w-11 sm:min-w-9"
 
 /**
- * `flex-wrap`: on a phone the page numbers wrap between Previous and Next rather than running past
- * the page edge; the two controls keep their places on either side.
+ * Previous and Next: `shrink-0`, because `min-w-11` replaces a flex item's `min-width: auto`, and
+ * without it the page list squeezes the button narrower than its label.
  */
-const pageListClasses = "flex flex-wrap items-center justify-center gap-1"
+const endClasses = cn(TOUCH_WIDTH, "shrink-0", ariaDisabledClasses)
+
+/**
+ * Below `sm` the nav wraps into two rows: the page list first, full width, then Previous and Next
+ * side by side. From `sm` it is one row, Previous · numbers · Next. Only CSS moves the list, so the
+ * Tab order stays Previous, numbers, Next at every width.
+ */
+const navClasses = "flex flex-wrap items-center justify-center gap-1 sm:flex-nowrap"
+
+/** `flex-wrap`: a long range still wraps inside its own row rather than running past the edge. */
+const pageListClasses =
+  "order-first flex w-full flex-wrap items-center justify-center gap-1 sm:order-none sm:w-auto"
 
 /** The English words of `Pagination`, each one a prop of its own. */
 const PAGINATION_LABELS: Required<
@@ -253,12 +264,12 @@ export function Pagination(
   const showsControls = pageCount > 1
 
   return (
-    <nav aria-label={label} class={cn("flex items-center justify-center gap-1", className)}>
+    <nav aria-label={label} class={cn(navClasses, className)}>
       {showsControls && (
         <Button
           variant="outline"
           size="md"
-          class={cn(TOUCH_WIDTH, ariaDisabledClasses)}
+          class={endClasses}
           aria-disabled={atStart ? "true" : undefined}
           aria-label={previousAriaLabel}
           onClick={() => {
@@ -296,7 +307,7 @@ export function Pagination(
         <Button
           variant="outline"
           size="md"
-          class={cn(TOUCH_WIDTH, ariaDisabledClasses)}
+          class={endClasses}
           aria-disabled={atEnd ? "true" : undefined}
           aria-label={nextAriaLabel}
           onClick={() => {
