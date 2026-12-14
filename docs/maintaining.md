@@ -64,6 +64,11 @@ Decisions already taken with the test in `AGENTS.md` ("What belongs in this libr
   `Cluster` and `Grid` and their named gaps: [`docs/spacing.md`](./spacing.md).
 - **The icon gallery is the self-documenting piece** — a new icon appears in the catalogue with no
   maintenance.
+- **Regenerate the class lists after a class change.** Every Tailwind class a package renders is
+  listed in `theme/classes/<package>.ts`, one generated file per package, and
+  `theme/component-classes.ts` joins them into `COMPONENT_CLASSES`. After adding or removing a class
+  in any package, run `deno task --cwd theme generate`; `theme/component-classes.test.ts` names the
+  package whose list is stale.
 - **MIT.**
 
 ## Relationship to other repos

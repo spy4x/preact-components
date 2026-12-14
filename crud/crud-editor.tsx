@@ -438,12 +438,23 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
     if (!initialized.value) loadFromStore()
   })
 
-  useSignalEffect(() => {
-    if (!initialized.value) return
+  /** Validate `value` and store the result, unless it equals what the form already shows. */
+  function revalidate(value: M): void {
     const current = vl.peek()
-    const next = runValidation(vm.value, current)
+    const next = runValidation(value, current)
     if (!sameValidation(next, current)) vl.value = next
+  }
+
+  useSignalEffect(() => {
+    if (initialized.value) revalidate(vm.value)
   })
+
+  // The effect above re-runs on a change to the form, not to the rules: a new `schema` or `validate`
+  // is applied here. Running again on mount, or on an inline `validate` with a new identity every
+  // render, writes nothing, because `revalidate` skips a result equal to the one shown.
+  useEffect(() => {
+    if (initialized.peek()) revalidate(vm.peek())
+  }, [schema, validate])
 
   /**
    * Read one signal through whichever accessor the caller wants — `.value` for the render below,
@@ -477,6 +488,8 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
   const stateInput = editorStateInput((signal) => signal.value)
   const state = editorState(stateInput)
   const editable = stateInput.canChange
+  // A save in flight, read from the store rather than from `state.busy`, which a viewer also sets.
+  const saving = stateInput.inProgress
   // An edit form with no row in it yet — the list is loading, or the row was not found — takes no
   // input: whatever was typed into the blank form would be thrown away when the row arrives.
   const rowless = props.mode === "edit" && !initialized.value
@@ -548,14 +561,17 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
     saveError.value = ""
     // The row this save belongs to. The editor may show another row by the time the store answers.
     const savedKey = loadedKey.current
+    // The fields stay editable while the save is in flight. `setField` writes a new object, so a
+    // form that still holds this one had no edit since; one that does not keeps the newer text.
+    const sent = vm.value
 
     const outcome = props.mode === "add"
-      ? await submitEditor({ mode: "add", store, value: vm.value })
+      ? await submitEditor({ mode: "add", store, value: sent })
       : await submitEditor({
         mode: "edit",
         id: props.editId,
         store,
-        value: vm.value,
+        value: sent,
         blocked: blocked.value.length,
       })
 
@@ -568,7 +584,7 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
       const label = words.saveErrorLabel
       saveError.value = outcome.error.message ? `${label}: ${outcome.error.message}` : label
     }
-    if (outcome.updated) loadFromStore()
+    if (outcome.updated && vm.peek() === sent) loadFromStore()
   }
 
   // English lowercases a common noun inside a title; German keeps it capitalised.
@@ -597,10 +613,17 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
         : (
           <form
             class="pc-card"
-            aria-busy={waiting || undefined}
+            aria-busy={waiting || saving || undefined}
             onSubmit={submit}
           >
-            <fieldset disabled={state.busy || rowless}>
+            {
+              /*
+              Not disabled while a save is in flight: a disabled control drops focus to `<body>`, so
+              the field or the Save a keyboard user pressed Enter on keeps it. `readyToSave` refuses
+              a second submit until the store answers.
+            */
+            }
+            <fieldset disabled={!editable || rowless}>
               <div class="pc-card-body">
                 {waiting
                   ? skeletonShown.value && (
@@ -668,13 +691,18 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
 
                 <a href={cancelHref} class="btn btn-link ms-auto">{words.cancelLabel}</a>
                 {editable && (
+                  // Busy the way `Button` is (`aria-busy`, `aria-disabled`, a press ignored), so it
+                  // stays focusable; `Button` itself would change the `btn btn-primary` look.
                   <button
                     type="submit"
                     class="btn btn-primary"
                     aria-describedby={formIssueId}
-                    disabled={!state.saveEnabled}
+                    aria-busy={saving || undefined}
+                    aria-disabled={saving || undefined}
+                    onClick={saving ? (event) => event.preventDefault() : undefined}
+                    disabled={!saving && !state.saveEnabled}
                   >
-                    {state.busy && <IconSpinner />}
+                    {saving && <IconSpinner />}
                     {words.saveLabel}
                   </button>
                 )}
