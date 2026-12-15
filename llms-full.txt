@@ -4811,7 +4811,7 @@ under "Install" instead.
 | ------------------- | -------------------------------------------------------------------------- |
 | `tokens.css`        | every design token as a custom property: light in `:root`, dark in `.dark` |
 | `preset.css`        | base type, colour atoms, buttons, forms, surfaces, data display, map atoms |
-| `ink.css`           | additional, opt-in dark palette: `.dark[data-theme="ink"]`          |
+| `ink.css`           | additional, opt-in dark palette: `.dark[data-theme="ink"]`                 |
 | `theme-preview.css` | opt-in: both palettes declared on a `ThemePreview` frame alone             |
 
 ### Classes
