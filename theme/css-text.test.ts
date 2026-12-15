@@ -134,7 +134,7 @@ const EXPECTED_ROOT_TOKENS: Record<string, string> = {
   "--color-scrim": `oklch(0 0 0 / 0.5)`,
   "--color-scrim-strong": `oklch(0 0 0 / 0.9)`,
   "--color-scrim-foreground": `oklch(1 0 0)`,
-  "--color-border-strong": `oklch(0.707 0.022 261.325)`,
+  "--color-border-strong": `oklch(0.64 0.025 264.364)`,
   // spy4x/seed#172: a secondary button's edge, 3:1 against the page.
   "--color-border-button": `oklch(0.551 0.027 264.364)`,
   "--color-danger-fill": `oklch(0.577 0.245 27.325)`,

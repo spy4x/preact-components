@@ -355,7 +355,8 @@ export const onboardingDemos = {
       {
         name: "steps",
         type: "{ id, title, description?, done, action? }[]",
-        description: "The steps in order; `done` comes from the app's own data.",
+        description:
+          "The steps in order; `done` comes from the app's own data. An empty list renders nothing.",
       },
       {
         name: "onDismiss",

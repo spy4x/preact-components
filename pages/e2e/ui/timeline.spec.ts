@@ -1,4 +1,5 @@
 import type { Page } from "playwright-core"
+import { hold, poll } from "../../checks/harness.ts"
 import type { Spec } from "../runner.ts"
 import { axeCleanIn } from "../axe-clean.ts"
 import { axePasses } from "./shared.ts"
@@ -101,10 +102,8 @@ async function livePage(page: Page, { short = false }: { short?: boolean } = {})
     // The batching timer of these steps fires before the probes start listening.
     await page.clock.runFor(TIMELINE_ANNOUNCE_MS)
     // Following scrolled the box smoothly: let that scroll land, so it cannot undo the spec's.
-    const deadline = Date.now() + 5_000
-    while (!await box.evaluate(ENDS_IN_BOX)) {
-      if (Date.now() > deadline) throw new Error("the filled demo never showed its end")
-      await new Promise((resolve) => setTimeout(resolve, 50))
+    if (!await poll(() => box.evaluate(ENDS_IN_BOX), 5_000)) {
+      throw new Error("the filled demo never showed its end")
     }
     if (await box.evaluate((element) => element.scrollHeight <= element.clientHeight)) {
       throw new Error(`${FILLED} entries fit the box without scrolling`)
@@ -337,7 +336,7 @@ export const specs: readonly Spec[] = [
       await tl.step()
       await page.waitForFunction(ENDS_IN_BOX, await tl.box.elementHandle())
       // A real pause, so a smooth scroll of the page would have moved it by now.
-      await new Promise((resolve) => setTimeout(resolve, 500))
+      await hold(500)
       same("the scrolls after the step", await tl.scrolls(), ["smooth"])
       same("the page's scroll position after the step", await page.evaluate(() => scrollY), before)
       return `the box followed; the page stayed at ${before} px`
@@ -353,8 +352,8 @@ export const specs: readonly Spec[] = [
       await tl.endIs("in")
       await tl.toolbar.filter({ hasText: "Pause" }).click()
       await tl.stateIs("Paused")
-      // A real pause after each step, so the observer has reported where the end is.
-      const settle = () => new Promise((resolve) => setTimeout(resolve, 500))
+      // A real pause after each step, long enough for a wrong jump button to have appeared.
+      const settle = () => hold(500)
 
       await tl.step()
       await tl.list.locator("li").nth(LIVE_TIMELINE_START).waitFor()
