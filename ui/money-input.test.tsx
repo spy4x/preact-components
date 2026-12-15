@@ -389,6 +389,15 @@ describe("MoneyInput", () => {
     expect(html).not.toContain("border-control")
   })
 
+  it("marks the field invalid when the caller passes aria-invalid as the string true", () => {
+    const html = render(
+      <MoneyInput value={1250} currency="USD" aria-invalid="true" onChange={() => {}} />,
+    )
+    expect(html).toContain("border-danger")
+    expect(html).not.toContain("border-control")
+    expect(html).toContain('aria-invalid="true"')
+  })
+
   it("disables the visible control when disabled is set", () => {
     const html = render(<MoneyInput value={1250} currency="USD" disabled onChange={() => {}} />)
     expect(html).toContain("disabled")
