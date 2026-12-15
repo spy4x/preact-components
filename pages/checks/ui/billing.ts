@@ -299,7 +299,7 @@ async function boxCenter(
   devtools: Devtools,
   selector: string,
 ): Promise<{ x: number; y: number } | null> {
-  await centreInView(devtools, `document.querySelector('${selector}')`)
+  if (!await centreInView(devtools, `document.querySelector('${selector}')`)) return null
   return await devtools.evaluate<{ x: number; y: number } | null>(`(() => {
     const el = document.querySelector('${selector}')
     if (!el) return null

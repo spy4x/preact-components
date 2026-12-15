@@ -52,6 +52,7 @@ export interface MoneyInputProps {
   name?: string
   /** Id of the visible control. Generated when left out; inside `Field`, the field's `id` is used. */
   id?: string
+  /** Disables the field; like a native disabled input, it then posts no amount. */
   disabled?: boolean
   /**
    * Refuses a form submit while the field is empty, through the visible input's native `required`.
@@ -325,7 +326,8 @@ function currencyName(currency: string, language: string): string | undefined {
  * unparsed. A mount effect reads that text once, resolves it the same way `handleInput` would, and
  * only then re-enables the hidden input — so a form submitted in the gap before hydration posts no
  * amount at all, never the server-rendered one, and a form submitted right after posts what the
- * visitor actually typed while the page was still loading.
+ * visitor actually typed while the page was still loading. A `disabled` field keeps the hidden
+ * input disabled after mount too, so it posts nothing, the same as a native disabled input.
  *
  * A local `draft` signal holds the edited text — the same "purely visual" local state `Input`'s own
  * house rule allows — and is only resynced from `value`/`currency`/`locale` while the field is not
@@ -546,7 +548,7 @@ export function MoneyInput(
           type="hidden"
           name={name}
           value={value === null ? "" : String(value)}
-          disabled={!mounted.value}
+          disabled={disabled || !mounted.value}
         />
       )}
       {/* While it holds a message, the region looks like a `Field` error. */}

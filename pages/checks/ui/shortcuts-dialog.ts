@@ -81,7 +81,14 @@ export async function shortcutsChecks(devtools: Devtools): Promise<void> {
   const present = await devtools.evaluate<boolean>(`${button} !== null && ${field} !== null`)
   check("the ShortcutsDialog card is on the page, with its button and its text field", present)
   if (!present) return
-  await centreInView(devtools, button)
+  if (!await centreInView(devtools, button)) {
+    check(
+      "ShortcutsDialog's button came to rest in view",
+      false,
+      "the ShortcutsDialog button never came to rest in view",
+    )
+    return
+  }
 
   const apple = await devtools.evaluate<boolean>(
     `/mac|iphone|ipad|ipod/i.test(navigator.userAgentData?.platform || navigator.platform || "")`,

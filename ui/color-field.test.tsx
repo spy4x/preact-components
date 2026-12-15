@@ -1,8 +1,12 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { isHexColor } from "@spy4x/platform/universal/color-core"
+import { createTranslator } from "@spy4x/platform/universal/i18n"
 import { render } from "preact-render-to-string"
 import { COLOR_PRESETS, ColorField } from "./color-field.tsx"
+import de from "./i18n/de.ts"
+import en from "./i18n/en.ts"
+import { I18nContext } from "./i18n.tsx"
 
 /** Each radio's opening tag, in the order of the swatches. */
 function radios(html: string): string[] {
@@ -182,5 +186,41 @@ describe("ColorField", () => {
     expect(html).toContain(`aria-label="Picker"`)
     expect(html).toContain(">Code</label>")
     expect(html).toContain(`placeholder="#000000"`)
+  })
+
+  it("names built-in presets by colour rather than position, and keeps custom labels or falls back to the hex", () => {
+    const german = createTranslator({
+      language: "de",
+      catalogs: [{ source: en, translation: de }],
+    })
+    const reordered = render(
+      <I18nContext.Provider value={german}>
+        <ColorField
+          value="#1d4ed8"
+          onChange={noop}
+          presets={[
+            COLOR_PRESETS[11], // Blue at position 0
+            COLOR_PRESETS[1], // Red at position 1
+            { value: "#b91c1c", label: "Urgent" },
+            { value: "#123456", label: "Brand navy" },
+            { value: "#654321", label: "   " },
+          ]}
+        />
+      </I18nContext.Provider>,
+    )
+    expect(reordered).toContain(`<span class="sr-only">${de["ColorField.preset.blue"]}</span>`)
+    expect(reordered).toContain(`<span class="sr-only">${de["ColorField.preset.red"]}</span>`)
+    expect(reordered).not.toContain(`<span class="sr-only">${de["ColorField.preset.gray"]}</span>`)
+    expect(reordered).toContain(`<span class="sr-only">Urgent</span>`)
+    expect(reordered).toContain(`<span class="sr-only">Brand navy</span>`)
+    expect(reordered).toContain(`<span class="sr-only">#654321</span>`)
+
+    const defaults = render(
+      <I18nContext.Provider value={german}>
+        <ColorField value="#1d4ed8" onChange={noop} />
+      </I18nContext.Provider>,
+    )
+    expect(defaults).toContain(`<span class="sr-only">${de["ColorField.preset.gray"]}</span>`)
+    expect(defaults).toContain(`<span class="sr-only">${de["ColorField.preset.blue"]}</span>`)
   })
 })

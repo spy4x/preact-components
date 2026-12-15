@@ -130,7 +130,14 @@ async function onboardingChecklistClickAwayCheck(
   read: () => Promise<OnboardingReading>,
 ): Promise<void> {
   const card = `document.querySelector('#demo-OnboardingChecklist [role="region"]')`
-  await centreInView(devtools, `${card}?.querySelector("h2")`)
+  if (!await centreInView(devtools, `${card}?.querySelector("h2")`)) {
+    check(
+      "OnboardingChecklist: after the user clicks away, a step completed by script leaves focus and scroll alone",
+      false,
+      "the OnboardingChecklist heading never came to rest in view",
+    )
+    return
+  }
   const spots = await devtools.evaluate<{ x: number; y: number }[] | null>(`(() => {
     const heading = ${card}?.querySelector("h2")?.getBoundingClientRect()
     const blank = ${card}?.querySelector(".pc-card-body > p")?.getBoundingClientRect()
@@ -199,7 +206,14 @@ async function onboardingChecklistKeyboardChecks(
   read: () => Promise<OnboardingReading>,
 ): Promise<void> {
   const heading = `document.querySelector('#demo-OnboardingChecklist [role="region"] h2')`
-  await centreInView(devtools, heading)
+  if (!await centreInView(devtools, heading)) {
+    check(
+      "OnboardingChecklist: Tab reaches Dismiss and then the next step's action",
+      false,
+      "the OnboardingChecklist heading never came to rest in view",
+    )
+    return
+  }
   const spot = await devtools.evaluate<{ x: number; y: number } | null>(`(() => {
     const box = ${heading}?.getBoundingClientRect()
     return box ? { x: Math.round(box.left + 4), y: Math.round(box.top + box.height / 2) } : null
