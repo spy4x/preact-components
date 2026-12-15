@@ -568,7 +568,10 @@ function dedupeFiles(files: File[]): File[] {
 function Preview({ src, failed }: { src: string; failed: Signal<ReadonlySet<string>> }) {
   if (failed.value.has(src)) {
     return (
-      <span class="flex size-10 shrink-0 items-center justify-center rounded bg-hover text-muted">
+      <span
+        data-e2e="file-input-icon"
+        class="flex size-10 shrink-0 items-center justify-center rounded bg-hover text-muted"
+      >
         <IconImage class="size-5" aria-hidden="true" />
       </span>
     )
