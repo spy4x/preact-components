@@ -45,9 +45,9 @@ the axis and data helpers behind them.
   inside effects and event handlers only. What the server prints, the browser prints too: the time
   axis lays its ticks on the wall clock of `UTC` and prints them in `en-GB` unless told otherwise
   (`timeZone`, `locale`), so hydration never has to replace text.
-- **One sibling import.** `charts/` depends on `preact`, `arktype`, `tailwind-merge`,
-  `@spy4x/platform`'s axis maths and `@spy4x/preact-cn`'s `join`, and nothing else in the
-  workspace, so it stays independent of `ui/` and `signals/`.
+- **Three sibling imports.** Besides `preact`, `arktype`, `tailwind-merge`, `@spy4x/time` and
+  `@spy4x/platform`'s axis maths, `charts/` imports `@spy4x/preact-cn`, `@spy4x/preact-icons` and `@spy4x/preact-ui`; installing
+  it resolves all three. It does not import `signals/`.
 
 ## Components
 

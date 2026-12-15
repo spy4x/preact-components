@@ -26,13 +26,26 @@ deno add jsr:@spy4x/preact-server    # website server: routes, pages, islands, s
 deno add jsr:@spy4x/preact-playwright
 ```
 
-Which package imports which sibling, read from the sources: `ui` imports `cn`, `icons` and
-`signals`; `system` imports `cn`, `icons` and `ui`; `crud` imports `cn`, `icons`, `signals` and
-`ui`; `map` imports `cn`; `ui-guide` imports every other package, for its catalogue.
-`cn`, `icons`, `signals`, `theme` and `charts` import no sibling. JSR resolves a package's own
-dependencies, so installing `ui` also resolves `cn`, `icons` and `signals` — none needs adding by
-hand. `charts`, `crud`, `signals`, `system` and `ui` also import helpers from `spy4x/ts-libs`
-(`@spy4x/platform`, `@spy4x/time`, `@spy4x/validation`), which JSR resolves the same way.
+Which package imports which sibling, read from the files it publishes
+(`infra/scripts/docs-claims.test.ts` fails when this list and those imports differ):
+
+- `charts` imports `cn`, `icons` and `ui`.
+- `cn` imports no sibling.
+- `crud` imports `cn`, `icons` and `ui`.
+- `icons` imports no sibling.
+- `map` imports `cn` and `ui`.
+- `playwright` imports no sibling.
+- `server` imports no sibling.
+- `signals` imports no sibling.
+- `system` imports `cn`, `icons`, `playwright`, `theme` and `ui`.
+- `theme` imports no sibling.
+- `ui` imports `cn`, `icons` and `theme`.
+- `ui-guide` imports `charts`, `cn`, `crud`, `icons`, `map`, `signals`, `system`, `theme` and `ui`.
+
+JSR resolves a package's own dependencies, so installing `ui` also resolves `cn`, `icons` and
+`theme` — none needs adding by hand. `charts`, `crud`, `signals`, `system`, `theme`, `ui` and
+`ui-guide` also import helpers from `spy4x/ts-libs` (`@spy4x/platform`, `@spy4x/time`,
+`@spy4x/validation`, `@spy4x/search`), which JSR resolves the same way.
 
 For the compiled Tailwind stylesheet — the tokens and design-system classes every component here
 renders against — see [`theme/README.md`](../theme/README.md): JSR cannot export a CSS file
