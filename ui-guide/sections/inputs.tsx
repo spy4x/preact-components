@@ -201,7 +201,7 @@ function ToggleSwitchDemo() {
           name="archived"
         />
         <span class="text-sm text-muted">
-          archived:{archived.value ? "on" : "off"}
+          archived: {archived.value ? "on" : "off"}
         </span>
       </Cluster>
       <Cluster gap="sm">
