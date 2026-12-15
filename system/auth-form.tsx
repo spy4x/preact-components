@@ -73,7 +73,9 @@
  * this component passes it straight through. A login with leading whitespace or a password that is
  * meaningfully whitespace-sensitive both survive; normalising either is a decision an app's own
  * auth code is better placed to make, with the rules of the account store behind it, than a
- * component that has never seen that store.
+ * component that has never seen that store. For the same reason the login field turns off a
+ * phone keyboard's capitalisation, autocorrect and spellcheck, so `anna@example.com` is not sent
+ * as `Anna@example.com`.
  *
  * **Every field passes `required` to both `Field` and its control.** `Field` draws the `*` and
  * hands `required` to an element child, but a function child, such as the password's, sets it on
@@ -452,6 +454,9 @@ export function AuthForm(
                 autocomplete={passkeyAutofill && mode === "sign-in"
                   ? "username webauthn"
                   : "username"}
+                autocapitalize="none"
+                autocorrect="off"
+                spellcheck={false}
                 defaultValue={defaultLogin}
                 onInput={onLoginInput &&
                   ((event) => onLoginInput(event.currentTarget.value))}

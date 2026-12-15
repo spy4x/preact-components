@@ -19,6 +19,7 @@ import { useId } from "preact/hooks"
 import { barFocusOffset, useMobilePanel } from "./mobile-panel.ts"
 import { dataAttributes } from "@spy4x/preact-ui/data-attributes"
 import { MENU_GROUP } from "@spy4x/preact-ui/dropdown"
+import { isPlainClick } from "@spy4x/preact-ui/link"
 import { useT } from "@spy4x/preact-ui/i18n"
 import { translate } from "./i18n.ts"
 
@@ -106,7 +107,7 @@ function SiteHeaderNavLink(
      * Given only to the instance inside the mobile panel: a navigation closes the panel first, and
      * the link grows to a 44 px touch target.
      */
-    onClick?: () => void
+    onClick?: (event: MouseEvent) => void
   },
 ): JSX.Element {
   const { label, href, Icon, external, externalHint } = link
@@ -137,7 +138,8 @@ function SiteHeaderNavLink(
  * click with no script running at all, so every link is reachable before hydration and with scripts
  * off — `pages/checks/system.ts` proves it by disabling script execution and pressing the button.
  * What JavaScript adds, through `useMobilePanel`, is Escape closing the panel and returning focus to
- * the button, the panel closing itself when a link inside it navigates, and an `aria-expanded` kept
+ * the button, the panel closing itself on a plain click on a link inside it (a Ctrl-, Cmd- or
+ * Shift-click opens the link elsewhere and leaves it open), and an `aria-expanded` kept
  * in step with the disclosure's own state; none of that is needed to open the panel or reach a link
  * inside it, and Chromium already exposes the disclosure's open/closed state natively regardless.
  *
@@ -236,7 +238,9 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
                       key={`${index}-${link.href}`}
                       link={link}
                       currentPath={currentPath}
-                      onClick={() => close(false)}
+                      onClick={(event) => {
+                        if (isPlainClick(event)) close(false)
+                      }}
                     />
                   ))}
                 </nav>

@@ -3235,6 +3235,36 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "SiteHeader at 390 px: a Ctrl-click or Shift-click on a link in the phone panel leaves " +
+      "the panel open, and a plain click closes it",
+    pageId: "system",
+    run: async (page) => {
+      const { context, menuButton, links } = await openLanguageHeader(page, true, "ltr")
+      try {
+        await menuButton.click()
+        await links.waitFor()
+        const link = links.getByRole("link", { name: "Product", exact: true })
+        // Keep every click on this page: the check is about the panel, not where the link goes.
+        await link.evaluate((element) =>
+          element.addEventListener("click", (event) => event.preventDefault())
+        )
+        for (const modifier of ["Control", "Shift"] as const) {
+          await link.click({ modifiers: [modifier] })
+          if (!await links.isVisible()) {
+            throw new Error(`a ${modifier}-click on a panel link closed the panel`)
+          }
+        }
+        await link.click()
+        await links.waitFor({ state: "hidden" }).catch(() => {
+          throw new Error(`a plain click on a panel link left the panel open`)
+        })
+      } finally {
+        await context.close()
+      }
+      return "modified clicks left the panel open, a plain click closed it"
+    },
+  },
+  {
     name: "SiteFooter at 390 px: an external link with a 60-character label keeps its icon at " +
       "16 px",
     pageId: "system",
