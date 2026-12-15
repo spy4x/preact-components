@@ -464,6 +464,51 @@ describe("Pagination", () => {
     expect(html).toContain("justify-center")
   })
 
+  it("sizes every control to the touch target: 44 px on a phone, 36 px from sm", () => {
+    // Page 1 and page 3 of 3 between them show each end disabled and enabled, and a current and an
+    // other page number.
+    for (const page of [1, 3]) {
+      const html = render(<Pagination page={page} pageCount={3} onChange={() => {}} />)
+      const buttons = html.match(/<button[^>]*>/g) ?? []
+      expect(buttons.length).toBe(5)
+      for (const button of buttons) {
+        for (const token of ["min-h-11", "sm:min-h-9", "min-w-11", "sm:min-w-9"]) {
+          expect(button).toMatch(new RegExp(`(?<![\\w-])${token}(?![\\w-])`))
+        }
+        expect(button).not.toMatch(/(?<![:\w-])min-h-8(?![\w-])/)
+      }
+    }
+  })
+
+  it("keeps Previous and Next as wide as their labels, never shrunk by the page list", () => {
+    for (const page of [1, 2, 3]) {
+      const html = render(<Pagination page={page} pageCount={3} onChange={() => {}} />)
+      for (const name of ["Previous page", "Next page"]) {
+        const button = html.match(new RegExp(`<button[^>]*aria-label="${name}"[^>]*>`))?.[0] ?? ""
+        expect(button).toMatch(/(?<![:\w-])shrink-0(?![\w-])/)
+      }
+    }
+  })
+
+  it("lays out by its own width: the page list on a full-width first row until @xl", () => {
+    const html = render(<Pagination page={12} pageCount={24} onChange={() => {}} />)
+    const nav = html.match(/<nav[^>]*>/)?.[0] ?? ""
+    const list = html.match(/<ul[^>]*>/)?.[0] ?? ""
+
+    for (const token of ["@container", "flex-wrap"]) {
+      expect(nav).toMatch(new RegExp(`(?<![\\w-])${token}(?![\\w-])`))
+    }
+    for (const token of ["order-first", "w-full", "@xl:order-none", "@xl:w-auto"]) {
+      expect(list).toMatch(new RegExp(`(?<![\\w-])${token}(?![\\w-])`))
+    }
+    // The viewport says nothing about the room a pager has, so no layout class reads it.
+    expect(nav).not.toContain("sm:")
+    expect(list).not.toContain("sm:")
+    // Tab order stays Previous, numbers, Next: only CSS moves the list.
+    expect(html.indexOf("Previous")).toBeLessThan(html.indexOf("<ul"))
+    expect(html.indexOf("<ul")).toBeLessThan(html.indexOf(">Next<"))
+  })
+
   it("defaults every control to type button so none submits a form", () => {
     const html = render(<Pagination page={2} pageCount={3} onChange={() => {}} />)
 

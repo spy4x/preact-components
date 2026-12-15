@@ -36,6 +36,8 @@ export const CLASSES: readonly string[] = [
   "@min-[8rem]:text-3xl",
   "@min-[9.75rem]:text-xl",
   "@min-[9rem]:text-2xl",
+  "@xl:order-none",
+  "@xl:w-auto",
   "[&::-moz-range-progress]:bg-[var(--color-muted-foreground,oklch(0.446_0.03_256.802))]",
   "[&::-moz-range-progress]:h-1",
   "[&::-moz-range-progress]:rounded-full",
