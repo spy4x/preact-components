@@ -5,7 +5,8 @@ import { axeCleanIn } from "../axe-clean.ts"
  * Specs proving `MoneyInput autoFocus` takes focus when the `Modal` around it opens: the native
  * `<dialog>` focuses the element carrying `autofocus` in `showModal()`, so the attribute has to
  * reach the visible input after hydration, or focus lands on the dialog's close button and Enter
- * closes the dialog instead of saving. The others prove what a refused amount shows.
+ * closes the dialog instead of saving. The others prove what a refused amount shows, and that a
+ * disabled field posts no amount.
  */
 export const specs: readonly Spec[] = [
   {

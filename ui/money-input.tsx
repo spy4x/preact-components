@@ -52,6 +52,7 @@ export interface MoneyInputProps {
   name?: string
   /** Id of the visible control. Generated when left out; inside `Field`, the field's `id` is used. */
   id?: string
+  /** Disables the field; like a native disabled input, it then posts no amount. */
   disabled?: boolean
   /**
    * Refuses a form submit while the field is empty, through the visible input's native `required`.
