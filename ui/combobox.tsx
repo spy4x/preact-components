@@ -217,8 +217,6 @@ export function comboboxSections<T>(
  *
  * The component's key handler takes the same path, so what these tests pin is what the browser runs.
  *
- * @param state State before the press.
- * @param key The pressed key, from the table above.
  * Arrows, `Home` and `End` step over a disabled option, and over every one, which leaves nothing
  * active. `Enter` on a disabled option changes nothing.
  *
