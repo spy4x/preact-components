@@ -78,7 +78,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `ColorField` (`color-field`): `value` (`#rrggbb` or `null`), `onChange`, `presets?` (`COLOR_PRESETS`, 16 swatches), `allowNone?`, `noneLabel?`, `legend?`, `hint?`, `error?`, `preview?(color, textColor)`, `labels?` — round swatches on native radios, plus "Custom" with a colour input and a hex field
 - `Combobox` (`combobox`): `items`, `value`, `onChange`, `getLabel?`, `aliasesOf?`, `filter?` (default: `searchEntries` over label and aliases), `groupOf?`, `isGroupLead?`, `onCreate?` (may return a promise), `loading?`, `loadingMessage?`, `ariaLabel?`, `aria-labelledby?`, `id?`, `required?`, `requiredMessage?`, `autoFocus?`
 - `CommandPalette` (`command-palette`): `options` (filtered locally; an option may be a command with `icon`, `kbd`, `state`, `disabledReason`, `run` and `keepOpen`) or `search(query, signal, show?)` (debounced, stale calls aborted; `show(options)` lists an early answer that the final one replaces, keeping the highlighted option), `onSelect(option, { alternative, text? })` (Ctrl/⌘+Enter, a Ctrl/⌘-click or a middle click asks for the alternative, such as a new tab), `onOpenChange?(open)`, `filter?` (default `matchOptions`: typos, word order, the other layout and alphabet, `aliases`), `trigger?` (`"button"`, `"field"`, `"icon"`, or a function drawing a trigger of its own from `CommandPaletteTrigger`), `triggerHref?` (a link until hydration), `defaultQuery?`, `showMatch?`, `matchLabels?`, `recent?` (`{ storageKey, storage }`, the recent picks; `addCommandPaletteRecent(storageKey, storage, id)` adds a pick made elsewhere, `clearCommandPaletteRecent(storageKey, storage)` forgets them), `hotkeys?`, `kbdLabels?`, `debounce?`, `labels?`, `dataE2E?`
-- `ComparisonTable` (`comparison-table`): `caption`, `products` (first is yours, highlighted), `rows` of `{ capability, values, note?, source? }` (`"yes"`, `"partial"`, `"no"`; `source` is a `{ label, href }` link under the capability), `checkedOn`, `method`, `fit?`, `locale?`, `timeZone?`, `labels?` — scrolls inside itself, first column held
+- `ComparisonTable` (`comparison-table`): `caption`, `products` (first is yours, highlighted), `rows` of `{ capability, values, note?, source? }` (`"yes"`, `"partial"`, `"no"`; `source` is a `{ label, href }` link under the capability), `checkedOn`, `method`, `fit?`, `locale?`, `timeZone?`, `labels?` — scrolls inside itself, first column held; with four or more products a name longer than 5rem wraps from `sm`
 - `ConfirmDialog` (`confirm-dialog`): `title`, `message?`, `onConfirm`, `onCancel`, `confirmLabel?`, `cancelLabel?`, `closeLabel?`, `tone?`, `busy?` and `busyLabel?` (no cancel while busy), `confirmDataE2E?`, `cancelDataE2E?`, `secondaryAction?` (a third button between cancel and confirm; a blank label draws none) and `busyAction?` (`"confirm"` or `"secondary"`: which button is busy)
 - `CopyBlock` (`copy-block`): `text`, `singleLine?`, `textLabel?` (names `singleLine` text that overflows), `copy?` (clipboard port), `copyLabel?`, `copiedLabel?`, `failedLabel?` — built on `CopyButton`
 - `CopyButton` (`copy-button`): `textToCopy` (string, or function read on click), `text?` (visible text; without it, the icon alone; deprecated `title`), `copy?` (port; `false` or a throw is a failure), `variant?` (`"outline"` or `"primary"`, for a button with `text`), `copiedLabel?`, `failedLabel?`, `data-*`, `hotkey?`
@@ -196,6 +196,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `ToggleChips` (`toggle-chips`): `options`, `value`, `onChange`, `mode?` (`multiple`/`single`), `ariaLabel?` (deprecated `label`), `tone?` (deprecated `color`) — pressable `Badge`-look chips with `aria-pressed`
 - `LinkChips` (`link-chips`): `options` (`{ href, label, count?, current? }[]`), `ariaLabel`, `countUnit?`, `class?` — a `<nav>` of link chips for a server-rendered filter, plain links without JavaScript; the current one has `aria-current="page"`; scrolls focused and current chips clear of the phone fade when hydrated or paired with `LinkChipsScroll`
 - `LinkChipsScroll` (`link-chips-scroll`): renders nothing; wires every server-rendered `LinkChips` row on the page through `enhanceLinkChips`, as a tiny island under a strict CSP
+- `Turnstile` (`turnstile`): `siteKey?` (empty renders nothing), `onToken?(token | null)`, `resetKey?`, `theme?` (`auto`/`light`/`dark`), `language?`, `action?`, `error?`, `label?`, `loadError?`, `failedMessage?`, `expiredMessage?`, `class?` — Cloudflare's bot check for a public form; `turnstileField(siteKey, options?)` is the server-rendered form
 - `ToggleField` (`toggle-field`): `id`, `label`, `value`, `onChange` (deprecated `onToggle`), `description?`, `error?`
 - `ToggleSwitch` (`toggle-switch`): `value`, `onChange` (deprecated `onToggle`), `disabled`, `ariaLabel` (deprecated `label`), `aria-invalid?`; no `required`: a switch is never empty
 - `Tooltip` (`tooltip`): `content`, `ariaLabel` (deprecated `label`), `placement`, `focusable`
@@ -1588,6 +1589,39 @@ browser's own autofill heuristics reach for) names the field and is `name`'s def
 reaches. A submit whose honeypot carries a value should resolve as if it had succeeded, because telling a bot it was
 caught only teaches it which field to leave alone next time.
 
+A honeypot stops simple bots only. A public form that mails a typed address also takes a bot check
+from `turnstile`, Cloudflare Turnstile's page half. Cloudflare's widget adds a hidden
+`cf-turnstile-response` field to the form, so the post carries its token; the server must verify
+that token with Cloudflare's siteverify before it sends anything.
+
+- `Turnstile` is for a page with JavaScript. An effect loads Cloudflare's script once per page and
+  renders the widget in a group named "Bot check". `onToken` gets the token, and `null` when it
+  expires (the widget then resets itself), fails or resets. Change `resetKey` to reset it after a
+  submit the server refused. An empty `siteKey` renders nothing and loads nothing, so an app without
+  keys works as before. A script that does not load shows `loadError` as an alert.
+  - The group keeps the widget's height (65 px, Cloudflare's documented size) before the script
+    draws it, so the form below does not jump.
+  - The problem line under the widget is an alert that stays in the page, empty and with no height
+    until something goes wrong. It says so after an error (`failedMessage`), and after an expiry
+    the widget did not renew within 3 seconds (`expiredMessage`). A new token or a `resetKey`
+    change empties it. The page's own `error`, such as the server's refusal of the last submit,
+    takes that line instead, so a refusal is never shown on another field.
+  - A new `theme`, `language` or `action` draws the widget again and calls `onToken(null)`, since
+    the old widget's token is gone.
+  - `action` names the form; siteverify returns it, so the server can refuse a token solved on
+    another form. A new `theme` draws the widget again, so passing the page's theme follows its
+    theme switch.
+- `turnstileField(siteKey, { theme?, language?, action?, error?, label? })` is for a
+  server-rendered page: the `cf-turnstile` box, a problem line for `error`, and Cloudflare's script
+  tag, which renders the widget and refreshes an expired token itself. Each call brings its own
+  script tag, so a page carries at most one. It returns `null` for an empty site key.
+
+Cloudflare's test site keys work on any host: `1x00000000000000000000AA` always passes,
+`2x00000000000000000000AB` always fails and `3x00000000000000000000FF` forces an interactive
+challenge. A page with a Content Security Policy allows `https://challenges.cloudflare.com` in both
+`script-src` and `frame-src`
+([Cloudflare's CSP reference](https://developers.cloudflare.com/turnstile/reference/content-security-policy/)).
+
 ## SubscribeForm
 
 An email sign-up for a public page, built from `EnhancedForm`, `Field`, `Input`, `Button` and
@@ -2747,6 +2781,9 @@ top and the column's remaining length is the bottom. Within a column, cards show
 - **A move the caller refuses**: the board shows the card where `items` puts it. Focus stays on
   the dropped card until it arrives in its new column or the reader moves focus somewhere else;
   the board never pulls focus back after that.
+- **Live updates**: when `columns` or `items` change under a held card, so that any card or column
+  is added, removed, moved or reordered, the hold ends with no `onMove`. The card shows where
+  `items` puts it and the cancel is announced; a held card that is gone is announced by nothing.
 - A card's body comes from `renderItem`, inside the card's own focusable control, so keep buttons
   and links out of it.
 

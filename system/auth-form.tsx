@@ -282,6 +282,13 @@ export interface AuthFormProps {
    * form, and it must not hold a form of its own.
    */
   footer?: ComponentChildren
+  /**
+   * Caller content drawn on the credentials step after the password field and before the submit
+   * button, so the button stays the form's last control: a bot-check widget the submit needs, for
+   * instance. Wrapped in an element carrying `data-e2e="auth-form-before-submit"`; nothing is
+   * rendered for it when this is absent, nor on the one-time-code step.
+   */
+  beforeSubmit?: ComponentChildren
   /** Utilities for the `<form>` itself. */
   class?: string
 }
@@ -319,6 +326,7 @@ export function AuthForm(
     onLoginInput,
     submitVariant = "primary",
     footer,
+    beforeSubmit,
     class: className,
   }: AuthFormProps,
 ): JSX.Element {
@@ -471,6 +479,9 @@ export function AuthForm(
                 />
               )}
             </Field>
+            {beforeSubmit !== undefined && beforeSubmit !== null && beforeSubmit !== false
+              ? <div data-e2e="auth-form-before-submit">{beforeSubmit}</div>
+              : null}
             <div class="flex flex-wrap items-center gap-3">
               <Button
                 type="submit"
