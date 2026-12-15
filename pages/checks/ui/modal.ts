@@ -516,37 +516,43 @@ async function modalFallbackEscapeCheck(devtools: Devtools): Promise<void> {
     delete globalThis.__verifyClosedBy
     return "closedBy" in HTMLDialogElement.prototype
   })()`
+  let centred = false
   let opened = false
   let landed = false
   let restored = false
   let reading: FallbackReading = { listeners: [], cancelled: false, present: true, lock: "" }
   try {
-    await centreInView(devtools, trigger)
-    landed = (await clickAt(devtools, await aimAt(devtools, trigger), trigger))?.onTarget === true
-    opened = await poll(
-      () => devtools.evaluate<boolean>(`${dialog}?.matches(":modal") === true`),
-      3_000,
-    )
+    centred = await centreInView(devtools, trigger)
+    if (centred) {
+      const aim = await aimAt(devtools, trigger)
+      landed = aim.onTarget && (await clickAt(devtools, aim, trigger))?.onTarget === true
+      opened = landed && await poll(
+        () => devtools.evaluate<boolean>(`${dialog}?.matches(":modal") === true`),
+        3_000,
+      )
+    }
     restored = await devtools.evaluate<boolean>(restore)
-    // Read before this check adds its own `cancel` probe below, which would otherwise be counted.
-    const listeners = await dialogListenerTypes(devtools, dialog)
-    await devtools.evaluate<null>(`(() => {
-      const dialog = ${dialog}
-      globalThis.__verifyCancelled = false
-      dialog?.removeAttribute("closedby")
-      dialog?.addEventListener("cancel", () => globalThis.__verifyCancelled = true, { once: true })
-      return null
-    })()`)
-    await pressKey(devtools, "Escape")
-    await poll(() => devtools.evaluate<boolean>(`${dialog} === null`), 3_000)
-    await poll(() => devtools.evaluate<boolean>(`document.body.style.overflow === ""`), 3_000)
-    reading = {
-      ...await devtools.evaluate<Omit<FallbackReading, "listeners">>(`(() => ({
-        cancelled: globalThis.__verifyCancelled === true,
-        present: ${dialog} !== null,
-        lock: document.body.style.overflow === "" ? "released" : document.body.style.overflow,
-      }))()`),
-      listeners,
+    if (opened) {
+      // Read before this check adds its own `cancel` probe below, which would otherwise be counted.
+      const listeners = await dialogListenerTypes(devtools, dialog)
+      await devtools.evaluate<null>(`(() => {
+        const dialog = ${dialog}
+        globalThis.__verifyCancelled = false
+        dialog?.removeAttribute("closedby")
+        dialog?.addEventListener("cancel", () => globalThis.__verifyCancelled = true, { once: true })
+        return null
+      })()`)
+      await pressKey(devtools, "Escape")
+      await poll(() => devtools.evaluate<boolean>(`${dialog} === null`), 3_000)
+      await poll(() => devtools.evaluate<boolean>(`document.body.style.overflow === ""`), 3_000)
+      reading = {
+        ...await devtools.evaluate<Omit<FallbackReading, "listeners">>(`(() => ({
+          cancelled: globalThis.__verifyCancelled === true,
+          present: ${dialog} !== null,
+          lock: document.body.style.overflow === "" ? "released" : document.body.style.overflow,
+        }))()`),
+        listeners,
+      }
     }
   } finally {
     restored = await devtools.evaluate<boolean>(restore).catch(() => false) || restored
@@ -564,7 +570,7 @@ async function modalFallbackEscapeCheck(devtools: Devtools): Promise<void> {
   )
   check(
     "on an engine without closedby, Modal hands Escape to the platform and an uncontrolled one still leaves the page",
-    hidden && restored && landed && opened && reading.cancelled && !reading.present &&
+    hidden && restored && centred && landed && opened && reading.cancelled && !reading.present &&
       reading.lock === "released",
     !hidden
       ? "HTMLDialogElement.prototype has no closedBy to take away, so this browser is already the " +
@@ -572,6 +578,8 @@ async function modalFallbackEscapeCheck(devtools: Devtools): Promise<void> {
       : !restored
       ? "closedBy could not be put back on HTMLDialogElement.prototype, so every later check runs " +
         "on a changed platform"
+      : !centred
+      ? "the uncontrolled Modal trigger never came to rest in view"
       : !landed || !opened
       ? "a real click on the uncontrolled trigger never opened a modal dialog"
       : !reading.cancelled

@@ -26,6 +26,63 @@ export interface Killable {
 /** How long `Browser.close` and the direct-kill fallback each get before the next step runs. */
 const GRACEFUL_CLOSE_TIMEOUT_MS = 5_000
 
+/**
+ * Command-line arguments shared by every headless Chromium launcher (`verify.ts` and
+ * `screenshots.ts`), with launcher-specific `extra` flags inserted before the debugging port,
+ * profile and initial blank page.
+ *
+ * Always includes `--mute-audio` (#1038): a demo such as `YouTubeVideo` autoplays once it is
+ * pressed, and headless Chromium plays its sound through the machine's speakers without it.
+ *
+ * @param profile Absolute path of this launch's temporary user-data directory.
+ * @param extra Launcher-specific flags (hover emulation for `verify`, `--hide-scrollbars` for
+ * `screenshots`).
+ */
+export function chromiumArgs(profile: string, extra: readonly string[] = []): string[] {
+  return [
+    "--headless=new",
+    "--no-sandbox",
+    "--disable-gpu",
+    "--disable-dev-shm-usage",
+    "--no-first-run",
+    // Keep the checks silent: a demo such as `YouTubeVideo` autoplays once it is pressed, and
+    // headless Chromium plays its sound through the machine's speakers.
+    "--mute-audio",
+    ...extra,
+    "--remote-debugging-port=0",
+    `--user-data-dir=${profile}`,
+    "about:blank",
+  ]
+}
+
+/**
+ * Spawn headless Chromium with the shared launch flags ({@link chromiumArgs}), sharing this
+ * process's group so external signals (`timeout`, Ctrl-C) still reach it.
+ *
+ * Deliberately *not* `detached: true`, and this is the second time this line has been written: an
+ * earlier version spawned Chromium detached, in its own session, so that `shutdownChromium` could
+ * reach its whole process-group with one signal. A review of that fix measured the cost: a signal
+ * sent to the script's own process group no longer reached Chromium at all, because it was no
+ * longer a member of that group (`timeout 25 deno task --cwd pages verify` left ten of its
+ * processes running). Sharing this process's group instead is what lets those signals reach
+ * Chromium directly; `shutdownChromium` sweeps helpers by profile instead.
+ *
+ * @param chromium Executable to launch.
+ * @param profile Absolute path of this launch's temporary user-data directory.
+ * @param extra Launcher-specific flags forwarded to {@link chromiumArgs}.
+ */
+export function spawnChromium(
+  chromium: string,
+  profile: string,
+  extra: readonly string[] = [],
+): Deno.ChildProcess {
+  return new Deno.Command(chromium, {
+    args: chromiumArgs(profile, extra),
+    stdout: "null",
+    stderr: "null",
+  }).spawn()
+}
+
 /** Whether `process` exits on its own within `timeoutMs`. */
 export async function exitedWithin(process: Killable, timeoutMs: number): Promise<boolean> {
   return await Promise.race([

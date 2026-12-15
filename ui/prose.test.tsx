@@ -1,5 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { IconCheck, IconCopy, IconXMark } from "@spy4x/preact-icons"
 import { render } from "preact-render-to-string"
 import { Prose } from "./prose.tsx"
 
@@ -115,6 +116,18 @@ describe("Prose", () => {
     // Without JavaScript the stylesheet keeps the hidden button out, even past a reset.
     expect(proseCss).toContain("& [data-prose-copy][hidden] {")
     expect(proseCss).toMatch(/& \[data-prose-copy-status\] \{\s*@apply sr-only;/)
+  })
+
+  it("draws the copy button's three glyphs as preact-render-to-string renders the icons", () => {
+    const html = render(<Prose html="<pre><code>a</code></pre>" copyCode />)
+    const glyphs = render(
+      <>
+        <IconCopy class="size-4" />
+        <IconCheck class="size-4" />
+        <IconXMark class="size-4" />
+      </>,
+    )
+    expect(/<button [^>]*>([\s\S]*?)<\/button>/.exec(html)?.[1]).toBe(glyphs)
   })
 
   it("keeps a code block's room for its copy button while scripts run, hidden or not", () => {

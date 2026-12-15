@@ -105,7 +105,14 @@ export async function commandPaletteChecks(devtools: Devtools): Promise<void> {
   )
   check("the CommandPalette card is on the page, with its two palettes", present)
   if (!present) return
-  await centreInView(devtools, `document.querySelector('${trigger(LOCAL)}')`)
+  if (!await centreInView(devtools, `document.querySelector('${trigger(LOCAL)}')`)) {
+    check(
+      "the local CommandPalette trigger came to rest in view",
+      false,
+      "the local CommandPalette trigger never came to rest in view",
+    )
+    return
+  }
 
   // A click opens it; typing filters, with case and accents folded.
   const clicked = await clickSelector(devtools, trigger(LOCAL))
@@ -463,8 +470,8 @@ export async function compositionRemotePaletteCheck(devtools: Devtools): Promise
   const trigger = `[data-e2e="${REMOTE}-open"]`
   const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
 
-  await centreInView(devtools, `document.querySelector('${trigger}')`)
-  const clicked = await clickSelector(devtools, trigger)
+  const centred = await centreInView(devtools, `document.querySelector('${trigger}')`)
+  const clicked = centred && await clickSelector(devtools, trigger)
   const opened = await poll(
     () => devtools.evaluate<boolean>(`document.activeElement === ${field}`),
     3_000,
@@ -528,8 +535,8 @@ export async function compositionCommandPaletteChecks(devtools: Devtools): Promi
   const isOpen = () => devtools.evaluate<boolean>(`${dialog}?.open === true`)
   const trigger = `[data-e2e="${LOCAL}-open"]`
 
-  await centreInView(devtools, `document.querySelector('${trigger}')`)
-  const clicked = await clickSelector(devtools, trigger)
+  const centred = await centreInView(devtools, `document.querySelector('${trigger}')`)
+  const clicked = centred && await clickSelector(devtools, trigger)
   const opened = await poll(
     () => devtools.evaluate<boolean>(`document.activeElement === ${field}`),
     3_000,
@@ -586,8 +593,8 @@ export async function compositionCommandPaletteChecks(devtools: Devtools): Promi
     const under = hit?.closest('${trigger}') ? "the trigger" : (hit?.outerHTML.slice(0, 80) ?? "nothing")
     return "scrollY " + Math.round(scrollY) + ", trigger top " + Math.round(box.top) + ", under it " + under
   })()`)
-  await centreInView(devtools, `document.querySelector('${trigger}')`)
-  const reclicked = await clickSelector(devtools, trigger)
+  const reCentred = await centreInView(devtools, `document.querySelector('${trigger}')`)
+  const reclicked = reCentred && await clickSelector(devtools, trigger)
   const reopened = await poll(
     () => devtools.evaluate<boolean>(`document.activeElement === ${field}`),
     3_000,

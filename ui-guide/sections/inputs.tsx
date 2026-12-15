@@ -2133,6 +2133,12 @@ export const inputDemos = {
         description:
           "Which way the menu opens and which edge it lines up with. `auto` prefers down: it flips up only when the menu fits above but not below, and otherwise scrolls the page to show it. `start` and `end` follow the reading direction; `left` and `right` are their old names.",
       },
+      {
+        name: "scrimClasses",
+        type: "string",
+        description:
+          "Classes for a scrim element drawn behind the open panel, such as a phone sheet's backdrop; tapping it closes the menu without reaching the page underneath.",
+      },
     ],
     snippet: `<Dropdown
   trigger={<IconEllipsisVertical />}
