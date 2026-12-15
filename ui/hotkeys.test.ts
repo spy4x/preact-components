@@ -16,6 +16,7 @@ import {
   type HotkeyPress,
   isSingleKey,
   pickHotkey,
+  useHotkeyClick,
   useHotkeys,
 } from "./hotkeys.ts"
 
@@ -941,6 +942,23 @@ describe("useHotkeys on a page", () => {
       page.show(null)
       page.press("n")
       expect([ran, page.listeners.size]).toEqual([["n", "n"], 0])
+    })
+  })
+})
+
+describe("useHotkeyClick on a page", () => {
+  it("asks for an open modal dialog only to click, for a press of its own key", () => {
+    onFakePage((page) => {
+      const button = fakeButton()
+      const Clicked = () => {
+        useHotkeyClick<HTMLElement>("n", { apple: false }).current = button.element
+        return null
+      }
+      page.show(h(Clicked, null))
+      page.press("x")
+      const missed = page.modalQueries
+      page.press("n")
+      expect([missed, page.modalQueries, button.clicks]).toEqual([0, 1, 1])
     })
   })
 })

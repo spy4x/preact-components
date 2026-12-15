@@ -94,7 +94,8 @@ export function pickHotkey<Binding extends HotkeyBinding>(
   return bindings.find((binding) =>
     !isSequence(binding.keys) &&
     (!press.typing || binding.inFields === true) &&
-    (!press.inDialog || binding.inDialogs === true) &&
+    // `inDialogs` first: the listener works `inDialog` out only when a binding asks for it.
+    (binding.inDialogs === true || !press.inDialog) &&
     matchesHotkey(parseHotkey(binding.keys), press, apple)
   )
 }
@@ -241,6 +242,9 @@ function keydownListener(
     if (event.defaultPrevented || isImeKeyPress(event)) return
     // The target can be the document or a text node, which have no `closest`.
     const target = event.target as Partial<Element> | null
+    // Worked out on the first read and kept: it may query the page for an open modal, which a
+    // press nothing asks about, such as every press `useHotkeyClick` hears, never needs.
+    let inDialog: boolean | undefined
     const binding = pick(
       bindings(),
       {
@@ -253,8 +257,10 @@ function keydownListener(
         // A plain `Event`, which some browsers send on autofill, has no `getModifierState`.
         getModifierState: event.getModifierState?.bind(event),
         typing: isTypingTarget(target as HTMLElement | null),
-        inDialog: (target?.closest?.(SCOPE_SELECTOR) ?? null) !== null || openModal() !== null ||
-          (typesCharacter(event) && hotkeyScope(target) !== null),
+        get inDialog() {
+          return inDialog ??= (target?.closest?.(SCOPE_SELECTOR) ?? null) !== null ||
+            openModal() !== null || (typesCharacter(event) && hotkeyScope(target) !== null)
+        },
       },
       apple,
       event,
