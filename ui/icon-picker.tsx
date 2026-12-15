@@ -108,10 +108,10 @@ function fitBubble(event: Event): void {
  *
  * Built like `ColorField`: a `<fieldset>` named by its `<legend>`, with a visually hidden native
  * radio per tile, so the grid is one tab stop, the arrow keys move the choice and a form submits the
- * id under `name`. While the chosen tile is not in the grid (a search hides it), a hidden field submits the id instead
- * (`None` for "No icon" with `allowNone`). Each tile is named by the icon's name in the reader's language, which a bubble
- * also shows on hover and on keyboard focus; the legend reads `Icon · Car` once one is chosen, so a
- * phone, which has no hover, still shows the name.
+ * id under `name`. While the chosen tile is not in the grid (a search hides it), a hidden field
+ * submits the id instead (`None` for "No icon" with `allowNone`). Each tile is named by the icon's
+ * name in the reader's language, which a bubble also shows on hover and on keyboard focus; the
+ * legend reads `Icon · Car` once one is chosen, so a phone, which has no hover, still shows the name.
  *
  * The search ranks the grid by the icon's name and aliases in the reader's language and in English,
  * with the forgiving rules of `searchEntries` (any word order, a typo, the other keyboard layout),
