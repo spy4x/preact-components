@@ -7892,9 +7892,11 @@ in spy4x/ts-libs, which also documents the keyboard-layout and AltGr rules.
 `CommandPalette` is a search button and the dialog it opens: one field and a list of results.
 The arrow keys move through the results, Home and End jump to either end, Enter picks the
 highlighted one, and Escape, the close button or a click on the backdrop closes the dialog with
-focus back on the button. When the button is hidden, as when an app opens the palette from controls
-of its own by clicking it, focus goes back to the element that had it before the palette opened,
-or, with none, leaves the field. `/` and `mod+k` (⌘K on Apple platforms, Ctrl+K elsewhere) open it
+focus back on the element that had it before the palette opened: the button after a click, the
+field or control it was opened from with a hotkey or `open`. When that element is gone or hidden,
+or nothing had focus, focus goes to the button while it is drawn, or else leaves the field. The
+button's words, which a phone hides but still reads, are its accessible name; the `"icon"` shape,
+which shows none, has an `aria-label`. `/` and `mod+k` (⌘K on Apple platforms, Ctrl+K elsewhere) open it
 directly (`hotkeyActionBinding`), whatever trigger is drawn: a custom one, none, or the button
 while it is hidden. The button announces them all in `aria-keyshortcuts` and shows the first as a
 button's hotkey hint, from `sm` up and only where the main pointer is fine; `kbdLabels` changes its
@@ -7923,8 +7925,8 @@ selected, so the first key typed replaces it.
 `open(query?)`, `ref`, `shortcuts` and `hotkey`. It draws a trigger of its own, such as an app
 shell's search button or a "Search for this" button on a 404 page, or returns `null` to draw none.
 `open()` opens the palette with `defaultQuery` selected; `open("x")` opens it with "x" typed and the
-caret after it. Put `ref` on the element so focus comes back to it on close; without it, focus goes
-back to the element that had it before. Give the element `aria-haspopup="dialog"` and
+caret after it. Focus goes back on close to the element that had it before; put `ref` on the
+element so focus comes to it when that one is gone or hidden, or none had focus. Give the element `aria-haspopup="dialog"` and
 `aria-keyshortcuts={shortcuts}`, and show `hotkey` with `Kbd` if you want a hint.
 
 ```tsx
@@ -8004,8 +8006,9 @@ in a grey badge. `kbd` is the command's shortcut, one combination as `useHotkeys
 shows its keys from `sm` for a fine pointer and announces it in `aria-keyshortcuts`, and the caller
 binds it. `disabledReason` keeps the row listed, dimmed and `aria-disabled`, with the reason in place
 of its `detail` and no badge or keys; the arrow keys still stop on it, and Enter or a click runs
-nothing, keeps the palette open and says the reason. A row's accessible name is its label; its
-detail or reason, match words, state and hint describe it. A destructive command opens its usual
+nothing, keeps the palette open and says the reason. A row's accessible name is everything it
+shows, in the order drawn: its label, detail or reason, match words, state and hint, so it matches
+what a sighted reader sees. A destructive command opens its usual
 confirmation, never acts at once.
 
 The first enabled command whose label or one of whose `aliases` starts with the query is pinned on
@@ -8033,7 +8036,7 @@ hidden from screen readers, which know a listbox's keys, and left out when nothi
 `onSelect` gets a second argument, `{ alternative, text? }`: `alternative` is `true` when the
 reader pressed Ctrl+Enter (⌘Enter on Apple platforms), clicked with Ctrl or ⌘ held, or
 middle-clicked, so a caller that opens a page can open it in a new tab. When `onSelect` moves focus,
-such as to a heading on the page, focus stays there rather than going back to the trigger.
+such as to a heading on the page, focus stays there rather than going back.
 `onOpenChange(open)` is called with `true` as the palette opens and `false` once it has closed.
 `trigger="icon"` is the icon button at every width, for a tight spot; a tooltip below it shows its
 placeholder and its first hotkey on hover and on focus, since a magnifier alone names nothing to a
@@ -8075,7 +8078,7 @@ it opens. A site supplies only its index and its commands.
   from anywhere on the page, such as a 404 page's "Search the site" button in another island: it
   dispatches a cancelable `SITE_SEARCH_OPEN_EVENT` on `document`, which the first mounted
   `SiteSearch` takes, and opens the way a click does, replacing keys typed while the palette loads.
-  It returns `false` when no `SiteSearch` took it, and on the server.
+  Closing it gives focus back to the element that had it, such as that button. It returns `false` when no `SiteSearch` took it, and on the server.
 - **Opening a result.** An entry opens with `location.assign`, or in a new tab on the palette's
   alternative (Ctrl/⌘+Enter, a Ctrl/⌘-click, a middle click). An entry that is a heading on the
   current page sets the hash and focuses the heading (`tabindex="-1"`), so the `:target` tint

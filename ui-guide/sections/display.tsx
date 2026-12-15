@@ -3240,7 +3240,7 @@ const rows = [
         type: `"button" | "field" | "icon" | ((api: CommandPaletteTrigger) => ComponentChildren)`,
         default: `"button"`,
         description:
-          "`field` draws the field-shaped trigger at every width, phones included, as wide as its container; a letter typed on it opens the palette with that letter. `icon` is the icon button at every width, with a tooltip of its placeholder and first hotkey. A function draws a trigger of its own from `{ open, ref, shortcuts, hotkey }`, or none with `null`: `open(query)` opens with that text typed, `ref` takes focus back on close. The hotkeys open the palette whatever trigger is drawn.",
+          "`field` draws the field-shaped trigger at every width, phones included, as wide as its container; a letter typed on it opens the palette with that letter. `icon` is the icon button at every width, with a tooltip of its placeholder and first hotkey. A function draws a trigger of its own from `{ open, ref, shortcuts, hotkey }`, or none with `null`: `open(query)` opens with that text typed, `ref` takes focus back on close when the element that had it is gone or hidden, or none had it. The hotkeys open the palette whatever trigger is drawn.",
       },
       {
         name: "triggerHref",
