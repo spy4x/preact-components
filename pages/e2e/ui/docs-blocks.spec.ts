@@ -1,5 +1,5 @@
-import { AxeBuilder } from "@axe-core/playwright"
 import type { Page } from "playwright-core"
+import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 import { scrollRegionSpec } from "../scroll-region.ts"
 import { axePasses } from "./shared.ts"
@@ -277,25 +277,17 @@ function docsBlockSpecs(): Spec[] {
     },
     {
       name: "Prose, DocsNav, PrevNext, ChangeList, SectionHeading and Breadcrumbs at 390 px: " +
-        "axe finds no target-size violation",
+        "axe finds no violation, target size included",
       pageId: "ui",
       run: async (page) => {
         await page.setViewportSize({ width: 390, height: 844 })
         await page.locator(cards[0]).waitFor()
-        let builder = new AxeBuilder({ page }).withRules(["target-size"])
-        for (const card of [...cards, "#demo-Breadcrumbs"]) builder = builder.include(card)
-        const { violations, passes } = await builder.analyze()
-        if (violations.length > 0) {
-          throw new Error(
-            violations.flatMap((rule) =>
-              rule.nodes.map((node) => `${node.target.join(" ")}: ${node.failureSummary}`)
-            ).join(" | "),
-          )
-        }
-        if (!passes.some((rule) => rule.id === "target-size")) {
-          throw new Error("axe measured no target's size")
-        }
-        return "no target-size violation"
+        // At 390 px Prose's wide tables scroll out of view, where axe cannot judge contrast, so
+        // Prose is scanned by its heading rows, which hold its anchors.
+        const scanned = cards.map((card) =>
+          card === "#demo-Prose" ? "#demo-Prose [data-prose-heading]" : card
+        )
+        return await axeCleanIn(page, [...scanned, "#demo-Breadcrumbs"], ["target-size"])
       },
     },
     ...(["light", "dark"] as const).map((palette): Spec => ({
