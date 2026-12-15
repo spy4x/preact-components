@@ -680,7 +680,9 @@ as the numerator; and `--static`, which commits no package blocks at all, instea
   Enter and Space; SWUpdater registers and shows its bar; and the filter hook follows the address
   bar. DateRangePicker moves focus into its panel and hands it back to the trigger on every close
   driven from inside it, and leaves focus alone on the two driven from outside; Pagination keeps
-  its end controls, and its focus, when you page to either end. Tabs is still to come.
+  its end controls, and its focus, when you page to either end. Tabs, in `pages/e2e/ui/tabs.spec.ts`,
+  keeps a scrolling row's focus ring whole under Home and End and scrolls a selected tab clear of
+  the row's edges.
 
 ## Not here
 
