@@ -709,7 +709,6 @@ function CurrencyFieldDemo() {
     <Stack gap="sm" class="max-w-xs">
       <Field id="guide-currency" label="Account currency">
         <CurrencyField
-          ariaLabel="Account currency"
           value={code.value}
           onChange={(next) => code.value = next}
           options={currencyChoices}
@@ -759,7 +758,6 @@ function CurrencyFieldDialogDemo() {
         >
           <Field id="guide-currency-dialog-field" label="Default currency">
             <CurrencyField
-              ariaLabel="Default currency"
               value={code.value}
               onChange={(next) => code.value = next}
               options={currencyChoices}

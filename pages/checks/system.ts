@@ -591,7 +591,7 @@ const AUTH_ALERT = `${AUTH_INTERACTIVE} [role="alert"]`
 const AUTH_LOGIN = `${AUTH_INTERACTIVE} input[name="login"]`
 const AUTH_PASSWORD = `${AUTH_INTERACTIVE} input[name="password"]`
 const AUTH_CODE = `${AUTH_INTERACTIVE} input[name="code"]`
-const AUTH_TOGGLE = `${AUTH_INTERACTIVE} button[aria-pressed]`
+const AUTH_TOGGLE = `${AUTH_INTERACTIVE} [data-e2e="auth-form-password-toggle"]`
 const AUTH_SET_FORM_ERROR = `${AUTH_INTERACTIVE} [data-e2e="auth-form-set-form-error"]`
 const AUTH_SET_FIELD_ERROR = `${AUTH_INTERACTIVE} [data-e2e="auth-form-set-field-error"]`
 const AUTH_CLEAR_ERROR = `${AUTH_INTERACTIVE} [data-e2e="auth-form-clear-error"]`
@@ -613,7 +613,10 @@ interface AuthFormState {
   found: boolean
   passwordType: string
   passwordAutocomplete: string
-  togglePressed: string
+  /** The show/hide button's `aria-label`: what a press does. */
+  toggleName: string
+  /** Its `aria-pressed`, which it must not carry: `null` when absent. */
+  togglePressed: string | null
   toggleFocused: boolean
   submitDisabled: boolean
   statusText: string
@@ -630,7 +633,8 @@ const NO_AUTH_STATE: AuthFormState = {
   found: false,
   passwordType: "",
   passwordAutocomplete: "",
-  togglePressed: "",
+  toggleName: "",
+  togglePressed: null,
   toggleFocused: false,
   submitDisabled: false,
   statusText: "",
@@ -646,7 +650,7 @@ const AUTH_STATE = `(() => {
   const card = document.querySelector('${AUTH_INTERACTIVE}')
   if (!card) return null
   const password = card.querySelector('input[name="password"]')
-  const toggle = card.querySelector('button[aria-pressed]')
+  const toggle = card.querySelector('[data-e2e="auth-form-password-toggle"]')
   const submit = card.querySelector('button[type="submit"]')
   const status = card.querySelector('[role="status"]')
   const signIns = document.querySelector('${AUTH_SIGNINS}')
@@ -657,6 +661,7 @@ const AUTH_STATE = `(() => {
     found: true,
     passwordType: password ? password.type : "",
     passwordAutocomplete: password ? password.autocomplete : "",
+    toggleName: toggle ? toggle.getAttribute("aria-label") : "",
     togglePressed: toggle ? toggle.getAttribute("aria-pressed") : "",
     toggleFocused: Boolean(toggle) && active === toggle,
     submitDisabled: Boolean(submit) && submit.disabled,
@@ -1377,13 +1382,15 @@ async function authFormToggleChecks(devtools: Devtools): Promise<void> {
   const afterClick = await read(devtools, AUTH_STATE, NO_AUTH_STATE)
 
   check(
-    "a real click on the show/hide button reveals the password and presses the button",
-    clicked && before.passwordType === "password" && before.togglePressed === "false" &&
-      afterClick.passwordType === "text" && afterClick.togglePressed === "true" &&
+    "a real click on the show/hide button reveals the password and renames the button Hide password",
+    clicked && before.passwordType === "password" && before.toggleName === "Show password" &&
+      before.togglePressed === null &&
+      afterClick.passwordType === "text" && afterClick.toggleName === "Hide password" &&
+      afterClick.togglePressed === null &&
       afterClick.toggleFocused,
     clicked
-      ? `type ${before.passwordType} → ${afterClick.passwordType}, aria-pressed ` +
-        `${before.togglePressed} → ${afterClick.togglePressed}, focused after: ` +
+      ? `type ${before.passwordType} → ${afterClick.passwordType}, name ` +
+        `${before.toggleName} → ${afterClick.toggleName}, focused after: ` +
         `${afterClick.toggleFocused}`
       : "no show/hide button to click",
   )
@@ -1394,10 +1401,10 @@ async function authFormToggleChecks(devtools: Devtools): Promise<void> {
   check(
     "a real Space press on the focused button hides the password again",
     afterClick.toggleFocused && afterSpace.passwordType === "password" &&
-      afterSpace.togglePressed === "false",
+      afterSpace.toggleName === "Show password",
     afterClick.toggleFocused
-      ? `type ${afterClick.passwordType} → ${afterSpace.passwordType}, aria-pressed ` +
-        `${afterClick.togglePressed} → ${afterSpace.togglePressed}`
+      ? `type ${afterClick.passwordType} → ${afterSpace.passwordType}, name ` +
+        `${afterClick.toggleName} → ${afterSpace.toggleName}`
       : "the button did not keep the focus after the click, so Space had nothing to press",
   )
 
@@ -1407,10 +1414,10 @@ async function authFormToggleChecks(devtools: Devtools): Promise<void> {
   check(
     "a real Enter press on the focused button reveals the password again",
     afterSpace.toggleFocused && afterEnter.passwordType === "text" &&
-      afterEnter.togglePressed === "true",
+      afterEnter.toggleName === "Hide password",
     afterSpace.toggleFocused
-      ? `type ${afterSpace.passwordType} → ${afterEnter.passwordType}, aria-pressed ` +
-        `${afterSpace.togglePressed} → ${afterEnter.togglePressed}`
+      ? `type ${afterSpace.passwordType} → ${afterEnter.passwordType}, name ` +
+        `${afterSpace.toggleName} → ${afterEnter.toggleName}`
       : "the button did not keep the focus after Space, so Enter had nothing to press",
   )
 
