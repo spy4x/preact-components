@@ -164,7 +164,7 @@ function disabledOptionSpecs(): Spec[] {
     run: async (page) => {
       const field = page.locator("#guide-combobox-city")
       const note = page.locator(
-        `div:has(> div > #guide-combobox-city) [data-e2e="controlled-value"]`,
+        `div:has(> div > div > #guide-combobox-city) [data-e2e="controlled-value"]`,
       )
       const option = (index: number) => `guide-combobox-city-option-${index}`
       const lisbon = page.locator(`#${option(5)}`)
@@ -201,7 +201,7 @@ function disabledOptionSpecs(): Spec[] {
       await field.and(page.locator(`[aria-expanded="false"]`)).waitFor()
       const chosen = (await note.textContent())?.trim()
       if (chosen !== "nothing selected") throw new Error(`after Enter the card reads "${chosen}"`)
-      return await axeCleanIn(page, `div:has(> div > #guide-combobox-city)`)
+      return await axeCleanIn(page, `div:has(> div > div > #guide-combobox-city)`)
     },
   }]
 }
