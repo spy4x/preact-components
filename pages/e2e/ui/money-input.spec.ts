@@ -5,7 +5,8 @@ import { axeCleanIn } from "../axe-clean.ts"
  * Specs proving `MoneyInput autoFocus` takes focus when the `Modal` around it opens: the native
  * `<dialog>` focuses the element carrying `autofocus` in `showModal()`, so the attribute has to
  * reach the visible input after hydration, or focus lands on the dialog's close button and Enter
- * closes the dialog instead of saving. The others prove what a refused amount shows.
+ * closes the dialog instead of saving. The others prove what a refused amount shows, and that a
+ * disabled field posts no amount.
  */
 export const specs: readonly Spec[] = [
   {
@@ -72,6 +73,26 @@ export const specs: readonly Spec[] = [
       await page.locator("#guide-money-btc").fill("100000000")
       await page.locator("#guide-money-btc-status")
         .filter({ hasText: "No balance is that large" }).waitFor()
+      return await axeCleanIn(page, `#demo-MoneyInput`)
+    },
+  },
+  {
+    name: "MoneyInput disabled: a real submit posts no amount, and posts it again once enabled",
+    pageId: "ui",
+    run: async (page) => {
+      const lock = page.locator(`[data-e2e="money-input-lock"]`)
+      const submit = page.locator(`[data-e2e="money-input-submit"]`)
+      const submits = page.locator(`[data-e2e="money-input-submits"]`)
+      await lock.click()
+      await page.locator("#guide-money-input:disabled").waitFor()
+      await submit.click()
+      await submits.filter({ hasText: "submits: 1," }).waitFor()
+      const posted = await submits.textContent()
+      if (!posted?.includes("posted: (none)")) throw new Error(`a disabled field ${posted}`)
+      await lock.click()
+      await page.locator("#guide-money-input:enabled").waitFor()
+      await submit.click()
+      await submits.filter({ hasText: "submits: 2, posted: 1999" }).waitFor()
       return await axeCleanIn(page, `#demo-MoneyInput`)
     },
   },

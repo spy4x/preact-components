@@ -142,6 +142,28 @@ describe("the signals words under a translator", () => {
     expect(messages[0].body).toBe("Notiz gespeichert")
   })
 
+  it("say a lost connection in the package catalog's language, unless the app names it", async () => {
+    const rejecting = (() => Promise.reject(new TypeError("Failed to fetch"))) as typeof fetch
+
+    const packageStore = noteStore([], { translator: GERMAN, fetch: rejecting })
+    const packageResult = await packageStore.create({ name: "A" })
+    expect(packageResult.error?.message).toBe(signalsDe["ModelStore.connectionFailed"])
+
+    const appGerman = createTranslator({
+      language: "de",
+      catalogs: [
+        { source: signalsEn, translation: signalsDe },
+        {
+          source: { "note.connectionFailed": "Note not saved: offline" },
+          translation: { "note.connectionFailed": "Notiz nicht gespeichert: offline" },
+        },
+      ],
+    })
+    const appStore = noteStore([], { translator: appGerman, fetch: rejecting })
+    const appResult = await appStore.create({ name: "A" })
+    expect(appResult.error?.message).toBe("Notiz nicht gespeichert: offline")
+  })
+
   it("keep every English default without a translator", async () => {
     const messages: ToastMessage[] = []
     const store = noteStore(messages)
