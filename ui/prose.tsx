@@ -50,7 +50,8 @@ export interface ProseProps {
    * `hidden`, so a page without JavaScript shows no dead control; `enhanceCodeCopy` or
    * `ProseCodeCopy` (`@spy4x/preact-ui/prose-copy`) reveals and wires it once scripts run.
    * Whenever scripts can run, each block keeps room for the button from the first paint, so a
-   * page that sets this needs one of those two, or its blocks show an empty band at the top.
+   * page that sets this needs one of those two, or its blocks show an empty band at the end of
+   * their first line, where the button would sit.
    */
   copyCode?: boolean
   /** The words added to the article; see {@link PROSE_LABELS}. */

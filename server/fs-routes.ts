@@ -46,6 +46,7 @@ export async function fsRoutes<S>(
       if (page) layouts.set(dir, page)
     } else if (name === "_middleware") {
       const { handler } = await load()
+      if (!handler) throw new Error(`${key} exports no handler; a _middleware file must`)
       const list = Array.isArray(handler) ? handler : [handler]
       middlewares.set(dir, list as Middleware<S>[])
     } else if (!name.startsWith("_")) {

@@ -1,5 +1,6 @@
 import type { Page } from "playwright-core"
 import { AxeBuilder } from "@axe-core/playwright"
+import { hold } from "../../checks/harness.ts"
 import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 
@@ -123,7 +124,7 @@ const BODY = `#guide-help-popover [role="region"]`
 
 /** Throws unless the panel is still open a moment after the last key, when a hide would land. */
 async function staysOpen(page: Page, after: string) {
-  await page.waitForTimeout(100)
+  await hold(100)
   if (!await page.locator(`#guide-help-popover`).evaluate((el) => el.matches(":popover-open"))) {
     throw new Error(`the panel closed after ${after}`)
   }
@@ -161,7 +162,7 @@ async function tabStaysInside(page: Page): Promise<string> {
   await waitOpen(page, false)
   await waitFocus(page, `button[data-e2e="help-popover-demo"]`, "the trigger")
   await page.keyboard.press("Tab")
-  await page.waitForTimeout(100)
+  await hold(100)
   if (
     await page.evaluate(() =>
       document.querySelector("#guide-help-popover")?.matches(":focus-within")
@@ -210,7 +211,7 @@ async function mouseKeepsToggling(page: Page): Promise<string> {
   if (!box) throw new Error("the open panel has no box")
   // The header's padding: plain, unfocusable surface, so focus leaves for the document body.
   await page.mouse.click(box.x + 6, box.y + 6)
-  await page.waitForTimeout(100)
+  await hold(100)
   if (!await panel.evaluate((el) => el.matches(":popover-open"))) {
     throw new Error("a click inside the panel closed it")
   }
@@ -224,9 +225,9 @@ async function mouseKeepsToggling(page: Page): Promise<string> {
   // click, which a click in one step would let land first and so hide a reopened panel.
   await trigger.hover()
   await page.mouse.down()
-  await page.waitForTimeout(150)
+  await hold(150)
   await page.mouse.up()
-  await page.waitForTimeout(100)
+  await hold(100)
   await waitOpen(page, false)
   return "click inside stays open, trigger click closes"
 }
