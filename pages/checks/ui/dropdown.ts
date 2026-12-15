@@ -338,7 +338,16 @@ async function strayClickCheck(devtools: Devtools): Promise<void> {
   const before = await reopen(devtools)
   // Centre the panel rather than the trigger: the panel is what gets clicked, and the coordinates
   // are viewport pixels, so it has to be on screen and it has to have stopped moving.
-  await centreInView(devtools, `globalThis.__verifyDropdown.panel`)
+  if (!await centreInView(devtools, `globalThis.__verifyDropdown.panel`)) {
+    await pressKey(devtools, "Escape")
+    await poll(() => devtools.evaluate<boolean>(`${DROPDOWN_STATE}.hidden === true`), 3_000)
+    check(
+      "a click on the Dropdown's padding leaves the menu open with focus on its item",
+      false,
+      "the Dropdown panel never came to rest in view",
+    )
+    return
+  }
 
   const spot = await devtools.evaluate<Spot>(`(() => {
     const { panel } = globalThis.__verifyDropdown

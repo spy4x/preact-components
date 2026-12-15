@@ -50,111 +50,138 @@ export async function inlineEditInterruptionChecks(devtools: Devtools): Promise<
   // wait, not a poll: every caller proves a save does not happen, and an absence has no state to
   // poll for.
   const saveWindow = () => new Promise((done) => setTimeout(done, 700))
-  const open = async (text: string) => {
-    await centreInView(devtools, trigger)
+  const open = async (text: string): Promise<boolean> => {
+    if (!await centreInView(devtools, trigger)) return false
     await devtools.evaluate<null>(`(${trigger}.focus(), null)`)
     await pressKey(devtools, "Enter")
     await poll(() => devtools.evaluate<boolean>(`${ok}.onField`), 2_000)
     await typeInto(devtools, text)
+    return true
   }
 
   const beforeRemoval = await devtools.evaluate<string>(echo)
-  await open("Deleted")
-  const focusedTag = await devtools.evaluate<string>(`(() => {
-    const tag = document.activeElement?.tagName ?? ""
-    ${remove}.click()
-    return tag
-  })()`)
-  await poll(
-    () => devtools.evaluate<boolean>(`${root}.querySelector("input, button") === null`),
-    2_000,
-  )
-  await saveWindow()
+  const openedRemoval = await open("Deleted")
+  const focusedTag = openedRemoval
+    ? await devtools.evaluate<string>(`(() => {
+      const tag = document.activeElement?.tagName ?? ""
+      ${remove}.click()
+      return tag
+    })()`)
+    : ""
+  if (openedRemoval) {
+    await poll(
+      () => devtools.evaluate<boolean>(`${root}.querySelector("input, button") === null`),
+      2_000,
+    )
+    await saveWindow()
+  }
   const afterRemoval = await devtools.evaluate<string>(echo)
   check(
     "removing an InlineEdit while its field has focus does not save the typed text",
-    focusedTag === "INPUT" && afterRemoval === beforeRemoval,
-    `focus was on ${focusedTag} when removed; echo "${beforeRemoval}" → "${afterRemoval}"`,
+    openedRemoval && focusedTag === "INPUT" && afterRemoval === beforeRemoval,
+    !openedRemoval
+      ? "the InlineEdit trigger never came to rest in view"
+      : `focus was on ${focusedTag} when removed; echo "${beforeRemoval}" → "${afterRemoval}"`,
   )
-  await devtools.evaluate<null>(`(${remove}.click(), null)`)
-  await poll(() => devtools.evaluate<boolean>(`${trigger} !== null`), 2_000)
+  if (openedRemoval) {
+    await devtools.evaluate<null>(`(${remove}.click(), null)`)
+    await poll(() => devtools.evaluate<boolean>(`${trigger} !== null`), 2_000)
+  }
 
-  await open("Composing")
-  await devtools.evaluate<null>(`(() => {
-    const field = ${root}.querySelector("input")
-    for (const key of ["Enter", "Escape"]) {
-      field.dispatchEvent(
-        new KeyboardEvent("keydown", { key, isComposing: true, bubbles: true, cancelable: true }),
-      )
-    }
-    return null
-  })()`)
-  await saveWindow()
+  const openedComposing = await open("Composing")
+  if (openedComposing) {
+    await devtools.evaluate<null>(`(() => {
+      const field = ${root}.querySelector("input")
+      for (const key of ["Enter", "Escape"]) {
+        field.dispatchEvent(
+          new KeyboardEvent("keydown", { key, isComposing: true, bubbles: true, cancelable: true }),
+        )
+      }
+      return null
+    })()`)
+    await saveWindow()
+  }
   const composing = await devtools.evaluate<InlineEditState>(ok)
   check(
     "Enter and Escape sent while an input method composes leave an InlineEdit open and unsaved",
-    composing.editing && composing.text === "Composing" && composing.busy === null &&
-      composing.saved === afterRemoval,
-    `editing ${composing.editing}, "${composing.text}", busy ${composing.busy}, ` +
-      `echo "${afterRemoval}" → "${composing.saved}"`,
+    openedComposing && composing.editing && composing.text === "Composing" &&
+      composing.busy === null && composing.saved === afterRemoval,
+    !openedComposing
+      ? "the InlineEdit trigger never came to rest in view"
+      : `editing ${composing.editing}, "${composing.text}", busy ${composing.busy}, ` +
+        `echo "${afterRemoval}" → "${composing.saved}"`,
   )
-  await pressKey(devtools, "Escape")
-  await poll(() => devtools.evaluate<boolean>(`!${ok}.editing`), 2_000)
+  if (openedComposing) {
+    await pressKey(devtools, "Escape")
+    await poll(() => devtools.evaluate<boolean>(`!${ok}.editing`), 2_000)
+  }
 
   // Safari's Enter that ends a composition: `isComposing` false, keyCode 229. Sent as real key
   // presses, and the field records what reached it, so a press that arrived as something else
   // reports itself instead of passing as ignored.
-  await open("Kana")
-  await devtools.evaluate<null>(`(() => {
-    const field = ${root}.querySelector("input")
-    globalThis.__verifyImeKeys = []
-    field.addEventListener("keydown", (event) => {
-      globalThis.__verifyImeKeys.push(event.key + " " + event.keyCode + " " + event.isComposing)
-    }, { capture: true })
-    return null
-  })()`)
-  for (const key of ["Enter", "Escape"]) {
-    for (const type of ["rawKeyDown", "keyUp"]) {
-      await devtools.send("Input.dispatchKeyEvent", {
-        type,
-        key,
-        code: key,
-        windowsVirtualKeyCode: 229,
-        nativeVirtualKeyCode: 229,
-      })
+  const openedKana = await open("Kana")
+  if (openedKana) {
+    await devtools.evaluate<null>(`(() => {
+      const field = ${root}.querySelector("input")
+      globalThis.__verifyImeKeys = []
+      field.addEventListener("keydown", (event) => {
+        globalThis.__verifyImeKeys.push(event.key + " " + event.keyCode + " " + event.isComposing)
+      }, { capture: true })
+      return null
+    })()`)
+    for (const key of ["Enter", "Escape"]) {
+      for (const type of ["rawKeyDown", "keyUp"]) {
+        await devtools.send("Input.dispatchKeyEvent", {
+          type,
+          key,
+          code: key,
+          windowsVirtualKeyCode: 229,
+          nativeVirtualKeyCode: 229,
+        })
+      }
     }
+    await saveWindow()
   }
-  await saveWindow()
   const ime = await devtools.evaluate<InlineEditState & { keys: string[] }>(
     `({ ...${ok}, keys: globalThis.__verifyImeKeys ?? [] })`,
   )
   check(
     "Enter and Escape with keyCode 229 and isComposing false leave an InlineEdit open and unsaved",
-    ime.keys.join(", ") === "Enter 229 false, Escape 229 false" && ime.editing &&
+    openedKana && ime.keys.join(", ") === "Enter 229 false, Escape 229 false" && ime.editing &&
       ime.text === "Kana" && ime.busy === null && ime.saved === afterRemoval,
-    `the field saw [${ime.keys.join(", ")}]; editing ${ime.editing}, "${ime.text}", busy ` +
-      `${ime.busy}, echo "${afterRemoval}" → "${ime.saved}"`,
+    !openedKana
+      ? "the InlineEdit trigger never came to rest in view"
+      : `the field saw [${ime.keys.join(", ")}]; editing ${ime.editing}, "${ime.text}", busy ` +
+        `${ime.busy}, echo "${afterRemoval}" → "${ime.saved}"`,
   )
-  await pressKey(devtools, "Escape")
-  await poll(() => devtools.evaluate<boolean>(`!${ok}.editing`), 2_000)
+  if (openedKana) {
+    await pressKey(devtools, "Escape")
+    await poll(() => devtools.evaluate<boolean>(`!${ok}.editing`), 2_000)
+  }
 
   const beforeLock = await devtools.evaluate<InlineEditState>(ok)
-  await open("Locked")
-  await devtools.evaluate<null>(`(${lock}.click(), null)`)
-  await poll(() => devtools.evaluate<boolean>(`!${ok}.editing`), 2_000)
-  await saveWindow()
+  const openedLocked = await open("Locked")
+  if (openedLocked) {
+    await devtools.evaluate<null>(`(${lock}.click(), null)`)
+    await poll(() => devtools.evaluate<boolean>(`!${ok}.editing`), 2_000)
+    await saveWindow()
+  }
   const locked = await devtools.evaluate<InlineEditState & { disabled: boolean }>(
     `({ ...${ok}, disabled: ${trigger}?.disabled ?? false })`,
   )
   check(
     "turning disabled on while an InlineEdit is open cancels the edit without saving",
-    !locked.editing && locked.disabled && locked.text === beforeLock.text &&
+    openedLocked && !locked.editing && locked.disabled && locked.text === beforeLock.text &&
       locked.saved === beforeLock.saved,
-    `editing ${locked.editing}, disabled ${locked.disabled}, "${beforeLock.text}" → ` +
-      `"${locked.text}", echo "${beforeLock.saved}" → "${locked.saved}"`,
+    !openedLocked
+      ? "the InlineEdit trigger never came to rest in view"
+      : `editing ${locked.editing}, disabled ${locked.disabled}, "${beforeLock.text}" → ` +
+        `"${locked.text}", echo "${beforeLock.saved}" → "${locked.saved}"`,
   )
-  await devtools.evaluate<null>(`(${lock}.click(), null)`)
-  await poll(() => devtools.evaluate<boolean>(`${trigger}?.disabled === false`), 2_000)
+  if (openedLocked) {
+    await devtools.evaluate<null>(`(${lock}.click(), null)`)
+    await poll(() => devtools.evaluate<boolean>(`${trigger}?.disabled === false`), 2_000)
+  }
 }
 
 /**

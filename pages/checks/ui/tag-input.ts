@@ -103,7 +103,14 @@ export async function tagInputChecks(devtools: Devtools): Promise<void> {
   const chipsAre = (expected: string[]) => async () =>
     (await read()).chips.join("|") === expected.join("|")
 
-  await centreInView(devtools, TAG_INPUT)
+  if (!await centreInView(devtools, TAG_INPUT)) {
+    check(
+      "typing a word and pressing Enter adds it to TagInput as a chip and empties the field",
+      false,
+      "the TagInput field never came to rest in view",
+    )
+    return
+  }
   await pointerToCorner(devtools)
   const landing = await clickAt(devtools, await aimAt(devtools, TAG_INPUT), TAG_INPUT)
   await poll(async () => (await read()).focused, 2_000)
@@ -307,7 +314,14 @@ const TAG_INPUT_OPTIONS = `(${TAG_INPUT_STATE})?.options ?? []`
  */
 export async function compositionTagInputCheck(devtools: Devtools): Promise<void> {
   const read = () => devtools.evaluate<TagInputState | null>(TAG_INPUT_STATE)
-  await centreInView(devtools, TAG_INPUT)
+  if (!await centreInView(devtools, TAG_INPUT)) {
+    check(
+      "an input method's steps leave the TagInput suggestions unchanged, and the finished word filters them",
+      false,
+      "the TagInput field never came to rest in view",
+    )
+    return
+  }
   await pointerToCorner(devtools)
   const landing = await clickAt(devtools, await aimAt(devtools, TAG_INPUT), TAG_INPUT)
   await poll(async () => (await read())?.expanded === "true", 2_000)
