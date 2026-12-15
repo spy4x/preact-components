@@ -90,7 +90,7 @@ in its `deno.json`. It flags JSX text and literal `aria-label`, `title`, `placeh
 ```json
 {
   "lint": {
-    "plugins": ["jsr:@spy4x/preact-theme@^10.11.0/lint"]
+    "plugins": ["jsr:@spy4x/preact-theme@^18.1.4/lint"]
   }
 }
 ```
@@ -120,8 +120,8 @@ either).
   "nodeModulesDir": "auto",
   "minimumDependencyAge": { "age": "1440", "exclude": ["jsr:@spy4x/*", "npm:@jsr/spy4x__*"] },
   "imports": {
-    "@playwright/test": "npm:@playwright/test@1.57.0",
-    "@jsr/spy4x__preact-playwright": "npm:@jsr/spy4x__preact-playwright@18.1.3"
+    "@playwright/test": "npm:@playwright/test@1.64.0",
+    "@jsr/spy4x__preact-playwright": "npm:@jsr/spy4x__preact-playwright@18.1.4"
   }
 }
 ```
@@ -224,7 +224,7 @@ the checksum together in every app:
 
 ```yaml
 e2e:
-  image: mcr.microsoft.com/playwright:v1.57.0-noble
+  image: mcr.microsoft.com/playwright:v1.64.0-noble
   commands:
     # Deno 2.9.7. The checksum is the one published beside the release file
     # (deno-x86_64-unknown-linux-gnu.zip.sha256sum).
