@@ -2084,7 +2084,9 @@ it.
 
 Chosen files are listed, each with a remove button named after the file it removes
 (`labels.removeFile`, defaulting to `` `Remove ${name}` ``); removing one rewrites the input's
-`FileList` the same way a drop does. `previews` (default `true`) renders an image file's
+`FileList` the same way a drop does. Each remove button is a 44 px target. After a removal through
+it, focus moves to the next file's remove button, else the previous file's, else the file input
+(`useFocusAfterRemoval`); a new choice that replaces files moves nothing. `previews` (default `true`) renders an image file's
 `URL.createObjectURL` thumbnail next to it, or an image icon when the browser cannot decode the
 file; the preview is revoked the instant its file leaves the list, and every preview still
 outstanding is revoked on unmount.

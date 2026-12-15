@@ -10,6 +10,7 @@ import { TOUCH_TARGET } from "./touch-target.ts"
 import { isolate } from "./bdi.tsx"
 import { classifyFiles, matchesAccept, resolveLabels } from "./file-input-internals.ts"
 import { fieldErrorClass, fieldHintClass } from "./field-internals.ts"
+import { useFocusAfterRemoval } from "./use-focus-after-removal.ts"
 
 export { matchesAccept }
 
@@ -212,6 +213,11 @@ const dropZoneDisabled = "cursor-not-allowed opacity-50"
  * A preview the browser cannot decode gives way to an image icon. Previews exist only in the
  * browser, so no server-rendered one can fail before hydration.
  *
+ * **Removing a file keeps focus in the list.** Each file's remove button is a 44 px target. After
+ * a removal through it, focus moves to the next file's remove button, else the previous file's,
+ * else the file input itself (`useFocusAfterRemoval`). A new choice that replaces files moves
+ * nothing.
+ *
  * **Works inside `Field`.** The native `<input type="file">` is a labelable element, so `Field`'s
  * ordinary element-child clone works unmodified:
  *
@@ -275,6 +281,18 @@ export function FileInput(
   const failedPreviews = useSignal<ReadonlySet<string>>(new Set())
   const rejectionTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const [, forceRender] = useState(0)
+  const list = useRef<HTMLUListElement>(null)
+  // The key of the file a remove button just took out, so only that removal moves focus.
+  const removing = useSignal<string | null>(null)
+
+  // The list is not drawn without files, so the input takes focus when the last one goes.
+  useFocusAfterRemoval(list, files.map(fileKey), removing.value, {
+    fallback: () => inputRef.current,
+  })
+  // Cleared once the move is done, so removing the same file again after choosing it moves focus.
+  useEffect(() => {
+    if (removing.value !== null) removing.value = null
+  }, [removing.value])
 
   // Creates a preview for every image newly in `files`, revokes one for every file that left it.
   // `previews={false}` leaves the map empty, so nothing here creates a URL to revoke either.
@@ -376,6 +394,8 @@ export function FileInput(
 
   const removeFile = (file: File) => {
     const next = files.filter((candidate) => candidate !== file)
+    // Set with `files`, so the row leaves in the render that names the removal.
+    removing.value = fileKey(file)
     setFiles(next)
     syncInputFiles(next)
     onFiles?.(next)
@@ -496,11 +516,11 @@ export function FileInput(
         <span class="text-xs text-muted">{resolvedDropHint}</span>
       </div>
       {files.length > 0 && (
-        <ul class="mt-3 space-y-2">
+        <ul ref={list} class="mt-3 space-y-2">
           {files.map((file) => (
             <li
               key={fileKey(file)}
-              class="flex items-center gap-3 rounded-md border border-subtle px-3 py-2"
+              class="flex items-center gap-3 rounded-md border border-subtle py-1 ps-3 pe-1"
             >
               {previews && previewUrls.current.has(file) && (
                 <Preview
@@ -516,7 +536,7 @@ export function FileInput(
               </span>
               <button
                 type="button"
-                class="shrink-0 rounded p-1 text-placeholder hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
+                class="inline-flex size-11 shrink-0 items-center justify-center rounded text-placeholder hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus disabled:pointer-events-none disabled:opacity-50"
                 aria-label={removeFileLabel(file.name)}
                 disabled={disabled}
                 onClick={() => removeFile(file)}
