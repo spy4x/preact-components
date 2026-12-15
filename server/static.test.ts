@@ -2,7 +2,12 @@ import { expect } from "@std/expect"
 import { afterEach, describe, it } from "@std/testing/bdd"
 import { App } from "./app.ts"
 import { asset, setAssets } from "./render.tsx"
-import { setStaticFiles, type StaticFileHandle, staticFiles } from "./static.ts"
+import {
+  setStaticFiles,
+  type StaticFileHandle,
+  staticFiles,
+  type StaticFilesOptions,
+} from "./static.ts"
 
 const HASH = "ab12"
 
@@ -25,7 +30,7 @@ const fs = {
 }
 
 /** An app with the build's files in front of a route that answers `next`. */
-function staticApp() {
+function staticApp(options?: StaticFilesOptions) {
   setAssets({ buildId: "b1", css: [], script: null, preload: null, devScripts: [] })
   setStaticFiles({
     root: "/srv/dist",
@@ -41,7 +46,7 @@ function staticApp() {
       "/missing.txt": { filePath: "client/missing.txt", hash: HASH, contentType: "text/plain" },
     },
   })
-  const handler = new App().use(staticFiles()).get("*", (ctx) => ctx.text("next")).handler()
+  const handler = new App().use(staticFiles(options)).get("*", (ctx) => ctx.text("next")).handler()
   return (path: string, init?: RequestInit) =>
     handler(new Request(`https://example.test${path}`, init))
 }
@@ -83,6 +88,28 @@ describe("staticFiles", () => {
       expect(response.body).toBeNull()
     }
     expect(opened).toEqual([])
+  })
+
+  it("sends a file without a build id with the unversionedCacheControl option's value", async () => {
+    const response = await staticApp({ unversionedCacheControl: "no-cache" })("/logo.svg")
+    expect(response.status).toBe(200)
+    expect(response.headers.get("cache-control")).toBe("no-cache")
+  })
+
+  it("answers a matching If-None-Match with 304 when unversionedCacheControl is set", async () => {
+    const response = await staticApp({ unversionedCacheControl: "no-cache" })("/logo.svg", {
+      headers: { "If-None-Match": `W/"${HASH}"` },
+    })
+    expect(response.status).toBe(304)
+    expect(response.body).toBeNull()
+  })
+
+  it("keeps a year and immutable for build-id and hashed files when unversionedCacheControl is set", async () => {
+    const app = staticApp({ unversionedCacheControl: "no-cache" })
+    for (const path of ["/assets/client-x1.js", asset("/logo.svg")]) {
+      const response = await app(path)
+      expect(response.headers.get("cache-control")).toBe("public, max-age=31536000, immutable")
+    }
   })
 
   it("redirects an address with another build's id to the same address without it", async () => {
