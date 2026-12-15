@@ -42,8 +42,9 @@ Business wording, one app's data model, or a renamed copy of something generic d
 - This is a public repository: no private application's code, paths, file lists or vocabulary,
   and never a raw production URL.
   Known mentions are tracked in [#1607](https://github.com/spy4x/preact-components/issues/1607)
-  and [#1928](https://github.com/spy4x/preact-components/issues/1928); do not remove one in an unrelated change. A project deleted before its components were extracted is
-  not a source; do not name it.
+  and [#1928](https://github.com/spy4x/preact-components/issues/1928); do not remove one in an
+  unrelated change. A project deleted before its components were extracted is not a source; do not
+  name it.
 
 ## Adding a package
 
@@ -55,8 +56,8 @@ Business wording, one app's data model, or a renamed copy of something generic d
 - Add the directory to `packageIds` or `helperPackageIds` (`ui-guide/registry-ids.ts`), or to
   `EXCLUDED_PACKAGES` (`ui-guide/coverage.ts`) with a reason, to `PUBLISHED_PACKAGES`
   (`infra/scripts/private-names.ts`), to the `jsr` list in `.ringmaster/release.json` (its test
-  checks it against `PUBLISHED_PACKAGES`) and to `WORKSPACE_DIRECTORIES` (`pages/build-fingerprint.ts`;
-  its test checks it against `deno.jsonc`).
+  checks it against `PUBLISHED_PACKAGES`) and to `WORKSPACE_DIRECTORIES`
+  (`pages/build-fingerprint.ts`; its test checks it against `deno.jsonc`).
 - Add a row to the "Scope" table in `docs/maintaining.md`, a `deno add` line in `docs/usage.md`, a
   link in the README's "Packages" table and, for a package in `packageIds`, a complete list of its
   components in its own README; `infra/scripts/export-lists.test.ts` checks all four.
