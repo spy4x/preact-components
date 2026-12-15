@@ -3,8 +3,8 @@
 An app built on these packages keeps three checks that used to be copied by hand from app to app:
 the spacing guard, the screen boundary guard and the Playwright configuration. Each is now a few
 lines of configuration over an export of this library. This page has the lines to copy, the one CI
-step that installs Deno into the Playwright image, and the lint rule that keeps untranslated text
-out.
+step that installs Deno into the Playwright image, the lint rule that keeps untranslated text out,
+and how to run axe on a phone page behind the tab bar.
 
 ## The spacing guard
 
@@ -187,6 +187,32 @@ where they are laid over the shared ones.
 The package imports nothing, `@playwright/test` included. `defineConfig` and `devices` come from
 the app's own `@playwright/test`, so this library pins no Playwright version, and an app that runs
 no browser test resolves no Playwright package.
+
+## axe on a phone page behind the tab bar
+
+Below `md`, the tab bar of `Rail` is a sticky dock at the foot of the window. axe measures a
+control only by the part of it that nothing covers, so its `target-size` rule reports a link or
+button the dock half covers as too small, wherever the page happens to be scrolled, although a
+person scrolls it into view. The 24 px fade band at the top of the dock keeps most of these
+passing. One case still fails: a control that peeks out under the bar's last pixels, past the foot
+of the window, on a device that reports no bottom inset.
+
+So before an axe run on a phone page longer than one screen, make the window taller than the page.
+Its dock then sits below the content and covers nothing:
+
+```ts
+// The dock covers nothing in a window taller than the page.
+await page.setViewportSize({ width: 390, height: 2400 })
+await page.goto("/notes")
+const { violations } = await new AxeBuilder({ page }).include("main").analyze()
+```
+
+- Pick a height above the page's longest state, list rows included. A page that grows past it has
+  a control under the dock again.
+- Keep `target-size` on. It still finds controls that are too small or too close to each other
+  anywhere else on the page.
+- Check the dock itself, and what a person sees on first load, at the phone's real height, such
+  as 390 × 844.
 
 ## Deno in the Playwright image
 

@@ -1,6 +1,15 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import { App, compilePath, createDefine, HttpError, page, type PageProps } from "./app.ts"
+import {
+  App,
+  compilePath,
+  createDefine,
+  HttpError,
+  page,
+  type PageComponent,
+  type PageProps,
+} from "./app.ts"
+import { Head } from "./render.tsx"
 
 /** Sends `path` to `app` and returns the response. */
 function call<S>(app: App<S>, path: string, init?: RequestInit): Promise<Response> {
@@ -202,5 +211,106 @@ describe("route modules", () => {
     expect(await (await call(app, "/x")).text()).toBe(
       "<!DOCTYPE html><html><body><main><section><p>page</p></section></main></body></html>",
     )
+  })
+
+  it("renders an async layout and an async app wrapper around the page", async () => {
+    const app = new App()
+      .appWrapper(async ({ Component }) => {
+        await Promise.resolve()
+        return (
+          <body>
+            <Component />
+          </body>
+        )
+      })
+      .layout("*", async ({ Component }) => {
+        await Promise.resolve()
+        return (
+          <main>
+            <Component />
+          </main>
+        )
+      })
+      .route("/x", { default: () => <p>page</p> })
+    expect(await (await call(app, "/x")).text()).toBe(
+      "<!DOCTYPE html><body><main><p>page</p></main></body>",
+    )
+  })
+
+  it("answers with the Response an async layout or app wrapper returns", async () => {
+    const answer = async () => {
+      await Promise.resolve()
+      return new Response("from wrapper", { status: 401 })
+    }
+    const page = { default: () => <p>page</p> }
+    const viaLayout = new App().layout("*", answer).route("/x", page)
+    const viaApp = new App().appWrapper(answer).route("/x", page)
+    for (const app of [viaLayout, viaApp]) {
+      const response = await call(app, "/x")
+      expect(response.status).toBe(401)
+      expect(await response.text()).toBe("from wrapper")
+    }
+  })
+
+  it("fails a sync page that returns a Response, or a sync layout that returns a Promise", async () => {
+    const respond = (() => new Response("lost")) as unknown as PageComponent<unknown>
+    const later = (() => Promise.resolve(<p>later</p>)) as unknown as PageComponent<unknown>
+    const apps = [
+      new App().route("/x", { default: respond }),
+      new App().layout("*", later).route("/x", { default: () => <p>page</p> }),
+    ]
+    const original = console.error
+    const logged: unknown[] = []
+    console.error = (error: unknown) => logged.push(error)
+    try {
+      for (const app of apps) expect((await call(app, "/x")).status).toBe(500)
+    } finally {
+      console.error = original
+    }
+    expect(logged.map((error) => (error as Error).message)).toEqual([
+      "respond returned a Response: a page, layout or app wrapper that does must be declared async",
+      "later returned a Promise: a page, layout or app wrapper that does must be declared async",
+    ])
+  })
+
+  it("keeps each request's address its own when async layouts finish out of order", async () => {
+    const gates = new Map<string, () => void>()
+    const app = new App()
+      .appWrapper(({ Component }) => (
+        <html>
+          <head>
+            <title>Site</title>
+          </head>
+          <body>
+            <Component />
+          </body>
+        </html>
+      ))
+      .layout("*", async ({ Component, params }) => {
+        await new Promise<void>((resolve) => gates.set(params.name, resolve))
+        return <Component />
+      })
+      .route("/:name", {
+        default: ({ params }: PageProps<unknown>) => (
+          <>
+            <Head>
+              <title>{params.name}</title>
+            </Head>
+            <a href={`/${params.name}`}>here</a>
+          </>
+        ),
+      })
+    const responses = new Map([["one", call(app, "/one")], ["two", call(app, "/two")]])
+    for (let tick = 0; gates.size < 2; tick++) {
+      if (tick === 100) throw new Error("the layouts never started waiting")
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    }
+    // The request whose layout started waiting first finishes first, while the other still waits.
+    for (const name of gates.keys()) {
+      gates.get(name)!()
+      const html = await (await responses.get(name)!).text()
+      expect(html).toContain(`<head><title>${name}</title></head>`)
+      expect(html).toContain(`<a href="/${name}" data-current="true" aria-current="page">`)
+    }
   })
 })

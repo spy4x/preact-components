@@ -42,7 +42,13 @@ export interface AllowedExport {
  * failures.
  */
 export const COMPONENTS_WITHOUT_CARD: Record<PackageId, readonly AllowedExport[]> = {
-  ui: [],
+  ui: [
+    {
+      name: "TableCellLabel",
+      reason:
+        "A column's name inside a stacked `Table`'s phone card, with nothing to show outside one; the Table card's stacked demo labels every value with it.",
+    },
+  ],
   charts: [],
   map: [
     {

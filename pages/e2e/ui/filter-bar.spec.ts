@@ -181,6 +181,27 @@ function filterBarSpecs(): Spec[] {
       },
     },
     {
+      // The demo keeps tags, author and mine in one state object, each `onChange` spreading the
+      // object its render saw, so clearing all three in one go would keep only the last change.
+      name: "FilterBar: Clear filters clears every filter when the caller keeps them in one " +
+        "state object",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 1280, height: 900 })
+        const bar = filterBarCard(page)
+        await bar.author.click()
+        await page.getByRole("menuitemradio", { name: "Maya Chen" }).click()
+        await bar.stateHas("author: maya")
+        await bar.card.getByRole("button", { name: "Created by me" }).click()
+        await bar.stateHas("tags: design (any) · author: maya · mine: on")
+
+        await bar.card.getByRole("button", { name: "Clear filters" }).click()
+        await bar.stateHas("tags: (none) (any) · author: (anyone) · mine: off")
+        const chips = await bar.card.getByRole("list", { name: "Active filters" }).count()
+        if (chips !== 0) throw new Error("the chips row is still drawn after Clear filters")
+      },
+    },
+    {
       name: "FilterBar: Clear search empties the field and hands it focus",
       pageId: "ui",
       run: async (page) => {
@@ -229,6 +250,79 @@ function filterBarSpecs(): Spec[] {
         if (short.length > 0) throw new Error(`items under 44 px: ${JSON.stringify(short)}`)
         await bar.tagsMenu.getByRole("menuitem", { name: "Done" }).click()
         await bar.tagsMenu.waitFor({ state: "hidden" })
+      },
+    },
+    {
+      name:
+        "FilterBar at 390 px: a tap on the dimmed page closes the sheet and activates nothing " +
+        "(#1818)",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 390, height: 844 })
+        const bar = filterBarCard(page)
+        await bar.search.evaluate((el) => {
+          const top = globalThis.scrollY + el.getBoundingClientRect().top - 80
+          globalThis.scrollTo({ top, behavior: "instant" })
+        })
+        await bar.stateHas("tags: design (any)")
+        const clear = bar.card.getByRole("button", { name: "Clear filters" })
+        const sortMenu = page.getByRole("menu", { name: "Sort by" })
+
+        for (const [trigger, menu] of [[bar.tags, bar.tagsMenu], [bar.sort, sortMenu]] as const) {
+          await trigger.click()
+          await menu.waitFor()
+          const [target, sheet] = await Promise.all([clear.boundingBox(), menu.boundingBox()])
+          if (!target || !sheet) throw new Error("the target or the sheet is not drawn")
+          if (target.y < 0 || target.y + target.height >= sheet.y) {
+            throw new Error(
+              `Clear filters (${JSON.stringify(target)}) is not in the dimmed area above the ` +
+                `sheet (${JSON.stringify(sheet)})`,
+            )
+          }
+          const cx = target.x + target.width / 2
+          const cy = target.y + target.height / 2
+          const scrimBg = await page.evaluate(([x, y]) => {
+            const hit = document.elementFromPoint(x, y)
+            return hit ? getComputedStyle(hit).backgroundColor : ""
+          }, [cx, cy] as const)
+          if (scrimBg === "" || scrimBg === "rgba(0, 0, 0, 0)" || scrimBg === "transparent") {
+            throw new Error(`the scrim at (${cx}, ${cy}) draws no dimming colour: "${scrimBg}"`)
+          }
+          await page.mouse.click(cx, cy)
+          await menu.waitFor({ state: "hidden" })
+          const state = await bar.card.locator(`[data-e2e="filter-bar-state"]`).textContent() ?? ""
+          if (!state.includes("tags: design (any)")) {
+            throw new Error(`tapping the scrim activated Clear filters behind it: ${state}`)
+          }
+        }
+      },
+    },
+    {
+      name: "FilterBar at 640 px (sm): a press outside closes the menu and reaches its target " +
+        "(#1818)",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 640, height: 900 })
+        const bar = filterBarCard(page)
+        await bar.search.scrollIntoViewIfNeeded()
+        await bar.stateHas("mine: off")
+        await bar.tags.click()
+        await bar.tagsMenu.waitFor()
+        const toggle = bar.card.getByRole("button", { name: "Created by me", exact: true })
+        const [target, menu] = await Promise.all([toggle.boundingBox(), bar.tagsMenu.boundingBox()])
+        if (!target || !menu) throw new Error("the target or the menu is not drawn")
+        const cx = target.x + target.width / 2
+        const cy = target.y + target.height / 2
+        const inside = cx >= menu.x && cx <= menu.x + menu.width &&
+          cy >= menu.y && cy <= menu.y + menu.height
+        if (inside) {
+          throw new Error(
+            `the target (${cx}, ${cy}) sits under the open menu (${JSON.stringify(menu)})`,
+          )
+        }
+        await page.mouse.click(cx, cy)
+        await bar.tagsMenu.waitFor({ state: "hidden" })
+        await bar.stateHas("mine: on")
       },
     },
     {

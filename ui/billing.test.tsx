@@ -143,6 +143,14 @@ describe("PricingTable", () => {
     expect(html.match(/has-\[:checked\]:font-semibold/g)?.length).toBe(2)
   })
 
+  it("nests the billing switch's inner option radius inside its padded outer radius (#1800)", () => {
+    const html = render(<PricingTable plans={[proMonth, proYear]} />)
+    const fieldset = html.match(/<fieldset[\s\S]*?<\/fieldset>/)?.[0] ?? ""
+
+    expect(fieldset).toMatch(/<div class="[^"]*\brounded-lg\b[^"]*\bp-1\b[^"]*">/)
+    expect(fieldset.match(/<label class="[^"]*\brounded-sm\b[^"]*">/g)?.length).toBe(2)
+  })
+
   it("draws no interval toggle when the plans have one interval", () => {
     const html = render(<PricingTable plans={[free, proMonth]} />)
 
@@ -316,6 +324,20 @@ describe("PricingTable", () => {
   it("levels each plan's name heading as asked", () => {
     expect(render(<PricingTable plans={[free]} />)).toContain("<h3")
     expect(render(<PricingTable plans={[free]} headingLevel={2} />)).toContain("<h2")
+  })
+
+  it("passes a data attribute to its root", () => {
+    const html = render(<PricingTable plans={[free]} data-umami-event="pricing" />)
+    expect(html).toMatch(/^<div [^>]*data-umami-event="pricing"/)
+  })
+
+  it("puts a plan's chooseAttributes on that plan's Choose button only", () => {
+    const tracked = { ...proMonth, chooseAttributes: { "data-umami-event": "choose-pro" } }
+    const html = render(<PricingTable plans={[free, tracked]} />)
+    const buttons = [...html.matchAll(/<button [^>]*type="submit"[^>]*>/g)].map((m) => m[0])
+    expect(buttons.length).toBe(2)
+    expect(buttons[0]).not.toContain("data-umami-event")
+    expect(buttons[1]).toContain(`data-umami-event="choose-pro"`)
   })
 })
 

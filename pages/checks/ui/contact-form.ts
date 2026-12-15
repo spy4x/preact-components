@@ -1,4 +1,4 @@
-import { check, type Devtools, poll } from "../harness.ts"
+import { check, type Devtools, hold, poll } from "../harness.ts"
 import {
   enhancedFormReading,
   fillContact,
@@ -96,10 +96,10 @@ export async function contactFormStaleSubmitCheck(devtools: Devtools): Promise<v
     return !reading.disabled && reading.region === ""
   }, 1_000)
 
-  // A fixed wait, not a poll: it proves the sending state does not come back, and an absence has no
+  // A hold, not a poll: it proves the sending state does not come back, and an absence has no
   // state to poll for. The demo's own submit resolves after 200ms; wait past it so the now-stale
   // promise has settled.
-  await new Promise((resolve) => setTimeout(resolve, 500))
+  await hold(500)
   const stillIdle = await enhancedFormReading(devtools, card)
 
   check(

@@ -170,6 +170,21 @@ describe("Dropdown", () => {
     expect(html).toContain("w-64")
     expect(html).toContain("whitespace-nowrap")
   })
+
+  it("leaves scrimClasses out of the server-rendered details fallback, where no script can dismiss it", () => {
+    const html = render(
+      <Dropdown
+        trigger="Menu"
+        triggerNamedByContent
+        scrimClasses="fixed inset-0 z-50 bg-scrim sm:hidden"
+      >
+        item
+      </Dropdown>,
+    )
+
+    expect(html).not.toContain("data-dropdown-scrim")
+    expect(html).not.toContain("bg-scrim")
+  })
 })
 
 describe("DropdownItem", () => {
