@@ -150,6 +150,40 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "ImportMapper at 390 px: with a preview wider than the screen, each problem note under " +
+      "its row fits the visible part of the preview",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 900 })
+      const note = page.locator(`${CARD} td > ul`).first()
+      await note.scrollIntoViewIfNeeded()
+      const faults = await page.locator(CARD).evaluate((card) => {
+        const found: string[] = []
+        const notes = [...card.querySelectorAll("td > ul")]
+        const region = notes[0]?.closest("table")?.parentElement
+        if (!region) return ["no problem note drawn"]
+        // The note is sized to the preview's width, not the table's; a table that fits its
+        // region cannot tell the two apart.
+        if (region.scrollWidth <= region.clientWidth) {
+          found.push(`the preview does not scroll sideways (${region.scrollWidth}px wide)`)
+        }
+        const visible = region.getBoundingClientRect()
+        for (const ul of notes) {
+          const box = ul.getBoundingClientRect()
+          if (box.left < visible.left - 1 || box.right > visible.right + 1) {
+            found.push(
+              `a note spans ${Math.round(box.left)}..${Math.round(box.right)}px, the preview ` +
+                `shows ${Math.round(visible.left)}..${Math.round(visible.right)}px`,
+            )
+          }
+        }
+        return found
+      })
+      if (faults.length) throw new Error(faults.join(", "))
+      return "every problem note fits the visible part of the preview"
+    },
+  },
+  {
     name: "ImportMapper at 390×844: with the separator on Comma and the preview scrolled to its " +
       "top, the separator's hint is in view, and its button moves focus to the separator",
     pageId: "ui",

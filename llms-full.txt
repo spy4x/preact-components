@@ -7155,8 +7155,9 @@ continue.") or `requiredChoice` ("Choose an option.", for a radio group or a `<s
 `setCustomValidity`. The next `input` in the form clears every message it set, so the
 next submit checks again. Each is a `labels` key; `""` keeps the browser's own message.
 
-A form built on this can carry a honeypot from `honeypot`: `honeypotField(name?, label?)` renders
-an off-screen field simple bots fill in. Its server half comes from
+A form built on this can carry a honeypot from `honeypot`: `honeypotInput(name?, label?)` renders
+an off-screen field simple bots fill in (its old name, `honeypotField`, stays as a deprecated alias
+until the next major). Its server half comes from
 `@spy4x/platform/universal/honeypot`: `HONEYPOT_FIELD_NAME` (`hp-field`, deliberately not a word a
 browser's own autofill heuristics reach for) names the field and is `name`'s default, and
 `honeypotFilled(formData)` reads it back, in the page or in the handler a no-JavaScript post
@@ -7199,7 +7200,7 @@ challenge. A page with a Content Security Policy allows `https://challenges.clou
 ## SubscribeForm
 
 An email sign-up for a public page, built from `EnhancedForm`, `Field`, `Input`, `Button` and
-`honeypotField`. It posts to `action` without JavaScript. The handler validates, checks
+`honeypotInput`. It posts to `action` without JavaScript. The handler validates, checks
 `honeypotFilled`, and renders the same page back with `status`, `error` and `email`: on `invalid`
 or `failed` it answers 422 or 503 without a redirect, because the typed address must survive and
 must never go into a URL; on `sent` or `already` it may redirect (303) back to the page. With
