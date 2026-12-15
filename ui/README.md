@@ -3175,8 +3175,8 @@ formatted date, so a translation can put the date where its language needs it.
 
 ## Helpers
 
-The pure functions and constants behind the components, each importable from the package root or
-from the component's own subpath. Most exist so a rule can be unit-tested without a browser; the
+The pure functions and constants behind the components, each importable from the component's own
+subpath; most are exported from the package root too. Most exist so a rule can be unit-tested without a browser; the
 ones a caller has a use for say when. A line that says a helper is exported for the package's own
 components and tests means exactly that: nothing outside this package should build on it.
 
