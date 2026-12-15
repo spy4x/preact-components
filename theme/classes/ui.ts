@@ -208,6 +208,7 @@ export const CLASSES: readonly string[] = [
   "bottom-[max(0px,calc(var(--pc-tab-bar-room,0px)-(--spacing(8))))]",
   "bottom-auto",
   "bottom-full",
+  "box-content",
   "break-words",
   "btn-input-icon",
   "checked:after:block",
