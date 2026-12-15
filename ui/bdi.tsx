@@ -1,5 +1,5 @@
 /**
- * A value inside a translated sentence, kept in its own direction (#876): a Latin file name in an
+ * A value inside a translated sentence, kept in its own direction: a Latin file name in an
  * Arabic message, or an Arabic one in an English message, stays whole and in its own order, and
  * its punctuation does not jump to the other end of the sentence.
  */

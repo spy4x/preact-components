@@ -167,8 +167,9 @@ export interface FilterBarProps {
   /**
    * Clears every filter at once, for "Clear filters": the `clearFilters` of a `useUrlFilters` that
    * holds only the filters, say, which makes it one history entry. Left out, each menu and toggle
-   * with a value gets its own `onChange`. Search and sort are not filters, so the default leaves
-   * them as they are.
+   * with a value is cleared in turn through its own `onChange`, one render apart, so an `onChange`
+   * that spreads state its render saw keeps every change. Search and sort are not filters, so the
+   * default leaves them as they are.
    */
   onClear?: () => void
   /** Name of the bar, a `search` landmark. Defaults to `"Search and filters"`. */
@@ -254,18 +255,34 @@ export function activeFilterChips(
 }
 
 /**
- * Clears every menu and toggle that has a value, one `onChange` each.
+ * The next control the default Clear filters clears: the first menu with a value, in order, else
+ * the first pressed toggle. It clears one per render, so a caller whose `onChange` spreads the
+ * state its render saw keeps every change.
  *
  * @param filters The bar's menus.
  * @param toggles The bar's toggles.
+ * @param last The `key` cleared on the render before, if any.
+ * @returns The control's `key` and its `clear`, or `null` when nothing is on, or when `last` is
+ * still on because the caller refused to clear it.
  */
-function clearEach(filters: readonly FilterBarMenu[], toggles: readonly FilterBarToggle[]): void {
-  for (const menu of filters) {
-    if (menu.multiple) {
-      if (menu.value.length > 0) menu.onChange([])
-    } else if (menu.value !== null) menu.onChange(null)
-  }
-  for (const toggle of toggles) if (toggle.pressed) toggle.onChange(false)
+export function nextToClear(
+  filters: readonly FilterBarMenu[],
+  toggles: readonly FilterBarToggle[],
+  last?: string,
+): { key: string; clear: () => void } | null {
+  const active = [
+    ...filters
+      .filter((menu) => menu.multiple ? menu.value.length > 0 : menu.value !== null)
+      .map((menu) => ({
+        key: `menu:${menu.id}`,
+        clear: () => menu.multiple ? menu.onChange([]) : menu.onChange(null),
+      })),
+    ...toggles
+      .filter((toggle) => toggle.pressed)
+      .map((toggle) => ({ key: `toggle:${toggle.id}`, clear: () => toggle.onChange(false) })),
+  ]
+  if (active.some((control) => control.key === last)) return null
+  return active[0] ?? null
 }
 
 /**
@@ -308,12 +325,18 @@ const triggerCount =
 /**
  * On a phone the controls row scrolls sideways, which would clip a panel hanging below it, so the
  * panel leaves the row: it is fixed to the bottom of the screen as a sheet, full width, with 44 px
- * rows (every button or link inside it, a `header`'s items included), and a shadow as wide as the screen dims the page behind it the way a dialog's scrim does.
- * The shadow takes no clicks, so a press on the dimmed page still reaches `Dropdown`'s outside-press
- * close. From `sm` up it is the ordinary dropdown under its trigger.
+ * rows (every button or link inside it, a `header`'s items included). From `sm` up it is the
+ * ordinary dropdown under its trigger.
  */
 const sheetPanel =
-  "max-sm:fixed max-sm:inset-x-0 max-sm:w-auto max-sm:top-auto max-sm:bottom-0 max-sm:z-50 max-sm:m-0 max-sm:max-h-[70dvh] max-sm:overflow-y-auto max-sm:rounded-t-xl max-sm:rounded-b-none max-sm:pb-4 max-sm:shadow-[0_0_0_100vmax_var(--color-scrim)] max-sm:whitespace-normal max-sm:[&_button]:min-h-11 max-sm:[&_a]:min-h-11 sm:min-w-56"
+  "max-sm:fixed max-sm:inset-x-0 max-sm:w-auto max-sm:top-auto max-sm:bottom-0 max-sm:z-50 max-sm:m-0 max-sm:max-h-[70dvh] max-sm:overflow-y-auto max-sm:rounded-t-xl max-sm:rounded-b-none max-sm:pb-4 max-sm:whitespace-normal max-sm:[&_button]:min-h-11 max-sm:[&_a]:min-h-11 sm:min-w-56"
+
+/**
+ * The phone sheet's backdrop: covers the dimmed page behind the sheet so a tap on it closes the
+ * sheet without reaching the links or controls underneath. Hidden from `sm` up, where desktop
+ * dropdowns keep outside click-through.
+ */
+const sheetScrim = "fixed inset-0 z-50 bg-scrim sm:hidden"
 
 /** The sheet's visible title, on a phone only: a sheet at the bottom has no trigger beside it. */
 function SheetTitle({ children }: { children: string }): JSX.Element {
@@ -361,6 +384,7 @@ function FilterMenuButton(
       triggerDataE2E={`filter-${menu.id}`}
       containerClasses="shrink-0"
       panelClasses={sheetPanel}
+      scrimClasses={sheetScrim}
       horizontal="start"
       menuLabel={menu.label}
     >
@@ -558,10 +582,21 @@ export function FilterBar(props: FilterBarProps): JSX.Element {
     ;(next ?? start)?.focus()
   })
 
+  // The default Clear filters clears one control per render, with that render's `onChange`.
+  const clearing = useRef<string | null>(null)
+  const clearNext = (last?: string) => {
+    const next = nextToClear(filters, toggles, last)
+    clearing.current = next?.key ?? null
+    next?.clear()
+  }
+  useLayoutEffect(() => {
+    if (clearing.current !== null) clearNext(clearing.current)
+  })
+
   const clearAll = () => {
     refocus.current = { index: -1, chips: chips.length }
     if (onClear) onClear()
-    else clearEach(filters, toggles)
+    else clearNext()
   }
 
   const searchLabel = search?.label ?? searchWord
@@ -657,6 +692,7 @@ export function FilterBar(props: FilterBarProps): JSX.Element {
         triggerDataE2E="filter-sort"
         containerClasses="shrink-0 sm:ms-auto"
         panelClasses={sheetPanel}
+        scrimClasses={sheetScrim}
         horizontal="end"
         menuLabel={sort.label ?? sortWord}
       >

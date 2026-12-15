@@ -2,15 +2,21 @@ import { cn } from "@spy4x/preact-cn"
 import { IconArrowRight, type IconProps } from "@spy4x/preact-icons"
 import type { ComponentChildren, ComponentType, JSX } from "preact"
 import { Card } from "./card.tsx"
+import { dataAttributes } from "./data-attributes.ts"
 import { useLabels } from "./i18n.tsx"
 
 /** Props of {@link FeatureCard}. */
 export interface FeatureCardProps {
+  /**
+   * Any `data-*` attribute, such as an analytics event name, put on the card's root. The card's
+   * own `data-e2e="feature-card"` wins over a caller's `data-e2e`.
+   */
+  [dataAttribute: `data-${string}`]: string | undefined
   /** The heading's id. The card is labelled by it, and its link is described by it. */
   id: string
   /** The feature's name, the card's heading. */
   title: string
-  /** One or two sentences on the feature, under the heading. */
+  /** One or two sentences on the feature, under the heading; block content such as a list fits too. */
   children: ComponentChildren
   /** A glyph in an accent tile above the heading, any icon of `@spy4x/preact-icons`. */
   Icon?: ComponentType<IconProps>
@@ -20,6 +26,12 @@ export interface FeatureCardProps {
    * The link's text. The heading describes it, so a screen reader hears which feature it is for.
    */
   linkLabel?: string
+  /** `data-*` attributes for the link, such as an analytics event name. Ignored without `href`. */
+  linkAttributes?: Record<`data-${string}`, string>
+  /** The link's `target`, such as `"_blank"` for an external page. Ignored without `href`. */
+  target?: string
+  /** The link's `rel`, such as `"noopener"`. None by default. Ignored without `href`. */
+  rel?: string
   /** A picture under the text, such as a screenshot, drawn to the card's edges. */
   media?: ComponentChildren
   /** Spans two columns of the caller's grid from `lg`, for a card that carries a picture. */
@@ -56,10 +68,14 @@ export function FeatureCard(
     Icon,
     href,
     linkLabel: linkLabelProp,
+    linkAttributes,
+    target,
+    rel,
     media,
     wide = false,
     headingLevel = 3,
     class: className,
+    ...rest
   }: FeatureCardProps,
 ): JSX.Element {
   const { linkLabel } = useLabels(
@@ -70,6 +86,7 @@ export function FeatureCard(
   const Heading = `h${headingLevel}` as "h3"
   return (
     <Card
+      {...dataAttributes(rest)}
       role="article"
       aria-labelledby={id}
       data-e2e="feature-card"
@@ -91,10 +108,13 @@ export function FeatureCard(
         <Heading id={id} class="text-lg font-semibold text-balance text-foreground">
           {title}
         </Heading>
-        <p class="text-muted text-pretty">{children}</p>
+        <div class="text-muted text-pretty">{children}</div>
         {href && (
           <a
+            {...linkAttributes}
             href={href}
+            target={target}
+            rel={rel}
             aria-describedby={id}
             class="mt-auto inline-flex items-center gap-1 self-start rounded-sm text-sm font-medium text-foreground hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus"
           >
