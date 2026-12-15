@@ -72,9 +72,9 @@ the axis and data helpers behind them.
   inside effects and event handlers only. What the server prints, the browser prints too: the time
   axis lays its ticks on the wall clock of `UTC` and prints them in `en-GB` unless told otherwise
   (`timeZone`, `locale`), so hydration never has to replace text.
-- **One sibling import.** `charts/` depends on `preact`, `arktype`, `tailwind-merge`,
-  `@spy4x/platform`'s axis maths and `@spy4x/preact-cn`'s `join`, and nothing else in the
-  workspace, so it stays independent of `ui/` and `signals/`.
+- **Three sibling imports.** Besides `preact`, `arktype`, `tailwind-merge`, `@spy4x/time` and
+  `@spy4x/platform`'s axis maths, `charts/` imports `@spy4x/preact-cn`, `@spy4x/preact-icons` and `@spy4x/preact-ui`; installing
+  it resolves all three. It does not import `signals/`.
 
 ## Components
 
@@ -1733,8 +1733,8 @@ there.
 
 A small server for a public website, with Fresh 2's API shape: routes, middleware, layouts, pages
 rendered with Preact, islands woken in the browser, and static files with Fresh's cache rules. A
-site moved off Fresh keeps its routes, its HTML and its cache headers. Web standards only, so the
-server runs on Deno, Node and Bun.
+site moved off Fresh keeps its routes, its HTML and its cache headers. It is written on web
+standards for Deno, Node and Bun, and tested under Deno only.
 
 Three entry points, one per place the code runs:
 
@@ -4184,7 +4184,7 @@ The same file carries the proof of everything on this page that is a key press, 
 click landing somewhere: no test here can reach any of them, because every one of them renders a
 component to an HTML string. What a string render _can_ show — which element carries which role,
 which column header holds which text, that a month anchor is refused — is asserted in
-`calendar.test.tsx` and `date.test.ts`; everything else is in the browser file or is unproven.
+`calendar.test.tsx`; everything else is in the browser file or is unproven.
 
 `auth-form.test.tsx` is the same split again: markup, `autocomplete`, `name`, `required`, `method`
 being `"post"` with and without `action`, the error shape and every fixed `data-e2e` hook are all a
@@ -4659,9 +4659,9 @@ and its `src/app.css` keeps the `@import` lines of the recipe above:
   or Node's `(path) => readFile(path, "utf8")` — so the module itself calls no Deno-only API. List
   it before `deno()`.
 - `denoModuleIds()` gives each module `@deno/vite-plugin` loads one id: its resolved URL, such
-  as `https://jsr.io/@spy4x/preact-ui/6.1.1/format.tsx`. `@deno/vite-plugin` 2.0.4 names a module
-  after the specifier that reached it, so one module imported as `jsr:@spy4x/preact-ui@^6.1.1/format`
-  by the app and as `jsr:/@spy4x/preact-ui@6.1.1/format` or by its URL inside the library ran once
+  as `https://jsr.io/@spy4x/preact-ui/18.1.4/format.tsx`. `@deno/vite-plugin` 2.0.4 names a module
+  after the specifier that reached it, so one module imported as `jsr:@spy4x/preact-ui@^18.1.4/format`
+  by the app and as `jsr:/@spy4x/preact-ui@18.1.4/format` or by its URL inside the library ran once
   per name. A context then split in two: the app's provider filled one copy and a screen read the
   other. List it first, before `npmSpecifiers()` and `deno()`, so it sees every id the Deno plugin
   gives; it needs no options.
@@ -4982,7 +4982,7 @@ the import map, so the version is written out here:
 ```json
 {
   "lint": {
-    "plugins": ["jsr:@spy4x/preact-theme@^10.11.0/lint"]
+    "plugins": ["jsr:@spy4x/preact-theme@^18.1.4/lint"]
   }
 }
 ```
@@ -5276,7 +5276,7 @@ browser without it keeps the previous rules (the literal purple steps and
 
 `.btn-danger` and the `Button`'s danger variant read `--color-danger-fill` (red-600 in light,
 red-700 in dark), `--color-danger-fill-hover` (red-700 and red-600) and
-`--color-danger-fill-foreground` (white, 4.77:1 in light and 6.42:1 in dark). `--color-danger`,
+`--color-danger-fill-foreground` (white, 4.76:1 in light and 6.42:1 in dark). `--color-danger`,
 `--color-warning` and `--color-success` are text colours, each at 4.5:1 or better on the surface
 and the canvas in both palettes, so `text-danger`, `text-warning` and `text-success` need no
 `dark:` override: red-700, orange-700 and green-800 in light, red-400, orange-400 and green-400 in
@@ -8733,8 +8733,8 @@ formatted date, so a translation can put the date where its language needs it.
 
 ## Helpers
 
-The pure functions and constants behind the components, each importable from the package root or
-from the component's own subpath. Most exist so a rule can be unit-tested without a browser; the
+The pure functions and constants behind the components, each importable from the component's own
+subpath; most are exported from the package root too. Most exist so a rule can be unit-tested without a browser; the
 ones a caller has a use for say when. A line that says a helper is exported for the package's own
 components and tests means exactly that: nothing outside this package should build on it.
 
