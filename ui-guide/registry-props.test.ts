@@ -90,7 +90,7 @@ const UNNAMED_KINDS: { test: (prop: string) => boolean; why: string }[] = [
     why: "Every component takes `class` for extra utilities; the design docs say so once.",
   },
   {
-    test: (prop) => prop.includes("-"),
+    test: (prop) => prop.startsWith("aria-"),
     why: "An `aria-*` attribute a field forwards to its control, as the HTML attribute does.",
   },
   {
