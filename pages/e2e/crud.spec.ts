@@ -354,16 +354,22 @@ export const specs: readonly Spec[] = [
     },
   },
   {
-    name: "CrudList: a search that matches nothing puts the no-match title into the result region",
+    name:
+      "CrudList: a search that matches nothing puts the no-match title into the result region, which outlives the table's swap for the empty state",
     pageId: "crud",
     run: async (page) => {
       const card = page.locator("#demo-CrudList")
       const region = resultRegion(card)
 
       await card.locator("table.min-w-full").waitFor()
+      const before = await region.elementHandle()
       await card.getByPlaceholder("Search").fill("zzz")
       await card.getByRole("button", { name: "Search teams", exact: true }).click()
       await region.filter({ hasText: /^No team has that name$/ }).waitFor()
+      // The same element, not a new one: a region created together with its text says nothing.
+      if (!await before?.evaluate((element) => element.isConnected)) {
+        throw new Error(`the table's swap for the empty state replaced the result region`)
+      }
     },
   },
   {
