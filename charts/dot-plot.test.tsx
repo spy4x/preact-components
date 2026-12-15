@@ -47,8 +47,19 @@ describe("DotPlot", () => {
   it("places each dot at its value along the domain", () => {
     const html = render(<DotPlot rows={rows} domain={[0, 100]} />)
     const rowOf = (label: string) => html.slice(html.indexOf(`>${label}<`)).split("</li>")[0]
-    expect(rowOf("Alpha")).toMatch(/data-dot="true"[^>]*style="left:25%/)
-    expect(rowOf("Gamma")).toMatch(/data-dot="true"[^>]*style="left:75%/)
+    expect(rowOf("Alpha")).toMatch(/data-dot="true"[^>]*style="inset-inline-start:25%/)
+    expect(rowOf("Gamma")).toMatch(/data-dot="true"[^>]*style="inset-inline-start:75%/)
+  })
+
+  it("centres each dot on its value in both directions: the half-width shift flips right to left", () => {
+    const html = render(<DotPlot rows={rows} domain={[0, 100]} />)
+    expect(
+      count(
+        html,
+        /data-dot="true" class="[^"]*-translate-x-1\/2 \[&amp;:dir\(rtl\)\]:translate-x-1\/2 /g,
+      ),
+    )
+      .toBe(2)
   })
 
   it("draws no dot for a row with no value and prints the missing label instead", () => {
@@ -66,8 +77,8 @@ describe("DotPlot", () => {
 
   it("prints a muted row's value muted, so it never reads as a result", () => {
     const html = render(<DotPlot rows={rows} domain={[0, 100]} />)
-    expect(html).toMatch(/class="text-right tabular-nums text-muted">75</)
-    expect(html).toMatch(/class="text-right tabular-nums text-foreground">25</)
+    expect(html).toMatch(/class="text-end tabular-nums text-muted">75</)
+    expect(html).toMatch(/class="text-end tabular-nums text-foreground">25</)
   })
 
   it("draws the summary row bolder, after a hairline, with a larger dot", () => {
@@ -89,7 +100,9 @@ describe("DotPlot", () => {
         bands={[{ from: 20, to: 40, label: "Typical range", strength: 2 }]}
       />,
     )
-    expect(count(html, /left:20%;width:20%;background:color-mix\(in oklab, [^;]* 60%/g)).toBe(3)
+    expect(
+      count(html, /inset-inline-start:20%;width:20%;background:color-mix\(in oklab, [^;]* 60%/g),
+    ).toBe(3)
     expect(html).toMatch(
       /<li class="flex items-center gap-2"><span aria-hidden="true"[^>]*><\/span>Typical range<\/li>/,
     )
@@ -103,7 +116,7 @@ describe("DotPlot", () => {
         bands={[{ from: 40, to: 20, label: "Reversed", strength: 1 }]}
       />,
     )
-    expect(count(html, /left:20%;width:20%;background:color-mix/g)).toBe(3)
+    expect(count(html, /inset-inline-start:20%;width:20%;background:color-mix/g)).toBe(3)
   })
 
   it("mixes the lighter band at 45% of the text colour into the surface", () => {
@@ -120,7 +133,9 @@ describe("DotPlot", () => {
   it("draws the zero rule only when asked and when zero lies inside the domain", () => {
     const rule = /class="absolute inset-y-0 w-px/g
     expect(count(render(<DotPlot rows={rows} domain={[-50, 50]} zero />), rule)).toBe(3)
-    expect(render(<DotPlot rows={rows} domain={[-50, 50]} zero />)).toContain("left:50%")
+    expect(render(<DotPlot rows={rows} domain={[-50, 50]} zero />)).toContain(
+      "inset-inline-start:50%",
+    )
     expect(count(render(<DotPlot rows={rows} domain={[-50, 50]} />), rule)).toBe(0)
     expect(count(render(<DotPlot rows={rows} domain={[0, 100]} zero />), rule)).toBe(0)
   })

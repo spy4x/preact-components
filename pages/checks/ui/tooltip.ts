@@ -164,7 +164,14 @@ const TOOLTIP_DISMISSED =
  */
 export async function tooltipChecks(devtools: Devtools): Promise<void> {
   await devtools.evaluate<null>(TOOLTIP_SETUP)
-  await centreInView(devtools, `globalThis.__verifyTooltip?.row ?? null`)
+  if (!await centreInView(devtools, `globalThis.__verifyTooltip?.row ?? null`)) {
+    check(
+      "the Tooltip card's live row came to rest in view",
+      false,
+      "the Tooltip live row is missing or the scroll never settled",
+    )
+    return
+  }
   // The Dropdown checks above leave the pointer at viewport coordinates, and viewport coordinates
   // do not scroll with the page: without parking it first, the pointer can be resting on this very
   // trigger while the check reads the trigger "at rest".

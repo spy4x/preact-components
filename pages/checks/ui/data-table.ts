@@ -251,7 +251,13 @@ const MERCHANT_TARGET = "globalThis.__verifyDataTable?.merchant ?? null"
  */
 async function clickMerchantHeader(devtools: Devtools): Promise<MerchantClick> {
   const before = await devtools.evaluate<DataTableState>(DATA_TABLE_STATE)
-  await centreInView(devtools, `globalThis.__verifyDataTable?.merchant ?? null`)
+  if (!await centreInView(devtools, `globalThis.__verifyDataTable?.merchant ?? null`)) {
+    return {
+      state: before,
+      onTarget: false,
+      landingTag: "Merchant header never came to rest in view",
+    }
+  }
   const aim = await aimAt(devtools, MERCHANT_TARGET)
   const landing = await clickAt(devtools, aim, MERCHANT_TARGET)
   await poll(
@@ -707,7 +713,14 @@ async function dataTableServerChecks(devtools: Devtools): Promise<void> {
       : describeServerState(baseline),
   )
 
-  await centreInView(devtools, "globalThis.__verifyDataTableServer?.merchant ?? null")
+  if (!await centreInView(devtools, "globalThis.__verifyDataTableServer?.merchant ?? null")) {
+    check(
+      "server mode: the DataTable server header came to rest in view",
+      false,
+      "the server table Merchant header never came to rest in view",
+    )
+    return
+  }
   await devtools.evaluate<null>(`(globalThis.__verifyDataTableServer?.merchant?.focus(), null)`)
   const ascending = await pressOnServerTable(devtools, "Enter")
   check(
