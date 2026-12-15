@@ -424,6 +424,12 @@ describe("LineChart", () => {
     expect(dashedFlags(html)).toEqual([false, false, true])
   })
 
+  it("counts an empty palette as the default one when it decides the dash", () => {
+    const html = render(<LineChart series={numbered(9)} colors={[]} />)
+
+    expect(dashedFlags(html)).toEqual([...Array(8).fill(false), true])
+  })
+
   it("draws a point marked hollow as an unfilled ring in the series colour, with the same tooltip", () => {
     const series: LineSeries[] = [{
       name: "Runs",

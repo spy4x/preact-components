@@ -41,7 +41,8 @@ the axis and data helpers behind them.
   step reaches 3:1 against its page (white and gray-50 light; gray-800, gray-900 and the ink
   palette's card and page dark), and neighbours stay apart for colour-blind readers. An app recolours a slot with
   `--color-chart-1` … `--color-chart-8`, or passes `colors`. Past the end of the palette the colours
-  repeat, so a donut's last slice skips one step and never takes the first slice's colour, and a
+  repeat, so a donut's last slice that would take the first slice's palette colour takes the palette's middle
+  step instead, and a
   line chart dashes every series past the palette unless the series sets `dashed`.
 - **Server-renderable.** `document`, `window`, `IntersectionObserver` and `ResizeObserver` are touched
   inside effects and event handlers only. What the server prints, the browser prints too: the time

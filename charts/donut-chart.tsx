@@ -4,6 +4,7 @@ import { twMerge } from "tailwind-merge"
 import {
   CHART_PALETTE_CLASS,
   DEFAULT_AXIS_COLOR,
+  DEFAULT_CHART_PALETTE,
   DEFAULT_SURFACE_COLOR,
   DEFAULT_TEXT_COLOR,
   DEFAULT_TRACK_COLOR,
@@ -372,7 +373,9 @@ export function DonutChart({
 
 /**
  * A slice's colour: its own, else the palette's. The palette wraps, so a last slice that would take
- * the first slice's colour, right next to it on the ring, skips one step instead.
+ * the first slice's colour, right next to it on the ring, takes the palette's middle step instead: with
+ * the default palette that is magenta, which colour-blind readers tell apart from olive before it
+ * and blue after it, where the next step, orange, looks like olive to them.
  */
 function sliceColor(
   data: readonly DonutDatum[],
@@ -384,7 +387,7 @@ function sliceColor(
   const color = seriesColor(index, colors)
   const isLast = index > 0 && index === data.length - 1
   return isLast && color === (data[0].color ?? seriesColor(0, colors))
-    ? seriesColor(index + 1, colors)
+    ? seriesColor(index + Math.floor((colors?.length || DEFAULT_CHART_PALETTE.length) / 2), colors)
     : color
 }
 

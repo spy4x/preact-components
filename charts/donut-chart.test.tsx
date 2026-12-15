@@ -97,6 +97,16 @@ describe("donutGeometry", () => {
     expect(geometry.gradient).toContain(`${colors[8]} `)
   })
 
+  it("gives the ninth slice the palette's middle step, which colour-blind readers tell apart from olive", () => {
+    expect(donutGeometry(slices(9)).segments[8].color).toBe(seriesColor(4))
+  })
+
+  it("keeps the last slice's palette colour when the first slice brings its own", () => {
+    const data = [{ label: "s0", value: 1, color: "#first" }, ...slices(9).slice(1)]
+
+    expect(donutGeometry(data).segments[8].color).toBe(seriesColor(8))
+  })
+
   it("keeps the eight palette colours of eight slices in palette order", () => {
     const colors = donutGeometry(slices(8)).segments.map((segment) => segment.color)
 
