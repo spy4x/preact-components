@@ -138,7 +138,9 @@ language fixes both: the apps feel related, and the work of making one look good
   field or chip, `--radius-primary` 8 px for a button, `--radius-card` 12 px for a card, a dialog,
   a screenshot frame. Pills (`rounded-full`) for avatars, badges and toggle chips only. An app
   does not override them: radius changes how an app feels more than any colour does, so it stays
-  the same everywhere.
+  the same everywhere. A device bezel is exempt: the phone body in `WindowFrame` is `rounded-2xl`,
+  while the screen inside keeps the card radius. The phone's `aspect-[9/19]` is fixed, not a
+  minimum: a taller screenshot does not stretch the frame, the screen cuts off its bottom.
 - **Surfaces: two steps.** The page is `--color-canvas`, a card is `--color-surface` one step
   lighter, with a 1 px `--color-border-subtle` hairline. That step does most of the work a shadow
   would.
@@ -395,7 +397,9 @@ shopper sees is the colour that arrives.
 
 WCAG 2.2 AA in both palettes, checked, not assumed:
 
-- Text 4.5:1, large text and control boundaries 3:1, on every surface it can sit on.
+- Text 4.5:1, large text and control boundaries 3:1, on every surface it can sit on. A field, a
+  radio and a checkbox draw their edge in `border-strong`, which clears 3:1; `border-control` is
+  a lighter hairline for chrome that is not a control, such as a table or a code block.
 - Everything works from the keyboard, focus is always visible (the library's ring, 2 px with a
   2 px gap), and focus moves on purpose after a step, a dialog or an error.
 - Touch targets at least 44 px on a phone (`min-h-11`); 36 px from `sm` with a pointer.
@@ -569,10 +573,11 @@ Smallest change first, and whether it is needed now.
    copies the variable woff2 from the pinned `geist` npm package, with the licence beside it.
 4. **No warm neutral palette.** The personal sites set their warm values themselves through the
    tokens, which works. **Not needed now;** revisit if a third site wants it.
-5. **Headings draw heavier than the type scale.** `PageHeader` draws its title at weight 600 and
-   switches size at `sm`; the `Section` title is `text-xl` to `text-2xl`; the `Card` title is
-   `text-lg` at 600. The table above asks for weight 500 and smaller section titles. The fix is to
-   move those three to the table's values. **Needed with the first app that aligns,** in one
-   release, because it changes every app's headings.
+5. **Headings draw heavier than the type scale.** The `Section` title is `text-xl` to `text-2xl`;
+   the `Card` title is `text-lg` at 600. The table above asks for weight 500 and smaller section
+   titles. The fix is to move those two to the table's values. **Needed with the first app that
+   aligns,** in one release, because it changes every app's headings.
 
-No motion tokens, radius options or per-app font options are needed.
+No motion tokens, radius options or per-app font options are needed. `CopyBlock` keeps `cn` rather
+than the lighter `join`: its copy button is a `Button`, which calls `cn`, so an island with a
+`CopyBlock` carries `tailwind-merge` either way, and a caller's `class` must replace its own frame.

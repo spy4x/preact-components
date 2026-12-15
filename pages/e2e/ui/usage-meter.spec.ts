@@ -1,5 +1,6 @@
 import type { Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
+import { contrast, paintedRgb } from "./shared.ts"
 
 /** How the long label of the guide's `UsageMeter` card lays out. */
 interface LabelBox {
@@ -121,6 +122,29 @@ export const specs: readonly Spec[] = [
       if (box.lines !== 2 || box.cutSideways) {
         throw new Error(`${evidence}${box.cutSideways ? ", cut sideways" : ""}; wanted 2 lines`)
       }
+      return evidence
+    },
+  },
+  {
+    name: "UsageMeter: under ink the track stands at least 1.5:1 off its card",
+    pageId: "ui",
+    colorScheme: "dark",
+    run: async (page) => {
+      await page.evaluate(() => document.documentElement.setAttribute("data-theme", "ink"))
+      await page.locator(`html.dark[data-theme="ink"]`).waitFor({ state: "attached" })
+      const drawn = await page.locator(`#demo-UsageMeter [role="meter"] > div[aria-hidden]`).first()
+        .evaluate((track) => {
+          const card = track.closest("article")
+          if (!card) throw new Error("the UsageMeter demo card is missing")
+          return {
+            card: getComputedStyle(card).backgroundColor,
+            track: getComputedStyle(track).backgroundColor,
+          }
+        })
+      const [cardRgb, trackRgb] = await paintedRgb(page, [[drawn.card], [drawn.track]])
+      const ratio = contrast(trackRgb, cardRgb)
+      const evidence = `track ${drawn.track} on card ${drawn.card} ${ratio.toFixed(2)}:1`
+      if (ratio < 1.5) throw new Error(`${evidence}; wanted >= 1.5:1`)
       return evidence
     },
   },

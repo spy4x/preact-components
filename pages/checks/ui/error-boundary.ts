@@ -69,21 +69,21 @@ export async function errorBoundaryChecks(devtools: Devtools): Promise<void> {
   await devtools.evaluate<null>(`(globalThis.__verifyErrorBoundaryMarker = true, null)`)
   const before = await devtools.evaluate<ErrorBoundaryCard>(ERROR_BOUNDARY_CARD)
 
-  await centreInView(devtools, view)
-  const breakAim = await aimAt(devtools, view)
-  const broke = breakAim.onTarget ? await clickAt(devtools, breakAim, view) : null
-  const shown = await poll(
+  const centred = await centreInView(devtools, view)
+  const breakAim = centred ? await aimAt(devtools, view) : null
+  const broke = breakAim?.onTarget ? await clickAt(devtools, breakAim, view) : null
+  const shown = broke?.onTarget === true && await poll(
     () => devtools.evaluate<boolean>(`${reload} !== null`),
     2_000,
   )
   // Long enough for a second report, from a re-render that threw again, to land.
-  await new Promise((resolve) => setTimeout(resolve, 300))
+  if (shown) await new Promise((resolve) => setTimeout(resolve, 300))
   const caught = await devtools.evaluate<ErrorBoundaryCard>(ERROR_BOUNDARY_CARD)
 
   check(
     "a view that throws on a click inside `ErrorBoundary` is replaced by its reload screen",
-    before.found && before.view && !before.alert && broke?.onTarget === true && shown &&
-      !caught.view && caught.alert && caught.alertE2E === "error-boundary-screen" &&
+    before.found && before.view && !before.alert && centred && broke?.onTarget === true &&
+      shown && !caught.view && caught.alert && caught.alertE2E === "error-boundary-screen" &&
       caught.heading === "H4:Something went wrong." &&
       caught.description === "Reloading the page usually fixes it." &&
       caught.reload === "Reload the page" && caught.reloadE2E === "error-boundary-screen-reload",
@@ -91,6 +91,8 @@ export async function errorBoundaryChecks(devtools: Devtools): Promise<void> {
       ? "no #demo-ErrorBoundary card in the catalogue"
       : !before.view || before.alert
       ? `the card did not start on its working view (view=${before.view}, alert=${before.alert})`
+      : !centred || breakAim === null
+      ? 'the "Break this view" button never came to rest in view'
       : broke?.onTarget !== true
       ? `the click on "Break this view" landed on ${broke?.tag ?? breakAim.tag}`
       : `view=${caught.view} alert=${caught.alert} data-e2e=${caught.alertE2E} ` +
@@ -130,17 +132,20 @@ export async function errorBoundaryChecks(devtools: Devtools): Promise<void> {
   )
 
   // The fresh boundary the key change mounted catches a second throw on its own.
-  await centreInView(devtools, view)
-  const againAim = await aimAt(devtools, view)
-  const rebroke = againAim.onTarget ? await clickAt(devtools, againAim, view) : null
-  const again = await poll(() => devtools.evaluate<boolean>(`${reload} !== null`), 2_000)
-  await new Promise((resolve) => setTimeout(resolve, 300))
+  const againCentred = await centreInView(devtools, view)
+  const againAim = againCentred ? await aimAt(devtools, view) : null
+  const rebroke = againAim?.onTarget ? await clickAt(devtools, againAim, view) : null
+  const again = rebroke?.onTarget === true &&
+    await poll(() => devtools.evaluate<boolean>(`${reload} !== null`), 2_000)
+  if (again) await new Promise((resolve) => setTimeout(resolve, 300))
   const second = await devtools.evaluate<ErrorBoundaryCard>(ERROR_BOUNDARY_CARD)
   check(
     "an `ErrorBoundary` remounted by a `key` change catches a second throw and reports it once",
-    rebroke?.onTarget === true && again && second.alert && !second.view && second.caught === 2 &&
-      second.marker,
-    rebroke?.onTarget !== true
+    againCentred && rebroke?.onTarget === true && again && second.alert && !second.view &&
+      second.caught === 2 && second.marker,
+    !againCentred || againAim === null
+      ? 'the second "Break this view" button never came to rest in view'
+      : rebroke?.onTarget !== true
       ? `the second click on "Break this view" landed on ${rebroke?.tag ?? againAim.tag}`
       : `screen ${second.alert}; view ${second.view}; onError calls ${second.caught}; marker ${
         second.marker ? "kept" : "gone"

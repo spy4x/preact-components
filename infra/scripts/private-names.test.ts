@@ -205,4 +205,14 @@ describe("PUBLISHED_PACKAGES", () => {
     expect(named.length).toBeGreaterThan(0)
     expect([...PUBLISHED_PACKAGES].sort()).toEqual(named.sort())
   })
+
+  it("matches the jsr list of the release recipe", async () => {
+    const recipe = JSON.parse(
+      await Deno.readTextFile(
+        fromFileUrl(new URL(`../../.ringmaster/release.json`, import.meta.url)),
+      ),
+    )
+    const expected = PUBLISHED_PACKAGES.map((name) => `@spy4x/preact-${name}`)
+    expect([...recipe.jsr].sort()).toEqual(expected.sort())
+  })
 })

@@ -6,6 +6,7 @@ import {
   pointerToCorner,
   poll,
   pressKey,
+  settledScroll,
 } from "../harness.ts"
 import {
   darkDateIconCheck,
@@ -371,33 +372,37 @@ async function returnPathChecks(devtools: Devtools): Promise<void> {
  * @param devtools The connected session, on a hydrated page.
  */
 async function outsideClickCheck(devtools: Devtools): Promise<void> {
-  await centreInView(
-    devtools,
-    `document.querySelector('#demo-DateRangePicker [data-e2e="usage"] summary')`,
-  )
+  const trigger = `document.querySelector('#demo-DateRangePicker [data-e2e="guide-date-range"]')`
+  const target = `document.querySelector('#demo-DateRangePicker [data-e2e="usage"] summary')`
+  // Centre the trigger before opening so focus moving into the panel stays in the viewport and
+  // does not launch a smooth focus-follow scroll that competes with re-centring `summary` below.
+  if (!await centreInView(devtools, trigger)) {
+    check(
+      "a real click outside an open DateRangePicker closes it without taking focus back",
+      false,
+      "the DateRangePicker trigger never came to rest in view",
+    )
+    return
+  }
   await pointerToCorner(devtools)
 
   const opened = await openPickerPanel(devtools)
-  // Opening the panel moves focus into it, and the panel is inline rather than an overlay, so
-  // focus-follow scrolling can in principle carry the viewport away from the summary that was
-  // centred before the panel opened. This re-centre is a precaution, not a proven fix: one run
-  // during this check's development did land the aim below the viewport without it, but a later
-  // review of this file removed it and saw three passing runs in a row on the same code, so the
-  // failure was not reproduced on demand either way. Kept because it costs one more settle here and
-  // nothing at all when the panel never moved the page — cheaper than being wrong about which of the
-  // two runs was the fluke.
-  const target = `document.querySelector('#demo-DateRangePicker [data-e2e="usage"] summary')`
-  await centreInView(devtools, target)
-  const aim = await aimAt(devtools, target)
-  const landing = await clickAt(devtools, aim, target)
-  const closed = await poll(
+  if (opened.open) await settledScroll(devtools)
+  const centred = opened.open && await centreInView(devtools, target)
+  const aim = centred ? await aimAt(devtools, target) : null
+  const landing = aim !== null && aim.onTarget ? await clickAt(devtools, aim, target) : null
+  if (!centred && opened.open) {
+    await pressKey(devtools, "Escape")
+    await poll(() => devtools.evaluate<boolean>(`${PICKER_STATE}.open === false`), 3_000)
+  }
+  const closed = centred && await poll(
     () => devtools.evaluate<boolean>(`${PICKER_STATE}.open === false`),
     3_000,
   )
   // See settledActiveElement's own doc: reading focus immediately once `closed` is true can catch a
   // moment between the panel closing and a wrongly-refocusing effect finishing, which reads as
   // correct by coincidence rather than by the component actually leaving focus alone (#265).
-  const settled = await settledActiveElement(devtools)
+  const settled = closed && await settledActiveElement(devtools)
   const after = await devtools.evaluate<PickerState & { onClicked: boolean }>(`(() => ({
     ...${PICKER_STATE},
     onClicked: document.activeElement ===
@@ -406,10 +411,13 @@ async function outsideClickCheck(devtools: Devtools): Promise<void> {
 
   check(
     "a real click outside an open DateRangePicker closes it without taking focus back",
-    opened.open && opened.inPanel && aim.onTarget && landing !== null && landing.onTarget &&
-      closed && settled && !after.onTrigger && after.onClicked,
+    opened.open && opened.inPanel && centred && aim !== null && aim.onTarget &&
+      landing !== null && landing.onTarget && closed && settled && !after.onTrigger &&
+      after.onClicked,
     !opened.open || !opened.inPanel
       ? "the panel would not open with focus inside, so there is nothing to click away from"
+      : !centred || aim === null
+      ? "the Usage summary never came to rest in view after opening the panel"
       : !aim.onTarget
       ? `there is nothing to click at (${aim.x}, ${aim.y}) — the point reads ${aim.tag}` +
         (aim.inViewport ? "" : ", outside the viewport")

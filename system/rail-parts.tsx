@@ -10,12 +10,15 @@
  * @module
  */
 
+import type { Translator } from "@spy4x/platform/universal/i18n"
 import { cn } from "@spy4x/preact-cn"
 import { ariaKeyShortcutList, useApplePlatform } from "@spy4x/preact-ui/hotkeys"
+import { ENGLISH, useT } from "@spy4x/preact-ui/i18n"
 import { Kbd, KBD_LABELS, type KbdLabels, keyFaces, sequenceSteps } from "@spy4x/preact-ui/kbd"
 import { followLinkClick, isPlainClick, type LinkClickEvent } from "@spy4x/preact-ui/link"
 import { type ComponentChildren, createContext, type JSX } from "preact"
 import { useContext } from "preact/hooks"
+import { translate } from "./i18n.ts"
 import type { RailCurrent, RailItem, RailVariant } from "./rail.tsx"
 
 /** Where an entry is drawn: the desktop column, the phone tab bar, or the phone sheet. */
@@ -228,16 +231,20 @@ function badgeText(count: number): string {
 }
 
 /**
- * An entry's accessible name with its count, "Notes, 3 unread", or `undefined` without a count, so
- * the entry is named by its content. An `aria-label` rather than hidden text after the label:
- * Chromium joins a visually hidden (absolutely positioned) span to the name with a space.
+ * An entry's accessible name with its count, "Notes, 3 unread" (joined with the catalog's
+ * separator, such as "،" in Arabic), or `undefined` without a count, so the entry is named by its
+ * content. An `aria-label` rather than hidden text after the label: Chromium joins a visually
+ * hidden (absolutely positioned) span to the name with a space.
  */
 export function countedName(
   label: string,
   count: number | undefined,
   counterWords: (count: number) => string,
+  translator: Translator<string> = ENGLISH,
 ): string | undefined {
-  return hasCount(count) ? `${label}, ${counterWords(count)}` : undefined
+  if (!hasCount(count)) return undefined
+  const counter = counterWords(count)
+  return translate(translator, "Rail.countedName", `${label}, ${counter}`, { label, counter })
 }
 
 /** A counter as the eye gets it: a badge hidden from assistive technology. */
@@ -438,9 +445,10 @@ export function Entry(props: EntryProps): JSX.Element {
   const ports: EntryPorts = { navigate, onSelect, navigateLink }
   const { Icon, label, href, key, counter, attributes, keyshortcuts } = item
   const apple = useApplePlatform()
+  const translator = useT()
   const shortcuts = entryKeyShortcuts(keyshortcuts, apple)
   const spoken = item.ariaLabel ?? label
-  const name = countedName(spoken, counter, props.counterWords) ?? item.ariaLabel
+  const name = countedName(spoken, counter, props.counterWords, translator) ?? item.ariaLabel
   const className = cn(
     entryBase,
     place === "rail" ? railCell[variant] : entryPlace[place],

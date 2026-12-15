@@ -104,13 +104,16 @@ describe("Tabs", () => {
     expect(tagWithId(html, "one-tab")).toContain('tabindex="-1"')
   })
 
-  it("keeps every panel a Tab stop that draws the components' focus ring", () => {
+  it("keeps every panel a Tab stop with an inset focus ring, side padding and clearance below the tab row (#1799)", () => {
     const html = render(<Tabs tabs={twoTabs} active="overview" onChange={() => {}} />)
 
     for (const id of ["overview-panel", "settings-panel"]) {
       const panel = tagWithId(html, id)
       expect(panel).toContain('tabindex="0"')
-      for (const utility of FOCUS_RING) expect(panel).toContain(utility)
+      for (const utility of PANEL_FOCUS_RING) expect(panel).toContain(utility)
+      expect(panel).not.toContain("focus-visible:ring-offset-2")
+      expect(panel).toMatch(/[" ]mt-2[" ]/)
+      expect(panel).toMatch(/[" ]p-2[" ]/)
     }
   })
 
@@ -320,13 +323,12 @@ function countOccurrences(haystack: string, needle: string): number {
   return haystack.split(needle).length - 1
 }
 
-/** The opening tag of the single element carrying `id="…"`. */
-/** The utilities of the components' focus ring, as `Button` and the tab buttons draw it. */
-const FOCUS_RING = [
+/** The inset focus ring a `Tabs` panel draws, so it never overlaps the tab row above it. */
+const PANEL_FOCUS_RING = [
+  "focus-visible:outline-hidden",
   "focus-visible:ring-2",
+  "focus-visible:ring-inset",
   "focus-visible:ring-focus",
-  "focus-visible:ring-offset-2",
-  "focus-visible:ring-offset-focus",
 ]
 
 function tagWithId(html: string, id: string): string {

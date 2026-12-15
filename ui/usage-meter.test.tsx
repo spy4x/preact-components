@@ -163,6 +163,11 @@ describe("UsageMeter", () => {
     expect(attribute(html, "aria-valuetext")).not.toBe("€512 of €500, €12 over")
   })
 
+  it("switches the track back to bg-track under ink so it stands off a card (#1800)", () => {
+    const html = render(<UsageMeter used={212} limit={500} format={euros} label="Groceries" />)
+    expect(html).toContain("[[data-theme=ink]_&amp;]:bg-track")
+  })
+
   it("keeps its English defaults equal to the catalog", () => {
     const english = createTranslator({ language: "en", catalogs: [{ source: en }] })
     expect(usageMeterLabels.value("a", "b", "c")).toBe(

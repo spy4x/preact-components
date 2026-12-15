@@ -211,7 +211,7 @@ function DotPlotItem(
         })}
         {zeroAt !== null && (
           <span
-            class="absolute inset-y-0 w-px bg-[var(--color-border-strong,oklch(0.707_0.022_261.325))]"
+            class="absolute inset-y-0 w-px bg-[var(--color-border-strong,oklch(0.64_0.025_264.364))]"
             style={{ left: `${zeroAt}%` }}
           />
         )}

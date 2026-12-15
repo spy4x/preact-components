@@ -90,6 +90,29 @@ function radioChipsSpecs(): Spec[] {
       },
     },
     {
+      name: "RadioChips: hideLegend keeps the legend for screen readers while hiding it visually",
+      pageId: "ui",
+      run: async (page) => {
+        const group = card(page).getByRole("group", { name: "Billing period" })
+        const radio = (name: string, checked: boolean) =>
+          group.getByRole("radio", { name, checked })
+        await radio("Monthly", true).waitFor()
+
+        const legendBox = await group.locator("legend").evaluate((element) => {
+          const rect = element.getBoundingClientRect()
+          return { width: rect.width, height: rect.height, text: element.textContent }
+        })
+        if (legendBox.width > 1 || legendBox.height > 1) {
+          throw new Error(`hidden legend is visible: ${JSON.stringify(legendBox)}`)
+        }
+
+        await radio("Monthly", true).focus()
+        await page.keyboard.press("ArrowRight")
+        await radio("Yearly", true).and(page.locator(":focus")).waitFor()
+        return `legend "${legendBox.text}" clipped to ${legendBox.width}×${legendBox.height}px`
+      },
+    },
+    {
       name:
         "RadioChips: a click and an arrow key call a controlled group's onChange with the picked value, and a group with no onChange picks without an error",
       pageId: "ui",
