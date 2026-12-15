@@ -70,3 +70,36 @@ Deno.test("stops recording after a call throws and rejects with its error", asyn
   )
   assertEquals(recorded, [0])
 })
+
+Deno.test("starts no item after a call rejects while another is in flight", async () => {
+  const hold = gate()
+  const started: number[] = []
+  const recorded: number[] = []
+  const run = runInOrder([0, 1, 2], 2, async (item) => {
+    started.push(item)
+    if (item === 0) throw new Error("boom")
+    await hold.promise
+    return item
+  }, (result) => recorded.push(result))
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  hold.open()
+  await assertRejects(() => run, Error, "boom")
+  assertEquals(started, [0, 1])
+  assertEquals(recorded, [])
+})
+
+Deno.test("starts no item after record throws and rejects with its error", async () => {
+  const hold = gate()
+  const started: number[] = []
+  const run = runInOrder([0, 1, 2], 2, async (item) => {
+    started.push(item)
+    if (item === 1) await hold.promise
+    return item
+  }, () => {
+    throw new Error("record failed")
+  })
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  hold.open()
+  await assertRejects(() => run, Error, "record failed")
+  assertEquals(started, [0, 1])
+})

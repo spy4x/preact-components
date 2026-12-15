@@ -305,12 +305,18 @@ const triggerCount =
 /**
  * On a phone the controls row scrolls sideways, which would clip a panel hanging below it, so the
  * panel leaves the row: it is fixed to the bottom of the screen as a sheet, full width, with 44 px
- * rows (every button or link inside it, a `header`'s items included), and a shadow as wide as the screen dims the page behind it the way a dialog's scrim does.
- * The shadow takes no clicks, so a press on the dimmed page still reaches `Dropdown`'s outside-press
- * close. From `sm` up it is the ordinary dropdown under its trigger.
+ * rows (every button or link inside it, a `header`'s items included). From `sm` up it is the
+ * ordinary dropdown under its trigger.
  */
 const sheetPanel =
-  "max-sm:fixed max-sm:inset-x-0 max-sm:w-auto max-sm:top-auto max-sm:bottom-0 max-sm:z-50 max-sm:m-0 max-sm:max-h-[70dvh] max-sm:overflow-y-auto max-sm:rounded-t-xl max-sm:rounded-b-none max-sm:pb-4 max-sm:shadow-[0_0_0_100vmax_var(--color-scrim)] max-sm:whitespace-normal max-sm:[&_button]:min-h-11 max-sm:[&_a]:min-h-11 sm:min-w-56"
+  "max-sm:fixed max-sm:inset-x-0 max-sm:w-auto max-sm:top-auto max-sm:bottom-0 max-sm:z-50 max-sm:m-0 max-sm:max-h-[70dvh] max-sm:overflow-y-auto max-sm:rounded-t-xl max-sm:rounded-b-none max-sm:pb-4 max-sm:whitespace-normal max-sm:[&_button]:min-h-11 max-sm:[&_a]:min-h-11 sm:min-w-56"
+
+/**
+ * The phone sheet's backdrop: covers the dimmed page behind the sheet so a tap on it closes the
+ * sheet without reaching the links or controls underneath. Hidden from `sm` up, where desktop
+ * dropdowns keep outside click-through.
+ */
+const sheetScrim = "fixed inset-0 z-50 bg-scrim sm:hidden"
 
 /** The sheet's visible title, on a phone only: a sheet at the bottom has no trigger beside it. */
 function SheetTitle({ children }: { children: string }): JSX.Element {
@@ -358,6 +364,7 @@ function FilterMenuButton(
       triggerDataE2E={`filter-${menu.id}`}
       containerClasses="shrink-0"
       panelClasses={sheetPanel}
+      scrimClasses={sheetScrim}
       horizontal="start"
       menuLabel={menu.label}
     >
@@ -649,6 +656,7 @@ export function FilterBar(props: FilterBarProps): JSX.Element {
         triggerDataE2E="filter-sort"
         containerClasses="shrink-0 sm:ms-auto"
         panelClasses={sheetPanel}
+        scrimClasses={sheetScrim}
         horizontal="end"
         menuLabel={sort.label ?? sortWord}
       >

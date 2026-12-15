@@ -183,7 +183,8 @@ Each line: the component, its subpath, then its ports and key props.
 - `StoryTile` (`story-tile`): `href`, `title`, `publishedAt`, `topic?`, `readMinutes?`, `cover?` (`{ variants, alt, sizes? }`), `lead?`, `priority?`, `viewTransitionName?`, `headingLevel?`, `navigate?`, `labels?` — a 3:4 cover (or the title on a panel) as the card, one link; dates in UTC; no JavaScript
 - `SubscribeForm` (`subscribe-form`): `id`, `action`, `onSubmit?` (resolves to `{ status, error? }`), `status?` (`idle`/`sending`/`sent`/`invalid`/`failed`/`already`), `email?`, `error?`, `layout?` (`"inline"` default, or `"stacked"`), `privacyHref?`, `consent?`, `labels?`, `class?` — an email sign-up that posts without JavaScript, with a honeypot
 - `SwatchChips` (`swatch-chips`): `legend`, `name`, `options` (`{ value, name, color, disabled?, id? }[]`), `defaultValue?` or `value?`, `onChange?` — `RadioChips` with a colour swatch before each name; works without JavaScript
-- `Table` (`table`): `headerSlot`, `bodySlots`, `bodyKeys?` (one identity per row; position when omitted), `footerSlot`, `caption?`, `captionClass?`, `rowDataE2E`, `rowProps?` (props per body row, such as `useRowCursor`'s)
+- `Table` (`table`): `headerSlot`, `bodySlots`, `bodyKeys?` (one identity per row; position when omitted), `footerSlot`, `caption?`, `captionClass?`, `rowDataE2E`, `rowProps?` (props per body row, such as `useRowCursor`'s), `stacked?` (below `sm`, one card per row instead of a sideways scroll; label each value with `TableCellLabel`)
+- `TableCellLabel` (`table`): `children` — a column's name before a value in a stacked `Table`'s phone card; hidden from `sm` up and from screen readers, which read the header
 - `Tabs` (`tabs`): `tabs`, `active`, `onChange`, `lazy`, `scroll?`, `hotkey` per tab, `hotkeyHint?`, `kbdLabels?`
 - `TagInput` (`tag-input`): `value`, `onChange`, `suggestions?`, `ariaLabel?`, a `Field` around it (its own `label?` and `error?` are deprecated), `required?`, `requiredMessage?`, `disabled?`, `removeLabel?` — several tags typed or picked, each a removable chip
 - `Textarea` (`input`): native textarea attrs, `class`; forwards `ref`
@@ -193,7 +194,9 @@ Each line: the component, its subpath, then its ports and key props.
 - `TldrBox` (`tldr-box`): `items`, `title?` ("In short"), `headingLevel?` (`2` default), `id?`, `class?` — a named `<section>` in a hairline box; nothing for no items
 - `Toastr` (`toastr`): `toasts` (each may carry an `action`, with its own `dataE2E`), `onDismiss`, `corner`, `label`, `dismissLabel`, `dataE2E`
 - `ToggleChips` (`toggle-chips`): `options`, `value`, `onChange`, `mode?` (`multiple`/`single`), `ariaLabel?` (deprecated `label`), `tone?` (deprecated `color`) — pressable `Badge`-look chips with `aria-pressed`
-- `LinkChips` (`link-chips`): `options` (`{ href, label, count?, current? }[]`), `ariaLabel`, `countUnit?`, `class?` — a `<nav>` of link chips for a server-rendered filter, no JavaScript; the current one has `aria-current="page"`
+- `LinkChips` (`link-chips`): `options` (`{ href, label, count?, current? }[]`), `ariaLabel`, `countUnit?`, `class?` — a `<nav>` of link chips for a server-rendered filter, plain links without JavaScript; the current one has `aria-current="page"`; scrolls focused and current chips clear of the phone fade when hydrated or paired with `LinkChipsScroll`
+- `LinkChipsScroll` (`link-chips-scroll`): renders nothing; wires every server-rendered `LinkChips` row on the page through `enhanceLinkChips`, as a tiny island under a strict CSP
+- `Turnstile` (`turnstile`): `siteKey?` (empty renders nothing), `onToken?(token | null)`, `resetKey?`, `theme?` (`auto`/`light`/`dark`), `language?`, `action?`, `error?`, `label?`, `loadError?`, `failedMessage?`, `expiredMessage?`, `class?` — Cloudflare's bot check for a public form; `turnstileField(siteKey, options?)` is the server-rendered form
 - `ToggleField` (`toggle-field`): `id`, `label`, `value`, `onChange` (deprecated `onToggle`), `description?`, `error?`
 - `ToggleSwitch` (`toggle-switch`): `value`, `onChange` (deprecated `onToggle`), `disabled`, `ariaLabel` (deprecated `label`), `aria-invalid?`; no `required`: a switch is never empty
 - `Tooltip` (`tooltip`): `content`, `ariaLabel` (deprecated `label`), `placement`, `focusable`
@@ -453,7 +456,9 @@ item does: it follows the same rule and posts with or without JavaScript.
 One menu is open at a time. The fallback `<details>` carries `name="pc-menu"`, `MENU_GROUP`, the
 exclusive group `SiteHeader`'s mobile menu joins too, so the browser closes the others as one
 opens, with no JavaScript. A hydrated `Dropdown` closes the group's open members as it opens, and a
-press outside closes it. `MENU_GROUP` is exported for any other `<details>` menu that should join.
+press outside closes it. Pass `scrimClasses` when the panel acts as a sheet (such as a phone sheet
+below `sm`) to draw a backdrop element behind the open panel whose tap closes the menu without
+reaching the page underneath; left out, an outside press still reaches its target. `MENU_GROUP` is exported for any other `<details>` menu that should join.
 
 `vertical` defaults to `"auto"`, which prefers down. The menu flips up only when it does not fit
 below its trigger but fits above it, as for the last row of a long table. When it fits neither
@@ -520,7 +525,7 @@ the URL with `useUrlFilters` from `@spy4x/preact-signals`.
   first, and the chips wrap under it. On a phone the field has its own row, the controls scroll
   sideways on theirs and the chips on theirs, each row fading out at an edge that hides more (the
   fade lifts while a menu is open), every control is 44 px tall, and a menu opens as a sheet fixed to the bottom of the screen, with a
-  visible title and 44 px items, because a panel hanging from a scrolling row would be clipped.
+  visible title, 44 px items and a scrim whose tap closes the sheet without activating the page behind it, because a panel hanging from a scrolling row would be clipped. From `sm` up, outside presses keep click-through.
 
 `activeFilterChips(filters, toggles)` returns the chips the bar draws, each with its `label`,
 `valueLabel` and a `remove()` that calls the right `onChange`. `filterTriggerLabel(menu)` returns
@@ -1469,9 +1474,9 @@ is no English default; `captionHidden` keeps it for assistive tech while hiding 
 `captionClass` pair for this — omitted, it renders nothing, so every existing `Table` caller is
 unaffected.
 
-**`empty` replaces the whole body, not just one cell's worth**, when `rows` is empty: a single row
-spanning every column, defaulting to `<EmptyState title="No rows to show" />`. The header stays, so a
-sortable column stays clickable even when a filter elsewhere on the page is what emptied the list.
+**`empty` replaces the table, outside any scroll area**, when `rows` is empty, defaulting to
+`<EmptyState title="No rows to show" />`. Drawing it in place of the scrolling table keeps its
+message whole on narrow screens and avoids a header-only table with no data cells.
 
 **`rowKey` is each row's identity.** `DataTable` hands it to `Table` as `bodyKeys`, so every
 `<tr>` is keyed by the row it shows rather than by its position: a sort or a page turn moves the
@@ -1582,6 +1587,39 @@ browser's own autofill heuristics reach for) names the field and is `name`'s def
 `honeypotFilled(formData)` reads it back, in the page or in the handler a no-JavaScript post
 reaches. A submit whose honeypot carries a value should resolve as if it had succeeded, because telling a bot it was
 caught only teaches it which field to leave alone next time.
+
+A honeypot stops simple bots only. A public form that mails a typed address also takes a bot check
+from `turnstile`, Cloudflare Turnstile's page half. Cloudflare's widget adds a hidden
+`cf-turnstile-response` field to the form, so the post carries its token; the server must verify
+that token with Cloudflare's siteverify before it sends anything.
+
+- `Turnstile` is for a page with JavaScript. An effect loads Cloudflare's script once per page and
+  renders the widget in a group named "Bot check". `onToken` gets the token, and `null` when it
+  expires (the widget then resets itself), fails or resets. Change `resetKey` to reset it after a
+  submit the server refused. An empty `siteKey` renders nothing and loads nothing, so an app without
+  keys works as before. A script that does not load shows `loadError` as an alert.
+  - The group keeps the widget's height (65 px, Cloudflare's documented size) before the script
+    draws it, so the form below does not jump.
+  - The problem line under the widget is an alert that stays in the page, empty and with no height
+    until something goes wrong. It says so after an error (`failedMessage`), and after an expiry
+    the widget did not renew within 3 seconds (`expiredMessage`). A new token or a `resetKey`
+    change empties it. The page's own `error`, such as the server's refusal of the last submit,
+    takes that line instead, so a refusal is never shown on another field.
+  - A new `theme`, `language` or `action` draws the widget again and calls `onToken(null)`, since
+    the old widget's token is gone.
+  - `action` names the form; siteverify returns it, so the server can refuse a token solved on
+    another form. A new `theme` draws the widget again, so passing the page's theme follows its
+    theme switch.
+- `turnstileField(siteKey, { theme?, language?, action?, error?, label? })` is for a
+  server-rendered page: the `cf-turnstile` box, a problem line for `error`, and Cloudflare's script
+  tag, which renders the widget and refreshes an expired token itself. Each call brings its own
+  script tag, so a page carries at most one. It returns `null` for an empty site key.
+
+Cloudflare's test site keys work on any host: `1x00000000000000000000AA` always passes,
+`2x00000000000000000000AB` always fails and `3x00000000000000000000FF` forces an interactive
+challenge. A page with a Content Security Policy allows `https://challenges.cloudflare.com` in both
+`script-src` and `frame-src`
+([Cloudflare's CSP reference](https://developers.cloudflare.com/turnstile/reference/content-security-policy/)).
 
 ## SubscribeForm
 
@@ -2688,6 +2726,14 @@ Chips are 44 px tall below 640 px, where the row stays on one line, scrolls side
 and fades its inline-end edge with a CSS mask (flipped in right-to-left); the page never scrolls
 sideways. From 640 px the row wraps.
 
+When hydrated, `LinkChips` wires its row through `enhanceLinkChips` so keyboard Tab onto a partly
+hidden chip scrolls it clear of the fade and focus-ring padding (in both left-to-right and
+right-to-left layouts), and a page whose current chip sits off screen loads with it in view without
+scrolling the page. On a server-rendered page that does not hydrate `LinkChips` itself, re-export
+`LinkChipsScroll` from `@spy4x/preact-ui/link-chips-scroll` as a tiny island (no inline `<script>`,
+so it works under `script-src 'self'`) or call `enhanceLinkChips()`. Without JavaScript the chips
+stay plain links.
+
 ## KanbanBoard
 
 A board of columns whose cards move between and within the columns. It is controlled: `items` in,
@@ -2733,6 +2779,9 @@ top and the column's remaining length is the bottom. Within a column, cards show
 - **A move the caller refuses**: the board shows the card where `items` puts it. Focus stays on
   the dropped card until it arrives in its new column or the reader moves focus somewhere else;
   the board never pulls focus back after that.
+- **Live updates**: when `columns` or `items` change under a held card, so that any card or column
+  is added, removed, moved or reordered, the hold ends with no `onMove`. The card shows where
+  `items` puts it and the cancel is announced; a held card that is gone is announced by nothing.
 - A card's body comes from `renderItem`, inside the card's own focusable control, so keep buttons
   and links out of it.
 
@@ -2906,6 +2955,10 @@ What it cannot do:
   on "Stay", the second Back is held and asked again. Cancelling the step with the `navigate` event
   would not help: in a test page, Chromium sent that second Back as not cancelable, so it could not
   be stopped.
+- On Chrome for Android (tried in Chrome 145), the system Back does not close the dialog. Pressed
+  while the dialog is open, even right after a tap in the page, it skips every entry of the app in
+  the same way, so only the browser's own `beforeunload` question asks: "Cancel" there keeps the
+  dialog and the changes. Tapping "Stay" and then pressing Back holds the step and asks again.
 - Two forms with changes on one page must share one `leaveGuard`: then one dialog asks for both.
   Without it each guard holds the step on its own, and "Leave" in the first dialog is asked again
   by the second.
@@ -3319,6 +3372,14 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
 - `enhanceCodeCopy(root, copy)` reveals and wires every copy button `Prose` drew with `copyCode`
   inside `root` (default `document`), once each, and returns a function that hides and unwires
   them; `ProseCodeCopy` calls it on mount.
+
+### LinkChipsScroll (`./link-chips-scroll`)
+
+- `enhanceLinkChips(root)` wires every `LinkChips` row (`ul[data-link-chips]`) inside `root`
+  (default `document`), once each, so keyboard focus (`:focus-visible`) on a partly hidden chip and
+  an off-screen current chip (`aria-current="page"`) on load both scroll the row sideways clear of
+  the fade and focus-ring padding without scrolling the page. Returns a function that unwires the
+  rows it wired; `LinkChips` and `LinkChipsScroll` call it on mount.
 
 ### Checklist (`./checklist`)
 
