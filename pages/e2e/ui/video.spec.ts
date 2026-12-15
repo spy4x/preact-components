@@ -149,30 +149,20 @@ function demoVideoSpecs(): Spec[] {
           throw new Error(`the clip plays ${state.src}, not the first source`)
         }
         // The card's captions ship with the build: one English captions track that loads
-        // (`readyState` 2), within ten seconds.
-        const captions = await video.locator("track").evaluate((element) =>
-          new Promise<string>((resolve) => {
-            const track = element as HTMLTrackElement
-            const played = track.parentElement as HTMLVideoElement
-            const report = () =>
-              resolve(
-                `${played.textTracks.length} ${track.track.kind} ${track.track.language} ` +
-                  `readyState ${track.readyState}`,
-              )
-            const timer = setTimeout(report, 10_000)
-            const settle = () => {
-              if (track.readyState < 2) return
-              clearTimeout(timer)
-              report()
-            }
-            track.addEventListener("load", settle)
-            track.addEventListener("error", () => {
-              clearTimeout(timer)
-              report()
-            })
-            settle()
-          })
-        )
+        // (`readyState` 2), within ten seconds. Waiting ends at 2 (loaded) or 3 (failed); a
+        // track still loading at the deadline is reported as it stands.
+        const track = video.locator("track")
+        await page.waitForFunction(
+          (element) => (element as HTMLTrackElement).readyState >= 2,
+          await track.elementHandle(),
+          { timeout: 10_000 },
+        ).catch(() => {})
+        const captions = await track.evaluate((element) => {
+          const track = element as HTMLTrackElement
+          const played = track.parentElement as HTMLVideoElement
+          return `${played.textTracks.length} ${track.track.kind} ${track.track.language} ` +
+            `readyState ${track.readyState}`
+        })
         if (captions !== "1 captions en readyState 2") {
           throw new Error(`the captions track is ${captions}, not 1 captions en readyState 2`)
         }
