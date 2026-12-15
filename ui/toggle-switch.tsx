@@ -100,6 +100,9 @@ const knobOffDark = "dark:bg-foreground"
  * synthesises an activation, or a wrapper that calls the handler it composed. Without it a disabled
  * control is a *hint* rather than a constraint, and a caller who forwarded `onChange` into a store
  * would flip it. The control owns this because it is the only thing that knows its own `disabled`.
+ *
+ * It has no `name` and posts nothing in a form: read its value from the caller's own state, not
+ * from the form's data.
  */
 export function ToggleSwitch(
   {

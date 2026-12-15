@@ -84,6 +84,9 @@ const hintText = "mt-2 text-sm text-muted"
  *
  * No `@throws`: the control is a component, not a cloned element, so there is no child to validate —
  * unlike `Field`, whose `wireElement` throws when it is handed something it cannot put an `id` on.
+ *
+ * It has no `name` and posts nothing in a form: read its value from the caller's own state, not
+ * from the form's data.
  */
 export function ToggleField({
   id,

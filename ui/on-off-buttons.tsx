@@ -65,6 +65,9 @@ const selectedFill =
  *
  * The colour is not the only sign of the choice: each half carries `aria-pressed`, and the pair is
  * a `role="group"` named by `ariaLabel`. With `value` undefined both halves read "not pressed".
+ *
+ * It has no `name` and posts nothing in a form: read its value from the caller's own state, not
+ * from the form's data.
  */
 export function OnOffButtons(
   {

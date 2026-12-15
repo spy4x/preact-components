@@ -298,6 +298,9 @@ const TAG_INPUT_LABELS: Required<
  * left on a button that no longer exists. Each addition and removal is announced through one
  * polite live region rendered with the field.
  *
+ * It has no `name` and posts nothing in a form: read its value from the caller's own state, not
+ * from the form's data.
+ *
  * ```tsx
  * <Field id="tags" label="Tags">
  *   <TagInput value={tags.value} onChange={(next) => tags.value = next} suggestions={used} />

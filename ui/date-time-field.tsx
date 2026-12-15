@@ -60,6 +60,9 @@ export interface DateTimeFieldProps {
  * Built on `Field`, so the label, the error and the hint are wired to the input; the zone line is
  * part of its description.
  *
+ * It has no `name` and posts nothing in a form: read its value from the caller's own state, not
+ * from the form's data.
+ *
  * @param props The moment, its zone and options, see {@link DateTimeFieldProps}.
  */
 export function DateTimeField(

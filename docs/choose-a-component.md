@@ -33,6 +33,12 @@ Need → component → where to see it used. `ui/` is `@spy4x/preact-ui`, `syste
 ## Forms and fields
 
 - A form → `EnhancedForm` (`ui/enhanced-form.tsx`). Example: `ui-guide/sections/enhanced-forms.tsx`.
+  Its `onSubmit(data)` holds only controls with a `name`: `Input`, `Textarea`, `Select`,
+  `PasswordInput`, `Checkbox`, `Radio`, `RadioGroup`, `RadioChips`, `SwatchChips`, `Slider`,
+  `IconPicker`, `FileInput` (not with `appearance="button"`), `ListField`, `MoneyInput` and `ColorField` (a swatch only). `TagInput`,
+  `Combobox`, `CurrencyField`, `ToggleSwitch`, `ToggleField`, `DateTimeField`, `DateRangePicker`,
+  `NumberStepper`, `OnOffButtons`, `SegmentedControl` and `ToggleChips` post nothing: read them from
+  your own state.
 - An email sign-up on a public page → `SubscribeForm` (`ui/subscribe-form.tsx`). Example:
   `ui-guide/sections/enhanced-forms.tsx`.
 - A bot check on a public form that mails a typed address → `Turnstile`, or `turnstileField` on a
