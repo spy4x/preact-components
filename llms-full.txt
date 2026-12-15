@@ -73,8 +73,8 @@ the axis and data helpers behind them.
   axis lays its ticks on the wall clock of `UTC` and prints them in `en-GB` unless told otherwise
   (`timeZone`, `locale`), so hydration never has to replace text.
 - **Three sibling imports.** Besides `preact`, `arktype`, `tailwind-merge`, `@spy4x/time` and
-  `@spy4x/platform`'s axis maths, `charts/` imports `@spy4x/preact-cn`, `@spy4x/preact-icons` and `@spy4x/preact-ui`; installing
-  it resolves all three. It does not import `signals/`.
+  `@spy4x/platform`'s axis maths, `charts/` imports `@spy4x/preact-cn`, `@spy4x/preact-icons` and
+  `@spy4x/preact-ui`; installing it resolves all three. It does not import `signals/`.
 
 ## Components
 
@@ -8734,9 +8734,10 @@ formatted date, so a translation can put the date where its language needs it.
 ## Helpers
 
 The pure functions and constants behind the components, each importable from the component's own
-subpath; most are exported from the package root too. Most exist so a rule can be unit-tested without a browser; the
-ones a caller has a use for say when. A line that says a helper is exported for the package's own
-components and tests means exactly that: nothing outside this package should build on it.
+subpath; most are exported from the package root too. Most exist so a rule can be unit-tested
+without a browser; the ones a caller has a use for say when. A line that says a helper is exported
+for the package's own components and tests means exactly that: nothing outside this package should
+build on it.
 
 ### AttachmentList (`./attachment-list`)
 

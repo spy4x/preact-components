@@ -196,8 +196,8 @@ no browser test resolves no Playwright package.
   the element, or something inside it, is what the browser hits at its centre and just inside its
   four corners, so a fixed bar over a button fails it.
 - `expectFitsInLanguages(page, { languages, open, target })` opens the screen in every language at
-  390 px wide and fails when the element leaves its container or the viewport's width, or clips or
-  spills its text.
+  390 px wide (the `width` option changes it) and fails when the element leaves its container or the
+  viewport's width, or clips or spills its text.
 
 [`playwright/README.md`](../playwright/README.md#layout-checks) has the options and the details.
 

@@ -46,13 +46,13 @@ server and hydrates in the browser, where it uses the browser's own APIs, such a
 `localStorage`, `IntersectionObserver` and `ResizeObserver`. Three published entry points are
 Deno-only test helpers: `@spy4x/preact-system/boundary` runs a lint plugin through
 `Deno.lint.runPlugin`, and `@spy4x/preact-system/boundary-runner` and
-`@spy4x/preact-theme/spacing-runner` read files through Deno's file system unless given another.
-The build plugins (`@spy4x/preact-server/vite`, the theme's `serviceWorker`) hash files with Web
-Crypto, and `buildModelStore` sends requests with `fetch`. The packages are published on JSR, so a Deno app installs them with `deno add`,
-and an app that builds with Vite uses them through `@deno/vite-plugin`, with the theme's Vite
-plugins ([`theme/README.md`](theme/README.md)). The tests and the build run under Deno 2; running
-the packages under Node or Bun has not been tried. [docs/usage.md](docs/usage.md#where-it-runs)
-has the details.
+`@spy4x/preact-theme/spacing-runner` read files through Deno's file system unless given another. The
+build plugins (`@spy4x/preact-server/vite`, the theme's `serviceWorker`) hash files with Web Crypto,
+and `buildModelStore` sends requests with `fetch`. The packages are published on JSR, so a Deno app
+installs them with `deno add`, and an app that builds with Vite uses them through
+`@deno/vite-plugin`, with the theme's Vite plugins ([`theme/README.md`](theme/README.md)). The tests
+and the build run under Deno 2; running the packages under Node or Bun has not been tried.
+[docs/usage.md](docs/usage.md#where-it-runs) has the details.
 
 ## Why preact-components
 

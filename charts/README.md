@@ -46,8 +46,8 @@ the axis and data helpers behind them.
   axis lays its ticks on the wall clock of `UTC` and prints them in `en-GB` unless told otherwise
   (`timeZone`, `locale`), so hydration never has to replace text.
 - **Three sibling imports.** Besides `preact`, `arktype`, `tailwind-merge`, `@spy4x/time` and
-  `@spy4x/platform`'s axis maths, `charts/` imports `@spy4x/preact-cn`, `@spy4x/preact-icons` and `@spy4x/preact-ui`; installing
-  it resolves all three. It does not import `signals/`.
+  `@spy4x/platform`'s axis maths, `charts/` imports `@spy4x/preact-cn`, `@spy4x/preact-icons` and
+  `@spy4x/preact-ui`; installing it resolves all three. It does not import `signals/`.
 
 ## Components
 
