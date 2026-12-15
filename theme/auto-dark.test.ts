@@ -5,6 +5,7 @@ import {
   AUTO_DARK_SOURCES,
   autoDarkRegion,
   type AutoDarkSource,
+  blockDeclarations,
   declarationsOf,
   REGION_END,
   REGION_START,
@@ -117,5 +118,51 @@ describe("withAutoDark", () => {
         "  }\n" +
         `  ${REGION_END}\n}\n`,
     )
+  })
+})
+
+describe("blockDeclarations", () => {
+  it("returns the declarations of the one block matching header and exact ancestors", () => {
+    const css = [
+      "@layer one {",
+      "  .dark { /* note */ --a: red; --b: blue; }",
+      "  @supports (color: red) { .dark { --c: green; } }",
+      "}",
+      ".dark { --d: black; }",
+    ].join("\n")
+
+    expect(blockDeclarations(css, ".dark", ["@layer one"])).toEqual(["--a: red", "--b: blue"])
+    expect(blockDeclarations(css, ".dark", ["@layer one", "@supports (color: red)"])).toEqual([
+      "--c: green",
+    ])
+    expect(blockDeclarations(css, ".dark", [])).toEqual(["--d: black"])
+  })
+
+  it("throws when no block matches the header inside those ancestors", () => {
+    const missing = "@layer one { :root { --a: red; } }"
+    expect(() => blockDeclarations(missing, ".dark", ["@layer one"])).toThrow(
+      "expected one .dark block in @layer one, found 0",
+    )
+
+    const wrongAncestors = [
+      "@layer one { @supports (color: red) { .dark { --a: red; } } }",
+      ".dark { --b: blue; }",
+    ].join("\n")
+    expect(() => blockDeclarations(wrongAncestors, ".dark", ["@layer one"])).toThrow(
+      "expected one .dark block in @layer one, found 0",
+    )
+  })
+
+  it("throws when more than one block matches the header inside those ancestors", () => {
+    const duplicate = "@layer one { .dark { --a: red; } .dark { --b: blue; } }"
+    expect(() => blockDeclarations(duplicate, ".dark", ["@layer one"])).toThrow(
+      "expected one .dark block in @layer one, found 2",
+    )
+
+    const nestedDuplicate =
+      "@layer one { @supports (color: red) { :root { --a: 1; } :root { --b: 2; } } }"
+    expect(() =>
+      blockDeclarations(nestedDuplicate, ":root", ["@layer one", "@supports (color: red)"])
+    ).toThrow("expected one :root block in @layer one > @supports (color: red), found 2")
   })
 })

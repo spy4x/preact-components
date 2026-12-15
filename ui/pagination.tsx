@@ -2,6 +2,15 @@ import { cn } from "@spy4x/preact-cn"
 import type { JSX } from "preact"
 import { Button } from "./button.tsx"
 import { useLabels } from "./i18n.tsx"
+import { TOUCH_TARGET } from "./touch-target.ts"
+
+/**
+ * The current page's look over the outline button: the accent tint a pressed `FilterBar` trigger
+ * uses, never the accent fill, which is the view's one primary action; the heavier weight marks it
+ * by more than colour.
+ */
+const CURRENT_PAGE =
+  "border-selected bg-selected-soft text-selected hover:bg-selected-soft-hover font-semibold"
 
 /** One item of the range a pagination control renders: a real page, or a collapsed run of pages. */
 export type PageRangeItem = { page: number } | { gap: "gap" }
@@ -154,10 +163,25 @@ function windowAround(current: number, pageCount: number): { from: number; to: n
 const ariaDisabledClasses = "aria-disabled:pointer-events-none aria-disabled:opacity-50"
 
 /**
- * `flex-wrap`: on a phone the page numbers wrap between Previous and Next rather than running past
- * the page edge; the two controls keep their places on either side.
+ * Previous and Next: `shrink-0`, because `min-w-11` replaces a flex item's `min-width: auto`, and
+ * without it the page list squeezes the button narrower than its label.
  */
-const pageListClasses = "flex flex-wrap items-center justify-center gap-1"
+const endClasses = cn(TOUCH_TARGET, "shrink-0", ariaDisabledClasses)
+
+/**
+ * The nav is its own container, and the rows follow its width, not the window's: a pager in a
+ * narrow column of a wide screen needs the phone layout too. Below `@xl` (36rem, 576 px) it wraps
+ * into two rows, the page list first and full width, then Previous and Next side by side; from
+ * `@xl` it is one row, Previous · numbers · Next. One row of the longest range, nine items at 36 px,
+ * measured 510 px with the English labels (Previous 83, list 362, Next 58, two 4 px gaps), so
+ * `@lg` (512 px) would leave 2 px for a longer translation and `@xl` leaves 66 px. Only CSS
+ * moves the list, so the Tab order stays Previous, numbers, Next at every width.
+ */
+const navClasses = "@container flex flex-wrap items-center justify-center gap-1"
+
+/** `flex-wrap`: a long range still wraps inside its own row rather than running past the edge. */
+const pageListClasses =
+  "order-first flex w-full flex-wrap items-center justify-center gap-1 @xl:order-none @xl:w-auto"
 
 /** The English words of `Pagination`, each one a prop of its own. */
 const PAGINATION_LABELS: Required<
@@ -199,6 +223,9 @@ const PAGINATION_LABELS: Required<
  * and `2`. That is the caller's data changing under the control rather than a step the reader took
  * inside it, so nobody's focus is on a control at that moment — which is the whole difference from
  * paging to an end.
+ *
+ * It takes its container's full width and lays out by that width, so put it in a block or a
+ * stretched column, never in a shrink-to-fit flex row, where it would collapse to nothing.
  */
 export function Pagination(
   {
@@ -242,12 +269,12 @@ export function Pagination(
   const showsControls = pageCount > 1
 
   return (
-    <nav aria-label={label} class={cn("flex items-center justify-center gap-1", className)}>
+    <nav aria-label={label} class={cn(navClasses, className)}>
       {showsControls && (
         <Button
           variant="outline"
-          size="sm"
-          class={ariaDisabledClasses}
+          size="md"
+          class={endClasses}
           aria-disabled={atStart ? "true" : undefined}
           aria-label={previousAriaLabel}
           onClick={() => {
@@ -268,11 +295,11 @@ export function Pagination(
             : (
               <li key={item.page}>
                 <Button
-                  variant={item.page === current ? "secondary" : "outline"}
-                  size="sm"
+                  variant="outline"
+                  size="md"
                   aria-current={item.page === current ? "page" : undefined}
                   aria-label={pageLabel(item.page)}
-                  class={item.page === current ? "font-semibold!" : undefined}
+                  class={cn(TOUCH_TARGET, item.page === current && CURRENT_PAGE)}
                   onClick={() => onChange(item.page)}
                 >
                   {item.page}
@@ -284,8 +311,8 @@ export function Pagination(
       {showsControls && (
         <Button
           variant="outline"
-          size="sm"
-          class={ariaDisabledClasses}
+          size="md"
+          class={endClasses}
           aria-disabled={atEnd ? "true" : undefined}
           aria-label={nextAriaLabel}
           onClick={() => {

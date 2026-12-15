@@ -6,7 +6,7 @@ import { useEffect, useRef } from "preact/hooks"
 import { Button } from "./button.tsx"
 import { EnhancedForm, type EnhancedFormStatus } from "./enhanced-form.tsx"
 import { Field } from "./field.tsx"
-import { honeypotField } from "./honeypot.tsx"
+import { honeypotInput } from "./honeypot.tsx"
 import { useLabels } from "./i18n.tsx"
 import { Input } from "./input.tsx"
 import { useFocusOnError } from "./use-focus-on-error.ts"
@@ -348,7 +348,7 @@ export function SubscribeForm(
             )}
           </p>
         )}
-        {honeypotField(HONEYPOT_FIELD_NAME, copy.honeypot)}
+        {honeypotInput(HONEYPOT_FIELD_NAME, copy.honeypot)}
       </div>
     </EnhancedForm>
   )

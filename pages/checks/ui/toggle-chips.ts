@@ -33,7 +33,14 @@ export async function toggleChipsChecks(devtools: Devtools): Promise<void> {
     `[...document.querySelectorAll('#demo-ToggleChips [role="group"][aria-label="${group}"] button')]
       .find((chip) => chip.textContent.trim() === "${text}")`
   const read = () => devtools.evaluate<ToggleChipsState>(TOGGLE_CHIPS_STATE)
-  await centreInView(devtools, chip("Tags", "home"))
+  if (!await centreInView(devtools, chip("Tags", "home"))) {
+    check(
+      "Space and Enter toggle a chip's aria-pressed state",
+      false,
+      "the ToggleChips control never came to rest in view",
+    )
+    return
+  }
 
   const before = await read()
   await devtools.evaluate<null>(`(${chip("Tags", "home")}.focus(), null)`)
