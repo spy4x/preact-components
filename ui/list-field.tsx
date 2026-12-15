@@ -1,10 +1,11 @@
 import { join } from "@spy4x/preact-cn/join"
 import { IconPlus, IconXMark } from "@spy4x/preact-icons"
 import type { ComponentChildren, JSX } from "preact"
-import { useEffect, useRef } from "preact/hooks"
+import { useLayoutEffect, useRef } from "preact/hooks"
 import { Button } from "./button.tsx"
 import { isImeKeyPress } from "./ime.ts"
 import { Input } from "./input.tsx"
+import { type FocusTarget, focusTarget, type PendingFocus } from "./list-field-focus.ts"
 import { TOUCH_TARGET } from "./touch-target.ts"
 import { useLabels } from "./i18n.tsx"
 
@@ -64,9 +65,6 @@ export interface ListFieldProps {
   class?: string
 }
 
-/** Where focus goes once the next list has rendered. */
-type FocusTarget = { index: number; atEnd: boolean } | "add" | null
-
 /**
  * An ordered list of short lines, such as an article's key points: one input per line, a remove
  * button on each, and an "Add item" button under them, up to `max` lines.
@@ -106,7 +104,7 @@ export function ListField(
   })
   const list = useRef<HTMLOListElement>(null)
   const addButton = useRef<HTMLButtonElement>(null)
-  const focusNext = useRef<FocusTarget>(null)
+  const focusNext = useRef<PendingFocus | null>(null)
   const full = max !== undefined && value.length >= max
   const message = typeof error === "string" && error.length > 0 ? error : undefined
   const errorId = message === undefined ? undefined : `${id}-error`
@@ -115,8 +113,10 @@ export function ListField(
     : `${id}-hint`
   const describedBy = [errorId, hintId].filter(Boolean).join(" ") || undefined
 
-  useEffect(() => {
-    const target = focusNext.current
+  // A layout effect focuses before the browser paints and takes the next key, so a key typed at
+  // once after Enter lands in the new line rather than in the one before.
+  useLayoutEffect(() => {
+    const target = focusTarget(focusNext.current, value.length)
     focusNext.current = null
     if (target === null) return
     if (target === "add") {
@@ -132,20 +132,30 @@ export function ListField(
     if (target.atEnd) input.setSelectionRange(input.value.length, input.value.length)
   }, [value])
 
+  /** Asks the parent for `next`, and to focus `target` once it renders that many lines. */
+  const change = (next: string[], target: FocusTarget) => {
+    focusNext.current = { target, length: next.length }
+    onChange(next)
+  }
+
   const insertAfter = (index: number) => {
     if (full) return
-    focusNext.current = { index: index + 1, atEnd: false }
-    onChange([...value.slice(0, index + 1), "", ...value.slice(index + 1)])
+    change([...value.slice(0, index + 1), "", ...value.slice(index + 1)], {
+      index: index + 1,
+      atEnd: false,
+    })
   }
 
   const remove = (index: number, backTo: "next" | "previous") => {
     const rest = value.filter((_, at) => at !== index)
-    focusNext.current = rest.length === 0
-      ? "add"
-      : backTo === "previous" || index >= rest.length
-      ? { index: Math.max(0, index - 1), atEnd: true }
-      : { index, atEnd: false }
-    onChange(rest)
+    change(
+      rest,
+      rest.length === 0
+        ? "add"
+        : backTo === "previous" || index >= rest.length
+        ? { index: Math.max(0, index - 1), atEnd: true }
+        : { index, atEnd: false },
+    )
   }
 
   const onKeyDown = (index: number) => (event: JSX.TargetedKeyboardEvent<HTMLInputElement>) => {
@@ -205,10 +215,7 @@ export function ListField(
             variant="ghost"
             size="sm"
             class="min-h-11 sm:min-h-9"
-            onClick={() => {
-              focusNext.current = { index: value.length, atEnd: false }
-              onChange([...value, ""])
-            }}
+            onClick={() => change([...value, ""], { index: value.length, atEnd: false })}
           >
             <IconPlus class="size-4" aria-hidden="true" />
             {words.add}

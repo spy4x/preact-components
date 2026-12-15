@@ -40,7 +40,7 @@ export default {
   "ColorField.custom": "Eigene Farbe wählen",
   "ColorField.hexCode": "HEX-Code",
   "ColorField.hexError": "Gib # und 6 Zeichen ein, zum Beispiel #59168b.",
-  "ColorField.hexPlaceholder": "#59168b",
+  "ColorField.hexPlaceholder": "#rrggbb",
   "ColorField.legend": "Farbe",
   "ColorField.none": "Keine Farbe",
   "ColorField.picker": "Farbwähler",
@@ -502,8 +502,8 @@ export default {
   "QuickAdd.submit": "Hinzufügen",
   "QuickAdd.tag": "Tag {name}",
   "ResendButton.busyLabel": "Wird gesendet …",
-  "ResendButton.label": "erneut senden",
-  "ResendButton.readyText": "Nicht angekommen? Schau im Spam-Ordner nach oder",
+  "ResendButton.label": "Erneut senden",
+  "ResendButton.readyText": "Nicht angekommen? Schau im Spam-Ordner nach.",
   "ResendButton.sentText": "Erneut gesendet. Schau in dein Postfach.",
   "ResendButton.waitingText": {
     "one":
@@ -603,6 +603,13 @@ export default {
   "Tour.nextLabel": "Weiter",
   "Tour.skipLabel": "Tour überspringen",
   "Tour.stepLabel": "Schritt {step} von {total}",
+  "Turnstile.expired":
+    "Die Bot-Prüfung ist abgelaufen. Setze das Häkchen erneut, bevor du das Formular sendest.",
+  "Turnstile.failed":
+    "Die Bot-Prüfung ist fehlgeschlagen. Versuche es noch einmal oder lade die Seite neu.",
+  "Turnstile.label": "Bot-Prüfung",
+  "Turnstile.loadError":
+    "Die Bot-Prüfung konnte nicht geladen werden. Lade die Seite neu und versuche es noch einmal.",
   "UnsavedGuard.leave": "Verlassen",
   "UnsavedGuard.message":
     "Du hast ungespeicherte Änderungen. Wenn du jetzt gehst, sind sie verloren.",

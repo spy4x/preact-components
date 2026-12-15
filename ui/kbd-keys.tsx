@@ -3,7 +3,7 @@ import { Fragment } from "preact"
 import { parseHotkey } from "@spy4x/platform/browser/hotkeys"
 
 // Package-internal: the key faces and their markup, without `cn`. `Kbd` re-exports the public
-// part; `HotkeyHint` draws keys from here so a `Button` bundle carries no `tailwind-merge` (#471).
+// part; `HotkeyHint` draws keys from here so a `Button` bundle carries no `tailwind-merge`.
 
 /**
  * The words {@link Kbd} shows or reads out for a key. Each has an English default in

@@ -1,5 +1,6 @@
 import type { Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
+import { contrast, paintedRgb } from "./shared.ts"
 
 /** How the long label of the guide's `UsageMeter` card lays out. */
 interface LabelBox {
@@ -12,6 +13,11 @@ interface LabelBox {
 /** Where a `UsageMeter`'s figure sits against its label and the meter's own box. */
 interface FigureBox {
   figure: { left: number; right: number; top: number; bottom: number; lines: number }
+  /**
+   * Where the figure's last line of text starts and ends. The figure's own box spans the row once
+   * it wraps, so only the text shows which edge a wrapped line is aligned to.
+   */
+  lastLine: { left: number; right: number }
   label: { top: number; bottom: number }
   meter: { left: number; right: number }
   /** The figure's text runs wider than its box. */
@@ -44,6 +50,12 @@ async function measureFigure(
     const f = figure.getBoundingClientRect()
     const n = name.getBoundingClientRect()
     const m = element.getBoundingClientRect()
+    const text = document.createRange()
+    text.selectNodeContents(figure)
+    const rects = [...text.getClientRects()].filter((rect) => rect.width > 0)
+    if (rects.length === 0) throw new Error("the figure has no text")
+    const lastBottom = Math.max(...rects.map((rect) => rect.bottom))
+    const last = rects.filter((rect) => rect.bottom > lastBottom - 1)
     return {
       figure: {
         left: round(f.left),
@@ -52,25 +64,32 @@ async function measureFigure(
         bottom: round(f.bottom),
         lines: Math.round(f.height / parseFloat(getComputedStyle(figure).lineHeight)),
       },
+      lastLine: {
+        left: round(Math.min(...last.map((rect) => rect.left))),
+        right: round(Math.max(...last.map((rect) => rect.right))),
+      },
       label: { top: round(n.top), bottom: round(n.bottom) },
       meter: { left: round(m.left), right: round(m.right) },
       cutSideways: figure.scrollWidth > figure.clientWidth,
     }
   })
   const evidence = `figure ${box.figure.left}..${box.figure.right} on ${box.figure.lines} ` +
-    `line(s), meter ${box.meter.left}..${box.meter.right}`
+    `line(s), its last line ${box.lastLine.left}..${box.lastLine.right}, ` +
+    `meter ${box.meter.left}..${box.meter.right}`
   return { box, evidence }
 }
 
 /**
  * Specs proving a long `UsageMeter` label wraps to two lines on a phone instead of being cut to
  * one, as the house list rule asks of titles, and that the figure stays inside the meter's box: a
- * long one wraps on a phone in either direction, a short one keeps the label's line.
+ * long one wraps on a phone in either direction with its last line at the meter's end edge, a short
+ * one keeps the label's line.
  */
 export const specs: readonly Spec[] = [
   ...(["ltr", "rtl"] as const).map((dir): Spec => ({
     name: `UsageMeter: at 360 px, ${dir === "rtl" ? "right-to-left" : "left-to-right"}, a ` +
-      `figure wider than the row wraps and ends inside the meter`,
+      `figure wider than the row wraps, ends inside the meter, and its last line ends at the ` +
+      `meter's end edge`,
     pageId: "ui",
     run: async (page) => {
       const { box, evidence } = await measureFigure(page, 360, dir, "New car")
@@ -80,6 +99,13 @@ export const specs: readonly Spec[] = [
       if (outside) throw new Error(`the figure runs past the meter: ${evidence}`)
       if (box.figure.lines < 2) throw new Error(`the figure did not wrap: ${evidence}`)
       if (box.cutSideways) throw new Error(`the figure scrolls sideways: ${evidence}`)
+      // A wrapped figure stays aligned to the meter's end edge, the side a short one sits on.
+      const gap = dir === "rtl"
+        ? box.lastLine.left - box.meter.left
+        : box.meter.right - box.lastLine.right
+      if (Math.abs(gap) > 1) {
+        throw new Error(`the figure's last line does not end at the meter's end: ${evidence}`)
+      }
       return evidence
     },
   })),
@@ -121,6 +147,29 @@ export const specs: readonly Spec[] = [
       if (box.lines !== 2 || box.cutSideways) {
         throw new Error(`${evidence}${box.cutSideways ? ", cut sideways" : ""}; wanted 2 lines`)
       }
+      return evidence
+    },
+  },
+  {
+    name: "UsageMeter: under ink the track stands at least 1.5:1 off its card",
+    pageId: "ui",
+    colorScheme: "dark",
+    run: async (page) => {
+      await page.evaluate(() => document.documentElement.setAttribute("data-theme", "ink"))
+      await page.locator(`html.dark[data-theme="ink"]`).waitFor({ state: "attached" })
+      const drawn = await page.locator(`#demo-UsageMeter [role="meter"] > div[aria-hidden]`).first()
+        .evaluate((track) => {
+          const card = track.closest("article")
+          if (!card) throw new Error("the UsageMeter demo card is missing")
+          return {
+            card: getComputedStyle(card).backgroundColor,
+            track: getComputedStyle(track).backgroundColor,
+          }
+        })
+      const [cardRgb, trackRgb] = await paintedRgb(page, [[drawn.card], [drawn.track]])
+      const ratio = contrast(trackRgb, cardRgb)
+      const evidence = `track ${drawn.track} on card ${drawn.card} ${ratio.toFixed(2)}:1`
+      if (ratio < 1.5) throw new Error(`${evidence}; wanted >= 1.5:1`)
       return evidence
     },
   },

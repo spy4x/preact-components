@@ -225,13 +225,19 @@ describe("CrudList", () => {
 
   it("renders the status select with the default wording", () => {
     const html = storeList({ store: fakeStore() })
+    expect(html).toContain(">Status</label>")
     expect(html).toContain(">Active</option>")
     expect(html).toContain(">Archived</option>")
   })
 
-  it("renames the archived option when the app calls it something else", () => {
-    const html = storeList({ store: fakeStore(), statusFilter: { archived: "Banned" } })
+  it("renames the status label and options when the app calls them something else", () => {
+    const html = storeList({
+      store: fakeStore(),
+      statusFilter: { label: "State", archived: "Banned" },
+    })
 
+    expect(html).toContain(">State</label>")
+    expect(html).not.toContain(">Status</label>")
     expect(html).toContain(">Banned</option>")
     expect(html).not.toContain(">Archived</option>")
   })
