@@ -1,6 +1,7 @@
 import type { Page } from "playwright-core"
 import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
+import { hold } from "../../checks/harness.ts"
 
 /** The Tooltip card's live demo, whose hint shows only on hover or focus. */
 const LIVE = `#demo-Tooltip [data-e2e="tooltip-live"]`
@@ -22,7 +23,7 @@ function hintShown(page: Page): Promise<boolean> {
 
 /** Throws unless the hint is still hidden once its 150 ms fade would have ended. */
 async function staysHidden(page: Page, after: string) {
-  await page.waitForTimeout(300)
+  await hold(300)
   if (await hintShown(page)) throw new Error(`the hint showed after ${after}`)
 }
 

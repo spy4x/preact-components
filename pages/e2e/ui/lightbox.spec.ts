@@ -1,6 +1,7 @@
 import type { Locator, Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
 import { AxeBuilder } from "@axe-core/playwright"
+import { hold } from "../../checks/harness.ts"
 
 /** The standalone `Lightbox` card's default dialog, while it is open. */
 const DIALOG = "#demo-Lightbox dialog:modal"
@@ -87,7 +88,7 @@ async function previewEndsQuietly(page: Page, end: "close" | "unmount"): Promise
   await open.waitFor({ state: "detached", timeout: 10_000 })
   await waitFocus(page, button, `the "${end}" preview's button`)
   // A dialog's `close` event comes a task after `close()`, and `onClose` a render after that.
-  await page.waitForTimeout(300)
+  await hold(300)
   const after = await closeRequests(page)
   if (after !== before) throw new Error(`onClose ran ${after - before} time(s)`)
   return `focus back on the button, onClose still at ${after}`
@@ -145,7 +146,7 @@ export const specs: readonly Spec[] = [
         await dialog.waitFor({ state: "detached" })
         await page.locator(`#demo-Lightbox [data-e2e="lightbox-close-requests"]`)
           .filter({ hasText: String(before + 1) }).waitFor()
-        await page.waitForTimeout(300)
+        await hold(300)
         const after = await closeRequests(page)
         if (after !== before + 1) throw new Error(`${way.name} ran onClose ${after - before} times`)
         counts.push(`${way.name} once`)
