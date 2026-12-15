@@ -255,6 +255,7 @@ describe("UIGuide", () => {
     const expected: Record<OwnDemoVideoProp, true> = {
       poster: true,
       sources: true,
+      tracks: true,
       title: true,
       playLabel: true,
       eager: true,

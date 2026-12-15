@@ -2629,6 +2629,17 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         default: "English",
         description: "The words the hints show for a key.",
       },
+      {
+        name: "lazy",
+        type: "boolean",
+        default: "false",
+        description: "Renders only the active panel instead of every panel, hidden.",
+      },
+      {
+        name: "listClass / tabClass / panelClass",
+        type: "string",
+        description: "Utilities added to the tab list, to every tab and to every panel.",
+      },
     ],
     snippet: `<Tabs
   tabs={[
@@ -2872,6 +2883,26 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
     summary:
       "Lets a reader open any image inside a container at full size, by click or keyboard, and page through the others.",
     wide: false,
+    props: [
+      {
+        name: "containerSelector",
+        type: "string",
+        default: `"[data-lightbox]"`,
+        description: "The elements whose images open, each paged through on its own.",
+      },
+      {
+        name: "imageSelector",
+        type: "string",
+        default: `"img"`,
+        description: "The images inside a container that open.",
+      },
+      {
+        name: "zoomCursor",
+        type: "boolean",
+        default: "true",
+        description: "Gives every image that opens a zoom-in cursor.",
+      },
+    ],
     snippet: `<ZoomableImages
   containerSelector="[data-lightbox]"
   fallbackAlt="Figure"
