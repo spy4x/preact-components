@@ -11,6 +11,7 @@ import {
   type FilterBarSingleMenu,
   type FilterBarToggle,
   filterTriggerLabel,
+  nextToClear,
 } from "./filter-bar.tsx"
 
 /** The value of `name` on the first tag in `html` that matches `tag`, unescaped, or `undefined`. */
@@ -112,6 +113,78 @@ describe("activeFilterChips", () => {
     expect(tagCalls).toEqual([["plans"]])
     expect(authorCalls).toEqual([null])
     expect(toggleCalls).toEqual([false])
+  })
+})
+
+describe("nextToClear", () => {
+  it("is done when no filter is on", () => {
+    expect(nextToClear([tags([]), author(null)], [mine(false)])).toBeNull()
+  })
+
+  it("clears the first active menu before a pressed toggle, emptying a multiple menu", () => {
+    const tagCalls: string[][] = []
+    const toggleCalls: boolean[] = []
+    const next = nextToClear([tags(["design"], tagCalls)], [mine(true, toggleCalls)])
+
+    next?.clear()
+
+    expect(next?.key).toBe("menu:tags")
+    expect(tagCalls).toEqual([[]])
+    expect(toggleCalls).toEqual([])
+  })
+
+  it("clears a single menu with a choice to null", () => {
+    const authorCalls: (string | null)[] = []
+    const next = nextToClear([tags([]), author("maya", authorCalls)], [mine(false)])
+
+    next?.clear()
+
+    expect(next?.key).toBe("menu:author")
+    expect(authorCalls).toEqual([null])
+  })
+
+  it("unpresses a pressed toggle when no menu is on", () => {
+    const toggleCalls: boolean[] = []
+    const next = nextToClear([tags([]), author(null)], [mine(true, toggleCalls)])
+
+    next?.clear()
+
+    expect(next?.key).toBe("toggle:mine")
+    expect(toggleCalls).toEqual([false])
+  })
+
+  it("stops when the control it cleared last is still on, because the caller refused", () => {
+    expect(nextToClear([tags(["design"])], [mine(true)], "menu:tags")).toBeNull()
+  })
+
+  it("moves on to the next active control once the last one is cleared", () => {
+    expect(nextToClear([tags([])], [mine(true)], "menu:tags")?.key).toBe("toggle:mine")
+  })
+
+  it("clears a set date range after the menus and before a pressed toggle", () => {
+    const clears: string[] = []
+    const range = dates(MAY, clears)
+
+    expect(nextToClear([tags(["design"])], [mine(true)], undefined, range)?.key).toBe("menu:tags")
+    const next = nextToClear([tags([])], [mine(true)], "menu:tags", range)
+    next?.clear()
+    expect(next?.key).toBe("date:dates")
+    expect(clears).toEqual(["dates"])
+    expect(nextToClear([tags([])], [mine(true)], "date:dates", dates(null))?.key).toBe(
+      "toggle:mine",
+    )
+  })
+
+  it("stops when the caller refused to clear the date range", () => {
+    expect(nextToClear([], [mine(true)], "date:dates", dates(MAY))).toBeNull()
+  })
+
+  it("counts an empty multiple menu, a null single menu and an unpressed toggle as off", () => {
+    const off = [tags([]), author(null)]
+
+    expect(nextToClear(off, [mine(false)])).toBeNull()
+    expect(nextToClear(off, [mine(false)], "menu:tags")).toBeNull()
+    expect(nextToClear(off, [mine(false)], "toggle:mine")).toBeNull()
   })
 })
 
@@ -470,17 +543,12 @@ describe("FilterBar's date range", () => {
     )
   })
 
-  it("clears the date range with every other filter when Clear filters has no onClear of its own", () => {
+  it("clears a set date range when Clear filters has no onClear of its own", () => {
     const clears: string[] = []
-    const tagCalls: string[][] = []
-    const clear = clickOf(
-      <FilterBar filters={[tags(["design"], tagCalls)]} dateRange={dates(MAY, clears)} />,
-      "filter-clear",
-    )
+    const clear = clickOf(<FilterBar filters={[]} dateRange={dates(MAY, clears)} />, "filter-clear")
 
     clear()
 
-    expect(tagCalls).toEqual([[]])
     expect(clears).toEqual(["dates"])
   })
 

@@ -192,7 +192,7 @@ Scanning the installed library does not work for a Deno app. JSR packages are no
 those cached files works on a glibc system but emits nothing inside the `denoland/deno:alpine-*`
 images: there, Deno is a glibc program, while Tailwind's scanner loads the build it made for musl,
 because it reads `/usr/bin/ldd` to decide. That build scans none of the named files, and the CSS
-ships without the components' classes while the build still exits 0 (#323).
+ships without the components' classes while the build still exits 0.
 
 `COMPONENT_CLASSES` is generated from every published package's sources and lists only names that
 compile to CSS against `tailwindcss` and this preset. Each package's list is its own file,
@@ -290,7 +290,7 @@ under "Install" instead.
 | ------------------- | -------------------------------------------------------------------------- |
 | `tokens.css`        | every design token as a custom property: light in `:root`, dark in `.dark` |
 | `preset.css`        | base type, colour atoms, buttons, forms, surfaces, data display, map atoms |
-| `ink.css`           | additional, opt-in dark palette (#257): `.dark[data-theme="ink"]`          |
+| `ink.css`           | additional, opt-in dark palette: `.dark[data-theme="ink"]`                 |
 | `theme-preview.css` | opt-in: both palettes declared on a `ThemePreview` frame alone             |
 
 ### Classes
@@ -318,7 +318,9 @@ classes keep their names: no app writes them as ordinary words.
 - **Colour atoms** — `text-primary`, `bg-primary`, `bg-primary-muted` (the accent as a fill,
   which stays visible in dark where `bg-primary` is near-black chrome), `border-primary`,
   `rounded-primary`, `text-muted`, `bg-canvas`, `bg-surface`, `border-subtle`,
-  `border-control`, `border-frame` (`WindowFrame`'s edge: `--color-border-frame`, none in light
+  `border-strong` (the edge of a field, a radio and a checkbox, at 3:1 on the page and a card),
+  `border-control` (a lighter hairline for chrome that is not a control: a table, a code block),
+  `border-frame` (`WindowFrame`'s edge: `--color-border-frame`, none in light
   and the subtle border in dark, or the subtle border in every theme for an app that never sets
   the token), `bg-danger`, `bg-warning`, `bg-success` and the `text-*` status tones.
 - **Type** — `pc-h1`–`pc-h5`, `pc-link`, `page-layout` (deprecated: use `Page` from
@@ -508,7 +510,7 @@ properties. No CSS fork, no `!important`:
 ```
 
 `tokens.css` puts every token in the cascade layer `theme.preact-tokens`, a sublayer of Tailwind's
-`theme` layer (#470). A layer's own rules outrank its sublayers, and `theme` is the lowest layer of
+`theme` layer. A layer's own rules outrank its sublayers, and `theme` is the lowest layer of
 all, so an app's own value always wins: in its `@theme` block as above, or in a plain `:root` rule,
 before or after the imports. The same holds against `tokens.css`'s `.dark` rule, so a value an app
 sets on `:root` applies to both palettes. The one token that ranks the other way is a name
@@ -594,7 +596,7 @@ accent `Kpi` and the components' focus rings — from an accent scale, not from 
   and keeps the accent `Badge` for dark accents. For an accent lighter than about 0.5, the tints and
   steps 400 and 500 also come out of order.
 - **Links and form-field borders follow the accent too.** `--color-primary-muted`, the link tone and
-  the border of a focused form field, is derived from the accent in every palette (#752). In dark it
+  the border of a focused form field, is derived from the accent in every palette. In dark it
   is step 400, as the components' rings are. In light it is step 600 at the lightness a white label
   takes, whatever label the accent takes, so it reads at 4.5:1 or better on white even for a light
   accent such as yellow, where step 600 itself is the accent or lighter. With no token set it is
@@ -652,7 +654,7 @@ A `.pc-checkbox` reached with the keyboard draws the components' ring instead, a
 `.theme-base`'s body font already resolve to a system stack with no declaration from this package.
 Tailwind's theme outranks `tokens.css`'s layer, so a font this file declared would never apply.
 Until 2.0.0 it declared `--font-sans` as `"Poppins", ui-sans-serif, system-ui, sans-serif`, which
-won over an app's own `@theme --font-sans` (#470). An app that wants that font sets it itself:
+won over an app's own `@theme --font-sans`. An app that wants that font sets it itself:
 
 ```css
 @theme {
@@ -668,7 +670,7 @@ its `unicode-range`, so a page without an Arabic letter never downloads it. The 
 in `pages/styles.css`, and `pages/e2e/theme.spec.ts` checks it on `pages/src/type-page.ts`'s pages.
 
 **Japanese.** Under `:lang(ja)`, inside `.theme-base`, the preset sets `word-break: auto-phrase`, so
-a heading wraps between phrases, never inside a word (#1142). Chromium supports it; other browsers
+a heading wraps between phrases, never inside a word. Chromium supports it; other browsers
 ignore it and break between any two characters, as before.
 
 ### Headings, weights, shapes and shadows
@@ -809,7 +811,7 @@ below flips with `.dark` on its own, so a light/dark pair collapses to one class
 | `text-white` on `bg-red-*`                                                                                                                                                                                                                                     | `text-danger-fill-foreground` on `bg-danger-fill`                                                                 |
 | `text-white` on a chosen day or checked control                                                                                                                                                                                                                | `text-selected-foreground` on `bg-selected`                                                                       |
 | `border-gray-100`, `-200`, `dark:border-gray-700` (chrome)                                                                                                                                                                                                     | `border-subtle`                                                                                                   |
-| `border-gray-300`, `dark:border-gray-600` (control border)                                                                                                                                                                                                     | `border-control`                                                                                                  |
+| `border-gray-300`, `dark:border-gray-600` (a hairline on a table or a code block)                                                                                                                                                                              | `border-control`                                                                                                  |
 | `divide-gray-*`                                                                                                                                                                                                                                                | `divide-subtle`                                                                                                   |
 | `ring-gray-200`, `-300`, `dark:ring-gray-*`                                                                                                                                                                                                                    | `ring-subtle`, `ring-control`                                                                                     |
 | `shadow-sm`, `shadow-xs`, `shadow-md`                                                                                                                                                                                                                          | `shadow-raised`                                                                                                   |
@@ -825,7 +827,7 @@ below flips with `.dark` on its own, so a light/dark pair collapses to one class
 | `border-white/10`                                                                                                                                                                                                                                              | `border-on-scrim`                                                                                                 |
 | `text-white/70`, `text-white/80`                                                                                                                                                                                                                               | `text-on-scrim-muted`                                                                                             |
 | `text-white/90`, `text-white` on a scrim                                                                                                                                                                                                                       | `text-scrim-foreground`                                                                                           |
-| `border-gray-400`, `border-gray-500` (checkbox, strong hairline)                                                                                                                                                                                               | `border-strong`                                                                                                   |
+| `border-gray-300`, `-400`, `-500` on a field, a radio or a checkbox; a strong hairline                                                                                                                                                                         | `border-strong`                                                                                                   |
 | `decoration-gray-300`, `decoration-gray-500`, `decoration-gray-600`                                                                                                                                                                                            | `decoration-control`                                                                                              |
 | `ring-black/5`, `ring-gray-900/5` (popover hairline)                                                                                                                                                                                                           | `ring-1 ring-subtle`                                                                                              |
 | `ring-white`, `dark:ring-gray-800` (cutout ring)                                                                                                                                                                                                               | `ring-surface`                                                                                                    |
@@ -863,7 +865,7 @@ Where the token's dark value is a different shade from what a component used (fo
 
 ### Ink
 
-`INK_CSS` is a second, additional palette (#257) — dark-only, opt-in, and it changes nothing about
+`INK_CSS` is a second, additional palette — dark-only, opt-in, and it changes nothing about
 the default Eirene palette above. Importing it is the one extra line past the "Install" recipe:
 
 ```ts
@@ -902,7 +904,7 @@ Ink paints no brand colour of its own: it leaves `--color-primary`, `--color-pri
 `--color-accent` to the app's `:root` (or, when the app sets none, to the default dark palette), so
 an app on ink keeps its brand hue in dark mode: ink follows the app's accent. It sets no accent
 token at all. `--color-primary-muted`, the link and heading tone, is the default dark palette's:
-step 400 of the app's accent, derived from the accent as in every palette (#752). So under ink a
+step 400 of the app's accent, derived from the accent as in every palette. So under ink a
 link and a `.btn-primary` render in the same hue.
 
 Beyond repainting `--color-surface`, `--color-canvas` and the rest of the neutral tokens above, ink
@@ -925,7 +927,7 @@ text reads 4.73:1 (on `--color-border-subtle`, the default dark fill, it read 4.
 Each falls back to the accent where the token is not set, which is everywhere but ink: the fields'
 outline to `--color-ring`, the components' ring, and the rest to `--color-primary-muted`. So a
 focused field draws the ring `Button` draws, and a focused `.btn` in default dark draws the accent's
-step 400 (purple-400 by default) instead of the browser's near-black ring (#297). The default palette's `--color-primary` stays
+step 400 (purple-400 by default) instead of the browser's near-black ring. The default palette's `--color-primary` stays
 documented as covering buttons, links, focus rings and active nav all at once — ink is the one
 palette that splits focus rings and a rail's active indicator off it, onto their own tokens. Everything else that reads
 `--color-primary` or `--color-primary-muted` in `preset.css` still carries the accent under ink:

@@ -206,8 +206,9 @@ export interface FilterBarProps {
   /**
    * Clears every filter at once, for "Clear filters": the `clearFilters` of a `useUrlFilters` that
    * holds only the filters, say, which makes it one history entry. Left out, each menu and toggle
-   * with a value gets its own `onChange`, and a set date range its `onClear`. Search and sort are
-   * not filters, so the default leaves them as they are.
+   * with a value is cleared in turn through its own `onChange`, and a set date range through its
+   * `onClear`, one render apart, so an `onChange` that spreads state its render saw keeps every
+   * change. Search and sort are not filters, so the default leaves them as they are.
    */
   onClear?: () => void
   /** Name of the bar, a `search` landmark. Defaults to `"Search and filters"`. */
@@ -309,24 +310,37 @@ export function activeFilterChips(
 }
 
 /**
- * Clears every menu, date range and toggle that has a value, one `onChange` or `onClear` each.
+ * The next control the default Clear filters clears: the first menu with a value, in order, then
+ * a set date range, then the first pressed toggle. It clears one per render, so a caller whose
+ * `onChange` spreads the state its render saw keeps every change.
  *
  * @param filters The bar's menus.
  * @param toggles The bar's toggles.
+ * @param last The `key` cleared on the render before, if any.
  * @param dateRange The bar's date range, if any.
+ * @returns The control's `key` and its `clear`, or `null` when nothing is on, or when `last` is
+ * still on because the caller refused to clear it.
  */
-function clearEach(
+export function nextToClear(
   filters: readonly FilterBarMenu[],
   toggles: readonly FilterBarToggle[],
-  dateRange: FilterBarDateRange | undefined,
-): void {
-  for (const menu of filters) {
-    if (menu.multiple) {
-      if (menu.value.length > 0) menu.onChange([])
-    } else if (menu.value !== null) menu.onChange(null)
-  }
-  if (dateRange?.range) dateRange.onClear()
-  for (const toggle of toggles) if (toggle.pressed) toggle.onChange(false)
+  last?: string,
+  dateRange?: FilterBarDateRange,
+): { key: string; clear: () => void } | null {
+  const active = [
+    ...filters
+      .filter((menu) => menu.multiple ? menu.value.length > 0 : menu.value !== null)
+      .map((menu) => ({
+        key: `menu:${menu.id}`,
+        clear: () => menu.multiple ? menu.onChange([]) : menu.onChange(null),
+      })),
+    ...(dateRange?.range ? [{ key: `date:${dateRange.id}`, clear: dateRange.onClear }] : []),
+    ...toggles
+      .filter((toggle) => toggle.pressed)
+      .map((toggle) => ({ key: `toggle:${toggle.id}`, clear: () => toggle.onChange(false) })),
+  ]
+  if (active.some((control) => control.key === last)) return null
+  return active[0] ?? null
 }
 
 /**
@@ -746,10 +760,21 @@ export function FilterBar(props: FilterBarProps): JSX.Element {
     ;(next ?? start)?.focus()
   })
 
+  // The default Clear filters clears one control per render, with that render's `onChange`.
+  const clearing = useRef<string | null>(null)
+  const clearNext = (last?: string) => {
+    const next = nextToClear(filters, toggles, last, dateRange)
+    clearing.current = next?.key ?? null
+    next?.clear()
+  }
+  useLayoutEffect(() => {
+    if (clearing.current !== null) clearNext(clearing.current)
+  })
+
   const clearAll = () => {
     refocus.current = { index: -1, chips: chips.length }
     if (onClear) onClear()
-    else clearEach(filters, toggles, dateRange)
+    else clearNext()
   }
 
   const searchLabel = search?.label ?? searchWord

@@ -792,7 +792,8 @@ function CoinCombobox() {
  *
  * An object list is where the defaults stop being right — `String(item)` would render
  * `[object Object]` — so `getLabel` is the prop that makes `T` usable at all. Lisbon is
- * `isItemDisabled`, which renders `aria-disabled` and makes a press on it a no-op.
+ * `isItemDisabled`, which renders `aria-disabled`: the arrow keys skip it, and neither a click nor
+ * `Enter` chooses it.
  */
 function CityCombobox() {
   const city = useSignal<City | null>(null)
@@ -2303,6 +2304,17 @@ export const inputDemos = {
         type: "string / (query: string) => void",
         description:
           "Hands the typed text to the caller, as a server-side search needs. Closing the list leaves a controlled query alone.",
+      },
+      {
+        name: "showClearButton",
+        type: "boolean",
+        default: "true",
+        description: "Shows the clear button whenever there is something to clear.",
+      },
+      {
+        name: "inputClass / listboxClass",
+        type: "string",
+        description: "Utilities added to the search input and to the popup list.",
       },
       {
         name: "emptyMessage",

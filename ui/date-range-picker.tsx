@@ -239,7 +239,7 @@ const panelClasses =
  * The From and To fields. They carry their own utilities rather than the theme's `.pc-input`, which is
  * `h-12` and would crowd a compact popover, so they also set the dark `color-scheme` themselves: the
  * browser draws a native date field's calendar icon from it, and without it the icon is black on
- * the dark field (#379).
+ * the dark field.
  */
 const dateInputClasses =
   "mt-1 block w-full rounded-md border border-control bg-surface px-2 py-1 text-sm text-foreground dark:[color-scheme:dark]"
@@ -311,7 +311,7 @@ function rangeText<R extends { from: string; to: string }>(
  *
  * A close driven from outside it does not, and there are three of those. An outside click leaves
  * focus on whatever was clicked. Focus leaving the component — a Tab out of the panel — closes it
- * and leaves focus where the Tab went, discarding an unapplied custom range as Cancel does (#198).
+ * and leaves focus where the Tab went, discarding an unapplied custom range as Cancel does.
  * And an Escape press is only a return when focus was still inside the component: with focus on the
  * page itself the panel is still open, and pulling focus onto the trigger from there would move the
  * person somewhere they did not go.
@@ -476,7 +476,7 @@ export function DateRangePicker(props: AnyDateRangePickerProps): JSX.Element {
   }, [isOpen.value])
 
   /**
-   * Closes the panel when focus leaves the component, the way `Dropdown` does (#198), and leaves
+   * Closes the panel when focus leaves the component, the way `Dropdown` does, and leaves
    * focus wherever it went: the person chose to go there. An unapplied custom range is discarded,
    * as Cancel discards it — the next open reseeds the draft from the caller's value.
    *
@@ -834,7 +834,7 @@ interface WallClockNoteProps {
  * What a `withTime` field needs to say about its value in the picker's zone, rendered under it.
  *
  * A time the clocks repeat gets a choice between its two passes, each named with its UTC offset,
- * because the string alone cannot say which one the person means (#264). A time the clocks skip
+ * because the string alone cannot say which one the person means. A time the clocks skip
  * gets a note saying what it is read as instead; Apply still works, and hands back that reading.
  * An ordinary time, or an incomplete one, renders nothing.
  *
