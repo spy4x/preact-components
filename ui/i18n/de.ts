@@ -389,6 +389,8 @@ export default {
   "LayoutCustomiser.show": "{title} einblenden",
   "Lightbox.closeLabel": "Schließen",
   "Lightbox.counterLabel": "{position} von {total}",
+  "Lightbox.fitLabel": "An Bildschirm anpassen",
+  "Lightbox.fullSizeLabel": "In voller Größe anzeigen",
   "Lightbox.label": "Bildansicht",
   "Lightbox.nextLabel": "Nächstes Bild",
   "Lightbox.previousLabel": "Vorheriges Bild",

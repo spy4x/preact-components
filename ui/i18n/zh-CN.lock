@@ -342,6 +342,8 @@ LayoutCustomiser.reset	bc5b45ae7b60692a
 LayoutCustomiser.show	523f47358106cddf
 Lightbox.closeLabel	7d9eb7acb13e2462
 Lightbox.counterLabel	ed1d4b77ff7f229e
+Lightbox.fitLabel	32bb0d298ca1545c
+Lightbox.fullSizeLabel	fa9c5fd97f8744e3
 Lightbox.label	ba0b6b597391cc87
 Lightbox.nextLabel	a4903f732746e9e1
 Lightbox.previousLabel	f0a859a7ecd77183

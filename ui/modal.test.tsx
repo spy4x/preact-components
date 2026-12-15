@@ -18,6 +18,7 @@ import {
   restoreFocus,
   shouldRetargetFocus,
   supportsClosedBy,
+  tabWrapTarget,
 } from "./modal-internals.ts"
 import { applyScrollLock, clientWidthWithoutScrollbar, scrollLockPadding } from "./scroll-lock.ts"
 
@@ -868,5 +869,55 @@ describe("dialogTitleId", () => {
 
   it("names the element it belongs to, and stays a valid id", () => {
     expect(dialogTitleId("P0-7")).toBe("modal-title-P0-7")
+  })
+})
+
+/**
+ * Nodes in document order: `order` is the position of an element's start tag. The dialog comes
+ * first and contains the rest, so each stop sees it as preceding (2), as the DOM reports it.
+ */
+function nodesInOrder(count: number): Node[] {
+  const nodes = Array.from({ length: count }, (_, order) => ({
+    order,
+    compareDocumentPosition(other: { order: number }) {
+      return other.order < order ? 2 : 4
+    },
+  }))
+  return nodes as unknown as Node[]
+}
+
+describe("tabWrapTarget", () => {
+  const [dialog, close, previous, next] = nodesInOrder(4)
+  const stops = [close, previous, next]
+
+  it("wraps Tab on the last stop to the first", () => {
+    expect(tabWrapTarget(stops, next, false)).toBe(close)
+  })
+
+  it("wraps Shift+Tab on the first stop to the last", () => {
+    expect(tabWrapTarget(stops, close, true)).toBe(next)
+  })
+
+  it("wraps Shift+Tab to the last stop when the dialog itself has focus", () => {
+    expect(tabWrapTarget(stops, dialog, true)).toBe(next)
+  })
+
+  it("leaves Tab and Shift+Tab on a middle stop to the browser", () => {
+    expect(tabWrapTarget(stops, previous, false)).toBeUndefined()
+    expect(tabWrapTarget(stops, previous, true)).toBeUndefined()
+  })
+
+  it("leaves Tab from the dialog itself to the browser, which moves to the first stop", () => {
+    expect(tabWrapTarget(stops, dialog, false)).toBeUndefined()
+  })
+
+  it("keeps focus on the only stop, both ways", () => {
+    expect(tabWrapTarget([close], close, false)).toBe(close)
+    expect(tabWrapTarget([close], close, true)).toBe(close)
+  })
+
+  it("does nothing with no stops or nothing focused", () => {
+    expect(tabWrapTarget([], close, false)).toBeUndefined()
+    expect(tabWrapTarget(stops, null, false)).toBeUndefined()
   })
 })

@@ -375,6 +375,8 @@ export default {
   "LayoutCustomiser.show": "{title}を表示",
   "Lightbox.closeLabel": "閉じる",
   "Lightbox.counterLabel": "{total}枚中{position}枚目",
+  "Lightbox.fitLabel": "画面に合わせる",
+  "Lightbox.fullSizeLabel": "実寸で表示",
   "Lightbox.label": "画像ビューアー",
   "Lightbox.nextLabel": "次の画像",
   "Lightbox.previousLabel": "前の画像",

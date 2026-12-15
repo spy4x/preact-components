@@ -400,6 +400,8 @@ export default {
   "LayoutCustomiser.show": "Mostrar {title}",
   "Lightbox.closeLabel": "Fechar",
   "Lightbox.counterLabel": "{position} de {total}",
+  "Lightbox.fitLabel": "Ajustar à tela",
+  "Lightbox.fullSizeLabel": "Mostrar em tamanho real",
   "Lightbox.label": "Visualizador de imagens",
   "Lightbox.nextLabel": "Próxima imagem",
   "Lightbox.previousLabel": "Imagem anterior",

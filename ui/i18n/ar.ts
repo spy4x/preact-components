@@ -432,6 +432,8 @@ export default {
   "LayoutCustomiser.show": "إظهار {title}",
   "Lightbox.closeLabel": "إغلاق",
   "Lightbox.counterLabel": "{position} من {total}",
+  "Lightbox.fitLabel": "ملاءمة الشاشة",
+  "Lightbox.fullSizeLabel": "عرض بالحجم الكامل",
   "Lightbox.label": "عارض الصور",
   "Lightbox.nextLabel": "الصورة التالية",
   "Lightbox.previousLabel": "الصورة السابقة",
