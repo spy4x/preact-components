@@ -742,6 +742,7 @@ export const CLASSES: readonly string[] = [
   "pc-scrollbar",
   "pc-select",
   "pc-textarea",
+  "pe-1",
   "pe-12",
   "pe-16",
   "pe-2",
