@@ -6,6 +6,7 @@ import { useSignal } from "@preact/signals"
 import type { ComponentChildren, JSX } from "preact"
 import { useId, useLayoutEffect, useRef } from "preact/hooks"
 import { Field } from "./field.tsx"
+import { FieldError } from "./field-error.tsx"
 import { Input } from "./input.tsx"
 import { translate, type UiKey, useLabels, useT } from "./i18n.tsx"
 
@@ -377,9 +378,7 @@ export function ColorField(
           {preview(color, readableTextColor(color))}
         </div>
       )}
-      {errorId !== undefined && (
-        <p id={errorId} class="mt-2 text-sm text-danger" aria-live="polite">{error}</p>
-      )}
+      <FieldError id={errorId} message={error} />
       {hintId !== undefined && <p id={hintId} class="mt-2 text-sm text-muted">{hint}</p>}
     </fieldset>
   )

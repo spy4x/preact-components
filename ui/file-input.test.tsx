@@ -214,11 +214,22 @@ describe("FileInput", () => {
     expect(html).toContain("Up to 5 files")
   })
 
-  it("renders no error paragraph and no aria-invalid for an empty error", () => {
-    const html = render(<FileInput id="attachments" error="" />)
+  // #2039: a live region that arrives already holding its text is commonly not announced.
+  it("keeps an empty error region with no id, no description and no aria-invalid without an error", () => {
+    for (const error of [undefined, ""]) {
+      const html = render(<FileInput id="attachments" error={error} />)
+      expect(html).toContain('<p aria-live="polite" aria-atomic="true"></p>')
+      expect(html).not.toContain("attachments-error")
+      expect(html).not.toContain("aria-invalid")
+    }
+  })
 
-    expect(html).not.toContain("attachments-error")
-    expect(html).not.toContain("aria-invalid")
+  it("puts its error in the live region", () => {
+    const html = render(<FileInput id="attachments" error="Something is wrong" />)
+
+    expect(html).toContain(
+      '<p id="attachments-error" class="mt-2 text-sm text-danger" aria-live="polite" aria-atomic="true">Something is wrong</p>',
+    )
   })
 
   it("appends the caller's own aria-describedby alongside its own ids", () => {

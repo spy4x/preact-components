@@ -192,5 +192,31 @@ export const specs: readonly Spec[] = [
       }
     },
   },
+  {
+    // #2039: a live region added together with its text is commonly not announced, so the error
+    // must arrive in a region that was already on the page.
+    name:
+      "Field: an error that appears is written into the live region that was already on the page, and only then describes the control",
+    pageId: "ui",
+    run: async (page) => {
+      const card = page.locator("#demo-Field")
+      const email = card.locator("#guide-email")
+      await email.fill("ada@example.com")
+      await email.and(page.locator(`[aria-describedby="guide-email-hint"]`)).waitFor()
+      const region = await email
+        .locator("xpath=ancestor::div[p[@aria-live]][1]/p[@aria-live]")
+        .and(page.locator(`[aria-live="polite"]:not([id]):empty`))
+        .elementHandle()
+      if (region === null) throw new Error("the Field has no empty live region without an error")
+
+      await email.fill("not-an-address")
+      const error = card.locator("#guide-email-error")
+      await error.getByText("Enter a valid address", { exact: true }).waitFor()
+      await email.and(page.locator(`[aria-describedby~="guide-email-error"]`)).waitFor()
+      if (!await error.evaluate((found, before) => found === before, region)) {
+        throw new Error("the error arrived in a new element, not in the region already on the page")
+      }
+    },
+  },
   ...requiredFieldSpecs(),
 ]
