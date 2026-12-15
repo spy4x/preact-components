@@ -92,6 +92,7 @@ import { specs as planCard } from "./ui/plan-card.spec.ts"
 import { specs as pricingTable } from "./ui/pricing-table.spec.ts"
 import { specs as imageGallery } from "./ui/image-gallery.spec.ts"
 import { specs as checkbox } from "./ui/checkbox.spec.ts"
+import { specs as turnstile } from "./ui/turnstile.spec.ts"
 
 /** Each file's specs, by its name under `e2e/ui/` without `.spec.ts`. */
 export const specsByFile: Readonly<Record<string, readonly Spec[]>> = {
@@ -184,6 +185,7 @@ export const specsByFile: Readonly<Record<string, readonly Spec[]>> = {
   "pricing-table": pricingTable,
   "image-gallery": imageGallery,
   checkbox,
+  turnstile,
 }
 
 export const specs: readonly Spec[] = Object.values(specsByFile).flat()

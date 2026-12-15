@@ -1067,6 +1067,8 @@ TooltipPlacement	type	@spy4x/preact-ui	Side of the trigger the tooltip is anchor
 Tour	component	@spy4x/preact-ui	A guided tour: one `Coachmark` for the step at `index`, with the step count, Skip, Back and Next (Done on the last step).
 TourCloseReason	type	@spy4x/preact-ui	Why a tour asked to close: Done on the last step, Skip or × on any step, or Escape.
 TourStep	type	@spy4x/preact-ui	One stop of a `Tour`.
+Turnstile	component	@spy4x/preact-ui	Cloudflare Turnstile, rendered explicitly by an effect, inside a group named for screen readers.
+TurnstileTheme	type	@spy4x/preact-ui	The palette the widget draws in: `auto` follows the visitor's system setting.
 UiKey	type	@spy4x/preact-ui	A key of the `ui` package's own catalog, `"Pagination.previous"`.
 UnsavedClick	type	@spy4x/preact-ui	The parts of a click that decide whether the browser would follow a link in this tab.
 UnsavedGuard	component	@spy4x/preact-ui	Asks before a person leaves a page with unsaved changes.
@@ -1220,6 +1222,7 @@ textLineRange	helper	@spy4x/preact-ui	Where a 1-based line starts and ends in a 
 timeRangePresets	helper	@spy4x/preact-ui	Canonical presentation order — the `TimeRangePreset` counterpart of `dateRangePresets`.
 toggleChipSelection	helper	@spy4x/preact-ui	The selection after one chip is pressed, in multiple mode: the chip is added or removed, and the result keeps the order of `options` rather than the order of presses.
 translate	helper	@spy4x/preact-ui	The `ui` message `key` from `translator`, or `english` when the translator lacks it: what a component calls for a word that is not a field of its labels, such as one that switches on a case.
+turnstileField	helper	@spy4x/preact-ui	Turnstile for a server-rendered form, rendered implicitly by Cloudflare's script: a named group around the `cf-turnstile` box, then the script tag.
 usageMeterLabels	helper	@spy4x/preact-ui	The English words of `UsageMeter`, the same as the `UsageMeter.*` keys of `i18n/en.ts`.
 usageReading	helper	@spy4x/preact-ui	Work out where `used` stands against `limit`.
 useApplePlatform	hook	@spy4x/preact-ui	Whether this browser is an Apple platform, for drawing or announcing `mod` as Command.

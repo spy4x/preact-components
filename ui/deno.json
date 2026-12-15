@@ -107,6 +107,7 @@
     "./toggle-switch": "./toggle-switch.tsx",
     "./tooltip": "./tooltip.tsx",
     "./tour": "./tour.tsx",
+    "./turnstile": "./turnstile.tsx",
     "./youtube-video": "./youtube-video.tsx",
     "./zoomable-images": "./zoomable-images.tsx",
     "./hotkeys": "./hotkeys.ts",

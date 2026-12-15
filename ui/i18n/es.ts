@@ -615,6 +615,12 @@ export default {
   "Tour.nextLabel": "Siguiente",
   "Tour.skipLabel": "Saltar el recorrido",
   "Tour.stepLabel": "Paso {step} de {total}",
+  "Turnstile.expired":
+    "La verificación antibots caducó. Vuelve a marcar la casilla antes de enviar el formulario.",
+  "Turnstile.failed": "La verificación antibots falló. Inténtalo de nuevo o recarga la página.",
+  "Turnstile.label": "Verificación antibots",
+  "Turnstile.loadError":
+    "No se pudo cargar la verificación antibots. Recarga la página para volver a intentarlo.",
   "UnsavedGuard.leave": "Salir",
   "UnsavedGuard.message": "Tienes cambios sin guardar. Si sales ahora, los perderás.",
   "UnsavedGuard.stay": "Quedarme",
