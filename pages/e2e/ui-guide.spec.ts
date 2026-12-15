@@ -506,6 +506,7 @@ export const specs: readonly Spec[] = [
   headerNameSpec(),
   headerTapTargetsSpec(),
   lazyRetrySpec(),
+  englishProseOnRtlPageSpec(),
   scrollRegionSpec({
     what: "A card's code at 390 px",
     pageId: "ui",
@@ -524,6 +525,48 @@ export const specs: readonly Spec[] = [
     width: 360,
   }),
 ]
+
+/**
+ * On a right-to-left guide (`?dir=rtl`) the guide's own English prose still runs left to right, so
+ * a sentence ends with its full stop on the right (#1769): the page and section blurbs, a card's
+ * title and summary, a props-table sentence and a demo's `DemoNote`. The demo stage itself stays right to
+ * left, so the components are still shown mirrored.
+ */
+function englishProseOnRtlPageSpec(): Spec {
+  return {
+    name: "Guide text: on a right-to-left page the guide's English prose runs left to right and " +
+      "the demo stays right to left",
+    pageId: "ui",
+    run: async (page) => {
+      await page.goto(new URL("?dir=rtl#/display/kbd", page.url()).href)
+      await page.locator(`html[dir="rtl"][data-hydrated="true"]`).waitFor()
+      await page.locator(`#demo-Kbd`).waitFor()
+      const directions = await page.evaluate(() => {
+        const card = document.getElementById("demo-Kbd")!
+        const parts: Record<string, Element | null | undefined> = {
+          "page blurb": document.querySelector("h1")?.nextElementSibling,
+          "section blurb": card.closest("section")?.querySelector(":scope > div > p"),
+          "card title": card.querySelector(`[data-card-part="header"] > :first-child`),
+          "card summary": card.querySelector(`[data-card-part="header"] > div`),
+          "props sentence": card.querySelector("tbody td:last-child"),
+          "demo note": [...card.querySelectorAll(`[data-card-part="demo"] p`)]
+            .find((note) => note.textContent === "On this device:"),
+          "demo stage": card.querySelector(`[data-card-part="demo"]`),
+        }
+        return Object.entries(parts).map(([part, element]) =>
+          [part, element ? getComputedStyle(element).direction : "missing"] as const
+        )
+      })
+      const wrong = directions.filter(([part, direction]) =>
+        direction !== (part === "demo stage" ? "rtl" : "ltr")
+      )
+      if (wrong.length > 0) {
+        throw new Error(wrong.map(([part, direction]) => `${part} is ${direction}`).join(", "))
+      }
+      return directions.map(([part, direction]) => `${part} ${direction}`).join(", ")
+    },
+  }
+}
 
 /**
  * A lazily loaded card whose module failed to load says so plainly, keeps the error's own text off

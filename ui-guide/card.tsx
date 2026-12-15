@@ -154,7 +154,12 @@ export function DemoCard(
         className,
       )}
     >
-      <header class="flex flex-col gap-1 p-4 sm:p-6" data-card-part="header">
+      {
+        /* `dir="auto"` here and on each props sentence: the guide's English text keeps its own
+        direction on a right-to-left page, so a sentence ends with its full stop on the right, while
+        a translated Arabic one still runs right to left. The demo stage keeps the page's. */
+      }
+      <header dir="auto" class="flex flex-col gap-1 p-4 sm:p-6" data-card-part="header">
         <Heading class="text-base font-semibold [overflow-wrap:anywhere] text-foreground">
           {title ?? label}
         </Heading>
@@ -278,7 +283,7 @@ function PropsSummary(
                     </span>
                   )}
               </td>
-              <td class="py-2 text-muted @max-md:col-span-2 @max-md:pt-0">
+              <td dir="auto" class="py-2 text-muted @max-md:col-span-2 @max-md:pt-0">
                 <InlineMarkdown text={prop.description} />
               </td>
             </tr>

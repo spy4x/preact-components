@@ -224,4 +224,33 @@ export const specs: readonly Spec[] = [
       return `scale ${state.scale}, transform ${state.transform}`
     },
   },
+  {
+    name: "The gallery's English sentences run left to right on a right-to-left page, " +
+      "and its glyph grid stays right to left",
+    pageId: "icons",
+    run: async (page) => {
+      // The guide's own sentences keep their full stop on the right (#1769); the grid is the demo.
+      await page.goto(new URL("?dir=rtl#/icons", page.url()).href)
+      await page.locator(`html[dir="rtl"][data-hydrated="true"]`).waitFor()
+      const direction = (selector: string) =>
+        page.locator(selector).first().evaluate((element) => getComputedStyle(element).direction)
+      const found = {
+        status: await direction(`#icons p[aria-live="polite"]`),
+        "direction sample": await direction(`[data-direction-sample] > p`),
+        deprecated: await direction(`[data-deprecated-icons]`),
+        grid: await direction(`#icons button[data-icon]`),
+        "no match": "",
+      }
+      await page.locator(`#icons input[name="icon-search"]`).fill("no-such-glyph")
+      await page.locator(`#icons button[data-icon]`).first().waitFor({ state: "detached" })
+      found["no match"] = await direction(`[data-direction-sample] + p`)
+      const wrong = Object.entries(found).filter(([part, value]) =>
+        value !== (part === "grid" ? "rtl" : "ltr")
+      )
+      if (wrong.length > 0) {
+        throw new Error(wrong.map(([part, value]) => `${part} is ${value}`).join(", "))
+      }
+      return Object.entries(found).map(([part, value]) => `${part} ${value}`).join(", ")
+    },
+  },
 ]
