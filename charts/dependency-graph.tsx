@@ -179,7 +179,8 @@ export function layoutGraph(
     }
   }
 
-  const columns = count === 0 ? 0 : Math.max(...column) + 1
+  // A reduce, not `Math.max(...column)`: a spread past the engine's argument limit throws.
+  const columns = count === 0 ? 0 : column.reduce((most, place) => Math.max(most, place), 0) + 1
   const byColumn: number[][] = Array.from({ length: columns }, () => [])
   for (let node = 0; node < count; node++) byColumn[column[node]].push(node)
   const row = new Array<number>(count).fill(0)
