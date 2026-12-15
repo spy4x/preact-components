@@ -51,7 +51,7 @@ describe("the [WIP] pull request workflows", () => {
   it("runs no browser step on a push to main", () => {
     const browser = Object.entries(full.steps)
       .filter(([name]) => name === "pages-build" || name.startsWith("verify-"))
-    expect(browser.length).toBe(7)
+    expect(browser.length).toBe(11)
     const onPush = browser.filter(([, step]) =>
       !step.when || [step.when].flat().some((w) => !w.event || events(w).includes("push"))
     ).map(([name]) => name)

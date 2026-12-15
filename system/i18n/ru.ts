@@ -62,11 +62,13 @@ export default {
   "ConflictChooser.resolved": "Все конфликты решены",
   "ConflictChooser.useTheirs.gone": "Отказаться от моего",
   "ConflictChooser.useTheirs.rejected": "Отказаться от моего",
-  "ConflictChooser.useTheirs.version": "Взять другую версию",
+  "ConflictChooser.useTheirs.version": "Взять их версию",
   "InstallPrompt.body": "Открывайте его прямо с экрана «Домой» и пользуйтесь даже без сети.",
   "InstallPrompt.dismiss": "Не сейчас",
   "InstallPrompt.failed": "Не получилось. Попробуйте ещё раз.",
   "InstallPrompt.install": "Установить",
+  "InstallPrompt.installGone":
+    "Окно установки не открылось. Установить приложение можно позже через меню браузера.",
   "InstallPrompt.iosAfter": "а затем «На экран „Домой“».",
   "InstallPrompt.iosBefore": "Нажмите",
   "InstallPrompt.iosInApp":
@@ -108,6 +110,7 @@ export default {
   "PushSettings.unavailable": "В этом приложении уведомления пока не настроены.",
   "PushSettings.unsupported": "Этот браузер не умеет показывать уведомления.",
   "Rail.close": "Закрыть",
+  "Rail.countedName": "{label}, {counter}",
   "Rail.more": "Ещё",
   "Rail.nav": "Главное меню",
   "Rail.sidebar": "Боковая панель",

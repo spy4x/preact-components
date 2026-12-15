@@ -138,38 +138,26 @@ export interface ModalProps {
  * Modal dialog (popup over the page): the platform's `<dialog>` opened with `showModal()` in the
  * top layer, with focus kept inside, Escape to close, a backdrop and the page scroll locked.
  *
- * **The DOM-harness decision.** This repository has no DOM environment, and the behaviour a modal
- * is mostly made of — top-layer stacking, focus containment, Escape, `::backdrop` — is the
- * *browser's*, reached through `showModal()`. A partial DOM shim would test the shim instead of the
- * component, so the decisions this file makes are exported as pure functions
- * ({@link isBackdropClick}, {@link backdropClickDismisses}, {@link scrollLockPadding},
- * {@link shouldRetargetFocus}, {@link restoreFocus}, {@link dialogTitleId}) and the colocated suite
- * covers them exhaustively plus the rendered markup. **Browser-verified only, and therefore not
- * covered by that suite:** that `showModal()` really traps focus, that the `::backdrop` click reaches
- * the predicate, that `body { padding-right }` really removes the shift, that Escape closes the
- * dialog, that focus returns to the trigger, and that a refused Escape really keeps the dialog open
- * where the platform honours `closedby` (see the support contract below).
+ * **What covers it.** This repository has no DOM environment, and the behaviour a modal is mostly
+ * made of — top-layer stacking, focus containment, Escape, `::backdrop` — is the *browser's*,
+ * reached through `showModal()`. A partial DOM shim would test the shim instead of the component,
+ * so the decisions this file makes are exported as pure functions ({@link isBackdropClick},
+ * {@link backdropClickDismisses}, {@link scrollLockPadding}, {@link shouldRetargetFocus},
+ * {@link restoreFocus}, {@link dialogTitleId}) and the colocated suite covers them plus the
+ * rendered markup. The browser checks in `pages/checks/ui/modal.ts` drive the guide's demos in
+ * headless Chromium with real key presses and clicks: the trigger opens a `:modal` dialog and focus
+ * moves into it; Escape closes it through the port the parent passed most recently; focus lands
+ * back on the trigger; a backdrop click closes it; a `ConfirmDialog` that refuses Escape stays open,
+ * with `closedby` honoured and without it; and the scroll lock pads the body, keeps that padding
+ * under a second overlay and gives the page its own styles back. No check presses Tab inside an
+ * open dialog, so focus containment rests on `showModal()` alone, and none measures that the
+ * padding equals the scrollbar's width.
  *
- * Four of those are now committed checks, run in CI: `pages/checks/ui.ts`, run by
- * `deno task --cwd pages verify`, drives the guide's `Modal` demo in headless Chromium and asserts
- * that the trigger opens a `:modal` dialog, that focus moves into it, that a **real** Escape key
- * press (`Input.dispatchKeyEvent`, not a synthesised `KeyboardEvent`, which the browser treats as
- * untrusted) closes it, that the port that press runs is the one the parent passed most recently
- * rather than the one this dialog opened with, and that focus lands back on the same trigger
- * element.
- *
- * **The focus restore, and why it stays.** Decided 2026-09-21, in #148. The `target.focus()` in the
- * effect's cleanup is there for an engine that does not hand focus back when a dialog closes. The
- * browser these checks drive does hand it back, so **no check here covers the call**: deleting it
- * leaves the focus check green, because Chromium restores focus to the pre-`showModal()` element
- * itself. That check therefore asserts what a person experiences and cannot tell this component's
- * restore from the platform's. The call stays anyway — it costs a focus on an element that already
- * has it — and this is revisited when the browser checks can drive a second engine.
- *
- * **Still covered by no committed test:** focus trapping, the backdrop click, the scroll-lock
- * compensation, and the refused-Escape path. Those were verified with a throwaway CDP probe that was
- * deleted rather than committed, which means nothing in the tree reproduces those numbers — treat
- * them as reported, not as re-runnable. A consumer can check their own dialog the same way.
+ * **The focus restore, and why it stays.** The `target.focus()` in the effect's cleanup is for an
+ * engine that does not hand focus back when a dialog closes. Chromium does, so no check covers the
+ * call: deleting it leaves the focus-return check green, which asserts what a person experiences
+ * and cannot tell this component's restore from the platform's. The call stays: it costs a focus on
+ * an element that already has it.
  *
  * **The `closedby` support contract, and what changes without it.** A refused Escape is honourable
  * only where the platform honours `closedby`: the attribute keeps the platform's uncancellable close
@@ -197,14 +185,12 @@ export interface ModalProps {
  * `HTMLDialogElement.prototype`, so the rendered markup never varies — the attribute is always
  * there.
  *
- * The numbers behind this paragraph are reported, not reproducible from the tree, exactly as the
- * browser-only list above: measured in headless Chromium with `HTMLDialogElement.prototype.closedBy`
- * deleted *and* the `closedby` attribute stripped from the mounted element — a WebKit-like engine,
- * simulated the same throwaway way, not WebKit itself. With this branch an accepting port was told
- * once, the state settled, the element unmounted and the page's scroll lock released; before it, the
- * dialog closed while the element stayed rendered and both `body` and the document element stayed
- * `overflow: hidden`. No shipping WebKit exists on that machine, so what a real Safari does with the
- * `cancel` listener remains unverified.
+ * Two browser checks in `pages/checks/ui/modal.ts` stand Chromium in for that engine by taking
+ * `closedBy` off `HTMLDialogElement.prototype` and the `closedby` attribute off the open dialog: an
+ * uncontrolled dialog's Escape fires the platform's `cancel`, the element leaves the page and the
+ * scroll lock is released; a busy `ConfirmDialog` refuses, and the platform's close is undone, so
+ * its panel ends open and modal. That is a simulation, not WebKit: what a real Safari
+ * does with the `cancel` listener is unverified.
  *
  * **The `open` attribute is deliberately not rendered.** A `<dialog open>` is a *non-modal* dialog:
  * it sits in the document flow with no top layer, no focus containment and no `cancel` event, and
@@ -336,7 +322,7 @@ export function Modal(
     // exactly that gain for as long as the lock lasts. The lock is the package's shared one, counted
     // across every open overlay: a Modal over another Modal or over a `CommandPalette` adds a holder
     // instead of measuring a page that has no scrollbar left, and the page unlocks only when the last
-    // overlay closes (#649).
+    // overlay closes.
     const lock = acquireScrollLock()
 
     // Escape is handled here, not by the platform — but *how* depends on whether the platform honours
@@ -405,7 +391,7 @@ export function Modal(
       // the dialog's hold on focus, so a restore written before it has nothing to hold on to.
       // Nothing here asks whether the dialog still holds focus — see `shouldRetargetFocus` for why
       // that question cannot decide anything. What the restore is for, and what covers it (nothing
-      // in this repository), is the `#148` paragraph on `Modal`.
+      // in this repository), is the focus-restore paragraph on `Modal`.
       const target = restoresFocus.current
 
       if (dialog.open || dialog.matches(":modal")) dialog.close()
@@ -472,7 +458,7 @@ export function Modal(
             {cancelLabel
               ? (
                 // A plain `<button>` with `Button`'s icon classes, joined: `Button` merges through
-                // `cn`, which would put tailwind-merge into every island with a dialog (#1477).
+                // `cn`, which would put tailwind-merge into every island with a dialog.
                 // The `md` icon size is a 44 px target on a phone and 36 px from `sm`; the negative
                 // block margin lets it overhang the row, so it stays centred on the title's first
                 // line (28 px in Latin script) and does not make the header taller than the
