@@ -255,8 +255,14 @@ describe("Rail", () => {
   })
 
   it("draws five phone slots, not six, for five items and a slot", () => {
-    const html = render(<Rail items={itemsOf(5)} top={() => <span>portrait</span>}>page</Rail>)
-    expect(tabLabels(html)).toEqual(["Item 1", "Item 2", "Item 3", "Item 4", "More"])
+    const withTop = render(
+      <Rail items={itemsOf(5)} top={() => <span>portrait</span>}>page</Rail>,
+    )
+    const withBottom = render(
+      <Rail items={itemsOf(5)} bottom={() => <span>account</span>}>page</Rail>,
+    )
+    expect(tabLabels(withTop)).toEqual(["Item 1", "Item 2", "Item 3", "Item 4", "More"])
+    expect(tabLabels(withBottom)).toEqual(["Item 1", "Item 2", "Item 3", "Item 4", "More"])
   })
 
   it("draws five phone slots, not six, for five column items and a sheet-only one", () => {

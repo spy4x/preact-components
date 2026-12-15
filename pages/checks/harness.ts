@@ -314,6 +314,85 @@ export function selectBlocks<Context>(
   }
 }
 
+/** Options controlling which package blocks {@link resolveActiveBlocks} selects. */
+export interface BlockFilter {
+  /** Block names passed to `--only`, or `undefined` when the flag was omitted. */
+  readonly only?: readonly string[]
+  /** Block names passed to `--except`, or `undefined` when the flag was omitted. */
+  readonly except?: readonly string[]
+}
+
+/** Result of resolving `--only` and `--except` against a full list of package blocks. */
+export type ActiveBlocksResult<Context> =
+  | { readonly ok: true; readonly blocks: readonly CheckBlock<Context>[] }
+  | { readonly ok: false; readonly check: string; readonly detail: string }
+
+/**
+ * Resolve `--only` and `--except` into the package blocks a run should execute, or a failed check
+ * describing why the flags are invalid.
+ *
+ * Pure so the `--except` / `--only` branch choice (including that `--except` runs
+ * {@link BlockSelection.excluded} rather than `selected`) is covered by unit tests without a
+ * browser, and so `verify.ts` can validate both flags before branching on `--static` (#1805).
+ *
+ * @param all Every package block, in run order.
+ * @param filter Parsed `--only` and `--except` lists.
+ */
+export function resolveActiveBlocks<Context>(
+  all: readonly CheckBlock<Context>[],
+  filter: BlockFilter,
+): ActiveBlocksResult<Context> {
+  const { only, except } = filter
+  if (only && except) {
+    return {
+      ok: false,
+      check: "--only and --except are not passed together",
+      detail: "both were passed",
+    }
+  }
+  if (except) {
+    const selection = selectBlocks(all, except)
+    if (except.length === 0 || selection.unknown.length > 0) {
+      return {
+        ok: false,
+        check: "--except names only known package blocks, and at least one",
+        detail: `${
+          except.length === 0 ? "--except was empty" : `unknown: ${selection.unknown.join(", ")}`
+        } — known blocks: ${all.map((block) => block.name).join(", ")}`,
+      }
+    }
+    if (selection.excluded.length === 0) {
+      return {
+        ok: false,
+        check: "--except leaves at least one package block to run",
+        detail: "it named every block",
+      }
+    }
+    return { ok: true, blocks: selection.excluded }
+  }
+  if (only) {
+    if (only.length === 0) {
+      return {
+        ok: false,
+        check: "--only names at least one known package block",
+        detail: "--only was empty",
+      }
+    }
+    const selection = selectBlocks(all, only)
+    if (selection.unknown.length > 0) {
+      return {
+        ok: false,
+        check: "--only names only known package blocks",
+        detail: `unknown: ${selection.unknown.join(", ")} — known blocks: ${
+          all.map((block) => block.name).join(", ")
+        }`,
+      }
+    }
+    return { ok: true, blocks: selection.selected }
+  }
+  return { ok: true, blocks: all }
+}
+
 /** The ledger the script itself writes to; `harness.test.ts` builds its own instead. */
 const currentRun = new Run()
 
@@ -621,8 +700,55 @@ export async function pointerToCorner(devtools: Devtools): Promise<ViewportPoint
  */
 export class DevtoolsClosedError extends Error {}
 
+/** Multiplier applied to shared polling, scroll, and page-load budgets (`--cpu-throttle`). */
+let currentTimeoutScale = 1
+
+/** Build the page-side {@link PAGE_UNTIL} helper source with `scale` baked into its deadline. */
+function pageUntilSource(scale: number): string {
+  return `(async (ready, timeoutMs = 3000) => {
+  const deadline = Date.now() + timeoutMs * ${scale}
+  while (true) {
+    try {
+      if (ready()) return true
+    } catch {
+      // Not there yet.
+    }
+    if (Date.now() >= deadline) return false
+    await new Promise((done) => setTimeout(done, 20))
+  }
+})`
+}
+
 /**
- * Poll `predicate` until it is true or the budget runs out.
+ * Set the multiplier applied to shared polling, scroll, and page-load budgets ({@link poll},
+ * {@link PAGE_UNTIL}, {@link settledScroll}, {@link centreInView}, {@link openGuidePage},
+ * {@link frameOverviewHydrates}, {@link reloadAndHydrate}, {@link navigateAndLoad}).
+ *
+ * `verify.ts` sets this to `--cpu-throttle` when throttling the page, and resets it to `1` on
+ * teardown.
+ *
+ * @param scale Finite multiplier of at least `1`.
+ */
+export function setTimeoutScale(scale: number): void {
+  if (!Number.isFinite(scale) || scale < 1) {
+    throw new Error(`timeout scale must be a finite number of at least 1, got ${scale}`)
+  }
+  currentTimeoutScale = scale
+  PAGE_UNTIL = pageUntilSource(scale)
+}
+
+/** Current timeout multiplier (`1` at full speed). */
+export function timeoutScale(): number {
+  return currentTimeoutScale
+}
+
+/** Scale `timeoutMs` by the active {@link timeoutScale}. */
+export function scaleTimeout(timeoutMs: number): number {
+  return timeoutMs * currentTimeoutScale
+}
+
+/**
+ * Poll `predicate` until it is true or the budget runs out (scaled by {@link timeoutScale}).
  *
  * A predicate that throws is normally treated as "not ready yet" and retried — most callers use
  * `evaluate` on an element that may not exist for the first few hundred milliseconds. A
@@ -633,7 +759,7 @@ export class DevtoolsClosedError extends Error {}
  * about the browser). Rethrowing immediately instead lets that failure surface as what it is.
  */
 export async function poll(predicate: () => Promise<boolean>, timeoutMs: number): Promise<boolean> {
-  const deadline = Date.now() + timeoutMs
+  const deadline = Date.now() + scaleTimeout(timeoutMs)
   while (Date.now() < deadline) {
     try {
       if (await predicate()) return true
@@ -648,29 +774,58 @@ export async function poll(predicate: () => Promise<boolean>, timeoutMs: number)
 }
 
 /**
+ * How much longer a {@link hold} lasts on a loaded host: the 1-minute load average per core,
+ * clamped to at least `1` and at most `4`. A non-finite, zero or negative input gives `1`.
+ *
+ * @param load1 The 1-minute load average.
+ * @param cores The number of logical cores.
+ */
+export function loadFactor(load1: number, cores: number): number {
+  if (!Number.isFinite(load1) || !Number.isFinite(cores) || load1 <= 0 || cores <= 0) return 1
+  return Math.min(4, Math.max(1, load1 / cores))
+}
+
+/** The host's {@link loadFactor} now; `1` when the load cannot be read (no `--allow-sys`). */
+function hostLoadFactor(): number {
+  try {
+    return loadFactor(Deno.loadavg()[0], navigator.hardwareConcurrency)
+  } catch {
+    return 1
+  }
+}
+
+/**
+ * Wait `ms`, scaled by {@link timeoutScale} and the host's {@link loadFactor} read at each call.
+ *
+ * Only for a "nothing happens" wait: the time a wrong event (a close, a scroll, a fetch) would need
+ * to land before the check reads that it did not. A slow host delays that event, so the wait grows
+ * with the load. A wait for something to happen uses a locator wait or {@link poll} instead.
+ */
+export function hold(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, holdMs(ms)))
+}
+
+/**
+ * The milliseconds {@link hold} would wait for `ms` now, for a "nothing happens" wait that runs in
+ * the page: interpolate it into the `evaluate` source, as in `setTimeout(done, ${holdMs(50)})`.
+ */
+export function holdMs(ms: number): number {
+  return scaleTimeout(ms) * hostLoadFactor()
+}
+
+/**
  * The page-side twin of {@link poll}, as source text to paste into an `evaluate` expression:
  * `const until = ${PAGE_UNTIL}`, then `await until(() => condition, timeoutMs)`.
  *
  * It is for a probe that changes the page and reads the result inside one expression, where a
  * fixed `setTimeout` used to stand in for "long enough". It resolves `true` as soon as `ready`
- * returns a truthy value and `false` once `timeoutMs` (3 seconds unless given) has passed; a
- * `ready` that throws counts as not ready yet. The caller still reads and reports the page's
- * state afterwards, so a `false` shows up as the check's own failure with its own detail.
- * Keep the budgets inside one expression well under {@link Devtools.callTimeoutMs}, or the
- * whole call times out before the check can say what it saw.
+ * returns a truthy value and `false` once `timeoutMs` (3 seconds unless given, multiplied by
+ * {@link timeoutScale}) has passed; a `ready` that throws counts as not ready yet. The caller
+ * still reads and reports the page's state afterwards, so a `false` shows up as the check's own
+ * failure with its own detail. Keep the budgets inside one expression well under
+ * {@link Devtools.callTimeoutMs}, or the whole call times out before the check can say what it saw.
  */
-export const PAGE_UNTIL = `(async (ready, timeoutMs = 3000) => {
-  const deadline = Date.now() + timeoutMs
-  while (true) {
-    try {
-      if (ready()) return true
-    } catch {
-      // Not there yet.
-    }
-    if (Date.now() >= deadline) return false
-    await new Promise((done) => setTimeout(done, 20))
-  }
-})`
+export let PAGE_UNTIL = pageUntilSource(1)
 
 /** The one thing {@link settledScroll} needs from a session: a page read. `Devtools` has it. */
 export interface PageReader {
@@ -765,6 +920,9 @@ export async function centreInView(
   const target = await page.evaluate<number | null>(`(() => {
     const element = ${element}
     if (element === null || element === undefined) return null
+    // Scroll first so any instant inner scroll container updates the element's position before we
+    // compute where the document's own smooth scroll will come to rest.
+    element.scrollIntoView({ block: "center" })
     const box = element.getBoundingClientRect()
     const style = getComputedStyle(element)
     const above = parseFloat(style.scrollMarginTop) || 0
@@ -773,11 +931,32 @@ export async function centreInView(
     const viewport = document.documentElement.clientHeight
     const middle = top + (box.height + above + below) / 2 - viewport / 2
     const bottom = document.documentElement.scrollHeight - viewport
-    element.scrollIntoView({ block: "center" })
     return Math.round(Math.min(Math.max(middle, 0), bottom))
   })()`)
   if (target === null) return false
   return await settledScroll(page, { target, timeoutMs })
+}
+
+/**
+ * Scroll an element to the middle of the viewport, and throw a concrete error if it does not come
+ * to rest there.
+ *
+ * Throwing twin of {@link centreInView} for callers inside an isolated drill or throwing check
+ * block that cannot continue against stale coordinates.
+ *
+ * @param page The connected session.
+ * @param element A page expression for the element, which may evaluate to `null`.
+ * @param timeoutMs How long the page gets to come to rest on the target (scaled by
+ *                  {@link timeoutScale}).
+ */
+export async function requireCentreInView(
+  page: PageReader,
+  element: string,
+  timeoutMs = 3_000,
+): Promise<void> {
+  if (!await centreInView(page, element, timeoutMs)) {
+    throw new Error(`${element} did not come to rest in view within ${scaleTimeout(timeoutMs)}ms`)
+  }
 }
 
 /**
@@ -1190,7 +1369,11 @@ export async function openGuidePage(
     () => page.evaluate<boolean>(`document.querySelector(${selector}) !== null`),
     timeoutMs,
   )
-  if (!shown) throw new Error(`the guide did not show its ${pageId} page within ${timeoutMs}ms`)
+  if (!shown) {
+    throw new Error(
+      `the guide did not show its ${pageId} page within ${scaleTimeout(timeoutMs)}ms`,
+    )
+  }
   await page.evaluate(`(globalThis.scrollTo({ top: 0, behavior: "instant" }), null)`)
   await settledScroll(page, { target: 0 })
 }
@@ -1319,13 +1502,18 @@ export async function frameOverviewHydrates(devtools: Devtools, frame: string): 
     15_000,
   )
   if (!ready) {
-    check("the guide's overview, loaded fresh in a frame, hydrates", false, "not within 15s")
+    check(
+      "the guide's overview, loaded fresh in a frame, hydrates",
+      false,
+      `not within ${Math.round(scaleTimeout(15_000) / 1000)}s`,
+    )
     return false
   }
-  // A fixed wait on purpose: the callers prove that a script is NOT fetched, and there is no event
+  // A hold on purpose: the callers prove that a script is NOT fetched, and there is no event
   // for a load that never starts. Nothing on the overview should start one after hydration; this
-  // gives anything that would a second to show up in the list before the caller reads it.
-  await new Promise((resolve) => setTimeout(resolve, 1_000))
+  // gives anything that would a second (scaled by `timeoutScale` and the host's load) to show up in
+  // the list before the caller reads it.
+  await hold(1_000)
   return true
 }
 
@@ -1377,7 +1565,8 @@ export async function navigateAndLoad(
   url: string,
   timeoutMs = 20_000,
 ): Promise<boolean> {
-  const loaded = devtools.next("Page.loadEventFired", timeoutMs).then(() => true, () => false)
+  const loaded = devtools.next("Page.loadEventFired", scaleTimeout(timeoutMs))
+    .then(() => true, () => false)
   const answer = await devtools.send<{ loaderId?: string }>("Page.navigate", { url })
     .catch(() => undefined)
   if (!answer?.loaderId) await devtools.send("Page.reload", { ignoreCache: true }).catch(() => {})
@@ -1423,20 +1612,20 @@ export async function readFrameScripts(
   })()`)
 }
 
-/** Wait for Chromium's port file, which appears once the debugging server is up. */
+/**
+ * Wait for Chromium's port file, which appears once the debugging server is up.
+ *
+ * @param timeoutMs How long to wait, scaled by {@link timeoutScale} as every {@link poll} is.
+ */
 export async function debuggingPort(profile: string, timeoutMs = 20_000): Promise<number> {
   const portFile = join(profile, "DevToolsActivePort")
-  const deadline = Date.now() + timeoutMs
-
-  while (Date.now() < deadline) {
-    try {
-      const [port] = (await Deno.readTextFile(portFile)).split("\n")
-      if (port) return Number(port)
-    } catch {
-      // Not written yet.
-    }
-    await new Promise((resolve) => setTimeout(resolve, 100))
-  }
+  let port = ""
+  // A read that throws is a file not written yet; `poll` retries it.
+  await poll(async () => {
+    port = (await Deno.readTextFile(portFile)).split("\n")[0]
+    return port !== ""
+  }, timeoutMs)
+  if (port) return Number(port)
 
   throw new Error(`Chromium never wrote ${portFile}`)
 }
@@ -1445,37 +1634,40 @@ export async function debuggingPort(profile: string, timeoutMs = 20_000): Promis
  * Open a DevTools session against a fresh tab.
  *
  * @param port Debugging port Chromium bound.
- * @param timeoutMs How long to wait for a DevTools target before giving up.
+ * @param timeoutMs How long to wait for a DevTools target before giving up, scaled by
+ *                  {@link timeoutScale} as every {@link poll} is.
  * @returns A client for that tab.
  */
 export async function connect(port: number, timeoutMs = 10_000): Promise<Devtools> {
   const endpoint = `http://127.0.0.1:${port}`
-  const deadline = Date.now() + timeoutMs
+  const deadline = Date.now() + scaleTimeout(timeoutMs)
+  let devtools: Devtools | undefined
 
-  while (Date.now() < deadline) {
+  await poll(async () => {
     try {
       // A debugging endpoint that accepts the TCP connection but never answers the HTTP request
       // hung this call forever before `AbortSignal.timeout` was added here — found in review, with a
-      // fake browser that writes the port file and never answers. The `while` loop's own deadline
-      // check above never got a turn: it only runs *between* iterations, and this was the one `await`
-      // that never returned. Bounding this specific request is what lets the loop keep its promise.
+      // fake browser that writes the port file and never answers. The poll's own deadline check
+      // never got a turn: it only runs *between* attempts, and this was the one `await` that never
+      // returned. Bounding this specific request is what lets the poll keep its promise.
       const response = await fetch(`${endpoint}/json/new?about:blank`, {
         method: "PUT",
         signal: AbortSignal.timeout(Math.max(deadline - Date.now(), 1)),
       })
       const target = await response.json() as { webSocketDebuggerUrl?: string }
-      if (target.webSocketDebuggerUrl) {
-        return await Devtools.connect(
-          target.webSocketDebuggerUrl,
-          Math.max(deadline - Date.now(), 1),
-        )
-      }
+      if (!target.webSocketDebuggerUrl) return false
+      devtools = await Devtools.connect(
+        target.webSocketDebuggerUrl,
+        Math.max(deadline - Date.now(), 1),
+      )
+      return true
     } catch {
       // The browser is still starting, or this attempt's request timed out — either way, retry
-      // until the deadline above.
+      // until the deadline above. Caught here, not in `poll`, so a closed socket retries too.
+      return false
     }
-    await new Promise((resolve) => setTimeout(resolve, 100))
-  }
+  }, timeoutMs)
+  if (devtools) return devtools
 
   throw new Error(`no DevTools target on ${endpoint}`)
 }
@@ -1509,7 +1701,7 @@ export class Devtools {
    * `--cpu-throttle`: a slowed page can take longer than {@link Devtools.DEFAULT_CALL_TIMEOUT_MS}
    * to answer one healthy call — a theme contrast sweep took over 15s at a throttle of 4 (#466).
    */
-  callTimeoutMs = Devtools.DEFAULT_CALL_TIMEOUT_MS
+  callTimeoutMs = scaleTimeout(Devtools.DEFAULT_CALL_TIMEOUT_MS)
 
   #socket: WebSocket
   #nextId = 0
@@ -1667,22 +1859,29 @@ export class Devtools {
     if (this.#closed) throw this.#closed
 
     return await new Promise<T>((resolve, reject) => {
-      const timer = setTimeout(
-        () => reject(new Error(`timed out waiting for ${method}`)),
-        timeoutMs,
-      )
-      this.#waiters.push({
+      const timer = setTimeout(() => {
+        // Only this waiter goes: another `once` on the same method keeps waiting.
+        this.#waiters = this.#waiters.filter((other) => other !== waiter)
+        reject(new Error(`timed out waiting for ${method}`))
+      }, timeoutMs)
+      const waiter = {
         method,
-        resolve: (params) => {
+        resolve: (params: Record<string, unknown>) => {
           clearTimeout(timer)
           resolve(params as T)
         },
-        reject: (error) => {
+        reject: (error: Error) => {
           clearTimeout(timer)
           reject(error)
         },
-      })
+      }
+      this.#waiters.push(waiter)
     })
+  }
+
+  /** How many `once` and `next` calls are still waiting; it exists for tests and leak checks. */
+  get waiterCount(): number {
+    return this.#waiters.length
   }
 
   /** Everything the browser complained about during the session. */

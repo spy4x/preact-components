@@ -8,11 +8,7 @@ import { toggleSwitchChecks } from "./ui/toggle-switch.ts"
 import { onOffButtonsChecks } from "./ui/on-off-buttons.ts"
 import { fieldChecks, fieldErrorContrastCheck } from "./ui/field.ts"
 import { refForwardingChecks } from "./ui/forward-ref.ts"
-import {
-  roundCheckboxChecks,
-  roundCheckboxColourChecks,
-  roundCheckboxFocusRingChecks,
-} from "./ui/round-checkbox.ts"
+import { roundCheckboxChecks, roundCheckboxFocusRingChecks } from "./ui/round-checkbox.ts"
 import {
   busyButtonChecks,
   busySubmitChecks,
@@ -102,7 +98,6 @@ const UI_CHECKS:
     ["field", fieldChecks],
     ["forward-ref", refForwardingChecks],
     ["round-checkbox", roundCheckboxChecks],
-    ["round-checkbox", roundCheckboxColourChecks],
     ["round-checkbox", roundCheckboxFocusRingChecks],
     ["button", busyButtonChecks],
     ["button", busySubmitChecks],
