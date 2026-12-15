@@ -1,4 +1,5 @@
 import type { Locator, Page, Route } from "playwright-core"
+import { hold } from "../../checks/harness.ts"
 import type { Spec } from "../runner.ts"
 import { axePasses } from "./shared.ts"
 
@@ -127,7 +128,7 @@ function noShiftSpecs(): Spec[] {
           })
         })
       )
-      await page.waitForTimeout(2_000)
+      await hold(2_000)
       const { sum, shifts } = await page.evaluate(() => {
         const record = globalThis as typeof globalThis & { e2eShifts?: string[]; e2eShift?: number }
         return { sum: record.e2eShift ?? -1, shifts: record.e2eShifts ?? [] }
@@ -141,6 +142,58 @@ function noShiftSpecs(): Spec[] {
 /** Sizes and layout at a phone's and a desktop's width, both placements, and right-to-left. */
 function layoutSpecs(): Spec[] {
   return [
+    {
+      name: "PageHero at 390 px: a long unbroken word in the heading or lead wraps inside the " +
+        "hero without sideways scroll",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 390, height: 844 })
+        const card = page.locator("#demo-PageHero")
+        await card.scrollIntoViewIfNeeded()
+        const longWord = "Donaudampfschifffahrtsgesellschaftskapitaensmuetzenfabrik"
+        const measured: string[] = []
+        for (const mode of ["Page", "Home"] as const) {
+          const radio = card.getByRole("radio", { name: mode, exact: true })
+          const chip = card.locator("label").filter({
+            has: page.getByRole("radio", { name: mode, exact: true }),
+          })
+          await chip.click()
+          await radio.and(page.locator(":checked")).waitFor()
+          const hero = card.locator(`[data-e2e="page-hero"]`)
+          await hero.locator("h1").waitFor()
+          const report = await hero.evaluate((band, word) => {
+            const h1 = band.querySelector("h1")
+            const lead = band.querySelector("h1 + p")
+            if (!h1 || !lead) throw new Error("PageHero has no heading or lead")
+            h1.textContent = word
+            lead.textContent = word
+            const bandRight = band.getBoundingClientRect().right
+            const measure = (element: Element) => {
+              const rect = element.getBoundingClientRect()
+              const lineHeight = parseFloat(getComputedStyle(element).lineHeight)
+              return {
+                lines: Math.round(rect.height / lineHeight),
+                overflowsBox: element.scrollWidth > element.clientWidth + 1,
+                pastBand: Math.round(rect.right - bandRight),
+                scrollWidth: element.scrollWidth,
+                clientWidth: element.clientWidth,
+              }
+            }
+            return { h1: measure(h1), lead: measure(lead) }
+          }, longWord)
+          for (const [part, box] of [["h1", report.h1], ["lead", report.lead]] as const) {
+            if (box.lines < 2 || box.overflowsBox || box.pastBand > 1) {
+              throw new Error(
+                `${mode} ${part} did not wrap cleanly: ${JSON.stringify(box)}`,
+              )
+            }
+          }
+          await noSidewaysScroll(page)
+          measured.push(`${mode}: h1 ${report.h1.lines} lines, lead ${report.lead.lines} lines`)
+        }
+        return measured.join("; ")
+      },
+    },
     {
       name: "PageHero home at 390 px: a 36 px h1, a landscape and the portrait media below the " +
         "note, no sideways scroll",
@@ -252,7 +305,7 @@ function motionAndPosterSpecs(): Spec[] {
         await page.locator(`html[data-hydrated="true"]`).waitFor()
         const { media } = await homeHero(page, "Loop")
         await media.getByRole("button", { name: "Play animation: Test loop" }).waitFor()
-        await page.waitForTimeout(1_000)
+        await hold(1_000)
         const paused = await media.locator("video").evaluate((clip) =>
           (clip as HTMLVideoElement).paused
         )
@@ -265,7 +318,7 @@ function motionAndPosterSpecs(): Spec[] {
       run: async (page) => {
         const { media } = await homeHero(page, "Demo video")
         await media.getByRole("link", { name: "Play video: A test pattern" }).waitFor()
-        await page.waitForTimeout(1_000)
+        await hold(1_000)
         const videos = await media.locator("video").count()
         if (videos > 0) throw new Error("a video started before the press")
       },

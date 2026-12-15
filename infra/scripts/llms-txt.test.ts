@@ -212,6 +212,23 @@ describe("firstSentence", () => {
       "Adds two numbers across lines.",
     )
   })
+
+  it("reads past e.g. and vs. even before a capital", () => {
+    expect(firstSentence("Id of a page, e.g. `Badge` vs. Card. Second one.")).toBe(
+      "Id of a page, e.g. `Badge` vs. Card.",
+    )
+  })
+
+  it("reads past a full stop followed by a lower-case word, as after i.e. or etc.", () => {
+    expect(firstSentence("Its size, i.e. width, height etc. and depth. Second one.")).toBe(
+      "Its size, i.e. width, height etc. and depth.",
+    )
+  })
+
+  it("ends at etc. before a capital and at the end of the text", () => {
+    expect(firstSentence("Colours, sizes etc. Next one.")).toBe("Colours, sizes etc.")
+    expect(firstSentence("Colours, sizes etc.")).toBe("Colours, sizes etc.")
+  })
 })
 
 describe("readmeSummary", () => {
@@ -243,9 +260,10 @@ describe("readmeSummary", () => {
 })
 
 describe("kindOf", () => {
-  it("names the five kinds", () => {
+  it("names the six kinds, an enum apart from the types because it is also a value", () => {
     expect(kindOf("Props", "interface", false)).toBe("type")
     expect(kindOf("Alias", "typeAlias", false)).toBe("type")
+    expect(kindOf("ThemeValue", "enum", false)).toBe("enum")
     expect(kindOf("useThing", "function", false)).toBe("hook")
     expect(kindOf("Button", "function", true)).toBe("component")
     expect(kindOf("DEFAULT_COLOR", "variable", false)).toBe("constant")

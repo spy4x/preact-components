@@ -189,7 +189,13 @@ export function WidgetCard(
           : status === "error"
           ? (
             <div class="flex flex-1 flex-col items-start justify-center gap-2">
-              <p class="text-sm text-danger">{errorMessage}</p>
+              {
+                /* Once mounted, the status region above speaks the error; hiding this copy then
+                  keeps a screen reader from finding it twice. Before that, this is the one copy. */
+              }
+              <p class="text-sm text-danger" aria-hidden={mounted ? "true" : undefined}>
+                {errorMessage}
+              </p>
               {onRetry
                 ? <Button variant="secondary" size="sm" onClick={retry}>{retryLabel}</Button>
                 : null}

@@ -183,6 +183,15 @@ describe("seoHeadTags", () => {
     expect(tags.has("twitter:image:alt")).toBe(false)
   })
 
+  it("omits both alt tags when imageAlt is empty", () => {
+    const tags = tagMap({ ...PAGE, imageAlt: "" })
+
+    expect(tags.get("og:image")).toBe(PAGE.ogImage)
+    expect(tags.get("twitter:image")).toBe(PAGE.ogImage)
+    expect(tags.has("og:image:alt")).toBe(false)
+    expect(tags.has("twitter:image:alt")).toBe(false)
+  })
+
   it("puts twitter:creator right after twitter:site", () => {
     const keys = seoHeadTags(PAGE).map((tag) => tag.attrs.name)
     const site = keys.indexOf("twitter:site")

@@ -80,8 +80,9 @@ describe("AttachmentList", () => {
 
     expect(row(html, "tickets.png")).toMatch(/<img[^>]*src="thumb.png"/)
     expect(row(html, "tickets.png")).toMatch(/<img[^>]*\salt(=""|\s|\/)/)
+    expect(row(html, "tickets.png")).not.toContain('data-e2e="attachment-icon"')
     expect(row(html, "scan.pdf")).not.toContain("<img")
-    expect(row(html, "scan.pdf")).toContain("<svg")
+    expect(row(html, "scan.pdf")).toMatch(/<span[^>]*data-e2e="attachment-icon"[^>]*><svg\b/)
   })
 
   it("makes a ready image a button that opens it, described by its meta line", () => {

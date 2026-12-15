@@ -8,6 +8,7 @@ import {
   poll,
   pressKey,
   reloadAndHydrate,
+  scaleTimeout,
   settledScroll,
 } from "./harness.ts"
 import { AUTHOR, PAGE_TITLE, REPOSITORY } from "../src/site.ts"
@@ -404,7 +405,7 @@ const TEXT_DRAWN_IN_BROWSER: Record<string, DrawnInBrowser> = {
     parts: 3,
     reason:
       "LineChart fits its X labels to its axis: the server cannot measure, so it picks them " +
-      "for a phone's 280 px axis, and the browser measures the real axis and picks again, so a " +
+      "for a phone's 200 px axis, and the browser measures the real axis and picks again, so a " +
       "wider card shows more dates; each of the card's three charts has one such label row",
   },
   "demo-LoopVideo": {
@@ -466,7 +467,11 @@ async function lazyContentShown(devtools: Devtools): Promise<void> {
  */
 async function serverTextChecks(devtools: Devtools): Promise<void> {
   const hydrated = await reloadAndHydrate(devtools)
-  if (!hydrated) throw new Error("the page did not hydrate within 10s of its reload")
+  if (!hydrated) {
+    throw new Error(
+      `the page did not hydrate within ${Math.round(scaleTimeout(10_000) / 1000)}s of its reload`,
+    )
+  }
   const drawnBy = JSON.stringify(
     Object.fromEntries(
       Object.entries(TEXT_DRAWN_IN_BROWSER).map(([id, { selector }]) => [id, selector]),
@@ -749,6 +754,16 @@ async function tooltipTriggerCheck(devtools: Devtools, width: number): Promise<v
   for (let index = 0; index < count; index++) {
     const trigger = `${cells}[${index}].querySelector("[aria-describedby]")`
     const inView = await centreInView(devtools, trigger)
+    if (!inView) {
+      const name = await devtools.evaluate<string>(
+        `(() => {
+          const el = ${trigger}
+          return el?.getAttribute("aria-label") ?? el?.textContent.trim() ?? "cell #${index}"
+        })()`,
+      ).catch(() => `cell #${index}`)
+      covered.push(`${name} (not in view)`)
+      continue
+    }
     const hit = await devtools.evaluate<{ name: string; own: boolean; by: string }>(`(() => {
       const trigger = ${trigger}
       const box = trigger.getBoundingClientRect()
@@ -763,7 +778,7 @@ async function tooltipTriggerCheck(devtools: Devtools, width: number): Promise<v
           : hit.tagName,
       }
     })()`)
-    if (!inView || !hit.own) covered.push(`${hit.name} (${inView ? hit.by : "not in view"})`)
+    if (!hit.own) covered.push(`${hit.name} (${hit.by})`)
   }
   await devtools.evaluate(`globalThis.scrollTo({ top: 0, behavior: "instant" })`)
   check(
