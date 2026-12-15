@@ -298,8 +298,8 @@ const TOASTR_LABELS: Required<Pick<ToastrProps, "label" | "dismissLabel">> = {
  * The auto-dismiss timer pauses while the pointer is over the stack or focus is inside it, and
  * resumes with the time it had left. That alone leaves a keyboard user racing the timer to Tab
  * across the page, so the stack also answers Alt+T, announced in `aria-keyshortcuts`, anywhere on
- * the page: it moves focus to the newest toast's action, or to its dismiss control when it has
- * none, which pauses every timer. Escape inside the stack then returns focus to where it came from
+ * the page: it moves focus to the action of the last toast in `toasts`, the newest in
+ * `createToastStore`'s order, or to its dismiss control when it has none, which pauses every timer. Escape inside the stack then returns focus to where it came from
  * and dismisses nothing; the timers resume once focus has left. The physical key is read, so
  * Option+T works on a Mac too.
  *
@@ -332,7 +332,7 @@ export function Toastr(
   const returnFocusTo = useRef<HTMLElement | null>(null)
   const region = useRef<HTMLDivElement>(null)
 
-  // Alt+T focuses the newest toast's first button: its action, else its dismiss control. `code`,
+  // Alt+T focuses the last toast's first button: its action, else its dismiss control. `code`,
   // not `key`: Option+T types "†" on a Mac. Read from the DOM, so the listener outlives `toasts`.
   useEffect(() =>
     listenToKeydown(document, (event) => {
