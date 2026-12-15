@@ -21,7 +21,7 @@ Preact + Tailwind primitives extracted from earlier source applications.
   appended, not merged. `Breadcrumbs`,
   `Combobox` (with its `inputClass` and `listboxClass`), `CommandPalette`, `DecisionCard`,
   `DemoVideo`, `DialogActions`, `Explorable`, `FactList`, `ImageGallery`, `LanguagePicker`,
-  `Lightbox` (#471), `ListField`, `LookGrid`, `LookTile`, `LoopVideo`, `Modal`, `OrderBar`,
+  `Lightbox`, `ListField`, `LookGrid`, `LookTile`, `LoopVideo`, `Modal`, `OrderBar`,
   `PlanCard`, `PostList`, `PricingTable`, `Prose`, `RadioChips` (its `optionsClass`), `ScreenTour`,
   `Slider`, `StoryTile`, `ThemePreview`, `ThemeToggle`, `TldrBox`, `Toastr`, `UpgradePrompt` and
   `YouTubeVideo` use `join` instead; `ConfirmDialog` and `ShortcutsDialog` hand their `class` to
@@ -46,15 +46,14 @@ Preact + Tailwind primitives extracted from earlier source applications.
   `deno info ui/<file>.tsx`. It acts only on the components it forwards refs for; nothing else in
   this package or a caller's own markup is affected.
 
-## Ledger rows (#257)
+## Ledger rows
 
 A line with no real columns — an outcome sentence, a price line — is not a new component. Apply
 `theme/preset.css`'s own `border-subtle` token directly: `class="border-subtle flex
 items-baseline justify-between gap-4 border-b py-2 last:border-b-0"` on each row, inside whatever
 wraps the list (a `<ul>`, a `<div>`, `Card`'s `CardBody`). It is the same token `Table`'s own row
 dividers read through `divide-subtle`, so both repaint under every palette, on markup that is not a
-table because the content has no columns to be one. See #257's own "What I suggest" for the two
-options this decides between.
+table because the content has no columns to be one.
 
 ## Components
 
@@ -445,7 +444,7 @@ and links and form posts inside it work. Hydration swaps that for the menu butto
 browser paints: the hydrated markup, keyboard handling and roles are the menu's alone. A panel the
 visitor opened before hydration stays open, with focus on its first item or its checked choice, and a trigger that had
 focus keeps it. The fallback has no Escape and no arrow keys, and it does not close when focus or a
-click leaves it. So it announces no menu either (#537): until its `Dropdown` hydrates, the panel
+click leaves it. So it announces no menu either: until its `Dropdown` hydrates, the panel
 has no `role="menu"`, `aria-orientation` or `menuLabel` name, and a `DropdownItem` is a plain link
 or button with no `role="menuitem"`, in the tab order, because Tab is the only key that reaches it
 before then. Hydration puts the roles and the name back and takes the items out of the tab order.
@@ -838,7 +837,7 @@ since typing a value or picking one of the two presets is the only way to reach 
 A wall-clock string cannot say which of a repeated hour it means: on the night a zone puts its
 clocks back, `2026-10-25T02:30` happens twice in `Europe/Berlin`, and a caller that converts it
 itself gets whichever instant its date library defaults to — so a "Last 24 hours" range could query
-23 or 25 hours, and "Last hour" none (#264). So every range `onChange` hands back in this mode is an
+23 or 25 hours, and "Last hour" none. So every range `onChange` hands back in this mode is an
 `ExactDateTimeRange`: the same two strings, plus `fromInstant` and `toInstant`, the exact moments
 they mean as UTC ISO 8601 strings (`2026-10-25T01:30:00.000Z`). Query by those. Both instant fields
 are optional on `DateTimeRange` itself, so a `range` passed in without them is still valid.
@@ -3730,7 +3729,7 @@ in this package's `deno.json` because the root import map has no renderer.
 `MetricsList` and the higher-level selectors (`CurrencySelector`, `DateRangeSelector`,
 `AccountSelector`) stay app-side for now — `MetricsList` is theme-coupled and belongs with the
 charts work. `DeletionValidation` belongs with the CRUD package. `DateTimeFilter`'s time-of-day
-mode is `DateRangePicker`'s `withTime` option (#142); nothing app-side answering to that name is
+mode is `DateRangePicker`'s `withTime` option; nothing app-side answering to that name is
 extracted here.
 
 Removed in #352 because another component already covers each one: `CiStatusPill` (a `Badge` with a
