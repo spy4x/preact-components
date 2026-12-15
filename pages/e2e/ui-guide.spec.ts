@@ -87,9 +87,10 @@ const KNOWN_INCOMPLETE: Record<GuidePageId, Readonly<Record<string, KnownCount>>
     // A one-character `Kbd` key that axe leaves undecided for its short text, with no ratio
     // measured (#776). Its colours read 18.3:1 in light, 17.0:1 in dark and 16.0:1 in ink.
     [SHORT]: [1, 1],
-    // The `LoopVideo` card's silent loop, which has no `<track kind="captions">`: a clip with no
-    // sound has nothing to caption, and its `aria-label` is its text alternative.
-    "video-caption: caption": [1, 1],
+    // The `LoopVideo` card's two silent loops (button over and below the clip), which have no
+    // `<track kind="captions">`: a clip with no sound has nothing to caption, and its
+    // `aria-label` is its text alternative.
+    "video-caption: caption": [2, 2],
   },
   icons: { [OBSCURED]: [1, 1] },
   // The header's version pill and eight months of the `.pc-scrollbar` card's scrolling row.
