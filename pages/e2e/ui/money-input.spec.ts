@@ -75,4 +75,24 @@ export const specs: readonly Spec[] = [
       return await axeCleanIn(page, `#demo-MoneyInput`)
     },
   },
+  {
+    name: "MoneyInput disabled: a real submit posts no amount, and posts it again once enabled",
+    pageId: "ui",
+    run: async (page) => {
+      const lock = page.locator(`[data-e2e="money-input-lock"]`)
+      const submit = page.locator(`[data-e2e="money-input-submit"]`)
+      const submits = page.locator(`[data-e2e="money-input-submits"]`)
+      await lock.click()
+      await page.locator("#guide-money-input:disabled").waitFor()
+      await submit.click()
+      await submits.filter({ hasText: "submits: 1," }).waitFor()
+      const posted = await submits.textContent()
+      if (!posted?.includes("posted: (none)")) throw new Error(`a disabled field ${posted}`)
+      await lock.click()
+      await page.locator("#guide-money-input:enabled").waitFor()
+      await submit.click()
+      await submits.filter({ hasText: "submits: 2, posted: 1999" }).waitFor()
+      return await axeCleanIn(page, `#demo-MoneyInput`)
+    },
+  },
 ]
