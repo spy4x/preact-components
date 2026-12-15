@@ -97,7 +97,7 @@
     --color-scrim-strong: oklch(0 0 0 / 0.9); /* a lightbox, whose picture must stand out */
     --color-scrim-foreground: oklch(1 0 0);
 
-    /* Borders — subtle chrome, control border. */
+    /* Borders — subtle chrome, a lighter hairline, a control's 3:1 edge (strong), a button's. */
     --color-border-subtle: oklch(0.928 0.006 264.531); /* gray-200 */
     --color-border-control: oklch(0.872 0.01 258.338); /* gray-300 */
     /* The edge of a field, a radio and a checkbox, and a divider that must show: 3.37:1 on white and
