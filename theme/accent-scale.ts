@@ -313,7 +313,7 @@ export const REGION_END = "/* #endregion accent-scale */"
  * `tokens` with the text between the region markers replaced by {@link accentScaleBlock}.
  *
  * The block is indented to the start marker's own depth: the region sits inside `tokens.css`'s
- * `@layer` rule (#470), and `deno fmt` indents it there, so an unindented block would never equal
+ * `@layer` rule, and `deno fmt` indents it there, so an unindented block would never equal
  * the formatted file.
  *
  * @throws If either marker is missing.

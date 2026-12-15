@@ -117,6 +117,40 @@ function unmark(container: FakeElement) {
   unmarkZoomable(container as unknown as Element)
 }
 
+describe("markZoomable on a later pass", () => {
+  const noFallback = { ...MARKS, fallbackAlt: "" }
+
+  it("marks an image that gained an alt after a pass that refused it", () => {
+    const image = new FakeElement("img")
+    const container = new FakeElement("div").append(image)
+    mark(container, noFallback)
+    expect(image.hasAttribute(MARKER)).toBe(false)
+    image.setAttribute("alt", "A cat")
+    mark(container, noFallback)
+    expect(image.getAttribute("tabindex")).toBe("0")
+    expect(image.getAttribute("aria-label")).toBe("Zoom: A cat")
+  })
+
+  it("renames a marked image whose alt changed", () => {
+    const image = new FakeElement("img", { alt: "A cat" })
+    const container = new FakeElement("div").append(image)
+    mark(container)
+    image.setAttribute("alt", "A dog")
+    mark(container)
+    expect(image.getAttribute("aria-label")).toBe("Zoom: A dog")
+  })
+
+  it("renames a marked image after its full file and its description changed", () => {
+    const image = new FakeElement("img", { alt: "A crop" })
+    const container = new FakeElement("div").append(image)
+    mark(container)
+    image.setAttribute("data-lightbox-src", "full.png")
+    image.setAttribute("data-lightbox-alt", "The whole screen")
+    mark(container)
+    expect(image.getAttribute("aria-label")).toBe("Zoom: The whole screen")
+  })
+})
+
 describe("unmarkZoomable", () => {
   it("keeps the image's own classes, even a ring utility, and drops the ring it added", () => {
     const own = ["rounded", FOCUS_RING[0]]

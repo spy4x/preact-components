@@ -19,6 +19,17 @@ const layout = "relative justify-center min-w-11 px-2 sm:ps-3 sm:pe-4"
  */
 const check = "absolute top-0.5 end-0.5 size-3 sm:size-2.5 stroke-3"
 
+/**
+ * A pressed chip's fill in its own colour, in the text colour that reads on it. A light colour (black
+ * text) is edged with the strong border so it shows on a light surface; a dark one is edged with
+ * itself.
+ */
+function ownColourStyle(own: string): JSX.CSSProperties {
+  const text = readableTextColor(own)
+  const borderColor = text === "#000000" ? "var(--color-border-strong)" : own
+  return { backgroundColor: own, borderColor, color: text }
+}
+
 /** One chip of a {@link ToggleChips} group. */
 export interface ToggleChipOption {
   /** What `value` and `onChange` carry for this chip. Unique within the group. */
@@ -29,7 +40,9 @@ export interface ToggleChipOption {
   /**
    * This chip's own colour as `#rrggbb`, such as a tag's: pressed, the chip is filled with it in
    * black or white text, whichever reads better, with a dot in that text colour before the text;
-   * unpressed, the dot before the text is in this colour.
+   * unpressed, the dot before the text is in this colour, edged with the strong border. A light
+   * colour (black text) edges the pressed chip with the strong border too, so it shows on a light
+   * surface.
    * It wins over the group's `color`. A value that is no `#rrggbb` is ignored.
    */
   color?: string
@@ -103,6 +116,8 @@ export function toggleChipSelection(
  * in its top end corner, so being pressed does not rest on colour alone; an unpressed one is a
  * plain chip on the surface, in the full text colour. An option with a `color` of its own (a
  * tag's) is filled with it when pressed and shows it as a dot, in its text colour when pressed.
+ * The unpressed dot, and a pressed chip of a light colour, get the strong border as an edge, so a
+ * light colour still shows on a light surface.
  * The check takes no width, so pressing a chip moves no chip of the row. Every chip is at least
  * 44 px square on a phone, where seven weekday chips fit a 358 px row. The group is a
  * `role="group"` named by `ariaLabel`.
@@ -140,16 +155,17 @@ export function ToggleChips(props: ToggleChipsProps): JSX.Element {
               pressed ? "filled" : "outline",
               cn(chip, layout, !pressed && unpressed),
             )}
-            style={pressed && own
-              ? { backgroundColor: own, borderColor: own, color: readableTextColor(own) }
-              : undefined}
+            style={pressed && own ? ownColourStyle(own) : undefined}
             onClick={() => press(option.value)}
           >
             {own
               ? (
                 <span
                   aria-hidden="true"
-                  class={cn("size-2.5 shrink-0 rounded-full", pressed && "bg-current")}
+                  class={cn(
+                    "size-2.5 shrink-0 rounded-full",
+                    pressed ? "bg-current" : "border border-strong",
+                  )}
                   style={pressed ? undefined : { backgroundColor: own }}
                 />
               )
