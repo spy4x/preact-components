@@ -3271,9 +3271,10 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
   matching items in their original order. Use them to filter a list the way `Combobox` does.
 - `defaultGetLabel(item)` is `String(item)`, the text rule `Combobox` uses when no `getLabel` is
   given; a `getLabel` of your own can fall back to it.
-- `nextComboboxState(state, key, count)` says what that key does to the highlight
-  and the open state, wrapping at both ends, and `comboboxKeyAction(key, state, count)` adds whether
-  to call `preventDefault()` and which option `Enter` selects. Together they are the whole keyboard
+- `nextComboboxState(state, key, count, isDisabled?)` says what that key does to the highlight
+  and the open state, wrapping at both ends and skipping each index `isDisabled` marks, and
+  `comboboxKeyAction(key, state, count, isDisabled?)` adds whether to call `preventDefault()` and
+  which option `Enter` selects, never a disabled one. Together they are the whole keyboard
   table, for a search field that should behave like a `Combobox`; `CommandPalette` uses them. The
   key is a `ComboboxKey`: the event's `key`, with `"Alt+"` in front for Alt with an arrow.
 - `listboxContent`, `activeDescendant`, `comboboxListboxId` and `comboboxOptionId` are exported for

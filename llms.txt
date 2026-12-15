@@ -1109,7 +1109,7 @@ clampProgress	helper	@spy4x/preact-ui	Clamp a progress reading into `0…max` an
 clearCommandPaletteRecent	helper	@spy4x/preact-ui	Forgets the recent picks a `CommandPalette` keeps under `storageKey`, such as on sign-out, so the next person on the device does not see them.
 clickByHotkey	helper	@spy4x/preact-ui	Click an element for a key press, the way a hotkey should: only when the reader could have clicked it themselves.
 clientWidthWithoutScrollbar	helper	@spy4x/preact-ui	Read the layout width once the scrollbar clamping is in place.
-comboboxKeyAction	helper	@spy4x/preact-ui	The whole key decision table of the combobox: state, `preventDefault` and selection, decided purely from the key, the current state and the length of the filtered list.
+comboboxKeyAction	helper	@spy4x/preact-ui	The whole key decision table of the combobox: state, `preventDefault` and selection, decided purely from the key, the current state, the length of the filtered list and which of its options are disabled.
 comboboxListboxId	helper	@spy4x/preact-ui	`id` of the popup listbox of the combobox whose base id is `id`.
 comboboxOptionId	helper	@spy4x/preact-ui	`id` of one option, which is also what `aria-activedescendant` points at.
 comboboxSections	helper	@spy4x/preact-ui	Arrange the items a filter left into the sections the popup draws.
