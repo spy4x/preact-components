@@ -1,4 +1,12 @@
-import { check, type Devtools, PAGE_UNTIL, poll, pressKey, settledScroll } from "../harness.ts"
+import {
+  check,
+  type Devtools,
+  PAGE_UNTIL,
+  poll,
+  pressKey,
+  scaleTimeout,
+  settledScroll,
+} from "../harness.ts"
 import { clickAtPoint, elementCenter } from "./shared-forms.ts"
 import { typeInto } from "./shared-typing.ts"
 
@@ -399,7 +407,10 @@ export async function moneyInputPreHydrationChecks(devtools: Devtools): Promise<
         requestStage: "Request",
       }],
     })
-    const paused = devtools.once<{ requestId: string }>("Fetch.requestPaused", 20_000)
+    const paused = devtools.once<{ requestId: string }>(
+      "Fetch.requestPaused",
+      scaleTimeout(20_000),
+    )
     await devtools.send("Page.reload", { ignoreCache: true })
     const { requestId } = await paused
 

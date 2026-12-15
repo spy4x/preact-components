@@ -508,6 +508,13 @@ export { type ToggleChangeProps, ToggleSwitch, type ToggleSwitchProps } from "./
 export { Tooltip, type TooltipPlacement, type TooltipProps } from "./tooltip.tsx"
 export { Tour, type TourCloseReason, type TourProps, type TourStep } from "./tour.tsx"
 export {
+  Turnstile,
+  turnstileField,
+  type TurnstileFieldOptions,
+  type TurnstileProps,
+  type TurnstileTheme,
+} from "./turnstile.tsx"
+export {
   type ImageElementLike,
   resolveImage,
   ZoomableImages,

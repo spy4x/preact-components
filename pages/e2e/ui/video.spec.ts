@@ -1,5 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright"
 import type { Locator, Page } from "playwright-core"
+import { hold } from "../../checks/harness.ts"
 import type { Spec } from "../runner.ts"
 import { axePasses } from "./shared.ts"
 
@@ -702,7 +703,7 @@ function loopVideoSpecs(): Spec[] {
         await scrollAway()
         await frame.scrollIntoViewIfNeeded()
         // The observer has had time to call for play if it were going to.
-        await page.waitForTimeout(1_000)
+        await hold(1_000)
         const after = await state()
         if (!after.paused || after.time !== held) {
           throw new Error(`the pause did not hold: paused ${after.paused}, ${held} → ${after.time}`)
@@ -787,7 +788,7 @@ function loopVideoSpecs(): Spec[] {
         await frame.scrollIntoViewIfNeeded()
         const play = button("Play animation")
         await play.waitFor()
-        await page.waitForTimeout(1_000)
+        await hold(1_000)
         if (!(await state()).paused) throw new Error("the clip started by itself")
         const early = await loopRequests()
         if (early.length > 0) throw new Error(`requested before the press: ${early.join(", ")}`)

@@ -515,8 +515,8 @@ export default {
   "QuickAdd.submit": "Ajouter",
   "QuickAdd.tag": "Étiquette {name}",
   "ResendButton.busyLabel": "Envoi…",
-  "ResendButton.label": "renvoyez-le",
-  "ResendButton.readyText": "Rien reçu ? Vérifiez vos spams, ou",
+  "ResendButton.label": "Renvoyez-le",
+  "ResendButton.readyText": "Rien reçu ? Vérifiez vos spams.",
   "ResendButton.sentText": "C’est renvoyé. Vérifiez votre boîte de réception.",
   "ResendButton.waitingText": {
     "one": "Rien reçu ? Vérifiez vos spams. Vous pourrez le renvoyer dans {count} seconde.",
@@ -616,6 +616,12 @@ export default {
   "Tour.nextLabel": "Suivant",
   "Tour.skipLabel": "Passer la visite",
   "Tour.stepLabel": "Étape {step} sur {total}",
+  "Turnstile.expired":
+    "La vérification anti-robot a expiré. Cochez de nouveau la case avant d’envoyer le formulaire.",
+  "Turnstile.failed": "La vérification anti-robot a échoué. Réessayez ou rechargez la page.",
+  "Turnstile.label": "Vérification anti-robot",
+  "Turnstile.loadError":
+    "La vérification anti-robot n’a pas pu se charger. Rechargez la page pour réessayer.",
   "UnsavedGuard.leave": "Quitter",
   "UnsavedGuard.message":
     "Vous avez des modifications non enregistrées. Si vous quittez maintenant, elles seront perdues.",

@@ -1,4 +1,6 @@
 /** Playwright specs for `charts/` components, on the guide's charts page. */
+import chartsAr from "@spy4x/preact-charts/i18n/ar"
+import chartsEn from "@spy4x/preact-charts/i18n/en"
 import type { Page } from "playwright-core"
 import { axeCleanIn } from "./axe-clean.ts"
 import type { Spec } from "./runner.ts"
@@ -702,6 +704,43 @@ function wrappedLabelSpecs(): Spec[] {
   }))
 }
 
+/**
+ * #1777: once hydrated in the browser, `LineChart` appends its keyboard hint to the plot's
+ * accessible name from the active translator, not from the English fallback.
+ */
+function lineChartTranslatorSpec(): Spec {
+  return {
+    name:
+      "LineChart under an Arabic translator: the hydrated plot appends the Arabic keyboard hint",
+    pageId: "charts",
+    run: async (page) => {
+      const card = page.locator("#demo-LineChart")
+      const englishPlot = card.locator("[data-chart-plot][tabindex]").first()
+      await englishPlot.waitFor()
+      const before = await englishPlot.getAttribute("aria-label") ?? ""
+      if (!before.endsWith(chartsEn["LineChart.keyboardHint"])) {
+        throw new Error(`English plot aria-label is ${JSON.stringify(before)}`)
+      }
+      await card.locator(`[data-e2e="line-chart-arabic"]`).check()
+      const arabic = `#demo-LineChart [data-e2e="line-chart-direction"][dir="rtl"]`
+      const arabicPlot = page.locator(`${arabic} [data-chart-plot][tabindex]`).first()
+      await arabicPlot.waitFor()
+      const after = await arabicPlot.getAttribute("aria-label") ?? ""
+      if (!after.endsWith(chartsAr["LineChart.keyboardHint"])) {
+        throw new Error(`Arabic plot aria-label is ${JSON.stringify(after)}`)
+      }
+      if (after.includes(chartsEn["LineChart.keyboardHint"])) {
+        throw new Error(
+          `Arabic plot aria-label still carries English hint: ${JSON.stringify(after)}`,
+        )
+      }
+      // Scan the 30-day chart (no reference line overlapping the plot) under the Arabic provider.
+      const axe = await axeCleanIn(page, `${arabic} [data-e2e="chart-30-days"]`)
+      return `aria-label "${after}"; ${axe}`
+    },
+  }
+}
+
 export const specs: readonly Spec[] = [
   ...wrappedLabelSpecs(),
   labelsApartSpec(320),
@@ -709,6 +748,7 @@ export const specs: readonly Spec[] = [
   arrowDownSpec("LineChart", "[data-chart-plot]"),
   arrowDownSpec("DonutChart", "[data-chart-ring]"),
   hiddenTableSpec(),
+  lineChartTranslatorSpec(),
   ...statsPieceSpecs(),
   ...dependencyGraphSpecs(),
 ]
