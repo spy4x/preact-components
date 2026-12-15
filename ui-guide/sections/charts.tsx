@@ -25,6 +25,7 @@ import { type RankedBarColumns, RankedBars } from "@spy4x/preact-charts/ranked-b
 import { useSignal } from "@preact/signals"
 import { entries } from "../record.ts"
 import type { DemoFragment } from "../registry.ts"
+import { ArabicSwitch } from "./arabic-demo.tsx"
 
 /** A handful of rows in the shape `Bars` takes — no helper, no fetch, no scale to compute. */
 const bars: BarDatum[] = [
@@ -553,31 +554,33 @@ export const chartsDemos = {
   referenceLabel="Target"
 />`,
     render: () => (
-      <div class="flex flex-col gap-6">
-        <LineChart
-          series={revenue}
-          xAxis="time"
-          title="Revenue, k€"
-          referenceValue={12}
-          referenceLabel="Target"
-          valueFormat={(value) => value.toFixed(1)}
-        />
-        <LineChart
-          series={orders}
-          title="Orders per month"
-          height={180}
-          yDomain={[0, 60]}
-          valueFormat={(value) => value.toFixed(0)}
-        />
-        <div data-e2e="chart-30-days">
+      <ArabicSwitch name="line-chart">
+        <div class="flex flex-col gap-6">
           <LineChart
-            series={signups}
-            title="Sign-ups per day"
-            height={160}
+            series={revenue}
+            xAxis="time"
+            title="Revenue, k€"
+            referenceValue={12}
+            referenceLabel="Target"
+            valueFormat={(value) => value.toFixed(1)}
+          />
+          <LineChart
+            series={orders}
+            title="Orders per month"
+            height={180}
+            yDomain={[0, 60]}
             valueFormat={(value) => value.toFixed(0)}
           />
+          <div data-e2e="chart-30-days">
+            <LineChart
+              series={signups}
+              title="Sign-ups per day"
+              height={160}
+              valueFormat={(value) => value.toFixed(0)}
+            />
+          </div>
         </div>
-      </div>
+      </ArabicSwitch>
     ),
   },
   Kpi: {

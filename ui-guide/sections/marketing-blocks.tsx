@@ -325,7 +325,13 @@ export const marketingBlockDemos: DemoFragment = {
       {
         name: "title",
         type: "string",
-        description: "What the clip shows; the link is named `Play video: {title}`.",
+        description: "What the clip shows. It names the play link and the video.",
+      },
+      {
+        name: "playLabel",
+        type: "string",
+        default: `"Play video"`,
+        description: "Words before the title in the play link's name.",
       },
       {
         name: "eager",
@@ -344,6 +350,17 @@ export const marketingBlockDemos: DemoFragment = {
         type: "string",
         default: `"The video didn't load."`,
         description: "Shown in the clip's box, with a link to the file, when no source can play.",
+      },
+      {
+        name: "openFileLabel",
+        type: "string",
+        default: `"Open the video file"`,
+        description: "The link to the first source under `errorLabel`.",
+      },
+      {
+        name: "class",
+        type: "string",
+        description: "Utilities for the root, joined after its own.",
       },
       {
         name: "...rest",
@@ -604,6 +621,28 @@ export const marketingBlockDemos: DemoFragment = {
       { name: "Icon", type: "ComponentType<IconProps>", description: "A glyph in an accent tile." },
       { name: "href", type: "string", description: "Where the link goes; left out, no link." },
       {
+        name: "target",
+        type: "string",
+        description: 'The link\'s `target`, such as `"_blank"`. Ignored without `href`.',
+      },
+      {
+        name: "rel",
+        type: "string",
+        description:
+          'The link\'s `rel`, such as `"noopener"`; none by default. Ignored without `href`.',
+      },
+      {
+        name: "linkAttributes",
+        type: "Record<`data-${string}`, string>",
+        description: "`data-*` attributes for the link, such as an analytics event name.",
+      },
+      {
+        name: "data-*",
+        type: "string",
+        description:
+          'Any `data-*` attribute on the card\'s root; its own `data-e2e="feature-card"` wins.',
+      },
+      {
         name: "linkLabel",
         type: "string",
         default: `"Learn more"`,
@@ -635,6 +674,17 @@ export const marketingBlockDemos: DemoFragment = {
     media={<img src="/admin.png" alt="The admin panel's list of users" />}
   >
     Every feature has its operator view on a host of its own.
+  </FeatureCard>
+  <FeatureCard
+    id="feature-source"
+    title="Open source"
+    href="https://github.com/acme/app"
+    target="_blank"
+    rel="noopener"
+    linkAttributes={{ "data-event": "feature-source" }}
+    data-section="features"
+  >
+    Read the code, run it yourself or send a fix.
   </FeatureCard>
 </div>`,
     render: () => (
@@ -769,15 +819,15 @@ export const marketingBlockDemos: DemoFragment = {
 // @import "@spy4x/preact-theme/theme-preview.css";
 <ThemePreview>
   <Button variant="primary">Save</Button>
-  <Badge text="Live" tone="success" />
+  <Badge text="Live" tone="success" variant="outline" class="bg-success-soft" />
 </ThemePreview>`,
     render: () => (
       <ThemePreview name="ui-guide-theme-preview">
         <div class="flex flex-col gap-4">
           <div class="flex flex-wrap items-center gap-3">
-            <Button variant="primary">Save</Button>
-            <Button variant="secondary">Cancel</Button>
-            <Badge text="Live" tone="success" />
+            <Button variant="primary" class="transition-none">Save</Button>
+            <Button variant="secondary" class="transition-none">Cancel</Button>
+            <Badge text="Live" tone="success" variant="outline" class="bg-success-soft" />
           </div>
           <Field id="theme-preview-email" label="Email">
             <Input type="email" placeholder="you@example.com" />

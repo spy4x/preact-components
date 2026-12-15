@@ -43,7 +43,10 @@
  * button, which drops the focus of a reader who pressed it to the page body. So when `busy` turns
  * off while focus is on the body or still on that button, it moves to the error the answer
  * brought: the named field for a field error, the message itself for a form-level one, and back to
- * the submit button when there is no error. Focus the reader put anywhere else stays there.
+ * the submit button when there is no error. Focus the reader put anywhere else stays there. An
+ * app that clears `busy` first and sets the error in a later render gets the same hand-off: when
+ * focus went back to the submit button, the next change of the error moves it on from there or
+ * the body, and that next change, or `busy` turning on, ends the wait.
  *
  * **The error live region is in the page before there is anything to announce**, the same pattern
  * `SWUpdater` and `Combobox` use and `system/README.md`'s "A live region is always present and
@@ -279,6 +282,13 @@ export interface AuthFormProps {
    * form, and it must not hold a form of its own.
    */
   footer?: ComponentChildren
+  /**
+   * Caller content drawn on the credentials step after the password field and before the submit
+   * button, so the button stays the form's last control: a bot-check widget the submit needs, for
+   * instance. Wrapped in an element carrying `data-e2e="auth-form-before-submit"`; nothing is
+   * rendered for it when this is absent, nor on the one-time-code step.
+   */
+  beforeSubmit?: ComponentChildren
   /** Utilities for the `<form>` itself. */
   class?: string
 }
@@ -316,6 +326,7 @@ export function AuthForm(
     onLoginInput,
     submitVariant = "primary",
     footer,
+    beforeSubmit,
     class: className,
   }: AuthFormProps,
 ): JSX.Element {
@@ -335,6 +346,7 @@ export function AuthForm(
   const formRef = useRef<HTMLFormElement>(null)
   const messageRef = useRef<HTMLParagraphElement>(null)
   const wasBusy = useRef(busy)
+  const lateHandOff = useRef(false)
 
   // The one focus move this component makes on its own initiative, and only on this one
   // transition — see the module doc for why that mirrors `Calendar`'s own rule.
@@ -342,19 +354,23 @@ export function AuthForm(
     if (step === "one-time-code") codeRef.current?.focus()
   }, [step])
 
-  // Hands on the focus a disabled submit button dropped; see the module doc.
+  // Hands on the focus a disabled submit button dropped, also to an error that comes one change
+  // after `busy` ended; see the module doc. Every run spends a hand-off still due.
   useEffect(() => {
     const ended = wasBusy.current && !busy
     wasBusy.current = busy
+    const late = lateHandOff.current && problem !== null
+    lateHandOff.current = false
     const form = formRef.current
-    if (!ended || !form) return
+    if (!(ended || late) || !form) return
     const submit = form.querySelector<HTMLButtonElement>(`button[type="submit"]`)
     const active = document.activeElement
     if (active !== null && active !== document.body && active !== submit) return
     const field = problem?.field && form.elements.namedItem(fieldNames[problem.field])
     const target = field instanceof HTMLElement ? field : problem ? messageRef.current : submit
+    lateHandOff.current = target === submit
     target?.focus()
-  }, [busy])
+  }, [busy, problem?.message, problem?.field])
 
   const handleSubmit = (event: JSX.TargetedEvent<HTMLFormElement, SubmitEvent>) => {
     // Checked before anything else, and before either branch below picks a callback: a busy
@@ -463,6 +479,9 @@ export function AuthForm(
                 />
               )}
             </Field>
+            {beforeSubmit !== undefined && beforeSubmit !== null && beforeSubmit !== false
+              ? <div data-e2e="auth-form-before-submit">{beforeSubmit}</div>
+              : null}
             <div class="flex flex-wrap items-center gap-3">
               <Button
                 type="submit"
