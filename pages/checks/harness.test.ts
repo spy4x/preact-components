@@ -1859,16 +1859,18 @@ describe("hold grows a nothing-happens wait with the throttle and the host's loa
   })
 
   it("loadFactor is 1 for a non-finite, zero or negative load or core count", () => {
-    for (const [load1, cores] of [
-      [Number.NaN, 16],
-      [Number.POSITIVE_INFINITY, 16],
-      [0, 16],
-      [-3, 16],
-      [32, Number.NaN],
-      [32, Number.POSITIVE_INFINITY],
-      [32, 0],
-      [32, -16],
-    ]) {
+    for (
+      const [load1, cores] of [
+        [Number.NaN, 16],
+        [Number.POSITIVE_INFINITY, 16],
+        [0, 16],
+        [-3, 16],
+        [32, Number.NaN],
+        [32, Number.POSITIVE_INFINITY],
+        [32, 0],
+        [32, -16],
+      ]
+    ) {
       expect(loadFactor(load1, cores), `loadFactor(${load1}, ${cores})`).toBe(1)
     }
   })
