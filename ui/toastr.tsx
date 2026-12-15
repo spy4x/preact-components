@@ -299,8 +299,9 @@ const TOASTR_LABELS: Required<Pick<ToastrProps, "label" | "dismissLabel">> = {
  * resumes with the time it had left. That alone leaves a keyboard user racing the timer to Tab
  * across the page, so the stack also answers Alt+T, announced in `aria-keyshortcuts`, anywhere on
  * the page: it moves focus to the action of the last toast in `toasts`, the newest in
- * `createToastStore`'s order, or to its dismiss control when it has none, which pauses every timer. Escape inside the stack then returns focus to where it came from
- * and dismisses nothing; the timers resume once focus has left. The physical key is read, so
+ * `createToastStore`'s order, or to its dismiss control when it has none, which pauses every timer.
+ * Escape inside the stack then returns focus to where it came from and dismisses nothing; the
+ * timers resume once focus has left. The physical key is read, so
  * Option+T works on a Mac too.
  *
  * **This component owns every dismiss timer, including for toasts that came out of a store.**
