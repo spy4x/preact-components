@@ -567,6 +567,10 @@ export function TagInput({
         role="listbox"
         aria-label={suggestionsLabel}
         hidden={!shown}
+        // Out of the Tab order. Chrome makes a box that scrolls a tab stop, so a list longer than
+        // its `max-h-60` took the `Tab` meant for the next control. Focus stays on the input, as the
+        // pattern wants.
+        tabIndex={-1}
         class={listboxClasses}
       >
         {visible.map((suggestion, index) => {
