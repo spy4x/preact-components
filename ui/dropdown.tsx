@@ -791,7 +791,7 @@ export function Dropdown(props: DropdownProps): JSX.Element {
         onMouseDown={(event) => event.preventDefault()}
         onClick={(event) => {
           event.stopPropagation()
-          isOpen.value = false
+          close(true)
         }}
       />
     )

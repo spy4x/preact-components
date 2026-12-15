@@ -226,6 +226,19 @@ function dropdownSheetSpecs(): Spec[] {
       },
     })),
     {
+      name: "Dropdown at 390 px, as a sheet: a tap on the backdrop above the sheet closes the " +
+        "menu and hands focus back to its trigger (#1926)",
+      pageId: "ui",
+      run: async (page) => {
+        const sheet = await openScrollingTagsSheet(page)
+        // The sheet sits at the bottom of the window, so the backdrop's top edge is uncovered.
+        // Playwright refuses the click when another element would receive it there.
+        await page.locator("[data-dropdown-scrim]").click({ position: { x: 195, y: 10 } })
+        await sheet.tagsMenu.waitFor({ state: "hidden" })
+        await sheet.focusIsOn(sheet.tags)
+      },
+    },
+    {
       name: "Dropdown at 390 px, in a sheet that scrolls: the focused item is the one tab stop; " +
         "the arrow keys, Home and End move it, Shift+Tab reaches the trigger with the menu " +
         "open, Escape hands focus back and leaves no tab stop, and Tab leaves and closes the menu",

@@ -8604,6 +8604,9 @@ checklist stores nothing.
 />
 ```
 
+An empty `steps` list renders nothing, so a list the app is still loading never shows the finished
+state.
+
 The first step that is not done is the next one: it carries `aria-current="step"`, its ring holds a
 dot, and its action is the card's one primary control, in the footer. While consecutive actions are
 buttons that control is the same element, so when a press completes a step in place, focus stays on

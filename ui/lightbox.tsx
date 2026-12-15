@@ -361,6 +361,8 @@ export function Lightbox(
     const onKeyDown = (event: KeyboardEvent) => {
       const state = latest.current
       if (!state.open || state.total <= 1) return
+      // Alt, Ctrl or Meta with an arrow is the browser's (Back, Forward) or the system's, not ours.
+      if (event.altKey || event.ctrlKey || event.metaKey) return
       const step = inlineStep(event.key, isRightToLeft(dialog))
       if (step === 0) return
       event.preventDefault()
