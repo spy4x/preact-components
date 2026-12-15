@@ -9054,7 +9054,11 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
 - `numberStepperKey(key, value, range, rtl)` is the number a key press on a `NumberStepper` moves
   `value` to inside `range` (`{ min, max, step, largeStep }`), or `undefined` for a key it leaves
   alone: the arrows step (Left and Right swapped when `rtl`), PageUp and PageDown take
-  `largeStep`, Home and End go to the ends, and a digit sets that number when it is in range.
+  `largeStep`, Home and End go to the ends, and a digit sets that number when it is in range. It
+  rounds `min` up and `max` down, rounds `step` to a whole number of at least 1, and keeps
+  `largeStep` (optional; a tenth of the range by default) at least `step`. A `value` that is not
+  finite counts as `min`, and a range whose bounds are not finite or whose `min` is above `max`
+  returns `undefined` for every key.
 
 ### PageHeader (`./page-header`)
 
