@@ -116,8 +116,8 @@ interface RoundBoxColours {
 
 /**
  * The round `Checkbox`'s colours in the light, dark and ink palettes: the tick clears 3:1 against
- * the fill it sits on, and the empty ring is drawn in `--color-border-strong` and shows at least as
- * clearly as the theme's square box's border does in the light palette. Then, with forced
+ * the fill it sits on, and the empty ring is drawn in `--color-border-strong` and clears 3:1 against
+ * the box's fill, as the theme's square box's border does in the light palette. Then, with forced
  * colours on, the tick is drawn in the system text colour, so it stays visible when the browser
  * replaces the fill.
  *
@@ -215,15 +215,16 @@ export async function roundCheckboxColourChecks(devtools: Devtools): Promise<voi
     }
   })()`)
 
-  // The square box's border in the light palette is the dimmest edge the theme already accepts.
-  const floor = reading.light.square - 0.005
+  // A control's edge needs 3:1 against what it sits on; the light square box's border meets it too.
+  const floor = 3
   for (const palette of ["light", "dark", "ink"] as const) {
     const colours = reading[palette]
     check(
       `in the ${palette} palette a round Checkbox's tick clears 3:1 against its fill, and its ` +
-        "empty ring is drawn in --color-border-strong and shows at least as clearly as a light " +
-        "square Checkbox's border",
-      colours.found && colours.tick >= 3 && colours.ringIsToken && colours.ring >= floor,
+        "empty ring is drawn in --color-border-strong and clears 3:1, as a light square " +
+        "Checkbox's border does",
+      colours.found && colours.tick >= 3 && colours.ringIsToken && colours.ring >= floor &&
+        reading.light.square >= floor,
       `tick ${colours.tick.toFixed(2)}:1, ring ${colours.ring.toFixed(2)}:1, light square ` +
         `${reading.light.square.toFixed(2)}:1 — ${colours.detail}`,
     )

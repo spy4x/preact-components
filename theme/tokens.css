@@ -100,7 +100,10 @@
     /* Borders — subtle chrome, control border. */
     --color-border-subtle: oklch(0.928 0.006 264.531); /* gray-200 */
     --color-border-control: oklch(0.872 0.01 258.338); /* gray-300 */
-    --color-border-strong: oklch(0.707 0.022 261.325); /* gray-400: a checkbox, a divider that must show */
+    /* The edge of a field, a radio and a checkbox, and a divider that must show: 3.37:1 on white and
+       3.06:1 on the canvas, where gray-400 read 2.36:1. --color-border-control stays the lighter
+       hairline of a table, a code block and a chart axis. */
+    --color-border-strong: oklch(0.64 0.025 264.364);
     /* A secondary button's edge: gray-500, 4.84:1 on white and 4.39:1 on the canvas. gray-400 reads
        only 2.36:1 on the canvas, below the 3:1 a control's boundary needs (spy4x/seed#172). */
     --color-border-button: oklch(0.551 0.027 264.364); /* gray-500 */
