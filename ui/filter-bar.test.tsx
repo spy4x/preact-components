@@ -179,12 +179,13 @@ describe("nextToClear", () => {
     expect(nextToClear([], [mine(true)], "date:dates", dates(MAY))).toBeNull()
   })
 
-  it("counts an empty multiple menu, a null single menu and an unpressed toggle as off", () => {
+  it("counts an empty multiple menu, a null single menu, an unpressed toggle and an unset date range as off", () => {
     const off = [tags([]), author(null)]
 
     expect(nextToClear(off, [mine(false)])).toBeNull()
     expect(nextToClear(off, [mine(false)], "menu:tags")).toBeNull()
     expect(nextToClear(off, [mine(false)], "toggle:mine")).toBeNull()
+    expect(nextToClear(off, [mine(false)], undefined, dates(null))).toBeNull()
   })
 })
 
