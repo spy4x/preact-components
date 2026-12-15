@@ -19,6 +19,9 @@ export const THEME_PREVIEW_CSS: string = `/*
     --color-accent: var(--color-primary);
     --color-accent-900: var(--color-accent);
     --color-accent-foreground: oklch(1 0 0);
+    --color-primary-fill: var(--color-accent-900);
+    --color-primary-fill-hover: var(--color-accent-800);
+    --color-primary-fill-foreground: var(--color-accent-foreground);
     --color-selected: var(--color-accent-900);
     --color-selected-foreground: var(--color-accent-foreground);
     --color-selected-soft: var(--color-accent-50);
@@ -36,7 +39,7 @@ export const THEME_PREVIEW_CSS: string = `/*
     --color-scrim-foreground: oklch(1 0 0);
     --color-border-subtle: oklch(0.928 0.006 264.531);
     --color-border-control: oklch(0.872 0.01 258.338);
-    --color-border-strong: oklch(0.707 0.022 261.325);
+    --color-border-strong: oklch(0.64 0.025 264.364);
     --color-border-button: oklch(0.551 0.027 264.364);
     --color-border-frame: transparent;
     --color-foreground: oklch(0.13 0.028 261.692);
@@ -74,6 +77,9 @@ export const THEME_PREVIEW_CSS: string = `/*
     --color-accent: var(--color-primary);
     --color-accent-900: var(--color-accent);
     --color-accent-foreground: oklch(1 0 0);
+    --color-primary-fill: var(--color-accent-900);
+    --color-primary-fill-hover: var(--color-accent-800);
+    --color-primary-fill-foreground: var(--color-accent-foreground);
     --color-selected: var(--color-accent-900);
     --color-selected-foreground: var(--color-accent-foreground);
     --color-selected-soft: var(--color-accent-50);
@@ -91,7 +97,7 @@ export const THEME_PREVIEW_CSS: string = `/*
     --color-scrim-foreground: oklch(1 0 0);
     --color-border-subtle: oklch(0.928 0.006 264.531);
     --color-border-control: oklch(0.872 0.01 258.338);
-    --color-border-strong: oklch(0.707 0.022 261.325);
+    --color-border-strong: oklch(0.64 0.025 264.364);
     --color-border-button: oklch(0.551 0.027 264.364);
     --color-border-frame: transparent;
     --color-foreground: oklch(0.13 0.028 261.692);
@@ -141,6 +147,9 @@ export const THEME_PREVIEW_CSS: string = `/*
     --color-success: oklch(0.792 0.209 151.711);
     --color-warning-fill: oklch(0.646 0.222 41.116);
     --color-success-fill: oklch(0.527 0.154 150.069);
+    --color-primary-fill: var(--color-accent-500);
+    --color-primary-fill-hover: var(--color-accent-400);
+    --color-primary-fill-foreground: oklch(0.1 0 0);
     --color-selected: var(--color-accent-500);
     --color-selected-foreground: oklch(0.1 0 0);
     --color-selected-hover: var(--color-accent-400);

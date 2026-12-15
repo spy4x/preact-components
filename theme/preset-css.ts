@@ -78,6 +78,16 @@ export const PRESET_CSS: string = `/*
     outline: 2px solid var(--color-ring, var(--color-accent-900, oklch(0.381 0.176 304.987)));
     outline-offset: 2px;
   }
+
+  /*
+   * A heading focused by code (\`tabindex="-1"\`, such as a page title after navigation) is not a
+   * control and draws no outline. A heading in the tab order (\`tabindex="0"\`) keeps its focus
+   * indicator, and a heading carrying its own focus utility keeps it: this layer is under the
+   * utilities.
+   */
+  :where(.theme-base) :where(h1, h2, h3, h4, h5, h6)[tabindex="-1"]:focus {
+    outline: none;
+  }
 }
 
 /*
@@ -269,6 +279,23 @@ export const PRESET_CSS: string = `/*
   color: var(--color-info-foreground, oklch(0.97 0.014 254.604));
 }
 
+/* The primary button fill, its hover and the label on it: accent step 900/800 in light, step
+   500/400 with near-black in dark, so the fill stands 3:1 off a card as well as the page. */
+@utility bg-primary-fill {
+  background-color: var(--color-primary-fill, var(--color-accent-900, oklch(0.381 0.176 304.987)));
+}
+
+@utility bg-primary-fill-hover {
+  background-color: var(
+    --color-primary-fill-hover,
+    var(--color-accent-800, oklch(0.438 0.218 303.724))
+  );
+}
+
+@utility text-primary-fill-foreground {
+  color: var(--color-primary-fill-foreground, var(--color-accent-foreground, oklch(1 0 0)));
+}
+
 /* The danger fill, its hover and the label on it (white; --color-danger-foreground is red-50). */
 @utility bg-danger-fill {
   background-color: var(--color-danger-fill, oklch(0.577 0.245 27.325));
@@ -389,9 +416,10 @@ export const PRESET_CSS: string = `/*
   color: color-mix(in oklab, var(--color-scrim-foreground, oklch(1 0 0)) 75%, transparent);
 }
 
-/* Strong hairlines, underlines and surface-coloured edges. */
+/* A field's, a radio's and a checkbox's edge, at 3:1 against the page and a card; strong
+   hairlines, underlines and surface-coloured edges. */
 @utility border-strong {
-  border-color: var(--color-border-strong, oklch(0.707 0.022 261.325));
+  border-color: var(--color-border-strong, oklch(0.64 0.025 264.364));
 }
 
 /* A secondary button's edge, at 3:1 or more against the page and a card in every palette. */
@@ -523,7 +551,9 @@ export const PRESET_CSS: string = `/*
  * — the \`ui-guide\` that documented it was its only caller. Use \`text-base font-medium\`.
  */
 
-/* Focused with the keyboard, the link draws the components' ring, not the browser's thin outline. */
+/*
+ * Focused with the keyboard, the link draws the components' ring, not the browser's thin outline.
+ */
 @utility pc-link {
   @apply rounded-sm underline decoration-gray-300 hover:text-primary hover:no-underline
     dark:decoration-gray-600;
@@ -552,12 +582,12 @@ export const PRESET_CSS: string = `/*
  * inside the wrapper through \`:where()\`, so each weighs one class and a class on the element wins.
  * A code block keeps its lines: a wide one scrolls inside the block, which \`Prose\` makes a Tab
  * stop, so a copied command stays one line. With \`copyCode\`, the block's copy button sits in its
- * top corner, over the code, on the block's own background. On a phone inline code may break anywhere, so a long path in a
- * table cell wraps instead of taking the whole width from the columns beside it; from \`sm\` it
- * breaks only when it is longer than its line, so a file name that fits stays whole. A table cell
- * holding code keeps room for a short name on a phone too. A table too wide for the screen
- * scrolls inside the focusable region \`Prose\` puts it in (\`[data-prose-table]\`), so the page
- * itself never scrolls sideways.
+ * top corner, over the code, on the block's own background. On a phone inline code may break
+ * anywhere, so a long path in a table cell wraps instead of taking the whole width from the
+ * columns beside it; from \`sm\` it breaks only when it is longer than its line, so a file name that
+ * fits stays whole. A table cell holding code keeps room for a short name on a phone too. A table
+ * too wide for the screen scrolls inside the focusable region \`Prose\` puts it in
+ * (\`[data-prose-table]\`), so the page itself never scrolls sideways.
  */
 @utility pc-prose {
   @apply max-w-2xl text-base/7 text-pretty wrap-break-word;
@@ -623,17 +653,26 @@ export const PRESET_CSS: string = `/*
   & :where(pre:focus-visible) {
     @apply outline-hidden ring-2 ring-focus ring-offset-2 ring-offset-focus;
   }
-  /* A code block with its copy button: the button sits in the block's top corner, above the first
-     line, so a long line that scrolls never passes under it. */
+  /* A code block with its copy button: the button sits in the block's top end corner, beside the
+     first line. A long line that scrolls may pass under it, but the block's padding on the
+     button's side clears it, so scrolled to its end a line's last characters stay readable. */
   & :where([data-prose-code]) {
     @apply relative;
   }
   /* The room for the button is kept whenever scripts run, before the button shows too, so the
-     block does not grow when the page hydrates. Without scripts the button stays hidden and the
-     block keeps its usual padding. */
+     block does not change when the page hydrates. Without scripts the button stays hidden and the
+     block keeps its usual padding. The button takes the page's end side, and the code reads left
+     to right even on a right-to-left page, so a block whose direction differs from its wrapper's
+     takes the room at its start. */
   @media (scripting: enabled) {
     & :where([data-prose-code]:has(> [data-prose-copy]) > pre) {
-      @apply pt-12;
+      @apply pe-12;
+    }
+    & :where([data-prose-code]:dir(ltr):has(> [data-prose-copy]) > pre:dir(rtl)) {
+      @apply ps-12 pe-4;
+    }
+    & :where([data-prose-code]:dir(rtl):has(> [data-prose-copy]) > pre:dir(ltr)) {
+      @apply ps-12 pe-4;
     }
   }
   & [data-prose-copy] {
@@ -649,7 +688,9 @@ export const PRESET_CSS: string = `/*
   & [data-prose-copy] > svg {
     @apply hidden;
   }
-  /* Its glyphs, in order: a clipboard at rest, a checkmark after a copy, a cross after a failure. */
+  /*
+   * Its glyphs, in order: a clipboard at rest, a checkmark after a copy, a cross after a failure.
+   */
   & [data-prose-copy]:not([data-status]) > svg:nth-child(1),
   & [data-prose-copy][data-status="copied"] > svg:nth-child(2),
   & [data-prose-copy][data-status="failed"] > svg:nth-child(3) {
@@ -703,9 +744,10 @@ export const PRESET_CSS: string = `/*
   & :where(thead th) {
     @apply border-strong;
   }
-  /* A table scrolls sideways in its own focusable region, so the page never does. */
+  /* A table scrolls sideways in its own focusable region, so the page never does; \`relative\` makes
+     the region clip absolute children such as \`sr-only\` text too. */
   & :where([data-prose-table]) {
-    @apply overflow-x-auto rounded-sm;
+    @apply relative overflow-x-auto rounded-sm;
   }
   & :where([data-prose-table]:focus-visible) {
     @apply outline-hidden ring-2 ring-focus ring-offset-2 ring-offset-focus;
@@ -928,7 +970,8 @@ export const PRESET_CSS: string = `/*
 @utility pc-input {
   @apply block w-full h-12 px-3 py-0 border;
   border-radius: var(--radius-primary, 0.5rem);
-  border-color: var(--color-border-control, oklch(0.872 0.01 258.338));
+  /* An empty field is found by its edge alone, so it is the 3:1 strong edge. */
+  border-color: var(--color-border-strong, oklch(0.64 0.025 264.364));
   background-color: var(--color-surface, oklch(1 0 0));
   color: var(--color-foreground, oklch(0.13 0.028 261.692));
 
@@ -977,7 +1020,7 @@ export const PRESET_CSS: string = `/*
 @utility pc-textarea {
   @apply block w-full min-h-24 p-2 border;
   border-radius: var(--radius-primary, 0.5rem);
-  border-color: var(--color-border-control, oklch(0.872 0.01 258.338));
+  border-color: var(--color-border-strong, oklch(0.64 0.025 264.364));
   background-color: var(--color-surface, oklch(1 0 0));
   color: var(--color-foreground, oklch(0.13 0.028 261.692));
 
@@ -1020,7 +1063,8 @@ export const PRESET_CSS: string = `/*
 }
 
 @utility pc-checkbox {
-  @apply size-5 rounded-sm border-gray-400;
+  @apply size-5 rounded-sm;
+  border-color: var(--color-border-strong, oklch(0.64 0.025 264.364));
   color: var(--color-primary-muted, oklch(0.558 0.288 302.321));
 
   /* The ring a round \`Checkbox\` draws, for a keyboard user only. \`@tailwindcss/forms\` draws its
@@ -1042,7 +1086,7 @@ export const PRESET_CSS: string = `/*
 
 @utility pc-radio {
   @apply size-4;
-  border-color: var(--color-border-control, oklch(0.872 0.01 258.338));
+  border-color: var(--color-border-strong, oklch(0.64 0.025 264.364));
   color: var(--color-primary-muted, oklch(0.558 0.288 302.321));
 
   /* The same ring as \`.pc-checkbox\`, for a keyboard user only, instead of the browser's own outline
@@ -1107,7 +1151,7 @@ export const PRESET_CSS: string = `/*
       & [role="combobox"],
       & [role="listbox"] {
         background-color: var(--color-surface, oklch(0.278 0.033 256.848));
-        border-color: var(--color-border-control, oklch(0.446 0.03 256.802));
+        border-color: var(--color-border-strong, oklch(0.551 0.027 264.364));
         color: var(--color-foreground, oklch(0.985 0.002 247.839));
       }
 

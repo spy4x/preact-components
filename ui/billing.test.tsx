@@ -123,6 +123,14 @@ describe("PricingTable", () => {
     expect(html.match(/has-\[:checked\]:font-semibold/g)?.length).toBe(2)
   })
 
+  it("nests the billing switch's inner option radius inside its padded outer radius (#1800)", () => {
+    const html = render(<PricingTable plans={[proMonth, proYear]} />)
+    const fieldset = html.match(/<fieldset[\s\S]*?<\/fieldset>/)?.[0] ?? ""
+
+    expect(fieldset).toMatch(/<div class="[^"]*\brounded-lg\b[^"]*\bp-1\b[^"]*">/)
+    expect(fieldset.match(/<label class="[^"]*\brounded-sm\b[^"]*">/g)?.length).toBe(2)
+  })
+
   it("draws no interval toggle when the plans have one interval", () => {
     const html = render(<PricingTable plans={[free, proMonth]} />)
 

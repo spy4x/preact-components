@@ -47,7 +47,10 @@ export interface OnboardingStep {
 
 /** What {@link OnboardingChecklist} takes. */
 export interface OnboardingChecklistProps {
-  /** The steps, in the order a new user should take them. */
+  /**
+   * The steps, in the order a new user should take them. An empty list renders nothing, so a list
+   * still loading never shows the finished state.
+   */
   steps: readonly OnboardingStep[]
   /** The card's heading. Defaults to `"Get started"`. */
   title?: string
@@ -141,7 +144,7 @@ export function OnboardingChecklist(
     actionVariant = "primary",
     class: className,
   }: OnboardingChecklistProps,
-): JSX.Element {
+): JSX.Element | null {
   const translator = useT()
   const progressLabel = progressLabelProp ??
     ((done: number, total: number) =>
@@ -193,6 +196,8 @@ export function OnboardingChecklist(
       headingRef.current?.focus()
     }
   })
+
+  if (steps.length === 0) return null
 
   return (
     <Card class={className} role="region" aria-labelledby={headingId}>

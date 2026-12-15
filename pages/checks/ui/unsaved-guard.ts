@@ -156,7 +156,14 @@ async function unsavedDialogButton(devtools: Devtools, text: string): Promise<bo
  */
 export async function unsavedGuardChecks(devtools: Devtools): Promise<void> {
   await openGuidePage(devtools, "ui")
-  await centreInView(devtools, `document.querySelector('${UNSAVED}')`)
+  if (!await centreInView(devtools, `document.querySelector('${UNSAVED}')`)) {
+    check(
+      "a clean UnsavedGuard lets an owned link through and the tab close without asking",
+      false,
+      "the UnsavedGuard card never came to rest in view",
+    )
+    return
+  }
   await pointerToCorner(devtools)
   await devtools.evaluate(UNSAVED_PROBE_INSTALL)
   try {
