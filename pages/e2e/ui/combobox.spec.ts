@@ -153,6 +153,60 @@ async function countedCalls(card: Locator): Promise<number> {
   return calls
 }
 
+/**
+ * The keyboard never highlights or chooses an option the app marked disabled (#1913). The city
+ * card's list, with no query, is Paris, Tokyo, São Paulo, New York, Berlin and the disabled Lisbon.
+ */
+function disabledOptionSpecs(): Spec[] {
+  return [{
+    name: "Combobox: the keys skip a disabled option, and Enter never chooses it",
+    pageId: "ui",
+    run: async (page) => {
+      const field = page.locator("#guide-combobox-city")
+      const note = page.locator(
+        `div:has(> div > #guide-combobox-city) [data-e2e="controlled-value"]`,
+      )
+      const option = (index: number) => `guide-combobox-city-option-${index}`
+      const lisbon = page.locator(`#${option(5)}`)
+      const activeIs = (index: number) =>
+        field.and(page.locator(`[aria-activedescendant="${option(index)}"]`)).waitFor()
+
+      await field.click()
+      await lisbon.and(page.locator(`[aria-disabled="true"]`)).filter({ hasText: "Lisbon" })
+        .waitFor()
+      await field.press("Home")
+      await activeIs(0)
+      for (let index = 1; index <= 4; index++) {
+        await field.press("ArrowDown")
+        await activeIs(index)
+      }
+      await field.press("ArrowDown")
+      await activeIs(0)
+      await field.press("ArrowUp")
+      await activeIs(4)
+      await field.press("End")
+      await activeIs(4)
+
+      await field.press("Escape")
+      await field.pressSequentially("Lisbon")
+      await note.filter({ hasText: /^nothing selected · query "Lisbon"$/ }).waitFor()
+      await field.press("ArrowDown")
+      const active = await field.getAttribute("aria-activedescendant")
+      if (active !== null) {
+        throw new Error(`ArrowDown highlighted "${active}" in a disabled-only list`)
+      }
+      await field.press("Enter")
+      // Escape closes the list, so once it reads closed the Enter before it has rendered.
+      await field.press("Escape")
+      await field.and(page.locator(`[aria-expanded="false"]`)).waitFor()
+      const chosen = (await note.textContent())?.trim()
+      if (chosen !== "nothing selected") throw new Error(`after Enter the card reads "${chosen}"`)
+      return await axeCleanIn(page, `div:has(> div > #guide-combobox-city)`)
+    },
+  }]
+}
+
 export const specs: readonly Spec[] = [
   ...comboboxAndFormGapSpecs(),
+  ...disabledOptionSpecs(),
 ]
