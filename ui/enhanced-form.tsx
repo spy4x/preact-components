@@ -141,7 +141,7 @@ export interface EnhancedFormProps {
    */
   status?: EnhancedFormStatus
   /**
-   * Utilities for the `<form>` itself, merged into its own `space-y-4` through `cn` (#861): a
+   * Utilities for the `<form>` itself, merged into its own `space-y-4` through `cn`: a
    * caller's `space-y-6` replaces it.
    */
   class?: string

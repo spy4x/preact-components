@@ -24,7 +24,7 @@ import type { JSX } from "preact"
  * `aria-hidden` on a field it is autofilling — kept short and plain rather than skipped, because
  * "why is there a field with no label" is a worse trap than one extra sentence nobody sees.
  */
-export function honeypotField(
+export function honeypotInput(
   name: string = HONEYPOT_FIELD_NAME,
   label: string = "Leave this field blank",
 ): JSX.Element {
@@ -37,3 +37,11 @@ export function honeypotField(
     </div>
   )
 }
+
+/**
+ * The old name of {@link honeypotInput}, renamed so it no longer clashes with the `honeypotField`
+ * validator in `@spy4x/platform/validation/predicates`.
+ *
+ * @deprecated Use {@link honeypotInput}, which takes the same arguments. Removed in the next major.
+ */
+export const honeypotField: typeof honeypotInput = honeypotInput

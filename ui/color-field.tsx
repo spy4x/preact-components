@@ -1,6 +1,7 @@
 import { join } from "@spy4x/preact-cn/join"
 import { IconCheck } from "@spy4x/preact-icons"
 import { isHexColor, readableTextColor } from "@spy4x/platform/universal/color-core"
+import type { Translator } from "@spy4x/platform/universal/i18n"
 import { useSignal } from "@preact/signals"
 import type { ComponentChildren, JSX } from "preact"
 import { useId, useLayoutEffect, useRef } from "preact/hooks"
@@ -16,30 +17,52 @@ export interface ColorPreset {
   label: string
 }
 
+/** Built-in presets paired directly with their catalog keys, never by array position. */
+const DEFAULT_PRESETS: readonly (ColorPreset & { readonly key: UiKey })[] = [
+  { value: "#4b5563", label: "Grey", key: "ColorField.preset.gray" },
+  { value: "#b91c1c", label: "Red", key: "ColorField.preset.red" },
+  { value: "#c2410c", label: "Orange", key: "ColorField.preset.orange" },
+  { value: "#b45309", label: "Amber", key: "ColorField.preset.amber" },
+  { value: "#facc15", label: "Yellow", key: "ColorField.preset.yellow" },
+  { value: "#4d7c0f", label: "Lime", key: "ColorField.preset.lime" },
+  { value: "#15803d", label: "Green", key: "ColorField.preset.green" },
+  { value: "#047857", label: "Emerald", key: "ColorField.preset.emerald" },
+  { value: "#0f766e", label: "Teal", key: "ColorField.preset.teal" },
+  { value: "#0e7490", label: "Cyan", key: "ColorField.preset.cyan" },
+  { value: "#0369a1", label: "Sky", key: "ColorField.preset.sky" },
+  { value: "#1d4ed8", label: "Blue", key: "ColorField.preset.blue" },
+  { value: "#4338ca", label: "Indigo", key: "ColorField.preset.indigo" },
+  { value: "#6d28d9", label: "Violet", key: "ColorField.preset.violet" },
+  { value: "#7e22ce", label: "Purple", key: "ColorField.preset.purple" },
+  { value: "#be185d", label: "Pink", key: "ColorField.preset.pink" },
+]
+
 /**
  * The 16 swatches {@link ColorField} offers by default: a neutral grey and 15 hues, dark enough to
  * take white text except Yellow, which takes black. Text in `readableTextColor` reaches at least
  * 4.58:1 on any `#rrggbb` (the worst case, a background of relative luminance 0.18, gives √21), so
  * a name drawn on a preset or on a custom colour always passes WCAG AA.
  */
-export const COLOR_PRESETS: readonly ColorPreset[] = [
-  { value: "#4b5563", label: "Grey" },
-  { value: "#b91c1c", label: "Red" },
-  { value: "#c2410c", label: "Orange" },
-  { value: "#b45309", label: "Amber" },
-  { value: "#facc15", label: "Yellow" },
-  { value: "#4d7c0f", label: "Lime" },
-  { value: "#15803d", label: "Green" },
-  { value: "#047857", label: "Emerald" },
-  { value: "#0f766e", label: "Teal" },
-  { value: "#0e7490", label: "Cyan" },
-  { value: "#0369a1", label: "Sky" },
-  { value: "#1d4ed8", label: "Blue" },
-  { value: "#4338ca", label: "Indigo" },
-  { value: "#6d28d9", label: "Violet" },
-  { value: "#7e22ce", label: "Purple" },
-  { value: "#be185d", label: "Pink" },
-]
+export const COLOR_PRESETS: readonly ColorPreset[] = DEFAULT_PRESETS.map(
+  ({ value, label }) => ({ value, label }),
+)
+
+/** Built-in preset lookup by lower-case hex colour. */
+const PRESET_BY_VALUE = new Map<string, { readonly label: string; readonly key: UiKey }>(
+  DEFAULT_PRESETS.map(({ value, label, key }) => [value, { label, key }]),
+)
+
+/**
+ * Accessible name for a preset swatch: built-in presets translate by colour regardless of order;
+ * caller-labelled presets keep their own words, falling back to the hex value when blank.
+ */
+function presetLabel(translator: Translator<string>, preset: ColorPreset): string {
+  const builtIn = PRESET_BY_VALUE.get(preset.value.toLowerCase())
+  if (builtIn !== undefined && preset.label === builtIn.label) {
+    return translate(translator, builtIn.key, builtIn.label)
+  }
+  return preset.label.trim() || preset.value
+}
 
 /** The words of a {@link ColorField}, each with an English default. */
 export interface ColorFieldLabels {
@@ -49,7 +72,7 @@ export interface ColorFieldLabels {
   picker?: string
   /** Label of the hex text field, `"Hex code"`. */
   hexCode?: string
-  /** Placeholder of the hex text field, `"#59168b"`. */
+  /** Placeholder of the hex text field, the format hint `"#rrggbb"`. */
   hexPlaceholder?: string
   /** Shown under the hex text field when it holds no `#rrggbb` value. */
   hexError?: string
@@ -85,26 +108,6 @@ export interface ColorFieldProps {
   class?: string
 }
 
-/** The catalog name of each of {@link COLOR_PRESETS}, in order: `ColorField.preset.<name>`. */
-const PRESET_KEYS = [
-  "gray",
-  "red",
-  "orange",
-  "amber",
-  "yellow",
-  "lime",
-  "green",
-  "emerald",
-  "teal",
-  "cyan",
-  "sky",
-  "blue",
-  "indigo",
-  "violet",
-  "purple",
-  "pink",
-] as const
-
 /** The English words of `ColorField`; `none` is its `noneLabel`, `legend` its default legend. */
 const COLOR_FIELD_LABELS: Required<ColorFieldLabels> & { none: string; legend: string } = {
   legend: "Colour",
@@ -112,7 +115,7 @@ const COLOR_FIELD_LABELS: Required<ColorFieldLabels> & { none: string; legend: s
   custom: "Pick a custom colour",
   picker: "Colour picker",
   hexCode: "Hex code",
-  hexPlaceholder: "#59168b",
+  hexPlaceholder: "#rrggbb",
   hexError: "Enter # and 6 characters, such as #59168b.",
 }
 
@@ -128,6 +131,15 @@ const WHEEL = "conic-gradient(#ef4444, #eab308, #22c55e, #06b6d4, #3b82f6, #a855
 const touch = "relative inline-flex size-11 items-center justify-center cursor-pointer"
 
 /**
+ * The native radio, invisible but laid over the whole touch area and above the Custom swatch's
+ * wheel mark, so a click anywhere on it lands on the radio and a test can `check()` it.
+ */
+const radio = "peer absolute inset-0 z-10 m-0 size-full cursor-pointer appearance-none opacity-0"
+
+/** The colour picker's value while no colour is chosen: an empty colour input's own default. */
+const EMPTY_PICKER = "#000000"
+
+/**
  * The 32 px swatch. Checked, it takes a ring in its text colour (the foreground on a filled swatch);
  * with the keyboard on it, the focus ring replaces that colour, so the two states never look alike.
  */
@@ -141,8 +153,8 @@ const swatch = join(
  * A colour picker: preset swatches, an optional "None", and a "Custom" swatch that opens a native
  * colour input and a hex text field.
  *
- * Built like `RadioChips`: a `<fieldset>` named by its `<legend>`, with a visually hidden native
- * radio per swatch, so the group is one tab stop, the arrow keys move the choice and Space checks
+ * Built like `RadioChips`: a `<fieldset>` named by its `<legend>`, with an invisible native
+ * radio over each swatch, so the group is one tab stop, the arrow keys move the choice and Space checks
  * it, with no key handler of its own. A checked swatch shows a check in the text colour that reads
  * on it, so the choice does not rest on colour alone.
  *
@@ -176,16 +188,11 @@ export function ColorField(
 ): JSX.Element {
   const translator = useT()
   const text = useLabels("ColorField", COLOR_FIELD_LABELS, { ...labels, none: noneLabel })
-  // The library's own presets are named in the reader's language; a caller's are its own words.
-  const presets = givenPresets ??
-    COLOR_PRESETS.map((preset, index) => ({
-      ...preset,
-      label: translate(
-        translator,
-        `ColorField.preset.${PRESET_KEYS[index]}` as UiKey,
-        preset.label,
-      ),
-    }))
+  // Built-in presets translate by colour regardless of order; a caller's own labels stay verbatim.
+  const presets = (givenPresets ?? COLOR_PRESETS).map((preset) => ({
+    ...preset,
+    label: presetLabel(translator, preset),
+  }))
   const id = useId()
   /**
    * The colour "Custom" was chosen on, or the last one it sent, so it stays checked on a colour a
@@ -250,7 +257,7 @@ export function ColorField(
   }
 
   /**
-   * One swatch: a hidden radio, the round fill (a CSS `background`, or the surface when left out),
+   * One swatch: an invisible radio over it, the round fill (a CSS `background`, or the surface when left out),
    * an optional `mark` over its corner, and the name for a screen reader.
    */
   const option = (
@@ -263,7 +270,7 @@ export function ColorField(
     <label key={optionValue} class={touch} title={label}>
       <input
         type="radio"
-        class="peer sr-only"
+        class={radio}
         name={groupName}
         value={optionValue}
         checked={selected === optionValue}
@@ -338,7 +345,7 @@ export function ColorField(
                 type="color"
                 class="h-11 w-14 shrink-0 cursor-pointer rounded-md border border-subtle bg-surface p-1"
                 aria-label={text.picker}
-                value={color ?? text.hexPlaceholder}
+                value={color ?? EMPTY_PICKER}
                 onInput={(event) => typeHex(event.currentTarget.value)}
               />
               <Input

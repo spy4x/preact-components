@@ -3,8 +3,10 @@ import {
   check,
   CONTRAST_HELPERS,
   type Devtools,
+  holdMs,
   pointerToCorner,
   poll,
+  scaleTimeout,
 } from "../harness.ts"
 import { COPY_BUTTON_CHECKMARK } from "./shared.ts"
 
@@ -150,7 +152,9 @@ export async function copyButtonStatusChecks(devtools: Devtools): Promise<void> 
       }
     })()`)
   const click = async (which: string) => {
-    await centreInView(devtools, `document.querySelector('[data-check-copy="${which}"]')`)
+    if (!await centreInView(devtools, `document.querySelector('[data-check-copy="${which}"]')`)) {
+      return
+    }
     const spot = await devtools.evaluate<{ x: number; y: number } | null>(`(() => {
       const box = document.querySelector('[data-check-copy="${which}"]')?.getBoundingClientRect()
       return box ? { x: Math.round(box.left + box.width / 2), y: Math.round(box.top + box.height / 2) } : null
@@ -205,7 +209,7 @@ export async function copyButtonStatusChecks(devtools: Devtools): Promise<void> 
         observer.observe(titled.closest("#demo-CopyButton"), {
           subtree: true, childList: true, attributes: true, characterData: true,
         })
-        setTimeout(() => (observer.disconnect(), resolve(false)), 1_000)
+        setTimeout(() => (observer.disconnect(), resolve(false)), ${scaleTimeout(1_000)})
       })
       icon.click()
       titled.click()
@@ -337,9 +341,9 @@ export async function copyButtonStatusChecks(devtools: Devtools): Promise<void> 
     const rejected = await devtools.evaluate<boolean>(`(async () => {
       if (!globalThis.__copySlowReject) return false
       globalThis.__copySlowReject(new DOMException("denied", "NotAllowedError"))
-      // A fixed wait, not a poll: it proves the late failure replaces nothing, and an absence has
+      // A hold, not a poll: it proves the late failure replaces nothing, and an absence has
       // no state to poll for.
-      await new Promise((done) => setTimeout(done, 150))
+      await new Promise((done) => setTimeout(done, ${holdMs(150)}))
       await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
       return true
     })()`)

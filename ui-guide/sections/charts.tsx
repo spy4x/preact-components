@@ -23,8 +23,10 @@ import { KpiGrid } from "@spy4x/preact-charts/kpi"
 import { LineChart, type LineSeries } from "@spy4x/preact-charts/line-chart"
 import { type RankedBarColumns, RankedBars } from "@spy4x/preact-charts/ranked-bars"
 import { useSignal } from "@preact/signals"
+import { Button } from "@spy4x/preact-ui/button"
 import { entries } from "../record.ts"
 import type { DemoFragment } from "../registry.ts"
+import { ArabicSwitch } from "./arabic-demo.tsx"
 
 /** A handful of rows in the shape `Bars` takes — no helper, no fetch, no scale to compute. */
 const bars: BarDatum[] = [
@@ -65,6 +67,33 @@ const signups = [{
     y: [12, 15, 9, 14, 18, 22, 17][day % 7] + day,
   })),
 }]
+
+/**
+ * The 30 days of sign-ups again, handed over only when the visitor asks, so the chart mounts empty
+ * first, the way it does while an app fetches its data (#1879).
+ */
+function LateLineChart() {
+  const series = useSignal<LineSeries[]>([])
+  return (
+    <div data-e2e="chart-loads-late" class="flex flex-col items-start gap-2">
+      <Button
+        variant="secondary"
+        onClick={() => series.value = signups}
+        data-e2e="chart-load"
+      >
+        Load sign-ups
+      </Button>
+      <LineChart
+        class="self-stretch"
+        series={series.value}
+        title="Sign-ups per day"
+        emptyLabel="No sign-ups loaded yet."
+        height={160}
+        valueFormat={(value) => value.toFixed(0)}
+      />
+    </div>
+  )
+}
 
 /** Four slices summing to 100, so the legend percentages read as a whole. */
 const traffic: { label: string; value: number; href?: string }[] = [
@@ -553,31 +582,34 @@ export const chartsDemos = {
   referenceLabel="Target"
 />`,
     render: () => (
-      <div class="flex flex-col gap-6">
-        <LineChart
-          series={revenue}
-          xAxis="time"
-          title="Revenue, k€"
-          referenceValue={12}
-          referenceLabel="Target"
-          valueFormat={(value) => value.toFixed(1)}
-        />
-        <LineChart
-          series={orders}
-          title="Orders per month"
-          height={180}
-          yDomain={[0, 60]}
-          valueFormat={(value) => value.toFixed(0)}
-        />
-        <div data-e2e="chart-30-days">
+      <ArabicSwitch name="line-chart">
+        <div class="flex flex-col gap-6">
           <LineChart
-            series={signups}
-            title="Sign-ups per day"
-            height={160}
+            series={revenue}
+            xAxis="time"
+            title="Revenue, k€"
+            referenceValue={12}
+            referenceLabel="Target"
+            valueFormat={(value) => value.toFixed(1)}
+          />
+          <LineChart
+            series={orders}
+            title="Orders per month"
+            height={180}
+            yDomain={[0, 60]}
             valueFormat={(value) => value.toFixed(0)}
           />
+          <div data-e2e="chart-30-days">
+            <LineChart
+              series={signups}
+              title="Sign-ups per day"
+              height={160}
+              valueFormat={(value) => value.toFixed(0)}
+            />
+          </div>
+          <LateLineChart />
         </div>
-      </div>
+      </ArabicSwitch>
     ),
   },
   Kpi: {

@@ -464,6 +464,100 @@ export const specs: readonly Spec[] = [
       return `button and link ${button.color}, danger ${danger.color}, corners ${link.radius}`
     },
   },
+  {
+    name: 'a heading with tabindex="-1" under .theme-base focused by code draws no outline',
+    pageId: "theme",
+    run: async (page) => {
+      await page.evaluate(() => {
+        const box = document.createElement("div")
+        box.setAttribute("data-e2e", "heading-focus-probe")
+        const trigger = document.createElement("button")
+        trigger.type = "button"
+        trigger.textContent = "Navigate"
+        trigger.setAttribute("data-e2e", "heading-focus-trigger")
+        box.append(trigger)
+        for (const tag of ["h1", "h2", "h3", "h4", "h5", "h6"]) {
+          const heading = document.createElement(tag)
+          heading.setAttribute("tabindex", "-1")
+          heading.setAttribute("data-e2e", `heading-focus-${tag}`)
+          heading.textContent = `Title ${tag}`
+          box.append(heading)
+        }
+        document.body.prepend(box)
+      })
+
+      // Activate keyboard focus modality via Tab, then focus each heading from code the way a
+      // route announcer focuses a page title after keyboard navigation.
+      const trigger = page.locator(`[data-e2e="heading-focus-trigger"]`)
+      await trigger.focus()
+      await page.keyboard.press("Tab")
+      await page.keyboard.press("Shift+Tab")
+      await trigger.and(page.locator(":focus-visible")).waitFor()
+
+      const results: string[] = []
+      for (const tag of ["h1", "h2", "h3", "h4", "h5", "h6"]) {
+        const heading = page.locator(`[data-e2e="heading-focus-${tag}"]`)
+        const state = await heading.evaluate((element: HTMLElement) => {
+          element.focus()
+          const style = getComputedStyle(element)
+          return {
+            focused: element.matches(":focus"),
+            focusVisible: element.matches(":focus-visible"),
+            outlineStyle: style.outlineStyle,
+            outlineWidth: style.outlineWidth,
+          }
+        })
+        if (!state.focused || !state.focusVisible) {
+          throw new Error(`${tag} did not take keyboard-visible focus: ${JSON.stringify(state)}`)
+        }
+        if (state.outlineStyle !== "none") {
+          throw new Error(
+            `${tag}[tabindex="-1"], focused by code, draws a ${state.outlineStyle} ` +
+              `${state.outlineWidth} outline; wanted none`,
+          )
+        }
+        results.push(`${tag}:${state.outlineStyle}`)
+      }
+      return results.join(", ")
+    },
+  },
+  {
+    name: 'a heading with tabindex="0" under .theme-base reached with Tab still draws an outline',
+    pageId: "theme",
+    run: async (page) => {
+      await page.evaluate(() => {
+        const box = document.createElement("div")
+        box.setAttribute("data-e2e", "heading-tab-probe")
+        const before = document.createElement("button")
+        before.type = "button"
+        before.textContent = "Before"
+        before.setAttribute("data-e2e", "heading-tab-before")
+        const heading = document.createElement("h2")
+        heading.setAttribute("tabindex", "0")
+        heading.setAttribute("data-e2e", "heading-tab-target")
+        heading.textContent = "Focusable section heading"
+        box.append(before, heading)
+        document.body.prepend(box)
+      })
+
+      const before = page.locator(`[data-e2e="heading-tab-before"]`)
+      const heading = page.locator(`[data-e2e="heading-tab-target"]`)
+      await before.focus()
+      await page.keyboard.press("Tab")
+      await heading.and(page.locator(":focus-visible")).waitFor()
+
+      const outline = await heading.evaluate((element) => {
+        const style = getComputedStyle(element)
+        return { style: style.outlineStyle, width: style.outlineWidth, color: style.outlineColor }
+      })
+      if (outline.style === "none" || parseFloat(outline.width) <= 0) {
+        throw new Error(
+          `h2[tabindex="0"], reached with Tab, drew no focus outline: ${JSON.stringify(outline)}`,
+        )
+      }
+      return `${outline.width} ${outline.style} ${outline.color}`
+    },
+  },
   invalidFieldSpec("a `.pc-input`", "#demo-class-input input.pc-input", "light"),
   invalidFieldSpec("a `.pc-input`", "#demo-class-input input.pc-input", "dark"),
   invalidFieldSpec("a `.pc-select`", "#demo-class-select select.pc-select", "dark"),

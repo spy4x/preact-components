@@ -13,9 +13,10 @@ const dashboardSpecs: Spec[] = [
       await card.locator(`[data-e2e="widget-status-loading"]`).click()
       await widget.and(page.locator(`[aria-busy="true"]`)).waitFor()
       await widget.locator("[data-widget-skeleton]").waitFor()
+      await widget.getByRole("status").filter({ hasText: "Loading the note count" }).waitFor()
 
       await card.locator(`[data-e2e="widget-status-error"]`).click()
-      await widget.getByRole("alert").filter({ hasText: "We could not load the note count." })
+      await widget.getByRole("status").filter({ hasText: "We could not load the note count." })
         .waitFor()
       const retry = widget.getByRole("button", { name: "Try again", exact: true })
       await retry.focus()
@@ -26,6 +27,22 @@ const dashboardSpecs: Spec[] = [
       await widget.and(page.locator(":focus")).waitFor()
       await widget.and(page.locator(`[data-widget-status="ready"]`)).waitFor()
       await widget.and(page.locator(":focus")).waitFor()
+    },
+  },
+  {
+    name: "WidgetCard: in the error state a screen reader finds the error once, in the status " +
+      "region (#1926)",
+    pageId: "ui",
+    run: async (page) => {
+      const card = page.locator("#demo-WidgetCard")
+      const widget = card.locator(`[data-e2e="widget-card-demo"]`)
+      const error = "We could not load the note count."
+      await card.locator(`[data-e2e="widget-status-error"]`).click()
+      await widget.getByRole("status").filter({ hasText: error }).waitFor()
+      const tree = await widget.ariaSnapshot()
+      const heard = tree.split(error).length - 1
+      if (heard !== 1) throw new Error(`the error is in the accessibility tree ${heard} times`)
+      return "once, in the status region"
     },
   },
   {
@@ -159,6 +176,38 @@ const dashboardSpecs: Spec[] = [
         .getByText("Shown: Notes over time, Notes, Notes changed", { exact: true }).waitFor()
       await card.locator(`[data-e2e="layout-changes"]`).getByText("Changes: 1", { exact: true })
         .waitFor()
+    },
+  },
+  {
+    name: "DashboardGrid: reordering two stats in one row keeps the row and its cards mounted",
+    pageId: "ui",
+    run: async (page) => {
+      const card = page.locator("#demo-LayoutCustomiser")
+      const row = card.locator(`[role="region"] > div`).first()
+      const cards = row.locator(`:scope > div > [role="group"]`)
+      // Marks on the DOM nodes survive only if Preact keeps the nodes rather than remounting them.
+      await row.evaluate((el: HTMLElement) => el.dataset.mark = "kept")
+      await cards.evaluateAll((els: HTMLElement[]) => els.forEach((el) => el.dataset.mark = "kept"))
+
+      await card.locator(`[data-e2e="layout-open"]`).click()
+      const dialog = page.locator(`dialog[data-e2e="layout-customiser"]`)
+      const handle = dialog.getByRole("button", { name: "Reorder Notes changed", exact: true })
+      await handle.focus()
+      await page.keyboard.press("Space")
+      await page.keyboard.press("ArrowUp")
+      await page.keyboard.press("Space")
+      await card.locator(`[data-e2e="layout-order"]`)
+        .getByText("Shown: Notes changed, Notes, Notes over time", { exact: true }).waitFor()
+
+      const marks = {
+        row: await row.evaluate((el: HTMLElement) => el.dataset.mark ?? null),
+        cards: await cards.evaluateAll((els: HTMLElement[]) =>
+          els.map((el) => el.dataset.mark ?? null)
+        ),
+      }
+      if (marks.row !== "kept" || marks.cards.join() !== "kept,kept") {
+        throw new Error(`the stat row or a card was remounted: ${JSON.stringify(marks)}`)
+      }
     },
   },
   {
