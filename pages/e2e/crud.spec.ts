@@ -95,6 +95,38 @@ export const specs: readonly Spec[] = [
   },
   {
     name:
+      "CrudEditor: a create refused after the editor left add mode reaches onSaveError, not the form",
+    pageId: "crud",
+    run: async (page) => {
+      const card = page.locator("#demo-CrudEditor")
+      const form = card.locator("form").first()
+      const name = form.getByLabel("Name", { exact: true })
+      const model = card.locator(`[data-e2e="model"]`)
+      const hold = card.locator(`[data-e2e="hold-create"]`)
+      const refuse = card.locator(`[data-e2e="refuse-saves"]`)
+
+      await hold.click()
+      await hold.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await refuse.click()
+      await refuse.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await name.fill("Night shift")
+      await page.keyboard.press("Tab")
+      await form.getByRole("button", { name: "Save" }).click()
+      await card.locator(`[data-e2e="edit-instead"]`).click()
+      await waitForValue(page, name, "Design")
+
+      // The refusal arrives while team #1 is on screen.
+      await hold.click()
+      await model.filter({ hasText: `onSaveError received: "Night shift"` }).waitFor()
+      // The port and the form's error are written in the same task, so the alert would be there now.
+      const alerts = await form.getByRole("alert").count()
+      if (alerts !== 0) throw new Error(`team #1's form shows ${alerts} error alert(s)`)
+      await waitForValue(page, name, "Design")
+      return (await model.locator("p").nth(1).textContent())?.trim()
+    },
+  },
+  {
+    name:
       "CrudEditor: a read-only viewer keeps Cancel, which leads back, and loses Save and archive",
     pageId: "crud",
     run: async (page) => {
