@@ -52,6 +52,14 @@ describe("WidgetCard", () => {
     expect(html).not.toContain('role="alert"')
   })
 
+  it("exposes its error once before hydration, in the visible paragraph, as the region is empty", () => {
+    // After mount the status region speaks the error and the paragraph is hidden from assistive
+    // technology instead (browser check "WidgetCard: in the error state a screen reader finds…").
+    const html = card({ status: "error" })
+    expect(html.split("We could not load the note count.").length - 1).toBe(1)
+    expect(html).not.toContain('aria-hidden="true">We could not')
+  })
+
   it("keeps an empty status region in the ready and empty states, so it exists before it speaks", () => {
     for (const status of ["ready", "empty"] as const) {
       expect(card({ status })).toContain('<span class="sr-only" role="status"></span>')
