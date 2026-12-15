@@ -147,6 +147,34 @@ function demoVideoSpecs(): Spec[] {
         if (!/\/video-demo\/clip\.webm$/.test(state.src)) {
           throw new Error(`the clip plays ${state.src}, not the first source`)
         }
+        // The card's captions ship with the build: one English captions track that loads
+        // (`readyState` 2), within ten seconds.
+        const captions = await video.locator("track").evaluate((element) =>
+          new Promise<string>((resolve) => {
+            const track = element as HTMLTrackElement
+            const played = track.parentElement as HTMLVideoElement
+            const report = () =>
+              resolve(
+                `${played.textTracks.length} ${track.track.kind} ${track.track.language} ` +
+                  `readyState ${track.readyState}`,
+              )
+            const timer = setTimeout(report, 10_000)
+            const settle = () => {
+              if (track.readyState < 2) return
+              clearTimeout(timer)
+              report()
+            }
+            track.addEventListener("load", settle)
+            track.addEventListener("error", () => {
+              clearTimeout(timer)
+              report()
+            })
+            settle()
+          })
+        )
+        if (captions !== "1 captions en readyState 2") {
+          throw new Error(`the captions track is ${captions}, not 1 captions en readyState 2`)
+        }
         if (!page.url().includes("#/")) throw new Error(`the click navigated to ${page.url()}`)
         const after = await video.locator("..").boundingBox()
         if (
