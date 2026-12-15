@@ -656,6 +656,11 @@ export default {
   "Tour.nextLabel": "التالي",
   "Tour.skipLabel": "تخطي الجولة",
   "Tour.stepLabel": "الخطوة {step} من {total}",
+  "Turnstile.expired":
+    "انتهت صلاحية التحقق من أنك لست روبوتًا. حدّد المربع مرة أخرى قبل إرسال النموذج.",
+  "Turnstile.failed": "فشل التحقق من أنك لست روبوتًا. حاول مرة أخرى، أو أعد تحميل الصفحة.",
+  "Turnstile.label": "التحقق من أنك لست روبوتًا",
+  "Turnstile.loadError": "تعذّر تحميل التحقق من أنك لست روبوتًا. أعد تحميل الصفحة وحاول مرة أخرى.",
   "UnsavedGuard.leave": "المغادرة",
   "UnsavedGuard.message": "لديك تغييرات غير محفوظة. إذا غادرت الآن فستفقدها.",
   "UnsavedGuard.stay": "البقاء",
