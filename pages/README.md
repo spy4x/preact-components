@@ -61,6 +61,10 @@ deno task --cwd pages screenshots  # retake docs/screenshots/ from the built dir
 `verify` and `screenshots` run through `infra/scripts/heavy.sh`: they wait for a slot of the
 machine-wide heavy-task limiter when the machine has one, and run plainly elsewhere (CI).
 
+`verify` first refuses an argument it does not know, and exits naming it: a typo such as
+`--ony=ui`, or `--component tag-input` with a space in place of `=`, would otherwise start the full
+run (`pages/verify-args.ts`).
+
 Before anything else, `verify` refuses a `dist/` that was not built from the working tree it is
 running against: `build.ts` writes a fingerprint of every source the build reads into
 `dist/.build-hash`, and `verify` recomputes it and compares before the static phase or the browser
