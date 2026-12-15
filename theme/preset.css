@@ -412,9 +412,10 @@
   color: color-mix(in oklab, var(--color-scrim-foreground, oklch(1 0 0)) 75%, transparent);
 }
 
-/* Strong hairlines, underlines and surface-coloured edges. */
+/* A field's, a radio's and a checkbox's edge, at 3:1 against the page and a card; strong
+   hairlines, underlines and surface-coloured edges. */
 @utility border-strong {
-  border-color: var(--color-border-strong, oklch(0.707 0.022 261.325));
+  border-color: var(--color-border-strong, oklch(0.64 0.025 264.364));
 }
 
 /* A secondary button's edge, at 3:1 or more against the page and a card in every palette. */
@@ -956,7 +957,8 @@
 @utility pc-input {
   @apply block w-full h-12 px-3 py-0 border;
   border-radius: var(--radius-primary, 0.5rem);
-  border-color: var(--color-border-control, oklch(0.872 0.01 258.338));
+  /* An empty field is found by its edge alone, so it is the 3:1 strong edge. */
+  border-color: var(--color-border-strong, oklch(0.64 0.025 264.364));
   background-color: var(--color-surface, oklch(1 0 0));
   color: var(--color-foreground, oklch(0.13 0.028 261.692));
 
@@ -1005,7 +1007,7 @@
 @utility pc-textarea {
   @apply block w-full min-h-24 p-2 border;
   border-radius: var(--radius-primary, 0.5rem);
-  border-color: var(--color-border-control, oklch(0.872 0.01 258.338));
+  border-color: var(--color-border-strong, oklch(0.64 0.025 264.364));
   background-color: var(--color-surface, oklch(1 0 0));
   color: var(--color-foreground, oklch(0.13 0.028 261.692));
 
@@ -1048,7 +1050,8 @@
 }
 
 @utility pc-checkbox {
-  @apply size-5 rounded-sm border-gray-400;
+  @apply size-5 rounded-sm;
+  border-color: var(--color-border-strong, oklch(0.64 0.025 264.364));
   color: var(--color-primary-muted, oklch(0.558 0.288 302.321));
 
   /* The ring a round `Checkbox` draws, for a keyboard user only. `@tailwindcss/forms` draws its
@@ -1070,7 +1073,7 @@
 
 @utility pc-radio {
   @apply size-4;
-  border-color: var(--color-border-control, oklch(0.872 0.01 258.338));
+  border-color: var(--color-border-strong, oklch(0.64 0.025 264.364));
   color: var(--color-primary-muted, oklch(0.558 0.288 302.321));
 
   /* The same ring as `.pc-checkbox`, for a keyboard user only, instead of the browser's own outline
@@ -1135,7 +1138,7 @@
       & [role="combobox"],
       & [role="listbox"] {
         background-color: var(--color-surface, oklch(0.278 0.033 256.848));
-        border-color: var(--color-border-control, oklch(0.446 0.03 256.802));
+        border-color: var(--color-border-strong, oklch(0.551 0.027 264.364));
         color: var(--color-foreground, oklch(0.985 0.002 247.839));
       }
 
