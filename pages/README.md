@@ -347,7 +347,10 @@ one, and then that check moves to a spec. Nothing is moved for its own sake.
   checks are recorded in spec order all the same (`e2e/ordered-pool.ts`). A spec shares the
   processor with up to three others.
 - **Waiting.** Use locators and let them wait: `locator.click()`, `locator.waitFor()`,
-  `locator.filter({ hasText })`. No sleeps and no polling loops. The dependency is
+  `locator.filter({ hasText })`. No sleeps and no polling loops. A wait to prove that nothing
+  happens uses `hold` from `checks/harness.ts`, which grows with `--cpu-throttle` and the host's
+  load, and `poll` from the same file replaces a loop; `e2e/no-sleeps.test.ts` fails on a fixed
+  sleep. The dependency is
   `playwright-core`, which has no `expect`; a state is asserted by waiting for a locator that
   matches only in that state, such as `toggle.and(page.locator('[aria-checked="true"]'))`.
 - **Accessibility.** `e2e/ui-guide.spec.ts` runs axe's default rule set on every guide page, in
