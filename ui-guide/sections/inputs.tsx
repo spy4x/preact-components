@@ -2299,6 +2299,17 @@ export const inputDemos = {
           "Hands the typed text to the caller, as a server-side search needs. Closing the list leaves a controlled query alone.",
       },
       {
+        name: "showClearButton",
+        type: "boolean",
+        default: "true",
+        description: "Shows the clear button whenever there is something to clear.",
+      },
+      {
+        name: "inputClass / listboxClass",
+        type: "string",
+        description: "Utilities added to the search input and to the popup list.",
+      },
+      {
         name: "emptyMessage",
         type: "string | ((query: string) => ComponentChildren)",
         default: `"No matches"`,
