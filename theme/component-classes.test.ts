@@ -34,7 +34,7 @@ const APP_ENTRY = `@import "tailwindcss";\n@import "./tokens.css";\n@import "./p
 async function build(css: string, candidates: string[]): Promise<string> {
   const compiler = await compile(css, {
     base: THEME_DIRECTORY,
-    loadStylesheet: stylesheetLoader("4.1.12"),
+    loadStylesheet: stylesheetLoader("4.1.18"),
   })
   return compiler.build(candidates)
 }
