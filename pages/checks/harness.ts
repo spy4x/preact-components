@@ -802,8 +802,15 @@ function hostLoadFactor(): number {
  * with the load. A wait for something to happen uses a locator wait or {@link poll} instead.
  */
 export function hold(ms: number): Promise<void> {
-  const total = scaleTimeout(ms) * hostLoadFactor()
-  return new Promise((resolve) => setTimeout(resolve, total))
+  return new Promise((resolve) => setTimeout(resolve, holdMs(ms)))
+}
+
+/**
+ * The milliseconds {@link hold} would wait for `ms` now, for a "nothing happens" wait that runs in
+ * the page: interpolate it into the `evaluate` source, as in `setTimeout(done, ${holdMs(50)})`.
+ */
+export function holdMs(ms: number): number {
+  return scaleTimeout(ms) * hostLoadFactor()
 }
 
 /**
