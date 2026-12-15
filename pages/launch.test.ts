@@ -10,6 +10,7 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import {
   type AttemptResult,
+  chromiumArgs,
   ChromiumLifecycle,
   type ChromiumSession,
   type Killable,
@@ -322,5 +323,49 @@ describe("matchesArgument", () => {
     const spacedToken = "--user-data-dir=/tmp/pages chromium abc123"
     const cmdline = `/usr/bin/chromium-browser --headless=new ${spacedToken} about:blank`
     expect(matchesArgument(cmdline, spacedToken)).toBe(true)
+  })
+})
+
+describe("chromiumArgs", () => {
+  it("always includes --mute-audio alongside the shared headless launch flags", () => {
+    const args = chromiumArgs("/tmp/pages-chromium-test")
+    // Demos such as YouTubeVideo autoplay on press (#1038); without --mute-audio every check run
+    // plays audio on the host (#1803).
+    expect(args).toContain("--mute-audio")
+    expect(args).toContain("--headless=new")
+    expect(args).toContain("--no-sandbox")
+    expect(args).toContain("--disable-gpu")
+    expect(args).toContain("--disable-dev-shm-usage")
+    expect(args).toContain("--no-first-run")
+    expect(args).toContain("--remote-debugging-port=0")
+    expect(args).toContain("--user-data-dir=/tmp/pages-chromium-test")
+    expect(args.at(-1)).toBe("about:blank")
+  })
+
+  it("inserts launcher-specific flags before the DevTools port and profile", () => {
+    const args = chromiumArgs("/tmp/pages-chromium-test", ["--hide-scrollbars"])
+    expect(args).toContain("--mute-audio")
+    expect(args.indexOf("--hide-scrollbars")).toBeGreaterThan(-1)
+    expect(args.indexOf("--hide-scrollbars")).toBeLessThan(
+      args.indexOf("--remote-debugging-port=0"),
+    )
+  })
+
+  it("is used by both verify.ts and screenshots.ts through spawnChromium, never bypassed", async () => {
+    for (const file of ["verify.ts", "screenshots.ts"]) {
+      const source = await Deno.readTextFile(new URL(`./${file}`, import.meta.url))
+      if (!/=\s*spawnChromium\(/.test(source)) {
+        throw new Error(
+          `pages/${file} does not spawn Chromium via spawnChromium() from pages/launch.ts; ` +
+            `use spawnChromium(chromium, profile, extra) so --mute-audio (#1038, #1803) is kept.`,
+        )
+      }
+      if (/\.spawn\(/.test(source)) {
+        throw new Error(
+          `pages/${file} calls .spawn() directly instead of spawnChromium() from pages/launch.ts, ` +
+            `bypassing --mute-audio (#1803); replace it with spawnChromium().`,
+        )
+      }
+    }
   })
 })
