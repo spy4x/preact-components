@@ -36,22 +36,21 @@ export const specs: readonly Spec[] = [
     name: "IconSpinner spins, and stops under reduced motion",
     pageId: "icons",
     run: async (page) => {
-      const spinners = page.locator("svg.animate-spin")
-      await spinners.first().waitFor()
-      const names = () =>
-        spinners.evaluateAll((nodes) => nodes.map((node) => getComputedStyle(node).animationName))
+      const spinner = page.locator("#icons button[data-icon='IconSpinner'] svg")
+      await spinner.waitFor()
+      const animationName = () => spinner.evaluate((node) => getComputedStyle(node).animationName)
 
-      const moving = await names()
+      const moving = await animationName()
       await page.emulateMedia({ reducedMotion: "reduce" })
-      const reduced = await names()
+      const reduced = await animationName()
 
-      if (moving.length < 1 || moving.some((found) => found !== "spin")) {
-        throw new Error(`without reduced motion: animations [${moving}], expected one spinning`)
+      if (moving !== "spin") {
+        throw new Error(`without reduced motion: animation "${moving}", expected "spin"`)
       }
-      if (reduced.some((found) => found !== "none")) {
-        throw new Error(`under reduced motion still runs [${reduced}]`)
+      if (reduced !== "none") {
+        throw new Error(`under reduced motion still runs "${reduced}"`)
       }
-      return `stopped ${reduced.length} spinning icons`
+      return `${moving} -> ${reduced}`
     },
   },
   {
@@ -176,6 +175,53 @@ export const specs: readonly Spec[] = [
         throw new Error(`the open chevron does not point down: ${style}`)
       })
       return "points down"
+    },
+  },
+  {
+    name: "A caller's scale keeps a mirrored glyph flipped on a right-to-left page",
+    pageId: "icons",
+    run: async (page) => {
+      // Every gallery glyph carries `group-hover:scale-125` (`ui-guide/icons.tsx`), which writes
+      // CSS `scale` through `--tw-scale-x`. `MIRROR_CLASS` uses `transform: scaleX(-1)` instead of
+      // `-scale-x-100` so hovering in `dir="rtl"` scales to 1.25 on both axes and still flips
+      // (#1765).
+      const selector = "#icons button[data-icon='IconArrowRight']"
+      const cell = page.locator(selector)
+      await cell.waitFor()
+      await page.evaluate(() => document.documentElement.setAttribute("dir", "rtl"))
+      await cell.hover()
+      // Both the flip and `group-hover:scale-125` run `transition-transform` for 300 ms. Wait until
+      // the caller's vertical scale reaches 1.25 and every transition on the glyph has settled.
+      await page.waitForFunction((sel) => {
+        const svg = document.querySelector(`${sel} svg`)
+        if (!svg) return false
+        const { scale } = getComputedStyle(svg)
+        if (scale === "none") return false
+        const parts = scale.trim().split(/\s+/).map(Number)
+        const sy = parts[1] ?? parts[0]
+        return Math.abs(sy - 1.25) < 0.01 &&
+          svg.getAnimations().every((animation) => !(animation instanceof CSSTransition))
+      }, selector)
+
+      const state = await cell.locator("svg").evaluate((svg) => {
+        const { scale, transform } = getComputedStyle(svg)
+        const parts = scale === "none" ? [1, 1] : scale.trim().split(/\s+/).map(Number)
+        const sx = parts[0]
+        const sy = parts[1] ?? parts[0]
+        const flip = transform === "none" ? new DOMMatrix() : new DOMMatrix(transform)
+        const matrix = new DOMMatrix().scale(sx, sy).multiply(flip)
+        return { scale, transform, a: matrix.a, b: matrix.b, c: matrix.c, d: matrix.d }
+      })
+      if (
+        Math.abs(state.a + 1.25) >= 0.01 || Math.abs(state.d - 1.25) >= 0.01 ||
+        Math.abs(state.b) >= 0.01 || Math.abs(state.c) >= 0.01
+      ) {
+        throw new Error(
+          `expected effective scale (-1.25, 1.25), got (${state.a}, ${state.d}) ` +
+            `from scale "${state.scale}", transform "${state.transform}"`,
+        )
+      }
+      return `scale ${state.scale}, transform ${state.transform}`
     },
   },
 ]

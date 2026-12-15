@@ -40,8 +40,8 @@ describe("OrderBar", () => {
   it("fills only the first action with the accent and outlines the second", () => {
     const html = render(<OrderBar message={MESSAGE} actions={[TELEGRAM, ZALO]} secondary={ADD} />)
     const [first, second, third] = controls(html)
-    expect(html.match(/bg-accent-900/g)?.length).toBe(1)
-    expect(first).toContain("bg-accent-900")
+    expect(html.match(/(?<![:\w-])bg-primary-fill(?![\w-])/g)?.length).toBe(1)
+    expect(first).toContain("bg-primary-fill")
     expect(second).toContain("border-button")
     expect(third).toContain("bg-transparent")
   })

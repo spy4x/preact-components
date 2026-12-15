@@ -58,6 +58,8 @@ export default {
   "InstallPrompt.dismiss": "今はしない",
   "InstallPrompt.failed": "うまくいきませんでした。もう一度お試しください。",
   "InstallPrompt.install": "インストール",
+  "InstallPrompt.installGone":
+    "インストール画面が開きませんでした。あとでブラウザのメニューからアプリをインストールできます。",
   "InstallPrompt.iosAfter": "をタップし、「ホーム画面に追加」を選んでください。",
   "InstallPrompt.iosBefore": "共有ボタン",
   "InstallPrompt.iosInApp":
@@ -96,6 +98,7 @@ export default {
   "PushSettings.unavailable": "このアプリではまだ通知が設定されていません。",
   "PushSettings.unsupported": "このブラウザは通知に対応していません。",
   "Rail.close": "閉じる",
+  "Rail.countedName": "{label}、{counter}",
   "Rail.more": "その他",
   "Rail.nav": "メインナビゲーション",
   "Rail.sidebar": "サイドバー",

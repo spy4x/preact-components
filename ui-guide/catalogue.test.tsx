@@ -1,5 +1,7 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import type { DemoVideoProps } from "@spy4x/preact-ui"
+import type { JSX } from "preact"
 import { render } from "preact-render-to-string"
 import { UIGuide, uiGuideRoute } from "./+index.tsx"
 import { catalogueNames, classDemos, demoRegistry, type PartialDemoRegistry } from "./registry.ts"
@@ -236,6 +238,49 @@ describe("UIGuide", () => {
     // is that the gallery was rendered with it and the catalogue still renders.
     expect(html).toContain('data-icon="IconSearch"')
     expect(copied).toEqual([])
+  })
+
+  it("shows a RadioChips group with a hidden legend", () => {
+    const html = render(<div>{demoRegistry.RadioChips.render()}</div>)
+
+    expect(html).toMatch(/<legend class="sr-only">[^<]+<\/legend>/)
+  })
+
+  it("lists every own prop of DemoVideoProps in the DemoVideo props table", () => {
+    type OwnDemoVideoProp =
+      | Exclude<keyof DemoVideoProps, keyof JSX.AnchorHTMLAttributes<HTMLAnchorElement>>
+      | "title"
+      | "loop"
+      | "class"
+    const expected: Record<OwnDemoVideoProp, true> = {
+      poster: true,
+      sources: true,
+      tracks: true,
+      title: true,
+      playLabel: true,
+      eager: true,
+      loop: true,
+      errorLabel: true,
+      openFileLabel: true,
+      class: true,
+    }
+    const listed = new Set((demoRegistry.DemoVideo.props ?? []).map((row) => row.name))
+
+    for (const prop of Object.keys(expected)) {
+      expect(listed.has(prop), `DemoVideo props table is missing "${prop}"`).toBe(true)
+    }
+  })
+
+  it("draws the ThemePreview Badge on a soft surface and disables button transitions", () => {
+    const html = render(<div>{demoRegistry.ThemePreview.render()}</div>)
+
+    expect(html).toContain("bg-success-soft")
+    const buttons = [...html.matchAll(/<button\b[^>]*class="([^"]*)"/g)].map(([, value]) => value)
+    expect(buttons.length).toBeGreaterThan(0)
+    for (const classes of buttons) {
+      expect(classes).toContain("transition-none")
+      expect(classes).not.toContain("transition-colors")
+    }
   })
 })
 

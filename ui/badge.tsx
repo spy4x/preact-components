@@ -103,7 +103,7 @@ export interface BadgeElementProps extends Omit<BadgeProps, "text"> {
 /**
  * An outline badge draws its label straight on whatever is behind it, so each colour takes a shade
  * that reads at 4.5:1 or better on the canvas and the surface of its palette. In light, red and
- * orange take their 700 shade and green its 800 (#463): red, orange and green at 600 or lighter
+ * orange take their 700 shade and green its 800: red, orange and green at 600 or lighter
  * read below 4.5:1 on the gray-100 canvas. In dark, red, orange, green, blue and the accent take
  * their 400 shade: at 600 they read below 4.5:1 on the gray-900 canvas and the gray-800 surface.
  * Grey reads the muted text token, which each palette sets itself.

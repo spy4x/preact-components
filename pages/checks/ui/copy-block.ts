@@ -21,10 +21,19 @@ import { COPY_BUTTON_CHECKMARK } from "./shared.ts"
 export async function copyBlockChecks(devtools: Devtools): Promise<void> {
   // The control, not the card: the card holds three blocks and is taller than a short window, so
   // centring the card can leave the first block's control above the top edge.
-  await centreInView(
-    devtools,
-    `document.querySelector('#demo-CopyBlock button[aria-label="Copy command"]')`,
-  )
+  if (
+    !await centreInView(
+      devtools,
+      `document.querySelector('#demo-CopyBlock button[aria-label="Copy command"]')`,
+    )
+  ) {
+    check(
+      "a real click on CopyBlock's copy control swaps its icon to the checkmark and copies its command",
+      false,
+      'the CopyBlock [aria-label="Copy command"] control never came to rest in view',
+    )
+    return
+  }
 
   await devtools.evaluate<null>(`(() => {
     const writeText = (text) => {
