@@ -129,7 +129,7 @@ export const PRESET_CSS: string = `/*
 }
 
 /*
- * Japanese type (#1142). Japanese has no spaces, so a line may break between any two characters,
+ * Japanese type. Japanese has no spaces, so a line may break between any two characters,
  * even inside a word: \`auto-phrase\` breaks it between phrases instead. Chromium supports it; other
  * browsers ignore the value and break as before.
  */
@@ -855,7 +855,7 @@ export const PRESET_CSS: string = `/*
   /*
    * Tailwind's \`outline-*\` utilities set width and offset only and leave the colour alone, so a
    * focused \`.btn\` draws the browser's own focus colour. That colour is near-black in a dark page,
-   * about 1.07:1 against the default dark canvas (#297) and as faint under ink, so under \`.dark\`
+   * about 1.07:1 against the default dark canvas and as faint under ink, so under \`.dark\`
    * the ring reads the chain the form fields' focused border reads: \`--color-focus-ring\` (ink
    * sets it), else the accent \`--color-primary-muted\`, else purple-400, the default dark accent.
    * Scoped with \`:where()\`, so it adds no specificity, and the light palette keeps the browser's
@@ -1068,7 +1068,7 @@ export const PRESET_CSS: string = `/*
   color: var(--color-primary-muted, oklch(0.558 0.288 302.321));
 
   /* The ring a round \`Checkbox\` draws, for a keyboard user only. \`@tailwindcss/forms\` draws its
-     own ring as a shadow on every focus; it is switched off so the box never shows two (#122). */
+     own ring as a shadow on every focus; it is switched off so the box never shows two. */
   &:focus {
     box-shadow: none;
   }
@@ -1078,7 +1078,7 @@ export const PRESET_CSS: string = `/*
     outline-offset: 2px;
   }
 
-  /* Without it Chromium draws a white box on a dark page (#347). */
+  /* Without it Chromium draws a white box on a dark page. */
   @variant dark {
     color-scheme: dark;
   }
@@ -1190,7 +1190,7 @@ export const PRESET_CSS: string = `/*
   border-radius: var(--radius-card, 0.75rem);
   border-color: var(--color-border-subtle, oklch(0.928 0.006 264.531));
   background-color: var(--color-surface, oklch(1 0 0));
-  /* A focus ring's gap inside the card is the card's colour, not the page's (#465). */
+  /* A focus ring's gap inside the card is the card's colour, not the page's. */
   --color-focus-offset: var(--color-surface, oklch(1 0 0));
 }
 
