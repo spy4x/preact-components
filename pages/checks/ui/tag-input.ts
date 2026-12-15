@@ -1,4 +1,12 @@
-import { centreInView, check, type Devtools, pointerToCorner, poll, pressKey } from "../harness.ts"
+import {
+  centreInView,
+  check,
+  type Devtools,
+  hold,
+  pointerToCorner,
+  poll,
+  pressKey,
+} from "../harness.ts"
 import { aimAt, clickAt } from "./shared.ts"
 import {
   composeThenCommit,
@@ -239,7 +247,8 @@ export async function tagInputChecks(devtools: Devtools): Promise<void> {
   })
   let fit: TagInputFit | null = null
   try {
-    await new Promise((done) => setTimeout(done, 200))
+    // The override lands with the next layout; the field is read once the page is that wide.
+    await poll(() => devtools.evaluate<boolean>("innerWidth === 375"), 2_000)
     fit = await devtools.evaluate<TagInputFit | null>(TAG_INPUT_FIT)
   } finally {
     await devtools.send("Emulation.clearDeviceMetricsOverride")
@@ -361,8 +370,8 @@ export async function compositionTagInputCheck(devtools: Devtools): Promise<void
       selectionEnd: text.length,
     })
   }
-  // A fixed wait: it proves the steps add no chip, and an absence has no state to poll for.
-  await new Promise((done) => setTimeout(done, 200))
+  // A hold: it proves the steps add no chip, and an absence has no state to poll for.
+  await hold(200)
   const composing = await read()
   await devtools.send("Input.insertText", { text: "a,b" })
   await poll(async () => (await read())?.chips.join("|") === "work|a", 2_000)

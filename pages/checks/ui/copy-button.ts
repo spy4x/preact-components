@@ -3,6 +3,7 @@ import {
   check,
   CONTRAST_HELPERS,
   type Devtools,
+  holdMs,
   pointerToCorner,
   poll,
   scaleTimeout,
@@ -340,9 +341,9 @@ export async function copyButtonStatusChecks(devtools: Devtools): Promise<void> 
     const rejected = await devtools.evaluate<boolean>(`(async () => {
       if (!globalThis.__copySlowReject) return false
       globalThis.__copySlowReject(new DOMException("denied", "NotAllowedError"))
-      // A fixed wait, not a poll: it proves the late failure replaces nothing, and an absence has
+      // A hold, not a poll: it proves the late failure replaces nothing, and an absence has
       // no state to poll for.
-      await new Promise((done) => setTimeout(done, 150))
+      await new Promise((done) => setTimeout(done, ${holdMs(150)}))
       await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
       return true
     })()`)

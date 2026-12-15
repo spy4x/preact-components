@@ -3,6 +3,7 @@ import {
   check,
   CONTRAST_HELPERS,
   Devtools,
+  holdMs,
   inFreshFrame,
   MISSED,
   openGuidePage,
@@ -18,7 +19,6 @@ import {
   samePixel,
   scaleTimeout,
   settledScroll,
-  timeoutScale,
 } from "./harness.ts"
 import { pageHref } from "@spy4x/preact-ui-guide/routes"
 
@@ -1816,23 +1816,19 @@ async function waitForScrollSettle(
   stableForMs = 1_000,
   timeoutMs = 20_000,
 ): Promise<boolean> {
-  const deadline = Date.now() + scaleTimeout(timeoutMs)
   let previous = -1
   let stableSince: number | null = null
 
-  while (Date.now() < deadline) {
+  return await poll(async () => {
     const now = await read(devtools, "Math.round(globalThis.scrollY)", -1)
     if (now === previous) {
       stableSince ??= Date.now()
-      if (Date.now() - stableSince >= stableForMs) return true
-    } else {
-      previous = now
-      stableSince = null
+      return Date.now() - stableSince >= stableForMs
     }
-    await new Promise((done) => setTimeout(done, 100))
-  }
-
-  return false
+    previous = now
+    stableSince = null
+    return false
+  }, timeoutMs)
 }
 
 /**
@@ -2098,9 +2094,9 @@ async function serviceWorkerChecks(devtools: Devtools): Promise<void> {
   // anything about a second tab: no check here opens one.
   const unasked = await devtools.evaluate<SWState>(`(async () => {
     navigator.serviceWorker.dispatchEvent(new Event("controllerchange"))
-    // A fixed wait, not a poll: it proves no reload is called, and an absence has no state to poll
+    // A hold, not a poll: it proves no reload is called, and an absence has no state to poll
     // for.
-    await new Promise((done) => setTimeout(done, 100))
+    await new Promise((done) => setTimeout(done, ${holdMs(100)}))
     return ${READ_STATE}
   })()`)
   check(
@@ -2128,9 +2124,9 @@ async function serviceWorkerChecks(devtools: Devtools): Promise<void> {
   const asked = await devtools.evaluate<SWState>(`(async () => {
     navigator.serviceWorker.dispatchEvent(new Event("controllerchange"))
     await ${PAGE_UNTIL}(() => document.querySelector('${RELOADS}').textContent.trim() !== "0")
-    // A fixed wait, not a poll: it proves no second reload follows the first, and an absence has
+    // A hold, not a poll: it proves no second reload follows the first, and an absence has
     // no state to poll for.
-    await new Promise((done) => setTimeout(done, 150))
+    await new Promise((done) => setTimeout(done, ${holdMs(150)}))
     return ${READ_STATE}
   })()`)
 
@@ -2301,14 +2297,13 @@ function read<T>(devtools: Devtools, expression: string, fallback: T): Promise<T
  */
 async function settleScroll(devtools: Devtools): Promise<number> {
   let previous = -1
-  const attempts = Math.ceil(30 * timeoutScale())
-  for (let attempt = 0; attempt < attempts; attempt++) {
+  const settled = await poll(async () => {
     const now = await read(devtools, "Math.round(globalThis.scrollY)", -1)
-    if (now >= 0 && now === previous) return now
+    const same = now >= 0 && now === previous
     previous = now
-    await new Promise((done) => setTimeout(done, 100))
-  }
-  return -1
+    return same
+  }, 3_000)
+  return settled ? previous : -1
 }
 
 /** Where the focus is, and what the calendar is showing, in one round trip. */
@@ -8355,7 +8350,9 @@ function countUnhandledRejections(devtools: Devtools): Promise<unknown> {
 /** How many `unhandledrejection` events the page saw since {@link countUnhandledRejections}. */
 async function unhandledRejections(devtools: Devtools): Promise<number> {
   // Unhandled rejections are reported after a task boundary; give the page one.
-  await devtools.evaluate(`new Promise((resolve) => setTimeout(() => resolve(null), 50))`)
+  await devtools.evaluate(
+    `new Promise((resolve) => setTimeout(() => resolve(null), ${holdMs(50)}))`,
+  )
   return devtools.evaluate<number>(`globalThis.__unhandled ?? -1`)
 }
 
@@ -8410,7 +8407,7 @@ function conflictAnnouncements(devtools: Devtools): Promise<string[]> {
     `new Promise((resolve) => setTimeout(() => {
       globalThis.__conflictObserver?.disconnect()
       resolve(globalThis.__conflictSaid ?? ["not recording"])
-    }, 100))`,
+    }, ${holdMs(100)}))`,
     ["read failed"],
   )
 }
