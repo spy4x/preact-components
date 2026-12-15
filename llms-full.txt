@@ -430,18 +430,18 @@ import { search } from "@spy4x/platform/universal/text"
 
 ## Components
 
-| Component            | Subpath               | Ports / key props                                                               |
-| -------------------- | --------------------- | ------------------------------------------------------------------------------- |
-| `AssociationEditor`  | `association-editor`  | a junction-row editor: `CrudEditor` with a `conflict` port instead of a schema  |
-| `CheckboxField`      | `field`               | `vm`, `vl`, `name`, `label`, `hint?`, `span?`, `renderIssue?`                   |
-| `CrudEditor`         | `crud-editor`         | `mode`, `store`, `editId?`, `validate?`, `archive?`, `canChange?`, `onCreated?` |
-| `CrudList`           | `crud-list`           | `store` or `rows`, `title`, `match`, `header`, `row`, `actions?`, `addHref?`    |
-| `DeletionValidation` | `deletion-validation` | `dependencies`, `model`, `label?`, `headingLevel?` — what blocks an archive     |
-| `FieldIssues`        | `field`               | `vl`, `name`, `renderIssue?` — one field's issues                               |
-| `NumberField`        | `field`               | as `TextField`; commits `0` for an empty box                                    |
-| `SelectField`        | `field`               | as `TextField`, plus `options`                                                  |
-| `TextField`          | `field`               | `vm`, `vl`, `name`, `label`, `hint?`, `placeholder?`, `span?`, `renderIssue?`   |
-| `TextareaField`      | `field`               | as `TextField`                                                                  |
+| Component            | Subpath               | Ports / key props                                                                               |
+| -------------------- | --------------------- | ----------------------------------------------------------------------------------------------- |
+| `AssociationEditor`  | `association-editor`  | a junction-row editor: `CrudEditor` with a `conflict` port instead of a schema                  |
+| `CheckboxField`      | `field`               | `vm`, `vl`, `name`, `label`, `hint?`, `span?`, `renderIssue?`                                   |
+| `CrudEditor`         | `crud-editor`         | `mode`, `store`, `editId?`, `validate?`, `archive?`, `canChange?`, `onCreated?`, `onSaveError?` |
+| `CrudList`           | `crud-list`           | `store` or `rows`, `title`, `match`, `header`, `row`, `actions?`, `addHref?`                    |
+| `DeletionValidation` | `deletion-validation` | `dependencies`, `model`, `label?`, `headingLevel?` — what blocks an archive                     |
+| `FieldIssues`        | `field`               | `vl`, `name`, `renderIssue?` — one field's issues                                               |
+| `NumberField`        | `field`               | as `TextField`; commits `0` for an empty box                                                    |
+| `SelectField`        | `field`               | as `TextField`, plus `options`                                                                  |
+| `TextField`          | `field`               | `vm`, `vl`, `name`, `label`, `hint?`, `placeholder?`, `span?`, `renderIssue?`                   |
+| `TextareaField`      | `field`               | as `TextField`                                                                                  |
 
 The sections below give each one's full contract.
 
@@ -658,7 +658,13 @@ The harness is the six parts, once:
    nothing is natively disabled: the field or the Save that had focus keeps it, so a keyboard user
    is not thrown to the top of the page. A second submit is refused until the store answers. Text
    typed while the save is in flight stays in the form: a successful update reloads the row from
-   the store only when nothing changed since Save was pressed.
+   the store only when nothing changed since Save was pressed. A save whose row left the screen
+   before the store answered (`editId` or the mode changed, or the editor unmounted) never touches
+   the form now on screen: a success there calls no `onCreated` and reloads nothing, and a failure
+   goes to `onSaveError` with `{ editId, values, error }` (the saved row's id, `undefined` for an
+   add; the values sent; the store's error). Without `onSaveError` that failure is dropped and the
+   values sent are lost, so pass it whenever the editor can change rows or unmount mid-save, and
+   tell the person there, for example with a toast.
 6. **Chrome**: page title, error line, card, footer with the archive toggle, Cancel and Save, and the
    dependency block. The error line is an `ErrorState` (a `role="alert"`) saying `notFoundLabel`
    when `editId` names a row the store does not hold; the card then gives way to Cancel alone, so
@@ -688,6 +694,7 @@ The harness is the six parts, once:
 | `onCreated`      | —                             | navigate where the created row belongs                             |
 | `validate`       | —                             | extra checks after the schema                                      |
 | `cancelHref`     | —                             | where Cancel points                                                |
+| `onSaveError`    | —                             | gets a save that failed after its row left the screen              |
 | `saveErrorLabel` | `"Couldn't save"`             | what a failed save is introduced with                              |
 | `saveLabel`      | `"Save"`                      | label of the Save button; `cancelLabel` is Cancel's                |
 | `notFoundLabel`  | `Couldn't find this <entity>` | shown when `editId` names a row the store does not hold            |
@@ -966,6 +973,10 @@ the same rules.
   promise of the outcome: an add creates the row and returns it as `created`, an edit updates it and
   returns `updated: true`, and an edit whose archive is blocked writes nothing. A store error is
   returned, never thrown, and a store that throws has its error returned the same way.
+- `routeSaveOutcome({ savedKey, currentKey, savedId, sent, mounted, formUnchanged, outcome })`
+  decides where a save's answer goes: a failure into the form while its row is on screen, otherwise
+  to `onSaveError`; a create to `onCreated` and an unchanged update to a reload, only while the
+  row key is still the one saved.
 - `toggleArchiveState(row, dependencies)` is the archive checkbox's next state: archiving stamps
   `deletedAt` with now and lists what `dependencies` says still points at the row in `blocked`;
   un-archiving clears both.
