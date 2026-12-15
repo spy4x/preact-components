@@ -10,6 +10,7 @@ import {
   DEFAULT_TRACK_COLOR,
   seriesColor,
 } from "./colors.ts"
+import { isSafeHref } from "./safe-href.ts"
 import { stepIndex } from "./keys.ts"
 import { positionTooltip, TOOLTIP_TEXT_COLOR } from "./tooltip.ts"
 import { formatDecimal } from "@spy4x/platform/universal/format-number"
@@ -27,19 +28,6 @@ export interface DonutDatum {
    * plain text.
    */
   href?: string
-}
-
-/** Schemes a legend row may link to; a relative URL resolves against an `https:` base. */
-const SAFE_PROTOCOLS = new Set(["http:", "https:", "mailto:"])
-
-/** Whether `href` is a relative URL or uses an allowed scheme, so it can go into a link. */
-function isSafeHref(href: string | undefined): href is string {
-  if (!href) return false
-  try {
-    return SAFE_PROTOCOLS.has(new URL(href, "https://example.invalid").protocol)
-  } catch {
-    return false
-  }
 }
 
 /** One slice as `donutGeometry` lays it out: its colour, its share and its arc on the ring. */

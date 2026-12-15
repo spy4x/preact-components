@@ -172,6 +172,7 @@ export {
   type DemoVideoPoster,
   type DemoVideoProps,
   type DemoVideoSource,
+  type DemoVideoTrack,
 } from "./demo-video.tsx"
 export { LoopVideo, type LoopVideoProps } from "./loop-video.tsx"
 export { YouTubeVideo, type YouTubeVideoProps } from "./youtube-video.tsx"

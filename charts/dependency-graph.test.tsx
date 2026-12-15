@@ -154,6 +154,13 @@ describe("DependencyGraph", () => {
     expect(html).toMatch(/<g data-node="\d" [^>]*aria-hidden="true"/)
   })
 
+  it("draws a node whose href has an unsafe scheme as a plain box, not a link", () => {
+    const html = graph([{ id: "a", label: "Ship", href: "javascript:alert(1)" }], [])
+    expect(html).not.toContain("<a ")
+    expect(html).not.toContain("javascript:")
+    expect(html).toMatch(/<g data-node="0" [^>]*aria-hidden="true"/)
+  })
+
   it("draws the nodes column by column, so Tab follows the columns", () => {
     const order = [...graph().matchAll(/<[ag] data-node="\d"[^]*?title="([^"]+)"/g)].map((match) =>
       match[1].split(",")[0]
