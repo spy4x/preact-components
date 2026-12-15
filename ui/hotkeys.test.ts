@@ -252,6 +252,28 @@ describe("createHotkeyListener", () => {
     expect(ran).toEqual([])
   })
 
+  it("drops a waiting first key on a press another handler cancelled", () => {
+    const { ran, send } = listen([binding("g i")])
+    send({ key: "g", timeStamp: 0 })
+    send({ key: "x", timeStamp: 50, defaultPrevented: true })
+    send({ key: "i", timeStamp: 100 })
+    expect(ran).toEqual([])
+  })
+
+  it("starts no sequence on a first key another handler cancelled", () => {
+    const { ran, send } = listen([binding("g i")])
+    send({ key: "g", timeStamp: 0, defaultPrevented: true })
+    send({ key: "i", timeStamp: 100 })
+    expect(ran).toEqual([])
+  })
+
+  it("completes no sequence on a last key another handler cancelled", () => {
+    const { ran, send } = listen([binding("g i")])
+    send({ key: "g", timeStamp: 0 })
+    send({ key: "i", timeStamp: 100, defaultPrevented: true })
+    expect(ran).toEqual([])
+  })
+
   it("runs the sequence's own handler when a single key is added in front of it between presses", () => {
     const { ran, send, replace } = listen([binding("g i")])
     send({ key: "g", timeStamp: 0 })

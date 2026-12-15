@@ -149,11 +149,12 @@ function presses(keys: string): string[] {
  * press, runs the first that matches and cancels the press's default action. Single presses go
  * through {@link pickHotkey}: one without `inDialogs` is skipped inside a dialog or a menu and while
  * a modal dialog is open. Sequences go through ts-libs' `createHotkeyMatcher`, which keeps the first
- * key for a second; a press in a field, one an input method takes, one inside a dialog or a menu or
- * one under a modal dialog matches no sequence and drops a waiting key. The matcher is rebuilt only
- * when the sequences change. A completed sequence wins over a single press of its last key. A
- * single press that runs a binding drops a waiting key too, so when `g` and `g i` are both bound,
- * `g` wins and `g i` never fires, as ts-libs' matcher has it: give a sequence its own first key.
+ * key for a second; a press in a field, one another handler cancelled, one an input method takes,
+ * one inside a dialog or a menu or one under a modal dialog matches no sequence and drops a waiting
+ * key. The matcher is rebuilt only when the sequences change. A completed sequence wins over a
+ * single press of its last key. A single press that runs a binding drops a waiting key too, so when
+ * `g` and `g i` are both bound, `g` wins and `g i` never fires, as ts-libs' matcher has it: give a
+ * sequence its own first key.
  *
  * @param bindings Reads the bindings, in priority order, when a key is pressed.
  * @param apple Whether `mod` means Command.
@@ -172,15 +173,17 @@ export function createHotkeyListener(
     return single
   })
   return (event) => {
-    // A press an input method takes runs nothing, and drops a waiting key.
-    if (isImeKeyPress(event) && !event.defaultPrevented) sequences(event, bindings(), true)
+    // A press another handler cancelled, or one an input method takes, runs nothing and drops a
+    // waiting key.
+    if (event.defaultPrevented || isImeKeyPress(event)) sequences(event, bindings(), true)
     listener(event)
   }
 }
 
 /**
  * Finds the sequence a press completes, given the bindings and whether the press is skipped (in a
- * dialog, a menu, under a modal or taken by an input method). A skipped press drops a waiting key.
+ * dialog, a menu, under a modal, cancelled or taken by an input method). A skipped press drops a
+ * waiting key.
  */
 type SequenceMatch = (
   event: KeyboardEvent,
@@ -287,8 +290,9 @@ function useKeydown(
  * `inFields` or `inDialogs`. A press that types a character inside a hotkey scope, such as a
  * `Dock`, is left alone the same way. A sequence such as `"g i"` fires on its last key, and never in those
  * places. A press another handler already cancelled, and a press that composes text through an
- * input method, run nothing. A matched press has its default action cancelled unless the binding
- * says `preventDefault: false`. The listener itself is {@link createHotkeyListener}.
+ * input method, run nothing and drop the waiting first key of a sequence. A matched press has its
+ * default action cancelled unless the binding says `preventDefault: false`. The listener itself is
+ * {@link createHotkeyListener}.
  *
  * The bindings are read when a key is pressed, so an inline array with inline handlers is fine:
  * the listener is attached once and always runs the handlers of the latest render. Every
