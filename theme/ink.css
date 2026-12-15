@@ -8,7 +8,7 @@
  * consumer that never applies `data-theme="ink"` renders exactly as before. The focus rings read
  * `var(--color-focus-ring, <accent>)`: `.btn`'s under any `.dark`, because the browser's own ring
  * is near-invisible on a dark page, and the form fields' everywhere. Only ink sets the token, so
- * the default palettes draw the accent (#297), and ink draws the light neutral below.
+ * the default palettes draw the accent, and ink draws the light neutral below.
  *
  * Ink also ships a handful of tokens no default rule reads today — the surface scale, hairline and
  * text-tone tokens below. They exist for a consuming site's own bespoke markup (a navigation rail,
@@ -18,7 +18,7 @@
  * Ink paints no brand colour of its own. `--color-primary`, `--color-primary-foreground` and
  * `--color-accent` are the app's (from its `:root`) or the default dark palette's, so an app on ink
  * shows one accent, its own (spy4x/template#444). `--color-primary-muted`, the link and heading
- * tone, is the default dark palette's too: step 400 of the app's accent (#752). Ink sets no accent
+ * tone, is the default dark palette's too: step 400 of the app's accent. Ink sets no accent
  * token; everything it sets is unlayered and outranks `:root`.
  *
  * Ink takes the accent off the preset's own focus rings and the rail's current-item indicator; the

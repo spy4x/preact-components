@@ -16,7 +16,6 @@ const PENDING: readonly string[] = [
   "cn",
   "icons",
   "signals",
-  "theme",
   "charts",
   "system",
   "crud",
