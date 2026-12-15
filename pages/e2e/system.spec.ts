@@ -1,6 +1,7 @@
 /** Playwright specs for `system/` components, on the guide's system page. */
 import { AxeBuilder } from "@axe-core/playwright"
 import type { Locator, Page } from "playwright-core"
+import { hold } from "../checks/harness.ts"
 import { axeCleanIn } from "./axe-clean.ts"
 import type { Spec } from "./runner.ts"
 import { scrollRegionSpec } from "./scroll-region.ts"
@@ -707,10 +708,12 @@ export const specs: readonly Spec[] = [
       await login.focus()
       if (await message.count() !== 0) throw new Error("the error came before focus moved")
       await message.waitFor()
-      // Preact runs effects after the frame that painted the message; let that frame pass.
+      // Preact runs effects after the frame that painted the message; let that frame pass, then
+      // hold long enough for a late focus move to land.
       await page.evaluate(() =>
-        new Promise((done) => requestAnimationFrame(() => setTimeout(done, 50)))
+        new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)))
       )
+      await hold(50)
       if (!await login.evaluate((el) => el === document.activeElement)) {
         throw new Error("the late error took the focus from the login")
       }
