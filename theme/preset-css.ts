@@ -652,17 +652,26 @@ export const PRESET_CSS: string = `/*
   & :where(pre:focus-visible) {
     @apply outline-hidden ring-2 ring-focus ring-offset-2 ring-offset-focus;
   }
-  /* A code block with its copy button: the button sits in the block's top corner, above the first
-     line, so a long line that scrolls never passes under it. */
+  /* A code block with its copy button: the button sits in the block's top end corner, beside the
+     first line. A long line that scrolls may pass under it, but the block's padding on the
+     button's side clears it, so scrolled to its end a line's last characters stay readable. */
   & :where([data-prose-code]) {
     @apply relative;
   }
   /* The room for the button is kept whenever scripts run, before the button shows too, so the
-     block does not grow when the page hydrates. Without scripts the button stays hidden and the
-     block keeps its usual padding. */
+     block does not change when the page hydrates. Without scripts the button stays hidden and the
+     block keeps its usual padding. The button takes the page's end side, and the code reads left
+     to right even on a right-to-left page, so a block whose direction differs from its wrapper's
+     takes the room at its start. */
   @media (scripting: enabled) {
     & :where([data-prose-code]:has(> [data-prose-copy]) > pre) {
-      @apply pt-12;
+      @apply pe-12;
+    }
+    & :where([data-prose-code]:dir(ltr):has(> [data-prose-copy]) > pre:dir(rtl)) {
+      @apply ps-12 pe-4;
+    }
+    & :where([data-prose-code]:dir(rtl):has(> [data-prose-copy]) > pre:dir(ltr)) {
+      @apply ps-12 pe-4;
     }
   }
   & [data-prose-copy] {
