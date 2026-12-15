@@ -122,11 +122,20 @@ async function waitFocus(page: Page, selector: string, what: string) {
   }
 }
 
-/** Moves the mouse to the centre of a trigger in one step. */
+/**
+ * Moves the mouse in one step to the centre of a trigger's first line, and returns the trigger's
+ * whole box. A name can wrap onto two lines in its narrow column, as it does with the CI image's
+ * fonts, and the centre of the whole box then falls between the lines, on the table cell.
+ */
 async function pointAt(page: Page, project: string, place = "page") {
-  const box = await parts(page, project, place).trigger.boundingBox()
-  if (!box) throw new Error(`the ${project} trigger has no box`)
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  const trigger = parts(page, project, place).trigger
+  const box = await trigger.boundingBox()
+  const line = await trigger.evaluate((el) => {
+    const first = el.getClientRects()[0]
+    return first && { x: first.x + first.width / 2, y: first.y + first.height / 2 }
+  })
+  if (!box || !line) throw new Error(`the ${project} trigger has no box`)
+  await page.mouse.move(line.x, line.y)
   return box
 }
 
