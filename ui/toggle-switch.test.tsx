@@ -42,7 +42,9 @@ describe("ToggleSwitch", () => {
     const off = knobClass(render(<ToggleSwitch value={false} onChange={() => {}} />))
 
     expect(on).toContain("bg-surface")
-    expect(on).toContain("dark:bg-(--color-selected-foreground)")
+    expect(on).toContain(
+      "dark:bg-[var(--color-selected-foreground,var(--color-accent-foreground))]",
+    )
     expect(on).not.toContain("dark:bg-foreground")
     expect(off).toContain("bg-surface")
     expect(off).toContain("dark:bg-foreground")

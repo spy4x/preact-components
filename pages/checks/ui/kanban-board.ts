@@ -78,7 +78,16 @@ export async function kanbanBoardChecks(devtools: Devtools): Promise<void> {
   if (!present) return
 
   await resetKanban(devtools)
-  await centreInView(devtools, `document.querySelector("${KANBAN_CARD} [data-kanban-column]")`)
+  if (
+    !await centreInView(devtools, `document.querySelector("${KANBAN_CARD} [data-kanban-column]")`)
+  ) {
+    check(
+      "KanbanBoard came to rest in view",
+      false,
+      "the KanbanBoard first column never came to rest in view",
+    )
+    return
+  }
   try {
     await kanbanKeyboardMoveCheck(devtools)
     await kanbanEscapeCheck(devtools)
