@@ -2,6 +2,7 @@ import type { JSX } from "preact"
 import { useId } from "preact/hooks"
 import { join } from "@spy4x/preact-cn/join"
 import { useLabels, useT } from "@spy4x/preact-ui/i18n"
+import { isSafeHref } from "./safe-href.ts"
 import { DEFAULT_TEXT_COLOR } from "./colors.ts"
 import type { KpiTone } from "./kpi.tsx"
 
@@ -11,7 +12,10 @@ export interface GraphNode {
   id: string
   /** The text in the box, on up to two lines, cut with an ellipsis after them; in full on hover. */
   label: string
-  /** Makes the box a link, and a Tab stop. */
+  /**
+   * Makes the box a link, and a Tab stop. Only a relative URL, a `#fragment`, or an `http:`,
+   * `https:` or `mailto:` URL is linked; any other scheme, such as `javascript:`, is ignored.
+   */
   href?: string
   /** The outline's and the dot's colour, the same tones as `Kpi`. Defaults to `"neutral"`. */
   tone?: KpiTone
@@ -558,7 +562,7 @@ export function DependencyGraph({
               "data-node": index,
               "data-chain": chain?.nodes[index].join(" "),
             }
-            return node.href
+            return isSafeHref(node.href)
               ? (
                 <a
                   {...common}
