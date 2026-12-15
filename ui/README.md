@@ -1547,9 +1547,10 @@ so it reaches the console and the app's `error` listener, and the status still e
 
 `onSubmit(data)` holds only what controls post under a `name`. Given a `name`, these post their
 value: `Input`, `Textarea`, `Select`, `PasswordInput`, `Checkbox`, `Radio`, `RadioGroup`,
-`RadioChips`, `SwatchChips`, `Slider`, `IconPicker`, `FileInput`, `ListField` (one entry per line)
-and `MoneyInput` (the amount in the smallest unit). `ColorField` posts a swatch's colour, but
-`custom` for a typed one. These have no `name` and post nothing, so read their values from your own
+`RadioChips`, `SwatchChips`, `Slider`, `IconPicker`, `FileInput` (in its drop-zone look only;
+`appearance="button"` posts no file), `ListField` (one entry per line) and `MoneyInput` (the amount
+in the smallest unit). `ColorField` posts a swatch's colour, `none` for no colour, and `custom` for
+a typed one. These have no `name` and post nothing, so read their values from your own
 state: `TagInput`, `Combobox`, `CurrencyField`, `ToggleSwitch`, `ToggleField`, `DateTimeField`,
 `DateRangePicker`, `NumberStepper`, `OnOffButtons`, `SegmentedControl` and `ToggleChips`.
 

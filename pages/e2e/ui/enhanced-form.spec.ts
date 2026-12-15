@@ -146,7 +146,10 @@ export const specs: Spec[] = [
       const note = demo.locator("#guide-retry-form-note")
       await note.fill("Call the bank")
       await demo.getByRole("button", { name: "Save", exact: true }).click()
-      await demo.getByText("Your note was not saved.", { exact: true }).waitFor()
+      await demo.locator("p:not([role=status])", { hasText: "Your note was not saved." }).waitFor()
+      await demo.getByRole("status").filter({ hasText: "Your note was not saved." }).waitFor({
+        state: "attached",
+      })
       const retry = demo.getByRole("button", { name: "Try again", exact: true })
       await retry.and(page.locator(":focus")).waitFor()
       await axeCleanIn(page, RETRY_DEMO)

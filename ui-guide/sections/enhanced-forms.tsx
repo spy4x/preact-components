@@ -358,7 +358,6 @@ function ControlledDemo() {
   )
 }
 
-/** What the focus demo's address field says is wrong, or `null` when it takes the address. */
 /**
  * A form that passes `failed`, whose slot replaces the fields and unmounts them. So the caller
  * keeps the note in its own signal and drives `status`: "Try again" sets it back to `"idle"`, and
@@ -376,6 +375,7 @@ function RetryDemo() {
       <EnhancedForm
         action={FORM_DEMO_ACTION}
         status={status.value}
+        labels={{ failed: "Your note was not saved." }}
         onSubmit={() => {
           status.value = "sending"
           setTimeout(() => status.value = "failed", 600)
@@ -416,6 +416,7 @@ function RetryDemo() {
   )
 }
 
+/** What the focus demo's address field says is wrong, or `null` when it takes the address. */
 function addressError(email: string): string | null {
   if (!email.trim()) return "Enter your address."
   if (!email.includes("@")) return "That address has no @ in it."
@@ -565,8 +566,9 @@ function EnhancedFormCard() {
       </Stack>
       <Stack gap="md">
         <DemoNote>
-          A failed slot replaces the fields, so the caller keeps their values and drives status.
-          This submit always fails; "Try again" brings the note back.
+          A failed slot replaces the fields and clears them, so keep their values in your own state
+          and set the status prop back to idle to retry. This submit always fails; "Try again"
+          brings the note back.
         </DemoNote>
         <RetryDemo />
       </Stack>
