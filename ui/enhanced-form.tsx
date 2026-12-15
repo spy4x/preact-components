@@ -117,13 +117,19 @@ export interface EnhancedFormProps {
   /** The form's fields. Rendered inside a `<fieldset>` this component disables while sending. */
   children: ComponentChildren
   /** Shown in place of `children` while a background submit is in flight. The fields stay mounted,
-   * hidden and disabled, so a failed submit brings back what the visitor typed. Omit it to keep
-   * `children` on screen, disabled. */
+   * hidden and disabled, so a failed submit brings back what the visitor typed only when `failed`
+   * is left out. Omit it to keep `children` on screen, disabled. */
   sending?: ComponentChildren
   /** Replaces `children` once a background submit resolves. */
   done?: ComponentChildren
-  /** Replaces `children` once a background submit rejects. Omit it to keep `children` on screen,
-   * re-enabled, so the visitor can retry without losing what they typed. */
+  /**
+   * Replaces `children` once a background submit rejects. The fields unmount, so every value the
+   * component did not get from the caller is lost. A form that keeps its own state then stays
+   * `"failed"`, with no way back to the fields, until the page reloads. For a retry, either omit
+   * this, which keeps `children` on screen and re-enabled, or drive the `status` prop and keep the
+   * fields' values in the caller's own state, so setting `status` back to `"idle"` brings them
+   * back as they were.
+   */
   failed?: ComponentChildren
   /**
    * Copy overrides, merged over the English defaults per key. `""` for a key keeps the live region

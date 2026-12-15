@@ -310,6 +310,9 @@ function rangeText<R extends { from: string; to: string }>(
  * included, holds in that mode too: it is driven by open/closed and by where focus is, neither of
  * which `withTime` touches.
  *
+ * It has no `name`, so a form posts none of the range: read it from the caller's own state, not
+ * from the form's data.
+ *
  * @param props See {@link AnyDateRangePickerProps}.
  */
 export function DateRangePicker(props: AnyDateRangePickerProps): JSX.Element {

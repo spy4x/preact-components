@@ -198,6 +198,9 @@ export interface CurrencyFieldProps {
  * symbol at the end when it differs from the code, else the narrow symbol (฿ for THB) when there is
  * one (hidden from screen readers, which hear the name), with an `optionNote` muted under the
  * name. The closed field reads `Euro (EUR)`. Every word is a prop with a translated default.
+ *
+ * It has no `name` and posts nothing in a form: read its value from the caller's own state, not
+ * from the form's data.
  */
 export function CurrencyField(
   {

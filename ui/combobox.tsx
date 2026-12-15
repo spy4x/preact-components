@@ -717,6 +717,9 @@ const COMBOBOX_LABELS = {
  * `emptyMessage` (`"No matches"`), `countMessage` (`"12 matches"`), `loadingMessage`
  * (`"Loading…"`) and `clearLabel` (`"Clear selection"`). Pass your own to translate them or to
  * say something the default cannot.
+ *
+ * It has no `name` and posts nothing in a form: read its value from the caller's own state, not
+ * from the form's data.
  */
 export function Combobox<T>({
   items,
