@@ -1,7 +1,7 @@
 import { join } from "@spy4x/preact-cn/join"
 import { IconCheck, IconCopy, IconXMark } from "@spy4x/preact-icons"
 import type { ComponentChildren, JSX } from "preact"
-import { render } from "preact-render-to-string"
+import { elementMarkup } from "./element-markup.ts"
 import { useLabels } from "./i18n.tsx"
 
 /** The words {@link Prose} adds to an article. */
@@ -53,7 +53,8 @@ export interface ProseProps {
    * `hidden`, so a page without JavaScript shows no dead control; `enhanceCodeCopy` or
    * `ProseCodeCopy` (`@spy4x/preact-ui/prose-copy`) reveals and wires it once scripts run.
    * Whenever scripts can run, each block keeps room for the button from the first paint, so a
-   * page that sets this needs one of those two, or its blocks show an empty band at the top.
+   * page that sets this needs one of those two, or its blocks show an empty band at the end of
+   * their first line, where the button would sit.
    */
   copyCode?: boolean
   /** The words added to the article; see {@link PROSE_LABELS}. */
@@ -186,13 +187,11 @@ function enhanceCode(html: string, copy: boolean, words: ProseLabels): string {
       TABINDEX.test(attributes) ? "" : ' tabindex="0"'
     }>${content}</pre>`
     if (!copy) return pre
-    glyphs ??= render(
-      <>
-        <IconCopy class="size-4" />
-        <IconCheck class="size-4" />
-        <IconXMark class="size-4" />
-      </>,
-    )
+    glyphs ??= elementMarkup([
+      IconCopy({ class: "size-4" }),
+      IconCheck({ class: "size-4" }),
+      IconXMark({ class: "size-4" }),
+    ])
     const button = `<button type="button" data-prose-copy="" hidden aria-label="${
       attribute(words.copy)
     }" title="${attribute(words.copy)}" data-copied="${attribute(words.copied)}" data-failed="${
@@ -226,8 +225,8 @@ function enhanceCode(html: string, copy: boolean, words: ProseLabels): string {
  * left to right on a right-to-left page, unless it names its own `dir`. Inline `<code>` reads left
  * to right too, unless it names its own `dir`, so `@scope/name` keeps its order inside an Arabic
  * sentence; code inside a `<pre>` takes the block's direction. With `copyCode`, each block also
- * gets a copy button, rendered `hidden` with its labels, and a polite
- * live region. Nothing shows without JavaScript; one island wires every button on the page:
+ * gets a copy button, rendered `hidden` with its labels, and a polite live region. Nothing shows
+ * without JavaScript; one island wires every button on the page:
  *
  * ```tsx
  * // islands/code-copy.tsx

@@ -209,6 +209,12 @@ export const badgeDemos = {
         type: `"filled" | "outline"`,
         description: "Deprecated: use `variant`, which takes the same values.",
       },
+      {
+        name: "data-*",
+        type: "string",
+        description:
+          "Any `data-*` attribute, such as an analytics event name, on the `span` or `<a>`.",
+      },
     ],
     snippet: `<Badge text="paid" tone="success" />
 <Badge text="draft" tone="neutral" variant="outline" />
@@ -216,7 +222,8 @@ export const badgeDemos = {
   <span>CI</span>
   <StatusMark status="ready" label="Passing" />
 </Badge>
-<Badge text="system page" href="/system" navigate={router.navigate} />`,
+<Badge text="system page" href="/system" navigate={router.navigate} />
+<Badge text="New" href="/changelog" data-event="badge-changelog" />`,
     render: () => (
       <Stack gap="sm">
         <BadgeMatrix />

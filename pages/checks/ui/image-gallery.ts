@@ -1,5 +1,14 @@
 import { stripNavigationClasses } from "@spy4x/preact-ui/image-gallery"
-import { centreInView, check, type Devtools, pointerToCorner, poll, pressKey } from "../harness.ts"
+import {
+  centreInView,
+  check,
+  type Devtools,
+  hold,
+  pointerToCorner,
+  poll,
+  pressKey,
+  scaleTimeout,
+} from "../harness.ts"
 import { aimAt, clickAt } from "./shared.ts"
 import { clickAtPoint, elementCenter } from "./shared-forms.ts"
 
@@ -303,7 +312,14 @@ function readStripFocus(devtools: Devtools): Promise<StripFocus> {
  * @param devtools The connected session, on a hydrated page.
  */
 export async function imageGalleryStripChecks(devtools: Devtools): Promise<void> {
-  await centreInView(devtools, `document.querySelector('${GALLERY_STRIP_ROW}')`)
+  if (!await centreInView(devtools, `document.querySelector('${GALLERY_STRIP_ROW}')`)) {
+    check(
+      "a sideways wheel on the ImageGallery strip lands the row on an image's start, not part-way through one",
+      false,
+      "the ImageGallery strip row never came to rest in view",
+    )
+    return
+  }
   await devtools.evaluate<null>(
     `(document.querySelector('${GALLERY_STRIP_ROW}')?.scrollTo({ left: 0, behavior: "instant" }), null)`,
   )
@@ -398,7 +414,14 @@ export async function imageGalleryStripChecks(devtools: Devtools): Promise<void>
   // A real mouse press and release on the half-shown second image, the row at its start. Chromium
   // focuses the button on the press; if that focus scrolled the row, the release would land on
   // another element and no click would fire.
-  await centreInView(devtools, `document.querySelector('${GALLERY_STRIP_ROW}')`)
+  if (!await centreInView(devtools, `document.querySelector('${GALLERY_STRIP_ROW}')`)) {
+    check(
+      "a real mouse click on the half-shown second ImageGallery strip image opens that image at once",
+      false,
+      "the ImageGallery strip row never came to rest in view",
+    )
+    return
+  }
   const peek = await devtools.evaluate<
     { x: number; y: number; hit: boolean; label: string; reason: string }
   >(`(() => {
@@ -475,14 +498,24 @@ interface StripSizeReading {
  * @param devtools The connected session, on a hydrated page.
  */
 export async function imageGalleryStripSizeChecks(devtools: Devtools): Promise<void> {
-  await centreInView(devtools, `document.querySelector('${GALLERY_STRIP_ROW}')`)
+  if (!await centreInView(devtools, `document.querySelector('${GALLERY_STRIP_ROW}')`)) {
+    check(
+      "an ImageGallery strip whose images pass width and height has its final height before any image loads",
+      false,
+      "the ImageGallery strip row never came to rest in view",
+    )
+    return
+  }
   let reading: StripSizeReading | null = null
   let paused = false
   try {
     await devtools.send("Fetch.enable", {
       patterns: [{ urlPattern: "*strip-pending=*", requestStage: "Request" }],
     })
-    const held = devtools.once<{ requestId: string }>("Fetch.requestPaused", 10_000)
+    const held = devtools.once<{ requestId: string }>(
+      "Fetch.requestPaused",
+      scaleTimeout(10_000),
+    )
     held.catch(() => {})
     // Each copied image asks for the Map card's tile, a real image the build ships, under a query
     // no earlier load has cached. Every request the copy starts is held until `Fetch.disable`
@@ -618,7 +651,14 @@ export async function imageGalleryStripNavChecks(devtools: Devtools): Promise<vo
   const row = `${GALLERY_NAV} ul`
   const previous = `${GALLERY_NAV} button[aria-label="Previous slide"]:not(dialog button)`
   const next = `${GALLERY_NAV} button[aria-label="Next slide"]:not(dialog button)`
-  await centreInView(devtools, `document.querySelector('${row}')`)
+  if (!await centreInView(devtools, `document.querySelector('${row}')`)) {
+    check(
+      "an ImageGallery strip with navigation starts at 1 of 5 with Previous disabled and Next enabled",
+      false,
+      "the ImageGallery nav strip never came to rest in view",
+    )
+    return
+  }
   await devtools.evaluate<null>(
     `(document.querySelector('${row}')?.scrollTo({ left: 0, behavior: "instant" }), null)`,
   )
@@ -672,7 +712,7 @@ export async function imageGalleryStripNavChecks(devtools: Devtools): Promise<vo
     )
     await poll(async () => {
       const a = await devtools.evaluate<number>(`document.querySelector('${row}').scrollLeft`)
-      await new Promise((done) => setTimeout(done, 100))
+      await hold(100)
       const b = await devtools.evaluate<number>(`document.querySelector('${row}').scrollLeft`)
       return a !== from && a === b
     }, 2_000)
@@ -757,7 +797,14 @@ export async function imageGalleryStripNavChecks(devtools: Devtools): Promise<vo
     `${back.join(", ")}; ${JSON.stringify(home.buttons)}`,
   )
 
-  await centreInView(devtools, `document.querySelector('${row}')`)
+  if (!await centreInView(devtools, `document.querySelector('${row}')`)) {
+    check(
+      "a sideways wheel on the ImageGallery strip with navigation moves the counter",
+      false,
+      "the ImageGallery nav strip never came to rest in view",
+    )
+    return
+  }
   await devtools.evaluate<null>(
     `(document.querySelector('${row}')?.scrollTo({ left: 0, behavior: "instant" }), null)`,
   )
@@ -850,21 +897,28 @@ export async function imageGalleryStripNavChecks(devtools: Devtools): Promise<vo
       deviceScaleFactor: 1,
       mobile: false,
     })
-    await centreInView(devtools, `document.querySelector('${GALLERY_PORTRAIT} ul')`)
-    await poll(async () => {
-      const reading = await readStripNav(devtools, GALLERY_PORTRAIT)
-      return reading.found && !reading.overflows && reading.buttons.length === 0
-    }, 3_000)
+    const wideCentred = await centreInView(
+      devtools,
+      `document.querySelector('${GALLERY_PORTRAIT} ul')`,
+    )
+    if (wideCentred) {
+      await poll(async () => {
+        const reading = await readStripNav(devtools, GALLERY_PORTRAIT)
+        return reading.found && !reading.overflows && reading.buttons.length === 0
+      }, 3_000)
+    }
     const wide = await readStripNav(devtools, GALLERY_PORTRAIT)
     const wideLandscape = (await readStripNav(devtools, GALLERY_NAV)).widths[0] ?? 0
     check(
       "at 1440px a portrait-first ImageGallery strip has narrower slides, all three fit, and it shows no Previous or Next",
-      wide.found && wide.widths.length === 3 &&
+      wideCentred && wide.found && wide.widths.length === 3 &&
         wide.widths.every((width) => width < wideLandscape * 0.6) && !wide.overflows &&
         wide.buttons.length === 0 && wide.counter === "1 of 3",
-      `portrait slides ${wide.widths.map(Math.round).join(", ")} against landscape ` +
-        `${Math.round(wideLandscape)}; overflows ${wide.overflows}; buttons ` +
-        `${wide.buttons.length}; counter ${wide.counter}`,
+      !wideCentred
+        ? "the portrait-first strip never came to rest in view at 1440px"
+        : `portrait slides ${wide.widths.map(Math.round).join(", ")} against landscape ` +
+          `${Math.round(wideLandscape)}; overflows ${wide.overflows}; buttons ` +
+          `${wide.buttons.length}; counter ${wide.counter}`,
     )
 
     await devtools.send("Emulation.setDeviceMetricsOverride", {
@@ -873,18 +927,26 @@ export async function imageGalleryStripNavChecks(devtools: Devtools): Promise<vo
       deviceScaleFactor: 1,
       mobile: false,
     })
-    await centreInView(devtools, `document.querySelector('${GALLERY_PORTRAIT} ul')`)
-    await poll(
-      async () => (await readStripNav(devtools, GALLERY_PORTRAIT)).buttons.length === 2,
-      3_000,
+    const narrowCentred = await centreInView(
+      devtools,
+      `document.querySelector('${GALLERY_PORTRAIT} ul')`,
     )
+    if (narrowCentred) {
+      await poll(
+        async () => (await readStripNav(devtools, GALLERY_PORTRAIT)).buttons.length === 2,
+        3_000,
+      )
+    }
     const narrow = await readStripNav(devtools, GALLERY_PORTRAIT)
     check(
       "at 390px the same portrait-first strip overflows and shows Previous and Next",
-      narrow.overflows && narrow.buttons.map((button) => button.label).join(",") ===
+      narrowCentred && narrow.overflows &&
+        narrow.buttons.map((button) => button.label).join(",") ===
           "Previous image,Next image",
-      `overflows ${narrow.overflows}; buttons ${JSON.stringify(narrow.buttons)}; landscape ` +
-        `slide at the default width ${Math.round(landscape)}`,
+      !narrowCentred
+        ? "the portrait-first strip never came to rest in view at 390px"
+        : `overflows ${narrow.overflows}; buttons ${JSON.stringify(narrow.buttons)}; landscape ` +
+          `slide at the default width ${Math.round(landscape)}`,
     )
   } finally {
     await devtools.send("Emulation.clearDeviceMetricsOverride").catch(() => {})

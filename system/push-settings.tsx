@@ -188,6 +188,13 @@ export function PushSettings(
       : words[DESCRIPTIONS[status]]
   }, [status])
 
+  // `movedFocus` speaks only for the commit that moved focus. Effects run in order, so the one above
+  // has read it by now; a button that left without a change of status (`onTest` taken away) must
+  // not silence the next change.
+  useEffect(() => {
+    movedFocus.current = false
+  })
+
   useEffect(() => {
     // Emptied when an action starts, so the same failure twice in a row is announced twice.
     if (busy) announcement.value = ""

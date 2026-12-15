@@ -25,7 +25,7 @@ import {
 import { useContext } from "preact/hooks"
 import { jsxTemplate } from "preact/jsx-runtime"
 import { renderToString } from "preact-render-to-string"
-import type { Context, PageComponent } from "./app.ts"
+import type { Context, PageComponent, PageProps } from "./app.ts"
 
 // The renderer handles elements of every kind, whatever their props.
 // deno-lint-ignore no-explicit-any
@@ -88,6 +88,8 @@ interface RenderState {
   head: Map<string, VNode>
   islands: { file: string; exportName: string; props: Record<string, unknown> }[]
   islandDepth: number
+  /** How many `<svg>` elements the vnode being rendered is inside: their `<title>` is no head tag. */
+  svgDepth: number
   renderedHead: boolean
 }
 
@@ -126,11 +128,14 @@ const oldDiffed = hooks.diffed
 hooks.__b = (vnode: VNode) => {
   if (STATE !== null && !OWN.has(vnode)) patch(STATE, vnode)
   if (ISLAND_ROOTS.has(vnode) && STATE) STATE.islandDepth++
+  // The renderer calls `diffed` for an element after its children, so this spans an svg's subtree.
+  if (vnode.type === "svg" && STATE) STATE.svgDepth++
   oldDiff?.(vnode)
 }
 
 hooks.diffed = (vnode: VNode) => {
   if (ISLAND_ROOTS.has(vnode) && STATE) STATE.islandDepth--
+  if (vnode.type === "svg" && STATE) STATE.svgDepth--
   oldDiffed?.(vnode)
 }
 
@@ -167,7 +172,8 @@ function patch(state: RenderState, vnode: VNode): void {
     props.children = [props.children, h(BodyEnd, {})]
     return
   }
-  if (!HEAD_TAGS.has(type)) return
+  // An icon's `<title>` names the icon; it neither takes nor gives the page's title.
+  if (state.svgDepth > 0 || !HEAD_TAGS.has(type)) return
   const key = headKey(type, vnode.key, props)
   vnode.type = (props: Record<string, unknown>) => {
     const inHead = useContext(HeadContext)
@@ -247,8 +253,12 @@ function islandJson(islands: RenderState["islands"]): string {
 
 /** An island's props, refused when JSON cannot carry them to the browser. */
 function islandProps(island: IslandRef, props: Record<string, unknown>): Record<string, unknown> {
-  JSON.stringify(props, (key, value) => {
-    if (typeof value === "function" || isValidElement(value) || key === "children") {
+  // `this` is the object holding `key`: only the island's own `children` is refused, and data
+  // nested in a prop may use the key.
+  JSON.stringify(props, function (this: unknown, key, value) {
+    if (
+      typeof value === "function" || isValidElement(value) || (key === "children" && this === props)
+    ) {
       throw new Error(
         `Island ${island.file}#${island.exportName}: prop "${key}" cannot reach the browser; ` +
           "pass plain data",
@@ -329,26 +339,69 @@ function setActiveUrl(props: Record<string, unknown>, url: URL): void {
   }
 }
 
+/**
+ * A page, a layout or the app wrapper as something to render. One declared `async` is called and
+ * awaited, as in Fresh, and may answer with a `Response`. Any other renders as a component, so its
+ * hooks work, and fails when it returns a Promise or a `Response`, which only an `async` one may.
+ */
+export async function resolveComponent<S>(
+  component: PageComponent<S>,
+  props: PageProps<S>,
+): Promise<VNode | null | Response> {
+  if (component.constructor.name === "AsyncFunction") return await component(props)
+  const name = component.name || "A component"
+  const Sync = (props: PageProps<S>) => {
+    const result: unknown = component(props)
+    const kind = result instanceof Response
+      ? "Response"
+      : result instanceof Promise
+      ? "Promise"
+      : null
+    if (kind) {
+      throw new Error(
+        `${name} returned a ${kind}: a page, layout or app wrapper that does must be declared async`,
+      )
+    }
+    return result as VNode | null
+  }
+  return h(Sync, props)
+}
+
 /** Renders `vnode` in `layouts` and `app` into an HTML response. */
-export function renderPage<S>(
+export async function renderPage<S>(
   ctx: Context<S>,
   vnode: VNode | null,
   layouts: PageComponent<S>[],
   app: PageComponent<S> | null,
   init: ResponseInit,
 ): Promise<Response> {
+  // Every await comes before `STATE` is set: concurrent requests share it.
   let tree: VNode | null = vnode
   for (let i = layouts.length - 1; i >= 0; i--) {
     const child = tree
-    tree = h(layouts[i] as ComponentType, ctx.pageProps(null, () => child))
+    const wrapped = await resolveComponent(layouts[i], ctx.pageProps(null, () => child))
+    if (wrapped instanceof Response) return wrapped
+    tree = wrapped
   }
+  // The app wrapper resolves before the page renders, so its `Component` reads the page's HTML
+  // from a variable set once the page has rendered.
+  let pageHtml = ""
+  const shell = app ? await resolveComponent(app, ctx.pageProps(null, () => raw(pageHtml))) : null
+  if (shell instanceof Response) return shell
   const previous = STATE
-  STATE = { url: ctx.url, head: new Map(), islands: [], islandDepth: 0, renderedHead: false }
+  STATE = {
+    url: ctx.url,
+    head: new Map(),
+    islands: [],
+    islandDepth: 0,
+    svgDepth: 0,
+    renderedHead: false,
+  }
   try {
     let html = renderToString(tree ?? h(Fragment, {}))
     if (app) {
-      const page = raw(html)
-      html = renderToString(h(app as ComponentType, ctx.pageProps(null, () => page)))
+      pageHtml = html
+      html = renderToString(shell ?? h(Fragment, {}))
     }
     const headers = new Headers(init.headers)
     headers.set("content-type", "text/html; charset=utf-8")
@@ -364,13 +417,11 @@ export function renderPage<S>(
         [...urls].map((url) => `<${encodeURI(url)}>; rel="modulepreload"; as="script"`).join(", "),
       )
     }
-    return Promise.resolve(
-      new Response(`<!DOCTYPE html>${html}`, {
-        status: init.status ?? 200,
-        statusText: init.statusText,
-        headers,
-      }),
-    )
+    return new Response(`<!DOCTYPE html>${html}`, {
+      status: init.status ?? 200,
+      statusText: init.statusText,
+      headers,
+    })
   } finally {
     STATE = previous
   }

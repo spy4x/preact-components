@@ -23,6 +23,7 @@ import { cn } from "@spy4x/preact-cn"
 import type { JSX } from "preact"
 import { useEffect, useRef, useState } from "preact/hooks"
 import { useT } from "@spy4x/preact-ui/i18n"
+import { TOUCH_TARGET } from "@spy4x/preact-ui/touch-target"
 import { translate } from "./i18n.ts"
 import { swUpdaterWords } from "./sw-updater-internals.ts"
 
@@ -318,10 +319,11 @@ export interface SWUpdaterProps {
 
 const barClass =
   "fixed top-0 end-0 start-0 z-50 flex items-center gap-3 bg-warning px-4 py-3 text-(--color-warning-foreground) shadow-popover sm:top-4 sm:end-4 sm:start-auto sm:w-auto sm:rounded-lg"
+// `TOUCH_TARGET`: 44 px tall on a phone, 36 px from `sm` up.
 const reloadButtonClass =
-  "ms-auto cursor-pointer rounded bg-(--color-scrim-foreground) px-3 py-1 text-sm font-semibold text-foreground transition-colors hover:bg-orange-100 focus-visible:ring-2 focus-visible:ring-(--color-scrim-foreground) dark:text-canvas focus-visible:outline-hidden sm:ms-0"
+  `inline-flex shrink-0 items-center ${TOUCH_TARGET} ms-auto cursor-pointer rounded bg-(--color-scrim-foreground) px-3 py-1 text-sm font-semibold text-foreground transition-colors hover:bg-orange-100 focus-visible:ring-2 focus-visible:ring-(--color-scrim-foreground) dark:text-canvas focus-visible:outline-hidden sm:ms-0`
 const dismissButtonClass =
-  "cursor-pointer rounded px-2 py-1 text-sm font-medium text-(--color-warning-foreground) transition-colors hover:bg-on-scrim-strong hover:text-(--color-warning-foreground) focus-visible:ring-2 focus-visible:ring-(--color-scrim-foreground) focus-visible:outline-hidden"
+  `inline-flex shrink-0 items-center ${TOUCH_TARGET} cursor-pointer rounded px-2 py-1 text-sm font-medium text-(--color-warning-foreground) transition-colors hover:bg-on-scrim-strong hover:text-(--color-warning-foreground) focus-visible:ring-2 focus-visible:ring-(--color-scrim-foreground) focus-visible:outline-hidden`
 
 /**
  * Register the service worker and offer a reload when a new version is waiting.
@@ -381,6 +383,10 @@ export function SWUpdater(
   const [registration, setRegistration] = useState<RegistrationLike | null>(null)
   const containerRef = useRef<ContainerLike | undefined>(undefined)
   const stopReload = useRef<(() => void) | undefined>(undefined)
+  // The registration effect runs once, so it calls the ports through this ref: a caller that
+  // passes new callbacks after mount gets those called, not the ones from the first render.
+  const ports = useRef({ onUpdate, onError })
+  ports.current = { onUpdate, onError }
 
   useEffect(() => {
     // Resolved inside the effect: a server render must not touch `navigator`, and the prop is what
@@ -398,9 +404,10 @@ export function SWUpdater(
         // A dismissal is about one update, not about the component: clearing it here is what lets a
         // later version put the message back into the region the visitor emptied.
         setDismissed(false)
-        onUpdate?.()
+        ports.current.onUpdate?.()
       },
-      onError,
+      // Still ignored when absent: `startUpdates` itself only calls the port it is given.
+      onError: (error) => ports.current.onError?.(error),
     })
 
     return () => {

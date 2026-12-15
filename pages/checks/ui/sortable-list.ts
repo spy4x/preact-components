@@ -75,7 +75,14 @@ export async function sortableListChecks(devtools: Devtools): Promise<void> {
   if (!present) return
 
   await resetSortable(devtools)
-  await centreInView(devtools, `document.querySelector("${SORTABLE_CARD} ul")`)
+  if (!await centreInView(devtools, `document.querySelector("${SORTABLE_CARD} ul")`)) {
+    check(
+      "the SortableList card came to rest in view",
+      false,
+      "the SortableList list never came to rest in view",
+    )
+    return
+  }
   try {
     await sortableKeyboardCheck(devtools)
     await sortableEscapeCheck(devtools)
@@ -269,7 +276,14 @@ async function sortableEnterCheck(devtools: Devtools): Promise<void> {
  */
 async function sortableReaderClickCheck(devtools: Devtools): Promise<void> {
   await resetSortable(devtools)
-  await centreInView(devtools, `document.querySelector("${SORTABLE_CARD} ul")`)
+  if (!await centreInView(devtools, `document.querySelector("${SORTABLE_CARD} ul")`)) {
+    check(
+      "the SortableList card came to rest in view",
+      false,
+      "the SortableList list never came to rest in view",
+    )
+    return
+  }
   const at = await sortablePoint(devtools, sortablePart("bins", "handle"))
   for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) {
     await devtools.send("Input.dispatchMouseEvent", {
@@ -375,7 +389,14 @@ async function sortableContextMenuCheck(devtools: Devtools): Promise<void> {
 /** A finger dragging a handle that the browser then cancels puts the item back and reports nothing. */
 async function sortableTouchCancelCheck(devtools: Devtools): Promise<void> {
   await resetSortable(devtools)
-  await centreInView(devtools, `document.querySelector("${SORTABLE_CARD} ul")`)
+  if (!await centreInView(devtools, `document.querySelector("${SORTABLE_CARD} ul")`)) {
+    check(
+      "the SortableList card came to rest in view",
+      false,
+      "the SortableList list never came to rest in view",
+    )
+    return
+  }
   const from = await sortablePoint(devtools, sortablePart("milk", "handle"))
   const id = 13
   await devtools.send("Input.dispatchTouchEvent", {
@@ -438,7 +459,14 @@ async function sortableFrames(devtools: Devtools): Promise<void> {
  */
 async function sortableMouseDragCheck(devtools: Devtools): Promise<void> {
   await resetSortable(devtools)
-  await centreInView(devtools, `document.querySelector("${SORTABLE_CARD} ul")`)
+  if (!await centreInView(devtools, `document.querySelector("${SORTABLE_CARD} ul")`)) {
+    check(
+      "the SortableList card came to rest in view",
+      false,
+      "the SortableList list never came to rest in view",
+    )
+    return
+  }
   const from = await sortablePoint(devtools, sortablePart("milk", "handle"))
   const past = await devtools.evaluate<number>(`(() => {
     const box = ${sortablePart("plants", "handle")}.closest("li").getBoundingClientRect()
@@ -513,7 +541,14 @@ async function sortableTouch(
 /** A finger on the last handle, dragged up past the second row's middle: `onMove` hears `4 to 1`. */
 async function sortableTouchDragCheck(devtools: Devtools): Promise<void> {
   await resetSortable(devtools)
-  await centreInView(devtools, `document.querySelector("${SORTABLE_CARD} ul")`)
+  if (!await centreInView(devtools, `document.querySelector("${SORTABLE_CARD} ul")`)) {
+    check(
+      "the SortableList card came to rest in view",
+      false,
+      "the SortableList list never came to rest in view",
+    )
+    return
+  }
   const from = await sortablePoint(devtools, sortablePart("post", "handle"))
   const past = await devtools.evaluate<number>(`(() => {
     const box = ${sortablePart("call", "handle")}.closest("li").getBoundingClientRect()
@@ -537,7 +572,14 @@ async function sortableTouchDragCheck(devtools: Devtools): Promise<void> {
 /** A finger dragged up over an item's body, not its handle, scrolls the page and moves nothing. */
 async function sortableTouchScrollCheck(devtools: Devtools): Promise<void> {
   await resetSortable(devtools)
-  await centreInView(devtools, `document.querySelector("${SORTABLE_CARD} ul")`)
+  if (!await centreInView(devtools, `document.querySelector("${SORTABLE_CARD} ul")`)) {
+    check(
+      "the SortableList card came to rest in view",
+      false,
+      "the SortableList list never came to rest in view",
+    )
+    return
+  }
   await settledScroll(devtools)
   const before = await devtools.evaluate<SortableState>(SORTABLE_STATE)
   const from = await sortablePoint(devtools, sortablePart("bins", "body"))
@@ -561,7 +603,14 @@ async function sortableTouchScrollCheck(devtools: Devtools): Promise<void> {
  */
 async function sortableEdgeScrollCheck(devtools: Devtools): Promise<void> {
   await resetSortable(devtools)
-  await centreInView(devtools, `document.querySelector("${SORTABLE_CARD} ul")`)
+  if (!await centreInView(devtools, `document.querySelector("${SORTABLE_CARD} ul")`)) {
+    check(
+      "the SortableList card came to rest in view",
+      false,
+      "the SortableList list never came to rest in view",
+    )
+    return
+  }
   await settledScroll(devtools)
   const from = await sortablePoint(devtools, sortablePart("milk", "handle"))
   const bottom = await devtools.evaluate<number>(`globalThis.innerHeight - 4`)

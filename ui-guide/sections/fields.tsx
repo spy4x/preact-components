@@ -556,7 +556,8 @@ function RadioDemo() {
  * understood. A real `<form>` with its own submit button lets a browser check prove a real submit
  * is blocked while the field's text is refused, and posts once it is fixed. The "Add 5.00" button
  * changes `value` from outside the field, unrelated to typing, so a browser check can prove the
- * shown text re-syncs to an external change while the field is not focused. The BTC field passes
+ * shown text re-syncs to an external change while the field is not focused. "Disable the field"
+ * lets a browser check prove a disabled field posts no amount. The BTC field passes
  * its own `tooLargeMessage`, so a browser check can tell it from the English default.
  */
 function MoneyInputDemo() {
@@ -565,6 +566,7 @@ function MoneyInputDemo() {
   const yen = useSignal<number | null>(null)
   const submits = useSignal(0)
   const lastSubmitted = useSignal("")
+  const locked = useSignal(false)
   return (
     <Stack gap="md">
       <form
@@ -583,6 +585,7 @@ function MoneyInputDemo() {
               currency="EUR"
               locale="de"
               name="guide-money-amount"
+              disabled={locked.value}
               onChange={(value) => amount.value = value}
             />
           </Field>
@@ -602,6 +605,15 @@ function MoneyInputDemo() {
               onClick={() => amount.value = (amount.value ?? 0) + 500}
             >
               Add 5.00
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              data-e2e="money-input-lock"
+              onClick={() => locked.value = !locked.value}
+            >
+              {locked.value ? "Enable the field" : "Disable the field"}
             </Button>
           </Cluster>
         </Stack>
@@ -967,7 +979,7 @@ function ColorFieldDemo() {
         <Cluster gap="sm">
           <Button type="submit" size="sm">Save</Button>
           <p class="text-xs text-muted" data-e2e="color-field-saves">
-            saves: {saves.value}, saved: {saved.value || "(none)"}
+            Saves: {saves.value}, saved: {saved.value || "(none)"}
           </p>
         </Cluster>
       </Stack>
@@ -1035,22 +1047,39 @@ function IconPickerDemo() {
 /** A server-rendered single choice: page CSS reads the checked radio, no script needed. */
 function RadioChipsDemo() {
   return (
-    <div class="flex flex-col gap-3 [&:has(#radio-chips-read-only:checked)_[data-tool=delete]]:hidden">
-      <RadioChips
-        legend="Which tools the server offers"
-        hint="Read only hides the tools that change data."
-        name="demo-radio-chips-mode"
-        defaultValue="all"
-        options={[
-          { value: "all", label: "All tools", id: "radio-chips-all" },
-          { value: "read-only", label: "Read only", id: "radio-chips-read-only" },
-          { value: "none", label: "None", disabled: true },
-        ]}
-      />
-      <p class="text-xs text-muted" data-e2e="radio-chips-tools">
-        <span>list_events</span> <span data-tool="delete">· delete_event</span>
-      </p>
-    </div>
+    <Stack gap="md">
+      <div class="flex flex-col gap-3 [&:has(#radio-chips-read-only:checked)_[data-tool=delete]]:hidden">
+        <RadioChips
+          legend="Which tools the server offers"
+          hint="Read only hides the tools that change data."
+          name="demo-radio-chips-mode"
+          defaultValue="all"
+          options={[
+            { value: "all", label: "All tools", id: "radio-chips-all" },
+            { value: "read-only", label: "Read only", id: "radio-chips-read-only" },
+            { value: "none", label: "None", disabled: true },
+          ]}
+        />
+        <p class="text-xs text-muted" data-e2e="radio-chips-tools">
+          <span>list_events</span> <span data-tool="delete">· delete_event</span>
+        </p>
+      </div>
+      <div class="flex flex-col gap-2">
+        <DemoNote>
+          With <code>hideLegend</code>, the legend names the group for screen readers only.
+        </DemoNote>
+        <RadioChips
+          legend="Billing period"
+          hideLegend
+          name="demo-radio-chips-period"
+          defaultValue="monthly"
+          options={[
+            { value: "monthly", label: "Monthly" },
+            { value: "yearly", label: "Yearly" },
+          ]}
+        />
+      </div>
+    </Stack>
   )
 }
 
