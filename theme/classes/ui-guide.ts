@@ -408,6 +408,7 @@ export const CLASSES: readonly string[] = [
   "select-none",
   "self-center",
   "self-start",
+  "self-stretch",
   "shadow",
   "shadow-none",
   "shadow-popover",

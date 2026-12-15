@@ -1590,11 +1590,14 @@ own check stays on, but when it reports a control whose value is missing and who
 no message of its own (`TagInput`, `Combobox`, `MoneyInput` and `ColorField` do), the form gives it
 the catalog's `requiredField` ("Fill in this field."), `requiredCheckbox` ("Check this box to
 continue.") or `requiredChoice` ("Choose an option.", for a radio group or a `<select>`) through
-`setCustomValidity`. The next `input` in the form clears every message it set, so the
-next submit checks again. Each is a `labels` key; `""` keeps the browser's own message.
+`setCustomValidity`. The next `input` or `click` in the form, a submit button's click included,
+clears every message it set, so the next submit checks again and a value set in code with no event
+(`FileInput`'s drop) never stays blocked by a stale message. Each is a `labels` key; `""` keeps the
+browser's own message.
 
-A form built on this can carry a honeypot from `honeypot`: `honeypotField(name?, label?)` renders
-an off-screen field simple bots fill in. Its server half comes from
+A form built on this can carry a honeypot from `honeypot`: `honeypotInput(name?, label?)` renders
+an off-screen field simple bots fill in (its old name, `honeypotField`, stays as a deprecated alias
+until the next major). Its server half comes from
 `@spy4x/platform/universal/honeypot`: `HONEYPOT_FIELD_NAME` (`hp-field`, deliberately not a word a
 browser's own autofill heuristics reach for) names the field and is `name`'s default, and
 `honeypotFilled(formData)` reads it back, in the page or in the handler a no-JavaScript post
@@ -1637,7 +1640,7 @@ challenge. A page with a Content Security Policy allows `https://challenges.clou
 ## SubscribeForm
 
 An email sign-up for a public page, built from `EnhancedForm`, `Field`, `Input`, `Button` and
-`honeypotField`. It posts to `action` without JavaScript. The handler validates, checks
+`honeypotInput`. It posts to `action` without JavaScript. The handler validates, checks
 `honeypotFilled`, and renders the same page back with `status`, `error` and `email`: on `invalid`
 or `failed` it answers 422 or 503 without a redirect, because the typed address must survive and
 must never go into a URL; on `sent` or `already` it may redirect (303) back to the page. With
@@ -2097,7 +2100,9 @@ it.
 
 Chosen files are listed, each with a remove button named after the file it removes
 (`labels.removeFile`, defaulting to `` `Remove ${name}` ``); removing one rewrites the input's
-`FileList` the same way a drop does. `previews` (default `true`) renders an image file's
+`FileList` the same way a drop does. Each remove button is a 44 px target. After a removal through
+it, focus moves to the next file's remove button, else the previous file's, else the file input
+(`useFocusAfterRemoval`); a new choice that replaces files moves nothing. `previews` (default `true`) renders an image file's
 `URL.createObjectURL` thumbnail next to it, or an image icon when the browser cannot decode the
 file; the preview is revoked the instant its file leaves the list, and every preview still
 outstanding is revoked on unmount.
@@ -2168,7 +2173,10 @@ the name (two lines at most, broken anywhere), and a line that says where the fi
 | `"ready"`     | kind, size and `detail`: "Image · 820 KB · Maya Chen"        | a `MoreMenu`: Download, Remove |
 
 A ready image with a `src` opens in `Lightbox`, which pages through every ready image of the list in
-order (`attachmentImages`); a ready file's name calls `onDownload`. That open or download target
+order (`attachmentImages`). A change to `items` while it is open keeps it on the same image; when
+that image leaves the list or stops being a ready image, it closes, and focus moves as after a
+removal (below), or into the file's row when the file stayed. A ready file's name calls
+`onDownload`. That open or download target
 covers the tile, the name and the meta line, and is described by the meta line, so a row has at most
 two tab stops. The name is cut to two lines and carries the whole of it in a `title`. When the
 control that holds focus goes because its row changed state (Retry gives way to "Checking…", Cancel
@@ -3443,7 +3451,10 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
 - `bindScrollRoom(bar, scope, page)` is exported for the package's own components and tests: it
   listens on `page` (a `ScrollRoomPage`, `window` in a browser) for focus in `scope` and keeps a focused
   control above the bar while the bar is stuck to the bottom of a phone's screen. It returns the
-  unbind, which removes the listener and restores the page's `scroll-padding-bottom`.
+  unbind, which removes its listeners. The page's own `scroll-padding-bottom` is saved once per
+  page when the first bar sets its height, and put back when the last bar lets go: on focus outside
+  its form, when the screen turns wider than a phone, or on unbind. A bar that set nothing leaves
+  the padding alone, so padding the page changes itself stays.
 
 ### ImageGallery (`./image-gallery`)
 
@@ -3507,7 +3518,11 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
 - `numberStepperKey(key, value, range, rtl)` is the number a key press on a `NumberStepper` moves
   `value` to inside `range` (`{ min, max, step, largeStep }`), or `undefined` for a key it leaves
   alone: the arrows step (Left and Right swapped when `rtl`), PageUp and PageDown take
-  `largeStep`, Home and End go to the ends, and a digit sets that number when it is in range.
+  `largeStep`, Home and End go to the ends, and a digit sets that number when it is in range. It
+  rounds `min` up and `max` down, rounds `step` to a whole number of at least 1, and keeps
+  `largeStep` (optional; a tenth of the range by default) at least `step`. A `value` that is not
+  finite counts as `min`, and a range whose bounds are not finite or whose `min` is above `max`
+  returns `undefined` for every key.
 
 ### PageHero (`./page-hero`)
 

@@ -4,6 +4,7 @@ import {
   check,
   CONTRAST_HELPERS,
   type Devtools,
+  holdMs,
   openGuidePage,
   poll,
   pressKey,
@@ -1126,10 +1127,10 @@ async function reloadAtTopCheck(devtools: Devtools): Promise<void> {
   await settledScroll(devtools)
   const before = await devtools.evaluate<number>("scrollY")
   const hydrated = await reloadAndHydrate(devtools)
-  // A fixed wait on purpose: the check proves the page STAYS at its top, so it has to give a late
+  // A hold on purpose: the check proves the page STAYS at its top, so it has to give a late
   // restored scroll the time it would take to arrive; there is no condition to poll for a scroll
   // that must never come.
-  await devtools.evaluate(`new Promise((done) => setTimeout(done, 1200))`)
+  await devtools.evaluate(`new Promise((done) => setTimeout(done, ${holdMs(1_200)}))`)
   const after = await devtools.evaluate<number>("scrollY")
   check(
     "a page reloaded far down opens at its top, and stays there",
@@ -1385,7 +1386,7 @@ async function searchShortcutChecks(devtools: Devtools): Promise<void> {
   // A wrong open would move focus into the dialog; give it the frame it would take. A fixed wait on
   // purpose: the check proves the search does NOT open, which no poll can wait for.
   await devtools.evaluate(
-    `new Promise((done) => requestAnimationFrame(() => setTimeout(done, 50)))`,
+    `new Promise((done) => requestAnimationFrame(() => setTimeout(done, ${holdMs(50)})))`,
   )
   const inField = await devtools.evaluate<{ value: string; focused: boolean }>(`(() => {
     const field = document.querySelector(${JSON.stringify(FIELD)})

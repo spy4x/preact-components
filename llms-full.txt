@@ -4713,7 +4713,7 @@ Scanning the installed library does not work for a Deno app. JSR packages are no
 those cached files works on a glibc system but emits nothing inside the `denoland/deno:alpine-*`
 images: there, Deno is a glibc program, while Tailwind's scanner loads the build it made for musl,
 because it reads `/usr/bin/ldd` to decide. That build scans none of the named files, and the CSS
-ships without the components' classes while the build still exits 0 (#323).
+ships without the components' classes while the build still exits 0.
 
 `COMPONENT_CLASSES` is generated from every published package's sources and lists only names that
 compile to CSS against `tailwindcss` and this preset. Each package's list is its own file,
@@ -4811,7 +4811,7 @@ under "Install" instead.
 | ------------------- | -------------------------------------------------------------------------- |
 | `tokens.css`        | every design token as a custom property: light in `:root`, dark in `.dark` |
 | `preset.css`        | base type, colour atoms, buttons, forms, surfaces, data display, map atoms |
-| `ink.css`           | additional, opt-in dark palette (#257): `.dark[data-theme="ink"]`          |
+| `ink.css`           | additional, opt-in dark palette: `.dark[data-theme="ink"]`                 |
 | `theme-preview.css` | opt-in: both palettes declared on a `ThemePreview` frame alone             |
 
 ### Classes
@@ -5031,7 +5031,7 @@ properties. No CSS fork, no `!important`:
 ```
 
 `tokens.css` puts every token in the cascade layer `theme.preact-tokens`, a sublayer of Tailwind's
-`theme` layer (#470). A layer's own rules outrank its sublayers, and `theme` is the lowest layer of
+`theme` layer. A layer's own rules outrank its sublayers, and `theme` is the lowest layer of
 all, so an app's own value always wins: in its `@theme` block as above, or in a plain `:root` rule,
 before or after the imports. The same holds against `tokens.css`'s `.dark` rule, so a value an app
 sets on `:root` applies to both palettes. The one token that ranks the other way is a name
@@ -5117,7 +5117,7 @@ accent `Kpi` and the components' focus rings — from an accent scale, not from 
   and keeps the accent `Badge` for dark accents. For an accent lighter than about 0.5, the tints and
   steps 400 and 500 also come out of order.
 - **Links and form-field borders follow the accent too.** `--color-primary-muted`, the link tone and
-  the border of a focused form field, is derived from the accent in every palette (#752). In dark it
+  the border of a focused form field, is derived from the accent in every palette. In dark it
   is step 400, as the components' rings are. In light it is step 600 at the lightness a white label
   takes, whatever label the accent takes, so it reads at 4.5:1 or better on white even for a light
   accent such as yellow, where step 600 itself is the accent or lighter. With no token set it is
@@ -5175,7 +5175,7 @@ A `.pc-checkbox` reached with the keyboard draws the components' ring instead, a
 `.theme-base`'s body font already resolve to a system stack with no declaration from this package.
 Tailwind's theme outranks `tokens.css`'s layer, so a font this file declared would never apply.
 Until 2.0.0 it declared `--font-sans` as `"Poppins", ui-sans-serif, system-ui, sans-serif`, which
-won over an app's own `@theme --font-sans` (#470). An app that wants that font sets it itself:
+won over an app's own `@theme --font-sans`. An app that wants that font sets it itself:
 
 ```css
 @theme {
@@ -5191,7 +5191,7 @@ its `unicode-range`, so a page without an Arabic letter never downloads it. The 
 in `pages/styles.css`, and `pages/e2e/theme.spec.ts` checks it on `pages/src/type-page.ts`'s pages.
 
 **Japanese.** Under `:lang(ja)`, inside `.theme-base`, the preset sets `word-break: auto-phrase`, so
-a heading wraps between phrases, never inside a word (#1142). Chromium supports it; other browsers
+a heading wraps between phrases, never inside a word. Chromium supports it; other browsers
 ignore it and break between any two characters, as before.
 
 ### Headings, weights, shapes and shadows
@@ -5386,7 +5386,7 @@ Where the token's dark value is a different shade from what a component used (fo
 
 ### Ink
 
-`INK_CSS` is a second, additional palette (#257) — dark-only, opt-in, and it changes nothing about
+`INK_CSS` is a second, additional palette — dark-only, opt-in, and it changes nothing about
 the default Eirene palette above. Importing it is the one extra line past the "Install" recipe:
 
 ```ts
@@ -5425,7 +5425,7 @@ Ink paints no brand colour of its own: it leaves `--color-primary`, `--color-pri
 `--color-accent` to the app's `:root` (or, when the app sets none, to the default dark palette), so
 an app on ink keeps its brand hue in dark mode: ink follows the app's accent. It sets no accent
 token at all. `--color-primary-muted`, the link and heading tone, is the default dark palette's:
-step 400 of the app's accent, derived from the accent as in every palette (#752). So under ink a
+step 400 of the app's accent, derived from the accent as in every palette. So under ink a
 link and a `.btn-primary` render in the same hue.
 
 Beyond repainting `--color-surface`, `--color-canvas` and the rest of the neutral tokens above, ink
@@ -5448,7 +5448,7 @@ text reads 4.73:1 (on `--color-border-subtle`, the default dark fill, it read 4.
 Each falls back to the accent where the token is not set, which is everywhere but ink: the fields'
 outline to `--color-ring`, the components' ring, and the rest to `--color-primary-muted`. So a
 focused field draws the ring `Button` draws, and a focused `.btn` in default dark draws the accent's
-step 400 (purple-400 by default) instead of the browser's near-black ring (#297). The default palette's `--color-primary` stays
+step 400 (purple-400 by default) instead of the browser's near-black ring. The default palette's `--color-primary` stays
 documented as covering buttons, links, focus rings and active nav all at once — ink is the one
 palette that splits focus rings and a rail's active indicator off it, onto their own tokens. Everything else that reads
 `--color-primary` or `--color-primary-muted` in `preset.css` still carries the accent under ink:
@@ -7160,11 +7160,14 @@ own check stays on, but when it reports a control whose value is missing and who
 no message of its own (`TagInput`, `Combobox`, `MoneyInput` and `ColorField` do), the form gives it
 the catalog's `requiredField` ("Fill in this field."), `requiredCheckbox` ("Check this box to
 continue.") or `requiredChoice` ("Choose an option.", for a radio group or a `<select>`) through
-`setCustomValidity`. The next `input` in the form clears every message it set, so the
-next submit checks again. Each is a `labels` key; `""` keeps the browser's own message.
+`setCustomValidity`. The next `input` or `click` in the form, a submit button's click included,
+clears every message it set, so the next submit checks again and a value set in code with no event
+(`FileInput`'s drop) never stays blocked by a stale message. Each is a `labels` key; `""` keeps the
+browser's own message.
 
-A form built on this can carry a honeypot from `honeypot`: `honeypotField(name?, label?)` renders
-an off-screen field simple bots fill in. Its server half comes from
+A form built on this can carry a honeypot from `honeypot`: `honeypotInput(name?, label?)` renders
+an off-screen field simple bots fill in (its old name, `honeypotField`, stays as a deprecated alias
+until the next major). Its server half comes from
 `@spy4x/platform/universal/honeypot`: `HONEYPOT_FIELD_NAME` (`hp-field`, deliberately not a word a
 browser's own autofill heuristics reach for) names the field and is `name`'s default, and
 `honeypotFilled(formData)` reads it back, in the page or in the handler a no-JavaScript post
@@ -7207,7 +7210,7 @@ challenge. A page with a Content Security Policy allows `https://challenges.clou
 ## SubscribeForm
 
 An email sign-up for a public page, built from `EnhancedForm`, `Field`, `Input`, `Button` and
-`honeypotField`. It posts to `action` without JavaScript. The handler validates, checks
+`honeypotInput`. It posts to `action` without JavaScript. The handler validates, checks
 `honeypotFilled`, and renders the same page back with `status`, `error` and `email`: on `invalid`
 or `failed` it answers 422 or 503 without a redirect, because the typed address must survive and
 must never go into a URL; on `sent` or `already` it may redirect (303) back to the page. With
@@ -7667,7 +7670,9 @@ it.
 
 Chosen files are listed, each with a remove button named after the file it removes
 (`labels.removeFile`, defaulting to `` `Remove ${name}` ``); removing one rewrites the input's
-`FileList` the same way a drop does. `previews` (default `true`) renders an image file's
+`FileList` the same way a drop does. Each remove button is a 44 px target. After a removal through
+it, focus moves to the next file's remove button, else the previous file's, else the file input
+(`useFocusAfterRemoval`); a new choice that replaces files moves nothing. `previews` (default `true`) renders an image file's
 `URL.createObjectURL` thumbnail next to it, or an image icon when the browser cannot decode the
 file; the preview is revoked the instant its file leaves the list, and every preview still
 outstanding is revoked on unmount.
@@ -7738,7 +7743,10 @@ the name (two lines at most, broken anywhere), and a line that says where the fi
 | `"ready"`     | kind, size and `detail`: "Image · 820 KB · Maya Chen"        | a `MoreMenu`: Download, Remove |
 
 A ready image with a `src` opens in `Lightbox`, which pages through every ready image of the list in
-order (`attachmentImages`); a ready file's name calls `onDownload`. That open or download target
+order (`attachmentImages`). A change to `items` while it is open keeps it on the same image; when
+that image leaves the list or stops being a ready image, it closes, and focus moves as after a
+removal (below), or into the file's row when the file stayed. A ready file's name calls
+`onDownload`. That open or download target
 covers the tile, the name and the meta line, and is described by the meta line, so a row has at most
 two tab stops. The name is cut to two lines and carries the whole of it in a `title`. When the
 control that holds focus goes because its row changed state (Retry gives way to "Checking…", Cancel
@@ -9013,7 +9021,10 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
 - `bindScrollRoom(bar, scope, page)` is exported for the package's own components and tests: it
   listens on `page` (a `ScrollRoomPage`, `window` in a browser) for focus in `scope` and keeps a focused
   control above the bar while the bar is stuck to the bottom of a phone's screen. It returns the
-  unbind, which removes the listener and restores the page's `scroll-padding-bottom`.
+  unbind, which removes its listeners. The page's own `scroll-padding-bottom` is saved once per
+  page when the first bar sets its height, and put back when the last bar lets go: on focus outside
+  its form, when the screen turns wider than a phone, or on unbind. A bar that set nothing leaves
+  the padding alone, so padding the page changes itself stays.
 
 ### ImageGallery (`./image-gallery`)
 
@@ -9077,7 +9088,11 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
 - `numberStepperKey(key, value, range, rtl)` is the number a key press on a `NumberStepper` moves
   `value` to inside `range` (`{ min, max, step, largeStep }`), or `undefined` for a key it leaves
   alone: the arrows step (Left and Right swapped when `rtl`), PageUp and PageDown take
-  `largeStep`, Home and End go to the ends, and a digit sets that number when it is in range.
+  `largeStep`, Home and End go to the ends, and a digit sets that number when it is in range. It
+  rounds `min` up and `max` down, rounds `step` to a whole number of at least 1, and keeps
+  `largeStep` (optional; a tenth of the range by default) at least `step`. A `value` that is not
+  finite counts as `min`, and a range whose bounds are not finite or whose `min` is above `max`
+  returns `undefined` for every key.
 
 ### PageHero (`./page-hero`)
 
