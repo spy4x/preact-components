@@ -3079,6 +3079,7 @@ describe("buildModelStore messages", () => {
     restoreFailed: (m: string) => `${m}: Wiederherstellen fehlgeschlagen`,
     malformedUpdate: (m: string, issue: string | undefined) => `${m} kaputt: ${issue}`,
     malformedResponse: (m: string, detail: string) => `${m} Antwort kaputt: ${detail}`,
+    connectionFailed: (m: string) => `${m}: keine Verbindung`,
   }
 
   function translated(fetchImpl: typeof fetch, toast: ReturnType<typeof toastRecorder>["port"]) {
@@ -3189,6 +3190,66 @@ describe("buildModelStore messages", () => {
 
     expect(toast.messages[0].body).toMatch(/^Zone Antwort kaputt: /)
     expect(toast.messages[0].title).toBe("Zone: Erstellen fehlgeschlagen")
+  })
+})
+
+describe("buildModelStore with no connection", () => {
+  const NO_CONNECTION = "No connection. Check your network and try again."
+
+  function zoneStore(
+    fetchImpl: typeof fetch,
+    toast: ReturnType<typeof toastRecorder>["port"],
+    messages?: { connectionFailed: (model: string) => string },
+  ) {
+    return buildModelStore({
+      model: "zone",
+      endpoint: "/api/zones",
+      schemas: { full: rowSchema, create: createSchema, update: updateSchema },
+      fetch: fetchImpl,
+      toast,
+      messages,
+    })
+  }
+
+  it("shows its own words, not the browser's, when fetch rejects", async () => {
+    const browserTexts = [
+      "Failed to fetch",
+      "NetworkError when attempting to fetch resource.",
+      "Load failed",
+    ]
+    for (const browserText of browserTexts) {
+      const { impl } = queueFetch(new TypeError(browserText))
+      const result = await zoneStore(impl, toastRecorder().port).create({ name: "a" })
+
+      expect(result.error).toEqual({ type: ErrType.Connection, message: NO_CONNECTION })
+    }
+  })
+
+  it("shows the same words for a network error response", async () => {
+    const { impl } = queueFetch(Response.error())
+
+    const result = await zoneStore(impl, toastRecorder().port).create({ name: "a" })
+
+    expect(result.error).toEqual({ type: ErrType.Connection, message: NO_CONNECTION })
+  })
+
+  it("shows the supplied wording when fetch rejects", async () => {
+    const { impl } = queueFetch(new TypeError("Failed to fetch"))
+    const store = zoneStore(impl, toastRecorder().port, {
+      connectionFailed: (model) => `${model}: keine Verbindung`,
+    })
+
+    const result = await store.create({ name: "a" })
+
+    expect(result.error?.message).toBe("zone: keine Verbindung")
+  })
+
+  it("leaves a server error's own text alone", async () => {
+    const { impl } = queueFetch(Response.json({ error: "Name taken" }, { status: 409 }))
+
+    const result = await zoneStore(impl, toastRecorder().port).create({ name: "a" })
+
+    expect(result.error?.message).toBe("Name taken")
   })
 })
 

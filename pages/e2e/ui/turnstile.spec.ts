@@ -205,18 +205,24 @@ export const specs: readonly Spec[] = [
       await stubScript(page)
       await loadWidgets(page)
       const line = problemLine(page, "light")
+      // The page's clock, paused, drives the grace timer, so a slow host cannot move its end.
+      await page.clock.install()
+      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000))
 
       await fire(page, "0", "expired-callback")
       await fire(page, "0", "callback", "token-renewed")
-      await page.waitForTimeout(EXPIRY_GRACE_MS + 500)
+      await page.clock.runFor(EXPIRY_GRACE_MS + 500)
       if (await line.textContent() !== "") throw new Error("a renewed expiry showed a problem")
 
       await fire(page, "0", "expired-callback")
-      await page.waitForTimeout(EXPIRY_GRACE_MS / 2)
+      await page.clock.runFor(EXPIRY_GRACE_MS - 1)
       if (await line.textContent() !== "") throw new Error("the expiry showed before its grace")
+      await page.clock.runFor(1)
       await line.filter({
         hasText: "The bot check expired. Check the box again before you send the form.",
       }).waitFor()
+      // axe waits on timers of its own, so the clock runs again first.
+      await page.clock.resume()
       await axeClean(page)
       await fire(page, "0", "callback", "token-e")
       await line.filter({ hasText: /^$/ }).waitFor({ state: "attached" })
