@@ -66,8 +66,8 @@ export interface FileInputProps {
    * to `onFiles` (the accepted files of that choice, only when there are any) and `onReject`, and
    * the input is emptied so the same file can be chosen again. The button's text is `label`, else
    * `labels.browse`. Inside a `Field`, `id` is the button's, so `Field`'s label names the button
-   * and the button still shows its own text. `name`, `hint`, `error`, `required` and `previews` do nothing
-   * in this mode, and it shows no refusal text: the caller words refusals from `onReject`.
+   * and the button still shows its own text. `name`, `hint`, `error`, `required` and `previews` do
+   * nothing in this mode, and it shows no refusal text: the caller words refusals from `onReject`.
    */
   appearance?: "zone" | "button"
   /** The button's variant with `appearance="button"`. Defaults to `"secondary"`. */
