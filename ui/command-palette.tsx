@@ -1067,7 +1067,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
         aria-selected={isActive}
         aria-disabled={disabled ? "true" : undefined}
         // Named by everything it shows, in the order drawn, and the keys in `aria-keyshortcuts`: a
-        // name from the label alone did not match what a reader sees (#2019).
+        // name from the label alone did not match what a reader sees.
         aria-keyshortcuts={kbd === undefined ? undefined : ariaKeyShortcuts(kbd, apple)}
         data-match={how}
         // Focus stays in the field, as in `Combobox`: a kept-open or disabled row leaves the palette
