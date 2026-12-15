@@ -556,7 +556,8 @@ function RadioDemo() {
  * understood. A real `<form>` with its own submit button lets a browser check prove a real submit
  * is blocked while the field's text is refused, and posts once it is fixed. The "Add 5.00" button
  * changes `value` from outside the field, unrelated to typing, so a browser check can prove the
- * shown text re-syncs to an external change while the field is not focused. The BTC field passes
+ * shown text re-syncs to an external change while the field is not focused. "Disable the field"
+ * lets a browser check prove a disabled field posts no amount. The BTC field passes
  * its own `tooLargeMessage`, so a browser check can tell it from the English default.
  */
 function MoneyInputDemo() {
@@ -565,6 +566,7 @@ function MoneyInputDemo() {
   const yen = useSignal<number | null>(null)
   const submits = useSignal(0)
   const lastSubmitted = useSignal("")
+  const locked = useSignal(false)
   return (
     <Stack gap="md">
       <form
@@ -583,6 +585,7 @@ function MoneyInputDemo() {
               currency="EUR"
               locale="de"
               name="guide-money-amount"
+              disabled={locked.value}
               onChange={(value) => amount.value = value}
             />
           </Field>
@@ -602,6 +605,15 @@ function MoneyInputDemo() {
               onClick={() => amount.value = (amount.value ?? 0) + 500}
             >
               Add 5.00
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              data-e2e="money-input-lock"
+              onClick={() => locked.value = !locked.value}
+            >
+              {locked.value ? "Enable the field" : "Disable the field"}
             </Button>
           </Cluster>
         </Stack>

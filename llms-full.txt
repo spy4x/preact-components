@@ -7517,7 +7517,8 @@ would post the server-rendered amount rather than what the visitor actually type
 has run — value, message and validity all applied the same way a real keystroke would resolve them
 — the hidden input re-enables. A form submitted before the effect runs posts no amount at all,
 never a stale one; a form submitted right after posts what was actually typed, or is blocked by
-`setCustomValidity` if that text did not parse.
+`setCustomValidity` if that text did not parse. A `disabled` field keeps its hidden input disabled
+after mount too, so it posts nothing, the same as a native disabled input.
 
 `required` puts the native attribute on the visible field, so the browser refuses a submit while it
 is empty; `aria-invalid` marks it for a reason of the caller's. `Field` sets both, from its own
