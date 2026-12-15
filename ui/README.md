@@ -2092,7 +2092,9 @@ it.
 
 Chosen files are listed, each with a remove button named after the file it removes
 (`labels.removeFile`, defaulting to `` `Remove ${name}` ``); removing one rewrites the input's
-`FileList` the same way a drop does. `previews` (default `true`) renders an image file's
+`FileList` the same way a drop does. Each remove button is a 44 px target. After a removal through
+it, focus moves to the next file's remove button, else the previous file's, else the file input
+(`useFocusAfterRemoval`); a new choice that replaces files moves nothing. `previews` (default `true`) renders an image file's
 `URL.createObjectURL` thumbnail next to it, or an image icon when the browser cannot decode the
 file; the preview is revoked the instant its file leaves the list, and every preview still
 outstanding is revoked on unmount.
@@ -3502,7 +3504,11 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
 - `numberStepperKey(key, value, range, rtl)` is the number a key press on a `NumberStepper` moves
   `value` to inside `range` (`{ min, max, step, largeStep }`), or `undefined` for a key it leaves
   alone: the arrows step (Left and Right swapped when `rtl`), PageUp and PageDown take
-  `largeStep`, Home and End go to the ends, and a digit sets that number when it is in range.
+  `largeStep`, Home and End go to the ends, and a digit sets that number when it is in range. It
+  rounds `min` up and `max` down, rounds `step` to a whole number of at least 1, and keeps
+  `largeStep` (optional; a tenth of the range by default) at least `step`. A `value` that is not
+  finite counts as `min`, and a range whose bounds are not finite or whose `min` is above `max`
+  returns `undefined` for every key.
 
 ### PageHero (`./page-hero`)
 
