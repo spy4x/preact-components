@@ -25,7 +25,7 @@ interface ProgressBaseProps {
  * independent optionals, which makes `label` without `id` a compile error. The caller still picks
  * the id, which doubles as the bar's DOM id and the prefix of the caption's.
  *
- * A bar with no `label` is named by `ariaLabel`, which the type then requires (#861): a bar with
+ * A bar with no `label` is named by `ariaLabel`, which the type then requires: a bar with
  * neither does not compile.
  */
 export type ProgressProps =
@@ -55,11 +55,14 @@ const toneClasses: Record<ProgressTone, string> = {
 }
 
 /**
- * `bg-track` is gray-200 in light and gray-600 in dark, where the purple-400 fill reads 2.71:1
- * against it (the browser check wants 3:1). The bar's dark track was gray-700, which is
- * `bg-hover`, so it keeps that.
+ * `bg-track` is gray-200 in light and gray-600 in default dark, where the purple-400 fill reads
+ * 2.71:1 against it (the browser check wants 3:1), so default dark uses `bg-hover` (gray-700).
+ * Under ink, `bg-hover` sits at 1.14:1 against a card while ink's `bg-track` (oklch(0.4 0.016 260))
+ * stands at 1.69:1 off the card and keeps the primary fill at 3.30:1, so ink switches back to
+ * `bg-track`.
  */
-const track = "h-2 w-full overflow-hidden rounded-full bg-track dark:bg-hover"
+const track =
+  "h-2 w-full overflow-hidden rounded-full bg-track dark:bg-hover [[data-theme=ink]_&]:bg-track"
 /** The width change animates, except for a person who asked for reduced motion. */
 const fill =
   "h-full rounded-full transition-[width] duration-300 ease-out motion-reduce:transition-none"

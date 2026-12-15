@@ -77,9 +77,9 @@ describe("ImportMapper", () => {
     const html = draw()
     expect(describedBy(html, "payee")).toEqual(["imp-payee-hint"])
     expect(html).toContain(
-      '<p id="imp-payee-hint" class="mt-2 truncate text-sm text-muted md:col-start-3 md:row-start-1 md:mt-0 md:pt-3">First values: <bdi>Coffee Corner</bdi></p>',
+      '<p id="imp-payee-hint" class="mt-2 truncate text-sm text-muted md:col-start-3 md:row-start-1 md:mt-0 md:pt-3">First values: <bdi translate="no">Coffee Corner</bdi></p>',
     )
-    expect(html).toContain("First values: <bdi>03.11.2026, 04.11.2026</bdi>")
+    expect(html).toContain('First values: <bdi translate="no">03.11.2026, 04.11.2026</bdi>')
   })
 
   it("says so when the chosen column is empty in the sample", () => {
@@ -260,6 +260,15 @@ describe("ImportMapper", () => {
     expect(html).toContain(">6 of 6 rows have a problem</p>")
   })
 
+  it("lists every error of a row in its summary item, not only the first", () => {
+    const html = draw({
+      preview: [{ line: 7, values: {}, errors: ["Bad date.", "The payee is empty."] }],
+    })
+    const rows = [...html.matchAll(/<button[^>]*>(Line [^<]*)<\/button><span[^>]*>([^<]*)</g)]
+      .map(([, label, message]) => `${label}: ${message}`)
+    expect(rows).toEqual(["Line 7: Bad date. The payee is empty."])
+  })
+
   it("lets a long text cell keep up to 32 characters a line before it wraps", () => {
     const html = draw()
     expect(html).toContain(
@@ -353,7 +362,9 @@ describe("ImportMapper", () => {
     expect(html).toContain('<option value="0">&lt;b>x&lt;/b></option>')
     expect(html).toContain(">&lt;b>x&lt;/b></bdi>")
     expect(html).toContain(">=SUM(A1)</bdi>")
-    expect(html).toContain("First values: <bdi>&lt;img src=x onerror=alert(1)></bdi>")
+    expect(html).toContain(
+      'First values: <bdi translate="no">&lt;img src=x onerror=alert(1)></bdi>',
+    )
   })
 
   it("leaves a field on Not in this file out of the preview, and end-aligns a numeric one", () => {

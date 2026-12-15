@@ -65,7 +65,7 @@ const DEFAULT_LABELS: Record<StatusMarkStatus, string> = {
 
 /**
  * Tone per status, read through the shared colour tokens — never a literal palette value. `beta`
- * is `text-muted` rather than `text-primary`: ink (#257) reserves the accent for a page's one
+ * is `text-muted` rather than `text-primary`: ink reserves the accent for a page's one
  * primary action, and a status tone is not that. `outcome` is `text-foreground`: a result such as
  * "Acquired 2023" is neither good nor bad news about the project's health. A job's tones: `running`
  * is `text-info`, the live one; `blocked` and `waiting` ask for attention; `failed` and the three

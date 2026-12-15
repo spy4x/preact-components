@@ -52,4 +52,26 @@ describe("the ui catalogs", () => {
     )
     expect(tight).toEqual([])
   })
+
+  it("keep ResendButton.readyText a full sentence and ResendButton.label capitalised in every catalog", async () => {
+    const { source, languages } = await readCatalogs(DIR)
+    const problems = Object.entries({ en: source, ...languages }).flatMap(([language, catalog]) => {
+      const readyText = String(catalog["ResendButton.readyText"])
+      const label = String(catalog["ResendButton.label"])
+      const found: string[] = []
+      if (!/[.。]$/.test(readyText)) {
+        found.push(
+          `${language}: ResendButton.readyText ("${readyText}") must end as a full sentence`,
+        )
+      }
+      const first = Array.from(label)[0] ?? ""
+      if (first !== first.toUpperCase()) {
+        found.push(
+          `${language}: ResendButton.label ("${label}") must start in upper case as a standalone button`,
+        )
+      }
+      return found
+    })
+    expect(problems).toEqual([])
+  })
 })
