@@ -432,7 +432,7 @@ export function MoneyInput(
 
   // An amount, currency or locale changed from outside re-formats the text, unless the visitor is
   // editing it. In a layout effect, not the render body: writing a signal during render re-renders
-  // forever (#300), and a plain effect would paint the old text for one frame. It skips the mount,
+  // forever, and a plain effect would paint the old text for one frame. It skips the mount,
   // which the hydration effect above settles: the amount that one resolved from pre-hydration text
   // reaches `value` only on the caller's next render.
   const resyncs = useRef(false)
