@@ -9050,12 +9050,6 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
   alone: the arrows step (Left and Right swapped when `rtl`), PageUp and PageDown take
   `largeStep`, Home and End go to the ends, and a digit sets that number when it is in range.
 
-### PageHeader (`./page-header`)
-
-- `TOUCH_TARGET` is the class list that gives a small button a 44 px touch target on a phone and
-  the library's own 36 px from `sm` up. `PageHeader`, `PageAction` and `MoreMenu` use it; add it to
-  the `class` of any other small button a thumb has to hit, such as a settings row's Edit.
-
 ### PageHero (`./page-hero`)
 
 - `PAGE_HERO_LABELS` holds the English words of `PageHero`'s meta line: `by` and `updated`.
@@ -9118,6 +9112,13 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
   or a "next problem" key to take the reader to a problem on a line.
 - `textLineRange(text, line)` is the `[start, end]` offsets of a 1-based line, its line break left
   out; a line out of range is the nearest one.
+
+### Touch target (`./touch-target`)
+
+- `TOUCH_TARGET` is the class list that gives a small button a 44 px touch target on a phone and
+  the library's own 36 px from `sm` up. `PageHeader`, `PageAction` and `MoreMenu` use it; add it to
+  the `class` of any other small button a thumb has to hit, such as a settings row's Edit.
+  `./page-header` re-exports it too.
 
 ### UnsavedGuard (`./unsaved-guard`)
 

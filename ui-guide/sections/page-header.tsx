@@ -22,8 +22,8 @@ import {
   SettingList,
   SettingRow,
   Stack,
-  TOUCH_TARGET,
 } from "@spy4x/preact-ui"
+import { TOUCH_TARGET } from "@spy4x/preact-ui/touch-target"
 import { useSignal } from "@preact/signals"
 import { IconDownload, IconPlus } from "@spy4x/preact-icons"
 import { DemoNote } from "./demo-note.tsx"

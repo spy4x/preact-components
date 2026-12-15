@@ -147,7 +147,10 @@ decides who may edit; `CrudList` takes `canAdd?: () => boolean` the same way.
 
 **Labels.** Every user-visible string has an English default and a prop that overrides it. The
 exception is a name only the caller knows, such as an icon-only trigger's accessible name: a
-required prop.
+required prop. The overrides go in one `labels?: { ... }` object, which `useLabels` (`ui/i18n.tsx`)
+resolves field by field, so a caller translates every component the same way. A component with flat
+`somethingLabel?: string` props moves them into `labels` only together with another breaking change
+to it, keeping each flat prop as a deprecated alias for one major.
 
 **Every change updates the UI guide.** A new or changed component updates its `ui-guide/` card in
 the same PR (a new prop gets a demo, a changed default changes the snippet); a new or changed helper
