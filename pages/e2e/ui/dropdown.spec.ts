@@ -1,7 +1,8 @@
 import { AxeBuilder } from "@axe-core/playwright"
 import type { Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
-import { axeClean, beforeAndAfterHydration, filterBarCard } from "./shared.ts"
+import { axeCleanIn } from "../axe-clean.ts"
+import { beforeAndAfterHydration, filterBarCard } from "./shared.ts"
 
 /**
  * A highlighted danger `DropdownItem` keeps its text at 4.5:1, in each palette: the row under the
@@ -221,7 +222,7 @@ function dropdownSheetSpecs(): Spec[] {
       colorScheme,
       run: async (page) => {
         const sheet = await openScrollingTagsSheet(page)
-        await axeClean(page, `#demo-FilterBar [role="search"]`)
+        await axeCleanIn(page, `#demo-FilterBar [role="search"]`)
         return `${sheet.size.content} px of items in a ${sheet.size.box} px sheet`
       },
     })),

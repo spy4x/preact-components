@@ -1,6 +1,6 @@
 import type { Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
-import { axePasses } from "./shared.ts"
+import { axeCleanIn } from "../axe-clean.ts"
 
 /** Each width the rows are measured at, with the least height a row must reach there. */
 const ROW_HEIGHTS = [
@@ -128,7 +128,7 @@ function radioSpecs(): Spec[] {
       colorScheme,
       run: async (page) => {
         await card(page).getByRole("radio", { name: "Email", checked: true }).waitFor()
-        return await axePasses(page, ["#demo-RadioGroup"])
+        return await axeCleanIn(page, ["#demo-RadioGroup"])
       },
     })),
   ]

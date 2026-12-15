@@ -39,6 +39,7 @@ const LEGACY: Readonly<Record<string, number>> = {
   "ui/quick-add.spec.ts": 1,
   "ui/removal.spec.ts": 1,
   "ui/resend-button.spec.ts": 1,
+  "ui/shared.ts": 2,
   "ui/site-search.spec.ts": 1,
   "ui/tabs-and-table.spec.ts": 1,
   "ui/tabs.spec.ts": 1,

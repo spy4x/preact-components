@@ -2,7 +2,7 @@ import { AxeBuilder } from "@axe-core/playwright"
 import type { Locator, Page } from "playwright-core"
 import { hold } from "../../checks/harness.ts"
 import type { Spec } from "../runner.ts"
-import { axePasses } from "./shared.ts"
+import { axeCleanIn } from "../axe-clean.ts"
 
 /**
  * Ctrl-click and Shift-click on a video's play link open its `href` in a new tab or window, the
@@ -851,7 +851,7 @@ function loopVideoSpecs(): Spec[] {
         await playing()
         await page.locator("#demo-LoopVideo figure").filter({ hasText: "no browser can play" })
           .locator("video").waitFor({ state: "detached" })
-        return await axePasses(page, ["#demo-LoopVideo"])
+        return await axeCleanIn(page, ["#demo-LoopVideo"])
       },
     })),
   ]

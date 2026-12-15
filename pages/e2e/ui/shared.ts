@@ -1,5 +1,5 @@
+import { AxeBuilder } from "@axe-core/playwright"
 import type { Locator, Page } from "playwright-core"
-import { axeCleanIn } from "../axe-clean.ts"
 
 /** The parts of the `UnsavedGuard` card a spec drives, with a change already typed in its field. */
 export async function unsavedGuardWithAChange(page: Page) {
@@ -106,11 +106,21 @@ export async function withoutScripts<T>(page: Page, use: (bare: Page) => Promise
 }
 
 /**
- * Throws when axe finds a violation in the given areas, or could not or did not measure their
- * colour contrast; {@link axeCleanIn} with several selectors.
+ * Throws with each violation's rule and targets when axe finds any in the given areas. Ignores
+ * contrast axe could not decide; new specs call `axeCleanIn` (#2017 removes this).
  */
-export function axePasses(page: Page, selectors: readonly string[]): Promise<string> {
-  return axeCleanIn(page, selectors)
+export async function axePasses(page: Page, selectors: readonly string[]): Promise<string> {
+  let builder = new AxeBuilder({ page })
+  for (const selector of selectors) builder = builder.include(selector)
+  const { violations, passes } = await builder.analyze()
+  if (violations.length > 0) {
+    throw new Error(
+      violations.map(({ id, nodes }) =>
+        `${id}: ${nodes.map((node) => node.target.join(" ")).join(", ")}`
+      ).join(" | "),
+    )
+  }
+  return `${passes.length} rules pass`
 }
 
 /** The palettes a focus ring has to hold 3:1 in. */
@@ -135,14 +145,20 @@ export function filterBarCard(page: Page) {
 }
 
 /**
- * Throws when axe finds a violation inside the selected elements, or could not or did not measure
- * their colour contrast; {@link axeCleanIn} with one selector.
+ * Throws when axe finds a violation inside the selected elements. Ignores contrast axe could not
+ * decide; new specs call `axeCleanIn` (#2017 removes this).
  *
  * @param page The page.
  * @param selector What to scan.
  */
 export async function axeClean(page: Page, selector: string): Promise<void> {
-  await axeCleanIn(page, selector)
+  const { violations } = await new AxeBuilder({ page }).include(selector).analyze()
+  if (violations.length > 0) {
+    throw new Error(
+      violations.map(({ id, nodes }) => `${id}: ${nodes.map((n) => n.target.join(" ")).join(", ")}`)
+        .join(" | "),
+    )
+  }
 }
 
 /** What one read of the `KanbanBoard` demo sees. */

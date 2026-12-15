@@ -1,6 +1,6 @@
 import type { Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
-import { axePasses } from "./shared.ts"
+import { axeCleanIn } from "../axe-clean.ts"
 
 /**
  * `RadioChips`: native radios drawn as chips. Arrow keys move the choice within one tab stop and
@@ -119,7 +119,7 @@ function radioChipsSpecs(): Spec[] {
       colorScheme,
       run: async (page) => {
         await card(page).getByRole("radio", { name: "All tools", checked: true }).waitFor()
-        return await axePasses(page, ["#demo-RadioChips"])
+        return await axeCleanIn(page, ["#demo-RadioChips"])
       },
     })),
   ]

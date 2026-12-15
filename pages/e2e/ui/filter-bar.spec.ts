@@ -1,5 +1,6 @@
 import type { Spec } from "../runner.ts"
-import { axeClean, filterBarCard } from "./shared.ts"
+import { axeCleanIn } from "../axe-clean.ts"
+import { filterBarCard } from "./shared.ts"
 
 /** FilterBar: each control's onChange, the menus' keys, the chips' focus, the phone layout, axe. */
 function filterBarSpecs(): Spec[] {
@@ -12,7 +13,7 @@ function filterBarSpecs(): Spec[] {
       const bar = filterBarCard(page)
       await bar.tags.click()
       await bar.tagsMenu.waitFor()
-      await axeClean(page, `#demo-FilterBar [role="search"]`)
+      await axeCleanIn(page, `#demo-FilterBar [role="search"]`)
     },
   })
   return [
@@ -57,7 +58,7 @@ function filterBarSpecs(): Spec[] {
         await bar.tags.click()
         await bar.tagsMenu.waitFor()
         await bar.tagsMenu.getByRole("menuitem", { name: "Done" }).focus()
-        await axeClean(page, `#demo-FilterBar [role="search"]`)
+        await axeCleanIn(page, `#demo-FilterBar [role="search"]`)
       },
     },
     {

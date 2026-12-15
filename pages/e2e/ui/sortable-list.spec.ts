@@ -1,5 +1,5 @@
 import type { Spec } from "../runner.ts"
-import { axePasses } from "./shared.ts"
+import { axeCleanIn } from "../axe-clean.ts"
 
 /** The ring a handle draws, and the two tokens it should draw it from. */
 interface HandleRing {
@@ -46,7 +46,7 @@ function sortableListSpecs(): Spec[] {
       if (!drawn.shadow.includes(gap) || !drawn.shadow.includes(ring)) {
         throw new Error(`the focused handle draws "${drawn.shadow}"; wanted "${gap}" and "${ring}"`)
       }
-      return `ring ${drawn.shadow}; ${await axePasses(page, ["#demo-SortableList"])}`
+      return `ring ${drawn.shadow}; ${await axeCleanIn(page, ["#demo-SortableList"])}`
     },
   }]
 }
