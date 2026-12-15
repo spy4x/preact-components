@@ -383,6 +383,106 @@ function SwUpdaterQuietDemo() {
   )
 }
 
+/** A container whose registration waits for a button, which makes it succeed or fail. */
+interface HandlersRig {
+  /** Handed to `SWUpdater` as its `container` prop. */
+  container: ContainerLike
+  /** Let the registration succeed, then run one install cycle, which reports an update. */
+  succeed(): void
+  /** Let the registration fail. */
+  fail(): void
+}
+
+/** Build a {@link HandlersRig}. Only the first of `succeed` and `fail` does anything. */
+function handlersRig(): HandlersRig {
+  const registration = fakeRegistration()
+  let settle: ((ok: boolean) => void) | undefined
+  const registered = new Promise<RegistrationLike>((resolve, reject) => {
+    settle = (ok) =>
+      ok ? resolve(registration) : reject(new Error("The demo's registration failed"))
+  })
+  const once = (ok: boolean) => {
+    const run = settle
+    settle = undefined
+    run?.(ok)
+    return Boolean(run)
+  }
+  return {
+    container: {
+      controller: {},
+      register: () => registered,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    },
+    succeed: () => {
+      if (!once(true)) return
+      // `SWUpdater` subscribed to the registration first, so it is watching by the time this runs.
+      void registered.then(() => {
+        const worker = scriptedWorker("installing")
+        registration.installing = worker
+        registration.fire("updatefound")
+        worker.state = "installed"
+        worker.emit("statechange")
+      })
+    },
+    fail: () => void once(false),
+  }
+}
+
+/**
+ * `SWUpdater` whose `onUpdate` and `onError` change after it mounted.
+ *
+ * Its registration waits for a button. "Use the second handlers" passes new callbacks first, and
+ * the line beside the buttons names the handler that ran, so a component still calling the
+ * callbacks of its first render shows "first".
+ */
+function SwUpdaterHandlersDemo() {
+  const second = useSignal(false)
+  const ran = useSignal("no handler yet")
+  const rig = useRef<HandlersRig | null>(null)
+  rig.current ??= handlersRig()
+  const handler = second.value ? "second" : "first"
+
+  return (
+    <div data-e2e="sw-handlers">
+      <Cluster>
+        <Button
+          variant="outline"
+          size="sm"
+          data-e2e="sw-handlers-swap"
+          aria-pressed={second.value}
+          onClick={() => (second.value = true)}
+        >
+          Use the second handlers
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          data-e2e="sw-handlers-succeed"
+          onClick={() => rig.current?.succeed()}
+        >
+          Register, then make an update ready
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          data-e2e="sw-handlers-fail"
+          onClick={() => rig.current?.fail()}
+        >
+          Fail the registration
+        </Button>
+        <span class={NOTE} data-e2e="sw-handlers-ran">{ran.value}</span>
+      </Cluster>
+      <SWUpdater
+        container={rig.current.container}
+        onUpdate={() => (ran.value = `onUpdate: ${handler}`)}
+        onError={() => (ran.value = `onError: ${handler}`)}
+        class="static mt-4 shadow-none"
+      />
+    </div>
+  )
+}
+
 /** One scenario of {@link SwUpdaterDemo}: what it is called, and what it does. */
 interface UpdateScenario {
   /** `data-scenario` of its button and of the log lines it writes. */
@@ -2238,13 +2338,15 @@ function AppShellDemo() {
 
 /**
  * `SyncStatus` driven by buttons standing in for a queue: go offline, queue a change, start a sync
- * and end it either way. Retry starts a sync, as an app's own runner would.
+ * and end it either way. Retry starts a sync, as an app's own runner would, unless "Retry can't
+ * start a sync" is pressed: then Retry leaves the state failed, as a runner that refuses at once.
  */
 function SyncStatusDemo() {
   const online = useSignal(true)
   const pending = useSignal(2)
   const syncing = useSignal(false)
   const failed = useSignal(false)
+  const retryStuck = useSignal(false)
   const start = () => {
     syncing.value = true
     failed.value = false
@@ -2257,7 +2359,9 @@ function SyncStatusDemo() {
           pending={pending.value}
           syncing={syncing.value}
           failed={failed.value}
-          onRetry={start}
+          onRetry={() => {
+            if (!retryStuck.value) start()
+          }}
         />
       </div>
       <Cluster gap="sm">
@@ -2301,6 +2405,15 @@ function SyncStatusDemo() {
           }}
         >
           Sync fails
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          data-e2e="sync-retry-stuck"
+          aria-pressed={retryStuck.value}
+          onClick={() => (retryStuck.value = !retryStuck.value)}
+        >
+          Retry can't start a sync
         </Button>
       </Cluster>
     </Stack>
@@ -3832,6 +3945,9 @@ const tags = seoHeadTags(head)`,
         <Stack gap="xl">
           <Part title="Mounted with nothing waiting">
             <SwUpdaterQuietDemo />
+          </Part>
+          <Part title="Handlers that change after mount">
+            <SwUpdaterHandlersDemo />
           </Part>
           <Part title="The function underneath, on a fake registration">
             <SwUpdaterDemo />
