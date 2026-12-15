@@ -28,7 +28,7 @@ export interface ButtonProps
   size?: ButtonSize | "none"
   /**
    * Utilities merged into the button's own through `cn`: a caller's `px-8` replaces the size's
-   * padding (#861). Only a utility of the same breakpoint is replaced: on the `md` and `lg` sizes a
+   * padding. Only a utility of the same breakpoint is replaced: on the `md` and `lg` sizes a
    * caller's `size-12` or `min-h-8` replaces the phone value and leaves the `sm:` one (such as
    * `sm:size-9` or `sm:min-h-9`), so pass the `sm:` value too, or use `size="none"`. Narrowed
    * from Preact's `Signalish<string>`: this package never renders a signal in `class`.
