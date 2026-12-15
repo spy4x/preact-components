@@ -1066,7 +1066,7 @@ function TextareaFieldDemo() {
   )
 }
 
-/** The props every field row takes; the TextField card lists them once for all five rows. */
+/** The props every field row takes, shown on each of the five field cards. */
 const fieldRowProps: DemoProp[] = [
   { name: "vm", type: "Signal<M>", description: "The model the row reads and writes." },
   {
@@ -1153,7 +1153,7 @@ export const crudDemos = {
         name: "canAdd",
         type: "() => boolean",
         default: "may add",
-        description: "Whether the viewer may add a row; `false` hides the add link.",
+        description: "Whether the viewer may add a row; returning `false` hides the add link.",
       },
       {
         name: "searchPlaceholder",
@@ -1349,7 +1349,7 @@ export const crudDemos = {
         type: "(slot) => ComponentChildren",
         default: "none",
         description:
-          "Extra content, given the same context as `children`: `notice` between the fields and the footer (a conflict warning), `footerSlot` at the footer's start, before Cancel and Save.",
+          "Extra content, given the same context as `children`: `notice` between the fields and the footer (a conflict warning), `footerSlot` at the footer's start, before Cancel and Save, only while the form is editable.",
       },
     ],
     snippet: `<CrudEditor
@@ -1408,7 +1408,7 @@ export const crudDemos = {
         type: "() => boolean",
         default: "may change",
         description:
-          "Whether the viewer may change the association; `false` renders it read-only, as on `CrudEditor`.",
+          "Whether the viewer may change the association; returning `false` renders it read-only, as on `CrudEditor`.",
       },
       {
         name: "onCreated",
@@ -1542,6 +1542,13 @@ export const crudDemos = {
         name: "options",
         type: "SelectOption[]",
         description: "The choices, each a `value` and a `label`; a numeric value stays a number.",
+      },
+      {
+        name: "placeholder",
+        type: "string",
+        default: "no empty option",
+        description:
+          "The label of the empty option; omit it for a select that must always hold a value.",
       },
     ],
     snippet: `<SelectField
