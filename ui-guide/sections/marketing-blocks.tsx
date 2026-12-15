@@ -57,8 +57,8 @@ const DARK_MEDIA = "(prefers-color-scheme: dark)"
 
 /**
  * The `DemoVideo` card's clip: a four-second silent test pattern `pages/build.ts` copies into
- * `video-demo/`, beside its poster. Relative, as `form-demo/` is, so it resolves under the guide's
- * base path.
+ * `video-demo/`, beside its poster and its English captions. Relative, as `form-demo/` is, so it
+ * resolves under the guide's base path.
  */
 const DEMO_CLIP = {
   poster: {
@@ -71,6 +71,7 @@ const DEMO_CLIP = {
     { src: "video-demo/clip.webm", type: "video/webm" },
     { src: "video-demo/clip.mp4", type: "video/mp4" },
   ],
+  tracks: [{ src: "video-demo/clip.vtt", srclang: "en", label: "English", default: true }],
 } as const
 
 /**
@@ -323,6 +324,13 @@ export const marketingBlockDemos: DemoFragment = {
           "The clip's files, WebM before MP4. The first is where the link goes without JavaScript.",
       },
       {
+        name: "tracks",
+        type: "{ src, srclang, label, kind?, default? }[]",
+        default: "[]",
+        description:
+          "WebVTT captions, one `<track>` each; `kind` defaults to `captions`. Serve them from the page's origin. Without JavaScript the link opens the clip with no captions.",
+      },
+      {
         name: "title",
         type: "string",
         description: "What the clip shows. It names the play link and the video.",
@@ -377,16 +385,18 @@ export const marketingBlockDemos: DemoFragment = {
       { src: "/demo.webm", type: "video/webm" },
       { src: "/demo.mp4", type: "video/mp4" },
     ]}
+    tracks={[{ src: "/demo.en.vtt", srclang: "en", label: "English", default: true }]}
     data-umami-event="play-demo"
   />
 </WindowFrame>`,
     render: () => (
       <div class="grid gap-6">
-        <WindowFrame variant="plain" caption="A four-second test clip">
+        <WindowFrame variant="plain" caption="A four-second test clip, with English captions">
           <DemoVideo
             title="A test pattern"
             poster={DEMO_CLIP.poster}
             sources={DEMO_CLIP.sources}
+            tracks={DEMO_CLIP.tracks}
             loop
           />
         </WindowFrame>

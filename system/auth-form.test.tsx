@@ -139,6 +139,15 @@ describe("AuthForm", () => {
     expect(attr(inputTag(signUp, "login"), "autocomplete")).toBe("username")
   })
 
+  it("keeps phones from capitalising, autocorrecting or spellchecking the login, in both modes", () => {
+    for (const mode of ["sign-in", "sign-up"] as const) {
+      const login = inputTag(render(<AuthForm {...base} mode={mode} />), "login")
+      expect(attr(login, "autocapitalize")).toBe("none")
+      expect(attr(login, "autocorrect")).toBe("off")
+      expect(attr(login, "spellcheck")).toBe("false")
+    }
+  })
+
   it("switches the submit label with mode", () => {
     expect(render(<AuthForm {...base} mode="sign-in" />)).toContain(">Sign in<")
     expect(render(<AuthForm {...base} mode="sign-up" />)).toContain(">Sign up<")
