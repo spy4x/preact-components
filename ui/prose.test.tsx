@@ -131,7 +131,7 @@ describe("Prose", () => {
   })
 
   it("keeps a code block's room for its copy button while scripts run, hidden or not", () => {
-    const rule = /@media \(scripting: enabled\) \{\s*& :where\(([^)]*\)[^)]*)\) \{\s*@apply pt-12;/
+    const rule = /@media \(scripting: enabled\) \{\s*& :where\(([^)]*\)[^)]*)\) \{\s*@apply pe-12;/
     expect(rule.exec(proseCss)?.[1]).toBe("[data-prose-code]:has(> [data-prose-copy]) > pre")
     expect(proseCss).not.toContain("[data-prose-copy]:not([hidden])")
   })

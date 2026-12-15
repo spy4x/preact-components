@@ -1,5 +1,10 @@
 /**
- * Regenerates `component-classes.ts`: every Tailwind class the published components can render.
+ * Regenerates `classes/<package>.ts`, every Tailwind class one published package can render, and
+ * `component-classes.ts`, which joins those lists into `COMPONENT_CLASSES`.
+ *
+ * One list per package keeps two pull requests that change classes in different packages from
+ * touching the same generated file. `component-classes.ts` names only the packages, so it changes
+ * when a package joins or leaves the workspace, never when a class does.
  *
  * An app that installs these packages from JSR cannot point Tailwind's file scanner at them. Deno
  * keeps JSR modules in its own cache, under hashed names, not in `node_modules`, and inside the
@@ -21,7 +26,8 @@
  * deno task --cwd theme generate
  * ```
  *
- * `component-classes.test.ts` fails when the committed list and this script's output differ.
+ * `component-classes.test.ts` fails when a committed list and this script's output differ, and names
+ * the package whose list is stale.
  */
 
 import { Scanner } from "@tailwindcss/oxide"
@@ -36,8 +42,11 @@ const TAILWIND_VERSION = "4.1.12"
 /** The repository root, as a directory URL. */
 const ROOT = new URL("../", import.meta.url)
 
-/** The generated module, relative to this file. */
+/** The generated module that joins the per-package lists, relative to this file. */
 export const GENERATED_FILE = "./component-classes.ts"
+
+/** The directory of the per-package lists, relative to this file. */
+export const CLASSES_DIRECTORY = "./classes/"
 
 /**
  * Characters that cannot sit inside `@source inline("…")` as written: `"` and `\` end or escape
@@ -105,21 +114,20 @@ export function stripComments(source: string): string {
 }
 
 /**
- * Scan every published package's shipped `.ts`/`.tsx` files, comments left out.
+ * Scan one published package's shipped `.ts`/`.tsx` files, comments left out.
  *
+ * @param id The package directory.
+ * @param exclude The package's `publish.exclude` patterns.
  * @returns Every candidate the scanner reports, unfiltered.
  */
-export async function scanCandidates(): Promise<string[]> {
-  const sources: SourceEntry[] = []
-  for (const { id, exclude } of await publishedPackages()) {
-    const base = fileURLToPath(new URL(id, ROOT))
-    sources.push({ base, pattern: "**/*.{ts,tsx}", negated: false })
-    for (const pattern of exclude) {
-      sources.push({ base, pattern: excludePattern(pattern), negated: true })
-    }
-  }
+export async function scanCandidates(id: string, exclude: string[]): Promise<string[]> {
+  const base = fileURLToPath(new URL(id, ROOT))
+  const sources: SourceEntry[] = [
+    { base, pattern: "**/*.{ts,tsx}", negated: false },
+    ...exclude.map((pattern) => ({ base, pattern: excludePattern(pattern), negated: true })),
+  ]
   const files = new Scanner({ sources }).files
-  if (files.length === 0) throw new Error("the scanner found no published source file")
+  if (files.length === 0) throw new Error(`the scanner found no published source file in ${id}/`)
   const contents = await Promise.all(files.map(async (file) => ({
     content: stripComments(await Deno.readTextFile(file)),
     extension: file.slice(file.lastIndexOf(".") + 1),
@@ -127,21 +135,29 @@ export async function scanCandidates(): Promise<string[]> {
   return new Scanner({}).scanFiles(contents)
 }
 
+/** Tailwind's design system for the stylesheets an app compiles against. */
+type DesignSystem = Awaited<ReturnType<typeof __unstable__loadDesignSystem>>
+
 /**
- * Keep the candidates Tailwind compiles to CSS against the stylesheets an app uses.
- *
- * @param candidates Scanner output.
- * @returns The classes that produce CSS, deduplicated and sorted.
- * @throws When a class that produces CSS contains a character `@source inline` cannot carry.
+ * Load the design system an app compiles against: `tailwindcss` plus this package's `tokens.css`,
+ * `ink.css` and `preset.css`. It is the slow step, so one load serves every package.
  */
-export async function keepClasses(candidates: string[]): Promise<string[]> {
+function loadDesignSystem(): Promise<DesignSystem> {
   const theme = fileURLToPath(new URL("./", import.meta.url))
   const entry = `@import "tailwindcss";\n@import "./tokens.css";\n@import "./ink.css";\n` +
     `@import "./preset.css";\n`
-  const system = await __unstable__loadDesignSystem(entry, {
+  return __unstable__loadDesignSystem(entry, {
     base: theme,
     loadStylesheet: stylesheetLoader(TAILWIND_VERSION),
   })
+}
+
+/**
+ * Keep the candidates that compile to CSS in `system`.
+ *
+ * @throws When a class that produces CSS contains a character `@source inline` cannot carry.
+ */
+function filterClasses(system: DesignSystem, candidates: string[]): string[] {
   const unique = [...new Set(candidates)]
   const css = system.candidatesToCss(unique)
   const classes = unique.filter((_, index) => css[index] !== null)
@@ -152,34 +168,117 @@ export async function keepClasses(candidates: string[]): Promise<string[]> {
   return classes.sort()
 }
 
-/** Every class the published components can render, as the generated module lists them. */
-export async function componentClasses(): Promise<string[]> {
-  return keepClasses(await scanCandidates())
+/**
+ * Keep the candidates Tailwind compiles to CSS against the stylesheets an app uses.
+ *
+ * @param candidates Scanner output.
+ * @returns The classes that produce CSS, deduplicated and sorted.
+ * @throws When a class that produces CSS contains a character `@source inline` cannot carry.
+ */
+export async function keepClasses(candidates: string[]): Promise<string[]> {
+  return filterClasses(await loadDesignSystem(), candidates)
 }
 
 /**
- * The generated module's source text for a class list.
+ * Every class each published package can render, as its `classes/<package>.ts` lists them.
  *
- * @param classes The classes, already sorted.
- * @returns Module text, before `deno fmt`.
+ * @returns Package directory name to its sorted classes, in package-name order.
  */
-export function renderModule(classes: string[]): string {
-  return `// AUTO-GENERATED by generate-classes.ts from every published package's sources — do not edit
-// by hand. Run \`deno task --cwd theme generate\` after changing a class; see
-// component-classes.test.ts.
+export async function packageClasses(): Promise<Map<string, string[]>> {
+  const system = await loadDesignSystem()
+  const lists = new Map<string, string[]>()
+  for (const { id, exclude } of await publishedPackages()) {
+    lists.set(id, filterClasses(system, await scanCandidates(id, exclude)))
+  }
+  return lists
+}
 
 /**
- * Every Tailwind class the published \`@spy4x/preact-*\` components can render, separated by
- * spaces, for an app's \`@source inline("…")\` (${classes.length} classes). See README.md →
- * "Install".
+ * The union of the per-package lists, deduplicated and sorted: what `COMPONENT_CLASSES` holds.
+ *
+ * @param lists The per-package lists, as {@link packageClasses} returns them.
  */
-export const COMPONENT_CLASSES: string = [
-${classes.map((name) => `  ${JSON.stringify(name)},\n`).join("")}].join(" ")
+export function componentClasses(lists: Map<string, string[]>): string[] {
+  return [...new Set([...lists.values()].flat())].sort()
+}
+
+/** A package directory name as a JavaScript identifier: `ui-guide` becomes `uiGuide`. */
+function identifier(id: string): string {
+  return id.replace(/-([a-z0-9])/g, (_, letter: string) => letter.toUpperCase())
+}
+
+/**
+ * One package's generated list, `classes/<id>.ts`. Its header carries no count, so a class added
+ * in one package changes that package's file and no other.
+ *
+ * @param id The package directory.
+ * @param classes Its classes, already sorted.
+ * @returns Module text, in the shape `deno fmt` keeps.
+ */
+export function renderPackageModule(id: string, classes: string[]): string {
+  return `// AUTO-GENERATED by generate-classes.ts from the ${id} package's sources — do not edit by
+// hand. Run \`deno task --cwd theme generate\` after changing a class; see
+// component-classes.test.ts.
+
+/** Every Tailwind class the \`${id}\` package's published sources render, sorted. */
+export const CLASSES: readonly string[] = [
+${classes.map((name) => `  ${JSON.stringify(name)},\n`).join("")}]
 `
 }
 
+/**
+ * `component-classes.ts`: it imports every package's list and joins them. It names only the
+ * packages, so it changes only when a package joins or leaves.
+ *
+ * @param ids The package directories, sorted.
+ * @returns Module text, in the shape `deno fmt` keeps.
+ */
+export function renderModule(ids: string[]): string {
+  const imports = ids.map((id) =>
+    `import { CLASSES as ${identifier(id)} } from "./classes/${id}.ts"\n`
+  ).join("")
+  return `// AUTO-GENERATED by generate-classes.ts from the list of published packages — do not edit by
+// hand. Each package's classes are in \`classes/<package>.ts\`. Run
+// \`deno task --cwd theme generate\` after changing a class; see component-classes.test.ts.
+
+${imports}
+/**
+ * Every Tailwind class the published \`@spy4x/preact-*\` components can render, separated by
+ * spaces, for an app's \`@source inline("…")\`. See README.md → "Install".
+ */
+export const COMPONENT_CLASSES: string = [
+  ...new Set([
+${ids.map((id) => `    ...${identifier(id)},\n`).join("")}  ]),
+].sort().join(" ")
+`
+}
+
+/**
+ * The packages whose lists are committed in `classes/`, sorted.
+ *
+ * @returns The `<id>` of each `classes/<id>.ts` file.
+ */
+export async function committedPackageIds(): Promise<string[]> {
+  const ids: string[] = []
+  for await (const entry of Deno.readDir(new URL(CLASSES_DIRECTORY, import.meta.url))) {
+    if (entry.isFile && entry.name.endsWith(".ts")) ids.push(entry.name.slice(0, -".ts".length))
+  }
+  return ids.sort()
+}
+
 if (import.meta.main) {
-  const classes = await componentClasses()
-  await Deno.writeTextFile(new URL(GENERATED_FILE, import.meta.url), renderModule(classes))
-  console.log(`generated component-classes.ts: ${classes.length} classes`)
+  const lists = await packageClasses()
+  const directory = new URL(CLASSES_DIRECTORY, import.meta.url)
+  await Deno.mkdir(directory, { recursive: true })
+  for (const id of await committedPackageIds()) {
+    if (!lists.has(id)) await Deno.remove(new URL(`${id}.ts`, directory))
+  }
+  for (const [id, classes] of lists) {
+    await Deno.writeTextFile(new URL(`${id}.ts`, directory), renderPackageModule(id, classes))
+  }
+  await Deno.writeTextFile(
+    new URL(GENERATED_FILE, import.meta.url),
+    renderModule([...lists.keys()]),
+  )
+  console.log(`generated classes/ for ${lists.size} packages, and component-classes.ts`)
 }

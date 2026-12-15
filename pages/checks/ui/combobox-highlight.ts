@@ -33,7 +33,14 @@ interface Painted {
  */
 export async function highlightChecks(devtools: Devtools): Promise<void> {
   await devtools.evaluate<null>(comboboxSetup("guide-combobox-offset"))
-  await scrollToParked(devtools)
+  if (!await scrollToParked(devtools)) {
+    check(
+      "a Combobox highlight keeps the active row in view across keyboard navigation",
+      false,
+      "the Combobox field never came to rest in view",
+    )
+    return
+  }
 
   const aim = await aimAt(devtools, `globalThis.__verifyCombobox?.input ?? null`)
   const landing = await clickAt(devtools, aim, `globalThis.__verifyCombobox?.input ?? null`)
@@ -290,7 +297,14 @@ const CHOSEN_ROW_LOOK = `(() => {
  */
 export async function chosenHighlightCheck(devtools: Devtools): Promise<void> {
   await devtools.evaluate<null>(comboboxSetup("guide-combobox-coin"))
-  await scrollToParked(devtools)
+  if (!await scrollToParked(devtools)) {
+    check(
+      "a Combobox marks its chosen option distinctly from a highlighted row",
+      false,
+      "the Combobox field never came to rest in view",
+    )
+    return
+  }
 
   const field = `globalThis.__verifyCombobox?.input ?? null`
   const opened = await clickAt(devtools, await aimAt(devtools, field), field)

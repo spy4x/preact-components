@@ -102,6 +102,16 @@ describe("Bars", () => {
     expect(html).toContain(">product</a>")
   })
 
+  it("leaves the label as text when its href has an unsafe scheme", () => {
+    const html = render(
+      <Bars data={[{ label: "product", value: 1, href: "javascript:alert(1)" }, ...data]} />,
+    )
+
+    expect(html).not.toContain("<a ")
+    expect(html).not.toContain("javascript:")
+    expect(html).toContain("product")
+  })
+
   it("marks a low-sample row for a stylesheet to dim", () => {
     const html = render(<Bars data={[{ label: "thin", value: 1, lowSample: true }, ...data]} />)
 
