@@ -162,6 +162,7 @@ export const CLASSES: readonly string[] = [
   "bg-warning",
   "bg-warning-soft",
   "block",
+  "blur",
   "border",
   "border-0",
   "border-2",
