@@ -16,8 +16,15 @@ describe("Input", () => {
   it("keeps a shown password left to right by its autocomplete, after its type becomes text", () => {
     expect(render(<Input type="text" autocomplete="current-password" />)).toContain('dir="ltr"')
     expect(render(<Input type="text" autoComplete="new-password" />)).toContain('dir="ltr"')
-    expect(render(<Input type="text" autocomplete="section-a username" />)).toContain('dir="ltr"')
     expect(render(<Input type="text" autocomplete="name" />)).not.toContain("dir=")
+  })
+
+  it("lets a username follow its first strong character, unless dir says otherwise", () => {
+    expect(render(<Input autocomplete="username" />)).toContain('dir="auto"')
+    expect(render(<Input type="text" autocomplete="section-x username" />)).toContain('dir="auto"')
+    expect(render(<Input autocomplete="username" dir="rtl" />)).toContain('dir="rtl"')
+    expect(render(<Input type="text" autocomplete="email" />)).toContain('dir="ltr"')
+    expect(render(<Input type="email" autocomplete="username" />)).toContain('dir="ltr"')
   })
 
   it("renders the shipped input class", () => {

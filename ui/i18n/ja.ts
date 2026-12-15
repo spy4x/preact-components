@@ -38,7 +38,7 @@ export default {
   "ColorField.custom": "好きな色を選ぶ",
   "ColorField.hexCode": "HEXコード",
   "ColorField.hexError": "#と6文字で入力してください（例：#59168b）。",
-  "ColorField.hexPlaceholder": "#59168b",
+  "ColorField.hexPlaceholder": "#rrggbb",
   "ColorField.legend": "色",
   "ColorField.none": "色なし",
   "ColorField.picker": "カラーピッカー",
@@ -487,7 +487,7 @@ export default {
   "QuickAdd.tag": "タグ：{name}",
   "ResendButton.busyLabel": "送信中…",
   "ResendButton.label": "もう一度送信する",
-  "ResendButton.readyText": "届いていませんか？迷惑メールフォルダを確認するか、",
+  "ResendButton.readyText": "届いていませんか？迷惑メールフォルダを確認してください。",
   "ResendButton.sentText": "もう一度送信しました。受信トレイを確認してください。",
   "ResendButton.waitingText": {
     "other":
@@ -584,6 +584,13 @@ export default {
   "Tour.nextLabel": "次へ",
   "Tour.skipLabel": "ツアーをスキップ",
   "Tour.stepLabel": "ステップ{step}/{total}",
+  "Turnstile.expired":
+    "ボット対策の確認の有効期限が切れました。フォームを送信する前に、もう一度チェックボックスにチェックを入れてください。",
+  "Turnstile.failed":
+    "ボット対策の確認に失敗しました。もう一度お試しいただくか、ページを再読み込みしてください。",
+  "Turnstile.label": "ボット対策の確認",
+  "Turnstile.loadError":
+    "ボット対策の確認を読み込めませんでした。ページを再読み込みして、もう一度お試しください。",
   "UnsavedGuard.leave": "移動する",
   "UnsavedGuard.message": "保存していない変更があります。今移動すると、変更は失われます。",
   "UnsavedGuard.stay": "このページに残る",

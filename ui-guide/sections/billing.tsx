@@ -373,7 +373,7 @@ export const billingDemos = {
         name: "plans",
         type: "PricingPlan[]",
         description:
-          'Each price its own entry, with an amount in the smallest unit; one with no `interval` shows under both, and one with a `unit` reads "per seat / month".',
+          'Each price its own entry, with an amount in the smallest unit; one with no `interval` shows under both, and one with a `unit` reads "per seat / month"; `chooseAttributes` puts `data-*` attributes, such as an analytics event name, on its Choose button.',
       },
       {
         name: "onChoose",
@@ -411,12 +411,19 @@ export const billingDemos = {
         description:
           "Replaces any of the English words; `intervals` and `per` merge key by key, `perUnit` words a plan with a `unit`, `chooseName` follows `choose` unless given, `pending` is announced while the table waits, and `failed` after onChoose throws.",
       },
+      {
+        name: "data-*",
+        type: "string",
+        description:
+          "Any `data-*` attribute, such as an analytics event name, on the table's root.",
+      },
     ],
     snippet: `<PricingTable
   plans={[
     { id: "free", name: "Free", amount: 0, currency: "EUR" },
     { id: "pro-month", name: "Pro", amount: 1200, currency: "EUR",
-      interval: BillingInterval.Month, highlighted: true },
+      interval: BillingInterval.Month, highlighted: true,
+      chooseAttributes: { "data-event": "choose-pro" } },
     { id: "pro-year", name: "Pro", amount: 12000, currency: "EUR",
       interval: BillingInterval.Year, highlighted: true },
     { id: "team-month", name: "Team", amount: 900, currency: "EUR",
@@ -425,6 +432,7 @@ export const billingDemos = {
   action="/billing/checkout"
   onChoose={(plan) => startCheckout(plan.id)}
   pending={checkout.pending}
+  data-section="pricing"
 />`,
     render: () => <PricingTableDemo />,
   },

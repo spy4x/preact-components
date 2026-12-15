@@ -156,7 +156,7 @@ export interface ViteDevServer {
  *
  * Each field is a subset of the one Vite declares, so a value of this type goes into Vite's
  * `plugins` array as it is, with no cast. `vite-plugin-types.test.ts` holds every plugin here to
- * `vite@7.3.6`'s own `Plugin` type; the package itself still takes no `vite` dependency.
+ * `vite@7.3.8`'s own `Plugin` type; the package itself still takes no `vite` dependency.
  */
 export interface VitePlugin {
   /** The plugin's name, shown in Vite's errors and warnings. */

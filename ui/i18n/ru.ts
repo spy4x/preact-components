@@ -44,7 +44,7 @@ export default {
   "ColorField.custom": "Выбрать свой цвет",
   "ColorField.hexCode": "HEX-код",
   "ColorField.hexError": "Введите # и 6 символов, например #59168b.",
-  "ColorField.hexPlaceholder": "#59168b",
+  "ColorField.hexPlaceholder": "#rrggbb",
   "ColorField.legend": "Цвет",
   "ColorField.none": "Без цвета",
   "ColorField.picker": "Палитра",
@@ -526,8 +526,8 @@ export default {
   "QuickAdd.submit": "Добавить",
   "QuickAdd.tag": "Метка: {name}",
   "ResendButton.busyLabel": "Отправляем…",
-  "ResendButton.label": "отправьте ещё раз",
-  "ResendButton.readyText": "Не пришло? Загляните в «Спам» или",
+  "ResendButton.label": "Отправьте ещё раз",
+  "ResendButton.readyText": "Не пришло? Загляните в «Спам».",
   "ResendButton.sentText": "Отправили ещё раз. Проверьте почту.",
   "ResendButton.waitingText": {
     "one": "Не пришло? Загляните в «Спам». Отправить ещё раз можно через {count} секунду.",
@@ -629,6 +629,13 @@ export default {
   "Tour.nextLabel": "Далее",
   "Tour.skipLabel": "Пропустить",
   "Tour.stepLabel": "Шаг {step} из {total}",
+  "Turnstile.expired":
+    "Срок проверки на робота истёк. Отметьте флажок ещё раз, прежде чем отправить форму.",
+  "Turnstile.failed":
+    "Проверка на робота не удалась. Попробуйте ещё раз или перезагрузите страницу.",
+  "Turnstile.label": "Проверка на робота",
+  "Turnstile.loadError":
+    "Не удалось загрузить проверку на робота. Перезагрузите страницу и попробуйте ещё раз.",
   "UnsavedGuard.leave": "Уйти",
   "UnsavedGuard.message": "Изменения не сохранены. Если уйти сейчас, они пропадут.",
   "UnsavedGuard.stay": "Остаться",

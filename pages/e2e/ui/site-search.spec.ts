@@ -1,6 +1,7 @@
 import { AxeBuilder } from "@axe-core/playwright"
 import { createIndex } from "@spy4x/search"
 import type { Page } from "playwright-core"
+import { hold, poll } from "../../checks/harness.ts"
 import type { Spec } from "../runner.ts"
 import { siteSearchDemoEntries } from "../../../ui-guide/sections/site-search-entries.ts"
 import { SITE_SEARCH_OPEN_EVENT } from "../../../ui/site-search.tsx"
@@ -426,14 +427,14 @@ export const specs: readonly Spec[] = [
       await search.dialog.locator(`[data-e2e="site-search-close"]`).focus()
       await search.field.focus()
       // Long enough for a fetch started by those moves to reach the route.
-      await page.waitForTimeout(300)
+      await hold(300)
       if (requests !== before) {
         throw new Error(`moving inside the palette fetched ${requests - before} more times`)
       }
       await page.keyboard.type("a")
-      const deadline = Date.now() + 5000
-      while (requests === before && Date.now() < deadline) await page.waitForTimeout(50)
-      if (requests === before) throw new Error("the keystroke after the failure fetched nothing")
+      if (!await poll(() => Promise.resolve(requests !== before), 5_000)) {
+        throw new Error("the keystroke after the failure fetched nothing")
+      }
       return `${before} fetches before the moves, none during them, ${requests - before} after`
     },
   },

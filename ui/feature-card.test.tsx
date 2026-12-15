@@ -63,7 +63,9 @@ describe("FeatureCard", () => {
         Text.
       </FeatureCard>,
     )
-    expect(html).toMatch(/<\/p><\/div><div class="border-t border-subtle"><img src="\/shot.png"/)
+    expect(html).toMatch(
+      /Text\.<\/div><\/div><div class="border-t border-subtle"><img src="\/shot.png"/,
+    )
   })
 
   it("spans two columns from lg only when wide", () => {
@@ -80,8 +82,50 @@ describe("FeatureCard", () => {
     expect(without).not.toContain("<svg")
   })
 
+  it("holds block children such as a list without wrapping them in a paragraph", () => {
+    const html = render(
+      <FeatureCard id="a" title="A">
+        <ul>
+          <li>One</li>
+        </ul>
+      </FeatureCard>,
+    )
+    expect(html).toContain('<div class="text-muted text-pretty"><ul><li>One</li></ul></div>')
+    expect(html).not.toContain("<p")
+  })
+
   it("merges the caller's class onto the card", () => {
     const html = render(<FeatureCard id="a" title="A" class="shadow-raised">Text.</FeatureCard>)
     expect(html).toMatch(/^<div [^>]*class="pc-card [^"]*\bshadow-raised\b/)
+  })
+
+  it("passes a data attribute to the card's root and keeps its own data-e2e", () => {
+    const html = render(
+      <FeatureCard id="a" title="A" data-umami-event="feature-a" data-e2e="other">
+        Text.
+      </FeatureCard>,
+    )
+    expect(html).toMatch(/^<div [^>]*data-umami-event="feature-a"/)
+    expect(html).toMatch(/^<div [^>]*data-e2e="feature-card"/)
+    expect(html).not.toContain(`data-e2e="other"`)
+  })
+
+  it("gives its link the linkAttributes, target and rel", () => {
+    const html = render(
+      <FeatureCard
+        id="a"
+        title="A"
+        href="https://example.com"
+        target="_blank"
+        rel="noopener"
+        linkAttributes={{ "data-umami-event": "feature-a-link" }}
+      >
+        Text.
+      </FeatureCard>,
+    )
+    const link = html.match(/<a [^>]*>/)?.[0] ?? ""
+    expect(link).toContain(`data-umami-event="feature-a-link"`)
+    expect(link).toContain(`target="_blank"`)
+    expect(link).toContain(`rel="noopener"`)
   })
 })
