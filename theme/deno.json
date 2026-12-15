@@ -32,7 +32,7 @@
     // `service-worker.ts` and `web-manifest.ts` to Vite's `Plugin` type, and
     // `service-worker-build.test.ts` runs a real `vite build` with `serviceWorker` and
     // `webManifest`. No published module imports it, so no consumer of this package resolves Vite.
-    "vite": "npm:vite@7.3.6"
+    "vite": "npm:vite@7.3.8"
   },
   "publish": {
     // Dev-only: `smoke.test.ts` and `load-stylesheet.test.ts` compile the shipped CSS with the

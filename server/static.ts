@@ -103,10 +103,6 @@ export function staticFiles<S>(
       return new Response(null, { status: 307, headers: { location: url.pathname + url.search } })
     }
     const headers = new Headers({ "Content-Type": file.contentType, vary: "If-None-Match" })
-    const ifNoneMatch = ctx.req.headers.get("If-None-Match")
-    if (ifNoneMatch === file.hash || ifNoneMatch === `W/"${file.hash}"`) {
-      return new Response(null, { status: 304, headers })
-    }
     headers.set("Etag", `W/"${file.hash}"`)
     headers.append(
       "Cache-Control",
@@ -114,6 +110,11 @@ export function staticFiles<S>(
         ? "public, max-age=31536000, immutable"
         : unversionedCacheControl,
     )
+    // The 304 carries the same validators as the 200, so the browser keeps revalidating with them.
+    const ifNoneMatch = ctx.req.headers.get("If-None-Match")
+    if (ifNoneMatch === file.hash || ifNoneMatch === `W/"${file.hash}"`) {
+      return new Response(null, { status: 304, headers })
+    }
     const handle = await fs.open(`${root}/${file.filePath}`)
     if (!handle) throw new HttpError(404)
     headers.set("Content-Length", String(handle.size))

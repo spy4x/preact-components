@@ -2,7 +2,7 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { render } from "preact-render-to-string"
 import { DemoVideo, type DemoVideoProps } from "./demo-video.tsx"
-import { DemoVideoClip, playClip, playOneAtATime } from "./demo-video-clip.tsx"
+import { DemoVideoClip, type DemoVideoTrack, playClip, playOneAtATime } from "./demo-video-clip.tsx"
 
 const PROPS: DemoVideoProps = {
   title: "Creating an invoice",
@@ -115,6 +115,7 @@ describe("DemoVideo", () => {
         <DemoVideoClip
           videoRef={{ current: null }}
           sources={PROPS.sources}
+          tracks={[]}
           title={PROPS.title}
           width={1280}
           height={720}
@@ -132,6 +133,65 @@ describe("DemoVideo", () => {
     it("is not muted, so the clip plays with its sound", () => {
       expect(clip()).not.toMatch(/^<video [^>]*\bmuted\b/)
     })
+
+    describe("caption tracks", () => {
+      const withTracks = (tracks: readonly DemoVideoTrack[]) =>
+        render(
+          <DemoVideoClip
+            videoRef={{ current: null }}
+            sources={PROPS.sources}
+            tracks={tracks}
+            title={PROPS.title}
+            width={1280}
+            height={720}
+            loop={false}
+            onFail={() => {}}
+          />,
+        )
+      const ENGLISH = { src: "/en.vtt", srclang: "en", label: "English" }
+
+      it("renders no track element without tracks", () => {
+        expect(withTracks([])).not.toContain("<track")
+      })
+
+      it("renders one track per entry, in order, after the last source", () => {
+        const html = withTracks([ENGLISH, { src: "/de.vtt", srclang: "de", label: "Deutsch" }])
+        expect(html).toMatch(
+          /<source [^>]*src="\/demo\.mp4"[^>]*\/><track [^>]*src="\/en\.vtt"[^>]*\/><track [^>]*src="\/de\.vtt"[^>]*\/><\/video>$/,
+        )
+        expect(html).toMatch(/<track [^>]*srclang="en" label="English"/)
+        expect(html).toMatch(/<track [^>]*srclang="de" label="Deutsch"/)
+      })
+
+      it("writes kind captions when kind is omitted, not the HTML default subtitles", () => {
+        expect(withTracks([ENGLISH])).toMatch(/<track [^>]*kind="captions"/)
+      })
+
+      it("writes the given kind", () => {
+        expect(withTracks([{ ...ENGLISH, kind: "subtitles" }])).toMatch(
+          /<track [^>]*kind="subtitles"/,
+        )
+      })
+
+      it("marks a track default when default is true", () => {
+        expect(withTracks([{ ...ENGLISH, default: true }])).toMatch(/<track [^>]*\bdefault\b/)
+      })
+
+      it("writes no default attribute when default is omitted or false", () => {
+        expect(withTracks([ENGLISH])).not.toMatch(/<track [^>]*\bdefault\b/)
+        expect(withTracks([{ ...ENGLISH, default: false }])).not.toMatch(
+          /<track [^>]*\bdefault\b/,
+        )
+      })
+    })
+  })
+
+  it("keeps tracks off the play link before the press", () => {
+    const html = render(
+      <DemoVideo {...PROPS} tracks={[{ src: "/en.vtt", srclang: "en", label: "English" }]} />,
+    )
+    expect(html).not.toContain("tracks")
+    expect(html).not.toContain("/en.vtt")
   })
 
   describe("playClip", () => {

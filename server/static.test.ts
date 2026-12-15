@@ -112,6 +112,15 @@ describe("staticFiles", () => {
     }
   })
 
+  it("sends the ETag and the cache rule with a 304, as with the file", async () => {
+    const response = await staticApp()("/logo.svg", { headers: { "If-None-Match": HASH } })
+    expect(response.status).toBe(304)
+    expect(response.headers.get("etag")).toBe(`W/"${HASH}"`)
+    expect(response.headers.get("cache-control")).toBe(
+      "no-cache, no-store, max-age=0, must-revalidate",
+    )
+  })
+
   it("redirects an address with another build's id to the same address without it", async () => {
     const response = await staticApp()("/logo.svg?v=2&__v=old")
     expect(response.status).toBe(307)

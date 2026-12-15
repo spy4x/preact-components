@@ -429,6 +429,7 @@ async function main(): Promise<void> {
     [
       "clip.webm",
       "clip.mp4",
+      "clip.vtt",
       "poster.webp",
       "poster-dark.webp",
       "loop-light.webm",

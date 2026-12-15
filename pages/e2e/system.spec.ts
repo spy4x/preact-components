@@ -1,6 +1,7 @@
 /** Playwright specs for `system/` components, on the guide's system page. */
 import { AxeBuilder } from "@axe-core/playwright"
 import type { Locator, Page } from "playwright-core"
+import { hold } from "../checks/harness.ts"
 import { axeCleanIn } from "./axe-clean.ts"
 import type { Spec } from "./runner.ts"
 import { scrollRegionSpec } from "./scroll-region.ts"
@@ -785,10 +786,12 @@ export const specs: readonly Spec[] = [
       await login.focus()
       if (await message.count() !== 0) throw new Error("the error came before focus moved")
       await message.waitFor()
-      // Preact runs effects after the frame that painted the message; let that frame pass.
+      // Preact runs effects after the frame that painted the message; let that frame pass, then
+      // hold long enough for a late focus move to land.
       await page.evaluate(() =>
-        new Promise((done) => requestAnimationFrame(() => setTimeout(done, 50)))
+        new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)))
       )
+      await hold(50)
       if (!await login.evaluate((el) => el === document.activeElement)) {
         throw new Error("the late error took the focus from the login")
       }
@@ -3232,6 +3235,36 @@ export const specs: readonly Spec[] = [
         }
       }
       return "each menu closed the other, with JavaScript and without"
+    },
+  },
+  {
+    name: "SiteHeader at 390 px: a Ctrl-click or Shift-click on a link in the phone panel leaves " +
+      "the panel open, and a plain click closes it",
+    pageId: "system",
+    run: async (page) => {
+      const { context, menuButton, links } = await openLanguageHeader(page, true, "ltr")
+      try {
+        await menuButton.click()
+        await links.waitFor()
+        const link = links.getByRole("link", { name: "Product", exact: true })
+        // Keep every click on this page: the check is about the panel, not where the link goes.
+        await link.evaluate((element) =>
+          element.addEventListener("click", (event) => event.preventDefault())
+        )
+        for (const modifier of ["Control", "Shift"] as const) {
+          await link.click({ modifiers: [modifier] })
+          if (!await links.isVisible()) {
+            throw new Error(`a ${modifier}-click on a panel link closed the panel`)
+          }
+        }
+        await link.click()
+        await links.waitFor({ state: "hidden" }).catch(() => {
+          throw new Error(`a plain click on a panel link left the panel open`)
+        })
+      } finally {
+        await context.close()
+      }
+      return "modified clicks left the panel open, a plain click closed it"
     },
   },
   {
