@@ -102,6 +102,7 @@ describe("staticFiles", () => {
     })
     expect(response.status).toBe(304)
     expect(response.body).toBeNull()
+    expect(response.headers.get("cache-control")).toBe("no-cache")
   })
 
   it("keeps a year and immutable for build-id and hashed files when unversionedCacheControl is set", async () => {
