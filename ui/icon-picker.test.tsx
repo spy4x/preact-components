@@ -39,6 +39,20 @@ describe("IconPicker", () => {
     expect(html).not.toContain(`type="hidden"`)
   })
 
+  it("adds no hidden field while the No icon radio is in the grid", () => {
+    const html = render(<IconPicker value={null} onChange={noop} name="icon" allowNone />)
+
+    expect(html).toContain(`value="None"`)
+    expect(html).not.toContain(`type="hidden"`)
+  })
+
+  it("submits nothing with no icon chosen and no No icon tile, even with no tile shown", () => {
+    const html = render(<IconPicker value={null} onChange={noop} name="icon" icons={[]} />)
+
+    expect(html).not.toContain(`<input type="radio"`)
+    expect(html).not.toContain(`type="hidden"`)
+  })
+
   it("submits a chosen icon outside the offered list through a hidden field", () => {
     const html = render(
       <IconPicker value="coffee" onChange={noop} name="icon" icons={["car", "house"]} />,
