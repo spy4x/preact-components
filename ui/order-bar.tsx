@@ -99,9 +99,16 @@ export interface ScrollRoomPage {
     removeEventListener(type: "focusin", listener: (event: Event) => void): void
   }
   innerHeight: number
-  matchMedia(query: string): { matches: boolean }
+  matchMedia(query: string): {
+    matches: boolean
+    addEventListener?(type: "change", listener: (event: MediaQueryListEvent) => void): void
+    removeEventListener?(type: "change", listener: (event: MediaQueryListEvent) => void): void
+  }
   scrollBy(options: ScrollToOptions): void
 }
+
+/** Padding style -> the page's own padding and the bars whose height is set there now. */
+const held = new WeakMap<{ scrollPaddingBottom: string }, { own: string; bars: Set<Element> }>()
 
 /**
  * Keeps the controls of an {@link OrderBar}'s form out from under the bar while it is stuck to the
@@ -113,18 +120,29 @@ export interface ScrollRoomPage {
  * control Tab reaches stops above the bar. Chromium does not scroll for a focused control that is
  * already partly on screen, so the control under the bar is also scrolled up by the part the bar
  * covers. A control drawn on its `<label>`, such as a chip's hidden radio, is measured by the
- * label. Focus anywhere else, and the returned unbind, put the page's own padding back.
+ * label. Focus anywhere else, the screen turning wider than a phone, and the returned unbind let
+ * this bar go of the padding.
+ *
+ * The page's own padding is saved when the first bar sets its height, once per page however many
+ * bars it has, and put back when the last bar lets go. A bar that set nothing changes nothing, so
+ * padding the page sets itself stays.
  *
  * @param bar The bar.
  * @param scope The element whose controls the bar must not cover.
  * @param page The page, `window` in a browser.
- * @returns A function that removes the listener and restores the page's padding.
+ * @returns A function that removes the listeners and lets this bar go of the padding.
  */
 export function bindScrollRoom(bar: Element, scope: Element, page: ScrollRoomPage): () => void {
   const style = page.document.documentElement.style
-  const own = style.scrollPaddingBottom
+  const query = page.matchMedia(PHONE)
   const restore = () => {
-    style.scrollPaddingBottom = own
+    const entry = held.get(style)
+    if (!entry?.bars.delete(bar) || entry.bars.size > 0) return
+    style.scrollPaddingBottom = entry.own
+    held.delete(style)
+  }
+  const turned = (event: MediaQueryListEvent) => {
+    if (!event.matches) restore()
   }
   const focused = (event: Event) => {
     const target = event.target as Element | null
@@ -132,8 +150,11 @@ export function bindScrollRoom(bar: Element, scope: Element, page: ScrollRoomPag
     const stuck = Math.round(box.bottom) >= page.innerHeight && box.top < page.innerHeight
     if (
       target === null || !scope.contains(target) || bar.contains(target) || !stuck ||
-      !page.matchMedia(PHONE).matches
+      !query.matches
     ) return restore()
+    const entry = held.get(style) ?? { own: style.scrollPaddingBottom, bars: new Set() }
+    held.set(style, entry)
+    entry.bars.add(bar)
     style.scrollPaddingBottom = `${Math.ceil(box.height)}px`
     const control = (target.closest("label") ?? target).getBoundingClientRect()
     // 8 px more than the bar covers, so the control's focus ring clears the bar too.
@@ -141,8 +162,10 @@ export function bindScrollRoom(bar: Element, scope: Element, page: ScrollRoomPag
     if (covered > FOCUS_ROOM && control.top < page.innerHeight) page.scrollBy({ top: covered })
   }
   page.document.addEventListener("focusin", focused)
+  query.addEventListener?.("change", turned)
   return () => {
     page.document.removeEventListener("focusin", focused)
+    query.removeEventListener?.("change", turned)
     restore()
   }
 }

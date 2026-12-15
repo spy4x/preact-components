@@ -202,7 +202,14 @@ export async function themeToggleChecks(devtools: Devtools): Promise<void> {
     }, hint "${r.hint}", focused ${r.focused}`
 
   await openGuidePage(devtools, "ui")
-  await centreInView(devtools, THEME_TOGGLE)
+  if (!await centreInView(devtools, THEME_TOGGLE)) {
+    check(
+      "ThemeToggle came to rest in view",
+      false,
+      "the ThemeToggle card never came to rest in view",
+    )
+    return
+  }
   await pointerToCorner(devtools)
   // The live region before any press: a region that is missing now, or replaced later, is not it.
   await devtools.evaluate(
@@ -291,7 +298,14 @@ export async function themeToggleChecks(devtools: Devtools): Promise<void> {
 
   await themeToggleUnmountCheck(devtools)
   await openGuidePage(devtools, "ui")
-  await centreInView(devtools, THEME_TOGGLE)
+  if (!await centreInView(devtools, THEME_TOGGLE)) {
+    check(
+      "ThemeToggle came to rest in view for focus-ring and placement checks",
+      false,
+      "the ThemeToggle card never came to rest in view",
+    )
+    return
+  }
   await linkFocusRingCheck(devtools, {
     selector: "#demo-ThemeToggle button",
     name: "ThemeToggle button",
@@ -336,7 +350,14 @@ async function themeTogglePlacementChecks(devtools: Devtools): Promise<void> {
   })
   try {
     for (const row of rows) {
-      await centreInView(devtools, row.wrapper)
+      if (!await centreInView(devtools, row.wrapper)) {
+        check(
+          `at 375px, the hint of a ThemeToggle ${row.name} came to rest in view`,
+          false,
+          `the ThemeToggle wrapper (${row.name}) never came to rest in view`,
+        )
+        continue
+      }
       // From auto, three presses come back to auto, and only this button's own presses show its hint.
       await devtools.evaluate(`(() => {
         const button = ${row.wrapper}?.querySelector("button")

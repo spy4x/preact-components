@@ -105,6 +105,12 @@ describe("UsageMeter", () => {
     expect(html).not.toContain("<svg")
   })
 
+  it("clamps aria-valuenow to 0 for a negative reading", () => {
+    const html = render(<UsageMeter used={-20} limit={500} format={euros} label="Refunds" />)
+    expect(attribute(html, "aria-valuenow")).toBe("0")
+    expect(attribute(html, "aria-valuemin")).toBe("0")
+  })
+
   it("clamps aria-valuenow to the limit over it, and says how far over", () => {
     const html = render(<UsageMeter used={512} limit={500} format={euros} label="Clothes" />)
     expect(attribute(html, "aria-valuenow")).toBe("500")
@@ -161,6 +167,11 @@ describe("UsageMeter", () => {
       german.t("UsageMeter.valueTextOver", { used: "€512", limit: "€500", over: "€12" }),
     )
     expect(attribute(html, "aria-valuetext")).not.toBe("€512 of €500, €12 over")
+  })
+
+  it("switches the track back to bg-track under ink so it stands off a card (#1800)", () => {
+    const html = render(<UsageMeter used={212} limit={500} format={euros} label="Groceries" />)
+    expect(html).toContain("[[data-theme=ink]_&amp;]:bg-track")
   })
 
   it("keeps its English defaults equal to the catalog", () => {

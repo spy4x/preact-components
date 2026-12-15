@@ -29,7 +29,7 @@ export interface ResendButtonProps {
    * "Not there? Check your spam folder. You can send it again in 45 seconds."
    */
   waitingText?: (seconds: number) => ComponentChildren
-  /** The words before the button once it is ready. Defaults to "Not there? Check your spam folder, or". */
+  /** The sentence before the button once it is ready. Defaults to "Not there? Check your spam folder.". */
   readyText?: ComponentChildren
   /**
    * The line that takes focus after a resend went out. Defaults to "Sent again. Check your inbox."
@@ -53,7 +53,7 @@ const RESEND_BUTTON_LABELS: Required<
 > = {
   label: "Send it again",
   busyLabel: "Sending…",
-  readyText: "Not there? Check your spam folder, or",
+  readyText: "Not there? Check your spam folder.",
   sentText: "Sent again. Check your inbox.",
 }
 

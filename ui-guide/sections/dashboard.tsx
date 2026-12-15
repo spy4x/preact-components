@@ -278,6 +278,13 @@ export const dashboardDemos = {
         type: "string | null",
         description: "Why the last change could not be saved.",
       },
+      {
+        name: "sortableListLabels",
+        type: "Partial<SortableListLabels>",
+        default: "English",
+        description:
+          "The inner list's words: each handle's name, the keyboard instructions and the announcements.",
+      },
     ],
     snippet: `<LayoutCustomiser
   open={open.value}
@@ -286,7 +293,10 @@ export const dashboardDemos = {
   items={mergeLayout(saved, available).map((e) => ({ ...e, title: titleOf(e.id) }))}
   onChange={save}
   onReset={() => save(mergeLayout(null, available))}
-/>`,
+/>
+
+// Translate the list's handles and announcements too; any key left out stays English.
+<LayoutCustomiser {...props} sortableListLabels={{ handle: (item) => \`\${item} verschieben\` }} />`,
     render: () => <LayoutCustomiserDemo />,
   },
 } satisfies DemoFragment

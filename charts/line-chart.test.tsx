@@ -1,3 +1,4 @@
+import { assert } from "@std/assert"
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { render } from "preact-render-to-string"
@@ -34,6 +35,17 @@ function xLabels(html: string): string[] {
   )
 }
 
+/** The text and `top` percentage of every Y label, top to bottom as rendered. */
+function yLabels(html: string): { text: string; top: number }[] {
+  return [...html.matchAll(/-translate-y-1\/2[^"]*" style="top:([-\d.]+)%;?">([^<]+)</g)]
+    .map(([, top, text]) => ({ text, top: Number(top) }))
+}
+
+/** The `top` percentage of every grid line. */
+function gridTops(html: string): number[] {
+  return [...html.matchAll(/border-dashed" style="top:([-\d.]+)%/g)].map(([, top]) => Number(top))
+}
+
 describe("LineChart", () => {
   it("draws each series as a path across the plot, scaled to the Y domain", () => {
     const html = render(<LineChart series={twoPoints} yDomain={[0, 10]} title="Runs" />)
@@ -47,6 +59,39 @@ describe("LineChart", () => {
 
     // Rounded outward to its ticks the domain would end at 30 and draw 10 at 666.7, not 600.
     expect(linePaths(html)).toEqual(["M0.0,1000.0 L1000.0,600.0"])
+    expect(yLabels(html).map(({ text }) => text).sort()).toEqual(["0", "10", "20"])
+  })
+
+  it("draws no Y label or grid line above a fixed Y domain that ends between ticks", () => {
+    const html = render(<LineChart series={twoPoints} yDomain={[0, 72]} />)
+    const labels = yLabels(html)
+
+    expect(labels.map(({ text }) => text).sort()).toEqual(["0", "20", "40", "60"])
+    for (const top of [...labels.map(({ top }) => top), ...gridTops(html)]) {
+      expect(top).toBeGreaterThanOrEqual(0)
+      expect(top).toBeLessThanOrEqual(100)
+    }
+    expect(gridTops(html)).toHaveLength(4)
+  })
+
+  it("draws no Y label below a fixed Y domain that starts between ticks", () => {
+    const series: LineSeries[] = [{
+      name: "Runs",
+      points: [{ x: "Jan", y: -7 }, { x: "Feb", y: 13 }],
+    }]
+    const html = render(<LineChart series={series} yDomain={[-7, 13]} />)
+
+    expect(yLabels(html).map(({ text }) => text).sort()).toEqual(["-4", "0", "12", "4", "8"])
+  })
+
+  it("labels the two ends of a fixed Y domain that holds fewer than two ticks", () => {
+    const series: LineSeries[] = [{
+      name: "Runs",
+      points: [{ x: "Jan", y: 1.2 }, { x: "Feb", y: 1.8 }],
+    }]
+    const html = render(<LineChart series={series} yDomain={[1.1, 1.9]} yTicks={1} />)
+
+    expect(yLabels(html)).toEqual([{ text: "1.1", top: 100 }, { text: "1.9", top: 0 }])
   })
 
   it("grows a fixed Y domain to hold a value above it", () => {
@@ -119,11 +164,87 @@ describe("LineChart", () => {
 
     expect(labels).toEqual([
       "0% Oct 1",
-      "24.14% Oct 8",
       "48.28% Oct 15",
-      "72.41% Oct 22",
       "100% Oct 30",
     ])
+  })
+
+  it("keeps served no-JS labels apart on narrow axes under 280 px (#1802)", () => {
+    const cases: { name: string; html: string }[] = [
+      {
+        name: "30 daily categories",
+        html: render(
+          <LineChart
+            series={[{
+              name: "Daily",
+              points: Array.from({ length: 30 }, (_, index) => ({
+                x: `Oct ${index + 1}`,
+                y: index,
+              })),
+            }]}
+          />,
+        ),
+      },
+      {
+        name: "24 hourly categories",
+        html: render(
+          <LineChart
+            series={[{
+              name: "Hourly",
+              points: Array.from({ length: 24 }, (_, hour) => ({
+                x: `${String(hour).padStart(2, "0")}:00`,
+                y: hour,
+              })),
+            }]}
+          />,
+        ),
+      },
+      {
+        name: "24-hour time axis",
+        html: render(
+          <LineChart
+            xAxis="time"
+            series={[{
+              name: "Today",
+              points: Array.from({ length: 25 }, (_, hour) => ({
+                x: Date.UTC(2026, 2, 1, hour),
+                y: hour,
+              })),
+            }]}
+          />,
+        ),
+      },
+    ]
+
+    const span = (position: number, label: string, width: number): [number, number] => {
+      const size = label.length * 7
+      const at = position * width
+      if (position < 0.05) return [at, at + size]
+      if (position > 0.95) return [at - size, at]
+      return [at - size / 2, at + size / 2]
+    }
+
+    for (const { name, html } of cases) {
+      const parsed = xLabels(html).map((entry) => {
+        const match = entry.match(/^([\d.]+)% (.+)$/)
+        if (!match) throw new Error(`unexpected X label "${entry}"`)
+        return { position: Number(match[1]) / 100, label: match[2] }
+      })
+      for (const width of [200, 220, 240, 260]) {
+        for (let index = 1; index < parsed.length; index++) {
+          const prev = parsed[index - 1]
+          const curr = parsed[index]
+          const gap = span(curr.position, curr.label, width)[0] -
+            span(prev.position, prev.label, width)[1]
+          assert(
+            gap >= 8,
+            `${name} at ${width} px: "${prev.label}" and "${curr.label}" are ${
+              gap.toFixed(1)
+            } px apart`,
+          )
+        }
+      }
+    }
   })
 
   it("leaves the dots out when a series asks for a line only", () => {
@@ -182,7 +303,7 @@ describe("LineChart", () => {
     const html = render(<LineChart series={series} xAxis="time" yDomain={[0, 4]} />)
 
     expect(linePaths(html)).toEqual(["M0.0,750.0 L250.0,500.0 L1000.0,250.0"])
-    expect(xLabels(html)).toEqual(["0% 1 Mar", "25% 01:00", "50% 02:00", "75% 03:00", "100% 04:00"])
+    expect(xLabels(html)).toEqual(["0% 1 Mar", "50% 02:00", "100% 04:00"])
     expect(html).toContain(`title="Revenue 1 Mar 2026, 01:00: 2"`)
   })
 
