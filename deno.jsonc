@@ -160,7 +160,7 @@
     // Class name helper — see `cn/` for the small function built on it
     "tailwind-merge": "npm:tailwind-merge@3.7.0",
 
-    // Tailwind, pinned to the version spy4x/seed builds with
+    // Tailwind, 4.1.15 or later: an older `@tailwindcss/oxide` pulls in `tar` and its advisories
     "tailwindcss": "npm:tailwindcss@4.1.18",
     "tailwindcss/": "npm:/tailwindcss@4.1.18/"
   },
