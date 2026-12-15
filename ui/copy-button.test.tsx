@@ -36,7 +36,7 @@ describe("CopyButton", () => {
   it("renders the primary button with its label when asked for the primary look", () => {
     const html = render(<CopyButton textToCopy="abc" text="Copy results" variant="primary" />)
 
-    expect(html).toContain("bg-accent-900")
+    expect(html).toContain("bg-primary-fill")
     expect(html).not.toContain("border-button")
     expect(html).toContain("Copy results")
   })
@@ -45,7 +45,7 @@ describe("CopyButton", () => {
     const html = render(<CopyButton textToCopy="abc" variant="primary" />)
 
     expect(html).toContain("size-11 sm:size-9")
-    expect(html).not.toContain("bg-accent-900")
+    expect(html).not.toContain("bg-primary-fill")
   })
 
   it("takes a custom label for tooltip and accessible name", () => {

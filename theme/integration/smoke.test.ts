@@ -1598,6 +1598,17 @@ describe("theme preset", () => {
     expect(btn).toContain("outline-width: 2px")
   })
 
+  it(
+    'drops the outline on a focused heading with tabindex="-1" under .theme-base in the base layer',
+    async () => {
+      const css = await preset()
+      const selector = ':where(.theme-base) :where(h1, h2, h3, h4, h5, h6)[tabindex="-1"]:focus'
+      const baseLayer = cssBlocks(css).find((entry) => entry.header === "@layer base")
+      const rule = baseLayer?.children.find((entry) => entry.header === selector)
+      expect(rule?.body).toContain("outline: none")
+    },
+  )
+
   it("rings a keyboard-focused square checkbox and hides the forms plugin's focus shadow", async () => {
     const css = await preset()
     // The whole rule, nested blocks included: up to the brace that closes the one it opens.

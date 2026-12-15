@@ -18,8 +18,9 @@ import { ROOT, workspaceMembers } from "./workspace.ts"
 
 /**
  * Files `deno task --cwd theme generate` writes from other files: the CSS mirrors carry the text of
- * the `.css` files this test reads anyway, and `component-classes.ts` lists the classes of every
- * published package, which this test reads in their own sources.
+ * the `.css` files this test reads anyway, and `component-classes.ts` with the lists under
+ * `theme/classes/` holds the classes of every published package, which this test reads in their own
+ * sources.
  */
 const GENERATED = [
   "theme/tokens-css.ts",
@@ -27,6 +28,14 @@ const GENERATED = [
   "theme/ink-css.ts",
   "theme/component-classes.ts",
 ]
+
+/** The directory of generated per-package class lists, skipped like {@link GENERATED}. */
+const GENERATED_DIRECTORY = "theme/classes/"
+
+/** Whether `path` is a file `deno task --cwd theme generate` writes. */
+function isGenerated(path: string): boolean {
+  return GENERATED.includes(path) || path.startsWith(GENERATED_DIRECTORY)
+}
 
 /**
  * Every checked file of every workspace member, `pages/` included, as a path relative to the
@@ -41,7 +50,7 @@ async function sourceFiles(): Promise<string[]> {
     directories: await workspaceMembers(),
     extensions: [".ts", ".tsx", ".css"],
   })
-  return files.filter((path) => !GENERATED.includes(path))
+  return files.filter((path) => !isGenerated(path))
 }
 
 /** Reads a file by its path relative to the repository root. */
@@ -91,7 +100,7 @@ describe("spacing scale", () => {
       expect(files).toContain(path)
     }
     expect(files.filter((path) => path.includes(".test."))).toEqual([])
-    expect(files.filter((path) => GENERATED.includes(path))).toEqual([])
+    expect(files.filter(isGenerated)).toEqual([])
     expect(files.filter((path) => path.startsWith("pages/dist/"))).toEqual([])
   })
 

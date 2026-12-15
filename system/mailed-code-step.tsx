@@ -23,7 +23,8 @@
  *
  * **It draws its own card**, with "Wrong email? Use a different one" centred under it, as the
  * design language's "Waiting on an e-mail" row places it, so an app puts the whole step on the page
- * as it is. `class` sizes the outer column.
+ * as it is. "Use a different one" is a button drawn as an underlined link in the text colour, so it
+ * stands out in its muted sentence. `class` sizes the outer column.
  *
  * **Tests find a part by its fixed `data-e2e`**, as with `AuthForm`: `mailed-code-step` on the
  * root, `mailed-code-step-code`, `mailed-code-step-submit` and `mailed-code-step-change-email`, and
@@ -272,16 +273,19 @@ export function MailedCodeStep(
       </Card>
       <p class="text-center text-sm text-muted">
         {words.wrongEmail}{" "}
-        <Button
+        <button
           type="button"
-          variant="ghost"
-          size="sm"
-          class={TOUCH_TARGET}
+          class={cn(
+            "inline-flex cursor-pointer items-center rounded-sm px-1 font-medium text-foreground",
+            "underline underline-offset-4 focus-visible:outline-hidden focus-visible:ring-2",
+            "focus-visible:ring-focus",
+            TOUCH_TARGET,
+          )}
           onClick={onChangeEmail}
           data-e2e="mailed-code-step-change-email"
         >
           {words.changeEmail}
-        </Button>
+        </button>
       </p>
     </div>
   )

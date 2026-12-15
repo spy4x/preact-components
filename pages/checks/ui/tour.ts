@@ -203,7 +203,7 @@ async function atViewport(
 async function startTour(devtools: Devtools): Promise<TourReading> {
   const read = () => devtools.evaluate<TourReading>(TOUR_READING)
   const start = `${TOUR_DEMO}?.querySelector('[data-e2e="tour-start"]')`
-  await centreInView(devtools, start)
+  if (!await centreInView(devtools, start)) return await read()
   await devtools.evaluate<null>(`(${start}?.focus(), null)`)
   await pressKey(devtools, "Enter")
   await poll(async () => (await read()).onHeading, 3000)

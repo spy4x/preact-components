@@ -1,8 +1,11 @@
 /** Playwright specs for `charts/` components, on the guide's charts page. */
+import chartsAr from "@spy4x/preact-charts/i18n/ar"
+import chartsEn from "@spy4x/preact-charts/i18n/en"
 import type { Page } from "playwright-core"
 import { axeCleanIn } from "./axe-clean.ts"
 import type { Spec } from "./runner.ts"
 import { scrollRegionSpec } from "./scroll-region.ts"
+import { contrast, paintedRgb } from "./ui/shared.ts"
 
 /** The left and right edge of one X label, in pixels, with its text. */
 interface LabelBox {
@@ -291,50 +294,43 @@ function dependencyGraphSpecs(): Spec[] {
         const node = document.querySelector(`${graph} [data-node]:has([title^="Build the site"])`)
         return node !== null && getComputedStyle(node).opacity !== "1"
       }, GRAPH)
-      const ratios = await page.evaluate((graph) => {
-        const canvas = document.createElement("canvas")
-        canvas.width = 1
-        canvas.height = 1
-        const context = canvas.getContext("2d", { willReadFrequently: true })!
-        /** The colours painted in order, each at its alpha, as one pixel's red, green, blue, alpha. */
-        const paint = (...layers: [string, number][]) => {
-          context.clearRect(0, 0, 1, 1)
-          for (const [colour, alpha] of layers) {
-            context.globalAlpha = alpha
-            context.fillStyle = colour
-            context.fillRect(0, 0, 1, 1)
-          }
-          return [...context.getImageData(0, 0, 1, 1).data]
-        }
-        const css = ([r, g, b]: number[]) => `rgb(${r} ${g} ${b})`
-        const luminance = (pixel: number[]) => {
-          const [r, g, b] = pixel.slice(0, 3).map((value) => {
-            const c = value / 255
-            return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
-          })
-          return 0.2126 * r + 0.7152 * g + 0.0722 * b
-        }
-        // The first opaque background behind the graph.
-        let at = document.querySelector(`${graph} svg`)!.parentElement
-        while (at && paint([getComputedStyle(at).backgroundColor, 1])[3] !== 255) {
+      const drawn = await page.evaluate((graph) => {
+        const backgrounds: string[] = []
+        for (
+          let at = document.querySelector(`${graph} svg`)!.parentElement;
+          at;
           at = at.parentElement
+        ) {
+          backgrounds.push(getComputedStyle(at).backgroundColor)
         }
-        if (!at) throw new Error("nothing opaque is behind the graph")
-        const behind = getComputedStyle(at).backgroundColor
-        return [...document.querySelectorAll(`${graph} [data-node]`)]
+        const dimmed = [...document.querySelectorAll(`${graph} [data-node]`)]
           .filter((node) => getComputedStyle(node).opacity !== "1")
           .map((node) => {
             const box = node.querySelector("[title]")!
             const label = box.querySelector(".text-foreground")!
-            const alpha = Number(getComputedStyle(node).opacity)
-            const surface = getComputedStyle(box).backgroundColor
-            const text = css(paint([surface, 1], [getComputedStyle(label).color, 1]))
-            const a = luminance(paint([behind, 1], [surface, alpha]))
-            const b = luminance(paint([behind, 1], [text, alpha]))
-            const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
-            return { name: label.textContent ?? "", ratio }
+            return {
+              name: label.textContent ?? "",
+              alpha: Number(getComputedStyle(node).opacity),
+              surface: getComputedStyle(box).backgroundColor,
+              text: getComputedStyle(label).color,
+            }
           })
+        return { backgrounds, dimmed }
       }, GRAPH)
+      // The first opaque background behind the graph.
+      const painted = await paintedRgb(page, drawn.backgrounds.map((colour) => [colour]))
+      const behind = drawn.backgrounds[painted.findIndex((rgb) => rgb[3] === 255)]
+      if (behind === undefined) throw new Error("nothing opaque is behind the graph")
+      // The label as drawn on its box, then box and label each faded over what is behind.
+      const texts = await paintedRgb(page, drawn.dimmed.map((box) => [box.surface, box.text]))
+      const ratios = await Promise.all(drawn.dimmed.map(async (box, index) => {
+        const [r, g, b] = texts[index]
+        const [surface, text] = await paintedRgb(page, [
+          [behind, [box.surface, box.alpha]],
+          [behind, [`rgb(${r} ${g} ${b})`, box.alpha]],
+        ])
+        return { name: box.name, ratio: contrast(surface, text) }
+      }))
       if (ratios.length === 0) throw new Error("no box is dimmed")
       const said = ratios.map(({ name, ratio }) => `${name} ${ratio.toFixed(2)}:1`).join(", ")
       if (ratios.some(({ ratio }) => ratio < 3)) throw new Error(said)
@@ -708,6 +704,43 @@ function wrappedLabelSpecs(): Spec[] {
   }))
 }
 
+/**
+ * #1777: once hydrated in the browser, `LineChart` appends its keyboard hint to the plot's
+ * accessible name from the active translator, not from the English fallback.
+ */
+function lineChartTranslatorSpec(): Spec {
+  return {
+    name:
+      "LineChart under an Arabic translator: the hydrated plot appends the Arabic keyboard hint",
+    pageId: "charts",
+    run: async (page) => {
+      const card = page.locator("#demo-LineChart")
+      const englishPlot = card.locator("[data-chart-plot][tabindex]").first()
+      await englishPlot.waitFor()
+      const before = await englishPlot.getAttribute("aria-label") ?? ""
+      if (!before.endsWith(chartsEn["LineChart.keyboardHint"])) {
+        throw new Error(`English plot aria-label is ${JSON.stringify(before)}`)
+      }
+      await card.locator(`[data-e2e="line-chart-arabic"]`).check()
+      const arabic = `#demo-LineChart [data-e2e="line-chart-direction"][dir="rtl"]`
+      const arabicPlot = page.locator(`${arabic} [data-chart-plot][tabindex]`).first()
+      await arabicPlot.waitFor()
+      const after = await arabicPlot.getAttribute("aria-label") ?? ""
+      if (!after.endsWith(chartsAr["LineChart.keyboardHint"])) {
+        throw new Error(`Arabic plot aria-label is ${JSON.stringify(after)}`)
+      }
+      if (after.includes(chartsEn["LineChart.keyboardHint"])) {
+        throw new Error(
+          `Arabic plot aria-label still carries English hint: ${JSON.stringify(after)}`,
+        )
+      }
+      // Scan the 30-day chart (no reference line overlapping the plot) under the Arabic provider.
+      const axe = await axeCleanIn(page, `${arabic} [data-e2e="chart-30-days"]`)
+      return `aria-label "${after}"; ${axe}`
+    },
+  }
+}
+
 export const specs: readonly Spec[] = [
   ...wrappedLabelSpecs(),
   labelsApartSpec(320),
@@ -715,6 +748,7 @@ export const specs: readonly Spec[] = [
   arrowDownSpec("LineChart", "[data-chart-plot]"),
   arrowDownSpec("DonutChart", "[data-chart-ring]"),
   hiddenTableSpec(),
+  lineChartTranslatorSpec(),
   ...statsPieceSpecs(),
   ...dependencyGraphSpecs(),
 ]

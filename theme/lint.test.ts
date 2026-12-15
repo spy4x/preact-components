@@ -4,7 +4,15 @@
 // that slice to Deno's real `Deno.lint.Plugin` through `satisfies` below.
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import uiText from "./lint.ts"
+import { assertType, type IsExact } from "@std/testing/types"
+import uiText, {
+  type DenoLintNode,
+  type DenoLintPlugin,
+  type DenoLintRuleContext,
+  type UiTextLintNode,
+  type UiTextLintPlugin,
+  type UiTextRuleContext,
+} from "./lint.ts"
 
 const plugin = uiText satisfies Deno.lint.Plugin
 
@@ -20,6 +28,13 @@ describe("ui-text/no-literal", () => {
     expect(plugin.name).toBe("ui-text")
     expect(plugin.name).toMatch(/^[a-z]+(-[a-z]+)*$/)
     expect(Object.keys(plugin.rules)).toEqual(["no-literal"])
+  })
+
+  it("exports UiTextLint* as exact aliases of the shared DenoLint* types", () => {
+    assertType<IsExact<UiTextLintNode, DenoLintNode>>(true)
+    assertType<IsExact<UiTextRuleContext, DenoLintRuleContext>>(true)
+    assertType<IsExact<UiTextLintPlugin, DenoLintPlugin>>(true)
+    assertType<IsExact<typeof uiText, DenoLintPlugin>>(true)
   })
 
   it("flags JSX text with a letter in it, in any script", () => {
@@ -105,6 +120,15 @@ describe("ui-text/no-literal", () => {
     const text = "This sentence is far too long to quote whole in a message"
     expect(flagged(`export const a = <p>${text}</p>`)).toEqual([
       `Text "This sentence is far too long to quote …" is not translated @ ${text}`,
+    ])
+  })
+
+  it("trims leading and trailing white space from the reported range", () => {
+    const source = "export const a = <p>\n  Welcome back  \n</p>"
+    const findings = Deno.lint.runPlugin(plugin, "screen.tsx", source)
+    const start = source.indexOf("Welcome back")
+    expect(findings.map((finding) => finding.range)).toEqual([
+      [start, start + "Welcome back".length],
     ])
   })
 })

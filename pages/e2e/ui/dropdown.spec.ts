@@ -1,7 +1,7 @@
 import { AxeBuilder } from "@axe-core/playwright"
 import type { Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
-import { axeClean, filterBarCard } from "./shared.ts"
+import { axeClean, beforeAndAfterHydration, filterBarCard } from "./shared.ts"
 
 /**
  * A highlighted danger `DropdownItem` keeps its text at 4.5:1, in each palette: the row under the
@@ -489,6 +489,40 @@ export const specs: readonly Spec[] = [
         throw new Error(`items (name, check, slot width): ${JSON.stringify(marks)}`)
       }
       return `slot ${[...widths][0]} px on every item`
+    },
+  },
+  {
+    // `LanguagePicker`'s menu is the guide's dropdown of checked links.
+    name: 'DropdownItem: a checked link says aria-current="page" in the prerendered markup and ' +
+      'aria-checked="true" once hydrated, where it no longer says aria-current',
+    pageId: "ui",
+    run: async (page) => {
+      const read = () =>
+        page.evaluate(() => {
+          const trigger = document.querySelector(`#demo-LanguagePicker [data-e2e="language-menu"]`)
+          const attributes = (tag: string) => {
+            const link = trigger?.parentElement?.querySelector(`a[hreflang="${tag}"]`)
+            if (!link) throw new Error(`the language menu has no ${tag} link`)
+            return ["role", "aria-current", "aria-checked"].map((name) =>
+              `${name}=${link.getAttribute(name)}`
+            ).join(" ")
+          }
+          return { checked: attributes("en"), unchecked: attributes("de") }
+        })
+      const { before, after } = await beforeAndAfterHydration(page, read)
+      const wanted = {
+        before: {
+          checked: "role=null aria-current=page aria-checked=null",
+          unchecked: "role=null aria-current=false aria-checked=null",
+        },
+        after: {
+          checked: "role=menuitemradio aria-current=null aria-checked=true",
+          unchecked: "role=menuitemradio aria-current=null aria-checked=false",
+        },
+      }
+      const got = JSON.stringify({ before, after })
+      if (got !== JSON.stringify(wanted)) throw new Error(got)
+      return `English: ${before.checked}, then ${after.checked}`
     },
   },
 ]
