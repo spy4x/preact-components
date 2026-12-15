@@ -76,6 +76,7 @@ import { Shell } from "@spy4x/preact-system/shell"
 import { SiteFooter } from "@spy4x/preact-system/site-footer"
 import { SiteHeader } from "@spy4x/preact-system/site-header"
 import { LanguagePicker } from "@spy4x/preact-ui/language-picker"
+import { Checkbox } from "@spy4x/preact-ui/checkbox"
 import { readStateInit, StateInit } from "@spy4x/preact-system/state-init"
 import {
   type ContainerLike,
@@ -3530,6 +3531,12 @@ useEffect(() => {
         type: "ComponentChildren",
         description: "Shown below the form, inside it: a link back to sign-in, for instance.",
       },
+      {
+        name: "beforeSubmit",
+        type: "ComponentChildren",
+        description:
+          "Shown on the credentials step between the password and the submit, so the submit stays last: a bot-check widget or a terms checkbox.",
+      },
     ],
     snippet: `// End-to-end tests find each control by a fixed data-e2e, whatever the labels say:
 // auth-form (the form), auth-form-login, auth-form-password, auth-form-password-toggle,
@@ -3550,6 +3557,7 @@ useEffect(() => {
   onLoginInput={(login) => typedLogin = login} // the login as typed, never the password
   action="/auth/sign-in"
   footer={<a class="pc-link" href="/sign-in">Back to sign in</a>}
+  beforeSubmit={<BotCheck />} // between the password and the submit, which stays last
 />
 
 // The page's one primary action is above the form, so the form's submit steps down:
@@ -3599,6 +3607,18 @@ useEffect(() => {
                 step="credentials"
                 action="/auth/sign-up"
                 footer={<a class="pc-link" href="#system">Back to sign in</a>}
+              />
+            </div>
+          </Part>
+          <Part title="With a control before the submit">
+            <div class="max-w-sm" data-e2e="auth-form-before-submit-demo">
+              <AuthForm
+                mode="sign-up"
+                step="credentials"
+                action="/auth/sign-up"
+                beforeSubmit={
+                  <Checkbox name="terms" required>I accept the terms of service</Checkbox>
+                }
               />
             </div>
           </Part>
