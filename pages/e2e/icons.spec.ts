@@ -225,6 +225,48 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "The direction sample keeps each row's label and eight glyphs on one line at 390 px, " +
+      "and its glyphs together at 360 px",
+    pageId: "icons",
+    run: async (page) => {
+      // At 390 px the eighth glyph used to wrap onto a line of its own (#1769). At 360 px the row
+      // is too narrow for the label and the glyphs, so the glyphs move under the label as one line.
+      const found: string[] = []
+      for (const width of [390, 360]) {
+        await page.setViewportSize({ width, height: 844 })
+        const rows = await page.locator("[data-direction-sample] [data-dir]").evaluateAll((rows) =>
+          rows.map((row) => {
+            const centre = (element: Element) => {
+              const { top, bottom } = element.getBoundingClientRect()
+              return Math.round((top + bottom) / 2)
+            }
+            const glyphs = [...row.querySelectorAll("svg")].map(centre)
+            return {
+              dir: row.getAttribute("data-dir"),
+              label: centre(row.querySelector("code")!),
+              glyphs,
+            }
+          })
+        )
+        if (rows.length !== 2) throw new Error(`found ${rows.length} direction rows, not 2`)
+        for (const { dir, label, glyphs } of rows) {
+          const lines = new Set(glyphs).size
+          if (glyphs.length !== 8 || lines !== 1) {
+            throw new Error(
+              `at ${width} px the ${dir} row draws ${glyphs.length} glyphs on ${lines} lines`,
+            )
+          }
+          const beside = Math.abs(label - glyphs[0]) <= 2
+          if (width === 390 && !beside) {
+            throw new Error(`at 390 px the ${dir} row's label is not on its glyphs' line`)
+          }
+          found.push(`${width} px ${dir}: label ${beside ? "beside" : "above"}`)
+        }
+      }
+      return found.join(", ")
+    },
+  },
+  {
     name: "The gallery's English sentences run left to right on a right-to-left page, " +
       "and its glyph grid stays right to left",
     pageId: "icons",

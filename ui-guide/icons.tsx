@@ -231,7 +231,13 @@ export function IconGallery(
           {(["ltr", "rtl"] as const).map((dir) => (
             <Cluster key={dir} gap="sm" dir={dir} data-dir={dir}>
               <code dir="ltr" class="w-20 text-xs">{`dir="${dir}"`}</code>
-              {DIRECTION_SAMPLE.map((Icon, index) => <Icon key={index} class="size-6" />)}
+              {
+                /* One group with a tighter gap: the label and all eight fit one line at 390 px,
+                and on a narrower phone the glyphs move under the label together, never one alone. */
+              }
+              <Cluster gap="xs">
+                {DIRECTION_SAMPLE.map((Icon, index) => <Icon key={index} class="size-6" />)}
+              </Cluster>
             </Cluster>
           ))}
         </Stack>
