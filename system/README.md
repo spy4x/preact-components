@@ -1352,7 +1352,7 @@ The same file carries the proof of everything on this page that is a key press, 
 click landing somewhere: no test here can reach any of them, because every one of them renders a
 component to an HTML string. What a string render _can_ show — which element carries which role,
 which column header holds which text, that a month anchor is refused — is asserted in
-`calendar.test.tsx` and `date.test.ts`; everything else is in the browser file or is unproven.
+`calendar.test.tsx`; everything else is in the browser file or is unproven.
 
 `auth-form.test.tsx` is the same split again: markup, `autocomplete`, `name`, `required`, `method`
 being `"post"` with and without `action`, the error shape and every fixed `data-e2e` hook are all a
