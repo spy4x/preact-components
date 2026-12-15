@@ -2,6 +2,7 @@ import {
   centreInView,
   check,
   type Devtools,
+  hold,
   openGuidePage,
   poll,
   pressKey,
@@ -229,7 +230,7 @@ export async function commandPaletteChecks(devtools: Devtools): Promise<void> {
     // Towards the top when there is room, so a page already at its end can still move.
     deltaY: scrollBefore > 1_000 ? -600 : 600,
   })
-  await new Promise((done) => setTimeout(done, 600))
+  await hold(600)
   const scrollWhileOpen = await devtools.evaluate<number>("scrollY")
   await pressKey(devtools, "Escape")
   const guideClosed = await until(GUIDE, "!state.open")
@@ -468,7 +469,6 @@ export async function compositionRemotePaletteCheck(devtools: Devtools): Promise
       `Number(document.querySelector('[data-e2e="palette-remote-searches"]')?.textContent ?? -1)`,
     )
   const trigger = `[data-e2e="${REMOTE}-open"]`
-  const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
 
   const centred = await centreInView(devtools, `document.querySelector('${trigger}')`)
   const clicked = centred && await clickSelector(devtools, trigger)
@@ -484,16 +484,16 @@ export async function compositionRemotePaletteCheck(devtools: Devtools): Promise
       selectionStart: text.length,
       selectionEnd: text.length,
     })
-    await wait(150)
+    await hold(150)
   }
   // Past the debounce: a search a step had asked for would have started by now.
-  await wait(500)
+  await hold(500)
   const composing = await searches()
   const shownWhileComposing = await results()
   await devtools.send("Input.insertText", { text: "ap" })
   await poll(async () => (await results()).join() === "Apple,Apricot,Grape,Papaya", 3_000)
   // And past it again: a second search for the same word would have started by now.
-  await wait(500)
+  await hold(500)
   const after = await searches()
   const answered = await results()
   await pressKey(devtools, "Escape")
@@ -567,8 +567,8 @@ export async function compositionCommandPaletteChecks(devtools: Devtools): Promi
   await devtools.evaluate<null>(RECORD_IME_KEYS)
   await pressImeKey(devtools, "Enter")
   await pressImeKey(devtools, "Escape")
-  // A fixed wait: it proves the presses change nothing, and an absence has no state to poll for.
-  await new Promise((done) => setTimeout(done, 200))
+  // A hold: it proves the presses change nothing, and an absence has no state to poll for.
+  await hold(200)
   const keys = await devtools.evaluate<string>(TAKE_IME_KEYS)
   const stillOpen = await isOpen()
   const highlighted = await highlight()

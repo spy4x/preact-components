@@ -145,8 +145,10 @@ export async function composeThenCommit(
       selectionStart: text.length,
       selectionEnd: text.length,
     })
-    await new Promise((done) => setTimeout(done, 150))
-    fields.push(await devtools.evaluate<string>(`(${field})?.value ?? "missing"`))
+    // Read once the field shows the composed text; a field that never does is reported as read.
+    const value = () => devtools.evaluate<string>(`(${field})?.value ?? "missing"`)
+    await poll(async () => await value() === text, 2_000)
+    fields.push(await value())
     seen.push(await read())
   }
   const mutations = await devtools.evaluate<number>(
