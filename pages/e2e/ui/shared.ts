@@ -198,6 +198,14 @@ export async function kanbanDemo(page: Page) {
     /** Waits until `onMove` has reported this move. */
     movedTo: (move: string) =>
       card.getByText(`Last move through onMove: ${move}`, { exact: true }).waitFor(),
+    /**
+     * Changes the demo's columns (by id, in order) or removes an item, as a live update would,
+     * without moving focus.
+     */
+    change: (detail: { columns?: string[]; removeItem?: string }) =>
+      card.evaluate((root, detail) => {
+        root.dispatchEvent(new CustomEvent("kanban-demo-change", { detail, bubbles: true }))
+      }, detail),
     read: () =>
       card.evaluate((root): KanbanRead => {
         const columns: Record<string, string[]> = {}

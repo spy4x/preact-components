@@ -92,7 +92,8 @@ const SHORTCUTS_DIALOG_LABELS: Required<
 /**
  * A dialog that lists keyboard shortcuts, each with what it does and its keys, under group
  * headings. Headings show only when there is more than one group. A row without keys lists only
- * what it does, and a row's `detail` is a second, muted line under that.
+ * what it does, with an empty definition after it. A row's `detail` is a second, muted line under
+ * that, which a screen reader hears after a pause.
  *
  * `footer` goes below the list, in `Modal`'s footer.
  *
@@ -143,14 +144,17 @@ export function ShortcutsDialog(
                   <dt class="min-w-0 text-sm text-foreground wrap-anywhere">
                     {shortcut.description}
                     {shortcut.detail !== undefined && shortcut.detail !== "" && (
-                      <span class="block text-xs text-muted">{shortcut.detail}</span>
+                      <>
+                        <span class="sr-only">.</span>
+                        <span class="block text-xs text-muted">{shortcut.detail}</span>
+                      </>
                     )}
                   </dt>
-                  {shortcut.keys !== undefined && shortcut.keys !== "" && (
-                    <dd class="shrink-0">
+                  <dd class="shrink-0">
+                    {shortcut.keys !== undefined && shortcut.keys !== "" && (
                       <Kbd keys={shortcut.keys} apple={apple} labels={kbdLabels} />
-                    </dd>
-                  )}
+                    )}
+                  </dd>
                 </div>
               ))}
             </dl>

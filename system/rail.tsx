@@ -372,8 +372,10 @@ const TIPS_HIDDEN = "data-tips-hidden"
  * included when its sheet holds the page.
  *
  * **The tab bar** sticks to the bottom but keeps its place in the flow, pads itself by the device's
- * bottom inset, and below `md` gives the root element the preset's `pc-scroll-pb-tab-bar`, so a
- * control a person tabs to near the bottom scrolls into view above it. A 24 px band above it, where
+ * bottom inset, and below `md` gives the root element the preset's `pc-scroll-pb-tab-bar`
+ * (`scroll-padding-bottom: var(--pc-tab-bar-room)`), so a control a person tabs to near the bottom
+ * scrolls into view above it. That `:root:has(...)` rule overrides any `scroll-padding-bottom` the
+ * app set on `html` below `md`. A 24 px band above it, where
  * the page fades into the bar, takes taps for neither, so a link the dock half covers is never a
  * tap away from a tab.
  *
@@ -635,7 +637,7 @@ export function Rail(props: RailProps): JSX.Element {
                   type="button"
                   aria-haspopup="dialog"
                   aria-controls={dialogId}
-                  aria-label={countedName(moreLabel, moreTab?.counter, counterWords)}
+                  aria-label={countedName(moreLabel, moreTab?.counter, counterWords, translator)}
                   command="show-modal"
                   commandfor={dialogId}
                   class={cn(

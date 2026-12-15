@@ -1734,6 +1734,18 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
         default: `"default"`,
         description: "`danger` tints the dialog red.",
       },
+      {
+        name: "closeOnBackdrop",
+        type: "boolean",
+        default: "true",
+        description: "Whether a click on the backdrop closes it.",
+      },
+      {
+        name: "titleId / ariaDescribedBy",
+        type: "string",
+        description:
+          "The title's id, generated when left out, and the id of the text that describes the dialog.",
+      },
     ],
     snippet: `<Modal
   open={open.value}
@@ -2052,8 +2064,8 @@ export const leaveGuard = createLeaveGuard()
       {
         name: "readyText",
         type: "ComponentChildren",
-        default: `"Not there? Check your spam folder, or"`,
-        description: "The words before the button.",
+        default: `"Not there? Check your spam folder."`,
+        description: "The sentence before the button.",
       },
       {
         name: "sentText",

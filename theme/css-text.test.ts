@@ -118,6 +118,11 @@ const EXPECTED_ROOT_TOKENS: Record<string, string> = {
   // read the accent-foreground and danger-fill ones, and their defaults draw the colours the
   // Button drew before (white on red-600, its hover red-700, a white label on the purple accent).
   "--color-accent-foreground": `oklch(1 0 0)`, // the fallback where the luminance probe cannot run
+  // #1797: the primary button fill, hover and label — step 900/800 in light, step 500/400 with
+  // near-black in dark, so it reads 3:1 on a card as well as the page.
+  "--color-primary-fill": `var(--color-accent-900)`,
+  "--color-primary-fill-hover": `var(--color-accent-800)`,
+  "--color-primary-fill-foreground": `var(--color-accent-foreground)`,
   "--color-selected": `var(--color-accent-900)`,
   "--color-selected-foreground": `var(--color-accent-foreground)`,
   "--color-selected-soft": `var(--color-accent-50)`,
@@ -131,7 +136,7 @@ const EXPECTED_ROOT_TOKENS: Record<string, string> = {
   "--color-scrim": `oklch(0 0 0 / 0.5)`,
   "--color-scrim-strong": `oklch(0 0 0 / 0.9)`,
   "--color-scrim-foreground": `oklch(1 0 0)`,
-  "--color-border-strong": `oklch(0.707 0.022 261.325)`,
+  "--color-border-strong": `oklch(0.64 0.025 264.364)`,
   // spy4x/seed#172: a secondary button's edge, 3:1 against the page.
   "--color-border-button": `oklch(0.551 0.027 264.364)`,
   "--color-danger-fill": `oklch(0.577 0.245 27.325)`,
@@ -177,6 +182,10 @@ const EXPECTED_DARK_TOKENS: Record<string, string> = {
   "--color-border-strong": `oklch(0.551 0.027 264.364)`,
   "--color-border-button": `var(--color-border-strong)`,
   "--color-border-frame": `var(--color-border-subtle)`,
+  // #1797: the primary button fill stands 3:1 off the dark surface as well as the canvas.
+  "--color-primary-fill": `var(--color-accent-500)`,
+  "--color-primary-fill-hover": `var(--color-accent-400)`,
+  "--color-primary-fill-foreground": `oklch(0.1 0 0)`,
   // #434, #1487: the selected fill and the focus ring stand off the dark page and the dark card.
   "--color-selected": `var(--color-accent-500)`,
   "--color-selected-foreground": `oklch(0.1 0 0)`,

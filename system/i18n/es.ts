@@ -64,6 +64,8 @@ export default {
   "InstallPrompt.dismiss": "Ahora no",
   "InstallPrompt.failed": "No funcionó. Inténtalo de nuevo.",
   "InstallPrompt.install": "Instalar",
+  "InstallPrompt.installGone":
+    "La instalación no se abrió. Puedes instalar la app más tarde desde el menú de tu navegador.",
   "InstallPrompt.iosAfter": "y luego «Añadir a pantalla de inicio».",
   "InstallPrompt.iosBefore": "Toca",
   "InstallPrompt.iosInApp":
@@ -105,6 +107,7 @@ export default {
   "PushSettings.unavailable": "Las notificaciones aún no están configuradas en esta app.",
   "PushSettings.unsupported": "Este navegador no puede mostrar notificaciones.",
   "Rail.close": "Cerrar",
+  "Rail.countedName": "{label}, {counter}",
   "Rail.more": "Más",
   "Rail.nav": "Navegación principal",
   "Rail.sidebar": "Barra lateral",

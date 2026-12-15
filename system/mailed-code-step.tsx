@@ -32,7 +32,7 @@
  */
 
 import { cn } from "@spy4x/preact-cn"
-import { TOUCH_TARGET } from "@spy4x/preact-ui"
+import { TOUCH_TARGET } from "@spy4x/preact-ui/touch-target"
 import { Button } from "@spy4x/preact-ui/button"
 import { Card } from "@spy4x/preact-ui/card"
 import { Field } from "@spy4x/preact-ui/field"

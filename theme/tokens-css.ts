@@ -61,6 +61,13 @@ export const TOKENS_CSS: string = `/*
        which is what the default purple accent draws either way. An app sets it to pin the colour. */
     --color-accent-foreground: oklch(1 0 0);
 
+    /* Primary button fill — step 900 in light (hover 800) with the accent label, and step 500 in
+       dark (hover 400) with near-black, so the fill stands 3:1 off a card as well as the page in
+       every palette (#1797). */
+    --color-primary-fill: var(--color-accent-900);
+    --color-primary-fill-hover: var(--color-accent-800);
+    --color-primary-fill-foreground: var(--color-accent-foreground);
+
     /* Selection — what is chosen or current: a selected row, the active tab, the chosen Calendar day,
        a checked control, a highlighted badge. They follow the accent until an app points them
        elsewhere, so an app that keeps the accent for its primary button alone sets these four. */
@@ -94,10 +101,13 @@ export const TOKENS_CSS: string = `/*
     --color-scrim-strong: oklch(0 0 0 / 0.9); /* a lightbox, whose picture must stand out */
     --color-scrim-foreground: oklch(1 0 0);
 
-    /* Borders — subtle chrome, control border. */
+    /* Borders — subtle chrome, a lighter hairline, a control's 3:1 edge (strong), a button's. */
     --color-border-subtle: oklch(0.928 0.006 264.531); /* gray-200 */
     --color-border-control: oklch(0.872 0.01 258.338); /* gray-300 */
-    --color-border-strong: oklch(0.707 0.022 261.325); /* gray-400: a checkbox, a divider that must show */
+    /* The edge of a field, a radio and a checkbox, and a divider that must show: 3.37:1 on white and
+       3.06:1 on the canvas, where gray-400 read 2.36:1. --color-border-control stays the lighter
+       hairline of a table, a code block and a chart axis. */
+    --color-border-strong: oklch(0.64 0.025 264.364);
     /* A secondary button's edge: gray-500, 4.84:1 on white and 4.39:1 on the canvas. gray-400 reads
        only 2.36:1 on the canvas, below the 3:1 a control's boundary needs (spy4x/seed#172). */
     --color-border-button: oklch(0.551 0.027 264.364); /* gray-500 */
@@ -204,6 +214,15 @@ export const TOKENS_CSS: string = `/*
     /* The fills keep the light palette's steps, under the same labels as in light. */
     --color-warning-fill: oklch(0.646 0.222 41.116); /* orange-600 */
     --color-success-fill: oklch(0.527 0.154 150.069); /* green-700 */
+    /* The primary button fill is step 500, so it stands off a card as well as the page: with
+       purple, 3.57:1 on the surface and 4.31:1 on the canvas, where step 600 read 2.65:1 on the
+       surface (#1797). No step reads 3:1 on the surface and holds a white label at 4.5:1, so the
+       label is the scale's near-black, 5.00:1 on that fill, and the hover is the lighter step 400,
+       which only raises the label's contrast (7.38:1). */
+    --color-primary-fill: var(--color-accent-500);
+    --color-primary-fill-hover: var(--color-accent-400);
+    --color-primary-fill-foreground: oklch(0.1 0 0);
+
     /* The selected fill is step 500, so a switch that is on stands off a card as well as the page:
        with purple, 3.56:1 on the surface and 4.31:1 on the canvas, where step 600 read 2.65:1 on the
        surface. No step reads 3:1 on the surface and holds a white label at 4.5:1, so the label is
@@ -258,6 +277,9 @@ export const TOKENS_CSS: string = `/*
       --color-success: oklch(0.792 0.209 151.711);
       --color-warning-fill: oklch(0.646 0.222 41.116);
       --color-success-fill: oklch(0.527 0.154 150.069);
+      --color-primary-fill: var(--color-accent-500);
+      --color-primary-fill-hover: var(--color-accent-400);
+      --color-primary-fill-foreground: oklch(0.1 0 0);
       --color-selected: var(--color-accent-500);
       --color-selected-foreground: oklch(0.1 0 0);
       --color-selected-hover: var(--color-accent-400);

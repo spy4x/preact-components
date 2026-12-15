@@ -195,8 +195,9 @@ because it reads `/usr/bin/ldd` to decide. That build scans none of the named fi
 ships without the components' classes while the build still exits 0 (#323).
 
 `COMPONENT_CLASSES` is generated from every published package's sources and lists only names that
-compile to CSS against `tailwindcss` and this preset; `component-classes.test.ts` fails when it
-falls out of date. It carries every package's classes, used or not, so an app that renders only
+compile to CSS against `tailwindcss` and this preset. Each package's list is its own file,
+`theme/classes/<package>.ts`, and `component-classes.ts` joins them; `component-classes.test.ts`
+fails when one falls out of date and names the package. It carries every package's classes, used or not, so an app that renders only
 some of the components still gets CSS for all of them.
 
 `@tailwindcss/forms` is optional: the preset's own form rules render without it,
@@ -317,7 +318,9 @@ classes keep their names: no app writes them as ordinary words.
 - **Colour atoms** — `text-primary`, `bg-primary`, `bg-primary-muted` (the accent as a fill,
   which stays visible in dark where `bg-primary` is near-black chrome), `border-primary`,
   `rounded-primary`, `text-muted`, `bg-canvas`, `bg-surface`, `border-subtle`,
-  `border-control`, `border-frame` (`WindowFrame`'s edge: `--color-border-frame`, none in light
+  `border-strong` (the edge of a field, a radio and a checkbox, at 3:1 on the page and a card),
+  `border-control` (a lighter hairline for chrome that is not a control: a table, a code block),
+  `border-frame` (`WindowFrame`'s edge: `--color-border-frame`, none in light
   and the subtle border in dark, or the subtle border in every theme for an app that never sets
   the token), `bg-danger`, `bg-warning`, `bg-success` and the `text-*` status tones.
 - **Type** — `pc-h1`–`pc-h5`, `pc-link`, `page-layout` (deprecated: use `Page` from
@@ -484,6 +487,11 @@ The plugin runs on `deno lint` with no flag; this repository checks it on Deno 2
 repository does not turn it on for itself: the guide's demos and the tests spell out their sample
 text in English on purpose.
 
+`DenoLintPlugin`, `DenoLintRuleContext` and `DenoLintNode` type the slice of Deno's lint API shared
+by this plugin and `@spy4x/preact-system/boundary` (Deno declares the full API only in its unstable
+library, which a published module may not reference). The older names `UiTextLintPlugin`,
+`UiTextRuleContext` and `UiTextLintNode` stay exported as deprecated aliases.
+
 ## Theming
 
 Every colour, radius and font in `preset.css` is read as
@@ -542,8 +550,8 @@ accent `Kpi` and the components' focus rings — from an accent scale, not from 
     - 400 and 500 are capped at 0.80 and 0.76. That keeps the scale in order for an accent about
       as dark as purple-900. For an accent lighter than about 0.5, capped steps come out of order;
       for example, step 700 is no longer lighter than step 900.
-    - 600, 700 and 800 carry the primary Button's label, as its dark fill, dark hover and light
-      hover. Under a white label they are capped at 0.545, 0.50 and 0.545, where white text clears
+    - 600, 700 and 800 carry `--color-accent-foreground` (the light primary Button's hover is step
+      800). Under a white label they are capped at 0.545, 0.50 and 0.545, where white text clears
       4.5:1 at every hue; step 600 gets 0.013 more near purple, so purple-600 stays exact. Under
       the dark label (below) they are the accent itself (700) or 0.05 lighter (600 and 800)
       instead, because a lighter fill only raises a dark label's contrast.
@@ -560,9 +568,8 @@ accent `Kpi` and the components' focus rings — from an accent scale, not from 
   sets nothing renders the same colours as before. With any other accent, every step renders
   within 0.02 OKLab of the colour it names. The one exception is an accent within about 11° of
   purple: the allowance that keeps purple itself exact lets step 500 overshoot by up to about 0.025
-  OKLab. A warm accent's dark fill (step 600) can sit fairly close to the danger button's red;
-  white text on it comes first. `pages/checks/theme.ts` measures, in a browser, the purple steps,
-  the gamut, and white-label contrast for four accents.
+  OKLab. `pages/checks/theme.ts` measures, in a browser, the purple steps, the gamut, and the
+  primary Button's label contrast for four accents.
 - **A light accent fills the `Button` from one token.** `--color-accent-foreground`, the label on
   an accent fill, is white or a near-black (`oklch(0.1 0 0)`), whichever reads better on the
   accent: an accent whose relative luminance is above 0.18 takes the near-black one. With that
@@ -688,8 +695,23 @@ ignore it and break between any two characters, as before.
 
 ### Selection and focus
 
-The accent is a colour of the primary `Button`. What is chosen or current reads its own tokens,
-which follow the accent until an app points them elsewhere:
+The primary `Button` reads its own fill tokens, which follow the accent too:
+
+| Token                             | Class                          | Light                            | Dark                      |
+| --------------------------------- | ------------------------------ | -------------------------------- | ------------------------- |
+| `--color-primary-fill`            | `bg-primary-fill`              | `var(--color-accent-900)`        | `var(--color-accent-500)` |
+| `--color-primary-fill-hover`      | `bg-primary-fill-hover`        | `var(--color-accent-800)`        | `var(--color-accent-400)` |
+| `--color-primary-fill-foreground` | `text-primary-fill-foreground` | `var(--color-accent-foreground)` | `oklch(0.1 0 0)`          |
+
+In the dark palette `--color-primary-fill` is accent step 500, so a primary `Button` stands off a
+card (`--color-surface`) as well as the page: with the default purple it reads 3.57:1 on the dark
+surface and 4.31:1 on the dark canvas, where step 600 read only 2.65:1 on the surface. Its label
+is the scale's near-black (`oklch(0.1 0 0)`), 5.00:1 on that fill, and its hover is step 400
+(7.38:1). An accent under about OKLCH lightness 0.35 takes step 500 too dark for that near-black
+label; such an app sets `--color-primary-fill-foreground` to white (`oklch(1 0 0)`) in `.dark`.
+
+What is chosen or current reads its own tokens, which follow the accent until an app points them
+elsewhere:
 
 | Token                         | Class                              | For                                        |
 | ----------------------------- | ---------------------------------- | ------------------------------------------ |
@@ -793,7 +815,7 @@ below flips with `.dark` on its own, so a light/dark pair collapses to one class
 | `text-white` on `bg-red-*`                                                                                                                                                                                                                                     | `text-danger-fill-foreground` on `bg-danger-fill`                                                                 |
 | `text-white` on a chosen day or checked control                                                                                                                                                                                                                | `text-selected-foreground` on `bg-selected`                                                                       |
 | `border-gray-100`, `-200`, `dark:border-gray-700` (chrome)                                                                                                                                                                                                     | `border-subtle`                                                                                                   |
-| `border-gray-300`, `dark:border-gray-600` (control border)                                                                                                                                                                                                     | `border-control`                                                                                                  |
+| `border-gray-300`, `dark:border-gray-600` (a hairline on a table or a code block)                                                                                                                                                                              | `border-control`                                                                                                  |
 | `divide-gray-*`                                                                                                                                                                                                                                                | `divide-subtle`                                                                                                   |
 | `ring-gray-200`, `-300`, `dark:ring-gray-*`                                                                                                                                                                                                                    | `ring-subtle`, `ring-control`                                                                                     |
 | `shadow-sm`, `shadow-xs`, `shadow-md`                                                                                                                                                                                                                          | `shadow-raised`                                                                                                   |
@@ -809,7 +831,7 @@ below flips with `.dark` on its own, so a light/dark pair collapses to one class
 | `border-white/10`                                                                                                                                                                                                                                              | `border-on-scrim`                                                                                                 |
 | `text-white/70`, `text-white/80`                                                                                                                                                                                                                               | `text-on-scrim-muted`                                                                                             |
 | `text-white/90`, `text-white` on a scrim                                                                                                                                                                                                                       | `text-scrim-foreground`                                                                                           |
-| `border-gray-400`, `border-gray-500` (checkbox, strong hairline)                                                                                                                                                                                               | `border-strong`                                                                                                   |
+| `border-gray-300`, `-400`, `-500` on a field, a radio or a checkbox; a strong hairline                                                                                                                                                                         | `border-strong`                                                                                                   |
 | `decoration-gray-300`, `decoration-gray-500`, `decoration-gray-600`                                                                                                                                                                                            | `decoration-control`                                                                                              |
 | `ring-black/5`, `ring-gray-900/5` (popover hairline)                                                                                                                                                                                                           | `ring-1 ring-subtle`                                                                                              |
 | `ring-white`, `dark:ring-gray-800` (cutout ring)                                                                                                                                                                                                               | `ring-surface`                                                                                                    |
@@ -1001,8 +1023,12 @@ in a second process with `--allow-ffi` added, because it runs Tailwind's class
 scanner, a native addon; no other test gets that grant.
 
 `component-classes.test.ts` holds `COMPONENT_CLASSES` to the packages' sources: it fails when a
-component gains or loses a class and `component-classes.ts` was not regenerated. The same
-`deno task --cwd theme generate` below rewrites it.
+component gains or loses a class and its package's list in `theme/classes/<package>.ts` was not
+regenerated, and names that package. It also fails on a list left behind for a removed package.
+The same `deno task --cwd theme generate` below rewrites the lists, deletes a removed package's
+list and rewrites `component-classes.ts`, which joins them and changes only when a package joins
+or leaves. A class change in one package touches that package's list alone, so two pull requests
+that change classes in different packages do not conflict.
 
 `infra/scripts/fixed-colours.test.ts` (with `fixed-colours.ts`, its checker) fails on a fixed gray,
 slate, zinc, neutral, stone, white or black colour class in a component's source, except in the
