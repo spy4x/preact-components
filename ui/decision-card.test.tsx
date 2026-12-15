@@ -116,7 +116,7 @@ describe("DecisionCard", () => {
     const html = render(<DecisionCard title="Renew the domain" onDone={() => {}} />)
     const done = buttonTags(html).find((tag) => tag.includes(`aria-keyshortcuts="E"`))
     expect(done).toBeDefined()
-    expect(classOf(done!)).toContain("bg-accent-900")
+    expect(classOf(done!)).toContain("bg-primary-fill")
     expect(html).toContain("Mark done")
     expect(html).toMatch(/aria-expanded="false"[^>]*>Add a note/)
   })

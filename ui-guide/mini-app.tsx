@@ -219,6 +219,9 @@ export function MiniApp(): JSX.Element {
                 ariaLabel="Builds this week"
                 height={220}
                 yDomain={[0, 40]}
+                // Four labels fit the 200 px server assumption as well as the hydrated card, so
+                // server and browser print the same X axis.
+                xStride={2}
                 valueFormat={(value) => value.toFixed(0)}
               />
             </div>

@@ -2,18 +2,19 @@ import type { Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
 import { contrast, paintedRgb, RING_PALETTES } from "./shared.ts"
 
-/** A secondary `Button`'s edge and fill, and the two grounds it has to stand off. */
+/** A `Button`'s edge, fill and label, and the two grounds it has to stand off. */
 interface DrawnEdge {
   border: string
   borderWidth: string
   fill: string
+  label: string
   behind: string
   surface: string
 }
 
 /**
- * Read a button's edge and fill, what is behind it, and `--color-surface`. A zero-width border
- * counts as no border: `transparent`.
+ * Read a button's edge, fill and label, what is behind it, and `--color-surface`. A zero-width
+ * border counts as no border: `transparent`.
  */
 function drawnEdge(element: Element): DrawnEdge {
   let behind = "rgb(255, 255, 255)"
@@ -31,7 +32,14 @@ function drawnEdge(element: Element): DrawnEdge {
   probe.remove()
   const style = getComputedStyle(element)
   const border = parseFloat(style.borderTopWidth) > 0 ? style.borderTopColor : "transparent"
-  return { border, borderWidth: style.borderTopWidth, fill: style.backgroundColor, behind, surface }
+  return {
+    border,
+    borderWidth: style.borderTopWidth,
+    fill: style.backgroundColor,
+    label: style.color,
+    behind,
+    surface,
+  }
 }
 
 /**
@@ -236,8 +244,45 @@ function heightSpecs(): Spec[] {
   ]
 }
 
+/**
+ * Specs proving the guide's primary `Button` fill stands 3:1 or more off the page and a card, and
+ * its label stands 4.5:1 or more off the fill, in the light, dark and ink palettes (#1797).
+ *
+ * @returns One spec per palette.
+ */
+function primaryFillSpecs(): Spec[] {
+  return RING_PALETTES.map((palette) => ({
+    name: `Button primary: its fill stands 3:1 or more off the page and a card, ${palette}`,
+    pageId: "ui",
+    colorScheme: palette === "light" ? "light" : "dark",
+    run: async (page) => {
+      if (palette === "ink") {
+        await page.evaluate(() => document.documentElement.setAttribute("data-theme", "ink"))
+        await page.locator(`html.dark[data-theme="ink"]`).waitFor({ state: "attached" })
+      }
+      const button = page.locator(`#demo-Button button[title="primary md"]`)
+      const drawn = await button.evaluate(drawnEdge)
+      const [fill, label, behind, surface] = await paintedRgb(
+        page,
+        [drawn.fill, drawn.label, drawn.behind, drawn.surface].map((colour) => [colour]),
+      )
+      const onStage = contrast(fill, behind)
+      const onSurface = contrast(fill, surface)
+      const labelRatio = contrast(label, fill)
+      const evidence = `fill ${drawn.fill} (label ${drawn.label} ${labelRatio.toFixed(2)}:1): ` +
+        `${onStage.toFixed(2)}:1 on ${drawn.behind}, ` +
+        `${onSurface.toFixed(2)}:1 on ${drawn.surface}`
+      if (onStage < 3 || onSurface < 3 || labelRatio < 4.5) {
+        throw new Error(`${evidence}; wanted fill >= 3:1 and label >= 4.5:1`)
+      }
+      return evidence
+    },
+  }))
+}
+
 export const specs: readonly Spec[] = [
   ...edgeSpecs(),
   ...pressedSpecs(),
+  ...primaryFillSpecs(),
   ...heightSpecs(),
 ]

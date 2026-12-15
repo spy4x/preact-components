@@ -119,7 +119,7 @@ const DEMO_VIDEO_LABELS: Required<
  *
  * When no source can play (the video, or its last `<source>`, fires `error`), the box keeps its
  * size and shows `errorLabel` with a link to the first source; focus moves to that link when it was
- * on the video.
+ * on the video, or still waited for the release of the key that pressed play.
  *
  * @param props The poster, the sources and the title, see {@link DemoVideoProps}.
  * @returns The poster link, the playing video after the press, or the message when it failed.
@@ -154,6 +154,15 @@ export function DemoVideo(
   // The key that pressed the link, until it is released. Focus waits for the release: the key's
   // own keyup or keypress on a focused `<video controls>` toggles playback and pauses the clip.
   const pressingKey = useRef<string | null>(null)
+  // The document's keyup listener that waits for that release, while it waits.
+  const release = useRef<((up: KeyboardEvent) => void) | null>(null)
+  const stopWaiting = () => {
+    if (release.current !== null) document.removeEventListener("keyup", release.current, true)
+    release.current = null
+    pressingKey.current = null
+  }
+  // Unmounted before the key is released, by a route change mid-press: nothing waits any more.
+  useEffect(() => stopWaiting, [])
 
   // One clip at a time: when this clip starts, every other DemoVideo on the page pauses.
   useEffect(() => {
@@ -185,7 +194,10 @@ export function DemoVideo(
 
   if (current.kind === "playing") {
     const fail = () => {
-      const focused = video.current !== null && video.current === document.activeElement
+      // A key still held on the press owns focus too: its release would have focused the video.
+      const focused = pressingKey.current !== null ||
+        (video.current !== null && video.current === document.activeElement)
+      stopWaiting()
       phase.value = { kind: "failed", hadFocus: focused }
     }
     return (
@@ -207,13 +219,12 @@ export function DemoVideo(
     event.preventDefault()
     if (pressingKey.current !== null) {
       const key = pressingKey.current
-      const release = (up: KeyboardEvent) => {
+      release.current = (up: KeyboardEvent) => {
         if (up.key !== key) return
-        document.removeEventListener("keyup", release, true)
-        pressingKey.current = null
+        stopWaiting()
         video.current?.focus()
       }
-      document.addEventListener("keyup", release, true)
+      document.addEventListener("keyup", release.current, true)
     }
     phase.value = { kind: "playing", loop: loop && !prefersReducedMotion() }
   }
