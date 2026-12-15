@@ -63,10 +63,10 @@ names. [`ui-guide/README.md`](../ui-guide/README.md) has the props and the route
 
 ## Links from user input
 
-Checking an address that a user typed or imported is the caller's job. A component that checks its
-own `href` says so in its README; every other one writes the `href` into an `<a>` as given: `Link`,
-`Breadcrumbs`, `Badge`, `FeatureCard`, `PostList`, `PageHero`, `ComparisonTable`, `ChangeList`,
-`WidgetCard` and `LookTile` among them. A `javascript:` address passed to one of them runs script
+Checking an address that a user typed or imported is the caller's job. Most components that take an
+`href` write it into an `<a>` as given, without looking at its scheme: `Link`, `Breadcrumbs`,
+`Badge`, `FeatureCard`, `PostList`, `PageHero`, `ComparisonTable`, `ChangeList`, `WidgetCard` and
+`LookTile` among them. A `javascript:` address passed to one of them runs script
 when a person clicks the link. Before you pass an address you did not write yourself, allow only
 the schemes you expect:
 
