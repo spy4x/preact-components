@@ -99,7 +99,8 @@ interface Composition {
  * commit is an `Input.insertText` of the finished word, which ends the composition. After each
  * step, once the field shows the composed text, a hold proves an absence — a list that re-filtered
  * on the step re-renders at once, so 150 ms (scaled to load) is time for a wrong one to show — and
- * a mutation observer on the list catches a change that came and went between reads. After the commit, the list is polled until it changes.
+ * a mutation observer on the list catches a change that came and went between reads. After the
+ * commit, the list is polled until it changes.
  *
  * @param devtools The connected session; `field` must already have focus.
  * @param field Page expression for the text field.
