@@ -104,7 +104,7 @@ function SiteHeaderNavLink(
     link: SiteHeaderLink
     currentPath: string | undefined
     /**
-     * Given only to the instance inside the mobile panel: a navigation closes the panel first, and
+     * Given only to the instance inside the mobile panel: a plain click closes the panel first, and
      * the link grows to a 44 px touch target.
      */
     onClick?: (event: MouseEvent) => void
@@ -138,8 +138,8 @@ function SiteHeaderNavLink(
  * click with no script running at all, so every link is reachable before hydration and with scripts
  * off — `pages/checks/system.ts` proves it by disabling script execution and pressing the button.
  * What JavaScript adds, through `useMobilePanel`, is Escape closing the panel and returning focus to
- * the button, the panel closing itself on a plain click on a link inside it (a Ctrl-, Cmd- or
- * Shift-click opens the link elsewhere and leaves it open), and an `aria-expanded` kept
+ * the button, the panel closing itself on a plain click on a link inside it (a click with Ctrl,
+ * Cmd, Shift or Alt leaves it open), and an `aria-expanded` kept
  * in step with the disclosure's own state; none of that is needed to open the panel or reach a link
  * inside it, and Chromium already exposes the disclosure's open/closed state natively regardless.
  *
