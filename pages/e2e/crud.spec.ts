@@ -60,6 +60,41 @@ export const specs: readonly Spec[] = [
   },
   {
     name:
+      "CrudEditor: a create that answers after the editor left add mode does not call onCreated",
+    pageId: "crud",
+    run: async (page) => {
+      const card = page.locator("#demo-CrudEditor")
+      const form = card.locator("form").first()
+      const name = form.getByLabel("Name", { exact: true })
+      const model = card.locator(`[data-e2e="model"]`)
+      const hold = card.locator(`[data-e2e="hold-create"]`)
+
+      await hold.click()
+      await hold.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await name.fill("Night shift")
+      await page.keyboard.press("Tab")
+      await form.getByRole("button", { name: "Save" }).click()
+      await card.locator(`[data-e2e="edit-instead"]`).click()
+      await waitForValue(page, name, "Design")
+
+      // The create's answer arrives while team #1 is on screen.
+      await hold.click()
+      await model.filter({ hasText: `the create port logged: create #100 "Night shift"` })
+        .waitFor()
+      // Two frames: time for an `onCreated` call and the render it causes, had there been one.
+      await page.evaluate(() =>
+        new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      )
+      const said = (await model.locator("p").first().textContent())?.trim()
+      if (said !== "onCreated received: nothing created yet") {
+        throw new Error(`the demo said ${said}`)
+      }
+      await waitForValue(page, name, "Design")
+      return said
+    },
+  },
+  {
+    name:
       "CrudEditor: a read-only viewer keeps Cancel, which leads back, and loses Save and archive",
     pageId: "crud",
     run: async (page) => {
@@ -817,6 +852,106 @@ export const specs: readonly Spec[] = [
       await stored.filter({ hasText: `update #1 ("Design" → "Design v2")` }).waitFor()
       await stored.filter({ hasText: `team #1 in the store: "Design v2", 4 members` }).waitFor()
       await waitForValue(page, name, "Design v2")
+    },
+  },
+  ...(["Enter", "Space"] as const).map((key): Spec => ({
+    name:
+      `CrudEditor: ${key} on Save keeps focus on the busy Save until the store answers, and a second press saves nothing more`,
+    pageId: "crud",
+    run: async (page) => {
+      const demo = page.locator(`#demo-CrudEditor [data-e2e="archive-demo"]`)
+      const stored = demo.locator(`[data-e2e="stored"]`)
+      const hold = demo.locator(`[data-e2e="hold-save"]`)
+      const save = demo.getByRole("button", { name: "Save the team" })
+      const focused = page.locator(":focus")
+
+      await waitForValue(page, demo.getByLabel("Name", { exact: true }), "Design")
+      await hold.click()
+      await hold.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await save.focus()
+      await save.and(focused).waitFor()
+      await page.keyboard.press(key)
+      await save.and(page.locator(`[aria-busy="true"][aria-disabled="true"]`)).waitFor()
+      await save.and(focused).waitFor()
+      await page.keyboard.press(key)
+
+      // Released by a dispatched click, which moves no focus, unlike a pointer click on the toggle.
+      await hold.dispatchEvent("click")
+      await stored.filter({ hasText: `update #1 ("Design" → "Design")` }).waitFor()
+      await save.and(page.locator(":not([aria-busy])")).waitFor()
+      await save.and(focused).waitFor()
+      const updates = (await stored.textContent() ?? "").split("update #").length - 1
+      if (updates !== 1) throw new Error(`the store logged ${updates} updates for one save`)
+    },
+  })),
+  {
+    name: "CrudEditor: Enter in a field keeps focus in that field while the save is in flight",
+    pageId: "crud",
+    run: async (page) => {
+      const demo = page.locator(`#demo-CrudEditor [data-e2e="archive-demo"]`)
+      const form = demo.locator("form").first()
+      const name = demo.getByLabel("Name", { exact: true })
+      const stored = demo.locator(`[data-e2e="stored"]`)
+      const hold = demo.locator(`[data-e2e="hold-save"]`)
+
+      await waitForValue(page, name, "Design")
+      await hold.click()
+      await hold.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await name.fill("Design v2")
+      await name.press("Enter")
+      await form.and(page.locator(`[aria-busy="true"]`)).waitFor()
+      await name.and(page.locator(":focus")).waitFor()
+
+      await hold.dispatchEvent("click")
+      await stored.filter({ hasText: `update #1 ("Design" → "Design v2")` }).waitFor()
+      await name.and(page.locator(":focus")).waitFor()
+    },
+  },
+  {
+    name: "CrudEditor: text typed while a save is in flight stays in the form after the save",
+    pageId: "crud",
+    run: async (page) => {
+      const demo = page.locator(`#demo-CrudEditor [data-e2e="archive-demo"]`)
+      const form = demo.locator("form").first()
+      const name = demo.getByLabel("Name", { exact: true })
+      const stored = demo.locator(`[data-e2e="stored"]`)
+      const hold = demo.locator(`[data-e2e="hold-save"]`)
+
+      await waitForValue(page, name, "Design")
+      await hold.click()
+      await hold.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await name.fill("Design v2")
+      await name.press("Enter")
+      await form.and(page.locator(`[aria-busy="true"]`)).waitFor()
+      await name.fill("Design v3")
+
+      await hold.dispatchEvent("click")
+      await stored.filter({ hasText: `update #1 ("Design" → "Design v2")` }).waitFor()
+      await form.and(page.locator(`:not([aria-busy])`)).waitFor()
+      await waitForValue(page, name, "Design v3")
+
+      await name.press("Enter")
+      await stored.filter({ hasText: `team #1 in the store: "Design v3"` }).waitFor()
+    },
+  },
+  {
+    name: "CrudEditor: a new schema re-validates the form at once, without a change to a field",
+    pageId: "crud",
+    run: async (page) => {
+      const demo = page.locator(`#demo-CrudEditor [data-e2e="archive-demo"]`)
+      const strict = demo.locator(`[data-e2e="strict-schema"]`)
+      const save = demo.getByRole("button", { name: "Save the team" })
+      const issue = demo.getByText("A team needs more than 10 members")
+
+      await waitForValue(page, demo.getByLabel("Name", { exact: true }), "Design")
+      await save.and(page.locator(":enabled")).waitFor()
+      await strict.click()
+      await issue.waitFor()
+      await save.and(page.locator(":disabled")).waitFor()
+
+      await strict.click()
+      await issue.waitFor({ state: "detached" })
+      await save.and(page.locator(":enabled")).waitFor()
     },
   },
   {

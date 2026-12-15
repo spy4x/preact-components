@@ -1,5 +1,6 @@
 import { cn } from "@spy4x/preact-cn"
 import type { ComponentChildren, JSX } from "preact"
+import { dataAttributes } from "./data-attributes.ts"
 import { Link } from "./link.tsx"
 import {
   BADGE_BASE,
@@ -57,6 +58,8 @@ export const BADGE_TONE_OF_COLOR: Readonly<Record<BadgeColor, BadgeTone>> = {
 }
 
 export interface BadgeProps {
+  /** Any `data-*` attribute, such as an analytics event name, put on the `span` or the `<a>`. */
+  [dataAttribute: `data-${string}`]: string | undefined
   /** The label, shown exactly as given: the badge changes no letter's case. */
   text: string
   /** Defaults to `"primary"`, the accent. */
@@ -100,7 +103,7 @@ export interface BadgeElementProps extends Omit<BadgeProps, "text"> {
 /**
  * An outline badge draws its label straight on whatever is behind it, so each colour takes a shade
  * that reads at 4.5:1 or better on the canvas and the surface of its palette. In light, red and
- * orange take their 700 shade and green its 800 (#463): red, orange and green at 600 or lighter
+ * orange take their 700 shade and green its 800: red, orange and green at 600 or lighter
  * read below 4.5:1 on the gray-100 canvas. In dark, red, orange, green, blue and the accent take
  * their 400 shade: at 600 they read below 4.5:1 on the gray-900 canvas and the gray-800 surface.
  * Grey reads the muted text token, which each palette sets itself.
@@ -183,7 +186,8 @@ export function Badge(props: BadgeProps | BadgeElementProps): JSX.Element {
     cn(children !== undefined && "gap-1", href !== undefined && linkClasses, className),
   )
   const content = children ?? text
+  const data = dataAttributes(props)
   return href === undefined
-    ? <span class={classes}>{content}</span>
-    : <Link href={href} navigate={navigate} class={classes}>{content}</Link>
+    ? <span {...data} class={classes}>{content}</span>
+    : <Link {...data} href={href} navigate={navigate} class={classes}>{content}</Link>
 }

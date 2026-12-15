@@ -5,8 +5,8 @@ import { axeCleanIn } from "../axe-clean.ts"
 /**
  * `NumberStepper` (#1283): the keys and the − and + buttons step the number and report each change
  * once, an edge reports nothing, a digit sets the number and 0 reads "Off", Left and Right swap in
- * a right-to-left page, a disabled stepper ignores keys, and axe passes on the card at both widths
- * in both palettes.
+ * a right-to-left page, a disabled stepper ignores keys and keeps its focus ring at full strength
+ * (#1285), and axe passes on the card at both widths in both palettes.
  */
 function numberStepperSpecs(): Spec[] {
   /** One guide example: its spinbutton, its buttons and the note with its value and change count. */
@@ -163,7 +163,7 @@ function numberStepperSpecs(): Spec[] {
     },
     {
       name: "NumberStepper: a disabled stepper keeps its number on every key, with both buttons " +
-        "disabled",
+        "disabled, and shows its focus ring unfaded",
       pageId: "ui",
       run: async (page) => {
         const view = example(page, "guide-number-off")
@@ -172,11 +172,17 @@ function numberStepperSpecs(): Spec[] {
         await view.minus.and(disabled(page)).waitFor()
         await view.plus.and(disabled(page)).waitFor()
         await view.box.focus()
+        await view.box.and(page.locator(":focus-visible")).waitFor()
+        // Opacity on the box would fade its focus ring with it, so a keyboard user loses focus.
+        const opacity = await view.box.evaluate((box) => getComputedStyle(box).opacity)
+        if (opacity !== "1") {
+          throw new Error(`the focused disabled box has opacity ${opacity}, not 1`)
+        }
         for (const key of ["ArrowUp", "ArrowDown", "End", "Home", "7"]) {
           await page.keyboard.press(key)
         }
         await view.reads("value: 4, changes: 0")
-        return "ArrowUp, ArrowDown, End, Home and 7 → still 4, no change"
+        return "focused at opacity 1; ArrowUp, ArrowDown, End, Home and 7 → still 4, no change"
       },
     },
     axeSpec("light"),

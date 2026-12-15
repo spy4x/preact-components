@@ -5,6 +5,7 @@ import {
   check,
   CONTRAST_HELPERS,
   type Devtools,
+  holdMs,
   inFreshFrame,
   openGuidePage,
   PAGE_UNTIL,
@@ -314,14 +315,14 @@ export async function themeChecks(devtools: Devtools): Promise<void> {
     const canvas = () => getComputedStyle(document.body).backgroundColor
 
     // The baseline needs no wait, as in the probe above. The read after setting the attribute
-    // waits a fixed 30ms on purpose: this proves the canvas does NOT change, and there is no
+    // holds 30ms, scaled to the load, on purpose: this proves the canvas does NOT change, and there is no
     // condition to poll for a change that must never come.
     root.classList.remove("dark")
     root.removeAttribute("data-theme")
     const before = canvas()
 
     root.setAttribute("data-theme", "ink")
-    await new Promise((done) => setTimeout(done, 30))
+    await new Promise((done) => setTimeout(done, ${holdMs(30)}))
     const withInk = canvas()
 
     root.classList.toggle("dark", wasDark)
@@ -1727,8 +1728,7 @@ const GAMUT_ACCENTS = {
 /**
  * Page-side OKLab helpers, as source text. `oklabOfComputed` converts a computed `oklch(L C H)`
  * string; `oklabOfPixel` draws the colour on a 1x1 sRGB canvas, reads the pixel back and converts
- * that, so the difference between the two is what clipping to the screen's gamut cost.
- * `whiteContrastOfPixel` is white text's WCAG contrast on that drawn pixel. It carries
+ * that, so the difference between the two is what clipping to the screen's gamut cost. It carries
  * {@link CONTRAST_HELPERS}, so a page expression takes one or the other, never both.
  */
 const OKLAB_HELPERS = `
@@ -1757,7 +1757,6 @@ const OKLAB_HELPERS = `
     ]
   }
   const oklabDistance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
-  const whiteContrastOfPixel = (color) => contrast(color, "white")
 `
 
 /**
@@ -1801,7 +1800,7 @@ async function accentChecks(devtools: Devtools): Promise<void> {
       button: {
         ...fills,
         lightOk: same(fills.light, resolve(purple[900])),
-        darkOk: same(fills.dark, resolve(purple[600])),
+        darkOk: same(fills.dark, resolve(purple[500])),
         hovered: button.matches(":hover"),
       },
     }
@@ -1817,7 +1816,7 @@ async function accentChecks(devtools: Devtools): Promise<void> {
       ).join("; "),
   )
   check(
-    "with no token set, a primary Button is filled purple-900 in light and purple-600 in dark",
+    "with no token set, a primary Button is filled purple-900 in light and purple-500 in dark",
     defaults.button.lightOk && defaults.button.darkOk && !defaults.button.hovered,
     `light ${defaults.button.light}, dark ${defaults.button.dark}` +
       (defaults.button.hovered ? ", read with a pointer resting on it" : ""),
@@ -1850,11 +1849,11 @@ async function accentChecks(devtools: Devtools): Promise<void> {
       spinner: getComputedStyle(spinner).color,
     }
     // In the dark palette --color-primary is near-black chrome, so .dark keeps the components'
-    // accent on its own token: --color-primary alone leaves the dark Button purple-600.
+    // accent on its own token: --color-primary alone leaves the dark Button purple-500.
     root.classList.toggle("dark", true)
     await settle(button)
     result.darkButton = getComputedStyle(button).backgroundColor
-    result.darkExpected = resolve("${PURPLE[600]}")
+    result.darkExpected = resolve("${PURPLE[500]}")
     style.remove()
     root.classList.toggle("dark", wasDark)
     await settle(button, spinner)
@@ -1873,7 +1872,7 @@ async function accentChecks(devtools: Devtools): Promise<void> {
   check(
     "--color-primary alone leaves the dark palette's accent on its own token, as documented",
     primary.ok.dark,
-    `dark Button ${primary.darkButton}, purple-600 ${primary.darkExpected}`,
+    `dark Button ${primary.darkButton}, purple-500 ${primary.darkExpected}`,
   )
 
   // The focus ring: a real keyboard interaction first, so the scripted focus that follows counts as
@@ -1943,9 +1942,9 @@ async function accentChecks(devtools: Devtools): Promise<void> {
     root.classList.toggle("dark", true)
     await settle(button)
     const dark = getComputedStyle(button).backgroundColor
-    // The dark Button is step 600 of the scale the switch's accent set: whatever tokens.css works
-    // that step out to, it carries the accent's hue moved by purple-600's offset, -2.666.
-    const darkStep = resolve("var(--color-accent-600)")
+    // The dark Button is step 500 of the scale the switch's accent set: whatever tokens.css works
+    // that step out to, it carries the accent's hue moved by purple-500's offset, -1.087.
+    const darkStep = resolve("var(--color-accent-500)")
     const blue = "${ACCENTS.blue.color}"
     await choose("purple")
     const reset = getComputedStyle(button).backgroundColor
@@ -1954,10 +1953,10 @@ async function accentChecks(devtools: Devtools): Promise<void> {
     await settle(button)
     const expectedLight = resolve(blue)
     const expectedDark = numbers(darkStep)[2].toFixed(3) ===
-        (numbers(resolve(blue))[2] - 2.666).toFixed(3)
+        (numbers(resolve(blue))[2] - 1.087).toFixed(3)
       ? darkStep
-      : "a step 600 with the blue accent's hue, not " + darkStep
-    const expectedReset = resolve("${PURPLE[600]}")
+      : "a step 500 with the blue accent's hue, not " + darkStep
+    const expectedReset = resolve("${PURPLE[500]}")
     return {
       light,
       dark,
@@ -2020,23 +2019,25 @@ async function accentChecks(devtools: Devtools): Promise<void> {
         if (distance > worst.distance) worst = { distance, label }
         if (!(distance < 0.02)) offGamut.push(label)
       }
-      // The primary Button's white label sits on step 900 (light fill), 800 (light hover), 600
-      // (dark fill) and 700 (dark hover). The resting fills are read off the Button card itself;
-      // the hover steps are read as token colours, since no pointer rests on the button here.
-      // primaryButtonFillCheck in ui.ts hovers the real button for the default accent.
+      // The primary Button's label sits on --color-primary-fill and --color-primary-fill-hover:
+      // step 900/800 with the accent label in light, step 500/400 with near-black in dark. The
+      // resting fills and label are read off the Button card itself; the hover fills are read as
+      // token colours, since no pointer rests on the button here. primaryButtonFillCheck in ui.ts
+      // hovers the real button for the default accent.
       const button = document.querySelector("#demo-Button button")
       const lowContrast = []
       let lowest = { ratio: Infinity, label: "" }
       for (const dark of [false, true]) {
         root.classList.toggle("dark", dark)
+        const text = getComputedStyle(button).color
         const fills = {
           [dark ? "dark fill" : "light fill"]: getComputedStyle(button).backgroundColor,
-          [dark ? "dark hover step 700" : "light hover step 800"]: resolve(
-            "var(--color-accent-" + (dark ? 700 : 800) + ")",
+          [dark ? "dark hover step 400" : "light hover step 800"]: resolve(
+            "var(--color-primary-fill-hover)",
           ),
         }
         for (const [where, fill] of Object.entries(fills)) {
-          const ratio = whiteContrastOfPixel(fill)
+          const ratio = contrast(text, fill)
           const label = name + " " + where + " " + fill + " → " + ratio.toFixed(2) + ":1"
           if (ratio < lowest.ratio) lowest = { ratio, label }
           if (!(ratio >= 4.5)) lowContrast.push(label)
@@ -2060,8 +2061,8 @@ async function accentChecks(devtools: Devtools): Promise<void> {
       : `clipped by more than 0.02 OKLab: ${gamut.offGamut.join("; ")}`,
   )
   check(
-    "with those accents, white clears 4.5:1 on the primary Button's resting fill and on the " +
-      "accent steps its hover uses, light and dark",
+    "with those accents, the primary Button's label clears 4.5:1 on its resting fill and hover " +
+      "fill, light and dark",
     gamut.lowContrast.length === 0,
     gamut.lowContrast.length === 0
       ? `lowest ${gamut.lowest.label} (drawn and read back)`
@@ -2268,7 +2269,10 @@ async function lightAccentChecks(devtools: Devtools): Promise<void> {
     root.classList.toggle("dark", true)
     await settle(button)
     result.darkFillContrast = seenRatio(button)
-    result.darkHoverContrast = contrast(label, resolve("var(--color-accent-700)"))
+    result.darkHoverContrast = contrast(
+      getComputedStyle(button).color,
+      resolve("var(--color-primary-fill-hover)"),
+    )
     style.remove()
     root.classList.toggle("dark", wasDark)
     await settle(button)

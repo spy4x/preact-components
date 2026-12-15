@@ -3,6 +3,7 @@ import {
   check,
   CONTRAST_HELPERS,
   type Devtools,
+  holdMs,
   PAGE_UNTIL,
   pointerToCorner,
   poll,
@@ -299,7 +300,7 @@ async function boxCenter(
   devtools: Devtools,
   selector: string,
 ): Promise<{ x: number; y: number } | null> {
-  await centreInView(devtools, `document.querySelector('${selector}')`)
+  if (!await centreInView(devtools, `document.querySelector('${selector}')`)) return null
   return await devtools.evaluate<{ x: number; y: number } | null>(`(() => {
     const el = document.querySelector('${selector}')
     if (!el) return null
@@ -386,7 +387,7 @@ async function pricingPendingCheck(devtools: Devtools): Promise<void> {
   )
   check(
     "a pending PricingTable announces the wait from the chosen plan's form alone",
-    afterFirst.regions.filter((text) => text === "One moment…").length === 1 &&
+    afterFirst.regions.filter((text) => text === "Setting up your plan…").length === 1 &&
       afterFirst.regions.filter((text) => text !== "").length === 1,
     JSON.stringify(afterFirst.regions),
   )
@@ -545,7 +546,7 @@ function demoFocus(devtools: Devtools, demo: BillingDemo): Promise<string> {
 /** Waits two frames and a little more, long enough for a render and its effects to run. */
 async function settleRender(devtools: Devtools): Promise<void> {
   await devtools.evaluate(`new Promise((done) =>
-    requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 150))))`)
+    requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, ${holdMs(150)}))))`)
     .catch(() => undefined)
 }
 

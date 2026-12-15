@@ -75,6 +75,26 @@ function docsBlockSpecs(): Spec[] {
       },
     },
     {
+      // An absolute `sr-only` span is clipped only by a positioned scroll region; otherwise it
+      // stretches the page to the table's width (spy4x/seed#1338).
+      name: "Prose at 390 px: screen-reader-only text in a wide table is positioned inside the " +
+        "table's scroll region, so the region clips it",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 390, height: 800 })
+        const region = page.locator(`#demo-Prose [data-prose-table]`)
+          .and(page.getByRole("region", { name: "Runs per month", exact: true }))
+        await region.waitFor()
+        const parent = await region.evaluate((node) => {
+          const span = node.querySelector<HTMLElement>(".sr-only")
+          if (!span) throw new Error(`the table has no sr-only span`)
+          return node.contains(span.offsetParent) ? `` : span.offsetParent?.tagName ?? `none`
+        })
+        if (parent) throw new Error(`the sr-only span is positioned by ${parent}, not the region`)
+        return "the sr-only span is positioned by the table's region"
+      },
+    },
+    {
       name:
         "Prose at 1440 px: a file path in a table cell stays on one line when the table has room",
       pageId: "ui",
@@ -127,6 +147,39 @@ function docsBlockSpecs(): Spec[] {
         if (await opacity() !== "1") throw new Error(`focused, its opacity is ${await opacity()}`)
         await page.keyboard.press("Enter")
         await page.waitForURL(/#guide-prose-why$/)
+      },
+    },
+    {
+      name: "DocsNav at 390 px: the folded list's summary shows a chevron that turns when it opens",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 390, height: 900 })
+        const nav = page.locator(`#demo-DocsNav [data-e2e="docs-nav"]`)
+        const summary = nav.locator("summary")
+        await summary.waitFor()
+        const chevron = summary.locator("svg")
+        if (await chevron.count() !== 1) throw new Error("the summary holds no chevron")
+        const turn = () => chevron.evaluate((node) => getComputedStyle(node).rotate)
+        const closed = await turn()
+        await summary.click()
+        await nav.locator("details[open]").waitFor()
+        await chevron.evaluate((node) => Promise.all(node.getAnimations().map((a) => a.finished)))
+        const open = await turn()
+        if (closed === open) throw new Error(`the chevron's rotate stays ${closed} when opened`)
+        return `rotate ${closed} closed, ${open} open`
+      },
+    },
+    {
+      name: `PrevNext: the links are named "Previous: <title>" and "Next: <title>"`,
+      pageId: "ui",
+      run: async (page) => {
+        const nav = page.locator(`#demo-PrevNext [data-e2e="prev-next"]`)
+        await nav.waitFor()
+        for (const name of ["Previous: The three apps", "Next: Guest accounts"]) {
+          if (await nav.getByRole("link", { name, exact: true }).count() !== 1) {
+            throw new Error(`no link is named "${name}": ${await nav.ariaSnapshot()}`)
+          }
+        }
       },
     },
     {

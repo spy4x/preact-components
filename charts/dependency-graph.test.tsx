@@ -26,6 +26,13 @@ describe("layoutGraph", () => {
     expect(layout.rows).toBe(1)
   })
 
+  it("lays out 200,000 nodes in one column without passing the engine's argument limit", () => {
+    const many = Array.from({ length: 200_000 }, (_, index) => ({ id: `${index}` }))
+    const layout = layoutGraph(many, [])
+    expect(layout.columns).toBe(1)
+    expect(layout.rows).toBe(200_000)
+  })
+
   it("orders a column by its neighbours' rows, so the lines do not cross", () => {
     // Input order alone would draw x beside b and y beside a, crossing both lines.
     const layout = layoutGraph(ids("a", "b", "y", "x"), [edge("a", "x"), edge("b", "y")])
@@ -147,6 +154,13 @@ describe("DependencyGraph", () => {
     expect(html).toMatch(/<g data-node="\d" [^>]*aria-hidden="true"/)
   })
 
+  it("draws a node whose href has an unsafe scheme as a plain box, not a link", () => {
+    const html = graph([{ id: "a", label: "Ship", href: "javascript:alert(1)" }], [])
+    expect(html).not.toContain("<a ")
+    expect(html).not.toContain("javascript:")
+    expect(html).toMatch(/<g data-node="0" [^>]*aria-hidden="true"/)
+  })
+
   it("draws the nodes column by column, so Tab follows the columns", () => {
     const order = [...graph().matchAll(/<[ag] data-node="\d"[^]*?title="([^"]+)"/g)].map((match) =>
       match[1].split(",")[0]
@@ -173,15 +187,30 @@ describe("DependencyGraph", () => {
     expect(text).toContain("Ship #2")
   })
 
-  it("cuts a long label where its box ends and keeps it whole in the title and the list", () => {
+  it("wraps a long label to two lines, cuts it after them and keeps it whole in the title", () => {
     const html = graph()
     expect(html).toMatch(
-      /class="truncate [^"]*">Write the documentation for every endpoint<\/span>/,
+      /class="line-clamp-2 [^"]*">Write the documentation for every endpoint<\/span>/,
     )
     expect(html).toContain(
       'title="Write the documentation for every endpoint, Owned by the docs team"',
     )
     expect(html).toContain("<li>Write the documentation for every endpoint, Owned by the docs team")
+  })
+
+  it("lets each label and badge take its own text's direction, so a right-to-left page keeps English in order", () => {
+    const html = graph()
+    expect(html.match(/<span dir="auto" class="line-clamp-2 /g)?.length).toBe(5)
+    expect(html).toMatch(
+      /<span class="flex min-w-0 ps-4"><span dir="auto" class="[^"]*">3 steps<\/span>/,
+    )
+  })
+
+  it("mirrors the drawing on a right-to-left page and turns each box's text back", () => {
+    const html = graph()
+    expect(html).toMatch(/<svg [^>]*class="[^"]*\[&amp;:dir\(rtl\)\]:-scale-x-100"/)
+    expect(html.match(/<div class="h-full p-2 \[&amp;:dir\(rtl\)\]:-scale-x-100">/g)?.length)
+      .toBe(5)
   })
 
   it("dashes a dashed edge and leaves a solid one solid", () => {
@@ -230,6 +259,21 @@ describe("DependencyGraph", () => {
     expect(html).not.toContain("<script")
   })
 
+  it("dims the rest to half opacity, so a dimmed label stays readable", () => {
+    expect(graph()).toContain(":is(:hover,:focus-visible)) [data-chain]{opacity:.5}")
+  })
+
+  it("draws a focused box's ring 4 px off its outline, so it never reads as an accent border", () => {
+    const html = graph()
+    expect(html).toContain(
+      "group-focus-visible:ring-2 group-focus-visible:ring-focus group-focus-visible:ring-offset-4",
+    )
+    // The ring and its gap, 6 px, fit inside the box's 8 px of room on every side.
+    expect(html).toMatch(
+      /<foreignObject x="0" y="0" width="200" height="88"><div class="h-full p-2 /,
+    )
+  })
+
   it("wraps the highlight rules in an @scope block", () => {
     // Unscoped, `:scope:has([data-node="3"]:hover)` matches the page root and dims every graph on it.
     const style = graph().match(/<style>([^]*?)<\/style>/)?.[1]
@@ -255,8 +299,8 @@ describe("DependencyGraph", () => {
       { from: "b", to: "a" },
     ])
     expect(html.match(/data-edge="/g)?.length).toBe(2)
-    // Two boxes in two columns: 2 × 184 + 64 + 16 wide; one row plus the loop room: 56 + 16 + 48.
-    expect(html).toContain('width="448" height="120"')
+    // Two boxes in two columns: 2 × 184 + 64 + 16 wide; one row plus the loop room: 72 + 16 + 48.
+    expect(html).toContain('width="448" height="136"')
   })
 
   it("shows a short empty state for no nodes, not an empty picture", () => {

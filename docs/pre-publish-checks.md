@@ -3,7 +3,8 @@
 A JSR version cannot be changed or deleted once it is published — a name that should not have gone
 out stays out there forever. This check runs before every release tag is pushed, so a private
 application name that slipped into a published file is caught before it ships. Known mentions not
-yet removed are tracked in [#859](https://github.com/spy4x/preact-components/issues/859). It is
+yet removed are tracked in [#1607](https://github.com/spy4x/preact-components/issues/1607) and
+[#1928](https://github.com/spy4x/preact-components/issues/1928). It is
 step 3 of the release steps in [`publishing.md`](./publishing.md).
 
 ## What it checks
