@@ -84,7 +84,7 @@ async function sourcesUnder(directory: string): Promise<string[]> {
 }
 
 describe("browser specs and checks never sleep a fixed time (#1922, #1937)", () => {
-  it("flags a fixed delay in every form a sleep takes", () => {
+  it("flags a fixed delay in each form the guard knows", () => {
     for (
       const source of [
         "await page.waitForTimeout(100)",
