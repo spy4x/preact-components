@@ -203,11 +203,16 @@ export const specs: readonly Spec[] = [
       const email = card.locator("#guide-email")
       await email.fill("ada@example.com")
       await email.and(page.locator(`[aria-describedby="guide-email-hint"]`)).waitFor()
+      // The Field's own error region: a child of the Field's root, next to the control's block.
       const region = await email
-        .locator("xpath=ancestor::div[p[@aria-live]][1]/p[@aria-live]")
-        .and(page.locator(`[aria-live="polite"]:not([id]):empty`))
+        .locator(`xpath=ancestor::div[p[@aria-live="polite"]][1]/p[@aria-live="polite"]`)
         .elementHandle()
-      if (region === null) throw new Error("the Field has no empty live region without an error")
+      const state = await region.evaluate((found) => `id="${found.id}" text="${found.textContent}"`)
+      if (state !== `id="" text=""`) {
+        throw new Error(
+          `without an error the Field's live region should be empty with no id: ${state}`,
+        )
+      }
 
       await email.fill("not-an-address")
       const error = card.locator("#guide-email-error")
