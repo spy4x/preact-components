@@ -24,6 +24,7 @@ import {
   DataTable,
   describedImages,
   Elapsed,
+  EmptyState,
   Field,
   FormatContext,
   Grid,
@@ -55,6 +56,7 @@ import {
   type StatusMarkStatus,
   type TabItem,
   Table,
+  TableCellLabel,
   Tabs,
   Timeline,
   type TimelineItem,
@@ -78,7 +80,7 @@ import { createFormatters } from "@spy4x/time/format"
 import { serializeSort, type SortRule } from "@spy4x/platform/universal/sort"
 import { useSignal } from "@preact/signals"
 import { type ComponentChildren, Fragment } from "preact"
-import { useId, useRef } from "preact/hooks"
+import { useEffect, useId, useRef } from "preact/hooks"
 import {
   IconLogout,
   IconMoon,
@@ -102,7 +104,12 @@ import { storefrontDemos } from "./storefront.tsx"
 import { attachmentDemos } from "./attachments.tsx"
 import { LiveTimelineDemo } from "./timeline-live.tsx"
 import { ZoomableImages } from "@spy4x/preact-ui/zoomable-images"
-import { KanbanBoard, type KanbanItem, moveKanbanItem } from "@spy4x/preact-ui/kanban-board"
+import {
+  KanbanBoard,
+  type KanbanColumn,
+  type KanbanItem,
+  moveKanbanItem,
+} from "@spy4x/preact-ui/kanban-board"
 import { type SortableItem, SortableList } from "@spy4x/preact-ui/sortable-list"
 import type { DemoFragment } from "../registry.ts"
 import {
@@ -1031,6 +1038,63 @@ function TableDemo() {
   )
 }
 
+/**
+ * The same transactions with `stacked`: below `sm` each row is a card, and `TableCellLabel` names
+ * each value there, since the header is read by screen readers only. From `sm` up it is the table
+ * above, net row included.
+ */
+function StackedTableDemo() {
+  return (
+    <Table
+      stacked
+      rowDataE2E="ui-guide-stacked-row"
+      caption="February transactions, one card per row on a phone"
+      captionClass="sr-only"
+      headerSlot={
+        <>
+          <th scope="col" class="text-start">Date</th>
+          <th scope="col" class="text-start">Merchant</th>
+          <th scope="col" class="text-start">Status</th>
+          <th scope="col" class="text-end">Amount</th>
+        </>
+      }
+      bodyKeys={tableRows.map((row) => row.date)}
+      bodySlots={tableRows.map((row) => (
+        <>
+          <td class="whitespace-nowrap tabular-nums">
+            <TableCellLabel>Date</TableCellLabel> {row.date}
+          </td>
+          <td class="font-medium">
+            <TableCellLabel>Merchant</TableCellLabel>{" "}
+            <span class="inline-flex items-center gap-2">
+              <Avatar name={row.merchant} alt="" size="xs" />
+              {row.merchant}
+            </span>
+          </td>
+          <td class="whitespace-nowrap">
+            <TableCellLabel>Status</TableCellLabel>{" "}
+            <Badge
+              text={row.status ? "cleared" : "pending"}
+              tone={row.status ? "success" : "neutral"}
+            />
+          </td>
+          <td class="tabular-nums sm:text-end">
+            <TableCellLabel>Amount</TableCellLabel> {row.amount}
+          </td>
+        </>
+      ))}
+      footerSlot={
+        <tr class="text-sm font-medium">
+          <td colspan={3} class="px-6 py-3 text-end">Net</td>
+          <td class="px-6 py-3 text-end tabular-nums">
+            {tableRows.reduce((total, row) => total + row.amount, 0)}
+          </td>
+        </tr>
+      }
+    />
+  )
+}
+
 /** One row's `amount` is `null`, so the demo also shows that a blank cell still sorts. */
 const dataTableRows: DataTableInvoice[] = [
   { id: "inv-1", date: "2026-02-01", merchant: "Coffee & Co", amount: -450 },
@@ -1103,6 +1167,39 @@ function DataTableDemo() {
       </Stack>
       <DataTableServerDemo />
       <DataTableCursorDemo />
+      <DataTableEmptyDemo />
+    </Stack>
+  )
+}
+
+/**
+ * An empty `DataTable` whose columns would overflow a 390 px screen: the empty state replaces the
+ * scrolling table so its message wraps inside the viewport instead of clipping at the right edge.
+ */
+function DataTableEmptyDemo() {
+  return (
+    <Stack gap="sm" data-e2e="data-table-empty">
+      <DataTable
+        caption="Filtered invoices"
+        columns={[
+          { key: "date", header: "Invoice date", sortable: true },
+          { key: "merchant", header: "Merchant name", sortable: true },
+          { key: "amount", header: "Amount due", sortable: true, align: "right" },
+          { id: "status", header: "Payment status", render: () => null },
+          { id: "actions", header: "Row actions", render: () => null },
+        ]}
+        rows={[]}
+        rowKey={(row: DataTableInvoice) => row.id}
+        sort={[]}
+        onSortChange={() => {}}
+        empty={
+          <EmptyState
+            headingLevel={4}
+            title="No matching invoices"
+            description="Try a different search or clear your filters."
+          />
+        }
+      />
     </Stack>
   )
 }
@@ -2234,6 +2331,12 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         type: "string",
         description: "Classes for the caption, such as `sr-only` to hide it visually.",
       },
+      {
+        name: "stacked",
+        type: "boolean",
+        description:
+          "On a phone, one card per row instead of a sideways scroll; name each value with `TableCellLabel`. Off by default.",
+      },
     ],
     snippet: `<Table
   caption="February transactions"
@@ -2242,8 +2345,21 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
   bodySlots={rows.map((row) => <td>{row.merchant}</td>)}
   bodyKeys={rows.map((row) => row.id)}
   footerSlot={<tr>…</tr>}
+/>
+
+<Table
+  stacked
+  headerSlot={<th scope="col">Merchant</th>}
+  bodySlots={rows.map((row) => (
+    <td><TableCellLabel>Merchant</TableCellLabel> {row.merchant}</td>
+  ))}
 />`,
-    render: () => <TableDemo />,
+    render: () => (
+      <Stack gap="lg">
+        <TableDemo />
+        <StackedTableDemo />
+      </Stack>
+    ),
   },
   DataTable: {
     summary:
@@ -2548,6 +2664,17 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         default: "English",
         description: "The words the hints show for a key.",
       },
+      {
+        name: "lazy",
+        type: "boolean",
+        default: "false",
+        description: "Renders only the active panel instead of every panel, hidden.",
+      },
+      {
+        name: "listClass / tabClass / panelClass",
+        type: "string",
+        description: "Utilities added to the tab list, to every tab and to every panel.",
+      },
     ],
     snippet: `<Tabs
   tabs={[
@@ -2803,6 +2930,26 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
     summary:
       "Lets a reader open any image inside a container at full size, by click or keyboard, and page through the others.",
     wide: false,
+    props: [
+      {
+        name: "containerSelector",
+        type: "string",
+        default: `"[data-lightbox]"`,
+        description: "The elements whose images open, each paged through on its own.",
+      },
+      {
+        name: "imageSelector",
+        type: "string",
+        default: `"img"`,
+        description: "The images inside a container that open.",
+      },
+      {
+        name: "zoomCursor",
+        type: "boolean",
+        default: "true",
+        description: "Gives every image that opens a zoom-in cursor.",
+      },
+    ],
     snippet: `<ZoomableImages
   containerSelector="[data-lightbox]"
   fallbackAlt="Figure"
@@ -3271,15 +3418,34 @@ const kanbanTasks: readonly DemoTask[] = [
 
 /** The board with its own items, the last move `onMove` reported, and a reset. */
 function KanbanBoardDemo() {
+  const columns = useSignal<readonly KanbanColumn[]>(kanbanColumns)
   const tasks = useSignal<readonly DemoTask[]>(kanbanTasks)
   const last = useSignal("none yet")
   const opened = useSignal("none yet")
   const refuse = useSignal(false)
 
+  // A browser spec changes the board's data while a card is held, as a live update would, without
+  // moving focus: an event with `{ columns?: column ids, removeItem?: item id }`.
+  useEffect(() => {
+    const change = (event: Event) => {
+      const { detail } = event as CustomEvent<{ columns?: string[]; removeItem?: string }>
+      if (detail.columns !== undefined) {
+        columns.value = detail.columns.flatMap((id) =>
+          kanbanColumns.filter((column) => column.id === id)
+        )
+      }
+      if (detail.removeItem !== undefined) {
+        tasks.value = tasks.value.filter((task) => task.id !== detail.removeItem)
+      }
+    }
+    document.addEventListener("kanban-demo-change", change)
+    return () => document.removeEventListener("kanban-demo-change", change)
+  }, [])
+
   return (
     <Stack gap="sm">
       <KanbanBoard
-        columns={kanbanColumns}
+        columns={columns.value}
         items={tasks.value}
         renderItem={(task) => task.title}
         itemLabel={(task) => task.title}
@@ -3306,6 +3472,7 @@ function KanbanBoardDemo() {
             variant="outline"
             data-e2e="kanban-reset"
             onClick={() => {
+              columns.value = kanbanColumns
               tasks.value = kanbanTasks
               last.value = "none yet"
               opened.value = "none yet"

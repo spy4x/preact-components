@@ -216,6 +216,36 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "Lightbox: Alt+ArrowLeft keeps the image and is not prevented, so the browser's Back " +
+      "still works; a plain ArrowLeft then shows the previous image (#1926)",
+    pageId: "ui",
+    run: async (page) => {
+      const dialog = await openLightbox(page, `Open "A purple rectangle"`, 1440, 900)
+      await dialog.locator("p", { hasText: "1 of 3" }).waitFor()
+      // Records what reached the window, then cancels it, so an unprevented Alt+Left cannot
+      // navigate the page away in the middle of the spec.
+      await page.evaluate(() => {
+        const seen: boolean[] = []
+        Object.assign(globalThis, { altArrowSeen: seen })
+        addEventListener("keydown", (event) => {
+          if (event.key !== "ArrowLeft" || !event.altKey) return
+          seen.push(event.defaultPrevented)
+          event.preventDefault()
+        })
+      })
+      await page.keyboard.press("Alt+ArrowLeft")
+      const seen = await page.evaluate(() =>
+        (globalThis as unknown as { altArrowSeen: boolean[] }).altArrowSeen
+      )
+      if (JSON.stringify(seen) !== "[false]") {
+        throw new Error(`Alt+ArrowLeft reached the window prevented: ${JSON.stringify(seen)}`)
+      }
+      await page.keyboard.press("ArrowLeft")
+      await dialog.locator("p", { hasText: "3 of 3" }).waitFor()
+      return "Alt+ArrowLeft passed through; ArrowLeft wrapped to 3 of 3"
+    },
+  },
+  {
     name: "Lightbox: in a right-to-left page the English counter still reads left to right",
     pageId: "ui",
     run: async (page) => {

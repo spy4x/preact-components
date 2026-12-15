@@ -1,5 +1,5 @@
 import { pageHref } from "@spy4x/preact-ui-guide/routes"
-import { check, type Devtools, inFreshFrame, PAGE_UNTIL, poll } from "./harness.ts"
+import { check, type Devtools, inFreshFrame, PAGE_UNTIL, poll, scaleTimeout } from "./harness.ts"
 
 /**
  * `signals/`'s browser checks: the theme store and its bootstrap script setting `color-scheme`
@@ -134,7 +134,10 @@ async function bootstrapColorSchemeCheck(
         requestStage: "Request",
       }],
     })
-    const paused = devtools.once<{ requestId: string }>("Fetch.requestPaused", 20_000)
+    const paused = devtools.once<{ requestId: string }>(
+      "Fetch.requestPaused",
+      scaleTimeout(20_000),
+    )
     // Handled here too, so a frame that never loads cannot leave this rejection unobserved.
     paused.catch(() => {})
     await inFreshFrame(

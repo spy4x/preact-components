@@ -279,4 +279,16 @@ describe("SiteHeader", () => {
     expect(headerTag).toContain("shadow-lg")
     expect(headerTag).toContain("border-b")
   })
+
+  it("passes a data attribute to the root header", () => {
+    const html = render(<SiteHeader links={links} brand="Acme" data-umami-event="header" />)
+    expect(html).toMatch(/^<header [^>]*data-umami-event="header"/)
+  })
+
+  it("puts a link's data attribute on its desktop and its mobile panel copy", () => {
+    const tracked = [{ label: "Pricing", href: "/pricing", "data-umami-event": "nav-pricing" }]
+    const copies = linksTo(render(<SiteHeader links={tracked} brand="Acme" />), "/pricing")
+    expect(copies.length).toBe(2)
+    for (const copy of copies) expect(copy).toContain(`data-umami-event="nav-pricing"`)
+  })
 })

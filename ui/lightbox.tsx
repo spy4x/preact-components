@@ -456,6 +456,8 @@ export function Lightbox(
       const state = latest.current
       if (state.open) keepTabInside(event, dialog)
       if (!state.open || state.total <= 1) return
+      // Alt, Ctrl or Meta with an arrow is the browser's (Back, Forward) or the system's, not ours.
+      if (event.altKey || event.ctrlKey || event.metaKey) return
       // Inside the full-size box, Left and Right scroll the image sideways instead of paging.
       if (state.fullSize && (event.target as Element).closest?.("[data-lightbox-stage]")) return
       const step = inlineStep(event.key, isRightToLeft(dialog))
@@ -506,7 +508,7 @@ export function Lightbox(
   }, [])
 
   // The restore itself is measured, not merely hoped for, and the measurement is the same one
-  // `ui/modal.tsx`'s own `#148` paragraph records: the browser `pages/checks/ui.ts` drives hands
+  // `ui/modal.tsx`'s own focus-restore paragraph records: the browser `pages/checks/ui.ts` drives hands
   // focus back to the pre-`showModal()` element by itself, so deleting the `restoreFocus` call
   // below and re-running `imageGalleryChecks` left its focus-return check green — Chromium restored
   // focus on its own. The call stays anyway, for an engine that does not, and costs nothing beyond a
