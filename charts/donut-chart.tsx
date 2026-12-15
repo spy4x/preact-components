@@ -95,7 +95,7 @@ export function donutGeometry(
       segments: data.map((datum, index) => ({
         label: datum.label,
         value: values[index],
-        color: datum.color ?? seriesColor(index, options.colors),
+        color: sliceColor(data, index, options.colors),
         share: 0,
         percent: "0.0%",
         startPercent: 0,
@@ -113,7 +113,7 @@ export function donutGeometry(
     const startPercent = roundPercent(offset * 100)
     offset += share
     const endPercent = roundPercent(offset * 100)
-    const color = datum.color ?? seriesColor(index, options.colors)
+    const color = sliceColor(data, index, options.colors)
 
     stops.push(`${color} ${startPercent}% ${endPercent}%`)
     segments.push({
@@ -368,6 +368,24 @@ export function DonutChart({
       </div>
     </div>
   )
+}
+
+/**
+ * A slice's colour: its own, else the palette's. The palette wraps, so a last slice that would take
+ * the first slice's colour, right next to it on the ring, skips one step instead.
+ */
+function sliceColor(
+  data: readonly DonutDatum[],
+  index: number,
+  colors: readonly string[] | undefined,
+): string {
+  const own = data[index].color
+  if (own !== undefined) return own
+  const color = seriesColor(index, colors)
+  const isLast = index > 0 && index === data.length - 1
+  return isLast && color === (data[0].color ?? seriesColor(0, colors))
+    ? seriesColor(index + 1, colors)
+    : color
 }
 
 /** Percentages rounded to two decimals, so the gradient string is stable across renders. */

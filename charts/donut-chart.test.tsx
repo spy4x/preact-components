@@ -1,12 +1,18 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { render } from "preact-render-to-string"
+import { seriesColor } from "./colors.ts"
 import { DonutChart, type DonutDatum, donutGeometry } from "./donut-chart.tsx"
 
 const data: DonutDatum[] = [
   { label: "subscriptions", value: 3, color: "#111111" },
   { label: "one-off", value: 1, color: "#222222" },
 ]
+
+/** `count` slices of value 1 with no colour of their own, so each takes the palette's. */
+function slices(count: number): DonutDatum[] {
+  return Array.from({ length: count }, (_, index) => ({ label: `s${index}`, value: 1 }))
+}
 
 describe("donutGeometry", () => {
   it("turns values into cumulative shares", () => {
@@ -79,6 +85,44 @@ describe("donutGeometry", () => {
 
     expect(geometry.segments).toEqual([])
     expect(geometry.total).toBe(0)
+  })
+
+  it("gives no two neighbouring slices of nine, the last next to the first, the same colour", () => {
+    const geometry = donutGeometry(slices(9))
+    const colors = geometry.segments.map((segment) => segment.color)
+
+    for (const [index, color] of colors.entries()) {
+      expect(color).not.toBe(colors[(index + 1) % colors.length])
+    }
+    expect(geometry.gradient).toContain(`${colors[8]} `)
+  })
+
+  it("keeps the eight palette colours of eight slices in palette order", () => {
+    const colors = donutGeometry(slices(8)).segments.map((segment) => segment.color)
+
+    expect(colors).toEqual(slices(8).map((_, index) => seriesColor(index)))
+  })
+
+  it("keeps an explicit colour on the last slice even when it matches the first", () => {
+    const data = [...slices(8), { label: "s8", value: 1, color: seriesColor(0) }]
+
+    expect(donutGeometry(data).segments[8].color).toBe(seriesColor(0))
+  })
+
+  it("moves the last slice off the first slice's colour when nothing is plottable", () => {
+    const data = slices(9).map((datum) => ({ ...datum, value: 0 }))
+    const colors = donutGeometry(data).segments.map((segment) => segment.color)
+
+    expect(colors[8]).not.toBe(colors[0])
+    expect(colors[8]).not.toBe(colors[7])
+  })
+
+  it("moves the last of four slices off the first colour of a three-colour palette", () => {
+    const colors = donutGeometry(slices(4), { colors: ["#a", "#b", "#c"] }).segments.map((
+      segment,
+    ) => segment.color)
+
+    expect(colors).toEqual(["#a", "#b", "#c", "#b"])
   })
 })
 
