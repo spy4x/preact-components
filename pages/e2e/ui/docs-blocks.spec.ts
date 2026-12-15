@@ -198,6 +198,9 @@ function docsBlockSpecs(): Spec[] {
       run: async (page) => {
         await page.setViewportSize({ width: 390, height: 844 })
         await page.locator("#demo-Prose [data-prose-anchor]").first().waitFor({ state: "attached" })
+        // One short line, so the wider anchor cannot wrap the heading in any font.
+        await page.locator("#demo-Prose [data-prose-heading] > :first-child").first()
+          .evaluate((heading) => heading.textContent = "Why")
         const [mouse] = await measureHeadings(page)
         await emulateTouch(page)
         const [prose, section] = await measureHeadings(page)
