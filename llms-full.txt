@@ -572,6 +572,7 @@ The interfaces here describe the slice actually consumed, and nothing else.
 | `emptyTitle`                             | `"Nothing here yet"`            | headline in place of the table when the list has no row              |
 | `noMatchTitle`                           | `"Nothing matches your search"` | the same when the search leaves no row                               |
 | `emptyDescription`, `noMatchDescription` | —                               | a second line under either headline                                  |
+| `resultCountLabel`                       | `"1 result"`, `"N results"`     | what a screen reader hears after a search or a status change         |
 
 A list with no row to show renders the library's `EmptyState` in place of the table, a
 `role="status"` with `emptyTitle`, or `noMatchTitle` when a search term is set. It is held back
@@ -580,6 +581,14 @@ store has loaded once `store.op.list` holds a non-null `result` or the store hol
 built with `buildModelStore` sets that `result` when its list arrives. With `rows`, pass a `loading`
 signal that is true while the rows are on their way. A test double that leaves `result` at `null`
 and holds no row gets an empty table.
+
+A visually hidden live region tells a screen reader what a search or an Active/Archived switch
+left: the count of every matching row (`resultCountLabel`, not the rows of the page shown), or the
+empty state's title when none matches. The empty state's own `role="status"` is created together
+with its text, so it is usually not announced; the region is there from the first render, empty, and
+gains its text only once the term or the status changes, from the list or from outside it (the
+address, Back). A page load says nothing, and neither does a list still loading or whose load
+failed.
 
 Every row is rendered unless `pageSize` is given. With it, the rows the search and the status
 filter leave are cut into pages, and the library's `Pagination` sits under the table once they fill
@@ -958,6 +967,9 @@ the same rules.
   for `"archived"`, the active rows otherwise. `listRows(store, status, query, match)` filters that
   slice by the search term the way `CrudList` does. `pageOf(rows, page, pageSize)` cuts one page
   out of those rows and returns `{ rows, page, pageCount }`, with the page brought into range.
+  `resultAnnouncement(matches, searching, ready, words)` is what the list's live region says after a
+  search or a status change: the match count, the no-match or empty title for none, and nothing
+  while the rows are not known.
 - `editorState({ initialized, validation, canChange, inProgress, blocked })` derives what the
   editor's buttons show: whether the form is valid, whether it is busy, and whether Save is enabled.
   Save needs a loaded, valid row, a user who may change it, no request in flight and nothing
@@ -988,7 +1000,7 @@ deno test crud/       # from the repository root
 Every module has a colocated suite: the save-enabled
 rule, the submit routing, the archive toggle and editor chrome (`crud-editor.test.tsx`), the field rows
 rendered to real markup (`field.test.tsx`), the list's status switch, count, error, search binding
-actions column, empty state (on the real `buildModelStore` too) and paging (`crud-list.test.tsx`), the two structural interfaces satisfied by the real
+actions column, empty state (on the real `buildModelStore` too), result announcement and paging (`crud-list.test.tsx`), the two structural interfaces satisfied by the real
 `buildModelStore` (`store.test.ts`), and the ported regions resource
 (`examples/regions.test.tsx`). No network, no timers left running.
 
