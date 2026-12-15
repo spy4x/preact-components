@@ -26,6 +26,13 @@ describe("layoutGraph", () => {
     expect(layout.rows).toBe(1)
   })
 
+  it("lays out 200,000 nodes in one column without passing the engine's argument limit", () => {
+    const many = Array.from({ length: 200_000 }, (_, index) => ({ id: `${index}` }))
+    const layout = layoutGraph(many, [])
+    expect(layout.columns).toBe(1)
+    expect(layout.rows).toBe(200_000)
+  })
+
   it("orders a column by its neighbours' rows, so the lines do not cross", () => {
     // Input order alone would draw x beside b and y beside a, crossing both lines.
     const layout = layoutGraph(ids("a", "b", "y", "x"), [edge("a", "x"), edge("b", "y")])
