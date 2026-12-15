@@ -395,7 +395,10 @@ function RowBody(
           />
         )
         : (
-          <span class="flex size-10 shrink-0 items-center justify-center rounded-md bg-hover text-muted">
+          <span
+            data-e2e="attachment-icon"
+            class="flex size-10 shrink-0 items-center justify-center rounded-md bg-hover text-muted"
+          >
             <Icon class="size-5" aria-hidden="true" />
           </span>
         )}

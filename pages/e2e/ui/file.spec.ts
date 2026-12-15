@@ -66,7 +66,7 @@ function fileSpecs(): Spec[] {
         // Zeros typed as PNG: the preview URL exists, but the browser cannot draw it.
         await page.locator("#guide-file-input").setInputFiles(chosenFile("a.png", "image/png"))
         const row = page.locator("#demo-FileInput li", { hasText: "a.png" })
-        await row.locator("span.size-10 > svg").waitFor()
+        await row.locator(`[data-e2e="file-input-icon"] > svg`).waitFor()
         const images = await row.locator("img").count()
         if (images !== 0) throw new Error("the row still draws the undecodable image")
       },
@@ -140,7 +140,7 @@ function fileSpecs(): Spec[] {
           img.src = "data:image/png;base64,AA=="
         })
         await thumbnail.waitFor({ state: "detached" })
-        await row.locator("span.size-10 > svg").waitFor()
+        await row.locator(`[data-e2e="attachment-icon"] > svg`).waitFor()
       },
     },
     {
@@ -173,7 +173,7 @@ function fileSpecs(): Spec[] {
           if (!failed) throw new Error("the undecodable thumbnail did not fail before hydration")
         })
         await row("tickets.png").locator("img").waitFor({ state: "detached" })
-        await row("tickets.png").locator("span.size-10 > svg").waitFor()
+        await row("tickets.png").locator(`[data-e2e="attachment-icon"] > svg`).waitFor()
         const kept = await row("beach.jpg").locator("img").count()
         if (kept !== 1) throw new Error("an off-screen lazy thumbnail was taken for a broken one")
         return `beach.jpg before hydration: ${lazy}`

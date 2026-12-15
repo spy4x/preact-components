@@ -90,13 +90,18 @@ export default defineConfig({
   Fresh's `createDefine`.
 - `page(data, { status, headers })` — what a handler returns to give its page data.
 - `fsRoutes(app, files)` — Fresh's `routes/` folder conventions over an `import.meta.glob`:
-  `[x]`, `[[x]]` and `[...x]` segments, `_middleware`, `_layout` and `_app` files. A more specific
+  `[x]`, `[[x]]` and `[...x]` segments, `_middleware`, `_layout` and `_app` files. A
+  `_middleware` file without a `handler` export fails at start, naming the file. A more specific
   route wins: `/pricing` is the pricing page, not a language called `pricing` under `[[lang]]`.
 
 ## Rendering
 
 - `Head` — its children go into the page's `<head>`: a `<title>`, or a `<meta>` with the same
-  name, replaces the wrapper's, the rest go at the end, after the stylesheets.
+  name, replaces the wrapper's, the rest go at the end, after the stylesheets. A `<title>` inside
+  an `<svg>` stays the icon's own.
+- A page, a layout or the app wrapper declared `async` is awaited, and may answer with a
+  `Response` instead of markup. Any other renders as a component, so it can use hooks, and fails
+  the render if it returns a Promise or a `Response`.
 - `asset(path)` — `path` with the build id (`?__v=…`), so it can be cached for a year. Every
   `<img>` and `<source>` on this site gets it on its own, and so does a
   `<link rel="preload" as="image">` in its `href` and `imagesrcset`, so the preload and the image
@@ -107,7 +112,8 @@ export default defineConfig({
   marked `<!--island:N-->…<!--/island:N-->`, its props go to the browser as JSON in
   `<script id="__islands">`, and the page loads the client script with a `Link: rel=modulepreload`
   header for its chunks. A page with no island loads no script. A prop JSON cannot carry, such as
-  a function, fails the render.
+  a function or an element, fails the render, and so does an island's own `children`; data nested
+  in a prop may use any key.
 - A link to the current page gets `aria-current="page"`, one to an ancestor `aria-current="true"`. A link with a `#fragment` is left unmarked.
 
 ## Static files

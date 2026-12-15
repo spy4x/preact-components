@@ -65,14 +65,20 @@ export function declarationsByName(
  *
  * @param name The component's export name.
  * @param byName {@link declarationsByName}.
+ * @param own When given, only props declared in a file it accepts count: a type declared in no such
+ *   file (Preact's `JSX.HTMLAttributes`) adds nothing, so a component's own props are left.
  * @returns The prop names, every call signature's together; `null` when a props type is open or no
  *   call signature can be read.
  */
-export function propNames(name: string, byName: Map<string, DocDeclaration[]>): PropNames {
+export function propNames(
+  name: string,
+  byName: Map<string, DocDeclaration[]>,
+  own?: (file: string) => boolean,
+): PropNames {
   const declaration = byName.get(name)?.find((d) => d.kind === "function" || d.kind === "variable")
   if (!declaration) return null
   const file = declaration.location?.filename ?? ""
-  const context = { byName, seen: new Set<string>() }
+  const context = { byName, seen: new Set<string>(), own }
   // deno-lint-ignore no-explicit-any
   const def = (declaration as any).def
   const signatures = declaration.kind === "function"
@@ -130,6 +136,8 @@ function typesNamed(typeName: string, context: WalkContext): DocDeclaration[] {
 interface WalkContext {
   byName: Map<string, DocDeclaration[]>
   seen: Set<string>
+  /** Which files' declarations count; every file's when absent. */
+  own?: (file: string) => boolean
 }
 
 /** The property names a type node in `file` allows, or `null` when it is open. */
@@ -193,6 +201,8 @@ function namedType(typeName: string, file: string, context: WalkContext): PropNa
   const here = candidates.filter((d) => d.location?.filename === file)
   const declarations = here.length > 0 ? here : candidates
   if (declarations.length === 0) return null
+  const { own } = context
+  if (own && !declarations.some((d) => own(d.location?.filename ?? ""))) return new Set()
 
   const all = new Set<string>()
   // deno-lint-ignore no-explicit-any
@@ -384,4 +394,41 @@ export function propsReport(
     }
   }
   return { problems, checked: [...checked].sort(), open: [...open].sort() }
+}
+
+/**
+ * Every prop a card leaves unnamed: a prop its component declares that the card's props table, no
+ * snippet and no demo source writes. `children` counts as named, as a snippet writes it as content.
+ *
+ * @param cards The cards to check.
+ * @param ownProps The props a component declares itself, inherited HTML attributes left out; `null`
+ *   or `undefined` when they cannot be listed or the card is no component.
+ * @param demoSources The source text of every demo, read for the attributes it writes on each tag.
+ * @returns One `Component.prop` per unnamed prop, sorted.
+ */
+export function unnamedProps(
+  cards: CardInput[],
+  ownProps: (component: string) => PropNames | undefined,
+  demoSources: string[],
+): string[] {
+  const named = new Map<string, Set<string>>()
+  const add = (component: string, names: Iterable<string>) => {
+    const set = named.get(component) ?? new Set(["children"])
+    for (const name of names) set.add(name)
+    named.set(component, set)
+  }
+  for (const source of [...cards.map((card) => card.snippet), ...demoSources]) {
+    for (const tag of snippetTags(source)) add(tag.name, tag.attributes)
+  }
+  for (const card of cards) add(card.name, card.propRows.flatMap(rowNames))
+
+  const unnamed: string[] = []
+  for (const card of cards) {
+    const props = ownProps(card.name)
+    if (!props) continue
+    for (const prop of props) {
+      if (!named.get(card.name)!.has(prop)) unnamed.push(`${card.name}.${prop}`)
+    }
+  }
+  return unnamed.sort()
 }

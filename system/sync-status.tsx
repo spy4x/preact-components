@@ -10,6 +10,7 @@ import { useSignal } from "@preact/signals"
 import { cn } from "@spy4x/preact-cn"
 import { Button } from "@spy4x/preact-ui/button"
 import { StatusMark, type StatusMarkStatus } from "@spy4x/preact-ui/status-mark"
+import { TOUCH_TARGET } from "@spy4x/preact-ui/touch-target"
 import { useFocusFallback } from "@spy4x/preact-ui/use-focus-after-removal"
 import type { JSX } from "preact"
 import { useEffect, useRef } from "preact/hooks"
@@ -85,7 +86,12 @@ const MARKS: Record<SyncState, StatusMarkStatus> = {
 }
 
 export interface SyncStatusProps extends SyncStateInput {
-  /** Starts a sync again. The Retry button shows only when the last sync failed and this is given. */
+  /**
+   * Starts a sync again. The Retry button shows only when the last sync failed and this is given.
+   *
+   * Set `syncing` (and clear `failed`) within the call: Retry stays busy only through a sync that
+   * starts in the same update as the press. A call that leaves the state failed leaves Retry idle.
+   */
   onRetry?: () => void
   /** Words to replace, each with an English default. */
   labels?: Partial<SyncStatusLabels>
@@ -135,9 +141,11 @@ export function SyncStatus(
   // Retry leaving with focus on it hands focus to this element, which stays.
   useFocusFallback(root, () => root.current)
 
+  // After every commit, not only a change of state: a Retry whose `onRetry` left the state failed
+  // commits no change, and a latch kept then would show a later automatic sync as a busy Retry.
   useEffect(() => {
     if (state !== "syncing") retrying.value = false
-  }, [state])
+  })
 
   const text = state === "synced" ? words.synced : words[state](pending)
 
@@ -156,6 +164,7 @@ export function SyncStatus(
           <Button
             variant="ghost"
             size="sm"
+            class={TOUCH_TARGET}
             busy={retryRunning}
             onClick={() => {
               retrying.value = true
