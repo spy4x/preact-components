@@ -1,7 +1,7 @@
 /**
  * `@spy4x/preact-server` — a small website server with Fresh 2's API shape: routes, middleware,
  * layouts, pages rendered with Preact, islands woken in the browser, and static files with
- * Fresh's cache rules. Web standards only, so it runs on Deno, Node and Bun.
+ * Fresh's cache rules. Written on web standards for Deno, Node and Bun, and tested under Deno only.
  *
  * The browser half is `@spy4x/preact-server/client`, the build half `@spy4x/preact-server/vite`.
  *
