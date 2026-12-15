@@ -62,7 +62,9 @@ const ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   // The trigger drawn by a component of its own, which `SiteSearch` draws before its palette
   // loads: 63.1 KB (#1403).
   // `Toastr` pausing on hover and on focus as two separate holds: 64.1 KB (#1875).
-  "island-command-palette.tsx": 65_000,
+  // `matchEntry` from `@spy4x/platform` 1.146 returning label runs and a corrected query: 65.9 KB
+  // (#1970).
+  "island-command-palette.tsx": 67_000,
   // An article figure: `Explorable`, a `Slider`, stacked `Bars` and a `DotPlot`: 36.0 KB (#958, #524).
   // Eight series colours instead of five, in the chart's palette class: 36.2 KB (#957).
   "island-explorable-bars.tsx": 37_000,
@@ -74,7 +76,9 @@ const ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   "island-screen-tour.tsx": 38_000,
   // A modal around a combobox, after the modal's close button stopped rendering `Button`: 44.0 KB
   // (#1477).
-  "island-modal-combobox.tsx": 46_000,
+  // `matchEntry` from `@spy4x/platform` 1.146 returning label runs and a corrected query: 46.6 KB
+  // (#1970).
+  "island-modal-combobox.tsx": 47_000,
 }
 
 /**
