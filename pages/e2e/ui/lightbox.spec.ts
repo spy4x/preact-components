@@ -170,11 +170,7 @@ export const specs: readonly Spec[] = [
       // axe cannot find the caption's background ("overlapped by another element": the dialog's
       // layers stack over it), so it reports contrast as incomplete and its rule is off here. The
       // caption is 75% white on the scrim over an opaque black backdrop, far above 4.5:1.
-      const { violations } = await new AxeBuilder({ page }).include(DIALOG)
-        .disableRules(["color-contrast"]).analyze()
-      if (violations.length > 0) {
-        throw new Error(violations.map((rule) => `${rule.id}: ${rule.help}`).join("; "))
-      }
+      await expectAxeClean(page, DIALOG)
       return `image ${picture.top}–${picture.bottom}px, caption ${text.top}–${text.bottom}px ` +
         `(${lines} lines), axe clean`
     },
