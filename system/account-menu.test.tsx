@@ -209,9 +209,43 @@ describe("AccountMenu", () => {
     }
   })
 
-  it("puts the caller's data-e2e on the trigger", () => {
-    const html = render(<AccountMenu user={user} dataE2E="sidebar-account" />)
+  it("puts the caller's data-e2e on the trigger and scopes the menu's own hooks with it", () => {
+    const html = render(
+      <AccountMenu
+        user={user}
+        header
+        language={{ languages: ["en", "de"], current: "en", onSelect: () => undefined }}
+        onThemeChange={() => undefined}
+        dataE2E="sidebar-account"
+      />,
+    )
     expect(triggerTag(html, "sidebar-account")).not.toEqual("")
+    expect(html).toContain('data-e2e="sidebar-account-header"')
+    expect(html).toContain('data-e2e="sidebar-account-language"')
+    expect(html).toContain('data-e2e="sidebar-account-theme"')
+    for (const value of ["system", "light", "dark"]) {
+      expect(html).toContain(`data-e2e="sidebar-account-theme-${value}"`)
+    }
+    expect(html).not.toContain('data-e2e="account-menu-')
+  })
+
+  it("strips a trailing -button from dataE2E when scoping the menu's own hooks", () => {
+    const html = render(
+      <AccountMenu
+        user={user}
+        headerHref="/profile"
+        language={{ languages: ["en", "de"], current: "en", onSelect: () => undefined }}
+        onThemeChange={() => undefined}
+        dataE2E="shell-user-menu-button"
+      />,
+    )
+    expect(triggerTag(html, "shell-user-menu-button")).not.toEqual("")
+    expect(html).toContain('data-e2e="shell-user-menu-header"')
+    expect(html).toContain('data-e2e="shell-user-menu-language"')
+    expect(html).toContain('data-e2e="shell-user-menu-theme"')
+    for (const value of ["system", "light", "dark"]) {
+      expect(html).toContain(`data-e2e="shell-user-menu-theme-${value}"`)
+    }
   })
 
   it("draws the tag as a neutral gray badge under the avatar, inside the trigger's name", () => {

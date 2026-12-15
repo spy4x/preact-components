@@ -298,7 +298,7 @@ export const timeRangePresets: readonly TimeRangePreset[] = ["last-hour", "last-
  * back, `2026-10-25T02:30` happens twice in `Europe/Berlin`, and most date libraries convert it to
  * the earlier of the two. So a range can also carry the exact instant behind each end —
  * `fromInstant` and `toInstant`, UTC ISO 8601 strings such as `2026-10-25T01:30:00.000Z` — and a
- * caller that queries by the range should read those rather than convert the strings itself (#264).
+ * caller that queries by the range should read those rather than convert the strings itself.
  * Both are optional here, so every range written before they existed is still a `DateTimeRange`;
  * {@link ExactDateTimeRange} is the shape that always has them, and it is what
  * {@link rangeForTimePreset}, {@link exactDateTimeRange} and `DateRangePicker`'s `withTime` mode

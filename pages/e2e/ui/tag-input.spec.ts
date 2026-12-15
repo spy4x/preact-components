@@ -25,4 +25,31 @@ export const specs: readonly Spec[] = [
       await tags.getByText("tags: (none)", { exact: true }).waitFor()
     },
   },
+  {
+    name: "TagInput: Tab from the field skips a suggestion list that scrolls",
+    pageId: "ui",
+    run: async (page) => {
+      const card = page.locator("#demo-TagInput")
+      const input = card.locator("#guide-tag-input")
+      const listbox = card.getByRole("listbox")
+      await input.click()
+      await listbox.waitFor()
+      // The demo's few suggestions fit the list's height, so the check shortens the list until it
+      // scrolls: a box that scrolls is what Chrome makes a Tab stop.
+      const scrolls = await listbox.evaluate((list) => {
+        list.style.maxHeight = "2.5rem"
+        return list.scrollHeight > list.clientHeight
+      })
+      if (!scrolls) throw new Error("the shortened suggestion list does not scroll")
+      await input.press("Tab")
+      await card.locator('#guide-tag-input[aria-expanded="false"]').waitFor()
+      const landed = await page.evaluate(() => {
+        const focused = document.activeElement
+        if (focused === null || focused === document.body) return "the page body"
+        if (focused.getAttribute("role") === "listbox") return "the suggestion list"
+        return ""
+      })
+      if (landed !== "") throw new Error(`Tab from the field moved focus to ${landed}`)
+    },
+  },
 ]
