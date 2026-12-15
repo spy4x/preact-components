@@ -768,6 +768,7 @@ DemoVideo	component	@spy4x/preact-ui	A demo clip that costs nothing until it is 
 DemoVideoDarkPoster	type	@spy4x/preact-ui	The dark variant of a poster, drawn while its media query matches.
 DemoVideoPoster	type	@spy4x/preact-ui	The still frame a `DemoVideo` or `LoopVideo` shows before its clip.
 DemoVideoSource	type	@spy4x/preact-ui	One file of the clip, rendered as a `<source>`.
+DemoVideoTrack	type	@spy4x/preact-ui	One timed text file of the clip, such as its captions, rendered as a `<track>`.
 DialogActions	component	@spy4x/preact-ui	A dialog's button row: stacked full width on a phone, right-aligned in one row from `sm`.
 DialogRole	type	@spy4x/preact-ui	How a `Modal` announces itself to assistive technology.
 DialogTone	type	@spy4x/preact-ui	Visual register of a `Modal`: a plain surface or a destructive one.
