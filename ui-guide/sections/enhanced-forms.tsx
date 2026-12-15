@@ -359,6 +359,63 @@ function ControlledDemo() {
 }
 
 /** What the focus demo's address field says is wrong, or `null` when it takes the address. */
+/**
+ * A form that passes `failed`, whose slot replaces the fields and unmounts them. So the caller
+ * keeps the note in its own signal and drives `status`: "Try again" sets it back to `"idle"`, and
+ * the field comes back holding what was typed, with focus on it. Every submit here fails.
+ */
+function RetryDemo() {
+  const status = useSignal<EnhancedFormStatus>("idle")
+  const note = useSignal("")
+  const retries = useSignal(0)
+  const retry = useFocusOnChange<HTMLButtonElement>(status.value)
+  const field = useFocusOnChange<HTMLInputElement>(retries.value)
+
+  return (
+    <Stack gap="md" class="max-w-md" data-e2e="retry-form">
+      <EnhancedForm
+        action={FORM_DEMO_ACTION}
+        status={status.value}
+        onSubmit={() => {
+          status.value = "sending"
+          setTimeout(() => status.value = "failed", 600)
+        }}
+        failed={
+          <Stack gap="md">
+            <p class="text-sm text-danger">Your note was not saved.</p>
+            <Cluster>
+              <Button
+                ref={retry}
+                onClick={() => {
+                  retries.value++
+                  status.value = "idle"
+                }}
+                data-e2e="retry-form-retry"
+              >
+                Try again
+              </Button>
+            </Cluster>
+          </Stack>
+        }
+      >
+        <Stack gap="md">
+          <Field id="guide-retry-form-note" label="A note">
+            <Input
+              ref={field}
+              name="note"
+              value={note.value}
+              onInput={(event) => note.value = event.currentTarget.value}
+            />
+          </Field>
+          <Cluster>
+            <Button type="submit">Save</Button>
+          </Cluster>
+        </Stack>
+      </EnhancedForm>
+    </Stack>
+  )
+}
+
 function addressError(email: string): string | null {
   if (!email.trim()) return "Enter your address."
   if (!email.includes("@")) return "That address has no @ in it."
@@ -505,6 +562,13 @@ function EnhancedFormCard() {
           With status passed in, the caller drives the form, and empty labels make it say nothing.
         </DemoNote>
         <ControlledDemo />
+      </Stack>
+      <Stack gap="md">
+        <DemoNote>
+          A failed slot replaces the fields, so the caller keeps their values and drives status.
+          This submit always fails; "Try again" brings the note back.
+        </DemoNote>
+        <RetryDemo />
       </Stack>
       <Stack gap="md">
         <DemoNote>
@@ -828,7 +892,7 @@ export const enhancedFormDemos = {
         name: "done / failed / sending",
         type: "ComponentChildren",
         description:
-          "What shows in each state. `done` and `failed` replace the fields; `sending` hides them, so a failure brings back what was typed.",
+          "What shows in each state. `done` and `failed` replace the fields and unmount them; `sending` hides them, so without `failed` a failure brings back what was typed. With `failed`, drive `status` and keep the values in your own state to offer a retry.",
       },
       {
         name: "status",
