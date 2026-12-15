@@ -198,7 +198,7 @@ export function IconGallery(
       <Stack gap="md">
         <Cluster gap="md" justify="between">
           {
-            /* `dir="auto"` on each of the gallery's sentences, as on a card's header: the guide's
+            /* `dir="auto"` on each of the gallery's sentences, as on a card's title: the guide's
             English keeps its full stop on the right on a right-to-left page. */
           }
           <p dir="auto" class="text-sm text-muted" aria-live="polite">

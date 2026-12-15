@@ -464,7 +464,7 @@ describe("a card", () => {
       </DemoCard>,
     )
 
-    expect(html).toMatch(/<div class="text-sm[^"]*"><ul><li>one<\/li><\/ul><\/div>/)
+    expect(html).toMatch(/<div dir="auto" class="text-sm[^"]*"><ul><li>one<\/li><\/ul><\/div>/)
   })
 
   it("reads a prop's sentence as inline Markdown", () => {
