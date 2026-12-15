@@ -529,8 +529,9 @@ export const specs: readonly Spec[] = [
 /**
  * On a right-to-left guide (`?dir=rtl`) the guide's own English prose still runs left to right, so
  * a sentence ends with its full stop on the right (#1769): the page and section blurbs, a card's
- * title and summary, a props-table sentence and a demo's `DemoNote`. The demo stage itself stays right to
- * left, so the components are still shown mirrored.
+ * title and summary, a props-table sentence and a demo's `DemoNote`. The demo stage itself stays
+ * right to left, so the components are still shown mirrored. Each part takes its own direction, so
+ * an Arabic summary under a Latin title still runs right to left.
  */
 function englishProseOnRtlPageSpec(): Spec {
   return {
@@ -553,12 +554,19 @@ function englishProseOnRtlPageSpec(): Spec {
             .find((note) => note.textContent === "On this device:"),
           "demo stage": card.querySelector(`[data-card-part="demo"]`),
         }
-        return Object.entries(parts).map(([part, element]) =>
+        const measured = Object.entries(parts).map(([part, element]) =>
           [part, element ? getComputedStyle(element).direction : "missing"] as const
         )
+        // A translated summary: Arabic text under the Latin title "Kbd" resolves right to left.
+        const summary = parts["card summary"]
+        if (summary) summary.textContent = "مفتاح على لوحة المفاتيح."
+        return [
+          ...measured,
+          ["arabic summary", summary ? getComputedStyle(summary).direction : "missing"] as const,
+        ]
       })
       const wrong = directions.filter(([part, direction]) =>
-        direction !== (part === "demo stage" ? "rtl" : "ltr")
+        direction !== (part === "demo stage" || part === "arabic summary" ? "rtl" : "ltr")
       )
       if (wrong.length > 0) {
         throw new Error(wrong.map(([part, direction]) => `${part} is ${direction}`).join(", "))
