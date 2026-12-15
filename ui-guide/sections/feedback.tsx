@@ -593,8 +593,9 @@ function HelpPopoverDemo() {
 /**
  * A dialog around a form whose fields each open a popup: a `Combobox` list, a `TagInput` suggestion
  * list, a `DateRangePicker` panel and a `HelpPopover`. Escape with one of them open closes only
- * that popup, so the form's draft survives; the next Escape closes the dialog. The City and Tags fields and an info
- * button carry a `Tooltip`, whose shown hint takes one Escape of its own before the dialog's.
+ * that popup, so the form's draft survives; the next Escape closes the dialog. The City and Tags
+ * fields and an info button carry a `Tooltip`, whose shown hint takes one Escape of its own before
+ * the dialog's.
  */
 function ModalFormDialog({ onClose }: { onClose: () => void }) {
   const city = useSignal<string | null>(null)
