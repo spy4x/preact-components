@@ -29,7 +29,8 @@ describe("ResendButton", () => {
 
   it("shows the button once readyAt has passed", () => {
     const html = render(<ResendButton onResend={noop} readyAt={Date.now() - 1} />)
-    expect(html).toContain("Not there? Check your spam folder, or")
+    expect(html).toContain("Not there? Check your spam folder.")
+    expect(html).not.toContain("spam folder, or")
     expect(part(html, "button", "resend-button-send")).toContain("Send it again")
     expect(html).not.toContain('data-e2e="resend-button-waiting"')
   })

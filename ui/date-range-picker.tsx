@@ -138,6 +138,12 @@ interface DateRangePickerSharedProps {
    * a picker in a row that scrolls sideways and would clip a panel hanging below it.
    */
   panelClass?: string
+  /**
+   * Utilities for a scrim drawn behind the open panel, such as a phone sheet's backdrop
+   * (`"fixed inset-0 z-50 bg-scrim sm:hidden"`). A press on it closes the panel without reaching
+   * the page behind it; left out, no scrim is drawn and an outside press still reaches its target.
+   */
+  scrimClass?: string
   /** Sets `data-e2e` on the trigger. */
   dataE2E?: string
   /**
@@ -326,6 +332,7 @@ export function DateRangePicker(props: AnyDateRangePickerProps): JSX.Element {
     class: className,
     triggerClass,
     panelClass,
+    scrimClass,
     dataE2E,
     keyshortcuts = [],
     kbdLabels,
@@ -616,6 +623,20 @@ export function DateRangePicker(props: AnyDateRangePickerProps): JSX.Element {
         )}
         <IconChevronDown class="size-3.5" />
       </button>
+      {scrimClass && isOpen.value
+        ? (
+          <div
+            aria-hidden="true"
+            data-date-range-scrim=""
+            class={scrimClass}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={(event) => {
+              event.stopPropagation()
+              closePanel(true)
+            }}
+          />
+        )
+        : null}
       <div
         id={panelId}
         ref={panelRef}

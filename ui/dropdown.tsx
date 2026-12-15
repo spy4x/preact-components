@@ -68,6 +68,12 @@ export interface DropdownBaseProps {
   containerClasses?: string
   /** Extra utilities for the panel. */
   panelClasses?: string
+  /**
+   * Utilities for a scrim element drawn behind the open panel, such as a phone sheet's backdrop
+   * (`"fixed inset-0 z-50 bg-scrim sm:hidden"`). A press on it closes the menu without reaching
+   * the page behind it; left out, no scrim is drawn and an outside press still reaches its target.
+   */
+  scrimClasses?: string
   /** Menu content. Items are {@link DropdownItem}s; anything else the keyboard cannot reach. */
   children: ComponentChildren
   /**
@@ -537,6 +543,7 @@ export function Dropdown(props: DropdownProps): JSX.Element {
     triggerLabel,
     containerClasses,
     panelClasses,
+    scrimClasses,
     children,
     vertical = "auto",
     horizontal = "end",
@@ -807,6 +814,21 @@ export function Dropdown(props: DropdownProps): JSX.Element {
     )
   }
 
+  const scrim = scrimClasses && open
+    ? (
+      <div
+        aria-hidden="true"
+        data-dropdown-scrim=""
+        class={scrimClasses}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={(event) => {
+          event.stopPropagation()
+          isOpen.value = false
+        }}
+      />
+    )
+    : null
+
   return (
     <div
       class={rootClasses}
@@ -827,6 +849,7 @@ export function Dropdown(props: DropdownProps): JSX.Element {
       >
         {trigger}
       </button>
+      {scrim}
       {panel}
     </div>
   )

@@ -278,6 +278,11 @@ const teamCrossFieldSchema = type({
   row.name !== row.notes || ctx.reject({ message: "Name must differ from Notes" })
 )
 
+/** A stricter schema a demo swaps in, to show that a new `schema` re-validates the form at once. */
+const bigTeamSchema = teamCrossFieldSchema.and({
+  members: type("number > 10").configure({ message: "A team needs more than 10 members" }),
+})
+
 /** One editor's own model and validation signals. Local to a demo, never module-level. */
 function useTeamForm(initial: Team = blankTeam()) {
   const vm = useSignal<Team>(initial)
@@ -364,7 +369,10 @@ function FieldIssueDemo() {
   )
 }
 
-/** One editor in `mode="add"`, with its slot functions, and the write it performed printed below. */
+/**
+ * One editor in `mode="add"`, with its slot functions, and the write it performed printed below.
+ * A held create and a switch to editing team #1 show that a late answer does not call `onCreated`.
+ */
 function CrudEditorDemo() {
   // `useMemo` rather than a bare call: a save writes the `created` signal this component reads, so a
   // save re-renders the card, and a fresh `makeTeamStore()` on that render would reset the log.
@@ -372,33 +380,63 @@ function CrudEditorDemo() {
   const created = useSignal("nothing created yet")
   // The same store with a `create` the button below can make fail, the way a server would.
   const refusing = useSignal(false)
+  // Holds the store's answer to a create until released, so the editor can leave add mode mid-save.
+  const holdingCreate = useSignal(false)
+  const heldCreates = useMemo<(() => void)[]>(() => [], [])
+  const setHoldingCreate = (next: boolean) => {
+    holdingCreate.value = next
+    if (!next) heldCreates.splice(0).forEach((release) => release())
+  }
+  const editing = useSignal(false)
   const demoStore = useMemo<CrudEditorStore<Team>>(() => ({
     ...store,
     create: (data) =>
       refusing.value
         ? Promise.resolve({ error: { message: "the server refused the row" }, result: null })
+        : holdingCreate.value
+        ? new Promise((resolve) => heldCreates.push(() => resolve(store.create(data))))
         : store.create(data),
   }), [])
 
   return (
     <Stack>
-      <Button
-        variant="outline"
-        size="sm"
-        class="self-start"
-        aria-pressed={refusing.value}
-        data-e2e="refuse-saves"
-        onClick={() => refusing.value = !refusing.value}
-      >
-        Make the store refuse every save
-      </Button>
+      <Cluster>
+        <Button
+          variant="outline"
+          size="sm"
+          aria-pressed={refusing.value}
+          data-e2e="refuse-saves"
+          onClick={() => refusing.value = !refusing.value}
+        >
+          Make the store refuse every save
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          aria-pressed={holdingCreate.value}
+          data-e2e="hold-create"
+          onClick={() => setHoldingCreate(!holdingCreate.value)}
+        >
+          Hold the store's answer to creates
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          aria-pressed={editing.value}
+          data-e2e="edit-instead"
+          onClick={() => editing.value = !editing.value}
+        >
+          Edit team #1 in the same editor
+        </Button>
+      </Cluster>
       <CrudEditor
+        // Not keyed: leaving add mode reloads the same mounted editor, as a router that keeps it does.
         store={demoStore}
-        mode="add"
+        {...(editing.value ? { mode: "edit", editId: 1 } as const : { mode: "add" } as const)}
         blank={blankTeam()}
         schema={teamCrossFieldSchema}
         entity="Team"
-        title="Add a team"
+        title={editing.value ? "Edit a team" : "Add a team"}
         headingLevel={4}
         cancelHref="#crud"
         canChange={() => true}
@@ -566,6 +604,7 @@ function CrudEditorArchiveDemo() {
   const worded = useSignal(false)
   const missing = useSignal(false)
   const other = useSignal(false)
+  const strict = useSignal(false)
   // Keeps the list loading, the way a cold edit link meets a store that has not answered yet.
   const loading = useSignal(false)
   // Holds the store's answer to an update until released, so a row can be switched mid-save.
@@ -575,17 +614,29 @@ function CrudEditorArchiveDemo() {
     holdingSave.value = next
     if (!next) heldSaves.splice(0).forEach((release) => release())
   }
+  // The row whose held update is in flight, reported through `op.update` as a real store does.
+  const savingId = useSignal<string | number | null>(null)
   const demoStore = useMemo<CrudEditorStore<Team>>(() => ({
     ...store,
-    update: (id, data) =>
-      holdingSave.value
-        ? new Promise((resolve) => heldSaves.push(() => resolve(store.update(id, data))))
-        : store.update(id, data),
+    update: (id, data) => {
+      if (!holdingSave.value) return store.update(id, data)
+      savingId.value = id
+      return new Promise((resolve) =>
+        heldSaves.push(() => {
+          savingId.value = null
+          resolve(store.update(id, data))
+        })
+      )
+    },
     one: {
       byId: (id) => computed(() => loading.value ? undefined : store.one.byId(id).value),
     },
     op: {
       ...store.op,
+      update: (id) =>
+        computed(() =>
+          savingId.value === id ? { inProgress: true, result: null, error: null } : undefined
+        ),
       list: computed(() =>
         loading.value ? { inProgress: true, result: null, error: null } : store.op.list.value
       ),
@@ -651,6 +702,15 @@ function CrudEditorArchiveDemo() {
         >
           View as someone who may not change the team
         </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          aria-pressed={strict.value}
+          data-e2e="strict-schema"
+          onClick={() => strict.value = !strict.value}
+        >
+          Require more than 10 members
+        </Button>
       </Cluster>
       {
         // Above the editor, so the editor stays the demo's last child: nothing may sit under its form.
@@ -671,7 +731,7 @@ function CrudEditorArchiveDemo() {
         mode="edit"
         editId={editId}
         blank={blankTeam()}
-        schema={teamCrossFieldSchema}
+        schema={strict.value ? bigTeamSchema : teamCrossFieldSchema}
         entity="Team"
         title="Edit a team"
         headingLevel={4}

@@ -2139,6 +2139,12 @@ export const inputDemos = {
         description:
           "Which way the menu opens and which edge it lines up with. `auto` prefers down: it flips up only when the menu fits above but not below, and otherwise scrolls the page to show it. `start` and `end` follow the reading direction; `left` and `right` are their old names.",
       },
+      {
+        name: "scrimClasses",
+        type: "string",
+        description:
+          "Classes for a scrim element drawn behind the open panel, such as a phone sheet's backdrop; tapping it closes the menu without reaching the page underneath.",
+      },
     ],
     snippet: `<Dropdown
   trigger={<IconEllipsisVertical />}
@@ -2485,6 +2491,12 @@ export const inputDemos = {
         description:
           "Utilities for the panel, merged after its defaults, such as a sheet at the bottom on a phone.",
       },
+      {
+        name: "scrimClass",
+        type: "string",
+        description:
+          "Utilities for a scrim drawn behind the open panel, such as a phone sheet's backdrop; tapping it closes the panel without reaching the page underneath.",
+      },
     ],
     snippet: `<DateRangePicker
   range={range.value}
@@ -2507,7 +2519,11 @@ export const inputDemos = {
 <DateRangePicker {...props} triggerClass="h-11 min-w-0" />
 
 // Open the panel as a sheet at the bottom on a phone.
-<DateRangePicker {...props} panelClass="max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:w-auto" />
+<DateRangePicker
+  {...props}
+  panelClass="max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:w-auto"
+  scrimClass="fixed inset-0 z-50 bg-scrim sm:hidden"
+/>
 
 // Week presets: weeks start on Monday unless firstWeekday says otherwise (7 is Sunday).
 <DateRangePicker

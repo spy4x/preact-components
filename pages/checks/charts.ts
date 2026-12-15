@@ -100,7 +100,14 @@ export async function chartsChecks(devtools: Devtools): Promise<void> {
  * @param devtools The connected session, on the charts page.
  */
 async function barsDarkContrastCheck(devtools: Devtools): Promise<void> {
-  await centreInView(devtools, BARS)
+  if (!await centreInView(devtools, BARS)) {
+    check(
+      "on the dark theme, every bar in the Bars card reaches 3:1 against its track",
+      false,
+      "the Bars card never came to rest in view",
+    )
+    return
+  }
   const bars = await devtools.evaluate<{ label: string; ratio: number }[]>(`(async () => {
     ${CONTRAST_HELPERS}
     const root = document.documentElement
@@ -165,7 +172,14 @@ async function noD3Check(devtools: Devtools, frame: string): Promise<void> {
  * @param width The viewport width, for the check names.
  */
 async function lineTooltipChecks(devtools: Devtools, width: number): Promise<void> {
-  await centreInView(devtools, LINE)
+  if (!await centreInView(devtools, LINE)) {
+    check(
+      `at ${width} px, the LineChart came to rest in view`,
+      false,
+      "the LineChart never came to rest in view",
+    )
+    return
+  }
   const labels = await devtools.evaluate<{ first: string; last: string }>(`(() => {
     const dots = [...${LINE}.querySelectorAll("[data-chart-plot] span[title]")]
     const heading = (dot) => dot.title.replace(/^Today /, "").replace(/: [^:]*$/, "")
@@ -233,7 +247,14 @@ async function lineTooltipChecks(devtools: Devtools, width: number): Promise<voi
  * @param width The viewport width, for the check name.
  */
 async function lineViewportEdgeCheck(devtools: Devtools, width: number): Promise<void> {
-  await centreInView(devtools, LINE)
+  if (!await centreInView(devtools, LINE)) {
+    check(
+      `at ${width} px, with the line chart running past the viewport's bottom, a point's tooltip stays above that edge`,
+      false,
+      "the LineChart never came to rest in view",
+    )
+    return
+  }
   const target = await devtools.evaluate<number>(`(() => {
     const dots = [...${LINE}.querySelectorAll("[data-chart-plot] span[title]")]
     const lowest = Math.max(...dots.map((dot) => dot.getBoundingClientRect().bottom))
@@ -275,7 +296,14 @@ async function lineViewportEdgeCheck(devtools: Devtools, width: number): Promise
  * @param width The viewport width, for the check names.
  */
 async function donutTooltipChecks(devtools: Devtools, width: number): Promise<void> {
-  await centreInView(devtools, DONUT)
+  if (!await centreInView(devtools, DONUT)) {
+    check(
+      `at ${width} px, the DonutChart came to rest in view`,
+      false,
+      "the DonutChart never came to rest in view",
+    )
+    return
+  }
   const slices = await devtools.evaluate<{ label: string; x: number; y: number }[]>(`(() => {
     const ring = ${DONUT}.querySelector("[data-chart-ring]").getBoundingClientRect()
     const rows = [...${DONUT}.querySelectorAll("li")]

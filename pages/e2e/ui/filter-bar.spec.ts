@@ -234,6 +234,79 @@ function filterBarSpecs(): Spec[] {
       },
     },
     {
+      name:
+        "FilterBar at 390 px: a tap on the dimmed page closes the sheet and activates nothing " +
+        "(#1818)",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 390, height: 844 })
+        const bar = filterBarCard(page)
+        await bar.search.evaluate((el) => {
+          const top = globalThis.scrollY + el.getBoundingClientRect().top - 80
+          globalThis.scrollTo({ top, behavior: "instant" })
+        })
+        await bar.stateHas("tags: design (any)")
+        const clear = bar.card.getByRole("button", { name: "Clear filters" })
+        const sortMenu = page.getByRole("menu", { name: "Sort by" })
+
+        for (const [trigger, menu] of [[bar.tags, bar.tagsMenu], [bar.sort, sortMenu]] as const) {
+          await trigger.click()
+          await menu.waitFor()
+          const [target, sheet] = await Promise.all([clear.boundingBox(), menu.boundingBox()])
+          if (!target || !sheet) throw new Error("the target or the sheet is not drawn")
+          if (target.y < 0 || target.y + target.height >= sheet.y) {
+            throw new Error(
+              `Clear filters (${JSON.stringify(target)}) is not in the dimmed area above the ` +
+                `sheet (${JSON.stringify(sheet)})`,
+            )
+          }
+          const cx = target.x + target.width / 2
+          const cy = target.y + target.height / 2
+          const scrimBg = await page.evaluate(([x, y]) => {
+            const hit = document.elementFromPoint(x, y)
+            return hit ? getComputedStyle(hit).backgroundColor : ""
+          }, [cx, cy] as const)
+          if (scrimBg === "" || scrimBg === "rgba(0, 0, 0, 0)" || scrimBg === "transparent") {
+            throw new Error(`the scrim at (${cx}, ${cy}) draws no dimming colour: "${scrimBg}"`)
+          }
+          await page.mouse.click(cx, cy)
+          await menu.waitFor({ state: "hidden" })
+          const state = await bar.card.locator(`[data-e2e="filter-bar-state"]`).textContent() ?? ""
+          if (!state.includes("tags: design (any)")) {
+            throw new Error(`tapping the scrim activated Clear filters behind it: ${state}`)
+          }
+        }
+      },
+    },
+    {
+      name: "FilterBar at 640 px (sm): a press outside closes the menu and reaches its target " +
+        "(#1818)",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 640, height: 900 })
+        const bar = filterBarCard(page)
+        await bar.search.scrollIntoViewIfNeeded()
+        await bar.stateHas("mine: off")
+        await bar.tags.click()
+        await bar.tagsMenu.waitFor()
+        const toggle = bar.card.getByRole("button", { name: "Created by me", exact: true })
+        const [target, menu] = await Promise.all([toggle.boundingBox(), bar.tagsMenu.boundingBox()])
+        if (!target || !menu) throw new Error("the target or the menu is not drawn")
+        const cx = target.x + target.width / 2
+        const cy = target.y + target.height / 2
+        const inside = cx >= menu.x && cx <= menu.x + menu.width &&
+          cy >= menu.y && cy <= menu.y + menu.height
+        if (inside) {
+          throw new Error(
+            `the target (${cx}, ${cy}) sits under the open menu (${JSON.stringify(menu)})`,
+          )
+        }
+        await page.mouse.click(cx, cy)
+        await bar.tagsMenu.waitFor({ state: "hidden" })
+        await bar.stateHas("mine: on")
+      },
+    },
+    {
       name: "FilterBar at 768 px with the controls wrapping: the search field sits on the first " +
         "line, level with the first control",
       pageId: "ui",
@@ -555,7 +628,8 @@ function activitySpecs(): Spec[] {
     },
     {
       name: "FilterBar at 390 px: a searchable menu opens as a sheet with its title above a " +
-        "44 px field, and the date range opens as a sheet too, with 44 px From and To fields",
+        "44 px field, and the date range opens as a sheet too, with 44 px From and To fields, " +
+        "closed by a tap on its scrim that reaches nothing behind it",
       pageId: "ui",
       run: async (page) => {
         await page.setViewportSize({ width: 390, height: 844 })
@@ -576,11 +650,39 @@ function activitySpecs(): Spec[] {
         if (fieldBox.height < 44) throw new Error(`the field is ${fieldBox.height} px tall`)
         await page.keyboard.press("Escape")
 
+        await bar.root.evaluate((el) => {
+          const top = globalThis.scrollY + el.getBoundingClientRect().top - 80
+          globalThis.scrollTo({ top, behavior: "instant" })
+        })
         await bar.dates.click()
-        await sheetAtBottom(page, page.locator(`#${await bar.dates.getAttribute("aria-controls")}`))
+        const datePanel = page.locator(`#${await bar.dates.getAttribute("aria-controls")}`)
+        await sheetAtBottom(page, datePanel)
         for (const field of ["date-range-from", "date-range-to"]) {
           const box = await bar.root.locator(`[data-e2e="${field}"]`).boundingBox()
           if (!box || box.height < 44) throw new Error(`${field} is ${box?.height} px tall`)
+        }
+
+        // A tap on the dimmed page above the date sheet lands on its scrim: the sheet closes and
+        // the Event chip under the scrim does not open.
+        const [target, sheetBox] = await Promise.all([
+          bar.event.boundingBox(),
+          datePanel.boundingBox(),
+        ])
+        if (!target || !sheetBox) throw new Error("the Event chip or the date sheet is not drawn")
+        if (target.y < 0 || target.y + target.height >= sheetBox.y) {
+          throw new Error(`the Event chip is not in the dimmed area above the date sheet`)
+        }
+        const cx = target.x + target.width / 2
+        const cy = target.y + target.height / 2
+        const hitsScrim = await page.evaluate(
+          ([x, y]) => document.elementFromPoint(x, y)?.hasAttribute("data-date-range-scrim"),
+          [cx, cy] as const,
+        )
+        if (!hitsScrim) throw new Error(`no scrim covers the page at (${cx}, ${cy})`)
+        await page.mouse.click(cx, cy)
+        await datePanel.waitFor({ state: "hidden" })
+        if (await bar.eventMenu.isVisible()) {
+          throw new Error("tapping the scrim opened the Event menu behind it")
         }
       },
     },

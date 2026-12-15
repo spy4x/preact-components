@@ -421,9 +421,22 @@ describe("Pagination", () => {
     const tree = Pagination({ page: 2, pageCount: 3, onChange: () => {} })
 
     expect(controlAt(tree, "2").props["aria-current"]).toBe("page")
-    expect(controlAt(tree, "2").props.variant).toBe("secondary")
-    expect(controlAt(tree, "1").props.variant).toBe("outline")
     expect(controlAt(tree, "1").props["aria-current"]).toBeUndefined()
+  })
+
+  it("tints the current page in the accent and leaves the rest in the outline palette", () => {
+    const html = render(<Pagination page={2} pageCount={3} onChange={() => {}} />)
+    const current = html.match(/<button[^>]*aria-current="page"[^>]*>/)?.[0] ?? ""
+    const other = html.match(/<button[^>]*aria-label="Page 3"[^>]*>/)?.[0] ?? ""
+
+    // The tint a pressed `FilterBar` trigger uses: the soft accent fill, its text and edge in the
+    // selected colour. Never the accent fill, which belongs to the view's one primary action.
+    for (const token of ["bg-selected-soft", "text-selected", "border-selected"]) {
+      expect(current).toMatch(new RegExp(`(?<![:\\w-])${token}(?![\\w-])`))
+      expect(other).not.toContain(token)
+    }
+    expect(current).not.toMatch(/(?<![:\w-])bg-(surface|hover|primary)(?![\w-])/)
+    expect(other).toMatch(/(?<![:\w-])bg-surface(?![\w-])/)
   })
 
   it("collapses a long range into gaps that are not controls", () => {
@@ -433,16 +446,6 @@ describe("Pagination", () => {
     expect(countOccurrences(html, "<button")).toBe(9)
     expect(countOccurrences(html, "<li")).toBe(9)
     expect(html).toContain('aria-hidden="true"')
-  })
-
-  it("renders the selected page in the secondary palette and the rest in the outline one", () => {
-    const html = render(<Pagination page={2} pageCount={3} onChange={() => {}} />)
-
-    // The two palettes meet in this markup: `secondary` on the active page, `outline` on the rest.
-    // A bare `bg-hover` is secondary's own fill; the outline buttons only have `hover:bg-hover`,
-    // and `bg-surface` is the outline's own fill.
-    expect(html).toMatch(/(?<![:\w-])bg-hover(?![\w-])/)
-    expect(html).toContain("bg-surface")
   })
 
   it("marks the current page with a heavier weight, not only a fill a hover repeats", () => {
