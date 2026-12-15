@@ -1,4 +1,5 @@
 import type { Page } from "playwright-core"
+import { hold } from "../../checks/harness.ts"
 import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 
@@ -65,14 +66,30 @@ function log(page: Page): Promise<Log> {
   return page.evaluate(() => (globalThis as unknown as { hoverLog: Log }).hoverLog)
 }
 
-/** Scrolls the demo table to the middle of the viewport at once and waits two frames. */
+/**
+ * Scrolls the demo table to the middle of the viewport and waits until it rests there: the first
+ * name inside the viewport, at the same place on two reads 100 ms apart. The guide scrolls
+ * smoothly, and on a loaded host its own scroll after the load can still move the page after an
+ * instant scroll here, so a box read too early points the mouse at nothing. Scrolls again on each
+ * read that finds the name outside the viewport.
+ */
 async function centre(page: Page, place = "page") {
-  await parts(page, "website", place).trigger.evaluate((el) =>
-    el.scrollIntoView({ block: "center", behavior: "instant" })
-  )
-  await page.evaluate(() =>
-    new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
-  )
+  const trigger = parts(page, "website", place).trigger
+  let previous = ""
+  for (let read = 0; read < 50; read++) {
+    const at = await trigger.evaluate((el) => {
+      const { top, bottom } = el.getBoundingClientRect()
+      if (top < 0 || bottom > document.documentElement.clientHeight) {
+        el.scrollIntoView({ block: "center", behavior: "instant" })
+        return ""
+      }
+      return `${Math.round(top)}/${Math.round(scrollY)}`
+    })
+    if (at !== "" && at === previous) return
+    previous = at
+    await hold(100)
+  }
+  throw new Error(`the ${place} demo table never came to rest in the viewport`)
 }
 
 /** Waits until a card is open (`true`) or closed, by the platform's `:popover-open`. */
@@ -85,7 +102,7 @@ async function waitOpen(page: Page, id: string, open: boolean) {
 
 /** Throws when a card is open now, after `ms` of quiet. */
 async function staysClosed(page: Page, id: string, ms: number, after: string) {
-  await page.waitForTimeout(ms)
+  await hold(ms)
   const open = await page.locator(`[data-e2e="${id}"]`).evaluate((el) =>
     el.matches(":popover-open")
   )
@@ -118,22 +135,43 @@ async function park(page: Page) {
   await page.mouse.move(2, 2)
 }
 
-/** Opens a card by resting the mouse on its trigger. */
+/**
+ * Opens a card by resting the mouse on its trigger. A scroll cancels a pending open, and the page
+ * can still move under a resting pointer on a loaded host, so each try aims at the trigger's box
+ * as it is then, from off it, and the third try's wait is the action timeout.
+ */
 async function hoverOpen(page: Page, project: string) {
+  const { id } = parts(page, project)
+  for (let attempt = 1; attempt < 3; attempt++) {
+    await pointAt(page, project)
+    const opened = await page.waitForFunction(
+      (selector) => document.querySelector(selector)?.matches(":popover-open") === true,
+      `[data-e2e="${id}"]`,
+      { timeout: 3_000 },
+    ).then(() => true, () => false)
+    if (opened) return
+    await park(page)
+  }
   await pointAt(page, project)
-  await waitOpen(page, parts(page, project).id, true)
+  await waitOpen(page, id, true)
 }
 
 /**
  * Focuses the first trigger the way a keyboard does: a click on the Due header, which is not
- * focusable, then Tab, which moves on to the first name in the table.
+ * focusable, then Tab until the first name in the table has focus.
  */
 async function tabToFirstTrigger(page: Page, place = "page") {
   const scope = place === "page" ? page.locator("#demo-HoverCard") : page.locator("dialog[open]")
   await scope.getByRole("columnheader", { name: "Due" }).click()
-  await page.keyboard.press("Tab")
   const { id } = parts(page, "website", place)
-  await waitFocus(page, `[data-e2e="${id}-trigger"]`, "the first trigger")
+  const trigger = `[data-e2e="${id}-trigger"]`
+  // In the dialog the click can leave the Tab start on the dialog's own controls before the table,
+  // so Tab goes on until the name has focus, as a person tabbing to it would.
+  for (let press = 0; press < 5; press++) {
+    await page.keyboard.press("Tab")
+    if (await page.evaluate((wanted) => document.activeElement?.matches(wanted), trigger)) return
+  }
+  await waitFocus(page, trigger, "the first trigger")
 }
 
 async function restOpens(page: Page): Promise<string> {
@@ -158,7 +196,7 @@ async function sweepOpensNothing(page: Page): Promise<string> {
   await page.mouse.move(x, first.y - 40)
   await page.mouse.move(x, last.y + last.height + 120, { steps: 12 })
   await park(page)
-  await page.waitForTimeout(OPEN_DELAY + 200)
+  await hold(OPEN_DELAY + 200)
   const opened = (await log(page)).toggles.filter((t) => t.state === "open")
   if (opened.length > 0) throw new Error(`the sweep opened ${opened.map((t) => t.card)}`)
   return "a sweep across three names opened no card"
@@ -167,13 +205,14 @@ async function sweepOpensNothing(page: Page): Promise<string> {
 async function bridgeKeepsOpen(page: Page): Promise<string> {
   await record(page)
   await centre(page)
-  const box = await pointAt(page, "website")
-  await waitOpen(page, parts(page, "website").id, true)
+  await hoverOpen(page, "website")
+  const box = await parts(page, "website").trigger.boundingBox()
+  if (!box) throw new Error("the website trigger has no box")
   const card = await parts(page, "website").card.boundingBox()
   if (!card) throw new Error("the open card has no box")
   // Straight down from the trigger, across the bridge, to the middle of the panel.
   await page.mouse.move(box.x + 4, card.y + card.height / 2, { steps: 10 })
-  await page.waitForTimeout(CLOSE_DELAY + 200)
+  await hold(CLOSE_DELAY + 200)
   const closed = (await log(page)).toggles.filter((t) => t.state === "closed")
   if (closed.length > 0) throw new Error("the card closed on the way to it")
   return "the pointer reached the card and it stayed open"
@@ -230,7 +269,7 @@ async function touchNeverOpens(page: Page): Promise<string> {
       })
     )
     await parts(touch, "website").trigger.tap()
-    await touch.waitForTimeout(OPEN_DELAY + 200)
+    await hold(OPEN_DELAY + 200)
     const opened = (await log(touch)).toggles.filter((t) => t.state === "open")
     if (opened.length > 0) throw new Error("a tap opened the card")
     const followed = await touch.evaluate(() => document.documentElement.dataset.followed)
@@ -242,7 +281,7 @@ async function touchNeverOpens(page: Page): Promise<string> {
       buttons: 0,
       bubbles: true,
     })
-    await touch.waitForTimeout(OPEN_DELAY + 200)
+    await hold(OPEN_DELAY + 200)
     const moved = (await log(touch)).toggles.filter((t) => t.state === "open")
     if (moved.length > 0) throw new Error("a touch movement opened the card")
     return "a tap followed the link, and neither it nor a touch movement opened a card"
@@ -304,7 +343,7 @@ async function escapeInDialog(page: Page): Promise<string> {
   await page.keyboard.press("Escape")
   await waitOpen(page, id, false)
   await waitFocus(page, `[data-e2e="${id}-trigger"]`, "the trigger")
-  await page.waitForTimeout(100)
+  await hold(100)
   if (!await dialog.isVisible()) throw new Error("Escape in the card closed the dialog too")
   await page.keyboard.press("Escape")
   await dialog.waitFor({ state: "hidden" })
