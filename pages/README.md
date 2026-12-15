@@ -374,8 +374,11 @@ one, and then that check moves to a spec. Nothing is moved for its own sake.
   stage's dotted background is taken off before the scan, so the text on it is measured. A
   further spec per page forces `:hover` on every hovered row and measures the contrast rule on
   the rows that repaint, in the light, dark and ink palettes. Nothing that opens (a dialog, a
-  menu, a toast) is scanned; for one component's markup, run
-  `new AxeBuilder({ page }).include(selector)` in that package's spec.
+  menu, a toast) is scanned; for one component's markup, call `axeCleanIn(page, selector)`
+  (`e2e/axe-clean.ts`) in that package's spec. It takes the dots off too, and fails when axe could
+  not decide or did not measure colour contrast there. `e2e/axe-builder.test.ts` fails on a new
+  direct `new AxeBuilder` call anywhere else; its `LEGACY` list holds the older ones until #1924
+  moves them.
 - **How they run.** As the last block of `verify`'s browser phase, named `e2e`, after the blocks
   under `checks/`. Playwright attaches to the Chromium `verify` already launched
   (`connectOverCDP`) and uses the same preview server, so there is no second browser, nothing is
