@@ -1515,7 +1515,7 @@ describe("theme preset", () => {
     )
     expect(declarationsOf(css, ".text-primary")).toContain("var(--color-primary-muted, ")
     expect(declarationsOf(css, ".pc-card")).toContain("var(--color-surface, oklch(1 0 0))")
-    expect(declarationsOf(css, ".pc-input")).toContain("var(--color-border-control, ")
+    expect(declarationsOf(css, ".pc-input")).toContain("var(--color-border-strong, ")
   })
 
   it("composes select from the input atom", async () => {

@@ -132,6 +132,14 @@ import { renderApp } from "./src/prerender.tsx"
 import { routeTableFromHtml } from "./src/route-echo.ts"
 import { type PreviewServer, serveDist } from "./serve.ts"
 import { DEFAULT_BASE, DEFAULT_ORIGIN, LOCAL_MAP_TILES_FLAG, normalizeBase } from "./src/site.ts"
+import { argumentProblems } from "./verify-args.ts"
+
+// An unknown or misspelled flag would otherwise be ignored and start the full suite (#1923).
+const ARGUMENT_PROBLEMS = argumentProblems(Deno.args)
+if (ARGUMENT_PROBLEMS.length > 0) {
+  console.error(`verify refused its arguments:\n${ARGUMENT_PROBLEMS.join(`\n`)}`)
+  Deno.exit(2)
+}
 
 /** This file's directory: the demo's root, `pages/`. */
 const PAGES_DIRECTORY = dirname(fileURLToPath(import.meta.url))

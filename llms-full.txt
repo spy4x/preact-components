@@ -1821,13 +1821,18 @@ export default defineConfig({
   Fresh's `createDefine`.
 - `page(data, { status, headers })` — what a handler returns to give its page data.
 - `fsRoutes(app, files)` — Fresh's `routes/` folder conventions over an `import.meta.glob`:
-  `[x]`, `[[x]]` and `[...x]` segments, `_middleware`, `_layout` and `_app` files. A more specific
+  `[x]`, `[[x]]` and `[...x]` segments, `_middleware`, `_layout` and `_app` files. A
+  `_middleware` file without a `handler` export fails at start, naming the file. A more specific
   route wins: `/pricing` is the pricing page, not a language called `pricing` under `[[lang]]`.
 
 ## Rendering
 
 - `Head` — its children go into the page's `<head>`: a `<title>`, or a `<meta>` with the same
-  name, replaces the wrapper's, the rest go at the end, after the stylesheets.
+  name, replaces the wrapper's, the rest go at the end, after the stylesheets. A `<title>` inside
+  an `<svg>` stays the icon's own.
+- A page, a layout or the app wrapper declared `async` is awaited, and may answer with a
+  `Response` instead of markup. Any other renders as a component, so it can use hooks, and fails
+  the render if it returns a Promise or a `Response`.
 - `asset(path)` — `path` with the build id (`?__v=…`), so it can be cached for a year. Every
   `<img>` and `<source>` on this site gets it on its own, and so does a
   `<link rel="preload" as="image">` in its `href` and `imagesrcset`, so the preload and the image
@@ -1838,7 +1843,8 @@ export default defineConfig({
   marked `<!--island:N-->…<!--/island:N-->`, its props go to the browser as JSON in
   `<script id="__islands">`, and the page loads the client script with a `Link: rel=modulepreload`
   header for its chunks. A page with no island loads no script. A prop JSON cannot carry, such as
-  a function, fails the render.
+  a function or an element, fails the render, and so does an island's own `children`; data nested
+  in a prop may use any key.
 - A link to the current page gets `aria-current="page"`, one to an ancestor `aria-current="true"`. A link with a `#fragment` is left unmarked.
 
 ## Static files
@@ -2174,7 +2180,7 @@ event, because that is not weighed against anything.
 
 ### Translating the toasts
 
-The store's toasts are English until told otherwise. `messages` takes any of the ten functions
+The store's toasts are English until told otherwise. `messages` takes any of the eleven functions
 of `ModelStoreMessages`; each receives the config's `model` name, and any you leave out keeps its
 default from `DEFAULT_MODEL_STORE_MESSAGES`. `created`, `updated`, `deleted` and `restored` return
 the body of a toast with no title (the title comes from `createToastStore({ titles })`).
@@ -2182,7 +2188,9 @@ the body of a toast with no title (the title comes from `createToastStore({ titl
 toast, whose body is the request error's message. `malformedUpdate(model, issue)` returns the
 message of a remote row that failed its schema (it is also the list's `listOp.error`), and
 `malformedResponse(model, detail)` returns the message of a server answer that is not JSON or
-fails its schema.
+fails its schema. `connectionFailed(model)` returns the message of a request that never reached the
+server, in place of the browser's own text ("Failed to fetch", "Load failed"), which the console
+still logs. That error shows no toast; a form such as `CrudEditor` shows its message.
 
 ```ts
 buildModelStore({
@@ -2195,8 +2203,8 @@ buildModelStore({
 })
 ```
 
-The messages of errors that come from elsewhere are not touched: the server's own text, network
-failures, and input validation (`Provided data doesn't seem valid…`, from `@spy4x/platform`).
+The messages of errors that come from elsewhere are not touched: the server's own text and input
+validation (`Provided data doesn't seem valid…`, from `@spy4x/platform`).
 
 ### Extension points
 
@@ -2818,13 +2826,15 @@ language can change after the store is made passes a function instead,
 `buildModelStore({ model: "note", translator })` takes each toast from the app's own catalog, one
 full message per model and event: `note.created`, `note.createFailed` and the rest of
 `ModelStoreMessages`' fields, with `{issue}` in `note.malformedUpdate` and `{detail}` in
-`note.malformedResponse`. A translation is then a whole sentence, never "{model}" glued into one. An
-event the app's catalog lacks keeps its English default, and `messages` still wins over the catalog.
-The model store looks every key up when it is built: the translator's `onMissing` fires then for
-each key the catalog lacks, and the messages stay in that language. The `malformedUpdate` and
-`malformedResponse` messages are filled in again each time their toast shows, so `onMissing` can
-fire again for those two keys. To switch language, build the model stores again with the new
-translator. Without a translator both stores say exactly what they always have.
+`note.malformedResponse`. A lost connection without `note.connectionFailed` takes
+`ModelStore.connectionFailed` from this package's catalog. A translation is then a whole sentence,
+never "{model}" glued into one. An event the app's catalog lacks keeps its English default, and
+`messages` still wins over the catalog. The model store looks every key up when it is built: the
+translator's `onMissing` fires then for each key the catalog lacks, and the messages stay in that
+language. The `malformedUpdate` and `malformedResponse` messages are filled in again each time
+their toast shows, so `onMissing` can fire again for those two keys. To switch language, build the
+model stores again with the new translator. Without a translator both stores use their English
+defaults.
 
 ---
 
@@ -4829,7 +4839,9 @@ classes keep their names: no app writes them as ordinary words.
 - **Colour atoms** — `text-primary`, `bg-primary`, `bg-primary-muted` (the accent as a fill,
   which stays visible in dark where `bg-primary` is near-black chrome), `border-primary`,
   `rounded-primary`, `text-muted`, `bg-canvas`, `bg-surface`, `border-subtle`,
-  `border-control`, `border-frame` (`WindowFrame`'s edge: `--color-border-frame`, none in light
+  `border-strong` (the edge of a field, a radio and a checkbox, at 3:1 on the page and a card),
+  `border-control` (a lighter hairline for chrome that is not a control: a table, a code block),
+  `border-frame` (`WindowFrame`'s edge: `--color-border-frame`, none in light
   and the subtle border in dark, or the subtle border in every theme for an app that never sets
   the token), `bg-danger`, `bg-warning`, `bg-success` and the `text-*` status tones.
 - **Type** — `pc-h1`–`pc-h5`, `pc-link`, `page-layout` (deprecated: use `Page` from
@@ -5320,7 +5332,7 @@ below flips with `.dark` on its own, so a light/dark pair collapses to one class
 | `text-white` on `bg-red-*`                                                                                                                                                                                                                                     | `text-danger-fill-foreground` on `bg-danger-fill`                                                                 |
 | `text-white` on a chosen day or checked control                                                                                                                                                                                                                | `text-selected-foreground` on `bg-selected`                                                                       |
 | `border-gray-100`, `-200`, `dark:border-gray-700` (chrome)                                                                                                                                                                                                     | `border-subtle`                                                                                                   |
-| `border-gray-300`, `dark:border-gray-600` (control border)                                                                                                                                                                                                     | `border-control`                                                                                                  |
+| `border-gray-300`, `dark:border-gray-600` (a hairline on a table or a code block)                                                                                                                                                                              | `border-control`                                                                                                  |
 | `divide-gray-*`                                                                                                                                                                                                                                                | `divide-subtle`                                                                                                   |
 | `ring-gray-200`, `-300`, `dark:ring-gray-*`                                                                                                                                                                                                                    | `ring-subtle`, `ring-control`                                                                                     |
 | `shadow-sm`, `shadow-xs`, `shadow-md`                                                                                                                                                                                                                          | `shadow-raised`                                                                                                   |
@@ -5336,7 +5348,7 @@ below flips with `.dark` on its own, so a light/dark pair collapses to one class
 | `border-white/10`                                                                                                                                                                                                                                              | `border-on-scrim`                                                                                                 |
 | `text-white/70`, `text-white/80`                                                                                                                                                                                                                               | `text-on-scrim-muted`                                                                                             |
 | `text-white/90`, `text-white` on a scrim                                                                                                                                                                                                                       | `text-scrim-foreground`                                                                                           |
-| `border-gray-400`, `border-gray-500` (checkbox, strong hairline)                                                                                                                                                                                               | `border-strong`                                                                                                   |
+| `border-gray-300`, `-400`, `-500` on a field, a radio or a checkbox; a strong hairline                                                                                                                                                                         | `border-strong`                                                                                                   |
 | `decoration-gray-300`, `decoration-gray-500`, `decoration-gray-600`                                                                                                                                                                                            | `decoration-control`                                                                                              |
 | `ring-black/5`, `ring-gray-900/5` (popover hairline)                                                                                                                                                                                                           | `ring-1 ring-subtle`                                                                                              |
 | `ring-white`, `dark:ring-gray-800` (cutout ring)                                                                                                                                                                                                               | `ring-surface`                                                                                                    |
@@ -5579,7 +5591,7 @@ Preact + Tailwind primitives extracted from earlier source applications.
   appended, not merged. `Breadcrumbs`,
   `Combobox` (with its `inputClass` and `listboxClass`), `CommandPalette`, `DecisionCard`,
   `DemoVideo`, `DialogActions`, `Explorable`, `FactList`, `ImageGallery`, `LanguagePicker`,
-  `Lightbox` (#471), `ListField`, `LookGrid`, `LookTile`, `LoopVideo`, `Modal`, `OrderBar`,
+  `Lightbox`, `ListField`, `LookGrid`, `LookTile`, `LoopVideo`, `Modal`, `OrderBar`,
   `PlanCard`, `PostList`, `PricingTable`, `Prose`, `RadioChips` (its `optionsClass`), `ScreenTour`,
   `Slider`, `StoryTile`, `ThemePreview`, `ThemeToggle`, `TldrBox`, `Toastr`, `UpgradePrompt` and
   `YouTubeVideo` use `join` instead; `ConfirmDialog` and `ShortcutsDialog` hand their `class` to
@@ -5604,15 +5616,14 @@ Preact + Tailwind primitives extracted from earlier source applications.
   `deno info ui/<file>.tsx`. It acts only on the components it forwards refs for; nothing else in
   this package or a caller's own markup is affected.
 
-## Ledger rows (#257)
+## Ledger rows
 
 A line with no real columns — an outcome sentence, a price line — is not a new component. Apply
 `theme/preset.css`'s own `border-subtle` token directly: `class="border-subtle flex
 items-baseline justify-between gap-4 border-b py-2 last:border-b-0"` on each row, inside whatever
 wraps the list (a `<ul>`, a `<div>`, `Card`'s `CardBody`). It is the same token `Table`'s own row
 dividers read through `divide-subtle`, so both repaint under every palette, on markup that is not a
-table because the content has no columns to be one. See #257's own "What I suggest" for the two
-options this decides between.
+table because the content has no columns to be one.
 
 ## Components
 
@@ -5646,7 +5657,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `DateRangePicker` (`date-range-picker`): `range`, `onChange`, `timeZone`, `presets` or `withTime`, `labels?` (every key optional), `keyshortcuts?` (keys the app binds itself: shown on the trigger and announced, never bound), `kbdLabels?`, `triggerClass?` (utilities for the trigger button, merged after its defaults; `class` goes on the root)
 - `DateTimeField` (`date-time-field`): `id`, `label`, `value` (ISO instant or `null`), `onChange`, `timeZone` (IANA; the zone and its offset show beside the input), `min?`, `max?`, `hint?`, `error?`, `required?`, `disabled?`, `labels?` — a `datetime-local` read and written as an instant
 - `DecisionCard` (`decision-card`): `title`, `kind?`, `position?`, `meta?`, `context?` (plain text, folded past 6 lines), `options?` (`{ id, label, description?, recommended? }[]`; recommended first, none preselected, `1`–`9`) with `onChoose(option, note)`, `onSend?(text)`, `onDone?(note)` (`e`), `notice?`, `pending?`, `headingLevel?` (`2` default), `autoFocus?`, `hotkeys?` (`true` default), `labels?` — one item of a queue to answer; `n` opens the note
-- `DemoVideo` (`demo-video`): `poster` (`{ src, srcset?, sizes?, width, height, dark? }`), `sources` (`{ src, type }[]`, WebM first; at least one), `title` (names the link "Play video: {title}" and the video), `playLabel?`, `errorLabel?`, `openFileLabel?`, `eager?`, `loop?` (ignored under reduced motion), `class?`, any other attribute (`id`, `data-*`) on the play link
+- `DemoVideo` (`demo-video`): `poster` (`{ src, srcset?, sizes?, width, height, dark? }`), `sources` (`{ src, type }[]`, WebM first; at least one), `tracks?` (`{ src, srclang, label, kind?, default? }[]`, WebVTT captions, `kind` defaults to `captions`), `title` (names the link "Play video: {title}" and the video), `playLabel?`, `errorLabel?`, `openFileLabel?`, `eager?`, `loop?` (ignored under reduced motion), `class?`, any other attribute (`id`, `data-*`) on the play link
 - `DialogActions` (`dialog-actions`): `children` (Cancel first, the submit last), `class?`, any other attribute — a dialog's button row: stacked full width on a phone with the submit at the bottom, right-aligned in one row from `sm`. `Modal`'s `footer` draws the same row
 - `Dock` (`dock`): `open`, `onOpenChange(open)`, `label` (the toggle text and the region name), `count?` (a badge; the toggle is named "{label}: {count}"), `header?`, `children`, `onFocusWithinChange?(inside)`, `labels?`, `class?` — a non-modal panel pinned to the bottom-end corner, above `RailShell`'s tab bar; Escape collapses it, a page's single keys skip it (`data-hotkey-scope`), and it publishes `--pc-dock-height` for `Toastr` and the page
 - `DocsNav` (`docs-nav`): `groups` (`{ title, items: { href, title }[] }[]`), `current?` (the `href` on screen, `aria-current="page"`), `labels?` — a side list from `lg`, a `<details>` below it; no JavaScript
@@ -6003,7 +6014,7 @@ and links and form posts inside it work. Hydration swaps that for the menu butto
 browser paints: the hydrated markup, keyboard handling and roles are the menu's alone. A panel the
 visitor opened before hydration stays open, with focus on its first item or its checked choice, and a trigger that had
 focus keeps it. The fallback has no Escape and no arrow keys, and it does not close when focus or a
-click leaves it. So it announces no menu either (#537): until its `Dropdown` hydrates, the panel
+click leaves it. So it announces no menu either: until its `Dropdown` hydrates, the panel
 has no `role="menu"`, `aria-orientation` or `menuLabel` name, and a `DropdownItem` is a plain link
 or button with no `role="menuitem"`, in the tab order, because Tab is the only key that reaches it
 before then. Hydration puts the roles and the name back and takes the items out of the tab order.
@@ -6076,9 +6087,10 @@ the URL with `useUrlFilters` from `@spy4x/preact-signals`.
 - Under the bar, every active filter is a chip ("Tag: Design") whose remove button ("Remove the
   Design filter") takes that one filter away and moves focus to the chip that took its place, or to
   the search field when it was the last. "Clear filters" clears every menu and toggle (through
-  `onClear` when given, else through each one's `onChange`) and moves focus the same way. Search
-  and sort are not filters, so it leaves them. `count` sits at the end of that row, in a polite
-  live region.
+  `onClear` when given, else through each one's `onChange` in turn, one render apart, so an
+  `onChange` that spreads the state its render saw keeps every change) and moves focus the same
+  way. Search and sort are not filters, so it leaves them. `count` sits at the end of that row, in
+  a polite live region.
 - From `sm` up the search field and every control share one row that wraps, with the search field
   first, and the chips wrap under it. On a phone the field has its own row, the controls scroll
   sideways on theirs and the chips on theirs, each row fading out at an edge that hides more (the
@@ -6395,7 +6407,7 @@ since typing a value or picking one of the two presets is the only way to reach 
 A wall-clock string cannot say which of a repeated hour it means: on the night a zone puts its
 clocks back, `2026-10-25T02:30` happens twice in `Europe/Berlin`, and a caller that converts it
 itself gets whichever instant its date library defaults to — so a "Last 24 hours" range could query
-23 or 25 hours, and "Last hour" none (#264). So every range `onChange` hands back in this mode is an
+23 or 25 hours, and "Last hour" none. So every range `onChange` hands back in this mode is an
 `ExactDateTimeRange`: the same two strings, plus `fromInstant` and `toInstant`, the exact moments
 they mean as UTC ISO 8601 strings (`2026-10-25T01:30:00.000Z`). Query by those. Both instant fields
 are optional on `DateTimeRange` itself, so a `range` passed in without them is still valid.
@@ -6517,6 +6529,11 @@ ignored.
 
 One clip plays at a time. When a clip starts, by the press or by its own controls (its `play`
 event), every other `DemoVideo` on the page pauses where it is, so two soundtracks never overlap.
+
+`tracks` gives a clip with a voice-over its captions: one `<track>` per WebVTT file, after the
+sources, with `kind="captions"` unless `kind` says otherwise and `default` on the track to show at
+once. Serve the files from the page's own origin, since the browser refuses a track from another
+origin without CORS. Without JavaScript the link opens the bare clip file, which shows no captions.
 
 The link is named `"Play video: {title}"` (`playLabel` replaces the first two words) and the video
 `title`. The poster is decorative, `alt=""` and `aria-hidden="true"`, since the link carries the
@@ -7517,7 +7534,8 @@ would post the server-rendered amount rather than what the visitor actually type
 has run — value, message and validity all applied the same way a real keystroke would resolve them
 — the hidden input re-enables. A form submitted before the effect runs posts no amount at all,
 never a stale one; a form submitted right after posts what was actually typed, or is blocked by
-`setCustomValidity` if that text did not parse.
+`setCustomValidity` if that text did not parse. A `disabled` field keeps its hidden input disabled
+after mount too, so it posts nothing, the same as a native disabled input.
 
 `required` puts the native attribute on the visible field, so the browser refuses a submit while it
 is empty; `aria-invalid` marks it for a reason of the caller's. `Field` sets both, from its own
@@ -8586,6 +8604,9 @@ checklist stores nothing.
 />
 ```
 
+An empty `steps` list renders nothing, so a list the app is still loading never shows the finished
+state.
+
 The first step that is not done is the next one: it carries `aria-current="step"`, its ring holds a
 dot, and its action is the card's one primary control, in the footer. While consecutive actions are
 buttons that control is the same element, so when a press completes a step in place, focus stays on
@@ -8830,9 +8851,10 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
   matching items in their original order. Use them to filter a list the way `Combobox` does.
 - `defaultGetLabel(item)` is `String(item)`, the text rule `Combobox` uses when no `getLabel` is
   given; a `getLabel` of your own can fall back to it.
-- `nextComboboxState(state, key, count)` says what that key does to the highlight
-  and the open state, wrapping at both ends, and `comboboxKeyAction(key, state, count)` adds whether
-  to call `preventDefault()` and which option `Enter` selects. Together they are the whole keyboard
+- `nextComboboxState(state, key, count, isDisabled?)` says what that key does to the highlight
+  and the open state, wrapping at both ends and skipping each index `isDisabled` marks, and
+  `comboboxKeyAction(key, state, count, isDisabled?)` adds whether to call `preventDefault()` and
+  which option `Enter` selects, never a disabled one. Together they are the whole keyboard
   table, for a search field that should behave like a `Combobox`; `CommandPalette` uses them. The
   key is a `ComboboxKey`: the event's `key`, with `"Alt+"` in front for Alt with an arrow.
 - `listboxContent`, `activeDescendant`, `comboboxListboxId` and `comboboxOptionId` are exported for
@@ -8881,6 +8903,12 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
   matches everything. Use it to check a dropped file the way the browser's chooser would.
 - Which offered files a `FileInput` keeps, and the English defaults of its message labels, live in
   `ui/file-input-internals.ts`, which is not an entry point.
+
+### FilterBar (`./filter-bar`)
+
+- `nextToClear(filters, toggles, last?)` is exported for the package's own components and tests:
+  the control the default "Clear filters" clears next, the first menu with a value, in order, else
+  the first pressed toggle, or `null` when nothing is on or when `last` is still on.
 
 ### I18n (`./i18n`)
 
@@ -9044,12 +9072,6 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
   alone: the arrows step (Left and Right swapped when `rtl`), PageUp and PageDown take
   `largeStep`, Home and End go to the ends, and a digit sets that number when it is in range.
 
-### PageHeader (`./page-header`)
-
-- `TOUCH_TARGET` is the class list that gives a small button a 44 px touch target on a phone and
-  the library's own 36 px from `sm` up. `PageHeader`, `PageAction` and `MoreMenu` use it; add it to
-  the `class` of any other small button a thumb has to hit, such as a settings row's Edit.
-
 ### PageHero (`./page-hero`)
 
 - `PAGE_HERO_LABELS` holds the English words of `PageHero`'s meta line: `by` and `updated`.
@@ -9112,6 +9134,13 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
   or a "next problem" key to take the reader to a problem on a line.
 - `textLineRange(text, line)` is the `[start, end]` offsets of a 1-based line, its line break left
   out; a line out of range is the nearest one.
+
+### Touch target (`./touch-target`)
+
+- `TOUCH_TARGET` is the class list that gives a small button a 44 px touch target on a phone and
+  the library's own 36 px from `sm` up. `PageHeader`, `PageAction` and `MoreMenu` use it; add it to
+  the `class` of any other small button a thumb has to hit, such as a settings row's Edit.
+  `./page-header` re-exports it too.
 
 ### UnsavedGuard (`./unsaved-guard`)
 
@@ -9281,7 +9310,7 @@ in this package's `deno.json` because the root import map has no renderer.
 `MetricsList` and the higher-level selectors (`CurrencySelector`, `DateRangeSelector`,
 `AccountSelector`) stay app-side for now — `MetricsList` is theme-coupled and belongs with the
 charts work. `DeletionValidation` belongs with the CRUD package. `DateTimeFilter`'s time-of-day
-mode is `DateRangePicker`'s `withTime` option (#142); nothing app-side answering to that name is
+mode is `DateRangePicker`'s `withTime` option; nothing app-side answering to that name is
 extracted here.
 
 Removed in #352 because another component already covers each one: `CiStatusPill` (a `Badge` with a

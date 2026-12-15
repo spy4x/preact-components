@@ -304,7 +304,7 @@ event, because that is not weighed against anything.
 
 ### Translating the toasts
 
-The store's toasts are English until told otherwise. `messages` takes any of the ten functions
+The store's toasts are English until told otherwise. `messages` takes any of the eleven functions
 of `ModelStoreMessages`; each receives the config's `model` name, and any you leave out keeps its
 default from `DEFAULT_MODEL_STORE_MESSAGES`. `created`, `updated`, `deleted` and `restored` return
 the body of a toast with no title (the title comes from `createToastStore({ titles })`).
@@ -312,7 +312,9 @@ the body of a toast with no title (the title comes from `createToastStore({ titl
 toast, whose body is the request error's message. `malformedUpdate(model, issue)` returns the
 message of a remote row that failed its schema (it is also the list's `listOp.error`), and
 `malformedResponse(model, detail)` returns the message of a server answer that is not JSON or
-fails its schema.
+fails its schema. `connectionFailed(model)` returns the message of a request that never reached the
+server, in place of the browser's own text ("Failed to fetch", "Load failed"), which the console
+still logs. That error shows no toast; a form such as `CrudEditor` shows its message.
 
 ```ts
 buildModelStore({
@@ -325,8 +327,8 @@ buildModelStore({
 })
 ```
 
-The messages of errors that come from elsewhere are not touched: the server's own text, network
-failures, and input validation (`Provided data doesn't seem valid…`, from `@spy4x/platform`).
+The messages of errors that come from elsewhere are not touched: the server's own text and input
+validation (`Provided data doesn't seem valid…`, from `@spy4x/platform`).
 
 ### Extension points
 
@@ -948,10 +950,12 @@ language can change after the store is made passes a function instead,
 `buildModelStore({ model: "note", translator })` takes each toast from the app's own catalog, one
 full message per model and event: `note.created`, `note.createFailed` and the rest of
 `ModelStoreMessages`' fields, with `{issue}` in `note.malformedUpdate` and `{detail}` in
-`note.malformedResponse`. A translation is then a whole sentence, never "{model}" glued into one. An
-event the app's catalog lacks keeps its English default, and `messages` still wins over the catalog.
-The model store looks every key up when it is built: the translator's `onMissing` fires then for
-each key the catalog lacks, and the messages stay in that language. The `malformedUpdate` and
-`malformedResponse` messages are filled in again each time their toast shows, so `onMissing` can
-fire again for those two keys. To switch language, build the model stores again with the new
-translator. Without a translator both stores say exactly what they always have.
+`note.malformedResponse`. A lost connection without `note.connectionFailed` takes
+`ModelStore.connectionFailed` from this package's catalog. A translation is then a whole sentence,
+never "{model}" glued into one. An event the app's catalog lacks keeps its English default, and
+`messages` still wins over the catalog. The model store looks every key up when it is built: the
+translator's `onMissing` fires then for each key the catalog lacks, and the messages stay in that
+language. The `malformedUpdate` and `malformedResponse` messages are filled in again each time
+their toast shows, so `onMissing` can fire again for those two keys. To switch language, build the
+model stores again with the new translator. Without a translator both stores use their English
+defaults.

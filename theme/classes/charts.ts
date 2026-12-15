@@ -25,7 +25,7 @@ export const CLASSES: readonly string[] = [
   "after:rounded-sm",
   "align-bottom",
   "align-top",
-  "bg-[var(--color-border-strong,oklch(0.707_0.022_261.325))]",
+  "bg-[var(--color-border-strong,oklch(0.64_0.025_264.364))]",
   "bg-[var(--color-border-subtle,oklch(0.928_0.006_264.531))]",
   "bg-current",
   "bg-surface",

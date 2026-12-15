@@ -12,7 +12,8 @@ released together from a `v*` tag by Woodpecker (#150) — see
 [`docs/publishing.md`](./publishing.md).
 
 No published file may name a private application; the known mentions left are tracked in
-[#859](https://github.com/spy4x/preact-components/issues/859). `deno task private-names
+[#1607](https://github.com/spy4x/preact-components/issues/1607) and
+[#1928](https://github.com/spy4x/preact-components/issues/1928). `deno task private-names
 <names-file>` checks every package's dry-run file list before each release tag is pushed — see
 [`docs/pre-publish-checks.md`](./pre-publish-checks.md).
 

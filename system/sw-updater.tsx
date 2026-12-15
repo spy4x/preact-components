@@ -23,7 +23,7 @@ import { cn } from "@spy4x/preact-cn"
 import type { JSX } from "preact"
 import { useEffect, useRef, useState } from "preact/hooks"
 import { useT } from "@spy4x/preact-ui/i18n"
-import { TOUCH_TARGET } from "@spy4x/preact-ui/page-header"
+import { TOUCH_TARGET } from "@spy4x/preact-ui/touch-target"
 import { translate } from "./i18n.ts"
 import { swUpdaterWords } from "./sw-updater-internals.ts"
 

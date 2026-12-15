@@ -774,6 +774,39 @@ export async function poll(predicate: () => Promise<boolean>, timeoutMs: number)
 }
 
 /**
+ * How much longer a {@link hold} lasts on a loaded host: the 1-minute load average per core,
+ * clamped to at least `1` and at most `4`. A non-finite, zero or negative input gives `1`.
+ *
+ * @param load1 The 1-minute load average.
+ * @param cores The number of logical cores.
+ */
+export function loadFactor(load1: number, cores: number): number {
+  if (!Number.isFinite(load1) || !Number.isFinite(cores) || load1 <= 0 || cores <= 0) return 1
+  return Math.min(4, Math.max(1, load1 / cores))
+}
+
+/** The host's {@link loadFactor} now; `1` when the load cannot be read (no `--allow-sys`). */
+function hostLoadFactor(): number {
+  try {
+    return loadFactor(Deno.loadavg()[0], navigator.hardwareConcurrency)
+  } catch {
+    return 1
+  }
+}
+
+/**
+ * Wait `ms`, scaled by {@link timeoutScale} and the host's {@link loadFactor} read at each call.
+ *
+ * Only for a "nothing happens" wait: the time a wrong event (a close, a scroll, a fetch) would need
+ * to land before the check reads that it did not. A slow host delays that event, so the wait grows
+ * with the load. A wait for something to happen uses a locator wait or {@link poll} instead.
+ */
+export function hold(ms: number): Promise<void> {
+  const total = scaleTimeout(ms) * hostLoadFactor()
+  return new Promise((resolve) => setTimeout(resolve, total))
+}
+
+/**
  * The page-side twin of {@link poll}, as source text to paste into an `evaluate` expression:
  * `const until = ${PAGE_UNTIL}`, then `await until(() => condition, timeoutMs)`.
  *
