@@ -250,7 +250,7 @@ export interface TagInputProps {
 }
 
 const fieldClasses =
-  "flex min-h-12 w-full flex-wrap items-center gap-1 rounded-primary border border-control bg-surface p-1 focus-within:ring-2 focus-within:ring-focus focus-within:ring-offset-2 focus-within:ring-offset-focus"
+  "flex min-h-12 w-full flex-wrap items-center gap-1 rounded-primary border bg-surface p-1 focus-within:ring-2 focus-within:ring-focus focus-within:ring-offset-2 focus-within:ring-offset-focus"
 const chipClasses =
   "inline-flex min-w-0 max-w-full items-center rounded-full bg-selected-soft ps-3 text-sm text-selected"
 const removeClasses =
@@ -494,7 +494,11 @@ export function TagInput({
         </label>
       )}
       <div
-        class={join(fieldClasses, invalid && "border-danger", disabled && "opacity-50")}
+        class={join(
+          fieldClasses,
+          invalid ? "border-danger" : "border-control",
+          disabled && "opacity-50",
+        )}
         // A press on the field's empty space or on a chip's text puts the caret in the text field,
         // as a click inside a plain input would.
         onMouseDown={(event) => {

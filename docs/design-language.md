@@ -581,6 +581,6 @@ Smallest change first, and whether it is needed now.
    titles. The fix is to move those two to the table's values. **Needed with the first app that
    aligns,** in one release, because it changes every app's headings.
 
-No motion tokens, radius options or per-app font options are needed. `CopyBlock` joins its own
-classes with `join`, and a caller's `class` is appended to its frame, not merged. Its copy button is
-a `Button`, which calls `cn`, so an island with a `CopyBlock` still carries `tailwind-merge`.
+No motion tokens, radius options or per-app font options are needed. `CopyBlock` keeps `cn` rather
+than the lighter `join`: its copy button is a `Button`, which calls `cn`, so an island with a
+`CopyBlock` carries `tailwind-merge` either way, and a caller's `class` must replace its own frame.

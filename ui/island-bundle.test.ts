@@ -13,9 +13,10 @@
  * carries neither `tailwind-merge` nor `Button`'s own code; `ImageGallery`, `ScreenTour` and
  * `Modal`'s close button use it since #1477, so they, `Lightbox` (through `Modal`) and the modal
  * over a combobox carry neither. `Kbd`, `Card` and `TagInput` join their classes too (#1715), so
- * they carry no `tailwind-merge`; `CopyBlock` joins its own, but its `CopyButton` renders `Button`,
- * so a `CopyBlock` island still carries it, under a ceiling of its own, until #1490. Each fixture under `testdata/` is such an island, and is bundled
- * here the way an app's build bundles one: `deno bundle --platform browser --minify`.
+ * they carry no `tailwind-merge`. `CopyBlock` keeps `cn`: its `CopyButton` renders `Button`, so a
+ * `CopyBlock` island carries it either way, under a ceiling of its own, until #1490. Each fixture
+ * under `testdata/` is such an island, and is bundled here the way an app's build bundles one:
+ * `deno bundle --platform browser --minify`.
  *
  * `tailwind-merge`'s minified code keeps its class-group names as strings, so its presence is read
  * from one of them. The control fixture calls `cn` and must contain that string: if a
@@ -109,8 +110,8 @@ const MERGING_ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   "island-field.tsx": 45_000,
   "island-enhanced-form.tsx": 47_000,
   "island-pricing-table.tsx": 68_000,
-  // 67.4 KB. `CopyBlock` joins its own classes, but renders `CopyButton`, which renders `Button`,
-  // so it carries `tailwind-merge` until `Button` stops merging (#1490).
+  // 67.4 KB. `CopyBlock` renders `CopyButton`, which renders `Button`, so it carries
+  // `tailwind-merge` until `Button` stops merging (#1490).
   "island-copy-block.tsx": 70_000,
 }
 
