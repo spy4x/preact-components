@@ -1796,12 +1796,16 @@ export const inputDemos = {
     props: [
       { name: "value", type: "boolean", description: "Whether the switch is on." },
       {
-        name: "onChange",
+        name: "onChange / onToggle",
         type: "(value: boolean) => void",
         description: "Called with the value a press asks for; the caller stores it. " +
           "`onToggle` is its deprecated name.",
       },
-      { name: "ariaLabel", type: "string", description: "The switch's accessible name." },
+      {
+        name: "ariaLabel / label",
+        type: "string",
+        description: "The switch's accessible name. `label` is its deprecated name.",
+      },
       { name: "disabled", type: "boolean", default: "false", description: "Greys it out." },
       {
         name: "aria-invalid",
@@ -1906,6 +1910,12 @@ export const inputDemos = {
         name: "labels",
         type: "{ label?, automatic?, loading?, error?, offline? }",
         description: "The words; each language's own name always comes from `Intl.DisplayNames`.",
+      },
+      {
+        name: "labelledBy",
+        type: "string",
+        description:
+          "The id of the element that names the group, such as a dialog's title, in place of `labels.label`.",
       },
     ],
     snippet: `<LanguagePicker
@@ -2018,7 +2028,7 @@ export const inputDemos = {
         description: "The chosen half; `undefined` chooses neither.",
       },
       {
-        name: "onChange",
+        name: "onChange / onSwitch",
         type: "(on: boolean) => void",
         description: "Called with the half that was pressed. `onSwitch` is its deprecated name.",
       },
@@ -2034,7 +2044,7 @@ export const inputDemos = {
         description: "The halves' text.",
       },
       {
-        name: "ariaLabel",
+        name: "ariaLabel / label",
         type: "string",
         default: "the two labels, `ON / OFF`",
         description: "The pair's name for a screen reader, which also hears which half is " +
@@ -2098,7 +2108,7 @@ export const inputDemos = {
       { name: "label", type: "ComponentChildren", description: "The row's visible name." },
       { name: "value", type: "boolean", description: "Whether the switch is on." },
       {
-        name: "onChange",
+        name: "onChange / onToggle",
         type: "(value: boolean) => void",
         description: "Called with the value a press asks for. `onToggle` is its deprecated name.",
       },
@@ -2217,6 +2227,12 @@ export const inputDemos = {
         type: "boolean",
         description:
           'Makes it one choice of a set: a `menuitemradio` with `aria-checked`, a check before its text when `true` and an empty space as wide when `false`. Without JavaScript a checked link says `aria-current="page"` and an unchecked one `"false"`.',
+      },
+      {
+        name: "multiple",
+        type: "boolean",
+        description:
+          "With `checked`, makes it one of a set where any number can be on, such as tag filters: a `menuitemcheckbox` with a box before its text, and choosing it leaves the menu open.",
       },
       { name: "class", type: "string", description: "Extra classes, merged over its own." },
     ],
