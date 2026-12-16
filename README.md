@@ -18,7 +18,7 @@ deno add jsr:@spy4x/preact-ui
 
 [**Live guide →**](https://spy4x.github.io/preact-components) ·
 [Install and use](docs/usage.md) ·
-[llms.txt](llms.txt) for language models · [Credits](CREDITS.md)
+[llms.txt](https://spy4x.github.io/preact-components/llms.txt) for language models · [Credits](CREDITS.md)
 
 The design system and the original markup are by [Eirene](https://github.com/Eirene)
 ([isorokina.com](https://isorokina.com/)) — see [Credits](#credits).
