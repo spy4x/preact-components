@@ -1,4 +1,6 @@
 import type { Locator, Page } from "playwright-core"
+import { hold } from "../../checks/harness.ts"
+import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 
 const TOAST_CORNERS = ["top-left", "top-right", "bottom-left", "bottom-right"] as const
@@ -312,6 +314,183 @@ function toastrSpecs(): Spec[] {
   ]
 }
 
+/**
+ * The `Toastr` card driven from the keyboard alone, so no pointer rests on the stack and holds its
+ * timers: its buttons, its toasts, and the last key press the page saw.
+ */
+async function keyboardCard(page: Page) {
+  const card = page.locator("#demo-Toastr")
+  const stack = page.locator(`[data-e2e="guide-toastr"]`)
+  // Records, after the stack's own `document` listener, which key arrived and whether it was
+  // cancelled: the stack cancels Alt+T and Escape only when it moved focus.
+  await page.evaluate(() =>
+    addEventListener("keydown", (event) => {
+      document.body.dataset.lastKey = `${event.code}:${event.defaultPrevented}`
+    })
+  )
+  return {
+    stack,
+    undo: card.locator(`[data-e2e="toast-undo"]`),
+    undoLong: card.locator(`[data-e2e="toast-undo-long"]`),
+    info: card.locator(`[data-e2e="toast-info"]`),
+    undoToast: stack.locator(`[data-e2e="guide-toast-undo"]`),
+    undoLongToast: stack.locator(`[data-e2e="guide-toast-undo-long"]`),
+    infoToast: stack.locator(`[data-e2e="guide-toast-info"]`),
+    /** Activates one of the card's buttons with Enter, which leaves focus on it. */
+    pressButton: async (button: Locator) => {
+      await button.focus()
+      await page.keyboard.press("Enter")
+    },
+    /** Throws unless `locator` holds focus now. */
+    expectFocus: async (locator: Locator, what: string) => {
+      if (!(await locator.evaluate((element) => element === document.activeElement))) {
+        const at = await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 120))
+        throw new Error(`focus is not on ${what} but on ${at}`)
+      }
+    },
+    /** Throws unless the last key press was `code` and was cancelled or not, as `prevented` says. */
+    expectLastKey: async (code: string, prevented: boolean) => {
+      const last = await page.evaluate(() => document.body.dataset.lastKey)
+      if (last !== `${code}:${prevented}`) {
+        throw new Error(
+          `expected ${code} ${prevented ? "" : "not "}cancelled, the page saw ${last}`,
+        )
+      }
+    },
+  }
+}
+
+/** Alt+T into the stack, Escape back out, and the presses the stack leaves alone (#2030). */
+function toastrKeyboardSpecs(): Spec[] {
+  return [
+    {
+      name:
+        "Toastr: Alt+T moves focus to the newest toast's Undo and holds its timer past its duration, and Escape returns focus to the button that pushed it, after which the toast times out",
+      pageId: "ui",
+      run: async (page) => {
+        const { undo, undoToast, pressButton, expectFocus, expectLastKey } = await keyboardCard(
+          page,
+        )
+        const ms = Number(await undo.getAttribute("data-duration"))
+        if (!(ms > 0)) throw new Error(`the Undo button's data-duration is ${ms}`)
+        await pressButton(undo)
+        await undoToast.waitFor()
+        await page.keyboard.press("Alt+KeyT")
+        await expectFocus(undoToast.getByRole("button", { name: "Undo" }), "the toast's Undo")
+        await expectLastKey("KeyT", true)
+        await hold(ms + 1000)
+        if (await undoToast.count() !== 1) {
+          throw new Error(`the toast left within ${ms + 1000} ms while its Undo held focus`)
+        }
+        await axeCleanIn(page, `[data-e2e="guide-toastr"]`)
+        await page.keyboard.press("Escape")
+        await expectFocus(undo, "the card's Undo button")
+        await expectLastKey("Escape", true)
+        await undoToast.waitFor({ state: "detached" })
+      },
+    },
+    {
+      name: "Toastr: Alt+T with an empty stack leaves focus where it was and the key to the page",
+      pageId: "ui",
+      run: async (page) => {
+        const { stack, undo, expectFocus, expectLastKey } = await keyboardCard(page)
+        await undo.focus()
+        const toasts = await stack.locator(":scope > *").count()
+        if (toasts !== 0) throw new Error(`the stack holds ${toasts} toasts before any push`)
+        await page.keyboard.press("Alt+KeyT")
+        await expectFocus(undo, "the card's Undo button")
+        await expectLastKey("KeyT", false)
+      },
+    },
+    {
+      name:
+        "Toastr: Alt+T focuses the newest toast, and the dismiss button of one without an action",
+      pageId: "ui",
+      run: async (page) => {
+        const { undoLong, info, undoLongToast, infoToast, pressButton, expectFocus } =
+          await keyboardCard(page)
+        // Both stay until dismissed, so no timer races the presses.
+        await pressButton(undoLong)
+        await undoLongToast.waitFor()
+        await pressButton(info)
+        await infoToast.waitFor()
+        await page.keyboard.press("Alt+KeyT")
+        await expectFocus(
+          infoToast.getByRole("button", { name: "Dismiss" }),
+          "the newest toast's dismiss button",
+        )
+      },
+    },
+    {
+      name: "Toastr: Ctrl+Alt+T, Alt+Shift+T and Meta+Alt+T leave focus where it was",
+      pageId: "ui",
+      run: async (page) => {
+        const { info, infoToast, pressButton, expectFocus, expectLastKey } = await keyboardCard(
+          page,
+        )
+        await pressButton(info)
+        await infoToast.waitFor()
+        for (const keys of ["Control+Alt+KeyT", "Alt+Shift+KeyT", "Meta+Alt+KeyT"]) {
+          await page.keyboard.press(keys)
+          await expectFocus(info, `the card's info button after ${keys}`)
+          await expectLastKey("KeyT", false)
+        }
+      },
+    },
+    {
+      name:
+        "Toastr: Alt+T does nothing when a page handler cancelled it first or while text is being composed",
+      pageId: "ui",
+      run: async (page) => {
+        const { info, infoToast, pressButton, expectFocus } = await keyboardCard(page)
+        await pressButton(info)
+        await infoToast.waitFor()
+        // A composing press cannot be typed from here; a dispatched one reaches the same listener.
+        await page.evaluate(() =>
+          document.activeElement?.dispatchEvent(
+            new KeyboardEvent("keydown", {
+              code: "KeyT",
+              key: "t",
+              altKey: true,
+              isComposing: true,
+              bubbles: true,
+              cancelable: true,
+            }),
+          )
+        )
+        await expectFocus(info, "the card's info button after a composing Alt+T")
+        await page.evaluate(() =>
+          addEventListener("keydown", (event) => {
+            if (event.code === "KeyT") event.preventDefault()
+          }, { capture: true })
+        )
+        await page.keyboard.press("Alt+KeyT")
+        await expectFocus(info, "the card's info button after a cancelled Alt+T")
+      },
+    },
+    {
+      name:
+        "Toastr: Escape in a toast that focus entered from nowhere leaves focus there and the key to the page",
+      pageId: "ui",
+      run: async (page) => {
+        const { info, infoToast, pressButton, expectFocus, expectLastKey } = await keyboardCard(
+          page,
+        )
+        await pressButton(info)
+        await infoToast.waitFor()
+        const dismiss = infoToast.getByRole("button", { name: "Dismiss" })
+        // Focus leaves for the body first, so it enters the stack from no element.
+        await info.blur()
+        await dismiss.focus()
+        await page.keyboard.press("Escape")
+        await expectFocus(dismiss, "the toast's dismiss button")
+        await expectLastKey("Escape", false)
+      },
+    },
+  ]
+}
+
 export const specs: readonly Spec[] = [
   ...toastrSpecs(),
+  ...toastrKeyboardSpecs(),
 ]
