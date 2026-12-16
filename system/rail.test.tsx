@@ -472,13 +472,15 @@ describe("Rail", () => {
     expect(labelClass(dialog, "Item 6")).not.toContain("font-medium")
   })
 
-  it("lets a tab grow to its label's word, up to half a bar it shares, More included", () => {
+  it("lets a tab grow to its label's word, up to 2/5 of the bar or half of two slots", () => {
     const tabbar = region(render(<Rail items={itemsOf(7)}>page</Rail>), "rail-shell-tabbar", "nav")
     const slots = [...tabbar.matchAll(/<li class="([^"]*)"/g)].map((match) => match[1].split(" "))
     expect(slots.length).toBe(5)
     for (const slot of slots) {
       expect(slot).toContain("flex-1")
-      expect(slot).toContain("max-w-1/2")
+      expect(slot).toContain("max-w-2/5")
+      expect(slot).toContain("first:nth-last-2:max-w-1/2")
+      expect(slot).toContain("last:nth-2:max-w-1/2")
       expect(slot).not.toContain("min-w-0")
       expect(slot).toContain("only:max-w-none")
     }

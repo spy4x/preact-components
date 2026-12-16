@@ -118,6 +118,12 @@ const entryPlace: Record<Exclude<EntryPlace, "rail">, string> = {
 }
 
 /**
+ * A tab's label, More's included: medium even on the current tab, see {@link labelClasses}. Its
+ * 1 px of side padding counts in its tab's width, so two neighbouring labels never touch.
+ */
+export const tabLabel = "min-w-0 max-w-full truncate px-px tracking-tight font-medium"
+
+/**
  * The label's text in a desktop cell, centred under the icon. It wraps only between words, and a
  * single word wider than the cell, such as "Notifications", is hyphenated where the browser has a
  * dictionary for the page's `lang`; it is never split between two letters with no hyphen. In the
@@ -125,9 +131,6 @@ const entryPlace: Record<Exclude<EntryPlace, "rail">, string> = {
  * with no hover, the label is shown with `overflow: visible`, which cancels both: a word wider
  * than the cell overflows it slightly, inside the 72 px column, and is not clipped.
  */
-/** A tab's label, More's included: medium even on the current tab, see {@link labelClasses}. */
-export const tabLabel = "min-w-0 max-w-full truncate tracking-tight font-medium"
-
 const cellLabelText =
   "min-w-0 max-w-full text-center leading-4 tracking-tight line-clamp-2 break-normal hyphens-auto text-ellipsis"
 
@@ -152,10 +155,17 @@ const badge =
   "h-5 min-w-5 shrink-0 rounded-full bg-accent-900 px-1 text-center text-xs leading-5 font-semibold text-accent-foreground dark:bg-accent-400 dark:text-canvas"
 const badgeRing = "ring-2 ring-surface"
 
-/** Where the badge sits: on the icon's top-right corner, or at the end of a sheet row. */
+/**
+ * Where the badge sits: on the icon's top-right corner, or at the end of a sheet row. In a tab its
+ * start stops 32 px before the tab's end, room for "99+" (29 px) and its ring, so on a narrow tab
+ * the badge slides over its icon instead of past its tab and off the page.
+ */
 function badgeClasses(place: EntryPlace, variant: RailVariant): string {
   if (place === "sheet") return cn(badge, "ms-auto")
-  if (place === "tab" || variant === "labels") {
+  if (place === "tab") {
+    return cn(badge, badgeRing, "absolute top-1 start-[min(50%_+_0.5rem,100%_-_2rem)]")
+  }
+  if (variant === "labels") {
     return cn(badge, badgeRing, "absolute top-1 start-1/2 ms-2")
   }
   return cn(badge, badgeRing, "absolute top-1 end-1")
