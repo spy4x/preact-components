@@ -3,6 +3,7 @@ import {
   check,
   CONTRAST_HELPERS,
   type Devtools,
+  hold,
   pointerToCorner,
   poll,
   pressKey,
@@ -26,7 +27,7 @@ const FOCUS_SETTLE_FLOOR_MS = 400
  * Wait past a late refocus effect, then wait until two reads of `document.activeElement`, one
  * `poll` retry interval (100ms) apart, name the same element — the same "two consecutive reads
  * agree" pattern {@link settledScroll} uses, applied to focus instead of scroll position, behind a
- * fixed {@link FOCUS_SETTLE_FLOOR_MS} floor.
+ * {@link FOCUS_SETTLE_FLOOR_MS} floor, held with `hold` so it grows with the load.
  *
  * The floor is what the 100ms-apart loop alone cannot promise: that loop guarantees only that focus
  * did not change during the one interval it measured, and starting it the moment the panel reports
@@ -60,9 +61,9 @@ export async function settledActiveElement(
   devtools: Devtools,
   timeoutMs = 3_000,
 ): Promise<boolean> {
-  // A fixed floor, not a poll: it waits out a wrong refocus that may still come, an absence the
+  // A held floor, not a poll: it waits out a wrong refocus that may still come, an absence the
   // JSDoc above explains.
-  await new Promise((resolve) => setTimeout(resolve, FOCUS_SETTLE_FLOOR_MS))
+  await hold(FOCUS_SETTLE_FLOOR_MS)
   let previous: string | null = null
   return await poll(async () => {
     const current = await devtools.evaluate<string>(`(() => {
@@ -264,38 +265,56 @@ function fromField(mode: PickerMode): string {
 export async function nativePickerCheck(devtools: Devtools, mode: PickerMode): Promise<void> {
   await pointerToCorner(devtools)
   const opened = await mode.open(devtools)
-  await centreInView(devtools, fromField(mode))
-  const icon = await devtools.evaluate<{ x: number; y: number; hit: boolean }>(`(() => {
-    const field = ${fromField(mode)}
-    const box = field.getBoundingClientRect()
-    const x = Math.round(box.right - 16)
-    const y = Math.round(box.top + box.height / 2)
-    return { x, y, hit: document.elementFromPoint(x, y) === field }
-  })()`)
-  if (icon.hit) await clickAtPoint(devtools, icon)
-  await poll(
-    () => devtools.evaluate<boolean>(`${pickerFocus(mode)}.e2e === "date-range-from"`),
-    3_000,
-  )
-  const clicked = await devtools.evaluate<PickerFocus>(pickerFocus(mode))
-  await devtools.evaluate<null>(`(() => {
-    const field = ${fromField(mode)}
-    field?.dispatchEvent(new FocusEvent("blur", { relatedTarget: null }))
-    field?.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: null }))
-    return null
-  })()`)
-  // A fixed wait, not a poll: it proves the panel does not close, and an absence has no state to
-  // poll for. The component reads where focus went a tick after a focus-out with no target; give
-  // it the time to close the panel if it were going to.
-  await new Promise((resolve) => setTimeout(resolve, 300))
-  const blurred = await devtools.evaluate<PickerFocus>(pickerFocus(mode))
+  const centred = opened.open && await centreInView(devtools, fromField(mode))
+  let icon = { x: -1, y: -1, hit: false }
+  const noFocus: PickerFocus = {
+    ok: false,
+    open: false,
+    inRoot: false,
+    inPanel: false,
+    onTrigger: false,
+    onBody: false,
+    e2e: "",
+    label: "",
+  }
+  let clicked = noFocus
+  let blurred = noFocus
+  if (centred) {
+    icon = await devtools.evaluate<{ x: number; y: number; hit: boolean }>(`(() => {
+      const field = ${fromField(mode)}
+      if (!field) return { x: -1, y: -1, hit: false }
+      const box = field.getBoundingClientRect()
+      const x = Math.round(box.right - 16)
+      const y = Math.round(box.top + box.height / 2)
+      return { x, y, hit: document.elementFromPoint(x, y) === field }
+    })()`)
+    if (icon.hit) await clickAtPoint(devtools, icon)
+    await poll(
+      () => devtools.evaluate<boolean>(`${pickerFocus(mode)}.e2e === "date-range-from"`),
+      3_000,
+    )
+    clicked = await devtools.evaluate<PickerFocus>(pickerFocus(mode))
+    await devtools.evaluate<null>(`(() => {
+      const field = ${fromField(mode)}
+      field?.dispatchEvent(new FocusEvent("blur", { relatedTarget: null }))
+      field?.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: null }))
+      return null
+    })()`)
+    // A hold, not a poll: it proves the panel does not close, and an absence has no state to
+    // poll for. The component reads where focus went a tick after a focus-out with no target; give
+    // it the time to close the panel if it were going to.
+    await hold(300)
+    blurred = await devtools.evaluate<PickerFocus>(pickerFocus(mode))
+  }
 
   check(
     `a date field's own picker keeps an open ${mode.subject} open`,
-    opened.open && icon.hit && clicked.open && clicked.e2e === "date-range-from" &&
+    opened.open && centred && icon.hit && clicked.open && clicked.e2e === "date-range-from" &&
       blurred.open && blurred.e2e === "date-range-from",
     !opened.open
       ? "the panel would not open, so there is no field to click"
+      : !centred
+      ? "the From field never came to rest in view"
       : !icon.hit
       ? `the point (${icon.x}, ${icon.y}) is not on the From field, so there is no icon to click`
       : !clicked.open
@@ -330,10 +349,10 @@ export async function nativePickerCheck(devtools: Devtools, mode: PickerMode): P
 export async function escapeFromPageCheck(devtools: Devtools, mode: PickerMode): Promise<void> {
   const opened = await mode.open(devtools)
   await devtools.evaluate<null>(`((document.activeElement)?.blur?.(), null)`)
-  // A fixed wait, not a poll: it proves the panel stays open, and an absence has no state to poll
+  // A hold, not a poll: it proves the panel stays open, and an absence has no state to poll
   // for. The focus-out handler reads where focus went a tick later; give it the time to close the
   // panel if it were going to.
-  await new Promise((resolve) => setTimeout(resolve, 200))
+  await hold(200)
   const before = await devtools.evaluate<PickerFocus>(pickerFocus(mode))
 
   await pressKey(devtools, "Escape")
@@ -389,37 +408,41 @@ export async function darkDateIconCheck(devtools: Devtools, mode: PickerMode): P
   try {
     const opened = await mode.open(devtools)
     const field = fromField(mode)
-    const inView = await centreInView(devtools, field)
+    const inView = opened.open && await centreInView(devtools, field)
     await pointerToCorner(devtools)
-    const box = await devtools.evaluate<
-      { left: number; right: number; top: number; bottom: number; width: number }
-    >(`(() => {
-      const box = (${field}).getBoundingClientRect()
-      return {
-        left: box.left, right: box.right, top: box.top, bottom: box.bottom, width: innerWidth,
-      }
-    })()`)
-    const { data } = await devtools.send<{ data: string }>("Page.captureScreenshot", {
-      format: "png",
-    })
-    const read = await devtools.evaluate<{ icon: number; field: number }>(`(async () => {
-      ${CONTRAST_HELPERS}
-      const blob = await (await fetch("data:image/png;base64,${data}")).blob()
-      const bitmap = await createImageBitmap(blob)
-      const scale = bitmap.width / ${box.width}
-      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
-      const context = canvas.getContext("2d")
-      context.drawImage(bitmap, 0, 0)
-      const lightAt = (x, y) => relativeLuminance([
-        ...context.getImageData(Math.round(x * scale), Math.round(y * scale), 1, 1).data.slice(0, 3),
-      ])
-      let icon = 0
-      for (let x = ${box.right} - 32; x <= ${box.right} - 4; x++) {
-        for (let y = ${box.top} + 4; y <= ${box.bottom} - 4; y++) icon = Math.max(icon, lightAt(x, y))
-      }
-      const field = lightAt(${box.left} + (${box.right} - ${box.left}) * 0.65, (${box.top} + ${box.bottom}) / 2)
-      return { icon, field }
-    })()`)
+    let box = { left: 0, right: 1, top: 0, bottom: 0, width: 0 }
+    let read = { icon: 0, field: 1 }
+    if (inView) {
+      box = await devtools.evaluate<
+        { left: number; right: number; top: number; bottom: number; width: number }
+      >(`(() => {
+        const box = (${field}).getBoundingClientRect()
+        return {
+          left: box.left, right: box.right, top: box.top, bottom: box.bottom, width: innerWidth,
+        }
+      })()`)
+      const { data } = await devtools.send<{ data: string }>("Page.captureScreenshot", {
+        format: "png",
+      })
+      read = await devtools.evaluate<{ icon: number; field: number }>(`(async () => {
+        ${CONTRAST_HELPERS}
+        const blob = await (await fetch("data:image/png;base64,${data}")).blob()
+        const bitmap = await createImageBitmap(blob)
+        const scale = bitmap.width / ${box.width}
+        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
+        const context = canvas.getContext("2d")
+        context.drawImage(bitmap, 0, 0)
+        const lightAt = (x, y) => relativeLuminance([
+          ...context.getImageData(Math.round(x * scale), Math.round(y * scale), 1, 1).data.slice(0, 3),
+        ])
+        let icon = 0
+        for (let x = ${box.right} - 32; x <= ${box.right} - 4; x++) {
+          for (let y = ${box.top} + 4; y <= ${box.bottom} - 4; y++) icon = Math.max(icon, lightAt(x, y))
+        }
+        const field = lightAt(${box.left} + (${box.right} - ${box.left}) * 0.65, (${box.top} + ${box.bottom}) / 2)
+        return { icon, field }
+      })()`)
+    }
 
     check(
       `in the dark palette the ${mode.subject}'s From field draws its calendar icon light`,

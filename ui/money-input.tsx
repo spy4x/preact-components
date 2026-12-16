@@ -52,6 +52,7 @@ export interface MoneyInputProps {
   name?: string
   /** Id of the visible control. Generated when left out; inside `Field`, the field's `id` is used. */
   id?: string
+  /** Disables the field; like a native disabled input, it then posts no amount. */
   disabled?: boolean
   /**
    * Refuses a form submit while the field is empty, through the visible input's native `required`.
@@ -66,6 +67,11 @@ export interface MoneyInputProps {
   autoFocus?: boolean
   /** Shown, and announced, when the typed text cannot be parsed as an amount. */
   invalidMessage?: string
+  /**
+   * Shown, and announced, when the typed amount is past `Number.MAX_SAFE_INTEGER` in the smallest
+   * unit, either sign. English default: `"This amount is too large"`.
+   */
+  tooLargeMessage?: string
   /** Shown, and announced, when a parsed amount falls outside `min`/`max`. */
   rangeMessage?: MoneyInputRangeMessage
   /**
@@ -160,6 +166,8 @@ function decimalsWords(translator: Translator<string>, decimals: number, currenc
   )
 }
 
+const TOO_LARGE_MESSAGE = "This amount is too large"
+
 function defaultDecimalsMessage(decimals: number, currency: string): string {
   return decimalsWords(ENGLISH, decimals, currency)
 }
@@ -170,6 +178,8 @@ export interface MoneyInputEditOptions {
   decimals?: number
   /** The message for too many decimals. Default: the English of {@link MoneyInputProps.decimalsMessage}. */
   decimalsMessage?: MoneyInputDecimalsMessage
+  /** The message for an amount past the safe range. Default: `"This amount is too large"`. */
+  tooLargeMessage?: string
 }
 
 /** What one edit of {@link MoneyInput}'s text resolves to — see {@link resolveMoneyInputEdit}. */
@@ -201,9 +211,10 @@ function withoutBlankText(input: HTMLInputElement | null): string {
  * signal, ref or DOM in it — everything {@link MoneyInput} itself does with an edit is call this
  * and apply the result. Kept separate so every rule below is a plain, fast unit test instead of a
  * simulated keystroke: empty text clears the value; more fraction digits than the currency takes
- * reports `options.decimalsMessage`; other text {@link parseMoney} refuses (a letter, an amount
- * beyond `Number.MAX_SAFE_INTEGER`, …) reports `invalidMessage`; a parsed amount outside `bounds`
- * reports `rangeMessage`. Each of those leaves the value where it was. Anything else reports the
+ * reports `options.decimalsMessage`; an amount beyond `Number.MAX_SAFE_INTEGER` in the smallest
+ * unit, either sign, reports `options.tooLargeMessage`, even when `bounds` would also refuse it;
+ * other text {@link parseMoney} refuses (a letter, a second decimal mark, …) reports
+ * `invalidMessage`; a parsed amount outside `bounds` reports `rangeMessage`. Each of those leaves the value where it was. Anything else reports the
  * parsed value and clears the message.
  */
 export function resolveMoneyInputEdit(
@@ -217,12 +228,17 @@ export function resolveMoneyInputEdit(
 ): MoneyInputEdit {
   if (text.trim() === "") return { value: null, message: undefined }
 
-  const { decimals, decimalsMessage = defaultDecimalsMessage } = options
+  const {
+    decimals,
+    decimalsMessage = defaultDecimalsMessage,
+    tooLargeMessage = TOO_LARGE_MESSAGE,
+  } = options
   const result = parseMoney(text, currency, locale, { decimals })
   if (!result.ok) {
     if (result.error.type === "too-many-decimals") {
       return { message: decimalsMessage(result.error.maxDecimals, currency) }
     }
+    if (result.error.type === "too-large") return { message: tooLargeMessage }
     return { message: invalidMessage }
   }
 
@@ -285,7 +301,8 @@ function currencyName(currency: string, language: string): string | undefined {
  *
  * **Typing something that does not parse — a letter, a second decimal mark, more fraction digits
  * than the currency allows — leaves `value` exactly where it was** and shows `invalidMessage`
- * (`decimalsMessage` for too many fraction digits, `rangeMessage` when the amount parses but sits
+ * (`decimalsMessage` for too many fraction digits, `tooLargeMessage` for an amount past
+ * `Number.MAX_SAFE_INTEGER` in the smallest unit, `rangeMessage` when the amount parses but sits
  * outside `min`/`max`) in a live region that is
  * rendered, empty, from the very first render — the same shape `Combobox` uses for its own
  * status text, and for the same reason: a region that arrives with its message already inside it is
@@ -309,7 +326,8 @@ function currencyName(currency: string, language: string): string | undefined {
  * unparsed. A mount effect reads that text once, resolves it the same way `handleInput` would, and
  * only then re-enables the hidden input — so a form submitted in the gap before hydration posts no
  * amount at all, never the server-rendered one, and a form submitted right after posts what the
- * visitor actually typed while the page was still loading.
+ * visitor actually typed while the page was still loading. A `disabled` field keeps the hidden
+ * input disabled after mount too, so it posts nothing, the same as a native disabled input.
  *
  * A local `draft` signal holds the edited text — the same "purely visual" local state `Input`'s own
  * house rule allows — and is only resynced from `value`/`currency`/`locale` while the field is not
@@ -334,6 +352,7 @@ export function MoneyInput(
     invalidMessage: invalidMessageProp,
     rangeMessage: rangeMessageProp,
     decimalsMessage: decimalsMessageProp,
+    tooLargeMessage: tooLargeMessageProp,
     class: className,
     "aria-describedby": callerDescribedBy,
     "aria-invalid": callerInvalid,
@@ -351,6 +370,8 @@ export function MoneyInput(
     decimals,
     decimalsMessage: decimalsMessageProp ??
       ((digits, code) => decimalsWords(translator, digits, code)),
+    tooLargeMessage: tooLargeMessageProp ??
+      translate(translator, "MoneyInput.tooLargeMessage", TOO_LARGE_MESSAGE),
   }
   const generatedId = useId()
   const id = callerId ?? generatedId
@@ -411,7 +432,7 @@ export function MoneyInput(
 
   // An amount, currency or locale changed from outside re-formats the text, unless the visitor is
   // editing it. In a layout effect, not the render body: writing a signal during render re-renders
-  // forever (#300), and a plain effect would paint the old text for one frame. It skips the mount,
+  // forever, and a plain effect would paint the old text for one frame. It skips the mount,
   // which the hydration effect above settles: the amount that one resolved from pre-hydration text
   // reaches `value` only on the caller's next render.
   const resyncs = useRef(false)
@@ -527,7 +548,7 @@ export function MoneyInput(
           type="hidden"
           name={name}
           value={value === null ? "" : String(value)}
-          disabled={!mounted.value}
+          disabled={disabled || !mounted.value}
         />
       )}
       {/* While it holds a message, the region looks like a `Field` error. */}

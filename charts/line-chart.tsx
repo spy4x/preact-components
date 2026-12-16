@@ -131,10 +131,11 @@ export interface LineChartProps {
 const SPAN = 1000
 
 /**
- * The X axis width, in pixels, the labels are chosen for before the browser measures it: a phone's
- * axis, so a chart seen with no JavaScript never draws two labels on top of each other there.
+ * The X axis width, in pixels, the labels are chosen for before the browser measures it: a narrow
+ * phone's axis inside a padded card, so a chart seen with no JavaScript never draws two labels on
+ * top of each other there.
  */
-const ASSUMED_LABEL_WIDTH = 280
+const ASSUMED_LABEL_WIDTH = 200
 
 /** The tooltip box; hidden with `invisible` while no point is active. */
 const TOOLTIP_CLASSES =
@@ -234,17 +235,6 @@ export function LineChart({
   const [interactive, setInteractive] = useState(false)
   const [chosen, setActive] = useState<number | null>(null)
   useEffect(() => setInteractive(true), [])
-  useEffect(() => {
-    const row = labelRowRef.current
-    if (!row || typeof ResizeObserver === "undefined") return
-    const measure = () => {
-      if (row.clientWidth > 0) setLabelWidth(row.clientWidth)
-    }
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(row)
-    return () => observer.disconnect()
-  }, [])
 
   const isDefined = (value: number | null | undefined): value is number =>
     typeof value === "number" && Number.isFinite(value) && !(ignoreZeroes && value === 0)
@@ -280,6 +270,20 @@ export function LineChart({
   const hasReference = referenceValue !== undefined && Number.isFinite(referenceValue)
   const bounds = extent(hasReference ? [...plotted, referenceValue] : plotted)
   const label = ariaLabel ?? title ?? chartLabel(series.length)
+  // The plot, and with it the label row, is drawn only once there is data or while loading.
+  const hasPlot = (Boolean(bounds) && plotted.length > 0) || isLoading
+  // Measure the label row whenever it appears: a chart that mounted empty has none to measure yet.
+  useEffect(() => {
+    const row = labelRowRef.current
+    if (!row || typeof ResizeObserver === "undefined") return
+    const measure = () => {
+      if (row.clientWidth > 0) setLabelWidth(row.clientWidth)
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(row)
+    return () => observer.disconnect()
+  }, [hasPlot])
 
   const y = resolveYDomain(yDomain, bounds ?? [0, 1], yTicks)
   const toFraction = (value: number) => y.max === y.min ? 0.5 : (y.max - value) / (y.max - y.min)
@@ -327,7 +331,7 @@ export function LineChart({
     })
   })
 
-  if ((!bounds || plotted.length === 0) && !isLoading) {
+  if (!hasPlot) {
     return (
       <div class={twMerge("flex flex-col gap-2", className)}>
         {title ? <Heading class="text-sm font-medium">{title}</Heading> : null}
@@ -759,9 +763,10 @@ function pathOf(
  * Explicit domain when the caller gave one, otherwise a padded and rounded-outward one.
  *
  * An explicit domain that holds every plotted value and the reference value is kept exactly — two
- * panels can share one axis — but it still gets ticks, and a single-value domain is widened so it
- * cannot divide by zero. One that does not is grown to hold them, rounded outward to its ticks, so
- * no line or marker is drawn outside the plot.
+ * panels can share one axis — with only the ticks inside it, so no label or grid line lands outside
+ * the plot; when fewer than two fit, its two ends are the ticks. A single-value domain is widened so
+ * it cannot divide by zero. One that does not hold them is grown to hold them, rounded outward to its
+ * ticks, so no line or marker is drawn outside the plot.
  */
 function resolveYDomain(
   override: readonly [number, number] | undefined,
@@ -771,7 +776,12 @@ function resolveYDomain(
   if (override && Number.isFinite(override[0]) && Number.isFinite(override[1])) {
     const [low, high] = override[0] <= override[1] ? override : [override[1], override[0]]
     const fits = bounds[0] >= low && bounds[1] <= high
-    if (low < high && fits) return { min: low, max: high, ticks: ticks(low, high, target) }
+    if (low < high && fits) {
+      // `ticks` rounds outward; the tolerance keeps an end tick that float noise put just outside.
+      const slack = (high - low) * 1e-9
+      const inside = ticks(low, high, target).filter((t) => t >= low - slack && t <= high + slack)
+      return { min: low, max: high, ticks: inside.length >= 2 ? inside : [low, high] }
+    }
     if (low < high) {
       return niceScale(Math.min(low, bounds[0]), Math.max(high, bounds[1]), { target, padRatio: 0 })
     }

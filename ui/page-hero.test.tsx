@@ -32,10 +32,41 @@ describe("PageHero", () => {
     expect(html).toMatch(/class="[^"]*\bmax-w-6xl\b[^"]*\bpy-12\b[^"]*\blg:py-16\b/)
   })
 
-  it("draws no header landmark, and merges the caller's class onto the band", () => {
-    const html = render(<PageHero title="Features" class="bg-surface" />)
-    expect(html).not.toContain("<header")
-    expect(html).toMatch(/^<div class="[^"]*\bbg-surface\b/)
+  it("draws no header or banner landmark, and merges the caller's class onto the band", () => {
+    for (const size of ["page", "home"] as const) {
+      const html = render(
+        <PageHero
+          size={size}
+          eyebrow="Product"
+          title="Features"
+          lead="Everything in one place."
+          class="bg-surface"
+        />,
+      )
+      expect(html).not.toMatch(/<header[\s>]/i)
+      expect(html).not.toMatch(/\brole\s*=\s*["'][^"']*\bbanner\b[^"']*["']/i)
+      expect(html).toMatch(/^<div class="[^"]*\bbg-surface\b/)
+    }
+  })
+
+  it("lets long words break in the heading and lead while keeping text-balance and text-pretty", () => {
+    for (const size of ["page", "home"] as const) {
+      const html = render(
+        <PageHero
+          size={size}
+          title="Donaudampfschifffahrtsgesellschaftskapitaen"
+          lead="Donaudampfschifffahrtsgesellschaftskapitaensmuetzenfabrik"
+        />,
+      )
+      const h1 = html.match(/<h1 class="([^"]*)"/)?.[1]?.split(" ") ?? []
+      const lead = html.match(
+        /<p class="([^"]*)"[^>]*>Donaudampfschifffahrtsgesellschaftskapitaensmuetzenfabrik<\/p>/,
+      )?.[1]?.split(" ") ?? []
+      expect(h1).toContain("text-balance")
+      expect(h1).toContain("wrap-anywhere")
+      expect(lead).toContain("text-pretty")
+      expect(lead).toContain("wrap-anywhere")
+    }
   })
 
   it("adds a muted meta line after the buttons with the author's link and the day as <time datetime>", () => {

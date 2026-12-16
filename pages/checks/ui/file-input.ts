@@ -1,4 +1,4 @@
-import { check, type Devtools, poll, pressKey, settledScroll } from "../harness.ts"
+import { check, type Devtools, poll, pressKey, scaleTimeout, settledScroll } from "../harness.ts"
 import { elementCenter, requestBody, waitForNavigation, waitForRequest } from "./shared-forms.ts"
 
 /** Card and element selectors {@link fileInputChecks} drives. */
@@ -174,7 +174,7 @@ async function fileInputKeyboardChecks(devtools: Devtools): Promise<void> {
         document.querySelector('${FILE_INPUT_SELECTOR}')?.focus()
         return null
       })()`)
-      const chooserPromise = devtools.once("Page.fileChooserOpened", 5_000)
+      const chooserPromise = devtools.once("Page.fileChooserOpened", scaleTimeout(5_000))
       await pressKey(devtools, keyName)
       const opened = await chooserPromise.then(() => true).catch(() => false)
       check(`a real ${keyName} press on the focused FileInput opens the file chooser`, opened)

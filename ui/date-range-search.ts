@@ -37,6 +37,9 @@ export interface RangeFromSearchOptions {
  * The range an address asks for, or the default preset's when it asks for none or for one that
  * cannot be read.
  *
+ * A custom range of any length is accepted, from one day to many years: an address is typed or
+ * shared, so a page that queries its data by the range caps the span itself.
+ *
  * @param search The address's query, such as `new URLSearchParams(location.search)`.
  * @param options The clock, the zone, the default, the offered presets and the first weekday.
  */

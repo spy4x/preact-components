@@ -167,6 +167,9 @@ export interface UnsavedGuardProps {
  *   page skips, in Chromium, every entry of the app, the guard's included, and goes to the page
  *   the tab showed before the app: only `beforeunload` asks then. After a click on "Stay", the
  *   second Back is held and asked again.
+ * - On Chrome for Android, the system Back pressed while the dialog is open does not close it: it
+ *   skips the app's entries the same way, and only `beforeunload` asks. Tapping "Stay" and then
+ *   pressing Back holds the step and asks again.
  * - Two forms with changes on one page must share one `leaveGuard`: then one dialog asks for
  *   both. Without it each guard holds the step on its own, and "Leave" in the first dialog is
  *   asked again by the second.

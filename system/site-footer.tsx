@@ -9,11 +9,14 @@
 
 import { cn } from "@spy4x/preact-cn"
 import { IconExternalLink } from "@spy4x/preact-icons"
+import { dataAttributes } from "@spy4x/preact-ui/data-attributes"
 import type { ComponentChildren, JSX } from "preact"
 import { barFocusOffset } from "./mobile-panel.ts"
 
 /** One link of a {@link SiteFooterGroup}. */
 export interface SiteFooterLink {
+  /** Any `data-*` attribute, such as an analytics event name, put on the link's `<a>`. */
+  [dataAttribute: `data-${string}`]: string | undefined
   /** Visible text and the link's accessible name. */
   label: string
   href: string
@@ -38,7 +41,12 @@ export interface SiteFooterGroup {
 
 /** Props of {@link SiteFooter}: the link groups, three optional slots and a class. */
 export interface SiteFooterProps {
-  /** The link columns, in display order. Two per row on a phone, all in one row from `lg` up. */
+  /** Any `data-*` attribute, such as an analytics event name, put on the root `<footer>`. */
+  [dataAttribute: `data-${string}`]: string | undefined
+  /**
+   * The link columns, in display order. Two per row on a phone; sized to their content with a
+   * steady gap in a wrapping row from `lg` up.
+   */
   groups: readonly SiteFooterGroup[]
   /** Shown above the groups, e.g. the logo and a one-line pitch. Nothing is drawn without it. */
   brand?: ComponentChildren
@@ -69,6 +77,7 @@ export function SiteFooter(props: SiteFooterProps): JSX.Element {
 
   return (
     <footer
+      {...dataAttributes(props)}
       class={cn(
         "border-t border-subtle bg-surface dark:bg-canvas print:hidden",
         barFocusOffset,
@@ -78,10 +87,10 @@ export function SiteFooter(props: SiteFooterProps): JSX.Element {
       <div class="mx-auto flex max-w-7xl flex-col gap-8 px-4 py-12 sm:px-6 lg:px-8">
         {isGiven(brand) && <div>{brand}</div>}
 
-        <div class="grid gap-8 lg:grid-cols-3">
+        <div class="grid gap-8 lg:grid-cols-3 lg:gap-x-12">
           <div
             class={cn(
-              "grid grid-cols-2 gap-8 lg:flex",
+              "grid grid-cols-2 gap-8 lg:flex lg:flex-wrap lg:gap-x-12",
               hasAside ? "lg:col-span-2" : "lg:col-span-3",
             )}
           >
@@ -89,15 +98,16 @@ export function SiteFooter(props: SiteFooterProps): JSX.Element {
               <nav
                 key={`${index}-${group.title}`}
                 aria-label={group.title}
-                class="flex min-w-0 flex-col gap-2 lg:flex-1"
+                class="flex min-w-0 flex-col gap-2"
               >
                 <h2 class="text-sm font-semibold text-balance text-foreground">{group.title}</h2>
                 <ul class="flex flex-col">
                   {group.links.map((link, linkIndex) => (
                     <li key={`${linkIndex}-${link.href}`}>
                       <a
+                        {...dataAttributes(link)}
                         href={link.href}
-                        class="flex items-center gap-1 py-3 text-sm text-muted wrap-anywhere hover:text-foreground lg:py-1"
+                        class="flex items-center gap-1 rounded-sm py-3 text-sm text-muted wrap-anywhere hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--color-ring,var(--color-accent-900,oklch(0.381_0.176_304.987)))] lg:py-1"
                       >
                         {link.label}
                         {link.external && <IconExternalLink class="size-4" aria-hidden="true" />}
