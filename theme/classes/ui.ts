@@ -845,6 +845,7 @@ export const CLASSES: readonly string[] = [
   "select-text",
   "self-center",
   "self-start",
+  "shadow",
   "shadow-2xl",
   "shadow-[inset_-1.5rem_0_0_0_var(--color-surface)]",
   "shadow-[inset_-1.5rem_0_1rem_-1rem_color-mix(in_oklab,var(--color-foreground)_30%,transparent)]",
