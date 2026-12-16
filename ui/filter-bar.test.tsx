@@ -330,7 +330,7 @@ describe("FilterBar", () => {
     for (const html of [unheard, plain]) {
       expect(html).not.toContain(">Order<")
       expect(html).not.toContain('sr-only">, ')
-      expect(html).not.toContain("· ")
+      expect(html).toContain(`<span class="text-muted max-sm:sr-only">Sort by</span>`)
     }
   })
 
