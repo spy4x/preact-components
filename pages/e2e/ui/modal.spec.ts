@@ -193,7 +193,7 @@ const phoneLayoutSpec: Spec = {
       throw new Error(`the dialog spans ${box.left}…${box.right}, wanted 16…374`)
     }
     // A title long enough to wrap: the close button must keep its full square beside it.
-    await dialog.locator("h2").evaluate((element) => {
+    await dialog.getByRole("heading", { name: "Plan a trip" }).evaluate((element) => {
       element.textContent = "Delete invoice INV-0007 and every payment record attached to it?"
     })
     const close = dialog.getByRole("button", { name: "Close", exact: true })
@@ -217,7 +217,7 @@ const desktopCloseSpec: Spec = {
   run: async (page: Page) => {
     await page.setViewportSize({ width: 1024, height: 800 })
     const dialog = await openFormDialog(page)
-    await dialog.locator("h2").evaluate((element) => {
+    await dialog.getByRole("heading", { name: "Plan a trip" }).evaluate((element) => {
       element.textContent = "Delete invoice INV-0007 and every payment record attached to it, " +
         "including the refunds issued since the first of the month?"
     })
