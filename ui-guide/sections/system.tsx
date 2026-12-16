@@ -893,8 +893,8 @@ function CalendarRefusingDemo() {
  * `pages/checks/system.ts` races this number: it presses Page Down, then scrolls the page and reads
  * the reader's day in the next round trip, and that read has to land before the answer does.
  * Under `stress-ng --cpu 0` on all sixteen cores that read ran 65 to 72ms after the key went
- * down (the check prints the figure every run); the issue asked the check to survive an extra
- * 350ms pause as well. It was 300ms, which a 350ms pause alone overran. 1000ms leaves about 580ms
+ * down (the check prints the figure every run); the check must also survive an extra
+ * 350ms pause. It was 300ms, which a 350ms pause alone overran. 1000ms leaves about 580ms
  * past both, eight measured round trips, and is still plainly "late" to a person pressing the key.
  */
 const LATE_ANSWER_MS = 1000
