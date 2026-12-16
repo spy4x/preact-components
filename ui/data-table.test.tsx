@@ -478,7 +478,7 @@ describe("DataTable", () => {
     expect(tableProp(tree, "bodyKeys")).toEqual(["INV-2", "INV-1", "INV-3"])
   })
 
-  it("gives Table no bodyKeys for the single empty-state row", () => {
+  it("renders no Table when empty, drawing the empty state outside any scroll area (#1799)", () => {
     const tree = evaluate(DataTable<Invoice, keyof Invoice & string>, {
       columns,
       rows: [],
@@ -488,8 +488,7 @@ describe("DataTable", () => {
       caption: "Invoices",
     })
 
-    expect(tableProp(tree, "bodyKeys")).toBeUndefined()
-    expect(tableProp(tree, "bodySlots")).toHaveLength(1)
+    expect(findComponent(tree, Table)).toBeUndefined()
   })
 
   it("renders each cell with the column's render, or String(value) without one", () => {
@@ -518,7 +517,7 @@ describe("DataTable", () => {
     expect(html).toContain("—")
   })
 
-  it("shows the default EmptyState when there are no rows", () => {
+  it("shows the default EmptyState outside a scrolling table when there are no rows", () => {
     const html = render(
       <DataTable
         columns={columns}
@@ -533,9 +532,10 @@ describe("DataTable", () => {
     expect(html).toContain("No rows to show")
     expect(html).toContain('role="status"')
     expect(html).not.toContain(rowKeyAttribute)
+    expect(html).not.toContain("<table")
   })
 
-  it("shows a caller's own empty slot instead of the default", () => {
+  it("shows a caller's own empty slot outside a scrolling table instead of the default (#1799)", () => {
     const html = render(
       <DataTable
         columns={columns}
@@ -550,6 +550,7 @@ describe("DataTable", () => {
 
     expect(html).toContain("Nothing filed yet")
     expect(html).not.toContain("No rows to show")
+    expect(html).not.toContain("<table")
   })
 
   it("renders no pager at all when paging is omitted", () => {

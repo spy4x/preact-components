@@ -203,7 +203,7 @@ async function atViewport(
 async function startTour(devtools: Devtools): Promise<TourReading> {
   const read = () => devtools.evaluate<TourReading>(TOUR_READING)
   const start = `${TOUR_DEMO}?.querySelector('[data-e2e="tour-start"]')`
-  await centreInView(devtools, start)
+  if (!await centreInView(devtools, start)) return await read()
   await devtools.evaluate<null>(`(${start}?.focus(), null)`)
   await pressKey(devtools, "Enter")
   await poll(async () => (await read()).onHeading, 3000)
@@ -594,7 +594,14 @@ async function coachmarkCheck(devtools: Devtools): Promise<void> {
       }
     })()`)
   const toggle = `${demo}?.querySelector('[data-e2e="coachmark-toggle"]')`
-  await centreInView(devtools, toggle)
+  if (!await centreInView(devtools, toggle)) {
+    check(
+      "Coachmark: Go to makes a target that cannot take focus focusable, and closing takes that away",
+      false,
+      "the Coachmark toggle never came to rest in view",
+    )
+    return
+  }
   await devtools.evaluate<null>(`(${toggle}?.focus(), null)`)
   await pressKey(devtools, "Enter")
   await poll(async () => (await read()).open, 3000)

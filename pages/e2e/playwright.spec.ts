@@ -406,16 +406,53 @@ const fitsSpecs: Spec[] = [
     "expectFitsInLanguages measures an input's typed value before its placeholder",
     `<div style="width:200px"><input id="field" placeholder="Short" style="width:150px;padding:0 8px"
        value="A typed value that is far too long for this field"></div>`,
-    (page) =>
-      failureOf(
-        () =>
-          expectFitsInLanguages(page, {
-            languages: ["en"],
-            open: () => {},
-            target: (page) => page.locator("#field"),
-          }),
-        `"A typed value that is far too long for this field" needs`,
-      ).then(() => undefined),
+    async (page) => {
+      const message = await failureOf(
+        () => expectFitsInLanguages(page, one((page) => page.locator("#field"))),
+        "- en: its text is clipped: its value of 49 characters needs",
+      )
+      assertAbsent(message, "A typed value", "Short")
+    },
+  ),
+  spec(
+    "expectFitsInLanguages measures a password by its dots, not its plain text",
+    `<div style="width:300px"><input id="field" type="password" value="WWWWWWWWWW" style="padding:0;border:0;font:16px sans-serif"></div>`,
+    async (page) => {
+      const field = page.locator("#field")
+      const { dots, plain, drawn } = await field.evaluate((element) => {
+        const context = document.createElement("canvas").getContext("2d")
+        if (!context) throw new Error("the fixture needs a canvas")
+        context.font = getComputedStyle(element).font
+        element.style.width = "1px"
+        const drawn = element.scrollWidth
+        return {
+          dots: context.measureText("•".repeat(10)).width,
+          plain: context.measureText("W".repeat(10)).width,
+          drawn,
+        }
+      })
+      // The check measures U+2022 dots, so the fixture first proves Chromium draws those.
+      if (Math.abs(drawn - dots) > 1) {
+        throw new Error(`Chromium draws the password ${drawn} px wide, ten dots are ${dots} px`)
+      }
+      await field.evaluate((element, width) => {
+        element.style.width = `${width}px`
+      }, Math.ceil(dots) + 1)
+      if (plain <= dots + 2) throw new Error("the plain text must be wider than the box")
+      await expectFitsInLanguages(page, one(() => field))
+    },
+  ),
+  spec(
+    "expectFitsInLanguages fails on a password whose dots overflow and names only their count",
+    `<div style="width:300px"><input id="field" type="password" value="correct-horse-battery" style="width:40px;padding:0;border:0;font:16px sans-serif"></div>`,
+    async (page) => {
+      const message = await failureOf(
+        () => expectFitsInLanguages(page, one((page) => page.locator("#field"))),
+        "- en: its text is clipped: its value of 21 characters needs",
+        "the box has 40 px",
+      )
+      assertAbsent(message, "correct-horse-battery", "•")
+    },
   ),
   spec(
     "expectFitsInLanguages ignores the value of an input that shows no text",
@@ -586,7 +623,7 @@ c</textarea>
     (page) =>
       failureOf(
         () => expectFitsInLanguages(page, one((page) => page.locator("#field"))),
-        `"Spaced out" needs`,
+        "its value of 10 characters needs",
       ).then(() => undefined),
   ),
   spec(
@@ -707,6 +744,43 @@ five</textarea></div>`,
        <a id="last" style="flex:none;width:200px">Three</a>
      </nav>`,
     (page) => expectFitsInLanguages(page, one((page) => page.locator("#last"))),
+  ),
+  spec(
+    "expectFitsInLanguages passes on a label in a vertically scrolling drawer that fits the viewport",
+    `<aside id="drawer" style="width:300px;height:200px;overflow-y:auto">
+       <span id="label" style="display:block;width:200px">Label</span>
+     </aside>`,
+    (page) => expectFitsInLanguages(page, one((page) => page.locator("#label"))),
+  ),
+  spec(
+    "expectFitsInLanguages fails on a label past the viewport in a drawer wider than the viewport",
+    `<aside id="drawer" style="width:500px;height:200px;overflow-y:auto">
+       <span id="label" style="display:block;margin-left:350px;width:100px">Label</span>
+     </aside>`,
+    async (page) => {
+      const message = await failureOf(
+        () => expectFitsInLanguages(page, one((page) => page.locator("#label"))),
+        "- en: its scrolling box aside#drawer passes the viewport by 110 px on the right",
+      )
+      assertAbsent(message, "its container", "en: passes the viewport")
+    },
+  ),
+  spec(
+    "expectFitsInLanguages checks the outermost scrolling box, not a strip inside it",
+    `<aside id="drawer" style="width:500px;overflow-y:auto">
+       <nav id="strip" style="display:flex;width:300px;overflow-x:auto">
+         <a style="flex:none;width:200px">One</a>
+         <a style="flex:none;width:200px">Two</a>
+         <a id="last" style="flex:none;width:200px">Three</a>
+       </nav>
+     </aside>`,
+    async (page) => {
+      const message = await failureOf(
+        () => expectFitsInLanguages(page, one((page) => page.locator("#last"))),
+        "- en: its scrolling box aside#drawer passes the viewport by 110 px on the right",
+      )
+      assertAbsent(message, "nav#strip")
+    },
   ),
   spec(
     "expectFitsInLanguages passes on a row below the fold of a scrolling list",

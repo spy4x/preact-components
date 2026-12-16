@@ -32,9 +32,9 @@ export interface HotkeyBinding {
   /** Also fire while the reader types in a text field, a select or editable content. */
   inFields?: boolean
   /**
-   * Also fire while focus is inside a dialog or a menu, or while a modal dialog is open; and, for a
-   * key that types a character, while focus is inside a hotkey scope (`data-hotkey-scope`, which
-   * `Dock` sets).
+   * Also fire while focus is inside an open dialog or a menu, or while a modal dialog is open; and,
+   * for a key that types a character, while focus is inside a hotkey scope (`data-hotkey-scope`,
+   * which `Dock` sets).
    */
   inDialogs?: boolean
   /** Whether to cancel the key press's default action. Defaults to `true`. */
@@ -99,8 +99,13 @@ export function pickHotkey<Binding extends HotkeyBinding>(
   )
 }
 
-/** Elements that count as a dialog for {@link HotkeyBinding.inDialogs} and `clickByHotkey`. */
-const DIALOG_SELECTOR = "dialog, [role='dialog'], [role='alertdialog']"
+/**
+ * Elements that count as a dialog for {@link HotkeyBinding.inDialogs} and `clickByHotkey`. A closed
+ * `<dialog>` does not: focus stays in one for a moment after Escape closes it, and a shortcut
+ * pressed then belongs to the page.
+ */
+const DIALOG_SELECTOR =
+  "dialog[open], [role='dialog']:not(dialog), [role='alertdialog']:not(dialog)"
 
 /** Elements a press inside of skips every binding without {@link HotkeyBinding.inDialogs}. */
 const SCOPE_SELECTOR = `${DIALOG_SELECTOR}, [role='menu']`
@@ -471,9 +476,9 @@ export function clickByHotkey(
 }
 
 /**
- * Whether a key press may act on `home`: it is not inert, and the press landed outside every
- * dialog with no modal dialog open, or in the dialog that holds `home`. With `home` `null`, only
- * outside every dialog with none modal open. Outside every dialog, a press that types a character
+ * Whether a key press may act on `home`: it is not inert, and the press landed outside every open
+ * dialog with no modal dialog open, or in the open dialog that holds `home`. With `home` `null`,
+ * only outside every open dialog with none modal open. Outside every dialog, a press that types a character
  * also has to land in the hotkey scope that holds `home`, or in none when none holds it.
  */
 function hotkeyReaches(home: Element | null, event: KeyboardEvent): boolean {

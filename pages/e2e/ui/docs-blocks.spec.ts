@@ -49,6 +49,26 @@ function docsBlockSpecs(): Spec[] {
       },
     },
     {
+      // An absolute `sr-only` span is clipped only by a positioned scroll region; otherwise it
+      // stretches the page to the table's width (spy4x/seed#1338).
+      name: "Prose at 390 px: screen-reader-only text in a wide table is positioned inside the " +
+        "table's scroll region, so the region clips it",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 390, height: 800 })
+        const region = page.locator(`#demo-Prose [data-prose-table]`)
+          .and(page.getByRole("region", { name: "Runs per month", exact: true }))
+        await region.waitFor()
+        const parent = await region.evaluate((node) => {
+          const span = node.querySelector<HTMLElement>(".sr-only")
+          if (!span) throw new Error(`the table has no sr-only span`)
+          return node.contains(span.offsetParent) ? `` : span.offsetParent?.tagName ?? `none`
+        })
+        if (parent) throw new Error(`the sr-only span is positioned by ${parent}, not the region`)
+        return "the sr-only span is positioned by the table's region"
+      },
+    },
+    {
       name:
         "Prose at 1440 px: a file path in a table cell stays on one line when the table has room",
       pageId: "ui",

@@ -689,3 +689,150 @@ describe("hotkeyActionBinding", () => {
     expect([runs.count, event.prevented]).toEqual([0, true])
   })
 })
+
+/** A stand-in element in a tree of them. */
+interface FakeNode {
+  tagName: string
+  parent: FakeNode | null
+  attributes: Record<string, string>
+  closest(selector: string): FakeNode | null
+  contains(other: unknown): boolean
+}
+
+/** One part of a compound selector: `[name]`, `[name='value']` or `:not(tag)`. */
+const SELECTOR_PART = /\[([\w-]+)(?:='([^']*)')?\]|:not\((\w+)\)/g
+
+/**
+ * Whether `node` matches one compound selector such as `dialog[open]` or
+ * `[role='dialog']:not(dialog)`. Throws on any other syntax, so a selector this fake cannot read
+ * fails the test instead of matching nothing.
+ */
+function matchesCompound(node: FakeNode, selector: string): boolean {
+  const [, tag, rest] = /^(\w*)(.*)$/.exec(selector) ?? []
+  const parts = [...rest.matchAll(SELECTOR_PART)]
+  if (parts.map((part) => part[0]).join("") !== rest) {
+    throw new Error(`The fake DOM cannot read the selector ${selector}`)
+  }
+  if (tag !== "" && node.tagName !== tag.toUpperCase()) return false
+  return parts.every(([, name, value, notTag]) =>
+    notTag !== undefined
+      ? node.tagName !== notTag.toUpperCase()
+      : name in node.attributes && (value === undefined || node.attributes[name] === value)
+  )
+}
+
+/**
+ * Makes `node` an element named `tag` with `attributes`, inside `parent`. Its `closest` applies the
+ * selector as a browser would, so a change to the selectors in hotkeys.ts is exercised.
+ */
+function element<T extends object>(
+  node: T,
+  tag: string,
+  attributes: Record<string, string> = {},
+  parent: FakeNode | null = null,
+): T & FakeNode {
+  const self: T & FakeNode = Object.assign(node, {
+    tagName: tag.toUpperCase(),
+    parent,
+    attributes,
+    closest: (selector: string) => {
+      for (let at: FakeNode | null = self; at !== null; at = at.parent) {
+        const here = at
+        if (selector.split(",").some((one) => matchesCompound(here, one.trim()))) return here
+      }
+      return null
+    },
+    contains: (other: unknown) => {
+      for (let at = other as FakeNode | null; at; at = at.parent) if (at === self) return true
+      return false
+    },
+  })
+  return self
+}
+
+/** Runs `run` while `document` reports `modal` as the open modal dialog. */
+function withModal(modal: unknown, run: () => void): void {
+  const saved = Object.getOwnPropertyDescriptor(globalThis, "document")
+  Object.defineProperty(globalThis, "document", {
+    configurable: true,
+    value: { querySelector: (selector: string) => selector === "dialog:modal" ? modal : null },
+  })
+  try {
+    run()
+  } finally {
+    if (saved === undefined) delete (globalThis as { document?: unknown }).document
+    else Object.defineProperty(globalThis, "document", saved)
+  }
+}
+
+describe("a press inside a closed dialog", () => {
+  /** A button rendered as a child of `parent`. */
+  const buttonIn = (parent: FakeNode) => {
+    const button = fakeButton()
+    element(button.element, "button", {}, parent)
+    return button
+  }
+  /** A focusable element inside `parent`, where the key press lands. */
+  const focusIn = (parent: FakeNode) => element({}, "a", {}, parent)
+
+  it("clicks a button on the page, since focus left behind by Escape belongs to the page", () => {
+    const body = element({}, "body")
+    const button = buttonIn(body)
+    const closed = element({}, "dialog", {}, body)
+    const closedAlert = element({}, "dialog", { role: "alertdialog" }, body)
+    expect(clickByHotkey(button.element, keyEvent(focusIn(closed)))).toBe(true)
+    expect(clickByHotkey(button.element, keyEvent(focusIn(closedAlert)))).toBe(true)
+    expect(button.clicks).toBe(2)
+  })
+
+  it("still clicks nothing outside an open dialog the press landed in", () => {
+    const body = element({}, "body")
+    const button = buttonIn(body)
+    const open = element({}, "dialog", { open: "" }, body)
+    expect(clickByHotkey(button.element, keyEvent(focusIn(open)))).toBe(false)
+    expect(button.clicks).toBe(0)
+  })
+
+  it("answers to the open dialog around it: clicks a button inside that one, nothing outside", () => {
+    const body = element({}, "body")
+    const outer = element({}, "dialog", { open: "" }, body)
+    const inner = element({}, "dialog", {}, outer)
+    const inOuter = buttonIn(outer)
+    const onPage = buttonIn(body)
+    expect(clickByHotkey(inOuter.element, keyEvent(focusIn(inner)))).toBe(true)
+    expect(clickByHotkey(onPage.element, keyEvent(focusIn(inner)))).toBe(false)
+    expect([inOuter.clicks, onPage.clicks]).toEqual([1, 0])
+  })
+
+  it("clicks nothing outside the modal dialog open elsewhere", () => {
+    const body = element({}, "body")
+    const button = buttonIn(body)
+    const closed = element({}, "dialog", {}, body)
+    const modal = element({}, "dialog", { open: "" }, body)
+    withModal(modal, () => {
+      expect(clickByHotkey(button.element, keyEvent(focusIn(closed)))).toBe(false)
+    })
+    expect(button.clicks).toBe(0)
+  })
+
+  it("runs a binding without inDialogs, which an open dialog still holds back", () => {
+    const body = element({}, "body")
+    const { ran, send } = listen([binding("n")])
+    send({ key: "n", target: focusIn(element({}, "dialog", {}, body)) })
+    expect(ran).toEqual(["n"])
+    send({ key: "n", target: focusIn(element({}, "dialog", { open: "" }, body)) })
+    expect(ran).toEqual(["n"])
+  })
+
+  it("counts an element with a dialog role as a dialog without any open attribute", () => {
+    const body = element({}, "body")
+    const button = buttonIn(body)
+    const { ran, send } = listen([binding("n")])
+    for (const role of ["dialog", "alertdialog"]) {
+      const target = focusIn(element({}, "div", { role }, body))
+      expect(clickByHotkey(button.element, keyEvent(target))).toBe(false)
+      send({ key: "n", target })
+    }
+    expect([button.clicks, ran]).toEqual([0, []])
+  })
+})

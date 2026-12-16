@@ -121,7 +121,14 @@ export async function fieldErrorContrastCheck(devtools: Devtools): Promise<void>
   const fail = inlineEditState("inline-edit-fail")
   const failTrigger =
     `document.querySelector('#demo-InlineEdit [data-e2e="inline-edit-fail"] button')`
-  await centreInView(devtools, failTrigger)
+  if (!await centreInView(devtools, failTrigger)) {
+    check(
+      "every error message draws its text in --color-danger at 4.5:1",
+      false,
+      "the failing InlineEdit trigger never came to rest in view",
+    )
+    return
+  }
   await devtools.evaluate<null>(`(${failTrigger}.focus(), null)`)
   await pressKey(devtools, "Enter")
   await poll(() => devtools.evaluate<boolean>(`${fail}.onField`), 2_000)
