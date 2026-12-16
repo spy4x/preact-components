@@ -123,9 +123,7 @@ describe("spacing scale", () => {
  * empty. Every other file is held to logical sides now.
  */
 const PHYSICAL_SIDES_LEFT = [
-  "charts/bars.tsx",
   "charts/donut-chart.tsx",
-  "charts/dot-plot.tsx",
   "charts/line-chart.tsx",
   "map/map.tsx",
   "ui-guide/instructions.tsx",

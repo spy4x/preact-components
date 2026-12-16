@@ -2,11 +2,16 @@ import { type Signal, useSignal } from "@preact/signals"
 import type { JSX } from "preact"
 import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks"
 import { hintBubbleClasses, shiftIntoView } from "./hint-bubble.ts"
-import { isImeKeyPress } from "./ime.ts"
+import { isPlainEscape } from "./ime.ts"
 import type { TooltipPlacement, TooltipProps } from "./tooltip.tsx"
 
+/**
+ * The trigger wrapper. A named group, `group/tooltip`, which the surface's `group-hover/tooltip:`
+ * and `group-focus-within/tooltip:` answer to: an unnamed `group-hover:` matches a hover on any
+ * ancestor `.group`, so a caller's hoverable card would show every hint inside it.
+ */
 const triggerBase =
-  "relative inline-flex cursor-help rounded-sm group focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus focus-visible:outline-hidden"
+  "relative inline-flex cursor-help rounded-sm group/tooltip focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus focus-visible:outline-hidden"
 
 /**
  * The anchored surface: where the hint sits, when it is revealed, and the bridge that reaches it.
@@ -22,7 +27,7 @@ const triggerBase =
  * keeps the wrapper's `:hover` and the hint stays up long enough to be read.
  */
 const surfaceBase =
-  "invisible absolute z-50 w-max max-w-xs opacity-0 transition-opacity duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100"
+  "invisible absolute z-50 w-max max-w-xs opacity-0 transition-opacity duration-150 group-hover/tooltip:visible group-hover/tooltip:opacity-100 group-focus-within/tooltip:visible group-focus-within/tooltip:opacity-100"
 
 /**
  * The visible bubble, inside the surface.
@@ -69,7 +74,7 @@ export function hidesHint(
   event: Pick<KeyboardEvent, "key" | "isComposing" | "keyCode">,
   visible: boolean,
 ): boolean {
-  return visible && event.key === "Escape" && !isImeKeyPress(event)
+  return visible && isPlainEscape(event)
 }
 
 /**

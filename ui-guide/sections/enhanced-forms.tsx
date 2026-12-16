@@ -17,7 +17,7 @@ import {
   type EnhancedFormStatus,
   Field,
   Grid,
-  honeypotField,
+  honeypotInput,
   Input,
   RadioChips,
   RadioGroup,
@@ -170,7 +170,7 @@ function ContactDemoForm(
         <Field id={`${id}-message`} label="Message" required>
           <Textarea name="message" rows={4} required />
         </Field>
-        {honeypotField(HONEYPOT_FIELD_NAME, "Leave this field blank")}
+        {honeypotInput(HONEYPOT_FIELD_NAME, "Leave this field blank")}
         <Cluster>
           <Button type="submit">Send</Button>
         </Cluster>
