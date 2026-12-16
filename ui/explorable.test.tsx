@@ -32,11 +32,19 @@ describe("Explorable", () => {
     )
   })
 
-  it("disables the controls and hides the Interactive line until it is live", () => {
+  it("disables the controls and keeps the Interactive line invisible until it is live", () => {
     const html = render(<Explorable title="T" controls={controls}>x</Explorable>)
     expect(html).toMatch(/<fieldset disabled/)
-    expect(html).toMatch(/<p hidden class="[^"]*"[^>]*><svg[^>]*>.*<\/svg>Interactive<\/p>/)
+    expect(html).toMatch(
+      /<p class="[^"]*\binvisible\b[^"]*"[^>]*><svg[^>]*>.*<\/svg>Interactive<\/p>/,
+    )
+    expect(html).not.toMatch(/<p hidden/)
     expect(html).toContain('data-live="false"')
+  })
+
+  it("takes the Interactive line out of the layout when scripts are off", () => {
+    const html = render(<Explorable title="T">x</Explorable>)
+    expect(html).toMatch(/<p class="[^"]*\bnoscript:hidden\b[^"]*"[^>]*data-explorable-badge/)
   })
 
   it("dims the controls only when scripts are off, so they never flash dim while scripts run", () => {
@@ -50,6 +58,7 @@ describe("Explorable", () => {
     expect(html).toMatch(/<fieldset class=/)
     expect(html).not.toContain("disabled")
     expect(html).toMatch(/<p class="[^"]*"[^>]*><svg[^>]*>.*<\/svg>Interactive<\/p>/)
+    expect(html).not.toMatch(/\binvisible\b/)
     expect(html).toContain('data-live="true"')
   })
 

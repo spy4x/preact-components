@@ -145,11 +145,15 @@ export function App({ initialHash, version }: AppProps) {
 }
 
 /**
- * Title the document after the route the guide shows: the card, the section, or the page.
+ * Title the document after the route the guide shows: the card, the section, or the page. Also
+ * marks `<html>` with `data-shown-page`, the page's id: the guide reports a route from an effect
+ * that runs after the effects of every card on that page, so the e2e runner waits for this mark
+ * before a spec starts, and a spec's first key press finds each card's listeners in place.
  *
  * @param change What the guide reports once it has shown a route.
  */
 function titleDocument({ route, page }: GuideRouteChange): void {
+  document.documentElement.dataset.shownPage = page.id
   document.title = route.kind === "demo"
     ? `${route.name} — ${PAGE_TITLE}`
     : route.kind === "section"

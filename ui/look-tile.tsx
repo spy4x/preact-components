@@ -17,9 +17,16 @@ export interface LookSize {
 export interface LookColor {
   /** The colour's name, which a screen reader hears in place of the dot. */
   name: string
-  /** Any CSS colour, such as `"#7a5230"`. */
+  /**
+   * A `#rrggbb` hex colour, such as `"#7a5230"`. The tile leaves out a colour in any other
+   * form, dot and name, because it draws the dot as an SVG `fill`: a strict Content Security
+   * Policy allows that, where it blocks an inline `style`.
+   */
   color: string
 }
+
+/** A colour {@link LookTile} draws: `#` and six hex digits, in either case. */
+const HEX_COLOR = /^#[0-9a-f]{6}$/i
 
 /** The words a {@link LookTile} shows or announces. */
 export interface LookTileLabels {
@@ -98,7 +105,7 @@ export function LookTile(
     photo,
     sizes = [],
     chosenSize,
-    colors = [],
+    colors: allColors = [],
     soldOut = false,
     viewTransitionName,
     priority = false,
@@ -108,6 +115,7 @@ export function LookTile(
   }: LookTileProps,
 ): JSX.Element {
   const words = useLabels("LookTile", LOOK_TILE_LABELS, labels)
+  const colors = allColors.filter((color) => HEX_COLOR.test(color.color))
   const Heading = `h${headingLevel}` as const
   return (
     <div class={join("relative flex flex-col gap-3", className)} data-e2e="look-tile">
@@ -152,11 +160,13 @@ export function LookTile(
               <ul aria-label={words.colors} class="flex gap-1">
                 {colors.map((color) => (
                   <li key={color.name}>
-                    <span
+                    <svg
                       aria-hidden="true"
+                      viewBox="0 0 12 12"
                       class="block size-3 rounded-full border border-strong"
-                      style={{ backgroundColor: color.color }}
-                    />
+                    >
+                      <circle cx="6" cy="6" r="6" fill={color.color} />
+                    </svg>
                     <span class="sr-only">{color.name}</span>
                   </li>
                 ))}

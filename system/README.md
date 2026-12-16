@@ -30,13 +30,13 @@ Extracted from earlier source applications.
 | `AccountMenu`         | `account-menu`          | `user`, `items?`, `language?`, `theme?`, `onThemeChange?`, `signOut?`, `display?`, `tag?`, `header?`, `headerHref?`, `headerKeyshortcuts?`, `vertical?`, `horizontal?`, `navigate?`, `triggerClasses?`, `panelClasses?`, `dataE2E?`, `labels?` |
 | `AccountTag`          | `account-menu`          | `tag` — the neutral role badge `AccountMenu` and `AppShell` draw for `tag`                                                                                                                                                                     |
 | `AppShell`            | `app-shell`             | `items`, `account`, `currentKey?`, `currentPath?`, `navigate?`, `switcher?`, `notifications?`, `connection?`, `banner?`, `width?`, `children`, `labels?`, `class?`                                                                             |
-| `AuthForm`            | `auth-form`             | `mode`, `step`, `onModeChange?`, `modeHrefs?`, `onSignIn?`, `onSignUp?`, `onOneTimeCode?`, `busy?`, `error?`, `labels?`, `names?`, `action?`, `passkeyAutofill?`, `footer?`                                                                    |
+| `AuthForm`            | `auth-form`             | `mode`, `step`, `onModeChange?`, `modeHrefs?`, `onSignIn?`, `onSignUp?`, `onOneTimeCode?`, `busy?`, `error?`, `labels?`, `names?`, `action?`, `passkeyAutofill?`, `footer?`, `beforeSubmit?`                                                   |
 | `MailedCodeStep`      | `mailed-code-step`      | `sentence`, `minutes?`, `onSubmit`, `onResend`, `onChangeEmail`, `busy?`, `error?`, `pattern?`, `readyAt?`, `resending?`, `headingLevel?`, `labels?`, `class?`                                                                                 |
 | `SEOHead`             | `seo-head`              | `title`, `description`, `canonical`, `alternates?`, `crumbs?`, `ogImage?`, `imageAlt?`, `imageWidth?`, `imageHeight?`, `jsonLd?`, `noindex?`, `twitterCard?`, `twitterCreator?`                                                                |
 | `SWUpdater`           | `sw-updater`            | `scriptUrl?`, `container?`, `labels?`, `updateMessage?`, `reload?`, `onUpdate?`                                                                                                                                                                |
-| `Calendar`            | `calendar`              | `monthAnchor`, `minDate`, `maxDate`, `availableByDate`, `onSelectDate?`                                                                                                                                                                        |
-| `SiteHeader`          | `site-header`           | `links?`, `currentPath?`, `brand`, `actions?`, `labels?`                                                                                                                                                                                       |
-| `SiteFooter`          | `site-footer`           | `groups`, `brand?`, `aside?`, `bottom?`, `class?`                                                                                                                                                                                              |
+| `Calendar`            | `calendar`              | `monthAnchor`, `minDate`, `maxDate`, `availableByDate`, `onSelectDate?`, `headingLevel?`                                                                                                                                                       |
+| `SiteHeader`          | `site-header`           | `links?`, `currentPath?`, `brand`, `actions?`, `labels?`, `data-*?` (on the root `<header>`; a link's own `data-*` go on both its copies)                                                                                                      |
+| `SiteFooter`          | `site-footer`           | `groups`, `brand?`, `aside?`, `bottom?`, `class?`, `data-*?` (on the root `<footer>`; a link's own `data-*` go on its `<a>`)                                                                                                                   |
 | `Shell` (deprecated)  | `shell`                 | `navItems`, `currentPath?`, `brand`, `user`, `userMenuItems?`, `status?`, `navigate?`, `sidebarTop?`, `sidebarBottom?`, `collapsed?`, `onCollapsedChange?`, `children`, `labels?`, `class?`                                                    |
 | `StateInit`           | `state-init`            | `data`, `id?` — paired with `readStateInit(id?, source?)`                                                                                                                                                                                      |
 | `Rail`                | `rail`                  | `variant?`, `items`, `currentKey?`, `currentPath?`, `primary?`, `navigate?`, `onSelect?`, `navigateLink?` (deprecated), `top?`, `bottom?`, `moreTab?`, `tabBarNotice?`, `children`, `footer?`, `labels?`, `class?`                             |
@@ -269,7 +269,8 @@ navigable with Enter.
 
 ## The calendar's keyboard
 
-The whole grid is one Tab stop, and the focus moves inside it:
+The whole grid is one Tab stop: the selected day, else today when it can be picked, else the first
+day that can be picked, else today. The focus moves inside it:
 
 | Key                 | What it does                                                       |
 | ------------------- | ------------------------------------------------------------------ |
@@ -508,7 +509,10 @@ a caller flipping the prop in a demo.
 and a disabled button drops the focus of the reader who pressed it to the page body. So when `busy`
 turns off while focus is on the body or still on that button, it moves to the error the answer
 brought: the named field for a field error, the message (`auth-form-error`) for a form-level one,
-and back to the submit button when there is no error. Focus the reader put anywhere else stays.
+and back to the submit button when there is no error. Focus the reader put anywhere else stays. An
+app that clears `busy` first and sets the error in a later render gets the same hand-off: when
+focus went back to the submit button, the next change of the error moves it on from there or the
+body, and that next change, or `busy` turning on, ends the wait.
 
 **`error` accepts a plain string or `{ message, field? }`.** Most auth errors — a wrong password, a
 network the app could not reach — are not more about one field than the other, so a string is the
@@ -579,7 +583,8 @@ an integer back into a string.
 **Tests find a control by its fixed `data-e2e`, not by a prop.** Every control carries one value
 that never changes: `auth-form` on the form, `auth-form-login`, `auth-form-password`,
 `auth-form-password-toggle`, `auth-form-code`, `auth-form-submit` (in both steps),
-`auth-form-mode-switch` and `auth-form-error` on the message in the alert region (visually hidden for a field-named error). This is how `Shell` marks its own parts (`shell-menu-button`,
+`auth-form-mode-switch` and `auth-form-error` on the message in the alert region (visually hidden
+for a field-named error). This is how `Shell` marks its own parts (`shell-menu-button`,
 `shell-sidebar`), and it holds whatever language the labels are in, which a lookup by label does
 not. A prop for test attributes was not added: nothing varies per caller, and a page with two
 forms tells them apart by the form's accessible name (`Sign in`, `Sign up`). Finding a field by
@@ -630,7 +635,7 @@ menu button, because a button that opens an empty panel is a dead control. What 
 on the left and `actions` on the right: the top bar of a single-page tool, in the design language's
 shell table.
 
-**Every link, and every word of `brand`, is the caller's.** `links` is `{ label, href, Icon?, external?, externalHint? }`, and
+**Every link, and every word of `brand`, is the caller's.** `links` is `{ label, href, Icon?, external?, externalHint?, data-*? }`, and
 nothing here writes a `href`, a label or a brand string of its own — `brand` is rendered exactly as
 given, with no anchor of this component's own wrapped around it, because inventing one would mean
 inventing the `href` it points at.
@@ -660,6 +665,10 @@ whatever `aria-expanded` this component also writes — proved by reading that p
 panel and returns focus to the button, a client-side navigation on a link inside the panel closes it
 too, and `aria-expanded` is kept in step with the disclosure's own state as an explicit, redundant
 signal. None of the three is needed to open the panel or reach a link inside it.
+
+**The menu and its links are touch targets.** The menu button is 44 px square on a phone and 36 px
+from `sm` up, and draws `Button`'s focus ring on keyboard focus. Each link in the panel is at least
+44 px tall; the desktop row's links keep their own height.
 
 **The panel overlays the page instead of pushing it down.** Its content is positioned `absolute`
 against the `<header>` (`position: relative`), spanning the header's own width and left edge, rather
@@ -744,12 +753,15 @@ server-only page and with scripts off.
 A link with `external: true` gets an `IconExternalLink`, hidden from assistive tech, after its label.
 Its `externalHint` ("(opens example.com)") follows as screen-reader-only text, since the icon says
 nothing to a screen reader.
-It still opens in the same tab: leaving the page is the visitor's choice.
+It still opens in the same tab: leaving the page is the visitor's choice. A link's `data-*` keys,
+such as `data-umami-event`, go on its `<a>`.
 
 **Layout.** On a phone the groups sit two to a row and `aside` takes the full width below them;
-from `lg` up the groups share one row and `aside` takes its last third, or the groups take the whole
-row when there is no `aside`. Each link is `py-3` around a `text-sm` line on a phone, 44 px tall,
-and `py-1` from `lg` up. Colours are the theme's tokens, the same as `SiteHeader`'s bar.
+from `lg` up each group sizes to its content with a steady `gap-x-12` (48 px) gap in a wrapping row
+and `aside` takes the last third, or the groups take the whole row when there is no `aside`. Each
+link is `py-3` around a `text-sm` line on a phone, 44 px tall, and `py-1` from `lg` up, and draws
+the house focus ring (2 px `--color-ring` at a 2 px offset) on keyboard focus even without
+`.theme-base`. Colours are the theme's tokens, the same as `SiteHeader`'s bar.
 
 **Every word is the caller's**, and a slot that is not given draws no element at all.
 
@@ -957,6 +969,12 @@ that room.
 Inside an `overflow` container, such as the phone overlay, the panel can be clipped; a caller that
 puts `AccountMenu` in a scrolling overlay leaves room below or above it.
 
+**`dataE2E` names the trigger and scopes the menu's own hooks.** Left out, the trigger carries
+`"account-menu-button"` and the menu's hooks are `"account-menu-header"`, `"account-menu-language"`,
+`"account-menu-theme"` and `"account-menu-theme-{system,light,dark}"`. Given — such as per
+placement in `RailShell` — the same value prefixes those hooks (stripping a trailing `"-button"`),
+so two menus on one page never repeat a `data-e2e` name.
+
 ## The `SettingsLayout` contract
 
 `SettingsLayout` (#932) is a settings page split into sub-pages, such as a profile with Account,
@@ -975,7 +993,8 @@ With a section open, only that section shows, under a "Back to {title}" link to 
 app draws an overview there, or names a section in `defaultSection`: from `md` up its heading tops
 `children` and its item wears the current look, by `md:` classes alone, while a phone still shows
 the list. That item gets no `aria-current`, since on a phone the address is the list. An id there
-that names no section throws.
+that names no section counts as none, so an app that hides a section by role can keep it as the
+default.
 
 **Focus follows the change of section.** When `current` becomes a section, focus moves to its
 heading (`tabindex="-1"`); when it goes back to `null`, to the nav item of the section that was
@@ -1053,11 +1072,12 @@ the app's own code, or that reads `fetch`, `window`, `document` or another brows
   result as the default export of a module of your own to run it with `deno lint`.
 - `forbiddenImport(source, filename, options)` is the import half on its own: why a specifier is
   forbidden, or `null`.
-- `BoundaryLintPlugin`, `BoundaryRuleContext` and `BoundaryLintNode` type the slice of Deno's lint
-  API the rule uses. Deno declares the full API only in its unstable library, which a published
-  module may not reference. `boundary-types.test.ts`, which is not published, holds
-  `boundaryPlugin()` to Deno's own `Deno.lint.Plugin` type, so the result passes straight to
-  `Deno.lint.runPlugin` or a plugin module's default export.
+- `BoundaryLintPlugin`, `BoundaryRuleContext` and `BoundaryLintNode` are deprecated aliases of
+  `DenoLintPlugin`, `DenoLintRuleContext` and `DenoLintNode` from `@spy4x/preact-theme/lint`, which
+  type the slice of Deno's lint API these rules use (Deno declares the full API only in its unstable
+  library, which a published module may not reference). `boundary-types.test.ts`, which is not
+  published, holds `boundaryPlugin()` to Deno's own `Deno.lint.Plugin` type, so the result passes
+  straight to `Deno.lint.runPlugin` or a plugin module's default export.
 - `BoundaryOptions` holds four lists. `forbiddenPackages` defaults to
   `DEFAULT_FORBIDDEN_PACKAGES` (`@preact/signals`, `@preact/signals-core`,
   `@spy4x/preact-signals`, `wouter-preact`); a subpath, a version or a `jsr:`/`npm:` prefix of one
@@ -1197,8 +1217,10 @@ plain values and callbacks, so they work with any outbox and ship on their own.
   element `returnFocus` returns, which must be focusable: a button, or an element with
   `tabIndex={-1}`; `pageHeading` from the `route-announcer` subpath is the page's heading, for a
   card above the page. Without one, focus falls to the page body. An `onInstall` or `onDismiss`
-  that rejects or throws shows `labels.failed` in the card; when the install dialog fails to open
-  and the store turns `unavailable`, the card stays to say so, with focus on Install.
+  that rejects or throws shows `labels.failed` in the card. When the install dialog fails to open,
+  or `onInstall` resolves `"unavailable"`, and the mode turns `unavailable`, the offer has ended: the
+  card stays with `labels.installGone` (install later from the browser's menu) and no Install
+  button, and focus moves to Not now.
   `DEFAULT_INSTALL_PROMPT_LABELS` holds its English words.
 - **`PushSettings`** is the block in an app's settings that says whether this device gets
   notifications and turns them on or off. It shows one state: `checking`, `unsupported`,
@@ -1515,12 +1537,21 @@ the entry is named by an `aria-label` of its label and `labels.counter(count)`, 
 default, so a screen reader hears "Notes, 3 unread" with `counter: (n) => \`${n} unread\``. Past 99
 the badge shows "99+" and the name keeps the exact count. A counter of 0 draws nothing.
 
+**A longer name.** `RailItem.ariaLabel` replaces the label as the entry's accessible name in the
+column, the tab bar and the sheet, such as "Jane Doe, home" for a portrait labelled "Home"; the
+visible label and the icons variant's tooltip stay the label, and a counter's words follow it after
+a comma. Keep the visible label inside it, so a person using speech control can still say "click
+Home". The rail does not check this.
+
 **Nothing covers the page.** The column is a column in the layout. The tab bar sticks to the bottom
 but keeps its place in the flow, pads itself by the bottom safe-area inset, and below `md` gives the
-root element the tab bar's scroll padding, so a control tabbed to near the bottom scrolls into view
-above it. A 24 px band above the bar, the bar's own surface faded in, takes taps for neither the
-page nor a tab, so a page link half under the dock's top edge is never a tap away from a tab, as
-axe's `target-size` rule asks. One case stays open: a link peeking out under the bar's last pixels,
+root element the tab bar's scroll padding (`pc-scroll-pb-tab-bar`, setting `scroll-padding-bottom`
+to `--pc-tab-bar-room`), so a control tabbed to near the bottom scrolls into view above it. Because
+that selector targets `:root:has(...)`, it overrides any `scroll-padding-bottom` the app set on
+`html` below `md`; an app that needs extra scroll room on `:root` there adds it onto
+`--pc-tab-bar-room` with a more specific rule or on its own scroll container. A 24 px band above
+the bar, the bar's own surface faded in, takes taps for neither the page nor a tab, so a page link
+half under the dock's top edge is never a tap away from a tab, as axe's `target-size` rule asks. One case stays open: a link peeking out under the bar's last pixels,
 past the window's foot, still fails that rule where the device reports no bottom inset.
 `tabBarNotice` is drawn right above the bar, such as an offline strip. Inside a bounded, scrolling
 container, pass `class="min-h-full"` in place of the default `min-h-dvh`, and that container becomes
@@ -1639,6 +1670,6 @@ Each key is `<Component>.<field>`. A label that is a function of a number is a p
 `Calendar.day.availableCount` and the rest for each day's name, `SyncStatus.offline` and
 `SyncStatus.offlineWaiting` for the offline line. Without a provider every component renders the
 English it always has, and a word passed in `labels` still wins. The calendar's month, weekday and
-day names follow its `locale`, not the translator. Error messages meant for a developer stay in
+day names follow its `locale`, not the translator, and are always Gregorian, as its grid is. Error messages meant for a developer stay in
 English. `translate` and `SystemKey` from `@spy4x/preact-system/i18n` are what the components use to
 read a word that is not a field of their labels.

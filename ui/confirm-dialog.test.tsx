@@ -174,7 +174,7 @@ describe("ConfirmDialog", () => {
     const html = render(dialog())
     const primary = html.split("<button").find((part) => part.includes(">Delete</button>"))
 
-    expect(primary).toContain("bg-accent-900")
+    expect(primary).toContain("bg-primary-fill")
   })
 
   it("confirms with the danger button in the danger register", () => {

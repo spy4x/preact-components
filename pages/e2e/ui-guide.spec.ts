@@ -22,6 +22,7 @@ import {
 } from "./page-parts.ts"
 import { CONTRAST, CONTRAST_PARTS, GLYPH, OBSCURED, OVERLAPPED, SHORT } from "./ui-guide-parts.ts"
 import type { Spec } from "./runner.ts"
+import { axeCleanIn } from "./axe-clean.ts"
 import { scrollRegionSpec } from "./scroll-region.ts"
 
 /**
@@ -47,18 +48,15 @@ const KNOWN_VIOLATIONS: Record<GuidePageId, Readonly<Record<string, KnownCount>>
   // All three come from the page showing whole-page components several times inside one page,
   // which an app does not do. `Shell`, `RailShell`, `Rail` and `AppShell` each own the page's
   // `<main>`, correct on an app's page, and their cards put four more inside the guide's own: all
-  // nested, and five in all. `AuthForm` names its `<form>` after its mode, and its card mounts it several times in the
-  // same two modes. The components are right, and a card cannot take a landmark off what it
-  // mounts, so these stay until the owner decides whether the shells may render a `div` in place
-  // of `<main>` and `AuthForm` may take a form name of its own. `InstallPrompt` names its section
-  // after its title, and its card mounts it twice on an iPhone, Safari and an app's own browser;
-  // that pair stays, since both cards show the default title.
+  // nested, and five in all. `AuthForm` names its `<form>` after its mode, and its card mounts it
+  // several times in the same two modes. The components are right, and a card cannot take a
+  // landmark off what it mounts, so these stay until the owner decides whether the shells may
+  // render a `div` in place of `<main>` and `AuthForm` may take a form name of its own.
   system: {
     "landmark-main-is-top-level": [4, 4],
     "landmark-no-duplicate-main": [1, 1],
-    // The unnamed `<main>` regions as one group, the forms named "Sign in" and "Sign up", and the
-    // two iPhone install cards named "Install this app".
-    "landmark-unique": [4, 4],
+    // The unnamed `<main>` regions as one group, and the forms named "Sign in" and "Sign up".
+    "landmark-unique": [3, 3],
   },
   crud: {},
 }
@@ -501,7 +499,9 @@ export const specs: readonly Spec[] = [
   ...(["light", "dark", "ink"] as const).flatMap((palette) =>
     guidePageIds.map((pageId) => hoverSpec(pageId, palette))
   ),
+  ...guidePageIds.map((pageId) => scrollableAt390Spec(pageId)),
   drawerNavigationFocusSpec(),
+  codeToggleFocusSpec(),
   cardRowHeightsSpec(),
   headerNameSpec(),
   headerTapTargetsSpec(),
@@ -693,14 +693,60 @@ function drawerNavigationFocusSpec(): Spec {
 }
 
 /**
+ * A card's Code toggle, reached with Tab, shows the components' focus ring (#1552): a solid 2 px
+ * outline in the ring colour, drawn inside its edge so it stays within the card's border.
+ */
+function codeToggleFocusSpec(): Spec {
+  const usage = `#demo-Button [data-e2e="usage"]`
+  return {
+    name: "Guide card: the Code toggle reached with Tab shows the ring colour inside its edge",
+    pageId: "ui",
+    run: async (page) => {
+      const summary = page.locator(`${usage} summary`)
+      // From the stop before it, so the ring is the one a keyboard sees, not a scripted focus.
+      await summary.focus()
+      await page.keyboard.press("Shift+Tab")
+      await page.locator(":focus").and(page.locator(`:not(${usage} summary)`)).waitFor()
+      await page.keyboard.press("Tab")
+      await summary.and(page.locator(":focus-visible")).waitFor()
+      const ring = await summary.evaluate((element) => {
+        const probe = document.createElement("span")
+        probe.style.color = "var(--color-ring)"
+        element.append(probe)
+        const expected = getComputedStyle(probe).color
+        probe.remove()
+        const style = getComputedStyle(element)
+        return {
+          expected,
+          color: style.outlineColor,
+          style: style.outlineStyle,
+          width: style.outlineWidth,
+          offset: style.outlineOffset,
+        }
+      })
+      if (
+        ring.color !== ring.expected || ring.style !== "solid" || ring.width !== "2px" ||
+        ring.offset !== "-2px"
+      ) {
+        throw new Error(`the focused Code toggle's outline is ${JSON.stringify(ring)}`)
+      }
+      return `${ring.style} ${ring.width} ${ring.color}, offset ${ring.offset}; ` +
+        await axeCleanIn(page, usage)
+    },
+  }
+}
+
+/**
  * Two cards side by side in the guide's grid are drawn at one height, so a short demo next to a
  * tall one leaves no ragged edge. It replaces the string check in `ui-guide/shell.test.tsx`, which
- * only proved the grid had no `items-start` class.
+ * only proved the grid had no `items-start` class. It runs on the `ui` page, whose dozens of
+ * half-width cards always leave some pair in one row, however its cards are added or reordered: on
+ * the `charts` page one wide card between two half cards left no pair at all (#1005).
  */
 function cardRowHeightsSpec(): Spec {
   return {
     name: "Guide shell: the cards of one grid row are drawn at the same height",
-    pageId: "charts",
+    pageId: "ui",
     run: async (page) => {
       await page.setViewportSize({ width: 1440, height: 900 })
       const boxes = await page.locator(`article[id^="demo-"]`)
@@ -721,6 +767,62 @@ function cardRowHeightsSpec(): Spec {
           throw new Error(`cards in one row differ in height: ${JSON.stringify(row)}`)
         }
       }
+      return `${shared.length} rows of two cards, each drawn at one height`
+    },
+  }
+}
+
+/**
+ * Every scrolling region on a guide page at 390 px — demo stages, props tables and every expanded
+ * card code snippet — passes axe's `scrollable-region-focusable` rule (#1803). The desktop axe
+ * scans run at 1280 px with code snippets closed, so a snippet or narrow-screen scroll box that
+ * lost its Tab stop would not be caught there.
+ */
+function scrollableAt390Spec(pageId: GuidePageId): Spec {
+  return {
+    name: `axe: the ${pageId} page has no scrollable-region-focusable violation at 390 px`,
+    pageId,
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      await READY[pageId]?.(page)
+      await page.evaluate(() => {
+        for (
+          const details of document.querySelectorAll<HTMLDetailsElement>(
+            `[data-e2e="usage"] details`,
+          )
+        ) {
+          details.open = true
+        }
+      })
+      const { passes, incomplete, violations } = await new AxeBuilder({ page })
+        .withRules(["scrollable-region-focusable"])
+        .analyze()
+      const problems: string[] = []
+      for (const { id, nodes } of violations) {
+        problems.push(
+          `${id} fails on ${nodes.length}: ${
+            nodes.map((node) => node.target.join(" ")).join(", ")
+          }`,
+        )
+      }
+      for (const { id, nodes } of incomplete) {
+        for (const node of nodes) {
+          const crash = [...node.any, ...node.all, ...node.none]
+            .find((check) => check.id === "error-occurred")
+          if (crash) {
+            problems.push(
+              `${id} did not run, at ${node.target.join(" ")}: ${JSON.stringify(crash.data)}`,
+            )
+          }
+        }
+      }
+      const checked = passes.find(({ id }) => id === "scrollable-region-focusable")?.nodes.length ??
+        0
+      if (problems.length === 0 && checked === 0) {
+        problems.push("axe evaluated no scrolling region at 390 px")
+      }
+      if (problems.length > 0) throw new Error(problems.join(" | "))
+      return `scrollable-region-focusable passes on ${checked} regions`
     },
   }
 }

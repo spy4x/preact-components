@@ -292,6 +292,9 @@ interface TypeProbe {
   /** Whether the browser fetched the face's file, by the page's resource timing. */
   fetched: boolean
   headingTracking: string
+  headingWordBreak: string
+  /** The heading's text, one entry per line the browser drew it on. */
+  headingLines: string[]
   bodyLineHeight: string
   emphasisStyle: string
   slantedStyle: string
@@ -301,7 +304,7 @@ interface TypeProbe {
  * Open a type page (`pages/src/type-page.ts`) and read it once every font it asked for is in.
  *
  * @param page The spec's page, on the guide.
- * @param path `type-demo/` or `type-demo/latin.html`.
+ * @param path `type-demo/`, `type-demo/latin.html` or `type-demo/japanese.html`.
  */
 async function probeTypePage(page: Page, path: string): Promise<TypeProbe> {
   await page.goto(new URL(path, page.url()).href)
@@ -309,7 +312,25 @@ async function probeTypePage(page: Page, path: string): Promise<TypeProbe> {
     await document.fonts.ready
     const style = (e2e: string) =>
       getComputedStyle(document.querySelector(`[data-e2e="${e2e}"]`) as Element)
+    // A new line starts at the first character drawn lower than the one before it.
+    const heading = document.querySelector(`[data-e2e="type-heading"]`)?.firstChild
+    if (!(heading instanceof Text)) throw new Error("the heading holds no text")
+    const headingLines: string[] = []
+    let lineTop = -Infinity
+    for (let offset = 0; offset < heading.length; offset++) {
+      const range = document.createRange()
+      range.setStart(heading, offset)
+      range.setEnd(heading, offset + 1)
+      const top = range.getClientRects()[0]?.top ?? lineTop
+      if (top > lineTop + 1) {
+        headingLines.push("")
+        lineTop = top
+      }
+      headingLines[headingLines.length - 1] += heading.data[offset]
+    }
     return {
+      headingWordBreak: style("type-heading").wordBreak,
+      headingLines,
       arabicFace: [...document.fonts].filter((face) => face.family.includes("Noto Sans Arabic"))
         .map((face) => face.status),
       fetched: performance.getEntriesByType("resource")
@@ -334,6 +355,209 @@ export const specs: readonly Spec[] = [
   focusRingSpec("a `.pc-radio`", "#demo-class-radio input.pc-radio"),
   focusRingSpec("a `.pc-input`", "#demo-class-input input.pc-input"),
   focusRingSpec("a `.pc-select`", "#demo-class-select select.pc-select"),
+  focusRingSpec("a plain link under `.theme-base`", `[data-e2e="plain-link"]`),
+  {
+    name: "a `.pc-link` reached with Tab draws the components' 2px ring in --color-ring with a " +
+      "2px gap, and no outline",
+    pageId: "theme",
+    run: async (page) => {
+      const link = page.locator(`[data-e2e="pc-link"]`)
+      await link.focus()
+      await page.keyboard.press("Shift+Tab")
+      await page.keyboard.press("Tab")
+      await link.and(page.locator(":focus-visible")).waitFor()
+      const drawn = await link.evaluate((element) => {
+        const probe = document.createElement("span")
+        probe.style.color = "var(--color-ring)"
+        element.after(probe)
+        const ringToken = getComputedStyle(probe).color
+        probe.remove()
+        const style = getComputedStyle(element)
+        return { shadow: style.boxShadow, outline: style.outlineStyle, ringToken }
+      })
+      // A 2px offset ring and a 2px ring: the second shadow spreads 4px, in the ring's colour.
+      if (!drawn.shadow.includes(`${drawn.ringToken} 0px 0px 0px 4px`)) {
+        throw new Error(`a focused .pc-link draws "${drawn.shadow}"; wanted ${drawn.ringToken}`)
+      }
+      if (drawn.outline !== "none") throw new Error(`it also draws a ${drawn.outline} outline`)
+      return drawn.shadow
+    },
+  },
+  {
+    name: "a plain link under `.theme-base` reached with Tab rounds its ring's corners as a " +
+      "`.pc-link`'s",
+    pageId: "theme",
+    run: async (page) => {
+      const radius = async (selector: string) => {
+        const link = page.locator(selector)
+        await link.focus()
+        await page.keyboard.press("Shift+Tab")
+        await page.keyboard.press("Tab")
+        await link.and(page.locator(":focus-visible")).waitFor()
+        return await link.evaluate((element) => getComputedStyle(element).borderTopLeftRadius)
+      }
+      const plain = await radius(`[data-e2e="plain-link"]`)
+      const pcLink = await radius(`[data-e2e="pc-link"]`)
+      if (plain !== pcLink || parseFloat(plain) <= 0) {
+        throw new Error(`a focused plain link's corners are ${plain}; a .pc-link's are ${pcLink}`)
+      }
+      return `both ${plain}`
+    },
+  },
+  {
+    name: "in light, a `.btn` button, a `.btn-primary` and a `.btn` link reached with Tab draw " +
+      "--color-ring, a tone button keeps its own ring, and the `.btn` link keeps `.btn`'s corners",
+    pageId: "theme",
+    run: async (page) => {
+      await page.evaluate(() => {
+        const probe = document.createElement("div")
+        probe.dataset.e2e = "btn-ring-probe"
+        probe.innerHTML = `<button type="button" class="btn" data-probe="button">Button</button>` +
+          `<button type="button" class="btn btn-primary" data-probe="primary">Primary</button>` +
+          `<a class="btn" href="#surfaces" data-probe="link">Link</a>` +
+          `<button type="button" class="btn btn-danger" data-probe="danger">Danger</button>`
+        document.body.append(probe)
+      })
+      const read = async (name: string) => {
+        const element = page.locator(`[data-e2e="btn-ring-probe"] [data-probe="${name}"]`)
+        await element.focus()
+        await page.keyboard.press("Shift+Tab")
+        await page.keyboard.press("Tab")
+        await element.and(page.locator(":focus-visible")).waitFor()
+        // `.btn` transitions every property for 75 ms, its outline colour included.
+        await element.evaluate((node) =>
+          Promise.all(node.getAnimations().map((animation) => animation.finished.catch(() => {})))
+        )
+        return await element.evaluate((node) => {
+          const resolve = (value: string) => {
+            const probe = document.createElement("span")
+            probe.style.color = value
+            node.after(probe)
+            const color = getComputedStyle(probe).color
+            probe.remove()
+            return color
+          }
+          const style = getComputedStyle(node)
+          return {
+            color: style.outlineColor,
+            radius: style.borderTopLeftRadius,
+            ring: resolve("var(--color-ring)"),
+            danger: resolve("var(--color-red-700)"),
+          }
+        })
+      }
+      const button = await read("button")
+      const primary = await read("primary")
+      const link = await read("link")
+      const danger = await read("danger")
+      const wrong = [
+        button.color !== button.ring && `the .btn button draws ${button.color}, not ${button.ring}`,
+        primary.color !== button.ring &&
+        `the .btn-primary draws ${primary.color}, not ${button.ring}`,
+        link.color !== button.ring && `the .btn link draws ${link.color}, not ${button.ring}`,
+        danger.color !== danger.danger &&
+        `the danger button draws ${danger.color}, not ${danger.danger}`,
+        link.radius !== button.radius &&
+        `the .btn link's corners are ${link.radius}, the button's ${button.radius}`,
+      ].filter(Boolean)
+      if (wrong.length > 0) throw new Error(wrong.join("; "))
+      return `button and link ${button.color}, danger ${danger.color}, corners ${link.radius}`
+    },
+  },
+  {
+    name: 'a heading with tabindex="-1" under .theme-base focused by code draws no outline',
+    pageId: "theme",
+    run: async (page) => {
+      await page.evaluate(() => {
+        const box = document.createElement("div")
+        box.setAttribute("data-e2e", "heading-focus-probe")
+        const trigger = document.createElement("button")
+        trigger.type = "button"
+        trigger.textContent = "Navigate"
+        trigger.setAttribute("data-e2e", "heading-focus-trigger")
+        box.append(trigger)
+        for (const tag of ["h1", "h2", "h3", "h4", "h5", "h6"]) {
+          const heading = document.createElement(tag)
+          heading.setAttribute("tabindex", "-1")
+          heading.setAttribute("data-e2e", `heading-focus-${tag}`)
+          heading.textContent = `Title ${tag}`
+          box.append(heading)
+        }
+        document.body.prepend(box)
+      })
+
+      // Activate keyboard focus modality via Tab, then focus each heading from code the way a
+      // route announcer focuses a page title after keyboard navigation.
+      const trigger = page.locator(`[data-e2e="heading-focus-trigger"]`)
+      await trigger.focus()
+      await page.keyboard.press("Tab")
+      await page.keyboard.press("Shift+Tab")
+      await trigger.and(page.locator(":focus-visible")).waitFor()
+
+      const results: string[] = []
+      for (const tag of ["h1", "h2", "h3", "h4", "h5", "h6"]) {
+        const heading = page.locator(`[data-e2e="heading-focus-${tag}"]`)
+        const state = await heading.evaluate((element: HTMLElement) => {
+          element.focus()
+          const style = getComputedStyle(element)
+          return {
+            focused: element.matches(":focus"),
+            focusVisible: element.matches(":focus-visible"),
+            outlineStyle: style.outlineStyle,
+            outlineWidth: style.outlineWidth,
+          }
+        })
+        if (!state.focused || !state.focusVisible) {
+          throw new Error(`${tag} did not take keyboard-visible focus: ${JSON.stringify(state)}`)
+        }
+        if (state.outlineStyle !== "none") {
+          throw new Error(
+            `${tag}[tabindex="-1"], focused by code, draws a ${state.outlineStyle} ` +
+              `${state.outlineWidth} outline; wanted none`,
+          )
+        }
+        results.push(`${tag}:${state.outlineStyle}`)
+      }
+      return results.join(", ")
+    },
+  },
+  {
+    name: 'a heading with tabindex="0" under .theme-base reached with Tab still draws an outline',
+    pageId: "theme",
+    run: async (page) => {
+      await page.evaluate(() => {
+        const box = document.createElement("div")
+        box.setAttribute("data-e2e", "heading-tab-probe")
+        const before = document.createElement("button")
+        before.type = "button"
+        before.textContent = "Before"
+        before.setAttribute("data-e2e", "heading-tab-before")
+        const heading = document.createElement("h2")
+        heading.setAttribute("tabindex", "0")
+        heading.setAttribute("data-e2e", "heading-tab-target")
+        heading.textContent = "Focusable section heading"
+        box.append(before, heading)
+        document.body.prepend(box)
+      })
+
+      const before = page.locator(`[data-e2e="heading-tab-before"]`)
+      const heading = page.locator(`[data-e2e="heading-tab-target"]`)
+      await before.focus()
+      await page.keyboard.press("Tab")
+      await heading.and(page.locator(":focus-visible")).waitFor()
+
+      const outline = await heading.evaluate((element) => {
+        const style = getComputedStyle(element)
+        return { style: style.outlineStyle, width: style.outlineWidth, color: style.outlineColor }
+      })
+      if (outline.style === "none" || parseFloat(outline.width) <= 0) {
+        throw new Error(
+          `h2[tabindex="0"], reached with Tab, drew no focus outline: ${JSON.stringify(outline)}`,
+        )
+      }
+      return `${outline.width} ${outline.style} ${outline.color}`
+    },
+  },
   invalidFieldSpec("a `.pc-input`", "#demo-class-input input.pc-input", "light"),
   invalidFieldSpec("a `.pc-input`", "#demo-class-input input.pc-input", "dark"),
   invalidFieldSpec("a `.pc-select`", "#demo-class-select select.pc-select", "dark"),
@@ -471,7 +695,8 @@ export const specs: readonly Spec[] = [
   },
   inputIconHoverSpec(),
   {
-    name: "an Arabic page draws in the Arabic face, with no tracking, a taller line and no italic",
+    name: "an Arabic page draws in the Arabic face, with no tracking, a taller line, no italic " +
+      "and its usual word-break",
     pageId: "theme",
     run: async (page) => {
       const seen = await probeTypePage(page, "type-demo/")
@@ -483,6 +708,8 @@ export const specs: readonly Spec[] = [
         seen.bodyLineHeight !== "28px" && `a text-base line is ${seen.bodyLineHeight}, not 28px`,
         seen.emphasisStyle !== "normal" && `em is ${seen.emphasisStyle}`,
         seen.slantedStyle !== "normal" && `the italic class is ${seen.slantedStyle}`,
+        seen.headingWordBreak !== "normal" &&
+        `the heading's word-break is ${seen.headingWordBreak}, not normal`,
       ].filter(Boolean)
       if (wrong.length > 0) throw new Error(wrong.join("; "))
       const axe = await new AxeBuilder({ page }).analyze()
@@ -496,7 +723,8 @@ export const specs: readonly Spec[] = [
     },
   },
   {
-    name: "a page with no Arabic letter never downloads the Arabic face, and keeps its tracking",
+    name: "a page with no Arabic letter never downloads the Arabic face, and keeps its tracking " +
+      "and its usual word-break",
     pageId: "theme",
     run: async (page) => {
       const seen = await probeTypePage(page, "type-demo/latin.html")
@@ -508,9 +736,34 @@ export const specs: readonly Spec[] = [
         ["normal", "0px"].includes(seen.headingTracking) &&
         "a tracking-tight heading lost its tracking outside Arabic",
         seen.emphasisStyle !== "italic" && `em is ${seen.emphasisStyle} outside Arabic`,
+        seen.headingWordBreak !== "normal" &&
+        `the heading's word-break is ${seen.headingWordBreak} outside Japanese`,
       ].filter(Boolean)
       if (wrong.length > 0) throw new Error(wrong.join("; "))
       return `face ${seen.arabicFace.join(", ")}, tracking ${seen.headingTracking}`
+    },
+  },
+  {
+    name: "a Japanese heading that wraps breaks between phrases, never inside a word",
+    pageId: "theme",
+    run: async (page) => {
+      const seen = await probeTypePage(page, "type-demo/japanese.html")
+      const lines = seen.headingLines.join(" | ")
+      const wrong = [
+        seen.headingWordBreak !== "auto-phrase" &&
+        `the heading's word-break is ${seen.headingWordBreak}, not auto-phrase`,
+        seen.headingLines.length !== 2 &&
+        `the heading has ${seen.headingLines.length} lines, not 2`,
+        !seen.headingLines[1]?.startsWith("もう") && `the second line does not start with もう`,
+      ].filter(Boolean)
+      if (wrong.length > 0) throw new Error(`${wrong.join("; ")}: ${lines}`)
+      const axe = await new AxeBuilder({ page }).analyze()
+      if (axe.violations.length > 0) {
+        throw new Error(
+          `axe: ${axe.violations.map((v) => `${v.id} (${v.nodes.length})`).join(", ")}`,
+        )
+      }
+      return `word-break ${seen.headingWordBreak}, lines ${lines}, axe clean`
     },
   },
   ...primaryMutedSpecs(),

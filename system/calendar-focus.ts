@@ -18,10 +18,14 @@ export const WEEKS = 6
 /** The one date shape `focusHere` can carry besides `"grid"`. */
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
 
-/** One cell of the grid as the keyboard needs it: its date and whether it is a day of the month. */
+/**
+ * One cell of the grid as the keyboard needs it: its date, whether it is a day of the month, and
+ * whether it cannot be picked.
+ */
 interface GridDay {
   date: string
   inMonth: boolean
+  disabled: boolean
 }
 
 /** What {@link useCalendarFocus} reads from `Calendar`'s props and render. */
@@ -36,7 +40,7 @@ export interface CalendarFocusInput {
   minDate: string
   maxDate: string
   availableByDate: Readonly<Record<string, number>>
-  /** The locale's first weekday, `1` = Monday … `7` = Sunday. */
+  /** The week's first day as the grid draws it, `1` = Monday … `7` = Sunday. */
   firstWeekday: number
   onSelectMonth?: (monthAnchor: string) => void
 }
@@ -101,7 +105,8 @@ export function useCalendarFocus(input: CalendarFocusInput): CalendarFocus {
   // `parkedFrom` below. The arrow leaves `requestedDate` on the same day number in the month it
   // asked for, so a caller that draws that month — in the render the click caused or in a later one
   // — still lands the Tab stop there. This day only fills the gap while the request is unanswered,
-  // ahead of the selection and today, which are where the grid would otherwise fall back to.
+  // ahead of the selection, the first day that can be picked and today, which are where the grid
+  // would otherwise fall back to.
   //
   // It belongs to that one request and to the screen it was made on, so it is ignored by the first
   // render that shows another month — the one asked for, or any month the caller moved to for its
@@ -113,8 +118,8 @@ export function useCalendarFocus(input: CalendarFocusInput): CalendarFocus {
   const arrowStale = (pending: { from: string; selected: string | null } | null) =>
     pending !== null && (pending.from.slice(0, 7) !== monthKey || pending.selected !== selectedDate)
   const arrowFrom = arrowStale(arrowRequest.current) ? null : arrowRequest.current?.from ?? null
-  const activeDate = firstOnScreen(
-    [requestedDate, arrowFrom, selectedDate, currentDate],
+  const activeDate = tabStop(
+    { requestedDate, arrowFrom, selectedDate, currentDate },
     monthKey,
     days,
   )
@@ -156,8 +161,9 @@ export function useCalendarFocus(input: CalendarFocusInput): CalendarFocus {
   //
   // `activeDate` is not that day and cannot stand in for it. A refused request leaves
   // `requestedDate` pointing into a month nothing will draw, so the render that carries the refusal
-  // skips it and falls back to the selection, then to today, then to the first of the month — the
-  // day the reader was standing on is exactly the one candidate that render no longer has.
+  // skips it and falls back to the selection, then to the first day that can be picked, then to
+  // today, then to the first of the month — the day the reader was standing on is exactly the one
+  // candidate that render no longer has.
   const parkedFrom = useRef<string | null>(null)
 
   // Where inside this grid the focus is, as the component's own bookkeeping rather than as a
@@ -459,14 +465,14 @@ export function useCalendarFocus(input: CalendarFocusInput): CalendarFocus {
 /**
  * The first and last day of the week `date` sits in, clipped to `date`'s own month.
  *
- * Worked out from the date and the locale's first weekday rather than from the rendered grid, so a
+ * Worked out from the date and the grid's first weekday rather than from the rendered grid, so a
  * Home or End arriving before the render that a Page Down asked for is still answered about the
  * week the reader is actually on.
  *
  * @param date A day of the month in question.
  * @param firstWeekday The week's first day, `1` = Monday … `7` = Sunday.
  */
-function weekEnds(date: string, firstWeekday: number): { first: string; last: string } {
+export function weekEnds(date: string, firstWeekday: number): { first: string; last: string } {
   const leading = monthFirstWeekday(date, firstWeekday)
   const dayNumber = Number(date.slice(8, 10))
   const column = (leading + dayNumber - 1) % WEEK
@@ -474,6 +480,41 @@ function weekEnds(date: string, firstWeekday: number): { first: string; last: st
     first: dayInMonth(date, dayNumber - column),
     last: dayInMonth(date, dayNumber + (WEEK - 1 - column)),
   }
+}
+
+/** The days {@link tabStop} weighs that are not cells of the grid. */
+interface TabStopCandidates {
+  /** The day a key press, a click or a focus asked for. */
+  requestedDate: string | null
+  /** The day a month arrow was clicked from, while its request is unanswered. */
+  arrowFrom: string | null
+  selectedDate: string | null
+  /** Today in the calendar's zone. */
+  currentDate: string
+}
+
+/**
+ * The day the grid offers as its one Tab stop.
+ *
+ * A day the reader asked for comes first, then the selection, then today when it can be picked.
+ * Otherwise the first day that can be picked comes before today: a reader who Tabs in lands where
+ * Enter does something, rather than on a today that is closed, past the horizon or sold out.
+ *
+ * @param monthKey `YYYY-MM` of the month on screen.
+ * @param days The grid's cells.
+ */
+export function tabStop(
+  { requestedDate, arrowFrom, selectedDate, currentDate }: TabStopCandidates,
+  monthKey: string,
+  days: readonly GridDay[],
+): string | undefined {
+  const pickable = days.filter((day) => day.inMonth && !day.disabled).map((day) => day.date)
+  const openToday = pickable.includes(currentDate) ? currentDate : null
+  return firstOnScreen(
+    [requestedDate, arrowFrom, selectedDate, openToday, pickable[0] ?? null, currentDate],
+    monthKey,
+    days,
+  )
 }
 
 /**

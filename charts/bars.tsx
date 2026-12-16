@@ -7,6 +7,7 @@ import {
   DEFAULT_TRACK_COLOR,
   seriesColor,
 } from "./colors.ts"
+import { isSafeHref } from "./safe-href.ts"
 import { barPercent, barTop, barTotal, barTrack, isStacked } from "./bar-parts.tsx"
 
 export { barPercent, barTotal } from "./bar-parts.tsx"
@@ -15,7 +16,10 @@ export { barPercent, barTotal } from "./bar-parts.tsx"
 export interface BarDatum {
   label: string
   value: number
-  /** Wraps the label in a link. */
+  /**
+   * Wraps the label in a link. Only a relative URL, a `#fragment`, or an `http:`, `https:` or
+   * `mailto:` URL is linked; any other scheme, such as `javascript:`, leaves the label as text.
+   */
   href?: string
   /** Adds `data-low-sample="true"`, so a stylesheet can dim a thin sample. */
   lowSample?: boolean
@@ -37,7 +41,10 @@ export interface BarSegment {
 export interface StackedBarDatum {
   label: string
   segments: readonly BarSegment[]
-  /** Wraps the label in a link. */
+  /**
+   * Wraps the label in a link. Only a relative URL, a `#fragment`, or an `http:`, `https:` or
+   * `mailto:` URL is linked; any other scheme, such as `javascript:`, leaves the label as text.
+   */
   href?: string
   /** Adds `data-low-sample="true"`, so a stylesheet can dim a thin sample. */
   lowSample?: boolean
@@ -155,8 +162,12 @@ export function Bars({
                 key={`${datum.label}-${index}`}
                 data-low-sample={datum.lowSample ? "true" : undefined}
               >
-                <th scope="row" class="py-1 pr-3 font-normal" style={{ width: labelWidth }}>
-                  {datum.href
+                <th
+                  scope="row"
+                  class="py-1 pe-3 text-start font-normal"
+                  style={{ width: labelWidth }}
+                >
+                  {isSafeHref(datum.href)
                     ? (
                       <a href={datum.href} class="hover:underline" style={{ color: textColor }}>
                         {datum.label}
@@ -173,9 +184,9 @@ export function Bars({
                           <span
                             aria-hidden="true"
                             data-bars-reference
-                            class="absolute -inset-y-1 border-l-2 border-dashed"
+                            class="absolute -inset-y-1 border-s-2 border-dashed"
                             style={{
-                              left: `${barPercent(reference.value, top)}%`,
+                              insetInlineStart: `${barPercent(reference.value, top)}%`,
                               borderColor: textColor,
                             }}
                           />
@@ -183,7 +194,7 @@ export function Bars({
                       )
                       : bar}
                     <span
-                      class="min-w-[4.5rem] text-right tabular-nums"
+                      class="min-w-[4.5rem] text-end tabular-nums"
                       style={{ color: textColor }}
                     >
                       {format(total)}
@@ -225,7 +236,7 @@ export function Bars({
             <li class="flex items-center gap-2">
               <span
                 aria-hidden="true"
-                class="h-4 border-l-2 border-dashed"
+                class="h-4 border-s-2 border-dashed"
                 style={{ borderColor: textColor }}
               />
               {`${reference.label}: ${format(reference.value)}`}

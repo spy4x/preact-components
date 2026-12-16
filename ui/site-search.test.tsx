@@ -3,12 +3,19 @@ import { describe, it } from "@std/testing/bdd"
 import { render } from "preact-render-to-string"
 import { createIndex, loadIndex } from "@spy4x/search"
 import { CommandPalette } from "./command-palette.tsx"
-import { defaultSiteSearchLabels, SiteSearch } from "./site-search.tsx"
 import {
+  defaultSiteSearchLabels,
+  openSiteSearch,
+  SITE_SEARCH_OPEN_EVENT,
+  SiteSearch,
+} from "./site-search.tsx"
+import {
+  hashTarget,
   isSiteHref,
   MAX_REPORTED_QUERY,
   orderGroups,
   reportedQuery,
+  resultIds,
   searchSite,
   withFallback,
 } from "./site-search-index.ts"
@@ -155,13 +162,38 @@ describe("withFallback", () => {
   })
 })
 
+describe("resultIds", () => {
+  it("gives entries that share an href and have no id distinct ids, the same on every call", () => {
+    const entries = [{ href: "/a" }, { href: "/a" }, { id: "b", href: "/b" }, { href: "/a" }]
+    const ids = resultIds(entries)
+    expect(new Set(ids).size).toBe(entries.length)
+    expect(ids).toEqual(resultIds(entries))
+  })
+
+  it("keeps an entry's own id, and its href when it has none and is the first with it", () => {
+    expect(resultIds([{ id: "intro", href: "/a" }, { href: "/b" }])).toEqual(["intro", "/b"])
+  })
+})
+
+describe("hashTarget", () => {
+  it("decodes a percent-encoded hash into the heading id", () => {
+    expect(hashTarget("#caf%C3%A9")).toBe("café")
+  })
+
+  it("falls back to the raw hash when it is not valid percent-encoding", () => {
+    expect(hashTarget("#100%")).toBe("100%")
+  })
+})
+
 describe("SiteSearch", () => {
   it("renders, before hydration, a field-shaped link to /search?q= with the site's words", () => {
     const html = render(
       <SiteSearch fetch={noFetch} labels={{ placeholder: "Search posts, projects…" }} />,
     )
     expect(html).toContain(`<a href="/search?q="`)
-    expect(html).toContain(`aria-label="Search posts, projects…"`)
+    // Named by its words, which it shows, not by an aria-label that leaves out the hotkey hint
+    // beside them (#2019).
+    expect(html).not.toContain("aria-label=")
     expect(html).toContain(">Search posts, projects…</span>")
     expect(html).not.toContain("aria-haspopup")
   })
@@ -222,6 +254,60 @@ describe("SiteSearch", () => {
       "Search couldn't load. Check your connection and type again.",
     )
     expect(defaultSiteSearchLabels.empty("strpe")).toBe("Nothing for “strpe”")
+  })
+})
+
+/**
+ * Runs `body` with `document` stood in for by a bare `EventTarget`, the part `openSiteSearch`
+ * uses; a string render has no `document`, and a mounted `SiteSearch` is proven in the browser.
+ */
+function withDocument(body: (document: EventTarget) => void) {
+  const page = new EventTarget()
+  Object.assign(globalThis, { document: page })
+  try {
+    body(page)
+  } finally {
+    Reflect.deleteProperty(globalThis, "document")
+  }
+}
+
+describe("openSiteSearch", () => {
+  it("returns false and throws nothing on the server, where there is no document", () => {
+    expect("document" in globalThis).toBe(false)
+    expect(openSiteSearch("pricing")).toBe(false)
+  })
+
+  it("returns false when no SiteSearch on the page takes the event", () => {
+    withDocument((page) => {
+      const heard: unknown[] = []
+      page.addEventListener(SITE_SEARCH_OPEN_EVENT, (event) => heard.push(event))
+      expect(openSiteSearch("pricing")).toBe(false)
+      expect(heard.length).toBe(1)
+    })
+  })
+
+  it("returns true when a SiteSearch takes the event, which carries the query", () => {
+    withDocument((page) => {
+      const queries: unknown[] = []
+      page.addEventListener(SITE_SEARCH_OPEN_EVENT, (event) => {
+        queries.push((event as CustomEvent).detail)
+        event.preventDefault()
+      })
+      expect(openSiteSearch("pricing")).toBe(true)
+      expect(queries).toEqual(["pricing"])
+    })
+  })
+
+  it("asks for an empty field when the query is omitted", () => {
+    withDocument((page) => {
+      const queries: unknown[] = []
+      page.addEventListener(SITE_SEARCH_OPEN_EVENT, (event) => {
+        queries.push((event as CustomEvent).detail)
+        event.preventDefault()
+      })
+      expect(openSiteSearch()).toBe(true)
+      expect(queries).toEqual([""])
+    })
   })
 })
 

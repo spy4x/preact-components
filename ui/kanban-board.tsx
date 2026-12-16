@@ -215,6 +215,8 @@ interface Lifted {
   itemId: string
   from: KanbanSlot
   at: KanbanSlot
+  /** {@link layoutOf} the board at pick-up: the slots mean nothing once it changes. */
+  layout: string
 }
 
 /**
@@ -226,6 +228,8 @@ interface Lifted {
 interface Dragged {
   itemId: string
   from: KanbanSlot
+  /** {@link layoutOf} the board when the drag started. */
+  layout: string
   /** The slot the drop indicator marks, or `null` while the pointer is off the board. */
   over: KanbanSlot | null
   /** The floating copy's top-left corner and width, in viewport pixels. */
@@ -268,6 +272,15 @@ function itemsByColumn<Item extends KanbanItem>(
   return columns.map((column) => items.filter((item) => item.column === column.id))
 }
 
+/**
+ * The board's layout as one string: the column ids in order, then each item's id and column in
+ * the caller's order. Any card added, removed, moved or reordered, or any column added, removed or
+ * reordered, changes it; a change to anything else an item carries does not.
+ */
+function layoutOf(columns: readonly KanbanColumn[], items: readonly KanbanItem[]): string {
+  return JSON.stringify([columns.map((column) => column.id), items.map((it) => [it.id, it.column])])
+}
+
 /** The slot an item holds in `lists`, or `undefined` when no column holds it. */
 function slotOf(lists: readonly KanbanItem[][], itemId: string): KanbanSlot | undefined {
   for (let column = 0; column < lists.length; column++) {
@@ -278,7 +291,8 @@ function slotOf(lists: readonly KanbanItem[][], itemId: string): KanbanSlot | un
 }
 
 /**
- * A board of columns; see the module doc.
+ * Kanban board: columns of cards that move between and within the columns by mouse, touch and
+ * keyboard, controlled through the one `onMove` port; the module doc has the whole contract.
  *
  * Markup: a list of columns named by `labels.board`, each column a list named by its heading.
  * Every card is focusable, carries `aria-roledescription` and is described by the instructions.
@@ -319,6 +333,7 @@ export function KanbanBoard<Item extends KanbanItem>(
   }
 
   const lists = itemsByColumn(columns, items)
+  const layout = layoutOf(columns, items)
   const byId = new Map(items.map((item) => [item.id, item]))
   /** Column lengths with `itemId` taken out. */
   const lengthsWithout = (itemId: string) =>
@@ -330,20 +345,17 @@ export function KanbanBoard<Item extends KanbanItem>(
       item: item === undefined ? itemId : itemLabel(item),
       column: columns[slot.column]?.title ?? "",
       position: slot.index + 1,
-      total: lengthsWithout(itemId)[slot.column] + 1,
+      total: (lengthsWithout(itemId)[slot.column] ?? 0) + 1,
     }
   }
 
   /** Report a move when it changes anything, and announce the drop either way. */
   const finish = (itemId: string, from: KanbanSlot, to: KanbanSlot) => {
-    if (from.column !== to.column || from.index !== to.index) {
-      onMove({
-        itemId,
-        fromColumn: columns[from.column].id,
-        fromIndex: from.index,
-        toColumn: columns[to.column].id,
-        toIndex: to.index,
-      })
+    const fromColumn = columns[from.column]?.id
+    const toColumn = columns[to.column]?.id
+    const moved = from.column !== to.column || from.index !== to.index
+    if (moved && fromColumn !== undefined && toColumn !== undefined) {
+      onMove({ itemId, fromColumn, fromIndex: from.index, toColumn, toIndex: to.index })
     }
     setAnnouncement(text.dropped(placeOf(itemId, to)))
   }
@@ -401,7 +413,7 @@ export function KanbanBoard<Item extends KanbanItem>(
       const slot = slotOf(lists, itemId)
       if (slot === undefined) return
       focus.keep(itemId)
-      setLifted({ itemId, from: slot, at: slot })
+      setLifted({ itemId, from: slot, at: slot, layout })
       setAnnouncement(text.pickedUp(placeOf(itemId, slot)))
       return
     }
@@ -495,6 +507,7 @@ export function KanbanBoard<Item extends KanbanItem>(
       setDragged({
         itemId,
         from: slot,
+        layout,
         over: slot,
         left: box.left,
         top: box.top,
@@ -521,9 +534,24 @@ export function KanbanBoard<Item extends KanbanItem>(
     },
   }, { hold: TOUCH_HOLD, area: rootRef })
 
+  // The caller changed the columns or the cards under a held card, as a live update or a filter
+  // does: its slots no longer mean anything, so the hold ends and the card shows where the new
+  // data puts it. A layout effect, so it runs in the same commit, before any later key or pointer.
+  useLayoutEffect(() => {
+    const held = draggedRef.current ?? lifted
+    if (held === null || held.layout === layout) return
+    drag.end()
+    setDragged(null)
+    setLifted(null)
+    const slot = slotOf(lists, held.itemId)
+    if (slot !== undefined) focus.keep(held.itemId)
+    setAnnouncement(slot === undefined ? "" : text.cancelled(placeOf(held.itemId, slot)))
+  }, [layout])
+
   // What each column shows: the caller's order, with a keyboard-lifted card moved to where it is.
+  // A lift from before the layout changed is ignored until the effect above ends it.
   const shown: Item[][] = lists.map((list) => [...list])
-  if (lifted !== null) {
+  if (lifted !== null && lifted.layout === layout) {
     const card = byId.get(lifted.itemId)
     if (card !== undefined) {
       shown[lifted.from.column] = shown[lifted.from.column].filter((item) => item.id !== card.id)

@@ -1,12 +1,16 @@
 import { AxeBuilder } from "@axe-core/playwright"
 import type { Locator, Page } from "playwright-core"
+import { hold } from "../../checks/harness.ts"
 import type { Spec } from "../runner.ts"
 import { axePasses } from "./shared.ts"
 
 /**
  * Ctrl-click and Shift-click on a video's play link open its `href` in a new tab or window, the
- * browser's way, and leave the card's poster in place (`player` stays absent and the page stays
- * put); a plain click afterwards still plays in place, which `played` waits for.
+ * browser's way, and a Meta-click is left to the browser too; each leaves the card's poster in
+ * place (`player` stays absent and the page stays put). What the browser does with Meta differs by
+ * platform: Chromium on Linux opens the link in the same tab, no new one. So for Meta the helper
+ * checks that the link did not cancel the click, then cancels it itself to keep the page. A plain
+ * click afterwards still plays in place, which `played` waits for.
  */
 async function modifiedClicksOpenTheLink(
   page: Page,
@@ -16,15 +20,32 @@ async function modifiedClicksOpenTheLink(
   played: () => Promise<unknown>,
 ) {
   const before = page.url()
-  for (const modifier of ["Control", "Shift"] as const) {
-    const [opened] = await Promise.all([
-      page.context().waitForEvent("page"),
-      link.click({ modifiers: [modifier] }),
-    ])
-    // The tab's address is what the click decides; its load event is the stub page's own business
-    // and, on a loaded host, can come long after.
-    await opened.waitForURL(href, { waitUntil: "commit" })
-    await opened.close()
+  for (const modifier of ["Control", "Shift", "Meta"] as const) {
+    if (modifier === "Meta") {
+      // Last in the bubbling order, after the link's own handler: it records whether the link
+      // cancelled the click, then cancels it, so the same-tab navigation never starts.
+      await page.evaluate(() =>
+        globalThis.addEventListener("click", (event) => {
+          ;(globalThis as unknown as { leftToBrowser: boolean }).leftToBrowser = !event
+            .defaultPrevented
+          event.preventDefault()
+        }, { once: true })
+      )
+      await link.click({ modifiers: [modifier] })
+      const left = await page.evaluate(() =>
+        (globalThis as unknown as { leftToBrowser?: boolean }).leftToBrowser
+      )
+      if (left !== true) throw new Error(`Meta-click was not left to the browser: ${left}`)
+    } else {
+      const [opened] = await Promise.all([
+        page.context().waitForEvent("page"),
+        link.click({ modifiers: [modifier] }),
+      ])
+      // The tab's address is what the click decides; its load event is the stub page's own
+      // business and, on a loaded host, can come long after.
+      await opened.waitForURL(href, { waitUntil: "commit" })
+      await opened.close()
+    }
     if (await player.count() > 0) throw new Error(`${modifier}-click also played in place`)
     if (page.url() !== before) throw new Error(`${modifier}-click navigated to ${page.url()}`)
   }
@@ -127,6 +148,24 @@ function demoVideoSpecs(): Spec[] {
         if (!/\/video-demo\/clip\.webm$/.test(state.src)) {
           throw new Error(`the clip plays ${state.src}, not the first source`)
         }
+        // The card's captions ship with the build: one English captions track that loads
+        // (`readyState` 2), within ten seconds. Waiting ends at 2 (loaded) or 3 (failed); a
+        // track still loading at the deadline is reported as it stands.
+        const track = video.locator("track")
+        await page.waitForFunction(
+          (element) => (element as HTMLTrackElement).readyState >= 2,
+          await track.elementHandle(),
+          { timeout: 10_000 },
+        ).catch(() => {})
+        const captions = await track.evaluate((element) => {
+          const track = element as HTMLTrackElement
+          const played = track.parentElement as HTMLVideoElement
+          return `${played.textTracks.length} ${track.track.kind} ${track.track.language} ` +
+            `readyState ${track.readyState}`
+        })
+        if (captions !== "1 captions en readyState 2") {
+          throw new Error(`the captions track is ${captions}, not 1 captions en readyState 2`)
+        }
         if (!page.url().includes("#/")) throw new Error(`the click navigated to ${page.url()}`)
         const after = await video.locator("..").boundingBox()
         if (
@@ -156,6 +195,35 @@ function demoVideoSpecs(): Spec[] {
         await page.keyboard.press("Enter")
         await video.and(page.locator(":focus")).waitFor()
         await playing()
+      },
+    },
+    {
+      // Shift+Enter, not Ctrl+Enter: the guide's Button demo takes `mod+enter` page-wide, so on
+      // this page Ctrl+Enter never reaches the link. On the link both are a modified click.
+      name: "DemoVideo: after Shift+Enter opens the clip in a new window, a plain click plays it " +
+        "and focus lands on the video",
+      pageId: "ui",
+      run: async (page) => {
+        const { link, video, playing } = await demoVideoCard(page)
+        await link.focus()
+        await page.keyboard.down("Shift")
+        const [opened] = await Promise.all([
+          page.context().waitForEvent("page"),
+          page.keyboard.down("Enter"),
+        ])
+        await opened.waitForURL(/\/video-demo\/clip\.webm$/, { waitUntil: "commit" })
+        await opened.close()
+        // A desktop browser moves focus to the new window, so the keys' release never reaches the
+        // link; headless Chromium keeps focus here, so the spec moves it off the link itself.
+        await link.evaluate((element) => (element as HTMLAnchorElement).blur())
+        await page.keyboard.up("Enter")
+        await page.keyboard.up("Shift")
+        if (await video.count() > 0) throw new Error("Shift+Enter also played in place")
+        await link.click()
+        await playing()
+        // The effect that moves focus runs when the clip renders, before it plays.
+        const focused = await page.evaluate(() => document.activeElement?.tagName ?? "none")
+        if (focused !== "VIDEO") throw new Error(`focus is on ${focused}, not the video`)
       },
     },
     {
@@ -259,6 +327,68 @@ function demoVideoSpecs(): Spec[] {
         if (violations.length > 0) throw new Error(violations.map(({ id }) => id).join(", "))
       },
     },
+    ...([["Enter", "Enter"], ["Space", " "]] as const).map(([label, key]): Spec => ({
+      name: `DemoVideo: holding ${label} on a missing clip's play link until the error shows ` +
+        "moves focus to the link to the file",
+      pageId: "ui",
+      run: async (page) => {
+        const card = page.locator("#demo-DemoVideo")
+        const link = card.getByRole("link", { name: "Play video: A missing clip", exact: true })
+        await link.scrollIntoViewIfNeeded()
+        await link.focus()
+        await page.keyboard.down(key)
+        const file = card.getByRole("status").getByRole("link", { name: "Open the video file" })
+        await file.waitFor()
+        await page.keyboard.up(key)
+        const focused = await file.and(page.locator(":focus")).waitFor({ timeout: 5_000 })
+          .then(() => "the file link", () => page.evaluate(() => document.activeElement?.tagName))
+        if (focused !== "the file link") throw new Error(`focus is on ${focused}`)
+      },
+    })),
+    {
+      name: "DemoVideo: unmounting while Enter on the play link is still held leaves no keyup " +
+        "listener on the document",
+      pageId: "ui",
+      run: async (page) => {
+        const { card, link, video } = await demoVideoCard(page)
+        // Counts the document's keyup listeners from here on: added minus removed.
+        await page.evaluate(() => {
+          const live = new Set<unknown>()
+          ;(globalThis as unknown as { liveKeyups: Set<unknown> }).liveKeyups = live
+          const add = document.addEventListener.bind(document)
+          const remove = document.removeEventListener.bind(document)
+          type Listener = EventListenerOrEventListenerObject
+          type Options = boolean | EventListenerOptions
+          document.addEventListener = (type: string, listener: Listener, options?: Options) => {
+            if (type === "keyup") live.add(listener)
+            add(type, listener, options)
+          }
+          document.removeEventListener = (type: string, listener: Listener, options?: Options) => {
+            if (type === "keyup") live.delete(listener)
+            remove(type, listener, options)
+          }
+        })
+        await link.focus()
+        await page.keyboard.down("Enter")
+        await video.waitFor()
+        // The press's own listeners, kept apart from any the next page adds.
+        const pressed = await page.evaluate(() => {
+          const scope = globalThis as unknown as { liveKeyups: Set<unknown>; pressed: unknown[] }
+          scope.pressed = [...scope.liveKeyups]
+          return scope.pressed.length
+        })
+        if (pressed === 0) throw new Error("the press added no keyup listener to wait for")
+        await page.evaluate(() => location.hash = "#/icons")
+        await card.waitFor({ state: "detached" })
+        const left = await page.evaluate(() => {
+          const scope = globalThis as unknown as { liveKeyups: Set<unknown>; pressed: unknown[] }
+          return scope.pressed.filter((listener) => scope.liveKeyups.has(listener)).length
+        })
+        await page.keyboard.up("Enter")
+        if (left > 0) throw new Error(`${left} of the press's keyup listeners outlived the card`)
+        return `${pressed} added by the press, none left after unmount`
+      },
+    },
     {
       name: "DemoVideo: starting a second clip pauses the first where it was, and starting the " +
         "first from its own controls pauses the second",
@@ -342,8 +472,8 @@ function demoVideoSpecs(): Spec[] {
       },
     },
     {
-      name: "DemoVideo: Ctrl-click and Shift-click open the clip file in a new tab and leave " +
-        "the poster; a plain click still plays in place",
+      name: "DemoVideo: Ctrl-click and Shift-click open the clip file in a new tab, a Meta-click " +
+        "is left to the browser, each leaves the poster; a plain click still plays in place",
       pageId: "ui",
       run: async (page) => {
         const { link, video, playing } = await demoVideoCard(page)
@@ -591,7 +721,7 @@ function loopVideoSpecs(): Spec[] {
         await scrollAway()
         await frame.scrollIntoViewIfNeeded()
         // The observer has had time to call for play if it were going to.
-        await page.waitForTimeout(1_000)
+        await hold(1_000)
         const after = await state()
         if (!after.paused || after.time !== held) {
           throw new Error(`the pause did not hold: paused ${after.paused}, ${held} → ${after.time}`)
@@ -676,7 +806,7 @@ function loopVideoSpecs(): Spec[] {
         await frame.scrollIntoViewIfNeeded()
         const play = button("Play animation")
         await play.waitFor()
-        await page.waitForTimeout(1_000)
+        await hold(1_000)
         if (!(await state()).paused) throw new Error("the clip started by itself")
         const early = await loopRequests()
         if (early.length > 0) throw new Error(`requested before the press: ${early.join(", ")}`)
@@ -741,6 +871,10 @@ function youTubeVideoSpecs(): Spec[] {
         await focusInPlayer(page)
         const src = await player.getAttribute("src")
         if (src !== embed) throw new Error(`the player loads ${src}`)
+        const referrer = await player.getAttribute("referrerpolicy")
+        if (referrer !== "strict-origin-when-cross-origin") {
+          throw new Error(`the player's referrerpolicy is ${referrer}`)
+        }
         const title = await player.getAttribute("title")
         if (title !== "Big Buck Bunny") {
           throw new Error(`the player is titled ${title}`)
@@ -761,23 +895,52 @@ function youTubeVideoSpecs(): Spec[] {
       },
     },
     {
-      name: "YouTubeVideo: Ctrl-click and Shift-click open the watch page in a new tab and " +
-        "leave the poster; a plain click still starts the player in place",
+      // The spec does not let the browser open the new tab. Playwright's routes miss the first
+      // request of a tab the browser opens on its own, so that tab loaded the real YouTube, and
+      // the spec failed whenever YouTube was slow or out of reach (#1544). It checks instead that
+      // the card leaves these clicks to the browser, which opens a link in a new tab for them.
+      name: "YouTubeVideo: Ctrl-click and Shift-click leave the watch page link to the browser " +
+        "and leave the poster; a plain click still starts the player in place",
       pageId: "ui",
       run: async (page) => {
-        await page.context().route(/^https:\/\/www\.youtube\.com\/watch/, (route) =>
-          route.fulfill({
-            contentType: "text/html",
-            body: "<!doctype html><html lang='en'><title>Watch</title><main><h1>Watch</h1></main>",
-          }))
         const { link, player } = await youTubeVideoCard(page)
-        await modifiedClicksOpenTheLink(
-          page,
-          link,
-          player,
-          /^https:\/\/www\.youtube\.com\/watch\?v=aqz-KE-bpKQ$/,
-          () => focusInPlayer(page),
-        )
+        const href = await link.getAttribute("href")
+        if (href !== "https://www.youtube.com/watch?v=aqz-KE-bpKQ") {
+          throw new Error(`the play link goes to ${href}`)
+        }
+        // Runs after the card's own click handler: records whether the card cancelled the
+        // browser's action, then cancels it, so no tab opens.
+        await page.evaluate(() => {
+          const cancelled: boolean[] = []
+          Object.assign(globalThis, { linkClicks: cancelled })
+          globalThis.addEventListener("click", (event) => {
+            // Read from the event's path, which the browser fixed when the click began: a click
+            // that plays has already swapped the link for the player, so it has left the card.
+            const path = event.composedPath()
+            const inCard = path.some((node) =>
+              node instanceof Element && node.id === "demo-YouTubeVideo"
+            )
+            if (!inCard || !path.some((node) => node instanceof HTMLAnchorElement)) return
+            cancelled.push(event.defaultPrevented)
+            event.preventDefault()
+          })
+        })
+        const clicks = () =>
+          page.evaluate(() => (globalThis as unknown as { linkClicks: boolean[] }).linkClicks)
+        const before = page.url()
+        for (const [index, modifier] of (["Control", "Shift"] as const).entries()) {
+          await link.click({ modifiers: [modifier] })
+          const seen = await clicks()
+          if (seen.length !== index + 1) {
+            throw new Error(`the ${modifier}-click never reached the page`)
+          }
+          if (seen[index]) throw new Error(`the card took the ${modifier}-click itself`)
+          if (await player.count() > 0) throw new Error(`${modifier}-click also played in place`)
+          if (page.url() !== before) throw new Error(`${modifier}-click navigated to ${page.url()}`)
+        }
+        await link.click()
+        await focusInPlayer(page)
+        if ((await clicks())[2] !== true) throw new Error("the card left the plain click alone")
       },
     },
     ...(["Enter", " "] as const).map((key): Spec => ({

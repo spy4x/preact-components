@@ -40,11 +40,29 @@ function Outer({ label }: { label: string }) {
     </div>
   )
 }
+function Tree({ tree }: { tree: Record<string, unknown>; children?: string }) {
+  return <ul>{Object.keys(tree).length}</ul>
+}
 registerIslands({
   "./islands/counter.tsx": { Counter, NOT_A_COMPONENT: 1 },
   "./islands/takes.tsx": { Takes },
   "./islands/outer.tsx": { Outer },
+  "./islands/tree.tsx": { Tree },
 })
+
+/** Renders `vnode`, expects a 500, and returns the message of the error the server logged. */
+async function failure(vnode: VNode): Promise<string> {
+  const original = console.error
+  const logged: unknown[] = []
+  console.error = (error: unknown) => logged.push(error)
+  try {
+    expect((await render(vnode)).status).toBe(500)
+  } finally {
+    console.error = original
+  }
+  if (!(logged[0] instanceof Error)) throw new Error("the server logged no error")
+  return logged[0].message
+}
 
 afterEach(() => setAssets(DEV))
 
@@ -63,6 +81,24 @@ describe("Head", () => {
       `<head><title>Pricing</title><meta name="description" content="Plans"/></head>`,
     )
     expect(html).not.toContain("Default")
+  })
+
+  it("leaves an svg's title in the body and keeps the page's title in the head", async () => {
+    const IconTitle = () => <title>Icon</title>
+    const html = await (await render(
+      <>
+        <Head>
+          <title>Mine</title>
+        </Head>
+        <svg>
+          <IconTitle />
+          <path d="M0 0" />
+        </svg>
+      </>,
+    )).text()
+    expect(html).toContain(`<head><title>Mine</title>`)
+    expect(html).toContain(`<svg><title>Icon</title><path d="M0 0"></path></svg>`)
+    expect(html).not.toContain("Site")
   })
 
   it("adds the other head elements at the end of the head, after the stylesheets", async () => {
@@ -98,6 +134,35 @@ describe("asset", () => {
     )).text()
     expect(html).toContain(`srcset="/a.webp?__v=b1 1x, /b.webp?__v=b1 2x"`)
     expect(html).toContain(`src="/a.png?__v=b1"`)
+  })
+
+  it("adds the build id to a srcSet written in camelCase", async () => {
+    setAssets({ ...DEV, buildId: "b1" })
+    const html = await (await render(
+      <picture>
+        <source srcSet="/a.webp 1x, /b.webp 2x" />
+        <img src="/a.png" srcSet="/a.png 1x" alt="" />
+      </picture>,
+    )).text()
+    expect(html).toMatch(/srcset="\/a\.webp\?__v=b1 1x, \/b\.webp\?__v=b1 2x"/i)
+    expect(html).toMatch(/srcset="\/a\.png\?__v=b1 1x"/i)
+  })
+
+  it("leaves an image alone when it opts out with data-fresh-disable-lock", async () => {
+    setAssets({ ...DEV, buildId: "b1" })
+    const html = await (await render(
+      <img src="/a.png" srcSet="/a.png 1x" data-fresh-disable-lock alt="" />,
+    )).text()
+    expect(html).toContain(`src="/a.png"`)
+    expect(html).toMatch(/srcset="\/a\.png 1x"/i)
+    expect(html).not.toContain("__v")
+  })
+
+  it("leaves a srcset that holds a ( unchanged", async () => {
+    setAssets({ ...DEV, buildId: "b1" })
+    const srcset = "/a.webp 1x, url(/b.webp) 2x"
+    const html = await (await render(<img srcset={srcset} alt="" />)).text()
+    expect(html).toContain(`srcset="${srcset}"`)
   })
 
   it("gives an image preload the same URLs as the image it preloads", async () => {
@@ -168,6 +233,16 @@ describe("active links", () => {
     const html = await (await render(<a href="/about">About</a>, "/pricing")).text()
     expect(html).not.toContain("aria-current")
   })
+
+  it("keeps a caller's own aria-current on a link to the current page", async () => {
+    const html = await (await render(
+      <a href="/pricing" aria-current="step">Pricing</a>,
+      "/pricing",
+    )).text()
+    expect(html).toContain(`aria-current="step"`)
+    expect(html).not.toContain(`aria-current="page"`)
+    expect(html).not.toContain("data-current")
+  })
 })
 
 describe("islands", () => {
@@ -200,14 +275,23 @@ describe("islands", () => {
   })
 
   it("refuses an island prop that JSON cannot carry to the browser", async () => {
-    const original = console.error
-    console.error = () => {}
-    try {
-      const response = await render(<Takes onPick={() => {}} />)
-      expect(response.status).toBe(500)
-    } finally {
-      console.error = original
-    }
+    expect(await failure(<Takes onPick={() => {}} />)).toBe(
+      `Island ./islands/takes.tsx#Takes: prop "onPick" cannot reach the browser; pass plain data`,
+    )
+  })
+
+  it("refuses children passed to an island", async () => {
+    expect(await failure(<Tree tree={{}}>text</Tree>)).toBe(
+      `Island ./islands/tree.tsx#Tree: prop "children" cannot reach the browser; pass plain data`,
+    )
+  })
+
+  it("sends island data with a children key nested inside a prop", async () => {
+    const response = await render(<Tree tree={{ children: [{ name: "a" }] }} />)
+    expect(response.status).toBe(200)
+    expect(await response.text()).toContain(
+      `"exportName":"Tree","props":{"tree":{"children":[{"name":"a"}]}}`,
+    )
   })
 
   it("preloads the client script and the islands' chunks in a Link header", async () => {

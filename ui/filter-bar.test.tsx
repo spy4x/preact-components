@@ -8,6 +8,7 @@ import {
   type FilterBarSingleMenu,
   type FilterBarToggle,
   filterTriggerLabel,
+  nextToClear,
 } from "./filter-bar.tsx"
 
 /** The value of `name` on the first tag in `html` that matches `tag`, unescaped, or `undefined`. */
@@ -112,6 +113,60 @@ describe("activeFilterChips", () => {
   })
 })
 
+describe("nextToClear", () => {
+  it("is done when no filter is on", () => {
+    expect(nextToClear([tags([]), author(null)], [mine(false)])).toBeNull()
+  })
+
+  it("clears the first active menu before a pressed toggle, emptying a multiple menu", () => {
+    const tagCalls: string[][] = []
+    const toggleCalls: boolean[] = []
+    const next = nextToClear([tags(["design"], tagCalls)], [mine(true, toggleCalls)])
+
+    next?.clear()
+
+    expect(next?.key).toBe("menu:tags")
+    expect(tagCalls).toEqual([[]])
+    expect(toggleCalls).toEqual([])
+  })
+
+  it("clears a single menu with a choice to null", () => {
+    const authorCalls: (string | null)[] = []
+    const next = nextToClear([tags([]), author("maya", authorCalls)], [mine(false)])
+
+    next?.clear()
+
+    expect(next?.key).toBe("menu:author")
+    expect(authorCalls).toEqual([null])
+  })
+
+  it("unpresses a pressed toggle when no menu is on", () => {
+    const toggleCalls: boolean[] = []
+    const next = nextToClear([tags([]), author(null)], [mine(true, toggleCalls)])
+
+    next?.clear()
+
+    expect(next?.key).toBe("toggle:mine")
+    expect(toggleCalls).toEqual([false])
+  })
+
+  it("stops when the control it cleared last is still on, because the caller refused", () => {
+    expect(nextToClear([tags(["design"])], [mine(true)], "menu:tags")).toBeNull()
+  })
+
+  it("moves on to the next active control once the last one is cleared", () => {
+    expect(nextToClear([tags([])], [mine(true)], "menu:tags")?.key).toBe("toggle:mine")
+  })
+
+  it("counts an empty multiple menu, a null single menu and an unpressed toggle as off", () => {
+    const off = [tags([]), author(null)]
+
+    expect(nextToClear(off, [mine(false)])).toBeNull()
+    expect(nextToClear(off, [mine(false)], "menu:tags")).toBeNull()
+    expect(nextToClear(off, [mine(false)], "toggle:mine")).toBeNull()
+  })
+})
+
 describe("FilterBar", () => {
   it("is a search landmark named by its label", () => {
     const html = render(<FilterBar filters={[tags([])]} />)
@@ -137,6 +192,15 @@ describe("FilterBar", () => {
     expect(attrOf(typed, /<input[^>]*>/, "value")).toBe("plan")
     expect(typed).not.toContain("data-hotkey-hint")
     expect(attrOf(typed, /<button[^>]*aria-label="Clear search"[^>]*>/, "type")).toBe("button")
+  })
+
+  it("caps the search field at maxLength when one is set, and leaves it uncapped otherwise", () => {
+    const search = { value: "", onChange: () => {} }
+    const capped = render(<FilterBar search={{ ...search, maxLength: 5 }} />)
+    const open = render(<FilterBar search={search} />)
+
+    expect(attrOf(capped, /<input[^>]*>/, "maxlength")).toBe("5")
+    expect(open).not.toMatch(/<input[^>]*maxlength/i)
   })
 
   it("keeps an active trigger's label with a count badge, names the choice for a screen reader, and tints it instead of filling it with the accent", () => {
@@ -295,6 +359,7 @@ describe("FilterBar", () => {
     for (const name of ["max-sm:fixed", "max-sm:inset-x-0", "max-sm:bottom-0", "max-sm:top-auto"]) {
       expect(panel).toContain(name)
     }
+    expect(panel).not.toContain("100vmax")
     expect(html).toMatch(/<div aria-hidden="true" class="[^"]*sm:hidden[^"]*">Tags<\/div>/)
   })
 

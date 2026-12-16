@@ -43,6 +43,7 @@ import {
   rule,
   sectionRule,
   surface,
+  tabLabel,
 } from "./rail-parts.tsx"
 import { useT } from "@spy4x/preact-ui/i18n"
 import { translate } from "./i18n.ts"
@@ -68,8 +69,19 @@ export type RailCurrent = "page" | "true"
 export interface RailItem {
   /** Stable identity: compared with {@link RailProps.currentKey} and handed to the ports. */
   key: string
-  /** The entry's accessible name: hidden text and a tooltip in the icons variant, visible else. */
+  /**
+   * The entry's text: hidden text and a tooltip in the icons variant, visible else. It is the
+   * entry's accessible name unless {@link ariaLabel} is given.
+   */
   label: string
+  /**
+   * Replaces {@link label} as the entry's accessible name in every place (column, tab, sheet),
+   * such as "Jane Doe, home" for a portrait labelled "Home"; the visible label and the icons
+   * variant's tooltip stay {@link label}. Include the visible label in it, so a person using speech
+   * control can still say "click Home"; the rail does not check this. A counter's words follow it
+   * after a comma.
+   */
+  ariaLabel?: string
   /**
    * Rendered as a link when given, which is what keeps the rail working with no JavaScript. With
    * no `href` the entry is a button that calls {@link RailProps.onSelect} with {@link key}.
@@ -338,6 +350,14 @@ function isEmptySlot(node: ComponentChildren): boolean {
 const TIPS_HIDDEN = "data-tips-hidden"
 
 /**
+ * A tab's `<li>`, More's included. Tabs share the bar equally while every label fits; with no
+ * `min-w-0`, a tab is never narrower than its label's word, so a long word such as "Transactions"
+ * widens its tab and takes the room from its neighbours. `max-w-1/2` caps that minimum, so a
+ * longer label takes at most half the bar and truncates. A bar's only tab keeps the whole bar.
+ */
+const tabSlot = "flex-1 max-w-1/2 only:max-w-none px-px py-1 first:ps-1 last:pe-1"
+
+/**
  * The frame: a skip link, the desktop column from `md` up, the page in `<main>`, the phone tab bar
  * below `md`, and the sheet.
  *
@@ -361,8 +381,10 @@ const TIPS_HIDDEN = "data-tips-hidden"
  * included when its sheet holds the page.
  *
  * **The tab bar** sticks to the bottom but keeps its place in the flow, pads itself by the device's
- * bottom inset, and below `md` gives the root element the preset's `pc-scroll-pb-tab-bar`, so a
- * control a person tabs to near the bottom scrolls into view above it. A 24 px band above it, where
+ * bottom inset, and below `md` gives the root element the preset's `pc-scroll-pb-tab-bar`
+ * (`scroll-padding-bottom: var(--pc-tab-bar-room)`), so a control a person tabs to near the bottom
+ * scrolls into view above it. That `:root:has(...)` rule overrides any `scroll-padding-bottom` the
+ * app set on `html` below `md`. A 24 px band above it, where
  * the page fades into the bar, takes taps for neither, so a link the dock half covers is never a
  * tap away from a tab.
  *
@@ -606,7 +628,7 @@ export function Rail(props: RailProps): JSX.Element {
             {tabs.map((item, index) => (
               <li
                 key={`${index}-${item.key}`}
-                class="min-w-0 flex-1 px-px py-1 first:ps-1 last:pe-1"
+                class={tabSlot}
               >
                 <Entry
                   item={item}
@@ -618,13 +640,13 @@ export function Rail(props: RailProps): JSX.Element {
               </li>
             ))}
             {hasSheet && (
-              <li class="min-w-0 flex-1 px-px py-1 first:ps-1 last:pe-1">
+              <li class={tabSlot}>
                 <button
                   ref={moreRef}
                   type="button"
                   aria-haspopup="dialog"
                   aria-controls={dialogId}
-                  aria-label={countedName(moreLabel, moreTab?.counter, counterWords)}
+                  aria-label={countedName(moreLabel, moreTab?.counter, counterWords, translator)}
                   // The page sits behind this slot: said in words, not by the fill alone.
                   aria-current={moreHoldsCurrent ? "true" : undefined}
                   command="show-modal"
@@ -650,7 +672,7 @@ export function Rail(props: RailProps): JSX.Element {
                       {moreTab.icon}
                     </span>
                   )}
-                  <span class="min-w-0 max-w-full truncate tracking-tight">{moreLabel}</span>
+                  <span class={tabLabel}>{moreLabel}</span>
                   {hasCount(moreTab?.counter) && (
                     <CounterBadge count={moreTab.counter} place="tab" />
                   )}

@@ -123,6 +123,14 @@ describe("PricingTable", () => {
     expect(html.match(/has-\[:checked\]:font-semibold/g)?.length).toBe(2)
   })
 
+  it("nests the billing switch's inner option radius inside its padded outer radius (#1800)", () => {
+    const html = render(<PricingTable plans={[proMonth, proYear]} />)
+    const fieldset = html.match(/<fieldset[\s\S]*?<\/fieldset>/)?.[0] ?? ""
+
+    expect(fieldset).toMatch(/<div class="[^"]*\brounded-lg\b[^"]*\bp-1\b[^"]*">/)
+    expect(fieldset.match(/<label class="[^"]*\brounded-sm\b[^"]*">/g)?.length).toBe(2)
+  })
+
   it("draws no interval toggle when the plans have one interval", () => {
     const html = render(<PricingTable plans={[free, proMonth]} />)
 
@@ -297,6 +305,20 @@ describe("PricingTable", () => {
     expect(render(<PricingTable plans={[free]} />)).toContain("<h3")
     expect(render(<PricingTable plans={[free]} headingLevel={2} />)).toContain("<h2")
   })
+
+  it("passes a data attribute to its root", () => {
+    const html = render(<PricingTable plans={[free]} data-umami-event="pricing" />)
+    expect(html).toMatch(/^<div [^>]*data-umami-event="pricing"/)
+  })
+
+  it("puts a plan's chooseAttributes on that plan's Choose button only", () => {
+    const tracked = { ...proMonth, chooseAttributes: { "data-umami-event": "choose-pro" } }
+    const html = render(<PricingTable plans={[free, tracked]} />)
+    const buttons = [...html.matchAll(/<button [^>]*type="submit"[^>]*>/g)].map((m) => m[0])
+    expect(buttons.length).toBe(2)
+    expect(buttons[0]).not.toContain("data-umami-event")
+    expect(buttons[1]).toContain(`data-umami-event="choose-pro"`)
+  })
 })
 
 describe("PricingTable under a translator", () => {
@@ -396,10 +418,10 @@ describe("PlanCard", () => {
     expect(html).toContain("Trial ends on October 31, 2026")
   })
 
-  it("shows when a canceled plan ended", () => {
+  it("shows a cancelled plan as Cancelled, and when it ended", () => {
     const html = render(<PlanCard {...base} status={SubscriptionStatus.Canceled} />)
 
-    expect(html).toContain("Canceled")
+    expect(html).toContain(">Cancelled<")
     expect(html).toContain("Ended on October 31, 2026")
   })
 
@@ -642,6 +664,18 @@ describe("PlanCard on offer", () => {
     )
     expect(alone).toEqual(expect.arrayContaining(["flex", "flex-col"]))
     expect(alone).not.toContain("grid-rows-subgrid")
+  })
+
+  it("starts the header, title and status pill, at the top only with subgrid", () => {
+    const status = SubscriptionStatus.Active
+    const joined = render(<PlanCard {...offer} status={status} subgrid />)
+
+    expect(joined).toContain('<div class="pc-card-header gap-2 items-start">')
+    // The pill is the header's second child, so the header's alignment places it too.
+    expect(joined).toMatch(/<div class="pc-card-header [^"]*"><div [^>]*>.*?<\/div><span /)
+    expect(render(<PlanCard {...offer} status={status} />)).toContain(
+      '<div class="pc-card-header gap-2">',
+    )
   })
 
   it("draws no price for an empty price string", () => {

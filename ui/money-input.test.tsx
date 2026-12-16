@@ -1,6 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import type { ComponentChildren } from "preact"
+import { type ComponentChildren, options } from "preact"
 import { render as renderBare } from "preact-render-to-string"
 import { createFormatters } from "@spy4x/time/format"
 import { FormatContext } from "./format.tsx"
@@ -19,6 +19,7 @@ function render(node: ComponentChildren, locale = "en-US"): string {
 }
 
 const INVALID = "Enter a valid amount"
+const TOO_LARGE = "This amount is too large"
 
 /**
  * Locales exercised by the round-trip test below — matches ts-libs'
@@ -143,10 +144,45 @@ describe("resolveMoneyInputEdit", () => {
     expect("value" in edit).toBe(false)
   })
 
-  it("refuses an amount beyond Number.MAX_SAFE_INTEGER the same way", () => {
-    expect(resolveMoneyInputEdit("99999999999999999", "USD", "en", {}, INVALID)).toEqual({
-      message: INVALID,
+  it("refuses an amount beyond Number.MAX_SAFE_INTEGER as too large, and leaves value unset", () => {
+    const edit = resolveMoneyInputEdit("99999999999999999", "USD", "en", {}, INVALID)
+    expect(edit).toEqual({ message: TOO_LARGE })
+    expect("value" in edit).toBe(false)
+  })
+
+  it("uses the caller's own tooLargeMessage", () => {
+    const edit = resolveMoneyInputEdit("99999999999999999", "USD", "en", {}, INVALID, undefined, {
+      tooLargeMessage: "Too big",
     })
+    expect(edit).toEqual({ message: "Too big" })
+  })
+
+  it("refuses a negative amount beyond the safe range as too large", () => {
+    expect(resolveMoneyInputEdit("-99999999999999999", "USD", "en", {}, INVALID)).toEqual({
+      message: TOO_LARGE,
+    })
+  })
+
+  it("accepts exactly Number.MAX_SAFE_INTEGER cents and refuses one cent more as too large", () => {
+    expect(resolveMoneyInputEdit("90071992547409.91", "USD", "en", {}, INVALID)).toEqual({
+      value: 9007199254740991,
+      message: undefined,
+    })
+    expect(resolveMoneyInputEdit("90071992547409.92", "USD", "en", {}, INVALID)).toEqual({
+      message: TOO_LARGE,
+    })
+  })
+
+  it("keeps invalidMessage for text that cannot be parsed, even with a tooLargeMessage", () => {
+    const edit = resolveMoneyInputEdit("abc", "USD", "en", {}, INVALID, undefined, {
+      tooLargeMessage: "Too big",
+    })
+    expect(edit).toEqual({ message: INVALID })
+  })
+
+  it("says too large rather than out of range when the amount also exceeds max", () => {
+    expect(resolveMoneyInputEdit("99999999999999999", "USD", "en", { max: 500 }, INVALID))
+      .toEqual({ message: TOO_LARGE })
   })
 
   it("refuses an amount below min, through rangeMessage", () => {
@@ -345,12 +381,43 @@ describe("MoneyInput", () => {
     expect(html).toContain('value="1234,56"')
   })
 
+  it("parses typed text in the region of FormatContext when no locale is given", () => {
+    // No DOM here: the `<input>`'s input handler is read off the element tree as it is created.
+    const changes: (number | null)[] = []
+    let input: ((event: unknown) => void) | undefined
+    const previous = options.vnode
+    options.vnode = (vnode) => {
+      const props = vnode.props as { onInput?: (event: unknown) => void }
+      if (vnode.type === "input" && props.onInput) input = props.onInput
+      previous?.(vnode)
+    }
+    try {
+      render(<MoneyInput value={null} currency="EUR" onChange={(v) => changes.push(v)} />, "ru")
+    } finally {
+      options.vnode = previous
+    }
+
+    input?.({ currentTarget: { value: "12,5" } })
+
+    expect(input).toBeDefined()
+    expect(changes).toEqual([1250])
+  })
+
   it("marks the box with the danger border while the caller says the field is invalid", () => {
     const html = render(
       <MoneyInput value={1250} currency="USD" aria-invalid onChange={() => {}} />,
     )
     expect(html).toContain("border-danger")
     expect(html).not.toContain("border-control")
+  })
+
+  it("marks the field invalid when the caller passes aria-invalid as the string true", () => {
+    const html = render(
+      <MoneyInput value={1250} currency="USD" aria-invalid="true" onChange={() => {}} />,
+    )
+    expect(html).toContain("border-danger")
+    expect(html).not.toContain("border-control")
+    expect(html).toContain('aria-invalid="true"')
   })
 
   it("disables the visible control when disabled is set", () => {

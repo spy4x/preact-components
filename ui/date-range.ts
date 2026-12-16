@@ -67,7 +67,8 @@ import { periodOf, PeriodUnit, shiftPeriod } from "@spy4x/time/period"
 import { addDays, hhmmInTz, isoDateInTz, resolveWallClock, WallClockKind } from "@spy4x/time/tz"
 
 /**
- * Every preset the maths knows.
+ * Every named calendar range a preset menu can offer, such as `"today"` or `"last-30-days"`, plus
+ * `"custom"`; {@link rangeForPreset} turns one into from/to days.
  *
  * `last-N-days` cover N calendar days **including today**, so `last-7-days` is `today - 6 … today`
  * and `last-90-days` is `today - 89 … today`; that is what a date picker is understood to mean,
@@ -272,7 +273,8 @@ export function presetForRange(
 }
 
 /**
- * Every sub-day preset the maths knows.
+ * The named ranges shorter than a day, `"last-hour"` and `"last-24-hours"`, which
+ * {@link rangeForTimePreset} turns into a range with times of day, not calendar days.
  *
  * Kept separate from {@link DateRangePreset} rather than added to it: each of these returns a
  * {@link DateTimeRange}, a different shape from the plain calendar days {@link rangeForPreset}
@@ -296,7 +298,7 @@ export const timeRangePresets: readonly TimeRangePreset[] = ["last-hour", "last-
  * back, `2026-10-25T02:30` happens twice in `Europe/Berlin`, and most date libraries convert it to
  * the earlier of the two. So a range can also carry the exact instant behind each end —
  * `fromInstant` and `toInstant`, UTC ISO 8601 strings such as `2026-10-25T01:30:00.000Z` — and a
- * caller that queries by the range should read those rather than convert the strings itself (#264).
+ * caller that queries by the range should read those rather than convert the strings itself.
  * Both are optional here, so every range written before they existed is still a `DateTimeRange`;
  * {@link ExactDateTimeRange} is the shape that always has them, and it is what
  * {@link rangeForTimePreset}, {@link exactDateTimeRange} and `DateRangePicker`'s `withTime` mode

@@ -22,7 +22,8 @@ deno add jsr:@spy4x/preact-crud      # list and editor scaffold for one collecti
 deno add jsr:@spy4x/preact-map       # map on Leaflet (resolves leaflet)
 deno add jsr:@spy4x/preact-ui-guide  # the live component catalogue, mounted in one line
 deno add jsr:@spy4x/preact-server    # website server: routes, pages, islands, static files
-deno add jsr:@spy4x/preact-playwright  # the Playwright options and layout checks every app shares; no dependencies
+# the Playwright options and layout checks every app shares; no dependencies
+deno add jsr:@spy4x/preact-playwright
 ```
 
 Which package imports which sibling, read from the sources: `ui` imports `cn`, `icons` and
@@ -59,6 +60,21 @@ import { uiGuideRoute } from "@spy4x/preact-ui-guide"
 
 Set `history.scrollRestoration = "manual"` in the host page, so a reload lands on what the address
 names. [`ui-guide/README.md`](../ui-guide/README.md) has the props and the route grammar.
+
+## Links from user input
+
+Checking an address that a user typed or imported is the caller's job. Most components that take an
+`href` write it into an `<a>` as given, without looking at its scheme: `Link`, `Breadcrumbs`,
+`Badge`, `FeatureCard`, `PostList`, `PageHero`, `ComparisonTable`, `ChangeList`, `WidgetCard` and
+`LookTile` among them. A `javascript:` address passed to one of them runs script
+when a person clicks the link. Before you pass an address you did not write yourself, allow only
+the schemes you expect:
+
+```ts
+// A path on your own site resolves against the base to `https:`, so it passes too.
+const safe = (href: string) =>
+  ["https:", "http:", "mailto:"].includes(URL.parse(href, "https://example.com")?.protocol ?? "")
+```
 
 ## Accessibility
 

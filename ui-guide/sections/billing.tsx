@@ -277,11 +277,54 @@ function PlanCardDemo() {
 }
 
 /**
- * Two plans on offer, as a pricing page draws them: no status, a caller-formatted price with a second
- * price line, a checklist, a link action and footnotes on the highlighted card, and a quieter card
- * with no price beside it. Both join the grid's rows with `subgrid`, so their buttons line up.
+ * Plans on offer, as a pricing page draws them. The first row has no status, a caller-formatted price
+ * with a second price line, a checklist, a link action and footnotes on the highlighted card, and a
+ * quieter card with no price beside it. The second row has three cards, one with a title that wraps.
+ * All join the grid's rows with `subgrid`, so in each row the titles and the buttons line up.
  */
 function PlanOfferDemo() {
+  return (
+    <Stack>
+      <PlanOfferPair />
+      <PlanOfferTrio />
+    </Stack>
+  )
+}
+
+/** Three plans in a row, the middle one with a title long enough to wrap. */
+function PlanOfferTrio() {
+  return (
+    <Grid minColumnWidth="sm" data-e2e="plan-card-row">
+      <PlanCard
+        planName="Starter"
+        price="$5 a month"
+        features={["One project", "Email support"]}
+        action={{ href: "#plan-card-offer", children: "Choose Starter" }}
+        subgrid
+        headingLevel={4}
+      />
+      <PlanCard
+        planName="Team, with shared projects and roles"
+        price="$12 a month"
+        features={["Ten projects", "Roles for every member", "Priority support"]}
+        action={{ href: "#plan-card-offer", children: "Choose Team" }}
+        subgrid
+        headingLevel={4}
+      />
+      <PlanCard
+        planName="Company"
+        price="$30 a month"
+        features={["Unlimited projects", "Audit log"]}
+        action={{ href: "#plan-card-offer", children: "Choose Company" }}
+        subgrid
+        headingLevel={4}
+      />
+    </Grid>
+  )
+}
+
+/** Two plans, one highlighted and one with no price. */
+function PlanOfferPair() {
   return (
     <Grid>
       <PlanCard
@@ -330,7 +373,7 @@ export const billingDemos = {
         name: "plans",
         type: "PricingPlan[]",
         description:
-          'Each price its own entry, with an amount in the smallest unit; one with no `interval` shows under both, and one with a `unit` reads "per seat / month".',
+          'Each price its own entry, with an amount in the smallest unit; one with no `interval` shows under both, and one with a `unit` reads "per seat / month"; `chooseAttributes` puts `data-*` attributes, such as an analytics event name, on its Choose button.',
       },
       {
         name: "onChoose",
@@ -368,12 +411,19 @@ export const billingDemos = {
         description:
           "Replaces any of the English words; `intervals` and `per` merge key by key, `perUnit` words a plan with a `unit`, `chooseName` follows `choose` unless given, `pending` is announced while the table waits, and `failed` after onChoose throws.",
       },
+      {
+        name: "data-*",
+        type: "string",
+        description:
+          "Any `data-*` attribute, such as an analytics event name, on the table's root.",
+      },
     ],
     snippet: `<PricingTable
   plans={[
     { id: "free", name: "Free", amount: 0, currency: "EUR" },
     { id: "pro-month", name: "Pro", amount: 1200, currency: "EUR",
-      interval: BillingInterval.Month, highlighted: true },
+      interval: BillingInterval.Month, highlighted: true,
+      chooseAttributes: { "data-event": "choose-pro" } },
     { id: "pro-year", name: "Pro", amount: 12000, currency: "EUR",
       interval: BillingInterval.Year, highlighted: true },
     { id: "team-month", name: "Team", amount: 900, currency: "EUR",
@@ -382,6 +432,7 @@ export const billingDemos = {
   action="/billing/checkout"
   onChoose={(plan) => startCheckout(plan.id)}
   pending={checkout.pending}
+  data-section="pricing"
 />`,
     render: () => <PricingTableDemo />,
   },
@@ -440,7 +491,7 @@ export const billingDemos = {
         type: "boolean",
         default: "false",
         description:
-          "Joins the parent grid's rows, header, body and footer, so the actions of every card in a row start at the same height.",
+          "Joins the parent grid's rows, header, body and footer, so the titles of every card in a row sit at the top of the header and the actions start at the same height.",
       },
       {
         name: "periodEnd",

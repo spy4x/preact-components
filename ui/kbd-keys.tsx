@@ -3,7 +3,7 @@ import { Fragment } from "preact"
 import { parseHotkey } from "@spy4x/platform/browser/hotkeys"
 
 // Package-internal: the key faces and their markup, without `cn`. `Kbd` re-exports the public
-// part; `HotkeyHint` draws keys from here so a `Button` bundle carries no `tailwind-merge` (#471).
+// part; `HotkeyHint` draws keys from here so a `Button` bundle carries no `tailwind-merge`.
 
 /**
  * The words {@link Kbd} shows or reads out for a key. Each has an English default in
@@ -189,9 +189,10 @@ export function KbdKeys({ faces, apple, singleClass, groupClass }: KbdKeysProps)
 
 /** One key: its text, or its glyph hidden from assistive technology and its name in hidden text. */
 function KeyCap({ face, class: className }: { face: KeyFace; class: string }): JSX.Element {
-  if (face.name === undefined) return <kbd class={className}>{face.text}</kbd>
+  // Left to right whatever the page's direction: a right-to-left page would mirror [ into ].
+  if (face.name === undefined) return <kbd class={className} dir="ltr">{face.text}</kbd>
   return (
-    <kbd class={className} title={face.name}>
+    <kbd class={className} dir="ltr" title={face.name}>
       <span aria-hidden="true">{face.text}</span>
       <span class="sr-only">{face.name}</span>
     </kbd>

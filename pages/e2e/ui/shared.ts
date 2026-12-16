@@ -56,6 +56,55 @@ export async function holdTimer(page: Page, delay: number): Promise<() => Promis
   }
 }
 
+/**
+ * Reloads the page with its scripts held back, runs `measure` on the prerendered markup once its
+ * stylesheets and fonts are in, lets the scripts through, waits for hydration, and runs `measure`
+ * again. A spec compares the two to prove that hydrating moves nothing.
+ */
+export async function beforeAndAfterHydration<T>(
+  page: Page,
+  measure: () => Promise<T>,
+): Promise<{ before: T; after: T }> {
+  let release = () => {}
+  const gate = new Promise<void>((resolve) => release = resolve)
+  await page.route(/\.js(\?.*)?$/, async (route) => {
+    await gate
+    await route.continue()
+  })
+  // The held module script delays `DOMContentLoaded` and `load`, so wait for the response only.
+  await page.reload({ waitUntil: "commit" })
+  await page.waitForFunction(() =>
+    document.readyState !== "loading" &&
+    [...document.querySelectorAll<HTMLLinkElement>(`link[rel="stylesheet"]`)].every((link) =>
+      link.sheet !== null
+    )
+  )
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
+  if (await page.locator(`html[data-hydrated="true"]`).count() > 0) {
+    throw new Error("the page hydrated before its scripts were let through")
+  }
+  const before = await measure()
+  release()
+  await page.locator(`html[data-hydrated="true"]`).waitFor({ state: "attached" })
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
+  return { before, after: await measure() }
+}
+
+/** Opens the page's address again with JavaScript off, hands the page to `use`, then closes it. */
+export async function withoutScripts<T>(page: Page, use: (bare: Page) => Promise<T>): Promise<T> {
+  const browser = page.context().browser()
+  if (browser === null) throw new Error("the page has no browser")
+  const context = await browser.newContext({ javaScriptEnabled: false })
+  try {
+    const bare = await context.newPage()
+    await bare.setViewportSize(page.viewportSize() ?? { width: 1280, height: 800 })
+    await bare.goto(page.url(), { waitUntil: "load" })
+    return await use(bare)
+  } finally {
+    await context.close()
+  }
+}
+
 /** Throws with each violation's rule and targets when axe finds any in the given areas. */
 export async function axePasses(page: Page, selectors: readonly string[]): Promise<string> {
   let builder = new AxeBuilder({ page })
@@ -149,6 +198,14 @@ export async function kanbanDemo(page: Page) {
     /** Waits until `onMove` has reported this move. */
     movedTo: (move: string) =>
       card.getByText(`Last move through onMove: ${move}`, { exact: true }).waitFor(),
+    /**
+     * Changes the demo's columns (by id, in order) or removes an item, as a live update would,
+     * without moving focus.
+     */
+    change: (detail: { columns?: string[]; removeItem?: string }) =>
+      card.evaluate((root, detail) => {
+        root.dispatchEvent(new CustomEvent("kanban-demo-change", { detail, bubbles: true }))
+      }, detail),
     read: () =>
       card.evaluate((root): KanbanRead => {
         const columns: Record<string, string[]> = {}
@@ -171,4 +228,55 @@ export async function kanbanDemo(page: Page) {
         }
       }),
   }
+}
+
+/** One layer to paint: a CSS colour, or a colour and the opacity it is painted at. */
+export type Layer = string | readonly [colour: string, alpha: number]
+
+/**
+ * Paint each stack of layers, bottom first, on a one-pixel canvas in the page and read the pixel
+ * back as sRGB bytes `[red, green, blue, alpha]`. The browser resolves every colour syntax, an
+ * `oklch()` token included, and blends layers as it does on screen, which Node cannot. A page
+ * callback cannot reach a function imported here, so only colour strings cross into the page.
+ */
+export function paintedRgb(
+  page: Page,
+  stacks: readonly (readonly Layer[])[],
+): Promise<number[][]> {
+  return page.evaluate((stacks) => {
+    const canvas = document.createElement("canvas")
+    canvas.width = canvas.height = 1
+    const context = canvas.getContext("2d", { willReadFrequently: true })
+    if (!context) throw new Error("no 2D canvas to resolve colours with")
+    return stacks.map((layers) => {
+      context.clearRect(0, 0, 1, 1)
+      for (const layer of layers) {
+        const [colour, alpha] = typeof layer === "string" ? [layer, 1] : layer
+        context.globalAlpha = alpha
+        context.fillStyle = colour
+        context.fillRect(0, 0, 1, 1)
+      }
+      context.globalAlpha = 1
+      return [...context.getImageData(0, 0, 1, 1).data]
+    })
+  }, stacks)
+}
+
+/** The relative luminance of sRGB bytes, from 0 (black) to 1 (white), as WCAG defines it. */
+export function luminance(rgb: readonly number[]): number {
+  const [r, g, b] = rgb.slice(0, 3).map((byte) => {
+    const c = byte / 255
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+/**
+ * The WCAG contrast ratio of two sRGB byte colours, from 1 to 21. A colour whose alpha byte is 0
+ * draws nothing, so it stands nothing off: 1.
+ */
+export function contrast(a: readonly number[], b: readonly number[]): number {
+  if (a[3] === 0 || b[3] === 0) return 1
+  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+  return (light + 0.05) / (dark + 0.05)
 }

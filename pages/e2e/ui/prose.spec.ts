@@ -1,11 +1,160 @@
+import type { Locator, Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
 import { axeCleanIn } from "../axe-clean.ts"
+import { beforeAndAfterHydration, withoutScripts } from "./shared.ts"
+
+/**
+ * How far, in px, the text of `card`'s code block stays from its copy button when the block is
+ * scrolled all the way towards the button, with the block's wrapper set to `dir`. Negative means
+ * the button covers the end of a line. The wrapper's `dir` is restored afterwards.
+ */
+function clearance(card: Locator, dir: "ltr" | "rtl") {
+  return card.evaluate((node, dir) => {
+    const wrap = node.querySelector<HTMLElement>("[data-prose-code]")
+    const pre = wrap?.querySelector("pre")
+    const control = wrap?.querySelector("[data-prose-copy]")
+    if (!wrap || !pre || !control) throw new Error("the code card has no block or no button")
+    const before = wrap.getAttribute("dir")
+    wrap.dir = dir
+    const button = control.getBoundingClientRect()
+    const box = pre.getBoundingClientRect()
+    const onRight = button.left + button.width / 2 > box.left + box.width / 2
+    // Out-of-range values clamp, so this reaches the button's side whatever the block's direction.
+    pre.scrollTo({ left: onRight ? pre.scrollWidth : -pre.scrollWidth })
+    const text = document.createRange()
+    text.selectNodeContents(pre)
+    const lines = [...text.getClientRects()].filter((line) => line.width > 0)
+    const gap = onRight
+      ? button.left - Math.max(...lines.map((line) => line.right))
+      : Math.min(...lines.map((line) => line.left)) - button.right
+    pre.scrollTo({ left: 0 })
+    if (before === null) wrap.removeAttribute("dir")
+    else wrap.setAttribute("dir", before)
+    return Math.round(gap)
+  }, dir)
+}
+
+/** The first copyable code block's height and padding, and whether its button is hidden. */
+function codeBlock(page: Page) {
+  return page.locator(`[data-e2e="prose-code-copy"] [data-prose-code]`).first().evaluate(
+    (wrap) => {
+      const pre = wrap.querySelector("pre")
+      const button = wrap.querySelector("[data-prose-copy]")
+      if (!pre || !button) throw new Error("the copy demo has no code block or no button")
+      return {
+        height: Math.round(pre.getBoundingClientRect().height),
+        paddingTop: getComputedStyle(pre).paddingTop,
+        padding: getComputedStyle(pre).padding,
+        hidden: button.hasAttribute("hidden"),
+        display: getComputedStyle(button).display,
+      }
+    },
+  )
+}
+
+/** #982: a code block keeps its room for the copy button whenever scripts run, and none without. */
+const noGrowthSpecs: Spec[] = [
+  {
+    name: "Prose with copyCode at 390 px: a code block keeps its height when its copy button " +
+      "hydrates",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      const { before } = await beforeAndAfterHydration(page, () => codeBlock(page))
+      if (!before.hidden) throw new Error("the copy button showed before hydration")
+      await page.locator(`[data-e2e="prose-code-copy"] [data-prose-copy]:not([hidden])`).first()
+        .waitFor()
+      const after = await codeBlock(page)
+      if (after.height !== before.height || after.padding !== before.padding) {
+        throw new Error(
+          `the block went from ${before.height} px (padding ${before.padding}) to ` +
+            `${after.height} px (${after.padding}) when the button showed`,
+        )
+      }
+      // The button sits beside the first line, so the block keeps its usual top padding: no
+      // empty band above the code.
+      if (after.paddingTop !== "16px") {
+        throw new Error(`the block's top padding is ${after.paddingTop} with the button`)
+      }
+      return `${before.height} px tall with padding ${before.padding}, before and after`
+    },
+  },
+  {
+    name: "Prose with copyCode and JavaScript off: the copy button stays hidden and the code " +
+      "block keeps its usual padding",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      const seen = await withoutScripts(page, codeBlock)
+      if (seen.display !== "none") throw new Error(`the button is drawn as ${seen.display}`)
+      if (seen.padding !== "16px") throw new Error(`the block's padding is ${seen.padding}`)
+      return `button not drawn, padding ${seen.padding}`
+    },
+  },
+]
 
 export const specs: readonly Spec[] = [
+  ...noGrowthSpecs,
+  ...(["light", "dark"] as const).map((palette): Spec => ({
+    name: `Prose on a 390 px phone, ${palette}: a long code line keeps its words whole and ` +
+      "scrolls inside the block, inline code and the block stand off the canvas, and axe finds " +
+      "nothing",
+    pageId: "ui",
+    colorScheme: palette,
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      const article = page.locator("#demo-Prose .pc-prose").first()
+      const block = article.locator("pre").first()
+      const inline = article.locator("p > code").first()
+      await block.scrollIntoViewIfNeeded()
+      const seen = await article.evaluate((node) => {
+        const pre = node.querySelector("pre")
+        const code = node.querySelector("p > code")
+        if (!pre || !code) return null
+        const probe = document.createElement("span")
+        probe.style.backgroundColor = "var(--color-canvas)"
+        node.append(probe)
+        const canvas = getComputedStyle(probe).backgroundColor
+        probe.remove()
+        const style = getComputedStyle(pre)
+        const content = pre.clientHeight - parseFloat(style.paddingTop) -
+          parseFloat(style.paddingBottom)
+        return {
+          canvas,
+          whiteSpace: style.whiteSpace,
+          scrolls: pre.scrollWidth > pre.clientWidth,
+          lines: Math.round(content / parseFloat(style.lineHeight)),
+          block: style.backgroundColor,
+          chip: getComputedStyle(code).backgroundColor,
+          chipBorder: getComputedStyle(code).borderTopWidth,
+        }
+      })
+      if (!seen) throw new Error("the Prose demo has no code block or no inline code")
+      if (seen.whiteSpace !== "pre" || seen.lines !== 1) {
+        throw new Error(
+          `the one-line block wraps: white-space ${seen.whiteSpace}, ${seen.lines} lines`,
+        )
+      }
+      if (!seen.scrolls) throw new Error("the long line does not scroll inside its block")
+      if (seen.block === seen.canvas) {
+        throw new Error(`the block is the canvas colour ${seen.canvas}`)
+      }
+      if (seen.chip === seen.canvas || seen.chipBorder === "0px") {
+        throw new Error(
+          `inline code is ${seen.chip} with a ${seen.chipBorder} border on ${seen.canvas}`,
+        )
+      }
+      await inline.waitFor()
+      // The article without its tables: at this width their far cells sit scrolled out of their
+      // region, where axe cannot read a colour; the table regions have their own specs.
+      await axeCleanIn(page, "#demo-Prose .pc-prose > :not([data-prose-table])")
+      return `block ${seen.block}, chip ${seen.chip}, canvas ${seen.canvas}, one line that scrolls`
+    },
+  })),
   ...(["light", "dark"] as const).map((palette): Spec => ({
     name: `Prose with copyCode, ${palette}: Tab goes from a code block to its named copy button, ` +
       "which shows a focus ring, copies the block's text without its final newline and " +
-      "announces it, and a long line scrolls inside the block",
+      "announces it, and a long line scrolls inside the block and ends clear of the button",
     pageId: "ui",
     colorScheme: palette,
     run: async (page) => {
@@ -46,17 +195,19 @@ export const specs: readonly Spec[] = [
       })
       if (!wide.scrolls) throw new Error("the long line does not scroll inside its block")
       if (wide.lines !== 2) throw new Error(`two commands take ${wide.lines} lines: one wrapped`)
-      // The first line starts below the button, so the text that scrolls under its corner is
-      // never covered.
-      const gap = await card.evaluate((node) => {
-        const pre = node.querySelector("pre")
-        const control = node.querySelector("[data-prose-copy]")
-        if (!pre || !control) return Number.NaN
-        const line = document.createRange()
-        line.selectNodeContents(pre)
-        return line.getClientRects()[0].top - control.getBoundingClientRect().bottom
-      })
-      if (!(gap >= 0)) throw new Error(`the copy button covers the first line by ${-gap} px`)
+      // The button sits beside the first line. A long line may scroll under it, but scrolled all
+      // the way towards the button, its text ends clear of it, on a left-to-right page and on a
+      // right-to-left one, where the button moves to the left while the code still reads left
+      // to right.
+      const gaps = {
+        "left-to-right": await clearance(card, "ltr"),
+        "right-to-left": await clearance(card, "rtl"),
+      }
+      for (const [dir, gap] of Object.entries(gaps)) {
+        if (!(gap >= 0)) {
+          throw new Error(`on a ${dir} page the copy button covers the scrolled text by ${-gap} px`)
+        }
+      }
 
       await block.focus()
       await page.keyboard.press("Tab")
@@ -75,7 +226,8 @@ export const specs: readonly Spec[] = [
       await page.keyboard.press("Enter")
       await status.filter({ hasText: /^Couldn't copy$/ }).waitFor()
       await axeCleanIn(page, `[data-e2e="prose-code-copy"]`)
-      return `ring ${ring}, ${wide.lines} lines tall, first line ${gap} px below the button`
+      return `ring ${ring}, ${wide.lines} lines tall, scrolled text ${gaps["left-to-right"]} px ` +
+        `clear of the button, ${gaps["right-to-left"]} px on a right-to-left page`
     },
   })),
 ]

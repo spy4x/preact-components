@@ -56,7 +56,9 @@ describe("keyFaces", () => {
 describe("Kbd", () => {
   it("renders a combination as one kbd holding a kbd per key, joined by plus", () => {
     const html = render(<Kbd keys="mod+k" apple={false} />)
-    expect(html).toMatch(/^<kbd class="[^"]*"><kbd class="[^"]*">Ctrl<\/kbd><span>\+<\/span><kbd/)
+    expect(html).toMatch(
+      /^<kbd class="[^"]*"><kbd class="[^"]*" dir="ltr">Ctrl<\/kbd><span>\+<\/span><kbd/,
+    )
     expect(html).toMatch(/>K<\/kbd><\/kbd>$/)
   })
 
@@ -87,14 +89,17 @@ describe("Kbd", () => {
   })
 
   it("renders a single key as one kbd, and children as they are", () => {
-    expect(render(<Kbd keys="?" class="extra" />)).toMatch(/^<kbd class="[^"]* extra">\?<\/kbd>$/)
-    expect(render(<Kbd>Tab</Kbd>)).toMatch(/^<kbd class="[^"]*">Tab<\/kbd>$/)
+    expect(render(<Kbd keys="?" class="extra" />))
+      .toMatch(/^<kbd class="[^"]* extra" dir="ltr">\?<\/kbd>$/)
+    expect(render(<Kbd>Tab</Kbd>)).toMatch(/^<kbd class="[^"]*" dir="ltr">Tab<\/kbd>$/)
   })
 
   it("reads a sequence as its presses with then between them, spaces included", () => {
     const html = render(<Kbd keys="g t" apple={false} class="extra" />)
     expect(textWithoutGlyphs(html)).toBe("G then T")
-    expect(html).toMatch(/^<kbd class="[^"]* extra"><kbd class="[^"]*">G<\/kbd> then <kbd/)
+    expect(html).toMatch(
+      /^<kbd class="[^"]* extra"><kbd class="[^"]*" dir="ltr">G<\/kbd> then <kbd/,
+    )
   })
 
   it("draws each press of a sequence as its own combination, glyph names included", () => {
@@ -108,6 +113,29 @@ describe("Kbd", () => {
 
   it("throws on a sequence with a press it cannot read", () => {
     expect(() => render(<Kbd keys="g mod+" />)).toThrow()
+  })
+
+  it("draws every key cap left to right, so a right-to-left page cannot mirror [ into ]", () => {
+    /** Each innermost `<kbd>`: the key caps, not the group or sequence around them. */
+    const caps = (html: string) => html.match(/<kbd[^>]*>(?=[^<]|<span)/g) ?? []
+    for (
+      const html of [
+        render(<Kbd keys="[" />),
+        render(<Kbd keys="mod+[" apple={false} />),
+        render(<Kbd keys="mod+[" apple />),
+        render(<Kbd keys="g [" apple={false} />),
+        render(<Kbd>[</Kbd>),
+      ]
+    ) {
+      expect(caps(html).length).toBeGreaterThan(0)
+      for (const cap of caps(html)) expect(cap).toContain(`dir="ltr"`)
+    }
+  })
+
+  it("leaves a combination and a sequence in the page's direction, the word then included", () => {
+    // The sequence, then the combination of its first press, then a key cap: only the last has dir.
+    const html = render(<Kbd keys="mod+k g" apple={false} />)
+    expect(html).toMatch(/^<kbd class="[^"]*"><kbd class="[^"]*"><kbd class="[^"]*" dir="ltr">/)
   })
 
   it("passes its labels through to the keys", () => {

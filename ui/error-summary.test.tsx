@@ -37,10 +37,20 @@ describe("ErrorSummary", () => {
     expect(rows.map((row) => row[2])).toEqual(["Line 14", "Line 32"])
     for (const [i, row] of rows.entries()) {
       expect(html).toContain(
-        `<span id="${row[1]}" class="min-w-0 flex-1 wrap-anywhere">${items[i].message}</span>`,
+        `<span id="${row[1]}" class="min-w-0 wrap-anywhere">${items[i].message}</span>`,
       )
     }
     expect(new Set(rows.map((row) => row[1])).size).toBe(2)
+  })
+
+  it("lays the rows out on one shared grid, so every message starts on the same edge", () => {
+    const html = render(<ErrorSummary title="T" items={items} onSelect={noop} />)
+    expect(html).toMatch(/<ul class="[^"]*\bgrid grid-cols-\[auto_1fr\]/)
+    const rows = [...html.matchAll(/<li class="([^"]*)"/g)].map(([, classes]) => classes.split(" "))
+    expect(rows).toHaveLength(2)
+    for (const classes of rows) {
+      expect(classes).toEqual(expect.arrayContaining(["col-span-2", "grid", "grid-cols-subgrid"]))
+    }
   })
 
   it("makes each row's button a 44 px touch target on a phone", () => {

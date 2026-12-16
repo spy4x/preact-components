@@ -33,6 +33,38 @@ async function nameFromContent(devtools: Devtools, source: string): Promise<stri
 }
 
 /**
+ * Every key cap of the `Kbd` card, cloned into a `dir="rtl"` box beside it, still resolves to a
+ * left-to-right direction, so the browser draws a `[` key as `[` rather than mirroring it into `]`.
+ * The clones cover a single key, a combination, a sequence and a key written by hand.
+ *
+ * @param devtools The connected session, on a hydrated page.
+ */
+export async function kbdRightToLeftChecks(devtools: Devtools): Promise<void> {
+  const result = await devtools.evaluate<{ caps: number; rtl: string[] }>(`(() => {
+    const card = document.getElementById("demo-Kbd")
+    if (!card) return { caps: 0, rtl: [] }
+    const box = document.createElement("div")
+    box.dir = "rtl"
+    for (const kbd of card.querySelectorAll("kbd")) {
+      if (!kbd.parentElement.closest("kbd")) box.append(kbd.cloneNode(true))
+    }
+    card.append(box)
+    const caps = [...box.querySelectorAll("kbd")].filter((kbd) => !kbd.querySelector("kbd"))
+    const rtl = []
+    for (const cap of caps) {
+      if (getComputedStyle(cap).direction !== "ltr") rtl.push(cap.outerHTML)
+    }
+    box.remove()
+    return { caps: caps.length, rtl }
+  })()`)
+  check(
+    "Kbd draws each key cap left to right in a right-to-left page, so [ stays [",
+    result.caps > 0 && result.rtl.length === 0,
+    `${result.caps} key caps, right to left: ${result.rtl.slice(0, 2).join(" ")}`,
+  )
+}
+
+/**
  * A sequence `Kbd` draws is read as its presses with "then" between them, in a real browser: in
  * both platform columns of the `Kbd` card, and in the `ShortcutsDialog` card's open dialog. The name is
  * what Chromium computes from the rendered keys, so it fails when a press or the word is missing

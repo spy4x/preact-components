@@ -9,12 +9,14 @@ import { forwardRef } from "./forward-ref.ts"
  * `required`, `autocomplete`, `disabled`, `aria-*`, …) passes straight through, so nothing the
  * platform already does is reimplemented here. An e-mail, URL or password input is `dir="ltr"`
  * unless `dir` says otherwise, so an address keeps its order in a right-to-left page. So is one
- * whose `autocomplete` names an e-mail, a URL, a username or a password, which keeps a password
- * left to right while a show-password toggle makes it `type="text"`.
+ * whose `autocomplete` names an e-mail, a URL or a password, which keeps a password left to right
+ * while a show-password toggle makes it `type="text"`. One whose `autocomplete` names a username
+ * (and no e-mail, URL or password) is `dir="auto"`: an Arabic username is typed right to left, a
+ * Latin one left to right.
  */
 export interface InputProps extends Omit<JSX.InputHTMLAttributes<HTMLInputElement>, "class"> {
   /**
-   * Utilities after `.pc-input`, merged through `cn` (#861): of two utilities of one group, the last
+   * Utilities after `.pc-input`, merged through `cn`: of two utilities of one group, the last
    * one stays. Narrowed from Preact's `Signalish<string>`: this package never renders a signal in
    * `class`.
    */
@@ -46,7 +48,10 @@ export interface SelectProps extends Omit<JSX.SelectHTMLAttributes<HTMLSelectEle
 const LEFT_TO_RIGHT_TYPES: readonly string[] = ["email", "url", "password"]
 
 /** `autocomplete` tokens of a value written left to right, whatever the input's `type`. */
-const LEFT_TO_RIGHT_AUTOCOMPLETE = /\b(?:email|url|username|current-password|new-password)\b/
+const LEFT_TO_RIGHT_AUTOCOMPLETE = /\b(?:email|url|current-password|new-password)\b/
+
+/** The `autocomplete` token of a username, which may be written in either direction. */
+const USERNAME_AUTOCOMPLETE = /\busername\b/
 
 /** Whether an input's value is an address or a password, by its `type` or its `autocomplete`. */
 function writtenLeftToRight(props: InputProps): boolean {
@@ -56,7 +61,8 @@ function writtenLeftToRight(props: InputProps): boolean {
 }
 
 /**
- * Controlled text input.
+ * Text input: a controlled single-line text box for forms, `value` in and `onInput` or `onChange`
+ * out.
  *
  * Has no internal value state: it renders the `value` prop and reports every keystroke through
  * `onInput` (or `onChange`, whichever the caller passes — both get the native event). Keeping a
@@ -75,13 +81,20 @@ export const Input: (
   { class: className, ...rest },
   ref,
 ) {
-  const dir = rest.dir ?? (writtenLeftToRight(rest) ? "ltr" : undefined)
+  const autocomplete = String(rest.autocomplete ?? rest.autoComplete ?? "")
+  const dir = rest.dir ??
+    (writtenLeftToRight(rest)
+      ? "ltr"
+      : USERNAME_AUTOCOMPLETE.test(autocomplete)
+      ? "auto"
+      : undefined)
   return <input {...rest} dir={dir} ref={ref} class={cn("pc-input", className)} />
 })
 
 /**
- * Controlled multi-line input. See {@link Input} for the state contract and for why it is wrapped
- * in `forwardRef`: `<Textarea ref={box} />` hands `box` the native `<textarea>`.
+ * Text area: a controlled multi-line text box for longer text, such as a comment or a description.
+ * See {@link Input} for the state contract and for why it is wrapped in `forwardRef`:
+ * `<Textarea ref={box} />` hands `box` the native `<textarea>`.
  */
 export const Textarea: (
   props: TextareaProps & { ref?: Ref<HTMLTextAreaElement> },
@@ -93,7 +106,8 @@ export const Textarea: (
 })
 
 /**
- * Controlled select.
+ * Select dropdown: a controlled native `<select>` whose options are data and whose selected option
+ * follows the caller's `value`.
  *
  * The options are data, the selection is the caller's `value` — the selected option is derived from
  * it, never set per option, so a model holding a value no option carries falls back to the browser's

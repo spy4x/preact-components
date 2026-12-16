@@ -33,12 +33,30 @@ describe("rangeFromSearch", () => {
     })
   })
 
+  it("reads a custom range of any length uncapped, so a page that queries by it caps the span", () => {
+    expect(read("from=1900-01-01&to=2099-12-31")).toEqual({
+      preset: "custom",
+      range: { from: "1900-01-01", to: "2099-12-31" },
+    })
+  })
+
   it("reads an unknown preset, a reversed range or a malformed day as the default", () => {
     for (
       const query of ["range=forever", "from=2026-10-05&to=2026-10-01", "from=1st&to=2026-10-01"]
     ) {
       expect(read(query).preset).toBe("last-30-days")
     }
+  })
+
+  it("starts this-week on the page's first weekday, Monday when it names none", () => {
+    expect(read("range=this-week", { firstWeekday: 7 }).range)
+      .toEqual({ from: "2026-10-18", to: "2026-10-24" })
+    expect(read("range=this-week").range).toEqual({ from: "2026-10-19", to: "2026-10-25" })
+  })
+
+  it("keeps a custom range as it is whatever the first weekday", () => {
+    expect(read("from=2026-10-01&to=2026-10-05", { firstWeekday: 7 }).range)
+      .toEqual({ from: "2026-10-01", to: "2026-10-05" })
   })
 
   it("reads a preset or a custom range the page does not offer as the default", () => {

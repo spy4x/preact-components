@@ -107,7 +107,8 @@ export function PaletteTrigger(props: PaletteTriggerProps): JSX.Element {
         <span
           class={field
             ? "min-w-0 flex-1 truncate text-start"
-            : "hidden flex-1 text-start sm:inline"}
+            // Read on a phone too, where only the magnifier shows: the words are its name.
+            : "flex-1 text-start max-sm:sr-only"}
         >
           {placeholder}
         </span>
@@ -122,14 +123,17 @@ export function PaletteTrigger(props: PaletteTriggerProps): JSX.Element {
     </>
   )
 
-  // A link to `href` until hydration, then the button.
+  // A link to `href` until hydration, then the button. Only the magnifier needs `aria-label`: the
+  // others are named by their words, and a label leaving out the hint beside them would not match
+  // what a reader sees.
+  const label = iconOnly ? placeholder : undefined
   const asLink = props.href !== undefined && !hydrated.value
   const own = asLink
     ? (
       <a
         ref={link}
         href={props.href}
-        aria-label={placeholder}
+        aria-label={label}
         data-e2e={dataE2E === undefined ? undefined : `${dataE2E}-open`}
         class={triggerClass}
       >
@@ -143,7 +147,7 @@ export function PaletteTrigger(props: PaletteTriggerProps): JSX.Element {
         onClick={props.onClick}
         onKeyDown={props.onKeyDown}
         aria-haspopup="dialog"
-        aria-label={placeholder}
+        aria-label={label}
         aria-keyshortcuts={props.shortcuts}
         data-e2e={dataE2E === undefined ? undefined : `${dataE2E}-open`}
         class={triggerClass}
@@ -154,12 +158,11 @@ export function PaletteTrigger(props: PaletteTriggerProps): JSX.Element {
   if (!iconOnly) return own
   return (
     // The magnifier alone gets the house tooltip, its name and hotkey, below it since a header
-    // holds it. `join`, not `cn`, keeps tailwind-merge out of the bundle. Keyed on the
-    // link-to-button swap, so the description moves to the button that replaces the link.
+    // holds it. `join`, not `cn`, keeps tailwind-merge out of the bundle. Seen, not heard: the
+    // control already has that name and `aria-keyshortcuts`, so the group gets no `ariaLabel`,
+    // which also leaves the control without a description, and a screen reader says the name once.
     <TooltipCore
       merge={join}
-      key={asLink ? "link" : "button"}
-      ariaLabel={placeholder}
       content={
         <span class="inline-flex items-center gap-2 whitespace-nowrap">
           {placeholder}

@@ -26,20 +26,28 @@ export interface RangeFromSearchOptions {
   defaultPreset: Exclude<DateRangePreset, "custom">
   /** The presets the page offers; any other reads as the default. Defaults to every preset. */
   presets?: readonly DateRangePreset[]
+  /**
+   * The week's first day for `"this-week"` and `"last-week"`, `1` = Monday … `7` = Sunday. Default:
+   * Monday. Pass the picker's `firstWeekday`, so a reload opens the week the picker applied.
+   */
+  firstWeekday?: number
 }
 
 /**
  * The range an address asks for, or the default preset's when it asks for none or for one that
  * cannot be read.
  *
+ * A custom range of any length is accepted, from one day to many years: an address is typed or
+ * shared, so a page that queries its data by the range caps the span itself.
+ *
  * @param search The address's query, such as `new URLSearchParams(location.search)`.
- * @param options The clock, the zone, the default and the offered presets.
+ * @param options The clock, the zone, the default, the offered presets and the first weekday.
  */
 export function rangeFromSearch(
   search: URLSearchParams,
   options: RangeFromSearchOptions,
 ): DateRangeChoice {
-  const { now, timeZone, defaultPreset, presets = dateRangePresets } = options
+  const { now, timeZone, defaultPreset, presets = dateRangePresets, firstWeekday } = options
   const from = search.get("from")
   const to = search.get("to")
   if (from !== null && to !== null && presets.includes("custom")) {
@@ -51,7 +59,7 @@ export function rangeFromSearch(
   const asked = search.get("range")
   const preset = presets.find((candidate) => candidate !== "custom" && candidate === asked) ??
     defaultPreset
-  return { preset, range: rangeForPreset(preset, { now, timeZone }) }
+  return { preset, range: rangeForPreset(preset, { now, timeZone, firstWeekday }) }
 }
 
 /**

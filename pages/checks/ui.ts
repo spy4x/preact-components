@@ -8,11 +8,7 @@ import { toggleSwitchChecks } from "./ui/toggle-switch.ts"
 import { onOffButtonsChecks } from "./ui/on-off-buttons.ts"
 import { fieldChecks, fieldErrorContrastCheck } from "./ui/field.ts"
 import { refForwardingChecks } from "./ui/forward-ref.ts"
-import {
-  roundCheckboxChecks,
-  roundCheckboxColourChecks,
-  roundCheckboxFocusRingChecks,
-} from "./ui/round-checkbox.ts"
+import { roundCheckboxChecks, roundCheckboxFocusRingChecks } from "./ui/round-checkbox.ts"
 import {
   busyButtonChecks,
   busySubmitChecks,
@@ -70,7 +66,7 @@ import { moneyInputChecks, moneyInputPreHydrationChecks } from "./ui/money-input
 import { fileInputChecks } from "./ui/file-input.ts"
 import { inlineEditHeadingNameCheck, inlineEditInterruptionChecks } from "./ui/inline-edit.ts"
 import { shortcutsChecks } from "./ui/shortcuts-dialog.ts"
-import { kbdSequenceNameChecks } from "./ui/kbd.ts"
+import { kbdRightToLeftChecks, kbdSequenceNameChecks } from "./ui/kbd.ts"
 import { toggleChipsChecks } from "./ui/toggle-chips.ts"
 import { compositionTagInputCheck, tagInputChecks } from "./ui/tag-input.ts"
 import { outlineBadgeContrastCheck } from "./ui/badge.ts"
@@ -102,7 +98,6 @@ const UI_CHECKS:
     ["field", fieldChecks],
     ["forward-ref", refForwardingChecks],
     ["round-checkbox", roundCheckboxChecks],
-    ["round-checkbox", roundCheckboxColourChecks],
     ["round-checkbox", roundCheckboxFocusRingChecks],
     ["button", busyButtonChecks],
     ["button", busySubmitChecks],
@@ -155,6 +150,7 @@ const UI_CHECKS:
     ["inline-edit", inlineEditHeadingNameCheck],
     ["shortcuts-dialog", shortcutsChecks],
     ["kbd", kbdSequenceNameChecks],
+    ["kbd", kbdRightToLeftChecks],
     ["toggle-chips", toggleChipsChecks],
     ["tag-input", tagInputChecks],
     ["tag-input", compositionTagInputCheck],

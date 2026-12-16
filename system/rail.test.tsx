@@ -256,8 +256,14 @@ describe("Rail", () => {
   })
 
   it("draws five phone slots, not six, for five items and a slot", () => {
-    const html = render(<Rail items={itemsOf(5)} top={() => <span>portrait</span>}>page</Rail>)
-    expect(tabLabels(html)).toEqual(["Item 1", "Item 2", "Item 3", "Item 4", "More"])
+    const withTop = render(
+      <Rail items={itemsOf(5)} top={() => <span>portrait</span>}>page</Rail>,
+    )
+    const withBottom = render(
+      <Rail items={itemsOf(5)} bottom={() => <span>account</span>}>page</Rail>,
+    )
+    expect(tabLabels(withTop)).toEqual(["Item 1", "Item 2", "Item 3", "Item 4", "More"])
+    expect(tabLabels(withBottom)).toEqual(["Item 1", "Item 2", "Item 3", "Item 4", "More"])
   })
 
   it("draws five phone slots, not six, for five column items and a sheet-only one", () => {
@@ -433,6 +439,50 @@ describe("Rail", () => {
     expect(barIn(tabbar("/i2"), link("/i1"))).toEqual([])
     for (const name of tabBar) expect(barIn(tabbar("/about"), moreButton)).toContain(name)
     expect(barIn(tabbar("/i1"), moreButton)).toEqual([])
+  })
+
+  /** The classes of the first `<span>` whose whole text is `text`. */
+  const labelClass = (html: string, text: string) =>
+    html.match(new RegExp(`<span class="([^"]*)">${text}</span>`))?.[1].split(" ") ?? []
+
+  it("keeps the current tab's label medium, so it is as wide as when idle", () => {
+    const html = render(<Rail variant="labels" items={itemsOf(5)} currentKey="i2">page</Rail>)
+    const tabbar = region(html, "rail-shell-tabbar", "nav")
+    for (const text of ["Item 2", "Item 1"]) {
+      expect(labelClass(tabbar, text)).toContain("font-medium")
+      expect(labelClass(tabbar, text)).not.toContain("font-semibold")
+    }
+    const column = region(html, "rail-shell-rail", "nav")
+    expect(controlClass(linkTags(column, "/i2")[0]).split(" ")).toContain("font-semibold")
+    expect(labelClass(column, "Item 2")).not.toContain("font-medium")
+  })
+
+  it("keeps More's label medium while the current page is behind it", () => {
+    for (const currentKey of ["i6", "i1"]) {
+      const html = render(<Rail items={itemsOf(7)} currentKey={currentKey}>page</Rail>)
+      const tabbar = region(html, "rail-shell-tabbar", "nav")
+      expect(labelClass(tabbar, "More")).toContain("font-medium")
+      expect(labelClass(tabbar, "More")).not.toContain("font-semibold")
+    }
+    const dialog = region(
+      render(<Rail items={itemsOf(7)} currentKey="i6">page</Rail>),
+      "rail-shell-dialog",
+      "dialog",
+    )
+    expect(controlClass(linkTags(dialog, "/i6")[0]).split(" ")).toContain("font-semibold")
+    expect(labelClass(dialog, "Item 6")).not.toContain("font-medium")
+  })
+
+  it("lets a tab grow to its label's word, up to half a bar it shares, More included", () => {
+    const tabbar = region(render(<Rail items={itemsOf(7)}>page</Rail>), "rail-shell-tabbar", "nav")
+    const slots = [...tabbar.matchAll(/<li class="([^"]*)"/g)].map((match) => match[1].split(" "))
+    expect(slots.length).toBe(5)
+    for (const slot of slots) {
+      expect(slot).toContain("flex-1")
+      expect(slot).toContain("max-w-1/2")
+      expect(slot).not.toContain("min-w-0")
+      expect(slot).toContain("only:max-w-none")
+    }
   })
 
   it("draws no edge bar on the labels variant's primary action while it is current", () => {
@@ -1038,5 +1088,94 @@ describe("Rail's router ports", () => {
     const { ports, calls } = recordingPorts(["navigate"])
     clickButtonEntry("compose", ports)
     expect(calls).toEqual(["navigate compose"])
+  })
+})
+
+describe("Rail entry ariaLabel", () => {
+  const spoken = "Anton Shubin, home"
+
+  /** Every opening tag of a link to `/me` in a `Rail` holding this one item. */
+  function meTags(item: Partial<RailItem>): string[] {
+    const html = render(
+      <Rail items={[{ key: "me", label: "Anton", href: "/me", Icon: Portrait, ...item }]}>
+        page
+      </Rail>,
+    )
+    return linkTags(html, "/me")
+  }
+
+  it("leaves an entry with no ariaLabel and no counter without aria-label, named by its content", () => {
+    const tags = meTags({})
+    expect(tags.length).toBeGreaterThan(0)
+    for (const tag of tags) expect(tag).not.toContain("aria-label=")
+  })
+
+  it("names an entry with no ariaLabel and a counter by its label and the count", () => {
+    const tags = meTags({ counter: 3 })
+    expect(tags.length).toBeGreaterThan(0)
+    for (const tag of tags) expect(tag).toContain('aria-label="Anton, 3"')
+  })
+
+  it("names an entry with an ariaLabel and no counter by the ariaLabel, its visible text still the label", () => {
+    const html = render(
+      <Rail
+        variant="labels"
+        items={[{ key: "me", label: "Anton", href: "/me", ariaLabel: spoken }]}
+      >
+        page
+      </Rail>,
+    )
+    const tags = linkTags(html, "/me")
+    expect(tags.length).toBeGreaterThan(0)
+    for (const tag of tags) expect(tag).toContain(`aria-label="${spoken}"`)
+    expect(html).toMatch(/<span class="[^"]*">Anton<\/span>/)
+    expect(html).not.toMatch(/<span class="[^"]*">Anton Shubin, home<\/span>/)
+  })
+
+  it("names an entry with an ariaLabel and a counter by the ariaLabel and the count", () => {
+    const tags = meTags({ ariaLabel: spoken, counter: 3 })
+    expect(tags.length).toBeGreaterThan(0)
+    for (const tag of tags) expect(tag).toContain(`aria-label="${spoken}, 3"`)
+  })
+
+  it("carries a Rail item's ariaLabel on its tab bar entry", () => {
+    const html = render(
+      <Rail items={[{ key: "me", label: "Anton", href: "/me", ariaLabel: spoken }]}>page</Rail>,
+    )
+    const [tab] = linkTags(region(html, "rail-shell-tabbar", "nav"), "/me")
+    expect(tab).toContain(`aria-label="${spoken}"`)
+  })
+
+  it("carries a RailEntry's ariaLabel in the column and in the sheet", () => {
+    const me: RailItem = {
+      key: "me",
+      label: "Anton",
+      href: "/me",
+      Icon: Portrait,
+      ariaLabel: spoken,
+    }
+    const html = render(
+      <Rail items={itemsOf(6)} top={(place) => <RailEntry item={me} place={place} />}>
+        page
+      </Rail>,
+    )
+    const top = html.slice(
+      html.indexOf('data-e2e="rail-shell-top"'),
+      html.indexOf('data-e2e="rail-shell-rail"'),
+    )
+    const [column] = linkTags(top, "/me")
+    const [sheet] = linkTags(region(html, "rail-shell-overlay-top", "div"), "/me")
+    expect(column).toContain(`aria-label="${spoken}"`)
+    expect(sheet).toContain(`aria-label="${spoken}"`)
+  })
+
+  it("keeps the label, not the ariaLabel, in the icons variant's tooltip", () => {
+    const html = render(
+      <Rail items={[{ key: "me", label: "Anton", href: "/me", Icon: Portrait, ariaLabel: spoken }]}>
+        page
+      </Rail>,
+    )
+    expect(html).toMatch(/data-rail-tip data-e2e="rail-shell-tooltip"><span[^>]*>Anton</)
+    expect(html).not.toMatch(/data-rail-tip data-e2e="rail-shell-tooltip"><span[^>]*>Anton Shubin/)
   })
 })

@@ -12,6 +12,7 @@ import {
 } from "@spy4x/preact-ui"
 import { batch, useSignal } from "@preact/signals"
 import { useEffect, useRef } from "preact/hooks"
+import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import type { DemoFragment } from "../registry.ts"
 
 /** A flat picture of `width` by `height` in one colour, so the card needs no image files. */
@@ -22,10 +23,13 @@ function picture(fill: string, width: number, height: number): string {
 const KB = 1024
 const MB = 1024 * KB
 
-/** One file in each state, and two ready images so the lightbox has a next one. */
+/**
+ * One file in each state, and two ready images so the lightbox has a next one. Fixed version 7
+ * UUIDs rather than fresh ones, so every render and screenshot is identical.
+ */
 const START: readonly AttachmentItem[] = [
   {
-    id: "tickets",
+    id: "019a1f2e-7000-7a10-8b2c-3d4e5f607001",
     name: "tickets.png",
     size: 820 * KB,
     type: "image/png",
@@ -35,31 +39,43 @@ const START: readonly AttachmentItem[] = [
     detail: "Maya Chen",
   },
   {
-    id: "booking",
+    id: "019a1f2e-7001-7a10-8b2c-3d4e5f607002",
     name: "booking-confirmation-hotel-ribeira-porto-three-nights.pdf",
     size: 1.4 * MB,
     type: "application/pdf",
     status: "ready",
   },
   {
-    id: "map",
+    id: "019a1f2e-7002-7a10-8b2c-3d4e5f607003",
     name: "map.jpg",
     size: 1.1 * MB,
     type: "image/jpeg",
     status: "uploading",
     progress: 70,
   },
-  { id: "receipt", name: "receipt.pdf", size: 96 * KB, type: "application/pdf", status: "waiting" },
   {
-    id: "invoice",
+    id: "019a1f2e-7003-7a10-8b2c-3d4e5f607004",
+    name: "receipt.pdf",
+    size: 96 * KB,
+    type: "application/pdf",
+    status: "waiting",
+  },
+  {
+    id: "019a1f2e-7004-7a10-8b2c-3d4e5f607005",
     name: "invoice.pdf",
     size: 210 * KB,
     type: "application/pdf",
     status: "checking",
   },
-  { id: "scan", name: "scan.pdf", size: 640 * KB, type: "application/pdf", status: "failed" },
   {
-    id: "beach",
+    id: "019a1f2e-7005-7a10-8b2c-3d4e5f607006",
+    name: "scan.pdf",
+    size: 640 * KB,
+    type: "application/pdf",
+    status: "failed",
+  },
+  {
+    id: "019a1f2e-7006-7a10-8b2c-3d4e5f607007",
     name: "beach.jpg",
     size: 1.8 * MB,
     type: "image/jpeg",
@@ -72,6 +88,17 @@ const START: readonly AttachmentItem[] = [
 /** Words for what the card's own handlers did, so a check can read them. */
 function said(reasons: readonly FileRejection[]): string {
   return reasons.map((r) => `${r.file.name} (${r.reason})`).join(", ")
+}
+
+/** Build a waiting attachment row with a fresh version 7 UUID when the demo adds a file. */
+export function waitingAttachment(file: Pick<File, "name" | "size" | "type">): AttachmentItem {
+  return {
+    id: uuidV7(),
+    name: file.name,
+    size: file.size,
+    type: file.type,
+    status: "waiting",
+  }
 }
 
 /**
@@ -113,16 +140,7 @@ function AttachmentListDemo() {
           maxSize={2 * MB}
           multiple
           onFiles={(files) => {
-            items.value = [
-              ...items.value,
-              ...files.map((file, n): AttachmentItem => ({
-                id: `added-${Date.now()}-${n}`,
-                name: file.name,
-                size: file.size,
-                type: file.type,
-                status: "waiting",
-              })),
-            ]
+            items.value = [...items.value, ...files.map(waitingAttachment)]
             last.value = `attached ${files.map((file) => file.name).join(", ")}`
           }}
           onReject={(reasons) => last.value = `refused ${said(reasons)}`}
@@ -189,10 +207,10 @@ export const attachmentDemos = {
     snippet: `<AttachmentList
   id="note-files"
   items={[
-    { id: "1", name: "tickets.png", size: 839680, type: "image/png", status: "ready",
-      thumbnailSrc: thumb, src: full },
-    { id: "2", name: "map.jpg", size: 1153434, type: "image/jpeg", status: "uploading",
-      progress: 70 },
+    { id: "019a1f2e-7000-7a10-8b2c-3d4e5f607001", name: "tickets.png", size: 839680,
+      type: "image/png", status: "ready", thumbnailSrc: thumb, src: full },
+    { id: "019a1f2e-7002-7a10-8b2c-3d4e5f607003", name: "map.jpg", size: 1153434,
+      type: "image/jpeg", status: "uploading", progress: 70 },
   ]}
   removingId={removingId}
   onDownload={download}

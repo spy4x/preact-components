@@ -1,4 +1,6 @@
+import type { Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
+import { beforeAndAfterHydration, withoutScripts } from "./shared.ts"
 
 /**
  * #958: `Slider` keeps the native range input's keyboard, and `Explorable` turns its controls on
@@ -64,6 +66,72 @@ function explorableSpecs(): Spec[] {
   ]
 }
 
+/** Where the fee figure's title sits inside the figure, its height, and how its badge is drawn. */
+function figureLayout(page: Page) {
+  return page.locator("#explorable-fee").evaluate((figure) => {
+    const badge = figure.querySelector("[data-explorable-badge]")
+    const title = figure.querySelector(`#${figure.getAttribute("aria-labelledby")}`)
+    if (!badge || !title) throw new Error("the figure has no Interactive line or no title")
+    const box = figure.getBoundingClientRect()
+    const style = getComputedStyle(badge)
+    return {
+      titleTop: Math.round(title.getBoundingClientRect().top - box.top),
+      height: Math.round(box.height),
+      visibility: style.visibility,
+      display: style.display,
+    }
+  })
+}
+
+/** #982: the Interactive line keeps its room until the figure is live, and none without scripts. */
+function noShiftSpecs(): Spec[] {
+  return [
+    {
+      name: "Explorable at 390 px: the title and the figure's height stay put when the figure " +
+        "hydrates, and the Interactive line is invisible and unread until then",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 390, height: 844 })
+        const figure = page.locator("#explorable-fee")
+        let unread = ""
+        const { before, after } = await beforeAndAfterHydration(page, async () => {
+          if (unread === "") unread = await figure.ariaSnapshot()
+          return await figureLayout(page)
+        })
+        await page.locator(`#explorable-fee[data-live="true"]`).waitFor()
+        const now = await figureLayout(page)
+        for (const seen of [after, now]) {
+          if (seen.titleTop !== before.titleTop || seen.height !== before.height) {
+            throw new Error(
+              `the title moved from ${before.titleTop} to ${seen.titleTop} px and the figure ` +
+                `from ${before.height} to ${seen.height} px tall`,
+            )
+          }
+        }
+        if (before.visibility !== "hidden") {
+          throw new Error(`before hydration the Interactive line is ${before.visibility}`)
+        }
+        if (unread.includes("Interactive")) {
+          throw new Error(`before hydration a screen reader reads the line: ${unread}`)
+        }
+        if (now.visibility !== "visible") throw new Error(`live, the line is ${now.visibility}`)
+        return `title ${before.titleTop} px down, figure ${before.height} px tall, before and after`
+      },
+    },
+    {
+      name: "Explorable with JavaScript off: the Interactive line takes no room",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 390, height: 844 })
+        const seen = await withoutScripts(page, figureLayout)
+        if (seen.display !== "none") throw new Error(`the line is drawn as ${seen.display}`)
+        return `title ${seen.titleTop} px down, line not drawn`
+      },
+    },
+  ]
+}
+
 export const specs: readonly Spec[] = [
   ...explorableSpecs(),
+  ...noShiftSpecs(),
 ]

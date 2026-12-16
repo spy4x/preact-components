@@ -9,7 +9,10 @@ import { useLabels } from "./i18n.tsx"
 /** The colour of an entry's dot. */
 export type TimelineTone = "neutral" | "success" | "warning" | "danger"
 
-/** One thing that happened. */
+/**
+ * One entry of a `Timeline`: something that happened, with a title, a time, and an optional
+ * description and tone.
+ */
 export interface TimelineItem {
   /** Stable key for the entry. */
   id: string | number
