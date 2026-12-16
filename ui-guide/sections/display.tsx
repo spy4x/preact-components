@@ -338,12 +338,28 @@ const belowLightboxImages: LightboxImage[] = [
  * trigger a caller already has, each opening the dialog on a different position, so `index` and
  * `open` are visibly the caller's own state; the third opens the tall screenshot with a two-line
  * caption. The fourth button tries to open a second, separate `Lightbox` fed one undescribed
- * image, which refuses to open, and the fifth opens a third one with its controls below.
+ * image, which refuses to open, and the fifth opens a third one with its controls below. The last
+ * two open a preview the caller ends itself after three seconds: one by setting `open` to `false`,
+ * the other by unmounting it. Neither is a close request, so the count of `onClose` calls under
+ * the buttons, which the first four buttons' lightbox and the previews add to, stays where it was.
  */
 function LightboxDemo() {
   const openIndex = useSignal<number | null>(null)
   const emptyOpen = useSignal(false)
   const belowIndex = useSignal<number | null>(null)
+  const preview = useSignal<"close" | "unmount" | null>(null)
+  const previewTimer = useRef<ReturnType<typeof setTimeout>>()
+  const closeRequests = useSignal(0)
+  const startPreview = (end: "close" | "unmount") => {
+    clearTimeout(previewTimer.current)
+    preview.value = end
+    previewTimer.current = setTimeout(() => preview.value = null, 3_000)
+  }
+  const endPreview = () => {
+    clearTimeout(previewTimer.current)
+    closeRequests.value++
+    preview.value = null
+  }
 
   return (
     <Stack gap="sm">
@@ -379,12 +395,31 @@ function LightboxDemo() {
         >
           Open with controls below
         </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          data-e2e="lightbox-preview-close"
+          onClick={() => startPreview("close")}
+        >
+          Preview, then close it
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          data-e2e="lightbox-preview-unmount"
+          onClick={() => startPreview("unmount")}
+        >
+          Preview, then remove it
+        </Button>
       </Cluster>
       <Lightbox
         images={lightboxImages}
         index={openIndex.value ?? 0}
         open={openIndex.value !== null}
-        onClose={() => openIndex.value = null}
+        onClose={() => {
+          closeRequests.value++
+          openIndex.value = null
+        }}
         onIndexChange={(next) => openIndex.value = next}
       />
       {
@@ -413,9 +448,29 @@ function LightboxDemo() {
           controls="below"
         />
       </div>
+      <div data-e2e="lightbox-preview">
+        <Lightbox
+          images={lightboxImages}
+          index={0}
+          open={preview.value === "close"}
+          onClose={endPreview}
+          onIndexChange={() => {}}
+        />
+        {preview.value === "unmount" && (
+          <Lightbox
+            images={lightboxImages}
+            index={1}
+            open
+            onClose={endPreview}
+            onIndexChange={() => {}}
+          />
+        )}
+      </div>
       <DemoNote>
         The "no description" button opens nothing: its one image has no description, so there is
-        nothing to show.
+        nothing to show. The previews close themselves after three seconds, which is not a close
+        request: <code>onClose</code> calls so far,{" "}
+        <output data-e2e="lightbox-close-requests">{closeRequests.value}</output>.
       </DemoNote>
     </Stack>
   )
@@ -2629,6 +2684,17 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         default: "English",
         description: "The words the hints show for a key.",
       },
+      {
+        name: "lazy",
+        type: "boolean",
+        default: "false",
+        description: "Renders only the active panel instead of every panel, hidden.",
+      },
+      {
+        name: "listClass / tabClass / panelClass",
+        type: "string",
+        description: "Utilities added to the tab list, to every tab and to every panel.",
+      },
     ],
     snippet: `<Tabs
   tabs={[
@@ -2830,6 +2896,12 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         description: "Whether the dialog is open, with `onClose` to close it.",
       },
       {
+        name: "onClose",
+        type: "() => void",
+        description:
+          "Called on Escape, a backdrop click or the close button; not when `open` turns false or the dialog unmounts.",
+      },
+      {
         name: "onIndexChange",
         type: "(index: number) => void",
         description: "Called when the reader moves to another image.",
@@ -2872,6 +2944,26 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
     summary:
       "Lets a reader open any image inside a container at full size, by click or keyboard, and page through the others.",
     wide: false,
+    props: [
+      {
+        name: "containerSelector",
+        type: "string",
+        default: `"[data-lightbox]"`,
+        description: "The elements whose images open, each paged through on its own.",
+      },
+      {
+        name: "imageSelector",
+        type: "string",
+        default: `"img"`,
+        description: "The images inside a container that open.",
+      },
+      {
+        name: "zoomCursor",
+        type: "boolean",
+        default: "true",
+        description: "Gives every image that opens a zoom-in cursor.",
+      },
+    ],
     snippet: `<ZoomableImages
   containerSelector="[data-lightbox]"
   fallbackAlt="Figure"
@@ -3209,7 +3301,7 @@ const rows = [
         type: `"button" | "field" | "icon" | ((api: CommandPaletteTrigger) => ComponentChildren)`,
         default: `"button"`,
         description:
-          "`field` draws the field-shaped trigger at every width, phones included, as wide as its container; a letter typed on it opens the palette with that letter. `icon` is the icon button at every width, with a tooltip of its placeholder and first hotkey. A function draws a trigger of its own from `{ open, ref, shortcuts, hotkey }`, or none with `null`: `open(query)` opens with that text typed, `ref` takes focus back on close. The hotkeys open the palette whatever trigger is drawn.",
+          "`field` draws the field-shaped trigger at every width, phones included, as wide as its container; a letter typed on it opens the palette with that letter. `icon` is the icon button at every width, with a tooltip of its placeholder and first hotkey. A function draws a trigger of its own from `{ open, ref, shortcuts, hotkey }`, or none with `null`: `open(query)` opens with that text typed, `ref` takes focus back on close when the element that had it is gone or hidden, or none had it. The hotkeys open the palette whatever trigger is drawn.",
       },
       {
         name: "triggerHref",

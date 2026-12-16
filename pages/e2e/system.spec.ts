@@ -1,6 +1,7 @@
 /** Playwright specs for `system/` components, on the guide's system page. */
 import { AxeBuilder } from "@axe-core/playwright"
 import type { Locator, Page } from "playwright-core"
+import { hold } from "../checks/harness.ts"
 import { axeCleanIn } from "./axe-clean.ts"
 import type { Spec } from "./runner.ts"
 import { scrollRegionSpec } from "./scroll-region.ts"
@@ -53,6 +54,37 @@ function focusedConflictButton(page: Page): Promise<string> {
       ? `${item.getAttribute("data-conflict-id")}:${active?.textContent?.trim()}`
       : active?.tagName ?? ""
   })
+}
+
+/** The `SyncStatus` card. */
+const SYNC_DEMO = "#demo-SyncStatus"
+
+/** The mounted `SyncStatus`'s Retry button. */
+const syncRetry = (page: Page) =>
+  page.locator(`${SYNC_DEMO} [data-e2e="sync-mount"] > [data-sync-state] > button`)
+
+/** Waits for the mounted `SyncStatus` to show one state. */
+const syncStateIs = (page: Page, state: string) =>
+  page.locator(`${SYNC_DEMO} [data-e2e="sync-mount"] > [data-sync-state="${state}"]`).waitFor()
+
+/**
+ * Fails unless each of `count` buttons is at least 44 px tall at a 390 px phone width and at least
+ * 36 px tall at 1280 px, the sizes `TOUCH_TARGET` gives. Returns the heights it measured.
+ */
+async function touchTargets(page: Page, buttons: Locator, count: number): Promise<string> {
+  const seen: string[] = []
+  for (const [width, least] of [[390, 44], [1280, 36]]) {
+    await page.setViewportSize({ width, height: 844 })
+    await buttons.nth(count - 1).waitFor()
+    const heights = await buttons.evaluateAll((all) =>
+      all.map((button) => button.getBoundingClientRect().height)
+    )
+    if (heights.length !== count || heights.some((height) => height < least)) {
+      throw new Error(`at ${width} px the buttons are ${heights.join(", ")} px tall; want ${least}`)
+    }
+    seen.push(`${width} px: ${heights.join(", ")}`)
+  }
+  return seen.join("; ")
 }
 
 /** The `SavedCopyNotice` card and the live region of the notice mounted in it. */
@@ -687,6 +719,53 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "AuthForm: a form mounted not busy moves no focus on its first render",
+    pageId: "system",
+    run: async (page) => {
+      await page.locator(`[data-e2e="auth-form-interactive"] [data-e2e="auth-form"]`).waitFor()
+      const focused = await page.evaluate(async () => {
+        // Two frames and a task: past the point Preact runs the mount effects.
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+        await new Promise((done) => setTimeout(done))
+        const active = document.activeElement
+        return { inForm: !!active?.closest(`[data-e2e="auth-form"]`), at: active?.outerHTML ?? "" }
+      })
+      const at = focused.at.slice(0, 80)
+      if (focused.inForm) throw new Error(`focus is inside an AuthForm on load: ${at}`)
+      return `focus on load: ${at}`
+    },
+  },
+  {
+    name: "AuthForm: when busy ends while focus is on a control outside the form, focus stays " +
+      "there, even with a form-level error to show",
+    pageId: "system",
+    run: async (page) => {
+      const demo = page.locator(`[data-e2e="auth-form-interactive"]`)
+      const toggle = demo.locator(`[data-e2e="auth-form-toggle-busy"]`)
+      await toggle.scrollIntoViewIfNeeded()
+      await toggle.focus()
+      await toggle.click()
+      await toggle.filter({ hasText: "(on)" }).waitFor()
+      await demo.locator(`[data-e2e="auth-form-set-form-error"]`).click()
+      await demo.locator(`[data-e2e="auth-form-error"]`).waitFor()
+      await toggle.focus()
+      await toggle.click()
+      await toggle.filter({ hasText: "(off)" }).waitFor()
+      const focused = await page.evaluate(async () => {
+        // Two frames and a task: past the point Preact runs the busy effect.
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+        await new Promise((done) => setTimeout(done))
+        return document.activeElement?.getAttribute("data-e2e") ?? document.activeElement?.tagName
+      })
+      // Back to the demo's starting state: busy is already off; the error goes.
+      await demo.locator(`[data-e2e="auth-form-clear-error"]`).click()
+      await demo.locator(`[data-e2e="auth-form-error"]`).waitFor({ state: "detached" })
+      if (focused !== "auth-form-toggle-busy") {
+        throw new Error(`after busy ended, focus is on ${focused}`)
+      }
+    },
+  },
+  {
     name: "AuthForm: when the error comes a render after busy ends, focus moves on from the " +
       "submit button to the form-level message, or to the login a field error names",
     pageId: "system",
@@ -707,10 +786,12 @@ export const specs: readonly Spec[] = [
       await login.focus()
       if (await message.count() !== 0) throw new Error("the error came before focus moved")
       await message.waitFor()
-      // Preact runs effects after the frame that painted the message; let that frame pass.
+      // Preact runs effects after the frame that painted the message; let that frame pass, then
+      // hold long enough for a late focus move to land.
       await page.evaluate(() =>
-        new Promise((done) => requestAnimationFrame(() => setTimeout(done, 50)))
+        new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)))
       )
+      await hold(50)
       if (!await login.evaluate((el) => el === document.activeElement)) {
         throw new Error("the late error took the focus from the login")
       }
@@ -1543,6 +1624,84 @@ export const specs: readonly Spec[] = [
         )
       }
       return `"Dashboard" needs ${fit.scroll} px and has ${fit.client} px; five tabs of 44 px or more`
+    },
+  },
+  {
+    name: "RailShell below md: a long tab label widens its tab at 360 px, tabs stay equal at " +
+      "390 px, and no tab takes more than half the bar",
+    pageId: "system",
+    run: async (page) => {
+      await page.setViewportSize({ width: 360, height: 844 })
+      const bar = (await railFrameAlone(page)).locator(`[data-e2e="rail-shell-tabbar"]`)
+      await bar.scrollIntoViewIfNeeded()
+      // The window's scrollbar takes about 15 px off the page, which a phone's overlay scrollbar
+      // does not: "Transactions" fits an equal fifth of a full 360 px bar with no pixel to spare,
+      // so only the narrower page shows whether a tab can grow past its fifth.
+      const pageWidth = await page.evaluate(() => document.documentElement.clientWidth)
+      if (pageWidth >= 360) throw new Error(`the page is ${pageWidth} px, with no scrollbar`)
+      const list = bar.locator(`ul`)
+      const slots = list.locator(`:scope > li`)
+      // The first tab is an outer one, whose 4 px edge leaves its label the least room.
+      const label = bar.getByRole("link", { name: "Dashboard" }).getByText("Dashboard")
+      const measure = () =>
+        page.evaluate(() => {
+          const list = document.querySelector(`[data-e2e="rail-shell-tabbar"] ul`)
+          if (!list) throw new Error("the tab bar has no list")
+          const span = list.querySelector("[data-e2e-long-label]")
+          return {
+            bar: list.clientWidth,
+            // The last tab's end past the bar's: its badge may poke out, so not `scrollWidth`.
+            overflow: (list.lastElementChild?.getBoundingClientRect().right ?? 0) -
+              list.getBoundingClientRect().right,
+            label: { scroll: span?.scrollWidth ?? 0, client: span?.clientWidth ?? 0 },
+            slots: [...list.children].map((slot) => slot.getBoundingClientRect().width),
+            targets: [...list.querySelectorAll(":scope > li > :is(a, button)")]
+              .map((target) => target.getBoundingClientRect().width),
+          }
+        })
+      if (await slots.count() !== 5) throw new Error(`the bar holds ${await slots.count()} tabs`)
+
+      await label.evaluate((span) => {
+        span.textContent = "Transactions"
+        span.setAttribute("data-e2e-long-label", "")
+      })
+      const narrow = await measure()
+      if (narrow.label.scroll > narrow.label.client) {
+        throw new Error(
+          `"Transactions" is clipped at 360 px: ${narrow.label.scroll} px of text in ` +
+            `${narrow.label.client} px`,
+        )
+      }
+      if (narrow.targets.some((width) => width < 44)) {
+        throw new Error(`a tab is under 44 px at 360 px: ${narrow.targets.join(", ")}`)
+      }
+
+      await page.setViewportSize({ width: 390, height: 844 })
+      const wide = await measure()
+      // The outer `<li>`s are 3 px wider for their focus ring's edge, so the tabs inside compare.
+      if (Math.max(...wide.targets) - Math.min(...wide.targets) > 1) {
+        throw new Error(`the tabs are unequal at 390 px: ${wide.targets.join(", ")}`)
+      }
+
+      // The other four tabs never shrink below their own words, about 170 px in this demo, so
+      // beside a tab capped at half the bar they fit a bar of 345 px or more, as this 375 px one.
+      await bar.locator(`[data-e2e-long-label]`).evaluate((span) =>
+        span.textContent = "W".repeat(200)
+      )
+      const worst = await measure()
+      if (worst.slots[0] > worst.bar / 2 + 0.5 || worst.overflow > 0.5) {
+        throw new Error(
+          `a 200-letter label takes ${worst.slots[0]} px of a ${worst.bar} px bar, ` +
+            `${worst.overflow} px past its end`,
+        )
+      }
+      if (worst.label.scroll <= worst.label.client) {
+        throw new Error("a 200-letter label is not truncated")
+      }
+      return `360 px: "Transactions" ${narrow.label.scroll}/${narrow.label.client} px, tabs ` +
+        `${narrow.slots.map(Math.round).join(", ")}; 390 px: tabs ` +
+        `${wide.slots.map(Math.round).join(", ")}; 200 letters: ${Math.round(worst.slots[0])} ` +
+        `of ${worst.bar} px, others ${worst.slots.slice(1).map(Math.round).join(", ")}`
     },
   },
   {
@@ -3157,6 +3316,36 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "SiteHeader at 390 px: a Ctrl-click or Shift-click on a link in the phone panel leaves " +
+      "the panel open, and a plain click closes it",
+    pageId: "system",
+    run: async (page) => {
+      const { context, menuButton, links } = await openLanguageHeader(page, true, "ltr")
+      try {
+        await menuButton.click()
+        await links.waitFor()
+        const link = links.getByRole("link", { name: "Product", exact: true })
+        // Keep every click on this page: the check is about the panel, not where the link goes.
+        await link.evaluate((element) =>
+          element.addEventListener("click", (event) => event.preventDefault())
+        )
+        for (const modifier of ["Control", "Shift"] as const) {
+          await link.click({ modifiers: [modifier] })
+          if (!await links.isVisible()) {
+            throw new Error(`a ${modifier}-click on a panel link closed the panel`)
+          }
+        }
+        await link.click()
+        await links.waitFor({ state: "hidden" }).catch(() => {
+          throw new Error(`a plain click on a panel link left the panel open`)
+        })
+      } finally {
+        await context.close()
+      }
+      return "modified clicks left the panel open, a plain click closed it"
+    },
+  },
+  {
     name: "SiteFooter at 390 px: an external link with a 60-character label keeps its icon at " +
       "16 px",
     pageId: "system",
@@ -3336,6 +3525,88 @@ export const specs: readonly Spec[] = [
       }
       const axe = await axeCleanIn(page, quiet)
       return `buttons ${JSON.stringify(said)}; ${axe}`
+    },
+  },
+  ...(["onUpdate", "onError"] as const).map((port): Spec => ({
+    name:
+      `SWUpdater calls the ${port} it was last given, not the one from its first render (#1880)`,
+    pageId: "system",
+    run: async (page) => {
+      const demo = page.locator(`#demo-SWUpdater [data-e2e="sw-handlers"]`)
+      await demo.locator(`[data-e2e="sw-handlers-swap"]`).click()
+      await demo.locator(`[data-e2e="sw-handlers-swap"][aria-pressed="true"]`).waitFor()
+      const press = port === "onUpdate" ? "sw-handlers-succeed" : "sw-handlers-fail"
+      await demo.locator(`[data-e2e="${press}"]`).click()
+      const ran = demo.locator(`[data-e2e="sw-handlers-ran"]`)
+      await ran.getByText(`${port}: `).waitFor()
+      const said = (await ran.textContent())?.trim()
+      if (said !== `${port}: second`) throw new Error(`the demo's line reads "${said}"`)
+      const axe = await axeCleanIn(page, `#demo-SWUpdater [data-e2e="sw-handlers"]`)
+      return `${said}; ${axe}`
+    },
+  })),
+  {
+    name: "SWUpdater's Reload and Dismiss are at least 44 px tall on a phone and 36 px from sm " +
+      "up (#1880)",
+    pageId: "system",
+    run: async (page) => {
+      const quiet = `#demo-SWUpdater [data-e2e="sw-quiet"]`
+      await page.locator(`${quiet} [data-e2e="sw-quiet-announce"]`).click()
+      const buttons = page.locator(`${quiet} [role="status"] button`)
+      return await touchTargets(page, buttons, 2)
+    },
+  },
+  {
+    name: "SyncStatus's Retry is at least 44 px tall on a phone and 36 px from sm up (#1880)",
+    pageId: "system",
+    run: async (page) => {
+      await page.locator(`${SYNC_DEMO} [data-e2e="sync-fail"]`).click()
+      return await touchTargets(page, syncRetry(page), 1)
+    },
+  },
+  {
+    name: "SyncStatus: a Retry that leaves the sync failed is not busy, and a later automatic " +
+      "sync shows no busy Retry (#1880)",
+    pageId: "system",
+    run: async (page) => {
+      await page.locator(`${SYNC_DEMO} [data-e2e="sync-fail"]`).click()
+      await page.locator(`${SYNC_DEMO} [data-e2e="sync-retry-stuck"]`).click()
+      await syncRetry(page).click()
+      await syncStateIs(page, "failed")
+      await syncRetry(page).and(page.locator(`:not([aria-busy="true"])`)).waitFor()
+      await page.locator(`${SYNC_DEMO} [data-e2e="sync-start"]`).click()
+      await syncStateIs(page, "syncing")
+      const left = await syncRetry(page).count()
+      if (left !== 0) throw new Error(`an automatic sync shows ${left} Retry button`)
+      return await axeCleanIn(page, SYNC_DEMO)
+    },
+  },
+  {
+    name: "SyncStatus: an automatic sync after a failure shows no Retry while it runs (#1880)",
+    pageId: "system",
+    run: async (page) => {
+      await page.locator(`${SYNC_DEMO} [data-e2e="sync-fail"]`).click()
+      await syncRetry(page).waitFor()
+      await page.locator(`${SYNC_DEMO} [data-e2e="sync-start"]`).click()
+      await syncStateIs(page, "syncing")
+      const left = await syncRetry(page).count()
+      if (left !== 0) throw new Error(`an automatic sync shows ${left} Retry button`)
+      return "no Retry while syncing"
+    },
+  },
+  {
+    name: "SyncStatus: a Retry whose sync fails again comes back as a Retry that is not busy " +
+      "(#1880)",
+    pageId: "system",
+    run: async (page) => {
+      await page.locator(`${SYNC_DEMO} [data-e2e="sync-fail"]`).click()
+      await syncRetry(page).click()
+      await syncStateIs(page, "syncing")
+      await syncRetry(page).and(page.locator(`[aria-busy="true"]`)).waitFor()
+      await page.locator(`${SYNC_DEMO} [data-e2e="sync-fail"]`).click()
+      await syncStateIs(page, "failed")
+      await syncRetry(page).and(page.locator(`:not([aria-busy="true"])`)).waitFor()
+      return "Retry back and not busy"
     },
   },
 ]

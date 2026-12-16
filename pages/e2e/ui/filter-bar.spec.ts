@@ -181,6 +181,27 @@ function filterBarSpecs(): Spec[] {
       },
     },
     {
+      // The demo keeps tags, author and mine in one state object, each `onChange` spreading the
+      // object its render saw, so clearing all three in one go would keep only the last change.
+      name: "FilterBar: Clear filters clears every filter when the caller keeps them in one " +
+        "state object",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 1280, height: 900 })
+        const bar = filterBarCard(page)
+        await bar.author.click()
+        await page.getByRole("menuitemradio", { name: "Maya Chen" }).click()
+        await bar.stateHas("author: maya")
+        await bar.card.getByRole("button", { name: "Created by me" }).click()
+        await bar.stateHas("tags: design (any) · author: maya · mine: on")
+
+        await bar.card.getByRole("button", { name: "Clear filters" }).click()
+        await bar.stateHas("tags: (none) (any) · author: (anyone) · mine: off")
+        const chips = await bar.card.getByRole("list", { name: "Active filters" }).count()
+        if (chips !== 0) throw new Error("the chips row is still drawn after Clear filters")
+      },
+    },
+    {
       name: "FilterBar: Clear search empties the field and hands it focus",
       pageId: "ui",
       run: async (page) => {
@@ -191,6 +212,18 @@ function filterBarSpecs(): Spec[] {
         await bar.card.getByRole("button", { name: "Clear search" }).click()
         await bar.stateHas("q: (empty) ·")
         await bar.focusIsOn(bar.search)
+      },
+    },
+    {
+      name: "FilterBar: a search with maxLength 40 keeps the first 40 of 41 typed characters",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 1280, height: 900 })
+        const bar = filterBarCard(page)
+        const typed = "abcdefghij".repeat(4) + "k"
+        await bar.search.pressSequentially(typed)
+        const kept = await bar.search.inputValue()
+        if (kept !== typed.slice(0, 40)) throw new Error(`the field took "${kept}"`)
       },
     },
     {

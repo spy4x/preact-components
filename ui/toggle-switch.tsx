@@ -71,7 +71,7 @@ const knob =
 
 /**
  * The knob's dark fill. On, it takes the label colour of the selected fill: the track is a light
- * accent step there, and a near-white knob blends into it (#1501). Off, it stays near-white. A
+ * accent step there, and a near-white knob blends into it. Off, it stays near-white. A
  * theme without the selection tokens gets the accent label colour, as `text-selected-foreground`
  * does in the preset, so the knob still stands off the `bg-selected` fallback fill.
  */

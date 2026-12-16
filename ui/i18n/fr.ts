@@ -377,6 +377,7 @@ export default {
   "Kbd.left": "Flèche gauche",
   "Kbd.meta": "Meta",
   "Kbd.option": "Option",
+  "Kbd.plus": "Plus",
   "Kbd.right": "Flèche droite",
   "Kbd.shift": "Shift",
   "Kbd.space": "Espace",
@@ -616,6 +617,12 @@ export default {
   "Tour.nextLabel": "Suivant",
   "Tour.skipLabel": "Passer la visite",
   "Tour.stepLabel": "Étape {step} sur {total}",
+  "Turnstile.expired":
+    "La vérification anti-robot a expiré. Cochez de nouveau la case avant d’envoyer le formulaire.",
+  "Turnstile.failed": "La vérification anti-robot a échoué. Réessayez ou rechargez la page.",
+  "Turnstile.label": "Vérification anti-robot",
+  "Turnstile.loadError":
+    "La vérification anti-robot n’a pas pu se charger. Rechargez la page pour réessayer.",
   "UnsavedGuard.leave": "Quitter",
   "UnsavedGuard.message":
     "Vous avez des modifications non enregistrées. Si vous quittez maintenant, elles seront perdues.",

@@ -76,6 +76,7 @@ import { Shell } from "@spy4x/preact-system/shell"
 import { SiteFooter } from "@spy4x/preact-system/site-footer"
 import { SiteHeader } from "@spy4x/preact-system/site-header"
 import { LanguagePicker } from "@spy4x/preact-ui/language-picker"
+import { Checkbox } from "@spy4x/preact-ui/checkbox"
 import { readStateInit, StateInit } from "@spy4x/preact-system/state-init"
 import {
   type ContainerLike,
@@ -376,6 +377,106 @@ function SwUpdaterQuietDemo() {
         container={rig.current.container}
         labels={{ message: QUIET_MESSAGE }}
         reload={() => reloads.value++}
+        class="static mt-4 shadow-none"
+      />
+    </div>
+  )
+}
+
+/** A container whose registration waits for a button, which makes it succeed or fail. */
+interface HandlersRig {
+  /** Handed to `SWUpdater` as its `container` prop. */
+  container: ContainerLike
+  /** Let the registration succeed, then run one install cycle, which reports an update. */
+  succeed(): void
+  /** Let the registration fail. */
+  fail(): void
+}
+
+/** Build a {@link HandlersRig}. Only the first of `succeed` and `fail` does anything. */
+function handlersRig(): HandlersRig {
+  const registration = fakeRegistration()
+  let settle: ((ok: boolean) => void) | undefined
+  const registered = new Promise<RegistrationLike>((resolve, reject) => {
+    settle = (ok) =>
+      ok ? resolve(registration) : reject(new Error("The demo's registration failed"))
+  })
+  const once = (ok: boolean) => {
+    const run = settle
+    settle = undefined
+    run?.(ok)
+    return Boolean(run)
+  }
+  return {
+    container: {
+      controller: {},
+      register: () => registered,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    },
+    succeed: () => {
+      if (!once(true)) return
+      // `SWUpdater` subscribed to the registration first, so it is watching by the time this runs.
+      void registered.then(() => {
+        const worker = scriptedWorker("installing")
+        registration.installing = worker
+        registration.fire("updatefound")
+        worker.state = "installed"
+        worker.emit("statechange")
+      })
+    },
+    fail: () => void once(false),
+  }
+}
+
+/**
+ * `SWUpdater` whose `onUpdate` and `onError` change after it mounted.
+ *
+ * Its registration waits for a button. "Use the second handlers" passes new callbacks first, and
+ * the line beside the buttons names the handler that ran, so a component still calling the
+ * callbacks of its first render shows "first".
+ */
+function SwUpdaterHandlersDemo() {
+  const second = useSignal(false)
+  const ran = useSignal("no handler yet")
+  const rig = useRef<HandlersRig | null>(null)
+  rig.current ??= handlersRig()
+  const handler = second.value ? "second" : "first"
+
+  return (
+    <div data-e2e="sw-handlers">
+      <Cluster>
+        <Button
+          variant="outline"
+          size="sm"
+          data-e2e="sw-handlers-swap"
+          aria-pressed={second.value}
+          onClick={() => (second.value = true)}
+        >
+          Use the second handlers
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          data-e2e="sw-handlers-succeed"
+          onClick={() => rig.current?.succeed()}
+        >
+          Register, then make an update ready
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          data-e2e="sw-handlers-fail"
+          onClick={() => rig.current?.fail()}
+        >
+          Fail the registration
+        </Button>
+        <span class={NOTE} data-e2e="sw-handlers-ran">{ran.value}</span>
+      </Cluster>
+      <SWUpdater
+        container={rig.current.container}
+        onUpdate={() => (ran.value = `onUpdate: ${handler}`)}
+        onError={() => (ran.value = `onError: ${handler}`)}
         class="static mt-4 shadow-none"
       />
     </div>
@@ -2237,13 +2338,15 @@ function AppShellDemo() {
 
 /**
  * `SyncStatus` driven by buttons standing in for a queue: go offline, queue a change, start a sync
- * and end it either way. Retry starts a sync, as an app's own runner would.
+ * and end it either way. Retry starts a sync, as an app's own runner would, unless "Retry can't
+ * start a sync" is pressed: then Retry leaves the state failed, as a runner that refuses at once.
  */
 function SyncStatusDemo() {
   const online = useSignal(true)
   const pending = useSignal(2)
   const syncing = useSignal(false)
   const failed = useSignal(false)
+  const retryStuck = useSignal(false)
   const start = () => {
     syncing.value = true
     failed.value = false
@@ -2256,7 +2359,9 @@ function SyncStatusDemo() {
           pending={pending.value}
           syncing={syncing.value}
           failed={failed.value}
-          onRetry={start}
+          onRetry={() => {
+            if (!retryStuck.value) start()
+          }}
         />
       </div>
       <Cluster gap="sm">
@@ -2300,6 +2405,15 @@ function SyncStatusDemo() {
           }}
         >
           Sync fails
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          data-e2e="sync-retry-stuck"
+          aria-pressed={retryStuck.value}
+          onClick={() => (retryStuck.value = !retryStuck.value)}
+        >
+          Retry can't start a sync
         </Button>
       </Cluster>
     </Stack>
@@ -3121,7 +3235,7 @@ useEffect(() => {
         name: "notifications",
         type: "AppShellNotifications",
         description:
-          "The bell's `href` and `unread` count, spoken in its name. `keyshortcuts` names the keys the app binds to it, as an item's do: the first in its tooltip, such as \"Notifications (G I)\", and each single press announced; a sequence is not announced.",
+          "The bell's `href` and `unread` count, spoken in its name. `keyshortcuts` names the keys the app binds to it, as an item's do: the first in its tooltip, such as \"Notifications (G then I)\", and each single press announced; a sequence is not announced.",
       },
       {
         name: "connection",
@@ -3530,6 +3644,12 @@ useEffect(() => {
         type: "ComponentChildren",
         description: "Shown below the form, inside it: a link back to sign-in, for instance.",
       },
+      {
+        name: "beforeSubmit",
+        type: "ComponentChildren",
+        description:
+          "Shown on the credentials step between the password and the submit, so the submit stays last: a bot-check widget or a terms checkbox.",
+      },
     ],
     snippet: `// End-to-end tests find each control by a fixed data-e2e, whatever the labels say:
 // auth-form (the form), auth-form-login, auth-form-password, auth-form-password-toggle,
@@ -3550,6 +3670,7 @@ useEffect(() => {
   onLoginInput={(login) => typedLogin = login} // the login as typed, never the password
   action="/auth/sign-in"
   footer={<a class="pc-link" href="/sign-in">Back to sign in</a>}
+  beforeSubmit={<BotCheck />} // between the password and the submit, which stays last
 />
 
 // The page's one primary action is above the form, so the form's submit steps down:
@@ -3599,6 +3720,18 @@ useEffect(() => {
                 step="credentials"
                 action="/auth/sign-up"
                 footer={<a class="pc-link" href="#system">Back to sign in</a>}
+              />
+            </div>
+          </Part>
+          <Part title="With a control before the submit">
+            <div class="max-w-sm" data-e2e="auth-form-before-submit-demo">
+              <AuthForm
+                mode="sign-up"
+                step="credentials"
+                action="/auth/sign-up"
+                beforeSubmit={
+                  <Checkbox name="terms" required>I accept the terms of service</Checkbox>
+                }
               />
             </div>
           </Part>
@@ -3654,6 +3787,12 @@ useEffect(() => {
         type: "number",
         default: "the locale's",
         description: "Starts the week on another day, `1` = Monday … `7` = Sunday.",
+      },
+      {
+        name: "headingLevel",
+        type: "2 | 3 | 4 | 5 | 6",
+        default: "3",
+        description: "The month heading's level, to fit the page around the calendar.",
       },
     ],
     snippet: `<Calendar
@@ -3812,6 +3951,9 @@ const tags = seoHeadTags(head)`,
         <Stack gap="xl">
           <Part title="Mounted with nothing waiting">
             <SwUpdaterQuietDemo />
+          </Part>
+          <Part title="Handlers that change after mount">
+            <SwUpdaterHandlersDemo />
           </Part>
           <Part title="The function underneath, on a fake registration">
             <SwUpdaterDemo />
