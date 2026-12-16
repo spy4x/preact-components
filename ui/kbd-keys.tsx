@@ -46,10 +46,16 @@ export interface KbdLabels {
   right: string
   /** The word between the presses of a sequence such as `"g t"`, read as "G then T". */
   then: string
+  /**
+   * The `+` key's text outside Apple platforms, so Ctrl and `+` read "Ctrl+Plus", not "Ctrl++";
+   * on Apple platforms the name of its `+` glyph. Optional, so a full set written before it
+   * existed still type-checks; left out, it is "Plus".
+   */
+  plus?: string
 }
 
 /** English defaults for every {@link KbdLabels} entry. */
-export const KBD_LABELS: Readonly<KbdLabels> = {
+export const KBD_LABELS: Readonly<Required<KbdLabels>> = {
   command: "Command",
   control: "Control",
   option: "Option",
@@ -68,6 +74,7 @@ export const KBD_LABELS: Readonly<KbdLabels> = {
   left: "Left arrow",
   right: "Right arrow",
   then: "then",
+  plus: "Plus",
 }
 
 /** How one key of a combination is drawn: what is on the key, and its name when that is a glyph. */
@@ -79,7 +86,7 @@ export interface KeyFace {
 }
 
 /** Keys named by a word in {@link KbdLabels}, by their lowercased `KeyboardEvent.key`. */
-const WORD_KEYS: Readonly<Record<string, keyof KbdLabels>> = {
+const WORD_KEYS: Readonly<Record<string, Exclude<keyof KbdLabels, "plus">>> = {
   escape: "escape",
   enter: "enter",
   " ": "space",
@@ -100,7 +107,8 @@ const ARROW_KEYS: Readonly<Record<string, [string, keyof KbdLabels]>> = {
  * The faces of every key in a combination, modifiers first, in the order the platform
  * writes them: ⌃ ⌥ ⇧ ⌘ on Apple platforms, Ctrl Alt Shift Meta elsewhere.
  *
- * `mod` becomes ⌘ (named "Command") on Apple platforms and Ctrl elsewhere.
+ * `mod` becomes ⌘ (named "Command") on Apple platforms and Ctrl elsewhere. The `+` key is the
+ * word Plus outside Apple platforms, and the glyph `+` named Plus on them: see {@link KbdLabels.plus}.
  *
  * @param keys The combination, such as `"mod+shift+k"`, written the way `useHotkeys` takes it.
  * @param apple Whether to draw Apple's modifier glyphs.
@@ -123,7 +131,7 @@ export function keyFaces(keys: string, apple: boolean, labels: KbdLabels = KBD_L
     if (hotkey.shift) faces.push({ text: labels.shift })
     if (meta) faces.push({ text: labels.meta })
   }
-  faces.push(keyFace(hotkey.key, labels))
+  faces.push(keyFace(hotkey.key, apple, labels))
   return faces
 }
 
@@ -139,7 +147,11 @@ export function sequenceSteps(keys: string): string[] {
 }
 
 /** The face of the one key that is not a modifier. */
-function keyFace(key: string, labels: KbdLabels): KeyFace {
+function keyFace(key: string, apple: boolean, labels: KbdLabels): KeyFace {
+  if (key === "+") {
+    const plus = labels.plus ?? KBD_LABELS.plus
+    return apple ? { text: "+", name: plus } : { text: plus }
+  }
   const word = WORD_KEYS[key]
   if (word !== undefined) return { text: labels[word] }
   const arrow = ARROW_KEYS[key]

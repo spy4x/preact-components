@@ -376,6 +376,7 @@ export default {
   "Kbd.left": "Seta para a esquerda",
   "Kbd.meta": "Meta",
   "Kbd.option": "Option",
+  "Kbd.plus": "Mais",
   "Kbd.right": "Seta para a direita",
   "Kbd.shift": "Shift",
   "Kbd.space": "Espaço",
