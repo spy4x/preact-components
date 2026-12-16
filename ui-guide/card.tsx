@@ -9,7 +9,7 @@ import { cn } from "@spy4x/preact-cn"
 import { IconChevronRight } from "@spy4x/preact-icons"
 import { CopyButton, Notice } from "@spy4x/preact-ui"
 import { type ComponentChildren, Fragment, type JSX } from "preact"
-import { InlineMarkdown } from "./markdown.tsx"
+import { MarkdownText } from "@spy4x/preact-ui/markdown-text"
 import type { DemoProp } from "./registry.ts"
 
 /** Every word a card prints of its own. Each has an English default ({@link DEFAULT_CARD_LABELS}). */
@@ -70,7 +70,7 @@ export interface DemoCardProps {
   labels?: Partial<DemoCardLabels>
   /** The visible heading. Defaults to {@link DemoCardProps.label}; a component card passes its name. */
   title?: string
-  /** One plain sentence on what it is for, in inline Markdown (`markdown.tsx`). */
+  /** One plain sentence on what it is for, in inline Markdown (`MarkdownText`). */
   summary: string
   /** The description as JSX, shown instead of {@link DemoCardProps.summary}. */
   description?: ComponentChildren
@@ -167,7 +167,7 @@ export function DemoCard(
           is invalid HTML the browser repairs into a different tree than the one hydration meets. */
         }
         <div class="text-sm [overflow-wrap:anywhere] text-muted">
-          {description ?? <InlineMarkdown text={summary} />}
+          {description ?? <MarkdownText inline text={summary} />}
         </div>
         {classes && classes.length > 0
           ? (
@@ -279,7 +279,7 @@ function PropsSummary(
                   )}
               </td>
               <td class="py-2 text-muted @max-md:col-span-2 @max-md:pt-0">
-                <InlineMarkdown text={prop.description} />
+                <MarkdownText inline text={prop.description} />
               </td>
             </tr>
           ))}

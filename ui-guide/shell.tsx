@@ -30,7 +30,7 @@ import { useEffect, useId, useMemo, useRef } from "preact/hooks"
 import { DEFAULT_CARD_LABELS, DemoCard, type DemoCardLabels, MissingDemoBanner } from "./card.tsx"
 import { type GuideAuthor, GuideFooter } from "./footer.tsx"
 import { IconGallery } from "./icons.tsx"
-import { InlineMarkdown } from "./markdown.tsx"
+import { MarkdownText } from "@spy4x/preact-ui/markdown-text"
 import {
   DEFAULT_WHY,
   defaultCardCount,
@@ -1066,7 +1066,7 @@ function PackagePage(
           {page.title}
         </Heading>
         <p class="max-w-prose text-base text-muted sm:text-lg">
-          <InlineMarkdown text={page.blurb} />
+          <MarkdownText inline text={page.blurb} />
         </p>
       </header>
 
@@ -1100,7 +1100,7 @@ function PackagePage(
                 {section.title}
               </SectionHeading>
               <p class="max-w-prose text-sm text-muted">
-                <InlineMarkdown text={section.blurb} />
+                <MarkdownText inline text={section.blurb} />
               </p>
             </div>
             <div

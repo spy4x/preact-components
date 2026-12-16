@@ -87,8 +87,8 @@ gets its own accent on the chrome too, and the demo host's accent switch repaint
 In order, top to bottom:
 
 1. **Name**: the component's own name (`Badge`), or the card's title for a class card.
-2. **One plain sentence** on what it is for. Written as inline Markdown (`` `code` `` and
-   `**strong**`, `markdown.tsx`), so no literal backtick reaches the page; a sentence that needs
+2. **One plain sentence** on what it is for. Written as inline Markdown (`MarkdownText`'s inline subset:
+   `` `code` ``, `**strong**`, `*em*`, `_em_` and backslash escapes), so no literal backtick reaches the page; a sentence that needs
    more is JSX in `description`.
 3. **The demo** on its canvas.
 4. **Props summary**, optional: the few props a reader reaches for first, with type, default and
