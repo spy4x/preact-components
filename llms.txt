@@ -828,6 +828,7 @@ HelpPopover	component	@spy4x/preact-ui	A help button that opens a short explanat
 HotkeyBinding	type	@spy4x/preact-ui	One keyboard shortcut for `useHotkeys`: a combination, what it does and how it is listed.
 HotkeyPress	type	@spy4x/preact-ui	A key press as `pickHotkey` sees it: the key, the modifiers and where it landed.
 HotkeyProps	type	@spy4x/preact-ui	The props a component takes to bind a key to its own button: `hotkey` binds it and announces it, and a `Kbd` hint inside the button shows it.
+HoverCard	component	@spy4x/preact-ui	A small card of facts and quick actions for a named thing in a list, shown when a mouse or pen rests on its name.
 I18nContext	component	@spy4x/preact-ui	Preact context with the translator every component reads its words from; provide one to show the library's labels in the app's language.
 IconPicker	component	@spy4x/preact-ui	An icon picker: a search box over a grid of icons, one of which a person chooses for a category, a list or a folder.
 IconPickerLabels	type	@spy4x/preact-ui	The words of an `IconPicker` besides its legend and "No icon", each with an English default.
