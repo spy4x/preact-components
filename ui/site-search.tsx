@@ -59,7 +59,8 @@ export const SITE_SEARCH_OPEN_EVENT = "site-search:open"
  * Opens the page's {@link SiteSearch} palette with `query` in its field, from anywhere on the page,
  * such as a 404 page's "Search the site" button in another island. With several mounted, the first
  * opens. It opens the way a click does: once the palette has loaded, or at `/search?q=` when it
- * cannot load. Already open, it stays as it is.
+ * cannot load. Already open, it stays as it is. Closing it gives focus back to the element that
+ * had it, such as that button.
  *
  * @param query The field's text, replacing anything typed while the palette loads; `""` by default.
  * @returns Whether a mounted `SiteSearch` took it: `false` with none, and on the server.

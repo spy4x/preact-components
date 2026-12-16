@@ -29,6 +29,7 @@ import {
   filteredRunLine,
   frameOverviewHydrates,
   hold,
+  holdMs,
   linearChannel,
   loadFactor,
   navigateAndLoad,
@@ -1931,5 +1932,15 @@ describe("hold grows a nothing-happens wait with the throttle and the host's loa
   it("waits the unscaled ms when the load average is not a number", async () => {
     expect(await holdTimeline(100, () => [Number.NaN, 0, 0], 100))
       .toEqual({ early: false, onTime: true })
+  })
+
+  it("holdMs is the number of milliseconds hold waits, for a page-side wait", async () => {
+    await withTimeoutScale(2, () => {
+      using _ = stub(Deno, "loadavg", () => [cores * 3, 0, 0])
+      expect(holdMs(100)).toBe(600)
+      return Promise.resolve()
+    })
+    using _ = stub(Deno, "loadavg", () => [cores / 2, 0, 0])
+    expect(holdMs(50)).toBe(50)
   })
 })

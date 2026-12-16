@@ -1,6 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import type { ComponentChildren } from "preact"
+import { type ComponentChildren, options } from "preact"
 import { render as renderBare } from "preact-render-to-string"
 import { createFormatters } from "@spy4x/time/format"
 import { FormatContext } from "./format.tsx"
@@ -379,6 +379,28 @@ describe("MoneyInput", () => {
       "de-DE",
     )
     expect(html).toContain('value="1234,56"')
+  })
+
+  it("parses typed text in the region of FormatContext when no locale is given", () => {
+    // No DOM here: the `<input>`'s input handler is read off the element tree as it is created.
+    const changes: (number | null)[] = []
+    let input: ((event: unknown) => void) | undefined
+    const previous = options.vnode
+    options.vnode = (vnode) => {
+      const props = vnode.props as { onInput?: (event: unknown) => void }
+      if (vnode.type === "input" && props.onInput) input = props.onInput
+      previous?.(vnode)
+    }
+    try {
+      render(<MoneyInput value={null} currency="EUR" onChange={(v) => changes.push(v)} />, "ru")
+    } finally {
+      options.vnode = previous
+    }
+
+    input?.({ currentTarget: { value: "12,5" } })
+
+    expect(input).toBeDefined()
+    expect(changes).toEqual([1250])
   })
 
   it("marks the box with the danger border while the caller says the field is invalid", () => {

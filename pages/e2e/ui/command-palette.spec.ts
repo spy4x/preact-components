@@ -1015,6 +1015,43 @@ function remotePaletteSpecs(): Spec[] {
         }
       },
     },
+    {
+      // Moved from `pages/checks/ui/command-palette.ts` when its words became visually hidden
+      // rather than not drawn (#2019).
+      name: "CommandPalette at 375 px: the guide's header search is a magnifier named by words " +
+        "only a screen reader gets, and its dialog fills the screen and closes by its button",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 375, height: 800 })
+        const trigger = page.locator(`[data-e2e="ui-guide-search-open"]`)
+        const dialog = page.locator(`dialog[data-e2e="ui-guide-search"]`)
+        const field = dialog.getByRole("combobox")
+        // The closed dialog's field, by CSS: a role query skips what is hidden.
+        const words = await dialog.locator(`[role="combobox"]`).getAttribute("placeholder") ?? ""
+        await trigger.and(page.getByRole("button", { name: words, exact: true })).waitFor()
+        const drawn = await trigger.evaluate((button) => {
+          const box = button.querySelector("span")?.getBoundingClientRect()
+          return {
+            words: box === undefined ? -1 : box.width * box.height,
+            hint: button.querySelector("kbd")?.checkVisibility() ?? false,
+          }
+        })
+        // A visually hidden box is 1 × 1 px.
+        if (drawn.words < 0 || drawn.words > 1 || drawn.hint) {
+          throw new Error(`the trigger draws ${JSON.stringify(drawn)}`)
+        }
+        await trigger.click()
+        await field.and(page.locator(":focus")).waitFor()
+        const sheet = await dialog.evaluate((element) => {
+          const box = element.getBoundingClientRect()
+          return [box.left, box.top, box.width, box.height].join() ===
+            [0, 0, document.documentElement.clientWidth, innerHeight].join()
+        })
+        if (!sheet) throw new Error("the dialog does not fill the screen")
+        await dialog.locator(`[data-e2e="ui-guide-search-close"]`).click()
+        await dialog.waitFor({ state: "hidden" })
+      },
+    },
   ]
 }
 
@@ -1824,7 +1861,10 @@ function pinnedRowSpecs(): Spec[] {
 
 /** Throws when axe finds a violation in any of `selectors`, contrast included. */
 async function noViolationsAt(page: Page, ...selectors: string[]): Promise<void> {
+  // Off by default as experimental: a name that leaves out visible text, such as a hotkey hint or a
+  // row's detail, is what a full-page scan with it on reports (#2019).
   const builder = new AxeBuilder({ page })
+    .options({ rules: { "label-content-name-mismatch": { enabled: true } } })
   for (const selector of selectors) builder.include(selector)
   const { violations } = await builder.analyze()
   if (violations.length > 0) {
@@ -1902,8 +1942,27 @@ function customTriggerSpecs(): Spec[] {
       },
     },
     {
+      // #2019: focus went to the drawn trigger, and the reader lost their place in the page.
+      name: "CommandPalette: its hotkey pressed in a text field elsewhere on the page opens it, " +
+        "and Escape gives focus back to that field, not to the palette's drawn trigger",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 1280, height: 800 })
+        const trigger = page.locator(`#demo-CommandPalette [data-e2e="palette-local-open"]`)
+        const dialog = page.locator(`dialog[data-e2e="palette-local"]`)
+        const text = page.locator(`#demo-ShortcutsDialog [data-e2e="shortcuts-field"]`)
+        await trigger.waitFor()
+        await text.focus()
+        await page.keyboard.press("ControlOrMeta+P")
+        await dialog.getByRole("combobox").and(page.locator(":focus")).waitFor()
+        await page.keyboard.press("Escape")
+        await dialog.waitFor({ state: "hidden" })
+        await text.and(page.locator(":focus")).waitFor()
+      },
+    },
+    {
       name: "CommandPalette open(query): Commands only opens the palette with “>” typed and the " +
-        "caret after it, listing only commands, and focus goes back to the trigger's ref",
+        "caret after it, listing only commands, and focus goes back to that button",
       pageId: "ui",
       run: async (page) => {
         const palette = await customTrigger(page, 1280)
@@ -1923,7 +1982,7 @@ function customTriggerSpecs(): Spec[] {
           throw new Error(`rows that are not commands are listed: ${rows.join(" | ")}`)
         }
         await palette.escape()
-        await palette.open.and(page.locator(":focus")).waitFor()
+        await palette.only.and(page.locator(":focus")).waitFor()
       },
     },
     {
@@ -1945,15 +2004,15 @@ function customTriggerSpecs(): Spec[] {
     ...(["light", "dark"] as const).flatMap((colorScheme) =>
       [390, 1440].map((width): Spec => ({
         name: `CommandPalette commands demo at ${width} px in the ${colorScheme} palette: axe ` +
-          "finds no violation on its custom trigger, its switch or its dialog opened on “>”, " +
-          "colour contrast included",
+          "finds no violation, label-content-name-mismatch and colour contrast included, on " +
+          "every trigger of the card, its switch or its dialog opened on “>”",
         pageId: "ui",
         colorScheme,
         run: async (page) => {
           const palette = await customTrigger(page, width)
           await noViolationsAt(
             page,
-            `[data-e2e="palette-commands-open"]`,
+            `#demo-CommandPalette [data-e2e$="-open"]`,
             `[data-e2e="palette-commands-only"]`,
             `#demo-CommandPalette div:has(> div > #palette-commands-trigger)`,
           )
