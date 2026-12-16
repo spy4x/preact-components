@@ -202,7 +202,7 @@ function DotPlotItem(
               key={`${band.from}-${band.to}`}
               class="absolute top-1/2 h-2 -translate-y-1/2"
               style={{
-                left: `${from}%`,
+                insetInlineStart: `${from}%`,
                 width: `${to - from}%`,
                 background: bandColor(band.strength),
               }}
@@ -212,18 +212,18 @@ function DotPlotItem(
         {zeroAt !== null && (
           <span
             class="absolute inset-y-0 w-px bg-[var(--color-border-strong,oklch(0.64_0.025_264.364))]"
-            style={{ left: `${zeroAt}%` }}
+            style={{ insetInlineStart: `${zeroAt}%` }}
           />
         )}
         {position !== null && (
           <span
             data-dot
             class={join(
-              "absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2",
+              "absolute top-1/2 -translate-x-1/2 [&:dir(rtl)]:translate-x-1/2 -translate-y-1/2 rounded-full border-2",
               summary ? "size-4" : "size-3",
             )}
             style={{
-              left: `${position}%`,
+              insetInlineStart: `${position}%`,
               background: row.muted ? SURFACE : FOREGROUND,
               borderColor: row.muted ? FOREGROUND : SURFACE,
               boxShadow: row.muted ? `0 0 0 2px ${SURFACE}` : undefined,
@@ -233,7 +233,7 @@ function DotPlotItem(
       </span>
       <span
         class={[
-          "text-right tabular-nums",
+          "text-end tabular-nums",
           summary && "font-semibold",
           row.value === null || row.muted ? "text-muted" : "text-foreground",
         ].filter(Boolean).join(" ")}

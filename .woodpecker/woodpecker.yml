@@ -13,7 +13,12 @@
 # context, `ci/woodpecker/pr/woodpecker`, so a `[WIP]` head cannot merge. Removing `[WIP]` from
 # the title is a `pull_request_metadata` event with reason `edited` (Woodpecker sets
 # `CI_COMMIT_MESSAGE` to the title on pull request events), and it starts this workflow without a
-# new push. Other metadata events (labels, review requests) run nothing. Every step condition that
+# new push. Editing the body of a ready pull request sends the same event and reason (Woodpecker
+# 3.21 does not say which field changed), so it starts this workflow again. The repository's
+# Woodpecker setting "Cancel previous pipelines" lists `push`, `pull_request` and
+# `pull_request_metadata`, so each such run cancels the older one of the same event on the same
+# pull request: two quick body edits leave one run. Other metadata events (labels, review
+# requests) and any edit while the title has `[WIP]` run nothing. Every step condition that
 # names `pull_request` also names `pull_request_metadata`, or a title-edit run would skip it and
 # still report green. The `[WIP]` conditions here are the exact negation of `wip.yml`'s, which
 # `infra/scripts/woodpecker-wip.test.ts` checks.

@@ -35,7 +35,10 @@ export interface LoopControl {
   toggle(): void
   /** At least half of the clip came into view (`true`) or it left (`false`). */
   view(inView: boolean): void
-  /** The `<source>` list changed (the theme did): load it again at the same time, same state. */
+  /**
+   * The `<source>` list changed (the theme did): load it again at the same time, same state. A
+   * reload before the last one's metadata arrived keeps that one's saved time.
+   */
   reload(): void
   /** Removes the listeners; for an effect's cleanup. */
   stop(): void
@@ -61,6 +64,8 @@ function start(clip: LoopClip): void {
  */
 export function controlLoop(clip: LoopClip, options: LoopControlOptions): LoopControl {
   let held = false
+  /** Restores the time a reload saved, while that reload still waits for metadata. */
+  let restore: (() => void) | undefined
   clip.loop = !options.reduced
 
   const report = () => options.onPlayingChange(!clip.paused && !clip.ended)
@@ -82,15 +87,23 @@ export function controlLoop(clip: LoopClip, options: LoopControlOptions): LoopCo
       else if (!held && !options.reduced) start(clip)
     },
     reload() {
-      const time = clip.currentTime
       const playing = !clip.paused && !clip.ended
+      // `preload="none"`: the metadata arrives only once the clip plays, which may be later. Until
+      // it does, `currentTime` reads 0, so a second reload keeps the first one's pending restore.
+      if (!restore) {
+        const time = clip.currentTime
+        restore = () => {
+          restore = undefined
+          clip.currentTime = time
+        }
+        clip.addEventListener("loadedmetadata", restore, { once: true })
+      }
       clip.load()
-      // `preload="none"`: the metadata arrives only once the clip plays, which may be later.
-      clip.addEventListener("loadedmetadata", () => clip.currentTime = time, { once: true })
       if (playing) start(clip)
     },
     stop() {
       for (const name of events) clip.removeEventListener(name, report)
+      if (restore) clip.removeEventListener("loadedmetadata", restore)
     },
   }
 }

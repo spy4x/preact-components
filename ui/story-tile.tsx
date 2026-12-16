@@ -115,7 +115,7 @@ export function StoryTile(
           </div>
         )}
       <div class="flex flex-col gap-1">
-        {topic && <p class="text-sm font-medium text-muted">{topic}</p>}
+        {(topic || topic === 0) && <p class="text-sm font-medium text-muted">{topic}</p>}
         <Heading
           class={join(
             "font-semibold text-balance",
