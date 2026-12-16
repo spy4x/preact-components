@@ -183,8 +183,8 @@ function TypographyDemo() {
           pointer is on it, with the components' focus ring.
         </li>
         <li>
-          <a href="#surfaces" data-e2e="plain-link">A plain link</a>, with no class: under{" "}
-          <code>.theme-base</code> it draws the same ring.
+          <a class="underline" href="#surfaces" data-e2e="plain-link">A plain link</a>, with no ring
+          class, only <code>underline</code>: under <code>.theme-base</code> it draws the same ring.
         </li>
       </ul>
       <p class="text-xs text-muted">

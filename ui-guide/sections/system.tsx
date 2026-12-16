@@ -3836,6 +3836,12 @@ useEffect(() => {
         default: "4",
         description: "The available count at or below which a day gets the low-availability dot.",
       },
+      {
+        name: "headingLevel",
+        type: "2 | 3 | 4 | 5 | 6",
+        default: "3",
+        description: "The month heading's level, to fit the page around the calendar.",
+      },
     ],
     snippet: `<Calendar
   monthAnchor="2026-03-01"
