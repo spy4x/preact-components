@@ -891,7 +891,6 @@ export const CLASSES: readonly string[] = [
   "sm:h-8",
   "sm:hidden",
   "sm:hover:border-control",
-  "sm:inline",
   "sm:items-center",
   "sm:items-start",
   "sm:justify-between",
