@@ -41,4 +41,5 @@ export {
   type StaticFile,
   type StaticFileHandle,
   staticFiles,
+  type StaticFilesOptions,
 } from "./static.ts"
