@@ -51,6 +51,25 @@ describe("keyFaces", () => {
     expect(keyFaces("mod+k", true, labels)[0]).toEqual({ text: "⌘", name: "Befehl" })
     expect(keyFaces("mod+k", false, labels)[0]).toEqual({ text: "Strg" })
   })
+
+  it("orders two modifiers on Apple platforms as ⇧ then ⌘, each named", () => {
+    expect(keyFaces("mod+shift+k", true)).toEqual([
+      { text: "⇧", name: "Shift" },
+      { text: "⌘", name: "Command" },
+      { text: "K" },
+    ])
+  })
+
+  it("names the plus key Plus: as its text off Apple platforms, as the glyph's name on them", () => {
+    expect(keyFaces("mod+plus", false)).toEqual([{ text: "Ctrl" }, { text: "Plus" }])
+    expect(keyFaces("mod+plus", true)).toEqual([
+      { text: "⌘", name: "Command" },
+      { text: "+", name: "Plus" },
+    ])
+    // A full set of labels written before the plus label existed still draws the key.
+    const { plus: _, ...older } = KBD_LABELS
+    expect(keyFaces("mod+plus", false, older)[1]).toEqual({ text: "Plus" })
+  })
 })
 
 describe("Kbd", () => {
@@ -105,6 +124,18 @@ describe("Kbd", () => {
   it("draws each press of a sequence as its own combination, glyph names included", () => {
     expect(textWithoutGlyphs(render(<Kbd keys="g mod+k" apple />))).toBe("G then CommandK")
     expect(textWithoutGlyphs(render(<Kbd keys="g mod+k" apple={false} />))).toBe("G then Ctrl+K")
+  })
+
+  it("draws the plus key as a Plus cap off Apple platforms and as + named Plus on them", () => {
+    const off = render(<Kbd keys="mod+plus" apple={false} />)
+    expect(textWithoutGlyphs(off)).toBe("Ctrl+Plus")
+    expect(off).toMatch(/dir="ltr">Plus<\/kbd><\/kbd>$/)
+    const on = render(<Kbd keys="mod+plus" apple />)
+    expect(on).toContain('<span aria-hidden="true">+</span><span class="sr-only">Plus</span>')
+  })
+
+  it("writes the plus key of a sequence as Plus", () => {
+    expect(textWithoutGlyphs(render(<Kbd keys="g plus" apple={false} />))).toBe("G then Plus")
   })
 
   it("takes the word between presses from its labels", () => {

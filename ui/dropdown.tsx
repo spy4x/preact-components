@@ -216,10 +216,10 @@ const hintClasses = "ms-auto shrink-0 whitespace-nowrap ps-4"
  *
  * The theme's `--color-danger` reads at 4.5:1 or better on the menu's surface and, in the light
  * palette, on the highlighted row's grey too (red-700 on gray-100, 5.8:1). The dark palette's
- * danger, red-400, falls to 3.6:1 on the highlighted row's gray-700, so a highlighted row there
- * takes red-300 (5.4:1).
+ * danger, red-400, falls to 3.6:1 on the highlighted row's gray-700, so a highlighted row takes
+ * the theme's `--color-danger-on-hover` (red-300 in the dark palette, 5.4:1).
  */
-const dangerClasses = "text-danger dark:hover:text-red-300 dark:focus:text-red-300"
+const dangerClasses = "text-danger hover:text-danger-on-hover focus:text-danger-on-hover"
 
 export interface DropdownItemProps extends HotkeyProps {
   /** Target of the item. It is a link when this is set and a `<button>` otherwise. */
