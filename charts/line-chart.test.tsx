@@ -8,6 +8,25 @@ const twoPoints: LineSeries[] = [
   { name: "Runs", points: [{ x: "Jan", y: 0 }, { x: "Feb", y: 10 }] },
 ]
 
+/** `count` two-point series with no colour or dash of their own. */
+function numbered(count: number): LineSeries[] {
+  return Array.from({ length: count }, (_, index) => ({ ...twoPoints[0], name: `S${index}` }))
+}
+
+/** Whether each series path, in order, is dashed; the bridges over missing values are left out. */
+function dashedFlags(html: string): boolean[] {
+  return [...html.matchAll(/<path d="[^"]+"(?![^>]*data-chart-bridge)[^>]*>/g)].map(([tag]) =>
+    tag.includes('stroke-dasharray="6 4"')
+  )
+}
+
+/** The class list of every legend swatch, in order. */
+function legendSwatches(html: string): string[] {
+  return [...html.matchAll(/<span class="(inline-block [^"]*border-t-2[^"]*)"/g)].map((
+    [, classes],
+  ) => classes)
+}
+
 function count(html: string, needle: string): number {
   return html.split(needle).length - 1
 }
@@ -381,6 +400,34 @@ describe("LineChart", () => {
       "inline-block w-3 border-t-2",
       "inline-block w-6 border-t-2 border-dashed",
     ])
+  })
+
+  it("dashes the ninth series by default, since its colour repeats the first one's", () => {
+    const html = render(<LineChart series={numbered(9)} />)
+
+    expect(dashedFlags(html)).toEqual([...Array(8).fill(false), true])
+    expect(legendSwatches(html).at(-1)).toBe("inline-block w-6 border-t-2 border-dashed")
+    expect(legendSwatches(html).filter((swatch) => swatch.includes("border-dashed")).length)
+      .toBe(1)
+  })
+
+  it("draws the ninth series solid when it is marked dashed: false", () => {
+    const series = numbered(9)
+    series[8] = { ...series[8], dashed: false }
+
+    expect(dashedFlags(render(<LineChart series={series} />))).not.toContain(true)
+  })
+
+  it("dashes the series past the end of a custom palette", () => {
+    const html = render(<LineChart series={numbered(3)} colors={["#a", "#b"]} />)
+
+    expect(dashedFlags(html)).toEqual([false, false, true])
+  })
+
+  it("counts an empty palette as the default one when it decides the dash", () => {
+    const html = render(<LineChart series={numbered(9)} colors={[]} />)
+
+    expect(dashedFlags(html)).toEqual([...Array(8).fill(false), true])
   })
 
   it("draws the gap note's dashed swatch as wide as a dashed series' swatch", () => {
