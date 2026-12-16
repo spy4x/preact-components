@@ -37,8 +37,13 @@ export interface RadioGroupProps
   /** Shared `name` of every radio in the group, and the key the browser groups them by. */
   name: string
   options: RadioOption[]
-  /** Currently checked value, compared as a string. `null` or `undefined` checks nothing. */
+  /**
+   * Currently checked value, compared as a string; `null` checks nothing. Leaving it out makes the
+   * group uncontrolled: `defaultValue` picks first, and the browser keeps the visitor's pick.
+   */
   value?: number | string | null
+  /** The initial pick when `value` is left out; the browser then keeps the visitor's pick. */
+  defaultValue?: number | string | null
   /**
    * Called with the picked option's value as a string, plus the input's native event.
    *
@@ -102,13 +107,17 @@ export function RadioGroup(
     name,
     options,
     value,
+    defaultValue,
     onChange,
     required,
     class: className,
     ...rest
   }: RadioGroupProps,
 ): JSX.Element {
-  const current = value === null || value === undefined ? undefined : String(value)
+  // A `checked={false}` on every render would overwrite the visitor's pick in an uncontrolled group.
+  const controlled = value !== undefined
+  const picked = controlled ? value : defaultValue
+  const current = picked === null || picked === undefined ? undefined : String(picked)
   const id = rest.id === undefined ? undefined : String(rest.id)
 
   return (
@@ -122,7 +131,9 @@ export function RadioGroup(
             id={radioId(id, index)}
             name={name}
             value={String(option.value)}
-            checked={current !== undefined && current === String(option.value)}
+            {...(controlled
+              ? { checked: current === String(option.value) }
+              : { defaultChecked: current === String(option.value) })}
             disabled={option.disabled}
             required={required}
             onChange={onChange === undefined

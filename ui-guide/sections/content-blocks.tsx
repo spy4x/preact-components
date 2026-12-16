@@ -152,7 +152,7 @@ const INLINE = "Inline: **3 files** changed in `src/`\nsecond line"
 export const contentBlockDemos: DemoFragment = {
   Prose: {
     summary:
-      "The type of an article: rendered Markdown set from the design tokens at about 65 characters a line, with no JavaScript, its code on the surface colour inside a control's border so it stands off the page.",
+      "The type of an article: rendered Markdown set from the design tokens at most about 88 characters a line (about 65 in a 512 px column), with no JavaScript, its code on the surface colour inside a control's border so it stands off the page.",
     wide: true,
     props: [
       {
