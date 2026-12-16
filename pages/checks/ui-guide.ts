@@ -1000,8 +1000,8 @@ const CLIPPED_AT_PHONE_WIDTH: Record<string, string> = {}
 /**
  * How far past the page column the content showing runs, per card (`demo-<Name>`), per part of the
  * overview (`overview hero`, `overview app`, …) or `host extra` for the host's own content, in whole pixels. Content inside something that scrolls or clips on
- * its own is its container's business and is left out, as is anything 1px wide or less
- * (`sr-only`).
+ * its own is its container's business and is left out, as is the hidden body of a closed
+ * `<details>` and anything 1px wide or less (`sr-only`).
  */
 function clippedContent(devtools: Devtools): Promise<Record<string, number>> {
   return devtools.evaluate<Record<string, number>>(`(() => {
@@ -1010,8 +1010,13 @@ function clippedContent(devtools: Devtools): Promise<Record<string, number>> {
     )
     const edge = column.getBoundingClientRect()
     const contained = (element) => {
+      let child = element
       for (let node = element.parentElement; node && node !== column; node = node.parentElement) {
         if (getComputedStyle(node).overflowX !== "visible") return true
+        // A closed <details> draws only its <summary>; Chrome still lays the rest out, in the
+        // summary-sized box, so it would read as running past the column.
+        if (node.tagName === "DETAILS" && !node.open && child.tagName !== "SUMMARY") return true
+        child = node
       }
       return false
     }
