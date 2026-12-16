@@ -72,8 +72,8 @@ export interface ImageGalleryBaseProps {
   /** Accessible name of the lightbox's next control. Defaults to `"Next image"`. */
   nextLabel?: string
   /**
-   * How the lightbox's visible and announced counter reads. Defaults to
-   * `` (position, total) => `${position} of ${total}` ``.
+   * How the lightbox's visible and announced counter reads. Defaults to the
+   * `Lightbox.counterLabel` catalog entry, `"3 of 8"` in English.
    */
   counterLabel?: (position: number, total: number) => string
   /**

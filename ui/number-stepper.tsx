@@ -19,29 +19,61 @@ export const numberStepperLabels: NumberStepperLabels = {
   increase: "Increase",
 }
 
-/** The whole-number range a {@link NumberStepper} moves in, as {@link numberStepperKey} reads it. */
+/**
+ * The whole-number range a {@link NumberStepper} moves in, as {@link numberStepperKey} reads it.
+ * `min` rounds up and `max` rounds down; a bound that is not finite, or a `min` above `max`, makes
+ * an empty range in which no key changes the value.
+ */
 export interface NumberStepperRange {
   min: number
   max: number
+  /** Rounded to a whole number of at least `1`; `1` when it is not finite. */
   step: number
-  largeStep: number
+  /**
+   * Rounded, and at least `step`. Missing or not finite, it is a tenth of the range, rounded, and
+   * at least `step`.
+   */
+  largeStep?: number
+}
+
+/** `range` with whole bounds and steps, as {@link NumberStepperRange} describes, or `undefined` when empty. */
+function wholeRange(
+  { min, max, step, largeStep }: NumberStepperRange,
+): Required<NumberStepperRange> | undefined {
+  const low = Math.ceil(min)
+  const high = Math.floor(max)
+  if (!Number.isFinite(low) || !Number.isFinite(high) || low > high) return undefined
+  const by = Number.isFinite(step) ? Math.max(1, Math.round(step)) : 1
+  const large = largeStep !== undefined && Number.isFinite(largeStep)
+    ? largeStep
+    : (high - low) / 10
+  return { min: low, max: high, step: by, largeStep: Math.max(by, Math.round(large)) }
 }
 
 /** Props of {@link NumberStepper}. */
 export interface NumberStepperProps {
-  /** The number on screen. A value outside `min`…`max` is shown clamped, and is not reported. */
+  /**
+   * The number on screen. A value outside `min`…`max` is shown clamped, and is not reported; one
+   * that is not finite is shown as `min`.
+   */
   value: number
   /** Called with the next whole number on every change, never with the number already shown. */
   onChange: (next: number) => void
-  /** The largest value. */
+  /**
+   * The largest value, rounded down. Not finite, or below `min`, it leaves both buttons disabled
+   * and every key ignored.
+   */
   max: number
-  /** The smallest value. Defaults to `0`. */
+  /** The smallest value, rounded up. Defaults to `0`. Not finite, it disables the stepper like `max`. */
   min?: number
-  /** What one arrow key or button press adds or takes away. Defaults to `1`. */
+  /**
+   * What one arrow key or button press adds or takes away, rounded to a whole number of at least
+   * `1`. Defaults to `1`, also when it is not finite.
+   */
   step?: number
   /**
-   * What PageUp and PageDown add or take away. Defaults to a tenth of the range, rounded, and at
-   * least `step`.
+   * What PageUp and PageDown add or take away, rounded and at least `step`. Defaults, also when it
+   * is not finite, to a tenth of the range, rounded, and at least `step`.
    */
   largeStep?: number
   /** A word shown, and announced, in place of `0`, such as "Off". Unset, `0` reads as a number. */
@@ -50,7 +82,10 @@ export interface NumberStepperProps {
   disabled?: boolean
   /** Locale the number is written in. Defaults to the translator's language. */
   locale?: string
-  /** The accessible name. Give it, or `aria-labelledby` to point at a visible label. */
+  /**
+   * The accessible name. Give it, or `aria-labelledby` to point at a visible label; with neither
+   * holding more than spaces, the stepper throws.
+   */
   label?: string
   "aria-labelledby"?: string
   "aria-describedby"?: string
@@ -72,15 +107,20 @@ function clampWhole(value: number, min: number, max: number): number {
  * ArrowUp and ArrowRight add `step`, ArrowDown and ArrowLeft take it away, with Left and Right
  * swapped when `rtl`; PageUp and PageDown move by `largeStep`; Home and End go to `min` and `max`;
  * a digit `0`–`9` sets that number when it lies in the range. The result is always a whole number
- * inside the range, and may equal `value` at an edge.
+ * inside the range, and may equal `value` at an edge. A `value` that is not finite counts as `min`,
+ * and an empty range returns `undefined` for every key.
  */
 export function numberStepperKey(
   key: string,
   value: number,
-  { min, max, step, largeStep }: NumberStepperRange,
+  range: NumberStepperRange,
   rtl: boolean,
 ): number | undefined {
-  const by = (delta: number) => clampWhole(value + delta, min, max)
+  const whole = wholeRange(range)
+  if (!whole) return undefined
+  const { min, max, step, largeStep } = whole
+  const from = Number.isFinite(value) ? value : min
+  const by = (delta: number) => clampWhole(from + delta, min, max)
   switch (key) {
     case "ArrowUp":
       return by(step)
@@ -138,30 +178,26 @@ export function NumberStepper({
   id,
   class: className,
 }: NumberStepperProps): JSX.Element {
-  if (label === undefined && labelledBy === undefined) {
+  if (!label?.trim() && !labelledBy?.trim()) {
     throw new Error("NumberStepper needs a `label` or an `aria-labelledby`")
   }
   const words = useLabels("NumberStepper", numberStepperLabels, labels)
   const language = useT().language
   const box = useRef<HTMLDivElement>(null)
-  const wholeStep = Math.max(1, Math.round(step))
-  const range: NumberStepperRange = {
-    min,
-    max,
-    step: wholeStep,
-    largeStep: Math.max(wholeStep, Math.round(largeStep ?? (max - min) / 10)),
-  }
-  const shown = clampWhole(value, min, max)
+  const range: NumberStepperRange = { min, max, step, largeStep }
+  const whole = wholeRange(range)
+  const finite = Number.isFinite(value) ? Math.round(value) : undefined
+  const shown = whole ? clampWhole(finite ?? whole.min, whole.min, whole.max) : finite ?? 0
   const text = shown === 0 && zeroLabel !== undefined
     ? zeroLabel
     : new Intl.NumberFormat(locale ?? language, { maximumFractionDigits: 0 }).format(shown)
 
-  function change(next: number): void {
-    if (next !== shown) onChange(next)
+  function change(next: number | undefined): void {
+    if (next !== undefined && next !== shown) onChange(next)
   }
 
-  function press(delta: number): void {
-    change(clampWhole(shown + delta, min, max))
+  function press(key: "ArrowDown" | "ArrowUp"): void {
+    change(numberStepperKey(key, shown, range, false))
     box.current?.focus()
   }
 
@@ -182,8 +218,8 @@ export function NumberStepper({
         class={cn(side, "rounded-e-none")}
         tabIndex={-1}
         aria-label={words.decrease}
-        disabled={disabled || shown <= min}
-        onClick={() => press(-wholeStep)}
+        disabled={disabled || !whole || shown <= whole.min}
+        onClick={() => press("ArrowDown")}
       >
         <IconMinus class="size-4" />
       </Button>
@@ -196,14 +232,15 @@ export function NumberStepper({
         aria-labelledby={labelledBy}
         aria-describedby={describedBy}
         aria-valuenow={shown}
-        aria-valuemin={min}
-        aria-valuemax={max}
+        aria-valuemin={whole?.min}
+        aria-valuemax={whole?.max}
         aria-valuetext={text}
         aria-disabled={disabled ? "true" : undefined}
         onKeyDown={onKeyDown}
         class={cn(
-          "pc-num relative inline-flex min-w-16 items-center justify-center border-y border-control bg-surface px-2 text-sm font-medium text-foreground focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus focus-visible:outline-hidden",
-          disabled && "opacity-50",
+          "pc-num relative inline-flex min-w-16 items-center justify-center border-y bg-surface px-2 text-sm font-medium focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus focus-visible:outline-hidden",
+          // Faded by colour, not opacity, which would fade the focus ring too.
+          disabled ? "border-subtle text-muted" : "border-control text-foreground",
         )}
       >
         {text}
@@ -214,8 +251,8 @@ export function NumberStepper({
         class={cn(side, "rounded-s-none")}
         tabIndex={-1}
         aria-label={words.increase}
-        disabled={disabled || shown >= max}
-        onClick={() => press(wholeStep)}
+        disabled={disabled || !whole || shown >= whole.max}
+        onClick={() => press("ArrowUp")}
       >
         <IconPlus class="size-4" />
       </Button>

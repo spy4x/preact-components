@@ -5,7 +5,7 @@ export const specs: readonly Spec[] = [
   {
     name: "ErrorSummary with selectTextareaLine: a row's button selects its line in the textarea " +
       "and scrolls it into view, the panel passes axe, and the status line says the count, then " +
-      '"No problems left" once the last problem is fixed',
+      '"No problems left." once the last problem is fixed',
     pageId: "ui",
     run: async (page) => {
       const card = page.locator("#demo-ErrorSummary")
@@ -68,7 +68,30 @@ export const specs: readonly Spec[] = [
       }
       await draft.fill("# Pricing, explained\n\n<Chart year={2026} />\n")
       await panel.waitFor({ state: "detached" })
-      await status.filter({ hasText: /^No problems left$/ }).waitFor()
+      await status.filter({ hasText: /^No problems left\.$/ }).waitFor()
     },
   },
+  ...([390, 1280] as const).map((width): Spec => ({
+    name: `ErrorSummary at ${width} px: the messages after "Line 5" and "Line 11" start on one ` +
+      `edge, beside their buttons`,
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width, height: 900 })
+      const panel = page.locator(`#demo-ErrorSummary [data-e2e="error-summary"]`)
+      const rows = panel.getByRole("listitem")
+      await rows.filter({ hasText: "Line 11" }).waitFor()
+      const edges = await rows.evaluateAll((items) =>
+        items.map((item) => ({
+          button: item.querySelector("button")!.getBoundingClientRect().right,
+          message: item.lastElementChild!.getBoundingClientRect().left,
+        }))
+      )
+      if (edges.length !== 2) throw new Error(`expected 2 rows, found ${edges.length}`)
+      const starts = edges.map(({ message }) => message)
+      if (starts[0] !== starts[1]) throw new Error(`the messages start at ${starts.join(" and ")}`)
+      const beside = edges.every(({ button, message }) => message > button)
+      if (!beside) throw new Error(`a message is not beside its button: ${JSON.stringify(edges)}`)
+      return `both messages start at x = ${starts[0]}`
+    },
+  })),
 ]

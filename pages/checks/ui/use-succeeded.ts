@@ -1,4 +1,4 @@
-import { check, type Devtools, PAGE_UNTIL } from "../harness.ts"
+import { check, type Devtools, holdMs, PAGE_UNTIL } from "../harness.ts"
 
 /** The `useSucceeded` demo's count after each step of {@link useSucceededChecks}. */
 interface SucceededRun {
@@ -39,7 +39,7 @@ export async function useSucceededChecks(devtools: Devtools): Promise<void> {
     const count = () => Number((caption().match(/saved (\\d+)/) ?? [0, -1])[1])
     const settle = async () => {
       await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
-      await new Promise((done) => setTimeout(done, 100))
+      await new Promise((done) => setTimeout(done, ${holdMs(100)}))
     }
     let stuck = ""
     const step = async (name, press, ready) => {
