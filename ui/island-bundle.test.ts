@@ -90,6 +90,9 @@ const ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   // `matchEntry` from `@spy4x/platform` 1.146 returning label runs and a corrected query: 46.6 KB
   // (#1970).
   "island-modal-combobox.tsx": 47_000,
+  // A dashboard: a `KpiGrid` of two `Kpi` cards, a `LineChart` and a `DonutChart`, their
+  // tooltips and i18n labels included: 41.4 KB (#983).
+  "island-dashboard-charts.tsx": 43_000,
 }
 
 /**
@@ -199,6 +202,7 @@ describe("a browser bundle of a library component", () => {
       // `cn`'s module imported but `cn` never called: its merge function is built on first call, so
       // the bundler drops it (#1471 built it at load time, which kept it in every importer).
       "island-cn-unused.tsx",
+      "island-dashboard-charts.tsx",
     ]
   ) {
     it(`carries no tailwind-merge, and stays under the ceiling, for ${fixture}`, async () => {
