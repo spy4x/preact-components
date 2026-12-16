@@ -305,7 +305,7 @@ export const CLASSES: readonly string[] = [
   "focus-visible:after:ring-offset-2",
   "focus-visible:after:ring-offset-focus",
   "focus-visible:opacity-100",
-  "focus-visible:outline-(--color-ring)",
+  "focus-visible:outline-(--color-ring,var(--color-accent-900))",
   "focus-visible:outline-2",
   "focus-visible:outline-[color:var(--color-ring,var(--color-accent-900,oklch(0.381_0.176_304.987)))]",
   "focus-visible:outline-current",
