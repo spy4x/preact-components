@@ -32,10 +32,41 @@ describe("PageHero", () => {
     expect(html).toMatch(/class="[^"]*\bmax-w-6xl\b[^"]*\bpy-12\b[^"]*\blg:py-16\b/)
   })
 
-  it("draws no header landmark, and merges the caller's class onto the band", () => {
-    const html = render(<PageHero title="Features" class="bg-surface" />)
-    expect(html).not.toContain("<header")
-    expect(html).toMatch(/^<div class="[^"]*\bbg-surface\b/)
+  it("draws no header or banner landmark, and merges the caller's class onto the band", () => {
+    for (const size of ["page", "home"] as const) {
+      const html = render(
+        <PageHero
+          size={size}
+          eyebrow="Product"
+          title="Features"
+          lead="Everything in one place."
+          class="bg-surface"
+        />,
+      )
+      expect(html).not.toMatch(/<header[\s>]/i)
+      expect(html).not.toMatch(/\brole\s*=\s*["'][^"']*\bbanner\b[^"']*["']/i)
+      expect(html).toMatch(/^<div class="[^"]*\bbg-surface\b/)
+    }
+  })
+
+  it("lets long words break in the heading and lead while keeping text-balance and text-pretty", () => {
+    for (const size of ["page", "home"] as const) {
+      const html = render(
+        <PageHero
+          size={size}
+          title="Donaudampfschifffahrtsgesellschaftskapitaen"
+          lead="Donaudampfschifffahrtsgesellschaftskapitaensmuetzenfabrik"
+        />,
+      )
+      const h1 = html.match(/<h1 class="([^"]*)"/)?.[1]?.split(" ") ?? []
+      const lead = html.match(
+        /<p class="([^"]*)"[^>]*>Donaudampfschifffahrtsgesellschaftskapitaensmuetzenfabrik<\/p>/,
+      )?.[1]?.split(" ") ?? []
+      expect(h1).toContain("text-balance")
+      expect(h1).toContain("wrap-anywhere")
+      expect(lead).toContain("text-pretty")
+      expect(lead).toContain("wrap-anywhere")
+    }
   })
 
   it("adds a muted meta line after the buttons with the author's link and the day as <time datetime>", () => {
@@ -100,6 +131,25 @@ describe("PageHero", () => {
     expect(html).not.toContain("page-hero-meta")
   })
 
+  it("draws a note of 0 once, as the note, and nothing stray beside it", () => {
+    for (const size of ["home", "page"] as const) {
+      const html = render(<PageHero size={size} title="Features" note={0} />)
+      expect(html).toContain(`data-e2e="page-hero-note">0</p>`)
+      expect(html.match(/>0</g)?.length).toBe(1)
+    }
+  })
+
+  it("draws no note and no meta block for a null, false, empty or missing note", () => {
+    for (const note of [null, false, "", undefined]) {
+      for (const size of ["home", "page"] as const) {
+        const html = render(<PageHero size={size} title="Features" note={note} />)
+        expect(html).not.toContain("page-hero-note")
+        expect(html).not.toContain(`"flex flex-col gap-1"`)
+        expect(html).not.toMatch(/>(false|0)</)
+      }
+    }
+  })
+
   it("draws no meta line without an author or a date", () => {
     const html = render(<PageHero title="Features" />)
     expect(html).not.toContain("page-hero-meta")
@@ -130,7 +180,7 @@ describe("PageHero", () => {
       </PageHero>,
     )
     expect(html).toContain(
-      `<div class="flex min-w-0 flex-col gap-8"><div class="flex flex-col gap-4">`,
+      `<div class="flex min-w-0 flex-col gap-8" data-e2e="page-hero-text"><div class="flex flex-col gap-4">`,
     )
     expect(html).toMatch(
       /<div class="flex flex-col gap-4"><p[^>]*>Product<\/p><h1[^>]*>Know<\/h1><p[^>]*>Calm\.<\/p><\/div>/,

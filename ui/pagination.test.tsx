@@ -265,6 +265,46 @@ describe("Pagination", () => {
       .toContain('aria-label="Invoice pages"')
   })
 
+  it("shows Previous and Next but names the buttons Previous page and Next page", () => {
+    const html = render(<Pagination page={2} pageCount={3} onChange={() => {}} />)
+
+    expect(html).toMatch(/<button[^>]*aria-label="Previous page"[^>]*>Previous<\/button>/)
+    expect(html).toMatch(/<button[^>]*aria-label="Next page"[^>]*>Next<\/button>/)
+  })
+
+  it("takes the previous and next buttons' accessible names from the caller", () => {
+    const html = render(
+      <Pagination
+        page={2}
+        pageCount={3}
+        onChange={() => {}}
+        previousName="Previous invoices"
+        nextName="Next invoices"
+      />,
+    )
+
+    expect(html).toMatch(/<button[^>]*aria-label="Previous invoices"[^>]*>Previous<\/button>/)
+    expect(html).toMatch(/<button[^>]*aria-label="Next invoices"[^>]*>Next<\/button>/)
+    expect(html).not.toContain("Previous page")
+    expect(html).not.toContain("Next page")
+  })
+
+  it("lets a caller's own button text name the button when no name comes with it", () => {
+    const html = render(
+      <Pagination
+        page={2}
+        pageCount={3}
+        onChange={() => {}}
+        previousLabel="Earlier"
+        nextLabel="Later"
+      />,
+    )
+
+    expect(html).toMatch(/<button(?![^>]*aria-label)[^>]*>Earlier<\/button>/)
+    expect(html).toMatch(/<button(?![^>]*aria-label)[^>]*>Later<\/button>/)
+    expect(html).not.toContain("Next page")
+  })
+
   it("lets the page numbers wrap between Previous and Next", () => {
     const html = render(<Pagination page={12} pageCount={24} onChange={() => {}} />)
     const list = html.match(/<ul[^>]*>/)?.[0] ?? ""
@@ -381,9 +421,22 @@ describe("Pagination", () => {
     const tree = Pagination({ page: 2, pageCount: 3, onChange: () => {} })
 
     expect(controlAt(tree, "2").props["aria-current"]).toBe("page")
-    expect(controlAt(tree, "2").props.variant).toBe("secondary")
-    expect(controlAt(tree, "1").props.variant).toBe("outline")
     expect(controlAt(tree, "1").props["aria-current"]).toBeUndefined()
+  })
+
+  it("tints the current page in the accent and leaves the rest in the outline palette", () => {
+    const html = render(<Pagination page={2} pageCount={3} onChange={() => {}} />)
+    const current = html.match(/<button[^>]*aria-current="page"[^>]*>/)?.[0] ?? ""
+    const other = html.match(/<button[^>]*aria-label="Page 3"[^>]*>/)?.[0] ?? ""
+
+    // The tint a pressed `FilterBar` trigger uses: the soft accent fill, its text and edge in the
+    // selected colour. Never the accent fill, which belongs to the view's one primary action.
+    for (const token of ["bg-selected-soft", "text-selected", "border-selected"]) {
+      expect(current).toMatch(new RegExp(`(?<![:\\w-])${token}(?![\\w-])`))
+      expect(other).not.toContain(token)
+    }
+    expect(current).not.toMatch(/(?<![:\w-])bg-(surface|hover|primary)(?![\w-])/)
+    expect(other).toMatch(/(?<![:\w-])bg-surface(?![\w-])/)
   })
 
   it("collapses a long range into gaps that are not controls", () => {
@@ -393,16 +446,6 @@ describe("Pagination", () => {
     expect(countOccurrences(html, "<button")).toBe(9)
     expect(countOccurrences(html, "<li")).toBe(9)
     expect(html).toContain('aria-hidden="true"')
-  })
-
-  it("renders the selected page in the secondary palette and the rest in the outline one", () => {
-    const html = render(<Pagination page={2} pageCount={3} onChange={() => {}} />)
-
-    // The two palettes meet in this markup: `secondary` on the active page, `outline` on the rest.
-    // A bare `bg-hover` is secondary's own fill; the outline buttons only have `hover:bg-hover`,
-    // and `bg-surface` is the outline's own fill.
-    expect(html).toMatch(/(?<![:\w-])bg-hover(?![\w-])/)
-    expect(html).toContain("bg-surface")
   })
 
   it("marks the current page with a heavier weight, not only a fill a hover repeats", () => {
@@ -419,6 +462,51 @@ describe("Pagination", () => {
 
     expect(html).toContain("mt-6")
     expect(html).toContain("justify-center")
+  })
+
+  it("sizes every control to the touch target: 44 px on a phone, 36 px from sm", () => {
+    // Page 1 and page 3 of 3 between them show each end disabled and enabled, and a current and an
+    // other page number.
+    for (const page of [1, 3]) {
+      const html = render(<Pagination page={page} pageCount={3} onChange={() => {}} />)
+      const buttons = html.match(/<button[^>]*>/g) ?? []
+      expect(buttons.length).toBe(5)
+      for (const button of buttons) {
+        for (const token of ["min-h-11", "sm:min-h-9", "min-w-11", "sm:min-w-9"]) {
+          expect(button).toMatch(new RegExp(`(?<![\\w-])${token}(?![\\w-])`))
+        }
+        expect(button).not.toMatch(/(?<![:\w-])min-h-8(?![\w-])/)
+      }
+    }
+  })
+
+  it("keeps Previous and Next as wide as their labels, never shrunk by the page list", () => {
+    for (const page of [1, 2, 3]) {
+      const html = render(<Pagination page={page} pageCount={3} onChange={() => {}} />)
+      for (const name of ["Previous page", "Next page"]) {
+        const button = html.match(new RegExp(`<button[^>]*aria-label="${name}"[^>]*>`))?.[0] ?? ""
+        expect(button).toMatch(/(?<![:\w-])shrink-0(?![\w-])/)
+      }
+    }
+  })
+
+  it("lays out by its own width: the page list on a full-width first row until @xl", () => {
+    const html = render(<Pagination page={12} pageCount={24} onChange={() => {}} />)
+    const nav = html.match(/<nav[^>]*>/)?.[0] ?? ""
+    const list = html.match(/<ul[^>]*>/)?.[0] ?? ""
+
+    for (const token of ["@container", "flex-wrap"]) {
+      expect(nav).toMatch(new RegExp(`(?<![\\w-])${token}(?![\\w-])`))
+    }
+    for (const token of ["order-first", "w-full", "@xl:order-none", "@xl:w-auto"]) {
+      expect(list).toMatch(new RegExp(`(?<![\\w-])${token}(?![\\w-])`))
+    }
+    // The viewport says nothing about the room a pager has, so no layout class reads it.
+    expect(nav).not.toContain("sm:")
+    expect(list).not.toContain("sm:")
+    // Tab order stays Previous, numbers, Next: only CSS moves the list.
+    expect(html.indexOf("Previous")).toBeLessThan(html.indexOf("<ul"))
+    expect(html.indexOf("<ul")).toBeLessThan(html.indexOf(">Next<"))
   })
 
   it("defaults every control to type button so none submits a form", () => {

@@ -1,5 +1,6 @@
 import type { Page } from "playwright-core"
 import { AxeBuilder } from "@axe-core/playwright"
+import { hold } from "../../checks/harness.ts"
 import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 
@@ -115,24 +116,85 @@ async function openHydrated(page: Page) {
   await waitFocus(page, "#guide-help-popover-title", "the heading")
 }
 
-/**
- * Once hydrated, Tab from the close button reaches the scrolling body, and Tab out of the panel
- * hides it; Shift+Tab from the heading to the trigger hides it too. Focus never sits on a control
- * the open panel covers.
- */
-async function tabOutHides(page: Page): Promise<string> {
-  await openHydrated(page)
-  await page.keyboard.press("Tab")
-  await page.keyboard.press("Tab")
-  await waitFocus(page, `#guide-help-popover [role="region"]`, "the scrolling body")
-  await page.keyboard.press("Tab")
-  await waitOpen(page, false)
+const CLOSE = `#guide-help-popover button[popovertargetaction="hide"]`
+const BODY = `#guide-help-popover [role="region"]`
 
+/** Throws unless the panel is still open a moment after the last key, when a hide would land. */
+async function staysOpen(page: Page, after: string) {
+  await hold(100)
+  if (!await page.locator(`#guide-help-popover`).evaluate((el) => el.matches(":popover-open"))) {
+    throw new Error(`the panel closed after ${after}`)
+  }
+}
+
+/** Presses `key` and waits until the element matching `selector` has focus. */
+async function pressTo(page: Page, key: string, selector: string, what: string) {
+  await page.keyboard.press(key)
+  await waitFocus(page, selector, `after ${key}, ${what}`)
+}
+
+/**
+ * Once hydrated, Tab and Shift+Tab wrap inside the open panel like a modal: Tab from the heading
+ * reaches the close button, Tab from the body (the last stop) wraps to the close button, and
+ * Shift+Tab from the close button or the heading wraps to the body, with the panel open
+ * throughout. Once closed, Tab from the trigger stays out of the panel.
+ */
+async function tabStaysInside(page: Page): Promise<string> {
   await openHydrated(page)
-  await page.keyboard.press("Shift+Tab")
-  await waitFocus(page, `button[data-e2e="help-popover-demo"]`, "the trigger")
+  for (let round = 0; round < 3; round++) {
+    await pressTo(page, "Tab", CLOSE, "the close button")
+    await pressTo(page, "Tab", BODY, "the scrolling body")
+  }
+  await pressTo(page, "Shift+Tab", CLOSE, "the close button")
+  await pressTo(page, "Shift+Tab", BODY, "the scrolling body, wrapped from the close button")
+  await staysOpen(page, "Tab past Close and the body")
+
+  await page.keyboard.press("Escape")
   await waitOpen(page, false)
-  return "Tab out of the body and Shift+Tab to the trigger hide the panel"
+  await openHydrated(page)
+  await pressTo(page, "Shift+Tab", BODY, "the scrolling body, wrapped from the heading")
+  await staysOpen(page, "Shift+Tab from the heading")
+
+  await page.keyboard.press("Escape")
+  await waitOpen(page, false)
+  await waitFocus(page, `button[data-e2e="help-popover-demo"]`, "the trigger")
+  await page.keyboard.press("Tab")
+  await hold(100)
+  if (
+    await page.evaluate(() =>
+      document.querySelector("#guide-help-popover")?.matches(":focus-within")
+    )
+  ) {
+    throw new Error("Tab from the trigger of a closed panel went into the panel")
+  }
+  await waitOpen(page, false)
+  return "Tab wraps from the body, Shift+Tab from Close and the heading, the panel stays open"
+}
+
+/**
+ * Once hydrated, with a link, a disabled button and a hidden button added to the body: Tab and
+ * Shift+Tab between the stops follow the page's own order, the wrap skips the disabled and the
+ * hidden button, and keys other than Tab leave focus where it is.
+ */
+async function childrenKeepOrder(page: Page): Promise<string> {
+  await page.locator(BODY).evaluate((body) =>
+    body.insertAdjacentHTML(
+      "beforeend",
+      `<a href="#guide-help-popover-title" data-e2e="help-link">Sorting rules</a>` +
+        `<button type="button" disabled>Off</button><button type="button" hidden>Gone</button>`,
+    )
+  )
+  const link = `#guide-help-popover [data-e2e="help-link"]`
+  await openHydrated(page)
+  await pressTo(page, "Tab", CLOSE, "the close button")
+  await pressTo(page, "Tab", BODY, "the scrolling body")
+  await pressTo(page, "Tab", link, "the link in the body")
+  for (const key of ["j", "ArrowDown"]) await pressTo(page, key, link, "the link still")
+  await pressTo(page, "Tab", CLOSE, "the close button, wrapped from the link")
+  await pressTo(page, "Shift+Tab", link, "the link, wrapped from the close button")
+  await pressTo(page, "Shift+Tab", BODY, "the scrolling body")
+  await staysOpen(page, "Tab and Shift+Tab through the children")
+  return "children keep their order, the wrap skips disabled and hidden, other keys do nothing"
 }
 
 /**
@@ -146,7 +208,7 @@ async function mouseKeepsToggling(page: Page): Promise<string> {
   if (!box) throw new Error("the open panel has no box")
   // The header's padding: plain, unfocusable surface, so focus leaves for the document body.
   await page.mouse.click(box.x + 6, box.y + 6)
-  await page.waitForTimeout(100)
+  await hold(100)
   if (!await panel.evaluate((el) => el.matches(":popover-open"))) {
     throw new Error("a click inside the panel closed it")
   }
@@ -160,9 +222,9 @@ async function mouseKeepsToggling(page: Page): Promise<string> {
   // click, which a click in one step would let land first and so hide a reopened panel.
   await trigger.hover()
   await page.mouse.down()
-  await page.waitForTimeout(150)
+  await hold(150)
   await page.mouse.up()
-  await page.waitForTimeout(100)
+  await hold(100)
   await waitOpen(page, false)
   return "click inside stays open, trigger click closes"
 }
@@ -239,9 +301,14 @@ export const specs: readonly Spec[] = [
     run: (page) => withoutScripts(page, 390, fitsTheViewport),
   },
   {
-    name: "HelpPopover: once hydrated, Tab or Shift+Tab out of the panel hides it",
+    name: "HelpPopover: once hydrated, Tab and Shift+Tab wrap inside the open panel",
     pageId: "ui",
-    run: tabOutHides,
+    run: tabStaysInside,
+  },
+  {
+    name: "HelpPopover: once hydrated, the panel's children keep their Tab order inside the wrap",
+    pageId: "ui",
+    run: childrenKeepOrder,
   },
   {
     name: "HelpPopover: once hydrated, a click inside keeps it open and a trigger click closes it",

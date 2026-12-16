@@ -198,6 +198,14 @@ export async function kanbanDemo(page: Page) {
     /** Waits until `onMove` has reported this move. */
     movedTo: (move: string) =>
       card.getByText(`Last move through onMove: ${move}`, { exact: true }).waitFor(),
+    /**
+     * Changes the demo's columns (by id, in order) or removes an item, as a live update would,
+     * without moving focus.
+     */
+    change: (detail: { columns?: string[]; removeItem?: string }) =>
+      card.evaluate((root, detail) => {
+        root.dispatchEvent(new CustomEvent("kanban-demo-change", { detail, bubbles: true }))
+      }, detail),
     read: () =>
       card.evaluate((root): KanbanRead => {
         const columns: Record<string, string[]> = {}
@@ -246,4 +254,55 @@ export async function focusTrail(form: Locator): Promise<() => Promise<string[]>
     })
   })
   return () => form.page().evaluate(() => (globalThis as Noted).e2eFocusTrail ?? [])
+}
+
+/** One layer to paint: a CSS colour, or a colour and the opacity it is painted at. */
+export type Layer = string | readonly [colour: string, alpha: number]
+
+/**
+ * Paint each stack of layers, bottom first, on a one-pixel canvas in the page and read the pixel
+ * back as sRGB bytes `[red, green, blue, alpha]`. The browser resolves every colour syntax, an
+ * `oklch()` token included, and blends layers as it does on screen, which Node cannot. A page
+ * callback cannot reach a function imported here, so only colour strings cross into the page.
+ */
+export function paintedRgb(
+  page: Page,
+  stacks: readonly (readonly Layer[])[],
+): Promise<number[][]> {
+  return page.evaluate((stacks) => {
+    const canvas = document.createElement("canvas")
+    canvas.width = canvas.height = 1
+    const context = canvas.getContext("2d", { willReadFrequently: true })
+    if (!context) throw new Error("no 2D canvas to resolve colours with")
+    return stacks.map((layers) => {
+      context.clearRect(0, 0, 1, 1)
+      for (const layer of layers) {
+        const [colour, alpha] = typeof layer === "string" ? [layer, 1] : layer
+        context.globalAlpha = alpha
+        context.fillStyle = colour
+        context.fillRect(0, 0, 1, 1)
+      }
+      context.globalAlpha = 1
+      return [...context.getImageData(0, 0, 1, 1).data]
+    })
+  }, stacks)
+}
+
+/** The relative luminance of sRGB bytes, from 0 (black) to 1 (white), as WCAG defines it. */
+export function luminance(rgb: readonly number[]): number {
+  const [r, g, b] = rgb.slice(0, 3).map((byte) => {
+    const c = byte / 255
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+/**
+ * The WCAG contrast ratio of two sRGB byte colours, from 1 to 21. A colour whose alpha byte is 0
+ * draws nothing, so it stands nothing off: 1.
+ */
+export function contrast(a: readonly number[], b: readonly number[]): number {
+  if (a[3] === 0 || b[3] === 0) return 1
+  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+  return (light + 0.05) / (dark + 0.05)
 }

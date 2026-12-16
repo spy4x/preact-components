@@ -28,11 +28,11 @@ export interface SettingRowProps {
   label: string
   /** Its current value, under the name. */
   value: ComponentChildren
-  /** One control on the right, such as an Edit button. Name it after the setting. */
+  /** One control at the end of the row, such as an Edit button. Name it after the setting. */
   action?: ComponentChildren
   /**
    * Below `sm`, puts the action on its own line under the name and value, at the start of the row;
-   * from `sm` up it sits on the right as usual. For a wide control, such as a `NumberStepper`,
+   * from `sm` up it sits at the end as usual. For a wide control, such as a `NumberStepper`,
    * that would squeeze the text into a narrow column on a phone. Defaults to `false`.
    */
   stack?: boolean
@@ -41,7 +41,7 @@ export interface SettingRowProps {
 }
 
 /**
- * One setting: its name, its current value under it, and an optional action on the right. On a
+ * One setting: its name, its current value under it, and an optional action at the end. On a
  * phone the action stays beside the text, or moves under it with `stack`. A row of a
  * {@link SettingList}.
  *
@@ -61,7 +61,7 @@ export function SettingRow(
       class={`grid ${columns} items-center gap-x-4 gap-y-1 px-4 py-4 sm:px-6`}
       data-e2e={dataE2E}
     >
-      {/* Name, value, action in reading order; the grid draws the action on the right. */}
+      {/* Name, value, action in reading order; the grid draws the action at the end. */}
       <dt class="col-start-1 text-sm font-medium text-foreground">{label}</dt>
       <dd class="col-start-1 min-w-0 text-sm text-muted">{value}</dd>
       {action && <dd class={`${actionPlace} flex items-center`}>{action}</dd>}

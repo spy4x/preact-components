@@ -52,6 +52,13 @@ export const siteSearchDemoEntries: readonly SearchEntry[] = [
     href: "#demo-Timeline",
   },
   {
+    // What the card's "Search for “pricing”" button finds.
+    label: "Pricing table",
+    detail: "Plans side by side, each with its price",
+    group: "Components",
+    href: "#demo-PricingTable",
+  },
+  {
     label: "Email the maintainer",
     aliases: ["contact"],
     group: "Contact",

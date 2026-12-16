@@ -29,7 +29,7 @@ export interface ComboboxReading {
   scrollHeight: number
   /** `true` when the highlighted row's own box lies inside the popup's visible band. */
   activeInView: boolean
-  /** The page's own scroll position: `scrollIntoView` moves every scrollable ancestor it has. */
+  /** The page's own scroll position, which following the highlight should leave alone. */
   pageScrollY: number
 }
 
@@ -107,7 +107,8 @@ export const COMBOBOX_STATE = `(() => {
  *
  * @param devtools The connected session.
  */
-export async function scrollToParked(devtools: Devtools): Promise<void> {
-  await centreInView(devtools, `globalThis.__verifyCombobox?.input ?? null`)
+export async function scrollToParked(devtools: Devtools): Promise<boolean> {
+  const centred = await centreInView(devtools, `globalThis.__verifyCombobox?.input ?? null`)
   await pointerToCorner(devtools)
+  return centred
 }

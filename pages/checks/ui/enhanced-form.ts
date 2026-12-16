@@ -4,6 +4,7 @@ import {
   type Devtools,
   pointerToCorner,
   poll,
+  scaleTimeout,
   settledScroll,
 } from "../harness.ts"
 import {
@@ -511,7 +512,7 @@ export async function enhancedFormBackForwardCacheCheck(devtools: Devtools): Pro
       // not read after the fact the way the navigation-timing comparison below can be.
       const frameNavigatedPromise = devtools.once<{ type?: string }>(
         "Page.frameNavigated",
-        8_000,
+        scaleTimeout(8_000),
       ).then((event) => event.type ?? "(no type field)").catch(() => "(the event never arrived)")
 
       await devtools.send("Page.navigateToHistoryEntry", { entryId: previous.id })

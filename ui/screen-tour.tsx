@@ -379,7 +379,7 @@ export function ScreenTour(
                 id={panelId(step.id)}
                 aria-labelledby={tabId(step.id)}
                 // Once hydrated, a panel that is not selected leaves the Tab order, so a Tab during
-                // its fade-out never lands on it and then drops to the page (#950).
+                // its fade-out never lands on it and then drops to the page.
                 tabindex={isHydrated && !isSelected ? -1 : 0}
                 class={join(panelClass, layer, isSelected ? shown : join(leaving, panelGone))}
               >

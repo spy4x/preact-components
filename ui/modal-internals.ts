@@ -301,7 +301,7 @@ export function platformCloseHandler(deps: PlatformCloseDeps): () => void {
  *
  * The {@link dialogHeldFocus} reading is therefore something a caller can report, never a gate.
  *
- * What the restore exists for, and what covers it, is the `#148` paragraph on {@link Modal}: no
+ * What the restore exists for, and what covers it, is the focus-restore paragraph on {@link Modal}: no
  * check in this repository proves this call does anything, because the browser they run in hands
  * focus back without it.
  *

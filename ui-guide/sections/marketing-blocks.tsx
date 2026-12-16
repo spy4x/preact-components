@@ -57,8 +57,8 @@ const DARK_MEDIA = "(prefers-color-scheme: dark)"
 
 /**
  * The `DemoVideo` card's clip: a four-second silent test pattern `pages/build.ts` copies into
- * `video-demo/`, beside its poster. Relative, as `form-demo/` is, so it resolves under the guide's
- * base path.
+ * `video-demo/`, beside its poster and its English captions. Relative, as `form-demo/` is, so it
+ * resolves under the guide's base path.
  */
 const DEMO_CLIP = {
   poster: {
@@ -71,6 +71,7 @@ const DEMO_CLIP = {
     { src: "video-demo/clip.webm", type: "video/webm" },
     { src: "video-demo/clip.mp4", type: "video/mp4" },
   ],
+  tracks: [{ src: "video-demo/clip.vtt", srclang: "en", label: "English", default: true }],
 } as const
 
 /**
@@ -323,9 +324,22 @@ export const marketingBlockDemos: DemoFragment = {
           "The clip's files, WebM before MP4. The first is where the link goes without JavaScript.",
       },
       {
+        name: "tracks",
+        type: "{ src, srclang, label, kind?, default? }[]",
+        default: "[]",
+        description:
+          "WebVTT captions, one `<track>` each; `kind` defaults to `captions`. Serve them from the page's origin. Without JavaScript the link opens the clip with no captions.",
+      },
+      {
         name: "title",
         type: "string",
-        description: "What the clip shows; the link is named `Play video: {title}`.",
+        description: "What the clip shows. It names the play link and the video.",
+      },
+      {
+        name: "playLabel",
+        type: "string",
+        default: `"Play video"`,
+        description: "Words before the title in the play link's name.",
       },
       {
         name: "eager",
@@ -346,6 +360,17 @@ export const marketingBlockDemos: DemoFragment = {
         description: "Shown in the clip's box, with a link to the file, when no source can play.",
       },
       {
+        name: "openFileLabel",
+        type: "string",
+        default: `"Open the video file"`,
+        description: "The link to the first source under `errorLabel`.",
+      },
+      {
+        name: "class",
+        type: "string",
+        description: "Utilities for the root, joined after its own.",
+      },
+      {
         name: "...rest",
         type: "anchor attributes",
         description:
@@ -360,16 +385,18 @@ export const marketingBlockDemos: DemoFragment = {
       { src: "/demo.webm", type: "video/webm" },
       { src: "/demo.mp4", type: "video/mp4" },
     ]}
+    tracks={[{ src: "/demo.en.vtt", srclang: "en", label: "English", default: true }]}
     data-umami-event="play-demo"
   />
 </WindowFrame>`,
     render: () => (
       <div class="grid gap-6">
-        <WindowFrame variant="plain" caption="A four-second test clip">
+        <WindowFrame variant="plain" caption="A four-second test clip, with English captions">
           <DemoVideo
             title="A test pattern"
             poster={DEMO_CLIP.poster}
             sources={DEMO_CLIP.sources}
+            tracks={DEMO_CLIP.tracks}
             loop
           />
         </WindowFrame>
@@ -584,6 +611,28 @@ export const marketingBlockDemos: DemoFragment = {
       { name: "Icon", type: "ComponentType<IconProps>", description: "A glyph in an accent tile." },
       { name: "href", type: "string", description: "Where the link goes; left out, no link." },
       {
+        name: "target",
+        type: "string",
+        description: 'The link\'s `target`, such as `"_blank"`. Ignored without `href`.',
+      },
+      {
+        name: "rel",
+        type: "string",
+        description:
+          'The link\'s `rel`, such as `"noopener"`; none by default. Ignored without `href`.',
+      },
+      {
+        name: "linkAttributes",
+        type: "Record<`data-${string}`, string>",
+        description: "`data-*` attributes for the link, such as an analytics event name.",
+      },
+      {
+        name: "data-*",
+        type: "string",
+        description:
+          'Any `data-*` attribute on the card\'s root; its own `data-e2e="feature-card"` wins.',
+      },
+      {
         name: "linkLabel",
         type: "string",
         default: `"Learn more"`,
@@ -615,6 +664,17 @@ export const marketingBlockDemos: DemoFragment = {
     media={<img src="/admin.png" alt="The admin panel's list of users" />}
   >
     Every feature has its operator view on a host of its own.
+  </FeatureCard>
+  <FeatureCard
+    id="feature-source"
+    title="Open source"
+    href="https://github.com/acme/app"
+    target="_blank"
+    rel="noopener"
+    linkAttributes={{ "data-event": "feature-source" }}
+    data-section="features"
+  >
+    Read the code, run it yourself or send a fix.
   </FeatureCard>
 </div>`,
     render: () => (
@@ -749,15 +809,15 @@ export const marketingBlockDemos: DemoFragment = {
 // @import "@spy4x/preact-theme/theme-preview.css";
 <ThemePreview>
   <Button variant="primary">Save</Button>
-  <Badge text="Live" tone="success" />
+  <Badge text="Live" tone="success" variant="outline" class="bg-success-soft" />
 </ThemePreview>`,
     render: () => (
       <ThemePreview name="ui-guide-theme-preview">
         <div class="flex flex-col gap-4">
           <div class="flex flex-wrap items-center gap-3">
-            <Button variant="primary">Save</Button>
-            <Button variant="secondary">Cancel</Button>
-            <Badge text="Live" tone="success" />
+            <Button variant="primary" class="transition-none">Save</Button>
+            <Button variant="secondary" class="transition-none">Cancel</Button>
+            <Badge text="Live" tone="success" variant="outline" class="bg-success-soft" />
           </div>
           <Field id="theme-preview-email" label="Email">
             <Input type="email" placeholder="you@example.com" />
@@ -917,7 +977,7 @@ export const marketingBlockDemos: DemoFragment = {
 export const pageHeroDemo: DemoFragment = {
   PageHero: {
     summary:
-      "The top band of a public page: an eyebrow, the page's heading, a lead, its buttons and a quiet byline with the updated day, in the marketing column, or with `size=\"home\"` a home page hero with the product's media below or beside the text.",
+      "The top band of a public page: an eyebrow, the page's heading, a lead, its buttons and a quiet byline with the updated day, in the marketing column, or with `size=\"home\"` a home page hero with the product's media below the text, or beside it when the media is square or portrait.",
     wide: true,
     props: [
       { name: "title", type: "ComponentChildren", description: "The page's `<h1>`." },
@@ -1035,12 +1095,28 @@ const HERO_MEDIA = {
       />
     </WindowFrame>
   ),
+  portrait: () => (
+    <WindowFrame variant="plain">
+      <img
+        src="video-demo/portrait.webp"
+        width={288}
+        height={360}
+        alt="A tall crop of the colour bars test pattern."
+        loading="eager"
+        fetchpriority="high"
+        class="block h-auto w-full"
+      />
+    </WindowFrame>
+  ),
 }
 
-/** One hero at a time, page or home, so the guide page keeps a single `<h1>`. */
+/**
+ * One hero at a time, page or home, so the guide page keeps a single `<h1>`. The media sets the
+ * home hero's placement, as `docs/design-language.md` advises: the portrait screenshot sits beside
+ * the text, and every landscape one below it, where a wide frame keeps its size.
+ */
 function PageHeroDemo() {
   const size = useSignal<"page" | "home">("page")
-  const placement = useSignal<"below" | "side">("below")
   const media = useSignal<keyof typeof HERO_MEDIA>("clip")
   return (
     <div class="flex flex-col gap-6">
@@ -1053,27 +1129,21 @@ function PageHeroDemo() {
           options={[{ value: "page", label: "Page" }, { value: "home", label: "Home" }]}
         />
         {size.value === "home" && (
-          <>
-            <RadioChips
-              legend="Media"
-              name="page-hero-media"
-              value={media.value}
-              onChange={(value) =>
-                media.value = value === "loop" || value === "image" ? value : "clip"}
-              options={[
-                { value: "clip", label: "Demo video" },
-                { value: "loop", label: "Loop" },
-                { value: "image", label: "Screenshot" },
-              ]}
-            />
-            <RadioChips
-              legend="Placement"
-              name="page-hero-placement"
-              value={placement.value}
-              onChange={(value) => placement.value = value === "side" ? "side" : "below"}
-              options={[{ value: "below", label: "Below" }, { value: "side", label: "Side" }]}
-            />
-          </>
+          <RadioChips
+            legend="Media"
+            name="page-hero-media"
+            value={media.value}
+            onChange={(value) =>
+              media.value = value === "loop" || value === "image" || value === "portrait"
+                ? value
+                : "clip"}
+            options={[
+              { value: "clip", label: "Demo video" },
+              { value: "loop", label: "Loop" },
+              { value: "image", label: "Screenshot" },
+              { value: "portrait", label: "Portrait screenshot" },
+            ]}
+          />
         )}
       </Cluster>
       {size.value === "home"
@@ -1085,7 +1155,7 @@ function PageHeroDemo() {
             lead="Track, share and export your records, from any device, with no setup."
             note="Free and open source. No card needed."
             media={HERO_MEDIA[media.value]()}
-            mediaPlacement={placement.value}
+            mediaPlacement={media.value === "portrait" ? "side" : "below"}
           >
             <Cluster>
               <Button href="#demo-PageHero" size="lg">Start free</Button>

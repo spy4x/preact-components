@@ -8,7 +8,7 @@
  * `deno task preview` serves it at http://127.0.0.1:8080/preact-components/.
  */
 
-import { dirname, extname, join, normalize } from "node:path"
+import { dirname, extname, join, normalize, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 import { DEFAULT_BASE, normalizeBase } from "./src/site.ts"
 
@@ -80,8 +80,10 @@ async function serveFile(distDirectory: string, relativePath: string): Promise<R
     ? `${relativePath}index.html`
     : relativePath
 
-  const resolved = normalize(join(distDirectory, requested))
-  if (!resolved.startsWith(normalize(distDirectory))) {
+  const root = resolve(distDirectory)
+  const rootPrefix = root.endsWith(sep) ? root : `${root}${sep}`
+  const resolved = normalize(join(root, requested))
+  if (!resolved.startsWith(rootPrefix)) {
     return new Response("forbidden", { status: 403 })
   }
 

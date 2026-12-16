@@ -33,6 +33,13 @@ describe("rangeFromSearch", () => {
     })
   })
 
+  it("reads a custom range of any length uncapped, so a page that queries by it caps the span", () => {
+    expect(read("from=1900-01-01&to=2099-12-31")).toEqual({
+      preset: "custom",
+      range: { from: "1900-01-01", to: "2099-12-31" },
+    })
+  })
+
   it("reads an unknown preset, a reversed range or a malformed day as the default", () => {
     for (
       const query of ["range=forever", "from=2026-10-05&to=2026-10-01", "from=1st&to=2026-10-01"]

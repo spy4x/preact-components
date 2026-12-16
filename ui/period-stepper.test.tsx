@@ -36,7 +36,9 @@ function returnButton(html: string, name = "This month"): string {
 
 /** The cell holding the period's name: its unseen sizers, then the live region. */
 function nameCell(html: string): string {
-  const cell = html.match(/<span class="grid[^"]*">.*?<span aria-live="polite".*?<\/span><\/span>/)
+  const cell = html.match(
+    /<span class="[^"]*\bgrid\b[^"]*">.*?<span aria-live="polite".*?<\/span><\/span>/,
+  )
     ?.[0]
   if (!cell) throw new Error(`no name cell in ${html}`)
   return cell
@@ -48,6 +50,19 @@ function sizers(html: string): string[] {
     ...nameCell(html).matchAll(/<span aria-hidden="true" class="invisible[^"]*">(.*?)<\/span>/g),
   ]
     .map((match) => match[1])
+}
+
+/** The stepper's four parts, named in the order they appear in its markup. */
+function partsInOrder(html: string): string[] {
+  const parts = {
+    previous: html.indexOf(`aria-label="Previous month"`),
+    next: html.indexOf(`aria-label="Next month"`),
+    name: html.indexOf(`aria-live="polite"`),
+    back: html.indexOf(">This month"),
+  }
+  const missing = Object.entries(parts).filter(([, at]) => at === -1)
+  if (missing.length > 0) throw new Error(`no ${missing.map(([part]) => part)} in ${html}`)
+  return Object.entries(parts).sort(([, a], [, b]) => a - b).map(([part]) => part)
 }
 
 /** Whether a button is hidden with `invisible`, keeping its place. */
@@ -101,7 +116,7 @@ describe("PeriodStepper", () => {
     const monday = sizers(stepper({ period: periodOf(PeriodUnit.Week, "2026-10-12", {}) }))
     // 2026 has 52 Mondays, the first on 5 January and the last on 28 December.
     expect(monday).toHaveLength(52)
-    expect(monday[0]).toBe("5–11 Jan 2026")
+    expect(monday[0]).toBe("5 – 11 Jan 2026")
     expect(monday.at(-1)).toBe("28 Dec 2026 – 3 Jan 2027")
     const sunday = sizers(
       stepper({
@@ -109,7 +124,7 @@ describe("PeriodStepper", () => {
         options: { firstWeekday: 7 },
       }),
     )
-    expect(sunday[0]).toBe("4–10 Jan 2026")
+    expect(sunday[0]).toBe("4 – 10 Jan 2026")
   })
 
   it("names the sizers in the locale prop over the translator's language", () => {
@@ -141,11 +156,38 @@ describe("PeriodStepper", () => {
     expect(august).toContain(`aria-keyshortcuts="T"`)
   })
 
-  it("puts the return button before the arrows, so it sits on the start side in both directions", () => {
-    const html = stepper({ period: AUGUST })
-    const back = html.indexOf(">This month<")
-    expect(back).toBeGreaterThan(-1)
-    expect(back).toBeLessThan(html.indexOf(`aria-label="Previous month"`))
+  it("puts the return button after the name by default, so the arrows start the row", () => {
+    for (const align of [undefined, "start"] as const) {
+      for (const period of [AUGUST, NOVEMBER]) {
+        expect(partsInOrder(stepper({ period, align }))).toEqual([
+          "previous",
+          "next",
+          "name",
+          "back",
+        ])
+      }
+    }
+  })
+
+  it("puts the return button before the arrows with align end, so the name ends the row", () => {
+    for (const period of [AUGUST, NOVEMBER]) {
+      expect(partsInOrder(stepper({ period, align: "end" }))).toEqual([
+        "back",
+        "previous",
+        "next",
+        "name",
+      ])
+    }
+    // Hidden as at the start: it keeps its width, takes no height and binds no key.
+    const november = returnButton(stepper({ align: "end" }))
+    expect(isHidden(november)).toBe(true)
+    const novemberTag = november.match(/^<button[^>]*>/)?.[0] ?? ""
+    expect(novemberTag).toMatch(/class="[^"]*\bh-0\b/)
+    expect(novemberTag).not.toMatch(/class="[^"]*(?<![\w-])hidden\b/)
+    expect(november).not.toContain("aria-keyshortcuts")
+    const august = returnButton(stepper({ period: AUGUST, align: "end" }))
+    expect(isHidden(august)).toBe(false)
+    expect(august).toContain(`aria-keyshortcuts="T"`)
   })
 
   it("binds [, ] and t, and says so in aria-keyshortcuts", () => {
@@ -174,6 +216,10 @@ describe("PeriodStepper", () => {
     expect(surfaces[0]).toContain("start-0")
     expect(surfaces[0]).not.toContain("start-1/2")
     expect(surfaces[0]).not.toContain("-translate-x-1/2")
+    // In right-to-left text the tooltip's own centring shifts it by half its width; the start edge
+    // must cancel that too (the render escapes `&` as `&amp;`).
+    expect(surfaces[0]).toContain("[&amp;:dir(rtl)]:translate-x-0")
+    expect(surfaces[0]).not.toContain("[&amp;:dir(rtl)]:translate-x-1/2")
     expect(surfaces[1]).toContain("start-1/2")
   })
 
@@ -191,7 +237,7 @@ describe("PeriodStepper", () => {
     expect(html).toContain(`aria-label="Previous week"`)
     expect(html).toContain(`aria-label="Next week"`)
     expect(html).toContain("This week")
-    expect(html).toContain("12–18 Oct 2026")
+    expect(html).toContain("12 – 18 Oct 2026")
   })
 
   it("finds today's week by the first weekday it is given", () => {

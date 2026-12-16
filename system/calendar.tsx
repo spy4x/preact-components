@@ -20,10 +20,11 @@
  * hydration — a no-JS page, or an embedded render — the cells keep the natural tab order they are
  * rendered with, which is the only way through them when nothing is listening for a key.
  *
- * **The week is the locale's.** Both the column order and the header text come from `Intl` (see
- * `@spy4x/time/locale`), so the grid starts on Monday in London, on Sunday in New York and on
- * Saturday in Cairo, and an Arabic header reads a weekday rather than the two characters all seven
- * share.
+ * **The locale sets the week, unless `firstWeekday` says otherwise.** By default the column order
+ * comes from `Intl` (see `@spy4x/time/locale`), so the grid starts on Monday in London, on Sunday
+ * in New York and on Saturday in Cairo; `firstWeekday` starts it on the day the reader chose
+ * instead. The header text is always the locale's, so an Arabic header reads a weekday rather than
+ * the two characters all seven share.
  */
 
 import { cn } from "@spy4x/preact-cn"
@@ -190,6 +191,12 @@ export interface CalendarProps {
    * Defaults to `"en-GB"`.
    */
   locale?: string
+  /**
+   * The day each week starts on, `1` = Monday … `7` = Sunday: the column order, the weekday
+   * headers and the week Home and End move along. Defaults to the locale's own first day. A value
+   * that is not a whole number from 1 to 7 throws a `RangeError` on render.
+   */
+  firstWeekday?: number
   /** Copy overrides. */
   labels?: Partial<CalendarLabels>
   /** Utilities for the outer container. */
@@ -225,6 +232,7 @@ export function Calendar(
     monthHref = (month) => `?month=${month}`,
     lowAvailabilityThreshold = 4,
     locale = "en-GB",
+    firstWeekday = localeFirstWeekday(locale),
     labels,
     class: className,
   }: CalendarProps,
@@ -235,7 +243,6 @@ export function Calendar(
     day: labels?.day ?? ((day: CalendarDay) => calendarDayWords(translator, day)),
   }
   const firstOfMonth = startOfMonth(monthAnchor)
-  const firstWeekday = localeFirstWeekday(locale)
   const headingId = `${useId()}-month`
 
   // A zone the platform cannot resolve is the environment failing rather than the caller's code:
@@ -334,7 +341,7 @@ export function Calendar(
       >
         {/* In the locale's language, so a page in another one still sets it as that language. */}
         <div role="row" lang={locale} class="grid grid-cols-7 gap-px">
-          {weekdayLabels(locale).map((weekday, column) => (
+          {weekdayLabels(locale, firstWeekday).map((weekday, column) => (
             <div
               key={weekday.long}
               role="columnheader"
