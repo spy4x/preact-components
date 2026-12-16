@@ -61,6 +61,10 @@ deno task --cwd pages screenshots  # retake docs/screenshots/ from the built dir
 `verify` and `screenshots` run through `infra/scripts/heavy.sh`: they wait for a slot of the
 machine-wide heavy-task limiter when the machine has one, and run plainly elsewhere (CI).
 
+`verify` first refuses an argument it does not know, and exits naming it: a typo such as
+`--ony=ui`, or `--component tag-input` with a space in place of `=`, would otherwise start the full
+run (`pages/verify-args.ts`).
+
 Before anything else, `verify` refuses a `dist/` that was not built from the working tree it is
 running against: `build.ts` writes a fingerprint of every source the build reads into
 `dist/.build-hash`, and `verify` recomputes it and compares before the static phase or the browser
@@ -343,9 +347,13 @@ one, and then that check moves to a spec. Nothing is moved for its own sake.
   checks are recorded in spec order all the same (`e2e/ordered-pool.ts`). A spec shares the
   processor with up to three others.
 - **Waiting.** Use locators and let them wait: `locator.click()`, `locator.waitFor()`,
-  `locator.filter({ hasText })`. No sleeps and no polling loops. The dependency is
-  `playwright-core`, which has no `expect`; a state is asserted by waiting for a locator that
-  matches only in that state, such as `toggle.and(page.locator('[aria-checked="true"]'))`.
+  `locator.filter({ hasText })`. No hand-written sleeps or polling loops. A wait to prove that
+  nothing happens uses `hold` from `checks/harness.ts`, which grows with `--cpu-throttle` and the
+  host's load, or `holdMs` for the same wait inside an `evaluate`; `poll` from the same file, or
+  `PAGE_UNTIL` inside an `evaluate`, replaces a loop. `no-sleeps.test.ts` fails on a fixed sleep
+  in `e2e/` and in `checks/`. The dependency is `playwright-core`, which has no `expect`; a state
+  is asserted by waiting for a locator that matches only in that state, such as
+  `toggle.and(page.locator('[aria-checked="true"]'))`.
 - **Accessibility.** `e2e/ui-guide.spec.ts` runs axe's default rule set on every guide page, in
   the light and the dark palette, once the page's late content is drawn (the Map's tiles). Each
   page and palette is two specs, the contrast rule and every other rule, because the whole scan of
@@ -367,8 +375,11 @@ one, and then that check moves to a spec. Nothing is moved for its own sake.
   stage's dotted background is taken off before the scan, so the text on it is measured. A
   further spec per page forces `:hover` on every hovered row and measures the contrast rule on
   the rows that repaint, in the light, dark and ink palettes. Nothing that opens (a dialog, a
-  menu, a toast) is scanned; for one component's markup, run
-  `new AxeBuilder({ page }).include(selector)` in that package's spec.
+  menu, a toast) is scanned; for one component's markup, call `axeCleanIn(page, selector)`
+  (`e2e/axe-clean.ts`) in that package's spec. It takes the dots off too, and fails when axe could
+  not decide or did not measure colour contrast there. `e2e/axe-builder.test.ts` fails on a new
+  direct `new AxeBuilder` call anywhere else; its `LEGACY` list holds the older ones until #1924
+  moves them.
 - **How they run.** As the last block of `verify`'s browser phase, named `e2e`, after the blocks
   under `checks/`. Playwright attaches to the Chromium `verify` already launched
   (`connectOverCDP`) and uses the same preview server, so there is no second browser, nothing is

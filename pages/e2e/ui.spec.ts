@@ -34,6 +34,7 @@ import { specs as loading } from "./ui/loading.spec.ts"
 import { specs as unsavedGuard } from "./ui/unsaved-guard.spec.ts"
 import { specs as tagInput } from "./ui/tag-input.spec.ts"
 import { specs as toggleChips } from "./ui/toggle-chips.spec.ts"
+import { specs as pagination } from "./ui/pagination.spec.ts"
 import { specs as linkChips } from "./ui/link-chips.spec.ts"
 import { specs as radio } from "./ui/radio.spec.ts"
 import { specs as radioChips } from "./ui/radio-chips.spec.ts"
@@ -91,6 +92,7 @@ import { specs as planCard } from "./ui/plan-card.spec.ts"
 import { specs as pricingTable } from "./ui/pricing-table.spec.ts"
 import { specs as imageGallery } from "./ui/image-gallery.spec.ts"
 import { specs as checkbox } from "./ui/checkbox.spec.ts"
+import { specs as turnstile } from "./ui/turnstile.spec.ts"
 
 /** Each file's specs, by its name under `e2e/ui/` without `.spec.ts`. */
 export const specsByFile: Readonly<Record<string, readonly Spec[]>> = {
@@ -126,6 +128,7 @@ export const specsByFile: Readonly<Record<string, readonly Spec[]>> = {
   "unsaved-guard": unsavedGuard,
   "tag-input": tagInput,
   "toggle-chips": toggleChips,
+  pagination,
   "link-chips": linkChips,
   radio,
   "radio-chips": radioChips,
@@ -182,6 +185,7 @@ export const specsByFile: Readonly<Record<string, readonly Spec[]>> = {
   "pricing-table": pricingTable,
   "image-gallery": imageGallery,
   checkbox,
+  turnstile,
 }
 
 export const specs: readonly Spec[] = Object.values(specsByFile).flat()

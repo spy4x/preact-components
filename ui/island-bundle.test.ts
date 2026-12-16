@@ -61,7 +61,8 @@ const ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   // (#1298).
   // The trigger drawn by a component of its own, which `SiteSearch` draws before its palette
   // loads: 63.1 KB (#1403).
-  "island-command-palette.tsx": 64_000,
+  // `Toastr` pausing on hover and on focus as two separate holds: 64.1 KB (#1875).
+  "island-command-palette.tsx": 65_000,
   // An article figure: `Explorable`, a `Slider`, stacked `Bars` and a `DotPlot`: 36.0 KB (#958, #524).
   // Eight series colours instead of five, in the chart's palette class: 36.2 KB (#957).
   "island-explorable-bars.tsx": 37_000,

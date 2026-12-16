@@ -1,4 +1,4 @@
-import { type Devtools, poll } from "../harness.ts"
+import { type Devtools, hold, poll } from "../harness.ts"
 
 /**
  * Press and release `key` as Safari sends the key press that ends an input method's composition:
@@ -96,10 +96,11 @@ interface Composition {
  *
  * Each step is an `Input.imeSetComposition`, the browser's own path for composition text: the
  * field gets `compositionstart`, then an `input` event with `isComposing` true for every step. The
- * commit is an `Input.insertText` of the finished word, which ends the composition. A short fixed
- * wait after each step proves an absence — a list that re-filtered on the step re-renders at once,
- * so 150 ms is time for a wrong one to show — and a mutation observer on the list catches a change
- * that came and went between reads. After the commit, the list is polled until it changes.
+ * commit is an `Input.insertText` of the finished word, which ends the composition. After each
+ * step, once the field shows the composed text, a hold proves an absence — a list that re-filtered
+ * on the step re-renders at once, so 150 ms (scaled to load) is time for a wrong one to show — and
+ * a mutation observer on the list catches a change that came and went between reads. After the
+ * commit, the list is polled until it changes.
  *
  * @param devtools The connected session; `field` must already have focus.
  * @param field Page expression for the text field.
@@ -145,8 +146,12 @@ export async function composeThenCommit(
       selectionStart: text.length,
       selectionEnd: text.length,
     })
-    await new Promise((done) => setTimeout(done, 150))
-    fields.push(await devtools.evaluate<string>(`(${field})?.value ?? "missing"`))
+    // Once the field shows the composed text (a field that never does is reported as read), hold so
+    // a list that wrongly re-filters on the step has time to show it.
+    const value = () => devtools.evaluate<string>(`(${field})?.value ?? "missing"`)
+    await poll(async () => await value() === text, 2_000)
+    await hold(150)
+    fields.push(await value())
     seen.push(await read())
   }
   const mutations = await devtools.evaluate<number>(

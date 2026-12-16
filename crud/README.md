@@ -224,7 +224,8 @@ The harness is the six parts, once:
    found leaves the fields disabled. Either way nothing typed into a blank form is lost.
 2. **Validate on every change** with arktype, plus the caller's own checks through `validate`, which
    runs after the schema and may read signals — that is how a check against a not-yet-loaded
-   collection fixes itself. A rule that compares two fields, or a value arktype rejects before it
+   collection fixes itself. A new `schema` or `validate` re-validates the form at once, without
+   waiting for the next change. A rule that compares two fields, or a value arktype rejects before it
    becomes an object, has no field row of its own to report against; `validateSchema` files that
    under `FORM_FIELD` (from `@spy4x/validation/model`) instead of dropping it, and the editor shows
    it as a form-level message — see part 6.
@@ -236,12 +237,17 @@ The harness is the six parts, once:
 5. **Submit**: an add calls `create` and hands the new row to `onCreated` (navigate from there); an
    edit calls `update` and reloads the row from the store. A save the store refuses, or one that
    throws, is shown above Save in an `ErrorState` (a `role="alert"`) as `Couldn't save: <the store's message>`
-   (`saveErrorLabel` replaces the first part) and stays until the next save.
+   (`saveErrorLabel` replaces the first part) and stays until the next save. While the save is in
+   flight the form and Save are `aria-busy`, and Save is `aria-disabled` and ignores presses, but
+   nothing is natively disabled: the field or the Save that had focus keeps it, so a keyboard user
+   is not thrown to the top of the page. A second submit is refused until the store answers. Text
+   typed while the save is in flight stays in the form: a successful update reloads the row from
+   the store only when nothing changed since Save was pressed.
 6. **Chrome**: page title, error line, card, footer with the archive toggle, Cancel and Save, and the
    dependency block. The error line is an `ErrorState` (a `role="alert"`) saying `notFoundLabel`
    when `editId` names a row the store does not hold; the card then gives way to Cancel alone, so
    there is no empty form under the message and still a way back. A viewer `canChange` refuses gets the fields disabled and a footer with Cancel
-   alone, so there is still a way back. Save is live only when the form is initialised, valid, idle and unblocked. Any
+   alone, so there is still a way back. Save is enabled only when the form is initialised, valid and unblocked, and busy (not disabled) while a save is in flight. Any
    `FORM_FIELD` message from part 2 renders as a live region above Save — present on every
    render, empty until such an issue arrives, and named by Save's `aria-describedby` at all times, so
    a screen-reader user who reaches the (possibly disabled) button is told why. arktype's default

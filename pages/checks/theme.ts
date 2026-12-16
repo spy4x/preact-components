@@ -5,6 +5,7 @@ import {
   check,
   CONTRAST_HELPERS,
   type Devtools,
+  holdMs,
   inFreshFrame,
   openGuidePage,
   PAGE_UNTIL,
@@ -314,14 +315,14 @@ export async function themeChecks(devtools: Devtools): Promise<void> {
     const canvas = () => getComputedStyle(document.body).backgroundColor
 
     // The baseline needs no wait, as in the probe above. The read after setting the attribute
-    // waits a fixed 30ms on purpose: this proves the canvas does NOT change, and there is no
+    // holds 30ms, scaled to the load, on purpose: this proves the canvas does NOT change, and there is no
     // condition to poll for a change that must never come.
     root.classList.remove("dark")
     root.removeAttribute("data-theme")
     const before = canvas()
 
     root.setAttribute("data-theme", "ink")
-    await new Promise((done) => setTimeout(done, 30))
+    await new Promise((done) => setTimeout(done, ${holdMs(30)}))
     const withInk = canvas()
 
     root.classList.toggle("dark", wasDark)
