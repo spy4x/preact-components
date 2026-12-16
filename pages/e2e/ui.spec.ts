@@ -87,6 +87,7 @@ import { specs as inlineEdit } from "./ui/inline-edit.spec.ts"
 import { specs as copyButton } from "./ui/copy-button.spec.ts"
 import { specs as helpPopover } from "./ui/help-popover.spec.ts"
 import { specs as hoverCard } from "./ui/hover-card.spec.ts"
+import { specs as tooltip } from "./ui/tooltip.spec.ts"
 import { specs as enhancedForm } from "./ui/enhanced-form.spec.ts"
 import { specs as keyshortcuts } from "./ui/keyshortcuts.spec.ts"
 import { specs as planCard } from "./ui/plan-card.spec.ts"
@@ -178,6 +179,7 @@ export const specsByFile: Readonly<Record<string, readonly Spec[]>> = {
   "copy-button": copyButton,
   "help-popover": helpPopover,
   "hover-card": hoverCard,
+  tooltip,
   "status-mark": statusMark,
   elapsed,
   timeline,
