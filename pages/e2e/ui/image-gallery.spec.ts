@@ -33,7 +33,7 @@ async function expectDisabled(button: Locator, name: string, disabled: boolean):
 export const specs: readonly Spec[] = [
   {
     name: "ImageGallery strip: at 1440 px with three of six slides in view, Next walks the " +
-      "counter one slide per press to 6 / 6 and Previous walks it back to 1 / 6",
+      "counter one slide per press to 6 of 6 and Previous walks it back to 1 of 6",
     pageId: "ui",
     run: async (page) => {
       await page.setViewportSize({ width: 1440, height: 900 })
@@ -45,7 +45,7 @@ export const specs: readonly Spec[] = [
       await row.scrollIntoViewIfNeeded()
       await next.waitFor()
       await row.evaluate((element) => element.scrollTo({ left: 0 }))
-      await expectCounter(page, counter, "1 / 6")
+      await expectCounter(page, counter, "1 of 6")
 
       // The bug needs several slides in view at once: fail loudly if the demo stops showing three.
       const inView = await row.evaluate((element) => {
@@ -57,26 +57,26 @@ export const specs: readonly Spec[] = [
       })
       if (inView < 3) throw new Error(`${inView} slides fit in the row at 1440 px, not 3`)
 
-      await expectDisabled(previous, "Previous at 1 / 6", true)
-      await expectDisabled(next, "Next at 1 / 6", false)
+      await expectDisabled(previous, "Previous at 1 of 6", true)
+      await expectDisabled(next, "Next at 1 of 6", false)
       const walked: string[] = []
       for (let position = 2; position <= 6; position++) {
-        await expectDisabled(next, `Next at ${position - 1} / 6`, false)
+        await expectDisabled(next, `Next at ${position - 1} of 6`, false)
         await next.click()
-        await expectCounter(page, counter, `${position} / 6`)
+        await expectCounter(page, counter, `${position} of 6`)
         walked.push(`${position}`)
       }
-      await expectDisabled(next, "Next at 6 / 6", true)
-      await expectDisabled(previous, "Previous at 6 / 6", false)
+      await expectDisabled(next, "Next at 6 of 6", true)
+      await expectDisabled(previous, "Previous at 6 of 6", false)
 
       for (let position = 5; position >= 1; position--) {
-        await expectDisabled(previous, `Previous at ${position + 1} / 6`, false)
+        await expectDisabled(previous, `Previous at ${position + 1} of 6`, false)
         await previous.click()
-        await expectCounter(page, counter, `${position} / 6`)
+        await expectCounter(page, counter, `${position} of 6`)
         walked.push(`${position}`)
       }
-      await expectDisabled(previous, "Previous at 1 / 6", true)
-      await expectDisabled(next, "Next at 1 / 6", false)
+      await expectDisabled(previous, "Previous at 1 of 6", true)
+      await expectDisabled(next, "Next at 1 of 6", false)
 
       // The page-wide scans in `ui-guide.spec.ts` measure contrast with the demo's dotted
       // background taken off; here every other rule runs on the strip itself.

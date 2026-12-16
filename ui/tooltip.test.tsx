@@ -231,6 +231,13 @@ describe("Tooltip", () => {
     expect(html).toContain("ml-2")
     expect(html).toContain("max-w-sm")
   })
+
+  it("drops a default class that a caller's class conflicts with", () => {
+    const html = render(<Tooltip ariaLabel="a" content="c" contentClass="max-w-sm">x</Tooltip>)
+
+    expect(html).toContain("max-w-sm")
+    expect(html).not.toContain("max-w-xs")
+  })
 })
 
 /**

@@ -23,8 +23,10 @@ import { KpiGrid } from "@spy4x/preact-charts/kpi"
 import { LineChart, type LineSeries } from "@spy4x/preact-charts/line-chart"
 import { type RankedBarColumns, RankedBars } from "@spy4x/preact-charts/ranked-bars"
 import { useSignal } from "@preact/signals"
+import { Button } from "@spy4x/preact-ui/button"
 import { entries } from "../record.ts"
 import type { DemoFragment } from "../registry.ts"
+import { ArabicSwitch } from "./arabic-demo.tsx"
 
 /** A handful of rows in the shape `Bars` takes — no helper, no fetch, no scale to compute. */
 const bars: BarDatum[] = [
@@ -65,6 +67,33 @@ const signups = [{
     y: [12, 15, 9, 14, 18, 22, 17][day % 7] + day,
   })),
 }]
+
+/**
+ * The 30 days of sign-ups again, handed over only when the visitor asks, so the chart mounts empty
+ * first, the way it does while an app fetches its data (#1879).
+ */
+function LateLineChart() {
+  const series = useSignal<LineSeries[]>([])
+  return (
+    <div data-e2e="chart-loads-late" class="flex flex-col items-start gap-2">
+      <Button
+        variant="secondary"
+        onClick={() => series.value = signups}
+        data-e2e="chart-load"
+      >
+        Load sign-ups
+      </Button>
+      <LineChart
+        class="self-stretch"
+        series={series.value}
+        title="Sign-ups per day"
+        emptyLabel="No sign-ups loaded yet."
+        height={160}
+        valueFormat={(value) => value.toFixed(0)}
+      />
+    </div>
+  )
+}
 
 /** Four slices summing to 100, so the legend percentages read as a whole. */
 const traffic: { label: string; value: number; href?: string }[] = [
@@ -268,12 +297,13 @@ const sleep: DotPlotRow[] = [
 
 /**
  * The steps of a website launch: what each waits on, one finished, one late, one the launch hangs
- * on, and an optional review drawn dashed.
+ * on, and an optional review drawn dashed, whose label is too long for two lines. Three columns,
+ * so the graph fits the card's frame on a wide screen.
  */
 const launchSteps: GraphNode[] = [
-  // Listed first, drawn fourth: the graph orders boxes by what comes first, not by this list.
-  { id: "launch", label: "Launch", href: "?step=launch", badge: "#4" },
-  { id: "brief", label: "Write the brief", href: "?step=brief", tone: "positive", badge: "Done" },
+  // Listed first, drawn last: the graph orders boxes by what comes first, not by this list.
+  { id: "launch", label: "Launch", href: "?step=launch", badge: "#3" },
+  { id: "domain", label: "Buy the domain", href: "?step=domain", tone: "positive", badge: "Done" },
   { id: "design", label: "Design the pages", href: "?step=design", badge: "2 of 5 pages" },
   { id: "copy", label: "Write the copy", href: "?step=copy", tone: "warning", badge: "Late" },
   {
@@ -282,22 +312,23 @@ const launchSteps: GraphNode[] = [
     href: "?step=build",
     tone: "accent",
     emphasis: true,
-    badge: "Holds back 2",
+    badge: "Holds back the launch",
     description: "Everything after it waits on this step",
   },
-  { id: "review", label: "Legal review of the privacy page", badge: "Optional" },
-  { id: "social", label: "Announce it", badge: "#5" },
+  {
+    id: "review",
+    label: "Legal review of the privacy page, the cookie banner and the terms",
+    badge: "Optional",
+  },
 ]
 
 const launchLinks: GraphEdge[] = [
-  { from: "brief", to: "design" },
-  { from: "brief", to: "copy" },
+  { from: "domain", to: "build" },
   { from: "design", to: "build" },
   { from: "copy", to: "build", tone: "warning" },
   { from: "copy", to: "review", style: "dashed" },
   { from: "build", to: "launch", tone: "accent" },
   { from: "review", to: "launch", style: "dashed" },
-  { from: "launch", to: "social" },
 ]
 
 export const chartsDemos = {
@@ -402,14 +433,14 @@ export const chartsDemos = {
   },
   DependencyGraph: {
     summary:
-      "Boxes joined by curved arrows, laid out left to right by what comes first, drawn complete on the server; hovering or focusing a step keeps its chain and dims the rest, with CSS alone.",
+      "Boxes joined by curved arrows, laid out by what comes first in the page's reading direction, mirrored on a right-to-left page, drawn complete on the server; hovering or focusing a step keeps its chain and dims the rest, with CSS alone.",
     wide: true,
     props: [
       {
         name: "nodes",
         type: "{ id, label, href?, tone?, emphasis?, badge?, description? }[]",
         description:
-          "The boxes. `href` makes one a link and a Tab stop, `tone` colours its outline as `Kpi`'s tones, `emphasis` thickens it, `badge` is a short second line and `description` is read and shown on hover only.",
+          "The boxes. A `label` takes up to two lines, then an ellipsis. `href` makes one a link and a Tab stop, `tone` colours its outline as `Kpi`'s tones, `emphasis` thickens it, `badge` is a short second line and `description` is read and shown on hover only.",
       },
       {
         name: "edges",
@@ -551,31 +582,34 @@ export const chartsDemos = {
   referenceLabel="Target"
 />`,
     render: () => (
-      <div class="flex flex-col gap-6">
-        <LineChart
-          series={revenue}
-          xAxis="time"
-          title="Revenue, k€"
-          referenceValue={12}
-          referenceLabel="Target"
-          valueFormat={(value) => value.toFixed(1)}
-        />
-        <LineChart
-          series={orders}
-          title="Orders per month"
-          height={180}
-          yDomain={[0, 60]}
-          valueFormat={(value) => value.toFixed(0)}
-        />
-        <div data-e2e="chart-30-days">
+      <ArabicSwitch name="line-chart">
+        <div class="flex flex-col gap-6">
           <LineChart
-            series={signups}
-            title="Sign-ups per day"
-            height={160}
+            series={revenue}
+            xAxis="time"
+            title="Revenue, k€"
+            referenceValue={12}
+            referenceLabel="Target"
+            valueFormat={(value) => value.toFixed(1)}
+          />
+          <LineChart
+            series={orders}
+            title="Orders per month"
+            height={180}
+            yDomain={[0, 60]}
             valueFormat={(value) => value.toFixed(0)}
           />
+          <div data-e2e="chart-30-days">
+            <LineChart
+              series={signups}
+              title="Sign-ups per day"
+              height={160}
+              valueFormat={(value) => value.toFixed(0)}
+            />
+          </div>
+          <LateLineChart />
         </div>
-      </div>
+      </ArabicSwitch>
     ),
   },
   Kpi: {
