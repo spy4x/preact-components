@@ -47,12 +47,29 @@ interface Calls {
   removes: string[]
 }
 
-/** Answers Cloudflare's script with {@link STUB}, or fails it; returns how many requests came. */
-async function stubScript(page: Page, fail = false): Promise<() => number> {
+/**
+ * {@link STUB} whose `render` hands the widget a token, then throws, as Cloudflare's does on a site
+ * key it refuses.
+ */
+const THROWING_STUB = `${STUB}
+  globalThis.turnstile.render = (container, options) => {
+    options.callback("token")
+    throw new Error("Invalid sitekey")
+  }
+`
+
+/**
+ * Answers Cloudflare's script with {@link STUB}, fails it, or answers with {@link THROWING_STUB};
+ * returns how many requests came.
+ */
+async function stubScript(page: Page, fail: boolean | "render" = false): Promise<() => number> {
   let requests = 0
   await page.route(SCRIPT, async (route) => {
     requests++
-    await (fail ? route.abort() : route.fulfill({ contentType: "text/javascript", body: STUB }))
+    await (fail === true ? route.abort() : route.fulfill({
+      contentType: "text/javascript",
+      body: fail === "render" ? THROWING_STUB : STUB,
+    }))
   })
   return () => requests
 }
@@ -307,6 +324,22 @@ export const specs: readonly Spec[] = [
         .filter({ hasText: "The bot check did not load. Reload the page to try again." })
       await alert.nth(1).waitFor()
       await tokenLine(page, "light", "none").waitFor()
+      await axeClean(page)
+    },
+  },
+  {
+    name:
+      "Turnstile: a render that throws shows the load error in each group and drops the token " +
+      "it handed over",
+    pageId: "ui",
+    run: async (page) => {
+      await stubScript(page, "render")
+      await card(page).locator(`[data-e2e="turnstile-load"]`).click()
+      const alert = card(page).getByRole("group", { name: "Bot check" }).getByRole("alert")
+        .filter({ hasText: "The bot check did not load. Reload the page to try again." })
+      await alert.nth(1).waitFor()
+      await tokenLine(page, "light", "none").waitFor()
+      await tokenLine(page, "dark", "none").waitFor()
       await axeClean(page)
     },
   },

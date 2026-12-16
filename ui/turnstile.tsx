@@ -168,6 +168,8 @@ export function Turnstile(props: TurnstileProps): JSX.Element | null {
     let unmounted = false
     failed.value = false
     setProblem(WidgetProblem.None)
+    // `.catch` comes after `.then`, so a render that throws (a site key Cloudflare refuses) falls
+    // back like a failed load.
     loadTurnstile().then((api) => {
       if (unmounted || container.current === null) return
       const id = api.render(container.current, {
@@ -192,7 +194,7 @@ export function Turnstile(props: TurnstileProps): JSX.Element | null {
         },
       })
       if (id !== undefined) widget.current = { api, id }
-    }, () => {
+    }).catch(() => {
       if (unmounted) return
       failed.value = true
       onToken.current?.(null)
