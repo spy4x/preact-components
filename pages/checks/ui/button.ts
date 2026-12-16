@@ -3,6 +3,7 @@ import {
   check,
   CONTRAST_HELPERS,
   type Devtools,
+  hold,
   pointerToCorner,
   poll,
   pressKey,
@@ -86,9 +87,9 @@ export async function busyButtonChecks(devtools: Devtools): Promise<void> {
 
   await pressKey(devtools, "Enter")
   await pressKey(devtools, "Space")
-  // A fixed wait, not a poll: it proves a press does nothing, and an absence has no state to poll
+  // A hold, not a poll: it proves a press does nothing, and an absence has no state to poll
   // for. A press that got through would re-render the counter at once; give it time to show up.
-  await new Promise((done) => setTimeout(done, 200))
+  await hold(200)
   const pressed = await devtools.evaluate<BusyState>(BUSY_STATE)
   check(
     "a busy Button ignores Enter and Space: its onClick does not run again",
@@ -164,9 +165,9 @@ export async function busySubmitChecks(devtools: Devtools): Promise<void> {
   await pressKey(devtools, "Enter")
   await devtools.evaluate<null>(`(${submit}.focus(), null)`)
   await pressKey(devtools, "Enter")
-  // A fixed wait, not a poll: it proves a submission does not happen, and an absence has no state
+  // A hold, not a poll: it proves a submission does not happen, and an absence has no state
   // to poll for. One that got through would re-render the counter at once; give it time to show up.
-  await new Promise((done) => setTimeout(done, 200))
+  await hold(200)
   const again = await devtools.evaluate<BusySubmitState>(BUSY_SUBMIT_STATE)
   check(
     "a busy submit Button keeps its form from being sent again, from the field or from itself",
@@ -501,8 +502,8 @@ export async function hotkeyPropChecks(devtools: Devtools): Promise<void> {
     return
   }
   const read = () => devtools.evaluate<HotkeyButtonState>(HOTKEY_BUTTON_STATE)
-  // A fixed wait for the checks that prove a press did nothing: an absence has nothing to poll.
-  const settle = () => new Promise((done) => setTimeout(done, 200))
+  // A hold for the checks that prove a press did nothing: an absence has nothing to poll.
+  const settle = () => hold(200)
   const blur = () => devtools.evaluate<null>(`(document.activeElement?.blur(), null)`)
   const n = plainKey("n")
 
@@ -616,7 +617,7 @@ async function tabsHotkeyCheck(devtools: Devtools): Promise<void> {
   await poll(() => devtools.evaluate<boolean>(`${selected} === "guide-tab-detail-tab"`), 3_000)
   const two = await devtools.evaluate<string>(selected)
   await pressChord(devtools, plainKey("3"))
-  await new Promise((done) => setTimeout(done, 200))
+  await hold(200)
   const three = await devtools.evaluate<string>(selected)
   await pressChord(devtools, plainKey("1"))
   await poll(() => devtools.evaluate<boolean>(`${selected} === "guide-tab-overview-tab"`), 3_000)
@@ -817,7 +818,7 @@ async function dropdownItemHotkeyChecks(devtools: Devtools): Promise<void> {
     return
   }
   const read = () => devtools.evaluate<DropdownHotkeyState>(DROPDOWN_HOTKEY_STATE)
-  const settle = () => new Promise((done) => setTimeout(done, 200))
+  const settle = () => hold(200)
   const blur = () => devtools.evaluate<null>(`(document.activeElement?.blur(), null)`)
 
   const start = await read()
