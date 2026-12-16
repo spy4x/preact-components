@@ -13,6 +13,7 @@ import { MoreMenu } from "./page-header.tsx"
 import { Progress } from "./progress.tsx"
 import { TOUCH_TARGET } from "./touch-target.ts"
 import { useFocusAfterRemoval, useFocusFallback } from "./use-focus-after-removal.ts"
+import { viewedIndex } from "./attachment-viewing.ts"
 
 /**
  * Where one file of an {@link AttachmentList} stands: `"uploading"` (bytes on the way),
@@ -256,22 +257,33 @@ export function AttachmentList({
   const translator = useT()
   const words = labelsFrom(translator, "AttachmentList", defaultLabels(translator), labels, NAMED)
   const list = useRef<HTMLUListElement>(null)
-  const viewing = useSignal<number | null>(null)
-  useFocusAfterRemoval(list, items.map((item) => item.id), removingId, {
+  // The viewed image's id, never its position, so the lightbox stays on that image when the list
+  // changes while it is open.
+  const viewing = useSignal<string | null>(null)
+  const images = attachmentImages(items)
+  const index = viewedIndex(images, viewing.value)
+  // The viewed image left the list's images, so the lightbox closes. Its opener has gone with it,
+  // so focus goes where it goes after a removal, or into the row when the file stayed.
+  const lost = index === null ? viewing.value : null
+  useFocusAfterRemoval(list, items.map((item) => item.id), removingId ?? lost, {
     target: rowAction,
     fallback: focusAfterLast,
   })
+  useEffect(() => {
+    if (lost === null) return
+    viewing.value = null
+    const row = list.current?.children[items.findIndex((item) => item.id === lost)]
+    if (row instanceof HTMLElement) (row.querySelector<HTMLElement>(ROW_CONTROLS) ?? row).focus()
+  }, [lost])
 
   if (items.length === 0) return null
-  const images = attachmentImages(items)
 
   return (
     <Card class={className}>
       <ul ref={list} aria-label={words.list} class="divide-y divide-subtle">
         {items.map((item) => {
           const metaId = `${id}-${item.id}-meta`
-          const imageIndex = images.findIndex((image) => image.id === item.id)
-          const opens = imageIndex >= 0
+          const opens = images.some((image) => image.id === item.id)
           const downloads = !opens && item.status === "ready" && onDownload !== undefined &&
             !isImage(item)
           return (
@@ -285,7 +297,7 @@ export function AttachmentList({
                 : downloads
                 ? words.downloadFile(item.name)
                 : undefined}
-              onPress={() => opens ? viewing.value = imageIndex : onDownload?.(item)}
+              onPress={() => opens ? viewing.value = item.id : onDownload?.(item)}
               onDownload={onDownload}
               onRemove={onRemove}
               onCancel={onCancel}
@@ -298,10 +310,10 @@ export function AttachmentList({
         <Lightbox
           {...lightboxLabels}
           images={images}
-          index={viewing.value ?? 0}
-          open={viewing.value !== null}
+          index={index ?? 0}
+          open={index !== null}
           onClose={() => viewing.value = null}
-          onIndexChange={(index) => viewing.value = index}
+          onIndexChange={(next) => viewing.value = images[next]?.id ?? null}
         />
       )}
     </Card>
