@@ -1905,7 +1905,10 @@ export const specs: readonly Spec[] = [
       await tools.hover()
       await tipOf(tools).waitFor({ state: "visible" })
       // Let the 150 ms fade in end, so the leave starts from a fully shown tooltip.
-      await page.waitForTimeout(400)
+      await page.waitForFunction(
+        (tip) => getComputedStyle(tip).opacity === "1" && tip.getAnimations().length === 0,
+        await tipOf(tools).elementHandle(),
+      )
       await page.mouse.move(1200, 10)
       // A fade out would still show it here, or run as an animation, or at least have a duration:
       // the duration does not depend on how fast this read arrives.
@@ -1932,7 +1935,8 @@ export const specs: readonly Spec[] = [
       const focused = column.locator(`[data-e2e="rail-shell-entry"]:focus`)
       const ring = () => focused.evaluate((element) => getComputedStyle(element).outlineColor)
       const first = await ring()
-      await page.waitForTimeout(400)
+      // A fade would change the colour within this time; nothing should change.
+      await hold(400)
       const settled = await ring()
       if (first !== settled) throw new Error(`the ring was ${first} at first, ${settled} later`)
       return `the ring is ${settled} from the start`
