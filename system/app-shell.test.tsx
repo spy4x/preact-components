@@ -280,10 +280,10 @@ describe("AppShell", () => {
     })
     const column = whole(html, "rail-shell-column", "aside")
     expect(column).toMatch(/<a href="\/notifications"[^>]*aria-keyshortcuts="Control\+I"/)
-    expect(column).toContain(">Notifications (G I)<")
+    expect(column).toContain(">Notifications (G then I)<")
     const sequence = shell({ notifications: { href: "/notifications", keyshortcuts: ["g i"] } })
     expect(sequence).not.toContain("aria-keyshortcuts")
-    expect(sequence).toContain(">Notifications (G I)<")
+    expect(sequence).toContain(">Notifications (G then I)<")
     const relabelled = shell({
       notifications: { href: "/notifications", keyshortcuts: ["shift+i"] },
       labels: { kbd: { shift: "Umschalt" } },
