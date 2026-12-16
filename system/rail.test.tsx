@@ -12,6 +12,10 @@ import {
   entryTip,
 } from "./rail-parts.tsx"
 import type { LinkClickEvent } from "@spy4x/preact-ui/link"
+import { createTranslator } from "@spy4x/platform/universal/i18n"
+import { I18nContext } from "@spy4x/preact-ui/i18n"
+import uiDe from "@spy4x/preact-ui/i18n/de"
+import uiEn from "@spy4x/preact-ui/i18n/en"
 import { onAppPage } from "../ui/testdata/page-at.ts"
 
 /** `count` items keyed `i1`…, each a link to `/i1`…. */
@@ -440,6 +444,50 @@ describe("Rail", () => {
     expect(barIn(tabbar("/i1"), moreButton)).toEqual([])
   })
 
+  /** The classes of the first `<span>` whose whole text is `text`. */
+  const labelClass = (html: string, text: string) =>
+    html.match(new RegExp(`<span class="([^"]*)">${text}</span>`))?.[1].split(" ") ?? []
+
+  it("keeps the current tab's label medium, so it is as wide as when idle", () => {
+    const html = render(<Rail variant="labels" items={itemsOf(5)} currentKey="i2">page</Rail>)
+    const tabbar = region(html, "rail-shell-tabbar", "nav")
+    for (const text of ["Item 2", "Item 1"]) {
+      expect(labelClass(tabbar, text)).toContain("font-medium")
+      expect(labelClass(tabbar, text)).not.toContain("font-semibold")
+    }
+    const column = region(html, "rail-shell-rail", "nav")
+    expect(controlClass(linkTags(column, "/i2")[0]).split(" ")).toContain("font-semibold")
+    expect(labelClass(column, "Item 2")).not.toContain("font-medium")
+  })
+
+  it("keeps More's label medium while the current page is behind it", () => {
+    for (const currentKey of ["i6", "i1"]) {
+      const html = render(<Rail items={itemsOf(7)} currentKey={currentKey}>page</Rail>)
+      const tabbar = region(html, "rail-shell-tabbar", "nav")
+      expect(labelClass(tabbar, "More")).toContain("font-medium")
+      expect(labelClass(tabbar, "More")).not.toContain("font-semibold")
+    }
+    const dialog = region(
+      render(<Rail items={itemsOf(7)} currentKey="i6">page</Rail>),
+      "rail-shell-dialog",
+      "dialog",
+    )
+    expect(controlClass(linkTags(dialog, "/i6")[0]).split(" ")).toContain("font-semibold")
+    expect(labelClass(dialog, "Item 6")).not.toContain("font-medium")
+  })
+
+  it("lets a tab grow to its label's word, up to half a bar it shares, More included", () => {
+    const tabbar = region(render(<Rail items={itemsOf(7)}>page</Rail>), "rail-shell-tabbar", "nav")
+    const slots = [...tabbar.matchAll(/<li class="([^"]*)"/g)].map((match) => match[1].split(" "))
+    expect(slots.length).toBe(5)
+    for (const slot of slots) {
+      expect(slot).toContain("flex-1")
+      expect(slot).toContain("max-w-1/2")
+      expect(slot).not.toContain("min-w-0")
+      expect(slot).toContain("only:max-w-none")
+    }
+  })
+
   it("draws no edge bar on the labels variant's primary action while it is current", () => {
     const html = render(
       <Rail variant="labels" items={itemsOf(3)} primary={primary} currentKey="new">page</Rail>,
@@ -861,14 +909,52 @@ describe("Rail for a site: RailEntry, sheet-only items, footer", () => {
         page
       </Rail>,
     )
-    expect(html).toMatch(/data-e2e="rail-shell-tooltip"><span[^>]*>Transactions \(G X\)</)
+    expect(html).toMatch(/data-e2e="rail-shell-tooltip"><span[^>]*>Transactions \(G then X\)</)
     expect(html).not.toContain("aria-keyshortcuts")
-    // Presses are spaced on Apple platforms too; the keys of one press are not.
-    expect(entryTip("Transactions", ["g x"], true)).toBe("Transactions (G X)")
-    expect(entryTip("Settings", ["mod+g s"], true)).toBe("Settings (⌘G S)")
-    expect(entryTip("Settings", ["mod+g s"], false)).toBe("Settings (Ctrl+G S)")
+    // The word "then" joins presses on Apple platforms too, as Kbd writes them.
+    expect(entryTip("Transactions", ["g x"], true)).toBe("Transactions (G then X)")
+    expect(entryTip("Settings", ["mod+g s"], true)).toBe("Settings (⌘G then S)")
+    expect(entryTip("Settings", ["mod+g s"], false)).toBe("Settings (Ctrl+G then S)")
     expect(entryKeyShortcuts(["mod+k", "g s"], false)).toBe("Control+K")
     expect(entryKeyShortcuts(["g s"], false)).toBeUndefined()
+  })
+
+  it("writes a chord of two modifiers as the platform orders them", () => {
+    expect(entryTip("Find", ["mod+shift+k"], true)).toBe("Find (⇧⌘K)")
+    expect(entryTip("Find", ["mod+shift+k"], false)).toBe("Find (Ctrl+Shift+K)")
+  })
+
+  it("writes the plus key as the word Plus off Apple platforms and as + on them", () => {
+    expect(entryTip("Zoom", ["mod++"], false)).toBe("Zoom (Ctrl+Plus)")
+    expect(entryTip("Zoom", ["mod++"], true)).toBe("Zoom (⌘+)")
+  })
+
+  it("takes the words then and Plus from labels.kbd", () => {
+    expect(entryTip("Zoom", ["g mod++"], false, { then: "dann", plus: "Plus-Taste" }))
+      .toBe("Zoom (G dann Ctrl+Plus-Taste)")
+  })
+
+  it("writes the tooltip in the catalog's words, as the key hint does", () => {
+    const german = createTranslator({
+      language: "de",
+      catalogs: [{ source: uiEn, translation: uiDe }],
+    })
+    const html = render(
+      <I18nContext.Provider value={german}>
+        <Rail
+          items={[{
+            key: "tx",
+            label: "Transactions",
+            href: "/tx",
+            Icon: IconHome,
+            keyshortcuts: ["g x"],
+          }]}
+        >
+          page
+        </Rail>
+      </I18nContext.Provider>,
+    )
+    expect(html).toMatch(/data-e2e="rail-shell-tooltip"><span[^>]*>Transactions \(G dann X\)</)
   })
 })
 
