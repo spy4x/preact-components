@@ -3,6 +3,7 @@ import {
   centreInView,
   check,
   type Devtools,
+  hold,
   pointerToCorner,
   poll,
   pressKey,
@@ -711,7 +712,7 @@ export async function imageGalleryStripNavChecks(devtools: Devtools): Promise<vo
     )
     await poll(async () => {
       const a = await devtools.evaluate<number>(`document.querySelector('${row}').scrollLeft`)
-      await new Promise((done) => setTimeout(done, 100))
+      await hold(100)
       const b = await devtools.evaluate<number>(`document.querySelector('${row}').scrollLeft`)
       return a !== from && a === b
     }, 2_000)

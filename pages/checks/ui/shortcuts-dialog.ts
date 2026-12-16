@@ -1,4 +1,4 @@
-import { centreInView, check, type Devtools, poll, pressKey } from "../harness.ts"
+import { centreInView, check, type Devtools, hold, poll, pressKey } from "../harness.ts"
 import { type Chord, pressChord, SHORTCUTS_STATE } from "./shared.ts"
 import { pressImeKey, RECORD_IME_KEYS, TAKE_IME_KEYS } from "./shared-typing.ts"
 
@@ -96,10 +96,10 @@ export async function shortcutsChecks(devtools: Devtools): Promise<void> {
   const plainI: Chord = { key: "i", code: "KeyI", keyCode: 73, text: "i", modifiers: 0 }
   const modI: Chord = { key: "i", code: "KeyI", keyCode: 73, modifiers: apple ? 4 : 2 }
   const read = () => devtools.evaluate<ShortcutsState>(SHORTCUTS_STATE)
-  // A fixed wait, not a poll, for the checks below that prove a press does nothing: an absence has
+  // A hold, not a poll, for the checks below that prove a press does nothing: an absence has
   // no state to poll for. A press that ran a handler re-renders the counts at once; give a wrong
   // one time to show up.
-  const settle = () => new Promise((done) => setTimeout(done, 200))
+  const settle = () => hold(200)
   // The toggle reaches useHotkeys through an effect, which leaves nothing on the page to poll for.
   // Preact runs effects after the next paint, in a task after an animation frame; two such yields
   // in the page are past it, however loaded the machine.
