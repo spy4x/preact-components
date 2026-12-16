@@ -589,8 +589,8 @@ export const PRESET_CSS: string = `/*
  * classes, set from the tokens at most \`max-w-2xl\` wide (about 88 characters; a \`max-w-lg\` column
  * around it gives about 65). Every rule reads an element inside the wrapper through \`:where()\`, so
  * each weighs one class and a class on the element wins. A code block keeps its lines: a wide one
- * scrolls inside the block, which \`Prose\` makes a Tab stop, so a copied command stays one line. With \`copyCode\`, the block's copy button sits in its
- * top corner, over the code, on the block's own background. On a phone inline code may break
+ * scrolls inside the block, which \`Prose\` makes a Tab stop, so a copied command stays one line.
+ * With \`copyCode\`, the block's copy button sits in its top corner, over the code, on the block's own background. On a phone inline code may break
  * anywhere, so a long path in a table cell wraps instead of taking the whole width from the
  * columns beside it; from \`sm\` it breaks only when it is longer than its line, so a file name that
  * fits stays whole. A table cell holding code keeps room for a short name on a phone too. A table
