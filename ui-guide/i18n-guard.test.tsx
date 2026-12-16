@@ -123,10 +123,20 @@ function decode(text: string): string {
     .replaceAll("&amp;", "&")
 }
 
-/** The runs of a text left once every `⟦…⟧` span is taken out, trimmed, with letters in them. */
+/**
+ * The runs of a text left once every `⟦…⟧` span is taken out, trimmed, with letters in them. A
+ * span may hold another in a slot (`⟦⟦Dóñé~~⟧: 2.4 s~⟧`); the outermost span is taken out whole.
+ */
 export function untranslatedRuns(text: string): string[] {
-  return text
-    .split(/⟦[^⟧]*⟧/)
+  const runs = [``]
+  let depth = 0
+  for (const char of text) {
+    if (char === `⟦`) depth++
+    else if (char === `⟧` && depth > 0) {
+      if (--depth === 0) runs.push(``)
+    } else if (depth === 0) runs[runs.length - 1] += char
+  }
+  return runs
     .map((run) => run.replace(/\s+/g, " ").trim())
     .filter((run) => /\p{L}/u.test(run))
 }
@@ -384,6 +394,11 @@ describe("untranslatedRuns", () => {
   it("keeps only the runs outside the pseudo brackets that hold letters", () => {
     expect(untranslatedRuns("⟦Ñéxt~~⟧ 3 / 4 Left")).toEqual(["3 / 4 Left"])
     expect(untranslatedRuns("⟦Pááge⟧ 3")).toEqual([])
+  })
+
+  it("treats a message nested in another message's slot as inside the outer brackets", () => {
+    expect(untranslatedRuns("⟦⟦Dóñé~~⟧: 12% of frames dropped~⟧")).toEqual([])
+    expect(untranslatedRuns("Saved ⟦⟦Dóñé~~⟧: 2.4 s~⟧ Left")).toEqual(["Saved", "Left"])
   })
 })
 
