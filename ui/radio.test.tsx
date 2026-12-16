@@ -142,6 +142,49 @@ describe("RadioGroup", () => {
     expect(html).toContain('value="0" checked')
   })
 
+  it("leaves out value to pre-check the defaultValue option, so the browser keeps the visitor's pick", () => {
+    const html = render(
+      <RadioGroup
+        legend="Notification method"
+        name="notification-method"
+        options={methods}
+        defaultValue="sms"
+      />,
+    )
+
+    expect(html.match(/checked/g)?.length).toBe(1)
+    expect(html).toContain('value="sms" checked')
+  })
+
+  it("lets a given value win over defaultValue, so a controlled group stays controlled", () => {
+    const html = render(
+      <RadioGroup
+        legend="Notification method"
+        name="notification-method"
+        options={methods}
+        value="push"
+        defaultValue="sms"
+      />,
+    )
+
+    expect(html.match(/checked/g)?.length).toBe(1)
+    expect(html).toContain('value="push" checked')
+  })
+
+  it("treats a null value as controlled with nothing picked, ignoring defaultValue", () => {
+    expect(
+      render(
+        <RadioGroup
+          legend="Notification method"
+          name="notification-method"
+          options={methods}
+          value={null}
+          defaultValue="sms"
+        />,
+      ),
+    ).not.toContain("checked")
+  })
+
   it("disables a single option without disabling the group", () => {
     const html = render(
       <RadioGroup
