@@ -18,7 +18,9 @@ import { catalogueSections, demoRegistry } from "./registry.ts"
 /**
  * Every guide demo of the `ui`, `system`, `crud`, `charts` and `map` packages rendered three times.
  * It checks only what the demos render: a word no demo shows (an empty `DataTable`'s "No rows to show", for
- * one) is not checked here.
+ * one) is not checked here. `infra/scripts/english-defaults.test.ts` holds such a word's English
+ * default equal to `en.ts` from the source instead, when its scanner can read that default; one it
+ * cannot read (a key built at run time, a computed text) neither test checks.
  *
  * Under `en-XA`, the pseudo-language that wraps each catalog message in `⟦ ⟧`, a run of text with
  * no brackets that matches a text written in the package's sources is a component word that skipped
