@@ -655,7 +655,7 @@ interface ArrowBox {
  * its demos. Throws when the card draws fewer than eight, so a renamed header cannot pass empty.
  */
 async function calendarArrowBoxes(page: Page): Promise<ArrowBox[]> {
-  const arrows = page.locator(`#demo-Calendar h3 + div > *`)
+  const arrows = page.locator(`#demo-Calendar h3[id$="-month"] + div > *`)
   await arrows.nth(7).waitFor()
   return await arrows.evaluateAll((elements) =>
     elements.map((element) => {
