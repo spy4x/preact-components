@@ -70,7 +70,8 @@ const ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   // `Toastr` pausing on hover and on focus as two separate holds: 64.1 KB (#1875).
   // `matchEntry` from `@spy4x/platform` 1.146 returning label runs and a corrected query: 65.9 KB
   // (#1970).
-  "island-command-palette.tsx": 67_000,
+  // Each row's matched runs drawn as marks, and a line naming a corrected query: 66.6 KB (#1237).
+  "island-command-palette.tsx": 68_000,
   // An article figure: `Explorable`, a `Slider`, stacked `Bars` and a `DotPlot`: 36.0 KB (#958, #524).
   // Eight series colours instead of five, in the chart's palette class: 36.2 KB (#957).
   "island-explorable-bars.tsx": 37_000,
@@ -81,7 +82,9 @@ const ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   // Tabs, the frame chrome, a lightbox and signals, after `buttonClassesJoined`: 36.3 KB (#1477).
   "island-screen-tour.tsx": 38_000,
   // Chips, a listbox of suggestions and the combobox behaviour they share, after `join`: 36.1 KB.
-  "island-tag-input.tsx": 37_000,
+  // `matchEntry` from `@spy4x/platform` 1.140 returning label runs and a corrected query: 37.6 KB
+  // (#1970, #1237).
+  "island-tag-input.tsx": 39_000,
   // A modal around a combobox, after the modal's close button stopped rendering `Button`: 44.0 KB
   // (#1477).
   // `matchEntry` from `@spy4x/platform` 1.146 returning label runs and a corrected query: 46.6 KB
