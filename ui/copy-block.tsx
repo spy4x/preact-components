@@ -1,4 +1,4 @@
-import { cn } from "@spy4x/preact-cn"
+import { join } from "@spy4x/preact-cn/join"
 import { useSignal } from "@preact/signals"
 import type { JSX } from "preact"
 import { useEffect, useRef } from "preact/hooks"
@@ -41,6 +41,7 @@ export interface CopyBlockProps {
   failedLabel?: string
   /** Milliseconds the confirmation is shown and announced for. Defaults to 1500. */
   copiedForMs?: number
+  /** Utilities for the root, appended to its own and merged with none of them. */
   class?: string
 }
 
@@ -84,7 +85,7 @@ function OneLineText({ text, label }: { text: string; label: string }): JSX.Elem
       ref={box}
       {...(fits.value ? {} : { role: "group", "aria-label": label, tabIndex: 0 })}
       dir="ltr"
-      class={cn(
+      class={join(
         TEXT_CLASS,
         "overflow-x-auto whitespace-pre",
         !fits.value &&
@@ -140,7 +141,7 @@ export function CopyBlock(
   )
   return (
     <div
-      class={cn(
+      class={join(
         "rounded-primary border-control bg-canvas flex min-w-0 items-start gap-3 border px-3 py-2",
         className,
       )}
@@ -148,7 +149,7 @@ export function CopyBlock(
       {singleLine
         ? <OneLineText text={text} label={textLabel} />
         : (
-          <code dir="ltr" class={cn(TEXT_CLASS, "whitespace-pre-wrap wrap-anywhere")}>
+          <code dir="ltr" class={join(TEXT_CLASS, "whitespace-pre-wrap wrap-anywhere")}>
             {text}
           </code>
         )}

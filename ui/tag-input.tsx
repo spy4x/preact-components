@@ -1,4 +1,4 @@
-import { cn } from "@spy4x/preact-cn"
+import { join } from "@spy4x/preact-cn/join"
 import { IconXMark } from "@spy4x/preact-icons"
 import { useSignal } from "@preact/signals"
 import type { ComponentChildren, JSX } from "preact"
@@ -245,7 +245,7 @@ export interface TagInputProps {
   removedMessage?: (tag: string) => string
   /** Announced when a typed tag is already in the list. English default, `"work is already added"`. */
   duplicateMessage?: (tag: string) => string
-  /** Utilities for the wrapper. */
+  /** Utilities for the wrapper, appended to its own and merged with none of them. */
   class?: string
 }
 
@@ -487,12 +487,14 @@ export function TagInput({
   }
 
   return (
-    <div class={cn("relative", className)} ref={rootRef}>
+    <div class={join("relative", className)} ref={rootRef}>
       {label !== undefined && label !== null && (
-        <label for={id} class={cn("pc-label mb-2 block", disabled && "opacity-50")}>{label}</label>
+        <label for={id} class={join("pc-label mb-2 block", disabled && "opacity-50")}>
+          {label}
+        </label>
       )}
       <div
-        class={cn(fieldClasses, invalid && "border-danger", disabled && "opacity-50")}
+        class={join(fieldClasses, invalid && "border-danger", disabled && "opacity-50")}
         // A press on the field's empty space or on a chip's text puts the caret in the text field,
         // as a click inside a plain input would.
         onMouseDown={(event) => {

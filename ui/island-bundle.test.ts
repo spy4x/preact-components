@@ -12,7 +12,9 @@
  * composes `Button`'s classes with `join`, so an island that styles a link as a button through it
  * carries neither `tailwind-merge` nor `Button`'s own code; `ImageGallery`, `ScreenTour` and
  * `Modal`'s close button use it since #1477, so they, `Lightbox` (through `Modal`) and the modal
- * over a combobox carry neither. Each fixture under `testdata/` is such an island, and is bundled
+ * over a combobox carry neither. `Kbd`, `Card` and `TagInput` join their classes too (#1715), so
+ * they carry no `tailwind-merge`; `CopyBlock` joins its own, but its `CopyButton` renders `Button`,
+ * so a `CopyBlock` island still carries it, under a ceiling of its own, until #1490. Each fixture under `testdata/` is such an island, and is bundled
  * here the way an app's build bundles one: `deno bundle --platform browser --minify`.
  *
  * `tailwind-merge`'s minified code keeps its class-group names as strings, so its presence is read
@@ -72,6 +74,8 @@ const ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   "island-link-chips-scroll.tsx": 16_000,
   // Tabs, the frame chrome, a lightbox and signals, after `buttonClassesJoined`: 36.3 KB (#1477).
   "island-screen-tour.tsx": 38_000,
+  // Chips, a listbox of suggestions and the combobox behaviour they share, after `join`: 36.1 KB.
+  "island-tag-input.tsx": 37_000,
   // A modal around a combobox, after the modal's close button stopped rendering `Button`: 44.0 KB
   // (#1477).
   "island-modal-combobox.tsx": 46_000,
@@ -105,6 +109,9 @@ const MERGING_ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   "island-field.tsx": 45_000,
   "island-enhanced-form.tsx": 47_000,
   "island-pricing-table.tsx": 68_000,
+  // 67.4 KB. `CopyBlock` joins its own classes, but renders `CopyButton`, which renders `Button`,
+  // so it carries `tailwind-merge` until `Button` stops merging (#1490).
+  "island-copy-block.tsx": 70_000,
 }
 
 /**
@@ -170,6 +177,9 @@ describe("a browser bundle of a library component", () => {
       "island-explorable-bars.tsx",
       "island-prose-code-copy.tsx",
       "island-link-chips-scroll.tsx",
+      "island-kbd.tsx",
+      "island-card.tsx",
+      "island-tag-input.tsx",
       // An article with copy buttons, its icons written without a server renderer: 17.2 KB (#1174).
       "island-prose.tsx",
       // A link styled as a button: 12.1 KB, Preact and the class tables alone (#1367).
