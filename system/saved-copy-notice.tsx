@@ -99,7 +99,7 @@ export function SavedCopyNotice(
       aria-atomic="true"
       data-saved-at={time === null ? undefined : new Date(time).toISOString()}
       class={time === null ? "sr-only" : cn(
-        "flex flex-wrap items-start gap-3 rounded-lg border border-warning bg-warning-soft p-4 text-sm text-foreground",
+        "flex items-start gap-3 rounded-lg border border-warning bg-warning-soft p-4 text-sm text-foreground",
         className,
       )}
     >
