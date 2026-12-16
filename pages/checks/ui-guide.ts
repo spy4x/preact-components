@@ -388,11 +388,12 @@ const TEXT_DRAWN_IN_BROWSER: Record<string, DrawnInBrowser> = {
       "browser, which finds on mount that the image already failed",
   },
   "demo-CrudEditor": {
-    selector: `[role="status"][aria-atomic="true"]`,
+    selector: `div[role="status"][aria-atomic="true"]`,
     parts: 3,
     reason: "validation runs in an effect, so the cross-field message in the live region above " +
       "Save exists only in the browser; the other two editors' regions stay empty in both, " +
-      "because their demo rows pass that validation",
+      "because their demo rows pass that validation. The `div` leaves out the list's result " +
+      "region, a `p` that is empty on both sides until a search",
   },
   "demo-CurrencyField": {
     selector: `[role="listbox"]`,
