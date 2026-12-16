@@ -2,12 +2,12 @@
  * Provenance check — compares every exported glyph's geometry against the published icon packs
  * named in issue #111's owner comment (2026-09-23): most of this set's glyphs came from Heroicons,
  * a few possibly from an image search with no known licence. Feather and Lucide are compared too,
- * because the earlier shape-based audit (#111) identified some glyphs as those by eye.
+ * because the earlier shape-based audit identified some glyphs as those by eye.
  *
  * Packs compared, each pinned to an exact version by the full `npm:` specifier its loader below
  * imports. They are deliberately not in `deno.json` → `imports`: Deno's task runner installs a
  * member's mapped npm packages before running any task in it, so every `deno task check` downloaded
- * all five tarballs for this run-by-hand audit (#467). A specifier that appears only as a string
+ * all five tarballs for this run-by-hand audit. A specifier that appears only as a string
  * passed to a dynamic `import()` is fetched when that import runs, and only then. The `provenance`
  * task records their integrity hashes in `provenance.lock` rather than the root `deno.lock`, where
  * they would put the packs back on the install list.
@@ -18,7 +18,7 @@
  * - Feather (`feather-icons@4.29.2`, MIT) — `dist/icons/`, one style, one size.
  * - Lucide (`lucide-static@1.47.0`, ISC) — `icons/`, one style, one size.
  * - Simple Icons (`simple-icons@16.33.0`, CC0) — `icons/`, one style (filled brand marks), one size.
- *   Added for the brand marks (#233): no general-purpose pack draws a company's logo.
+ *   Added for the brand marks: no general-purpose pack draws a company's logo.
  *
  * Every `.svg` file in each of those directories is read and its geometry-bearing elements —
  * `path`, `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon` — are normalised the same way

@@ -216,6 +216,10 @@ describe("PeriodStepper", () => {
     expect(surfaces[0]).toContain("start-0")
     expect(surfaces[0]).not.toContain("start-1/2")
     expect(surfaces[0]).not.toContain("-translate-x-1/2")
+    // In right-to-left text the tooltip's own centring shifts it by half its width; the start edge
+    // must cancel that too (the render escapes `&` as `&amp;`).
+    expect(surfaces[0]).toContain("[&amp;:dir(rtl)]:translate-x-0")
+    expect(surfaces[0]).not.toContain("[&amp;:dir(rtl)]:translate-x-1/2")
     expect(surfaces[1]).toContain("start-1/2")
   })
 

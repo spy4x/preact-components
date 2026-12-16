@@ -5,8 +5,8 @@ import { axeCleanIn } from "../axe-clean.ts"
  * Specs proving `MoneyInput autoFocus` takes focus when the `Modal` around it opens: the native
  * `<dialog>` focuses the element carrying `autofocus` in `showModal()`, so the attribute has to
  * reach the visible input after hydration, or focus lands on the dialog's close button and Enter
- * closes the dialog instead of saving. The others prove what a refused amount shows, and that a
- * disabled field posts no amount.
+ * closes the dialog instead of saving. The others prove what a refused amount shows, that blur
+ * re-formats with the caller's `decimals`, and that a disabled field posts no amount.
  */
 export const specs: readonly Spec[] = [
   {
@@ -74,6 +74,28 @@ export const specs: readonly Spec[] = [
       await page.locator("#guide-money-btc-status")
         .filter({ hasText: "No balance is that large" }).waitFor()
       return await axeCleanIn(page, `#demo-MoneyInput`)
+    },
+  },
+  {
+    name: "MoneyInput: leaving the BTC field re-formats the amount with all 8 of its decimals",
+    pageId: "ui",
+    run: async (page) => {
+      const coin = page.locator("#demo-MoneyInput #guide-money-btc")
+      // The guide starts the field at one satoshi; its second character is the decimal mark.
+      const decimal = (await coin.inputValue())[1]
+      await coin.click()
+      await coin.fill(`1${decimal}5`)
+      await page.keyboard.press("Tab")
+      // A real blur re-formats the text; wait for that, then read what it became.
+      await page.waitForFunction(() => {
+        const field = document.querySelector<HTMLInputElement>("#guide-money-btc")
+        return field !== null && document.activeElement !== field && field.value.length > 3
+      })
+      const shown = await coin.inputValue()
+      if (shown !== `1${decimal}50000000`) {
+        throw new Error(`after blur the field reads "${shown}", wanted 1${decimal}50000000`)
+      }
+      return `after blur: ${shown}`
     },
   },
   {

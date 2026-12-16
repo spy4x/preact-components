@@ -324,15 +324,16 @@ interface Corner {
  * Hovering the trigger reveals the hint, and taking the pointer away hides it again.
  *
  * This is the component's headline behaviour and the one nothing could check until the browser was
- * told it has a mouse: Tailwind compiles `group-hover:visible` and `group-hover:opacity-100` inside
- * `@media (hover: hover)`, so in a browser that answers `(hover: none)` the reveal rule is present
+ * told it has a mouse: Tailwind compiles `group-hover/tooltip:visible` and
+ * `group-hover/tooltip:opacity-100` inside `@media (hover: hover)`, so in a browser that answers
+ * `(hover: none)` the reveal rule is present
  * in the stylesheet and never matches. The flag that fixes that is in `pages/verify.ts`, and
  * `hoverCapability` there fails loudly if it ever stops working — so a failure here is the
  * component rather than the environment.
  *
  * **Focus is ruled out as the revealer**, which is what keeps this from being satisfiable a second
- * way: the component reveals the hint on `group-focus-within` too, so the trigger is blurred first
- * and `document.activeElement` is read at rest *and* with the hint on screen. A reveal that
+ * way: the component reveals the hint on `group-focus-within/tooltip` too, so the trigger is
+ * blurred first and `document.activeElement` is read at rest *and* with the hint on screen. A reveal that
  * happened while focus sat on the trigger would prove the focus path over again and say nothing
  * about hovering.
  *
@@ -416,7 +417,7 @@ async function hoverRevealCheck(devtools: Devtools): Promise<void> {
       : !revealed
       ? `the hint never reached the screen with the pointer resting on the trigger: visibility ` +
         `${shown.visibility}, opacity ${shown.opacity}, ${shown.rects} client rect(s). The rule ` +
-        `that reveals it is \`group-hover:visible group-hover:opacity-100\`, which a browser ` +
+        `that reveals it is \`group-hover/tooltip:visible group-hover/tooltip:opacity-100\`, which a browser ` +
         `answering (hover: none) compiles and never matches — check that one first`
       : !hidAgain
       ? `the hint stayed ${after.visibility} at opacity ${after.opacity} with the pointer back in ` +

@@ -1,6 +1,6 @@
 {
   "name": "@spy4x/preact-ui",
-  "version": "18.1.4",
+  "version": "18.2.0",
   "exports": {
     ".": "./+index.ts",
     "./attachment-list": "./attachment-list.tsx",
@@ -141,6 +141,7 @@
     "./post-list": "./post-list.tsx",
     "./prev-next": "./prev-next.tsx",
     "./prose": "./prose.tsx",
+    "./markdown-text": "./markdown-text.tsx",
     "./prose-copy": "./prose-copy.tsx",
     "./checklist": "./checklist.ts",
     "./section-heading": "./section-heading.tsx",
