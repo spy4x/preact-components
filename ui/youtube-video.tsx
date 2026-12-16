@@ -25,7 +25,9 @@ export interface YouTubeVideoProps extends
     | "onKeyUp"
     | "aria-label"
   > {
-  /** The video's YouTube id, the `v` of its watch URL. Required. */
+  /**
+   * The video's YouTube id, the `v` of its watch URL: 11 letters, digits, `-` or `_`. Required.
+   */
   videoId: string
   /**
    * The still frame shown before the press, with its size so nothing shifts. The caller hosts it,
@@ -44,6 +46,9 @@ export interface YouTubeVideoProps extends
   /** Utilities for the root, appended to its own and merged with none of them. */
   class?: string
 }
+
+/** A YouTube video id: 11 letters, digits, `-` or `_`. */
+const videoIdPattern = /^[A-Za-z0-9_-]{11}$/
 
 /** The box both the poster and the player fill, so the swap moves nothing. */
 const frameClass = "relative block w-full overflow-hidden"
@@ -70,12 +75,14 @@ const YOU_TUBE_VIDEO_LABELS: Required<Pick<YouTubeVideoProps, "playLabel">> = {
  * link, so `data-*` analytics attributes count the press.
  *
  * A page that shows it needs `frame-src https://www.youtube-nocookie.com` in its
- * Content-Security-Policy, and a referrer policy that sends the origin (the browser default does),
- * since YouTube refuses an embed with no referrer.
+ * Content-Security-Policy. YouTube refuses an embed with no referrer, so the iframe sets its own
+ * `referrerpolicy="strict-origin-when-cross-origin"`, and a page-wide `no-referrer` does not break
+ * it.
  *
  * @param props The id, the poster and the title, see {@link YouTubeVideoProps}.
  * @returns The poster link, or YouTube's player after the press.
- * @throws When `videoId` is empty: there is nothing to play or link to.
+ * @throws When `videoId` is not 11 letters, digits, `-` or `_` (empty, a full URL, a typo): the link
+ * and the player would go nowhere.
  */
 export function YouTubeVideo(
   {
@@ -93,8 +100,9 @@ export function YouTubeVideo(
     YOU_TUBE_VIDEO_LABELS,
     { playLabel: playLabelProp },
   )
-  if (videoId === "") throw new Error("YouTubeVideo needs a videoId")
-  const id = encodeURIComponent(videoId)
+  if (!videoIdPattern.test(videoId)) {
+    throw new Error("YouTubeVideo needs an 11-character YouTube videoId")
+  }
   const playing = useSignal(false)
   const player = useRef<HTMLIFrameElement>(null)
   const aspect = aspectRef(poster)
@@ -108,12 +116,13 @@ export function YouTubeVideo(
       <div ref={aspect} class={join(frameClass, className)}>
         <iframe
           ref={player}
-          src={`https://www.youtube-nocookie.com/embed/${id}?autoplay=1`}
+          src={`https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1`}
           title={title}
           width={poster.width}
           height={poster.height}
           allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
           allowFullScreen
+          referrerpolicy="strict-origin-when-cross-origin"
           class={playerClass}
         />
       </div>
@@ -128,7 +137,7 @@ export function YouTubeVideo(
   return (
     <a
       {...rest}
-      href={`https://www.youtube.com/watch?v=${id}`}
+      href={`https://www.youtube.com/watch?v=${videoId}`}
       aria-label={`${playLabel}: ${title}`}
       class={join(playLinkClass, className)}
       ref={aspect}

@@ -1,6 +1,7 @@
 import {
   check,
   type Devtools,
+  hold,
   PAGE_UNTIL,
   poll,
   pressKey,
@@ -195,10 +196,10 @@ export async function moneyInputChecks(devtools: Devtools): Promise<void> {
   // A real blur — Tab through the browser's own input pipeline, not a dispatched `blur` event —
   // while the field's text is still refused. Text and message must stay exactly as they are.
   // `onBlur` runs synchronously on the DOM's own blur event, but the re-render it triggers is not
-  // synchronous with it. A fixed wait, not a poll: it proves that render does not revert the text,
+  // synchronous with it. A hold, not a poll: it proves that render does not revert the text,
   // and an absence has no state to poll for.
   await pressKey(devtools, "Tab")
-  await new Promise((resolve) => setTimeout(resolve, 60))
+  await hold(60)
   const afterRealBlur = await devtools.evaluate<{
     value: string
     message: string
@@ -344,9 +345,9 @@ export async function moneyInputChecks(devtools: Devtools): Promise<void> {
         ),
       3_000,
     )
-    // A fixed wait, not a poll: it proves no second submit follows the first, and an absence has
+    // A hold, not a poll: it proves no second submit follows the first, and an absence has
     // no state to poll for.
-    await new Promise((done) => setTimeout(done, 150))
+    await hold(150)
     const afterFixedSubmit = await devtools.evaluate<string>(
       `document.querySelector('${submitsSelector}').textContent`,
     )
@@ -482,9 +483,9 @@ export async function moneyInputPreHydrationChecks(devtools: Devtools): Promise<
             ).catch(() => false),
           3_000,
         )
-        // A fixed wait, not a poll: it proves no second submit follows the first, and an absence
+        // A hold, not a poll: it proves no second submit follows the first, and an absence
         // has no state to poll for.
-        await new Promise((done) => setTimeout(done, 150))
+        await hold(150)
         submitResult = await devtools.evaluate<string>(
           `document.querySelector(
             '${MONEY_INPUT_CARD} [data-e2e="money-input-submits"]',

@@ -2,5 +2,4 @@
 theme/*-css.ts
 theme/component-classes.ts
 theme/classes/
-llms-full.txt
 *.lock

@@ -235,17 +235,6 @@ export function LineChart({
   const [interactive, setInteractive] = useState(false)
   const [chosen, setActive] = useState<number | null>(null)
   useEffect(() => setInteractive(true), [])
-  useEffect(() => {
-    const row = labelRowRef.current
-    if (!row || typeof ResizeObserver === "undefined") return
-    const measure = () => {
-      if (row.clientWidth > 0) setLabelWidth(row.clientWidth)
-    }
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(row)
-    return () => observer.disconnect()
-  }, [])
 
   const isDefined = (value: number | null | undefined): value is number =>
     typeof value === "number" && Number.isFinite(value) && !(ignoreZeroes && value === 0)
@@ -281,6 +270,20 @@ export function LineChart({
   const hasReference = referenceValue !== undefined && Number.isFinite(referenceValue)
   const bounds = extent(hasReference ? [...plotted, referenceValue] : plotted)
   const label = ariaLabel ?? title ?? chartLabel(series.length)
+  // The plot, and with it the label row, is drawn only once there is data or while loading.
+  const hasPlot = (Boolean(bounds) && plotted.length > 0) || isLoading
+  // Measure the label row whenever it appears: a chart that mounted empty has none to measure yet.
+  useEffect(() => {
+    const row = labelRowRef.current
+    if (!row || typeof ResizeObserver === "undefined") return
+    const measure = () => {
+      if (row.clientWidth > 0) setLabelWidth(row.clientWidth)
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(row)
+    return () => observer.disconnect()
+  }, [hasPlot])
 
   const y = resolveYDomain(yDomain, bounds ?? [0, 1], yTicks)
   const toFraction = (value: number) => y.max === y.min ? 0.5 : (y.max - value) / (y.max - y.min)
@@ -328,7 +331,7 @@ export function LineChart({
     })
   })
 
-  if ((!bounds || plotted.length === 0) && !isLoading) {
+  if (!hasPlot) {
     return (
       <div class={twMerge("flex flex-col gap-2", className)}>
         {title ? <Heading class="text-sm font-medium">{title}</Heading> : null}
@@ -455,9 +458,10 @@ export function LineChart({
                       <span
                         key={`dot-${lineIndex}-${slotIndex}`}
                         class={[
-                          "absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full",
+                          "absolute -translate-x-1/2 -translate-y-1/2 rounded-full",
                           interactive ? "pointer-events-none" : "",
-                          line.hollow[slotIndex] ? "border-2" : "",
+                          // A ring's border eats its inside: 10 px keeps it as visible as an 8 px dot.
+                          line.hollow[slotIndex] ? "size-2.5 border-2" : "size-2",
                         ].filter(Boolean).join(" ")}
                         style={{
                           left: percent(slots[slotIndex].position),
@@ -556,7 +560,7 @@ export function LineChart({
               ? (
                 <span class="inline-flex items-center gap-1">
                   <span
-                    class="inline-block w-4 border-t-2 border-dashed"
+                    class="inline-block w-6 border-t-2 border-dashed"
                     style={{ borderColor: textColor }}
                   />
                   {missingValuesLabel}

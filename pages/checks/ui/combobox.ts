@@ -1,4 +1,4 @@
-import { check, type Devtools, pointerToCorner, poll, pressKey } from "../harness.ts"
+import { check, type Devtools, hold, pointerToCorner, poll, pressKey } from "../harness.ts"
 import { liveRegionChecks } from "./combobox-live-region.ts"
 import { chosenHighlightCheck, highlightChecks } from "./combobox-highlight.ts"
 import {
@@ -127,9 +127,9 @@ async function imeComboboxCheck(devtools: Devtools): Promise<void> {
   await devtools.evaluate<null>(RECORD_IME_KEYS)
   await pressImeKey(devtools, "Enter")
   await pressImeKey(devtools, "Escape")
-  // A fixed wait, not a poll: it proves the presses change nothing, and an absence has no state to
+  // A hold, not a poll: it proves the presses change nothing, and an absence has no state to
   // poll for. A press that selected or closed re-renders at once; give a wrong one time to show up.
-  await new Promise((done) => setTimeout(done, 200))
+  await hold(200)
   const keys = await devtools.evaluate<string>(TAKE_IME_KEYS)
   const ime = await read()
   check(
