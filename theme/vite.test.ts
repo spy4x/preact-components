@@ -1,14 +1,17 @@
 /**
  * Drives each Vite plugin's hook with the arguments Vite would pass, faked in memory, so no Vite
- * install and no file on disk is needed.
+ * install and no file on disk is needed. The one test of `npmSpecifiers`' default file access reads
+ * the real disk, and only finds files absent there.
  */
 
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { memoryFileSystem } from "@spy4x/platform/server/testing"
 import { COMPONENT_CLASSES, INK_CSS, PRESET_CSS, THEME_PREVIEW_CSS, TOKENS_CSS } from "./+index.ts"
 import {
   denoModuleIds,
   npmSpecifiers,
+  type NpmSpecifiersOptions,
   NpmVersionMismatchError,
   preactThemeCss,
   requireComponentCss,
@@ -196,6 +199,8 @@ interface ResolveSetup {
   notFound?: () => unknown
   /** The environment `this.environment` returns. */
   environment?: ViteEnvironment
+  /** The plugin's options, instead of a `readTextFile` over `files`. */
+  options?: NpmSpecifiersOptions
 }
 
 /** Runs the npm plugin's resolveId, and records what it asked `this.resolve` for. */
@@ -214,7 +219,9 @@ async function resolveId(
     },
     environment: setup.environment ?? { name: "client" },
   }
-  const plugin = npmSpecifiers({ readTextFile: readerOf(setup.files, setup.notFound) })
+  const plugin = npmSpecifiers(
+    setup.options ?? { readTextFile: readerOf(setup.files, setup.notFound) },
+  )
   const result = await plugin.resolveId!.call(context, source, importer, options)
   return { result, asked }
 }
@@ -423,6 +430,74 @@ describe("npmSpecifiers", () => {
     }).catch((e: unknown) => e)
     expect((error as Error).message).toBe(
       `Cannot find the package.json of @preact/signals above ${SIGNALS_FILE}`,
+    )
+  })
+})
+
+describe("npmSpecifiers file access", () => {
+  const DIST = "/app/node_modules/@preact/signals/dist/esm/signals.mjs"
+
+  it("reads each package.json through fs, walking past a folder that has none", async () => {
+    const fs = memoryFileSystem({
+      "/app/node_modules/@preact/signals/package.json": SIGNALS_MANIFEST,
+    })
+    const { result } = await resolveId("npm:@preact/signals@2.5.1", {
+      resolves: { "@preact/signals": DIST },
+      files: {},
+      options: { fs },
+    })
+    expect(result).toEqual({ id: DIST })
+    expect(fs.calls.map((call) => call.path)).toEqual([
+      "/app/node_modules/@preact/signals/dist/esm/package.json",
+      "/app/node_modules/@preact/signals/dist/package.json",
+      "/app/node_modules/@preact/signals/package.json",
+    ])
+  })
+
+  it("throws when fs finds no package.json above the file that names the package", async () => {
+    const error = await resolveId("npm:@preact/signals@2.5.1", {
+      resolves: { "@preact/signals": SIGNALS_FILE },
+      files: {},
+      options: { fs: memoryFileSystem() },
+    }).catch((e: unknown) => e)
+    expect((error as Error).message).toBe(
+      `Cannot find the package.json of @preact/signals above ${SIGNALS_FILE}`,
+    )
+  })
+
+  it("fails on an fs read error rather than treat the file as absent", async () => {
+    const fs = { readText: () => Promise.reject(new Error("permission denied")) }
+    const error = await resolveId("npm:@preact/signals@2.5.1", {
+      resolves: { "@preact/signals": SIGNALS_FILE },
+      files: {},
+      options: { fs },
+    }).catch((e: unknown) => e)
+    expect((error as Error).message).toBe("permission denied")
+  })
+
+  it("uses the deprecated readTextFile over fs when both are given", async () => {
+    const { result } = await resolveId("npm:@preact/signals@2.5.1", {
+      resolves: { "@preact/signals": SIGNALS_FILE },
+      files: {},
+      options: {
+        readTextFile: readerOf({
+          "/app/node_modules/@preact/signals/package.json": SIGNALS_MANIFEST,
+        }),
+        fs: memoryFileSystem(),
+      },
+    })
+    expect(result).toEqual({ id: SIGNALS_FILE })
+  })
+
+  it("reads the real disk when given neither, finding an absent file absent", async () => {
+    const file = "/no-such-folder-npm-specifiers/node_modules/@preact/signals/signals.mjs"
+    const error = await resolveId("npm:@preact/signals@2.5.1", {
+      resolves: { "@preact/signals": file },
+      files: {},
+      options: {},
+    }).catch((e: unknown) => e)
+    expect((error as Error).message).toBe(
+      `Cannot find the package.json of @preact/signals above ${file}`,
     )
   })
 })
