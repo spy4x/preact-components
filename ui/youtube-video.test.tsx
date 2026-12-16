@@ -42,6 +42,16 @@ describe("YouTubeVideo", () => {
     expect(html).toMatch(/<span aria-hidden="true"[^>]*><span [^>]*rounded-full bg-scrim/)
   })
 
+  it("draws the dark poster from a source in a picture around the light img", () => {
+    const dark = "(prefers-color-scheme: dark)"
+    const poster = { ...PROPS.poster, dark: { srcset: "/tour-dark.webp", media: dark } }
+    const html = render(<YouTubeVideo {...PROPS} poster={poster} />)
+    expect(html).toContain(
+      `<picture class="contents"><source media="${dark}" srcset="/tour-dark.webp"/>`,
+    )
+    expect(html).toMatch(/<img src="\/tour\.webp"[^>]* width="1280" height="720"/)
+  })
+
   it("words the link's name with playLabel", () => {
     expect(render(<YouTubeVideo {...PROPS} playLabel="Watch" />)).toContain(
       'aria-label="Watch: A product tour"',
