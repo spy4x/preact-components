@@ -350,6 +350,7 @@ export default {
   "Kbd.left": "左矢印",
   "Kbd.meta": "Meta",
   "Kbd.option": "Option",
+  "Kbd.plus": "プラス",
   "Kbd.right": "右矢印",
   "Kbd.shift": "Shift",
   "Kbd.space": "スペース",

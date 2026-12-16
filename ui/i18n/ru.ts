@@ -388,6 +388,7 @@ export default {
   "Kbd.left": "Стрелка влево",
   "Kbd.meta": "Meta",
   "Kbd.option": "Option",
+  "Kbd.plus": "Плюс",
   "Kbd.right": "Стрелка вправо",
   "Kbd.shift": "Shift",
   "Kbd.space": "Пробел",

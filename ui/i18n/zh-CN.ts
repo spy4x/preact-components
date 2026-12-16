@@ -347,6 +347,7 @@ export default {
   "Kbd.left": "左方向键",
   "Kbd.meta": "Meta",
   "Kbd.option": "Option",
+  "Kbd.plus": "加号",
   "Kbd.right": "右方向键",
   "Kbd.shift": "Shift",
   "Kbd.space": "空格键",
