@@ -366,6 +366,39 @@ async function pageOfWidth(page: Page, width: number): Promise<void> {
   if (pageWidth !== width) throw new Error(`the page is ${pageWidth} px, not ${width}`)
 }
 
+/**
+ * Measure a 320 px tab bar whose first tab holds a 200-letter label, and fail unless the first tab
+ * takes at most 2/5 of the bar, every other target keeps 44 px, the page does not scroll sideways
+ * and the last tab's badge, too wide for its narrow tab, moves just inside its slot: its ring ends
+ * at most 2.5 px before the slot's end, so it covers no more of its icon than it must.
+ */
+async function lastTabBeside200Letters(page: Page): Promise<string> {
+  const sizes = await page.evaluate(() => {
+    const list = document.querySelector(`[data-e2e="rail-shell-tabbar"] ul`)
+    const slot = list?.lastElementChild
+    const badge = slot?.querySelector(`[data-e2e="rail-shell-counter"]`)
+    if (!list || !slot || !badge) throw new Error("the tab bar has no list, last slot or badge")
+    return {
+      bar: list.clientWidth,
+      slots: [...list.children].map((slot) => slot.getBoundingClientRect().width),
+      targets: [...list.querySelectorAll(":scope > li > :is(a, button)")]
+        .map((target) => target.getBoundingClientRect().width),
+      // The badge's 2 px ring counts: it is drawn, though it adds nothing to `scrollWidth`.
+      badgePast: badge.getBoundingClientRect().right + 2 - slot.getBoundingClientRect().right,
+      badge: `a ${badge.getBoundingClientRect().width} px "${badge.textContent}" badge`,
+      scroll: document.documentElement.scrollWidth,
+    }
+  })
+  const report = `tabs ${sizes.slots.map(Math.round).join(", ")} of a ${sizes.bar} px bar, ` +
+    `targets ${sizes.targets.map((width) => width.toFixed(1)).join(", ")}, ` +
+    `${sizes.badge} ${sizes.badgePast} px past its slot, page ${sizes.scroll} px wide`
+  if (
+    sizes.slots[0] > sizes.bar * 2 / 5 + 0.5 || sizes.targets.slice(1).some((w) => w < 44) ||
+    sizes.badgePast > 0.5 || sizes.badgePast < -2.5 || sizes.scroll > 320
+  ) throw new Error(report)
+  return report
+}
+
 /** A palette of the rail checks: ink is the opt-in dark palette, `data-theme="ink"` with `.dark`. */
 type RailPalette = "light" | "dark" | "ink"
 
@@ -1718,7 +1751,8 @@ export const specs: readonly Spec[] = [
   },
   {
     name: "RailShell below md: beside a 200-letter tab label on a 320 px page, every other tab " +
-      "stays a 44 px target and a 99+ badge on the last tab stays inside it, scrolling nothing",
+      "stays a 44 px target and a one-digit or 99+ badge on the last tab moves just inside it, " +
+      "scrolling nothing",
     pageId: "system",
     run: async (page) => {
       const bar = (await railFrameAlone(page)).locator(`[data-e2e="rail-shell-tabbar"]`)
@@ -1729,35 +1763,50 @@ export const specs: readonly Spec[] = [
       await bar.getByRole("link", { name: "Dashboard" }).getByText("Dashboard").evaluate((span) =>
         span.textContent = "W".repeat(200)
       )
-      // The demo's More tab carries a counter; "99+" is the widest text a badge shows.
+      const reports = [await lastTabBeside200Letters(page)]
+      // The demo's More tab counts 3. For "99+", the widest text a badge shows, swap in the text
+      // and the class `CounterBadge` draws for a count above 99 (`system/rail.test.tsx` holds it).
       await bar.locator(`[data-e2e="rail-shell-more"] [data-e2e="rail-shell-counter"]`).evaluate(
-        (badge) => badge.textContent = "99+",
+        (badge) => {
+          badge.textContent = "99+"
+          badge.classList.replace(
+            "[li:last-child>*>&]:start-[min(50%,100%_-_1.75rem)]",
+            "[li:last-child>*>&]:start-[min(50%,100%_-_2.25rem)]",
+          )
+        },
       )
-      const sizes = await page.evaluate(() => {
-        const list = document.querySelector(`[data-e2e="rail-shell-tabbar"] ul`)
-        const more = document.querySelector(`[data-e2e="rail-shell-more"]`)
-        const badge = more?.querySelector(`[data-e2e="rail-shell-counter"]`)
-        if (!list || !more || !badge) throw new Error("the tab bar has no list, More or badge")
-        return {
-          bar: list.clientWidth,
-          slots: [...list.children].map((slot) => slot.getBoundingClientRect().width),
-          targets: [...list.querySelectorAll(":scope > li > :is(a, button)")]
-            .map((target) => target.getBoundingClientRect().width),
-          // The badge's 2 px ring counts: it is drawn, though it adds nothing to `scrollWidth`.
-          badgePast: badge.getBoundingClientRect().right + 2 - more.getBoundingClientRect().right,
-          badgeWidth: badge.getBoundingClientRect().width,
-          scroll: document.documentElement.scrollWidth,
+      reports.push(await lastTabBeside200Letters(page))
+      return reports.join("; ")
+    },
+  },
+  {
+    name: "RailShell below md: a counter badge on a tab before the last sits 8 px past its " +
+      "tab's centre, on its icon's corner, at 360 and 320 px and on a 44 px tab",
+    pageId: "system",
+    run: async (page) => {
+      const bar = (await railFrameAlone(page)).locator(`[data-e2e="rail-shell-tabbar"]`)
+      const reports: string[] = []
+      // The last pass narrows Notes to a 44 px target with a 200-letter label in the first tab.
+      for (const [width, long] of [[360, false], [320, false], [320, true]] as const) {
+        await pageOfWidth(page, width)
+        await bar.scrollIntoViewIfNeeded()
+        if (long) {
+          await bar.getByRole("link", { name: "Dashboard" }).getByText("Dashboard").evaluate(
+            (span) => span.textContent = "W".repeat(200),
+          )
         }
-      })
-      const report = `tabs ${sizes.slots.map(Math.round).join(", ")} of a ${sizes.bar} px bar, ` +
-        `targets ${sizes.targets.map((width) => width.toFixed(1)).join(", ")}, ` +
-        `a ${sizes.badgeWidth} px badge ` +
-        `${sizes.badgePast} px past its tab, page ${sizes.scroll} px wide`
-      if (
-        sizes.slots[0] > sizes.bar * 2 / 5 + 0.5 || sizes.targets.slice(1).some((w) => w < 44) ||
-        sizes.badgePast > 0.5 || sizes.scroll > 320
-      ) throw new Error(report)
-      return report
+        // The demo's Notes tab, the fourth of five, counts 3.
+        const notes = bar.getByRole("link", { name: "Notes, 3" })
+        const tab = await notes.boundingBox()
+        const badge = await notes.locator(`[data-e2e="rail-shell-counter"]`).boundingBox()
+        if (!tab || !badge) throw new Error("the Notes tab or its badge is not drawn")
+        const past = badge.x - (tab.x + tab.width / 2)
+        const report = `at ${width} px${long ? " beside 200 letters" : ""} the badge starts ` +
+          `${past} px past its ${tab.width} px tab's centre`
+        if (Math.abs(past - 8) > 0.5) throw new Error(report)
+        reports.push(report)
+      }
+      return reports.join("; ")
     },
   },
   {

@@ -302,6 +302,22 @@ describe("Rail", () => {
     expect(html).not.toMatch(/data-e2e="rail-shell-counter">120</)
   })
 
+  it("keeps a tab badge on its icon's corner, the last slot's stopping short of its end by its width", () => {
+    const items = [3, 99, 120].map((counter, index) => ({ ...itemsOf(3)[index], counter }))
+    const tabbar = region(render(<Rail items={items}>page</Rail>), "rail-shell-tabbar", "nav")
+    const badges = [...tabbar.matchAll(/<span class="([^"]*)"[^>]*data-e2e="rail-shell-counter">/g)]
+      .map((match) => match[1].replaceAll("&amp;", "&").split(" "))
+    expect(badges.length).toBe(3)
+    for (const badge of badges) expect(badge).toEqual(expect.arrayContaining(["start-1/2", "ms-2"]))
+    const short = "[li:last-child>*>&]:start-[min(50%,100%_-_1.75rem)]"
+    const wide = "[li:last-child>*>&]:start-[min(50%,100%_-_2.25rem)]"
+    expect(badges.map((badge) => badge.filter((name) => name.startsWith("[li:")))).toEqual([
+      [short],
+      [short],
+      [wide],
+    ])
+  })
+
   it("draws the last slot's icon and counter from moreTab, under labels.more", () => {
     const html = render(
       <Rail

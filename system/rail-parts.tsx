@@ -156,14 +156,22 @@ const badge =
 const badgeRing = "ring-2 ring-surface"
 
 /**
- * Where the badge sits: on the icon's top-right corner, or at the end of a sheet row. In a tab its
- * start stops 32 px before the tab's end, room for "99+" (29 px) and its ring, so on a narrow tab
- * the badge slides over its icon instead of past its tab and off the page.
+ * Where the badge sits: on the icon's top-right corner, or at the end of a sheet row. In the tab
+ * bar's last slot, nothing past it to spill into, the badge's start stops 20 px before its target's
+ * end, or 28 px for "99+" (29 px wide), so with its 2 px ring it ends inside the slot's 4 px end
+ * padding: on a narrow last tab it slides over its icon instead of off the page.
  */
-function badgeClasses(place: EntryPlace, variant: RailVariant): string {
+function badgeClasses(place: EntryPlace, variant: RailVariant, text: string): string {
   if (place === "sheet") return cn(badge, "ms-auto")
   if (place === "tab") {
-    return cn(badge, badgeRing, "absolute top-1 start-[min(50%_+_0.5rem,100%_-_2rem)]")
+    return cn(
+      badge,
+      badgeRing,
+      "absolute top-1 start-1/2 ms-2",
+      text.length > 2
+        ? "[li:last-child>*>&]:start-[min(50%,100%_-_2.25rem)]"
+        : "[li:last-child>*>&]:start-[min(50%,100%_-_1.75rem)]",
+    )
   }
   if (variant === "labels") {
     return cn(badge, badgeRing, "absolute top-1 start-1/2 ms-2")
@@ -265,9 +273,14 @@ export function countedName(
 export function CounterBadge(
   { count, place, variant = "icons" }: { count: number; place: EntryPlace; variant?: RailVariant },
 ): JSX.Element {
+  const text = badgeText(count)
   return (
-    <span class={badgeClasses(place, variant)} aria-hidden="true" data-e2e="rail-shell-counter">
-      {badgeText(count)}
+    <span
+      class={badgeClasses(place, variant, text)}
+      aria-hidden="true"
+      data-e2e="rail-shell-counter"
+    >
+      {text}
     </span>
   )
 }
