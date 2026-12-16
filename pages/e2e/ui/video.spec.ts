@@ -1,5 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright"
 import type { Locator, Page } from "playwright-core"
+import { hold } from "../../checks/harness.ts"
 import type { Spec } from "../runner.ts"
 import { axePasses } from "./shared.ts"
 
@@ -146,6 +147,24 @@ function demoVideoSpecs(): Spec[] {
         }
         if (!/\/video-demo\/clip\.webm$/.test(state.src)) {
           throw new Error(`the clip plays ${state.src}, not the first source`)
+        }
+        // The card's captions ship with the build: one English captions track that loads
+        // (`readyState` 2), within ten seconds. Waiting ends at 2 (loaded) or 3 (failed); a
+        // track still loading at the deadline is reported as it stands.
+        const track = video.locator("track")
+        await page.waitForFunction(
+          (element) => (element as HTMLTrackElement).readyState >= 2,
+          await track.elementHandle(),
+          { timeout: 10_000 },
+        ).catch(() => {})
+        const captions = await track.evaluate((element) => {
+          const track = element as HTMLTrackElement
+          const played = track.parentElement as HTMLVideoElement
+          return `${played.textTracks.length} ${track.track.kind} ${track.track.language} ` +
+            `readyState ${track.readyState}`
+        })
+        if (captions !== "1 captions en readyState 2") {
+          throw new Error(`the captions track is ${captions}, not 1 captions en readyState 2`)
         }
         if (!page.url().includes("#/")) throw new Error(`the click navigated to ${page.url()}`)
         const after = await video.locator("..").boundingBox()
@@ -306,6 +325,68 @@ function demoVideoSpecs(): Spec[] {
         }
         const { violations } = await new AxeBuilder({ page }).include("#demo-DemoVideo").analyze()
         if (violations.length > 0) throw new Error(violations.map(({ id }) => id).join(", "))
+      },
+    },
+    ...([["Enter", "Enter"], ["Space", " "]] as const).map(([label, key]): Spec => ({
+      name: `DemoVideo: holding ${label} on a missing clip's play link until the error shows ` +
+        "moves focus to the link to the file",
+      pageId: "ui",
+      run: async (page) => {
+        const card = page.locator("#demo-DemoVideo")
+        const link = card.getByRole("link", { name: "Play video: A missing clip", exact: true })
+        await link.scrollIntoViewIfNeeded()
+        await link.focus()
+        await page.keyboard.down(key)
+        const file = card.getByRole("status").getByRole("link", { name: "Open the video file" })
+        await file.waitFor()
+        await page.keyboard.up(key)
+        const focused = await file.and(page.locator(":focus")).waitFor({ timeout: 5_000 })
+          .then(() => "the file link", () => page.evaluate(() => document.activeElement?.tagName))
+        if (focused !== "the file link") throw new Error(`focus is on ${focused}`)
+      },
+    })),
+    {
+      name: "DemoVideo: unmounting while Enter on the play link is still held leaves no keyup " +
+        "listener on the document",
+      pageId: "ui",
+      run: async (page) => {
+        const { card, link, video } = await demoVideoCard(page)
+        // Counts the document's keyup listeners from here on: added minus removed.
+        await page.evaluate(() => {
+          const live = new Set<unknown>()
+          ;(globalThis as unknown as { liveKeyups: Set<unknown> }).liveKeyups = live
+          const add = document.addEventListener.bind(document)
+          const remove = document.removeEventListener.bind(document)
+          type Listener = EventListenerOrEventListenerObject
+          type Options = boolean | EventListenerOptions
+          document.addEventListener = (type: string, listener: Listener, options?: Options) => {
+            if (type === "keyup") live.add(listener)
+            add(type, listener, options)
+          }
+          document.removeEventListener = (type: string, listener: Listener, options?: Options) => {
+            if (type === "keyup") live.delete(listener)
+            remove(type, listener, options)
+          }
+        })
+        await link.focus()
+        await page.keyboard.down("Enter")
+        await video.waitFor()
+        // The press's own listeners, kept apart from any the next page adds.
+        const pressed = await page.evaluate(() => {
+          const scope = globalThis as unknown as { liveKeyups: Set<unknown>; pressed: unknown[] }
+          scope.pressed = [...scope.liveKeyups]
+          return scope.pressed.length
+        })
+        if (pressed === 0) throw new Error("the press added no keyup listener to wait for")
+        await page.evaluate(() => location.hash = "#/icons")
+        await card.waitFor({ state: "detached" })
+        const left = await page.evaluate(() => {
+          const scope = globalThis as unknown as { liveKeyups: Set<unknown>; pressed: unknown[] }
+          return scope.pressed.filter((listener) => scope.liveKeyups.has(listener)).length
+        })
+        await page.keyboard.up("Enter")
+        if (left > 0) throw new Error(`${left} of the press's keyup listeners outlived the card`)
+        return `${pressed} added by the press, none left after unmount`
       },
     },
     {
@@ -640,7 +721,7 @@ function loopVideoSpecs(): Spec[] {
         await scrollAway()
         await frame.scrollIntoViewIfNeeded()
         // The observer has had time to call for play if it were going to.
-        await page.waitForTimeout(1_000)
+        await hold(1_000)
         const after = await state()
         if (!after.paused || after.time !== held) {
           throw new Error(`the pause did not hold: paused ${after.paused}, ${held} → ${after.time}`)
@@ -725,7 +806,7 @@ function loopVideoSpecs(): Spec[] {
         await frame.scrollIntoViewIfNeeded()
         const play = button("Play animation")
         await play.waitFor()
-        await page.waitForTimeout(1_000)
+        await hold(1_000)
         if (!(await state()).paused) throw new Error("the clip started by itself")
         const early = await loopRequests()
         if (early.length > 0) throw new Error(`requested before the press: ${early.join(", ")}`)
@@ -790,6 +871,10 @@ function youTubeVideoSpecs(): Spec[] {
         await focusInPlayer(page)
         const src = await player.getAttribute("src")
         if (src !== embed) throw new Error(`the player loads ${src}`)
+        const referrer = await player.getAttribute("referrerpolicy")
+        if (referrer !== "strict-origin-when-cross-origin") {
+          throw new Error(`the player's referrerpolicy is ${referrer}`)
+        }
         const title = await player.getAttribute("title")
         if (title !== "Big Buck Bunny") {
           throw new Error(`the player is titled ${title}`)

@@ -42,7 +42,7 @@ describe("Button", () => {
     const html = render(<Button>Save</Button>)
 
     expect(html).toContain('type="button"')
-    expect(html).toContain("bg-accent-900")
+    expect(html).toContain("bg-primary-fill")
     expect(html).toContain("Save")
   })
 
@@ -104,9 +104,9 @@ describe("Button", () => {
       '<button type="button" class="inline-flex items-center justify-center gap-2 rounded-md ' +
         "font-medium transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-focus " +
         "focus-visible:ring-offset-2 focus-visible:ring-offset-focus focus-visible:outline-hidden " +
-        "disabled:pointer-events-none disabled:opacity-50 bg-accent-900 text-accent-foreground " +
-        "hover:bg-accent-800 dark:bg-accent-600 dark:hover:bg-accent-700 min-h-11 px-3 py-1 text-sm sm:min-h-9" +
-        '">Save</button>',
+        "disabled:pointer-events-none disabled:opacity-50 bg-primary-fill " +
+        "text-primary-fill-foreground hover:bg-primary-fill-hover min-h-11 px-3 py-1 text-sm " +
+        'sm:min-h-9">Save</button>',
     )
   })
 
@@ -121,7 +121,7 @@ describe("Button", () => {
     const html = render(<Button class="w-full">Wide</Button>)
 
     expect(html).toContain("w-full")
-    expect(html).toContain("bg-accent-900")
+    expect(html).toContain("bg-primary-fill")
   })
 
   it("lets a caller's conflicting class win over the size's padding", () => {

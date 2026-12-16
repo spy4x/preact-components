@@ -8,6 +8,7 @@
 
 import { DropdownItem, FilterBar, type SortDirection } from "@spy4x/preact-ui"
 import { useSignal } from "@preact/signals"
+import { useState } from "preact/hooks"
 import { DemoNote } from "./demo-note.tsx"
 import type { DemoFragment } from "../registry.ts"
 
@@ -91,24 +92,35 @@ function visibleNotes(
 /** A notes list under a bar with every part: search, two menus, a toggle, a sort and a count. */
 function FilterBarDemo() {
   const query = useSignal("")
-  const tags = useSignal<string[]>(["design"])
   const match = useSignal("any")
-  const author = useSignal<string | null>(null)
-  const mine = useSignal(false)
+  // One object set from each render's closure: the shape the default Clear filters must handle.
+  const [filters, setFilters] = useState({
+    tags: ["design"],
+    author: null as string | null,
+    mine: false,
+  })
   const sort = useSignal("updated")
   const direction = useSignal<SortDirection>("desc")
   const notes = visibleNotes(
     query.value,
-    tags.value,
+    filters.tags,
     match.value,
-    author.value,
-    mine.value,
+    filters.author,
+    filters.mine,
     sort.value,
     direction.value,
   )
   // Counts within the other filters, so a number says what choosing the tag would show.
   const tagCount = (tag: string) =>
-    visibleNotes(query.value, [tag], "any", author.value, mine.value, sort.value, direction.value)
+    visibleNotes(
+      query.value,
+      [tag],
+      "any",
+      filters.author,
+      filters.mine,
+      sort.value,
+      direction.value,
+    )
       .length
 
   return (
@@ -122,6 +134,7 @@ function FilterBarDemo() {
           hotkeyHint: "/",
           // As a list the server searches would: the readout changes once the typing pauses.
           delay: 300,
+          maxLength: 40,
         }}
         filters={[
           {
@@ -130,8 +143,8 @@ function FilterBarDemo() {
             chipLabel: "Tag",
             multiple: true,
             options: TAGS.map((tag) => ({ ...tag, count: tagCount(tag.value) })),
-            value: tags.value,
-            onChange: (next) => tags.value = next,
+            value: filters.tags,
+            onChange: (next) => setFilters({ ...filters, tags: next }),
             headerLabel: "Show notes with",
             header: (
               <>
@@ -157,16 +170,16 @@ function FilterBarDemo() {
             label: "Author",
             anyLabel: "Anyone",
             options: AUTHORS,
-            value: author.value,
-            onChange: (next) => author.value = next,
+            value: filters.author,
+            onChange: (next) => setFilters({ ...filters, author: next }),
           },
         ]}
         toggles={[
           {
             id: "mine",
             label: "Created by me",
-            pressed: mine.value,
-            onChange: (next) => mine.value = next,
+            pressed: filters.mine,
+            onChange: (next) => setFilters({ ...filters, mine: next }),
           },
         ]}
         sort={{
@@ -202,10 +215,9 @@ function FilterBarDemo() {
         )
         : <p class="text-sm text-muted">No notes match these filters.</p>}
       <DemoNote e2e="filter-bar-state">
-        q: {query.value || "(empty)"} · tags: {tags.value.join(", ") || "(none)"}{" "}
-        ({match.value}) · author: {author.value ?? "(anyone)"} · mine: {mine.value ? "on" : "off"}
-        {" "}
-        · sort: {sort.value} {direction.value}
+        q: {query.value || "(empty)"} · tags: {filters.tags.join(", ") || "(none)"}{" "}
+        ({match.value}) · author: {filters.author ?? "(anyone)"} · mine:{" "}
+        {filters.mine ? "on" : "off"} · sort: {sort.value} {direction.value}
       </DemoNote>
     </div>
   )
@@ -219,9 +231,10 @@ export const filterBarDemos = {
     props: [
       {
         name: "search",
-        type: "{ value, onChange, label?, placeholder?, hotkeyHint?, clearLabel?, delay? }",
+        type:
+          "{ value, onChange, label?, placeholder?, hotkeyHint?, clearLabel?, delay?, maxLength? }",
         description:
-          "A search field with a clear button; `hotkeyHint` shows a key the app already binds, such as `/`; `delay` (ms) calls `onChange` once the typing pauses, for a list the server searches, and at once on Enter.",
+          "A search field with a clear button; `hotkeyHint` shows a key the app already binds, such as `/`; `delay` (ms) calls `onChange` once the typing pauses, for a list the server searches, and at once on Enter; `maxLength` caps how many characters it takes.",
       },
       {
         name: "filters",
@@ -248,7 +261,7 @@ export const filterBarDemos = {
         name: "onClear",
         type: "() => void",
         description:
-          "Clears every filter in one go, such as `clearFilters` of a `useUrlFilters` that holds only the filters; left out, each filter gets its own `onChange`.",
+          "Clears every filter in one go, such as `clearFilters` of a `useUrlFilters` that holds only the filters; left out, each filter is cleared in turn through its own `onChange`, one render apart, so state an `onChange` spreads from its render's closure keeps every change.",
       },
     ],
     snippet: `// Every value lives in the URL; \`useUrlFilters\` is in @spy4x/preact-signals.

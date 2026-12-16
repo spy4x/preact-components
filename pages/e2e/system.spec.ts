@@ -1,6 +1,7 @@
 /** Playwright specs for `system/` components, on the guide's system page. */
 import { AxeBuilder } from "@axe-core/playwright"
 import type { Locator, Page } from "playwright-core"
+import { hold } from "../checks/harness.ts"
 import { axeCleanIn } from "./axe-clean.ts"
 import type { Spec } from "./runner.ts"
 import { scrollRegionSpec } from "./scroll-region.ts"
@@ -9,6 +10,31 @@ import { contrast, paintedRgb } from "./ui/shared.ts"
 /** The `InstallPrompt` card, and the words its cases show when an action failed. */
 const INSTALL_DEMO = "#demo-InstallPrompt"
 const INSTALL_FAILED = "That didn't work. Try again."
+const INSTALL_GONE =
+  "The install didn't open. You can install the app later from your browser's menu."
+
+/** What an install card shows: its status line, its buttons, and where focus is. */
+const readInstallCard = (card: Locator) =>
+  card.evaluate((element) => ({
+    status: element.querySelector('[role="status"]')?.textContent,
+    buttons: [...element.querySelectorAll("button")].map((button) => button.textContent).join("|"),
+    focus: document.activeElement?.textContent?.trim(),
+    inCard: element.contains(document.activeElement),
+  }))
+
+/**
+ * Fires the prompt case's event whose dialog fails to open, presses Install with Enter and waits
+ * for the card to say the offer has ended. Returns the card.
+ */
+async function failInstallDialog(page: Page): Promise<Locator> {
+  const part = page.locator(`${INSTALL_DEMO} [data-e2e="install-prompt"]`)
+  await part.locator('[data-e2e="install-offer-broken"]').click()
+  const card = part.getByRole("region", { name: "Install this app in your browser" })
+  await card.getByRole("button", { name: "Install" }).press("Enter")
+  await card.locator(".text-danger", { hasText: INSTALL_GONE }).waitFor()
+  await part.locator('[data-e2e="install-mode"]', { hasText: "mode: unavailable" }).waitFor()
+  return card
+}
 
 /** The `ConflictChooser` card, its inline chooser, and the words a failed choice shows. */
 const CONFLICT_DEMO = "#demo-ConflictChooser"
@@ -28,6 +54,37 @@ function focusedConflictButton(page: Page): Promise<string> {
       ? `${item.getAttribute("data-conflict-id")}:${active?.textContent?.trim()}`
       : active?.tagName ?? ""
   })
+}
+
+/** The `SyncStatus` card. */
+const SYNC_DEMO = "#demo-SyncStatus"
+
+/** The mounted `SyncStatus`'s Retry button. */
+const syncRetry = (page: Page) =>
+  page.locator(`${SYNC_DEMO} [data-e2e="sync-mount"] > [data-sync-state] > button`)
+
+/** Waits for the mounted `SyncStatus` to show one state. */
+const syncStateIs = (page: Page, state: string) =>
+  page.locator(`${SYNC_DEMO} [data-e2e="sync-mount"] > [data-sync-state="${state}"]`).waitFor()
+
+/**
+ * Fails unless each of `count` buttons is at least 44 px tall at a 390 px phone width and at least
+ * 36 px tall at 1280 px, the sizes `TOUCH_TARGET` gives. Returns the heights it measured.
+ */
+async function touchTargets(page: Page, buttons: Locator, count: number): Promise<string> {
+  const seen: string[] = []
+  for (const [width, least] of [[390, 44], [1280, 36]]) {
+    await page.setViewportSize({ width, height: 844 })
+    await buttons.nth(count - 1).waitFor()
+    const heights = await buttons.evaluateAll((all) =>
+      all.map((button) => button.getBoundingClientRect().height)
+    )
+    if (heights.length !== count || heights.some((height) => height < least)) {
+      throw new Error(`at ${width} px the buttons are ${heights.join(", ")} px tall; want ${least}`)
+    }
+    seen.push(`${width} px: ${heights.join(", ")}`)
+  }
+  return seen.join("; ")
 }
 
 /** The `SavedCopyNotice` card and the live region of the notice mounted in it. */
@@ -430,6 +487,27 @@ const unsentDialog = (page: Page, e2e = "unsent-dialog") =>
     `dialog[data-e2e="unsent-dialog"]${e2e === "unsent-dialog" ? "" : ` [data-e2e="${e2e}"]`}`,
   )
 
+/**
+ * Submit the AuthForm round-trip demo with a `late` login from its submit button and wait until
+ * `busy` has ended and focus is back on that button, before the error comes. Throws when the error
+ * is already there, since then the late hand-off was never exercised.
+ */
+async function lateAnswer(page: Page, value: string) {
+  const demo = page.locator(`[data-e2e="auth-form-round-trip"]`)
+  const login = demo.locator(`[data-e2e="auth-form-login"]`)
+  const submit = demo.locator(`[data-e2e="auth-form-submit"]`)
+  const message = demo.locator(`[data-e2e="auth-form-error"]`)
+  await login.scrollIntoViewIfNeeded()
+  await login.fill(value)
+  await demo.locator(`[data-e2e="auth-form-password"]`).fill("hunter2")
+  await submit.focus()
+  await page.keyboard.press("Enter")
+  await submit.and(page.locator(":disabled")).waitFor()
+  await submit.and(page.locator(":enabled:focus")).waitFor()
+  if (await message.count() !== 0) throw new Error(`the error came with busy ending (${value})`)
+  return { login, message }
+}
+
 /** Open the card's dialog from its Sign out button, with or without a change that needs a choice. */
 async function openUnsentDialog(page: Page, withConflict = false): Promise<Locator> {
   const trigger = unsentDemo(page, "unsent-demo-sign-out")
@@ -638,6 +716,85 @@ export const specs: readonly Spec[] = [
       await submit.focus()
       await page.keyboard.press("Enter")
       await login.and(page.locator(":focus")).waitFor()
+    },
+  },
+  {
+    name: "AuthForm: a form mounted not busy moves no focus on its first render",
+    pageId: "system",
+    run: async (page) => {
+      await page.locator(`[data-e2e="auth-form-interactive"] [data-e2e="auth-form"]`).waitFor()
+      const focused = await page.evaluate(async () => {
+        // Two frames and a task: past the point Preact runs the mount effects.
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+        await new Promise((done) => setTimeout(done))
+        const active = document.activeElement
+        return { inForm: !!active?.closest(`[data-e2e="auth-form"]`), at: active?.outerHTML ?? "" }
+      })
+      const at = focused.at.slice(0, 80)
+      if (focused.inForm) throw new Error(`focus is inside an AuthForm on load: ${at}`)
+      return `focus on load: ${at}`
+    },
+  },
+  {
+    name: "AuthForm: when busy ends while focus is on a control outside the form, focus stays " +
+      "there, even with a form-level error to show",
+    pageId: "system",
+    run: async (page) => {
+      const demo = page.locator(`[data-e2e="auth-form-interactive"]`)
+      const toggle = demo.locator(`[data-e2e="auth-form-toggle-busy"]`)
+      await toggle.scrollIntoViewIfNeeded()
+      await toggle.focus()
+      await toggle.click()
+      await toggle.filter({ hasText: "(on)" }).waitFor()
+      await demo.locator(`[data-e2e="auth-form-set-form-error"]`).click()
+      await demo.locator(`[data-e2e="auth-form-error"]`).waitFor()
+      await toggle.focus()
+      await toggle.click()
+      await toggle.filter({ hasText: "(off)" }).waitFor()
+      const focused = await page.evaluate(async () => {
+        // Two frames and a task: past the point Preact runs the busy effect.
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+        await new Promise((done) => setTimeout(done))
+        return document.activeElement?.getAttribute("data-e2e") ?? document.activeElement?.tagName
+      })
+      // Back to the demo's starting state: busy is already off; the error goes.
+      await demo.locator(`[data-e2e="auth-form-clear-error"]`).click()
+      await demo.locator(`[data-e2e="auth-form-error"]`).waitFor({ state: "detached" })
+      if (focused !== "auth-form-toggle-busy") {
+        throw new Error(`after busy ended, focus is on ${focused}`)
+      }
+    },
+  },
+  {
+    name: "AuthForm: when the error comes a render after busy ends, focus moves on from the " +
+      "submit button to the form-level message, or to the login a field error names",
+    pageId: "system",
+    run: async (page) => {
+      const { login, message } = await lateAnswer(page, "late@example.com")
+      await message.and(page.locator(":focus")).waitFor()
+      await lateAnswer(page, "late-nobody")
+      await message.filter({ hasText: "No account with that login" }).waitFor({ state: "attached" })
+      await login.and(page.locator(":focus")).waitFor()
+    },
+  },
+  {
+    name: "AuthForm: when the reader moves focus to the login after busy ends, an error that " +
+      "comes a render later leaves it there",
+    pageId: "system",
+    run: async (page) => {
+      const { login, message } = await lateAnswer(page, "late@example.com")
+      await login.focus()
+      if (await message.count() !== 0) throw new Error("the error came before focus moved")
+      await message.waitFor()
+      // Preact runs effects after the frame that painted the message; let that frame pass, then
+      // hold long enough for a late focus move to land.
+      await page.evaluate(() =>
+        new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)))
+      )
+      await hold(50)
+      if (!await login.evaluate((el) => el === document.activeElement)) {
+        throw new Error("the late error took the focus from the login")
+      }
     },
   },
   {
@@ -1350,6 +1507,40 @@ export const specs: readonly Spec[] = [
       await dialog.waitFor({ state: "hidden" })
       await more.and(page.locator(":focus")).waitFor()
       return "slots shown in the overlay; focus back on the last tab"
+    },
+  },
+  {
+    name: "RailShell: AccountMenu theme items keep unique data-e2e names across the rail and " +
+      "the overlay (#1801)",
+    pageId: "system",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      const trigger = rail(page, "rail-shell-demo-account-menu-rail")
+      await trigger.scrollIntoViewIfNeeded()
+      await trigger.click()
+      for (const place of ["rail", "overlay"]) {
+        for (const theme of ["system", "light", "dark"]) {
+          const count = await rail(page, `rail-shell-demo-account-menu-${place}-theme-${theme}`)
+            .count()
+          if (count !== 1) {
+            throw new Error(
+              `expected 1 rail-shell-demo-account-menu-${place}-theme-${theme}, found ${count}`,
+            )
+          }
+        }
+      }
+      if (await rail(page, "account-menu-theme-dark").count() !== 0) {
+        throw new Error("unscoped account-menu-theme-dark appeared inside RailShell")
+      }
+      const dark = rail(page, "rail-shell-demo-account-menu-rail-theme-dark")
+      await dark.click()
+      await trigger.click()
+      if (await dark.getAttribute("aria-checked") !== "true") {
+        throw new Error("Dark is not checked after clicking its scoped data-e2e hook")
+      }
+      await expectAxeClean(page, `${RAIL} [data-e2e="rail-shell-column"]`)
+      await page.keyboard.press("Escape")
+      return "each theme item data-e2e unique; rail Dark item clicked and checked"
     },
   },
   {
@@ -2478,7 +2669,9 @@ export const specs: readonly Spec[] = [
     run: async (page) => {
       const part = page.locator('#demo-InstallPrompt [data-e2e="install-unmount"]')
       await part.scrollIntoViewIfNeeded()
-      const card = part.getByRole("region", { name: "Install this app" })
+      const card = part.getByRole("region", {
+        name: "Install this app, then let the caller unmount it",
+      })
       const hiddenAtMount = await card.count()
       await part.locator('[data-e2e="install-offer"]').click()
       const notNow = card.getByRole("button", { name: "Not now" })
@@ -2513,29 +2706,118 @@ export const specs: readonly Spec[] = [
     },
   },
   {
-    name: "InstallPrompt: when the install dialog fails to open, the card stays and says it did " +
-      "not work, focus stays on Install, and nothing is left uncaught",
+    name: "InstallPrompt: when the install dialog fails to open and the offer ends, the card " +
+      "stays and says to install from the browser's menu, with no Install button to retry, " +
+      "focus on Not now, nothing uncaught, and an axe-clean demo",
     pageId: "system",
     run: async (page) => {
       const errors: string[] = []
       page.on("pageerror", (error) => errors.push(error.message))
-      const part = page.locator(`${INSTALL_DEMO} [data-e2e="install-prompt"]`)
-      await part.locator('[data-e2e="install-offer-broken"]').click()
-      const card = part.getByRole("region", { name: "Install this app" })
-      await card.getByRole("button", { name: "Install" }).press("Enter")
-      await card.locator(".text-danger", { hasText: INSTALL_FAILED }).waitFor()
-      await part.locator('[data-e2e="install-mode"]', { hasText: "mode: unavailable" }).waitFor()
-      const seen = await card.evaluate((element) => ({
-        status: element.querySelector('[role="status"]')?.textContent,
-        focus: document.activeElement?.textContent?.trim(),
-        inCard: element.contains(document.activeElement),
-      }))
-      if (seen.status !== INSTALL_FAILED || seen.focus !== "Install" || !seen.inCard) {
+      const card = await failInstallDialog(page)
+      const seen = await readInstallCard(card)
+      if (seen.status !== INSTALL_GONE || seen.buttons !== "Not now" || seen.focus !== "Not now") {
         throw new Error(`after the failed dialog: ${JSON.stringify(seen)}`)
       }
       if (errors.length > 0) throw new Error(`uncaught: ${errors.join("; ")}`)
-      const axe = await axeCleanIn(page, `${INSTALL_DEMO} [data-e2e="install-prompt"] section`)
-      return `card kept with "${seen.status}", focus on Install, mode unavailable; axe: ${axe}`
+      const axe = await axeCleanIn(page, INSTALL_DEMO)
+      return `card kept with "${seen.status}", only Not now, focused; the demo's axe: ${axe}`
+    },
+  },
+  {
+    name: "InstallPrompt: on 390 and 360 px phones, the ended offer's sentence wraps inside the " +
+      "card and Not now stays 44 px tall",
+    pageId: "system",
+    run: async (page) => {
+      const seen = []
+      await page.setViewportSize({ width: 390, height: 800 })
+      const card = await failInstallDialog(page)
+      for (const width of [390, 360]) {
+        await page.setViewportSize({ width, height: 800 })
+        const fit = await card.evaluate((element) => {
+          const box = element.getBoundingClientRect()
+          const sentence = element.querySelector(".text-danger") as HTMLElement
+          const line = parseFloat(getComputedStyle(sentence).lineHeight)
+          const words = sentence.getBoundingClientRect()
+          const notNow = element.querySelector("button") as HTMLElement
+          return {
+            inside: words.left >= box.left && words.right <= box.right &&
+              box.right <= document.documentElement.clientWidth,
+            lines: Math.round(words.height / line),
+            notNow: notNow.getBoundingClientRect().height,
+          }
+        })
+        if (!fit.inside || fit.lines < 2 || fit.notNow < 44) {
+          throw new Error(`at ${width} px: ${JSON.stringify(fit)}`)
+        }
+        seen.push(`${width} px: ${fit.lines} lines, Not now ${fit.notNow} px`)
+      }
+      return seen.join("; ")
+    },
+  },
+  {
+    name: "InstallPrompt: Not now on a card whose install dialog failed hides it, stores the " +
+      "dismissal, and hands focus to returnFocus",
+    pageId: "system",
+    run: async (page) => {
+      const card = await failInstallDialog(page)
+      await card.getByRole("button", { name: "Not now" }).press("Enter")
+      await card.waitFor({ state: "detached" })
+      const part = page.locator(`${INSTALL_DEMO} [data-e2e="install-prompt"]`)
+      const state = await part.locator('[data-e2e="install-mode"]').textContent()
+      const focused = await page.evaluate(() => document.activeElement?.getAttribute("data-e2e"))
+      if (focused !== "install-mode" || state !== "mode: unavailable, dismissed: true") {
+        throw new Error(`after Not now: focus on ${focused}, ${state}`)
+      }
+      return `card gone, ${state}, focus on the returnFocus line`
+    },
+  },
+  {
+    name: "InstallPrompt: a caller's Install that fails while the offer stays says try again and " +
+      "keeps Install, and the pressed toggle looks pressed",
+    pageId: "system",
+    run: async (page) => {
+      const part = page.locator(`${INSTALL_DEMO} [data-e2e="install-caller"]`)
+      await part.scrollIntoViewIfNeeded()
+      const toggle = part.locator('[data-e2e="install-keep-offer"]')
+      const fill = () => toggle.evaluate((element) => getComputedStyle(element).backgroundColor)
+      const off = await fill()
+      await toggle.click()
+      await page.mouse.move(0, 0)
+      await part.locator('[data-e2e="install-keep-offer"][aria-pressed="true"]').waitFor()
+      const on = await fill()
+      const card = part.getByRole("region", { name: "Install this app from your own store" })
+      await card.getByRole("button", { name: "Install" }).press("Enter")
+      await card.locator(".text-danger", { hasText: INSTALL_FAILED }).waitFor()
+      const seen = await readInstallCard(card)
+      const state = await part.locator('[data-e2e="install-mode"]').textContent()
+      if (
+        seen.status !== INSTALL_FAILED || seen.buttons !== "Install|Not now" ||
+        state !== "mode: prompt" || off === on
+      ) {
+        throw new Error(`after a kept offer failed: ${JSON.stringify({ seen, state, off, on })}`)
+      }
+      return `"${seen.status}" with Install and Not now, ${state}; toggle ${off} → ${on}`
+    },
+  },
+  {
+    name: "InstallPrompt: a caller's Install that resolves unavailable and ends the offer keeps " +
+      "the card, says to install from the browser's menu, and drops Install",
+    pageId: "system",
+    run: async (page) => {
+      const part = page.locator(`${INSTALL_DEMO} [data-e2e="install-caller"]`)
+      await part.scrollIntoViewIfNeeded()
+      const card = part.getByRole("region", { name: "Install this app from your own store" })
+      await card.getByRole("button", { name: "Install" }).press("Enter")
+      await card.locator(".text-danger", { hasText: INSTALL_GONE }).waitFor()
+      const seen = await readInstallCard(card)
+      const state = await part.locator('[data-e2e="install-mode"]').textContent()
+      if (
+        seen.status !== INSTALL_GONE || seen.buttons !== "Not now" || !seen.inCard ||
+        state !== "mode: unavailable"
+      ) {
+        throw new Error(`after "unavailable": ${JSON.stringify({ seen, state })}`)
+      }
+      return `card kept with "${seen.status}", only Not now, focus in the card, ${state}`
     },
   },
   {
@@ -2547,7 +2829,7 @@ export const specs: readonly Spec[] = [
       page.on("pageerror", (error) => errors.push(error.message))
       const part = page.locator(`${INSTALL_DEMO} [data-e2e="install-ios"]`)
       await part.locator('[data-e2e="install-throw-next"]').click()
-      const card = part.getByRole("region", { name: "Install this app" })
+      const card = part.getByRole("region", { name: "Install this app on your iPhone" })
       await card.getByRole("button", { name: "Not now" }).press("Enter")
       await card.locator(".text-danger", { hasText: INSTALL_FAILED }).waitFor()
       const state = await part.locator('[data-e2e="install-mode"]').textContent()
@@ -2956,6 +3238,36 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "SiteHeader at 390 px: a Ctrl-click or Shift-click on a link in the phone panel leaves " +
+      "the panel open, and a plain click closes it",
+    pageId: "system",
+    run: async (page) => {
+      const { context, menuButton, links } = await openLanguageHeader(page, true, "ltr")
+      try {
+        await menuButton.click()
+        await links.waitFor()
+        const link = links.getByRole("link", { name: "Product", exact: true })
+        // Keep every click on this page: the check is about the panel, not where the link goes.
+        await link.evaluate((element) =>
+          element.addEventListener("click", (event) => event.preventDefault())
+        )
+        for (const modifier of ["Control", "Shift"] as const) {
+          await link.click({ modifiers: [modifier] })
+          if (!await links.isVisible()) {
+            throw new Error(`a ${modifier}-click on a panel link closed the panel`)
+          }
+        }
+        await link.click()
+        await links.waitFor({ state: "hidden" }).catch(() => {
+          throw new Error(`a plain click on a panel link left the panel open`)
+        })
+      } finally {
+        await context.close()
+      }
+      return "modified clicks left the panel open, a plain click closed it"
+    },
+  },
+  {
     name: "SiteFooter at 390 px: an external link with a 60-character label keeps its icon at " +
       "16 px",
     pageId: "system",
@@ -2978,6 +3290,145 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "SiteFooter at 1440 px: columns size to their content with a steady gap (#1729)",
+    pageId: "system",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      const demo = page.locator('[data-e2e="site-footer-demo"]')
+      await demo.scrollIntoViewIfNeeded()
+      const columns = await demo.locator("footer nav").evaluateAll((elements) =>
+        elements.map((element) => {
+          const rect = element.getBoundingClientRect()
+          const range = document.createRange()
+          let contentWidth = 0
+          for (const item of element.querySelectorAll("h2, a")) {
+            range.selectNodeContents(item)
+            contentWidth = Math.max(contentWidth, range.getBoundingClientRect().width)
+          }
+          return {
+            label: element.getAttribute("aria-label") ?? "",
+            left: rect.left,
+            right: rect.right,
+            top: rect.top,
+            width: rect.width,
+            contentWidth,
+          }
+        })
+      )
+      if (columns.length < 3) {
+        throw new Error(`expected at least 3 footer columns, got ${columns.length}`)
+      }
+      for (const column of columns) {
+        if (Math.abs(column.top - columns[0].top) > 1) {
+          throw new Error(
+            `${column.label} wrapped onto another row (top ${column.top} vs ${columns[0].top})`,
+          )
+        }
+        if (column.width > column.contentWidth + 12) {
+          throw new Error(
+            `${column.label} is ${Math.round(column.width)} px wide for ${
+              Math.round(column.contentWidth)
+            } px of content`,
+          )
+        }
+      }
+      if (!(columns[0].width < columns[2].width)) {
+        throw new Error(
+          `short first column (${columns[0].label}, ${Math.round(columns[0].width)} px) is not ` +
+            `narrower than wider column (${columns[2].label}, ${Math.round(columns[2].width)} px)`,
+        )
+      }
+      const gap1 = columns[1].left - columns[0].right
+      const gap2 = columns[2].left - columns[1].right
+      if (Math.abs(gap1 - 48) > 1 || Math.abs(gap2 - 48) > 1) {
+        throw new Error(
+          `column gaps are ${Math.round(gap1)} px and ${Math.round(gap2)} px; wanted steady 48 px`,
+        )
+      }
+      const axe = await axeCleanIn(page, '[data-e2e="site-footer-demo"]')
+      return `${columns.map((c) => `${c.label} ${Math.round(c.width)}px`).join(", ")}; gaps ${
+        Math.round(gap1)
+      }px, ${Math.round(gap2)}px; ${axe}`
+    },
+  },
+  ...(["light", "dark"] as const).map((colorScheme): Spec => ({
+    name: `SiteFooter links reached with Tab draw the house focus ring in ${colorScheme} (#1729)`,
+    pageId: "system",
+    colorScheme,
+    run: async (page) => {
+      const links = page.locator('[data-e2e="site-footer-demo"] footer nav a')
+      const count = await links.count()
+      if (count === 0) throw new Error("SiteFooter demo has no links")
+      const readOutline = (locator: ReturnType<typeof links.nth>) =>
+        locator.evaluate((element) => {
+          const probe = document.createElement("span")
+          probe.style.color = "var(--color-ring)"
+          element.after(probe)
+          const ringToken = getComputedStyle(probe).color
+          probe.remove()
+          const style = getComputedStyle(element)
+          return {
+            style: style.outlineStyle,
+            width: style.outlineWidth,
+            offset: style.outlineOffset,
+            color: style.outlineColor,
+            radius: style.borderTopLeftRadius,
+            ringToken,
+          }
+        })
+
+      for (let i = 0; i < count; i++) {
+        const link = links.nth(i)
+        await link.scrollIntoViewIfNeeded()
+        const before = await readOutline(link)
+        if (before.style !== "none") {
+          throw new Error(`link ${i} draws a ${before.style} outline before focus`)
+        }
+        await link.focus()
+        await page.keyboard.press("Shift+Tab")
+        await page.keyboard.press("Tab")
+        await link.and(page.locator(":focus-visible")).waitFor()
+        const focused = await readOutline(link)
+        if (
+          focused.style !== "solid" || focused.width !== "2px" || focused.offset !== "2px" ||
+          focused.color !== focused.ringToken || focused.radius === "0px"
+        ) {
+          throw new Error(
+            `link ${i} focused draws ${focused.width} ${focused.style} ${focused.color} ` +
+              `(offset ${focused.offset}, radius ${focused.radius}); ` +
+              `wanted 2px solid ${focused.ringToken}, offset 2px, rounded`,
+          )
+        }
+      }
+
+      // Also verify the ring holds without `.theme-base` on <body>.
+      const first = links.first()
+      await page.evaluate(() => document.body.classList.remove("theme-base"))
+      try {
+        await first.focus()
+        await page.keyboard.press("Shift+Tab")
+        await page.keyboard.press("Tab")
+        await first.and(page.locator(":focus-visible")).waitFor()
+        const withoutBase = await readOutline(first)
+        if (
+          withoutBase.style !== "solid" || withoutBase.width !== "2px" ||
+          withoutBase.offset !== "2px" || withoutBase.color !== withoutBase.ringToken
+        ) {
+          throw new Error(
+            `without .theme-base, focused link draws ${withoutBase.width} ${withoutBase.style} ` +
+              `${withoutBase.color} (offset ${withoutBase.offset}); ` +
+              `wanted 2px solid ${withoutBase.ringToken}, offset 2px`,
+          )
+        }
+      } finally {
+        await page.evaluate(() => document.body.classList.add("theme-base"))
+      }
+
+      const axe = await axeCleanIn(page, '[data-e2e="site-footer-demo"]')
+      return `${count} links in ${colorScheme}, with and without .theme-base; ${axe}`
+    },
+  })),
+  {
     name: "SWUpdater under an Arabic translator: the bar's buttons read the system catalog's " +
       "Arabic words",
     pageId: "system",
@@ -2996,6 +3447,88 @@ export const specs: readonly Spec[] = [
       }
       const axe = await axeCleanIn(page, quiet)
       return `buttons ${JSON.stringify(said)}; ${axe}`
+    },
+  },
+  ...(["onUpdate", "onError"] as const).map((port): Spec => ({
+    name:
+      `SWUpdater calls the ${port} it was last given, not the one from its first render (#1880)`,
+    pageId: "system",
+    run: async (page) => {
+      const demo = page.locator(`#demo-SWUpdater [data-e2e="sw-handlers"]`)
+      await demo.locator(`[data-e2e="sw-handlers-swap"]`).click()
+      await demo.locator(`[data-e2e="sw-handlers-swap"][aria-pressed="true"]`).waitFor()
+      const press = port === "onUpdate" ? "sw-handlers-succeed" : "sw-handlers-fail"
+      await demo.locator(`[data-e2e="${press}"]`).click()
+      const ran = demo.locator(`[data-e2e="sw-handlers-ran"]`)
+      await ran.getByText(`${port}: `).waitFor()
+      const said = (await ran.textContent())?.trim()
+      if (said !== `${port}: second`) throw new Error(`the demo's line reads "${said}"`)
+      const axe = await axeCleanIn(page, `#demo-SWUpdater [data-e2e="sw-handlers"]`)
+      return `${said}; ${axe}`
+    },
+  })),
+  {
+    name: "SWUpdater's Reload and Dismiss are at least 44 px tall on a phone and 36 px from sm " +
+      "up (#1880)",
+    pageId: "system",
+    run: async (page) => {
+      const quiet = `#demo-SWUpdater [data-e2e="sw-quiet"]`
+      await page.locator(`${quiet} [data-e2e="sw-quiet-announce"]`).click()
+      const buttons = page.locator(`${quiet} [role="status"] button`)
+      return await touchTargets(page, buttons, 2)
+    },
+  },
+  {
+    name: "SyncStatus's Retry is at least 44 px tall on a phone and 36 px from sm up (#1880)",
+    pageId: "system",
+    run: async (page) => {
+      await page.locator(`${SYNC_DEMO} [data-e2e="sync-fail"]`).click()
+      return await touchTargets(page, syncRetry(page), 1)
+    },
+  },
+  {
+    name: "SyncStatus: a Retry that leaves the sync failed is not busy, and a later automatic " +
+      "sync shows no busy Retry (#1880)",
+    pageId: "system",
+    run: async (page) => {
+      await page.locator(`${SYNC_DEMO} [data-e2e="sync-fail"]`).click()
+      await page.locator(`${SYNC_DEMO} [data-e2e="sync-retry-stuck"]`).click()
+      await syncRetry(page).click()
+      await syncStateIs(page, "failed")
+      await syncRetry(page).and(page.locator(`:not([aria-busy="true"])`)).waitFor()
+      await page.locator(`${SYNC_DEMO} [data-e2e="sync-start"]`).click()
+      await syncStateIs(page, "syncing")
+      const left = await syncRetry(page).count()
+      if (left !== 0) throw new Error(`an automatic sync shows ${left} Retry button`)
+      return await axeCleanIn(page, SYNC_DEMO)
+    },
+  },
+  {
+    name: "SyncStatus: an automatic sync after a failure shows no Retry while it runs (#1880)",
+    pageId: "system",
+    run: async (page) => {
+      await page.locator(`${SYNC_DEMO} [data-e2e="sync-fail"]`).click()
+      await syncRetry(page).waitFor()
+      await page.locator(`${SYNC_DEMO} [data-e2e="sync-start"]`).click()
+      await syncStateIs(page, "syncing")
+      const left = await syncRetry(page).count()
+      if (left !== 0) throw new Error(`an automatic sync shows ${left} Retry button`)
+      return "no Retry while syncing"
+    },
+  },
+  {
+    name: "SyncStatus: a Retry whose sync fails again comes back as a Retry that is not busy " +
+      "(#1880)",
+    pageId: "system",
+    run: async (page) => {
+      await page.locator(`${SYNC_DEMO} [data-e2e="sync-fail"]`).click()
+      await syncRetry(page).click()
+      await syncStateIs(page, "syncing")
+      await syncRetry(page).and(page.locator(`[aria-busy="true"]`)).waitFor()
+      await page.locator(`${SYNC_DEMO} [data-e2e="sync-fail"]`).click()
+      await syncStateIs(page, "failed")
+      await syncRetry(page).and(page.locator(`:not([aria-busy="true"])`)).waitFor()
+      return "Retry back and not busy"
     },
   },
 ]

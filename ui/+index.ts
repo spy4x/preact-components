@@ -172,6 +172,7 @@ export {
   type DemoVideoPoster,
   type DemoVideoProps,
   type DemoVideoSource,
+  type DemoVideoTrack,
 } from "./demo-video.tsx"
 export { LoopVideo, type LoopVideoProps } from "./loop-video.tsx"
 export { YouTubeVideo, type YouTubeVideoProps } from "./youtube-video.tsx"
@@ -250,7 +251,7 @@ export {
   type WhenProps,
 } from "./format.tsx"
 export { HelpPopover, type HelpPopoverProps } from "./help-popover.tsx"
-export { honeypotField } from "./honeypot.tsx"
+export { honeypotField, honeypotInput } from "./honeypot.tsx"
 export {
   ImageGallery,
   type ImageGalleryBaseProps,
@@ -508,6 +509,13 @@ export { type ToggleChangeProps, ToggleSwitch, type ToggleSwitchProps } from "./
 export { Tooltip, type TooltipPlacement, type TooltipProps } from "./tooltip.tsx"
 export { Tour, type TourCloseReason, type TourProps, type TourStep } from "./tour.tsx"
 export {
+  Turnstile,
+  turnstileField,
+  type TurnstileFieldOptions,
+  type TurnstileProps,
+  type TurnstileTheme,
+} from "./turnstile.tsx"
+export {
   type ImageElementLike,
   resolveImage,
   ZoomableImages,
@@ -621,6 +629,7 @@ export {
   type ToggleChipsSingleProps,
 } from "./toggle-chips.tsx"
 export { type LinkChipOption, LinkChips, type LinkChipsProps } from "./link-chips.tsx"
+export { enhanceLinkChips, LinkChipsScroll } from "./link-chips-scroll.tsx"
 export {
   defaultKanbanLabels,
   KanbanBoard,

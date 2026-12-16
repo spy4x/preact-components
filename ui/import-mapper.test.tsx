@@ -260,6 +260,15 @@ describe("ImportMapper", () => {
     expect(html).toContain(">6 of 6 rows have a problem</p>")
   })
 
+  it("lists every error of a row in its summary item, not only the first", () => {
+    const html = draw({
+      preview: [{ line: 7, values: {}, errors: ["Bad date.", "The payee is empty."] }],
+    })
+    const rows = [...html.matchAll(/<button[^>]*>(Line [^<]*)<\/button><span[^>]*>([^<]*)</g)]
+      .map(([, label, message]) => `${label}: ${message}`)
+    expect(rows).toEqual(["Line 7: Bad date. The payee is empty."])
+  })
+
   it("lets a long text cell keep up to 32 characters a line before it wraps", () => {
     const html = draw()
     expect(html).toContain(
