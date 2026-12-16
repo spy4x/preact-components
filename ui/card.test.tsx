@@ -29,6 +29,18 @@ describe("Card", () => {
     expect(rootClass(html).split(" ")).toContain("shadow-none")
   })
 
+  it("replaces the default shadow with a caller's variant shadow utility", () => {
+    const html = render(<Card class="p-6 md:shadow-lg">x</Card>)
+
+    expect(rootClass(html)).toBe("pc-card p-6 md:shadow-lg")
+  })
+
+  it("keeps the default shadow beside a caller's drop-shadow filter", () => {
+    const html = render(<Card class="drop-shadow-sm">x</Card>)
+
+    expect(rootClass(html)).toBe("pc-card shadow-raised dark:shadow-none drop-shadow-sm")
+  })
+
   it("stacks the caller's utilities after the shipped class", () => {
     // `pc-card` is a preset utility `tailwind-merge` does not know, so it never gets merged away; a
     // caller's own Tailwind utility is appended. Overriding a preset declaration is the job of the

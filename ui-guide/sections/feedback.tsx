@@ -2063,7 +2063,7 @@ export const leaveGuard = createLeaveGuard()
     snippet: `app.toast.info({
   body: "Draft deleted",
   action: { label: "Undo", onAction: () => restore(draft) },
-}) // no duration: stays 10 s, paused while hovered or focused
+}) // no duration: stays 10 s, paused while hovered or focused; Alt+T focuses its Undo
 
 <Toastr
   toasts={app.toast.list.value}

@@ -1,4 +1,4 @@
-import { cn } from "@spy4x/preact-cn"
+import { join } from "@spy4x/preact-cn/join"
 import type { ComponentChildren, JSX, Ref, VNode } from "preact"
 import { forwardRef } from "./forward-ref.ts"
 
@@ -14,7 +14,11 @@ type CardDivAttributes = Omit<JSX.HTMLAttributes<HTMLDivElement>, "class">
 export interface CardProps extends CardDivAttributes {
   /** Card contents: any of {@link CardHeader}, {@link CardBody}, {@link CardFooter}, or none. */
   children?: ComponentChildren
-  /** Plain utilities. A later utility in the same group wins, so a caller overrides the surface. */
+  /**
+   * Utilities for the card, appended to its own and merged with none of them. The surface is the
+   * `.pc-card` utility, so a caller's utility lands beside it and the stylesheet's order decides;
+   * the one exception is a `shadow-` utility, which replaces the default raised shadow.
+   */
   class?: string
 }
 
@@ -74,8 +78,8 @@ export type CardHeaderProps =
  *
  * Emits the shipped `pc-card` utility with the house light-only raised shadow (`shadow-raised
  * dark:shadow-none`) and carries no opinion about padding, colour or width beyond the preset; a
- * caller's `class` merges through `cn`, so `shadow-none` drops the light shadow. Header, body and
- * footer are all optional children.
+ * caller's `class` carrying any `shadow-` utility (`shadow-none`, `md:shadow-lg`) replaces that
+ * default. Header, body and footer are all optional children.
  *
  * Wrapped in `forwardRef` from `./forward-ref.ts` (see that file for why): `<Card ref={box} />`
  * hands `box` the card's `<div>`, to measure it, scroll it into view or focus it.
@@ -86,11 +90,11 @@ export const Card: (
   { children, class: className, ...rest },
   ref,
 ) {
-  return (
-    <div {...rest} ref={ref} class={cn("pc-card shadow-raised dark:shadow-none", className)}>
-      {children}
-    </div>
-  )
+  // `join` merges nothing, so a caller's own shadow utility replaces the default here rather than
+  // leaving the stylesheet's order to decide between two shadows.
+  const ownShadow = /(^|\s)(\S+:)?shadow-/.test(className ?? "")
+  const shadow = !ownShadow && "shadow-raised dark:shadow-none"
+  return <div {...rest} ref={ref} class={join("pc-card", shadow, className)}>{children}</div>
 })
 
 /**
@@ -104,7 +108,7 @@ export function CardHeader(
   { class: className, children, title, action, headingLevel, ...attrs }: CardHeaderProps,
 ): JSX.Element {
   if (children !== undefined && children !== null && children !== false) {
-    return <div {...attrs} class={cn("pc-card-header", className)}>{children}</div>
+    return <div {...attrs} class={join("pc-card-header", className)}>{children}</div>
   }
 
   // A heading only when asked for: `headingLevel` is opt-in, so an existing caller's markup is
@@ -113,7 +117,7 @@ export function CardHeader(
   const Title = headingLevel === undefined ? "span" : `h${headingLevel}` as "h2"
 
   return (
-    <div {...attrs} class={cn("pc-card-header", className)}>
+    <div {...attrs} class={join("pc-card-header", className)}>
       <Title class="text-lg font-semibold">{title}</Title>
       {action && <div class="flex items-center gap-2">{action}</div>}
     </div>
@@ -122,12 +126,12 @@ export function CardHeader(
 
 /** Card body: the content region of a {@link Card}. */
 export function CardBody({ children, class: className, ...rest }: CardBodyProps): JSX.Element {
-  return <div {...rest} class={cn("pc-card-body", className)}>{children}</div>
+  return <div {...rest} class={join("pc-card-body", className)}>{children}</div>
 }
 
 /** Card footer: a divider-separated action row at the bottom of a {@link Card}. */
 export function CardFooter(
   { children, class: className, ...rest }: CardFooterProps,
 ): JSX.Element {
-  return <div {...rest} class={cn("pc-card-footer", className)}>{children}</div>
+  return <div {...rest} class={join("pc-card-footer", className)}>{children}</div>
 }
