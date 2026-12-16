@@ -3,6 +3,7 @@ import {
   check,
   CONTRAST_HELPERS,
   type Devtools,
+  hold,
   pointerToCorner,
   poll,
   pressKey,
@@ -26,7 +27,7 @@ const FOCUS_SETTLE_FLOOR_MS = 400
  * Wait past a late refocus effect, then wait until two reads of `document.activeElement`, one
  * `poll` retry interval (100ms) apart, name the same element — the same "two consecutive reads
  * agree" pattern {@link settledScroll} uses, applied to focus instead of scroll position, behind a
- * fixed {@link FOCUS_SETTLE_FLOOR_MS} floor.
+ * {@link FOCUS_SETTLE_FLOOR_MS} floor, held with `hold` so it grows with the load.
  *
  * The floor is what the 100ms-apart loop alone cannot promise: that loop guarantees only that focus
  * did not change during the one interval it measured, and starting it the moment the panel reports
@@ -60,9 +61,9 @@ export async function settledActiveElement(
   devtools: Devtools,
   timeoutMs = 3_000,
 ): Promise<boolean> {
-  // A fixed floor, not a poll: it waits out a wrong refocus that may still come, an absence the
+  // A held floor, not a poll: it waits out a wrong refocus that may still come, an absence the
   // JSDoc above explains.
-  await new Promise((resolve) => setTimeout(resolve, FOCUS_SETTLE_FLOOR_MS))
+  await hold(FOCUS_SETTLE_FLOOR_MS)
   let previous: string | null = null
   return await poll(async () => {
     const current = await devtools.evaluate<string>(`(() => {
@@ -299,10 +300,10 @@ export async function nativePickerCheck(devtools: Devtools, mode: PickerMode): P
       field?.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: null }))
       return null
     })()`)
-    // A fixed wait, not a poll: it proves the panel does not close, and an absence has no state to
+    // A hold, not a poll: it proves the panel does not close, and an absence has no state to
     // poll for. The component reads where focus went a tick after a focus-out with no target; give
     // it the time to close the panel if it were going to.
-    await new Promise((resolve) => setTimeout(resolve, 300))
+    await hold(300)
     blurred = await devtools.evaluate<PickerFocus>(pickerFocus(mode))
   }
 
@@ -348,10 +349,10 @@ export async function nativePickerCheck(devtools: Devtools, mode: PickerMode): P
 export async function escapeFromPageCheck(devtools: Devtools, mode: PickerMode): Promise<void> {
   const opened = await mode.open(devtools)
   await devtools.evaluate<null>(`((document.activeElement)?.blur?.(), null)`)
-  // A fixed wait, not a poll: it proves the panel stays open, and an absence has no state to poll
+  // A hold, not a poll: it proves the panel stays open, and an absence has no state to poll
   // for. The focus-out handler reads where focus went a tick later; give it the time to close the
   // panel if it were going to.
-  await new Promise((resolve) => setTimeout(resolve, 200))
+  await hold(200)
   const before = await devtools.evaluate<PickerFocus>(pickerFocus(mode))
 
   await pressKey(devtools, "Escape")
