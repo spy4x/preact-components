@@ -2973,25 +2973,35 @@ export const specs: readonly Spec[] = [
       await row.waitFor()
       const read = () =>
         row.evaluate((element) =>
-          [...element.children].map((header) => ({
-            letter: getComputedStyle(header, "::before").content,
-            word: (header.firstElementChild as HTMLElement).checkVisibility(),
-            text: header.textContent,
-          }))
+          [...element.children].map((header) => {
+            const shown = [...header.children].filter((span) =>
+              (span as HTMLElement).checkVisibility()
+            )
+            return {
+              shown: shown.map((span) => span.textContent ?? ``),
+              spans: header.children.length,
+            }
+          })
         )
       await page.setViewportSize({ width: 390, height: 900 })
       const phone = await read()
+      const axe = await axeCleanIn(page, `#demo-Calendar`)
       await page.setViewportSize({ width: 1440, height: 900 })
       const desktop = await read()
-      const letters = phone.map((header) => header.letter.replaceAll(`"`, ""))
+      const letters = phone.map((header) => header.shown[0])
       if (
-        phone.length !== 7 || phone.some((header) => header.word) ||
-        letters.some((letter) => [...letter].length !== 1) || new Set(letters).size !== 7 ||
-        desktop.some((header) => !header.word || header.letter !== "none")
+        phone.length !== 7 ||
+        phone.some((header) => header.shown.length !== 1 || [...header.shown[0]].length !== 1) ||
+        new Set(letters).size !== 7 ||
+        desktop.some((header) =>
+          header.spans !== 2 || header.shown.length !== 1 || [...header.shown[0]].length < 2
+        )
       ) {
         throw new Error(`390 px: ${JSON.stringify(phone)}; 1440 px: ${JSON.stringify(desktop)}`)
       }
-      return `390 px: ${letters.join(" ")}; 1440 px: ${desktop.map((h) => h.text).join(" ")}`
+      return `390 px: ${letters.join(" ")}; 1440 px: ${
+        desktop.map((h) => h.shown[0]).join(" ")
+      }; ${axe}`
     },
   },
   {
