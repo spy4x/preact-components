@@ -54,7 +54,10 @@ const MAX_LIST_DEPTH = 3
 /** How deep emphasis nests; deeper markers stay as written. */
 const MAX_INLINE_DEPTH = 3
 
-/** A fence's opening line: its indentation and its marker. Any info string after it is ignored. */
+/**
+ * A fence's opening line: its indentation and its marker. Any info string after it is ignored, but
+ * a backtick marker whose info string holds a backtick opens no fence (CommonMark).
+ */
 const FENCE = /^( *)(`{3,}|~{3,})/
 /** A fence's closing line: the marker alone. */
 const FENCE_CLOSE = /^ *(`{3,}|~{3,}) *$/
@@ -117,7 +120,7 @@ function parseBlocks(text: string): Block[] {
       continue
     }
     const fence = FENCE.exec(line)
-    if (fence) {
+    if (fence && !(fence[2][0] === "`" && line.includes("`", fence[0].length))) {
       const [, indent, marker] = fence
       const body: string[] = []
       for (index++; index < lines.length; index++) {
@@ -416,8 +419,9 @@ function plain(text: string): ComponentChildren {
  * nothing becomes a link. Only `renderText` can add one, for a pattern the app trusts. Parsing is
  * linear in the text's length, whatever the text.
  *
- * Each paragraph and list item, and the inline root, takes `dir="auto"`, so a right-to-left answer reads right, with its
- * list markers on its start side. The root wraps a long address anywhere and adds no margin.
+ * Each paragraph and list item, and the inline root, takes `dir="auto"`, so a right-to-left answer
+ * reads right, with its list markers on its start side. The root wraps a long address anywhere and
+ * adds no margin.
  *
  * @param props The text and options, see {@link MarkdownTextProps}.
  */
