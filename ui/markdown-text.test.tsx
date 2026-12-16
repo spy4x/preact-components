@@ -125,6 +125,17 @@ describe("MarkdownText", () => {
     expect(block("```\na\n\nb")).toContain("<code>a\n\nb</code>")
   })
 
+  it("reads a backtick line whose info string holds a backtick as paragraph text", () => {
+    const html = block("```inline``` then\n\nnext")
+    expect(html).not.toContain("<pre")
+    expect(html).toMatch(/<p dir="auto"><code [^>]*>inline<\/code> then<\/p>/)
+    expect(html).toContain('<p dir="auto">next</p>')
+  })
+
+  it("opens a tilde fence even when its info string holds a backtick", () => {
+    expect(block("~~~ a`b\nc\n~~~")).toContain("<code>c</code>")
+  })
+
   it("renders a heading line as a semibold paragraph, never a heading element", () => {
     const html = block("## Title")
     expect(html).toMatch(/<p dir="auto" class="font-semibold">Title<\/p>/)
