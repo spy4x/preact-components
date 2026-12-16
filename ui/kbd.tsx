@@ -1,4 +1,4 @@
-import { cn } from "@spy4x/preact-cn"
+import { join } from "@spy4x/preact-cn/join"
 import type { ComponentChildren, JSX } from "preact"
 import { Fragment } from "preact"
 import { useApplePlatform } from "./hotkeys.ts"
@@ -34,7 +34,7 @@ export interface KbdProps {
   apple?: boolean
   /** The words the keys show or are read as; see {@link KBD_LABELS}. */
   labels?: Partial<KbdLabels>
-  /** Extra classes for the outer element. */
+  /** Extra classes for the outer element, appended to its own and merged with none of them. */
   class?: string
 }
 
@@ -60,7 +60,7 @@ export interface KbdProps {
 export function Kbd({ keys, children, apple, labels, class: className }: KbdProps): JSX.Element {
   const isApple = useApplePlatform(apple)
   if (keys === undefined) {
-    return <kbd class={cn(KEY_CLASS, className)} dir="ltr">{children}</kbd>
+    return <kbd class={join(KEY_CLASS, className)} dir="ltr">{children}</kbd>
   }
 
   const words = useLabels("Kbd", KBD_LABELS, labels)
@@ -70,15 +70,15 @@ export function Kbd({ keys, children, apple, labels, class: className }: KbdProp
       <KbdKeys
         faces={steps[0]}
         apple={isApple}
-        singleClass={cn(KEY_CLASS, className)}
-        groupClass={cn(GROUP_CLASS, className)}
+        singleClass={join(KEY_CLASS, className)}
+        groupClass={join(GROUP_CLASS, className)}
       />
     )
   }
   // Inline, with real spaces around "then": they space the word from the keys on screen and in
   // copied text. Chromium's accessible name puts spaces between the keys either way.
   return (
-    <kbd class={cn(SEQUENCE_CLASS, className)}>
+    <kbd class={join(SEQUENCE_CLASS, className)}>
       {steps.map((faces, index) => (
         <Fragment key={index}>
           {index > 0 && ` ${words.then} `}
