@@ -160,9 +160,9 @@
     // Class name helper — see `cn/` for the small function built on it
     "tailwind-merge": "npm:tailwind-merge@3.7.0",
 
-    // Tailwind, pinned to the version spy4x/seed builds with
-    "tailwindcss": "npm:tailwindcss@4.1.12",
-    "tailwindcss/": "npm:/tailwindcss@4.1.12/"
+    // Tailwind, 4.1.15 or later: an older `@tailwindcss/oxide` pulls in `tar` and its advisories
+    "tailwindcss": "npm:tailwindcss@4.1.18",
+    "tailwindcss/": "npm:/tailwindcss@4.1.18/"
   },
   "compilerOptions": {
     // An explicit "lib" replaces Deno's default lib set, so "deno.ns" has to be
