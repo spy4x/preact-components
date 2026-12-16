@@ -34,8 +34,11 @@ import { fromFileUrl } from "@std/path"
 /** A string `tailwind-merge`'s minified code carries: one of its Tailwind class-group names. */
 const TAILWIND_MERGE_MARKER = "oldstyle-nums"
 
-/** A string only `Button`'s hotkey code carries: the attribute it writes for its `hotkey` prop. */
-const BUTTON_HOTKEY_MARKER = "aria-keyshortcuts"
+/**
+ * A string only `Button`'s hotkey code carries: the selector `ui/hotkeys.ts` finds a hotkey scope
+ * by. Not `aria-keyshortcuts`, which `Toastr` writes for its own Alt+T (#2030).
+ */
+const BUTTON_HOTKEY_MARKER = "[data-hotkey-scope]"
 
 /** A string only `preact-render-to-string` carries: part of its error for a bad tag name. */
 const RENDER_TO_STRING_MARKER = " is not a valid HTML tag name in "
@@ -201,8 +204,12 @@ describe("a browser bundle of a library component", () => {
     })
   }
 
+  it("carries Button's hotkey code when it renders Button, so the marker is real", async () => {
+    expect(await bundle("island-button.tsx")).toContain(BUTTON_HOTKEY_MARKER)
+  })
+
   it("carries none of Button's hotkey code for an island that renders only Toastr", async () => {
-    // `Button` is what writes `aria-keyshortcuts`; the string in this bundle means `Toastr`
+    // `Button`'s hotkeys are what find a hotkey scope; the selector in this bundle means `Toastr`
     // imported something that imports `Button`, which once cost 19 KB minified for one class-name
     // constant (#671).
     expect(await bundle("island-toastr.tsx")).not.toContain(BUTTON_HOTKEY_MARKER)

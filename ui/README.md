@@ -192,7 +192,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `ThemeToggle` (`theme-toggle`): `store` (a `createThemeStore()` from `@spy4x/preact-signals/theme`), `labels?`, `hintForMs?` — one icon button cycling auto, light and dark; `hotkey?`
 - `Timeline` (`timeline`): `items` (`{ id, title, at, when, description?, tone?, dataE2E? }[]`), `label?`, `empty?`, `live?`, `following?`, `onFollowingChange?`, `labels?` — an ordered list of events joined by a line; `live` follows new events like a log view
 - `TldrBox` (`tldr-box`): `items`, `title?` ("In short"), `headingLevel?` (`2` default), `id?`, `class?` — a named `<section>` in a hairline box; nothing for no items
-- `Toastr` (`toastr`): `toasts` (each may carry an `action`, with its own `dataE2E`), `onDismiss`, `corner`, `label`, `dismissLabel`, `dataE2E`
+- `Toastr` (`toastr`): `toasts` (each may carry an `action`, with its own `dataE2E`), `onDismiss`, `corner`, `label`, `dismissLabel`, `dataE2E`; Alt+T focuses the last toast in `toasts`, Escape hands focus back
 - `ToggleChips` (`toggle-chips`): `options`, `value`, `onChange`, `mode?` (`multiple`/`single`), `ariaLabel?` (deprecated `label`), `tone?` (deprecated `color`) — pressable `Badge`-look chips with `aria-pressed`
 - `LinkChips` (`link-chips`): `options` (`{ href, label, count?, current? }[]`), `ariaLabel`, `countUnit?`, `class?` — a `<nav>` of link chips for a server-rendered filter, plain links without JavaScript; the current one has `aria-current="page"`; scrolls focused and current chips clear of the phone fade when hydrated or paired with `LinkChipsScroll`
 - `LinkChipsScroll` (`link-chips-scroll`): renders nothing; wires every server-rendered `LinkChips` row on the page through `enhanceLinkChips`, as a tiny island under a strict CSP
@@ -311,6 +311,17 @@ _within_ the stack, from a link in a toast's body to its dismiss control, does n
 Raising a toast's `duration` while it is on screen is the one thing that refills the budget rather
 than continuing it, which is how a caller extends a toast it has already shown.
 
+Alt+T, pressed anywhere on the page while the stack holds a toast, moves focus to the action
+button of the last toast in `toasts` (the newest in `createToastStore`'s order), or to its dismiss
+control when it has no action, so a keyboard or screen-reader user reaches an Undo before it times out; focus inside the stack holds every timer.
+The region announces the shortcut in `aria-keyshortcuts="Alt+T"`. The physical key is read
+(`event.code`), so Option+T works on a Mac, and a press with Ctrl, Command or Shift held, one a
+page handler already cancelled, or one typed while an input method composes is left alone. Escape
+inside the stack returns focus to the element it came from and dismisses nothing; the timers resume
+once focus has left. Alt+T with an empty stack, and Escape with nothing to return to, stay
+uncancelled for the page's own handlers. The press is taken in a text field too, so while a toast
+is on screen Option+T on a Mac moves focus instead of typing "†".
+
 A toast can carry one `action`, a `ToastAction` of `{ label, onAction, dataE2E? }`, for "Note
 deleted. Undo". It renders as a real `<button>` named by its visible label alone, on its own line
 under the body and before the dismiss control, so Tab reaches it first, a long label wraps instead
@@ -325,7 +336,10 @@ through its action or its dismiss control while focus is inside it returns focus
 came from, unless the action moved focus itself or that element has left the page. A toast with
 an action and no `duration` of its own stays `defaultToastActionDuration` (10000 ms) instead of
 5000, so there is time to read it and reach the button, and like every toast
-it holds while the pointer or focus is on it. `createToastStore` carries a message's `action` onto
+it holds while the pointer or focus is on it. To keep an action toast until somebody dismisses it,
+pass `duration: 0`, which suits an Undo that someone may need long after it appeared. Not
+`Infinity`: the browser turns that delay into `0` and dismisses the toast at once (the table under
+`resolveDuration`). `createToastStore` carries a message's `action` onto
 its entry, so `toast.info({ body: "Note deleted", action: { label: "Undo", onAction: restore } })`
 is the whole call.
 
