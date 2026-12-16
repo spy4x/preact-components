@@ -139,6 +139,15 @@ describe("AuthForm", () => {
     expect(attr(inputTag(signUp, "login"), "autocomplete")).toBe("username")
   })
 
+  it("keeps phones from capitalising, autocorrecting or spellchecking the login, in both modes", () => {
+    for (const mode of ["sign-in", "sign-up"] as const) {
+      const login = inputTag(render(<AuthForm {...base} mode={mode} />), "login")
+      expect(attr(login, "autocapitalize")).toBe("none")
+      expect(attr(login, "autocorrect")).toBe("off")
+      expect(attr(login, "spellcheck")).toBe("false")
+    }
+  })
+
   it("switches the submit label with mode", () => {
     expect(render(<AuthForm {...base} mode="sign-in" />)).toContain(">Sign in<")
     expect(render(<AuthForm {...base} mode="sign-up" />)).toContain(">Sign up<")
@@ -420,5 +429,27 @@ describe("AuthForm", () => {
   it("renders no footer wrapper when the caller gives no footer", () => {
     expect(render(<AuthForm {...base} />)).not.toContain("auth-form-footer")
     expect(render(<AuthForm {...base} footer={null} />)).not.toContain("auth-form-footer")
+  })
+
+  it("puts beforeSubmit after the password and before the submit button, so the button stays last", () => {
+    for (const mode of ["sign-in", "sign-up"] as const) {
+      const html = render(
+        <AuthForm {...base} mode={mode} beforeSubmit={<div data-e2e="bot-check">check</div>} />,
+      )
+      const slot = html.indexOf(
+        '<div data-e2e="auth-form-before-submit"><div data-e2e="bot-check">',
+      )
+      expect(slot).toBeGreaterThan(html.indexOf('data-e2e="auth-form-password"'))
+      expect(slot).toBeLessThan(html.indexOf('data-e2e="auth-form-submit"'))
+    }
+  })
+
+  it("renders no beforeSubmit wrapper without one, nor on the one-time-code step", () => {
+    expect(render(<AuthForm {...base} />)).not.toContain("auth-form-before-submit")
+    expect(render(<AuthForm {...base} beforeSubmit={null} />)).not.toContain(
+      "auth-form-before-submit",
+    )
+    expect(render(<AuthForm {...base} step="one-time-code" beforeSubmit={<p>check</p>} />))
+      .not.toContain("auth-form-before-submit")
   })
 })

@@ -5,6 +5,7 @@ import {
   CONTRAST_HELPERS,
   type Devtools,
   frameOverviewHydrates,
+  hold,
   inFreshFrame,
   pointerToCorner,
   poll,
@@ -152,9 +153,9 @@ async function noD3Check(devtools: Devtools, frame: string): Promise<void> {
       ),
     15_000,
   )
-  // A fixed wait on purpose: this proves a d3 script is NOT fetched, and there is no event for a
+  // A hold on purpose: this proves a d3 script is NOT fetched, and there is no event for a
   // load that never starts. It gives anything the charts page would load late a second to show up.
-  await new Promise((resolve) => setTimeout(resolve, 1_000))
+  await hold(1_000)
   const report = await readFrameScripts(devtools, frame, D3_MARKERS)
   check(
     "the charts page draws its charts and loads no d3: no script it fetched carries d3's code",

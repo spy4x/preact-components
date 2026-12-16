@@ -774,6 +774,46 @@ export async function poll(predicate: () => Promise<boolean>, timeoutMs: number)
 }
 
 /**
+ * How much longer a {@link hold} lasts on a loaded host: the 1-minute load average per core,
+ * clamped to at least `1` and at most `4`. A non-finite, zero or negative input gives `1`.
+ *
+ * @param load1 The 1-minute load average.
+ * @param cores The number of logical cores.
+ */
+export function loadFactor(load1: number, cores: number): number {
+  if (!Number.isFinite(load1) || !Number.isFinite(cores) || load1 <= 0 || cores <= 0) return 1
+  return Math.min(4, Math.max(1, load1 / cores))
+}
+
+/** The host's {@link loadFactor} now; `1` when the load cannot be read (no `--allow-sys`). */
+function hostLoadFactor(): number {
+  try {
+    return loadFactor(Deno.loadavg()[0], navigator.hardwareConcurrency)
+  } catch {
+    return 1
+  }
+}
+
+/**
+ * Wait `ms`, scaled by {@link timeoutScale} and the host's {@link loadFactor} read at each call.
+ *
+ * Only for a "nothing happens" wait: the time a wrong event (a close, a scroll, a fetch) would need
+ * to land before the check reads that it did not. A slow host delays that event, so the wait grows
+ * with the load. A wait for something to happen uses a locator wait or {@link poll} instead.
+ */
+export function hold(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, holdMs(ms)))
+}
+
+/**
+ * The milliseconds {@link hold} would wait for `ms` now, for a "nothing happens" wait that runs in
+ * the page: interpolate it into the `evaluate` source, as in `setTimeout(done, ${holdMs(50)})`.
+ */
+export function holdMs(ms: number): number {
+  return scaleTimeout(ms) * hostLoadFactor()
+}
+
+/**
  * The page-side twin of {@link poll}, as source text to paste into an `evaluate` expression:
  * `const until = ${PAGE_UNTIL}`, then `await until(() => condition, timeoutMs)`.
  *
@@ -1469,11 +1509,11 @@ export async function frameOverviewHydrates(devtools: Devtools, frame: string): 
     )
     return false
   }
-  // A fixed wait on purpose: the callers prove that a script is NOT fetched, and there is no event
+  // A hold on purpose: the callers prove that a script is NOT fetched, and there is no event
   // for a load that never starts. Nothing on the overview should start one after hydration; this
-  // gives anything that would a second (scaled by `timeoutScale`) to show up in the list before the
-  // caller reads it.
-  await new Promise((resolve) => setTimeout(resolve, scaleTimeout(1_000)))
+  // gives anything that would a second (scaled by `timeoutScale` and the host's load) to show up in
+  // the list before the caller reads it.
+  await hold(1_000)
   return true
 }
 
@@ -1572,20 +1612,20 @@ export async function readFrameScripts(
   })()`)
 }
 
-/** Wait for Chromium's port file, which appears once the debugging server is up. */
+/**
+ * Wait for Chromium's port file, which appears once the debugging server is up.
+ *
+ * @param timeoutMs How long to wait, scaled by {@link timeoutScale} as every {@link poll} is.
+ */
 export async function debuggingPort(profile: string, timeoutMs = 20_000): Promise<number> {
   const portFile = join(profile, "DevToolsActivePort")
-  const deadline = Date.now() + timeoutMs
-
-  while (Date.now() < deadline) {
-    try {
-      const [port] = (await Deno.readTextFile(portFile)).split("\n")
-      if (port) return Number(port)
-    } catch {
-      // Not written yet.
-    }
-    await new Promise((resolve) => setTimeout(resolve, 100))
-  }
+  let port = ""
+  // A read that throws is a file not written yet; `poll` retries it.
+  await poll(async () => {
+    port = (await Deno.readTextFile(portFile)).split("\n")[0]
+    return port !== ""
+  }, timeoutMs)
+  if (port) return Number(port)
 
   throw new Error(`Chromium never wrote ${portFile}`)
 }
@@ -1594,37 +1634,40 @@ export async function debuggingPort(profile: string, timeoutMs = 20_000): Promis
  * Open a DevTools session against a fresh tab.
  *
  * @param port Debugging port Chromium bound.
- * @param timeoutMs How long to wait for a DevTools target before giving up.
+ * @param timeoutMs How long to wait for a DevTools target before giving up, scaled by
+ *                  {@link timeoutScale} as every {@link poll} is.
  * @returns A client for that tab.
  */
 export async function connect(port: number, timeoutMs = 10_000): Promise<Devtools> {
   const endpoint = `http://127.0.0.1:${port}`
-  const deadline = Date.now() + timeoutMs
+  const deadline = Date.now() + scaleTimeout(timeoutMs)
+  let devtools: Devtools | undefined
 
-  while (Date.now() < deadline) {
+  await poll(async () => {
     try {
       // A debugging endpoint that accepts the TCP connection but never answers the HTTP request
       // hung this call forever before `AbortSignal.timeout` was added here — found in review, with a
-      // fake browser that writes the port file and never answers. The `while` loop's own deadline
-      // check above never got a turn: it only runs *between* iterations, and this was the one `await`
-      // that never returned. Bounding this specific request is what lets the loop keep its promise.
+      // fake browser that writes the port file and never answers. The poll's own deadline check
+      // never got a turn: it only runs *between* attempts, and this was the one `await` that never
+      // returned. Bounding this specific request is what lets the poll keep its promise.
       const response = await fetch(`${endpoint}/json/new?about:blank`, {
         method: "PUT",
         signal: AbortSignal.timeout(Math.max(deadline - Date.now(), 1)),
       })
       const target = await response.json() as { webSocketDebuggerUrl?: string }
-      if (target.webSocketDebuggerUrl) {
-        return await Devtools.connect(
-          target.webSocketDebuggerUrl,
-          Math.max(deadline - Date.now(), 1),
-        )
-      }
+      if (!target.webSocketDebuggerUrl) return false
+      devtools = await Devtools.connect(
+        target.webSocketDebuggerUrl,
+        Math.max(deadline - Date.now(), 1),
+      )
+      return true
     } catch {
       // The browser is still starting, or this attempt's request timed out — either way, retry
-      // until the deadline above.
+      // until the deadline above. Caught here, not in `poll`, so a closed socket retries too.
+      return false
     }
-    await new Promise((resolve) => setTimeout(resolve, 100))
-  }
+  }, timeoutMs)
+  if (devtools) return devtools
 
   throw new Error(`no DevTools target on ${endpoint}`)
 }

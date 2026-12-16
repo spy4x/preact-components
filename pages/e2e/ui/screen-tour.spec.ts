@@ -2,6 +2,7 @@ import { h } from "preact"
 import { render as renderToString } from "preact-render-to-string"
 import type { Page } from "playwright-core"
 import { ScreenTour } from "@spy4x/preact-ui/screen-tour"
+import { hold } from "../../checks/harness.ts"
 import type { Spec } from "../runner.ts"
 import { axePasses } from "./shared.ts"
 
@@ -99,7 +100,7 @@ function screenTourSpecs(): Spec[] {
           throw new Error(`focus is on "${focused || "body"}", expected the Alerts panel`)
         })
         // Past the fade, the focus is still there rather than dropped to the page.
-        await page.waitForTimeout(400)
+        await hold(400)
         const after = await page.evaluate(() => document.activeElement?.id ?? "")
         if (after !== "guide-tour-alerts-panel") throw new Error(`focus moved to "${after}"`)
       },

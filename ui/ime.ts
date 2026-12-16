@@ -10,3 +10,14 @@
 export function isImeKeyPress(event: Pick<KeyboardEvent, "isComposing" | "keyCode">): boolean {
   return event.isComposing || event.keyCode === 229
 }
+
+/**
+ * Whether a key press is an Escape the input method did not take, so a component may act on it.
+ *
+ * @param event The key press, or anything shaped like one.
+ */
+export function isPlainEscape(
+  event: Pick<KeyboardEvent, "key" | "isComposing" | "keyCode">,
+): boolean {
+  return event.key === "Escape" && !isImeKeyPress(event)
+}

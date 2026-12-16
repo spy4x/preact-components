@@ -1,5 +1,5 @@
 // Not exported from the package: `Prose` writes its copy button's icons as an HTML string with it,
-// so an app that bundles `Prose` for the browser does not carry `preact-render-to-string` (#1174).
+// so an app that bundles `Prose` for the browser does not carry `preact-render-to-string`.
 import type { ComponentChildren, VNode } from "preact"
 
 /** `text` escaped for an HTML text node or a double-quoted attribute. */

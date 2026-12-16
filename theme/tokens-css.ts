@@ -16,7 +16,7 @@ export const TOKENS_CSS: string = `/*
  * compiles: it splices this file's text, exported as \`TOKENS_CSS\`, into a Tailwind build. An app
  * that keeps its own copy of this file (vendored, not installed) can still \`@import\` it directly.
  *
- * Every token sits in the cascade layer \`theme.preact-tokens\` (#470): a sublayer of Tailwind's
+ * Every token sits in the cascade layer \`theme.preact-tokens\`: a sublayer of Tailwind's
  * \`theme\` layer, which ranks below the \`theme\` layer's own rules and so below everything else. An
  * app's own value wins wherever it is written and in any order: in its \`@theme\` block, which
  * Tailwind emits straight into \`theme\`, or in a plain rule:
@@ -45,7 +45,7 @@ export const TOKENS_CSS: string = `/*
        form fields, and the ring of \`.btn\` under \`.dark\`; an app sets --color-focus-ring to move both off it. */
     --color-primary: oklch(0.381 0.176 304.987); /* purple-900 */
     --color-primary-foreground: oklch(0.977 0.014 308.299); /* purple-50 */
-    /* The link tone, from the accent (#752): step 600 at its white-label lightness, so it reads at
+    /* The link tone, from the accent: step 600 at its white-label lightness, so it reads at
        4.5:1 on white even for a light accent. Worked out in the block at the end of this file; a
        browser that skips that block keeps this fallback, purple-600, the default accent's tone. */
     --color-primary-muted: var(--accent-link-tone, oklch(0.558 0.288 302.321));
@@ -63,7 +63,7 @@ export const TOKENS_CSS: string = `/*
 
     /* Primary button fill — step 900 in light (hover 800) with the accent label, and step 500 in
        dark (hover 400) with near-black, so the fill stands 3:1 off a card as well as the page in
-       every palette (#1797). */
+       every palette. */
     --color-primary-fill: var(--color-accent-900);
     --color-primary-fill-hover: var(--color-accent-800);
     --color-primary-fill-foreground: var(--color-accent-foreground);
@@ -101,10 +101,13 @@ export const TOKENS_CSS: string = `/*
     --color-scrim-strong: oklch(0 0 0 / 0.9); /* a lightbox, whose picture must stand out */
     --color-scrim-foreground: oklch(1 0 0);
 
-    /* Borders — subtle chrome, control border. */
+    /* Borders — subtle chrome, a lighter hairline, a control's 3:1 edge (strong), a button's. */
     --color-border-subtle: oklch(0.928 0.006 264.531); /* gray-200 */
     --color-border-control: oklch(0.872 0.01 258.338); /* gray-300 */
-    --color-border-strong: oklch(0.707 0.022 261.325); /* gray-400: a checkbox, a divider that must show */
+    /* The edge of a field, a radio and a checkbox, and a divider that must show: 3.37:1 on white and
+       3.06:1 on the canvas, where gray-400 read 2.36:1. --color-border-control stays the lighter
+       hairline of a table, a code block and a chart axis. */
+    --color-border-strong: oklch(0.64 0.025 264.364);
     /* A secondary button's edge: gray-500, 4.84:1 on white and 4.39:1 on the canvas. gray-400 reads
        only 2.36:1 on the canvas, below the 3:1 a control's boundary needs (spy4x/seed#172). */
     --color-border-button: oklch(0.551 0.027 264.364); /* gray-500 */
@@ -119,10 +122,13 @@ export const TOKENS_CSS: string = `/*
     --color-placeholder: oklch(0.54 0.027 264.364);
 
     /* Status — text colours (\`text-danger\`, \`text-warning\`, \`text-success\`, metric readouts), each
-       at 4.5:1 or better on the surface and the canvas (#463). The fills below keep their own,
+       at 4.5:1 or better on the surface and the canvas. The fills below keep their own,
        lighter steps. */
     --color-danger: oklch(0.505 0.213 27.518); /* red-700 */
     --color-danger-foreground: oklch(0.971 0.013 17.38); /* red-50 */
+    /* Danger text on a hovered or focused row (\`text-danger-on-hover\`): red-700 as in the light
+       palette's --color-danger, 5.8:1 on --color-hover. */
+    --color-danger-on-hover: oklch(0.505 0.213 27.518); /* red-700 */
     /* The danger colour as a fill under --color-danger-fill-foreground: red-600, a step lighter than
        the text. The dark palette needs a darker one, because --color-danger is drawn as light text
        there and a light red fill would fail the contrast of its label. */
@@ -131,7 +137,7 @@ export const TOKENS_CSS: string = `/*
     --color-danger-fill-foreground: oklch(1 0 0); /* white: 4.83:1 on red-600, 7:1 on red-700 */
     --color-danger-soft: oklch(0.971 0.013 17.38); /* red-50: a tinted background */
     --color-warning: oklch(0.553 0.195 38.402); /* orange-700 */
-    /* gray-950: a dark label, because orange-50 read 3.37:1 on the orange-600 fill (#431). */
+    /* gray-950: a dark label, because orange-50 read 3.37:1 on the orange-600 fill. */
     --color-warning-foreground: oklch(0.13 0.028 261.692); /* gray-950 */
     --color-success: oklch(0.448 0.119 151.328); /* green-800: green-700 read 4.49:1 on the canvas */
     --color-success-foreground: oklch(0.982 0.018 155.826); /* green-50 */
@@ -171,7 +177,7 @@ export const TOKENS_CSS: string = `/*
        recolours the dark palette sets --color-accent here, or on \`:root\` for both palettes. */
     --color-accent: oklch(0.381 0.176 304.987); /* purple-900 */
     --color-primary-foreground: oklch(0.977 0.014 308.299);
-    /* Step 400 of the accent (#752), as the ring and the selected text below. A browser that skips
+    /* Step 400 of the accent, as the ring and the selected text below. A browser that skips
        the accent scale keeps the fallback, purple-400. */
     --color-primary-muted: var(--color-accent-400, oklch(0.714 0.203 305.504));
 
@@ -200,6 +206,9 @@ export const TOKENS_CSS: string = `/*
     /* The label on that colour as a fill (\`bg-danger\`): red-950, 5.58:1 on red-400, where the light
        palette's red-50 read 2.65:1. */
     --color-danger-foreground: oklch(0.258 0.092 26.042); /* red-950 */
+    /* Danger text on a hovered or focused row: red-300, 5.4:1 on the gray-700 of --color-hover,
+       where red-400 is too dark. */
+    --color-danger-on-hover: oklch(0.808 0.114 19.571); /* red-300 */
     --color-warning: oklch(0.75 0.183 55.934); /* orange-400 */
     --color-success: oklch(0.792 0.209 151.711); /* green-400 */
     /* The fills keep the light palette's steps, under the same labels as in light. */
@@ -207,7 +216,7 @@ export const TOKENS_CSS: string = `/*
     --color-success-fill: oklch(0.527 0.154 150.069); /* green-700 */
     /* The primary button fill is step 500, so it stands off a card as well as the page: with
        purple, 3.57:1 on the surface and 4.31:1 on the canvas, where step 600 read 2.65:1 on the
-       surface (#1797). No step reads 3:1 on the surface and holds a white label at 4.5:1, so the
+       surface. No step reads 3:1 on the surface and holds a white label at 4.5:1, so the
        label is the scale's near-black, 5.00:1 on that fill, and the hover is the lighter step 400,
        which only raises the label's contrast (7.38:1). */
     --color-primary-fill: var(--color-accent-500);
@@ -263,6 +272,7 @@ export const TOKENS_CSS: string = `/*
       --color-placeholder: oklch(0.707 0.022 261.325);
       --color-danger: oklch(0.704 0.191 22.216);
       --color-danger-foreground: oklch(0.258 0.092 26.042);
+      --color-danger-on-hover: oklch(0.808 0.114 19.571);
       --color-warning: oklch(0.75 0.183 55.934);
       --color-success: oklch(0.792 0.209 151.711);
       --color-warning-fill: oklch(0.646 0.222 41.116);

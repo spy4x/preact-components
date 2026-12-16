@@ -4,13 +4,14 @@ import { useLabels } from "@spy4x/preact-ui/i18n"
 import { Link } from "@spy4x/preact-ui/link"
 import { barTop, barTotal, barTrack } from "./bar-parts.tsx"
 import type { BarDatum } from "./bars.tsx"
+import { isSafeHref } from "./safe-href.ts"
 import { CHART_PALETTE_CLASS, DEFAULT_TEXT_COLOR, DEFAULT_TRACK_COLOR } from "./colors.ts"
 
 /** One row of {@link RankedBars}: a `Bars` row with more numbers, and a link or a button. */
 export interface RankedBarRow extends BarDatum {
   /** The numbers of the `columns`' `extra` columns, in their order; `null` prints "–". */
   values?: readonly (number | null)[]
-  /** Makes the label a button that calls this, when the row has no `href`. */
+  /** Makes the label a button that calls this, when the row has no `href` that can be linked. */
   onSelect?: () => void
   /** Draws the row muted, its bar fainter: a sample too thin to judge. */
   lowSample?: boolean
@@ -172,7 +173,8 @@ export function RankedBars({
             const values = columns.extra.map((column, at) =>
               printed(row.values?.[at], column.format ?? String)
             )
-            const interactive = row.href !== undefined || row.onSelect !== undefined
+            const href = isSafeHref(row.href) ? row.href : undefined
+            const interactive = href !== undefined || row.onSelect !== undefined
             return (
               <tr
                 key={`${row.label}-${index}`}
@@ -199,9 +201,9 @@ export function RankedBars({
                     )}
                     <div class="flex min-w-0 flex-1 flex-col gap-1">
                       <span class="line-clamp-2 wrap-anywhere">
-                        {row.href !== undefined
+                        {href !== undefined
                           ? (
-                            <Link href={row.href} navigate={navigate} class={rowControl}>
+                            <Link href={href} navigate={navigate} class={rowControl}>
                               {row.label}
                             </Link>
                           )

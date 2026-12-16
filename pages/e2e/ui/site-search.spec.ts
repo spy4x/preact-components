@@ -1,6 +1,7 @@
 import { AxeBuilder } from "@axe-core/playwright"
 import { createIndex } from "@spy4x/search"
 import type { Page } from "playwright-core"
+import { hold, poll } from "../../checks/harness.ts"
 import type { Spec } from "../runner.ts"
 import { siteSearchDemoEntries } from "../../../ui-guide/sections/site-search-entries.ts"
 import { SITE_SEARCH_OPEN_EVENT } from "../../../ui/site-search.tsx"
@@ -136,9 +137,15 @@ const EARLY_OPENERS: readonly {
   },
 ]
 
-/** Throws with every violation axe finds inside `selector`. */
+/**
+ * Throws with every violation axe finds inside `selector`, with `label-content-name-mismatch` on:
+ * it is off by default as experimental, and a full-page scan with it on reported the trigger and
+ * the rows (#2019).
+ */
 async function scan(page: Page, selector: string): Promise<void> {
-  const { violations } = await new AxeBuilder({ page }).include(selector).analyze()
+  const { violations } = await new AxeBuilder({ page })
+    .options({ rules: { "label-content-name-mismatch": { enabled: true } } })
+    .include(selector).analyze()
   if (violations.length > 0) {
     throw new Error(
       violations.map(({ id, nodes }) =>
@@ -239,6 +246,24 @@ export const specs: readonly Spec[] = [
       const typed = await field.field.inputValue()
       if (typed !== "pricing") throw new Error(`the field holds "${typed}", not "pricing"`)
       await field.options.filter({ hasText: "Pricing table" }).waitFor()
+    },
+  },
+  {
+    // #2019: focus went to the header trigger, and the reader lost their place in the page.
+    name: "SiteSearch: Escape after a button elsewhere on the page opened it with openSiteSearch " +
+      "gives focus back to that button, not to the trigger",
+    pageId: "ui",
+    run: async (page) => {
+      const search = siteSearch(page)
+      const button = page.locator(`[data-e2e="site-search-pricing"]`)
+      await button.scrollIntoViewIfNeeded()
+      await search.trigger.waitFor()
+      await button.focus()
+      await page.keyboard.press("Enter")
+      await search.field.and(page.locator(":focus")).waitFor()
+      await page.keyboard.press("Escape")
+      await search.dialog.waitFor({ state: "hidden" })
+      await button.and(page.locator(":focus")).waitFor()
     },
   },
   {
@@ -426,14 +451,14 @@ export const specs: readonly Spec[] = [
       await search.dialog.locator(`[data-e2e="site-search-close"]`).focus()
       await search.field.focus()
       // Long enough for a fetch started by those moves to reach the route.
-      await page.waitForTimeout(300)
+      await hold(300)
       if (requests !== before) {
         throw new Error(`moving inside the palette fetched ${requests - before} more times`)
       }
       await page.keyboard.type("a")
-      const deadline = Date.now() + 5000
-      while (requests === before && Date.now() < deadline) await page.waitForTimeout(50)
-      if (requests === before) throw new Error("the keystroke after the failure fetched nothing")
+      if (!await poll(() => Promise.resolve(requests !== before), 5_000)) {
+        throw new Error("the keystroke after the failure fetched nothing")
+      }
       return `${before} fetches before the moves, none during them, ${requests - before} after`
     },
   },
@@ -699,7 +724,7 @@ export const specs: readonly Spec[] = [
   },
   ...(["light", "dark"] as const).map((colorScheme): Spec => ({
     name: `SiteSearch in the ${colorScheme} palette: axe finds no violation on either trigger or ` +
-      "in the dialog with results, colour contrast included",
+      "in the dialog with results, colour contrast and label-content-name-mismatch included",
     pageId: "ui",
     colorScheme,
     run: async (page) => {

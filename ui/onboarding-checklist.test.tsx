@@ -125,6 +125,11 @@ describe("OnboardingChecklist", () => {
     expect(html).not.toContain(`aria-current="step"`)
   })
 
+  it("renders nothing for an empty list, so a list still loading never says All done", () => {
+    const html = render(<OnboardingChecklist steps={[]} onDismiss={noop} />)
+    expect(html).toBe("")
+  })
+
   it("keeps the status region empty while steps remain, so its message is announced on arrival", () => {
     expect(render(<OnboardingChecklist steps={steps} />)).toMatch(/<p role="status"[^>]*><\/p>/)
   })

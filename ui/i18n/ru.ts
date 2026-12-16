@@ -388,6 +388,7 @@ export default {
   "Kbd.left": "Стрелка влево",
   "Kbd.meta": "Meta",
   "Kbd.option": "Option",
+  "Kbd.plus": "Плюс",
   "Kbd.right": "Стрелка вправо",
   "Kbd.shift": "Shift",
   "Kbd.space": "Пробел",
@@ -628,6 +629,13 @@ export default {
   "Tour.nextLabel": "Далее",
   "Tour.skipLabel": "Пропустить",
   "Tour.stepLabel": "Шаг {step} из {total}",
+  "Turnstile.expired":
+    "Срок проверки на робота истёк. Отметьте флажок ещё раз, прежде чем отправить форму.",
+  "Turnstile.failed":
+    "Проверка на робота не удалась. Попробуйте ещё раз или перезагрузите страницу.",
+  "Turnstile.label": "Проверка на робота",
+  "Turnstile.loadError":
+    "Не удалось загрузить проверку на робота. Перезагрузите страницу и попробуйте ещё раз.",
   "UnsavedGuard.leave": "Уйти",
   "UnsavedGuard.message": "Изменения не сохранены. Если уйти сейчас, они пропадут.",
   "UnsavedGuard.stay": "Остаться",

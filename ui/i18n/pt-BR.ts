@@ -375,6 +375,7 @@ export default {
   "Kbd.left": "Seta para a esquerda",
   "Kbd.meta": "Meta",
   "Kbd.option": "Option",
+  "Kbd.plus": "Mais",
   "Kbd.right": "Seta para a direita",
   "Kbd.shift": "Shift",
   "Kbd.space": "Espaço",
@@ -613,6 +614,12 @@ export default {
   "Tour.nextLabel": "Próximo",
   "Tour.skipLabel": "Pular o tour",
   "Tour.stepLabel": "Passo {step} de {total}",
+  "Turnstile.expired":
+    "A verificação anti-robô expirou. Marque a caixa de novo antes de enviar o formulário.",
+  "Turnstile.failed": "A verificação anti-robô falhou. Tente de novo ou recarregue a página.",
+  "Turnstile.label": "Verificação anti-robô",
+  "Turnstile.loadError":
+    "Não foi possível carregar a verificação anti-robô. Recarregue a página e tente de novo.",
   "UnsavedGuard.leave": "Sair",
   "UnsavedGuard.message": "Você tem alterações não salvas. Se sair agora, vai perdê-las.",
   "UnsavedGuard.stay": "Ficar",
