@@ -40,7 +40,10 @@ the axis and data helpers behind them.
   them as `--chart-1` … `--chart-8`, switching to the dark steps under a `.dark` ancestor. Every
   step reaches 3:1 against its page (white and gray-50 light; gray-800, gray-900 and the ink
   palette's card and page dark), and neighbours stay apart for colour-blind readers. An app recolours a slot with
-  `--color-chart-1` … `--color-chart-8`, or passes `colors`.
+  `--color-chart-1` … `--color-chart-8`, or passes `colors`. Past the end of the palette the colours
+  repeat, so a donut's last slice that would take the first slice's palette colour takes the palette's middle
+  step instead, and a
+  line chart dashes every series past the palette unless the series sets `dashed`.
 - **Server-renderable.** `document`, `window`, `IntersectionObserver` and `ResizeObserver` are touched
   inside effects and event handlers only. What the server prints, the browser prints too: the time
   axis lays its ticks on the wall clock of `UTC` and prints them in `en-GB` unless told otherwise
@@ -204,7 +207,9 @@ and from its own subpath, except `CHART_PALETTE_CLASS`, which only `./colors` ex
 
 - `seriesColor(index, palette)` picks the colour for series `index` from `palette` (by default
   `DEFAULT_CHART_PALETTE`), wrapping past the end and tolerating a negative index; an empty palette
-  falls back to the default one. Use it to colour a legend or a table row to match its series.
+  falls back to the default one. Use it to colour a legend or a table row to match its series. For
+  a donut, read the colours from `donutGeometry(data).segments[].color` instead: its last slice can
+  skip a step.
 - `CHART_PALETTE_CLASS`, from `./colors` only, is the class list a chart puts on its root so
   `DEFAULT_CHART_PALETTE` resolves to its light steps, or its dark steps under a `.dark` ancestor.
   Put it on the root of chart markup of your own that uses the default palette.
