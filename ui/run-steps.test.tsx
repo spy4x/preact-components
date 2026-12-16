@@ -117,6 +117,31 @@ describe("RunSteps", () => {
     ).toContain(">Не начато</span>")
   })
 
+  it("draws progress only while running and a verdict only once done", () => {
+    const html = render(
+      <RunSteps
+        steps={[
+          {
+            id: "a",
+            label: "Not yet",
+            state: "pending",
+            progress: { value: 1, max: 2, label: "1 of 2 notes" },
+          },
+          {
+            id: "b",
+            label: "Broke",
+            state: "failed",
+            verdict: { label: "Over budget", tone: "danger" },
+          },
+        ]}
+      />,
+    )
+    const pending = rowOf(html, "Not yet")
+    expect(pending).not.toContain("progressbar")
+    expect(pending).not.toContain("1 of 2 notes")
+    expect(rowOf(html, "Broke")).not.toContain("Over budget")
+  })
+
   it("is named by the heading the caller points it at", () => {
     expect(render(<RunSteps steps={steps} aria-labelledby="measures" />)).toMatch(
       /^<ol aria-labelledby="measures"/,

@@ -32,7 +32,7 @@ Coachmark.goToHighlighted	dd4e9b3b30b69a80
 ColorField.custom	d2acff09e6052292
 ColorField.hexCode	e35ada6240f1da8f
 ColorField.hexError	949370ae5394c42d
-ColorField.hexPlaceholder	6877bfe1ec2da255
+ColorField.hexPlaceholder	2a795be948cecdc1
 ColorField.legend	3a9dfa58df63e0dd
 ColorField.none	b3bd22700cab79ad
 ColorField.picker	01f082d10f90eea0
@@ -319,6 +319,7 @@ Kbd.escape	52f878edb34fa14f
 Kbd.left	fe87c8960e788915
 Kbd.meta	4f749de7c24fe967
 Kbd.option	45aaacba7ea1a668
+Kbd.plus	8a7843789f8d740a
 Kbd.right	0611d42891c547b7
 Kbd.shift	2e544a292f6979ed
 Kbd.space	20eac5aae274985f
@@ -450,7 +451,7 @@ QuickAdd.submit	9fd728c66c9a256b
 QuickAdd.tag	9de1a03a26cd6047
 ResendButton.busyLabel	b8ed5279e897be5d
 ResendButton.label	f3d4b89cc56e5fbd
-ResendButton.readyText	d1891e9a64c3ee0b
+ResendButton.readyText	dce7c220bc73f5dc
 ResendButton.sentText	ab57ac7628e89201
 ResendButton.waitingText	7b62630ff6bcde07
 RunSteps.done	11a6767d5674c7e4
@@ -539,6 +540,10 @@ Tour.doneLabel	11a6767d5674c7e4
 Tour.nextLabel	1ff57a29d7c9d11b
 Tour.skipLabel	5ac614dee51bcf6a
 Tour.stepLabel	0560ca6c73f14f20
+Turnstile.expired	32964078dff931c4
+Turnstile.failed	ab3a709165caea2c
+Turnstile.label	1a941e606bf309b4
+Turnstile.loadError	09a5cda7a0887c94
 UnsavedGuard.leave	fc6e4a408d56be96
 UnsavedGuard.message	f758e11fe9502cb8
 UnsavedGuard.stay	08fd1de4b04df4a2

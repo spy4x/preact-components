@@ -10,12 +10,15 @@
  * @module
  */
 
+import type { Translator } from "@spy4x/platform/universal/i18n"
 import { cn } from "@spy4x/preact-cn"
 import { ariaKeyShortcutList, useApplePlatform } from "@spy4x/preact-ui/hotkeys"
+import { ENGLISH, useLabels, useT } from "@spy4x/preact-ui/i18n"
 import { Kbd, KBD_LABELS, type KbdLabels, keyFaces, sequenceSteps } from "@spy4x/preact-ui/kbd"
 import { followLinkClick, isPlainClick, type LinkClickEvent } from "@spy4x/preact-ui/link"
 import { type ComponentChildren, createContext, type JSX } from "preact"
 import { useContext } from "preact/hooks"
+import { translate } from "./i18n.ts"
 import type { RailCurrent, RailItem, RailVariant } from "./rail.tsx"
 
 /** Where an entry is drawn: the desktop column, the phone tab bar, or the phone sheet. */
@@ -122,16 +125,20 @@ const entryPlace: Record<Exclude<EntryPlace, "rail">, string> = {
  * with no hover, the label is shown with `overflow: visible`, which cancels both: a word wider
  * than the cell overflows it slightly, inside the 72 px column, and is not clipped.
  */
+/** A tab's label, More's included: medium even on the current tab, see {@link labelClasses}. */
+export const tabLabel = "min-w-0 max-w-full truncate tracking-tight font-medium"
+
 const cellLabelText =
   "min-w-0 max-w-full text-center leading-4 tracking-tight line-clamp-2 break-normal hyphens-auto text-ellipsis"
 
 /**
  * The label in each place. In the icons variant it is visually hidden and names the cell; on a
  * screen with no hover it shows under the icon, as in the labels variant. A desktop entry with no
- * icon always shows its label.
+ * icon always shows its label. A tab's label stays medium when its tab is current, so it keeps the
+ * width it has at rest and a label that fits idle never truncates once it is the current page.
  */
 function labelClasses(place: EntryPlace, variant: RailVariant, hasIcon: boolean): string {
-  if (place === "tab") return "min-w-0 max-w-full truncate tracking-tight"
+  if (place === "tab") return tabLabel
   if (place === "sheet") return "min-w-0 flex-1 truncate"
   if (variant === "labels" || !hasIcon) return cellLabelText
   return cn(cellLabelText, "sr-only [@media(hover:none)]:not-sr-only")
@@ -228,16 +235,20 @@ function badgeText(count: number): string {
 }
 
 /**
- * An entry's accessible name with its count, "Notes, 3 unread", or `undefined` without a count, so
- * the entry is named by its content. An `aria-label` rather than hidden text after the label:
- * Chromium joins a visually hidden (absolutely positioned) span to the name with a space.
+ * An entry's accessible name with its count, "Notes, 3 unread" (joined with the catalog's
+ * separator, such as "،" in Arabic), or `undefined` without a count, so the entry is named by its
+ * content. An `aria-label` rather than hidden text after the label: Chromium joins a visually
+ * hidden (absolutely positioned) span to the name with a space.
  */
 export function countedName(
   label: string,
   count: number | undefined,
   counterWords: (count: number) => string,
+  translator: Translator<string> = ENGLISH,
 ): string | undefined {
-  return hasCount(count) ? `${label}, ${counterWords(count)}` : undefined
+  if (!hasCount(count)) return undefined
+  const counter = counterWords(count)
+  return translate(translator, "Rail.countedName", `${label}, ${counter}`, { label, counter })
 }
 
 /** A counter as the eye gets it: a badge hidden from assistive technology. */
@@ -382,7 +393,8 @@ export function entryKeyShortcuts(
 /**
  * A cell's tooltip words: the label, and the first of {@link RailItem.keyshortcuts} in brackets as
  * the platform writes it, such as "Search (Ctrl+K)" or "Search (⌘K)". A sequence's presses are
- * separated by a space on every platform: "Transactions (G X)".
+ * joined by {@link KbdLabels.then}, as `Kbd` joins them: "Transactions (G then X)". The `+` key is
+ * {@link KbdLabels.plus} outside Apple platforms: "Zoom (Ctrl+Plus)", and "Zoom (⌘+)" on them.
  */
 export function entryTip(
   label: string,
@@ -396,7 +408,7 @@ export function entryTip(
   const presses = sequenceSteps(first).map((press) =>
     keyFaces(press, apple, words).map((face) => face.text).join(apple ? "" : "+")
   )
-  return `${label} (${presses.join(" ")})`
+  return `${label} (${presses.join(` ${words.then} `)})`
 }
 
 /**
@@ -429,8 +441,8 @@ function KeyHint(
 /**
  * One entry: a link when it has an `href`, its clicks as {@link clickLinkEntry} says, and a button
  * otherwise, as {@link clickButtonEntry} says. In the desktop column it is
- * wrapped in its cell, with the tooltip beside the control rather than inside it, so the control's
- * name stays its label.
+ * wrapped in its cell, with the tooltip beside the control rather than inside it, so the tooltip
+ * never joins the control's name.
  */
 export function Entry(props: EntryProps): JSX.Element {
   const { item, place, variant, current, primary, navigate, onSelect, navigateLink, onChoose } =
@@ -438,8 +450,12 @@ export function Entry(props: EntryProps): JSX.Element {
   const ports: EntryPorts = { navigate, onSelect, navigateLink }
   const { Icon, label, href, key, counter, attributes, keyshortcuts } = item
   const apple = useApplePlatform()
+  // The tooltip's words come from the catalog as the key hint's `Kbd` does, so both say "dann".
+  const kbdWords = useLabels("Kbd", KBD_LABELS, props.kbdLabels)
+  const translator = useT()
   const shortcuts = entryKeyShortcuts(keyshortcuts, apple)
-  const name = countedName(label, counter, props.counterWords)
+  const spoken = item.ariaLabel ?? label
+  const name = countedName(spoken, counter, props.counterWords, translator) ?? item.ariaLabel
   const className = cn(
     entryBase,
     place === "rail" ? railCell[variant] : entryPlace[place],
@@ -498,7 +514,7 @@ export function Entry(props: EntryProps): JSX.Element {
     <div class={cellGroup} data-rail-cell="">
       {control}
       {variant === "icons" && Icon && (
-        <RailTooltip>{entryTip(label, keyshortcuts, apple, props.kbdLabels)}</RailTooltip>
+        <RailTooltip>{entryTip(label, keyshortcuts, apple, kbdWords)}</RailTooltip>
       )}
     </div>
   )

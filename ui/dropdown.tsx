@@ -68,6 +68,12 @@ export interface DropdownBaseProps {
   containerClasses?: string
   /** Extra utilities for the panel. */
   panelClasses?: string
+  /**
+   * Utilities for a scrim element drawn behind the open panel, such as a phone sheet's backdrop
+   * (`"fixed inset-0 z-50 bg-scrim sm:hidden"`). A press on it closes the menu without reaching
+   * the page behind it; left out, no scrim is drawn and an outside press still reaches its target.
+   */
+  scrimClasses?: string
   /** Menu content. Items are {@link DropdownItem}s; anything else the keyboard cannot reach. */
   children: ComponentChildren
   /**
@@ -195,10 +201,10 @@ const DropdownTrigger = createContext<RefObject<HTMLButtonElement> | null>(null)
  *
  * `whitespace-normal` undoes the menu panel's `whitespace-nowrap` for the item's text, so a label
  * too long for a capped menu wraps onto a second line instead of pushing the key hint past the
- * menu's edge (#1381). The panel's `w-max` keeps an uncapped menu as wide as its unwrapped text:
+ * menu's edge. The panel's `w-max` keeps an uncapped menu as wide as its unwrapped text:
  * without it, the absolute panel shrinks to the trigger's narrow wrapper and short labels wrap.
  *
- * A row is 44 px tall on a phone, a touch target a finger hits, and 36 px from `sm` up (#1417).
+ * A row is 44 px tall on a phone, a touch target a finger hits, and 36 px from `sm` up.
  */
 const itemClasses =
   "flex min-h-11 w-full items-center gap-2 whitespace-normal px-4 py-2 text-start text-sm sm:min-h-9 text-foreground hover:bg-hover focus:bg-hover disabled:pointer-events-none disabled:opacity-50"
@@ -210,10 +216,10 @@ const hintClasses = "ms-auto shrink-0 whitespace-nowrap ps-4"
  *
  * The theme's `--color-danger` reads at 4.5:1 or better on the menu's surface and, in the light
  * palette, on the highlighted row's grey too (red-700 on gray-100, 5.8:1). The dark palette's
- * danger, red-400, falls to 3.6:1 on the highlighted row's gray-700, so a highlighted row there
- * takes red-300 (5.4:1).
+ * danger, red-400, falls to 3.6:1 on the highlighted row's gray-700, so a highlighted row takes
+ * the theme's `--color-danger-on-hover` (red-300 in the dark palette, 5.4:1).
  */
-const dangerClasses = "text-danger dark:hover:text-red-300 dark:focus:text-red-300"
+const dangerClasses = "text-danger hover:text-danger-on-hover focus:text-danger-on-hover"
 
 export interface DropdownItemProps extends HotkeyProps {
   /** Target of the item. It is a link when this is set and a `<button>` otherwise. */
@@ -513,7 +519,7 @@ function menuItems(panel: HTMLElement | null): HTMLElement[] {
  * already had focus. The fallback has no Escape and no arrow keys: Enter or Space on the summary
  * toggles it, and Tab walks its items. So it carries no menu roles either: no `role="menu"`,
  * `aria-orientation` or menu name on the panel and no `role="menuitem"` on its items, which a
- * screen reader would otherwise announce as a menu whose keys do nothing (#537).
+ * screen reader would otherwise announce as a menu whose keys do nothing.
  *
  * **One menu open at a time.** The fallback joins the {@link MENU_GROUP} `<details>` group, so the
  * browser closes any other member, another fallback or `SiteHeader`'s mobile menu, as it opens. A
@@ -529,6 +535,7 @@ export function Dropdown(props: DropdownProps): JSX.Element {
     triggerLabel,
     containerClasses,
     panelClasses,
+    scrimClasses,
     children,
     vertical = "auto",
     horizontal = "end",
@@ -601,7 +608,7 @@ export function Dropdown(props: DropdownProps): JSX.Element {
   }, [open])
 
   // A single-choice menu opens on its current choice, so the keyboard starts where the check mark
-  // is (#1417); any other menu, or one whose choice is hidden at this width, on its first item. A
+  // is; any other menu, or one whose choice is hidden at this width, on its first item. A
   // checked box is no current choice: a menu of boxes still opens at the top.
   useEffect(() => {
     if (!open) return
@@ -775,6 +782,21 @@ export function Dropdown(props: DropdownProps): JSX.Element {
     )
   }
 
+  const scrim = scrimClasses && open
+    ? (
+      <div
+        aria-hidden="true"
+        data-dropdown-scrim=""
+        class={scrimClasses}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={(event) => {
+          event.stopPropagation()
+          close(true)
+        }}
+      />
+    )
+    : null
+
   return (
     <div
       class={rootClasses}
@@ -795,6 +817,7 @@ export function Dropdown(props: DropdownProps): JSX.Element {
       >
         {trigger}
       </button>
+      {scrim}
       {panel}
     </div>
   )

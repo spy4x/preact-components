@@ -9,8 +9,10 @@ form per plural category of the language.
 ## The loop
 
 1. Change the English in `en.ts`, and the same English in the component's code: a component
-   without a provider shows the English written in its own code, and the guide's test holds the
-   two equal.
+   without a provider shows the English written in its own code. Two tests hold the two equal:
+   the guide's test for what its demos render, and `infra/scripts/english-defaults.test.ts` for
+   every default its scanner can read in the source. A default neither sees (a key built at run
+   time, a computed text that no demo renders) is yours to keep equal.
 2. Run `deno task test`. The catalog test (`ui/i18n/catalogs.test.ts`) lists every message that
    is missing, extra, empty, or out of date because its English changed, and every one whose
    placeholders, tags or plural forms differ from the English.
@@ -140,8 +142,9 @@ The English length is the budget. A longer translation must still fit:
 
 ## Messages that need care
 
-- `ResendButton.readyText` ends where the button starts: "Not there? Check your spam folder, or
-  [Send it again]". Write it so that it runs into `ResendButton.label`, and start that label in lower case where the language does so mid-sentence ("oder erneut senden").
+- `ResendButton.readyText` is a full sentence above the button ("Not there? Check your spam
+  folder."), not a clause that runs into `ResendButton.label`. End `readyText` with full-sentence
+  punctuation and write `ResendButton.label` in sentence case ("Erneut senden").
 - `PageHero.by` comes before the author's name, and `PageHero.updated` before a date.
 - `KanbanBoard.*` and `SortableList.*` are read aloud to a person moving a card with the keyboard:
   keep each one a full sentence.

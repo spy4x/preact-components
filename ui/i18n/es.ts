@@ -42,7 +42,7 @@ export default {
   "ColorField.custom": "Elegir otro color",
   "ColorField.hexCode": "Código HEX",
   "ColorField.hexError": "Escribe # y 6 caracteres, por ejemplo #59168b.",
-  "ColorField.hexPlaceholder": "#59168b",
+  "ColorField.hexPlaceholder": "#rrggbb",
   "ColorField.legend": "Color",
   "ColorField.none": "Sin color",
   "ColorField.picker": "Selector de color",
@@ -377,6 +377,7 @@ export default {
   "Kbd.left": "Flecha izquierda",
   "Kbd.meta": "Meta",
   "Kbd.option": "Option",
+  "Kbd.plus": "Más",
   "Kbd.right": "Flecha derecha",
   "Kbd.shift": "Shift",
   "Kbd.space": "Espacio",
@@ -513,8 +514,8 @@ export default {
   "QuickAdd.submit": "Añadir",
   "QuickAdd.tag": "Etiqueta {name}",
   "ResendButton.busyLabel": "Enviando…",
-  "ResendButton.label": "vuelve a enviarlo",
-  "ResendButton.readyText": "¿No te ha llegado? Revisa la carpeta de spam o",
+  "ResendButton.label": "Vuelve a enviarlo",
+  "ResendButton.readyText": "¿No te ha llegado? Revisa la carpeta de spam.",
   "ResendButton.sentText": "Enviado de nuevo. Revisa tu bandeja de entrada.",
   "ResendButton.waitingText": {
     "one":
@@ -615,6 +616,12 @@ export default {
   "Tour.nextLabel": "Siguiente",
   "Tour.skipLabel": "Saltar el recorrido",
   "Tour.stepLabel": "Paso {step} de {total}",
+  "Turnstile.expired":
+    "La verificación antibots caducó. Vuelve a marcar la casilla antes de enviar el formulario.",
+  "Turnstile.failed": "La verificación antibots falló. Inténtalo de nuevo o recarga la página.",
+  "Turnstile.label": "Verificación antibots",
+  "Turnstile.loadError":
+    "No se pudo cargar la verificación antibots. Recarga la página para volver a intentarlo.",
   "UnsavedGuard.leave": "Salir",
   "UnsavedGuard.message": "Tienes cambios sin guardar. Si sales ahora, los perderás.",
   "UnsavedGuard.stay": "Quedarme",
