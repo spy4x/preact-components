@@ -408,6 +408,7 @@ export default {
   "Kbd.left": "السهم الأيسر",
   "Kbd.meta": "Meta",
   "Kbd.option": "Option",
+  "Kbd.plus": "زائد",
   "Kbd.right": "السهم الأيمن",
   "Kbd.shift": "Shift",
   "Kbd.space": "مسافة",

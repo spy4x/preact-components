@@ -14,7 +14,6 @@ import { ROOT } from "./workspace.ts"
 /** Packages not cleaned yet. Later steps of the clean-up remove each entry; never add one. */
 const PENDING: readonly string[] = [
   "cn",
-  "icons",
   "signals",
   "charts",
   "system",
