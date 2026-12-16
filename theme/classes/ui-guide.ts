@@ -481,6 +481,7 @@ export const CLASSES: readonly string[] = [
   "text-danger",
   "text-danger-fill-foreground",
   "text-danger-foreground",
+  "text-danger-on-hover",
   "text-end",
   "text-foreground",
   "text-info",
