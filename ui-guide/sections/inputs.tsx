@@ -35,6 +35,7 @@ import {
   NumberStepper,
   OnOffButtons,
   PeriodStepper,
+  type PeriodStepperAlign,
   rangeForPreset,
   SegmentedControl,
   Slider,
@@ -182,13 +183,16 @@ function Note(
   return <p class="text-xs text-muted" data-e2e={e2e}>{children}</p>
 }
 
-/** Controlled: the switch renders `value` and reports the intended value through `onChange`. */
+/**
+ * Controlled: the switch renders `value` and reports the intended value through `onChange`. The
+ * rows sit `lg` apart so each switch's 44 px tap area clears its neighbour's track.
+ */
 function ToggleSwitchDemo() {
   const archived = useSignal(false)
   const notifications = useSignal(true)
 
   return (
-    <Stack gap="sm">
+    <Stack gap="lg">
       <Cluster gap="sm">
         <ToggleSwitch
           value={archived.value}
@@ -788,7 +792,8 @@ function CoinCombobox() {
  *
  * An object list is where the defaults stop being right — `String(item)` would render
  * `[object Object]` — so `getLabel` is the prop that makes `T` usable at all. Lisbon is
- * `isItemDisabled`, which renders `aria-disabled` and makes a press on it a no-op.
+ * `isItemDisabled`, which renders `aria-disabled`: the arrow keys skip it, and neither a click nor
+ * `Enter` chooses it.
  */
 function CityCombobox() {
   const city = useSignal<City | null>(null)
@@ -879,7 +884,7 @@ function UtcOffsetCombobox() {
         onChange={(next) => offset.value = next}
         id="guide-combobox-offset"
         ariaLabel="UTC offset"
-        placeholder="Select an offset…"
+        placeholder="Choose an offset…"
       />
       <Note>{comboboxStatusLabel(offset.value, "")}</Note>
     </Stack>
@@ -915,7 +920,7 @@ function LoadingCombobox() {
         onChange={(next) => currency.value = next}
         id="guide-combobox-empty"
         ariaLabel="Currency, options still loading"
-        placeholder="Select a currency…"
+        placeholder="Choose a currency…"
       />
       <Cluster gap="sm">
         <Button
@@ -1472,26 +1477,46 @@ const stepperNow = new Date("2026-11-04T10:00:00Z")
  * served card and the hydrated one would read differently.
  */
 function PeriodStepperExample(
-  { start, firstWeekday, currentHotkey, singleKeys, e2e }: {
+  { start, firstWeekday, currentHotkey, singleKeys, align, title, e2e }: {
     start: Period
     firstWeekday?: number
     currentHotkey?: string
     singleKeys?: boolean
+    align?: PeriodStepperAlign
+    /** Given, the stepper sits at the end of a row that starts with this title, as in a header. */
+    title?: string
     e2e: string
   },
 ) {
   const period = useSignal(start)
+  const stepper = (
+    <PeriodStepper
+      period={period.value}
+      onChange={(next) => period.value = next}
+      now={stepperNow}
+      timeZone={fixedZone}
+      options={{ firstWeekday }}
+      currentHotkey={currentHotkey}
+      singleKeys={singleKeys}
+      align={align}
+    />
+  )
   return (
     <div class="space-y-2" data-e2e={e2e}>
-      <PeriodStepper
-        period={period.value}
-        onChange={(next) => period.value = next}
-        now={stepperNow}
-        timeZone={fixedZone}
-        options={{ firstWeekday }}
-        currentHotkey={currentHotkey}
-        singleKeys={singleKeys}
-      />
+      {title
+        ? (
+          <div class="flex flex-wrap items-center justify-end gap-3" data-e2e={`${e2e}-row`}>
+            {/* It grows into the room the stepper leaves, as `PageHeader`'s title column does. */}
+            <span
+              class="min-w-0 grow truncate text-xl font-semibold text-foreground"
+              data-e2e={`${e2e}-title`}
+            >
+              {title}
+            </span>
+            {stepper}
+          </div>
+        )
+        : stepper}
       <Note e2e={`${e2e}-value`}>
         period: <span class="whitespace-nowrap">{period.value.from} … {period.value.to}</span>
       </Note>
@@ -1500,10 +1525,13 @@ function PeriodStepperExample(
 }
 
 /**
- * Months, opened on October while today is in November, so "This month" shows; `]` or › brings
- * November back and the button hides, keeping its place. Its return key is `m` here, because this
- * page already gives `t` to the theme toggle. Then weeks that start on Sunday, opened on the
- * current week, with `singleKeys` off: two steppers on one screen cannot both own `[` and `]`.
+ * Months, opened on October while today is in November, so "This month" shows after the name; `]`
+ * or › brings November back and the button hides, keeping its width. Its return key is `m` here,
+ * because this page already gives `t` to the theme toggle. Then weeks that start on Sunday, opened
+ * on the current week, with `singleKeys` off: two steppers on one screen cannot both own `[` and
+ * `]`. Last, months with `align="end"` at the end of a header-like row, opened on the current
+ * month: the hidden button keeps its width before the arrows, so the name ends the row. Its keys
+ * are off too.
  */
 function PeriodStepperDemo() {
   return (
@@ -1521,6 +1549,15 @@ function PeriodStepperDemo() {
           firstWeekday={7}
           singleKeys={false}
           e2e="guide-period-week"
+        />
+      </Variant>
+      <Variant title="In a page header, aligned to the end">
+        <PeriodStepperExample
+          start={periodOf(PeriodUnit.Month, "2026-11-01", {})}
+          singleKeys={false}
+          align="end"
+          title="Expenses"
+          e2e="guide-period-header"
         />
       </Variant>
     </Stack>
@@ -2097,6 +2134,12 @@ export const inputDemos = {
         description:
           "Which way the menu opens and which edge it lines up with. `auto` prefers down: it flips up only when the menu fits above but not below, and otherwise scrolls the page to show it. `start` and `end` follow the reading direction; `left` and `right` are their old names.",
       },
+      {
+        name: "scrimClasses",
+        type: "string",
+        description:
+          "Classes for a scrim element drawn behind the open panel, such as a phone sheet's backdrop; tapping it closes the menu without reaching the page underneath.",
+      },
     ],
     snippet: `<Dropdown
   trigger={<IconEllipsisVertical />}
@@ -2257,6 +2300,17 @@ export const inputDemos = {
           "Hands the typed text to the caller, as a server-side search needs. Closing the list leaves a controlled query alone.",
       },
       {
+        name: "showClearButton",
+        type: "boolean",
+        default: "true",
+        description: "Shows the clear button whenever there is something to clear.",
+      },
+      {
+        name: "inputClass / listboxClass",
+        type: "string",
+        description: "Utilities added to the search input and to the popup list.",
+      },
+      {
         name: "emptyMessage",
         type: "string | ((query: string) => ComponentChildren)",
         default: `"No matches"`,
@@ -2285,7 +2339,7 @@ export const inputDemos = {
       {
         name: "requiredMessage",
         type: "string",
-        default: `"Select an option"`,
+        default: `"Choose an option"`,
         description: "What the browser shows on a submit with nothing chosen.",
       },
       {
@@ -2431,6 +2485,12 @@ export const inputDemos = {
         default: "English",
         description: "The words the hint shows for a key, such as Ctrl.",
       },
+      {
+        name: "triggerClass",
+        type: "string",
+        description:
+          "Utilities for the trigger button, merged after its defaults; `class` goes on the root.",
+      },
     ],
     snippet: `<DateRangePicker
   range={range.value}
@@ -2448,6 +2508,9 @@ export const inputDemos = {
 
 // Shows D, a key the app binds itself; the picker binds nothing.
 <DateRangePicker {...props} keyshortcuts={["d"]} />
+
+// Size the trigger button itself; class would go on the root container.
+<DateRangePicker {...props} triggerClass="h-11 min-w-0" />
 
 // Week presets: weeks start on Monday unless firstWeekday says otherwise (7 is Sunday).
 <DateRangePicker
@@ -2516,6 +2579,13 @@ export const inputDemos = {
         type: "boolean",
         default: "true",
         description: "Whether [, ] and the current key work; off, the tooltips show no key.",
+      },
+      {
+        name: "align",
+        type: `"start" | "end"`,
+        default: `"start"`,
+        description:
+          "The container side it is aligned to; the hidden return button's space goes on the other.",
       },
     ],
     snippet: `import { currentPeriod, PeriodUnit } from "@spy4x/time/period"

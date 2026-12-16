@@ -1,8 +1,11 @@
 /** Playwright specs for `charts/` components, on the guide's charts page. */
+import chartsAr from "@spy4x/preact-charts/i18n/ar"
+import chartsEn from "@spy4x/preact-charts/i18n/en"
 import type { Page } from "playwright-core"
 import { axeCleanIn } from "./axe-clean.ts"
 import type { Spec } from "./runner.ts"
 import { scrollRegionSpec } from "./scroll-region.ts"
+import { contrast, paintedRgb } from "./ui/shared.ts"
 
 /** The left and right edge of one X label, in pixels, with its text. */
 interface LabelBox {
@@ -296,9 +299,23 @@ function statsPieceSpecs(): Spec[] {
 /** The guide's dependency graph of a website launch. */
 const GRAPH = `[data-e2e="dependency-graph"]`
 
+/** A page's reading direction. */
+type Dir = "ltr" | "rtl"
+const DIRS: readonly Dir[] = ["ltr", "rtl"]
+
+/** A spec name's words for the direction: none for left to right. */
+const on = (dir: Dir) => dir === "rtl" ? ", right to left" : ""
+
+/** Turns the whole guide page right to left, as an Arabic page is. */
+const rightToLeft = (page: Page) =>
+  page.evaluate(() => document.documentElement.setAttribute("dir", "rtl"))
+
 /**
  * The graph's specs: Tab order by column, the chain highlight by focus and by hover with no script
- * of its own, sideways scroll inside the frame at 390 px, and axe in both palettes.
+ * of its own, dimmed labels still readable, a demo that fits at 1440 px and scrolls sideways
+ * inside the frame at 390 px, two-line labels, and axe in both palettes. Right to left: the drawing
+ * is mirrored and opens on the first step, English text keeps its order, and the keyboard, the
+ * highlight and axe still hold.
  */
 function dependencyGraphSpecs(): Spec[] {
   /** Waits until each box, found by the start of its `title`, has the given opacity. */
@@ -313,12 +330,80 @@ function dependencyGraphSpecs(): Spec[] {
       })
     }, { graph: GRAPH, wanted })
 
-  const axeSpec = (colorScheme: "light" | "dark"): Spec => ({
-    name:
-      `DependencyGraph: axe finds no violation at 390 and 1440 px in the ${colorScheme} palette`,
+  /**
+   * While "Legal review" is hovered, every dimmed box's label reads 3:1 or more against its box.
+   * axe cannot judge it: it asks 4.5:1 of small text, a dimmed box is meant to step back, and the
+   * issue (#1291) asks 3:1. The colours are read off the page and laid over each other on a canvas
+   * the way the browser composites a half-opaque group: the box's surface over what is behind the
+   * graph, and the label's colour over that surface.
+   */
+  const dimmedContrastSpec = (palette: "light" | "dark" | "ink"): Spec => ({
+    name: `DependencyGraph: a dimmed box's label reads 3:1 or more in the ${palette} palette`,
+    pageId: "charts",
+    colorScheme: palette === "light" ? "light" : "dark",
+    run: async (page) => {
+      if (palette === "ink") {
+        await page.evaluate(() => document.documentElement.setAttribute("data-theme", "ink"))
+      }
+      await page.setViewportSize({ width: 1440, height: 900 })
+      // No fade, so the first opacity below 1 is the dimmed one, whatever its value.
+      await page.addStyleTag({ content: `${GRAPH} [data-chain] { transition: none !important; }` })
+      await page.locator(`${GRAPH} g[data-node]:has([title^="Legal review"])`).hover()
+      await page.waitForFunction((graph) => {
+        const node = document.querySelector(`${graph} [data-node]:has([title^="Build the site"])`)
+        return node !== null && getComputedStyle(node).opacity !== "1"
+      }, GRAPH)
+      const drawn = await page.evaluate((graph) => {
+        const backgrounds: string[] = []
+        for (
+          let at = document.querySelector(`${graph} svg`)!.parentElement;
+          at;
+          at = at.parentElement
+        ) {
+          backgrounds.push(getComputedStyle(at).backgroundColor)
+        }
+        const dimmed = [...document.querySelectorAll(`${graph} [data-node]`)]
+          .filter((node) => getComputedStyle(node).opacity !== "1")
+          .map((node) => {
+            const box = node.querySelector("[title]")!
+            const label = box.querySelector(".text-foreground")!
+            return {
+              name: label.textContent ?? "",
+              alpha: Number(getComputedStyle(node).opacity),
+              surface: getComputedStyle(box).backgroundColor,
+              text: getComputedStyle(label).color,
+            }
+          })
+        return { backgrounds, dimmed }
+      }, GRAPH)
+      // The first opaque background behind the graph.
+      const painted = await paintedRgb(page, drawn.backgrounds.map((colour) => [colour]))
+      const behind = drawn.backgrounds[painted.findIndex((rgb) => rgb[3] === 255)]
+      if (behind === undefined) throw new Error("nothing opaque is behind the graph")
+      // The label as drawn on its box, then box and label each faded over what is behind.
+      const texts = await paintedRgb(page, drawn.dimmed.map((box) => [box.surface, box.text]))
+      const ratios = await Promise.all(drawn.dimmed.map(async (box, index) => {
+        const [r, g, b] = texts[index]
+        const [surface, text] = await paintedRgb(page, [
+          [behind, [box.surface, box.alpha]],
+          [behind, [`rgb(${r} ${g} ${b})`, box.alpha]],
+        ])
+        return { name: box.name, ratio: contrast(surface, text) }
+      }))
+      if (ratios.length === 0) throw new Error("no box is dimmed")
+      const said = ratios.map(({ name, ratio }) => `${name} ${ratio.toFixed(2)}:1`).join(", ")
+      if (ratios.some(({ ratio }) => ratio < 3)) throw new Error(said)
+      return said
+    },
+  })
+
+  const axeSpec = (colorScheme: "light" | "dark", dir: Dir = "ltr"): Spec => ({
+    name: `DependencyGraph${on(dir)}: axe finds no violation at 390 and 1440 px in the ` +
+      `${colorScheme} palette`,
     pageId: "charts",
     colorScheme,
     run: async (page) => {
+      if (dir === "rtl") await rightToLeft(page)
       const said: string[] = []
       for (const width of [1440, 390]) {
         await page.setViewportSize({ width, height: 900 })
@@ -330,10 +415,13 @@ function dependencyGraphSpecs(): Spec[] {
   })
 
   return [
-    {
-      name: "DependencyGraph: Tab moves from the frame through the links column by column",
+    ...DIRS.map((dir): Spec => ({
+      name: `DependencyGraph${
+        on(dir)
+      }: Tab moves from the frame through the links column by column`,
       pageId: "charts",
       run: async (page) => {
+        if (dir === "rtl") await rightToLeft(page)
         await page.setViewportSize({ width: 1440, height: 900 })
         await page.locator(GRAPH).getByRole("group", { name: "Website launch" }).focus()
         const order: string[] = []
@@ -344,20 +432,23 @@ function dependencyGraphSpecs(): Spec[] {
           )
         }
         const expected = [
-          "Write the brief, Done",
+          "Buy the domain, Done",
           "Design the pages, 2 of 5 pages",
           "Write the copy, Late",
-          "Build the site, Holds back 2, Everything after it waits on this step",
-          "Launch, #4",
+          "Build the site, Holds back the launch, Everything after it waits on this step",
+          "Launch, #3",
         ]
         if (order.join(" | ") !== expected.join(" | ")) throw new Error(order.join(" | "))
         return order.map((name) => name.split(",")[0]).join(" → ")
       },
-    },
-    {
-      name: "DependencyGraph: focusing a link keeps its chain and dims an unrelated box, with CSS",
+    })),
+    ...DIRS.map((dir): Spec => ({
+      name: `DependencyGraph${
+        on(dir)
+      }: focusing a link keeps its chain and dims an unrelated box, with CSS`,
       pageId: "charts",
       run: async (page) => {
+        if (dir === "rtl") await rightToLeft(page)
         await page.setViewportSize({ width: 1440, height: 900 })
         const copy = page.locator(GRAPH).getByRole("link", { name: "Write the copy, Late" })
         // From the link before it, so the focus is a keyboard one and `:focus-visible` holds.
@@ -367,32 +458,181 @@ function dependencyGraphSpecs(): Spec[] {
         await copy.and(page.locator(":focus")).waitFor()
         await opacities(page, {
           "Write the copy": "1",
-          "Write the brief": "1",
           "Build the site": "1",
-          "Announce it": "1",
-          "Design the pages": "0.2",
+          "Legal review": "1",
+          "Launch": "1",
+          "Design the pages": "0.5",
+          "Buy the domain": "0.5",
         })
         const ring = await copy.locator("[title]").evaluate((box) =>
           getComputedStyle(box).boxShadow
         )
-        if (ring === "none") throw new Error("the focused box draws no ring")
-        return "chain kept, Design the pages dimmed, ring drawn"
+        // A 2 px ring 4 px off the outline reads as a box shadow spread 6 px over one spread 4 px.
+        if (!ring.includes("0px 0px 0px 6px") || !ring.includes("0px 0px 0px 4px")) {
+          throw new Error(`the focused box's ring does not stand 4 px off its outline: ${ring}`)
+        }
+        return "chain kept, Design the pages and Buy the domain dimmed, ring 4 px off the outline"
       },
-    },
-    {
-      name: "DependencyGraph: hovering a box without a link keeps its chain and dims the rest",
+    })),
+    ...DIRS.map((dir): Spec => ({
+      name: `DependencyGraph${
+        on(dir)
+      }: hovering a box without a link keeps its chain and dims the rest`,
       pageId: "charts",
       run: async (page) => {
+        if (dir === "rtl") await rightToLeft(page)
         await page.setViewportSize({ width: 1440, height: 900 })
         await page.locator(`${GRAPH} g[data-node]:has([title^="Legal review"])`).hover()
         await opacities(page, {
           "Legal review": "1",
           "Write the copy": "1",
           "Launch": "1",
-          "Build the site": "0.2",
-          "Design the pages": "0.2",
+          "Build the site": "0.5",
+          "Design the pages": "0.5",
         })
         return "chain kept, Build the site and Design the pages dimmed"
+      },
+    })),
+    {
+      name: "DependencyGraph, right to left: an English label ends in its ellipsis and a badge " +
+        "reads in order, indented from the right",
+      pageId: "charts",
+      run: async (page) => {
+        await rightToLeft(page)
+        await page.setViewportSize({ width: 1440, height: 900 })
+        const label = await page.locator(`${GRAPH} [title^="Legal review"] .text-foreground`)
+          .evaluate((span) => {
+            const range = document.createRange()
+            range.setStart(span.firstChild!, 0)
+            range.setEnd(span.firstChild!, 1)
+            return {
+              direction: getComputedStyle(span).direction,
+              // Left to right, the first glyph opens the first line at the label's left edge and
+              // the clamp cuts the end of the text, on the right.
+              gap: range.getBoundingClientRect().left - span.getBoundingClientRect().left,
+            }
+          })
+        const badge = await page.locator(`${GRAPH} [title^="Design the pages"] .text-xs`)
+          .evaluate((span) => {
+            const text = span.firstChild!
+            const glyph = (at: number) => {
+              const range = document.createRange()
+              range.setStart(text, at)
+              range.setEnd(text, at + 1)
+              return range.getBoundingClientRect().left
+            }
+            const words = document.createRange()
+            words.selectNodeContents(text)
+            return {
+              direction: getComputedStyle(span).direction,
+              text: span.textContent ?? "",
+              // "2 of 5 pages": the "2" stands left of the "o" of "of".
+              inOrder: glyph(0) < glyph(2),
+              // The page reads right to left, so the badge's text sits under the label at the
+              // right, indented past the dot as far as the label is: 16 px in from the dot's row.
+              indent: span.closest("[title]")!.firstElementChild!.getBoundingClientRect().right -
+                words.getBoundingClientRect().right,
+            }
+          })
+        const said = `label ${label.direction}, first glyph ${label.gap.toFixed(1)} px from its ` +
+          `left edge; badge ${badge.direction}, "${badge.text}" in order: ${badge.inOrder}, ` +
+          `${badge.indent.toFixed(1)} px in from the right`
+        if (
+          label.direction !== "ltr" || Math.abs(label.gap) > 1 ||
+          badge.direction !== "ltr" || badge.text !== "2 of 5 pages" || !badge.inOrder ||
+          Math.abs(badge.indent - 16) > 1
+        ) throw new Error(said)
+        return said
+      },
+    },
+    {
+      name: "DependencyGraph, right to left: the drawing is mirrored, the first step at the right",
+      pageId: "charts",
+      run: async (page) => {
+        await rightToLeft(page)
+        await page.setViewportSize({ width: 1440, height: 900 })
+        const box = (title: string) =>
+          page.locator(`${GRAPH} [title^="${title}"]`).evaluate((node) =>
+            node.getBoundingClientRect().toJSON() as DOMRect
+          )
+        const first = await box("Buy the domain")
+        const next = await box("Build the site")
+        const said = `Buy the domain ${first.left}–${first.right} px, ` +
+          `Build the site ${next.left}–${next.right} px`
+        if (first.left <= next.right) throw new Error(said)
+        return said
+      },
+    },
+    ...[390, 360].map((width): Spec => ({
+      name: `DependencyGraph, right to left at ${width} px: the frame opens on the first step`,
+      pageId: "charts",
+      run: async (page) => {
+        await rightToLeft(page)
+        await page.setViewportSize({ width, height: 844 })
+        const frame = page.locator(`${GRAPH} [data-graph]`)
+        await frame.scrollIntoViewIfNeeded()
+        const seen = await frame.evaluate((node) => {
+          // A frame opens at its scroll start, which is 0 in either direction.
+          node.scrollLeft = 0
+          const view = node.getBoundingClientRect()
+          const at = (title: string) => {
+            const box = node.querySelector(`[title^="${title}"]`)!.getBoundingClientRect()
+            return {
+              whole: box.left >= view.left - 0.5 && box.right <= view.right + 0.5,
+              none: box.right <= view.left || box.left >= view.right,
+            }
+          }
+          return { first: at("Buy the domain"), last: at("Launch") }
+        })
+        const said = `the first step is ${seen.first.whole ? "" : "not "}wholly in view, ` +
+          `the last ${seen.last.none ? "out of view" : "in view"}`
+        if (!seen.first.whole || !seen.last.none) throw new Error(said)
+        return said
+      },
+    })),
+    ...(["light", "dark", "ink"] as const).map(dimmedContrastSpec),
+    {
+      name: "DependencyGraph: at 1440 px the guide's graph fits its frame",
+      pageId: "charts",
+      run: async (page) => {
+        await page.setViewportSize({ width: 1440, height: 900 })
+        const frame = page.locator(`${GRAPH} [data-graph]`)
+        const { graph, scroll, client } = await frame.evaluate((node) => ({
+          graph: node.querySelector("svg")!.getBoundingClientRect().width,
+          scroll: node.scrollWidth,
+          client: node.clientWidth,
+        }))
+        const said = `the graph is ${graph} px, the frame ${client} px and scrolls ${scroll} px`
+        if (scroll > client) throw new Error(said)
+        return said
+      },
+    },
+    {
+      name: "DependencyGraph: a long label shows two lines inside its box, then an ellipsis",
+      pageId: "charts",
+      run: async (page) => {
+        await page.setViewportSize({ width: 1440, height: 900 })
+        const read = await page.locator(`${GRAPH} [title^="Legal review"]`).evaluate((box) => {
+          const label = box.querySelector(".text-foreground")!
+          const style = getComputedStyle(label)
+          const line = parseFloat(style.lineHeight)
+          const shown = label.getBoundingClientRect()
+          const outline = box.getBoundingClientRect()
+          return {
+            lines: shown.height / line,
+            // Chromium draws the ellipsis wherever `-webkit-line-clamp` cuts the text.
+            cut: label.scrollHeight > label.clientHeight &&
+              style.getPropertyValue("-webkit-line-clamp") === "2",
+            inside: shown.top >= outline.top && shown.bottom <= outline.bottom,
+          }
+        })
+        if (Math.round(read.lines) !== 2 || !read.cut || !read.inside) {
+          throw new Error(
+            `${read.lines.toFixed(2)} lines, cut with an ellipsis: ${read.cut}, ` +
+              `inside the box: ${read.inside}`,
+          )
+        }
+        return "two lines inside the box, the rest cut with an ellipsis"
       },
     },
     {
@@ -420,10 +660,11 @@ function dependencyGraphSpecs(): Spec[] {
         return `frame scrolled ${read.moved} of ${read.room} px, page 0 px`
       },
     },
-    {
-      name: "DependencyGraph: each Tab stop shows the whole focused box inside the frame",
+    ...DIRS.map((dir): Spec => ({
+      name: `DependencyGraph${on(dir)}: each Tab stop shows the whole focused box inside the frame`,
       pageId: "charts",
       run: async (page) => {
+        if (dir === "rtl") await rightToLeft(page)
         const said: string[] = []
         for (const width of [390, 1440]) {
           await page.setViewportSize({ width, height: 900 })
@@ -462,7 +703,7 @@ function dependencyGraphSpecs(): Spec[] {
         }
         return said.join("; ")
       },
-    },
+    })),
     scrollRegionSpec({
       what: "DependencyGraph",
       pageId: "charts",
@@ -473,6 +714,7 @@ function dependencyGraphSpecs(): Spec[] {
     }),
     axeSpec("light"),
     axeSpec("dark"),
+    axeSpec("light", "rtl"),
   ]
 }
 
@@ -521,13 +763,210 @@ function wrappedLabelSpecs(): Spec[] {
   }))
 }
 
+/**
+ * #1777: once hydrated in the browser, `LineChart` appends its keyboard hint to the plot's
+ * accessible name from the active translator, not from the English fallback.
+ */
+function lineChartTranslatorSpec(): Spec {
+  return {
+    name:
+      "LineChart under an Arabic translator: the hydrated plot appends the Arabic keyboard hint",
+    pageId: "charts",
+    run: async (page) => {
+      const card = page.locator("#demo-LineChart")
+      const englishPlot = card.locator("[data-chart-plot][tabindex]").first()
+      await englishPlot.waitFor()
+      const before = await englishPlot.getAttribute("aria-label") ?? ""
+      if (!before.endsWith(chartsEn["LineChart.keyboardHint"])) {
+        throw new Error(`English plot aria-label is ${JSON.stringify(before)}`)
+      }
+      await card.locator(`[data-e2e="line-chart-arabic"]`).check()
+      const arabic = `#demo-LineChart [data-e2e="line-chart-direction"][dir="rtl"]`
+      const arabicPlot = page.locator(`${arabic} [data-chart-plot][tabindex]`).first()
+      await arabicPlot.waitFor()
+      const after = await arabicPlot.getAttribute("aria-label") ?? ""
+      if (!after.endsWith(chartsAr["LineChart.keyboardHint"])) {
+        throw new Error(`Arabic plot aria-label is ${JSON.stringify(after)}`)
+      }
+      if (after.includes(chartsEn["LineChart.keyboardHint"])) {
+        throw new Error(
+          `Arabic plot aria-label still carries English hint: ${JSON.stringify(after)}`,
+        )
+      }
+      // Scan the 30-day chart (no reference line overlapping the plot) under the Arabic provider.
+      const axe = await axeCleanIn(page, `${arabic} [data-e2e="chart-30-days"]`)
+      return `aria-label "${after}"; ${axe}`
+    },
+  }
+}
+
+/** Resolves after two frames, so a resize has been measured and the chart drawn again. */
+const twoFrames = (page: Page) =>
+  page.evaluate(() =>
+    new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  )
+
+/**
+ * #1879: a `LineChart` that mounts with no data and gets it later still measures its X axis, so at
+ * a desktop width it shows the same labels as a chart that had its data from the start, not the
+ * few the server's phone-width guess leaves.
+ */
+function lateDataSpec(): Spec {
+  return {
+    name: "LineChart: a chart that mounts empty and gets its data later shows as many date " +
+      "labels at 1280 px as one that had its data from the start",
+    pageId: "charts",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      const card = page.locator("#demo-LineChart")
+      const early = card.locator(`[data-e2e="chart-30-days"]`)
+      const late = card.locator(`[data-e2e="chart-loads-late"]`)
+      // The chart mounted empty; the plot appears once the button hands it its data.
+      await late.locator(`[data-e2e="chart-load"]`).click()
+      await late.locator(`[data-chart="line"]`).waitFor()
+      for (const frame of [early, late]) {
+        await frame.evaluate((element) => {
+          ;(element as HTMLElement).style.width = "1280px"
+        })
+      }
+      await twoFrames(page)
+      // The plot and the label row both sit in an `inset-x-3` box; the label row is the last one.
+      const labels = (frame: typeof late) =>
+        frame.locator(`[data-chart="line"] .inset-x-3`).last().evaluate((row) =>
+          [...row.querySelectorAll("span")].map((span) => span.textContent ?? "")
+        )
+      const want = await labels(early)
+      const got = await labels(late)
+      if (got.join(", ") !== want.join(", ")) {
+        throw new Error(
+          `the chart that got its data late shows ${got.length} labels (${got.join(", ")}); ` +
+            `the one that had it from the start shows ${want.length} (${want.join(", ")})`,
+        )
+      }
+      return `${got.length} labels: ${got.join(", ")}`
+    },
+  }
+}
+
+/**
+ * #1879: each `DotPlot` dot sits at its value on the scale, counted from the end that the scale
+ * labels with the domain's start. Right to left that end is the right one, and the dot follows it.
+ */
+function dotPlotPlacementSpecs(): Spec[] {
+  return DIRS.map((dir) => ({
+    name: `DotPlot: each dot sits at its value, counted from the scale end labelled with the ` +
+      `domain's start${on(dir)}`,
+    pageId: "charts",
+    run: async (page) => {
+      if (dir === "rtl") await rightToLeft(page)
+      const plot = page.locator("#demo-DotPlot")
+      await plot.locator("[data-dot]").first().waitFor()
+      const seen = await plot.evaluate((root) => {
+        const ends = [...root.querySelectorAll(".justify-between.tabular-nums > span")]
+        const [from, to] = ends.map((end) => parseFloat(end.textContent ?? ""))
+        const low = ends[0].getBoundingClientRect()
+        const lowCentre = low.left + low.width / 2
+        return [...root.querySelectorAll<HTMLElement>("[data-dot]")].map((dot) => {
+          const track = dot.parentElement!.getBoundingClientRect()
+          const startsLeft = Math.abs(lowCentre - track.left) < Math.abs(lowCentre - track.right)
+          const value = parseFloat(dot.closest("li")!.lastElementChild!.textContent ?? "")
+          const along = (value - from) / (to - from) * track.width
+          const box = dot.getBoundingClientRect()
+          return {
+            value,
+            startsLeft,
+            want: startsLeft ? track.left + along : track.right - along,
+            got: box.left + box.width / 2,
+          }
+        })
+      })
+      if (seen.length < 2) throw new Error(`only ${seen.length} dot drawn`)
+      if (seen.some((dot) => dot.startsLeft !== (dir === "ltr"))) {
+        throw new Error(`the scale's start label is not at the ${dir} start edge`)
+      }
+      const off = seen.filter((dot) => Math.abs(dot.got - dot.want) > 1)
+      if (off.length > 0) {
+        throw new Error(
+          off.map((dot) =>
+            `the dot for ${dot.value} is centred at ${dot.got.toFixed(1)}px, its value is at ` +
+            `${dot.want.toFixed(1)}px`
+          ).join("; "),
+        )
+      }
+      return `${seen.length} dots within 1 px of their value`
+    },
+  }))
+}
+
+/**
+ * #1879: the `Bars` reference line stands at the reference value on the scale of the bar beside
+ * it, measured from the edge the bar grows from, in both directions.
+ */
+function barsReferenceSpecs(): Spec[] {
+  return DIRS.map((dir) => ({
+    name: `Bars: the reference line stands at its value on each row's bar, counted from the edge ` +
+      `the bar grows from${on(dir)}`,
+    pageId: "charts",
+    run: async (page) => {
+      if (dir === "rtl") await rightToLeft(page)
+      const chart = page.locator("#demo-Bars")
+      await chart.locator("[data-bars-reference]").first().waitFor()
+      const seen = await chart.evaluate((root) => {
+        const legend = root.querySelector("[data-bars-legend] li:last-child")?.textContent ?? ""
+        const reference = Number(legend.split(": ").at(-1))
+        const lines = [...root.querySelectorAll<HTMLElement>("[data-bars-reference]")]
+        const rows = lines.map((line) => ({
+          line: line.getBoundingClientRect(),
+          track: line.previousElementSibling!.getBoundingClientRect(),
+          fill: line.previousElementSibling!.firstElementChild!.getBoundingClientRect(),
+          // A row's total is the first text in its value cell; a hidden breakdown follows it.
+          total: Number(
+            line.closest("tr")!.querySelector("td .tabular-nums")!.firstChild!.textContent,
+          ),
+        }))
+        // Every bar touches the edge it grows from; a full bar touches both, so ask all of them.
+        const growsRight = rows.every(({ fill, track }) => Math.abs(fill.left - track.left) < 0.5)
+        return {
+          growsRight,
+          rows: rows.map(({ line, fill, total }) => {
+            const along = fill.width * reference / total
+            return {
+              total,
+              want: growsRight ? fill.left + along : fill.right - along,
+              got: line.left + line.width / 2,
+            }
+          }),
+        }
+      })
+      if (seen.rows.length < 2) throw new Error(`only ${seen.rows.length} reference line drawn`)
+      if (seen.growsRight !== (dir === "ltr")) {
+        throw new Error(`the bars do not grow from the ${dir} start edge`)
+      }
+      const off = seen.rows.filter((row) => Math.abs(row.got - row.want) > 1.5)
+      if (off.length > 0) {
+        throw new Error(
+          off.map((row) =>
+            `beside the bar of ${row.total} the line is at ${row.got.toFixed(1)}px, the ` +
+            `reference value at ${row.want.toFixed(1)}px`
+          ).join("; "),
+        )
+      }
+      return `${seen.rows.length} reference lines within 1.5 px of the value`
+    },
+  }))
+}
+
 export const specs: readonly Spec[] = [
   ...wrappedLabelSpecs(),
   labelsApartSpec(320),
   labelsApartSpec(1280),
+  lateDataSpec(),
+  ...dotPlotPlacementSpecs(),
+  ...barsReferenceSpecs(),
   arrowDownSpec("LineChart", "[data-chart-plot]"),
   arrowDownSpec("DonutChart", "[data-chart-ring]"),
   hiddenTableSpec(),
+  lineChartTranslatorSpec(),
   ...statsPieceSpecs(),
   ...dependencyGraphSpecs(),
 ]

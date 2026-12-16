@@ -168,7 +168,191 @@ async function measure(page: Page, width: number, lines: number): Promise<PageHe
   return layout
 }
 
+/** How wide a header's heading is next to what it holds and to its column, in pixels. */
+interface HeadingWidth {
+  heading: number
+  content: number
+  column: number
+  /** How far the heading sits from the column's start edge: the left, or the right in RTL. */
+  fromStart: number
+}
+
+/**
+ * Focuses the `PageHeader` card's heading tagged `titleDataE2E` as a route change does (#1053) and
+ * measures it: the focus ring is drawn around its box, so that box is what a person sees ringed.
+ * The content is the title's words, or the heading slot's button.
+ */
+async function headingWidth(page: Page, titleDataE2E: string): Promise<HeadingWidth> {
+  const heading = page.locator(`#demo-PageHeader [data-e2e="${titleDataE2E}"]`)
+  return await heading.evaluate((h1) => {
+    h1.setAttribute("tabindex", "-1")
+    h1.focus()
+    const column = h1.parentElement
+    const slot = h1.querySelector("button")
+    const range = document.createRange()
+    // The span's text, not the span: a range over an element measures the element's box.
+    range.selectNodeContents(h1.querySelector("span") ?? h1)
+    const content = (slot ?? range).getBoundingClientRect()
+    if (!column || content.width === 0) throw new Error("the heading has no column or content")
+    const box = h1.getBoundingClientRect()
+    const edge = column.getBoundingClientRect()
+    h1.removeAttribute("tabindex")
+    return {
+      heading: Math.round(box.width),
+      content: Math.round(Math.min(content.width, edge.width)),
+      column: Math.round(edge.width),
+      fromStart: Math.round(
+        getComputedStyle(column).direction === "rtl"
+          ? edge.right - box.right
+          : box.left - edge.left,
+      ),
+    }
+  })
+}
+
+/** How a wrapped `dir="auto"` child inside the heading slot lines up against the page. */
+interface HeadingSlotSide {
+  /** Computed `text-align` on the heading element (absolute `"left"` or `"right"`, not `"start"`). */
+  textAlign: string
+  /** Computed `text-align-last` on the heading element (absolute `"left"` or `"right"`). */
+  textAlignLast: string
+  /** Number of wrapped lines drawn by the probe. */
+  lines: number
+  /** Distance from each line to the page's start edge (left in LTR, right in RTL), in pixels. */
+  offsets: number[]
+  /** Unused horizontal room on each line, so any flip to the opposite side moves visibly. */
+  slacks: number[]
+}
+
+/**
+ * Checks that the `PageHeader` card's heading slot takes the page's absolute side (`left` in LTR,
+ * `right` in RTL) rather than logical `start`, by reading the heading's computed alignment and
+ * placing a temporary two-line `dir="auto"` opposite-script child inside it (#1763). A soft wrap
+ * ensures line 1 obeys `text-align` and line 2 obeys `text-align-last`.
+ */
+async function headingSlotSide(page: Page, text: string): Promise<HeadingSlotSide> {
+  const heading = page.locator(`#demo-PageHeader [data-e2e="page-header-slot"]`)
+  return await heading.evaluate((h1, words) => {
+    const column = h1.parentElement
+    if (!column) throw new Error("the heading slot has no column")
+    const rightToLeft = getComputedStyle(column).direction === "rtl"
+    const style = getComputedStyle(h1)
+    const probe = document.createElement("span")
+    probe.setAttribute("dir", "auto")
+    probe.style.cssText = "display: block; white-space: nowrap"
+    probe.textContent = words
+    h1.append(probe)
+    try {
+      const range = document.createRange()
+      range.selectNodeContents(probe)
+      const singleLine = range.getBoundingClientRect().width
+      probe.style.cssText = `display: block; width: ${Math.floor(singleLine * 0.75)}px`
+      const box = probe.getBoundingClientRect()
+      const lineHeight = parseFloat(getComputedStyle(probe).lineHeight)
+      const rows = new Map<number, { left: number; right: number }>()
+      for (const rect of range.getClientRects()) {
+        if (rect.width === 0) continue
+        const index = Math.floor((rect.top + rect.height / 2 - box.top) / lineHeight)
+        const row = rows.get(index) ?? { left: rect.left, right: rect.right }
+        rows.set(index, {
+          left: Math.min(row.left, rect.left),
+          right: Math.max(row.right, rect.right),
+        })
+      }
+      const lines = [...rows.entries()].sort(([a], [b]) => a - b).map(([, row]) => row)
+      return {
+        textAlign: style.textAlign,
+        textAlignLast: style.textAlignLast,
+        lines: lines.length,
+        offsets: lines.map((row) =>
+          Math.round(rightToLeft ? box.right - row.right : row.left - box.left)
+        ),
+        slacks: lines.map((row) => Math.round(box.width - (row.right - row.left))),
+      }
+    } finally {
+      probe.remove()
+    }
+  }, text)
+}
+
 export const specs: readonly Spec[] = [
+  {
+    name: "PageHeader's heading slot takes the page's absolute side in LTR and RTL, not logical " +
+      "start, so opposite-script content inside it aligns with the page",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      const card = page.locator(`#demo-PageHeader`)
+      await card.scrollIntoViewIfNeeded()
+      const cases = [
+        { direction: "ltr", side: "left", text: "التصميم التقويم" },
+        { direction: "rtl", side: "right", text: "Design system" },
+      ] as const
+      const seen: string[] = []
+      try {
+        for (const { direction, side, text } of cases) {
+          await card.evaluate((element, dir) => element.setAttribute("dir", dir), direction)
+          const result = await headingSlotSide(page, text)
+          expectThat(
+            `in ${direction} the heading slot computes text-align and text-align-last to ${side}`,
+            result.textAlign === side && result.textAlignLast === side,
+            result,
+          )
+          expectThat(
+            `in ${direction} the opposite-script heading slot probe wraps across two lines with room`,
+            result.lines === 2 && result.slacks.every((slack) => slack >= 20),
+            result,
+          )
+          expectThat(
+            `in ${direction} every line of the opposite-script heading slot starts on the ${side}`,
+            result.offsets.every((offset) => Math.abs(offset) <= 1),
+            result,
+          )
+          seen.push(
+            `${direction}: ${result.textAlign}/${result.textAlignLast}, ` +
+              `offsets ${JSON.stringify(result.offsets)}`,
+          )
+        }
+      } finally {
+        await card.evaluate((element) => element.removeAttribute("dir"))
+      }
+      return seen.join("; ")
+    },
+  },
+  {
+    name: "PageHeader at 1440 px: a focused short heading, plain or a slot, is as wide as its " +
+      "text and sits at the page's start in both directions, and a long one fills its column",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      const card = page.locator(`#demo-PageHeader`)
+      await card.scrollIntoViewIfNeeded()
+      const seen: string[] = []
+      for (const direction of ["ltr", "rtl"]) {
+        await card.evaluate((element, dir) => element.setAttribute("dir", dir), direction)
+        for (
+          const titleDataE2E of ["page-header-plain", "page-header-marked", "page-header-slot"]
+        ) {
+          const width = await headingWidth(page, titleDataE2E)
+          expectThat(
+            `the ${direction} ${titleDataE2E} heading hugs its text at the page's start`,
+            Math.abs(width.heading - width.content) <= 1 && width.heading < width.column / 2 &&
+              Math.abs(width.fromStart) <= 1,
+            width,
+          )
+          seen.push(`${direction} ${titleDataE2E} ${width.heading}/${width.column} px`)
+        }
+        const long = await headingWidth(page, "page-header-long-title")
+        expectThat(
+          `the ${direction} long heading fills its column and no more`,
+          Math.abs(long.heading - long.column) <= 1,
+          long,
+        )
+      }
+      await card.evaluate((element) => element.removeAttribute("dir"))
+      return seen.join(", ")
+    },
+  },
   {
     name: "PageHeader at 390 and 375 px: a long title takes two lines, cut short, a long " +
       "subtitle shows in full, the actions stay beside the title as 44 px icon buttons, and the " +

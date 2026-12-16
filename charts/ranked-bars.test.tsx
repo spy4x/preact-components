@@ -105,6 +105,24 @@ describe("RankedBars", () => {
     }
   })
 
+  it("draws no link for an unsafe href, falling back to onSelect when the row has one", () => {
+    const html = render(
+      <RankedBars
+        data={[
+          { label: "Plain", value: 90, values: [2, 2.2], href: "javascript:alert(1)" },
+          { label: "Chosen", value: 80, values: [1, 1], href: "javascript:x", onSelect: () => {} },
+        ]}
+        columns={columns}
+      />,
+    )
+    const [plain, chosen] = bodyRows(html)
+
+    expect(html).not.toContain("<a ")
+    expect(html).not.toContain("javascript:")
+    expect(plain).not.toMatch(/^<tr [^>]*class="[^"]*\brelative\b/)
+    expect(chosen).toMatch(/<button type="button" class="[^"]*">Chosen<\/button>/)
+  })
+
   it("routes a plain click on a row link through navigate, as Link does", () => {
     const calls: string[] = []
     const links: VNode<{ href: string; navigate?: (href: string) => void }>[] = []

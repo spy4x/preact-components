@@ -56,7 +56,8 @@ export interface FieldCount {
   value: number
   /** The most it may hold. A whole number above 0. */
   max: number
-  /** The count shows once `value` reaches this. Default: 90 % of `max`, rounded down. */
+  /** The count shows once `value` reaches this. Default: 90 % of `max`, rounded down. A NaN or
+   * negative value counts as 0. */
   from?: number
   /** The count's words. Default: `"1,850 / 2,000"`, with English digit grouping. */
   text?: (value: number, max: number) => string
@@ -142,7 +143,8 @@ export interface FieldProps {
 }
 
 /**
- * Label, control and messages of one field row — the id/`for` wiring every consumer hand-rolls.
+ * Form field row: the label, the control, and its error and hint messages, with the id, `for` and
+ * `aria-describedby` wiring every consumer hand-rolls.
  *
  * The layout is the one `theme/preset.css` styles the controls for: `.pc-label` above, the control in
  * a `mt-2` block, then the error and the hint. `suffix` flips the first two, which is the "label
@@ -329,7 +331,10 @@ function countFrom(id: string, count: FieldCount): number {
   if (!Number.isInteger(count.max) || count.max < 1) {
     throw new TypeError(`Field(${id}): count.max must be a whole number above 0, got ${count.max}.`)
   }
-  return count.from ?? Math.floor(count.max * 0.9)
+  const { from } = count
+  if (from === undefined) return Math.floor(count.max * 0.9)
+  // A NaN would hide the count forever, since every comparison with it is false.
+  return Number.isNaN(from) || from < 0 ? 0 : from
 }
 
 /**

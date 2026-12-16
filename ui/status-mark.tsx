@@ -65,7 +65,7 @@ const DEFAULT_LABELS: Record<StatusMarkStatus, string> = {
 
 /**
  * Tone per status, read through the shared colour tokens — never a literal palette value. `beta`
- * is `text-muted` rather than `text-primary`: ink (#257) reserves the accent for a page's one
+ * is `text-muted` rather than `text-primary`: ink reserves the accent for a page's one
  * primary action, and a status tone is not that. `outcome` is `text-foreground`: a result such as
  * "Acquired 2023" is neither good nor bad news about the project's health. A job's tones: `running`
  * is `text-info`, the live one; `blocked` and `waiting` ask for attention; `failed` and the three
@@ -318,8 +318,7 @@ function ClaimedShape({ class: className }: { class?: string }): JSX.Element {
  * ring, done the filled check, parked the two bars, blocked the crossed ring, stopped the box,
  * queued the empty ring) and add a clock, a filled cross, an hourglass, an empty battery, a circular
  * arrow and a half-filled ring, so the twelve job statuses are twelve silhouettes too. Inline SVG,
- * matching this package's own rule ("no dependency on `icons/`" — `ui/README.md`), not a shared
- * icon component.
+ * not a shared icon component.
  */
 const SHAPES: Record<StatusMarkStatus, (props: { class?: string }) => JSX.Element> = {
   ready: ReadyShape,

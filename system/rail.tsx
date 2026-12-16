@@ -68,8 +68,19 @@ export type RailCurrent = "page" | "true"
 export interface RailItem {
   /** Stable identity: compared with {@link RailProps.currentKey} and handed to the ports. */
   key: string
-  /** The entry's accessible name: hidden text and a tooltip in the icons variant, visible else. */
+  /**
+   * The entry's text: hidden text and a tooltip in the icons variant, visible else. It is the
+   * entry's accessible name unless {@link ariaLabel} is given.
+   */
   label: string
+  /**
+   * Replaces {@link label} as the entry's accessible name in every place (column, tab, sheet),
+   * such as "Jane Doe, home" for a portrait labelled "Home"; the visible label and the icons
+   * variant's tooltip stay {@link label}. Include the visible label in it, so a person using speech
+   * control can still say "click Home"; the rail does not check this. A counter's words follow it
+   * after a comma.
+   */
+  ariaLabel?: string
   /**
    * Rendered as a link when given, which is what keeps the rail working with no JavaScript. With
    * no `href` the entry is a button that calls {@link RailProps.onSelect} with {@link key}.
@@ -361,8 +372,10 @@ const TIPS_HIDDEN = "data-tips-hidden"
  * included when its sheet holds the page.
  *
  * **The tab bar** sticks to the bottom but keeps its place in the flow, pads itself by the device's
- * bottom inset, and below `md` gives the root element the preset's `pc-scroll-pb-tab-bar`, so a
- * control a person tabs to near the bottom scrolls into view above it. A 24 px band above it, where
+ * bottom inset, and below `md` gives the root element the preset's `pc-scroll-pb-tab-bar`
+ * (`scroll-padding-bottom: var(--pc-tab-bar-room)`), so a control a person tabs to near the bottom
+ * scrolls into view above it. That `:root:has(...)` rule overrides any `scroll-padding-bottom` the
+ * app set on `html` below `md`. A 24 px band above it, where
  * the page fades into the bar, takes taps for neither, so a link the dock half covers is never a
  * tap away from a tab.
  *
@@ -624,7 +637,7 @@ export function Rail(props: RailProps): JSX.Element {
                   type="button"
                   aria-haspopup="dialog"
                   aria-controls={dialogId}
-                  aria-label={countedName(moreLabel, moreTab?.counter, counterWords)}
+                  aria-label={countedName(moreLabel, moreTab?.counter, counterWords, translator)}
                   command="show-modal"
                   commandfor={dialogId}
                   class={cn(

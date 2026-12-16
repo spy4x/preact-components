@@ -25,9 +25,9 @@
  * than `disabled`, so a keyboard press that reaches the end does not drop focus to the page.
  *
  * **An image with no description is dropped from the strip.** {@link describedImages} is applied to
- * `images` before anything else, and the same filtered list is what `Lightbox` receives — so an
- * index computed against the strip's own thumbnails always lands on the same image inside the
- * dialog, without this component and `Lightbox` running the filter twice and risking disagreement.
+ * `images` before anything else, and the same filtered list is what `Lightbox` receives. `Lightbox`
+ * applies the same filter again; on a list with no empty description it keeps every image, so an
+ * index computed against the strip's own thumbnails always lands on the same image in the dialog.
  */
 
 import { join } from "@spy4x/preact-cn/join"
@@ -72,8 +72,8 @@ export interface ImageGalleryBaseProps {
   /** Accessible name of the lightbox's next control. Defaults to `"Next image"`. */
   nextLabel?: string
   /**
-   * How the lightbox's visible and announced counter reads. Defaults to
-   * `` (position, total) => `${position} of ${total}` ``.
+   * How the lightbox's visible and announced counter reads. Defaults to the
+   * `Lightbox.counterLabel` catalog entry, `"3 of 8"` in English.
    */
   counterLabel?: (position: number, total: number) => string
   /**
