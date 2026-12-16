@@ -3,6 +3,7 @@ import {
   check,
   CONTRAST_HELPERS,
   type Devtools,
+  holdMs,
   PAGE_UNTIL,
   pointerToCorner,
   poll,
@@ -545,7 +546,7 @@ function demoFocus(devtools: Devtools, demo: BillingDemo): Promise<string> {
 /** Waits two frames and a little more, long enough for a render and its effects to run. */
 async function settleRender(devtools: Devtools): Promise<void> {
   await devtools.evaluate(`new Promise((done) =>
-    requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 150))))`)
+    requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, ${holdMs(150)}))))`)
     .catch(() => undefined)
 }
 

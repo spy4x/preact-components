@@ -741,10 +741,169 @@ function lineChartTranslatorSpec(): Spec {
   }
 }
 
+/** Resolves after two frames, so a resize has been measured and the chart drawn again. */
+const twoFrames = (page: Page) =>
+  page.evaluate(() =>
+    new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  )
+
+/**
+ * #1879: a `LineChart` that mounts with no data and gets it later still measures its X axis, so at
+ * a desktop width it shows the same labels as a chart that had its data from the start, not the
+ * few the server's phone-width guess leaves.
+ */
+function lateDataSpec(): Spec {
+  return {
+    name: "LineChart: a chart that mounts empty and gets its data later shows as many date " +
+      "labels at 1280 px as one that had its data from the start",
+    pageId: "charts",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      const card = page.locator("#demo-LineChart")
+      const early = card.locator(`[data-e2e="chart-30-days"]`)
+      const late = card.locator(`[data-e2e="chart-loads-late"]`)
+      // The chart mounted empty; the plot appears once the button hands it its data.
+      await late.locator(`[data-e2e="chart-load"]`).click()
+      await late.locator(`[data-chart="line"]`).waitFor()
+      for (const frame of [early, late]) {
+        await frame.evaluate((element) => {
+          ;(element as HTMLElement).style.width = "1280px"
+        })
+      }
+      await twoFrames(page)
+      // The plot and the label row both sit in an `inset-x-3` box; the label row is the last one.
+      const labels = (frame: typeof late) =>
+        frame.locator(`[data-chart="line"] .inset-x-3`).last().evaluate((row) =>
+          [...row.querySelectorAll("span")].map((span) => span.textContent ?? "")
+        )
+      const want = await labels(early)
+      const got = await labels(late)
+      if (got.join(", ") !== want.join(", ")) {
+        throw new Error(
+          `the chart that got its data late shows ${got.length} labels (${got.join(", ")}); ` +
+            `the one that had it from the start shows ${want.length} (${want.join(", ")})`,
+        )
+      }
+      return `${got.length} labels: ${got.join(", ")}`
+    },
+  }
+}
+
+/**
+ * #1879: each `DotPlot` dot sits at its value on the scale, counted from the end that the scale
+ * labels with the domain's start. Right to left that end is the right one, and the dot follows it.
+ */
+function dotPlotPlacementSpecs(): Spec[] {
+  return DIRS.map((dir) => ({
+    name: `DotPlot: each dot sits at its value, counted from the scale end labelled with the ` +
+      `domain's start${on(dir)}`,
+    pageId: "charts",
+    run: async (page) => {
+      if (dir === "rtl") await rightToLeft(page)
+      const plot = page.locator("#demo-DotPlot")
+      await plot.locator("[data-dot]").first().waitFor()
+      const seen = await plot.evaluate((root) => {
+        const ends = [...root.querySelectorAll(".justify-between.tabular-nums > span")]
+        const [from, to] = ends.map((end) => parseFloat(end.textContent ?? ""))
+        const low = ends[0].getBoundingClientRect()
+        const lowCentre = low.left + low.width / 2
+        return [...root.querySelectorAll<HTMLElement>("[data-dot]")].map((dot) => {
+          const track = dot.parentElement!.getBoundingClientRect()
+          const startsLeft = Math.abs(lowCentre - track.left) < Math.abs(lowCentre - track.right)
+          const value = parseFloat(dot.closest("li")!.lastElementChild!.textContent ?? "")
+          const along = (value - from) / (to - from) * track.width
+          const box = dot.getBoundingClientRect()
+          return {
+            value,
+            startsLeft,
+            want: startsLeft ? track.left + along : track.right - along,
+            got: box.left + box.width / 2,
+          }
+        })
+      })
+      if (seen.length < 2) throw new Error(`only ${seen.length} dot drawn`)
+      if (seen.some((dot) => dot.startsLeft !== (dir === "ltr"))) {
+        throw new Error(`the scale's start label is not at the ${dir} start edge`)
+      }
+      const off = seen.filter((dot) => Math.abs(dot.got - dot.want) > 1)
+      if (off.length > 0) {
+        throw new Error(
+          off.map((dot) =>
+            `the dot for ${dot.value} is centred at ${dot.got.toFixed(1)}px, its value is at ` +
+            `${dot.want.toFixed(1)}px`
+          ).join("; "),
+        )
+      }
+      return `${seen.length} dots within 1 px of their value`
+    },
+  }))
+}
+
+/**
+ * #1879: the `Bars` reference line stands at the reference value on the scale of the bar beside
+ * it, measured from the edge the bar grows from, in both directions.
+ */
+function barsReferenceSpecs(): Spec[] {
+  return DIRS.map((dir) => ({
+    name: `Bars: the reference line stands at its value on each row's bar, counted from the edge ` +
+      `the bar grows from${on(dir)}`,
+    pageId: "charts",
+    run: async (page) => {
+      if (dir === "rtl") await rightToLeft(page)
+      const chart = page.locator("#demo-Bars")
+      await chart.locator("[data-bars-reference]").first().waitFor()
+      const seen = await chart.evaluate((root) => {
+        const legend = root.querySelector("[data-bars-legend] li:last-child")?.textContent ?? ""
+        const reference = Number(legend.split(": ").at(-1))
+        const lines = [...root.querySelectorAll<HTMLElement>("[data-bars-reference]")]
+        const rows = lines.map((line) => ({
+          line: line.getBoundingClientRect(),
+          track: line.previousElementSibling!.getBoundingClientRect(),
+          fill: line.previousElementSibling!.firstElementChild!.getBoundingClientRect(),
+          // A row's total is the first text in its value cell; a hidden breakdown follows it.
+          total: Number(
+            line.closest("tr")!.querySelector("td .tabular-nums")!.firstChild!.textContent,
+          ),
+        }))
+        // Every bar touches the edge it grows from; a full bar touches both, so ask all of them.
+        const growsRight = rows.every(({ fill, track }) => Math.abs(fill.left - track.left) < 0.5)
+        return {
+          growsRight,
+          rows: rows.map(({ line, fill, total }) => {
+            const along = fill.width * reference / total
+            return {
+              total,
+              want: growsRight ? fill.left + along : fill.right - along,
+              got: line.left + line.width / 2,
+            }
+          }),
+        }
+      })
+      if (seen.rows.length < 2) throw new Error(`only ${seen.rows.length} reference line drawn`)
+      if (seen.growsRight !== (dir === "ltr")) {
+        throw new Error(`the bars do not grow from the ${dir} start edge`)
+      }
+      const off = seen.rows.filter((row) => Math.abs(row.got - row.want) > 1.5)
+      if (off.length > 0) {
+        throw new Error(
+          off.map((row) =>
+            `beside the bar of ${row.total} the line is at ${row.got.toFixed(1)}px, the ` +
+            `reference value at ${row.want.toFixed(1)}px`
+          ).join("; "),
+        )
+      }
+      return `${seen.rows.length} reference lines within 1.5 px of the value`
+    },
+  }))
+}
+
 export const specs: readonly Spec[] = [
   ...wrappedLabelSpecs(),
   labelsApartSpec(320),
   labelsApartSpec(1280),
+  lateDataSpec(),
+  ...dotPlotPlacementSpecs(),
+  ...barsReferenceSpecs(),
   arrowDownSpec("LineChart", "[data-chart-plot]"),
   arrowDownSpec("DonutChart", "[data-chart-ring]"),
   hiddenTableSpec(),
