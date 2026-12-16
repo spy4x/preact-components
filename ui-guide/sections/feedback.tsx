@@ -10,6 +10,7 @@
 import {
   Button,
   Card,
+  CardBody,
   CardHeader,
   Checkbox,
   Cluster,
@@ -592,9 +593,10 @@ function HelpPopoverDemo() {
 
 /**
  * A dialog around a form whose fields each open a popup: a `Combobox` list, a `TagInput` suggestion
- * list and a `DateRangePicker` panel. Escape with one of them open closes only that popup, so the
- * form's draft survives; the next Escape closes the dialog. The City and Tags fields and an info
- * button carry a `Tooltip`, whose shown hint takes one Escape of its own before the dialog's.
+ * list, a `DateRangePicker` panel and a `HelpPopover`. Escape with one of them open closes only
+ * that popup, so the form's draft survives; the next Escape closes the dialog. The City and Tags
+ * fields and an info button carry a `Tooltip`, whose shown hint takes one Escape of its own before
+ * the dialog's.
  */
 function ModalFormDialog({ onClose }: { onClose: () => void }) {
   const city = useSignal<string | null>(null)
@@ -613,8 +615,9 @@ function ModalFormDialog({ onClose }: { onClose: () => void }) {
       <Stack gap="sm">
         <div class="flex items-start gap-2">
           <p class="flex-1 text-sm text-muted">
-            Open a list or the date panel, then press Escape: only that closes. A hint shown on a
-            field or the info button goes the same way. Press Escape again to close the dialog.
+            Open a list, the date panel or the help, then press Escape: only that closes. A hint
+            shown on a field or the info button goes the same way. Press Escape again to close the
+            dialog.
           </p>
           <Tooltip
             ariaLabel="About Escape"
@@ -660,6 +663,14 @@ function ModalFormDialog({ onClose }: { onClose: () => void }) {
           presets={formPresets}
           dataE2E="guide-modal-form-dates"
         />
+        <HelpPopover
+          label="How the dates work"
+          title="How the dates work"
+          id="guide-modal-form-help"
+          dataE2E="guide-modal-form-help"
+        >
+          <p>The trip starts on the first day and ends on the last, both in Paris time.</p>
+        </HelpPopover>
       </Stack>
     </Modal>
   )
@@ -1280,7 +1291,11 @@ const RESEND_DEMO_SEND_MS = 800
  * A "Check your inbox" card that opens with the button ready. A press is busy for a moment, then
  * starts a 5-second cooldown, as a caller's server round trip would, and the line counts down
  * until the button comes back; the line under the card counts the resends.
- * `pages/e2e/ui.spec.ts` drives it.
+ * `pages/e2e/ui/resend-button.spec.ts` drives it.
+ *
+ * "Make resends fail" shows the failure path: busy clears, `readyAt` stays, the button stays and
+ * the card shows the error. "Restart the cooldown" sets a new `readyAt` without a press, as a
+ * caller might for another reason, so a reader can see that no "sent" line follows a failure.
  *
  * It opens ready, not counting down, so the card never changes height on its own: a card that
  * grew a few seconds after load moved every card below it while the page checks scrolled to them.
@@ -1288,39 +1303,67 @@ const RESEND_DEMO_SEND_MS = 800
 function ResendButtonDemo() {
   const readyAt = useSignal<number | undefined>(undefined)
   const busy = useSignal(false)
+  const fail = useSignal(false)
+  const failed = useSignal(false)
   const resends = useSignal(0)
+  const failures = useSignal(0)
 
   return (
     <Stack gap="sm" class="max-w-sm" data-e2e="resend-button-demo">
       <Card>
-        <Stack gap="sm">
-          <p class="text-lg font-semibold">Check your inbox</p>
-          <p class="text-sm">
-            We sent a sign-in link to{" "}
-            <strong>ana@example.com</strong>. It works once, for 15 minutes.
-          </p>
-          <ResendButton
-            label="Send a new link"
-            waitingText={(seconds) =>
-              `Not there? Check your spam folder. You can send a new link in ${seconds} ${
-                seconds === 1 ? "second" : "seconds"
-              }.`}
-            sentText="A new link is on its way. Earlier links still work until one is used."
-            busy={busy.value}
-            readyAt={readyAt.value}
-            onResend={() => {
-              busy.value = true
-              setTimeout(() => {
-                readyAt.value = Date.now() + RESEND_DEMO_COOLDOWN_MS
-                busy.value = false
-                resends.value += 1
-              }, RESEND_DEMO_SEND_MS)
-            }}
-          />
-        </Stack>
+        <CardHeader title="Check your inbox" headingLevel={4} />
+        <CardBody>
+          <Stack gap="sm">
+            <p class="text-sm">
+              We sent a sign-in link to{" "}
+              <strong>ana@example.com</strong>. It works once, for 15 minutes.
+            </p>
+            <ResendButton
+              label="Send a new link"
+              waitingText={(seconds) =>
+                `Not there? Check your spam folder. You can send a new link in ${seconds} ${
+                  seconds === 1 ? "second" : "seconds"
+                }.`}
+              sentText="A new link is on its way. Earlier links still work until one is used."
+              busy={busy.value}
+              readyAt={readyAt.value}
+              onResend={() => {
+                busy.value = true
+                failed.value = false
+                setTimeout(() => {
+                  if (fail.value) {
+                    failed.value = true
+                    failures.value += 1
+                  } else {
+                    readyAt.value = Date.now() + RESEND_DEMO_COOLDOWN_MS
+                    resends.value += 1
+                  }
+                  busy.value = false
+                }, RESEND_DEMO_SEND_MS)
+              }}
+            />
+            <p role="alert" class="text-sm text-danger empty:hidden">
+              {failed.value ? "We could not send a new link. Try again." : null}
+            </p>
+          </Stack>
+        </CardBody>
       </Card>
+      <Checkbox
+        checked={fail.value}
+        onChange={(event) => fail.value = event.currentTarget.checked}
+      >
+        Make resends fail
+      </Checkbox>
+      <Button
+        variant="ghost"
+        class="-ms-3 self-start"
+        onClick={() => readyAt.value = Date.now() + RESEND_DEMO_COOLDOWN_MS}
+      >
+        Restart the cooldown
+      </Button>
       <DemoNote>
-        resends: <span data-e2e="resend-button-demo-count">{resends.value}</span>
+        resends: <span data-e2e="resend-button-demo-count">{resends.value}</span>, failed:{" "}
+        <span data-e2e="resend-button-demo-failures">{failures.value}</span>
       </DemoNote>
     </Stack>
   )
@@ -1764,7 +1807,7 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
   },
   HelpPopover: {
     summary:
-      "A help button that opens a short explanation in a panel, on the browser's own `popover`: it opens, closes on Escape or a click outside, and returns focus with no JavaScript; once hydrated, Tab and Shift+Tab wrap inside the open panel.",
+      "A help button that opens a short explanation in a panel, on the browser's own `popover`: it opens, closes on Escape or a click outside, and returns focus with no JavaScript; once hydrated, Tab and Shift+Tab wrap inside the open panel, and the Escape that closes it leaves a `Modal` around it open.",
     wide: false,
     props: [
       {
