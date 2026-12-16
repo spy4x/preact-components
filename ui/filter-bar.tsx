@@ -671,7 +671,10 @@ export function FilterBar(props: FilterBarProps): JSX.Element {
         triggerNamedByContent
         trigger={
           <>
-            <span class="text-muted max-sm:sr-only">{sort.label ?? sortWord}</span>
+            {/* With the direction's words, the label leaves the line to keep Sort on one row. */}
+            <span class={directions && sort.direction ? `sr-only` : `text-muted max-sm:sr-only`}>
+              {sort.label ?? sortWord}
+            </span>
             {sortCurrent?.label ?? sort.value}
             {directions && sort.direction
               ? (

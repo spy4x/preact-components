@@ -513,7 +513,8 @@ the URL with `useUrlFilters` from `@spy4x/preact-signals`.
   pushed right from `sm` up, with its `label` ("Sort by") shown from `sm` up and always in its name.
   An option with `directions` ("Newest first" / "Oldest first"), with `direction` and
   `onDirectionChange` given, adds an "Order" group under the orders; the trigger then names the direction
-  ("Sort by Title · Z–A"), with an up or down arrow in its place on a phone. While any option has directions, the menu stays open on
+  ("Title · Z–A"), with an up or down arrow in its place on a phone, and keeps "Sort by" in its name
+  only. While any option has directions, the menu stays open on
   a pick and ends with "Done" on a phone. The caller sets each order's starting direction.
 - Under the bar, every active filter is a chip ("Tag: Design") whose remove button ("Remove the
   Design filter") takes that one filter away and moves focus to the chip that took its place, or to

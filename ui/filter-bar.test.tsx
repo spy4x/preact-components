@@ -273,10 +273,11 @@ describe("FilterBar", () => {
       />,
     )
 
-    // From `sm` up the words show after a hidden dot; on a phone they stay in the name only.
+    // From `sm` up the words show after a hidden dot; on a phone they stay in the name only. The
+    // "Sort by" label stays in the name only, so the trigger keeps to the controls' row.
     expect(html).toMatch(
       new RegExp(
-        `>Title<svg[^>]*sm:hidden[^>]*>.*?</svg><span class="max-sm:sr-only">` +
+        `<span class="sr-only">Sort by</span>Title<svg[^>]*sm:hidden[^>]*>.*?</svg><span class="max-sm:sr-only">` +
           `<span class="sr-only">, </span><span class="text-muted" aria-hidden="true">· </span>` +
           `Z–A</span>`,
       ),
