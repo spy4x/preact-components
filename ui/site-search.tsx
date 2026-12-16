@@ -49,6 +49,27 @@ export const defaultSiteSearchLabels: Readonly<Pick<SiteSearchLabels, "empty" | 
   error: "Search couldn't load. Check your connection and type again.",
 }
 
+/**
+ * The type of the cancelable `CustomEvent` {@link openSiteSearch} dispatches on `document`, its
+ * `detail` the query. The first mounted {@link SiteSearch} cancels it and opens.
+ */
+export const SITE_SEARCH_OPEN_EVENT = "site-search:open"
+
+/**
+ * Opens the page's {@link SiteSearch} palette with `query` in its field, from anywhere on the page,
+ * such as a 404 page's "Search the site" button in another island. With several mounted, the first
+ * opens. It opens the way a click does: once the palette has loaded, or at `/search?q=` when it
+ * cannot load. Already open, it stays as it is.
+ *
+ * @param query The field's text, replacing anything typed while the palette loads; `""` by default.
+ * @returns Whether a mounted `SiteSearch` took it: `false` with none, and on the server.
+ */
+export function openSiteSearch(query = ""): boolean {
+  if (typeof document === "undefined") return false
+  const event = new CustomEvent(SITE_SEARCH_OPEN_EVENT, { cancelable: true, detail: query })
+  return !document.dispatchEvent(event)
+}
+
 /** What {@link SiteSearch} tells `onSearched` once per palette session. */
 export interface SiteSearchEvent {
   /** The last query, trimmed and cut to 64 characters; `""` when nothing was typed. */
@@ -115,7 +136,8 @@ export interface SiteSearchProps {
  * key typed on the page meanwhile in its field. When the
  * code fails to load, an opening goes to `/search?q=` with what was typed, as the link does before
  * hydration, and a failed early load is forgotten. The index is fetched as the palette loads,
- * then kept; a failed fetch shows the error and the next keystroke tries again. Entries that would
+ * then kept; a failed fetch shows the error, and the next keystroke, or the pointer or focus
+ * reaching the trigger again, tries again. Entries that would
  * link off the site, or to `javascript:`, are never listed. Until the page hydrates the trigger is
  * a link to `/search?q=`, which the site serves.
  *
@@ -193,16 +215,55 @@ export function SiteSearch(props: SiteSearchProps): JSX.Element {
   }
 
   /**
+   * {@link reach}, when the pointer or focus comes onto the trigger's button from elsewhere: never
+   * for one moving inside the open palette, or a failing index would be fetched on every row it
+   * crosses. Kept here, so the palette's island carries no handler for it.
+   */
+  const reachTrigger = (event: PointerEvent | FocusEvent) => {
+    const trigger = button.current
+    const from = event.relatedTarget
+    if (
+      trigger?.contains(event.target as Node) && !(from instanceof Node && trigger.contains(from))
+    ) {
+      reach()
+    }
+  }
+
+  /**
    * Opens the palette with `typed` in the field, or with nothing: at once once it has loaded,
    * else as soon as it has, with every key typed on the page meanwhile.
    */
   const open = (typed?: string) => {
-    if (bound.current !== null) return bound.current.api.open(typed)
     const before = pending.current?.query
-    pending.current = { query: typed === undefined ? before : (before ?? "") + typed }
-    keepKeys()
-    reach()
+    const query = typed === undefined ? before : (before ?? "") + typed
+    if (bound.current === null) {
+      pending.current = { query }
+      keepKeys()
+      return reach()
+    }
+    // The palette binds while it renders, before the effect below opens it: a key landing between
+    // the two joins the keys kept meanwhile and opens it now, so the effect finds nothing waiting.
+    stopKeepingKeys()
+    pending.current = null
+    bound.current.api.open(query)
   }
+  /** The latest {@link open}, for the page-wide listener added once below. */
+  const latestOpen = useRef(open)
+  latestOpen.current = open
+
+  // `openSiteSearch` from anywhere on the page: the first mounted trigger takes it, with exactly
+  // its query, so keys kept while the palette loads give way to it.
+  useEffect(() => {
+    const take = (event: Event) => {
+      if (event.defaultPrevented) return
+      event.preventDefault()
+      const { detail } = event as CustomEvent<unknown>
+      pending.current = null
+      latestOpen.current(typeof detail === "string" ? detail : "")
+    }
+    document.addEventListener(SITE_SEARCH_OPEN_EVENT, take)
+    return () => document.removeEventListener(SITE_SEARCH_OPEN_EVENT, take)
+  }, [])
 
   // The palette has mounted and bound its `open`: the opening that loaded it happens now.
   useEffect(() => {
@@ -221,7 +282,7 @@ export function SiteSearch(props: SiteSearchProps): JSX.Element {
 
   const Palette = palette.value?.Palette
   return (
-    <div class="contents" onPointerOver={reach} onFocusIn={reach}>
+    <div class="contents" onPointerOver={reachTrigger} onFocusIn={reachTrigger}>
       <PaletteTrigger
         shape={trigger}
         placeholder={placeholder}

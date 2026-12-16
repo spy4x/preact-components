@@ -21,11 +21,14 @@
   // Our own @spy4x/* releases resolve at once; everything else waits a day (supply-chain guard).
   "minimumDependencyAge": { "age": "1440", "exclude": ["jsr:@spy4x/*"] },
   "tasks": {
-    // `infra/scripts/heavy.sh` waits for a slot of the machine-wide limiter when the machine has
-    // one, so parallel sessions cannot overload it; elsewhere (CI) it runs `check:all` plainly.
+    // `infra/scripts/pinned-deno.sh` runs `check`, `fmt` and `fmt:check` on the Deno version CI
+    // pins, downloaded once into `~/.cache/deno-pinned/<version>/`, because another `deno fmt`
+    // version formats some files differently; on CI it runs them plainly. `infra/scripts/heavy.sh`
+    // waits for a slot of the machine-wide limiter when the machine has one, so parallel sessions
+    // cannot overload it; elsewhere (CI) it runs `check:all` plainly.
     "check": {
-      "command": "bash infra/scripts/heavy.sh deno task check:all",
-      "description": "Runs check:all, in a heavy.sh slot when the machine has one"
+      "command": "bash infra/scripts/pinned-deno.sh bash infra/scripts/heavy.sh deno task check:all",
+      "description": "Runs check:all on CI's pinned Deno, in a heavy.sh slot when the machine has one"
     },
     "check:all": {
       "command": "echo 'Checks passed!'",
@@ -38,8 +41,8 @@
     // Writes `<package>/i18n/<language>.lock` for every translated catalog
     // (`infra/scripts/i18n-stamp.ts`). Run once the translations match the English: TRANSLATING.md.
     "i18n:stamp": "deno run --allow-read --allow-write infra/scripts/i18n-stamp.ts",
-    "fmt": "deno fmt",
-    "fmt:check": "deno fmt --check",
+    "fmt": "bash infra/scripts/pinned-deno.sh deno fmt",
+    "fmt:check": "bash infra/scripts/pinned-deno.sh deno fmt --check",
     "lint": "deno lint",
     "lint:fix": "deno lint --fix",
     "ts:check": "deno run --allow-read --allow-run=deno infra/scripts/type-check.ts",
@@ -53,20 +56,29 @@
     // pure functions the colocated test exercises with in-memory fixtures instead.
     // `theme/component-classes.test.ts` runs on its own, with `--allow-ffi` added: it runs
     // Tailwind's class scanner (`@tailwindcss/oxide`), a native Node-API addon Deno loads only with
-    // that grant, to prove the committed class list matches the packages' sources (#323). No other
-    // test gets the grant. `infra/scripts/llms-txt.test.ts` also runs on its own, with
+    // that grant, to prove the committed class list matches the packages' sources (#323). The only
+    // other test with that grant is `theme/service-worker-build.test.ts`, which runs a real
+    // `vite build` into a temp folder: Rollup's native addon needs `--allow-ffi`, esbuild's binary
+    // `--allow-run`, Vite's WSL probe `--allow-sys=osRelease`, the build `--allow-write`.
+    // `infra/scripts/llms-txt.test.ts` also runs on its own, with
     // `--allow-run=deno` added: it runs `deno doc` to prove `llms/` is fresh. So does
     // `ui/island-bundle.test.ts`: it runs `deno bundle` to prove which islands carry
     // `tailwind-merge` (#471). So does
     // `ui-guide/registry-props.test.ts`: it runs `deno doc` to read each component's props and
-    // holds the guide's snippets and props tables to them. No other test gets that grant,
+    // holds the guide's snippets and props tables to them. `pages/build-fingerprint.test.ts` runs
+    // `deno info` to hold the build's module graph to the fingerprint, and `pages/e2e/shard.test.ts`
+    // runs `pages/verify.ts` to prove its `--e2e-shard` refusals. No other test gets that grant,
     // except `system/playwright-config.test.ts`, which runs last with `--allow-write` too: it writes
     // the setup from `docs/app-checks.md` into a new folder and lists a spec there through Playwright.
     // `infra/scripts/heavy.test.ts` runs on its own too, with `--allow-write --allow-run=bash`: it
-    // writes fake limiters to a temp folder and runs `heavy.sh` against them.
+    // writes fake limiters to a temp folder and runs `heavy.sh` against them. So does
+    // `infra/scripts/pinned-deno.test.ts`: it writes a fake `deno` and pipeline file to a temp
+    // folder and runs `pinned-deno.sh` against them.
+    // `pages/serve.test.ts` runs on its own with `--allow-write --allow-net=127.0.0.1`: it writes
+    // temp `dist/` and sibling `dist-other/` fixtures and binds the preview server on loopback.
     // Each run goes through `infra/scripts/quiet.ts`: a passing run prints only its summary line, a
     // failing one prints everything. `CHECK_VERBOSE=1 deno task check` prints every test as it runs.
-    "test": "deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-prompt --allow-read --allow-env --ignore=theme/component-classes.test.ts,infra/scripts/llms-txt.test.ts,ui/island-bundle.test.ts,ui/site-search-graph.test.ts,ui-guide/registry-props.test.ts,system/playwright-config.test.ts,pages/build-fingerprint.test.ts,infra/scripts/heavy.test.ts &&deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-prompt --allow-read --allow-env --allow-ffi theme/component-classes.test.ts && deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-prompt --allow-read --allow-env --allow-run=deno infra/scripts/llms-txt.test.ts ui/island-bundle.test.ts ui/site-search-graph.test.ts ui-guide/registry-props.test.ts pages/build-fingerprint.test.ts &&deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-prompt --allow-read --allow-env --allow-write --allow-run=deno system/playwright-config.test.ts && deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-prompt --allow-read --allow-env --allow-write --allow-run=bash infra/scripts/heavy.test.ts",
+    "test": "deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-prompt --allow-read --allow-env --ignore=theme/component-classes.test.ts,theme/service-worker-build.test.ts,infra/scripts/llms-txt.test.ts,ui/island-bundle.test.ts,ui/site-search-graph.test.ts,ui-guide/registry-props.test.ts,system/playwright-config.test.ts,pages/build-fingerprint.test.ts,pages/e2e/shard.test.ts,pages/serve.test.ts,infra/scripts/heavy.test.ts,infra/scripts/pinned-deno.test.ts &&deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-prompt --allow-read --allow-env --allow-ffi theme/component-classes.test.ts && deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-prompt --allow-read --allow-env --allow-write --allow-run --allow-ffi --allow-sys=osRelease theme/service-worker-build.test.ts &&deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-prompt --allow-read --allow-env --allow-run=deno infra/scripts/llms-txt.test.ts ui/island-bundle.test.ts ui/site-search-graph.test.ts ui-guide/registry-props.test.ts pages/build-fingerprint.test.ts pages/e2e/shard.test.ts &&deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-prompt --allow-read --allow-env --allow-write --allow-run=deno system/playwright-config.test.ts && deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-prompt --allow-read --allow-env --allow-write --allow-net=127.0.0.1 pages/serve.test.ts && deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-prompt --allow-read --allow-env --allow-write --allow-run=bash infra/scripts/heavy.test.ts infra/scripts/pinned-deno.test.ts",
     // Dry-runs the publish for every named workspace member (`pages/` has no `name`, so `deno
     // publish` skips it on its own — nothing here excludes it by hand). Named `publish:dry`
     // rather than `publish`: this only ever simulates; the real `deno publish` runs in Woodpecker
@@ -133,7 +145,7 @@
     // every subpath (`@spy4x/platform/universal/csv`) to the same range; only a package that
     // imports one of these gains it as a dependency.
     "@spy4x/platform/": "jsr:/@spy4x/platform@^1.126.0/",
-    "@spy4x/time/": "jsr:/@spy4x/time@^1.126.0/",
+    "@spy4x/time/": "jsr:/@spy4x/time@^1.139.0/",
     "@spy4x/validation": "jsr:@spy4x/validation@^1.126.0",
     "@spy4x/validation/": "jsr:/@spy4x/validation@^1.126.0/",
     "@spy4x/search": "jsr:@spy4x/search@^1.126.0",

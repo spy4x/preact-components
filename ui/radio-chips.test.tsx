@@ -114,7 +114,7 @@ describe("RadioChips", () => {
     expect(styled).toContain(`<div class="flex flex-wrap gap-2 lg:flex-col">`)
   })
 
-  it("draws the chip at ToggleChips' size and surface, and the checked chip in its pressed look", () => {
+  it("draws the chip at ToggleChips' height and surface, and the checked chip in its pressed look", () => {
     const chip = classesOf(
       render(<RadioChips legend="Mode" name="mode" options={options} />),
       "label",
@@ -129,7 +129,9 @@ describe("RadioChips", () => {
       ),
       "button",
     )
-    const shared = ["min-h-11", "sm:min-h-8", "px-3", "rounded-md", "text-xs", "border"]
+    // Not the side padding: ToggleChips narrows its own on a phone so seven weekday chips fit a
+    // row, and lays its check over the chip; RadioChips keeps the shared chip's.
+    const shared = ["min-h-11", "sm:min-h-8", "rounded-md", "text-xs", "border"]
     const surface = ["bg-surface", "text-foreground", "border-subtle", "hover:bg-hover"]
 
     expect(toggle).toEqual(expect.arrayContaining([...shared, ...surface]))
@@ -240,5 +242,26 @@ describe("RadioChips", () => {
     expect(chip).toEqual(
       expect.arrayContaining(["has-[:focus-visible]:ring-2", "has-[:focus-visible]:ring-focus"]),
     )
+  })
+
+  it("dims a chip whose radio is disabled and lets no pointer reach it", () => {
+    const chip = classesOf(
+      render(<RadioChips legend="Mode" name="mode" options={options} />),
+      "label",
+    )
+
+    expect(chip).toEqual(
+      expect.arrayContaining(["has-[:disabled]:pointer-events-none", "has-[:disabled]:opacity-50"]),
+    )
+  })
+
+  it("keeps the checked fill under the pointer, so hover does not repaint it in the surface's hover", () => {
+    const chip = classesOf(
+      render(<RadioChips legend="Mode" name="mode" options={options} />),
+      "label",
+    )
+
+    expect(chip).toContain("hover:bg-hover")
+    expect(chip).toContain("has-[:checked]:hover:bg-selected")
   })
 })

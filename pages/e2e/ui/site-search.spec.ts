@@ -1,7 +1,10 @@
 import { AxeBuilder } from "@axe-core/playwright"
+import { createIndex } from "@spy4x/search"
 import type { Page } from "playwright-core"
+import { hold, poll } from "../../checks/harness.ts"
 import type { Spec } from "../runner.ts"
 import { siteSearchDemoEntries } from "../../../ui-guide/sections/site-search-entries.ts"
+import { SITE_SEARCH_OPEN_EVENT } from "../../../ui/site-search.tsx"
 
 /** The pretend site's index, as `pages/build.ts` writes it. */
 const INDEX = "**/site-search-demo/search.json"
@@ -24,6 +27,7 @@ function siteSearch(page: Page, e2e = "site-search") {
     field: dialog.getByRole("combobox"),
     trigger: card.locator(`[data-e2e="${e2e}-open"]`),
     options: dialog.getByRole("option"),
+    status: dialog.locator(`[data-e2e="${e2e}-status"]`),
     /** Waits until the status line shows `text` where a sighted reader sees it. */
     shows: (text: string) =>
       dialog.locator(`[data-e2e="${e2e}-status"]:not(.sr-only)`).filter({ hasText: text })
@@ -167,6 +171,120 @@ export const specs: readonly Spec[] = [
       await trigger.and(page.locator(":focus")).waitFor()
     },
   })),
+  // The palette binds its `open` while it renders, and the effect that opens it with the kept keys
+  // runs only after the next frame: a key landing in between lost the keys before it (#1563).
+  ...[0, 1, 3].map((before): Spec => ({
+    name: `SiteSearch: "stripe" typed after its hotkey keeps every letter when the palette loads ` +
+      `after ${before} of them and the next key lands before the palette's opening effect runs`,
+    pageId: "ui",
+    run: async (page) => {
+      const search = siteSearch(page)
+      const held = await holdPalette(page)
+      await page.locator(`button[data-e2e="site-search-open"]`).scrollIntoViewIfNeeded()
+      await page.keyboard.press(CARD_HOTKEY)
+      await held.requested
+      await page.keyboard.type("stripe".slice(0, before))
+      // A paused clock holds back the frame, and with it the effect, once the palette has rendered.
+      await page.clock.install()
+      await page.clock.pauseAt(Date.now() + 60_000)
+      try {
+        held.release()
+        await search.dialog.waitFor({ state: "attached" })
+        await page.keyboard.press("stripe"[before])
+      } finally {
+        await page.clock.resume()
+      }
+      await search.field.and(page.locator(":focus")).waitFor()
+      await page.keyboard.type("stripe".slice(before + 1))
+      const typed = await search.field.inputValue()
+      if (typed !== "stripe") throw new Error(`the field holds "${typed}", not "stripe"`)
+    },
+  })),
+  {
+    name: "SiteSearch: openSiteSearch before the palette has loaded opens it once loaded, with " +
+      "the query in its field and its results listed",
+    pageId: "ui",
+    run: async (page) => {
+      const search = siteSearch(page)
+      const held = await holdPalette(page)
+      const button = page.locator(`[data-e2e="site-search-pricing"]`)
+      await button.scrollIntoViewIfNeeded()
+      await button.click()
+      await held.requested
+      if (await search.dialog.isVisible()) throw new Error("the palette opened before it loaded")
+      held.release()
+      await search.field.and(page.locator(":focus")).waitFor()
+      const typed = await search.field.inputValue()
+      if (typed !== "pricing") throw new Error(`the field holds "${typed}", not "pricing"`)
+      await search.options.filter({ hasText: "Pricing table" }).waitFor()
+    },
+  },
+  {
+    name: "SiteSearch: openSiteSearch with both palettes loaded opens only the first, at once, " +
+      "with the query in its field",
+    pageId: "ui",
+    run: async (page) => {
+      const field = siteSearch(page)
+      const icon = siteSearch(page, "site-search-icon")
+      await field.trigger.scrollIntoViewIfNeeded()
+      await field.trigger.hover()
+      await icon.trigger.hover()
+      await field.dialog.waitFor({ state: "attached" })
+      await icon.dialog.waitFor({ state: "attached" })
+      await page.locator(`[data-e2e="site-search-pricing"]`).click()
+      // Both openings, when both took the event, happen inside the click's own handler.
+      const open = (dialog: typeof field.dialog) =>
+        dialog.evaluate((element) => (element as HTMLDialogElement).open)
+      if (!await open(field.dialog)) throw new Error("the field's palette did not open at once")
+      if (await open(icon.dialog)) throw new Error("the icon's palette opened too")
+      const typed = await field.field.inputValue()
+      if (typed !== "pricing") throw new Error(`the field holds "${typed}", not "pricing"`)
+      await field.options.filter({ hasText: "Pricing table" }).waitFor()
+    },
+  },
+  {
+    name: "SiteSearch: openSiteSearch while an opening waits with keys typed replaces them with " +
+      "its query",
+    pageId: "ui",
+    run: async (page) => {
+      const search = siteSearch(page)
+      const held = await holdPalette(page)
+      const button = page.locator(`[data-e2e="site-search-pricing"]`)
+      await button.scrollIntoViewIfNeeded()
+      await page.keyboard.press(CARD_HOTKEY)
+      await held.requested
+      await page.keyboard.type("xy")
+      await button.click()
+      held.release()
+      await search.field.and(page.locator(":focus")).waitFor()
+      const typed = await search.field.inputValue()
+      if (typed !== "pricing") throw new Error(`the field holds "${typed}", not "pricing"`)
+    },
+  },
+  {
+    name: "SiteSearch: the open event with an empty query opens an empty field, and once the " +
+      "SiteSearch has left the page nothing takes the event",
+    pageId: "ui",
+    run: async (page) => {
+      const search = siteSearch(page)
+      await search.trigger.scrollIntoViewIfNeeded()
+      const dispatch = () =>
+        page.evaluate(
+          (type) =>
+            !document.dispatchEvent(new CustomEvent(type, { cancelable: true, detail: "" })),
+          SITE_SEARCH_OPEN_EVENT,
+        )
+      if (!await dispatch()) throw new Error("no SiteSearch took the event")
+      await search.field.and(page.locator(":focus")).waitFor()
+      const typed = await search.field.inputValue()
+      if (typed !== "") throw new Error(`the field holds "${typed}", not ""`)
+      await page.keyboard.press("Escape")
+      await search.dialog.waitFor({ state: "hidden" })
+      await page.evaluate(() => location.hash = "#/")
+      await search.card.waitFor({ state: "detached" })
+      if (await dispatch()) throw new Error("a SiteSearch that left the page took the event")
+    },
+  },
   {
     // Chromium keeps a failed module fetch for the page's life, so a second `import()` of the
     // chunk fails at once without a request (seen while writing this spec): a trigger that only
@@ -271,12 +389,96 @@ export const specs: readonly Spec[] = [
       await search.field.and(page.locator(":focus")).waitFor()
       await page.keyboard.type("p")
       await search.shows("Search couldn't load. Check your connection and type again.")
+      // In the danger colour, so it does not look like "Nothing for …".
+      const tone = await search.status.getAttribute("class")
+      if (!tone?.split(" ").includes("text-danger")) {
+        throw new Error(`the error is styled "${tone}", not text-danger`)
+      }
       const failed = requests
       failing = false
       await page.keyboard.type("alette")
       await search.options.filter({ hasText: "Command palette" }).waitFor()
       if (requests <= failed) throw new Error(`no fetch after the failure: ${requests} in all`)
       return `${failed} failed fetches, then ${requests - failed} more`
+    },
+  },
+  {
+    name:
+      "SiteSearch: while the index fails, moving the pointer or focus inside the open palette " +
+      "fetches it no more, and the next keystroke does",
+    pageId: "ui",
+    run: async (page) => {
+      let requests = 0
+      await page.route(INDEX, (route) => {
+        requests++
+        return route.fulfill({ status: 500, body: "down" })
+      })
+      const search = siteSearch(page)
+      await search.trigger.click()
+      await search.field.and(page.locator(":focus")).waitFor()
+      await page.keyboard.type("p")
+      await search.shows("Search couldn't load. Check your connection and type again.")
+      const before = requests
+      const box = await search.dialog.boundingBox()
+      if (box === null) throw new Error("the dialog has no box")
+      for (let step = 1; step <= 8; step++) {
+        await page.mouse.move(box.x + box.width * step / 9, box.y + box.height * step / 9)
+      }
+      await search.dialog.locator(`[data-e2e="site-search-close"]`).focus()
+      await search.field.focus()
+      // Long enough for a fetch started by those moves to reach the route.
+      await hold(300)
+      if (requests !== before) {
+        throw new Error(`moving inside the palette fetched ${requests - before} more times`)
+      }
+      await page.keyboard.type("a")
+      if (!await poll(() => Promise.resolve(requests !== before), 5_000)) {
+        throw new Error("the keystroke after the failure fetched nothing")
+      }
+      return `${before} fetches before the moves, none during them, ${requests - before} after`
+    },
+  },
+  {
+    name: "SiteSearch: a same-page result whose hash is not valid percent-encoding focuses its " +
+      "heading, and two entries for one page list as two rows with distinct ids",
+    pageId: "ui",
+    run: async (page) => {
+      const entries = [
+        { label: "Percent heading", href: "#100%" },
+        { label: "Twin page one", href: "#demo-Tabs" },
+        { label: "Twin page two", href: "#demo-Tabs" },
+      ]
+      await page.route(
+        INDEX,
+        (route) =>
+          route.fulfill({
+            contentType: "application/json",
+            body: JSON.stringify(createIndex(entries)),
+          }),
+      )
+      const errors: string[] = []
+      page.on("pageerror", (error) => errors.push(error.message))
+      await page.evaluate(() => {
+        const heading = document.createElement("h2")
+        heading.id = "100%"
+        heading.textContent = "One hundred per cent"
+        document.querySelector("#demo-SiteSearch")?.append(heading)
+      })
+      const search = siteSearch(page)
+      await search.trigger.click()
+      await search.field.fill("twin")
+      await search.options.nth(1).waitFor()
+      const ids = await search.options.evaluateAll((rows) => rows.map((row) => row.id))
+      if (ids.length !== 2 || ids[0] === ids[1]) {
+        throw new Error(`the two rows for one page have ids ${JSON.stringify(ids)}`)
+      }
+      await search.field.fill("percent")
+      await search.options.filter({ hasText: "Percent heading" }).waitFor()
+      await page.keyboard.press("Enter")
+      await search.dialog.waitFor({ state: "hidden" })
+      await page.locator(`[id="100%"]:focus`).waitFor()
+      if (errors.length > 0) throw new Error(`the page threw: ${errors.join("; ")}`)
+      return `row ids ${JSON.stringify(ids)}`
     },
   },
   {
@@ -343,6 +545,10 @@ export const specs: readonly Spec[] = [
       await search.shows("Nothing for “qqxqq”")
       const listed = await search.options.count()
       if (listed !== 0) throw new Error(`"qqxqq" lists ${listed} rows`)
+      const tone = await search.status.getAttribute("class")
+      if (!tone?.split(" ").includes("text-muted")) {
+        throw new Error(`the empty state is styled "${tone}", not text-muted`)
+      }
     },
   },
   {
@@ -443,13 +649,15 @@ export const specs: readonly Spec[] = [
   },
   {
     name: "SiteSearch icon trigger: after hydration, hovering or focusing the magnifier shows a " +
-      "tooltip with its name, and the button it becomes is described by it",
+      "tooltip with its name, and a screen reader hears that name once: on the button, not on " +
+      "its group or in a description",
     pageId: "ui",
     run: async (page) => {
       await page.setViewportSize({ width: 1280, height: 800 })
       const card = page.locator("#demo-SiteSearch")
       const trigger = card.locator(`button[data-e2e="site-search-icon-open"]`)
-      const tip = card.getByRole("group", { name: "Search…" }).locator(`[role="tooltip"]`)
+      const tip = card.locator(`[role="group"]:has(> [data-e2e="site-search-icon-open"])`)
+        .locator(`[role="tooltip"]`)
       await trigger.scrollIntoViewIfNeeded()
       await trigger.hover()
       await tip.filter({ hasText: "Search…" }).waitFor()
@@ -462,9 +670,31 @@ export const specs: readonly Spec[] = [
       await tip.waitFor({ state: "hidden" })
       await trigger.focus()
       await tip.waitFor()
-      const described = await trigger.getAttribute("aria-describedby")
-      if (described === null || described !== await tip.getAttribute("id")) {
-        throw new Error(`the button is described by "${described}", not the tooltip`)
+      // Read from Chromium's own accessibility tree, the one a screen reader gets.
+      const cdp = await page.context().newCDPSession(page)
+      try {
+        const { root } = await cdp.send("DOM.getDocument", { depth: 0 })
+        const { nodeId } = await cdp.send("DOM.querySelector", {
+          nodeId: root.nodeId,
+          selector: `#demo-SiteSearch button[data-e2e="site-search-icon-open"]`,
+        })
+        const { nodes } = await cdp.send("Accessibility.getPartialAXTree", {
+          nodeId,
+          fetchRelatives: true,
+        })
+        const button = nodes.find((node) => node.role?.value === "button")
+        const group = nodes.find((node) => node.nodeId === button?.parentId)
+        const heard = {
+          name: button?.name?.value,
+          description: button?.description?.value ?? "",
+          group: group?.name?.value ?? "",
+        }
+        if (heard.name !== "Search…" || heard.description !== "" || heard.group !== "") {
+          throw new Error(`a screen reader hears ${JSON.stringify(heard)}`)
+        }
+        return JSON.stringify(heard)
+      } finally {
+        await cdp.detach()
       }
     },
   },

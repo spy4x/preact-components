@@ -13,14 +13,14 @@ export type CheckboxShape = "square" | "round"
  * `::after`, a rotated corner of two borders; while indeterminate it is a flat bar instead. The
  * tick's own direction is fixed left to right, so its inline-end border stays on the right and a
  * check mark never mirrors in a right-to-left page. The empty ring is drawn in
- * `--color-border-strong`, the token for a checkbox's edge: gray-400 in the light palette, the
- * square box's colour, and gray-500 in the dark ones, where it clears 3:1. The tick is drawn in the
+ * `--color-border-strong`, the token for a checkbox's edge and the square box's colour too, which
+ * clears 3:1 against the surface and the canvas in every palette. The tick is drawn in the
  * surface colour, which clears 3:1 against the accent fill in every palette. Every class is written
  * out whole, so Tailwind's scanner finds it.
  */
 const roundBox = [
   "grid size-5 shrink-0 cursor-pointer appearance-none place-content-center rounded-full border-2",
-  "border-[color:var(--color-border-strong,oklch(0.707_0.022_261.325))] bg-[var(--color-surface,oklch(1_0_0))]",
+  "border-[color:var(--color-border-strong,oklch(0.64_0.025_264.364))] bg-[var(--color-surface,oklch(1_0_0))]",
   "checked:border-[color:var(--color-primary-muted,oklch(0.558_0.288_302.321))] checked:bg-[var(--color-primary-muted,oklch(0.558_0.288_302.321))]",
   "indeterminate:border-[color:var(--color-primary-muted,oklch(0.558_0.288_302.321))] indeterminate:bg-[var(--color-primary-muted,oklch(0.558_0.288_302.321))]",
   "after:hidden after:h-2.5 after:w-1.5 after:-translate-y-px after:rotate-45 after:border-e-2 after:[direction:ltr] after:border-b-2 after:content-['']",
@@ -59,7 +59,8 @@ export interface CheckboxProps
 }
 
 /**
- * Render the box and its label.
+ * Checkbox with its label: a native checkbox input wrapped in its `<label>`, for one yes-or-no
+ * choice in a form.
  *
  * The label comes *after* the box in the source guide's markup for a plain checkbox, and wraps it so
  * the accessible name and the hit area both come from the browser.

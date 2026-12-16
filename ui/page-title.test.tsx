@@ -16,6 +16,13 @@ describe("PageTitle", () => {
     expect(html).not.toMatch(/class="[^"]*\bm[trblxy]?-/)
   })
 
+  it("is only as wide as its content, so its focus ring hugs the text", () => {
+    const classes = render(<PageTitle>Reports</PageTitle>).match(/class="([^"]*)"/)?.[1]
+      .split(" ")
+
+    expect(classes).toEqual(expect.arrayContaining(["flex", "w-fit", "max-w-full"]))
+  })
+
   it("renders the level the caller picks, with the same typography", () => {
     const html = render(<PageTitle headingLevel={3}>Reports</PageTitle>)
 

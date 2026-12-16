@@ -1,6 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import type { ViteMiddleware } from "./vite.ts"
+import type { ViteMiddleware, VitePlugin } from "./vite.ts"
 import { buildWebManifest, webManifest, type WebManifestInput } from "./web-manifest.ts"
 
 const icons: WebManifestInput["icons"] = [
@@ -56,10 +56,49 @@ describe("buildWebManifest", () => {
     )
   })
 
+  it("matches an icon size as a whole word of `sizes`, never as part of one", () => {
+    const maskable = { src: "/m.png", sizes: "48x48", purpose: "maskable" as const }
+    expect(() =>
+      buildWebManifest({
+        name: "Tasks",
+        icons: [{ src: "/a.png", sizes: "1192x1192" }, icons[1], maskable],
+      })
+    ).toThrow("needs a 192x192 icon")
+    expect(() =>
+      buildWebManifest({
+        name: "Tasks",
+        icons: [icons[0], { src: "/b.png", sizes: "512x5120" }, maskable],
+      })
+    ).toThrow("needs a 512x512 icon")
+    expect(() =>
+      buildWebManifest({
+        name: "Tasks",
+        icons: [{ src: "/c.png", sizes: "192x192 512x512", purpose: "maskable" }],
+      })
+    ).not.toThrow()
+  })
+
   it("refuses an empty name", () => {
     expect(() => buildWebManifest({ name: " ", icons })).toThrow("`name` is required")
   })
 })
+
+/** A plugin whose `writeTextFile` records the paths it writes. */
+function recording() {
+  const written: string[] = []
+  const plugin = webManifest({
+    manifest: { name: "Tasks", icons },
+    writeTextFile: (path) => Promise.resolve(void written.push(path)),
+  })
+  return { written, plugin }
+}
+
+/** Calls the plugin's `writeBundle`, as the environment with `outDir` when one is given. */
+function writeBundle(plugin: VitePlugin, outDir?: string) {
+  const hook = plugin.writeBundle!
+  const handler = typeof hook === "function" ? hook : hook.handler
+  return handler.call(outDir ? { environment: { config: { build: { outDir } } } } : {})
+}
 
 describe("webManifest", () => {
   it("writes the manifest into the output folder after a build", async () => {
@@ -76,13 +115,46 @@ describe("webManifest", () => {
     expect(JSON.parse(written[0][1]).display).toBe("standalone")
   })
 
-  it("writes in writeBundle alone, which neither a failed build nor the dev server calls", () => {
+  it("writes no file from the dev server, through to its shutdown", async () => {
+    const { written, plugin } = recording()
+    plugin.configResolved!({ command: "serve", root: "/app", build: { outDir: "dist" } })
+    plugin.configureServer!({ middlewares: { use: () => {} } })
+    // The hooks the dev server calls on shutdown; `writeBundle` it never calls.
+    plugin.buildEnd?.()
+    await plugin.closeBundle?.call({})
+
+    expect(written).toEqual([])
+  })
+
+  it("fails when the config resolves with a manifest that has no icons", () => {
     const plugin = webManifest({
-      manifest: { name: "Tasks", icons },
+      manifest: { name: "Tasks", icons: [] },
       writeTextFile: () => Promise.resolve(),
     })
-    expect(plugin.closeBundle).toBeUndefined()
-    expect(plugin.buildEnd).toBeUndefined()
+
+    expect(() =>
+      plugin.configResolved!({ command: "build", root: "/app", build: { outDir: "dist" } })
+    ).toThrow("needs a 192x192 icon")
+  })
+
+  it("writes into the output folder of the environment whose bundle was written", async () => {
+    const { written, plugin } = recording()
+    plugin.configResolved!({ command: "build", root: "/app", build: { outDir: "dist" } })
+    await writeBundle(plugin, "server-dist")
+    await writeBundle(plugin, "/srv/out")
+
+    expect(written).toEqual([
+      "/app/server-dist/manifest.webmanifest",
+      "/srv/out/manifest.webmanifest",
+    ])
+  })
+
+  it("writes into an absolute output folder as it is, not below the root", async () => {
+    const { written, plugin } = recording()
+    plugin.configResolved!({ command: "build", root: "/app", build: { outDir: "/abs/out" } })
+    await writeBundle(plugin)
+
+    expect(written).toEqual(["/abs/out/manifest.webmanifest"])
   })
 
   it("serves the manifest from the dev server under the base", () => {

@@ -1530,7 +1530,7 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
       {
         name: "noneMessage",
         type: "string",
-        default: `"No problems left"`,
+        default: `"No problems left."`,
         description: "The status line's text once the last problem is gone.",
       },
     ],
@@ -1734,6 +1734,18 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
         default: `"default"`,
         description: "`danger` tints the dialog red.",
       },
+      {
+        name: "closeOnBackdrop",
+        type: "boolean",
+        default: "true",
+        description: "Whether a click on the backdrop closes it.",
+      },
+      {
+        name: "titleId / ariaDescribedBy",
+        type: "string",
+        description:
+          "The title's id, generated when left out, and the id of the text that describes the dialog.",
+      },
     ],
     snippet: `<Modal
   open={open.value}
@@ -1748,7 +1760,7 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
   },
   HelpPopover: {
     summary:
-      "A help button that opens a short explanation in a panel, on the browser's own `popover`: it opens, closes on Escape or a click outside, and returns focus with no JavaScript.",
+      "A help button that opens a short explanation in a panel, on the browser's own `popover`: it opens, closes on Escape or a click outside, and returns focus with no JavaScript; once hydrated, Tab and Shift+Tab wrap inside the open panel.",
     wide: false,
     props: [
       {
@@ -2008,8 +2020,6 @@ export const leaveGuard = createLeaveGuard()
     render: () => <ToastrDemo />,
   },
   ...onboardingDemos,
-  // Last in the section: a narrow card placed before the onboarding cards moves each of them to
-  // the other column, and the Coachmark spec needs its card in the left column at 1280 px.
   ResendButton: {
     summary:
       'The "Not there?" line under "Check your inbox": a countdown sentence, then a button that sends the mail again.',
@@ -2054,8 +2064,8 @@ export const leaveGuard = createLeaveGuard()
       {
         name: "readyText",
         type: "ComponentChildren",
-        default: `"Not there? Check your spam folder, or"`,
-        description: "The words before the button.",
+        default: `"Not there? Check your spam folder."`,
+        description: "The sentence before the button.",
       },
       {
         name: "sentText",

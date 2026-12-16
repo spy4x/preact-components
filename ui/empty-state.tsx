@@ -47,7 +47,8 @@ const iconBox =
   "mx-auto mb-3 inline-flex size-10 items-center justify-center rounded-xl border border-subtle bg-selected-soft text-selected"
 
 /**
- * "Nothing here" placeholder for a list, table or search that produced no rows.
+ * Empty state: the "nothing here" placeholder for a list, table or search that produced no rows,
+ * with an optional icon, title, description and action.
  *
  * Every string is a prop: the component owns layout, never copy. Absent slots render nothing at
  * all, and an instance with no slot renders `null`, so the source component's baked-in product

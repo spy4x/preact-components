@@ -4,14 +4,16 @@ ClassDemoFragment	type	@spy4x/preact-ui-guide	The shape a class section's cards 
 ColorSchemePort	type	@spy4x/preact-ui-guide	The host's colour scheme, as the guide's theme switch reads and changes it.
 Demo	type	@spy4x/preact-ui-guide	One entry of the catalogue: what the component is, the JSX to copy, and the live example.
 DemoCard	component	@spy4x/preact-ui-guide	One demo: its name and one sentence, the live example on a quiet canvas, an optional props summary, and the code behind it.
+DemoCardLabels	type	@spy4x/preact-ui-guide	Every word a card prints of its own.
 DemoFragment	type	@spy4x/preact-ui-guide	The shape a section's demos have: one `Demo` per card, keyed by component name.
 DemoRegistry	type	@spy4x/preact-ui-guide	The complete registry: one demo per card every section documents.
 DemoRouteMatch	type	@spy4x/preact-ui-guide	Matched one demo card: `#/inputs/toggle-switch`, or the legacy `#toggle-switch`.
 GuideAuthor	type	@spy4x/preact-ui-guide	Who made the library, as the host names them: the footer and the header link to them.
 GuidePage	type	@spy4x/preact-ui-guide	One page as the navigation and the page header show it.
-GuidePageId	type	@spy4x/preact-ui-guide	Identifier of one page of the guide, e.g.
+GuidePageId	type	@spy4x/preact-ui-guide	Identifier of one page of the guide, e.g. `"ui"`.
 GuideRouteChange	type	@spy4x/preact-ui-guide	What the shell tells its host after it has shown a route.
 IconGallery	component	@spy4x/preact-ui-guide	Searchable grid of every icon on one wide guide card, each cell copying `<IconName />` on click.
+IconGalleryLabels	type	@spy4x/preact-ui-guide	Every word the gallery prints.
 IndexRouteMatch	type	@spy4x/preact-ui-guide	Matched the landing route: the catalogue's index, and the fallback for anything that is not one.
 MapTiles	type	@spy4x/preact-ui-guide	A tile provider: its URL template and the credit line it requires.
 OPENSTREETMAP_TILES	constant	@spy4x/preact-ui-guide	OpenStreetMap's standard tile layer, and its required credit line.
@@ -25,6 +27,7 @@ SectionKind	type	@spy4x/preact-ui-guide	What a section's cards are: a package's 
 SectionPackage	type	@spy4x/preact-ui-guide	A section's package: a package whose components have cards, or the theme for its classes.
 SectionRouteMatch	type	@spy4x/preact-ui-guide	Matched one section of the catalogue: `#/inputs`.
 UIGuide	component	@spy4x/preact-ui-guide	The live catalogue: a header, a navigation and the page the route names.
+UIGuideLabels	type	@spy4x/preact-ui-guide	Every string the shell prints that is not catalogue data.
 UiGuideRoute	type	@spy4x/preact-ui-guide	A route a host app can register, in the shape most routers want.
 cardLabel	helper	@spy4x/preact-ui-guide	A card's heading: a class card's own title, and `<Name />` for a component.
 catalogueNames	helper	@spy4x/preact-ui-guide	Names with a demo, in render order — every card the catalogue renders, `ui`'s first.

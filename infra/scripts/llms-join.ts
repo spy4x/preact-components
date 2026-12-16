@@ -18,8 +18,12 @@ export const SITE = `https://spy4x.github.io/preact-components`
 /** The directory, relative to the repository root, that holds one `<package>.txt` per package. */
 export const LLMS_DIRECTORY = `llms`
 
-/** The endings of a type that describes the parameters of the function or class it is named after. */
-export const PARAMETER_SUFFIXES = [`Props`, `Labels`, `Options`, `Config`, `Deps`, `Input`]
+/**
+ * The endings of a type that describes the parameters of the function or class it is named after.
+ * `Labels` is not one: an app fills a `FooLabels` object from its translations and imports the
+ * type by name, so it gets a line.
+ */
+export const PARAMETER_SUFFIXES = [`Props`, `Options`, `Config`, `Deps`, `Input`]
 
 /** The first lines of `llms.txt`. Each starts with `#`, as every line that is not an export does. */
 export const HEADER = [
@@ -52,8 +56,9 @@ Exact signatures and props are not repeated here. Read them from the published p
 
     deno doc jsr:@spy4x/preact-<package>
 
-Each line below is one export: its name, its kind (component, hook, helper, type or constant), a
-one-sentence summary and the specifier to import it from. The specifier \`@spy4x/preact-ui/badge\`
+Each line below is one export: its name, its kind (component, hook, helper, type, enum or
+constant), a one-sentence summary and the specifier to import it from. An enum is also a runtime
+value: import it without \`import type\`. The specifier \`@spy4x/preact-ui/badge\`
 imports the same name as \`@spy4x/preact-ui\` but pulls in only that module.
 
 More: live guide ${SITE}/ · the full package READMEs ${SITE}/llms-full.txt

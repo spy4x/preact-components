@@ -1,5 +1,5 @@
 /**
- * Reading direction for the components whose keys and gestures run along a line (#876). The
+ * Reading direction for the components whose keys and gestures run along a line. The
  * direction is the element's own computed `direction`, which it inherits from the nearest `dir`
  * above it, so an app sets `dir` on the page and passes nothing.
  */

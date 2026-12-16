@@ -1,7 +1,8 @@
 import type { Locator, Page } from "playwright-core"
 import { Buffer } from "node:buffer"
+import { hold } from "../../checks/harness.ts"
 import type { Spec } from "../runner.ts"
-import { axePasses } from "./shared.ts"
+import { axePasses, beforeAndAfterHydration } from "./shared.ts"
 
 /** One file for a file chooser, `size` bytes of zeros. */
 function chosenFile(name: string, mimeType: string, size = 16) {
@@ -57,6 +58,100 @@ function fileSpecs(): Spec[] {
           .waitFor()
         const listed = await card.getByRole("button", { name: "Remove a.png" }).count()
         if (listed !== 0) throw new Error("the button appearance drew a list of chosen files")
+      },
+    },
+    {
+      name: "FileInput: an image the browser cannot decode shows the file icon, not a broken image",
+      pageId: "ui",
+      run: async (page) => {
+        // Zeros typed as PNG: the preview URL exists, but the browser cannot draw it.
+        await page.locator("#guide-file-input").setInputFiles(chosenFile("a.png", "image/png"))
+        const row = page.locator("#demo-FileInput li", { hasText: "a.png" })
+        await row.locator(`[data-e2e="file-input-icon"] > svg`).waitFor()
+        const images = await row.locator("img").count()
+        if (images !== 0) throw new Error("the row still draws the undecodable image")
+      },
+    },
+    ...([
+      ["the next file's", "b.png", "c.png"],
+      ["the previous file's, when the last one goes,", "c.png", "b.png"],
+    ] as const).map(([where, removed, next]): Spec => ({
+      name: `FileInput: Enter on a file's remove button moves focus to ${where} remove button`,
+      pageId: "ui",
+      run: async (page) => {
+        const card = page.locator("#demo-FileInput")
+        await page.locator("#guide-file-input").setInputFiles(
+          ["a.png", "b.png", "c.png"].map((name) => chosenFile(name, "image/png")),
+        )
+        await card.getByRole("button", { name: `Remove ${removed}` }).focus()
+        await page.keyboard.press("Enter")
+        await card.getByRole("button", { name: `Remove ${removed}` }).waitFor({ state: "detached" })
+        await focused(page, card.getByRole("button", { name: `Remove ${next}` }))
+      },
+    })),
+    {
+      name: "FileInput: Enter on the only file's remove button moves focus to the file input",
+      pageId: "ui",
+      run: async (page) => {
+        const input = page.locator("#guide-file-input")
+        await input.setInputFiles(chosenFile("a.png", "image/png"))
+        const remove = page.locator("#demo-FileInput").getByRole("button", { name: "Remove a.png" })
+        await remove.focus()
+        await page.keyboard.press("Enter")
+        await remove.waitFor({ state: "detached" })
+        await focused(page, input)
+      },
+    },
+    {
+      name: "FileInput: a new choice that replaces the chosen file moves no focus",
+      pageId: "ui",
+      run: async (page) => {
+        const input = page.locator("#guide-file-input-single")
+        const card = page.locator("#demo-FileInput")
+        await input.setInputFiles(chosenFile("a.png", "image/png"))
+        await card.getByRole("button", { name: "Remove a.png" }).focus()
+        await input.setInputFiles(chosenFile("b.png", "image/png"))
+        await card.getByRole("button", { name: "Remove b.png" }).waitFor()
+        // Long enough for Preact's effects to run, so a wrongly moved focus would have landed.
+        await hold(500)
+        const active = await page.evaluate(() =>
+          document.activeElement === document.body
+            ? "body"
+            : document.activeElement?.outerHTML.slice(0, 120)
+        )
+        if (active !== "body") throw new Error(`the replacement moved focus to ${active}`)
+      },
+    },
+    {
+      name: "FileInput: at 390 px a file's remove button is a 44 px target inside its row",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 390, height: 844 })
+        await page.locator("#guide-file-input").setInputFiles(
+          chosenFile("a-long-name-for-a-holiday-photo-from-the-beach.png", "image/png"),
+        )
+        const row = page.locator("#demo-FileInput li").first()
+        const remove = row.getByRole("button")
+        await remove.waitFor()
+        const [box, rowBox] = await Promise.all([remove.boundingBox(), row.boundingBox()])
+        if (!box || !rowBox) throw new Error("the row or its remove button has no box")
+        if (box.width < 44 || box.height < 44) {
+          throw new Error(`the remove button is ${box.width}×${box.height} px, under 44×44`)
+        }
+        if (box.x < rowBox.x || box.x + box.width > rowBox.x + rowBox.width) {
+          throw new Error("the remove button overflows its row")
+        }
+      },
+    },
+    {
+      name: "FileInput: a file chosen through the browser shows its size in its row",
+      pageId: "ui",
+      run: async (page) => {
+        await page.locator("#guide-file-input")
+          .setInputFiles(chosenFile("size.png", "image/png", 1536))
+        const row = page.locator("#demo-FileInput li", { hasText: "size.png" })
+        // `formatBytes(1536, "en")`: the guide speaks English.
+        await row.getByText("1.5 KB", { exact: true }).waitFor()
       },
     },
     {
@@ -128,7 +223,43 @@ function fileSpecs(): Spec[] {
           img.src = "data:image/png;base64,AA=="
         })
         await thumbnail.waitFor({ state: "detached" })
-        await row.locator("span.size-10 > svg").waitFor()
+        await row.locator(`[data-e2e="attachment-icon"] > svg`).waitFor()
+      },
+    },
+    {
+      name: "AttachmentList: a thumbnail broken before hydration shows the file icon once " +
+        "hydrated, and an off-screen lazy one that never loaded keeps its image",
+      pageId: "ui",
+      run: async (page) => {
+        const row = (name: string) =>
+          list(page).locator(`[data-e2e="attachment-row"]`, { hasText: name })
+        let lazy = ""
+        await beforeAndAfterHydration(page, async () => {
+          if (lazy !== "") return
+          // The card sits far below the fold, so its lazy thumbnails have not started loading.
+          lazy = await row("beach.jpg").locator("img").evaluate((img: HTMLImageElement) =>
+            `complete ${img.complete}, naturalWidth ${img.naturalWidth}`
+          )
+          if (lazy.endsWith("naturalWidth 0") === false) {
+            throw new Error(`beach.jpg's lazy thumbnail loaded before hydration (${lazy})`)
+          }
+          // Eager, so it fails where it is, without scrolling beach.jpg into loading too. With the
+          // scripts held back, nothing listens for `error` yet.
+          const thumbnail = row("tickets.png").locator("img")
+          await thumbnail.evaluate((img: HTMLImageElement) => {
+            img.loading = "eager"
+            img.src = "data:image/png;base64,AA=="
+          })
+          const failed = await thumbnail.evaluate((img: HTMLImageElement) =>
+            img.decode().then(() => false, () => img.complete && img.naturalWidth === 0)
+          )
+          if (!failed) throw new Error("the undecodable thumbnail did not fail before hydration")
+        })
+        await row("tickets.png").locator("img").waitFor({ state: "detached" })
+        await row("tickets.png").locator(`[data-e2e="attachment-icon"] > svg`).waitFor()
+        const kept = await row("beach.jpg").locator("img").count()
+        if (kept !== 1) throw new Error("an off-screen lazy thumbnail was taken for a broken one")
+        return `beach.jpg before hydration: ${lazy}`
       },
     },
     {

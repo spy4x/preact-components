@@ -143,7 +143,8 @@ export function wrapIndex(index: number, total: number, delta: number): number {
 }
 
 /**
- * The counter text, e.g. `"3 of 8"` — what the issue this component implements asks for by name.
+ * The English text of an image counter in a `Lightbox`'s wording, such as `"3 of 8"`: the 1-based
+ * position, then the total.
  *
  * @param position `1`-based position in the sequence.
  * @param total Length of the sequence.
@@ -199,7 +200,7 @@ export interface LightboxProps {
    * How the counter reads, both in its own visible chip and as the tail of the live-region
    * announcement — the label policy in `AGENTS.md` (every user-visible string has an English
    * default and an override prop) applied to the "3 of 8" the issue asks for by name. Defaults to
-   * {@link counterText}: `` (position, total) => `${position} of ${total}` ``.
+   * the `Lightbox.counterLabel` catalog entry, `"3 of 8"` in English.
    */
   counterLabel?: (position: number, total: number) => string
   /**
@@ -219,8 +220,10 @@ export interface LightboxProps {
   class?: string
 }
 
+// The backdrop is opaque black so no part of the page shows through; the dialog keeps the
+// translucent `bg-scrim-strong` on top of it, so a theme's tinted scrim still colours the view.
 const dialogClass =
-  "fixed inset-0 m-0 h-full max-h-none w-full max-w-none bg-scrim-strong p-0 backdrop:bg-scrim-strong"
+  "fixed inset-0 m-0 h-full max-h-none w-full max-w-none bg-scrim-strong p-0 backdrop:bg-[oklch(0_0_0)]"
 // A dark fill so the white icon reads over a bright image, and a light edge so the circle reads
 // over the near-black backdrop too.
 const buttonClass =
@@ -358,6 +361,8 @@ export function Lightbox(
     const onKeyDown = (event: KeyboardEvent) => {
       const state = latest.current
       if (!state.open || state.total <= 1) return
+      // Alt, Ctrl or Meta with an arrow is the browser's (Back, Forward) or the system's, not ours.
+      if (event.altKey || event.ctrlKey || event.metaKey) return
       const step = inlineStep(event.key, isRightToLeft(dialog))
       if (step === 0) return
       event.preventDefault()
@@ -402,7 +407,7 @@ export function Lightbox(
   }, [])
 
   // The restore itself is measured, not merely hoped for, and the measurement is the same one
-  // `ui/modal.tsx`'s own `#148` paragraph records: the browser `pages/checks/ui.ts` drives hands
+  // `ui/modal.tsx`'s own focus-restore paragraph records: the browser `pages/checks/ui.ts` drives hands
   // focus back to the pre-`showModal()` element by itself, so deleting the `restoreFocus` call
   // below and re-running `imageGalleryChecks` left its focus-return check green — Chromium restored
   // focus on its own. The call stays anyway, for an engine that does not, and costs nothing beyond a

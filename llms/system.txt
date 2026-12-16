@@ -1,5 +1,6 @@
 AccountMenu	component	@spy4x/preact-system	The account menu: a `Dropdown` whose trigger shows the signed-in person, holding the caller's items, then the theme choice, then "Sign out" after a divider.
 AccountMenuItem	type	@spy4x/preact-system	One entry of `AccountMenuProps.items`: a link (`href`), a form post (`action`), or a button (neither).
+AccountMenuLabels	type	@spy4x/preact-system	Every string `AccountMenu` prints that is not data the caller supplied.
 AccountMenuLanguage	type	@spy4x/preact-system	The language choice `AccountMenu` offers: `LanguageDialog`'s props without its open state, which the menu owns.
 AccountMenuTheme	type	@spy4x/preact-system	The theme preferences `AccountMenu` offers; `"system"` follows the device.
 AccountMenuUser	type	@spy4x/preact-system	The signed-in person `AccountMenu` names and draws.
@@ -8,19 +9,23 @@ AppShell	component	@spy4x/preact-system	The frame every app draws: a skip link, 
 AppShellAccount	type	@spy4x/preact-system	`AppShellProps.account`: the signed-in person and what their menu offers.
 AppShellConnection	type	@spy4x/preact-system	The realtime connection's state, as an app's socket reports it.
 AppShellItem	type	@spy4x/preact-system	One destination of `AppShellProps.items`: always a link with an icon.
+AppShellLabels	type	@spy4x/preact-system	Every string `AppShell` prints that is not data the caller supplied.
 AppShellNotifications	type	@spy4x/preact-system	`AppShellProps.notifications`: where the bell leads and how many are unread.
 AuthCredentials	type	@spy4x/preact-system	What a credentials submit hands back.
 AuthForm	component	@spy4x/preact-system	Sign-in, sign-up and a one-time-code step, drawn from props and reported through callbacks.
 AuthFormError	type	@spy4x/preact-system	One error `AuthForm` shows.
 AuthFormErrorField	type	@spy4x/preact-system	Which field one `AuthFormError` names, when it names one.
+AuthFormLabels	type	@spy4x/preact-system	Copy `AuthForm` renders.
 AuthFormNames	type	@spy4x/preact-system	The `name` attribute of each input `AuthForm` renders, which is also the key a native post sends and the key the submit handler reads back from `FormData`.
 AuthMode	type	@spy4x/preact-system	Which screen `AuthForm` draws.
 AuthStep	type	@spy4x/preact-system	Which step of a mode `AuthForm` draws.
 Calendar	component	@spy4x/preact-system	A month on one page: six weeks of day cells, two month arrows, and a roving keyboard once hydrated.
 CalendarDay	type	@spy4x/preact-system	One cell of the grid, resolved.
 CalendarDayReason	type	@spy4x/preact-system	Why a day cannot be picked.
+CalendarLabels	type	@spy4x/preact-system	Copy the calendar renders.
 ConflictChooser	component	@spy4x/preact-system	A list of conflicts, each explained in plain words, with "Keep mine" and "Use theirs".
 ConflictChooserLabelOverrides	type	@spy4x/preact-system	The words a caller replaces: any of them, and per reason inside the records.
+ConflictChooserLabels	type	@spy4x/preact-system	Every word `ConflictChooser` shows, each with an English default.
 ConflictItem	type	@spy4x/preact-system	One conflict to show.
 ConflictKind	type	@spy4x/preact-system	Why a change was not taken, the same three words `ConflictReason` in `@spy4x/realtime/outbox` uses: `version` (changed elsewhere), `gone` (deleted elsewhere), `rejected` (the server refused).
 ContainerLike	type	@spy4x/preact-system	The slice of `ServiceWorkerContainer` this package uses.
@@ -37,21 +42,26 @@ HeadStore	type	@spy4x/preact-system	A head signal with the defaults it was creat
 HeadTag	type	@spy4x/preact-system	A serialisable `<head>` element, in document order.
 HeadTagName	type	@spy4x/preact-system	Which `<head>` element a `HeadTag` describes.
 InstallPrompt	component	@spy4x/preact-system	Offer to install the app, or explain how to on iOS.
+InstallPromptLabels	type	@spy4x/preact-system	Every word `InstallPrompt` shows, each with an English default.
 MailedCodeStep	component	@spy4x/preact-system	"Check your inbox", the address the code went to, a code field with Continue as the one primary action, a `ResendButton`, and the way back to another address.
+MailedCodeStepLabels	type	@spy4x/preact-system	Every word `MailedCodeStep` shows, each with an English default.
 OgType	type	@spy4x/preact-system	Open Graph object type a page declares.
 PageHead	type	@spy4x/preact-system	Every field `SEOHead` renders, plus the JSON-LD inputs.
 PushSettings	component	@spy4x/preact-system	Say whether this device gets notifications, and turn them on or off.
 PushSettingsAction	type	@spy4x/preact-system	The three things a person can ask for here.
+PushSettingsLabels	type	@spy4x/preact-system	Every word `PushSettings` shows or announces, each with an English default.
 PushSettingsStatus	type	@spy4x/preact-system	What the block shows.
 Rail	component	@spy4x/preact-system	The frame: a skip link, the desktop column from `md` up, the page in `<main>`, the phone tab bar below `md`, and the sheet.
 RailCell	component	@spy4x/preact-system	A desktop cell for caller content in `Rail`'s `top` or `bottom` slot, drawn like the rail's own: the control with the rail's tooltip beside it, placed by `Rail` 8 px past the column, shown 300 ms after the pointer rests or at once on keyboard focus, and hidden after Escape, while the control's menu is open (`aria-expanded="true"`) and on a screen with no hover.
 RailCurrent	type	@spy4x/preact-system	How an entry is current: `"page"` when it is the page itself, `"true"` when the page is inside its section, such as a note's page under Notes.
 RailEntry	component	@spy4x/preact-system	One rail entry for a caller's own slot content, drawn exactly as `Rail` draws its items: in the column a cell of the given variant (with its tooltip in the icons variant), in the sheet a 44 px row, with the rail's current fill, hover, focus ring and `aria-current`.
 RailItem	type	@spy4x/preact-system	One destination in `RailProps.items`, or the `RailProps.primary` action.
+RailLabels	type	@spy4x/preact-system	Every string `Rail` prints that is not data the caller supplied.
 RailMoreTab	type	@spy4x/preact-system	`RailProps.moreTab`: what the phone bar's last slot shows in place of the three dots, such as the signed-in person's avatar, and a count on it.
 RailPlace	type	@spy4x/preact-system	Where a caller slot is being drawn: the desktop column, or the phone sheet.
 RailShell	component	@spy4x/preact-system	`<Rail variant="icons">` with `sidebarTop` and `sidebarBottom` as its `top` and `bottom`.
 RailShellItem	type	@spy4x/preact-system	One destination in `RailShellProps.items`: a `Rail` item.
+RailShellLabels	type	@spy4x/preact-system	Every string `RailShell` prints that is not data the caller supplied: `Rail`'s labels.
 RailShellMoreTab	type	@spy4x/preact-system	`RailShellProps.moreTab`: a `Rail` more tab.
 RailShellSidebarPlace	type	@spy4x/preact-system	Where a sidebar slot is being drawn: the desktop column, or the phone overlay.
 RailVariant	type	@spy4x/preact-system	`RailProps.variant`: icon cells with tooltips, or cells with a label under the icon.
@@ -59,27 +69,36 @@ RegistrationLike	type	@spy4x/preact-system	The slice of `ServiceWorkerRegistrati
 RouteAnnouncerOptions	type	@spy4x/preact-system	Options of `useRouteAnnouncer`.
 SEOHead	component	@spy4x/preact-system	Render the head tag set for a page.
 SWUpdater	component	@spy4x/preact-system	Register the service worker and offer a reload when a new version is waiting.
+SWUpdaterLabels	type	@spy4x/preact-system	Every word `SWUpdater` shows.
 SavedCopyNotice	component	@spy4x/preact-system	Says that the list under it is a copy saved on this device, and when it was saved.
+SavedCopyNoticeLabels	type	@spy4x/preact-system	Every word `SavedCopyNotice` shows.
 ServiceWorkerHost	type	@spy4x/preact-system	Anything that may carry a service-worker container: `navigator`, a test double.
 SettingsLayout	component	@spy4x/preact-system	A settings page with sub-pages, such as a profile split into Account, Security and Danger zone.
+SettingsLayoutLabels	type	@spy4x/preact-system	Every string `SettingsLayout` prints that is not data the caller supplied.
 SettingsSection	type	@spy4x/preact-system	One entry of `SettingsLayoutProps.sections`: a sub-page of the settings.
 Shell	component	@spy4x/preact-system	Deprecated: Use `AppShell`, the one frame every app draws. The frame for a signed-in app: a header (menu button, brand, status, user menu) that is always in view, a sidebar below it from `lg` up, and the same navigation in a `<details>`-built drawer below `lg` — see `mobile-panel.ts`.
+ShellLabels	type	@spy4x/preact-system	Every user-visible or accessible string `Shell` prints that is not data the caller supplied.
 ShellNavItem	type	@spy4x/preact-system	One entry of `ShellProps.navItems`, or of one entry's own `children`.
 ShellNavItemAction	type	@spy4x/preact-system	`ShellNavItem.action`: a control of its own beside an item's link, never inside it, so it is a separate Tab stop with its own accessible name.
 ShellSidebarPlace	type	@spy4x/preact-system	Where a sidebar slot is being drawn: the desktop sidebar, or the mobile drawer's copy of it.
+ShellUser	type	@spy4x/preact-system	The signed-in person `AccountMenu` names and draws.
+ShellUserMenuItem	type	@spy4x/preact-system	One entry of `AccountMenuProps.items`: a link (`href`), a form post (`action`), or a button (neither).
 SiteFooter	component	@spy4x/preact-system	A footer for a public site: `brand` on top, then `groups` as named `<nav>` columns with `aside` beside them, then `bottom` under a border.
 SiteFooterGroup	type	@spy4x/preact-system	One column of the footer: a titled list of links.
 SiteFooterLink	type	@spy4x/preact-system	One link of a `SiteFooterGroup`.
 SiteHeader	component	@spy4x/preact-system	A top bar for a public site: `brand` on the left; `links` on the right from `lg` up, and in a `<details>`-built disclosure below it; `actions` and the menu button always in view, beside whichever form `links` is currently taking.
+SiteHeaderLabels	type	@spy4x/preact-system	Every user-visible or accessible string this component prints that is not `links`/`brand`.
 SiteHeaderLink	type	@spy4x/preact-system	One entry of `SiteHeaderProps.links`.
 StateInit	component	@spy4x/preact-system	Write `data` into the page as JSON, for `readStateInit` to read back on the client.
 StateInitElementLike	type	@spy4x/preact-system	One element, as `readStateInit` needs to see it — a seam a test can fake without a DOM.
 StateInitSourceLike	type	@spy4x/preact-system	The one thing `readStateInit` needs from `document` — a seam a test can fake without a DOM.
 SyncState	type	@spy4x/preact-system	Which of the five states the line shows.
 SyncStatus	component	@spy4x/preact-system	Whether the app's offline changes have reached the server, in one compact line.
+SyncStatusLabels	type	@spy4x/preact-system	Every word `SyncStatus` shows.
 TAB_BAR_SLOTS	constant	@spy4x/preact-system	The tab bar's slot count, the sheet's slot included.
 TabBarSplit	type	@spy4x/preact-system	What `tabBarSlots` decides for the phone bar.
 UnsentChangesDialog	component	@spy4x/preact-system	The dialog to show when a person signs out with changes that have not reached the server.
+UnsentChangesDialogLabels	type	@spy4x/preact-system	Every word `UnsentChangesDialog` shows.
 UnsentChangesState	type	@spy4x/preact-system	Where the dialog stands.
 UpdateStart	type	@spy4x/preact-system	Everything `startUpdates` needs beyond the container itself.
 UpdateWatcher	type	@spy4x/preact-system	Tuning for `watchForUpdate`.
@@ -104,10 +123,10 @@ useRouteAnnouncer	hook	@spy4x/preact-system	On a route change, set `document.tit
 watchForUpdate	helper	@spy4x/preact-system	Watch a registration for an update and report each waiting worker once.
 AuthFormModeHrefs	type	@spy4x/preact-system/auth-form	The page of each mode, for `AuthFormProps.modeHrefs`.
 TwitterCard	type	@spy4x/preact-system/head	`twitter:card` value a page can publish.
-BoundaryLintNode	type	@spy4x/preact-system/boundary	One node of Deno's lint syntax tree, as much of it as the rule reads.
-BoundaryLintPlugin	type	@spy4x/preact-system/boundary	A Deno lint plugin, typed as far as `boundaryPlugin` builds one.
+BoundaryLintNode	type	@spy4x/preact-system/boundary	Deprecated: Use `DenoLintNode` from `@spy4x/preact-theme/lint`. One node of Deno's lint syntax tree.
+BoundaryLintPlugin	type	@spy4x/preact-system/boundary	Deprecated: Use `DenoLintPlugin` from `@spy4x/preact-theme/lint`. A Deno lint plugin, typed as far as `boundaryPlugin` builds one.
 BoundaryOptions	type	@spy4x/preact-system/boundary	What `boundaryPlugin` and `checkModule` forbid.
-BoundaryRuleContext	type	@spy4x/preact-system/boundary	What a rule gets from Deno's linter: the file it runs over, and a way to report.
+BoundaryRuleContext	type	@spy4x/preact-system/boundary	Deprecated: Use `DenoLintRuleContext` from `@spy4x/preact-theme/lint`. What a rule gets from Deno's linter.
 BoundaryViolation	type	@spy4x/preact-system/boundary	One place `checkModule` found a module breaking the boundary.
 DEFAULT_FORBIDDEN_GLOBALS	constant	@spy4x/preact-system/boundary	Globals a screen must not read by default: each fetches, routes or reads the page.
 DEFAULT_FORBIDDEN_NAMES	constant	@spy4x/preact-system/boundary	Exports app code must not import by default: `RailShell` and the deprecated `Shell`, because every app draws `AppShell`, which owns the frame, so no app builds its own chrome around the rail or draws a second frame.

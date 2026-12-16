@@ -71,6 +71,12 @@ describe("fsRoutes", () => {
     expect(seen).toEqual(["/docs/deep/page"])
   })
 
+  it("refuses a _middleware file that exports no handler, naming the file", async () => {
+    await expect(fsRoutes(new App(), {
+      "./routes/docs/_middleware.ts": () => Promise.resolve({}),
+    })).rejects.toThrow(`./routes/docs/_middleware.ts exports no handler`)
+  })
+
   it("wraps every page in _app and skips test files and other underscore files", async () => {
     const app = new App()
     await fsRoutes(app, {

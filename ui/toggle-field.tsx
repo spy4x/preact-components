@@ -79,7 +79,8 @@ const errorText = "mt-2 text-sm text-danger"
 const hintText = "mt-2 text-sm text-muted"
 
 /**
- * Render one switch row.
+ * Settings row with a toggle switch: a label, a {@link ToggleSwitch}, an optional description and
+ * an error, wired so the label names the switch.
  *
  * No `@throws`: the control is a component, not a cloned element, so there is no child to validate —
  * unlike `Field`, whose `wireElement` throws when it is handed something it cannot put an `id` on.

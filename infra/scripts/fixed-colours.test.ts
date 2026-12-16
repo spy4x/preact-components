@@ -35,6 +35,9 @@ const SKIPPED = [
   "theme/fixed-colours.ts",
 ]
 
+/** Generated per-package class lists, under `theme/classes/`: also not source a component reads. */
+const SKIPPED_DIRECTORY = "theme/classes/"
+
 /**
  * Files that still hold a fixed colour class. This list may only shrink: remove a file when its
  * classes move to tokens, and never add one.
@@ -57,7 +60,7 @@ async function sourceFiles(): Promise<string[]> {
     directories: members.filter((id) => !(id in EXCLUDED)),
     extensions: [".ts", ".tsx", ".css"],
   })
-  return files.filter((path) => !SKIPPED.includes(path))
+  return files.filter((path) => !SKIPPED.includes(path) && !path.startsWith(SKIPPED_DIRECTORY))
 }
 
 /**

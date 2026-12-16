@@ -39,12 +39,12 @@
  *   package's entry points; one with no declaration in the docs makes the script throw. Types, kinds
  *   and JSDoc come from `deno doc --json` over the entry points ({@linkcode denoDoc}), which
  *   follows every re-export, across packages too.
- * - The kind is the declaration's own kind plus the name: an `interface`, type alias or `enum` is a
- *   `type`; a name starting `use` and a capital is a `hook`; a component by the catalogue's rule
- *   (`isComponent` in `ui-guide/component-kind.ts`: a function named in PascalCase, never a class)
- *   is a `component`; an `UPPER_SNAKE` name or a
- *   non-function variable is a `constant`; anything else is a `helper`. Those five words are the
- *   second field of a line.
+ * - The kind is the declaration's own kind plus the name: an `interface` or type alias is a `type`;
+ *   an `enum` is an `enum`, because it is a runtime value as well as a type; a name starting `use`
+ *   and a capital is a `hook`; a component by the catalogue's rule (`isComponent` in
+ *   `ui-guide/component-kind.ts`: a function named in PascalCase, never a class) is a `component`;
+ *   an `UPPER_SNAKE` name or a non-function variable is a `constant`; anything else is a `helper`.
+ *   Those six words are the second field of a line.
  * - The summary is the first sentence of the declaration's JSDoc. With none, the sentence in the
  *   package README's table row for that name, but only in a column headed like a description
  *   ("What it is", "Summary"): a props or migration table would give a wrong one. A `FooProps` type
@@ -66,15 +66,15 @@ import { type EntryPoint, entryPoints, memberConfig, readConfig, ROOT } from "./
 /** One listed export. */
 export interface Entry {
   name: string
-  kind: "component" | "hook" | "helper" | "type" | "constant"
+  kind: "component" | "hook" | "helper" | "type" | "enum" | "constant"
   /** One sentence, or an empty string when no source gives one. */
   summary: string
   /** Import specifier, for example `@spy4x/preact-ui/badge`. */
   specifier: string
   /**
    * The declaration's own keyword: `interface`, `typeAlias`, `enum`, `function`, `class` or
-   * `variable`. {@linkcode describesParameters} reads it, because `kind` does not tell an enum
-   * from an interface or a helper function from a lower-case constant.
+   * `variable`. {@linkcode describesParameters} reads it, because `kind` does not tell a helper
+   * function from a lower-case constant.
    */
   keyword: string
 }
@@ -95,10 +95,10 @@ export interface DocSymbol {
     /** `export` for a public name; `private` for a type an exported one extends. */
     declarationKind?: string
     jsDoc?: { doc?: string; tags?: DocTag[] }
-    /** Where a real declaration is. */
-    location?: { filename: string }
-    /** For a `reference`: the declaration it re-exports. */
-    def?: { target?: { filename: string } }
+    /** Where a real declaration is; `line` counts from 0, as in `def.target`. */
+    location?: { filename: string; line?: number }
+    /** For a `reference`: the declaration it re-exports, which may carry another name. */
+    def?: { target?: { filename: string; line?: number } }
   }[]
 }
 
@@ -139,7 +139,9 @@ export async function denoDoc(files: URL[]): Promise<Map<string, DocSymbol[]>> {
 }
 
 /**
- * First sentence of a paragraph: up to the first full stop followed by a space or the end.
+ * First sentence of a paragraph: up to the first full stop followed by a space or the end. The full
+ * stop of `e.g.`, `i.e.` and `vs.` never ends it, nor does one followed by a lower-case word, as in
+ * "sizes etc. and colours"; "sizes etc. Next" ends after `etc.`.
  *
  * @param text Prose, possibly across lines, possibly with several paragraphs.
  * @returns The sentence on one line, ending in its full stop; empty for empty input.
@@ -147,7 +149,7 @@ export async function denoDoc(files: URL[]): Promise<Map<string, DocSymbol[]>> {
 export function firstSentence(text: string): string {
   const paragraph = text.trim().split(/\n\s*\n/)[0].replace(/\s+/g, " ")
     .replace(/\{@link(?:code|plain)?\s+([^}\s]+)(?:\s+[^}]*)?\}/g, "`$1`").trim()
-  const end = paragraph.search(/\.(?:\s|$)/)
+  const end = paragraph.search(/(?<!\b(?:e\.g|i\.e|vs))\.(?!\s+[a-z])(?:\s|$)/)
   return (end < 0 ? paragraph : paragraph.slice(0, end + 1)).trim()
 }
 
@@ -190,10 +192,11 @@ export function readmeSummary(readme: string, name: string): string {
  * @param keyword Declaration keyword.
  * @param component Whether the export is a component by the catalogue's own rule, `isComponent` in
  *   `ui-guide/component-kind.ts`, as `readPackages()` reports it.
- * @returns One of the five kinds the files use.
+ * @returns One of the six kinds the files use.
  */
 export function kindOf(name: string, keyword: string, component: boolean): Entry["kind"] {
-  if (["interface", "typeAlias", "enum"].includes(keyword)) return "type"
+  if (keyword === "enum") return "enum"
+  if (["interface", "typeAlias"].includes(keyword)) return "type"
   if (/^use[A-Z]/.test(name)) return "hook"
   if (component) return "component"
   if (/^[A-Z][A-Z0-9_]*$/.test(name)) return "constant"
@@ -220,6 +223,8 @@ export function declarationIndex(
       for (const declaration of declarations) {
         if (declaration.kind === `reference` || declaration.declarationKind === `private`) continue
         index.set(`${name}|${declaration.location?.filename}`, declaration)
+        // A renamed re-export (`export type { A as B }`) finds its declaration by place.
+        index.set(`@${declaration.location?.filename}:${declaration.location?.line}`, declaration)
       }
     }
   }
@@ -257,7 +262,9 @@ export function buildEntries(
     for (const declaration of declarations) {
       if (declaration.declarationKind === `private`) continue
       if (declaration.kind !== `reference`) return declaration
-      const target = index.get(`${name}|${declaration.def?.target?.filename}`)
+      const to = declaration.def?.target
+      const target = index.get(`${name}|${to?.filename}`) ??
+        index.get(`@${to?.filename}:${to?.line}`)
       if (target) return target
     }
   }

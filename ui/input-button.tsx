@@ -40,7 +40,8 @@ export interface InputButtonProps
 }
 
 /**
- * Render the input, the button and the chrome that positions them.
+ * Text input with an icon button inside it, such as a search button or a show-password button: the
+ * input, the button and the chrome that positions them.
  *
  * Controlled like {@link Input}: `value` in, `onInput`/`onChange` out.
  *

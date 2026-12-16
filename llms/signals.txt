@@ -40,7 +40,7 @@ PushSubscriptionData	type	@spy4x/preact-signals	A push subscription as `PushSubs
 PushSubscriptionLike	type	@spy4x/preact-signals	The slice of `PushSubscription` this store uses.
 PushSubscriptionStore	type	@spy4x/preact-signals	The push state of this device, and the actions that change it.
 PushVisibility	type	@spy4x/preact-signals	Page-visibility port.
-RemoteEvent	type	@spy4x/preact-signals	Event kinds a remote (websocket) feed can announce.
+RemoteEvent	enum	@spy4x/preact-signals	Event kinds a remote (websocket) feed can announce.
 SettingsSaveOutcome	type	@spy4x/preact-signals	Outcome of `SettingsSignals.save`.
 SettingsSaveRequest	type	@spy4x/preact-signals	A save request as the server's `saveSettings` reads it: the version it is based on, the value.
 SettingsSignals	type	@spy4x/preact-signals	A synced settings store.
@@ -55,7 +55,7 @@ ThemePorts	type	@spy4x/preact-signals	Everything the store needs from the outsid
 ThemePreference	type	@spy4x/preact-signals	A stored preference: a resolved theme, or `"system"`.
 ThemeStorage	type	@spy4x/preact-signals	Persistence port.
 ThemeStore	type	@spy4x/preact-signals	A theme store: preference in, resolved theme out, plus the DOM wiring.
-ThemeValue	type	@spy4x/preact-signals	What the user chose in the UI.
+ThemeValue	enum	@spy4x/preact-signals	What the user chose in the UI.
 ToastAction	type	@spy4x/preact-signals	A button on a toast, such as "Undo" after a delete.
 ToastEntry	type	@spy4x/preact-signals	A toast as the store holds it.
 ToastId	type	@spy4x/preact-signals	What identifies one toast: the type `ToastStore.remove` takes.

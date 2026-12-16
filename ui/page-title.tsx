@@ -18,8 +18,9 @@ export interface PageTitleProps {
   class?: string
 }
 
-const defaultClasses =
-  "flex items-center gap-3 leading-none text-2xl font-bold text-foreground sm:text-3xl"
+// `w-fit` keeps the focus ring a route change draws around the heading as wide as its text.
+const defaultClasses = "flex w-fit max-w-full items-center gap-3 leading-none text-2xl " +
+  "font-bold text-foreground sm:text-3xl"
 
 /**
  * Page heading with the library's `pc-h1` typography inlined.
