@@ -293,6 +293,7 @@ export const CLASSES: readonly string[] = [
   "max-w-xs",
   "mb-2",
   "mb-4",
+  "md:grid-cols-2",
   "md:hidden",
   "md:inline",
   "me-auto",
