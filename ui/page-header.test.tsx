@@ -69,6 +69,13 @@ describe("PageHeader", () => {
     expect(html).toContain(">Personal</p>")
   })
 
+  it("sets the title at the app heading weight, 500, as the type scale asks", () => {
+    const html = render(<PageHeader title="Notes" />)
+    const heading = html.match(/<h1 class="([^"]*)"/)?.[1].split(" ")
+    expect(heading).toContain("font-medium")
+    expect(heading).not.toContain("font-semibold")
+  })
+
   it("cuts the title at two lines on a phone and at one line from sm up", () => {
     // `pages/e2e/ui/page-header.spec.ts` measures the lines and the cut in a browser.
     const html = render(<PageHeader title="Notes" subtitle="Personal" />)
@@ -96,6 +103,20 @@ describe("PageHeader", () => {
     const heading = html.slice(html.indexOf("<h1"), html.indexOf("</h1>"))
     expect(heading).not.toContain("line-clamp")
     expect(heading).not.toContain("truncate")
+  })
+
+  it("fits the heading to its text at the page's start, with or without a slot", () => {
+    // A route change focuses the h1, so its focus ring must hug the words, not span the header.
+    // `pages/e2e/ui/page-header.spec.ts` measures the width in a browser.
+    for (
+      const html of [
+        render(<PageHeader title="Notes" />),
+        render(<PageHeader title="Trip" heading={<button type="button">Trip</button>} />),
+      ]
+    ) {
+      const heading = html.match(/<h1 class="([^"]*)"/)?.[1].split(" ")
+      expect(heading).toEqual(expect.arrayContaining(["self-start", "max-w-full", "min-w-0"]))
+    }
   })
 
   it("sets the title and the subtitle in the direction of their own words", () => {

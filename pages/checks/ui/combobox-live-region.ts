@@ -305,7 +305,14 @@ export async function liveRegionChecks(devtools: Devtools): Promise<void> {
  */
 async function runLiveRegionChecks(devtools: Devtools): Promise<void> {
   await devtools.evaluate<null>(comboboxSetup(ANNOUNCE_ID))
-  await scrollToParked(devtools)
+  if (!await scrollToParked(devtools)) {
+    check(
+      "a Combobox's live region is in the page, empty and costing nothing, before the field is used",
+      false,
+      "the Combobox field never came to rest in view",
+    )
+    return
+  }
   const parked = await devtools.evaluate<boolean>(REGION_PARK)
   const pristine = await devtools.evaluate<RegionReading>(REGION_STATE)
   const field = await devtools.evaluate<ComboboxReading>(COMBOBOX_STATE)

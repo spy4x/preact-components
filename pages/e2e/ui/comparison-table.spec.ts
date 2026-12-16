@@ -204,7 +204,92 @@ function comparisonTableSourceSpecs(): Spec[] {
   ]
 }
 
+/**
+ * `ComparisonTable` on a desktop (#891): the phone minimums stay below `sm`, so the capability
+ * column keeps its 8rem floor and product headers have none of their own.
+ */
+const comparisonTableDesktopSpec: Spec = {
+  name: "ComparisonTable: at 1280px the capability column keeps 8rem at least and product " +
+    "headers set no minimum width",
+  pageId: "ui",
+  run: async (page) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    const box = comparisonScroller(page, 0)
+    await box.scrollIntoViewIfNeeded()
+    const mins = await box.evaluate((node) => ({
+      capability: [...node.querySelectorAll("tbody th")].map((cell) =>
+        getComputedStyle(cell).minWidth
+      ),
+      products: [...node.querySelectorAll("thead th")].slice(1).map((cell) =>
+        getComputedStyle(cell).minWidth
+      ),
+    }))
+    if (mins.capability.length === 0 || mins.products.length === 0) {
+      throw new Error("no cells found: nothing to prove")
+    }
+    const rem = await page.evaluate(() =>
+      parseFloat(getComputedStyle(document.documentElement).fontSize)
+    )
+    if (mins.capability.some((min) => min !== `${8 * rem}px`)) {
+      throw new Error(`capability cells' minimum widths: ${mins.capability.join(", ")}`)
+    }
+    if (mins.products.some((min) => min !== "auto" && min !== "0px")) {
+      throw new Error(`product headers' minimum widths: ${mins.products.join(", ")}`)
+    }
+    return `capability ${mins.capability[0]}, products ${mins.products.join(", ")}`
+  },
+}
+
+/**
+ * `ComparisonTable` with four products on a desktop (#1836): the long product name wraps within
+ * 5rem, so the capability column keeps 12rem at least and the table fits its box. With two products
+ * the long name stays on one line.
+ */
+const comparisonTableDenseSpec: Spec = {
+  name: "ComparisonTable: at 1280px a four-product table wraps its long product name within " +
+    "5rem, keeps 12rem for capabilities and does not scroll; a two-product table keeps its " +
+    "long name on one line",
+  pageId: "ui",
+  run: async (page) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    // How many lines the last product's name takes, the capability column's width and the overflow.
+    const measure = (index: 0 | 1) =>
+      comparisonScroller(page, index).evaluate((node) => {
+        const name = document.createTreeWalker(
+          node.querySelector("thead th:last-child")!,
+          NodeFilter.SHOW_TEXT,
+        ).nextNode()!
+        const range = document.createRange()
+        range.selectNodeContents(name)
+        const tops = new Set([...range.getClientRects()].map((rect) => Math.round(rect.top)))
+        return {
+          name: name.textContent,
+          lines: tops.size,
+          width: range.getBoundingClientRect().width,
+          capability: node.querySelector("tbody th")!.getBoundingClientRect().width,
+          overflow: node.scrollWidth - node.clientWidth,
+        }
+      })
+    const rem = await page.evaluate(() =>
+      parseFloat(getComputedStyle(document.documentElement).fontSize)
+    )
+    const four = await measure(0)
+    const two = await measure(1)
+    const found = `four: "${four.name}" ${four.lines} lines ${four.width}px wide, ` +
+      `capability ${four.capability}px, overflow ${four.overflow}px; ` +
+      `two: "${two.name}" ${two.lines} lines`
+    if (four.lines < 2) throw new Error(`the long name stays on one line: ${found}`)
+    if (four.width > 5 * rem) throw new Error(`the long name is wider than 5rem: ${found}`)
+    if (four.capability < 12 * rem) throw new Error(`the capability column is narrow: ${found}`)
+    if (four.overflow > 0) throw new Error(`the four-product table scrolls: ${found}`)
+    if (two.lines !== 1) throw new Error(`the two-product table wraps its name: ${found}`)
+    return found
+  },
+}
+
 export const specs: readonly Spec[] = [
   ...comparisonTablePhoneSpecs(),
+  comparisonTableDesktopSpec,
+  comparisonTableDenseSpec,
   ...comparisonTableSourceSpecs(),
 ]

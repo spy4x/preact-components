@@ -47,14 +47,18 @@ export const LIVE_TIMELINE_START = 2
 
 /**
  * A live timeline fed by a timer that runs only between the presses of its start and stop button,
- * and is cleared when the card unmounts. The box has a fixed height, so a new step never moves the
- * rest of the page while the run fills it.
+ * and is cleared when the card unmounts. The demo owns the following state, so the toolbar never
+ * says "Following" while no run is going: idle it reads "Paused", Start and Stop follow and pause
+ * with the run, Pause leaves the run going, and Follow on a stopped run starts it. A caption and a
+ * rule above set the button apart from the static timeline before it. The box has a fixed height,
+ * so a new step never moves the rest of the page while the run fills it.
  */
 export function LiveTimelineDemo(): JSX.Element {
   const items = useSignal<TimelineItem[]>(
     Array.from({ length: LIVE_TIMELINE_START }, (_, index) => step(index)),
   )
   const running = useSignal(false)
+  const following = useSignal(false)
   useEffect(() => {
     if (!running.value) return
     const timer = setInterval(() => {
@@ -64,21 +68,39 @@ export function LiveTimelineDemo(): JSX.Element {
     return () => clearInterval(timer)
   }, [running.value])
   return (
-    <div class="flex flex-col items-start gap-3">
-      <Button
-        variant="outline"
-        size="sm"
-        class="min-h-11 sm:min-h-9"
-        data-e2e="timeline-live-run"
-        onClick={() => (running.value = !running.value)}
-      >
-        {running.value ? "Stop the run" : "Start the run"}
-      </Button>
+    <div class="flex flex-col gap-3 border-t border-subtle pt-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <p class="text-sm text-muted text-pretty">
+          Live: once the run starts, a step arrives every {LIVE_TIMELINE_TICK_MS / 1000} seconds.
+        </p>
+        <Button
+          variant="outline"
+          size="sm"
+          class="min-h-11 sm:min-h-9"
+          data-e2e="timeline-live-run"
+          onClick={() => {
+            running.value = !running.value
+            following.value = running.value
+          }}
+        >
+          {running.value ? "Stop the run" : "Start the run"}
+        </Button>
+      </div>
       <div
         class="h-72 w-full overflow-y-auto rounded-lg border border-subtle p-4"
         data-e2e="timeline-live-box"
       >
-        <Timeline live label="Build run" items={items.value} dataE2E="timeline-live" />
+        <Timeline
+          live
+          label="Build run"
+          items={items.value}
+          following={following.value}
+          onFollowingChange={(next) => {
+            following.value = next
+            if (next) running.value = true
+          }}
+          dataE2E="timeline-live"
+        />
       </div>
     </div>
   )

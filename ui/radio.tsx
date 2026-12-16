@@ -57,7 +57,9 @@ export interface RadioGroupProps
 }
 
 /**
- * One radio choice. The `name` is the caller's — the platform groups on it, this component does not.
+ * Radio button: one native radio input inside its label, for a single choice of a set; a whole
+ * labelled set is `RadioGroup`. The `name` is the caller's — the platform groups on it, this
+ * component does not.
  *
  * Wrapped in `forwardRef` from `./forward-ref.ts` — this package's own, not `preact/compat`'s; see
  * that file for why. Preact strips `ref` off a function component's props and applies it to the

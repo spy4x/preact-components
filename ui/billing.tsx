@@ -5,6 +5,7 @@ import type { Translator } from "@spy4x/platform/universal/i18n"
 import type { ComponentChildren, JSX } from "preact"
 import { useEffect, useId, useRef, useState } from "preact/hooks"
 import { Button, type ButtonLinkProps } from "./button.tsx"
+import { dataAttributes } from "./data-attributes.ts"
 import { EnhancedForm } from "./enhanced-form.tsx"
 import { ENGLISH, translate, useLabels, useT } from "./i18n.tsx"
 import {
@@ -74,6 +75,8 @@ export interface PricingPlan extends PlanPrice {
    * after the price comes from the `perUnit` label (`"per member / month"`) in place of `per`.
    */
   unit?: string
+  /** `data-*` attributes for this plan's "Choose" button, such as an analytics event name. */
+  chooseAttributes?: Record<`data-${string}`, string>
 }
 
 /** Words {@link PricingTable} shows or announces. Each one has an English default. */
@@ -108,7 +111,7 @@ export interface PricingTableLabels {
   chooseName: (planName: string) => string
   /**
    * Announced to screen readers from the plan whose "Choose" started the work, while `pending`
-   * holds. Defaults to `"One moment…"`.
+   * holds. Defaults to `"Setting up your plan…"`.
    */
   pending: string
   /**
@@ -127,7 +130,7 @@ export const defaultPricingTableLabels: PricingTableLabels = {
   highlighted: "Most popular",
   choose: "Choose",
   chooseName: (planName) => `Choose ${planName}`,
-  pending: "One moment…",
+  pending: "Setting up your plan…",
   failed: "Something went wrong. Try again.",
 }
 
@@ -168,6 +171,8 @@ function perUnitWords(
 export type BillingHeadingLevel = 2 | 3 | 4 | 5 | 6
 
 export interface PricingTableProps {
+  /** Any `data-*` attribute, such as an analytics event name, put on the table's root. */
+  [dataAttribute: `data-${string}`]: string | undefined
   /**
    * Every plan, each price on its own entry: a plan sold monthly and yearly is two entries with two
    * IDs. A plan with no `interval` shows under both intervals.
@@ -330,6 +335,7 @@ export function PricingTable(
     headingLevel = 3,
     labels,
     class: className,
+    ...rest
   }: PricingTableProps,
 ): JSX.Element {
   const translator = useT()
@@ -358,15 +364,15 @@ export function PricingTable(
   const Heading = `h${headingLevel}` as "h3"
 
   return (
-    <div class={join("group/pricing flex flex-col gap-6", className)}>
+    <div {...dataAttributes(rest)} class={join("group/pricing flex flex-col gap-6", className)}>
       {toggled && (
         <fieldset class="flex justify-center">
           <legend class="sr-only">{words.intervalLegend}</legend>
-          <div class="inline-flex gap-1 rounded-md border border-control bg-surface p-1">
+          <div class="inline-flex gap-1 rounded-lg border border-control bg-surface p-1">
             {intervals.map((each) => (
               <label
                 key={each}
-                class="group/option inline-flex cursor-pointer items-center gap-1 rounded-md px-3 py-1 text-sm font-medium text-foreground has-[:checked]:bg-selected has-[:checked]:font-semibold has-[:checked]:text-selected-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-focus"
+                class="group/option inline-flex cursor-pointer items-center gap-1 rounded-sm px-3 py-1 text-sm font-medium text-foreground has-[:checked]:bg-selected has-[:checked]:font-semibold has-[:checked]:text-selected-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-focus"
               >
                 <input
                   type="radio"
@@ -441,6 +447,7 @@ export function PricingTable(
               >
                 <input type="hidden" name={fieldName} value={plan.id} />
                 <Button
+                  {...plan.chooseAttributes}
                   type="submit"
                   variant={plan.highlighted ? "primary" : "outline"}
                   class="w-full"
@@ -461,7 +468,7 @@ export function PricingTable(
 /** Words {@link PlanCard} shows. Each one has an English default. */
 export interface PlanCardLabels {
   /**
-   * Each status, in words. Defaults to `"Trial"`, `"Active"`, `"Past due"`, `"Canceled"`,
+   * Each status, in words. Defaults to `"Trial"`, `"Active"`, `"Past due"`, `"Cancelled"`,
    * `"Incomplete"` and `"Paused"`, merged key by key, so a caller may pass some alone. A status with
    * no word shows no pill rather than an empty one.
    */
@@ -520,7 +527,7 @@ function statusWords(translator: Translator<string>): PlanCardLabels["status"] {
     [SubscriptionStatus.Trialing]: translate(translator, "PlanCard.status.trialing", "Trial"),
     [SubscriptionStatus.Active]: translate(translator, "PlanCard.status.active", "Active"),
     [SubscriptionStatus.PastDue]: translate(translator, "PlanCard.status.pastDue", "Past due"),
-    [SubscriptionStatus.Canceled]: translate(translator, "PlanCard.status.canceled", "Canceled"),
+    [SubscriptionStatus.Canceled]: translate(translator, "PlanCard.status.canceled", "Cancelled"),
     [SubscriptionStatus.Incomplete]: translate(
       translator,
       "PlanCard.status.incomplete",

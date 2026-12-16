@@ -47,7 +47,8 @@ const CARD =
 /**
  * Two cards at the end of a guide: the previous one and the next one, each a whole-card link
  * with a muted "Previous" or "Next" over the title. Stacked on a phone, side by side from `sm`,
- * the next card always on the end side. Arrows turn with the reading direction.
+ * the next card always on the end side. Arrows turn with the reading direction. Each link's
+ * accessible name reads "Previous: <title>" or "Next: <title>".
  *
  * Plain links, so it works on a server-rendered page with no JavaScript. With neither neighbour
  * it renders nothing.
@@ -59,6 +60,9 @@ export function PrevNext(
 ): JSX.Element | null {
   const words = useLabels("PrevNext", PREV_NEXT_LABELS, labels)
   if (!previous && !next) return null
+  // A hidden colon beside the visible word gets a space before it in Chromium's link name
+  // ("Previous : …"), so a hidden copy of the word carries the colon and the visible word is
+  // left out of the name.
   return (
     <nav
       aria-label={words.label}
@@ -69,7 +73,8 @@ export function PrevNext(
         <a href={previous.href} rel="prev" class={CARD}>
           <span class="flex items-center gap-1 text-sm text-muted">
             <IconArrowLeft class="size-4 rtl:-scale-x-100" />
-            {words.previous}
+            <span class="sr-only">{`${words.previous}: `}</span>
+            <span aria-hidden="true">{words.previous}</span>
           </span>
           <span class="font-medium text-balance text-foreground">{previous.title}</span>
         </a>
@@ -77,7 +82,8 @@ export function PrevNext(
       {next && (
         <a href={next.href} rel="next" class={cn(CARD, "items-end text-end sm:col-start-2")}>
           <span class="flex items-center gap-1 text-sm text-muted">
-            {words.next}
+            <span class="sr-only">{`${words.next}: `}</span>
+            <span aria-hidden="true">{words.next}</span>
             <IconArrowRight class="size-4 rtl:-scale-x-100" />
           </span>
           <span class="font-medium text-balance text-foreground">{next.title}</span>

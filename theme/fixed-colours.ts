@@ -1,5 +1,5 @@
 /**
- * Finds the fixed Tailwind colour classes a component must not use (#417): a step of the gray,
+ * Finds the fixed Tailwind colour classes a component must not use: a step of the gray,
  * slate, zinc, neutral or stone palette, and `white` or `black`. They ignore the theme tokens, so
  * an app that repaints the tokens is left with cool grey patches. `README.md` → "Replacing fixed
  * colours" says which token replaces each.

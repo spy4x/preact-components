@@ -1,5 +1,6 @@
 import { cn } from "@spy4x/preact-cn"
-import { IconXMark } from "@spy4x/preact-icons"
+import { IconImage, IconXMark } from "@spy4x/preact-icons"
+import { type Signal, useSignal } from "@preact/signals"
 import type { ComponentChildren, JSX } from "preact"
 import { useEffect, useRef, useState } from "preact/hooks"
 import { formatBytes } from "@spy4x/platform/universal/format-number"
@@ -9,6 +10,7 @@ import { TOUCH_TARGET } from "./touch-target.ts"
 import { isolate } from "./bdi.tsx"
 import { classifyFiles, matchesAccept, resolveLabels } from "./file-input-internals.ts"
 import { fieldErrorClass, fieldHintClass } from "./field-internals.ts"
+import { useFocusAfterRemoval } from "./use-focus-after-removal.ts"
 
 export { matchesAccept }
 
@@ -117,9 +119,10 @@ export interface FileInputProps {
   /** Dims the label and disables the input, the drop zone and every remove button. */
   disabled?: boolean
   /**
-   * Renders a small `URL.createObjectURL` preview next to an image file. Defaults to `true`. Every
-   * preview is revoked the moment its file leaves the list, and every remaining one is revoked on
-   * unmount — see {@link FileInput}'s own doc.
+   * Renders a small `URL.createObjectURL` preview next to an image file. Defaults to `true`. An
+   * image the browser cannot decode, such as HEIC outside Safari or a damaged file, shows an image
+   * icon instead of a broken image. Every preview is revoked the moment its file leaves the list,
+   * and every remaining one is revoked on unmount — see {@link FileInput}'s own doc.
    */
   previews?: boolean
   /** Called with the full accepted file list after a selection, a drop, or a removal. */
@@ -207,6 +210,13 @@ const dropZoneDisabled = "cursor-not-allowed opacity-50"
  * the instant its file is no longer in the list, and an unmount effect revokes every preview still
  * outstanding — both are what `URL.revokeObjectURL` is for, and both are counted by mutation in
  * this component's `pages/checks/ui.ts` proof, since neither can be seen in a render-to-string test.
+ * A preview the browser cannot decode gives way to an image icon. Previews exist only in the
+ * browser, so no server-rendered one can fail before hydration.
+ *
+ * **Removing a file keeps focus in the list.** Each file's remove button is a 44 px target. After
+ * a removal through it, focus moves to the next file's remove button, else the previous file's,
+ * else the file input itself (`useFocusAfterRemoval`). A new choice that replaces files moves
+ * nothing.
  *
  * **Works inside `Field`.** The native `<input type="file">` is a labelable element, so `Field`'s
  * ordinary element-child clone works unmodified:
@@ -267,8 +277,22 @@ export function FileInput(
   const [rejectionMessage, setRejectionMessage] = useState("")
   const inputRef = useRef<HTMLInputElement>(null)
   const previewUrls = useRef<Map<File, string>>(new Map())
+  // Preview URLs the browser could not decode; each one is revoked with its file like any other.
+  const failedPreviews = useSignal<ReadonlySet<string>>(new Set())
   const rejectionTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const [, forceRender] = useState(0)
+  const list = useRef<HTMLUListElement>(null)
+  // The key of the file a remove button just took out, so only that removal moves focus.
+  const removing = useSignal<string | null>(null)
+
+  // The list is not drawn without files, so the input takes focus when the last one goes.
+  useFocusAfterRemoval(list, files.map(fileKey), removing.value, {
+    fallback: () => inputRef.current,
+  })
+  // Cleared once the move is done, so removing the same file again after choosing it moves focus.
+  useEffect(() => {
+    if (removing.value !== null) removing.value = null
+  }, [removing.value])
 
   // Creates a preview for every image newly in `files`, revokes one for every file that left it.
   // `previews={false}` leaves the map empty, so nothing here creates a URL to revoke either.
@@ -370,6 +394,8 @@ export function FileInput(
 
   const removeFile = (file: File) => {
     const next = files.filter((candidate) => candidate !== file)
+    // Set with `files`, so the row leaves in the render that names the removal.
+    removing.value = fileKey(file)
     setFiles(next)
     syncInputFiles(next)
     onFiles?.(next)
@@ -490,17 +516,16 @@ export function FileInput(
         <span class="text-xs text-muted">{resolvedDropHint}</span>
       </div>
       {files.length > 0 && (
-        <ul class="mt-3 space-y-2">
+        <ul ref={list} class="mt-3 space-y-2">
           {files.map((file) => (
             <li
               key={fileKey(file)}
-              class="flex items-center gap-3 rounded-md border border-subtle px-3 py-2"
+              class="flex items-center gap-3 rounded-md border border-subtle py-1 ps-3 pe-1"
             >
               {previews && previewUrls.current.has(file) && (
-                <img
-                  src={previewUrls.current.get(file)}
-                  alt=""
-                  class="size-10 shrink-0 rounded object-cover"
+                <Preview
+                  src={previewUrls.current.get(file) ?? ""}
+                  failed={failedPreviews}
                 />
               )}
               <span class="min-w-0 flex-1 truncate text-sm text-foreground">
@@ -511,7 +536,7 @@ export function FileInput(
               </span>
               <button
                 type="button"
-                class="shrink-0 rounded p-1 text-placeholder hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
+                class="inline-flex size-11 shrink-0 items-center justify-center rounded text-placeholder hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus disabled:pointer-events-none disabled:opacity-50"
                 aria-label={removeFileLabel(file.name)}
                 disabled={disabled}
                 onClick={() => removeFile(file)}
@@ -553,6 +578,32 @@ function dedupeFiles(files: File[]): File[] {
     result.push(file)
   }
   return result
+}
+
+/**
+ * One file's 40 px preview. An image the browser cannot decode (HEIC outside Safari, a damaged
+ * file) adds its URL to `failed` and gives way to an image icon, so the row never shows a broken
+ * image. The failure belongs to that URL alone, so a new preview gets its own try.
+ */
+function Preview({ src, failed }: { src: string; failed: Signal<ReadonlySet<string>> }) {
+  if (failed.value.has(src)) {
+    return (
+      <span
+        data-e2e="file-input-icon"
+        class="flex size-10 shrink-0 items-center justify-center rounded bg-hover text-muted"
+      >
+        <IconImage class="size-5" aria-hidden="true" />
+      </span>
+    )
+  }
+  return (
+    <img
+      src={src}
+      alt=""
+      class="size-10 shrink-0 rounded object-cover"
+      onError={() => failed.value = new Set(failed.value).add(src)}
+    />
+  )
 }
 
 function UploadIcon(): JSX.Element {

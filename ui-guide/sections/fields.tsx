@@ -556,7 +556,9 @@ function RadioDemo() {
  * understood. A real `<form>` with its own submit button lets a browser check prove a real submit
  * is blocked while the field's text is refused, and posts once it is fixed. The "Add 5.00" button
  * changes `value` from outside the field, unrelated to typing, so a browser check can prove the
- * shown text re-syncs to an external change while the field is not focused.
+ * shown text re-syncs to an external change while the field is not focused. "Disable the field"
+ * lets a browser check prove a disabled field posts no amount. The BTC field passes
+ * its own `tooLargeMessage`, so a browser check can tell it from the English default.
  */
 function MoneyInputDemo() {
   const amount = useSignal<number | null>(1999)
@@ -564,6 +566,7 @@ function MoneyInputDemo() {
   const yen = useSignal<number | null>(null)
   const submits = useSignal(0)
   const lastSubmitted = useSignal("")
+  const locked = useSignal(false)
   return (
     <Stack gap="md">
       <form
@@ -582,6 +585,7 @@ function MoneyInputDemo() {
               currency="EUR"
               locale="de"
               name="guide-money-amount"
+              disabled={locked.value}
               onChange={(value) => amount.value = value}
             />
           </Field>
@@ -602,14 +606,29 @@ function MoneyInputDemo() {
             >
               Add 5.00
             </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              data-e2e="money-input-lock"
+              onClick={() => locked.value = !locked.value}
+            >
+              {locked.value ? "Enable the field" : "Disable the field"}
+            </Button>
           </Cluster>
         </Stack>
       </form>
-      <Field id="guide-money-btc" label="Balance (BTC, 8 decimals)" class="max-w-xs">
+      <Field
+        id="guide-money-btc"
+        label="Balance (BTC, 8 decimals)"
+        hint="Type 100000000 to see the caller's own too-large message."
+        class="max-w-xs"
+      >
         <MoneyInput
           value={coins.value}
           currency="BTC"
           decimals={8}
+          tooLargeMessage="No balance is that large"
           onChange={(value) => coins.value = value}
         />
       </Field>
@@ -695,12 +714,62 @@ function CurrencyFieldDemo() {
           onChange={(next) => code.value = next}
           options={currencyChoices}
           recent={["EUR", "USD", "THB"]}
+          optionNote={coinNote}
         />
       </Field>
       <p class="text-xs text-muted" data-e2e="currency-value">
         code: {code.value ?? "(none)"}
       </p>
+      <CurrencyFieldDialogDemo />
     </Stack>
+  )
+}
+
+/**
+ * A `CurrencyField` with `autoFocus` as the only field of a `Modal`: the dialog opens with the
+ * field focused and its list closed, so the title and the buttons stay in sight.
+ */
+function CurrencyFieldDialogDemo() {
+  const open = useSignal(false)
+  const code = useSignal<string | null>("EUR")
+  const close = () => open.value = false
+  return (
+    <Cluster>
+      <Button
+        variant="outline"
+        size="sm"
+        data-e2e="currency-dialog-open"
+        onClick={() => open.value = true}
+      >
+        Change default currency
+      </Button>
+      {open.value && (
+        <Modal
+          open
+          onClose={close}
+          title="Default currency"
+          cancelLabel="Close"
+          dataE2E="guide-currency-dialog"
+          footer={
+            <>
+              <Button variant="outline" onClick={close}>Cancel</Button>
+              <Button onClick={close}>Save</Button>
+            </>
+          }
+        >
+          <Field id="guide-currency-dialog-field" label="Default currency">
+            <CurrencyField
+              ariaLabel="Default currency"
+              value={code.value}
+              onChange={(next) => code.value = next}
+              options={currencyChoices}
+              optionNote={coinNote}
+              autoFocus
+            />
+          </Field>
+        </Modal>
+      )}
+    </Cluster>
   )
 }
 
@@ -708,6 +777,10 @@ function CurrencyFieldDemo() {
 const currencyChoices = currencyOptions("en", [
   { code: "BTC", name: "Bitcoin", decimals: 8 },
 ])
+
+/** The note the guide's coin carries: `Intl` knows no rate for it. */
+const coinNote = (option: { code: string }) =>
+  option.code === "BTC" ? "No exchange rate" : undefined
 
 /**
  * Two rename fields: one whose save takes a moment and succeeds, one whose save always fails, so
@@ -906,7 +979,7 @@ function ColorFieldDemo() {
         <Cluster gap="sm">
           <Button type="submit" size="sm">Save</Button>
           <p class="text-xs text-muted" data-e2e="color-field-saves">
-            saves: {saves.value}, saved: {saved.value || "(none)"}
+            Saves: {saves.value}, saved: {saved.value || "(none)"}
           </p>
         </Cluster>
       </Stack>
@@ -974,22 +1047,39 @@ function IconPickerDemo() {
 /** A server-rendered single choice: page CSS reads the checked radio, no script needed. */
 function RadioChipsDemo() {
   return (
-    <div class="flex flex-col gap-3 [&:has(#radio-chips-read-only:checked)_[data-tool=delete]]:hidden">
-      <RadioChips
-        legend="Which tools the server offers"
-        hint="Read only hides the tools that change data."
-        name="demo-radio-chips-mode"
-        defaultValue="all"
-        options={[
-          { value: "all", label: "All tools", id: "radio-chips-all" },
-          { value: "read-only", label: "Read only", id: "radio-chips-read-only" },
-          { value: "none", label: "None", disabled: true },
-        ]}
-      />
-      <p class="text-xs text-muted" data-e2e="radio-chips-tools">
-        <span>list_events</span> <span data-tool="delete">· delete_event</span>
-      </p>
-    </div>
+    <Stack gap="md">
+      <div class="flex flex-col gap-3 [&:has(#radio-chips-read-only:checked)_[data-tool=delete]]:hidden">
+        <RadioChips
+          legend="Which tools the server offers"
+          hint="Read only hides the tools that change data."
+          name="demo-radio-chips-mode"
+          defaultValue="all"
+          options={[
+            { value: "all", label: "All tools", id: "radio-chips-all" },
+            { value: "read-only", label: "Read only", id: "radio-chips-read-only" },
+            { value: "none", label: "None", disabled: true },
+          ]}
+        />
+        <p class="text-xs text-muted" data-e2e="radio-chips-tools">
+          <span>list_events</span> <span data-tool="delete">· delete_event</span>
+        </p>
+      </div>
+      <div class="flex flex-col gap-2">
+        <DemoNote>
+          With <code>hideLegend</code>, the legend names the group for screen readers only.
+        </DemoNote>
+        <RadioChips
+          legend="Billing period"
+          hideLegend
+          name="demo-radio-chips-period"
+          defaultValue="monthly"
+          options={[
+            { value: "monthly", label: "Monthly" },
+            { value: "yearly", label: "Yearly" },
+          ]}
+        />
+      </div>
+    </Stack>
   )
 }
 
@@ -1411,7 +1501,14 @@ export const fieldDemos = {
         name: "autoFocus",
         type: "boolean",
         default: "false",
-        description: "Focuses the field when a `Modal` around it opens.",
+        description:
+          "Focuses the field when a `Modal` around it opens, with the list closed until typing, an arrow key or a click.",
+      },
+      {
+        name: "optionNote",
+        type: "(option: CurrencyOption) => string | undefined",
+        description:
+          "A muted second line under an option's name, such as “No exchange rate”; search ignores it.",
       },
     ],
     snippet: `<Field id="currency" label="Currency">
@@ -1420,6 +1517,7 @@ export const fieldDemos = {
     onChange={(next) => code.value = next}
     options={currencyOptions("en")}
     recent={["EUR", "USD"]}
+    optionNote={(option) => option.code === "BTC" ? "No exchange rate" : undefined}
   />
 </Field>`,
     render: () => <CurrencyFieldDemo />,
@@ -1589,7 +1687,7 @@ export const fieldDemos = {
         name: "presets",
         type: "{ value, label }[]",
         default: "COLOR_PRESETS",
-        description: "The swatches before Custom: a gray and 15 hues.",
+        description: "The swatches before Custom: a grey and 15 hues.",
       },
       {
         name: "allowNone / noneLabel",
@@ -1693,10 +1791,16 @@ export const fieldDemos = {
         description: "The group's accessible name, rendered as the `<legend>`.",
       },
       {
-        name: "hideLegend / legendClass",
-        type: "boolean / string",
-        default: `false / "pc-label mb-2"`,
-        description: "Keep the legend for screen readers only, or replace its classes.",
+        name: "hideLegend",
+        type: "boolean",
+        default: "false",
+        description: "Keep the legend for screen readers only.",
+      },
+      {
+        name: "legendClass",
+        type: "string",
+        default: `"pc-label mb-2"`,
+        description: "Replace the legend's classes.",
       },
       {
         name: "hint",
@@ -1777,7 +1881,7 @@ export const fieldDemos = {
         type: "BadgeTone",
         default: `"primary"`,
         description:
-          "A pressed chip's tone, with a check before its text; an unpressed chip is plain, on the surface. `color`, with `Badge`'s old palette names, is its deprecated name.",
+          "A pressed chip's tone, with a check in its top end corner that takes no width; an unpressed chip is plain, on the surface. `color`, with `Badge`'s old palette names, is its deprecated name.",
       },
     ],
     snippet: `<ToggleChips

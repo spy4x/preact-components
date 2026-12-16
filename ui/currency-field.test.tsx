@@ -1,7 +1,7 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { render } from "preact-render-to-string"
-import { currencyOptions } from "@spy4x/platform/universal/money-core"
+import { type CurrencyOption, currencyOptions } from "@spy4x/platform/universal/money-core"
 import { CurrencyField, filterCurrencies } from "./currency-field.tsx"
 
 const OPTIONS = currencyOptions("en")
@@ -16,6 +16,19 @@ describe("filterCurrencies", () => {
   it("puts the option whose code is the query first, before a name that ranks higher", () => {
     // A word search alone ranks the Belarusian Ruble above RUB for "rub".
     expect(codes("rub").slice(0, 2)).toEqual(["RUB", "BYN"])
+  })
+
+  it("puts the option whose symbol is the query first, in any case", () => {
+    // A word search alone lists RON, RUB, RWF and BYN before BRL for "R$".
+    expect(codes("R$")[0]).toBe("BRL")
+    expect(codes("r$")[0]).toBe("BRL")
+    expect(codes("A$")[0]).toBe("AUD")
+  })
+
+  it("breaks a tie between equally good matches in favour of the most traded currency", () => {
+    // A word search alone lists AUD, BSD and BBD before USD for "dollar".
+    expect(codes("dollar")[0]).toBe("USD")
+    expect(codes("pound")[0]).toBe("GBP")
   })
 
   it("lists the recent codes first, in the order given, while nothing is typed", () => {
@@ -37,6 +50,7 @@ describe("filterCurrencies", () => {
   it("matches a symbol-only query on symbols rather than listing everything", () => {
     const dollars = codes("$")
     expect(dollars[0]).toBe("USD")
+    expect(dollars).toContain("AUD")
     expect(dollars).toContain("CAD")
     expect(dollars).not.toContain("EUR")
     expect(codes("£")[0]).toBe("GBP")
@@ -81,6 +95,92 @@ describe("CurrencyField", () => {
     )
     expect(html).toContain('aria-labelledby="lbl"')
     expect(html).not.toContain('aria-label="Currency"')
+  })
+
+  describe("optionNote", () => {
+    const BTC = { code: "BTC", name: "Bitcoin", symbol: "₿", decimals: 8, aliases: ["BTC", "₿"] }
+    const WITH_COIN = [...OPTIONS, BTC]
+    const NOTE = "No exchange rate"
+    /** The `role="option"` row of `code` in `html`. */
+    const rowOf = (html: string, code: string) =>
+      html.match(new RegExp(`<li[^>]*role="option"[^>]*>(?:(?!</li>).)*?>${code}<.*?</li>`))
+        ?.[0] ?? ""
+
+    it("renders a row with no note line when optionNote is absent", () => {
+      const html = render(<CurrencyField value={null} onChange={() => {}} options={WITH_COIN} />)
+      const row = rowOf(html, "BTC")
+      expect(row).toContain("Bitcoin")
+      expect(row).not.toContain("data-note")
+    })
+
+    it("draws no note element for an option whose note is undefined or empty", () => {
+      const html = render(
+        <CurrencyField
+          value={null}
+          onChange={() => {}}
+          options={WITH_COIN}
+          optionNote={(option) => option.code === "EUR" ? "" : undefined}
+        />,
+      )
+      expect(rowOf(html, "EUR")).toContain("Euro")
+      expect(html).not.toContain("data-note")
+    })
+
+    it("shows the note muted on its own line under the name, after the code and the name", () => {
+      const html = render(
+        <CurrencyField
+          value={null}
+          onChange={() => {}}
+          options={WITH_COIN}
+          optionNote={(option) => option.code === "BTC" ? NOTE : undefined}
+        />,
+      )
+      const row = rowOf(html, "BTC")
+      const note = row.match(/<span([^>]*data-note[^>]*)>([^<]*)<\/span>/)
+      expect(note?.[2]).toBe(NOTE)
+      expect(note?.[1]).toMatch(/class="[^"]*\bblock\b[^"]*\btext-muted\b/)
+      expect(row.indexOf("BTC")).toBeLessThan(row.indexOf("Bitcoin"))
+      expect(row.indexOf("Bitcoin")).toBeLessThan(row.indexOf(NOTE))
+      expect(rowOf(html, "EUR")).not.toContain("data-note")
+    })
+
+    it("keeps the note out of the closed field's text", () => {
+      const html = render(
+        <CurrencyField
+          value="BTC"
+          onChange={() => {}}
+          options={WITH_COIN}
+          optionNote={() => NOTE}
+        />,
+      )
+      expect(html.match(/<input[^>]*>/)?.[0]).toContain('value="Bitcoin (BTC)"')
+    })
+  })
+
+  describe("row symbol", () => {
+    /** The text of the symbol column in the row of `code`, or `null` when the row shows none. */
+    const symbolOf = (options: CurrencyOption[], code: string) => {
+      const html = render(<CurrencyField value={null} onChange={() => {}} options={options} />)
+      const row = html.match(
+        new RegExp(`<li[^>]*role="option"[^>]*>(?:(?!</li>).)*?>${code}<.*?</li>`),
+      )?.[0]
+      expect(row).toBeDefined()
+      return row!.match(/<span class="text-muted" aria-hidden="true">([^<]*)<\/span>/)?.[1] ?? null
+    }
+
+    it("shows the narrow symbol when the symbol is only the code", () => {
+      expect(symbolOf(OPTIONS, "THB")).toBe("฿")
+      expect(symbolOf(OPTIONS, "AFN")).toBe("؋")
+    })
+
+    it("shows the symbol when it differs from the code", () => {
+      expect(symbolOf(OPTIONS, "USD")).toBe("$")
+    })
+
+    it("shows no symbol for a custom option whose symbol is its code", () => {
+      const points = { code: "PTS", name: "Points", symbol: "PTS", decimals: 0, aliases: ["PTS"] }
+      expect(symbolOf([...OPTIONS, points], "PTS")).toBeNull()
+    })
   })
 
   it("shows an empty field for a code that is not among the options", () => {

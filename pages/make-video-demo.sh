@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Remakes the LoopVideo card's six-second test loops (light and dark, WebM and MP4), their posters,
-# and the DemoVideo card's dark poster, in `video-demo/`. Needs ffmpeg with libvpx-vp9, libx264 and
-# libwebp. The loop is seamless: the box crosses the card in six seconds and wraps, and the bar
-# fills in the same six seconds and starts empty again.
+# the DemoVideo card's dark poster and the PageHero card's portrait screenshot, in `video-demo/`.
+# Needs ffmpeg with libvpx-vp9, libx264 and libwebp. The loop is seamless: the box crosses the card
+# in six seconds and wraps, and the bar fills in the same six seconds and starts empty again.
 set -euo pipefail
 cd "$(dirname "$0")/video-demo"
 
@@ -32,3 +32,7 @@ loop dark 0x09090b 0x18181b 0x60a5fa
 # The DemoVideo card's dark poster: its light poster, inverted and dimmed.
 ffmpeg -y -hide_banner -loglevel error -i poster.webp -vf "negate,eq=brightness=-0.25" \
   -c:v libwebp -quality 80 poster-dark.webp
+
+# The PageHero card's portrait screenshot: the middle 4:5 of the light poster, 288×360.
+ffmpeg -y -hide_banner -loglevel error -i poster.webp -vf "crop=288:360:176:0" \
+  -c:v libwebp -quality 80 portrait.webp

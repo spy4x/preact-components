@@ -36,7 +36,7 @@ export interface CalendarFocusInput {
   minDate: string
   maxDate: string
   availableByDate: Readonly<Record<string, number>>
-  /** The locale's first weekday, `1` = Monday … `7` = Sunday. */
+  /** The week's first day as the grid draws it, `1` = Monday … `7` = Sunday. */
   firstWeekday: number
   onSelectMonth?: (monthAnchor: string) => void
 }
@@ -459,14 +459,14 @@ export function useCalendarFocus(input: CalendarFocusInput): CalendarFocus {
 /**
  * The first and last day of the week `date` sits in, clipped to `date`'s own month.
  *
- * Worked out from the date and the locale's first weekday rather than from the rendered grid, so a
+ * Worked out from the date and the grid's first weekday rather than from the rendered grid, so a
  * Home or End arriving before the render that a Page Down asked for is still answered about the
  * week the reader is actually on.
  *
  * @param date A day of the month in question.
  * @param firstWeekday The week's first day, `1` = Monday … `7` = Sunday.
  */
-function weekEnds(date: string, firstWeekday: number): { first: string; last: string } {
+export function weekEnds(date: string, firstWeekday: number): { first: string; last: string } {
   const leading = monthFirstWeekday(date, firstWeekday)
   const dayNumber = Number(date.slice(8, 10))
   const column = (leading + dayNumber - 1) % WEEK
