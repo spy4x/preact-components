@@ -4,6 +4,7 @@ import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
 import { createTranslator } from "@spy4x/platform/universal/i18n"
 import { render } from "preact-render-to-string"
 import { I18nContext } from "./i18n.tsx"
+import ar from "./i18n/ar.ts"
 import de from "./i18n/de.ts"
 import en from "./i18n/en.ts"
 import {
@@ -14,6 +15,7 @@ import {
 } from "./subscribe-form.tsx"
 
 const GERMAN = createTranslator({ language: "de", catalogs: [{ source: en, translation: de }] })
+const ARABIC = createTranslator({ language: "ar", catalogs: [{ source: en, translation: ar }] })
 
 const html = (props: Partial<SubscribeFormProps> = {}) =>
   render(<SubscribeForm id="news" action="/subscribe" {...props} />)
@@ -145,6 +147,17 @@ describe("SubscribeForm", () => {
       'Updates gehen bereits an <bdi class="font-medium text-foreground">ana@example.com</bdi>.',
     )
     expect(german({ status: "already" })).toContain(de["SubscribeForm.alreadyBodyWithoutEmail"])
+  })
+
+  it("sets the address in bold once in Arabic, where the translator isolates it already", () => {
+    const markup = render(
+      <I18nContext.Provider value={ARABIC}>
+        <SubscribeForm id="news" action="/subscribe" status="sent" email="ana@example.com" />
+      </I18nContext.Provider>,
+    )
+    expect(markup).toContain(
+      `أرسلنا رابطًا إلى <bdi class="font-medium text-foreground">ana@example.com</bdi>. افتحه`,
+    )
   })
 
   it("keeps the English lines in step with the English catalog", () => {

@@ -183,16 +183,20 @@ const FORM_STATUS: Record<SubscribeStatus, EnhancedFormStatus> = {
 
 /**
  * `text` with the first `email` in it set in the foreground colour, isolated so a right-to-left
- * sentence keeps the address in one piece.
+ * sentence keeps the address in one piece. A right-to-left translator already wraps the address in
+ * isolate marks (U+2068 and U+2069); the `<bdi>` replaces them.
  */
 function withAddress(text: string, email: string | undefined): ComponentChildren {
-  const at = email ? text.indexOf(email) : -1
-  if (!email || at < 0) return text
+  if (!email) return text
+  const isolated = `\u2068${email}\u2069`
+  const found = text.includes(isolated) ? isolated : email
+  const at = text.indexOf(found)
+  if (at < 0) return text
   return (
     <>
       {text.slice(0, at)}
       <bdi class="font-medium text-foreground">{email}</bdi>
-      {text.slice(at + email.length)}
+      {text.slice(at + found.length)}
     </>
   )
 }
