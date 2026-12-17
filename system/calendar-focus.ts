@@ -98,7 +98,7 @@ export function useCalendarFocus(input: CalendarFocusInput): CalendarFocus {
   const requestedDate = requested.value
 
   // The day the Tab stop was on when a month arrow asked for another month, so a month the caller
-  // does not draw leaves the Tab stop where it was (#202). No focus moves for it: the reader is
+  // does not draw leaves the Tab stop where it was. No focus moves for it: the reader is
   // standing on the arrow they clicked.
   //
   // A candidate rather than a correction, and that is what separates it from the keyboard's

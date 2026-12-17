@@ -403,7 +403,6 @@ export const CLASSES: readonly string[] = [
   "text-base",
   "text-canvas",
   "text-center",
-  "text-current",
   "text-danger",
   "text-ellipsis",
   "text-foreground",

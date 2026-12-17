@@ -1,6 +1,6 @@
 import { join } from "@spy4x/preact-cn/join"
 import { IconAlertTriangle, IconCheck, IconLockClosed } from "@spy4x/preact-icons"
-import { formatMoney } from "@spy4x/platform/universal/money-core"
+import { formatMoney, type MoneyOptions } from "@spy4x/platform/universal/money-core"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import type { ComponentChildren, JSX } from "preact"
 import { useEffect, useId, useRef, useState } from "preact/hooks"
@@ -50,7 +50,7 @@ export type SubscriptionStatusValue = SubscriptionStatus | 1 | 2 | 3 | 4 | 5 | 6
 
 /** A price: an amount in the currency's smallest unit, and how often it is charged. */
 export interface PlanPrice {
-  /** In `currency`'s smallest unit: `1200` is €12.00 for `EUR`. Formatted with `formatMoney`. */
+  /** In `currency`'s smallest unit: `1299` is €12.99 for `EUR`. A whole amount prints as `€12`. */
   amount: number
   /** ISO 4217 code, such as `"EUR"`. */
   currency: string
@@ -221,6 +221,9 @@ export interface PricingTableProps {
   class?: string
 }
 
+/** A whole price prints without cents (`€9`, not `€9.00`); any other keeps them (`€9.99`). */
+const PRICE_FORMAT: MoneyOptions = { trailingZeroDisplay: `stripIfInteger` }
+
 /** Identifier of an interval in markup: the toggle's values and the CSS that reads them. */
 const INTERVAL_KEYS: Record<BillingInterval, "month" | "year"> = {
   [BillingInterval.Month]: "month",
@@ -259,9 +262,10 @@ interface BillingFormProps {
  * throw or a rejection is handed to the global `reportError`, so it reaches the console and the
  * app's `error` listener, and the form shows `failedLabel` under its button.
  *
- * While `pending`, the disabled fieldset drops focus and `EnhancedForm` parks it on its live
- * region, which is off screen here: the busy button's spinner is what a sighted visitor sees. When
- * `pending` ends, focus that is still on the region goes back to the submit button.
+ * While `pending`, the disabled fieldset drops focus to `<body>`: the live region is off screen
+ * here, so `EnhancedForm` does not focus it, and the busy button's spinner is what a sighted
+ * visitor sees. When `pending` ends, focus goes back to the submit button, provided it was inside
+ * this form when the visitor submitted and is still on `<body>` or the region.
  *
  * The form fills its footer and drops the `space-y-4` gap `EnhancedForm` puts under its fields.
  */
@@ -270,20 +274,30 @@ function BillingForm(
 ): JSX.Element {
   const [failed, setFailed] = useState(false)
   const boxRef = useRef<HTMLDivElement>(null)
+  // Focus was inside this form when the visitor last submitted, and no return has used that yet.
+  const inFormAtSubmitRef = useRef(false)
 
   useEffect(() => {
     if (pending) return
     const box = boxRef.current
     const active = globalThis.document?.activeElement
-    if (!box || !active || active.getAttribute("role") !== "status" || !box.contains(active)) {
-      return
-    }
-    box.querySelector<HTMLElement>(`button[type="submit"]`)?.focus()
+    const armed = inFormAtSubmitRef.current
+    inFormAtSubmitRef.current = false
+    if (!box || !active || !armed) return
+    const dropped = active === globalThis.document?.body ||
+      (active.getAttribute("role") === "status" && box.contains(active))
+    if (dropped) box.querySelector<HTMLElement>(`button[type="submit"]`)?.focus()
   }, [pending])
 
   const shownFailure = failed && !pending
   return (
-    <div ref={boxRef} class="w-full">
+    <div
+      ref={boxRef}
+      class="w-full"
+      onSubmitCapture={() => {
+        inFormAtSubmitRef.current = !!boxRef.current?.contains(globalThis.document?.activeElement)
+      }}
+    >
       <EnhancedForm
         action={action}
         status={pending ? "sending" : shownFailure ? "failed" : "idle"}
@@ -415,7 +429,12 @@ export function PricingTable(
               </div>
               <p class="flex flex-wrap items-baseline gap-1">
                 <span class="text-3xl font-semibold">
-                  {formatMoney(plan.amount, plan.currency, locale ?? translator.language)}
+                  {formatMoney(
+                    plan.amount,
+                    plan.currency,
+                    locale ?? translator.language,
+                    PRICE_FORMAT,
+                  )}
                 </span>
                 {plan.unit
                   ? (
@@ -549,9 +568,9 @@ export interface PlanCardProps {
   /** One short line under the name, such as `"The cloud, run for you"`. */
   description?: string
   /**
-   * The plan's price, shown under its name: an amount formatted with `formatMoney`, or a string the
-   * caller formatted, such as `"Free"` or `"$4 a month"`, shown as given. Left out, the card shows
-   * none.
+   * The plan's price, shown under its name: an amount formatted with `formatMoney`, a whole one
+   * with no cents (`€9`), or a string the caller formatted, such as `"Free"` or `"$4 a month"`,
+   * shown as given. Left out, the card shows none.
    */
   price?: PlanPrice | string
   /** A second price line under the price, such as `"or $40 a year, 2 months free"`. */
@@ -745,7 +764,7 @@ export function PlanCard(
             <span class={join("font-semibold", status === undefined ? "text-3xl" : "text-xl")}>
               {typeof price === "string"
                 ? price
-                : formatMoney(price.amount, price.currency, formatLocale)}
+                : formatMoney(price.amount, price.currency, formatLocale, PRICE_FORMAT)}
             </span>
             {typeof price !== "string" && price.interval !== undefined &&
               words.per[price.interval] && (

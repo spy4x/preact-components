@@ -13,7 +13,7 @@
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { cn } from "@spy4x/preact-cn"
 import { ariaKeyShortcutList, useApplePlatform } from "@spy4x/preact-ui/hotkeys"
-import { ENGLISH, useT } from "@spy4x/preact-ui/i18n"
+import { ENGLISH, useLabels, useT } from "@spy4x/preact-ui/i18n"
 import { Kbd, KBD_LABELS, type KbdLabels, keyFaces, sequenceSteps } from "@spy4x/preact-ui/kbd"
 import { followLinkClick, isPlainClick, type LinkClickEvent } from "@spy4x/preact-ui/link"
 import { type ComponentChildren, createContext, type JSX } from "preact"
@@ -403,7 +403,8 @@ export function entryKeyShortcuts(
 /**
  * A cell's tooltip words: the label, and the first of {@link RailItem.keyshortcuts} in brackets as
  * the platform writes it, such as "Search (Ctrl+K)" or "Search (⌘K)". A sequence's presses are
- * separated by a space on every platform: "Transactions (G X)".
+ * joined by {@link KbdLabels.then}, as `Kbd` joins them: "Transactions (G then X)". The `+` key is
+ * {@link KbdLabels.plus} outside Apple platforms: "Zoom (Ctrl+Plus)", and "Zoom (⌘+)" on them.
  */
 export function entryTip(
   label: string,
@@ -417,7 +418,7 @@ export function entryTip(
   const presses = sequenceSteps(first).map((press) =>
     keyFaces(press, apple, words).map((face) => face.text).join(apple ? "" : "+")
   )
-  return `${label} (${presses.join(" ")})`
+  return `${label} (${presses.join(` ${words.then} `)})`
 }
 
 /**
@@ -441,7 +442,7 @@ function KeyHint(
         keys={keys}
         apple={apple}
         labels={labels}
-        class="flex-wrap justify-center text-current"
+        class="flex-wrap justify-center"
       />
     </span>
   )
@@ -459,6 +460,8 @@ export function Entry(props: EntryProps): JSX.Element {
   const ports: EntryPorts = { navigate, onSelect, navigateLink }
   const { Icon, label, href, key, counter, attributes, keyshortcuts } = item
   const apple = useApplePlatform()
+  // The tooltip's words come from the catalog as the key hint's `Kbd` does, so both say "dann".
+  const kbdWords = useLabels("Kbd", KBD_LABELS, props.kbdLabels)
   const translator = useT()
   const shortcuts = entryKeyShortcuts(keyshortcuts, apple)
   const spoken = item.ariaLabel ?? label
@@ -521,7 +524,7 @@ export function Entry(props: EntryProps): JSX.Element {
     <div class={cellGroup} data-rail-cell="">
       {control}
       {variant === "icons" && Icon && (
-        <RailTooltip>{entryTip(label, keyshortcuts, apple, props.kbdLabels)}</RailTooltip>
+        <RailTooltip>{entryTip(label, keyshortcuts, apple, kbdWords)}</RailTooltip>
       )}
     </div>
   )

@@ -111,7 +111,7 @@ export interface RailItem {
    * such as `["mod+k", "/"]` for a search the app opens from anywhere. The rail does not bind them:
    * the app does. The entry announces them all in `aria-keyshortcuts`, and the icons variant's
    * tooltip shows the first one after the label as the platform writes it: "Search (Ctrl+K)", or
-   * "Search (⌘K)" on Apple platforms. A sequence such as `"g x"` is shown, "Transactions (G X)",
+   * "Search (⌘K)" on Apple platforms. A sequence such as `"g x"` is shown, "Transactions (G then X)",
    * but not announced: the attribute has no syntax for one. The labels variant's column draws the
    * first under the label with `Kbd` instead, only where the main pointer is fine, and hidden from
    * screen readers. The phone's tab and sheet row show no hint, since a touch screen has no keys to
@@ -162,7 +162,10 @@ export interface RailLabels {
    * number, so "Notifications, 3"; `(count) => \`${count} unread\`` gives "Notifications, 3 unread".
    */
   counter?: (count: number) => string
-  /** The words a key shortcut's hint shows in a tooltip, such as "Ctrl"; see `KBD_LABELS`. */
+  /**
+   * The words a key shortcut's hint shows in a tooltip, such as "Ctrl" or "then"; see
+   * `KBD_LABELS`. Left out, each comes from the `Kbd.*` catalog keys, as in `Kbd`.
+   */
   kbd?: Partial<KbdLabels>
 }
 
@@ -393,7 +396,8 @@ const tabSlot = "flex-1 max-w-1/2 only:max-w-none px-px py-1 first:ps-1 last:pe-
  * `showModal()`; Escape closes it natively, and a backdrop click closes it natively too where the
  * browser honours `closedby="any"` (Chrome and Edge 134+, Firefox 141+, no shipping Safari) and
  * here otherwise. Choosing an entry, the close button, a plain click on any link inside it, or a
- * click on any element marked `data-rail-close` closes it as well. Every way of closing ends in the
+ * click on any element marked `data-rail-close` closes it as well; a link inside an element marked
+ * `data-keep-open` leaves it open. Every way of closing ends in the
  * `close` event, which returns focus to the last slot. With no JavaScript, the last slot and the
  * close button still work in a browser that supports `command`/`commandfor` invokers, and every
  * entry with an `href` is a link. The last slot is marked current, filled and with
@@ -700,8 +704,10 @@ export function Rail(props: RailProps): JSX.Element {
             if (event.target === dialogRef.current) return close()
             const target = event.target as Element
             // A link leaves this page as an entry does, so the sheet closes; a modified click opens
-            // elsewhere and leaves it open. A caller's own control asks with `data-rail-close`.
+            // elsewhere and leaves it open. A caller's own control asks with `data-rail-close`, and
+            // one whose press starts work it shows, such as a busy sign-out, with `data-keep-open`.
             if (target.closest?.("[data-rail-close]")) return close()
+            if (target.closest?.("[data-keep-open]")) return
             const link = target.closest?.("a[href]")
             if (link && isPlainClick(event)) close()
           }}

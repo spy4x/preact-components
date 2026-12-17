@@ -1,6 +1,7 @@
 import type { Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
-import { axePasses, withoutScripts } from "./shared.ts"
+import { axeCleanIn } from "../axe-clean.ts"
+import { withoutScripts } from "./shared.ts"
 
 /** Width of the inline-end fade mask (`2rem` at 16 px root) and focus-ring padding (`scroll-ps-1`). */
 const FADE_PX = 32
@@ -60,7 +61,7 @@ export const specs: readonly Spec[] = [
     colorScheme,
     run: async (page) => {
       await page.locator(`#demo-LinkChips nav[aria-label="Topics"] a`).first().waitFor()
-      return await axePasses(page, ["#demo-LinkChips", "#demo-LinkChipsScroll"])
+      return await axeCleanIn(page, ["#demo-LinkChips", "#demo-LinkChipsScroll"])
     },
   })),
   {

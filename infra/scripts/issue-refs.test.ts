@@ -15,11 +15,7 @@ import { ROOT } from "./workspace.ts"
 const PENDING: readonly string[] = [
   "cn",
   "signals",
-  "charts",
-  "system",
-  "crud",
   "map",
-  "ui-guide",
 ]
 
 /** One issue reference: a `#` and digits in parentheses. */

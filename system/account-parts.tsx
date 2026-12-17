@@ -85,6 +85,10 @@ export interface AccountControlProps {
   type?: "button" | "submit"
   /** The item's {@link AccountMenuItem.keyshortcuts}, to announce and show; never bound. */
   keyshortcuts?: readonly string[]
+  /** The item's {@link AccountMenuItem.busy}: a spinner, busy and unavailable, presses ignored. */
+  busy?: boolean
+  /** The press leaves the menu or the sheet open: the item was given `busy`, true or false. */
+  keepOpen?: boolean
   dataE2E?: string
   children: ComponentChildren
 }
@@ -95,8 +99,8 @@ export interface AccountControlProps {
  * `reload` gets no `navigate`, so its click loads the page.
  *
  * The form carries `role="none"`, so the accessibility tree keeps the submit button as the item
- * itself, the way `Dropdown` expects its items to sit in a wrapper with no role of its own (#535,
- * #537). The post needs no client code; once hydrated, an `onClick` cancels it and runs instead.
+ * itself, the way `Dropdown` expects its items to sit in a wrapper with no role of its own.
+ * The post needs no client code; once hydrated, an `onClick` cancels it and runs instead.
  */
 export function AccountEntry(
   { item, navigate, Control }: {
@@ -105,7 +109,9 @@ export function AccountEntry(
     Control: ComponentType<AccountControlProps>
   },
 ): JSX.Element {
-  const { label, href, action, method = "post", onClick, reload, keyshortcuts, dataE2E } = item
+  const { label, href, action, method = "post", onClick, reload, keyshortcuts, busy, dataE2E } =
+    item
+  const keepOpen = busy !== undefined
   if (action === undefined) {
     return (
       <Control
@@ -113,6 +119,8 @@ export function AccountEntry(
         navigate={reload ? undefined : navigate}
         onClick={onClick}
         keyshortcuts={keyshortcuts}
+        busy={busy}
+        keepOpen={keepOpen}
         dataE2E={dataE2E}
       >
         {label}
@@ -125,12 +133,22 @@ export function AccountEntry(
       action={action}
       role="none"
       onSubmit={(event) => {
+        // A busy item's click is cancelled already; this also stops `requestSubmit()`.
+        if (busy) return event.preventDefault()
         if (!onClick) return
         event.preventDefault()
         onClick()
       }}
     >
-      <Control type="submit" keyshortcuts={keyshortcuts} dataE2E={dataE2E}>{label}</Control>
+      <Control
+        type="submit"
+        keyshortcuts={keyshortcuts}
+        busy={busy}
+        keepOpen={keepOpen}
+        dataE2E={dataE2E}
+      >
+        {label}
+      </Control>
     </form>
   )
 }

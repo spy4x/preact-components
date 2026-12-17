@@ -1,6 +1,6 @@
 import type { Locator, Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
-import { axePasses } from "./shared.ts"
+import { axeCleanIn } from "../axe-clean.ts"
 
 /** A key press to send: the character it types, the physical key and the modifiers held. */
 interface Press {
@@ -103,7 +103,7 @@ export const specs: readonly Spec[] = [
         await dispatchKey(page, { key: "1", code: "Digit1" }, target)
       }
       await readoutIs(last, "No answer yet.")
-      const axe = await axePasses(page, [`[data-e2e="decision-card-dialog"]`])
+      const axe = await axeCleanIn(page, [`[data-e2e="decision-card-dialog"]`])
 
       // n on the Russian layout types т; it opens the note and puts the caret in it.
       await dispatchKey(page, { key: "т", code: "KeyN" })
@@ -169,7 +169,7 @@ export const specs: readonly Spec[] = [
         element.clientHeight
       )
       if (open <= folded) throw new Error(`unfolded, the context is ${open} px, folded ${folded}`)
-      const axe = await axePasses(page, ["#demo-DecisionCard"])
+      const axe = await axeCleanIn(page, ["#demo-DecisionCard"])
       await less.click()
       await more.waitFor()
       return axe
