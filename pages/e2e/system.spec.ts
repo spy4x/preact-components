@@ -1514,6 +1514,8 @@ export const specs: readonly Spec[] = [
       "overlay, reached with Tab, draw the components' focus ring (#1427)",
     pageId: "system",
     run: async (page) => {
+      // Without `.theme-base` the preset rings no plain link, so only the demo's classes can.
+      await page.evaluate(() => document.body.classList.remove("theme-base"))
       const drawn: string[] = []
       for (
         const [width, e2e] of [[900, "notifications-rail"], [390, "switcher-overlay"]] as const
