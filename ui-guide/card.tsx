@@ -236,7 +236,7 @@ function PropsSummary(
         two-column grid: name and type on the first line, the sentence under them at full width, so
         the sentence never shrinks to a word per line. The name takes at most half the row, so a long
         one wraps rather than leaving its type no room.
-        Names and types wrap with `break-word`, not `anywhere` (#400): `anywhere` lets a word break
+        Names and types wrap with `break-word`, not `anywhere`: `anywhere` lets a word break
         when the table asks the cell for its narrowest size, so a wide table whose sentences are
         long squeezed `text` into `tex`/`t`. `break-word` breaks a word only when it cannot fit a
         line on its own. In the two-column grid `min-w-0` lets the name's column shrink below its
@@ -291,7 +291,7 @@ function PropsSummary(
 
 /**
  * A prop name with a `<wbr>` before every camel-case hump, so a name too long for its column wraps
- * where a reader sees a word end (`conflict`/`Removed`/`Message`) rather than mid-word (#400). A
+ * where a reader sees a word end (`conflict`/`Removed`/`Message`) rather than mid-word. A
  * hyphenated word (`aria-labelledby`) stays on one line: the browser would break it after the
  * hyphen.
  *

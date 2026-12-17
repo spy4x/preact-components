@@ -1,5 +1,5 @@
 /**
- * The guide's front page (#400): what the library is, a live app built from it, why a reader would
+ * The guide's front page: what the library is, a live app built from it, why a reader would
  * pick it, how to start, and the packages.
  *
  * It serves a developer first: the two primary actions are the install line and the repository
