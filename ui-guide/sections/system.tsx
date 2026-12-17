@@ -1106,6 +1106,7 @@ function AuthFormNamesDemo() {
         mode="sign-in"
         step={step.value}
         names={{ login: "username", password: "pass", code: "otp" }}
+        ariaLabel="Sign in, custom field names"
         action="/auth/sign-in"
         onSignIn={(credentials) => {
           login.value = credentials.login
@@ -1139,6 +1140,7 @@ function AuthFormModeLinkDemo() {
         step="credentials"
         action={`/auth/${mode.value}`}
         modeHrefs={{ "sign-in": "/auth/sign-in", "sign-up": "/auth/sign-up" }}
+        ariaLabel="Sign in or sign up, mode link"
         onModeChange={(next) => {
           mode.value = next
           switches.value += 1
@@ -1167,6 +1169,7 @@ function AuthFormLoginInputDemo() {
         step="credentials"
         action="/auth/sign-in"
         defaultLogin="ana@example.com"
+        ariaLabel="Sign in, login reported"
         onLoginInput={(typed) => {
           login.value = typed
           reports.value += 1
@@ -1293,6 +1296,7 @@ function AuthFormInteractiveDemo() {
           step={step.value}
           busy={busy.value}
           error={error.value}
+          ariaLabel="Sign in or sign up, driven by buttons"
           onSignIn={() => signIns.value++}
           onSignUp={() => signUps.value++}
           onOneTimeCode={() => codes.value++}
@@ -1319,6 +1323,7 @@ function AuthFormRoundTripDemo() {
         step="credentials"
         busy={busy.value}
         error={error.value}
+        ariaLabel="Sign in, refused submit"
         onSignIn={({ login }) => {
           error.value = null
           busy.value = true
@@ -3650,6 +3655,13 @@ useEffect(() => {
         description:
           "Shown on the credentials step between the password and the submit, so the submit stays last: a bot-check widget or a terms checkbox.",
       },
+      {
+        name: "ariaLabel",
+        type: "string",
+        default: "the mode or step: Sign in, Sign up or Verify code",
+        description:
+          "The form's accessible name on every step. Give one when two forms on a page would share a name.",
+      },
     ],
     snippet: `// End-to-end tests find each control by a fixed data-e2e, whatever the labels say:
 // auth-form (the form), auth-form-login, auth-form-password, auth-form-password-toggle,
@@ -3671,6 +3683,7 @@ useEffect(() => {
   action="/auth/sign-in"
   footer={<a class="pc-link" href="/sign-in">Back to sign in</a>}
   beforeSubmit={<BotCheck />} // between the password and the submit, which stays last
+  ariaLabel="Sign in with passkeys" // the form's name, when two forms on a page would share one
 />
 
 // The page's one primary action is above the form, so the form's submit steps down:
@@ -3699,7 +3712,13 @@ useEffect(() => {
           </Part>
           <Part title="With passkeys offered in the login field's autofill">
             <div class="max-w-sm" data-e2e="auth-form-passkey-demo">
-              <AuthForm mode="sign-in" step="credentials" action="/auth/sign-in" passkeyAutofill />
+              <AuthForm
+                mode="sign-in"
+                step="credentials"
+                action="/auth/sign-in"
+                passkeyAutofill
+                ariaLabel="Sign in with passkeys"
+              />
             </div>
           </Part>
           <Part title="With a secondary submit, under the page's one primary action">
@@ -3710,6 +3729,7 @@ useEffect(() => {
                 step="credentials"
                 action="/auth/sign-up"
                 submitVariant="secondary"
+                ariaLabel="Sign up, secondary submit"
               />
             </div>
           </Part>
@@ -3720,6 +3740,7 @@ useEffect(() => {
                 step="credentials"
                 action="/auth/sign-up"
                 footer={<a class="pc-link" href="#system">Back to sign in</a>}
+                ariaLabel="Sign up, link below"
               />
             </div>
           </Part>
@@ -3732,6 +3753,7 @@ useEffect(() => {
                 beforeSubmit={
                   <Checkbox name="terms" required>I accept the terms of service</Checkbox>
                 }
+                ariaLabel="Sign up, control before submit"
               />
             </div>
           </Part>
