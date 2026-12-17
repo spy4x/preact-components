@@ -1674,11 +1674,12 @@ must never go into a URL; on `sent` or `already` it may redirect (303) back to t
 `failed` the server renders shows above the form and takes focus. With `onSubmit`, the result
 shows in place: `invalid` puts its message under the field and focus on the input, `failed` shows
 under the form keeping the address, and `sent` and `already` replace the form with a message and
-a "Use a different email" link that brings the form back with the address in it. A filled honeypot resolves as `sent` without calling `onSubmit`. While sending, only the
-button says "Subscribing…" on screen; the status line says it to a screen reader. A keyboard user
-who submitted lands on the shown message after `sent` or `already`, and the next Tab reaches "Use
-a different email", at least 44 px tall on a phone. The one field
-carries no required asterisk, since nothing in the form is optional.
+a "Use a different email" link that brings the form back with the address in it. A filled
+honeypot resolves as `sent` without calling `onSubmit`. While sending, only the button says
+"Subscribing…" on screen; the status line says it to a screen reader. A keyboard user who
+submitted lands on the shown message after `sent` or `already`, and the next Tab reaches "Use a
+different email", at least 44 px tall on a phone. The one field carries no required asterisk,
+since nothing in the form is optional.
 
 Answer `sent` for an address that is already subscribed unless the person has proved they own it
 (signed in): `already` would tell a stranger who subscribes. The caller owns the endpoint, the rate
