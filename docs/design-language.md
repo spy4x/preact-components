@@ -267,7 +267,8 @@ An app chooses only its brand hue, its destinations and its content.
   opens a sheet with the switcher, the rest, notifications and the account menu. Tabs are equal
   while every label fits; a longer word widens its tab, up to half the bar. Offline shows as a
   strip on top of the tab bar. The page fades into the bar through a 24 px band that takes no taps,
-  so no page link sits a tap away from a tab.
+  so no page link sits a tap away from a tab. A page with a footer has no band: the footer ends the
+  page right above the bar.
 - **Counts** sit on the icon's top-right corner and read "99+" above 99.
 
 ### Component patterns

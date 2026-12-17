@@ -387,9 +387,9 @@ const tabSlot = "flex-1 max-w-1/2 only:max-w-none px-px py-1 first:ps-1 last:pe-
  * bottom inset, and below `md` gives the root element the preset's `pc-scroll-pb-tab-bar`
  * (`scroll-padding-bottom: var(--pc-tab-bar-room)`), so a control a person tabs to near the bottom
  * scrolls into view above it. That `:root:has(...)` rule overrides any `scroll-padding-bottom` the
- * app set on `html` below `md`. A 24 px band above it, where
+ * app set on `html` below `md`. Without a `footer`, a 24 px band above it, where
  * the page fades into the bar, takes taps for neither, so a link the dock half covers is never a
- * tap away from a tab.
+ * tap away from a tab. With a `footer`, which ends the page right above the bar, there is no band.
  *
  * **The sheet is a modal `<dialog>`** holding `top`, the items that did not fit and the
  * `sheetOnly` ones, and `bottom`, with a hairline between them. The last slot opens it with
@@ -614,14 +614,18 @@ export function Rail(props: RailProps): JSX.Element {
         {
           // A 24 px band where a tap reaches neither the page nor a tab, so a page link partly
           // under the dock is never a tap away from a tab, which axe's `target-size` asks for. The
-          // page fades into the bar through it, showing that the dock covers what lies behind.
+          // page fades into the bar through it, showing that the dock covers what lies behind. A
+          // footer ends the page right above the bar, so with one the band would only draw a
+          // stripe of the page's colour between them.
         }
-        <div
-          // The bar's own surface class, faded in by a mask, so the band and the bar share a source.
-          class={cn("h-6 [mask-image:linear-gradient(transparent,#000)]", surface)}
-          aria-hidden="true"
-          data-e2e="rail-shell-dock-fade"
-        />
+        {isEmptySlot(footer) && (
+          <div
+            // The bar's own surface class, faded in by a mask: the band and the bar share a source.
+            class={cn("h-6 [mask-image:linear-gradient(transparent,#000)]", surface)}
+            aria-hidden="true"
+            data-e2e="rail-shell-dock-fade"
+          />
+        )}
         {tabBarNotice}
         <nav
           aria-label={navLabel}
