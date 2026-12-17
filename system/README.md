@@ -622,7 +622,7 @@ into. `DEFAULT_MAILED_CODE_STEP_LABELS` holds its English words.
 `SiteHeader` draws a public-site top bar: `brand` on the left; `links` on the right from `lg` up,
 and in a `<details>` disclosure below it; an optional `actions` slot and the menu button always in
 view, beside whichever form `links` is currently taking. It is the public-site sibling of the app
-shell's side navigation (#135) — that one is a signed-in app's frame, this one is a landing page's
+shell's side navigation — that one is a signed-in app's frame, this one is a landing page's
 top bar — and the two share the mobile-panel open/close behaviour rather than each writing their
 own; see `mobile-panel.ts` below.
 
@@ -770,7 +770,7 @@ the house focus ring (2 px `--color-ring` at a 2 px offset) on keyboard focus ev
 **Deprecated:** draw `AppShell`. `Shell` is removed in the next major, and the boundary rule fails
 a test that imports it (see "The screen boundary rule").
 
-`Shell` (#135) is the signed-in app's own frame: a sticky header (menu button, `brand`, `status`,
+`Shell` is the signed-in app's own frame: a sticky header (menu button, `brand`, `status`,
 user menu), a side navigation that is a plain sidebar from `lg` up and a `<details>`-built drawer
 below it, and a content area with a skip link in front of everything. It is the app-shell sibling of
 `SiteHeader` — that one is a public page's top bar, this one is what wraps every page once a visitor
@@ -784,14 +784,14 @@ other's copy, but `brand` and `status` are the caller's own elements and can onl
 one place — both live in the header alone. A nav item with no `href` renders as a plain heading, and
 its `children` are drawn nested beneath it, always visible; there is no collapse/expand per group.
 
-**The user menu is `AccountMenu`, drawn as its avatar alone (#756).** `AccountMenu` is `ui/`'s
+**The user menu is `AccountMenu`, drawn as its avatar alone.** `AccountMenu` is `ui/`'s
 `Dropdown`, not a second implementation; see "The `AccountMenu` contract". `user: null` renders no menu at
 all — a signed-out visitor draws no trigger for an account that has not signed in. Given a user, the
 trigger is an `Avatar` named from `user.name`, and `Dropdown`'s `triggerNamedByContent` is what turns
 that computed name into the trigger button's own accessible name, the same mechanism
 `DateRangePicker` uses for its own trigger.
 
-**A user menu item is a link, a button or a form post (#457).** `href` draws a link, neither field
+**A user menu item is a link, a button or a form post.** `href` draws a link, neither field
 draws a button, and `action` draws a `<form method="post" action>` whose submit button is the item.
 "Sign out" is the reason: it must be a POST, never a link a crawler or a cross-site page can follow,
 and a form posts in a server-rendered app before hydration. The form carries `role="none"`, so the
@@ -908,7 +908,7 @@ Escape-scoping proof and the Shell-vs-Dropdown one testing the same code path.
 
 ## The `AccountMenu` contract
 
-`AccountMenu` (#756) is the signed-in person's menu, taken out of `Shell` so `AppShell`'s rail
+`AccountMenu` is the signed-in person's menu, taken out of `Shell` so `AppShell`'s rail
 carries the same one at its foot. It is `ui/`'s `Dropdown`, so the keyboard, the no-JavaScript
 fallback and the focus moves are that component's. The menu holds, in order: the caller's `items`
 (a link, a button, or a form post through `action`), the language item when `language` is given,
@@ -925,7 +925,7 @@ and no `action`) calls `navigate(href)` and cancels the browser's own navigation
 not reload the app. A click with Ctrl, Meta, Shift or Alt held, a click with another button, and a
 link to another origin are left to the browser. Form posts and buttons never call it, and neither
 does a link item with `reload: true`, whose click always loads the page: the flag is for a route
-the client router does not know, such as a server-only sign-out or export (#1426). `AppShell`'s
+the client router does not know, such as a server-only sign-out or export. `AppShell`'s
 sheet passes its account items through the same rule.
 
 **Two triggers.** `display="full"`, the default, is one wide button with the avatar, the name and
@@ -977,7 +977,7 @@ so two menus on one page never repeat a `data-e2e` name.
 
 ## The `SettingsLayout` contract
 
-`SettingsLayout` (#932) is a settings page split into sub-pages, such as a profile with Account,
+`SettingsLayout` is a settings page split into sub-pages, such as a profile with Account,
 Sign-in and security, and Delete account. It draws the page's `PageHeader`, a sub-navigation and
 the open section's heading; the section's content is `children`.
 
@@ -1007,7 +1007,7 @@ script and a modified click opens a new tab. It reads no `location`; the app map
 
 ## The `StateInit` contract
 
-`StateInit` (#135) is a generic SSR→client hydration bridge: the server renders `<StateInit data=
+`StateInit` is a generic SSR→client hydration bridge: the server renders `<StateInit data=
 {value} />` once, and the browser reads the same value back with `readStateInit()`. Which keys
 `data` holds is entirely the caller's business — this file never reads a field of it — which is what
 makes it portable where the source applications' own versions were not: each of those hard-coded
@@ -1424,7 +1424,7 @@ unreachable from a string render.
 
 ## The `Rail` contract
 
-`Rail` (#798) is the house frame's navigation: a column from `md` at every desktop width, and
+`Rail` is the house frame's navigation: a column from `md` at every desktop width, and
 below `md` a bottom tab bar of at most five slots whose last slot opens a sheet with the rest. Apps
 draw `AppShell`, which builds on it; a site whose first-time visitors do not know the icons draws
 `Rail` with `variant="labels"` itself. `Shell` (a header, a sidebar and a `<details>` drawer) and
@@ -1599,7 +1599,7 @@ pointer behaviour, the skip link and which link clicks `navigateLink` takes in
 
 ## The `AppShell` contract
 
-`AppShell` (#798) is all the chrome around an app's page, the same for every product and its admin
+`AppShell` is all the chrome around an app's page, the same for every product and its admin
 panel. An app passes data, never markup: its destinations, the signed-in person, the unread count,
 the connection and the page. It is `Rail`'s icons variant with the bottom zone filled in, and it
 draws no brand mark and no top bar: the page starts with its own `PageHeader`.
