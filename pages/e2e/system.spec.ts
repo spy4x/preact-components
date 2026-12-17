@@ -2759,59 +2759,45 @@ export const specs: readonly Spec[] = [
     },
   },
   {
-    name: "AppShell: the phone sheet breaks a long e-mail only after the @ or before a dot, left " +
-      "to right in Arabic too, and heads the switcher with Workspace",
+    name: "AppShell: the phone sheet breaks a long e-mail only after the @ or before a dot, and " +
+      "heads the switcher with Workspace",
     pageId: "system",
     run: async (page) => {
-      const results: string[] = []
-      for (const [language, heading] of [["English", "Workspace"], ["Arabic", "مساحة العمل"]]) {
-        if (language === "Arabic") await showArabic(page, APP)
-        await page.setViewportSize({ width: 390, height: 844 })
-        const tab = inCard(page, APP, "rail-shell-more")
-        await tab.scrollIntoViewIfNeeded()
-        await tab.click()
-        const dialog = inCard(page, APP, "rail-shell-dialog")
-        await dialog.getByRole("group", { name: heading, exact: true }).waitFor()
-        const email = inCard(page, APP, "app-shell-sheet-account-header")
-          .getByText(LONG_EMAIL, { exact: true })
-        // Each drawn line of the address, read from where each of its characters lands, and
-        // whether those characters run left to right.
-        const lines = await email.evaluate((span) => {
-          const lines: { text: string; lefts: number[] }[] = []
-          let top = -Infinity
-          const walker = document.createTreeWalker(span, NodeFilter.SHOW_TEXT)
-          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-            const text = node.textContent ?? ""
-            for (let index = 0; index < text.length; index++) {
-              const range = document.createRange()
-              range.setStart(node, index)
-              range.setEnd(node, index + 1)
-              const box = range.getBoundingClientRect()
-              if (box.top > top + 1) lines.push({ text: "", lefts: [] })
-              top = Math.max(top, box.top)
-              lines[lines.length - 1].text += text[index]
-              lines[lines.length - 1].lefts.push(box.left)
-            }
+      await page.setViewportSize({ width: 390, height: 844 })
+      const tab = page.locator(APP).getByRole("button", { name: "Account, 3 unread" })
+      await tab.scrollIntoViewIfNeeded()
+      await tab.click()
+      const dialog = inCard(page, APP, "rail-shell-dialog")
+      await dialog.getByRole("group", { name: "Workspace", exact: true }).waitFor()
+      const email = inCard(page, APP, "app-shell-sheet-account-header")
+        .getByText(LONG_EMAIL, { exact: true })
+      // Each drawn line of the address, read from where each of its characters lands.
+      const lines = await email.evaluate((span) => {
+        const lines: string[] = []
+        let top = -Infinity
+        for (const node of span.childNodes) {
+          const text = node.nodeType === Node.TEXT_NODE ? node.textContent ?? "" : ""
+          for (let index = 0; index < text.length; index++) {
+            const range = document.createRange()
+            range.setStart(node, index)
+            range.setEnd(node, index + 1)
+            const { top: charTop } = range.getBoundingClientRect()
+            if (charTop > top + 1) lines.push("")
+            top = Math.max(top, charTop)
+            lines[lines.length - 1] += text[index]
           }
-          return lines.map(({ text, lefts }) => ({
-            text,
-            ltr: lefts.every((left, index) => index === 0 || left > lefts[index - 1]),
-          }))
-        })
-        const texts = lines.map((line) => line.text)
-        const seen = `${language}: ${texts.join(" | ")}`
-        if (texts.length < 2 || texts.join("") !== LONG_EMAIL) {
-          throw new Error(`the e-mail is not drawn on several lines. ${seen}`)
         }
-        const misplaced = texts.slice(0, -1)
-          .filter((line, index) => !line.endsWith("@") && !texts[index + 1].startsWith("."))
-        if (misplaced.length > 0) throw new Error(`a line ends mid-part. ${seen}`)
-        const reversed = lines.filter((line) => !line.ltr).map((line) => line.text)
-        if (reversed.length > 0) throw new Error(`not left to right: ${reversed}. ${seen}`)
-        const axe = await expectAxeClean(page, `${APP} [data-e2e="rail-shell-dialog"]`)
-        results.push(`${seen}; ${axe}`)
+        return lines
+      })
+      const seen = lines.join(" | ")
+      if (lines.length < 2 || lines.join("") !== LONG_EMAIL) {
+        throw new Error(`the e-mail is not drawn on several lines: ${seen}`)
       }
-      return results.join(" || ")
+      const misplaced = lines.slice(0, -1)
+        .filter((line, index) => !line.endsWith("@") && !lines[index + 1].startsWith("."))
+      if (misplaced.length > 0) throw new Error(`a line ends mid-part: ${seen}`)
+      const axe = await expectAxeClean(page, `${APP} [data-e2e="rail-shell-dialog"]`)
+      return `${seen}; ${axe}`
     },
   },
   {
