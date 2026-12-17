@@ -1531,7 +1531,8 @@ them. `moreTab` sets the last slot's `icon` and `counter`; its words are `labels
 it natively too where the browser honours `closedby="any"` (Chrome and Edge 134+, Firefox 141+; no
 shipping Safari, the support floor `Modal` documents), and through a click handler elsewhere. The
 close button, choosing an entry, a plain click on any link inside it and a click on an element
-marked `data-rail-close` close it too. Every way of closing ends in the `close` event, which
+marked `data-rail-close` close it too, except a link inside an element marked `data-keep-open`.
+Every way of closing ends in the `close` event, which
 returns focus to the last slot. With no JavaScript every entry that has an `href` is a link, and the
 last slot and the close button carry `command`/`commandfor`, so a browser that supports invoker
 commands still opens and closes the sheet.
