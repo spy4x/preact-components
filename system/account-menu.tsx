@@ -69,6 +69,14 @@ export interface AccountMenuItem {
    * such as `"g x"` is shown, "G then X", but not announced: the attribute has no syntax for one.
    */
   keyshortcuts?: readonly string[]
+  /**
+   * Work the item started is still running, such as a sign-out that first checks for unsent
+   * changes. Given at all, `true` or `false`, the item keeps the menu, and `AppShell`'s phone
+   * sheet, open when pressed, so the press that starts the work does not close it. While `true`
+   * the item shows a spinner before its label, says it is busy and unavailable, ignores presses,
+   * and an {@link action} item does not post; it stays focusable with its label unchanged.
+   */
+  busy?: boolean
   /** `data-e2e` on the rendered menu item, for an app's end-to-end tests. */
   dataE2E?: string
 }
