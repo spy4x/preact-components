@@ -1,5 +1,5 @@
 import type { Spec } from "../runner.ts"
-import { axePasses } from "./shared.ts"
+import { axeCleanIn } from "../axe-clean.ts"
 
 const EMPTY_DEMO = `#demo-DataTable [data-e2e="data-table-empty"]`
 
@@ -93,7 +93,7 @@ function emptyStateSpecs(): Spec[] {
         await page.setViewportSize({ width: 390, height: 800 })
         await page.locator(EMPTY_DEMO).getByRole("status").waitFor()
         await page.addStyleTag({ content: `[data-card-part="demo"] { background-image: none; }` })
-        return await axePasses(page, [EMPTY_DEMO])
+        return await axeCleanIn(page, [EMPTY_DEMO])
       },
     })),
   ]

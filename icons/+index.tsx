@@ -1504,6 +1504,20 @@ export function IconPlaySolid(props: IconProps): JSX.Element {
   )
 }
 
+/** Heroicons v2 solid; matches Heroicons v2's 24 solid "pause" (heroicons@2.2.0) exactly: two filled
+ *  bars, the counterpart of `IconPlaySolid` on a play/pause toggle. */
+export function IconPause(props: IconProps): JSX.Element {
+  return svgIcon(
+    props,
+    {},
+    <path
+      fill-rule="evenodd"
+      clip-rule="evenodd"
+      d="M6.75 5.25a.75.75 0 0 1 .75-.75H9a.75.75 0 0 1 .75.75v13.5a.75.75 0 0 1-.75.75H7.5a.75.75 0 0 1-.75-.75V5.25Zm7.5 0A.75.75 0 0 1 15 4.5h1.5a.75.75 0 0 1 .75.75v13.5a.75.75 0 0 1-.75.75H15a.75.75 0 0 1-.75-.75V5.25Z"
+    />,
+  )
+}
+
 /** Heroicons v1 outline (stroke-2) · from a source application. */
 export function IconRefresh(props: IconProps): JSX.Element {
   return svgIcon(

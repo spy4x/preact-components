@@ -16,7 +16,13 @@
  */
 
 import { cn } from "@spy4x/preact-cn"
-import { IconAlertTriangle, IconBell, IconChevronRight, type IconProps } from "@spy4x/preact-icons"
+import {
+  IconAlertTriangle,
+  IconBell,
+  IconChevronRight,
+  type IconProps,
+  IconSpinner,
+} from "@spy4x/preact-icons"
 import { Avatar } from "@spy4x/preact-ui/avatar"
 import { useApplePlatform } from "@spy4x/preact-ui/hotkeys"
 import { Kbd, type KbdLabels } from "@spy4x/preact-ui/kbd"
@@ -73,7 +79,7 @@ export interface AppShellNotifications {
   unread?: number
   /**
    * The keys the app binds to the bell, such as `["g i"]`, as {@link RailItem.keyshortcuts}: the
-   * rail cell's tooltip shows the first, such as "Notifications (G I)", and the bell announces each
+   * rail cell's tooltip shows the first, such as "Notifications (G then I)", and the bell announces each
    * single press in `aria-keyshortcuts` in the rail and the phone sheet; a sequence is shown, not
    * announced. It binds none of them.
    */
@@ -146,10 +152,11 @@ export interface AppShellLabels {
    */
   connection?: Partial<Record<AppShellConnection, string>>
   /**
-   * The account button's name. Defaults to "Account: Ada Lovelace" and, with a tag,
-   * "Account: Ada Lovelace, Admin".
+   * The account button's name. Defaults to "Account: Ada Lovelace (ada@example.com)" and, with a
+   * tag, "Account: Ada Lovelace (ada@example.com), Admin"; without an e-mail, the name alone. The
+   * e-mail is there because the menu's header row, which prints it, is hidden from screen readers.
    */
-  accountTrigger?: (name: string, tag?: string) => string
+  accountTrigger?: (name: string, tag?: string, email?: string) => string
   /** The account menu's own labels: its name and the theme choice's words. */
   accountMenu?: Omit<AccountMenuLabels, "trigger">
   /** The words a key shortcut's hint shows in a tooltip, as `RailLabels.kbd`. */
@@ -205,8 +212,17 @@ function connectionIsNews(connection: AppShellConnection | undefined): boolean {
   return connection === "idle" || connection === "closed" || connection === "reconnecting"
 }
 
-/** The account button's name: "Account: Ada Lovelace", with ", Admin" for a tag. */
-function defaultTrigger(translator: Translator<string>, name: string, tag?: string): string {
+/**
+ * The account button's name: "Account: Ada Lovelace (ada@example.com)", with ", Admin" for a tag.
+ * The e-mail joins the name, so the existing translations carry it.
+ */
+function defaultTrigger(
+  translator: Translator<string>,
+  person: string,
+  tag?: string,
+  email?: string,
+): string {
+  const name = email ? `${person} (${email})` : person
   return tag
     ? translate(translator, "AppShell.accountTriggerTagged", `Account: ${name}, ${tag}`, {
       name,
@@ -217,8 +233,8 @@ function defaultTrigger(translator: Translator<string>, name: string, tag?: stri
 
 /** The account cell's trigger: a 48 px cell, taller with a tag under the avatar. */
 const accountTrigger = cn(
-  "flex size-12 cursor-pointer items-center justify-center rounded-[var(--radius-primary,0.5rem)] motion-safe:transition-colors motion-safe:duration-150",
-  "hover:bg-[var(--color-hover,oklch(0.967_0.003_264.542))]",
+  "flex size-12 cursor-pointer items-center justify-center rounded-[var(--radius-primary,0.5rem)] motion-safe:transition-[color,background-color] motion-safe:duration-150",
+  "hover:bg-[var(--color-hover,oklch(0.967_0.003_264.542))] [[data-theme=ink]_&]:hover:bg-canvas",
   focusRing,
 )
 
@@ -252,14 +268,29 @@ function PendingAvatar({ size }: { size: "size-6" | "size-8" }): JSX.Element {
 /**
  * The control of one row of the sheet's account section, for `AccountEntry`: a link through the
  * router, or a button. A button closes the sheet through `data-rail-close`; `Rail` closes it on a
- * link's plain click itself, and leaves it open on a modified one. `after` follows the key hint,
- * so a trailing mark such as the header row's chevron stays last.
+ * link's plain click itself, and leaves it open on a modified one. `keepOpen` does neither: the
+ * row carries `data-keep-open`, which `Rail` honours. `busy` shows `DropdownItem`'s spinner and
+ * cancels the press, with no native `disabled`, which would drop focus to `<body>`. `after` follows
+ * the key hint, so a trailing mark such as the header row's chevron stays last.
  */
 function SheetControl(
-  { href, navigate, onClick, type = "button", keyshortcuts, dataE2E, children, after }:
+  {
+    href,
+    navigate,
+    onClick,
+    type = "button",
+    keyshortcuts,
+    busy,
+    keepOpen,
+    dataE2E,
+    children,
+    after,
+  }:
     & AccountControlProps
     & { after?: ComponentChildren },
 ): JSX.Element {
+  const ariaBusy = busy ? "true" : undefined
+  const stayOpen = keepOpen ? "" : undefined
   const apple = useApplePlatform()
   const shortcuts = entryKeyShortcuts(keyshortcuts, apple)
   const first = keyshortcuts?.[0]
@@ -279,12 +310,17 @@ function SheetControl(
         href={href}
         class={sheetRow}
         aria-keyshortcuts={shortcuts}
+        aria-busy={ariaBusy}
+        aria-disabled={ariaBusy}
         data-e2e={dataE2E}
+        data-keep-open={stayOpen}
         onClick={(event) => {
+          if (busy) return event.preventDefault()
           onClick?.()
           followLinkClick(event, { href, navigate })
         }}
       >
+        {busy && <IconSpinner class="size-4" />}
         {children}
         {hint}
         {after}
@@ -296,10 +332,15 @@ function SheetControl(
       type={type}
       class={sheetRow}
       aria-keyshortcuts={shortcuts}
-      data-rail-close=""
+      aria-busy={ariaBusy}
+      aria-disabled={ariaBusy}
+      data-rail-close={keepOpen ? undefined : ""}
       data-e2e={dataE2E}
-      onClick={onClick}
+      data-keep-open={stayOpen}
+      // Cancelling the click also stops a submit row from posting its form.
+      onClick={busy ? (event) => event.preventDefault() : onClick}
     >
+      {busy && <IconSpinner class="size-4" />}
       {children}
       {hint}
       {after}
@@ -315,7 +356,8 @@ function SheetControl(
  * warning cell whose tooltip carries the word), the bell named "Notifications, 3 unread", and the
  * account cell: the 32 px avatar, with the `tag` as a neutral badge under it, opening `AccountMenu`
  * to the right of the rail with a header row of the name, e-mail and tag. Its button is named
- * "Account: Ada Lovelace, Admin", and its tooltip, the person's name, hides while the menu is open.
+ * "Account: Ada Lovelace (ada@example.com), Admin", and its tooltip, the person's name, hides while
+ * the menu is open.
  *
  * **The connection has one live region,** `role="status"` with `data-e2e="shell-ws-status"`,
  * outside the rail and always present, so the word is spoken once wherever it is drawn. On a phone
@@ -327,7 +369,8 @@ function SheetControl(
  * **On a phone** the last tab is the account: the 24 px avatar, the unread count, and "Account"
  * (the `tag`, such as "Admin", in its place). Its sheet, headed the same, holds the switcher, the
  * destinations that did not fit, Notifications, then the account: a header row, the menu's items,
- * the language, the theme as a radio group of three segments, and the sign-out last. Every row is at
+ * the language, the theme as a radio group of three segments, and the sign-out last, after a
+ * hairline as in the desktop menu. Every row is at
  * least 44 px. The language row closes the sheet and opens `LanguageDialog`, whose closing returns
  * focus to the tab.
  * Choosing a row closes the sheet, unless the click opens it elsewhere (a modifier held) or picks a
@@ -361,10 +404,8 @@ export function AppShell(props: AppShellProps): JSX.Element {
   const news = connectionIsNews(connection)
   const triggerName = user &&
     (labels?.accountTrigger ??
-      ((name: string, tag?: string) => defaultTrigger(translator, name, tag)))(
-        user.name,
-        tag,
-      )
+      ((name: string, tag?: string, email?: string) =>
+        defaultTrigger(translator, name, tag, email)))(user.name, tag, user.email)
   const themeId = useId()
   const languageOpen = useSignal(false)
   // The menu draws the keys only on a linked header row. Without keys the menu fits its content
@@ -461,7 +502,7 @@ export function AppShell(props: AppShellProps): JSX.Element {
                 class="flex items-center gap-3 px-3 py-2"
                 data-e2e="app-shell-sheet-account-header"
               >
-                <AccountIdentity user={user} tag={tag} />
+                <AccountIdentity user={user} tag={tag} wrap />
               </div>
             )
             : (
@@ -472,7 +513,7 @@ export function AppShell(props: AppShellProps): JSX.Element {
                 dataE2E="app-shell-sheet-account-header"
                 after={<IconChevronRight class="size-4 shrink-0 text-muted" />}
               >
-                <AccountIdentity user={user} tag={tag} />
+                <AccountIdentity user={user} tag={tag} wrap />
               </SheetControl>
             )}
           {(account.items ?? []).map((item, index) => (
@@ -533,7 +574,10 @@ export function AppShell(props: AppShellProps): JSX.Element {
             </div>
           )}
           {account.signOut && (
-            <AccountEntry item={account.signOut} navigate={navigate} Control={SheetControl} />
+            <>
+              <div role="separator" class="my-1 border-t border-subtle" />
+              <AccountEntry item={account.signOut} navigate={navigate} Control={SheetControl} />
+            </>
           )}
         </div>
       )}

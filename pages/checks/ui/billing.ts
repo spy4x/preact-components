@@ -74,6 +74,7 @@ export async function billingChecks(devtools: Devtools): Promise<void> {
   await pricingPendingCheck(devtools)
   await billingSyncFocusCheck(devtools, PRICING_DEMO)
   await billingPendingFocusCheck(devtools, PRICING_DEMO)
+  await billingPendingFocusKeptCheck(devtools, PRICING_DEMO)
   await billingFailureCheck(devtools, PRICING_DEMO, "Enter", true)
   await pricingFormPostCheck(devtools)
   await pricingNoScriptChecks(devtools)
@@ -81,6 +82,7 @@ export async function billingChecks(devtools: Devtools): Promise<void> {
   await planCardPendingCheck(devtools)
   await billingSyncFocusCheck(devtools, PLAN_DEMO)
   await billingPendingFocusCheck(devtools, PLAN_DEMO)
+  await billingPendingFocusKeptCheck(devtools, PLAN_DEMO)
   await billingFailureCheck(devtools, PLAN_DEMO, "click", false)
   await planCardPausedCheck(devtools)
   await billingContrastCheck(devtools)
@@ -610,6 +612,53 @@ async function billingPendingFocusCheck(devtools: Devtools, demo: BillingDemo): 
       result.sent && result.waited && result.parked !== "button" && result.cleared && result.back
     ),
     JSON.stringify(results),
+  )
+}
+
+/**
+ * When the app clears `pending`, focus the wait did not take from this form stays where it is: a
+ * visitor who moved to another control during the wait keeps it, and a submit that started with
+ * focus outside the form (a script's `requestSubmit`) pulls nothing to the button.
+ */
+async function billingPendingFocusKeptCheck(devtools: Devtools, demo: BillingDemo): Promise<void> {
+  const disabled = async () => (await billingPendingState(devtools, demo.card, demo.calls)).disabled
+  const clear = () =>
+    devtools.evaluate(`document.querySelector('${demo.clear}')?.click()`).catch(() => undefined)
+  const sent = await submitDemo(devtools, demo, "Enter")
+  const waited = await poll(async () => await disabled() > 0, 2_000)
+  await devtools.evaluate(`document.querySelector('${demo.pendingToggle}')?.focus()`)
+    .catch(() => undefined)
+  await clear()
+  const cleared = await poll(async () => await disabled() === 0, 2_000)
+  await settleRender(devtools)
+  const movedOn = await devtools.evaluate<boolean>(
+    `document.activeElement === document.querySelector('${demo.pendingToggle}')`,
+  ).catch(() => false)
+  const scripted = await devtools.evaluate<boolean>(`(() => {
+    document.activeElement?.blur()
+    const button = document.querySelector('${demo.button}')
+    button?.closest("form")?.requestSubmit(button)
+    return !!button
+  })()`).catch(() => false)
+  const scriptWaited = await poll(async () => await disabled() > 0, 2_000)
+  await clear()
+  const scriptCleared = await poll(async () => await disabled() === 0, 2_000)
+  await settleRender(devtools)
+  const after = await demoFocus(devtools, demo)
+  check(
+    `when a pending ${demo.name} ends, focus a visitor moved elsewhere, or that was never in the form, stays put`,
+    sent && waited && cleared && movedOn && scripted && scriptWaited && scriptCleared &&
+      after === "body",
+    JSON.stringify({
+      sent,
+      waited,
+      cleared,
+      movedOn,
+      scripted,
+      scriptWaited,
+      scriptCleared,
+      after,
+    }),
   )
 }
 

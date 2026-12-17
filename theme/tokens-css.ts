@@ -134,7 +134,7 @@ export const TOKENS_CSS: string = `/*
        there and a light red fill would fail the contrast of its label. */
     --color-danger-fill: oklch(0.577 0.245 27.325); /* red-600 */
     --color-danger-fill-hover: oklch(0.505 0.213 27.518); /* red-700 */
-    --color-danger-fill-foreground: oklch(1 0 0); /* white: 4.83:1 on red-600, 7:1 on red-700 */
+    --color-danger-fill-foreground: oklch(1 0 0); /* white: 4.76:1 on red-600, 6.42:1 on red-700 */
     --color-danger-soft: oklch(0.971 0.013 17.38); /* red-50: a tinted background */
     --color-warning: oklch(0.553 0.195 38.402); /* orange-700 */
     /* gray-950: a dark label, because orange-50 read 3.37:1 on the orange-600 fill. */
@@ -236,7 +236,7 @@ export const TOKENS_CSS: string = `/*
     --color-selected-soft: color-mix(in oklab, var(--color-accent-900) 30%, transparent);
     --color-selected-text: var(--color-accent-400);
     --color-selected-soft-hover: color-mix(in oklab, var(--color-accent-900) 50%, transparent);
-    --color-danger-fill: oklch(0.505 0.213 27.518); /* red-700: a white label at 7:1 */
+    --color-danger-fill: oklch(0.505 0.213 27.518); /* red-700: a white label at 6.42:1 */
     --color-danger-fill-hover: oklch(0.577 0.245 27.325); /* red-600 */
     --color-danger-soft: color-mix(in oklab, oklch(0.505 0.213 27.518) 30%, transparent);
     --color-info-soft: color-mix(in oklab, oklch(0.546 0.245 262.881) 25%, transparent);

@@ -220,6 +220,12 @@ describe("DropdownItem", () => {
     expect(html).not.toContain("tabindex")
   })
 
+  it("sets lang on a button item, as on a link item", () => {
+    const html = render(<DropdownItem lang="de" onClick={() => {}}>Deutsch</DropdownItem>)
+
+    expect(attrOf(html, /<button[^>]*>/, "lang")).toBe("de")
+  })
+
   it("renders a submit button for type submit, so a form around it posts", () => {
     const html = render(<DropdownItem type="submit">Sign out</DropdownItem>)
 
@@ -241,11 +247,12 @@ describe("DropdownItem", () => {
     expect(html).not.toContain("text-foreground")
   })
 
-  it("lightens a highlighted danger item in the dark palette, where red-400 fails on the hover grey", () => {
+  it("colours a highlighted danger item with the theme's danger-on-hover token, as red-400 fails on the dark hover grey", () => {
     const html = render(<DropdownItem danger onClick={() => {}}>Archive</DropdownItem>)
 
-    expect(html).toContain("dark:hover:text-red-300")
-    expect(html).toContain("dark:focus:text-red-300")
+    expect(html).toContain("hover:text-danger-on-hover")
+    expect(html).toContain("focus:text-danger-on-hover")
+    expect(html).not.toContain("red-300")
   })
 
   it("dims a disabled item and only a disabled one, as a disabled Button is dimmed", () => {
@@ -473,6 +480,73 @@ describe("DropdownItem", () => {
     const html = render(<DropdownItem onClick={() => {}}>Edit</DropdownItem>)
     expect(html).not.toContain("aria-keyshortcuts")
     expect(html).not.toContain("data-hotkey-hint")
+  })
+})
+
+describe("DropdownItem busy", () => {
+  /** Attributes of the item's own tag: the first `<a>` or `<button>` in the markup. */
+  const itemTag = /<(?:a|button)\b[^>]*>/
+
+  it("marks a busy button item busy, unavailable and menu-keeping, without disabling it, a spinner before its unchanged label", () => {
+    const html = render(
+      <DropdownItem busy hotkey="shift+s" onClick={() => {}}>Sign out</DropdownItem>,
+    )
+
+    expect(attrOf(html, itemTag, "aria-busy")).toBe("true")
+    expect(attrOf(html, itemTag, "aria-disabled")).toBe("true")
+    expect(attrOf(html, itemTag, "role")).toBe("menuitem")
+    expect(html).toMatch(/<button(?![^>]*\sdisabled[\s=>])[^>]*\sdata-keep-open[\s=>]/)
+    expect(html).toMatch(/<button[^>]*><svg[^>]*class="[^"]*\banimate-spin\b[^"]*"[^>]*>/)
+    expect(html).toMatch(/<\/svg>Sign out<span aria-hidden="true" data-hotkey-hint/)
+  })
+
+  it("marks a busy link item the same way and keeps its href", () => {
+    const html = render(<DropdownItem busy href="/sign-out">Sign out</DropdownItem>)
+
+    expect(attrOf(html, itemTag, "href")).toBe("/sign-out")
+    expect(attrOf(html, itemTag, "aria-busy")).toBe("true")
+    expect(attrOf(html, itemTag, "aria-disabled")).toBe("true")
+    expect(html).toMatch(/<a[^>]*\sdata-keep-open[\s=>]/)
+    expect(html).toMatch(/<a[^>]*><svg[^>]*animate-spin[^>]*>.*<\/svg>Sign out<\/a>/)
+  })
+
+  it("keeps a busy submit item a submit button, busy and not disabled", () => {
+    const html = render(<DropdownItem busy type="submit">Sign out</DropdownItem>)
+
+    expect(attrOf(html, itemTag, "type")).toBe("submit")
+    expect(attrOf(html, itemTag, "aria-busy")).toBe("true")
+    expect(attrOf(html, itemTag, "aria-disabled")).toBe("true")
+    expect(html).not.toMatch(/\sdisabled[\s=>]/)
+  })
+
+  it("puts the spinner in place of a busy choice's check or box, keeping its role and aria-checked", () => {
+    const radio = render(<DropdownItem busy checked>Family</DropdownItem>)
+    const box = render(<DropdownItem busy checked multiple>Design</DropdownItem>)
+
+    expect(attrOf(radio, itemTag, "role")).toBe("menuitemradio")
+    expect(attrOf(radio, itemTag, "aria-checked")).toBe("true")
+    expect(radio.match(/<svg/g)?.length).toBe(1)
+    expect(radio).toMatch(/<button[^>]*><svg[^>]*animate-spin[^>]*>.*<\/svg>Family<\/button>/)
+    expect(attrOf(box, itemTag, "role")).toBe("menuitemcheckbox")
+    expect(attrOf(box, itemTag, "aria-checked")).toBe("true")
+    expect(box).not.toContain("bg-selected")
+    expect(box).toMatch(/<button[^>]*><svg[^>]*animate-spin[^>]*>.*<\/svg>Design<\/button>/)
+  })
+
+  it("draws no busy mark on an idle item, which closes the menu as before", () => {
+    for (
+      const html of [
+        render(<DropdownItem busy={false} onClick={() => {}}>Sign out</DropdownItem>),
+        render(<DropdownItem href="/sign-out">Sign out</DropdownItem>),
+        render(<DropdownItem type="submit">Sign out</DropdownItem>),
+        render(<DropdownItem checked>Family</DropdownItem>),
+      ]
+    ) {
+      expect(html).not.toContain("aria-busy")
+      expect(html).not.toContain("aria-disabled")
+      expect(html).not.toContain("animate-spin")
+      expect(html).not.toContain("data-keep-open")
+    }
   })
 })
 

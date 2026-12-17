@@ -309,7 +309,7 @@ describe("FileInput appearance button", () => {
 
   it("keeps the native input out of reach, under its own id, with the same checks", () => {
     const html = render(
-      <FileInput id="attach" appearance="button" accept="image/*" multiple name="files" />,
+      <FileInput id="attach" appearance="button" accept="image/*" multiple />,
     )
 
     expect(html).toMatch(/<input[^>]*type="file"/)
@@ -317,7 +317,12 @@ describe("FileInput appearance button", () => {
     expect(html).toMatch(/<input[^>]*\shidden(\s|>|=)/)
     expect(html).toMatch(/<input[^>]*tabindex="-1"/)
     expect(html).toContain('accept="image/*"')
-    expect(html).toContain('name="files"')
+  })
+
+  it("gives the native input no name, since it is emptied after each choice and posts no file", () => {
+    const html = render(<FileInput id="attach" appearance="button" name="files" />)
+
+    expect(html).not.toContain("name=")
   })
 
   it("says Choose files on the button when no label is given, and labels.browse overrides it", () => {
