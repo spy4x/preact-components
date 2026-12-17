@@ -122,7 +122,9 @@ export const DISMISS_KEY = "Escape"
 /**
  * Whether a keyboard event is a request to dismiss the dialog.
  *
- * Pure, and the whole rule the dialog's `keydown` handler applies: Escape only. Where the platform
+ * Pure, and the whole rule the dialog's `keydown` handler applies: Escape, pressed in this dialog
+ * rather than in a dialog nested inside it (whose own Escape must not close this one too), and not
+ * while an input method composes (its Escape cancels the word, not the dialog). Where the platform
  * honours `closedby`, its own Escape path is disabled by `closedby="none"` because the `cancel` event
  * is not cancelable — see the handler's comment — so this predicate plus `requestClose` *is* the
  * Escape behaviour there, not a decoration on top of the platform's. Where it does not, the platform
@@ -130,10 +132,16 @@ export const DISMISS_KEY = "Escape"
  *
  * @param event The keyboard event.
  * @param open Whether the dialog is still open; a dismissed dialog is not asked to close twice.
+ * @param ownDialog Whether the event's target is this dialog or inside it with no other `<dialog>`
+ *   between them; `false` for a target nested in another dialog, or one that is unknown.
  * @returns `true` when the event should be routed through the close port.
  */
-export function isDismissKey(event: { key: string }, open: boolean): boolean {
-  if (!open) return false
+export function isDismissKey(
+  event: { key: string; isComposing?: boolean },
+  open: boolean,
+  ownDialog: boolean,
+): boolean {
+  if (!open || !ownDialog || event.isComposing) return false
   return event.key === DISMISS_KEY
 }
 

@@ -396,11 +396,12 @@ const tabSlot = "flex-1 max-w-1/2 only:max-w-none px-px py-1 first:ps-1 last:pe-
  * `showModal()`; Escape closes it natively, and a backdrop click closes it natively too where the
  * browser honours `closedby="any"` (Chrome and Edge 134+, Firefox 141+, no shipping Safari) and
  * here otherwise. Choosing an entry, the close button, a plain click on any link inside it, or a
- * click on any element marked `data-rail-close` closes it as well. Every way of closing ends in the
+ * click on any element marked `data-rail-close` closes it as well; a link inside an element marked
+ * `data-keep-open` leaves it open. Every way of closing ends in the
  * `close` event, which returns focus to the last slot. With no JavaScript, the last slot and the
  * close button still work in a browser that supports `command`/`commandfor` invokers, and every
- * entry with an `href` is a link. The last slot is marked current while one of the sheet's items
- * is.
+ * entry with an `href` is a link. The last slot is marked current, filled and with
+ * `aria-current="true"`, while one of the sheet's items is.
  *
  * **A slot that renders nothing draws nothing:** no empty zone in the column and no empty section
  * in the sheet. **`footer`** is drawn after `<main>`, under the page in the content column.
@@ -650,6 +651,8 @@ export function Rail(props: RailProps): JSX.Element {
                   aria-haspopup="dialog"
                   aria-controls={dialogId}
                   aria-label={countedName(moreLabel, moreTab?.counter, counterWords, translator)}
+                  // The page sits behind this slot: said in words, not by the fill alone.
+                  aria-current={moreHoldsCurrent ? "true" : undefined}
                   command="show-modal"
                   commandfor={dialogId}
                   class={cn(
@@ -701,8 +704,10 @@ export function Rail(props: RailProps): JSX.Element {
             if (event.target === dialogRef.current) return close()
             const target = event.target as Element
             // A link leaves this page as an entry does, so the sheet closes; a modified click opens
-            // elsewhere and leaves it open. A caller's own control asks with `data-rail-close`.
+            // elsewhere and leaves it open. A caller's own control asks with `data-rail-close`, and
+            // one whose press starts work it shows, such as a busy sign-out, with `data-keep-open`.
             if (target.closest?.("[data-rail-close]")) return close()
+            if (target.closest?.("[data-keep-open]")) return
             const link = target.closest?.("a[href]")
             if (link && isPlainClick(event)) close()
           }}

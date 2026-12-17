@@ -24,6 +24,7 @@
  */
 
 import {
+  IconAlertTriangle,
   IconBell,
   IconBookOpen,
   IconBriefcase,
@@ -53,7 +54,11 @@ import {
 import { Calendar } from "@spy4x/preact-system/calendar"
 import type { PageHead } from "@spy4x/preact-system/head"
 import { seoHeadTags } from "@spy4x/preact-system/seo-head"
-import { AccountMenu, type AccountMenuTheme } from "@spy4x/preact-system/account-menu"
+import {
+  AccountMenu,
+  type AccountMenuItem,
+  type AccountMenuTheme,
+} from "@spy4x/preact-system/account-menu"
 import {
   RailShell,
   type RailShellItem,
@@ -65,6 +70,7 @@ import {
   RailEntry,
   railFocusRing,
   type RailItem,
+  type RailPlace,
   type RailVariant,
 } from "@spy4x/preact-system/rail"
 import {
@@ -1747,16 +1753,43 @@ const railShellItems: RailShellItem[] = [
   { key: "settings", label: "Settings", href: "#rail-settings", Icon: IconCog6Tooth },
 ]
 
+/** How long the demos' Sign out works, like a sign-out that first checks for unsent changes. */
+const SIGN_OUT_MS = 3000
+
+/**
+ * A demo's busy Sign out: pressed, it counts a run and stays `busy` for {@link SIGN_OUT_MS}, so a
+ * press while busy visibly adds no run. `pages/e2e/system.spec.ts` holds that timer back.
+ */
+function useBusySignOut(action: string): { signOut: AccountMenuItem; runs: number } {
+  const busy = useSignal(false)
+  const runs = useSignal(0)
+  return {
+    signOut: {
+      label: "Sign out",
+      action,
+      busy: busy.value,
+      onClick: () => {
+        runs.value++
+        busy.value = true
+        setTimeout(() => busy.value = false, SIGN_OUT_MS)
+      },
+    },
+    runs: runs.value,
+  }
+}
+
 /**
  * `AccountMenu` at the foot of a sidebar-width column, opening upward, with the chosen theme and the
  * last address `navigate` took printed under it, so a choice and a routed "Profile" click show.
  * "Keyboard shortcuts" shows its `?` at the right and prints "shortcuts" as the route when chosen.
- * "Language" opens `LanguageDialog`, and a choice there switches the menu's own words.
+ * "Language" opens `LanguageDialog`, and a choice there switches the menu's own words. "Sign out"
+ * is `busy` for three seconds once pressed, keeping the menu open, and its runs are counted.
  */
 function AccountMenuDemo() {
   const theme = useSignal<AccountMenuTheme>("system")
   const route = useSignal("none")
   const language = useDemoLanguage()
+  const { signOut, runs } = useBusySignOut("#account-sign-out")
   return (
     <div
       class="flex min-h-96 w-60 max-w-full flex-col justify-end gap-4"
@@ -1786,7 +1819,7 @@ function AccountMenuDemo() {
           }}
           theme={theme.value}
           onThemeChange={(value) => theme.value = value}
-          signOut={{ label: "Sign out", action: "#account-sign-out", onClick: () => undefined }}
+          signOut={signOut}
         />
       </InDemoLanguage>
       <p class="text-sm text-muted">
@@ -1794,6 +1827,9 @@ function AccountMenuDemo() {
       </p>
       <p class="text-sm text-muted">
         Routed to: <strong data-e2e="account-menu-demo-route">{route.value}</strong>
+      </p>
+      <p class="text-sm text-muted">
+        Sign out runs: <strong data-e2e="account-menu-demo-sign-outs">{runs}</strong>
       </p>
     </div>
   )
@@ -2208,12 +2244,97 @@ const appShellApps: Record<"product" | "admin", AppShellItem[]> = {
     { key: "settings", label: "Settings", href: "#app-settings", Icon: IconCog6Tooth },
   ],
   admin: [
+    { key: "dashboard", label: "Dashboard", href: "#admin-dashboard", Icon: IconHome },
     { key: "users", label: "Users", href: "#admin-users", Icon: IconUsers },
     { key: "teams", label: "Teams", href: "#admin-teams", Icon: IconFolder },
     { key: "billing", label: "Billing", href: "#admin-billing", Icon: IconCreditCard },
     { key: "flags", label: "Flags", href: "#admin-flags", Icon: IconFlag },
     { key: "audit", label: "Audit log", href: "#admin-audit", Icon: IconShieldCheck },
   ],
+}
+
+/** The `AppShell` demo switcher's states: the groups loaded, still loading, or failed to load. */
+type AppShellSwitcherState = "ready" | "loading" | "failed"
+
+/**
+ * The `AppShell` demo's workspace switcher. In the column: a 40 px quiet tile with the
+ * workspace's initial, in a 48 px cell that hovers like an entry; a plain shape after 300 ms while
+ * the groups load; the warning glyph, with "Try again" in its menu, when they failed. In the
+ * sheet: the workspaces as rows, the current one filled.
+ */
+function AppShellDemoSwitcher(
+  { place, state, current, onChoose, onRetry }: {
+    place: RailPlace
+    state: AppShellSwitcherState
+    current: string
+    onChoose: (key: string) => void
+    onRetry: () => void
+  },
+) {
+  const workspace = railShellWorkspaces.find((item) => item.key === current) ??
+    railShellWorkspaces[0]
+  if (place === "sheet") {
+    if (state !== "ready") return null
+    return (
+      <ul class="flex flex-col gap-1">
+        {railShellWorkspaces.map((item) => (
+          <li key={item.key}>
+            <RailEntry
+              item={{ key: item.key, label: item.name }}
+              place="sheet"
+              current={item.key === workspace.key ? "page" : undefined}
+              navigate={onChoose}
+            />
+          </li>
+        ))}
+      </ul>
+    )
+  }
+  if (state === "loading") {
+    return (
+      <div class="flex size-12 items-center justify-center" data-e2e="app-shell-demo-switcher">
+        <span
+          aria-hidden="true"
+          class="block size-10 rounded-primary bg-canvas transition-opacity delay-300 duration-0 starting:opacity-0"
+        />
+      </div>
+    )
+  }
+  const failed = state === "failed"
+  const name = failed ? "Workspaces did not load" : `Workspace: ${workspace.name}`
+  return (
+    <RailCell tip={failed ? "Workspaces did not load" : workspace.name}>
+      <Dropdown
+        trigger={
+          <span
+            class="flex size-10 items-center justify-center rounded-primary border border-subtle bg-surface text-sm font-semibold text-foreground"
+            aria-hidden="true"
+          >
+            {failed ? <IconAlertTriangle class="size-5 text-warning" /> : workspace.name[0]}
+          </span>
+        }
+        triggerLabel={name}
+        triggerClasses={`flex size-12 cursor-pointer items-center justify-center rounded-primary hover:bg-hover [[data-theme=ink]_&]:hover:bg-canvas ${railFocusRing}`}
+        triggerDataE2E="app-shell-demo-switcher"
+        menuLabel="Switch workspace"
+        vertical="down"
+        horizontal="start"
+        panelClasses="z-30 w-60 top-0 start-[calc(100%+1.25rem)] mt-0 rounded-[var(--radius-card,0.75rem)]"
+      >
+        {failed
+          ? <DropdownItem onClick={onRetry}>Try again</DropdownItem>
+          : railShellWorkspaces.map((item) => (
+            <DropdownItem
+              key={item.key}
+              checked={item.key === workspace.key}
+              onClick={() => onChoose(item.key)}
+            >
+              {item.name}
+            </DropdownItem>
+          ))}
+      </Dropdown>
+    </RailCell>
+  )
 }
 
 /** The realtime states the `AppShell` demo's select offers. */
@@ -2234,16 +2355,22 @@ const appShellConnections: readonly AppShellConnection[] = [
  * a page inside the second section, whose entry then reads as the current section, not the page.
  * The account's Language row, in the menu and the phone sheet, switches the whole card's language.
  * The product's account header links to the account and shows its keys, so its menu grows to fit
- * them; the admin's header is plain, so its menu grows to 320 px at most.
+ * them; the admin's header is plain, so its menu grows to 320 px at most. The product has a
+ * workspace switcher, whose second select shows it loading or failed; the admin has none. Sign out
+ * is `busy` for three seconds once pressed, keeping the menu or the phone sheet open, and its runs
+ * are counted.
  */
 function AppShellDemo() {
   const app = useSignal<"product" | "admin">("product")
   const connection = useSignal<AppShellConnection>("open")
+  const switcherState = useSignal<AppShellSwitcherState>("ready")
+  const workspace = useSignal(railShellWorkspaces[0].key)
   const theme = useSignal<AccountMenuTheme>("system")
   const items = appShellApps[app.value]
   const current = useSignal(items[0].href)
   const admin = app.value === "admin"
   const language = useDemoLanguage()
+  const { signOut, runs } = useBusySignOut("#app-sign-out")
   return (
     <InDemoLanguage language={language}>
       <div
@@ -2276,9 +2403,18 @@ function AppShellDemo() {
               pending: language.pending,
               onSelect: language.select,
             },
-            signOut: { label: "Sign out", action: "#app-sign-out", onClick: () => undefined },
+            signOut,
           }}
           connection={connection.value}
+          switcher={admin ? undefined : (place) => (
+            <AppShellDemoSwitcher
+              place={place}
+              state={switcherState.value}
+              current={workspace.value}
+              onChoose={(key) => workspace.value = key}
+              onRetry={() => switcherState.value = "ready"}
+            />
+          )}
           width={admin ? "wide" : "default"}
         >
           <div class="flex flex-col gap-4 text-sm">
@@ -2314,10 +2450,29 @@ function AppShellDemo() {
                 ))}
               </select>
             </label>
+            {!admin && (
+              <label class="flex flex-col gap-1">
+                Switcher
+                <select
+                  class="w-48 rounded-md border border-subtle bg-surface px-2 py-1"
+                  value={switcherState.value}
+                  onChange={(event) =>
+                    switcherState.value = event.currentTarget.value as AppShellSwitcherState}
+                  data-e2e="app-shell-demo-switcher-state"
+                >
+                  <option value="ready">ready</option>
+                  <option value="loading">loading</option>
+                  <option value="failed">failed</option>
+                </select>
+              </label>
+            )}
             <p>
               Current: <strong data-e2e="app-shell-demo-current">{current.value}</strong>, theme:
               {" "}
               <strong>{theme.value}</strong>
+            </p>
+            <p>
+              Sign out runs: <strong data-e2e="app-shell-demo-sign-outs">{runs}</strong>
             </p>
             <p>
               <Button
@@ -3234,7 +3389,7 @@ useEffect(() => {
         name: "account",
         type: "AppShellAccount",
         description:
-          "The signed-in person, the header row's `headerHref` and `headerKeyshortcuts` (the first shown as `Kbd`, each single press announced), the menu's items, the `language` (`AccountMenuLanguage`: a Language row in the menu and the phone sheet, opening `LanguageDialog`), the theme, **Sign out**, and an optional `tag` such as `\"Admin\"`, drawn as a neutral badge.",
+          "The signed-in person, the header row's `headerHref` and `headerKeyshortcuts` (the first shown as `Kbd`, each single press announced), the menu's items, the `language` (`AccountMenuLanguage`: a Language row in the menu and the phone sheet, opening `LanguageDialog`), the theme, **Sign out**, and an optional `tag` such as `\"Admin\"`, drawn as a neutral badge. An item's `busy` keeps the menu and the phone sheet open and shows a spinner on the row while `true`.",
       },
       {
         name: "notifications",
@@ -3297,7 +3452,7 @@ useEffect(() => {
           <Dropdown
             trigger={<GroupMark group={group} />}
             triggerLabel={\`Group: \${group.name}\`}
-            triggerClasses={\`size-10 rounded-md \${railFocusRing}\`}
+            triggerClasses={\`flex size-12 items-center justify-center rounded-primary hover:bg-hover \${railFocusRing}\`}
           >
             {groupItems}
           </Dropdown>
@@ -3411,7 +3566,7 @@ useEffect(() => {
         name: "items",
         type: "AccountMenuItem[]",
         description:
-          "The caller's entries first: a link, a form post (`action`) or a button. `reload: true` on a link leaves its click to the browser, which loads the page, past `navigate`. `keyshortcuts` announces the keys the app binds to the same action and shows the first at the item's right.",
+          "The caller's entries first: a link, a form post (`action`) or a button. `reload: true` on a link leaves its click to the browser, which loads the page, past `navigate`. `keyshortcuts` announces the keys the app binds to the same action and shows the first at the item's right. `busy`, given at all, keeps the menu open on press; while `true` the item shows a spinner, says it is busy and ignores presses, and a form item does not post.",
       },
       {
         name: "language",
@@ -3428,7 +3583,8 @@ useEffect(() => {
       {
         name: "signOut",
         type: "AccountMenuItem",
-        description: "The last entry, after a divider; a form post, so it is never a link.",
+        description:
+          "The last entry, after a divider; a form post, so it is never a link. Give it `busy` while a slow sign-out runs, so the menu stays open and shows it.",
       },
       {
         name: "navigate",
@@ -3497,7 +3653,8 @@ useEffect(() => {
   language={{ languages: ["en", "de", "ar"], current: language, onSelect: switchLanguage }}
   theme={theme}
   onThemeChange={setTheme}
-  signOut={{ label: "Sign out", action: "/sign-out" }}
+  // busy while a slow sign-out runs; the menu stays open and shows a spinner
+  signOut={{ label: "Sign out", action: "/sign-out", onClick: signOut, busy: signingOut }}
 />`,
     render: () => <AccountMenuDemo />,
   },

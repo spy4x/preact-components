@@ -883,6 +883,12 @@ export const marketingBlockDemos: DemoFragment = {
         description: "Set on the first screenshot, when the tour is the page's main image.",
       },
       {
+        name: "lazy",
+        type: "boolean",
+        default: "false",
+        description: "Load the first screenshot lazily, for a tour below the page's first screen.",
+      },
+      {
         name: "onSelect",
         type: "(id: string) => void",
         description: "Called with the step a person picks, never on the first render.",

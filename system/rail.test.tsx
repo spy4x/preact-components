@@ -1,5 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { options, type VNode } from "preact"
 import { render } from "preact-render-to-string"
 import { IconHome } from "@spy4x/preact-icons"
 import type { IconProps } from "@spy4x/preact-icons"
@@ -150,14 +151,15 @@ describe("Rail", () => {
     expect(html).toContain(`<h2 id="${headingId}"`)
   })
 
-  it("highlights More when the current page is behind it, and only then", () => {
+  it("highlights More and tells screen readers when the current page is behind it, and only then", () => {
     const moreTag = (html: string) =>
       html.match(/<button[^>]*data-e2e="rail-shell-more"[^>]*>/)?.[0] ?? ""
     const behind = render(<Rail items={itemsOf(7)} currentKey="i6">page</Rail>)
     expect(moreTag(behind)).toContain("font-semibold")
-    expect(moreTag(behind)).not.toContain("aria-current")
+    expect(moreTag(behind)).toContain('aria-current="true"')
     const inBar = render(<Rail items={itemsOf(7)} currentKey="i2">page</Rail>)
     expect(moreTag(inBar)).not.toContain("font-semibold")
+    expect(moreTag(inBar)).not.toContain("aria-current")
   })
 
   it("prints English defaults for every label", () => {
@@ -1218,5 +1220,48 @@ describe("Rail entry ariaLabel", () => {
     )
     expect(html).toMatch(/data-rail-tip data-e2e="rail-shell-tooltip"><span[^>]*>Anton</)
     expect(html).not.toMatch(/data-rail-tip data-e2e="rail-shell-tooltip"><span[^>]*>Anton Shubin/)
+  })
+})
+
+/**
+ * How many times the sheet closes when a link inside the sheet is plainly clicked, the link
+ * itself inside an element carrying `data-keep-open` or not. A server render has no click and
+ * no dialog, so the dialog's handler is taken from its props as Preact creates it, and its ref
+ * is handed a dialog that counts `close()` calls.
+ */
+function sheetClosesOnLinkClick(insideKeepOpen: boolean): number {
+  let handler: ((event: unknown) => void) | undefined
+  let ref: { current: unknown } | undefined
+  const before = options.vnode
+  options.vnode = (vnode: VNode) => {
+    if (vnode.type === "dialog") {
+      handler = (vnode.props as { onClick?: (event: unknown) => void }).onClick
+      ref = vnode.ref as { current: unknown }
+    }
+    before?.(vnode)
+  }
+  try {
+    render(<Rail items={itemsOf(6)}>page</Rail>)
+  } finally {
+    options.vnode = before
+  }
+  if (!handler || !ref) throw new Error("the rail rendered no sheet dialog with a click handler")
+  let closed = 0
+  ref.current = { close: () => closed++ }
+  const target = {
+    closest: (selector: string) =>
+      selector === "a[href]" || (insideKeepOpen && selector === "[data-keep-open]") ? {} : null,
+  }
+  handler({ ...entryClick(), target })
+  return closed
+}
+
+describe("Rail's sheet", () => {
+  it("closes on a plain click on a link", () => {
+    expect(sheetClosesOnLinkClick(false)).toBe(1)
+  })
+
+  it("stays open on a plain click on a link inside data-keep-open", () => {
+    expect(sheetClosesOnLinkClick(true)).toBe(0)
   })
 })

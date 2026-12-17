@@ -1,5 +1,6 @@
 import type { Locator, Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
+import { axeCleanIn } from "../axe-clean.ts"
 /** A field in the Modal card's form dialog that opens a popup, and how a spec opens it. */
 interface PopupField {
   /** The component, in the spec's name. */
@@ -232,10 +233,36 @@ const desktopCloseSpec: Spec = {
   },
 }
 
+/**
+ * https://github.com/spy4x/preact-components/issues/1337: Escape in a `ConfirmDialog` nested inside
+ * a `Modal` closes only the question, so the form behind it survives; the next Escape closes the
+ * `Modal`.
+ */
+const nestedDialogSpec: Spec = {
+  name: "A ConfirmDialog inside a Modal: the first Escape closes only it, the second the Modal",
+  pageId: "ui",
+  run: async (page: Page) => {
+    const dialog = await openFormDialog(page)
+    await dialog.getByRole("button", { name: "Discard trip", exact: true }).click()
+    const confirm = page.locator(`dialog[data-e2e="guide-modal-form-discard"]`)
+    // Focus in the question, where `showModal()` put it, so Escape starts from the nested dialog.
+    await page.locator(`dialog[data-e2e="guide-modal-form-discard"]:focus-within`).waitFor()
+    await axeCleanIn(page, `dialog[data-e2e="guide-modal-form-discard"]`)
+
+    await page.keyboard.press("Escape")
+    await confirm.waitFor({ state: "detached" })
+    await expectStillOpen(dialog, "the Escape that closed the nested ConfirmDialog")
+
+    await page.keyboard.press("Escape")
+    await dialog.waitFor({ state: "detached" })
+  },
+}
+
 export const specs: readonly Spec[] = [
   ...escapeInsideModalSpecs(),
   ...focusedHintSpecs(),
   pointerOnlyHintSpec,
   phoneLayoutSpec,
   desktopCloseSpec,
+  nestedDialogSpec,
 ]
