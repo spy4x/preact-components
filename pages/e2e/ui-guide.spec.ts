@@ -278,6 +278,11 @@ function axeSpec(pageId: GuidePageId, palette: Palette, share: RuleShare): Spec 
       const builder = new AxeBuilder({ page })
       for (const selector of share.include ?? []) builder.include(selector)
       for (const selector of share.exclude ?? []) builder.exclude(selector)
+      // By default axe hands every passing element, with its selector, to a second page to merge,
+      // which made most of the ui page's `region` scan: 34 seconds at a fourfold CPU throttle, past
+      // 120 in CI (#2077). One `axe.run` that keeps a single passing element per rule took 5.5.
+      // Same-origin frames are still scanned. Contrast shares count every element they measured.
+      if (!contrast) builder.setLegacyMode().options({ resultTypes: ["violations", "incomplete"] })
       const { passes, incomplete, violations } =
         await (share.rules
           ? (contrast && apart ? builder.exclude(apart) : builder).withRules([...share.rules])
