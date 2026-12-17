@@ -1,6 +1,7 @@
 import { cn } from "@spy4x/preact-cn"
 import type { ComponentChildren, JSX } from "preact"
 import { useCallback, useEffect, useRef, useState } from "preact/hooks"
+import { enhancedFormFocusMove } from "./enhanced-form-internals.ts"
 import { useLabels } from "./i18n.tsx"
 
 /**
@@ -86,38 +87,6 @@ export function enhancedFormMessage(
     default:
       return ""
   }
-}
-
-/** What {@link enhancedFormFocusMove} reads once a submit's status changes. */
-export interface EnhancedFormFocus {
-  /** Focus was inside the form when the visitor submitted, and no recovery has used that yet. */
-  inFormAtSubmit: boolean
-  /** Focus is on `<body>` now: the browser dropped it, or nothing holds it. */
-  onBody: boolean
-  /** Focus is on the form's own status line now. */
-  onRegion: boolean
-  /** A `sending`, `done` or `failed` slot is on screen for the current status. */
-  slotShown: boolean
-  /** The status line takes up room on screen: neither `sr-only` nor hidden by a caller's class. */
-  regionVisible: boolean
-}
-
-/**
- * Where {@link EnhancedForm} moves focus once a submit's status changes, so a test can walk every
- * case without a browser.
- *
- * @param focus What the form reads off the page at that moment.
- * @returns `"slot"` for the shown slot's wrapper, `"region"` for the visible status line, `"wait"`
- * when only a hidden line could take it (the next status tries again), or `"none"`.
- */
-export function enhancedFormFocusMove(
-  focus: EnhancedFormFocus,
-): "slot" | "region" | "wait" | "none" {
-  // The line holds focus the form gave it, and a slot now hides it: keep that focus on screen.
-  if (focus.onRegion && focus.slotShown) return "slot"
-  if (!focus.inFormAtSubmit || !focus.onBody) return "none"
-  if (focus.slotShown) return "slot"
-  return focus.regionVisible ? "region" : "wait"
 }
 
 export interface EnhancedFormProps {
@@ -273,7 +242,7 @@ export interface EnhancedFormProps {
  * and moved on to reading something else from being pulled back to this form a second time, once
  * the same submit later reaches `done` or `failed`: without that, the effect would see the flag
  * still set on that later run too, "recovering" focus a visitor had already, deliberately, put
- * somewhere else. {@link enhancedFormFocusMove} holds the whole choice.
+ * somewhere else. `enhancedFormFocusMove` holds the whole choice.
  *
  * **A caller that already tracks the submit passes `status`, and the form follows it.** Every rule
  * above holds in that controlled mode, read off the caller's value instead of the form's own: the
