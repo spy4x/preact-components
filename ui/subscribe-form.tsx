@@ -209,10 +209,11 @@ const LINK =
 /**
  * An email sign-up for a public page: one "Email" field and a "Subscribe" button, on one row from
  * `sm`, with a consent line under it. It posts to `action` without JavaScript, and the server
- * renders the result back through `status`, `error` and `email`. With `onSubmit` it stays on the
- * page: a refused address shows under the field and takes focus, a failure shows under the form
- * keeping what was typed (after a reload it shows above the form and takes focus), and success replaces the form with a message and a "Use a different
- * email" link, which brings the form back with the address in it.
+ * renders the result back through `status`, `error` and `email`; a failure it renders shows above
+ * the form and takes focus. With `onSubmit` it stays on the page: a refused address shows under
+ * the field and takes focus, a failure shows under the form keeping what was typed, and success
+ * replaces the form with a message and a "Use a different email" link, which brings the form back
+ * with the address in it.
  *
  * The caller owns the endpoint, the validation, the rate limit, the confirmation email and the
  * server's own honeypot check (`honeypotFilled`), answering `"sent"` for a filled one. See
