@@ -1,6 +1,7 @@
 import type { JSX } from "preact"
 import { IconCheck, IconXMark } from "@spy4x/preact-icons"
-import { Button } from "./button.tsx"
+import { createButton } from "./button-base.tsx"
+import { buttonClassesJoined } from "./button-classes.ts"
 import type { HotkeyProps } from "./hotkeys.ts"
 import { useLabels } from "./i18n.tsx"
 import type { CopyPort } from "./copy-text.ts"
@@ -60,7 +61,12 @@ export interface CopyButtonProps extends
   copiedForMs?: number
   /** Runs first on every click, before the copy starts — for analytics, say. */
   onClick?: (event: JSX.TargetedMouseEvent<HTMLButtonElement>) => void
-  /** Utilities for the button, merged into `Button`'s own: a caller's utility wins its group. */
+  /**
+   * Utilities for the button, appended to its own and merged with none of them, so an island that
+   * renders a `CopyButton` does not carry `tailwind-merge`. A caller's `px-8` lands beside the
+   * button's `px-3` and the stylesheet's order decides: to replace one of the button's utilities,
+   * mark the caller's important, as `px-8!`.
+   */
   class?: string
 }
 
@@ -92,6 +98,12 @@ function StatusIcon({ status, danger }: { status: CopyStatus; danger: string }):
     </svg>
   )
 }
+
+/**
+ * `Button` with its classes composed by `join`: rendering `Button` itself would bring `cn`, and
+ * with it `tailwind-merge`, into every island that renders a `CopyButton` (#1490).
+ */
+const JoinedButton = createButton(buttonClassesJoined)
 
 /** The English words of `CopyButton`, each one a prop of its own. */
 const COPY_BUTTON_LABELS: Required<
@@ -143,7 +155,7 @@ export function CopyButtonBody(
   const danger = text && variant === "primary" ? "" : "text-danger"
   return (
     <>
-      <Button
+      <JoinedButton
         {...rest}
         type="button"
         variant={text ? variant : "icon"}
@@ -161,7 +173,7 @@ export function CopyButtonBody(
           : status === "failed"
           ? <span class={danger || undefined}>{failedLabel}</span>
           : message || text}
-      </Button>
+      </JoinedButton>
       <span role="status" aria-live="polite" class="sr-only">{message}</span>
     </>
   )

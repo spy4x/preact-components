@@ -14,12 +14,12 @@ Preact + Tailwind primitives extracted from earlier source applications.
 - **A `class` is merged, except on the exports listed here.** Components pass a caller's `class`
   through `cn` from `@spy4x/preact-cn`, so a caller's utility replaces the component's own of the
   same group: `<Button class="px-8">` replaces the size's padding. `Button`, `buttonClasses`,
-  `Input`, `Textarea`, `Select`, `EnhancedForm` and `CopyButton` merge too since #861, so a browser
+  `Input`, `Textarea`, `Select` and `EnhancedForm` merge too since #861, so a browser
   bundle that renders one of them carries `tailwind-merge`, about 28 KB minified.
   `buttonClassesJoined(variant, size, className)` from `./button-classes` builds the same list
   with `join`, so an island that styles a link as a button carries none; its `className` is
   appended, not merged. `Breadcrumbs`,
-  `Combobox` (with its `inputClass` and `listboxClass`), `CommandPalette`, `DecisionCard`,
+  `Combobox` (with its `inputClass` and `listboxClass`), `CommandPalette`, `CopyButton`, `DecisionCard`,
   `DemoVideo`, `DialogActions`, `Explorable`, `FactList`, `ImageGallery`, `LanguagePicker`,
   `Lightbox`, `ListField`, `LookGrid`, `LookTile`, `LoopVideo`, `MarkdownText`, `Modal`, `OrderBar`,
   `PlanCard`, `PostList`, `PricingTable`, `Prose`, `RadioChips` (its `optionsClass`), `ScreenTour`,
