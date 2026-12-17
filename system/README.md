@@ -931,6 +931,13 @@ does a link item with `reload: true`, whose click always loads the page: the fla
 the client router does not know, such as a server-only sign-out or export. `AppShell`'s
 sheet passes its account items through the same rule.
 
+**`busy` shows work an item started,** such as a sign-out that first checks for unsent changes.
+An item given `busy`, `true` or `false`, keeps the menu open when pressed, and `AppShell`'s phone
+sheet too, so the press that starts the work does not close it. While `true` the item shows a
+spinner before its label, carries `aria-busy` and `aria-disabled`, and ignores presses: no
+`onClick`, no navigation, and a form item does not post. It stays focusable with its label
+unchanged; in the menu it is `DropdownItem`'s `busy`.
+
 **Two triggers.** `display="full"`, the default, is one wide button with the avatar, the name and
 the e-mail, named by that text (the avatar is `alt=""`, since the name is printed beside it); its
 menu opens upward and spans the button's width. `display="avatar"` is the avatar alone, named by

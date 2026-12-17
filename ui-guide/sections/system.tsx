@@ -53,7 +53,11 @@ import {
 import { Calendar } from "@spy4x/preact-system/calendar"
 import type { PageHead } from "@spy4x/preact-system/head"
 import { seoHeadTags } from "@spy4x/preact-system/seo-head"
-import { AccountMenu, type AccountMenuTheme } from "@spy4x/preact-system/account-menu"
+import {
+  AccountMenu,
+  type AccountMenuItem,
+  type AccountMenuTheme,
+} from "@spy4x/preact-system/account-menu"
 import {
   RailShell,
   type RailShellItem,
@@ -1747,16 +1751,43 @@ const railShellItems: RailShellItem[] = [
   { key: "settings", label: "Settings", href: "#rail-settings", Icon: IconCog6Tooth },
 ]
 
+/** How long the demos' Sign out works, like a sign-out that first checks for unsent changes. */
+const SIGN_OUT_MS = 3000
+
+/**
+ * A demo's busy Sign out: pressed, it counts a run and stays `busy` for {@link SIGN_OUT_MS}, so a
+ * press while busy visibly adds no run. `pages/e2e/system.spec.ts` holds that timer back.
+ */
+function useBusySignOut(action: string): { signOut: AccountMenuItem; runs: number } {
+  const busy = useSignal(false)
+  const runs = useSignal(0)
+  return {
+    signOut: {
+      label: "Sign out",
+      action,
+      busy: busy.value,
+      onClick: () => {
+        runs.value++
+        busy.value = true
+        setTimeout(() => busy.value = false, SIGN_OUT_MS)
+      },
+    },
+    runs: runs.value,
+  }
+}
+
 /**
  * `AccountMenu` at the foot of a sidebar-width column, opening upward, with the chosen theme and the
  * last address `navigate` took printed under it, so a choice and a routed "Profile" click show.
  * "Keyboard shortcuts" shows its `?` at the right and prints "shortcuts" as the route when chosen.
- * "Language" opens `LanguageDialog`, and a choice there switches the menu's own words.
+ * "Language" opens `LanguageDialog`, and a choice there switches the menu's own words. "Sign out"
+ * is `busy` for three seconds once pressed, keeping the menu open, and its runs are counted.
  */
 function AccountMenuDemo() {
   const theme = useSignal<AccountMenuTheme>("system")
   const route = useSignal("none")
   const language = useDemoLanguage()
+  const { signOut, runs } = useBusySignOut("#account-sign-out")
   return (
     <div
       class="flex min-h-96 w-60 max-w-full flex-col justify-end gap-4"
@@ -1786,7 +1817,7 @@ function AccountMenuDemo() {
           }}
           theme={theme.value}
           onThemeChange={(value) => theme.value = value}
-          signOut={{ label: "Sign out", action: "#account-sign-out", onClick: () => undefined }}
+          signOut={signOut}
         />
       </InDemoLanguage>
       <p class="text-sm text-muted">
@@ -1794,6 +1825,9 @@ function AccountMenuDemo() {
       </p>
       <p class="text-sm text-muted">
         Routed to: <strong data-e2e="account-menu-demo-route">{route.value}</strong>
+      </p>
+      <p class="text-sm text-muted">
+        Sign out runs: <strong data-e2e="account-menu-demo-sign-outs">{runs}</strong>
       </p>
     </div>
   )
@@ -2234,7 +2268,8 @@ const appShellConnections: readonly AppShellConnection[] = [
  * a page inside the second section, whose entry then reads as the current section, not the page.
  * The account's Language row, in the menu and the phone sheet, switches the whole card's language.
  * The product's account header links to the account and shows its keys, so its menu grows to fit
- * them; the admin's header is plain, so its menu grows to 320 px at most.
+ * them; the admin's header is plain, so its menu grows to 320 px at most. Sign out is `busy` for
+ * three seconds once pressed, keeping the menu or the phone sheet open, and its runs are counted.
  */
 function AppShellDemo() {
   const app = useSignal<"product" | "admin">("product")
@@ -2244,6 +2279,7 @@ function AppShellDemo() {
   const current = useSignal(items[0].href)
   const admin = app.value === "admin"
   const language = useDemoLanguage()
+  const { signOut, runs } = useBusySignOut("#app-sign-out")
   return (
     <InDemoLanguage language={language}>
       <div
@@ -2276,7 +2312,7 @@ function AppShellDemo() {
               pending: language.pending,
               onSelect: language.select,
             },
-            signOut: { label: "Sign out", action: "#app-sign-out", onClick: () => undefined },
+            signOut,
           }}
           connection={connection.value}
           width={admin ? "wide" : "default"}
@@ -2318,6 +2354,9 @@ function AppShellDemo() {
               Current: <strong data-e2e="app-shell-demo-current">{current.value}</strong>, theme:
               {" "}
               <strong>{theme.value}</strong>
+            </p>
+            <p>
+              Sign out runs: <strong data-e2e="app-shell-demo-sign-outs">{runs}</strong>
             </p>
             <p>
               <Button
@@ -3234,7 +3273,7 @@ useEffect(() => {
         name: "account",
         type: "AppShellAccount",
         description:
-          "The signed-in person, the header row's `headerHref` and `headerKeyshortcuts` (the first shown as `Kbd`, each single press announced), the menu's items, the `language` (`AccountMenuLanguage`: a Language row in the menu and the phone sheet, opening `LanguageDialog`), the theme, **Sign out**, and an optional `tag` such as `\"Admin\"`, drawn as a neutral badge.",
+          "The signed-in person, the header row's `headerHref` and `headerKeyshortcuts` (the first shown as `Kbd`, each single press announced), the menu's items, the `language` (`AccountMenuLanguage`: a Language row in the menu and the phone sheet, opening `LanguageDialog`), the theme, **Sign out**, and an optional `tag` such as `\"Admin\"`, drawn as a neutral badge. An item's `busy` keeps the menu and the phone sheet open and shows a spinner on the row while `true`.",
       },
       {
         name: "notifications",
@@ -3411,7 +3450,7 @@ useEffect(() => {
         name: "items",
         type: "AccountMenuItem[]",
         description:
-          "The caller's entries first: a link, a form post (`action`) or a button. `reload: true` on a link leaves its click to the browser, which loads the page, past `navigate`. `keyshortcuts` announces the keys the app binds to the same action and shows the first at the item's right.",
+          "The caller's entries first: a link, a form post (`action`) or a button. `reload: true` on a link leaves its click to the browser, which loads the page, past `navigate`. `keyshortcuts` announces the keys the app binds to the same action and shows the first at the item's right. `busy`, given at all, keeps the menu open on press; while `true` the item shows a spinner, says it is busy and ignores presses, and a form item does not post.",
       },
       {
         name: "language",
@@ -3428,7 +3467,8 @@ useEffect(() => {
       {
         name: "signOut",
         type: "AccountMenuItem",
-        description: "The last entry, after a divider; a form post, so it is never a link.",
+        description:
+          "The last entry, after a divider; a form post, so it is never a link. Give it `busy` while a slow sign-out runs, so the menu stays open and shows it.",
       },
       {
         name: "navigate",
@@ -3497,7 +3537,8 @@ useEffect(() => {
   language={{ languages: ["en", "de", "ar"], current: language, onSelect: switchLanguage }}
   theme={theme}
   onThemeChange={setTheme}
-  signOut={{ label: "Sign out", action: "/sign-out" }}
+  // busy while a slow sign-out runs; the menu stays open and shows a spinner
+  signOut={{ label: "Sign out", action: "/sign-out", onClick: signOut, busy: signingOut }}
 />`,
     render: () => <AccountMenuDemo />,
   },
