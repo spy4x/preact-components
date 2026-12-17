@@ -472,7 +472,6 @@ export const CLASSES: readonly string[] = [
   "text-3xl",
   "text-4xl",
   "text-6xl",
-  "text-[0.875em]",
   "text-accent-700",
   "text-accent-800",
   "text-accent-900",
