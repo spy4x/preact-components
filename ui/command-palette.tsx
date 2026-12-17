@@ -928,8 +928,8 @@ export function CommandPalette<T extends CommandPaletteOption>(
   /**
    * Picks `option`: a disabled one only says why, one with `children` or `takesText` is entered, a
    * text mode's row with nothing typed shows and says to type the text (again on each Enter), a
-   * kept-open command runs with the palette
-   * still open, and any other closes the palette, then runs its `run` or hands it to `onSelect`.
+   * kept-open command runs with the palette still open, and any other closes the palette, then runs
+   * its `run` or hands it to `onSelect`.
    */
   const choose = (option: T | undefined, alternative = false) => {
     if (!option) return
@@ -942,7 +942,8 @@ export function CommandPalette<T extends CommandPaletteOption>(
     }
     const text = query.value.trim()
     if (option.takesText && text === "") {
-      // A second Enter clears the line for a frame first, so the live region changes and is read again.
+      // A second Enter clears the line for a frame first, so the live region changes and is read
+      // again.
       const again = notice.value === labels.textNeeded
       notice.value = again ? "" : labels.textNeeded
       if (again) {
