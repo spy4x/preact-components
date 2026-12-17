@@ -76,11 +76,15 @@ describe("AccountMenu", () => {
   })
 
   it("lets the header's e-mail break only after the @ and before each dot, keeping its text", () => {
-    /** The header's e-mail span for this address: its classes and its inner markup. */
+    /**
+     * The header's e-mail span for this address: its classes and the markup inside its
+     * left-to-right run, which keeps a line's leading dot before its part in a right-to-left menu.
+     */
     const header = (email: string) => {
       const html = render(<AccountMenu user={{ name: "Ada", email }} headerHref="/me" />)
       const start = html.indexOf('data-e2e="account-menu-header"')
-      const span = html.slice(start).match(/<span class="([^"]*text-muted[^"]*)">(.*?)<\/span>/)
+      const span = html.slice(start)
+        .match(/<span class="([^"]*text-muted[^"]*)"><span dir="ltr">(.*?)<\/span><\/span>/)
       if (!span) throw new Error(`no e-mail in the header for ${email}`)
       return { classes: ` ${span[1]} `, inner: span[2] }
     }
