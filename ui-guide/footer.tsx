@@ -1,5 +1,5 @@
 /**
- * The guide's footer (#400): the library's licence, where it lives, where it is published, who
+ * The guide's footer: the library's licence, where it lives, where it is published, who
  * designed it and who made it. On every page, under the page column and the navigation.
  */
 

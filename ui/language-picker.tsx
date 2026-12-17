@@ -48,6 +48,22 @@ export function languageName(tag: string): string {
   }
 }
 
+/**
+ * A language's name for a reader of `inLanguage`, first letter capitalised the way `inLanguage`
+ * does it: `languageNameIn("ru", "en")` is `"Russian"`, `languageNameIn("de", "fr")`
+ * `"Allemand"`. A Chinese region tag is named by its script: `languageNameIn("zh-CN", "en")` is
+ * `"Simplified Chinese"`. `null` when `Intl` cannot read the tag or `inLanguage`.
+ */
+export function languageNameIn(tag: string, inLanguage: string): string | null {
+  try {
+    const named = SCRIPT_OF_REGION[tag.toLowerCase()] ?? tag
+    const name = new Intl.DisplayNames([inLanguage], { type: "language" }).of(named) ?? tag
+    return name.slice(0, 1).toLocaleUpperCase(inLanguage) + name.slice(1)
+  } catch {
+    return null
+  }
+}
+
 /** Every string {@link LanguagePicker} shows that is not a language's own name. */
 export interface LanguagePickerLabels {
   /** The group's accessible name when nothing labels it. Defaults to `"Language"`. */

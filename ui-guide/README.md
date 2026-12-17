@@ -8,7 +8,7 @@ only: one demo per component of every package that has them (`ui`, `charts`, `ma
 rules components are meant to be assembled in. Helpers — functions, constants, enums — have no card;
 each package's README names them. An app mounts it in one line, `<uiGuideRoute.component />` (see "Usage").
 
-Covering `map/` (#143) is what makes `@spy4x/preact-ui-guide` resolve Leaflet: `map/`'s exact
+Covering `map/` is what makes `@spy4x/preact-ui-guide` resolve Leaflet: `map/`'s exact
 `leaflet`/`@types/leaflet` pins reach an app's dependency graph the moment it imports this package's
 `registry.ts`, which imports every section unconditionally, `sections/map.tsx` included.
 This is a build-time fact about the module graph, not a run-time one: `UIGuide`'s own `registry` prop
@@ -63,7 +63,7 @@ guide does not set it itself: it is the host's setting.
 | `navigate`      | Called with a link's `#/…` href instead of following it, for a host that routes by something other than the fragment.                                                                                             |
 | `onRouteChange` | Called after a route is shown, with the route and the page showing, so the host can title the document.                                                                                                           |
 | `pageExtras`    | Host content appended to one page, after its cards — a demo that needs a page of its own.                                                                                                                         |
-| `labels`        | Overrides for the shell's own strings, each with an English default: titles, button and skip-link names, the overview's and the footer's words and counts. See "Labels" below for the ones #400 added or changed. |
+| `labels`        | Overrides for the shell's own strings, each with an English default: titles, button and skip-link names, the overview's and the footer's words and counts. See "Labels" below for those the front page redefined. |
 | `registry`      | Registry to render; defaults to the complete one. A partial one raises the banner.                                                                                                                                |
 | `copy`          | Clipboard port, forwarded to every copy control — each card's usage block and the icon gallery. Defaults to `navigator.clipboard`.                                                                                |
 | `class`         | Extra utilities on the guide's root.                                                                                                                                                                              |
@@ -79,7 +79,7 @@ guide does not set it itself: it is the host's setting.
 ### Labels
 
 Every string the shell prints has an English default in `UIGuideLabels` (`shell.tsx`); a host
-overrides any of them through `labels`. The front page (#400) changed these defaults:
+overrides any of them through `labels`. The front page changed these defaults:
 
 | Label                                                             | Default now                                                                                                                                                                                                                                                           |
 | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -223,8 +223,8 @@ variant to a component fails `deno check` until the catalogue shows it.
 
 `COMPONENTS_WITHOUT_CARD` in `coverage.ts` holds a component with a sentence saying why it has no
 card; it is empty today. An entry the package no longer exports fails, and so does one with a card
-since. A helper has no such list: every helper every covered package exports has its README line
-(#373), so a new helper without one fails the tests.
+since. A helper has no such list: every helper every covered package exports has its README line,
+so a new helper without one fails the tests.
 
 ### A component without a card is visible, not absent
 
@@ -274,7 +274,7 @@ recorded in `removedClasses` instead — one application's wording, dropped rath
 and the `.btn*` classes stay documented-but-not-demonstrated because `ui/Button` is the API for a
 button and `crud/` is the class-form consumer (see "Class-name demos" below). The `.map-*` classes
 used to be excluded here too, for the same reason `power-anomaly` was — Leaflet marker states in a
-package the guide did not cover — until `map/` landed (#143) and gave them a real card; they are
+package the guide did not cover — until `map/` landed and gave them a real card; they are
 demonstrated now, through the `Map` card's plain-text list of markers. Each remaining entry carries
 its reason, and each is checked for staleness — an excluded class the preset no longer defines, or
 that the catalogue demonstrates after all, fails.
@@ -282,7 +282,7 @@ that the catalogue demonstrates after all, fails.
 ## Leaflet loads with the map page
 
 `Map` starts its own dynamic `import("leaflet")` when it mounts, and hydration mounts every page, so
-a statically imported `Map` loaded Leaflet on the overview too (#315). The Map card reaches
+a statically imported `Map` loaded Leaflet on the overview too. The Map card reaches
 `@spy4x/preact-map` only through `sections/map-leaflet.tsx`, with the same `lazy.ts` loader and the
 host assumption described below, so `Map` mounts, and loads Leaflet, only once the map
 page is shown. The load starts one task after the effect: hydration mounts every page, because the

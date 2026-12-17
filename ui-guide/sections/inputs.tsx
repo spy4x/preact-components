@@ -401,7 +401,7 @@ function DropdownItemDemo() {
 
 /**
  * A long label in a menu capped at 240 px: the label wraps onto a second line and the key hint
- * stays whole at the item's end (#1381). `pages/e2e/ui/dropdown.spec.ts` measures both.
+ * stays whole at the item's end. `pages/e2e/ui/dropdown.spec.ts` measures both.
  */
 function DropdownItemLongLabelDemo() {
   return (
@@ -1684,7 +1684,7 @@ function DateRangePickerWeekDemo() {
  * the two presets that only make sense with a time of day, `"last-hour"` and `"last-24-hours"`.
  * `now` is injected, so the two sub-day presets resolve to the same numbers at every build.
  *
- * The second readout prints the exact instants `onChange` handed back (#264). Paris puts its clocks
+ * The second readout prints the exact instants `onChange` handed back. Paris puts its clocks
  * back on 2026-10-25, so a time typed between 02:00 and 02:59 that day makes the field ask which of
  * the two it means, and the readout shows the answer as the UTC instant.
  */

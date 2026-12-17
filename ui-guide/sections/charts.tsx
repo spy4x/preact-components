@@ -70,7 +70,7 @@ const signups = [{
 
 /**
  * The 30 days of sign-ups again, handed over only when the visitor asks, so the chart mounts empty
- * first, the way it does while an app fetches its data (#1879).
+ * first, the way it does while an app fetches its data.
  */
 function LateLineChart() {
   const series = useSignal<LineSeries[]>([])
@@ -101,6 +101,18 @@ const traffic: { label: string; value: number; href?: string }[] = [
   { label: "Referral", value: 24, href: "?source=referral" },
   { label: "Direct", value: 15 },
   { label: "Email", value: 9 },
+]
+
+/** Eight slices, one per palette slot, so the guide shows every chart colour. */
+const visitors: { label: string; value: number }[] = [
+  { label: "United States", value: 31 },
+  { label: "Germany", value: 16 },
+  { label: "United Kingdom", value: 13 },
+  { label: "India", value: 11 },
+  { label: "Brazil", value: 9 },
+  { label: "France", value: 8 },
+  { label: "Japan", value: 7 },
+  { label: "Other", value: 5 },
 ]
 
 /** One label per tone — a tone with no label does not compile. */
@@ -246,7 +258,7 @@ const lastWeek = [5.2, 4.9, 6.1, 8.4, 9.9, 11.1, 11.8, 10.9, 9.6, 8.1, 6.8, 6.0]
 /** Two-hourly instants from midnight, in `Z`, so every build and every browser agree. */
 const hours = today.map((_, index) => `2026-03-01T${String(index * 2).padStart(2, "0")}:00:00Z`)
 
-/** Today against the week before, on a time axis. The last two hours are still open: hollow dots. */
+/** Today against the week before, on a time axis. The last reading is still open: one hollow dot. */
 const revenue: LineSeries[] = [
   {
     name: "Today",
@@ -460,13 +472,22 @@ export const chartsDemos = {
   title="Traffic sources"
 />`,
     render: () => (
-      <DonutChart
-        data={traffic}
-        centerValue="12.4k"
-        centerLabel="sessions"
-        title="Traffic sources"
-        valueFormat={(value) => `${value * 124} sessions`}
-      />
+      <div class="flex flex-col gap-6">
+        <DonutChart
+          data={traffic}
+          centerValue="12.4k"
+          centerLabel="sessions"
+          title="Traffic sources"
+          valueFormat={(value) => `${value * 124} sessions`}
+        />
+        <DonutChart
+          data={visitors}
+          centerValue="8.6k"
+          centerLabel="visitors"
+          title="Visitors by country"
+          valueFormat={(value) => `${value * 86} visitors`}
+        />
+      </div>
     ),
   },
   DependencyGraph: {

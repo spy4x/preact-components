@@ -8,7 +8,6 @@
 
 /** Each unnamed prop as `Component.prop`, sorted. */
 export const KNOWN_UNNAMED_PROPS: readonly string[] = [
-  "Checkbox.labelClass",
   "Cluster.as",
   "CommandPalette.filter",
   "ConfirmDialog.closeOnBackdrop",
@@ -34,7 +33,6 @@ export const KNOWN_UNNAMED_PROPS: readonly string[] = [
   "PricingTable.locale",
   "Progress.showValue",
   "PushSettings.sent",
-  "Radio.labelClass",
   "ShortcutsDialog.apple",
   "ShortcutsDialog.defaultGroup",
   "SwatchChips.hideLegend",

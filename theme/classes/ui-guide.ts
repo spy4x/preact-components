@@ -5,6 +5,7 @@
 /** Every Tailwind class the `ui-guide` package's published sources render, sorted. */
 export const CLASSES: readonly string[] = [
   "-ml-px",
+  "-ms-3",
   "@2xl:[&>article[data-card-size=auto]:has([data-card-part=demo]_:is(table,[role=menu]))]:col-span-2",
   "@2xl:col-span-2",
   "@2xl:grid-cols-2",
@@ -143,6 +144,7 @@ export const CLASSES: readonly string[] = [
   "divide-subtle",
   "divide-y",
   "duration-300",
+  "empty:hidden",
   "end-1.5",
   "end-2",
   "filter",
@@ -291,6 +293,7 @@ export const CLASSES: readonly string[] = [
   "max-w-xs",
   "mb-2",
   "mb-4",
+  "md:grid-cols-2",
   "md:hidden",
   "md:inline",
   "me-auto",
@@ -469,7 +472,6 @@ export const CLASSES: readonly string[] = [
   "text-3xl",
   "text-4xl",
   "text-6xl",
-  "text-[0.875em]",
   "text-accent-700",
   "text-accent-800",
   "text-accent-900",
