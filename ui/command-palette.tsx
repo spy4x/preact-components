@@ -15,6 +15,7 @@ import { comboboxKey } from "./combobox-internals.ts"
 import { HotkeyHint } from "./hotkey-hint.tsx"
 import { PALETTE_PLACEHOLDER, PaletteTrigger, typedKey } from "./palette-trigger.tsx"
 import { useLabels } from "./i18n.tsx"
+import { Isolated } from "./bdi.tsx"
 import { focusBefore, focusOnClose } from "./palette-focus.ts"
 import { ariaKeyShortcuts, hotkeyActionBinding, useApplePlatform, useHotkeys } from "./hotkeys.ts"
 import { isComposingInput, useComposedQuery } from "./composed-query.ts"
@@ -1406,9 +1407,10 @@ export function CommandPalette<T extends CommandPaletteOption>(
           {corrected !== undefined && (
             <p
               data-e2e={dataE2E === undefined ? undefined : `${dataE2E}-corrected`}
+              dir="auto"
               class="mx-2 px-3 pt-3 text-xs text-muted [overflow-wrap:anywhere]"
             >
-              {labels.showingResultsFor(corrected)}
+              <Isolated message={labels.showingResultsFor} value={corrected} />
             </p>
           )}
           <ul
