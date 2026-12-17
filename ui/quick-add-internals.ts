@@ -1,6 +1,7 @@
 /**
- * The wording behind `QuickAdd`'s badges and the outcome of its `onAdd`, apart from the component so
- * they can be tested without a browser. Not an entry point of the package: an app imports `./quick-add.tsx` alone.
+ * The wording behind `QuickAdd`'s badges and the outcome of its `onAdd`, apart from the component
+ * so they can be tested without a browser. Not an entry point of the package: an app imports
+ * `./quick-add.tsx` alone.
  *
  * @module
  */

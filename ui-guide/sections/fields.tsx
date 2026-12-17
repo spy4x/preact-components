@@ -923,9 +923,9 @@ const QUICK_ADD_DEMO_NOW = new Date("2026-03-07T18:00:00Z")
 
 /**
  * Three add fields. The first lists what `onAdd` received and has a button that holds it busy, so
- * a refused send can be seen, and one that makes `onAdd` reject, so a failed add keeps the line. The second reads its line on a fixed clock in a fixed time zone, so
- * "tomorrow" is the same day for every visitor. The third words its badges, its button and its due
- * day itself.
+ * a refused send can be seen, and one that makes `onAdd` reject, so a failed add keeps the line.
+ * The second reads its line on a fixed clock in a fixed time zone, so "tomorrow" is the same day
+ * for every visitor. The third words its badges, its button and its due day itself.
  */
 function QuickAddDemo() {
   const added = useSignal<string[]>([])
