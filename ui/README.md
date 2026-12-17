@@ -21,7 +21,7 @@ Preact + Tailwind primitives extracted from earlier source applications.
   appended, not merged. `Breadcrumbs`,
   `Combobox` (with its `inputClass` and `listboxClass`), `CommandPalette`, `DecisionCard`,
   `DemoVideo`, `DialogActions`, `Explorable`, `FactList`, `ImageGallery`, `LanguagePicker`,
-  `Lightbox`, `ListField`, `LookGrid`, `LookTile`, `LoopVideo`, `Modal`, `OrderBar`,
+  `Lightbox`, `ListField`, `LookGrid`, `LookTile`, `LoopVideo`, `MarkdownText`, `Modal`, `OrderBar`,
   `PlanCard`, `PostList`, `PricingTable`, `Prose`, `RadioChips` (its `optionsClass`), `ScreenTour`,
   `Slider`, `StoryTile`, `ThemePreview`, `ThemeToggle`, `TldrBox`, `Toastr`, `UpgradePrompt` and
   `YouTubeVideo` use `join` instead; `ConfirmDialog` and `ShortcutsDialog` hand their `class` to
@@ -66,15 +66,15 @@ Each line: the component, its subpath, then its ports and key props.
 - `BrandMark` (`brand-mark`): `Icon` (any icon component, such as `IconSprout`), `name` — a tile at `--radius-card` in the accent, then the name; for a public site's header
 - `Breadcrumbs` (`breadcrumbs`): `items` (`{ label, href? }`; the last one without `href` is the current page, `aria-current="page"`), `label?` ("Breadcrumb"), `class?` — a named `<nav>` with an ordered list, chevrons between steps that turn around right to left
 - `Button` (`button`): `variant`, `size` (`"none"` leaves sizing to `class`), `busy`, `busyLabel`, `class` (merged: a caller's utility wins), native button attrs; `href?` and `navigate?` (router port) render a link; `hotkey?`, `keyshortcuts?` (keys the app binds itself: shown and announced, never bound), `hotkeyHint?`, `kbdLabels?`
-- `Card` (`card`): `children`, `class` — a bordered surface; forwards `ref` to its `<div>`
+- `Card` (`card`): `children`, `class` — a bordered surface with the light-only raised shadow; forwards `ref` to its `<div>`
 - `CardBody` (`card`): `children`, `class`
 - `CardFooter` (`card`): `children`, `class`
 - `CardHeader` (`card`): `title`, `action` and `headingLevel?` (`2`–`6`: the title becomes that heading; plain text without it), or `children`; `class`
 - `ChangeList` (`change-list`): `months` (`{ id, title, added, fixed, note? }[]`, newest first; entries `{ text, number?, href? }`), `headingLevel?` (`2` default), `labels?` — new things open, fixes in a counted `<details>`, an anchor on every heading; no JavaScript
 - `Checkbox` (`checkbox`): `children` (the label), `labelClass`, `shape?` (`"square"` or `"round"`), native checkbox attrs; forwards `ref`
-- `Coachmark` (`coachmark`): `open`, `target` (a ref, or a CSS selector, which names its first visible match), `title`, `children?`, `placement?` (default `"bottom"`), `onClose` (`"escape"` or `"close"`), `closeLabel?`, `goToLabel?`, `footer?`, `describedBy?`, `class?`
+- `Coachmark` (`coachmark`): `open`, `target` (a ref, or a CSS selector, which names its first visible match), `title`, `children?`, `placement?` (default `"bottom"`), `onClose` (`"escape"`, `"close"` or `"goto"`), `closeLabel?`, `goToLabel?`, `footer?`, `describedBy?`, `class?`
 - `Cluster` (`layout`): `gap?` (default `sm`), `align?`, `justify?`, `as?`, `class?` — a wrapping row
-- `ColorField` (`color-field`): `value` (`#rrggbb` or `null`), `onChange`, `presets?` (`COLOR_PRESETS`, 16 swatches), `allowNone?`, `noneLabel?`, `legend?`, `hint?`, `error?`, `preview?(color, textColor)`, `labels?` — round swatches on native radios, plus "Custom" with a colour input and a hex field
+- `ColorField` (`color-field`): `value` (`#rrggbb` or `null`), `onChange`, `presets?` (`COLOR_PRESETS`, 16 swatches), `allowNone?`, `noneLabel?`, `legend?`, `hint?`, `error?`, `preview?(color, textColor)`, `name?` (posts the chosen hex, empty for none), `labels?` — round swatches on native radios, plus "Custom" with a colour input and a hex field
 - `Combobox` (`combobox`): `items`, `value`, `onChange`, `getLabel?`, `aliasesOf?`, `filter?` (default: `searchEntries` over label and aliases), `groupOf?`, `isGroupLead?`, `onCreate?` (may return a promise), `loading?`, `loadingMessage?`, `ariaLabel?`, `aria-labelledby?`, `id?`, `required?`, `requiredMessage?`, `autoFocus?`
 - `CommandPalette` (`command-palette`): `options` (filtered locally; an option may be a command with `icon`, `kbd`, `state`, `disabledReason`, `run` and `keepOpen`) or `search(query, signal, show?)` (debounced, stale calls aborted; `show(options)` lists an early answer that the final one replaces, keeping the highlighted option), `onSelect(option, { alternative, text? })` (Ctrl/⌘+Enter, a Ctrl/⌘-click or a middle click asks for the alternative, such as a new tab), `onOpenChange?(open)`, `filter?` (default `matchOptions`: typos, word order, the other layout and alphabet, `aliases`), `trigger?` (`"button"`, `"field"`, `"icon"`, or a function drawing a trigger of its own from `CommandPaletteTrigger`), `triggerHref?` (a link until hydration), `defaultQuery?`, `showMatch?`, `matchLabels?`, `recent?` (`{ storageKey, storage }`, the recent picks; `addCommandPaletteRecent(storageKey, storage, id)` adds a pick made elsewhere, `clearCommandPaletteRecent(storageKey, storage)` forgets them), `hotkeys?`, `kbdLabels?`, `debounce?`, `labels?`, `dataE2E?`
 - `ComparisonTable` (`comparison-table`): `caption`, `products` (first is yours, highlighted), `rows` of `{ capability, values, note?, source? }` (`"yes"`, `"partial"`, `"no"`; `source` is a `{ label, href }` link under the capability), `checkedOn`, `method`, `fit?`, `locale?`, `timeZone?`, `labels?` — scrolls inside itself, first column held; with four or more products a name longer than 5rem wraps from `sm`
@@ -104,11 +104,11 @@ Each line: the component, its subpath, then its ports and key props.
 - `FaqList` (`faq-list`): `items` of `{ question, answer, id? }`, `headingLevel?` (`2`–`4`, `3` default), `name?` (exclusive open where supported), `class?` — native `<details>`, no JavaScript
 - `FeatureCard` (`feature-card`): `id` (heading id), `title`, `children`, `Icon?`, `href?`, `linkLabel?` ("Learn more", described by the heading), `linkAttributes?` (the link's `data-*`), `target?`, `rel?` (no default), `media?` (a picture to the edges), `wide?` (two columns from `lg`), `headingLevel?` (`2`, `3`), `class?`, `data-*?` (on the root; its own `data-e2e` wins) — a feature on a public site, no JavaScript
 - `Field` (`field`): `id`, `label?`, `children`, `hint?`, `error?`, `required?` (hands `required` to the control, which enforces it; the `*` also shows for a control that is `required` itself), `suffix?`, `labelFor?`
-- `FileInput` (`file-input`): `id`, `accept?`, `multiple?`, `maxSize?`, `name?`, `onFiles?`, `onReject?`, `previews?`, `labels?`, `appearance?` (`"button"`: one button, no list), `buttonVariant?`, `busy?`, `busyLabel?`; inside `Field` (its own `hint?` and `error?` are deprecated; `label?` is the button's text)
-- `FilterBar` (`filter-bar`): `search?` (`value`, `onChange`, `label?`, `hotkeyHint?`, `delay?`), `filters?` (menus: `id`, `label`, `options`, `value`, `onChange`, `multiple?`, `chipLabel?`, `anyLabel?`, `header?`), `toggles?`, `sort?`, `count?`, `onClear?`, labels — a `search` landmark with removable filter chips
+- `FileInput` (`file-input`): `id`, `accept?`, `multiple?`, `maxSize?`, `name?` (zone only), `onFiles?`, `onReject?`, `previews?`, `labels?`, `appearance?` (`"button"`: one button, no list), `buttonVariant?`, `busy?`, `busyLabel?`; inside `Field` (its own `hint?` and `error?` are deprecated; `label?` is the button's text)
+- `FilterBar` (`filter-bar`): `search?` (`value`, `onChange`, `label?`, `hotkeyHint?`, `delay?`, `maxLength?`), `filters?` (menus: `id`, `label`, `options`, `value`, `onChange`, `multiple?`, `chipLabel?`, `anyLabel?`, `header?`), `toggles?`, `sort?`, `count?`, `onClear?`, labels — a `search` landmark with removable filter chips
 - `FormatContext` (`format`): Preact context: `<FormatContext.Provider value={createFormatters(settings)}>`; `When`, `OnDay` and `useFormat()` read it; without a provider, this device's format
 - `Grid` (`layout`): `gap?` (default `md`), `minColumnWidth?` (`sm`/`md`/`lg`), `as?`, `class?` — equal columns that fill the row
-- `HelpPopover` (`help-popover`): `label` (the trigger's text), `title`, `children`, `closeLabel?`, `id?`, `class?`, `dataE2E?` — a ghost help button opening a native `popover` panel; Escape, a click outside and the close button close it, with no JavaScript; once hydrated, Tab and Shift+Tab wrap inside the open panel
+- `HelpPopover` (`help-popover`): `label` (the trigger's text), `title`, `children`, `closeLabel?`, `id?`, `class?`, `dataE2E?` — a ghost help button opening a native `popover` panel; Escape, a click outside and the close button close it, with no JavaScript; once hydrated, Tab and Shift+Tab wrap inside the open panel, and the Escape that closes it does not reach a `Modal` around it
 - `I18nContext` (`i18n`): Preact context: `<I18nContext.Provider value={createTranslator({ language, catalogs })}>`; every component reads its words from it through `useLabels`, an app's own screens through `useT()`; without a provider, English
 - `IconPicker` (`icon-picker`): `value` (an id from `@spy4x/preact-icons/registry`, or `null`), `onChange`, `icons?` (`CATEGORY_ICONS`), `allowNone?`, `noneLabel?`, `legend?`, `hint?`, `error?`, `name?`, `labels?`, `disabled?` — a search box over a grid of icon tiles on native radios; search finds names and aliases in the reader's language and in English
 - `ImageGallery` (`image-gallery`): `images` (`{ src, alt, thumbSrc?, webpSrc?, width?, height? }[]`), lightbox labels, `controls?`, `layout?`, `hero?`, `lazy?`, `captions?`, `navigation?`, `navigationVariant?`, `snap?`, `slideWidth?`
@@ -130,7 +130,8 @@ Each line: the component, its subpath, then its ports and key props.
 - `LoadingSpinner` (`loading-spinner`): `label`, `loadingLabel?` (hidden word without a `label`, default `"Loading"`), `size`; stands still under reduced motion
 - `LookGrid` (`look-grid`): `children` (the looks), `label?` — aligned columns: one on a phone, two from `md`, three from `lg`; a child with `lead` (a lead `StoryTile`) spans two from `lg`; no JavaScript
 - `LookTile` (`look-tile`): `href`, `name`, `price`, `photo` (`{ variants, alt, sizes? }`), `sizes?` (`{ label, soldOut? }[]`), `chosenSize?`, `colors?` (`{ name, color }[]`, `color` a `#rrggbb` hex drawn as an SVG fill, so a strict `style-src` allows it; any other form is left out), `soldOut?`, `viewTransitionName?`, `priority?`, `headingLevel?`, `labels?` — a 3:4 photo as the card, one link; no JavaScript
-- `LoopVideo` (`loop-video`): `poster` (`{ src, srcset?, sizes?, width, height, dark? }`), `sources` and `darkSources?` (`{ src, type }[]`, WebM first), `title` (the video's name), `name` (the button says "Pause animation: {name}"), `pauseLabel?`, `playLabel?`, `eager?` (a first-screen poster), `class?` — a silent loop that plays while half of it is in view
+- `LoopVideo` (`loop-video`): `poster` (`{ src, srcset?, sizes?, width, height, dark? }`), `sources` and `darkSources?` (`{ src, type }[]`, WebM first), `title` (the video's name), `name` (the button says "Pause animation: {name}"), `pauseLabel?`, `playLabel?`, `eager?` (a first-screen poster), `buttonPlacement?` (`"over"`, the default, or `"below"` the clip), `class?` — a silent loop that plays while half of it is in view
+- `MarkdownText` (`markdown-text`): `text` (untrusted Markdown, such as a model's answer), `inline?` (a `span` with inline formatting and line breaks only, for a one-line slot), `renderText?` (renders each plain-text run, never code: the one way to add a link, for a pattern the app trusts), `class?` — paragraphs, bullet and numbered lists nested up to three levels, fenced code blocks that scroll sideways, heading lines as semibold paragraphs, `**strong**`, `*em*` and `` `code` ``; everything else, HTML and links included, shows as the text written, never as markup; paragraphs, items and the inline root take `dir="auto"`; parsing is linear in the text's length; no JavaScript
 - `Modal` (`modal`): `open?` or `defaultOpen?`, `onClose?`, `title?` or `ariaLabel?`, `children`, `footer?` (laid out as `DialogActions`), `cancelLabel?`
 - `MoneyDisplay` (`money-display`): `amount` (smallest unit), `currency`, `locale?` (default: the region of `FormatContext`), `decimals?`, `tone?` (`"plain"`, `"negative"`, `"signed"`), `colorNegative?` (deprecated), `class?`
 - `MoneyInput` (`money-input`): `value` (smallest unit or `null`), `onChange`, `currency`, `locale?` (default: the region of `FormatContext`), `decimals?`, `min?`, `max?`, `name?`, `id?`, `invalidMessage?`, `tooLargeMessage?`, `rangeMessage?`, `decimalsMessage?`, `required?`, `autoFocus?`, `class?` (the bordered box)
@@ -155,12 +156,12 @@ Each line: the component, its subpath, then its ports and key props.
 - `PrevNext` (`prev-next`): `previous?`, `next?` (`{ href, title }`), `labels?` — two whole-card links at a guide's end, next on the end side; no JavaScript
 - `PricingTable` (`billing`): `plans` (`PricingPlan[]`, smallest-unit amounts, `unit?`, `chooseAttributes?` for that plan's "Choose" button's `data-*`), `onChoose?`, `pending?`, `action?`, `fieldName?` (default `"planId"`), `defaultInterval?`, `locale?`, `labels?`, `data-*?` (on the root) — one posting form per plan
 - `Progress` (`progress`): `value`, `max`, and a name: `label` with `id` (a caption), or `ariaLabel` (no caption)
-- `Prose` (`prose`): `html` (already safe rendered Markdown) or `children`, `as?` (`"div"`/`"article"`), `anchors?` (a link beside each `h2` and `h3` with an `id`), `copyCode?` (a hidden copy button beside each `<pre>`, wired by `ProseCodeCopy`), `labels?`, `class?` — article type from the tokens at about 65 characters a line; each table of `html` in a focusable scroll region named after the heading before it; code blocks scroll sideways and are Tab stops; code, inline or in a block, reads left to right on a right-to-left page unless it names its own `dir`; no JavaScript
+- `Prose` (`prose`): `html` (already safe rendered Markdown) or `children`, `as?` (`"div"`/`"article"`), `anchors?` (a link beside each `h2` and `h3` with an `id`), `copyCode?` (a hidden copy button beside each `<pre>`, wired by `ProseCodeCopy`), `labels?`, `class?` — article type from the tokens, at most `max-w-2xl` wide (about 88 characters; a `max-w-lg` column around it gives about 65); each table of `html` in a focusable scroll region named by its caption, else the nearest heading or `<details>` summary before it, else `labels.table`, with a number from the second region of the same name ("Limits 2"); code blocks scroll sideways and are Tab stops; code, inline or in a block, reads left to right on a right-to-left page unless it names its own `dir`; no JavaScript
 - `ProseCodeCopy` (`prose-copy`): `copy?` (clipboard port) — renders nothing; reveals and wires the copy buttons of `Prose` with `copyCode`, as a Fresh page's one island
 - `QuickAdd` (`quick-add`): `onAdd` (gets the parsed line), `zone?`, `now?`, `label?`, `placeholder?`, `hint?` (text or a function of the parsed line), `busy?`, `labels?`, `dueLabel?`, `dataE2E?` — a one-line "add" field with a live preview of what it understood
 - `Radio` (`radio`): `children` (the label), `labelClass`, native radio attrs; forwards `ref`
 - `RadioChips` (`radio-chips`): `legend`, `name`, `options` (`id?`, `inputAttributes?` each), `defaultValue?` or `value?`, `onChange?`, `hideLegend?`, `hint?` — `ToggleChips`' look on native radios; works without JavaScript
-- `RadioGroup` (`radio`): `legend`, `name`, `options`, `value?`, `onChange?`, `required?` (on every radio)
+- `RadioGroup` (`radio`): `legend`, `name`, `options`, `defaultValue?` or `value?`, `onChange?`, `required?` (on every radio)
 - `ResendButton` (`resend-button`): `onResend`, `readyAt?` (ms since the epoch), `busy?`, `label?`, `busyLabel?`, `waitingText?` (seconds → text), `readyText?`, `sentText?` — the "Not there?" line under "Check your inbox": a countdown sentence out of live regions, then a ghost button; focus goes to a status line after a resend
 - `RunSteps` (`run-steps`): `steps` (`{ id, label, state, hint?, value?, verdict?, progress?, detail? }`; state is `pending`, `running`, `done`, `failed`, `unavailable` or `stopped`), `labels?` (the state words), `aria-labelledby?` — a fixed list of a run's steps that fills in as it goes
 - `SegmentedControl` (`segmented-control`): `options` (`{ value, label }`), `value`, `onChange`, `ariaLabel` (required); a radio group with one tab stop, arrows and Home/End choose
@@ -191,7 +192,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `ThemeToggle` (`theme-toggle`): `store` (a `createThemeStore()` from `@spy4x/preact-signals/theme`), `labels?`, `hintForMs?` — one icon button cycling auto, light and dark; `hotkey?`
 - `Timeline` (`timeline`): `items` (`{ id, title, at, when, description?, tone?, dataE2E? }[]`), `label?`, `empty?`, `live?`, `following?`, `onFollowingChange?`, `labels?` — an ordered list of events joined by a line; `live` follows new events like a log view
 - `TldrBox` (`tldr-box`): `items`, `title?` ("In short"), `headingLevel?` (`2` default), `id?`, `class?` — a named `<section>` in a hairline box; nothing for no items
-- `Toastr` (`toastr`): `toasts` (each may carry an `action`, with its own `dataE2E`), `onDismiss`, `corner`, `label`, `dismissLabel`, `dataE2E`
+- `Toastr` (`toastr`): `toasts` (each may carry an `action`, with its own `dataE2E`), `onDismiss`, `corner`, `label`, `dismissLabel`, `dataE2E`; Alt+T focuses the last toast in `toasts`, Escape hands focus back
 - `ToggleChips` (`toggle-chips`): `options`, `value`, `onChange`, `mode?` (`multiple`/`single`), `ariaLabel?` (deprecated `label`), `tone?` (deprecated `color`) — pressable `Badge`-look chips with `aria-pressed`
 - `LinkChips` (`link-chips`): `options` (`{ href, label, count?, current? }[]`), `ariaLabel`, `countUnit?`, `class?` — a `<nav>` of link chips for a server-rendered filter, plain links without JavaScript; the current one has `aria-current="page"`; scrolls focused and current chips clear of the phone fade when hydrated or paired with `LinkChipsScroll`
 - `LinkChipsScroll` (`link-chips-scroll`): renders nothing; wires every server-rendered `LinkChips` row on the page through `enhanceLinkChips`, as a tiny island under a strict CSP
@@ -199,7 +200,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `ToggleField` (`toggle-field`): `id`, `label`, `value`, `onChange` (deprecated `onToggle`), `description?`, `error?`
 - `ToggleSwitch` (`toggle-switch`): `value`, `onChange` (deprecated `onToggle`), `disabled`, `ariaLabel` (deprecated `label`), `aria-invalid?`; no `required`: a switch is never empty
 - `Tooltip` (`tooltip`): `content`, `ariaLabel` (deprecated `label`), `placement`, `focusable`
-- `Tour` (`tour`): `steps` (`{ id, target, title, body?, placement? }`), `open`, `index`, `onIndexChange`, `onClose` (`"done"`, `"skip"` or `"escape"`), `nextLabel?`, `backLabel?`, `skipLabel?`, `doneLabel?`, `stepLabel?`, `closeLabel?`, `goToLabel?`
+- `Tour` (`tour`): `steps` (`{ id, target, title, body?, placement? }`), `open`, `index`, `onIndexChange`, `onClose` (`"done"`, `"skip"`, `"escape"` or `"goto"`), `nextLabel?`, `backLabel?`, `skipLabel?`, `doneLabel?`, `stepLabel?`, `closeLabel?`, `goToLabel?`
 - `UpgradePrompt` (`billing`): `href`, `navigate?` (router port), `labels?` (`title`, `message`, `action`) — draws no box, so it sits inside a card
 - `UnsavedGuard` (`unsaved-guard`): `when`, `navigate` (router port), `owns(url)` (which addresses the router handles), `onDiscard?`, `labels?`, `leaveGuard?` (guards navigation started from code) — asks before leaving with unsaved changes, by a link, from code, by Back or Forward, or by closing the tab
 - `UsageMeter` (`usage-meter`): `used`, `limit`, `format`, `label`, `warnAt?` (80), `labels?`, `locale?` — the figures, a bar and a line saying what is left or how far over; `role="meter"`
@@ -305,10 +306,23 @@ every other variant carries `role="status"`. Both roles imply `aria-atomic`, so 
 the whole toast rather than the one text node that changed.
 
 The timer pauses while the pointer is over the stack or focus is inside it, and resumes with the
-time it had left when they leave — a toast is reachable by keyboard instead of a race. Moving focus
-_within_ the stack, from a link in a toast's body to its dismiss control, does not resume it.
-Raising a toast's `duration` while it is on screen is the one thing that refills the budget rather
-than continuing it, which is how a caller extends a toast it has already shown.
+time it had left once both have left — a toast is reachable by keyboard instead of a race. The
+pointer leaving does not resume a toast that focus is still inside, nor focus leaving one the
+pointer still rests on. Moving focus _within_ the stack, from a link in a toast's body to its
+dismiss control, does not resume it. Raising a toast's `duration` while it is on screen is the one
+thing that refills the budget rather than continuing it, which is how a caller extends a toast it
+has already shown.
+
+Alt+T, pressed anywhere on the page while the stack holds a toast, moves focus to the action
+button of the last toast in `toasts` (the newest in `createToastStore`'s order), or to its dismiss
+control when it has no action, so a keyboard or screen-reader user reaches an Undo before it times out; focus inside the stack holds every timer.
+The region announces the shortcut in `aria-keyshortcuts="Alt+T"`. The physical key is read
+(`event.code`), so Option+T works on a Mac, and a press with Ctrl, Command or Shift held, one a
+page handler already cancelled, or one typed while an input method composes is left alone. Escape
+inside the stack returns focus to the element it came from and dismisses nothing; the timers resume
+once focus has left. Alt+T with an empty stack, and Escape with nothing to return to, stay
+uncancelled for the page's own handlers. The press is taken in a text field too, so while a toast
+is on screen Option+T on a Mac moves focus instead of typing "†".
 
 A toast can carry one `action`, a `ToastAction` of `{ label, onAction, dataE2E? }`, for "Note
 deleted. Undo". It renders as a real `<button>` named by its visible label alone, on its own line
@@ -324,7 +338,10 @@ through its action or its dismiss control while focus is inside it returns focus
 came from, unless the action moved focus itself or that element has left the page. A toast with
 an action and no `duration` of its own stays `defaultToastActionDuration` (10000 ms) instead of
 5000, so there is time to read it and reach the button, and like every toast
-it holds while the pointer or focus is on it. `createToastStore` carries a message's `action` onto
+it holds while the pointer or focus is on it. To keep an action toast until somebody dismisses it,
+pass `duration: 0`, which suits an Undo that someone may need long after it appeared. Not
+`Infinity`: the browser turns that delay into `0` and dismisses the toast at once (the table under
+`resolveDuration`). `createToastStore` carries a message's `action` onto
 its entry, so `toast.info({ body: "Note deleted", action: { label: "Undo", onAction: restore } })`
 is the whole call.
 
@@ -509,11 +526,12 @@ the URL with `useUrlFilters` from `@spy4x/preact-signals`.
   group it names. On a phone a `multiple` menu ends with a "Done" item (`doneLabel`) that closes
   the sheet; from `sm` up it is not drawn and the arrow keys skip it.
 - Toggles are one `ToggleChips` group named by `togglesLabel`. The sort menu sits at the end,
-  pushed right from `sm` up, with its `label` ("Sort by") shown from `sm` up and always in its name.
-  An option with `directions` ("Newest first" / "Oldest first"), with `direction` and
-  `onDirectionChange` given, adds an "Order" group under the orders; the trigger then shows an up
-  or down arrow and names the direction. While any option has directions, the menu stays open on
-  a pick and ends with "Done" on a phone. The caller sets each order's starting direction.
+  pushed right from `sm` up, with its `label` ("Sort by") always in its name and shown from `sm` up
+  unless the trigger names a direction. An option with `directions` ("Newest first" / "Oldest
+  first"), with `direction` and `onDirectionChange` given, adds an "Order" group under the orders;
+  the trigger then shows "Title, Z–A" from `sm` up and "Title" with an up or down arrow on a phone.
+  While any option has directions, the menu stays open on a pick and ends with "Done" on a phone.
+  The caller sets each order's starting direction.
 - Under the bar, every active filter is a chip ("Tag: Design") whose remove button ("Remove the
   Design filter") takes that one filter away and moves focus to the chip that took its place, or to
   the search field when it was the last. "Clear filters" clears every menu and toggle (through
@@ -584,7 +602,8 @@ end of the line, to the right in a left-to-right page and to the left in a right
 
 While a hint is on screen its box — the bridge to the trigger included — sits over whatever is behind
 it and takes the clicks that would have gone there. It is inert again the moment the hint is hidden.
-The reveal itself is Tailwind's `group-hover` and `group-focus-within`, and Tailwind compiles every
+The reveal itself is Tailwind's `group-hover/tooltip` and `group-focus-within/tooltip`, a named
+group, so hovering a caller's own `.group` around the trigger reveals nothing. Tailwind compiles every
 hover style inside `@media (hover: hover)`: on a device that reports no hover-capable pointer the
 hint is reached by focus only, which is the right behaviour on a touch screen. The browser checks
 drive both paths: one moves a real pointer onto the trigger and asserts the hint appears and then
@@ -1015,7 +1034,15 @@ the first words), and shows the same words in a hint on hover and focus, which E
 pause by the visitor holds for the rest of the visit, also when the clip scrolls back into view;
 nothing is stored. Under `prefers-reduced-motion: reduce` the clip never starts by itself: a press
 plays it once, and it stops on its last frame. When no source can play, the poster stays and the
-button goes away. The poster is lazy unless `eager` makes it load at once with
+button goes away.
+
+A full-bleed clip has content in every corner, which the button would hide. With
+`buttonPlacement="below"` the root is a column instead: the clip's box, then a row 8 px under it
+that holds the button at its inline end, in the library's `icon` button look at 44 px. The server
+renders the row at its 44 px height, empty, so the button's arrival after hydration moves nothing;
+the row stays empty when no source can play. The name, the hint and Escape work as over the clip.
+
+The poster is lazy unless `eager` makes it load at once with
 `fetchpriority="high"`, for a loop on the first screen such as a home hero's. `class` is joined,
 not merged. It fits inside `WindowFrame variant="plain"`.
 
@@ -1054,8 +1081,12 @@ decorative, `alt=""` and `aria-hidden="true"`. The poster is lazy unless `eager`
 not merged. Any other attribute, such as a `data-*` analytics attribute, goes onto the play link.
 
 A page that shows it needs `frame-src https://www.youtube-nocookie.com` in its
-Content-Security-Policy, and a referrer policy that sends at least the origin (the browser default
-does): YouTube's player refuses an embed that sends no referrer.
+Content-Security-Policy. YouTube's player refuses an embed that sends no referrer, so the iframe
+sets its own `referrerpolicy="strict-origin-when-cross-origin"`: a page-wide `no-referrer` does not
+break it.
+
+`videoId` must be 11 letters, digits, `-` or `_`, the `v` of the watch URL. Anything else, such as
+an empty string or a full URL, throws, so a typo fails at render instead of linking nowhere.
 
 ```tsx
 <YouTubeVideo
@@ -1173,8 +1204,9 @@ the page renders it once as `<CodeCopy />`. It ships Preact and the clipboard he
 ## Storefront: LookTile, StoryTile, LookGrid, SwatchChips and OrderBar
 
 The patterns of a shop's catalog that takes orders by chat ("Storefront" in
-`docs/design-language.md`). `LookTile`, `StoryTile`, `LookGrid` and `SwatchChips` are plain markup and CSS,
-and `OrderBar`'s actions are links or submit buttons, so the catalog works with no JavaScript.
+`docs/design-language.md`). `LookTile`, `StoryTile`, `LookGrid` and `SwatchChips` are plain markup
+and CSS, and `OrderBar`'s actions are links or submit buttons, so the catalog works with no
+JavaScript.
 
 ```tsx
 <LookGrid label="New in">
@@ -1554,16 +1586,19 @@ is not shown the same sentence twice; a status with no slot of its own — the d
 `<fieldset>`, or an un-slotted `"failed"` — still shows the region, since nothing else
 on screen carries the message then. While the status is `"failed"` the region's text is drawn
 with `text-danger` rather than `text-muted`, and the region carries the `enhanced-form-error` class
-for an app that wants to style the failure text itself. Focus moves to the region only when both
-hold, and only once per submit: focus was inside this form the moment the visitor submitted — a
-real click or keypress on the submit button leaves it there, a `form.requestSubmit()` called from
-outside the form, or a
-submit that started while focus was already elsewhere, does not — and the browser has since dropped
-focus to `<body>`, which is what disabling the fieldset for `"sending"` does. The moment that recovery
-happens, the first condition is cleared, so a visitor who then clicks on plain text — landing on
-`<body>` again — and moves on to reading something else is not pulled back a second time once the
-same submit later reaches `done` or `failed`. A submit nobody focused, or a visitor who has moved
-focus somewhere specific of their own accord, is never pulled back at all.
+for an app that wants to style the failure text itself. Focus moves to text the visitor can see —
+the shown slot's wrapper, so the next Tab reaches the slot's own link or button, else the region
+when it is on screen — only when both hold, and only once per submit: focus was inside this form
+the moment the visitor submitted — a real click or keypress on the submit button leaves it there,
+a `form.requestSubmit()` called from outside the form, or a submit that started while focus was
+already elsewhere, does not — and the browser has since dropped focus to `<body>`, which is what
+disabling the fieldset for `"sending"` does. A region hidden from sighted people (`sr-only`, or a
+caller's class such as `SubscribeForm`'s while sending) never takes focus; the next status
+recovers it instead. The moment that recovery happens, the first condition is cleared, so a
+visitor who then clicks on plain text — landing on `<body>` again — and moves on to reading
+something else is not pulled back a second time once the same submit later reaches `done` or
+`failed`. A submit nobody focused, or a visitor who has moved focus somewhere specific of their
+own accord, is never pulled back at all.
 
 A caller that already tracks the submit passes `status` (`"idle"`, `"sending"`, `"done"` or
 `"failed"`), and the form renders from that value instead of its own: the fieldset, the slots, the
@@ -1640,7 +1675,9 @@ must never go into a URL; on `sent` or `already` it may redirect (303) back to t
 the input, `failed` shows under the form keeping the address, and `sent` and `already` replace the
 form with a message and a "Use a different email" link that brings the form back with the address
 in it. A filled honeypot resolves as `sent` without calling `onSubmit`. While sending, only the
-button says "Subscribing…" on screen; the status line says it to a screen reader. The one field
+button says "Subscribing…" on screen; the status line says it to a screen reader. A keyboard user
+who submitted lands on the shown message after `sent` or `already`, and the next Tab reaches "Use
+a different email", at least 44 px tall on a phone. The one field
 carries no required asterisk, since nothing in the form is optional.
 
 Answer `sent` for an address that is already subscribed unless the person has proved they own it
@@ -1675,7 +1712,8 @@ have. A listener gated on `open` instead, registered in an effect keyed to it al
 work too: both effects commit in the same batch, so a key pressed in the same task as the opening
 click still finds a listener. Escape itself needs no listener: this dialog never refuses a close, so
 `<dialog>`'s own Escape handling and its `close` event are the whole mechanism, and the `close`
-event is also where focus is restored.
+event is also where focus is restored. When the caller closes the dialog itself, by setting `open`
+to `false` or by unmounting it, `onClose` is not called and focus still goes back to the trigger.
 
 **The counter is visible, not only announced.** `counterLabel` decides its wording — an English
 default, `` (position, total) => `${position} of ${total}` ``, and an override prop, the same
@@ -2134,8 +2172,8 @@ button keeps the 44 px touch target on a phone. Inside a `Field`, `id` is the bu
 label names the button, which still shows its own text. The input is hidden and out of the tab
 order, under the id `${id}-input`; `id` names the button. The input is emptied after every choice,
 so choosing the same file again still counts. The button's text is `label`, else `labels.browse`;
-`busy` and `busyLabel` show an upload in progress, and a busy button opens nothing. `hint`, `error`,
-`required` and `previews` do nothing in this mode, and it shows no refusal text: word the refusals
+`busy` and `busyLabel` show an upload in progress, and a busy button opens nothing. `name`, `hint`,
+`error`, `required` and `previews` do nothing in this mode (the emptied input posts no file), and it shows no refusal text: word the refusals
 from `onReject`.
 
 ```tsx
@@ -2246,6 +2284,8 @@ both `useHotkeys` and `ShortcutsDialog`, so the dialog lists only keys that work
 A sequence, written as its presses separated by whitespace (`"g t"`), draws each press that way with
 the word "then" between them, so it is read "G then T"; `labels.then` changes the word.
 Write the `+` key in a sequence as `plus` (`"g plus"`): `"g +"` reads as an unfinished combination.
+The `+` key draws as a "Plus" cap outside Apple platforms, so it reads "Ctrl + Plus", not "Ctrl +
++"; on Apple platforms it is the glyph `+`, named Plus. `labels.plus` changes the word.
 The server and the first browser render draw Ctrl, and an effect switches to ⌘ on an Apple
 platform, unless `apple` says which. A glyph such as ⌘ is hidden from screen readers and followed
 by its name in visually hidden text. `keyFaces(keys, apple, labels)` returns the text and the name
@@ -2330,9 +2370,11 @@ in spy4x/ts-libs, which also documents the keyboard-layout and AltGr rules.
 `CommandPalette` is a search button and the dialog it opens: one field and a list of results.
 The arrow keys move through the results, Home and End jump to either end, Enter picks the
 highlighted one, and Escape, the close button or a click on the backdrop closes the dialog with
-focus back on the button. When the button is hidden, as when an app opens the palette from controls
-of its own by clicking it, focus goes back to the element that had it before the palette opened,
-or, with none, leaves the field. `/` and `mod+k` (⌘K on Apple platforms, Ctrl+K elsewhere) open it
+focus back on the element that had it before the palette opened: the button after a click, the
+field or control it was opened from with a hotkey or `open`. When that element is gone or hidden,
+or nothing had focus, focus goes to the button while it is drawn, or else leaves the field. The
+button's words, which a phone hides but still reads, are its accessible name; the `"icon"` shape,
+which shows none, has an `aria-label`. `/` and `mod+k` (⌘K on Apple platforms, Ctrl+K elsewhere) open it
 directly (`hotkeyActionBinding`), whatever trigger is drawn: a custom one, none, or the button
 while it is hidden. The button announces them all in `aria-keyshortcuts` and shows the first as a
 button's hotkey hint, from `sm` up and only where the main pointer is fine; `kbdLabels` changes its
@@ -2361,8 +2403,8 @@ selected, so the first key typed replaces it.
 `open(query?)`, `ref`, `shortcuts` and `hotkey`. It draws a trigger of its own, such as an app
 shell's search button or a "Search for this" button on a 404 page, or returns `null` to draw none.
 `open()` opens the palette with `defaultQuery` selected; `open("x")` opens it with "x" typed and the
-caret after it. Put `ref` on the element so focus comes back to it on close; without it, focus goes
-back to the element that had it before. Give the element `aria-haspopup="dialog"` and
+caret after it. Focus goes back on close to the element that had it before; put `ref` on the
+element so focus comes to it when that one is gone or hidden, or none had focus. Give the element `aria-haspopup="dialog"` and
 `aria-keyshortcuts={shortcuts}`, and show `hotkey` with `Kbd` if you want a hint.
 
 ```tsx
@@ -2426,7 +2468,12 @@ query matched it in `data-match`, whichever filter or `search` listed it: `exact
 `words`, `alias`, `layout`, `translit`, `typo`, or `detail` when only the `detail` holds the query
 (`CommandPaletteMatchKind`). `showMatch` also says it in words beside the result, such as "Typo
 fixed" or "Other keyboard layout"; `defaultCommandPaletteMatchLabels` holds them and `matchLabels`
-overrides them. `matchOption(query, option)` is that kind for one option. Options with a `group` are listed under a
+overrides them. `matchOption(query, option)` is that kind for one option. The characters of a
+label the query matched are underlined in bold, in a `<mark>` that keeps the row's colour, unless
+an alias matched. When the first listed result matched only once the query was read in the other
+keyboard layout or with a typo fixed, a muted line above the list says how it was read:
+`showingResultsFor(query)`, "Showing results for “госуслу”" for "ujcecke". Both follow `matchEntry`
+on the listed options, so a custom `filter` or `search` gets them too. Options with a `group` are listed under a
 heading per group; `groupOptions(options)` is that grouping on its own: the unheaded options first,
 then each group in the order it first appears. `defaultCommandPaletteLabels` holds the English
 words, which `labels` overrides one by one.
@@ -2442,8 +2489,9 @@ in a grey badge. `kbd` is the command's shortcut, one combination as `useHotkeys
 shows its keys from `sm` for a fine pointer and announces it in `aria-keyshortcuts`, and the caller
 binds it. `disabledReason` keeps the row listed, dimmed and `aria-disabled`, with the reason in place
 of its `detail` and no badge or keys; the arrow keys still stop on it, and Enter or a click runs
-nothing, keeps the palette open and says the reason. A row's accessible name is its label; its
-detail or reason, match words, state and hint describe it. A destructive command opens its usual
+nothing, keeps the palette open and says the reason. A row's accessible name is everything it
+shows, in the order drawn: its label, detail or reason, match words, state and hint, so it matches
+what a sighted reader sees. A destructive command opens its usual
 confirmation, never acts at once.
 
 The first enabled command whose label or one of whose `aliases` starts with the query is pinned on
@@ -2471,7 +2519,7 @@ hidden from screen readers, which know a listbox's keys, and left out when nothi
 `onSelect` gets a second argument, `{ alternative, text? }`: `alternative` is `true` when the
 reader pressed Ctrl+Enter (⌘Enter on Apple platforms), clicked with Ctrl or ⌘ held, or
 middle-clicked, so a caller that opens a page can open it in a new tab. When `onSelect` moves focus,
-such as to a heading on the page, focus stays there rather than going back to the trigger.
+such as to a heading on the page, focus stays there rather than going back.
 `onOpenChange(open)` is called with `true` as the palette opens and `false` once it has closed.
 `trigger="icon"` is the icon button at every width, for a tight spot; a tooltip below it shows its
 placeholder and its first hotkey on hover and on focus, since a magnifier alone names nothing to a
@@ -2513,7 +2561,7 @@ it opens. A site supplies only its index and its commands.
   from anywhere on the page, such as a 404 page's "Search the site" button in another island: it
   dispatches a cancelable `SITE_SEARCH_OPEN_EVENT` on `document`, which the first mounted
   `SiteSearch` takes, and opens the way a click does, replacing keys typed while the palette loads.
-  It returns `false` when no `SiteSearch` took it, and on the server.
+  Closing it gives focus back to the element that had it, such as that button. It returns `false` when no `SiteSearch` took it, and on the server.
 - **Opening a result.** An entry opens with `location.assign`, or in a new tab on the palette's
   alternative (Ctrl/⌘+Enter, a Ctrl/⌘-click, a middle click). An entry that is a heading on the
   current page sets the hash and focuses the heading (`tabindex="-1"`), so the `:target` tint
@@ -3096,15 +3144,16 @@ step is shown its target has an outline and `aria-describedby` pointing at the s
 goes back to what it was afterwards.
 
 It is not modal: Tab is not trapped and the page stays usable. Opening focuses the heading, and so
-does every new step. The last control, Go to, focuses the target and leaves the step open. Escape
-asks to close, unless a modal dialog is open or the key came from inside a dialog, so Escape in a
-`Modal` the step opened closes only that dialog. On close, focus returns to where it was when the
-tour opened, unless the user has already moved it somewhere else. The step's dialog is described by
+does every new step. The last control, Go to, focuses the target and clicks it, so a link is
+followed and a button opens what it opens, then asks to close with `"goto"`. Escape asks to close,
+unless a modal dialog is open or the key came from inside a dialog, so Escape in a `Modal` the step
+opened closes only that dialog. On close, focus returns to where it was when the tour opened,
+unless the user has already moved it somewhere else; after Go to it stays where the click put it. The step's dialog is described by
 its text and, in `Tour`, its step count, so a screen reader announces both.
 
 The step is a `role="dialog"`, so while focus is inside it the page's `useHotkeys` bindings do not
 fire unless a binding sets `inDialogs`. They fire again once focus leaves the step: Tab moves on to
-the page, and Go to focuses the target.
+the page, and Go to closes the step.
 
 A target that is off-screen is scrolled into view at once. If the page is still running a smooth
 scroll of its own at that moment, that scroll can win and leave the target off-screen; the step then
@@ -3118,7 +3167,8 @@ work with any provider. `SubscriptionStatus` has the same six members and number
 and `BillingInterval`'s `Month` and `Year` match its `BillingPeriod`'s `Monthly` and `Yearly`.
 `status` and `interval` also take the plain numbers, so an app passes a same-valued enum of its
 own, or that package's, without a cast. Amounts are integers
-in the currency's smallest unit, formatted with `formatMoney` from `@spy4x/platform`.
+in the currency's smallest unit, formatted with `formatMoney` from `@spy4x/platform`. A whole price
+prints without cents ("€9", not "€9.00"); any other keeps them ("€9.99").
 
 `PricingTable` lists each price as its own plan: a plan sold monthly and yearly is two entries with
 two IDs, and a plan with no `interval` (a free plan) shows under both. Every "Choose" is a
@@ -3129,7 +3179,7 @@ reaches it and the arrow keys move it, and a CSS `:has(:checked)` rule hides the
 plans, so it works with no script too. The checked option shows a check icon and bolder text, so
 the choice does not rest on its fill. The highlighted plan is raised and labelled "Most popular" in
 words, right after its heading. A plan with a `unit` (`"member"`, in the caller's language) says
-what one price buys: "€9.00 per member / month" in place of "€9.00 per month".
+what one price buys: "€9 per member / month" in place of "€9 per month".
 
 `PlanCard` shows the current plan, its status in words, and a date line chosen by status ("Renews
 on", "Ends on", "Trial ends on", "Ended on"). A past-due or incomplete plan shows a warning sentence
@@ -3192,10 +3242,11 @@ formatted date, so a translation can put the date where its language needs it.
 
 ## Helpers
 
-The pure functions and constants behind the components, each importable from the package root or
-from the component's own subpath. Most exist so a rule can be unit-tested without a browser; the
-ones a caller has a use for say when. A line that says a helper is exported for the package's own
-components and tests means exactly that: nothing outside this package should build on it.
+The pure functions and constants behind the components, each importable from the component's own
+subpath; most are exported from the package root too. Most exist so a rule can be unit-tested
+without a browser; the ones a caller has a use for say when. A line that says a helper is exported
+for the package's own components and tests means exactly that: nothing outside this package should
+build on it.
 
 ### AttachmentList (`./attachment-list`)
 
@@ -3490,6 +3541,8 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
 
 - `languageName(tag)` is a language's name in that language, first letter capitalised for it:
   `"Русский"` for `"ru"`; a tag `Intl` cannot read comes back unchanged.
+- `languageNameIn(tag, inLanguage)` is a language's name for a reader of `inLanguage`, capitalised
+  for that reader: `"Russian"` for `("ru", "en")`; `null` when `Intl` cannot read either tag.
 
 ### Link (`./link`)
 
@@ -3558,8 +3611,9 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
 - `subscribeResult(data, onSubmit)` is what `SubscribeForm` asks on submit: `{ status: "sent" }`
   for a filled honeypot without calling `onSubmit`, `{ status: "failed" }` for a rejection or a
   throw, after reporting it, and otherwise what `onSubmit` resolved to.
-- `SUBSCRIBE_FORM_LABELS` are the English words; a translation replaces any of them through
-  `labels`.
+- `SUBSCRIBE_FORM_LABELS` are the English words. The catalogs translate every one, the sent and
+  already lines through `SubscribeForm.sentBodyWithEmail` and `…WithoutEmail` (the same for
+  `alreadyBody`); `labels` replaces any of them.
 
 ### TagInput (`./tag-input`)
 

@@ -57,7 +57,7 @@ export function Steps(
     >
       {items.map((step, index) => (
         <li
-          key={step.title}
+          key={index}
           class={cn(
             "relative pb-8 ps-12 last:pb-0 [counter-increment:step]",
             horizontal && "lg:flex-1 lg:pb-0 lg:ps-0 lg:pe-6 lg:pt-12 lg:last:pe-0",

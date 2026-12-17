@@ -358,10 +358,8 @@ export async function themeChecks(devtools: Devtools): Promise<void> {
   // button and back — both genuine keyboard interactions — so this clicks the button once (an
   // ordinary focus, not yet the one this check reads), tabs forward and Shift+Tabs straight back,
   // and only then reads what the second, keyboard-driven focus actually committed.
-  // The light palette is probed too: the dark fix must not change the ring every existing
-  // consumer's light primary button draws (#291's third review found an earlier fix had). So in
-  // the light palette a `.btn-primary`'s ring must also be the browser's own focus colour, read
-  // off an element whose outline is `-webkit-focus-ring-color`; 3:1 alone let a purple ring pass.
+  // The light palette is probed too. Its ring colour, --color-ring, is the spec "in light, a
+  // `.btn` button and a `.btn` link ..." in e2e/theme.spec.ts (#1556).
   const palettes = [
     { dark: true, ink: true, name: "under ink" },
     { dark: true, ink: false, name: "in the default dark palette" },
@@ -387,8 +385,8 @@ export async function themeChecks(devtools: Devtools): Promise<void> {
         wasTheme: root.getAttribute("data-theme"),
         wasScheme: root.style.colorScheme,
       }
-      // The theme store sets color-scheme with the class (#446), and the browser's own ring this
-      // reads follows color-scheme, so the probe sets both, as a real switch does.
+      // The theme store sets color-scheme with the class (#446), so the probe sets both, as a real
+      // switch does.
       root.classList.toggle("dark", ${palette.dark})
       root.style.colorScheme = ${palette.dark} ? "dark" : "light"
       if (${palette.ink}) root.setAttribute("data-theme", "ink")
@@ -465,7 +463,6 @@ export async function themeChecks(devtools: Devtools): Promise<void> {
       outlineColor: string
       pageBackground: string
       cardBackground: string
-      browserRing: string
       ratio: number
     }>(`(async () => {
       ${CONTRAST_HELPERS}
@@ -504,10 +501,6 @@ export async function themeChecks(devtools: Devtools): Promise<void> {
       const outlineColor = getComputedStyle(button).outlineColor
       const pageBackground = getComputedStyle(document.body).backgroundColor
       const cardBackground = getComputedStyle(button.parentElement).backgroundColor
-      const reference = document.createElement("div")
-      reference.style.outline = "2px solid -webkit-focus-ring-color"
-      button.parentElement.appendChild(reference)
-      const browserRing = getComputedStyle(reference).outlineColor
 
       // The page is measured as a bare colour; the card as what the outline is really drawn on,
       // outside the button's box, with every opacity on the way folded in.
@@ -522,7 +515,7 @@ export async function themeChecks(devtools: Devtools): Promise<void> {
       if (wasTheme === null) root.removeAttribute("data-theme")
       else root.setAttribute("data-theme", wasTheme)
 
-      return { outlineColor, pageBackground, cardBackground, browserRing, ratio: outlineRatio }
+      return { outlineColor, pageBackground, cardBackground, ratio: outlineRatio }
     })()`)
     check(
       `${palette.name}, a focused .btn.${buttonClass}'s outline clears 3:1 contrast against the ` +
@@ -531,13 +524,6 @@ export async function themeChecks(devtools: Devtools): Promise<void> {
       `outline ${focusRing.outlineColor} vs page ${focusRing.pageBackground} and card ` +
         `${focusRing.cardBackground}, lower ratio ${focusRing.ratio.toFixed(2)}:1`,
     )
-    if (!palette.dark && buttonClass === "btn-primary") {
-      check(
-        "in the default light palette, a focused .btn.btn-primary keeps the browser's own ring",
-        focusRing.outlineColor === focusRing.browserRing,
-        `outline ${focusRing.outlineColor}, browser's focus colour ${focusRing.browserRing}`,
-      )
-    }
   }
 
   await darkControlsChecks(devtools)
@@ -2085,7 +2071,9 @@ async function accentChecks(devtools: Devtools): Promise<void> {
     const card = document.querySelector('#demo-Calendar [data-e2e="calendar-interactive"]')
     card.querySelector('button[data-calendar-date="2026-03-11"]').click()
     await frame()
-    const day = card.querySelector('[data-calendar-date="2026-03-11"][aria-current="date"]')
+    const day = card.querySelector(
+      '[aria-selected="true"] > [data-calendar-date="2026-03-11"]',
+    )
     const dot = card.querySelector('[data-calendar-date="2026-03-12"] span[aria-hidden="true"]')
     const read = async () => {
       await settle(day, dot)

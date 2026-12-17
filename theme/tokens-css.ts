@@ -126,12 +126,15 @@ export const TOKENS_CSS: string = `/*
        lighter steps. */
     --color-danger: oklch(0.505 0.213 27.518); /* red-700 */
     --color-danger-foreground: oklch(0.971 0.013 17.38); /* red-50 */
+    /* Danger text on a hovered or focused row (\`text-danger-on-hover\`): red-700 as in the light
+       palette's --color-danger, 5.8:1 on --color-hover. */
+    --color-danger-on-hover: oklch(0.505 0.213 27.518); /* red-700 */
     /* The danger colour as a fill under --color-danger-fill-foreground: red-600, a step lighter than
        the text. The dark palette needs a darker one, because --color-danger is drawn as light text
        there and a light red fill would fail the contrast of its label. */
     --color-danger-fill: oklch(0.577 0.245 27.325); /* red-600 */
     --color-danger-fill-hover: oklch(0.505 0.213 27.518); /* red-700 */
-    --color-danger-fill-foreground: oklch(1 0 0); /* white: 4.83:1 on red-600, 7:1 on red-700 */
+    --color-danger-fill-foreground: oklch(1 0 0); /* white: 4.76:1 on red-600, 6.42:1 on red-700 */
     --color-danger-soft: oklch(0.971 0.013 17.38); /* red-50: a tinted background */
     --color-warning: oklch(0.553 0.195 38.402); /* orange-700 */
     /* gray-950: a dark label, because orange-50 read 3.37:1 on the orange-600 fill. */
@@ -203,6 +206,9 @@ export const TOKENS_CSS: string = `/*
     /* The label on that colour as a fill (\`bg-danger\`): red-950, 5.58:1 on red-400, where the light
        palette's red-50 read 2.65:1. */
     --color-danger-foreground: oklch(0.258 0.092 26.042); /* red-950 */
+    /* Danger text on a hovered or focused row: red-300, 5.4:1 on the gray-700 of --color-hover,
+       where red-400 is too dark. */
+    --color-danger-on-hover: oklch(0.808 0.114 19.571); /* red-300 */
     --color-warning: oklch(0.75 0.183 55.934); /* orange-400 */
     --color-success: oklch(0.792 0.209 151.711); /* green-400 */
     /* The fills keep the light palette's steps, under the same labels as in light. */
@@ -230,7 +236,7 @@ export const TOKENS_CSS: string = `/*
     --color-selected-soft: color-mix(in oklab, var(--color-accent-900) 30%, transparent);
     --color-selected-text: var(--color-accent-400);
     --color-selected-soft-hover: color-mix(in oklab, var(--color-accent-900) 50%, transparent);
-    --color-danger-fill: oklch(0.505 0.213 27.518); /* red-700: a white label at 7:1 */
+    --color-danger-fill: oklch(0.505 0.213 27.518); /* red-700: a white label at 6.42:1 */
     --color-danger-fill-hover: oklch(0.577 0.245 27.325); /* red-600 */
     --color-danger-soft: color-mix(in oklab, oklch(0.505 0.213 27.518) 30%, transparent);
     --color-info-soft: color-mix(in oklab, oklch(0.546 0.245 262.881) 25%, transparent);
@@ -266,6 +272,7 @@ export const TOKENS_CSS: string = `/*
       --color-placeholder: oklch(0.707 0.022 261.325);
       --color-danger: oklch(0.704 0.191 22.216);
       --color-danger-foreground: oklch(0.258 0.092 26.042);
+      --color-danger-on-hover: oklch(0.808 0.114 19.571);
       --color-warning: oklch(0.75 0.183 55.934);
       --color-success: oklch(0.792 0.209 151.711);
       --color-warning-fill: oklch(0.646 0.222 41.116);

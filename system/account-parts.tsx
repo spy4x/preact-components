@@ -88,8 +88,8 @@ export interface AccountControlProps {
  * `reload` gets no `navigate`, so its click loads the page.
  *
  * The form carries `role="none"`, so the accessibility tree keeps the submit button as the item
- * itself, the way `Dropdown` expects its items to sit in a wrapper with no role of its own (#535,
- * #537). The post needs no client code; once hydrated, an `onClick` cancels it and runs instead.
+ * itself, the way `Dropdown` expects its items to sit in a wrapper with no role of its own.
+ * The post needs no client code; once hydrated, an `onClick` cancels it and runs instead.
  */
 export function AccountEntry(
   { item, navigate, Control }: {

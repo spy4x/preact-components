@@ -18,12 +18,18 @@ import {
   addRecent,
   bestMatch,
   clearCommandPaletteRecent,
+  isRecentPick,
+  paletteCount,
   parseRecent,
   readRecent,
   RECENT_MAX_LENGTH,
   recentOptions,
   writeRecent,
 } from "./palette-pins.ts"
+import { createTranslator } from "@spy4x/platform/universal/i18n"
+import { I18nContext } from "./i18n.tsx"
+import ar from "./i18n/ar.ts"
+import en from "./i18n/en.ts"
 
 const option = (
   label: string,
@@ -138,7 +144,13 @@ describe("CommandPalette", () => {
 
   it("draws a trigger named by its placeholder, with the first hotkey as its hint", () => {
     const html = render(<CommandPalette options={options} onSelect={() => {}} dataE2E="palette" />)
-    expect(html).toContain(`aria-label="${defaultCommandPaletteLabels.placeholder}"`)
+    const trigger = html.match(/<button[^>]*data-e2e="palette-open".*?<\/button>/)?.[0] ?? ""
+    // The words name it, read even where a phone hides them; no aria-label leaves out the hint
+    // beside them (#2019).
+    expect(trigger).not.toContain("aria-label=")
+    expect(trigger).toContain(
+      `<span class="flex-1 text-start max-sm:sr-only">${defaultCommandPaletteLabels.placeholder}</span>`,
+    )
     expect(html).toContain(`data-e2e="palette-open"`)
     expect(html).toMatch(/<kbd[^>]*>\/<\/kbd>/)
   })
@@ -354,7 +366,7 @@ describe("CommandPalette command rows", () => {
   const rowOf = (html: string, id: string) =>
     html.match(new RegExp(`<li id="[^"]+-result-${id}" role="option".*?</li>`))?.[0] ?? ""
 
-  it("names a row by its label alone and describes it by its detail, state and hint", () => {
+  it("names a row by everything it shows, in the order drawn, with no label or description", () => {
     const html = render(
       <CommandPalette
         options={[option("Theme", { detail: "Look", state: "Dark", hint: "Setting" })]}
@@ -363,8 +375,10 @@ describe("CommandPalette command rows", () => {
     )
     const row = rowOf(html, "Theme")
     const id = row.match(/<li id="([^"]+)"/)?.[1]
-    expect(row).toContain(`aria-labelledby="${id}-label"`)
-    expect(row).toContain(`aria-describedby="${id}-detail ${id}-state ${id}-hint"`)
+    // A name from a part of the row left the rest of what it shows out of it (#2019).
+    expect(row).not.toContain("aria-labelledby")
+    expect(row).not.toContain("aria-describedby")
+    expect(row.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()).toBe("Theme Look Dark Setting")
     expect(row).toMatch(new RegExp(`id="${id}-state"[^>]*><span class="truncate">Dark</span>`))
   })
 
@@ -416,9 +430,7 @@ describe("CommandPalette command rows", () => {
       />,
     )
     const row = rowOf(html, "Sync%20now")
-    const id = row.match(/<li id="([^"]+)"/)?.[1]
     expect(row).toContain(`aria-disabled="true"`)
-    expect(row).toContain(`aria-describedby="${id}-detail"`)
     expect(row).toContain(">Needs a connection<")
     for (const absent of ["Every device", ">Off<", "aria-keyshortcuts", "data-hotkey-hint"]) {
       expect(row).not.toContain(absent)
@@ -447,6 +459,15 @@ function fakeStorage(throws = false): KeyValueStore & { map: Map<string, string>
 }
 
 describe("CommandPalette recent picks", () => {
+  it("records a top-level pick and a text row's own pick, never a child of an entered level", () => {
+    const [a, b, c] = [option("A"), option("B"), option("C")]
+    expect(isRecentPick([], a)).toBe(true)
+    expect(isRecentPick([a], a)).toBe(true)
+    expect(isRecentPick([a], b)).toBe(false)
+    expect(isRecentPick([a, b], b)).toBe(false)
+    expect(isRecentPick([a, b], c)).toBe(false)
+  })
+
   const ids = (count: number) => Array.from({ length: count }, (_, index) => `id-${index}`)
 
   it("reads nothing from a missing, too long, broken or non-array value", () => {
@@ -566,6 +587,11 @@ describe("CommandPalette best match", () => {
     expect(bestMatch([options[0], theme], "Thè")?.label).toBe("Theme")
   })
 
+  it("ignores spaces, tabs and new lines around the query", () => {
+    expect(bestMatch(options, "  dark  ")?.label).toBe("Darken")
+    expect(bestMatch(options, "\tdark\n")?.label).toBe("Darken")
+  })
+
   it("picks none for an empty query, a plain option or a name that only contains the query", () => {
     expect(bestMatch(options, " ")).toBeUndefined()
     expect(bestMatch([options[0]], "dark")).toBeUndefined()
@@ -612,6 +638,16 @@ describe("CommandPalette count and key hints", () => {
     expect(defaultCommandPaletteLabels.results(5)).toBe("5 results")
   })
 
+  it("says a count only with no status line and at least one counted row", () => {
+    const { results } = defaultCommandPaletteLabels
+    expect(paletteCount(`Searching…`, 3, results)).toBe("")
+    expect(paletteCount(`Couldn't search. Try again.`, 3, results)).toBe("")
+    expect(paletteCount("", null, results)).toBe("")
+    expect(paletteCount("", 0, results)).toBe("")
+    expect(paletteCount("", 1, results)).toBe("1 result")
+    expect(paletteCount("", 5, results)).toBe("5 results")
+  })
+
   it("keeps the count region empty until typing pauses", () => {
     const html = render(
       <CommandPalette options={[option("Home")]} dataE2E="palette" onSelect={() => {}} />,
@@ -647,5 +683,112 @@ describe("CommandPalette count and key hints", () => {
       )
     expect(palette("zzzz")).not.toContain(`data-e2e="palette-keys"`)
     expect(palette("ho")).toContain(`data-e2e="palette-keys"`)
+  })
+})
+
+describe("CommandPalette match highlight and correction line", () => {
+  const datePicker = option("Date picker", {
+    id: "date-picker",
+    detail: "Forms",
+    aliases: ["calendar", "календарь"],
+  })
+  const palette = (
+    options: CommandPaletteOption[],
+    query: string,
+    labels?: Parameters<typeof CommandPalette>[0]["labels"],
+  ) =>
+    render(
+      <CommandPalette
+        options={options}
+        defaultQuery={query}
+        dataE2E="palette"
+        labels={labels}
+        onSelect={() => {}}
+      />,
+    )
+  /** The text of every `<mark>` in `html`, in order. */
+  const marks = (html: string) => [...html.matchAll(/<mark[^>]*>(.*?)<\/mark>/g)].map((m) => m[1])
+  /** The correction line's markup, or `undefined` when it is not drawn. */
+  const correctionHtml = (html: string) =>
+    html.match(/<p data-e2e="palette-corrected"[^>]*>(.*?)<\/p>/)?.[1]
+  /** The correction line's text, tags stripped, or `undefined` when it is not drawn. */
+  const correction = (html: string) => correctionHtml(html)?.replace(/<[^>]+>/g, "")
+  /** The text of a row's label, tags stripped: what its accessible name reads. */
+  const labelText = (html: string, id: string) =>
+    html.match(new RegExp(`id="[^"]+-result-${id}-label"[^>]*>(.*?)</span>`))?.[1]
+      .replace(/<[^>]+>/g, "")
+
+  it("marks each run of the label the query matched, keeping the label's case", () => {
+    const html = palette([datePicker], "date pi")
+    expect(marks(html)).toEqual(["Date", "pi"])
+    expect(labelText(html, "date-picker")).toBe("Date picker")
+    expect(html).toMatch(
+      /<mark class="bg-transparent text-inherit font-semibold underline decoration-2 underline-offset-2">Date<\/mark>/,
+    )
+  })
+
+  it("draws no mark and no correction line for an empty query", () => {
+    const html = palette([datePicker, option("ГосУслуги")], "")
+    expect(marks(html)).toEqual([])
+    expect(correction(html)).toBeUndefined()
+  })
+
+  it("draws the label plain when an alias matched", () => {
+    const html = palette([datePicker], "calendar")
+    expect(html).toContain(`data-match="alias"`)
+    expect(marks(html)).toEqual([])
+    expect(labelText(html, "date-picker")).toBe("Date picker")
+  })
+
+  it("says the query was read in the other layout: ujcecke shows results for госуслу", () => {
+    const html = palette([option("ГосУслуги"), datePicker], "ujcecke")
+    expect(html).toContain(`data-match="layout"`)
+    expect(marks(html)).toEqual(["ГосУслу"])
+    expect(correction(html)).toBe("Showing results for “госуслу”")
+  })
+
+  it("says the query was read with its typo fixed: combobx shows results for combobox", () => {
+    const html = palette([option("Combobox")], "combobx")
+    expect(html).toContain(`data-match="typo"`)
+    expect(correction(html)).toBe("Showing results for “combobox”")
+  })
+
+  it("marks the prefix of an exact or prefix match and draws no correction line", () => {
+    const html = palette([datePicker], "date")
+    expect(marks(html)).toEqual(["Date"])
+    expect(correction(html)).toBeUndefined()
+  })
+
+  it("takes the correction line's words from labels", () => {
+    const html = palette([option("ГосУслуги")], "ujcecke", {
+      showingResultsFor: (query) => `Результаты по запросу «${query}»`,
+    })
+    expect(correction(html)).toBe("Результаты по запросу «госуслу»")
+    // A caller's own words do not isolate the query: the line does.
+    expect(correctionHtml(html)).toContain(`«<bdi translate="no">госуслу</bdi>»`)
+  })
+
+  it("draws the read query in its own direction in the translated line: пшею reads as git in Arabic", () => {
+    const arabic = createTranslator({ language: "ar", catalogs: [{ source: en, translation: ar }] })
+    const html = render(
+      <I18nContext.Provider value={arabic}>
+        <CommandPalette
+          options={[option("git.")]}
+          defaultQuery="пшею"
+          dataE2E="palette"
+          onSelect={() => {}}
+        />
+      </I18nContext.Provider>,
+    )
+    expect(html).toContain(`data-match="layout"`)
+    expect(html).toMatch(/<p data-e2e="palette-corrected" dir="auto"/)
+    expect(correctionHtml(html)).toBe(`عرض نتائج «\u2068<bdi translate="no">git</bdi>\u2069»`)
+  })
+
+  it("draws no mark and no correction line when only the detail holds the query", () => {
+    const html = palette([datePicker], "forms")
+    expect(html).toContain(`data-match="detail"`)
+    expect(marks(html)).toEqual([])
+    expect(correction(html)).toBeUndefined()
   })
 })

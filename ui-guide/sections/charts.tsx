@@ -70,7 +70,7 @@ const signups = [{
 
 /**
  * The 30 days of sign-ups again, handed over only when the visitor asks, so the chart mounts empty
- * first, the way it does while an app fetches its data (#1879).
+ * first, the way it does while an app fetches its data.
  */
 function LateLineChart() {
   const series = useSignal<LineSeries[]>([])
@@ -101,6 +101,18 @@ const traffic: { label: string; value: number; href?: string }[] = [
   { label: "Referral", value: 24, href: "?source=referral" },
   { label: "Direct", value: 15 },
   { label: "Email", value: 9 },
+]
+
+/** Eight slices, one per palette slot, so the guide shows every chart colour. */
+const visitors: { label: string; value: number }[] = [
+  { label: "United States", value: 31 },
+  { label: "Germany", value: 16 },
+  { label: "United Kingdom", value: 13 },
+  { label: "India", value: 11 },
+  { label: "Brazil", value: 9 },
+  { label: "France", value: 8 },
+  { label: "Japan", value: 7 },
+  { label: "Other", value: 5 },
 ]
 
 /** One label per tone — a tone with no label does not compile. */
@@ -246,7 +258,7 @@ const lastWeek = [5.2, 4.9, 6.1, 8.4, 9.9, 11.1, 11.8, 10.9, 9.6, 8.1, 6.8, 6.0]
 /** Two-hourly instants from midnight, in `Z`, so every build and every browser agree. */
 const hours = today.map((_, index) => `2026-03-01T${String(index * 2).padStart(2, "0")}:00:00Z`)
 
-/** Today against the week before, on a time axis. The last two hours are still open: hollow dots. */
+/** Today against the week before, on a time axis. The last reading is still open: one hollow dot. */
 const revenue: LineSeries[] = [
   {
     name: "Today",
@@ -349,10 +361,10 @@ export const chartsDemos = {
         description: "The value the longest bar stands for, to compare two lists.",
       },
       {
-        name: "valueFormat",
+        name: "valueFormat / format",
         type: "(value: number) => string",
         default: "String",
-        description: "How the trailing number is printed.",
+        description: "How the trailing number is printed. `format` is its deprecated name.",
       },
       { name: "title", type: "string", description: "The heading, and the table's name." },
       {
@@ -360,6 +372,19 @@ export const chartsDemos = {
         type: "2 | 3 | 4 | 5 | 6",
         default: "3",
         description: "The level of the title's heading, so it fits the page's outline.",
+      },
+      {
+        name: "colors",
+        type: "readonly string[]",
+        default: "the shared chart palette",
+        description: "The bar colours, by rank.",
+      },
+      {
+        name: "trackColor / textColor",
+        type: "string",
+        default: "the canvas and muted text tokens",
+        description:
+          "The track behind each bar, and the colour of the labels, numbers and reference line.",
       },
       {
         name: "reference",
@@ -409,6 +434,31 @@ export const chartsDemos = {
         description: "The tooltip's border colour, as LineChart's axisColor.",
       },
       {
+        name: "colors",
+        type: "readonly string[]",
+        default: "the shared chart palette",
+        description: "The slice colours, in order.",
+      },
+      {
+        name: "trackColor / surfaceColor / textColor",
+        type: "string",
+        default: "the canvas, surface and muted text tokens",
+        description:
+          "The ring with no data, the hole and tooltip behind the figures, and the caption's colour.",
+      },
+      {
+        name: "showLegend",
+        type: "boolean",
+        default: "true",
+        description: "The legend: one row per slice with its share.",
+      },
+      {
+        name: "keyboardHint",
+        type: "string",
+        default: `"Use the arrow keys to move between slices."`,
+        description: "Added to the accessible name once the ring responds to keys.",
+      },
+      {
         name: "headingLevel",
         type: "2 | 3 | 4 | 5 | 6",
         default: "3",
@@ -422,13 +472,22 @@ export const chartsDemos = {
   title="Traffic sources"
 />`,
     render: () => (
-      <DonutChart
-        data={traffic}
-        centerValue="12.4k"
-        centerLabel="sessions"
-        title="Traffic sources"
-        valueFormat={(value) => `${value * 124} sessions`}
-      />
+      <div class="flex flex-col gap-6">
+        <DonutChart
+          data={traffic}
+          centerValue="12.4k"
+          centerLabel="sessions"
+          title="Traffic sources"
+          valueFormat={(value) => `${value * 124} sessions`}
+        />
+        <DonutChart
+          data={visitors}
+          centerValue="8.6k"
+          centerLabel="visitors"
+          title="Visitors by country"
+          valueFormat={(value) => `${value * 86} visitors`}
+        />
+      </div>
     ),
   },
   DependencyGraph: {
@@ -510,10 +569,10 @@ export const chartsDemos = {
         description: "A rule at zero, when zero is inside the domain.",
       },
       {
-        name: "valueFormat",
+        name: "valueFormat / format",
         type: "(value: number) => string",
         default: "String",
-        description: "How a value and the scale's ends print.",
+        description: "How a value and the scale's ends print. `format` is its deprecated name.",
       },
     ],
     snippet: `<DotPlot
@@ -548,10 +607,37 @@ export const chartsDemos = {
         description: "Evenly spaced labels, or instants placed by time with round ticks.",
       },
       {
-        name: "valueFormat",
+        name: "valueFormat / yFormat",
         type: "(value: number) => string",
         default: "at most two decimals",
-        description: "How a Y tick and a tooltip value are printed.",
+        description:
+          "How a Y tick and a tooltip value are printed. `yFormat` is its deprecated name.",
+      },
+      {
+        name: "xFormat",
+        type: "(x: string | Date) => string",
+        description:
+          "How an X label and the tooltip's heading are printed; a time axis passes a `Date`.",
+      },
+      {
+        name: "yTicks",
+        type: "number",
+        default: "5",
+        description: "How many Y steps to aim for.",
+      },
+      {
+        name: "xStride",
+        type: "number",
+        default: "as many labels as fit",
+        description:
+          "Category axis only: label every n-th X value. A label that would overlap its neighbour is left out either way.",
+      },
+      {
+        name: "timeZone / locale",
+        type: "string",
+        default: `"UTC" / "en-GB"`,
+        description:
+          "Time axis only: the zone whose midnights and hours the ticks fall on, and the language of their labels.",
       },
       {
         name: "referenceValue",
@@ -559,10 +645,55 @@ export const chartsDemos = {
         description: "A dashed target line, always inside the Y axis.",
       },
       {
+        name: "referenceColor",
+        type: "string",
+        default: "textColor",
+        description: "The reference line's colour, neutral so no series is mistaken for it.",
+      },
+      {
         name: "ignoreZeroes",
         type: "boolean",
         default: "false",
         description: "Treat a zero as missing: the line breaks and a dashed bridge spans the gap.",
+      },
+      {
+        name: "colors",
+        type: "readonly string[]",
+        default: "the shared chart palette",
+        description: "The series colours, in draw order.",
+      },
+      {
+        name: "axisColor / gridColor / textColor / surfaceColor",
+        type: "string",
+        default: "the theme's border, text and surface tokens",
+        description:
+          "The axis line and tooltip border, the tick lines, the labels, and the plot's background.",
+      },
+      {
+        name: "showLegend",
+        type: "boolean",
+        default: "true with two or more series",
+        description: "The legend: one swatch and name per series.",
+      },
+      {
+        name: "isLoading",
+        type: "boolean",
+        default: "false",
+        description:
+          "Lays a loading note over the plot and marks it busy, so a chart waiting for data does not say it has none.",
+      },
+      {
+        name: "dataTable",
+        type: "boolean",
+        default: "true",
+        description:
+          "Every point again as a visually hidden table after the plot, so a screen reader can read each value.",
+      },
+      {
+        name: "keyboardHint",
+        type: "string",
+        default: `"Use the arrow keys to move between points."`,
+        description: "Added to the accessible name once the chart responds to keys.",
       },
       {
         name: "headingLevel",
@@ -693,12 +824,31 @@ export const chartsDemos = {
           "The headers of the label, the bar's number and one to three `extra` columns, each with an optional `format`.",
       },
       {
-        name: "valueFormat",
+        name: "valueFormat / format",
         type: "(value: number) => string",
         default: "String",
-        description: "How the bar's own number is printed.",
+        description: "How the bar's own number is printed. `format` is its deprecated name.",
       },
       { name: "title", type: "string", description: "The heading, and the table's name." },
+      {
+        name: "headingLevel",
+        type: "2 | 3 | 4 | 5 | 6",
+        default: "3",
+        description: "The level of the title's heading, so it fits the page's outline.",
+      },
+      {
+        name: "colors",
+        type: "readonly string[]",
+        default: "the shared chart palette",
+        description: "The bar colours, by rank.",
+      },
+      {
+        name: "trackColor / textColor",
+        type: "string",
+        default: "the canvas and muted text tokens",
+        description:
+          "The track behind each bar, and the colour of the headers, the muted rows and the phone line.",
+      },
       {
         name: "navigate",
         type: "(href: string) => void",
