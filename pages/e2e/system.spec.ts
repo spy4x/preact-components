@@ -1524,7 +1524,9 @@ export const specs: readonly Spec[] = [
       if (await dark.getAttribute("aria-checked") !== "true") {
         throw new Error("Dark is not checked after clicking its scoped data-e2e hook")
       }
-      await axeCleanIn(page, `${RAIL} [data-e2e="rail-shell-column"]`)
+      // The open menu, not the whole column: the menu half-covers the notification badge, where
+      // axe can read no background. Other specs scan the column with the menu closed.
+      await axeCleanIn(page, `${RAIL} [role="menu"]`)
       await page.keyboard.press("Escape")
       return "each theme item data-e2e unique; rail Dark item clicked and checked"
     },
