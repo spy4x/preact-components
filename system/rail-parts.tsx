@@ -145,13 +145,18 @@ function labelClasses(place: EntryPlace, variant: RailVariant, hasIcon: boolean)
   if (place === "tab") return tabLabel
   if (place === "sheet") return "min-w-0 flex-1 truncate"
   if (variant === "labels" || !hasIcon) return cellLabelText
-  // Hidden only where the screen can hover, so on a touch screen nothing undoes `sr-only` and the
-  // label keeps the clamp's `overflow: hidden`.
-  return cn(
-    cellLabelText,
-    "[@media(hover:hover)]:sr-only [@media(hover:none)]:-mx-1 [@media(hover:none)]:max-w-none [@media(hover:none)]:self-stretch",
-  )
+  return iconsCellLabel
 }
+
+/**
+ * The label of an icons-variant cell with an icon, such as the connection's. Hidden only where the
+ * screen can hover, so on a touch screen nothing undoes `sr-only` and the label keeps the clamp's
+ * `overflow: hidden`.
+ */
+export const iconsCellLabel = cn(
+  cellLabelText,
+  "[@media(hover:hover)]:sr-only [@media(hover:none)]:-mx-1 [@media(hover:none)]:max-w-none [@media(hover:none)]:self-stretch",
+)
 
 /**
  * A counter's badge: the accent in light, step 400 with dark text in the dark palettes. A ring in
