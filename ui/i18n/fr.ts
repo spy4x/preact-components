@@ -102,6 +102,7 @@ export default {
     "other": "{count} résultats",
   },
   "CommandPalette.search": "Rechercher",
+  "CommandPalette.showingResultsFor": "Résultats pour « {query} »",
   "CommandPalette.stateChanged": "{label} : {state}",
   "CommandPalette.withText": "{label} : « {text} »",
   "ComparisonTable.capability": "Fonctionnalité",

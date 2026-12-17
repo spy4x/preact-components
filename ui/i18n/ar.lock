@@ -84,6 +84,7 @@ CommandPalette.placeholder	7336265a0467a255
 CommandPalette.recent	690dbe9dc0993c42
 CommandPalette.results	44c59fe6d10e0678
 CommandPalette.search	49c266baaaa70981
+CommandPalette.showingResultsFor	2f8c4013fcf7b5e0
 CommandPalette.stateChanged	e2acd428ea254ea4
 CommandPalette.withText	e0ab1cd5ea680952
 ComparisonTable.capability	5faf58a69db59058
