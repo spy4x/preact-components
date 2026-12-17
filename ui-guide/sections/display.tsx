@@ -3312,7 +3312,8 @@ const rows = [
       {
         name: "defaultQuery",
         type: "string",
-        description: "The query the field holds, selected, each time the palette opens.",
+        description:
+          "The query the field holds, with the caret after it, each time the palette opens.",
       },
       {
         name: "showMatch",

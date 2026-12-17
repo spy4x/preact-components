@@ -250,7 +250,8 @@ export interface CommandPaletteRecent {
 export interface CommandPaletteTrigger {
   /**
    * Opens the palette. With `query`, the field holds that text with the caret after it, as if the
-   * reader had typed it; without, it holds `defaultQuery`, selected. Does nothing while it is open.
+   * reader had typed it; without, it holds `defaultQuery`, the same way. Does nothing while it is
+   * open.
    */
   open: (query?: string) => void
   /**
@@ -331,8 +332,8 @@ export interface CommandPaletteBaseProps<T extends CommandPaletteOption> {
    */
   triggerHref?: string
   /**
-   * The query the field holds each time the palette opens, selected, so the first key typed
-   * replaces it. Defaults to the empty query.
+   * The query the field holds each time the palette opens, with the caret after it, so the reader
+   * refines it and a `">"` default stays in command mode. Defaults to the empty query.
    */
   defaultQuery?: string
   /**
@@ -853,10 +854,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
     pickWhenAnswered.current = waiting
   }, [props.searchKey])
 
-  /**
-   * Opens the palette with `typed` in the field, the caret after it, or else with `defaultQuery`
-   * selected.
-   */
+  /** Opens the palette with `typed`, or else `defaultQuery`, in the field and the caret after it. */
   const open = (typed?: string) => {
     if (dialog.current?.open) return
     const text = typed ?? latest.current.defaultQuery ?? ""
@@ -881,11 +879,10 @@ export function CommandPalette<T extends CommandPaletteOption>(
     latest.current.onOpenChange?.(true)
     const box = input.current
     if (!box) return
-    // The signal renders the text on the next frame; the field needs it now, to select it.
+    // The signal renders the text on the next frame; the field needs it now, to place the caret.
     box.value = text
     box.focus()
-    if (typed === undefined) box.select()
-    else box.setSelectionRange(text.length, text.length)
+    box.setSelectionRange(text.length, text.length)
   }
 
   /** A printable key on a focused field-shaped trigger opens the palette with that key typed. */
