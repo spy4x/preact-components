@@ -1,5 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { IconPause, IconPlaySolid } from "@spy4x/preact-icons"
 import { render } from "preact-render-to-string"
 import { LoopVideo, type LoopVideoProps } from "./loop-video.tsx"
 import { LoopVideoButton } from "./loop-video-button.tsx"
@@ -96,6 +97,15 @@ describe("LoopVideoButton", () => {
     expect(button(false)).toContain(
       '<button type="button" aria-label="Play animation: Realtime sync"',
     )
+  })
+
+  it("draws IconPause while the clip plays and IconPlaySolid while it is stopped", () => {
+    const pause = render(<IconPause class="size-5" />)
+    const play = render(<IconPlaySolid class="size-5 translate-x-px" />)
+    expect(button(true)).toContain(pause)
+    expect(button(true)).not.toContain(play)
+    expect(button(false)).toContain(play)
+    expect(button(false)).not.toContain(pause)
   })
 
   it("words its name with the caller's labels", () => {
