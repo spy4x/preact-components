@@ -2,8 +2,8 @@
 
 A small server for a public website, with Fresh 2's API shape: routes, middleware, layouts, pages
 rendered with Preact, islands woken in the browser, and static files with Fresh's cache rules. A
-site moved off Fresh keeps its routes, its HTML and its cache headers. Web standards only, so the
-server runs on Deno, Node and Bun.
+site moved off Fresh keeps its routes, its HTML and its cache headers. It is written on web
+standards for Deno, Node and Bun, and tested under Deno only.
 
 Three entry points, one per place the code runs:
 

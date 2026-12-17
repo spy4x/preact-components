@@ -7,8 +7,8 @@ The owner decided this on 2026-09-25
 ## Why one version for every package
 
 `deno publish` writes a sibling import as a caret range: `system` imports `@spy4x/preact-cn`,
-and the published `system` asks for `jsr:@spy4x/preact-cn@^1.0.0`. A caret accepts every later
-`1.x`. If the packages were published at different versions, a consumer's lockfile
+and the published `system` asks for `jsr:@spy4x/preact-cn@^18.0.0`. A caret accepts every later
+`18.x`. If the packages were published at different versions, a consumer's lockfile
 could combine a `ui` with a `cn` that nobody tested together.
 
 Publishing every package at one version, every time, removes that gap: a caret range on the current

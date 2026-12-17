@@ -61,6 +61,33 @@ async function toastrCard(page: Page, width: number) {
   }
 }
 
+/**
+ * The card's auto-dismiss toast, pushed with a real click so the page has had one and a scripted
+ * `focus()` fires focus events, and focused at once on its Dismiss button, which pauses its timer
+ * before a slow host can run it out. The pointer is left on the push button, outside the stack.
+ */
+async function pushAutoToastFocused(page: Page) {
+  await page.setViewportSize({ width: 1440, height: 800 })
+  const card = page.locator("#demo-Toastr")
+  const stack = page.locator(`[data-e2e="guide-toastr"]`)
+  const pushButton = card.locator(`[data-e2e="toast-auto"]`)
+  const duration = Number(await pushButton.getAttribute("data-duration"))
+  if (!(duration > 0)) throw new Error(`the auto-dismiss button names no duration`)
+  await pushButton.click()
+  const toast = stack.locator(`[role="status"]`)
+  const dismiss = toast.getByRole("button", { name: "Dismiss" })
+  await dismiss.focus()
+  const hovered = () => stack.evaluate((element) => element.matches(":hover"))
+  const focused = () => stack.evaluate((element) => element.contains(document.activeElement))
+  return { toast, dismiss, pushButton, duration, hovered, focused }
+}
+
+/** Throws unless the toast is still in the document after `ms`: its timer held. */
+async function heldFor(toast: Locator, ms: number, why: string) {
+  const left = await toast.waitFor({ state: "detached", timeout: ms }).then(() => true, () => false)
+  if (left) throw new Error(`the toast left within ${ms}ms ${why}`)
+}
+
 /** A locator's box, or an error naming what had none. */
 async function boxOf(locator: Locator, what: string) {
   const box = await locator.boundingBox()
@@ -247,6 +274,41 @@ function toastrSpecs(): Spec[] {
           if (x !== 0) throw new Error(`${corner}: the toast starts at translate x ${x}px`)
           await clear()
         }
+      },
+    },
+    {
+      name:
+        "Toastr: with focus inside the stack, the pointer passing over and leaving does not resume the timer; focus leaving does",
+      pageId: "ui",
+      run: async (page) => {
+        const { toast, pushButton, duration, hovered, focused } = await pushAutoToastFocused(page)
+        await toast.hover()
+        if (!await hovered()) throw new Error(`the pointer never rested on the stack`)
+        await pushButton.hover()
+        if (await hovered()) throw new Error(`the pointer did not leave the stack`)
+        if (!await focused()) throw new Error(`focus is not inside the stack`)
+        const hold = Math.round(duration * 2.5)
+        await heldFor(toast, hold, `of the pointer leaving, with focus still inside the stack`)
+        await pushButton.focus()
+        await toast.waitFor({ state: "detached", timeout: duration * 4 })
+        return `a ${duration}ms toast held ${hold}ms after the pointer left, and went once focus did`
+      },
+    },
+    {
+      name:
+        "Toastr: with the pointer over the stack, focus entering and leaving does not resume the timer; the pointer leaving does",
+      pageId: "ui",
+      run: async (page) => {
+        const { toast, pushButton, duration, hovered, focused } = await pushAutoToastFocused(page)
+        await toast.hover()
+        await pushButton.focus()
+        if (await focused()) throw new Error(`focus did not leave the stack`)
+        if (!await hovered()) throw new Error(`the pointer is not over the stack`)
+        const hold = Math.round(duration * 2.5)
+        await heldFor(toast, hold, `of focus leaving, with the pointer still over the stack`)
+        await pushButton.hover()
+        await toast.waitFor({ state: "detached", timeout: duration * 4 })
+        return `a ${duration}ms toast held ${hold}ms after focus left, and went once the pointer did`
       },
     },
   ]
