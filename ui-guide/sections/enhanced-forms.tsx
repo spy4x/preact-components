@@ -525,8 +525,32 @@ function RequiredDemo() {
   )
 }
 
+/** Two submit buttons: `onSubmit` receives the pressed one's `name` and `value`, as a post does. */
+function SubmitterDemo() {
+  const intent = useSignal("nothing yet")
+  return (
+    <Stack gap="md" class="max-w-md" data-e2e="submitter-form">
+      <EnhancedForm
+        action={FORM_DEMO_ACTION}
+        onSubmit={(data) => void (intent.value = String(data.get("intent")))}
+      >
+        <Stack gap="md">
+          <Field id="guide-submitter-title" label="Title">
+            <Input name="title" />
+          </Field>
+          <Cluster>
+            <Button type="submit" name="intent" value="draft" variant="outline">Save draft</Button>
+            <Button type="submit" name="intent" value="publish">Publish</Button>
+          </Cluster>
+        </Stack>
+      </EnhancedForm>
+      <Count e2e="submitter-form-last">last: {intent.value}</Count>
+    </Stack>
+  )
+}
+
 /**
- * The card: the raw building block first, then the two forms an app most often builds from it — a
+ * The card: the raw building block first,then the two forms an app most often builds from it — a
  * sign-up form, shipped as `SubscribeForm`, and a contact form written here from `Field`, `Input`
  * and `Button`.
  */
@@ -559,6 +583,13 @@ function EnhancedFormCard() {
           browser's.
         </DemoNote>
         <RequiredDemo />
+      </Stack>
+      <Stack gap="md">
+        <DemoNote>
+          Two submit buttons: the data holds the one pressed, also when Enter in a field presses the
+          first.
+        </DemoNote>
+        <SubmitterDemo />
       </Stack>
       <Grid minColumnWidth="md" gap="xl">
         <Stack gap="md">
