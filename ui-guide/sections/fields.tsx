@@ -319,7 +319,45 @@ function RadioGroupDemo() {
       <p class="text-xs text-muted" data-e2e="controlled-value">
         channel: {channel.value}
       </p>
+      <RadioGroupFormDemo />
     </Stack>
+  )
+}
+
+/**
+ * An uncontrolled group in a plain form: no `value`, so the browser keeps the pick, and the
+ * courier note beside it re-renders this form on every keystroke without clearing that pick.
+ */
+function RadioGroupFormDemo() {
+  const note = useSignal("")
+  const posted = useSignal<string | null>(null)
+  return (
+    <form
+      data-e2e="radio-group-form"
+      onSubmit={(event) => {
+        event.preventDefault()
+        posted.value = String(new FormData(event.currentTarget).get("guide-radio-speed") ?? "")
+      }}
+    >
+      <Stack gap="sm">
+        <RadioGroup
+          legend="Delivery speed"
+          name="guide-radio-speed"
+          defaultValue="standard"
+          options={[
+            { value: "standard", label: "Standard" },
+            { value: "express", label: "Express" },
+          ]}
+        />
+        <Field id="guide-radio-note" label="Note for the courier">
+          <Input value={note.value} onInput={(event) => note.value = event.currentTarget.value} />
+        </Field>
+        <Button type="submit" variant="secondary">Save</Button>
+        <p class="text-xs text-muted" aria-live="polite" data-e2e="radio-group-posted">
+          {posted.value === null ? "Nothing saved yet" : `posted speed: ${posted.value}`}
+        </p>
+      </Stack>
+    </form>
   )
 }
 
@@ -1363,6 +1401,12 @@ export const fieldDemos = {
         name: "value / onChange",
         type: "number | string | null / (value: string, event) => void",
         description: "The picked value, and the port that reports a new pick.",
+      },
+      {
+        name: "defaultValue",
+        type: "number | string | null",
+        description:
+          "The first pick when `value` is left out; the browser then keeps the visitor's pick, which a plain form post carries.",
       },
       {
         name: "required",

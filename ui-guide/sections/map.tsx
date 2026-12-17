@@ -2,7 +2,7 @@
  * The Map section.
  *
  * One card, one component. The card reaches `LeafletMap` only through `LazyMap` (`map-leaflet.tsx`), so the
- * package, and Leaflet with it, loads only when the map page is shown (#315); the card's
+ * package, and Leaflet with it, loads only when the map page is shown; the card's
  * server-rendered form is a sized placeholder box. Confirming the map loads, the tiles draw and the markers become live pins needs a browser,
  * which `pages/checks/map.ts` and `pages/e2e/map.spec.ts` are; `map/map.test.tsx` proves the box, the list and the escaping of
  * caller data.

@@ -285,6 +285,32 @@ export function firstLineSpec(card: "Checkbox" | "Radio"): Spec {
   }
 }
 
+/**
+ * Starts noting every element that takes focus inside one `EnhancedForm`, so a spec can tell what
+ * held focus during a state too short to catch live.
+ *
+ * @returns A reader of the trail so far: `"region"` for the status line, `"slot: <text>"` for the
+ * wrapper of a shown slot, else the element's tag name.
+ */
+export async function focusTrail(form: Locator): Promise<() => Promise<string[]>> {
+  type Noted = typeof globalThis & { e2eFocusTrail?: string[] }
+  await form.evaluate((node) => {
+    const trail: string[] = []
+    ;(globalThis as Noted).e2eFocusTrail = trail
+    node.addEventListener("focusin", (event) => {
+      const target = event.target as HTMLElement
+      trail.push(
+        target.getAttribute("role") === "status"
+          ? "region"
+          : target.tagName === "DIV" && target.tabIndex === -1
+          ? `slot: ${target.textContent?.trim()}`
+          : target.tagName.toLowerCase(),
+      )
+    })
+  })
+  return () => form.page().evaluate(() => (globalThis as Noted).e2eFocusTrail ?? [])
+}
+
 /** One layer to paint: a CSS colour, or a colour and the opacity it is painted at. */
 export type Layer = string | readonly [colour: string, alpha: number]
 

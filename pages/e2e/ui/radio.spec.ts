@@ -126,6 +126,32 @@ function radioSpecs(): Spec[] {
         return `${layout.group}; Checkbox rows ${layout.checkboxHeights.join(", ")}px`
       },
     })),
+    {
+      name:
+        "RadioGroup: an uncontrolled group keeps the visitor's pick while a sibling field re-renders the form, and the form posts it",
+      pageId: "ui",
+      run: async (page) => {
+        const form = card(page).locator(`[data-e2e="radio-group-form"]`)
+        const group = form.getByRole("group", { name: "Delivery speed" })
+        await group.getByRole("radio", { name: "Standard", checked: true }).waitFor()
+        await group.getByText("Express").click()
+        await group.getByRole("radio", { name: "Express", checked: true }).waitFor()
+        // Each keystroke writes the note's signal, which re-renders the form and the group in it.
+        await form.getByLabel("Note for the courier").pressSequentially("Ring twice")
+        const state = await form.evaluate((element) => ({
+          checked: element.querySelector<HTMLInputElement>("input[type=radio]:checked")?.value,
+          posted: new FormData(element as HTMLFormElement).get("guide-radio-speed"),
+        }))
+        if (state.checked !== "express" || state.posted !== "express") {
+          throw new Error(
+            `after typing, the checked radio is ${state.checked} and the form posts ${state.posted}`,
+          )
+        }
+        await form.getByRole("button", { name: "Save" }).click()
+        await form.getByText("posted speed: express").waitFor()
+        return "Express stays checked and posted after 10 keystrokes"
+      },
+    },
     ...(["light", "dark"] as const).map((colorScheme): Spec => ({
       name:
         `RadioGroup: axe finds no violation on the card, text colour contrast included, ${colorScheme}`,

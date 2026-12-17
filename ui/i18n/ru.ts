@@ -388,6 +388,7 @@ export default {
   "Kbd.left": "Стрелка влево",
   "Kbd.meta": "Meta",
   "Kbd.option": "Option",
+  "Kbd.plus": "Плюс",
   "Kbd.right": "Стрелка вправо",
   "Kbd.shift": "Shift",
   "Kbd.space": "Пробел",
@@ -579,6 +580,9 @@ export default {
   "StatusMark.stopped": "Остановлено",
   "StatusMark.waiting": "Ожидает",
   "StatusMark.wip": "В работе",
+  "SubscribeForm.alreadyBodyWithEmail":
+    "Новости уже приходят на {email}. Больше ничего делать не нужно.",
+  "SubscribeForm.alreadyBodyWithoutEmail": "Больше ничего делать не нужно.",
   "SubscribeForm.alreadyTitle": "Этот адрес уже подписан",
   "SubscribeForm.consent": "Изредка новости, и ничего больше. Отписаться можно в один клик.",
   "SubscribeForm.email": "Эл. почта",
@@ -590,6 +594,10 @@ export default {
   "SubscribeForm.required": "Введите адрес электронной почты.",
   "SubscribeForm.reset": "Указать другой адрес",
   "SubscribeForm.sending": "Подписываем…",
+  "SubscribeForm.sentBodyWithEmail":
+    "Мы отправили ссылку на {email}. Откройте её, чтобы подтвердить подписку.",
+  "SubscribeForm.sentBodyWithoutEmail":
+    "Мы отправили вам ссылку. Откройте её, чтобы подтвердить подписку.",
   "SubscribeForm.sentTitle": "Проверьте почту",
   "SubscribeForm.submit": "Подписаться",
   "TagInput.addedMessage": "Метка «{tag}» добавлена",

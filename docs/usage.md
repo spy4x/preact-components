@@ -26,13 +26,26 @@ deno add jsr:@spy4x/preact-server    # website server: routes, pages, islands, s
 deno add jsr:@spy4x/preact-playwright
 ```
 
-Which package imports which sibling, read from the sources: `ui` imports `cn`, `icons` and
-`signals`; `system` imports `cn`, `icons` and `ui`; `crud` imports `cn`, `icons`, `signals` and
-`ui`; `map` imports `cn`; `ui-guide` imports every other package, for its catalogue.
-`cn`, `icons`, `signals`, `theme` and `charts` import no sibling. JSR resolves a package's own
-dependencies, so installing `ui` also resolves `cn`, `icons` and `signals` — none needs adding by
-hand. `charts`, `crud`, `signals`, `system` and `ui` also import helpers from `spy4x/ts-libs`
-(`@spy4x/platform`, `@spy4x/time`, `@spy4x/validation`), which JSR resolves the same way.
+Which package imports which sibling, read from the files it publishes
+(`infra/scripts/docs-claims.test.ts` fails when this list and those imports differ):
+
+- `charts` imports `cn`, `icons` and `ui`.
+- `cn` imports no sibling.
+- `crud` imports `cn`, `icons` and `ui`.
+- `icons` imports no sibling.
+- `map` imports `cn` and `ui`.
+- `playwright` imports no sibling.
+- `server` imports no sibling.
+- `signals` imports no sibling.
+- `system` imports `cn`, `icons`, `playwright`, `theme` and `ui`.
+- `theme` imports no sibling.
+- `ui` imports `cn`, `icons` and `theme`.
+- `ui-guide` imports `charts`, `cn`, `crud`, `icons`, `map`, `signals`, `system`, `theme` and `ui`.
+
+JSR resolves a package's own dependencies, so installing `ui` also resolves `cn`, `icons` and
+`theme` — none needs adding by hand. `charts`, `crud`, `signals`, `system`, `theme`, `ui` and
+`ui-guide` also import helpers from `spy4x/ts-libs` (`@spy4x/platform`, `@spy4x/time`,
+`@spy4x/validation`, `@spy4x/search`), which JSR resolves the same way.
 
 For the compiled Tailwind stylesheet — the tokens and design-system classes every component here
 renders against — see [`theme/README.md`](../theme/README.md): JSR cannot export a CSS file
@@ -86,10 +99,16 @@ changes, not what any assistive technology actually speaks.
 
 ## Where it runs
 
-Every module is a standard ES module, and nothing a package publishes calls a Deno-only API: the
-files that do — build, generation and audit scripts such as `theme/generate.ts`,
-`icons/provenance.ts` and `ui-guide/coverage.ts` — are listed under `publish.exclude` in their
-package's `deno.json`. A component touches `window` or `document` only inside an effect or an event
+Every module is a standard ES module. Build, generation and audit scripts that call Deno's API,
+such as `theme/generate.ts`, `icons/provenance.ts` and `ui-guide/coverage.ts`, are listed under
+`publish.exclude` in their package's `deno.json`. Three published entry points are Deno-only test
+helpers, for an app's `deno test`:
+
+- `@spy4x/preact-system/boundary` runs its lint plugin through `Deno.lint.runPlugin`.
+- `@spy4x/preact-system/boundary-runner` and `@spy4x/preact-theme/spacing-runner` read files
+  through Deno's file system unless the caller passes another as `fs`.
+
+A component touches `window` or `document` only inside an effect or an event
 handler, so it renders to HTML on a server (`preact-render-to-string`, which is how every test here
 renders it) and hydrates in the browser. The browser APIs the components call are standard ones,
 among them Clipboard, Geolocation, the Service Worker container, `localStorage`, the History API,
@@ -99,6 +118,16 @@ API in `signals/`, are called directly. Every request a component makes goes to 
 supplies: `Avatar`, `ImageGallery`, `Lightbox` and `ZoomableImages` load the image URLs they are
 passed, `LeafletMap` loads Leaflet with a dynamic `import()`, which the app's own bundle resolves, and
 fetches map tiles from the `tileUrl` it is given, and `SWUpdater` registers the service-worker
-script it is given, which the browser downloads. No package calls Fetch, Streams or Web Crypto; data
-arrives through props. The tests and the build run under Deno 2; running a published package under
-Node or Bun through JSR's npm compatibility layer has not been tried.
+script it is given, which the browser downloads. Data arrives through props. Outside the
+components, these web APIs are in use:
+
+- Web Crypto: `@spy4x/preact-server/vite` and the theme's `serviceWorker` (exported from
+  `@spy4x/preact-theme/vite`) hash the built files with `crypto.subtle.digest`.
+- Fetch: `buildModelStore` (`@spy4x/preact-signals/build-model-store`) sends its requests with the
+  `fetch` its config passes, or the global one, to the `endpoint` the app gives it. `SiteSearch`
+  loads its index through the `fetch` prop the app passes.
+- Streams: `@spy4x/preact-server` serves a static file from the `ReadableStream` its file handle
+  gives.
+
+The tests and the build run under Deno 2; running a published package under Node or Bun through
+JSR's npm compatibility layer has not been tried.

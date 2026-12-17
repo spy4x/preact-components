@@ -14,18 +14,18 @@ import { search } from "@spy4x/platform/universal/text"
 
 ## Components
 
-| Component            | Subpath               | Ports / key props                                                               |
-| -------------------- | --------------------- | ------------------------------------------------------------------------------- |
-| `AssociationEditor`  | `association-editor`  | a junction-row editor: `CrudEditor` with a `conflict` port instead of a schema  |
-| `CheckboxField`      | `field`               | `vm`, `vl`, `name`, `label`, `hint?`, `span?`, `renderIssue?`                   |
-| `CrudEditor`         | `crud-editor`         | `mode`, `store`, `editId?`, `validate?`, `archive?`, `canChange?`, `onCreated?` |
-| `CrudList`           | `crud-list`           | `store` or `rows`, `title`, `match`, `header`, `row`, `actions?`, `addHref?`    |
-| `DeletionValidation` | `deletion-validation` | `dependencies`, `model`, `label?`, `headingLevel?` — what blocks an archive     |
-| `FieldIssues`        | `field`               | `vl`, `name`, `renderIssue?` — one field's issues                               |
-| `NumberField`        | `field`               | as `TextField`; commits `0` for an empty box                                    |
-| `SelectField`        | `field`               | as `TextField`, plus `options`                                                  |
-| `TextField`          | `field`               | `vm`, `vl`, `name`, `label`, `hint?`, `placeholder?`, `span?`, `renderIssue?`   |
-| `TextareaField`      | `field`               | as `TextField`                                                                  |
+| Component            | Subpath               | Ports / key props                                                                               |
+| -------------------- | --------------------- | ----------------------------------------------------------------------------------------------- |
+| `AssociationEditor`  | `association-editor`  | a junction-row editor: `CrudEditor` with a `conflict` port instead of a schema                  |
+| `CheckboxField`      | `field`               | `vm`, `vl`, `name`, `label`, `hint?`, `span?`, `renderIssue?`                                   |
+| `CrudEditor`         | `crud-editor`         | `mode`, `store`, `editId?`, `validate?`, `archive?`, `canChange?`, `onCreated?`, `onSaveError?` |
+| `CrudList`           | `crud-list`           | `store` or `rows`, `title`, `match`, `header`, `row`, `actions?`, `addHref?`                    |
+| `DeletionValidation` | `deletion-validation` | `dependencies`, `model`, `label?`, `headingLevel?` — what blocks an archive                     |
+| `FieldIssues`        | `field`               | `vl`, `name`, `renderIssue?` — one field's issues                                               |
+| `NumberField`        | `field`               | as `TextField`; commits `0` for an empty box                                                    |
+| `SelectField`        | `field`               | as `TextField`, plus `options`                                                                  |
+| `TextField`          | `field`               | `vm`, `vl`, `name`, `label`, `hint?`, `placeholder?`, `span?`, `renderIssue?`                   |
+| `TextareaField`      | `field`               | as `TextField`                                                                                  |
 
 The sections below give each one's full contract.
 
@@ -156,6 +156,7 @@ The interfaces here describe the slice actually consumed, and nothing else.
 | `emptyTitle`                             | `"Nothing here yet"`            | headline in place of the table when the list has no row              |
 | `noMatchTitle`                           | `"Nothing matches your search"` | the same when the search leaves no row                               |
 | `emptyDescription`, `noMatchDescription` | —                               | a second line under either headline                                  |
+| `resultCountLabel`                       | `"1 result"`, `"N results"`     | what a screen reader hears after a search or a status change         |
 
 A list with no row to show renders the library's `EmptyState` in place of the table, a
 `role="status"` with `emptyTitle`, or `noMatchTitle` when a search term is set. It is held back
@@ -164,6 +165,14 @@ store has loaded once `store.op.list` holds a non-null `result` or the store hol
 built with `buildModelStore` sets that `result` when its list arrives. With `rows`, pass a `loading`
 signal that is true while the rows are on their way. A test double that leaves `result` at `null`
 and holds no row gets an empty table.
+
+A visually hidden live region tells a screen reader what a search or an Active/Archived switch
+left: the count of every matching row (`resultCountLabel`, not the rows of the page shown), or the
+empty state's title when none matches. The empty state's own `role="status"` is created together
+with its text, so it is usually not announced; the region is there from the first render, empty, and
+gains its text only once the term or the status changes, from the list or from outside it (the
+address, Back). A page load says nothing, and neither does a list still loading or whose load
+failed.
 
 Every row is rendered unless `pageSize` is given. With it, the rows the search and the status
 filter leave are cut into pages, and the library's `Pagination` sits under the table once they fill
@@ -242,7 +251,13 @@ The harness is the six parts, once:
    nothing is natively disabled: the field or the Save that had focus keeps it, so a keyboard user
    is not thrown to the top of the page. A second submit is refused until the store answers. Text
    typed while the save is in flight stays in the form: a successful update reloads the row from
-   the store only when nothing changed since Save was pressed.
+   the store only when nothing changed since Save was pressed. A save whose row left the screen
+   before the store answered (`editId` or the mode changed, or the editor unmounted) never touches
+   the form now on screen: a success there calls no `onCreated` and reloads nothing, and a failure
+   goes to `onSaveError` with `{ editId, values, error }` (the saved row's id, `undefined` for an
+   add; the values sent; the store's error). Without `onSaveError` that failure is dropped and the
+   values sent are lost, so pass it whenever the editor can change rows or unmount mid-save, and
+   tell the person there, for example with a toast.
 6. **Chrome**: page title, error line, card, footer with the archive toggle, Cancel and Save, and the
    dependency block. The error line is an `ErrorState` (a `role="alert"`) saying `notFoundLabel`
    when `editId` names a row the store does not hold; the card then gives way to Cancel alone, so
@@ -272,6 +287,7 @@ The harness is the six parts, once:
 | `onCreated`      | —                             | navigate where the created row belongs                             |
 | `validate`       | —                             | extra checks after the schema                                      |
 | `cancelHref`     | —                             | where Cancel points                                                |
+| `onSaveError`    | —                             | gets a save that failed after its row left the screen              |
 | `saveErrorLabel` | `"Couldn't save"`             | what a failed save is introduced with                              |
 | `saveLabel`      | `"Save"`                      | label of the Save button; `cancelLabel` is Cancel's                |
 | `notFoundLabel`  | `Couldn't find this <entity>` | shown when `editId` names a row the store does not hold            |
@@ -542,6 +558,9 @@ the same rules.
   for `"archived"`, the active rows otherwise. `listRows(store, status, query, match)` filters that
   slice by the search term the way `CrudList` does. `pageOf(rows, page, pageSize)` cuts one page
   out of those rows and returns `{ rows, page, pageCount }`, with the page brought into range.
+  `resultAnnouncement(matches, searching, ready, words)` is what the list's live region says after a
+  search or a status change: the match count, the no-match or empty title for none, and nothing
+  while the rows are not known.
 - `editorState({ initialized, validation, canChange, inProgress, blocked })` derives what the
   editor's buttons show: whether the form is valid, whether it is busy, and whether Save is enabled.
   Save needs a loaded, valid row, a user who may change it, no request in flight and nothing
@@ -550,6 +569,10 @@ the same rules.
   promise of the outcome: an add creates the row and returns it as `created`, an edit updates it and
   returns `updated: true`, and an edit whose archive is blocked writes nothing. A store error is
   returned, never thrown, and a store that throws has its error returned the same way.
+- `routeSaveOutcome({ savedKey, currentKey, savedId, sent, mounted, formUnchanged, outcome })`
+  decides where a save's answer goes: a failure into the form while its row is on screen, otherwise
+  to `onSaveError`; a create to `onCreated` and an unchanged update to a reload, only while the
+  row key is still the one saved.
 - `toggleArchiveState(row, dependencies)` is the archive checkbox's next state: archiving stamps
   `deletedAt` with now and lists what `dependencies` says still points at the row in `blocked`;
   un-archiving clears both.
@@ -572,7 +595,7 @@ deno test crud/       # from the repository root
 Every module has a colocated suite: the save-enabled
 rule, the submit routing, the archive toggle and editor chrome (`crud-editor.test.tsx`), the field rows
 rendered to real markup (`field.test.tsx`), the list's status switch, count, error, search binding
-actions column, empty state (on the real `buildModelStore` too) and paging (`crud-list.test.tsx`), the two structural interfaces satisfied by the real
+actions column, empty state (on the real `buildModelStore` too), result announcement and paging (`crud-list.test.tsx`), the two structural interfaces satisfied by the real
 `buildModelStore` (`store.test.ts`), and the ported regions resource
 (`examples/regions.test.tsx`). No network, no timers left running.
 

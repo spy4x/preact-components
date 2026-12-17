@@ -173,9 +173,9 @@ describe("ImportMapper", () => {
     expect(html).toContain(
       "<li>Can't read &quot;n/a&quot; as an amount.</li><li>The payee is empty.</li>",
     )
-    // In the dark palette a hovered note takes red-300: red-400 reads 3.6:1 on the hover fill.
+    // A hovered note takes the danger-on-hover token: dark red-400 reads 3.6:1 on the hover fill.
     expect(html).toMatch(
-      /<td colspan="4" class="pt-0! text-danger dark:\[tr:hover>&amp;\]:text-red-300">/,
+      /<td colspan="4" class="pt-0! text-danger \[tr:hover>&amp;\]:text-danger-on-hover">/,
     )
     const cleanRow = /<th scope="row" id="imp-line-2"[^>]*>(.*?)<\/th>/.exec(html)?.[1] ?? ""
     expect(cleanRow).not.toContain("Problem")

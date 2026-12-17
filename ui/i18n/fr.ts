@@ -377,6 +377,7 @@ export default {
   "Kbd.left": "Flèche gauche",
   "Kbd.meta": "Meta",
   "Kbd.option": "Option",
+  "Kbd.plus": "Plus",
   "Kbd.right": "Flèche droite",
   "Kbd.shift": "Shift",
   "Kbd.space": "Espace",
@@ -568,6 +569,9 @@ export default {
   "StatusMark.stopped": "Arrêté",
   "StatusMark.waiting": "En attente",
   "StatusMark.wip": "En cours",
+  "SubscribeForm.alreadyBodyWithEmail":
+    "Les nouvelles arrivent déjà à {email}. Vous n'avez rien d'autre à faire.",
+  "SubscribeForm.alreadyBodyWithoutEmail": "Vous n'avez rien d'autre à faire.",
   "SubscribeForm.alreadyTitle": "Cette adresse est déjà abonnée",
   "SubscribeForm.consent":
     "Des nouvelles de temps en temps, rien d'autre. Désabonnement en un clic.",
@@ -579,6 +583,9 @@ export default {
   "SubscribeForm.required": "Saisissez votre adresse e-mail.",
   "SubscribeForm.reset": "Utiliser une autre adresse e-mail",
   "SubscribeForm.sending": "Abonnement…",
+  "SubscribeForm.sentBodyWithEmail":
+    "Nous avons envoyé un lien à {email}. Ouvrez-le pour confirmer.",
+  "SubscribeForm.sentBodyWithoutEmail": "Nous vous avons envoyé un lien. Ouvrez-le pour confirmer.",
   "SubscribeForm.sentTitle": "Consultez votre boîte de réception",
   "SubscribeForm.submit": "S'abonner",
   "TagInput.addedMessage": "Étiquette {tag} ajoutée",
