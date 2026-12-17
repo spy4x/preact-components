@@ -141,8 +141,7 @@ export const specs: readonly Spec[] = [
         throw new Error(`zoom button titles read ${JSON.stringify(titles)}`)
       }
       // Direct, not `axeCleanIn`: axe cannot decide the contrast of the zoom-out span, whose only
-      // content is the minus sign ("only non-text characters", messageKey nonBmp); a follow-up to
-      // #1959 moves it.
+      // content is the minus sign ("only non-text characters", messageKey nonBmp), #2116.
       const { violations, passes } = await new AxeBuilder({ page })
         .include(".leaflet-control-zoom").analyze()
       if (violations.length > 0) {

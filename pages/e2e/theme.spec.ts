@@ -703,7 +703,7 @@ export const specs: readonly Spec[] = [
         `the heading's word-break is ${seen.headingWordBreak}, not normal`,
       ].filter(Boolean)
       if (wrong.length > 0) throw new Error(wrong.join("; "))
-      await axeCleanIn(page, "body")
+      await axeCleanIn(page, "html")
       return `face ${seen.arabicFace.join(", ")}, line ${seen.bodyLineHeight}, tracking ` +
         `${seen.headingTracking}, axe clean`
     },
@@ -743,7 +743,7 @@ export const specs: readonly Spec[] = [
         !seen.headingLines[1]?.startsWith("もう") && `the second line does not start with もう`,
       ].filter(Boolean)
       if (wrong.length > 0) throw new Error(`${wrong.join("; ")}: ${lines}`)
-      await axeCleanIn(page, "body")
+      await axeCleanIn(page, "html")
       return `word-break ${seen.headingWordBreak}, lines ${lines}, axe clean`
     },
   },

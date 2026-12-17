@@ -2606,8 +2606,8 @@ export const specs: readonly Spec[] = [
       await unsentDialog(page, "unsent-status").filter({ hasText: "You're offline." }).waitFor()
       // Direct, not `axeCleanIn`: in this state axe cannot decide the contrast of the first body
       // paragraph and the status text ("partially overlaps other elements"), though nothing is
-      // found over them; a follow-up to #1959 moves it. The asking state is measured above.
-      const { violations } = await new AxeBuilder({ page }).include(
+      // found over them (#2115). The asking state is measured above.
+      const { violations, passes } = await new AxeBuilder({ page }).include(
         `dialog[data-e2e="unsent-dialog"]`,
       )
         .analyze()
@@ -2615,6 +2615,9 @@ export const specs: readonly Spec[] = [
         throw new Error(
           violations.map((rule) => `${rule.id}: ${rule.help} (${rule.nodes.length})`).join("; "),
         )
+      }
+      if (!passes.some((rule) => rule.id === "color-contrast")) {
+        throw new Error(`axe did not measure colour contrast in the offline dialog`)
       }
       return `asking: ${asking}; offline: no violations`
     },
