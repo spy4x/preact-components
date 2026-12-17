@@ -130,7 +130,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `LoadingSpinner` (`loading-spinner`): `label`, `loadingLabel?` (hidden word without a `label`, default `"Loading"`), `size`; stands still under reduced motion
 - `LookGrid` (`look-grid`): `children` (the looks), `label?` — aligned columns: one on a phone, two from `md`, three from `lg`; a child with `lead` (a lead `StoryTile`) spans two from `lg`; no JavaScript
 - `LookTile` (`look-tile`): `href`, `name`, `price`, `photo` (`{ variants, alt, sizes? }`), `sizes?` (`{ label, soldOut? }[]`), `chosenSize?`, `colors?` (`{ name, color }[]`, `color` a `#rrggbb` hex drawn as an SVG fill, so a strict `style-src` allows it; any other form is left out), `soldOut?`, `viewTransitionName?`, `priority?`, `headingLevel?`, `labels?` — a 3:4 photo as the card, one link; no JavaScript
-- `LoopVideo` (`loop-video`): `poster` (`{ src, srcset?, sizes?, width, height, dark? }`), `sources` and `darkSources?` (`{ src, type }[]`, WebM first), `title` (the video's name), `name` (the button says "Pause animation: {name}"), `pauseLabel?`, `playLabel?`, `eager?` (a first-screen poster), `class?` — a silent loop that plays while half of it is in view
+- `LoopVideo` (`loop-video`): `poster` (`{ src, srcset?, sizes?, width, height, dark? }`), `sources` and `darkSources?` (`{ src, type }[]`, WebM first), `title` (the video's name), `name` (the button says "Pause animation: {name}"), `pauseLabel?`, `playLabel?`, `eager?` (a first-screen poster), `buttonPlacement?` (`"over"`, the default, or `"below"` the clip), `class?` — a silent loop that plays while half of it is in view
 - `MarkdownText` (`markdown-text`): `text` (untrusted Markdown, such as a model's answer), `inline?` (a `span` with inline formatting and line breaks only, for a one-line slot), `renderText?` (renders each plain-text run, never code: the one way to add a link, for a pattern the app trusts), `class?` — paragraphs, bullet and numbered lists nested up to three levels, fenced code blocks that scroll sideways, heading lines as semibold paragraphs, `**strong**`, `*em*` and `` `code` ``; everything else, HTML and links included, shows as the text written, never as markup; paragraphs, items and the inline root take `dir="auto"`; parsing is linear in the text's length; no JavaScript
 - `Modal` (`modal`): `open?` or `defaultOpen?`, `onClose?`, `title?` or `ariaLabel?`, `children`, `footer?` (laid out as `DialogActions`), `cancelLabel?`
 - `MoneyDisplay` (`money-display`): `amount` (smallest unit), `currency`, `locale?` (default: the region of `FormatContext`), `decimals?`, `tone?` (`"plain"`, `"negative"`, `"signed"`), `colorNegative?` (deprecated), `class?`
@@ -156,7 +156,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `PrevNext` (`prev-next`): `previous?`, `next?` (`{ href, title }`), `labels?` — two whole-card links at a guide's end, next on the end side; no JavaScript
 - `PricingTable` (`billing`): `plans` (`PricingPlan[]`, smallest-unit amounts, `unit?`, `chooseAttributes?` for that plan's "Choose" button's `data-*`), `onChoose?`, `pending?`, `action?`, `fieldName?` (default `"planId"`), `defaultInterval?`, `locale?`, `labels?`, `data-*?` (on the root) — one posting form per plan
 - `Progress` (`progress`): `value`, `max`, and a name: `label` with `id` (a caption), or `ariaLabel` (no caption)
-- `Prose` (`prose`): `html` (already safe rendered Markdown) or `children`, `as?` (`"div"`/`"article"`), `anchors?` (a link beside each `h2` and `h3` with an `id`), `copyCode?` (a hidden copy button beside each `<pre>`, wired by `ProseCodeCopy`), `labels?`, `class?` — article type from the tokens at about 65 characters a line; each table of `html` in a focusable scroll region named by its caption, else the nearest heading or `<details>` summary before it, else `labels.table`, with a number from the second region of the same name ("Limits 2"); code blocks scroll sideways and are Tab stops; code, inline or in a block, reads left to right on a right-to-left page unless it names its own `dir`; no JavaScript
+- `Prose` (`prose`): `html` (already safe rendered Markdown) or `children`, `as?` (`"div"`/`"article"`), `anchors?` (a link beside each `h2` and `h3` with an `id`), `copyCode?` (a hidden copy button beside each `<pre>`, wired by `ProseCodeCopy`), `labels?`, `class?` — article type from the tokens, at most `max-w-2xl` wide (about 88 characters; a `max-w-lg` column around it gives about 65); each table of `html` in a focusable scroll region named by its caption, else the nearest heading or `<details>` summary before it, else `labels.table`, with a number from the second region of the same name ("Limits 2"); code blocks scroll sideways and are Tab stops; code, inline or in a block, reads left to right on a right-to-left page unless it names its own `dir`; no JavaScript
 - `ProseCodeCopy` (`prose-copy`): `copy?` (clipboard port) — renders nothing; reveals and wires the copy buttons of `Prose` with `copyCode`, as a Fresh page's one island
 - `QuickAdd` (`quick-add`): `onAdd` (gets the parsed line), `zone?`, `now?`, `label?`, `placeholder?`, `hint?` (text or a function of the parsed line), `busy?`, `labels?`, `dueLabel?`, `dataE2E?` — a one-line "add" field with a live preview of what it understood
 - `Radio` (`radio`): `children` (the label), `labelClass`, native radio attrs; forwards `ref`
@@ -1031,7 +1031,15 @@ the first words), and shows the same words in a hint on hover and focus, which E
 pause by the visitor holds for the rest of the visit, also when the clip scrolls back into view;
 nothing is stored. Under `prefers-reduced-motion: reduce` the clip never starts by itself: a press
 plays it once, and it stops on its last frame. When no source can play, the poster stays and the
-button goes away. The poster is lazy unless `eager` makes it load at once with
+button goes away.
+
+A full-bleed clip has content in every corner, which the button would hide. With
+`buttonPlacement="below"` the root is a column instead: the clip's box, then a row 8 px under it
+that holds the button at its inline end, in the library's `icon` button look at 44 px. The server
+renders the row at its 44 px height, empty, so the button's arrival after hydration moves nothing;
+the row stays empty when no source can play. The name, the hint and Escape work as over the clip.
+
+The poster is lazy unless `eager` makes it load at once with
 `fetchpriority="high"`, for a loop on the first screen such as a home hero's. `class` is joined,
 not merged. It fits inside `WindowFrame variant="plain"`.
 
@@ -3524,6 +3532,8 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
 
 - `languageName(tag)` is a language's name in that language, first letter capitalised for it:
   `"Русский"` for `"ru"`; a tag `Intl` cannot read comes back unchanged.
+- `languageNameIn(tag, inLanguage)` is a language's name for a reader of `inLanguage`, capitalised
+  for that reader: `"Russian"` for `("ru", "en")`; `null` when `Intl` cannot read either tag.
 
 ### Link (`./link`)
 

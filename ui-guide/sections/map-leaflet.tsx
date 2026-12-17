@@ -3,7 +3,7 @@
  *
  * `LeafletMap` starts its dynamic `import("leaflet")` from an effect when it mounts, and hydration mounts
  * every page of the guide, because the served document carries them all. A static import of `LeafletMap`
- * therefore made every app that mounts the guide download Leaflet, even on the overview (#315). The
+ * therefore made every app that mounts the guide download Leaflet, even on the overview. The
  * map section reaches the package only through the loader here, whose dynamic `import()` runs from
  * an effect one task after a card on the showing page mounts (`../lazy.ts`), so `LeafletMap` itself — and
  * Leaflet with it — mounts only once the map page is shown. Until then the card shows a placeholder,
