@@ -1,6 +1,7 @@
 import type { Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
-import { axePasses, contrast, paintedRgb } from "./shared.ts"
+import { axeCleanIn } from "../axe-clean.ts"
+import { contrast, paintedRgb } from "./shared.ts"
 
 /** The accents the guide's header switch offers (`pages/src/accent-switch.tsx`). */
 const ACCENTS = ["purple", "blue", "green", "rose"] as const
@@ -178,7 +179,7 @@ export const specs: readonly Spec[] = [
         if (knobs.onContrast < 3) low.push(line)
       }
       if (low.length > 0) throw new Error(`knob below 3:1 — ${low.join("; ")}`)
-      const axe = await axePasses(page, ["#demo-ToggleSwitch"])
+      const axe = await axeCleanIn(page, ["#demo-ToggleSwitch"])
       return `${read.join("; ")}; axe: ${axe}`
     },
   },

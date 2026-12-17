@@ -106,7 +106,10 @@ export async function withoutScripts<T>(page: Page, use: (bare: Page) => Promise
   }
 }
 
-/** Throws with each violation's rule and targets when axe finds any in the given areas. */
+/**
+ * Throws with each violation's rule and targets when axe finds any in the given areas. Ignores
+ * contrast axe could not decide; new specs call `axeCleanIn` (#2017 removes this).
+ */
 export async function axePasses(page: Page, selectors: readonly string[]): Promise<string> {
   let builder = new AxeBuilder({ page })
   for (const selector of selectors) builder = builder.include(selector)
@@ -143,7 +146,8 @@ export function filterBarCard(page: Page) {
 }
 
 /**
- * Throws when axe finds a violation inside the selected elements.
+ * Throws when axe finds a violation inside the selected elements. Ignores contrast axe could not
+ * decide; new specs call `axeCleanIn` (#2017 removes this).
  *
  * @param page The page.
  * @param selector What to scan.
