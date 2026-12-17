@@ -158,7 +158,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `Progress` (`progress`): `value`, `max`, and a name: `label` with `id` (a caption), or `ariaLabel` (no caption)
 - `Prose` (`prose`): `html` (already safe rendered Markdown) or `children`, `as?` (`"div"`/`"article"`), `anchors?` (a link beside each `h2` and `h3` with an `id`), `copyCode?` (a hidden copy button beside each `<pre>`, wired by `ProseCodeCopy`), `labels?`, `class?` — article type from the tokens, at most `max-w-2xl` wide (about 88 characters; a `max-w-lg` column around it gives about 65); each table of `html` in a focusable scroll region named by its caption, else the nearest heading or `<details>` summary before it, else `labels.table`, with a number from the second region of the same name ("Limits 2"); code blocks scroll sideways and are Tab stops; code, inline or in a block, reads left to right on a right-to-left page unless it names its own `dir`; no JavaScript
 - `ProseCodeCopy` (`prose-copy`): `copy?` (clipboard port) — renders nothing; reveals and wires the copy buttons of `Prose` with `copyCode`, as a Fresh page's one island
-- `QuickAdd` (`quick-add`): `onAdd` (gets the parsed line), `zone?`, `now?`, `label?`, `placeholder?`, `hint?` (text or a function of the parsed line), `busy?`, `labels?`, `dueLabel?`, `dataE2E?` — a one-line "add" field with a live preview of what it understood
+- `QuickAdd` (`quick-add`): `onAdd` (gets the parsed line; a returned promise that rejects keeps the line), `zone?`, `now?`, `label?`, `placeholder?`, `hint?` (text or a function of the parsed line), `busy?`, `labels?`, `dueLabel?`, `dataE2E?` — a one-line "add" field with a live preview of what it understood
 - `Radio` (`radio`): `children` (the label), `labelClass`, native radio attrs; forwards `ref`
 - `RadioChips` (`radio-chips`): `legend`, `name`, `options` (`id?`, `inputAttributes?` each), `defaultValue?` or `value?`, `onChange?`, `hideLegend?`, `hint?` — `ToggleChips`' look on native radios; works without JavaScript
 - `RadioGroup` (`radio`): `legend`, `name`, `options`, `defaultValue?` or `value?`, `onChange?`, `required?` (on every radio)
@@ -2649,6 +2649,11 @@ field hears why nothing was added. Focus goes back to the field, and the next ke
 message. A blank line adds nothing and shows no message; focus still goes to the field. While
 `busy`, the field is read-only, the button is off, and a send adds nothing and keeps the typed
 text.
+
+`onAdd` may return a promise, such as the request that saves the item. Until it settles the form
+acts as if `busy`, so a second Enter adds nothing. Resolved, the field empties; rejected, the typed
+line stays and focus returns to the field, so a failed save can be tried again. The rejection is
+caught, so no unhandled rejection is raised; show the error message yourself.
 
 `zone` is the IANA time zone "tomorrow" and "3pm" are read in; it defaults to the device's own.
 `now` is the clock, for a test to fix. Every string is a prop with an English default: `label`
