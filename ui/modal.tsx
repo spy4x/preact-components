@@ -348,10 +348,15 @@ export function Modal(
 
     // Where `closedby` is honoured, this listener *is* the Escape behaviour. Nothing has closed the
     // dialog yet, so the port can refuse and the refusal holds: `requestClose` leaves the dialog open.
+    // An Escape pressed in a dialog nested inside this one (a `ConfirmDialog`, another `Modal`, a
+    // `Lightbox`) bubbles here after closing that one, so only a target whose nearest dialog is
+    // this one counts, and a single Escape never closes both. An Escape an input method uses to
+    // cancel a word is left to it.
     const onKeyDown = (event: KeyboardEvent) => {
       // The dialog may already be closing down a path that did not refresh this render, which is what
       // the second argument rules out.
-      if (!isDismissKey(event, dialog.open || dialog.matches(":modal"))) return
+      const ownDialog = (event.target as Element | null)?.closest("dialog") === dialog
+      if (!isDismissKey(event, dialog.open || dialog.matches(":modal"), ownDialog)) return
       requestClose(dialog)
     }
 
