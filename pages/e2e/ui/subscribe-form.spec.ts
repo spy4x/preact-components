@@ -3,7 +3,7 @@ import ar from "@spy4x/preact-ui/i18n/ar"
 import type { Locator, Page } from "playwright-core"
 import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
-import { focusTrail, holdTimer } from "./shared.ts"
+import { focusTrail, holdTimer, showArabic } from "./shared.ts"
 
 const CARD = "#demo-SubscribeForm"
 const STATES = ["Idle", "Sending", "Sent", "Invalid", "Failed", "Already"] as const
@@ -340,7 +340,7 @@ export const specs: Spec[] = [
     pageId: "ui",
     run: async (page) => {
       const form = demo(page)
-      const elsewhere = page.locator(`[data-e2e="subscribe-arabic"]`)
+      const elsewhere = page.locator(`${CARD} [data-e2e="usage"] button`)
       const release = await holdTimer(page, SEND_MS)
       await form.email.fill("ada@example.com")
       await form.email.press("Enter")
@@ -384,9 +384,8 @@ export const specs: Spec[] = [
     pageId: "ui",
     run: async (page) => {
       await page.setViewportSize({ width: 390, height: 844 })
+      const rtl = await showArabic(page, CARD)
       const form = demo(page)
-      await page.locator(`[data-e2e="subscribe-arabic"]`).check()
-      const rtl = page.locator(`${CARD} [data-e2e="subscribe-direction"][dir="rtl"]`)
       const lines = [
         ["Sent", ar["SubscribeForm.sentBodyWithEmail"]],
         ["Already", ar["SubscribeForm.alreadyBodyWithEmail"]],
