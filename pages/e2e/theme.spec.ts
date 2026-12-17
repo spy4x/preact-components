@@ -1,7 +1,7 @@
 /** Playwright specs for the `theme/` classes, on the guide's theme page. */
-import { AxeBuilder } from "@axe-core/playwright"
 import { THEME_AUTO_ATTRIBUTE } from "@spy4x/preact-signals/theme"
 import type { Page } from "playwright-core"
+import { axeCleanIn } from "./axe-clean.ts"
 import type { Spec } from "./runner.ts"
 import { scrollRegionSpec } from "./scroll-region.ts"
 
@@ -680,16 +680,7 @@ export const specs: readonly Spec[] = [
       })
       await page.locator(`html.dark[data-theme="ink"]`).waitFor({ state: "attached" })
       const probe = `[data-e2e="ink-hover-probe"]`
-      const { violations, passes } = await new AxeBuilder({ page }).include(probe)
-        .withRules(["color-contrast"]).analyze()
-      if (violations.length > 0) {
-        throw new Error(
-          violations.map((rule) => rule.nodes.map((n) => n.failureSummary)).join("; "),
-        )
-      }
-      if (!passes.some((rule) => rule.id === "color-contrast")) {
-        throw new Error("axe did not measure the hovered row's colour contrast")
-      }
+      await axeCleanIn(page, probe)
       return await page.locator(probe).evaluate((row) => getComputedStyle(row).backgroundColor)
     },
   },
@@ -712,12 +703,7 @@ export const specs: readonly Spec[] = [
         `the heading's word-break is ${seen.headingWordBreak}, not normal`,
       ].filter(Boolean)
       if (wrong.length > 0) throw new Error(wrong.join("; "))
-      const axe = await new AxeBuilder({ page }).analyze()
-      if (axe.violations.length > 0) {
-        throw new Error(
-          `axe: ${axe.violations.map((v) => `${v.id} (${v.nodes.length})`).join(", ")}`,
-        )
-      }
+      await axeCleanIn(page, "body")
       return `face ${seen.arabicFace.join(", ")}, line ${seen.bodyLineHeight}, tracking ` +
         `${seen.headingTracking}, axe clean`
     },
@@ -757,12 +743,7 @@ export const specs: readonly Spec[] = [
         !seen.headingLines[1]?.startsWith("もう") && `the second line does not start with もう`,
       ].filter(Boolean)
       if (wrong.length > 0) throw new Error(`${wrong.join("; ")}: ${lines}`)
-      const axe = await new AxeBuilder({ page }).analyze()
-      if (axe.violations.length > 0) {
-        throw new Error(
-          `axe: ${axe.violations.map((v) => `${v.id} (${v.nodes.length})`).join(", ")}`,
-        )
-      }
+      await axeCleanIn(page, "body")
       return `word-break ${seen.headingWordBreak}, lines ${lines}, axe clean`
     },
   },
