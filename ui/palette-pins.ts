@@ -69,10 +69,16 @@ export function recentOptions<T extends { id: string }>(
   return found
 }
 
+/** Whether `query` holds no letter or digit, such as `""` or `"?"`, so it counts as empty. */
+export function isBlank(query: string): boolean {
+  return !/[\p{L}\p{N}]/u.test(query)
+}
+
 /**
  * The first enabled command (an option with `run` and no `disabledReason`) whose label or one of
- * whose `aliases` starts with `query`, folding case and accents, or `undefined` for none or an
- * empty query. A disabled command is skipped, so Enter on the pinned row always runs something.
+ * whose `aliases` starts with `query`, folding case and accents, or `undefined` for none or a
+ * query with no letter or digit. A disabled command is skipped, so Enter on the pinned row always
+ * runs something.
  *
  * @param options The options listed, best first.
  * @param query What the reader typed.
@@ -80,8 +86,8 @@ export function recentOptions<T extends { id: string }>(
 export function bestMatch<
   T extends { label: string; aliases?: readonly string[]; run?: unknown; disabledReason?: string },
 >(options: readonly T[], query: string): T | undefined {
+  if (isBlank(query)) return undefined
   const needle = fold(query.trim())
-  if (needle === "") return undefined
   return options.find((option) =>
     option.run !== undefined && option.disabledReason === undefined &&
     [option.label, ...option.aliases ?? []].some((name) => fold(name).startsWith(needle))

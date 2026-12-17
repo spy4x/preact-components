@@ -28,6 +28,7 @@ import type { KeyValueStore } from "@spy4x/platform/universal/key-value-store"
 import {
   addRecent,
   bestMatch,
+  isBlank,
   isRecentPick,
   paletteCount,
   readRecent,
@@ -423,11 +424,6 @@ export interface CommandPaletteGroup<T extends CommandPaletteOption> {
   /** The heading, or `undefined` for the options that name no group. */
   label: string | undefined
   options: T[]
-}
-
-/** Whether `query` holds no letter or digit, such as `""` or `"?"`, so it counts as empty. */
-function isBlank(query: string): boolean {
-  return !/[\p{L}\p{N}]/u.test(query)
 }
 
 /**

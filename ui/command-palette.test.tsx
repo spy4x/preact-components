@@ -613,6 +613,12 @@ describe("CommandPalette best match", () => {
     expect(bestMatch([theme], "mode")).toBeUndefined()
   })
 
+  it("picks none for a query with no letter or digit, even a command's alias", () => {
+    const help = option("Help", { aliases: ["?"], run: () => {} })
+    expect(bestMatch([help], "?")).toBeUndefined()
+    expect(bestMatch([help], " ? ")).toBeUndefined()
+  })
+
   it("pins the best match on top under its heading and lists it there only", () => {
     const html = render(
       <CommandPalette options={[options[0], theme]} defaultQuery="dark" onSelect={() => {}} />,
