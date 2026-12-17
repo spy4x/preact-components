@@ -6,7 +6,7 @@
  */
 
 import { useSignal } from "@preact/signals"
-import { IconPlaySolid } from "@spy4x/preact-icons"
+import { IconPause, IconPlaySolid } from "@spy4x/preact-icons"
 import type { JSX } from "preact"
 import { buttonClassesJoined } from "./button-classes.ts"
 import { hintBubbleClasses } from "./hint-bubble.ts"
@@ -25,16 +25,6 @@ const buttonClass =
  */
 const hintClass =
   "invisible absolute bottom-full end-0 z-10 w-max max-w-xs pb-2 opacity-0 transition-opacity duration-150 group-hover/loop:visible group-hover/loop:opacity-100 group-focus-within/loop:visible group-focus-within/loop:opacity-100"
-
-/** The pause glyph: two rounded bars, in the text colour. The icon set has no pause glyph. */
-function PauseGlyph(): JSX.Element {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" class="size-5" fill="currentColor">
-      <rect x="6" y="5" width="4" height="14" rx="1" />
-      <rect x="14" y="5" width="4" height="14" rx="1" />
-    </svg>
-  )
-}
 
 /**
  * Under the clip, the button is the library's icon button at 44 px, in the flow of its row; the
@@ -93,7 +83,7 @@ export function LoopVideoButton(
         class={below ? belowButtonClass : buttonClass}
         onClick={onToggle}
       >
-        {playing ? <PauseGlyph /> : <IconPlaySolid class="size-5 translate-x-px" />}
+        {playing ? <IconPause class="size-5" /> : <IconPlaySolid class="size-5 translate-x-px" />}
       </button>
       <span aria-hidden="true" hidden={hintHidden.value} class={hintClass}>
         <span class={hintBubbleClasses}>{label}</span>
