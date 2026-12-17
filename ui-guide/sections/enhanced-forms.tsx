@@ -550,7 +550,7 @@ function SubmitterDemo() {
 }
 
 /**
- * The card: the raw building block first,then the two forms an app most often builds from it — a
+ * The card: the raw building block first, then the two forms an app most often builds from it — a
  * sign-up form, shipped as `SubscribeForm`, and a contact form written here from `Field`, `Input`
  * and `Button`.
  */
