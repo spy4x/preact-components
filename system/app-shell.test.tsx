@@ -126,6 +126,11 @@ describe("AppShell", () => {
     expect(html).toContain("<p>tile</p>")
     expect(html).not.toContain('data-e2e="rail-shell-overlay-top"')
     expect(html).not.toContain(">Workspace<")
+    for (const empty of [<></>, <>{false}{[<></>]}</>]) {
+      const fragment = shell({ switcher: (place) => place === "rail" ? <p>tile</p> : empty })
+      expect(fragment).not.toContain('data-e2e="rail-shell-overlay-top"')
+      expect(fragment).not.toContain(">Workspace<")
+    }
   })
 
   it("lets the phone sheet header's e-mail break at its parts", () => {
