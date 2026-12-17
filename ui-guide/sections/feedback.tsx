@@ -614,7 +614,9 @@ function ModalFormDialog({ onClose }: { onClose: () => void }) {
       dataE2E="guide-modal-form"
       footer={
         <>
-          <Button variant="outline" onClick={() => discarding.value = true}>Discard</Button>
+          <Button variant="danger-ghost" onClick={() => discarding.value = true}>
+            Discard trip
+          </Button>
           <Button onClick={onClose}>Save</Button>
         </>
       }
@@ -682,8 +684,8 @@ function ModalFormDialog({ onClose }: { onClose: () => void }) {
       {discarding.value && (
         <ConfirmDialog
           title="Discard changes?"
-          message="The trip you planned here is lost."
-          confirmLabel="Discard"
+          message="Your trip plan will be lost."
+          confirmLabel="Discard trip"
           cancelLabel="Keep editing"
           tone="danger"
           dataE2E="guide-modal-form-discard"

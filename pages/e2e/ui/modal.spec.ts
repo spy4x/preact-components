@@ -243,7 +243,7 @@ const nestedDialogSpec: Spec = {
   pageId: "ui",
   run: async (page: Page) => {
     const dialog = await openFormDialog(page)
-    await dialog.getByRole("button", { name: "Discard", exact: true }).click()
+    await dialog.getByRole("button", { name: "Discard trip", exact: true }).click()
     const confirm = page.locator(`dialog[data-e2e="guide-modal-form-discard"]`)
     // Focus in the question, where `showModal()` put it, so Escape starts from the nested dialog.
     await page.locator(`dialog[data-e2e="guide-modal-form-discard"]:focus-within`).waitFor()
