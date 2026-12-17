@@ -1,6 +1,6 @@
 import { cn } from "@spy4x/preact-cn"
 import type { ComponentChildren, JSX } from "preact"
-import { useEffect, useRef, useState } from "preact/hooks"
+import { useCallback, useEffect, useRef, useState } from "preact/hooks"
 import { useLabels } from "./i18n.tsx"
 
 /**
@@ -326,13 +326,15 @@ export function EnhancedForm(
   // still tell whether it holds focus. Removing it drops that focus to <body>, as disabling the
   // pressed button does, so the next status recovers it: a failed submit after a `sending` slot
   // puts focus on the visible failure, not on <body>.
-  const slotNode = (node: HTMLDivElement | null) => {
+  // It must stay the same function: Preact calls a changed ref's old function with `null` on a
+  // re-render, which would look like the slot leaving.
+  const slotNode = useCallback((node: HTMLDivElement | null) => {
     const leaving = slotRef.current
     if (node === null && leaving?.contains(globalThis.document?.activeElement ?? null)) {
       focusInFormAtSubmitRef.current = true
     }
     slotRef.current = node
-  }
+  }, [])
   // Identifies one submit's own promise chain, so a settlement that arrives after a newer submit
   // started — or after a `pageshow` reset gave up on it — can tell it is stale and do nothing. See
   // this component's own doc for why a `.then`/`.catch` needs this at all.
