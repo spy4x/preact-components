@@ -1060,12 +1060,13 @@ function PackagePage(
   const SectionHeading = nested ? "h3" : "h2"
   return (
     <div id={nested ? `page-${page.id}` : undefined} class="flex flex-col gap-12">
+      {/* `dir="auto"` on the title and blurb, as on a card: each keeps its own direction. */}
       <header class="flex flex-col gap-4 border-b border-subtle pb-8">
         <p class="font-mono text-sm text-accent-700 dark:text-accent-300">{page.packageName}</p>
-        <Heading class="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+        <Heading dir="auto" class="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
           {page.title}
         </Heading>
-        <p class="max-w-prose text-base text-muted sm:text-lg">
+        <p dir="auto" class="max-w-prose text-base text-muted sm:text-lg">
           <MarkdownText inline text={page.blurb} />
         </p>
       </header>
@@ -1096,10 +1097,13 @@ function PackagePage(
                 (single || section.title === page.title) && "sr-only",
               )}
             >
-              <SectionHeading class="text-2xl font-semibold tracking-tight text-foreground">
+              <SectionHeading
+                dir="auto"
+                class="text-2xl font-semibold tracking-tight text-foreground"
+              >
                 {section.title}
               </SectionHeading>
-              <p class="max-w-prose text-sm text-muted">
+              <p dir="auto" class="max-w-prose text-sm text-muted">
                 <MarkdownText inline text={section.blurb} />
               </p>
             </div>

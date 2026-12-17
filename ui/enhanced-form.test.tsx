@@ -1,7 +1,67 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { render } from "preact-render-to-string"
-import { EnhancedForm, enhancedFormMessage } from "./enhanced-form.tsx"
+import {
+  EnhancedForm,
+  type EnhancedFormFocus,
+  enhancedFormFocusMove,
+  enhancedFormMessage,
+} from "./enhanced-form.tsx"
+
+describe("enhancedFormFocusMove", () => {
+  // A visitor submitted from inside the form, and the browser has since dropped focus to <body>.
+  const dropped: EnhancedFormFocus = {
+    inFormAtSubmit: true,
+    onBody: true,
+    onRegion: false,
+    slotShown: false,
+    regionVisible: true,
+  }
+
+  it("focuses a shown sending slot, not the region behind it", () => {
+    expect(enhancedFormFocusMove({ ...dropped, slotShown: true, regionVisible: false })).toBe(
+      "slot",
+    )
+  })
+
+  it("focuses the visible region while sending with no slot", () => {
+    expect(enhancedFormFocusMove(dropped)).toBe("region")
+  })
+
+  it("waits for the next status when the region is hidden and no slot is shown", () => {
+    expect(enhancedFormFocusMove({ ...dropped, regionVisible: false })).toBe("wait")
+  })
+
+  it("focuses a shown done or failed slot, whose region is hidden", () => {
+    expect(enhancedFormFocusMove({ ...dropped, slotShown: true, regionVisible: false })).toBe(
+      "slot",
+    )
+  })
+
+  it("focuses the visible region for a done or failed status with no slot", () => {
+    expect(enhancedFormFocusMove(dropped)).toBe("region")
+  })
+
+  it("moves focus off the region it once gave focus to, once a slot hides it", () => {
+    const onRegion = { ...dropped, inFormAtSubmit: false, onBody: false, onRegion: true }
+    expect(enhancedFormFocusMove({ ...onRegion, slotShown: true, regionVisible: false })).toBe(
+      "slot",
+    )
+    expect(enhancedFormFocusMove(onRegion)).toBe("none")
+  })
+
+  it("leaves focus where a visitor put it on a control", () => {
+    for (const slotShown of [true, false]) {
+      expect(enhancedFormFocusMove({ ...dropped, onBody: false, slotShown })).toBe("none")
+    }
+  })
+
+  it("never moves focus for a submit that started with focus outside the form", () => {
+    for (const slotShown of [true, false]) {
+      expect(enhancedFormFocusMove({ ...dropped, inFormAtSubmit: false, slotShown })).toBe("none")
+    }
+  })
+})
 
 describe("enhancedFormMessage", () => {
   const labels = { sending: "Sending…", done: "Sent.", failed: "Nope." }
@@ -155,6 +215,16 @@ describe("EnhancedForm with a controlled status", () => {
     expect(html).toContain("Thanks.")
     expect(html).not.toContain('name="email"')
     expect(html).toMatch(/<p role="status"[^>]*sr-only[^>]*>Sent.<\/p>/)
+  })
+
+  it("puts the shown slot in a wrapper that can take focus without joining the tab order", () => {
+    const html = render(
+      <EnhancedForm action="/api/subscribe" status="done" done={<p>Thanks.</p>}>
+        <input name="email" />
+      </EnhancedForm>,
+    )
+
+    expect(html).toMatch(/<div tabindex="-1"[^>]*><p>Thanks.<\/p><\/div>/)
   })
 
   it("keeps the fields on screen, enabled, and announces failure with no failed slot", () => {

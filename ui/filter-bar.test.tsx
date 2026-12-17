@@ -1,3 +1,4 @@
+import { IconArrowDown, IconArrowUp } from "@spy4x/preact-icons"
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { render } from "preact-render-to-string"
@@ -272,12 +273,41 @@ describe("FilterBar", () => {
       />,
     )
 
+    // From `sm` up the words follow the order after a comma; on a phone they stay in the name only.
+    // The "Sort by" label stays in the name only, so the trigger keeps to the controls' row.
     expect(html).toMatch(
-      />Title<svg[^>]*aria-hidden="true"[^>]*>.*?<\/svg><span class="sr-only">, Z–A<\/span>/,
+      new RegExp(
+        `<span class="sr-only">Sort by</span><span>Title<span class="max-sm:sr-only">, Z–A</span>` +
+          `</span><svg[^>]*sm:hidden`,
+      ),
     )
     expect(html).toMatch(/role="group" aria-labelledby="([^"]+)"><div id="\1"[^>]*>Order<\/div>/)
     expect(html).toMatch(/data-keep-open><span[^>]*><\/span>A–Z</)
     expect(html).toMatch(/aria-current="true" data-keep-open><svg.*?<\/svg>Z–A</)
+  })
+
+  it("points the trigger's arrow up for asc and down for desc", () => {
+    const trigger = (direction: "asc" | "desc") =>
+      render(
+        <FilterBar
+          sort={{
+            options: [{ value: "title", label: "Title", directions: { asc: "A–Z", desc: "Z–A" } }],
+            value: "title",
+            onChange: () => {},
+            direction,
+            onDirectionChange: () => {},
+          }}
+        />,
+      ).match(/data-e2e="filter-sort".*?<\/button>/)?.[0] ?? ""
+    const up = render(<IconArrowUp />).match(/<path[^>]*>/)?.[0] ?? ""
+    const down = render(<IconArrowDown />).match(/<path[^>]*>/)?.[0] ?? ""
+    expect(up).toContain(" d=")
+    expect(down).toContain(" d=")
+
+    expect(trigger("asc")).toContain(up)
+    expect(trigger("asc")).not.toContain(down)
+    expect(trigger("desc")).toContain(down)
+    expect(trigger("desc")).not.toContain(up)
   })
 
   it("draws no Order group for an order without directions or a caller that does not listen", () => {
@@ -300,6 +330,7 @@ describe("FilterBar", () => {
     for (const html of [unheard, plain]) {
       expect(html).not.toContain(">Order<")
       expect(html).not.toContain('sr-only">, ')
+      expect(html).toContain(`<span class="text-muted max-sm:sr-only">Sort by</span>`)
     }
   })
 

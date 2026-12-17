@@ -526,11 +526,12 @@ the URL with `useUrlFilters` from `@spy4x/preact-signals`.
   group it names. On a phone a `multiple` menu ends with a "Done" item (`doneLabel`) that closes
   the sheet; from `sm` up it is not drawn and the arrow keys skip it.
 - Toggles are one `ToggleChips` group named by `togglesLabel`. The sort menu sits at the end,
-  pushed right from `sm` up, with its `label` ("Sort by") shown from `sm` up and always in its name.
-  An option with `directions` ("Newest first" / "Oldest first"), with `direction` and
-  `onDirectionChange` given, adds an "Order" group under the orders; the trigger then shows an up
-  or down arrow and names the direction. While any option has directions, the menu stays open on
-  a pick and ends with "Done" on a phone. The caller sets each order's starting direction.
+  pushed right from `sm` up, with its `label` ("Sort by") always in its name and shown from `sm` up
+  unless the trigger names a direction. An option with `directions` ("Newest first" / "Oldest
+  first"), with `direction` and `onDirectionChange` given, adds an "Order" group under the orders;
+  the trigger then shows "Title, Z–A" from `sm` up and "Title" with an up or down arrow on a phone.
+  While any option has directions, the menu stays open on a pick and ends with "Done" on a phone.
+  The caller sets each order's starting direction.
 - Under the bar, every active filter is a chip ("Tag: Design") whose remove button ("Remove the
   Design filter") takes that one filter away and moves focus to the chip that took its place, or to
   the search field when it was the last. "Clear filters" clears every menu and toggle (through
@@ -1585,16 +1586,19 @@ is not shown the same sentence twice; a status with no slot of its own — the d
 `<fieldset>`, or an un-slotted `"failed"` — still shows the region, since nothing else
 on screen carries the message then. While the status is `"failed"` the region's text is drawn
 with `text-danger` rather than `text-muted`, and the region carries the `enhanced-form-error` class
-for an app that wants to style the failure text itself. Focus moves to the region only when both
-hold, and only once per submit: focus was inside this form the moment the visitor submitted — a
-real click or keypress on the submit button leaves it there, a `form.requestSubmit()` called from
-outside the form, or a
-submit that started while focus was already elsewhere, does not — and the browser has since dropped
-focus to `<body>`, which is what disabling the fieldset for `"sending"` does. The moment that recovery
-happens, the first condition is cleared, so a visitor who then clicks on plain text — landing on
-`<body>` again — and moves on to reading something else is not pulled back a second time once the
-same submit later reaches `done` or `failed`. A submit nobody focused, or a visitor who has moved
-focus somewhere specific of their own accord, is never pulled back at all.
+for an app that wants to style the failure text itself. Focus moves to text the visitor can see —
+the shown slot's wrapper, so the next Tab reaches the slot's own link or button, else the region
+when it is on screen — only when both hold, and only once per submit: focus was inside this form
+the moment the visitor submitted — a real click or keypress on the submit button leaves it there,
+a `form.requestSubmit()` called from outside the form, or a submit that started while focus was
+already elsewhere, does not — and the browser has since dropped focus to `<body>`, which is what
+disabling the fieldset for `"sending"` does. A region hidden from sighted people (`sr-only`, or a
+caller's class such as `SubscribeForm`'s while sending) never takes focus; the next status
+recovers it instead. The moment that recovery happens, the first condition is cleared, so a
+visitor who then clicks on plain text — landing on `<body>` again — and moves on to reading
+something else is not pulled back a second time once the same submit later reaches `done` or
+`failed`. A submit nobody focused, or a visitor who has moved focus somewhere specific of their
+own accord, is never pulled back at all.
 
 A caller that already tracks the submit passes `status` (`"idle"`, `"sending"`, `"done"` or
 `"failed"`), and the form renders from that value instead of its own: the fieldset, the slots, the
@@ -1671,7 +1675,9 @@ must never go into a URL; on `sent` or `already` it may redirect (303) back to t
 the input, `failed` shows under the form keeping the address, and `sent` and `already` replace the
 form with a message and a "Use a different email" link that brings the form back with the address
 in it. A filled honeypot resolves as `sent` without calling `onSubmit`. While sending, only the
-button says "Subscribing…" on screen; the status line says it to a screen reader. The one field
+button says "Subscribing…" on screen; the status line says it to a screen reader. A keyboard user
+who submitted lands on the shown message after `sent` or `already`, and the next Tab reaches "Use
+a different email", at least 44 px tall on a phone. The one field
 carries no required asterisk, since nothing in the form is optional.
 
 Answer `sent` for an address that is already subscribed unless the person has proved they own it
@@ -3161,7 +3167,8 @@ work with any provider. `SubscriptionStatus` has the same six members and number
 and `BillingInterval`'s `Month` and `Year` match its `BillingPeriod`'s `Monthly` and `Yearly`.
 `status` and `interval` also take the plain numbers, so an app passes a same-valued enum of its
 own, or that package's, without a cast. Amounts are integers
-in the currency's smallest unit, formatted with `formatMoney` from `@spy4x/platform`.
+in the currency's smallest unit, formatted with `formatMoney` from `@spy4x/platform`. A whole price
+prints without cents ("€9", not "€9.00"); any other keeps them ("€9.99").
 
 `PricingTable` lists each price as its own plan: a plan sold monthly and yearly is two entries with
 two IDs, and a plan with no `interval` (a free plan) shows under both. Every "Choose" is a
@@ -3172,7 +3179,7 @@ reaches it and the arrow keys move it, and a CSS `:has(:checked)` rule hides the
 plans, so it works with no script too. The checked option shows a check icon and bolder text, so
 the choice does not rest on its fill. The highlighted plan is raised and labelled "Most popular" in
 words, right after its heading. A plan with a `unit` (`"member"`, in the caller's language) says
-what one price buys: "€9.00 per member / month" in place of "€9.00 per month".
+what one price buys: "€9 per member / month" in place of "€9 per month".
 
 `PlanCard` shows the current plan, its status in words, and a date line chosen by status ("Renews
 on", "Ends on", "Trial ends on", "Ended on"). A past-due or incomplete plan shows a warning sentence
@@ -3370,6 +3377,8 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
 
 - `enhancedFormMessage(status, labels)` is exported for the package's own components and tests: the
   live region's text for each status, and `""` while idle.
+- `enhancedFormFocusMove(focus)` is where `EnhancedForm` moves focus once a submit's status
+  changes: `"slot"`, `"region"`, `"wait"` (only a hidden region could take it) or `"none"`.
 
 ### Field (`./field`)
 
@@ -3604,8 +3613,9 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
 - `subscribeResult(data, onSubmit)` is what `SubscribeForm` asks on submit: `{ status: "sent" }`
   for a filled honeypot without calling `onSubmit`, `{ status: "failed" }` for a rejection or a
   throw, after reporting it, and otherwise what `onSubmit` resolved to.
-- `SUBSCRIBE_FORM_LABELS` are the English words; a translation replaces any of them through
-  `labels`.
+- `SUBSCRIBE_FORM_LABELS` are the English words. The catalogs translate every one, the sent and
+  already lines through `SubscribeForm.sentBodyWithEmail` and `…WithoutEmail` (the same for
+  `alreadyBody`); `labels` replaces any of them.
 
 ### TagInput (`./tag-input`)
 
