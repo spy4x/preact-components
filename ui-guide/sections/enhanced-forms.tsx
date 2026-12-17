@@ -29,6 +29,7 @@ import {
   TagInput,
   Textarea,
   Turnstile,
+  turnstileField,
   useFocusOnChange,
   useFocusOnError,
 } from "@spy4x/preact-ui"
@@ -689,6 +690,7 @@ function TurnstileDemo() {
   const tokens = useSignal<Record<string, boolean>>({})
   const refused = useSignal(false)
   const spanish = useSignal(false)
+  const fieldKey = useSignal("")
   return (
     <Stack gap="md" class="max-w-md" data-e2e="turnstile-demo">
       <DemoNote>
@@ -732,7 +734,7 @@ function TurnstileDemo() {
             theme={theme}
             language={spanish.value ? "es" : "auto"}
             error={refused.value && theme === "light"
-              ? "The server refused the bot check. Check the box again."
+              ? "The server refused the bot check. Wait for a new check to finish."
               : undefined}
             action="guide-demo"
             resetKey={resets.value}
@@ -744,6 +746,19 @@ function TurnstileDemo() {
           </Count>
         </Stack>
       ))}
+      <DemoNote>
+        The server-rendered field loads Cloudflare's own script tag. With the script blocked, its
+        box stays empty and, after 5 seconds, shows the load error.
+      </DemoNote>
+      <Button
+        variant="secondary"
+        disabled={fieldKey.value !== ""}
+        onClick={() => fieldKey.value = TURNSTILE_TEST_SITE_KEY}
+        data-e2e="turnstile-field-load"
+      >
+        Draw the server-rendered field
+      </Button>
+      <div data-e2e="turnstile-field">{turnstileField(fieldKey.value)}</div>
     </Stack>
   )
 }
@@ -790,7 +805,7 @@ const turnstileCard = {
       name: "label / loadError",
       type: "string",
       description:
-        "The group's accessible name, and the alert shown when the script does not load.",
+        "The group's accessible name, and the alert shown when the script does not load. `turnstileField` takes both too: its `loadError` shows over the empty box after 5 seconds.",
     },
     {
       name: "failedMessage / expiredMessage",
@@ -809,8 +824,12 @@ const turnstileCard = {
   onToken={(token) => turnstileToken.value = token}
 />
 
-// A server-rendered page: one per page.
-{turnstileField(siteKey, { action: "subscribe", label: t("Turnstile.label") })}`,
+// A server-rendered page: one per page. The message shows if the script is blocked.
+{turnstileField(siteKey, {
+  action: "subscribe",
+  label: t("Turnstile.label"),
+  loadError: t("Turnstile.loadError"),
+})}`,
   wide: false,
   render: () => <TurnstileDemo />,
 } satisfies DemoFragment[string]
