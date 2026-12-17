@@ -119,7 +119,8 @@ export interface PricingTableLabels {
    */
   pending: string
   /**
-   * Shown and announced under a plan's "Choose" when `onChoose` threw or its promise rejected.
+   * Shown and announced under a plan's "Choose" when `onChoose` threw or its promise rejected,
+   * until another plan's "Choose" is pressed.
    * Defaults to `"Something went wrong. Try again."`.
    */
   failed: string
@@ -265,6 +266,8 @@ interface BillingFormProps {
   /** The component's submit port; left out, the form posts natively. */
   onSubmit?: () => unknown
   pending: boolean
+  /** Whether this form's submit started the work last; a failure shows only while it holds. */
+  current?: boolean
   /** Announced while `pending`; `""` keeps the region silent. */
   pendingLabel: string
   /** Shown and announced after `onSubmit` threw or rejected. */
@@ -289,7 +292,8 @@ interface BillingFormProps {
  * The form fills its footer and drops the `space-y-4` gap `EnhancedForm` puts under its fields.
  */
 function BillingForm(
-  { action, onSubmit, pending, pendingLabel, failedLabel, children }: BillingFormProps,
+  { action, onSubmit, pending, current = true, pendingLabel, failedLabel, children }:
+    BillingFormProps,
 ): JSX.Element {
   const [failed, setFailed] = useState(false)
   const boxRef = useRef<HTMLDivElement>(null)
@@ -308,7 +312,7 @@ function BillingForm(
     if (dropped) box.querySelector<HTMLElement>(`button[type="submit"]`)?.focus()
   }, [pending])
 
-  const shownFailure = failed && !pending
+  const shownFailure = failed && !pending && current
   return (
     <div
       ref={boxRef}
@@ -476,6 +480,7 @@ export function PricingTable(
               <BillingForm
                 action={action}
                 pending={pending}
+                current={chosenId === plan.id}
                 onSubmit={onChoose &&
                   (() => {
                     setChosenId(plan.id)
