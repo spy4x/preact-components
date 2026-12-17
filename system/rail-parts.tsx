@@ -432,7 +432,7 @@ function KeyHint(
         keys={keys}
         apple={apple}
         labels={labels}
-        class="flex-wrap justify-center text-current"
+        class="flex-wrap justify-center"
       />
     </span>
   )

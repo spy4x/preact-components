@@ -51,7 +51,7 @@ Cluster	component	@spy4x/preact-ui	Children in a row that wraps, a named `gap` a
 ClusterAlign	type	@spy4x/preact-ui	How a `Cluster`'s children line up across the row.
 ClusterJustify	type	@spy4x/preact-ui	Where a `Cluster`'s children sit along the row.
 Coachmark	component	@spy4x/preact-ui	One hint anchored to one element of the page, shown while the app says `open`.
-CoachmarkCloseReason	type	@spy4x/preact-ui	Why a coachmark asked to close: Escape anywhere on the page, or its own × button.
+CoachmarkCloseReason	type	@spy4x/preact-ui	Why a coachmark asked to close: Escape anywhere on the page, its own × button, or its Go to button, which has just clicked the target.
 CoachmarkPlacement	type	@spy4x/preact-ui	Side of the target a coachmark sits on.
 CoachmarkTarget	type	@spy4x/preact-ui	The element a coachmark points at: a CSS selector, which names its first visible match, or a ref the app holds.
 ColorField	component	@spy4x/preact-ui	A colour picker: preset swatches, an optional "None", and a "Custom" swatch that opens a native colour input and a hex text field.
@@ -308,7 +308,7 @@ PricingTable	component	@spy4x/preact-ui	Plans side by side, each with its price,
 PricingTableLabels	type	@spy4x/preact-ui	Words `PricingTable` shows or announces.
 Progress	component	@spy4x/preact-ui	Determinate progress bar, or an indeterminate track when the reading is unknown.
 ProgressTone	type	@spy4x/preact-ui	Semantic colour of the filled portion, mapped onto the `theme/` colour atoms.
-Prose	component	@spy4x/preact-ui	The typography of an article: rendered Markdown (headings `h2` to `h4`, paragraphs, lists, code, quotes, tables, images, links and rules) set from the design tokens at a reading measure of about 65 characters, in light and dark.
+Prose	component	@spy4x/preact-ui	The typography of an article: rendered Markdown (headings `h2` to `h4`, paragraphs, lists, code, quotes, tables, images, links and rules) set from the design tokens, at most `max-w-2xl` wide (about 88 characters; a `max-w-lg` column around it gives about 65), in light and dark.
 ProseCodeCopy	component	@spy4x/preact-ui	Renders nothing; once mounted, wires every copy button `Prose` drew with `copyCode` on the page, through `enhanceCodeCopy`, and unwires them when it unmounts.
 ProseLabels	type	@spy4x/preact-ui	The words `Prose` adds to an article.
 QUICK_ADD_ANNOUNCE_PAUSE_MS	constant	@spy4x/preact-ui	How long the typing must pause before the live region reads the recognised parts out.
@@ -421,7 +421,7 @@ ToggleSwitch	component	@spy4x/preact-ui	Toggle switch: a controlled on/off butto
 Tooltip	component	@spy4x/preact-ui	Supplementary hint attached to a trigger, revealed on hover and on keyboard focus.
 TooltipPlacement	type	@spy4x/preact-ui	Side of the trigger the tooltip is anchored to.
 Tour	component	@spy4x/preact-ui	A guided tour: one `Coachmark` for the step at `index`, with the step count, Skip, Back and Next (Done on the last step).
-TourCloseReason	type	@spy4x/preact-ui	Why a tour asked to close: Done on the last step, Skip or × on any step, or Escape.
+TourCloseReason	type	@spy4x/preact-ui	Why a tour asked to close: Done on the last step, Skip or × on any step, Escape, or Go to, which has just clicked the step's target.
 TourStep	type	@spy4x/preact-ui	One stop of a `Tour`.
 Turnstile	component	@spy4x/preact-ui	Cloudflare Turnstile, rendered explicitly by an effect, inside a group named for screen readers.
 TurnstileTheme	type	@spy4x/preact-ui	The palette the widget draws in: `auto` follows the visitor's system setting.
@@ -528,6 +528,7 @@ keyFaces	helper	@spy4x/preact-ui	The faces of every key in a combination, modifi
 labelOr	helper	@spy4x/preact-ui	The caller's label, or the library's English default.
 labelsFrom	helper	@spy4x/preact-ui	`useLabels` for a given translator, outside a component.
 languageName	helper	@spy4x/preact-ui	The name of a language in that language, first letter capitalised the way the language does it: `languageName("ru")` is `"Русский"`, `languageName("pt-BR")` `"Português (Brasil)"`.
+languageNameIn	helper	@spy4x/preact-ui	A language's name for a reader of `inLanguage`, first letter capitalised the way `inLanguage` does it: `languageNameIn("ru", "en")` is `"Russian"`, `languageNameIn("de", "fr")` `"Allemand"`.
 listboxContent	helper	@spy4x/preact-ui	Split a filtered list into "options to render" and "message to announce".
 matchOption	helper	@spy4x/preact-ui	How `query` matched one option, or `undefined` when it did not or the query is empty: what `matchEntry` from `@spy4x/platform/universal/text` says of its `label` and `aliases`, else `"detail"` when its `detail` holds the query.
 matchOptions	helper	@spy4x/preact-ui	The options that match `query`, best first, at most `limit` of them: the palette's default filter.

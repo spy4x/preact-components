@@ -10,6 +10,7 @@ import { specs as dashboard } from "./ui/dashboard.spec.ts"
 import { specs as explorable } from "./ui/explorable.spec.ts"
 import { specs as video } from "./ui/video.spec.ts"
 import { specs as button } from "./ui/button.spec.ts"
+import { specs as card } from "./ui/card.spec.ts"
 import { specs as modal } from "./ui/modal.spec.ts"
 import { specs as lostInput } from "./ui/lost-input.spec.ts"
 import { specs as passwordInput } from "./ui/password-input.spec.ts"
@@ -106,6 +107,7 @@ export const specsByFile: Readonly<Record<string, readonly Spec[]>> = {
   explorable,
   video,
   button,
+  card,
   modal,
   "lost-input": lostInput,
   "password-input": passwordInput,

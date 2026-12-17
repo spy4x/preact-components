@@ -1,10 +1,11 @@
 import type { JSX } from "preact"
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks"
-import { twMerge } from "tailwind-merge"
+import { join } from "@spy4x/preact-cn/join"
 import { useLabels } from "@spy4x/preact-ui/i18n"
 import {
   CHART_PALETTE_CLASS,
   DEFAULT_AXIS_COLOR,
+  DEFAULT_CHART_PALETTE,
   DEFAULT_GRID_COLOR,
   DEFAULT_SURFACE_COLOR,
   DEFAULT_TEXT_COLOR,
@@ -47,7 +48,10 @@ export interface LineSeries {
   color?: string
   /** Draw a dot at every point. Defaults to `true`. */
   showPoints?: boolean
-  /** Draw the line dashed — a comparison or a forecast next to the real series. */
+  /**
+   * Draw the line dashed — a comparison or a forecast next to the real series. Defaults to `true`
+   * for a series past the end of the palette, whose colour repeats an earlier one's.
+   */
   dashed?: boolean
 }
 
@@ -124,6 +128,10 @@ export interface LineChartProps {
   dataTable?: boolean
   /** Heading of the hidden table's first column, the X positions. Defaults to `"Point"`. */
   xLabel?: string
+  /**
+   * Added after the chart's own classes, not merged over them (`join`, so an island that renders
+   * it carries no tailwind-merge). To replace one of its own, mark yours important: `gap-4!`.
+   */
   class?: string
 }
 
@@ -246,6 +254,8 @@ export function LineChart({
     [series, xAxis, xFormat, timeZone, locale],
   )
   const Heading = `h${headingLevel}` as "h3"
+  // `seriesColor` falls back to the default palette for an empty one, and so does this.
+  const paletteSize = colors?.length || DEFAULT_CHART_PALETTE.length
   const lines: Line[] = series.map((entry, index) => {
     const values: Line["values"] = slots.map(() => undefined)
     const hollow = slots.map(() => false)
@@ -259,7 +269,8 @@ export function LineChart({
     return {
       name: entry.name,
       color: entry.color ?? seriesColor(index, colors),
-      dashed: entry.dashed ?? false,
+      // Past the palette a colour repeats an earlier series', so the dash tells them apart.
+      dashed: entry.dashed ?? index >= paletteSize,
       showPoints: entry.showPoints ?? true,
       values,
       hollow,
@@ -333,7 +344,7 @@ export function LineChart({
 
   if (!hasPlot) {
     return (
-      <div class={twMerge("flex flex-col gap-2", className)}>
+      <div class={join("flex flex-col gap-2", className)}>
         {title ? <Heading class="text-sm font-medium">{title}</Heading> : null}
         <p class="text-sm" style={{ color: textColor }}>{emptyLabel}</p>
       </div>
@@ -345,7 +356,7 @@ export function LineChart({
   return (
     <div
       ref={rootRef}
-      class={twMerge("relative flex flex-col gap-2", CHART_PALETTE_CLASS, className)}
+      class={join("relative flex flex-col gap-2", CHART_PALETTE_CLASS, className)}
       data-chart="line"
       aria-busy={isLoading ? "true" : undefined}
     >
