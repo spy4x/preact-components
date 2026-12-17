@@ -2600,26 +2600,31 @@ export const specs: readonly Spec[] = [
     run: async (page) => {
       await unsentDemo(page, "unsent-demo-offline").scrollIntoViewIfNeeded()
       await unsentDemo(page, "unsent-demo-offline").click()
+      // Direct, not `axeCleanIn`: in both states axe at times cannot decide the contrast of the
+      // body paragraphs and the status text ("partially overlaps other elements"), though nothing
+      // is found over them (#2115): always while sending, in CI also while asking.
+      const scan = async (state: string) => {
+        const { violations, passes } = await new AxeBuilder({ page }).include(
+          `dialog[data-e2e="unsent-dialog"]`,
+        )
+          .analyze()
+        if (violations.length > 0) {
+          throw new Error(
+            `${state}: ` +
+              violations.map((rule) => `${rule.id}: ${rule.help} (${rule.nodes.length})`)
+                .join("; "),
+          )
+        }
+        if (!passes.some((rule) => rule.id === "color-contrast")) {
+          throw new Error(`axe did not measure colour contrast in the ${state} dialog`)
+        }
+      }
       await openUnsentDialog(page)
-      const asking = await axeCleanIn(page, `dialog[data-e2e="unsent-dialog"]`)
+      await scan("asking")
       await unsentDialog(page, "unsent-wait").click()
       await unsentDialog(page, "unsent-status").filter({ hasText: "You're offline." }).waitFor()
-      // Direct, not `axeCleanIn`: in this state axe cannot decide the contrast of the first body
-      // paragraph and the status text ("partially overlaps other elements"), though nothing is
-      // found over them (#2115). The asking state is measured above.
-      const { violations, passes } = await new AxeBuilder({ page }).include(
-        `dialog[data-e2e="unsent-dialog"]`,
-      )
-        .analyze()
-      if (violations.length > 0) {
-        throw new Error(
-          violations.map((rule) => `${rule.id}: ${rule.help} (${rule.nodes.length})`).join("; "),
-        )
-      }
-      if (!passes.some((rule) => rule.id === "color-contrast")) {
-        throw new Error(`axe did not measure colour contrast in the offline dialog`)
-      }
-      return `asking: ${asking}; offline: no violations`
+      await scan("offline")
+      return "asking and offline: no violations"
     },
   })),
   // #857: the phone sheet leaves a modified click to the browser, and its theme choice is the

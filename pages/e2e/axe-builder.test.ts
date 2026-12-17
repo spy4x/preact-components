@@ -17,7 +17,7 @@ const LEGACY: Readonly<Record<string, number>> = {
   "map.spec.ts": 1,
   // Two stay for a reason: the whole-page scan that needs the `region` rule, which runs only over
   // a whole page, and the one-rule `target-size` scan of a half-covered link. The third is the
-  // UnsentChangesDialog scan while sending, where axe cannot decide the text's contrast.
+  // UnsentChangesDialog scan, where axe at times cannot decide the text's contrast.
   "system.spec.ts": 3,
   "ui/command-palette.spec.ts": 8,
   "ui/confirm-dialog.spec.ts": 2,
