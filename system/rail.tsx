@@ -553,10 +553,15 @@ export function Rail(props: RailProps): JSX.Element {
               {railTop}
             </div>
           )}
+          {
+            // The list's 4 px padding keeps the first and last cells' focus rings inside its scroll
+            // box; `-mt-1` takes it back out of the column's spacing, so the first cell sits 12 px
+            // from the column's top, or 16 px under the top zone.
+          }
           <nav
             aria-label={navLabel}
             class={cn(
-              "flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto py-1 [scrollbar-width:thin]",
+              "-mt-1 flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto py-1 [scrollbar-width:thin]",
               zonePad,
             )}
             // A shown tooltip follows its cell when the list scrolls, as it does when focus moves
