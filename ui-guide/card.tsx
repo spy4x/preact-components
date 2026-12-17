@@ -10,6 +10,7 @@ import { IconChevronRight } from "@spy4x/preact-icons"
 import { CopyButton, Notice } from "@spy4x/preact-ui"
 import { type ComponentChildren, Fragment, type JSX } from "preact"
 import { MarkdownText } from "@spy4x/preact-ui/markdown-text"
+import { ArabicStage } from "./arabic-stage.tsx"
 import type { DemoProp } from "./registry.ts"
 
 /** Every word a card prints of its own. Each has an English default ({@link DEFAULT_CARD_LABELS}). */
@@ -192,8 +193,7 @@ export function DemoCard(
           )
           : null}
       </header>
-      <div
-        data-card-part="demo"
+      <ArabicStage
         class={cn(
           "min-w-0 flex-1 border-y border-subtle bg-canvas p-4 sm:p-6",
           // A dot grid, the quiet canvas a demo sits on. A background, not a border: the demo is
@@ -202,7 +202,7 @@ export function DemoCard(
         )}
       >
         {children}
-      </div>
+      </ArabicStage>
       {props && props.length > 0 ? <PropsSummary props={props} labels={labels} /> : null}
       <div class="relative" data-e2e="usage">
         <details class="group/code min-w-0">

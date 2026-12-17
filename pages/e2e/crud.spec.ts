@@ -2,6 +2,7 @@
 import type { Locator, Page } from "playwright-core"
 import { axeCleanIn } from "./axe-clean.ts"
 import type { Spec } from "./runner.ts"
+import { showArabic } from "./ui/shared.ts"
 
 /** The list's visually hidden live region that says what a search or a status change left. */
 function resultRegion(card: Locator): Locator {
@@ -1117,8 +1118,7 @@ export const specs: readonly Spec[] = [
       "its padding",
     pageId: "crud",
     run: async (page) => {
-      await page.locator(`[data-e2e="crud-list-arabic"]`).check()
-      const card = page.locator(`[data-e2e="crud-list-direction"][dir="rtl"]`)
+      const card = await showArabic(page, "#demo-CrudList")
       const form = card.locator(`form:has(button[type="submit"] svg)`).first()
       const input = form.locator(`input.pc-input`)
       const button = form.locator(`button[type="submit"]`)

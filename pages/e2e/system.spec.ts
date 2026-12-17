@@ -5,7 +5,7 @@ import { hold } from "../checks/harness.ts"
 import { axeCleanIn } from "./axe-clean.ts"
 import type { Spec } from "./runner.ts"
 import { scrollRegionSpec } from "./scroll-region.ts"
-import { contrast, paintedRgb } from "./ui/shared.ts"
+import { contrast, paintedRgb, showArabic } from "./ui/shared.ts"
 
 /** The `InstallPrompt` card, and the words its cases show when an action failed. */
 const INSTALL_DEMO = "#demo-InstallPrompt"
@@ -2999,10 +2999,8 @@ export const specs: readonly Spec[] = [
       "before, as the grid's columns run",
     pageId: "system",
     run: async (page) => {
-      await page.locator(`[data-e2e="calendar-arabic"]`).check()
-      const grid = page.locator(
-        `[data-e2e="calendar-direction"][dir="rtl"] [data-e2e="calendar-interactive"] [role="grid"]`,
-      )
+      const stage = await showArabic(page, "#demo-Calendar")
+      const grid = stage.locator(`[data-e2e="calendar-interactive"] [role="grid"]`)
       const day = (date: string) => grid.locator(`[data-calendar-date="${date}"]`)
       const focusedDay = () =>
         page.evaluate(() => document.activeElement?.getAttribute("data-calendar-date"))
@@ -3108,8 +3106,8 @@ export const specs: readonly Spec[] = [
     pageId: "system",
     run: async (page) => {
       await page.setViewportSize({ width: 1024, height: 900 })
-      await page.locator(`[data-e2e="rail-shell-arabic"]`).check()
-      const frame = page.locator(`[data-e2e="rail-shell-direction"][dir="rtl"]`)
+      const stage = await showArabic(page, "#demo-RailShell")
+      const frame = stage.locator(`[data-e2e="rail-shell-demo"]`)
       const column = frame.locator(`[data-e2e="rail-shell-column"]`)
       await column.scrollIntoViewIfNeeded()
       const entry = frame.locator(`[data-e2e="rail-shell-rail"] [data-e2e="rail-shell-entry"]`)
@@ -3160,9 +3158,7 @@ export const specs: readonly Spec[] = [
         insets: { left: 20, right: 36, top: 0, bottom: 0 },
       })
       const padding = async () => {
-        const column = page.locator(
-          `[data-e2e="rail-shell-direction"] [data-e2e="rail-shell-column"]`,
-        )
+        const column = page.locator(`#demo-RailShell [data-e2e="rail-shell-column"]`)
         await column.scrollIntoViewIfNeeded()
         return await column.evaluate((element) => {
           const style = getComputedStyle(element)
@@ -3171,8 +3167,7 @@ export const specs: readonly Spec[] = [
       }
       try {
         const ltr = await padding()
-        await page.locator(`[data-e2e="rail-shell-arabic"]`).check()
-        await page.locator(`[data-e2e="rail-shell-direction"][dir="rtl"]`).waitFor()
+        await showArabic(page, "#demo-RailShell")
         const rtl = await padding()
         if (ltr !== "ltr left 20px right 0px" || rtl !== "rtl left 0px right 36px") {
           throw new Error(`left to right: ${ltr}; right to left: ${rtl}`)
@@ -3191,8 +3186,7 @@ export const specs: readonly Spec[] = [
       "the right padding, before and after the password is shown",
     pageId: "system",
     run: async (page) => {
-      await page.locator(`[data-e2e="auth-form-arabic"]`).check()
-      const frame = page.locator(`[data-e2e="auth-form-direction"][dir="rtl"]`)
+      const frame = await showArabic(page, "#demo-AuthForm")
       const password = frame.locator(`[data-e2e="auth-form-password"]`).first()
       const toggle = frame.locator(`[data-e2e="auth-form-password-toggle"]`).first()
       await password.scrollIntoViewIfNeeded()
@@ -3511,10 +3505,9 @@ export const specs: readonly Spec[] = [
       "Arabic words",
     pageId: "system",
     run: async (page) => {
-      await page.locator(`[data-e2e="sw-updater-arabic"]`).check()
+      await showArabic(page, "#demo-SWUpdater")
       // The quiet demo sets only `labels.message`, so both buttons fall back to the translator.
-      const quiet = `#demo-SWUpdater [data-e2e="sw-updater-direction"][dir="rtl"] ` +
-        `[data-e2e="sw-quiet"]`
+      const quiet = `#demo-SWUpdater [data-card-part="demo"][lang="ar"] [data-e2e="sw-quiet"]`
       await page.locator(`${quiet} [data-e2e="sw-quiet-announce"]`).click()
       const buttons = page.locator(`${quiet} [role="status"] button`)
       await buttons.first().waitFor()

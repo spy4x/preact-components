@@ -116,7 +116,6 @@ import { type } from "arktype"
 import type { ComponentChildren } from "preact"
 import { useEffect, useRef } from "preact/hooks"
 import type { DemoFragment } from "../registry.ts"
-import { ArabicSwitch } from "./arabic-demo.tsx"
 import { DEMO_LANGUAGES, InDemoLanguage, useDemoLanguage } from "./language-demo.tsx"
 
 /** One captioned part of a card whose demo shows several things side by side. */
@@ -2982,9 +2981,7 @@ function InstallPromptDemo() {
         />
       </Part>
       <Part title="iPhone, in an app's own browser: open Safari first">
-        <ArabicSwitch name="install-ios-in-app">
-          <InstallCase name="ios-in-app" navigator={IPHONE_IN_APP} standalone={false} />
-        </ArabicSwitch>
+        <InstallCase name="ios-in-app" navigator={IPHONE_IN_APP} standalone={false} />
       </Part>
       <Part title="Already running installed: nothing to offer">
         <InstallCase name="installed" navigator={IPHONE} standalone />
@@ -3101,11 +3098,7 @@ useEffect(() => {
 >
   <PageContent />
 </Shell>`,
-    render: () => (
-      <ArabicSwitch name="shell">
-        <ShellDemo />
-      </ArabicSwitch>
-    ),
+    render: () => <ShellDemo />,
   },
   Rail: {
     summary:
@@ -3219,11 +3212,7 @@ useEffect(() => {
 >
   <Page />
 </Rail>`,
-    render: () => (
-      <ArabicSwitch name="rail">
-        <RailDemo />
-      </ArabicSwitch>
-    ),
+    render: () => <RailDemo />,
   },
   AppShell: {
     summary:
@@ -3406,11 +3395,7 @@ useEffect(() => {
 >
   <Page />
 </RailShell>`,
-    render: () => (
-      <ArabicSwitch name="rail-shell">
-        <RailShellDemo />
-      </ArabicSwitch>
-    ),
+    render: () => <RailShellDemo />,
   },
   AccountMenu: {
     summary:
@@ -3725,75 +3710,73 @@ useEffect(() => {
 <Button onClick={tryAsGuest}>Try it now</Button>
 <AuthForm mode="sign-up" step="credentials" onSignUp={signUp} submitVariant="secondary" />`,
     render: () => (
-      <ArabicSwitch name="auth-form">
-        <Stack gap="xl">
-          <Part title="Sign in and sign up, side by side">
-            <AuthFormAutofillDemo />
-          </Part>
-          <Part title="Driven by buttons in place of a server">
-            <AuthFormInteractiveDemo />
-          </Part>
-          <Part title="After a refused submit, focus goes to the error">
-            <AuthFormRoundTripDemo />
-          </Part>
-          <Part title="With the field names your API expects">
-            <AuthFormNamesDemo />
-          </Part>
-          <Part title="With the mode switch as a link">
-            <AuthFormModeLinkDemo />
-          </Part>
-          <Part title="With a login handed back, and reported as typed">
-            <AuthFormLoginInputDemo />
-          </Part>
-          <Part title="With passkeys offered in the login field's autofill">
-            <div class="max-w-sm" data-e2e="auth-form-passkey-demo">
-              <AuthForm
-                mode="sign-in"
-                step="credentials"
-                action="/auth/sign-in"
-                passkeyAutofill
-                ariaLabel="Sign in with passkeys"
-              />
-            </div>
-          </Part>
-          <Part title="With a secondary submit, under the page's one primary action">
-            <div class="flex max-w-sm flex-col gap-4" data-e2e="auth-form-submit-variant-demo">
-              <Button type="button" class="w-full">Try it now</Button>
-              <AuthForm
-                mode="sign-up"
-                step="credentials"
-                action="/auth/sign-up"
-                submitVariant="secondary"
-                ariaLabel="Sign up, secondary submit"
-              />
-            </div>
-          </Part>
-          <Part title="With a link below the form">
-            <div class="max-w-sm" data-e2e="auth-form-footer-demo">
-              <AuthForm
-                mode="sign-up"
-                step="credentials"
-                action="/auth/sign-up"
-                footer={<a class="pc-link" href="#system">Back to sign in</a>}
-                ariaLabel="Sign up, link below"
-              />
-            </div>
-          </Part>
-          <Part title="With a control before the submit">
-            <div class="max-w-sm" data-e2e="auth-form-before-submit-demo">
-              <AuthForm
-                mode="sign-up"
-                step="credentials"
-                action="/auth/sign-up"
-                beforeSubmit={
-                  <Checkbox name="terms" required>I accept the terms of service</Checkbox>
-                }
-                ariaLabel="Sign up, control before submit"
-              />
-            </div>
-          </Part>
-        </Stack>
-      </ArabicSwitch>
+      <Stack gap="xl">
+        <Part title="Sign in and sign up, side by side">
+          <AuthFormAutofillDemo />
+        </Part>
+        <Part title="Driven by buttons in place of a server">
+          <AuthFormInteractiveDemo />
+        </Part>
+        <Part title="After a refused submit, focus goes to the error">
+          <AuthFormRoundTripDemo />
+        </Part>
+        <Part title="With the field names your API expects">
+          <AuthFormNamesDemo />
+        </Part>
+        <Part title="With the mode switch as a link">
+          <AuthFormModeLinkDemo />
+        </Part>
+        <Part title="With a login handed back, and reported as typed">
+          <AuthFormLoginInputDemo />
+        </Part>
+        <Part title="With passkeys offered in the login field's autofill">
+          <div class="max-w-sm" data-e2e="auth-form-passkey-demo">
+            <AuthForm
+              mode="sign-in"
+              step="credentials"
+              action="/auth/sign-in"
+              passkeyAutofill
+              ariaLabel="Sign in with passkeys"
+            />
+          </div>
+        </Part>
+        <Part title="With a secondary submit, under the page's one primary action">
+          <div class="flex max-w-sm flex-col gap-4" data-e2e="auth-form-submit-variant-demo">
+            <Button type="button" class="w-full">Try it now</Button>
+            <AuthForm
+              mode="sign-up"
+              step="credentials"
+              action="/auth/sign-up"
+              submitVariant="secondary"
+              ariaLabel="Sign up, secondary submit"
+            />
+          </div>
+        </Part>
+        <Part title="With a link below the form">
+          <div class="max-w-sm" data-e2e="auth-form-footer-demo">
+            <AuthForm
+              mode="sign-up"
+              step="credentials"
+              action="/auth/sign-up"
+              footer={<a class="pc-link" href="#system">Back to sign in</a>}
+              ariaLabel="Sign up, link below"
+            />
+          </div>
+        </Part>
+        <Part title="With a control before the submit">
+          <div class="max-w-sm" data-e2e="auth-form-before-submit-demo">
+            <AuthForm
+              mode="sign-up"
+              step="credentials"
+              action="/auth/sign-up"
+              beforeSubmit={
+                <Checkbox name="terms" required>I accept the terms of service</Checkbox>
+              }
+              ariaLabel="Sign up, control before submit"
+            />
+          </div>
+        </Part>
+      </Stack>
     ),
   },
   Calendar: {
@@ -3877,25 +3860,23 @@ useEffect(() => {
   locale="en-GB"
 />`,
     render: () => (
-      <ArabicSwitch name="calendar">
-        <Grid minColumnWidth="md" gap="lg" class="sm:grid-cols-2">
-          <Part title="Links, in three locales">
-            <CalendarLocaleDemo />
-          </Part>
-          <Part title="Buttons and the keyboard">
-            <CalendarInteractiveDemo />
-          </Part>
-          <Part title="An owner that refuses every month">
-            <CalendarRefusingDemo />
-          </Part>
-          <Part title="An owner that answers late">
-            <CalendarLateDemo />
-          </Part>
-          <Part title="A week that starts on Sunday">
-            <CalendarFirstWeekdayDemo />
-          </Part>
-        </Grid>
-      </ArabicSwitch>
+      <Grid minColumnWidth="md" gap="lg" class="sm:grid-cols-2">
+        <Part title="Links, in three locales">
+          <CalendarLocaleDemo />
+        </Part>
+        <Part title="Buttons and the keyboard">
+          <CalendarInteractiveDemo />
+        </Part>
+        <Part title="An owner that refuses every month">
+          <CalendarRefusingDemo />
+        </Part>
+        <Part title="An owner that answers late">
+          <CalendarLateDemo />
+        </Part>
+        <Part title="A week that starts on Sunday">
+          <CalendarFirstWeekdayDemo />
+        </Part>
+      </Grid>
     ),
   },
   StateInit: {
@@ -4056,22 +4037,20 @@ const tags = seoHeadTags(head)`,
 // Only when the worker speaks another dialect — the default is { action: "skipWaiting" }:
 <SWUpdater scriptUrl="/sw.js" updateMessage={{ type: "SKIP_WAITING" }} />`,
     render: () => (
-      <ArabicSwitch name="sw-updater">
-        <Stack gap="xl">
-          <Part title="Mounted with nothing waiting">
-            <SwUpdaterQuietDemo />
-          </Part>
-          <Part title="Handlers that change after mount">
-            <SwUpdaterHandlersDemo />
-          </Part>
-          <Part title="The function underneath, on a fake registration">
-            <SwUpdaterDemo />
-          </Part>
-          <Part title="Against a real service worker">
-            <SwUpdaterLiveDemo />
-          </Part>
-        </Stack>
-      </ArabicSwitch>
+      <Stack gap="xl">
+        <Part title="Mounted with nothing waiting">
+          <SwUpdaterQuietDemo />
+        </Part>
+        <Part title="Handlers that change after mount">
+          <SwUpdaterHandlersDemo />
+        </Part>
+        <Part title="The function underneath, on a fake registration">
+          <SwUpdaterDemo />
+        </Part>
+        <Part title="Against a real service worker">
+          <SwUpdaterLiveDemo />
+        </Part>
+      </Stack>
     ),
   },
   SyncStatus: {
@@ -4312,11 +4291,7 @@ const tags = seoHeadTags(head)`,
   onResend={() => auth.sendCode(email)}
   onChangeEmail={() => setStep("email")}
 />`,
-    render: () => (
-      <ArabicSwitch name="mailed-code-step">
-        <MailedCodeStepDemo />
-      </ArabicSwitch>
-    ),
+    render: () => <MailedCodeStepDemo />,
   },
   InstallPrompt: {
     summary:

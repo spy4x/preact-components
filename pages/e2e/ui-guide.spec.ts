@@ -11,6 +11,8 @@
  */
 import { AxeBuilder } from "@axe-core/playwright"
 import type { Page } from "playwright-core"
+import ar from "@spy4x/preact-ui/i18n/ar"
+import en from "@spy4x/preact-ui/i18n/en"
 import { type GuidePageId, guidePageIds } from "@spy4x/preact-ui-guide/registry"
 import {
   type KnownCount,
@@ -512,6 +514,7 @@ export const specs: readonly Spec[] = [
   headerTapTargetsSpec(),
   lazyRetrySpec(),
   englishProseOnRtlPageSpec(),
+  arabicDemoOnRtlPageSpec(),
   scrollRegionSpec({
     what: "A card's code at 390 px",
     pageId: "ui",
@@ -577,6 +580,45 @@ function englishProseOnRtlPageSpec(): Spec {
         throw new Error(wrong.map(([part, direction]) => `${part} is ${direction}`).join(", "))
       }
       return directions.map(([part, direction]) => `${part} ${direction}`).join(", ")
+    },
+  }
+}
+
+/**
+ * On a right-to-left guide (`?dir=rtl`) every demo's component text is Arabic, not only the demos
+ * that once had a switch: Pagination's Next button reads from the `ui` catalog. The card's title
+ * and `<html lang>` stay English, and a left-to-right guide has no Arabic stage.
+ */
+function arabicDemoOnRtlPageSpec(): Spec {
+  return {
+    name: "Guide text: on a right-to-left page a demo's component text is Arabic while the card " +
+      "title and the page's language stay English, and a left-to-right page has no Arabic stage",
+    pageId: "ui",
+    run: async (page) => {
+      const card = "#demo-Pagination"
+      const next = (label: string) =>
+        page.locator(`${card} [data-card-part="demo"]`).getByText(label, { exact: true }).first()
+      const guide = new URL("#/display/pagination", page.url())
+      await page.goto(guide.href)
+      await page.locator(`html[data-hydrated="true"]`).waitFor()
+      await next(en["Pagination.nextLabel"]).waitFor()
+      const stages = await page.locator(`[data-card-part="demo"][lang="ar"]`).count()
+      if (stages !== 0) throw new Error(`${stages} stage(s) are Arabic on a left-to-right page`)
+
+      guide.searchParams.set("dir", "rtl")
+      await page.goto(guide.href)
+      await page.locator(`html[dir="rtl"][data-hydrated="true"]`).waitFor()
+      await page.locator(`${card} [data-card-part="demo"][lang="ar"]`).waitFor()
+      await next(ar["Pagination.nextLabel"]).waitFor()
+      const english = await page.locator(`${card} [data-card-part="demo"]`)
+        .getByText(en["Pagination.nextLabel"], { exact: true }).count()
+      const title = (await page.locator(`${card} [data-card-part="header"] > :first-child`)
+        .textContent())?.trim()
+      const lang = await page.evaluate(() => document.documentElement.lang)
+      if (english !== 0 || title !== "Pagination" || lang !== "en") {
+        throw new Error(`English Next ${english}, card title "${title}", html lang "${lang}"`)
+      }
+      return await axeCleanIn(page, card)
     },
   }
 }
