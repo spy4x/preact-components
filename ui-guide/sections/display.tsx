@@ -3418,7 +3418,7 @@ const rows = [
         name: "labels",
         type: "Partial<CommandPaletteLabels>",
         description:
-          "The field's name, placeholder, close button, the empty, loading and error words, `stateChanged(label, state)`, the “> for commands” hint, `withText(label, text)`, the back button's name, the “Recent” and “Best match” headings, `results(count)`, the key hints' words (`keysMove`, `keysOpen`, `keysAlternative`) and the optional `showingResultsFor(query)` line, `hasChildren` (a submenu row's description), `textNeeded` (said on an empty Enter in a text mode) and `textPlaceholder` (the text mode's placeholder).",
+          "The field's name, placeholder, close button, the empty, loading and error words, `stateChanged(label, state)`, the “> for commands” hint, `withText(label, text)`, the back button's name, the “Recent” and “Best match” headings, `results(count)`, the key hints' words (`keysMove`, `keysOpen`, `keysAlternative`) and the optional `showingResultsFor(query)` line, `hasChildren` (a submenu row's description), `textNeeded` (shown and said on an empty Enter in a text mode) and `textPlaceholder` (the text mode's placeholder).",
       },
       {
         name: "filter",

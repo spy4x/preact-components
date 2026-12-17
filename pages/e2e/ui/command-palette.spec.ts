@@ -1442,7 +1442,8 @@ function paletteKeySpecs(): Spec[] {
     {
       name: "CommandPalette keys: Tab on a text row puts its label before the empty field and " +
         "lists that row alone with the typed text, with a placeholder; Enter with nothing typed " +
-        "says to type first, which typing clears along with the row's hint; Backspace in the " +
+        "shows and says to type first, again on each Enter, which typing clears along with the " +
+        "row's hint; Backspace in the " +
         "empty field goes back, and Enter passes the text; axe finds no violation in the text mode",
       pageId: "ui",
       run: async (page) => {
@@ -1459,12 +1460,14 @@ function paletteKeySpecs(): Spec[] {
         const hint = palette.row("Add a task").getByText("Type its name", { exact: true })
         await hint.waitFor()
         await page.keyboard.press("Enter")
-        await palette.status.filter({ hasText: /^Type the text first\.$/ }).waitFor({
-          state: "attached",
-        })
+        await palette.status.filter({ hasText: /^Type the text first\.$/ }).waitFor()
+        // The status line is always in the page; "drawn" means more than the 1px of `sr-only`.
+        const drawn = async () => ((await palette.status.boundingBox())?.width ?? 0) > 1
+        if (!await drawn()) throw new Error("Enter with nothing typed drew no notice")
         await page.keyboard.type("buy milk")
         await palette.row("Add a task: “buy milk”").waitFor()
         await hint.waitFor({ state: "detached" })
+        if (await drawn()) throw new Error("typing left the notice line drawn")
         const said = await palette.status.textContent()
         if (said?.includes("Type the text first.")) throw new Error(`typing left "${said}"`)
         const rows = await palette.dialog.getByRole("option").count()
@@ -1476,6 +1479,22 @@ function paletteKeySpecs(): Spec[] {
         for (let typed = 0; typed < "buy milk".length; typed++) {
           await page.keyboard.press("Backspace")
         }
+        // The field is empty again but still in the text mode: Enter shows the line again, and a
+        // second Enter changes the live region again so a screen reader repeats it.
+        await palette.status.evaluate((line) => {
+          const seen: string[] = []
+          Object.assign(globalThis, { noticesSeen: seen })
+          new MutationObserver(() => {
+            if (line.textContent === "Type the text first.") seen.push(line.textContent)
+          }).observe(line, { childList: true, characterData: true, subtree: true })
+        })
+        await page.keyboard.press("Enter")
+        await palette.status.filter({ hasText: /^Type the text first\.$/ }).waitFor()
+        await page.keyboard.press("Enter")
+        await page.waitForFunction(() =>
+          (globalThis as unknown as { noticesSeen: string[] }).noticesSeen.length === 2
+        )
+        await palette.status.filter({ hasText: /^Type the text first\.$/ }).waitFor()
         await page.keyboard.press("Backspace")
         await path.waitFor({ state: "detached" })
         const query = await palette.field.inputValue()

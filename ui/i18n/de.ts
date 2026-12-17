@@ -79,7 +79,7 @@ export default {
   "CommandPalette.commandsHint": "> für Befehle",
   "CommandPalette.empty": "Keine Treffer.",
   "CommandPalette.error": "Die Suche hat nicht geklappt. Versuche es noch einmal.",
-  "CommandPalette.hasChildren": "Mit weiteren Optionen",
+  "CommandPalette.hasChildren": "Enthält weitere Optionen",
   "CommandPalette.keysAlternative": "Alternative",
   "CommandPalette.keysMove": "bewegen",
   "CommandPalette.keysOpen": "öffnen",
