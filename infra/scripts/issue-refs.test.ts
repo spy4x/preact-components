@@ -14,13 +14,11 @@ import { ROOT } from "./workspace.ts"
 /** Packages not cleaned yet. Later steps of the clean-up remove each entry; never add one. */
 const PENDING: readonly string[] = [
   "cn",
-  "icons",
   "signals",
   "charts",
   "system",
   "crud",
   "map",
-  "ui-guide",
 ]
 
 /** One issue reference: a `#` and digits in parentheses. */

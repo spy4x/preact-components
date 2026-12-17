@@ -34,7 +34,7 @@ Extracted from earlier source applications.
 | `MailedCodeStep`      | `mailed-code-step`      | `sentence`, `minutes?`, `onSubmit`, `onResend`, `onChangeEmail`, `busy?`, `error?`, `pattern?`, `readyAt?`, `resending?`, `headingLevel?`, `labels?`, `class?`                                                                                 |
 | `SEOHead`             | `seo-head`              | `title`, `description`, `canonical`, `alternates?`, `crumbs?`, `ogImage?`, `imageAlt?`, `imageWidth?`, `imageHeight?`, `jsonLd?`, `noindex?`, `twitterCard?`, `twitterCreator?`                                                                |
 | `SWUpdater`           | `sw-updater`            | `scriptUrl?`, `container?`, `labels?`, `updateMessage?`, `reload?`, `onUpdate?`                                                                                                                                                                |
-| `Calendar`            | `calendar`              | `monthAnchor`, `minDate`, `maxDate`, `availableByDate`, `onSelectDate?`                                                                                                                                                                        |
+| `Calendar`            | `calendar`              | `monthAnchor`, `minDate`, `maxDate`, `availableByDate`, `onSelectDate?`, `headingLevel?`                                                                                                                                                       |
 | `SiteHeader`          | `site-header`           | `links?`, `currentPath?`, `brand`, `actions?`, `labels?`, `data-*?` (on the root `<header>`; a link's own `data-*` go on both its copies)                                                                                                      |
 | `SiteFooter`          | `site-footer`           | `groups`, `brand?`, `aside?`, `bottom?`, `class?`, `data-*?` (on the root `<footer>`; a link's own `data-*` go on its `<a>`)                                                                                                                   |
 | `Shell` (deprecated)  | `shell`                 | `navItems`, `currentPath?`, `brand`, `user`, `userMenuItems?`, `status?`, `navigate?`, `sidebarTop?`, `sidebarBottom?`, `collapsed?`, `onCollapsedChange?`, `children`, `labels?`, `class?`                                                    |
@@ -269,7 +269,8 @@ navigable with Enter.
 
 ## The calendar's keyboard
 
-The whole grid is one Tab stop, and the focus moves inside it:
+The whole grid is one Tab stop: the selected day, else today when it can be picked, else the first
+day that can be picked, else today. The focus moves inside it:
 
 | Key                 | What it does                                                       |
 | ------------------- | ------------------------------------------------------------------ |
@@ -1352,7 +1353,7 @@ The same file carries the proof of everything on this page that is a key press, 
 click landing somewhere: no test here can reach any of them, because every one of them renders a
 component to an HTML string. What a string render _can_ show — which element carries which role,
 which column header holds which text, that a month anchor is refused — is asserted in
-`calendar.test.tsx` and `date.test.ts`; everything else is in the browser file or is unproven.
+`calendar.test.tsx`; everything else is in the browser file or is unproven.
 
 `auth-form.test.tsx` is the same split again: markup, `autocomplete`, `name`, `required`, `method`
 being `"post"` with and without `action`, the error shape and every fixed `data-e2e` hook are all a
@@ -1480,8 +1481,9 @@ no `href` carries `data-rail-close`, so choosing it closes the sheet.
 combinations or sequences the app binds to what the entry does, written the way `useHotkeys` takes
 them. The rail binds nothing: the entry announces every combination in `aria-keyshortcuts`, in
 every place, and the icons variant's tooltip shows the first after the label as the platform writes
-it, "Search (Ctrl+K)" or "Search (⌘K)", with a space between a sequence's presses, "Transactions
-(G X)". The labels variant's column draws the first under the label with `Kbd` instead, only where
+it, "Search (Ctrl+K)" or "Search (⌘K)", with the word "then" between a sequence's presses as `Kbd`
+writes them, "Transactions (G then X)", and the `+` key as "Plus" outside Apple platforms, "Zoom
+(Ctrl+Plus)". Its words are `labels.kbd` over the `Kbd.*` catalog keys. The labels variant's column draws the first under the label with `Kbd` instead, only where
 the main pointer is fine, and hidden from screen readers. A sequence is shown but not announced,
 since the attribute has no syntax for one; an entry with only sequences has no `aria-keyshortcuts`.
 `labels.kbd` overrides the words, such as "Ctrl". The phone's tab and sheet row show no hint.
@@ -1605,7 +1607,7 @@ draws no brand mark and no top bar: the page starts with its own `PageHeader`.
 - **The bottom zone,** in order: the connection while it is news (`"idle"`, `"closed"` or `"reconnecting"`), a
   warning cell with a tooltip; the bell, a link named with its count ("Notifications, 3 unread"),
   with `notifications.keyshortcuts` treated like an item's `keyshortcuts`: announced in the rail
-  and the sheet, the first in its tooltip ("Notifications (G I)"), never bound;
+  and the sheet, the first in its tooltip ("Notifications (G then I)"), never bound;
   and the account, `AccountMenu` drawn as the avatar with its `header` row, opening beside the
   column. While `account.user` is unknown, a plain placeholder stands in its place and no menu is
   drawn; it fades in only after 300 ms, so a fast load shows nothing.
@@ -1669,6 +1671,6 @@ Each key is `<Component>.<field>`. A label that is a function of a number is a p
 `Calendar.day.availableCount` and the rest for each day's name, `SyncStatus.offline` and
 `SyncStatus.offlineWaiting` for the offline line. Without a provider every component renders the
 English it always has, and a word passed in `labels` still wins. The calendar's month, weekday and
-day names follow its `locale`, not the translator. Error messages meant for a developer stay in
+day names follow its `locale`, not the translator, and are always Gregorian, as its grid is. Error messages meant for a developer stay in
 English. `translate` and `SystemKey` from `@spy4x/preact-system/i18n` are what the components use to
 read a word that is not a field of their labels.

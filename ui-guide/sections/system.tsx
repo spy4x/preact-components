@@ -501,7 +501,7 @@ interface UpdateScenario {
  * The two install scenarios run the whole cycle — `updatefound`, then the installing worker's own
  * `statechange` once it is `installed` — through {@link scriptedWorker}, whose listeners really
  * run. A worker that swallowed the subscription would leave both silent, and the two would print
- * the same word although only one of them is a first install (#197).
+ * the same word although only one of them is a first install.
  */
 const UPDATE_SCENARIOS: UpdateScenario[] = [
   {
@@ -891,10 +891,10 @@ function CalendarRefusingDemo() {
  * How long this card's slower owner waits before it answers, in milliseconds.
  *
  * `pages/checks/system.ts` races this number: it presses Page Down, then scrolls the page and reads
- * the reader's day in the next round trip, and that read has to land before the answer does (#267).
+ * the reader's day in the next round trip, and that read has to land before the answer does.
  * Under `stress-ng --cpu 0` on all sixteen cores that read ran 65 to 72ms after the key went
- * down (the check prints the figure every run); the issue asked the check to survive an extra
- * 350ms pause as well. It was 300ms, which a 350ms pause alone overran. 1000ms leaves about 580ms
+ * down (the check prints the figure every run); the check must also survive an extra
+ * 350ms pause. It was 300ms, which a 350ms pause alone overran. 1000ms leaves about 580ms
  * past both, eight measured round trips, and is still plainly "late" to a person pressing the key.
  */
 const LATE_ANSWER_MS = 1000
@@ -3235,7 +3235,7 @@ useEffect(() => {
         name: "notifications",
         type: "AppShellNotifications",
         description:
-          "The bell's `href` and `unread` count, spoken in its name. `keyshortcuts` names the keys the app binds to it, as an item's do: the first in its tooltip, such as \"Notifications (G I)\", and each single press announced; a sequence is not announced.",
+          "The bell's `href` and `unread` count, spoken in its name. `keyshortcuts` names the keys the app binds to it, as an item's do: the first in its tooltip, such as \"Notifications (G then I)\", and each single press announced; a sequence is not announced.",
       },
       {
         name: "connection",
@@ -3788,6 +3788,12 @@ useEffect(() => {
         default: "the locale's",
         description: "Starts the week on another day, `1` = Monday … `7` = Sunday.",
       },
+      {
+        name: "headingLevel",
+        type: "2 | 3 | 4 | 5 | 6",
+        default: "3",
+        description: "The month heading's level, to fit the page around the calendar.",
+      },
     ],
     snippet: `<Calendar
   monthAnchor="2026-03-01"
@@ -3825,7 +3831,7 @@ useEffect(() => {
   StateInit: {
     summary:
       "Hands data from the server render to the browser as JSON in the page, which `readStateInit` reads back.",
-    // Wide: its row partner `ImageLightbox` moved to the ui page as `ZoomableImages` (#355).
+    // Wide: its row partner `ImageLightbox` moved to the ui page as `ZoomableImages`.
     wide: true,
     snippet: `// Wherever the server renders the page:
 <StateInit data={{ userId: user.id, features: enabledFeatures }} />

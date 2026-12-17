@@ -9,6 +9,18 @@ function snippetTag(html: string): string {
 }
 
 describe("DemoCard", () => {
+  it("renders backticks in its summary as code, with no literal backtick", () => {
+    const html = render(
+      <DemoCard name="Button" label="Button" summary="Wraps `<button>`." snippet="x">
+        demo
+      </DemoCard>,
+    )
+
+    expect(html).toContain("&lt;button>")
+    expect(html).toMatch(/<code\b[^>]*>&lt;button><\/code>/)
+    expect(html).not.toContain("`")
+  })
+
   it("makes its snippet a named Tab stop with a focus ring, laid out left to right", () => {
     const card = (labels?: { snippet: (label: string) => string }) =>
       snippetTag(render(

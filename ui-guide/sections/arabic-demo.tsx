@@ -1,6 +1,6 @@
 /**
  * A switch that shows a card's demo in Arabic, right to left, for the `charts`, `system` and `crud`
- * cards (#876): the components' own words come from the Arabic catalogs, and the demo sits in
+ * cards: the components' own words come from the Arabic catalogs, and the demo sits in
  * `lang="ar" dir="rtl"`, so a reviewer sees the mirrored layout with real Arabic text. Off, the
  * demo renders as it always has, in the language of the page around it.
  */

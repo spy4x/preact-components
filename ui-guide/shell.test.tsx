@@ -382,7 +382,8 @@ describe("the shell's other words", () => {
       />,
     )
 
-    expect(html).toContain('aria-label="Komponenten suchen…"')
+    // The search button's words, which are its name.
+    expect(html).toContain(">Komponenten suchen…</span>")
     expect(html).toContain('aria-label="Suche schließen"')
     // The empty search lists every page, each marked with the kind word.
     expect(html.match(/>Seite</g)?.length).toBeGreaterThan(1)
