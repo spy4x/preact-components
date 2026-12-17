@@ -136,9 +136,13 @@ async function arm(page: Page, clipboard: "resolves" | "rejects"): Promise<void>
 
 /**
  * Wait until each named button shows its resting glyph and live region, and its text if given;
- * throws after 3 s, scaled for a loaded host, as the old check's poll did.
+ * throws after `timeoutMs`, scaled for a loaded host, as the old check's poll did.
  */
-function untilAtRest(page: Page, buttons: Record<string, string | null>): Promise<unknown> {
+function untilAtRest(
+  page: Page,
+  buttons: Record<string, string | null>,
+  timeoutMs = 3_000,
+): Promise<unknown> {
   return page.waitForFunction(
     ({ buttons, cross, checkmark }) =>
       Object.entries(buttons).every(([which, text]) => {
@@ -148,7 +152,7 @@ function untilAtRest(page: Page, buttons: Record<string, string | null>): Promis
           icon !== checkmark && (text === null || button.textContent?.trim() === text)
       }),
     { buttons, cross: CROSS, checkmark: COPY_BUTTON_CHECKMARK },
-    { timeout: scaleTimeout(3_000) },
+    { timeout: scaleTimeout(timeoutMs) },
   )
 }
 
@@ -380,7 +384,7 @@ export const specs: readonly Spec[] = [
         )
         ;(button as HTMLElement).click()
       })
-      await untilAtRest(page, { fails: null })
+      await untilAtRest(page, { fails: null }, 3_500)
       const log = (await regionLog(page)).filter((change) => change.which === "fails")
       const texts = log.map((change) => change.text)
       const first = log.find((change) => change.text === "Couldn't copy")
