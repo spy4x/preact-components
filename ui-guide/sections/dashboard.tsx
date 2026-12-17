@@ -167,6 +167,25 @@ export const dashboardDemos = {
         type: "() => void",
         description: "Reads the widget again from the error body's button.",
       },
+      {
+        name: "href / navigate",
+        type: "string / (href: string) => void",
+        description:
+          "Makes the title a link to where the number comes from; `navigate` follows it through the app's router, without a page load.",
+      },
+      {
+        name: "skeletonDelay",
+        type: "number",
+        default: "300",
+        description:
+          "Milliseconds a load runs before its skeleton shows, so a fast load never flashes one.",
+      },
+      {
+        name: "headingLevel",
+        type: "2 | 3 | 4",
+        default: "2",
+        description: "The title's heading level.",
+      },
     ],
     snippet: `<WidgetCard
   title="Notes"
@@ -234,6 +253,12 @@ export const dashboardDemos = {
         description: "The widgets, in the order they are shown.",
       },
       { name: "label", type: "string", description: "The region's accessible name." },
+      {
+        name: "minStatWidth",
+        type: "string",
+        default: `"10rem"`,
+        description: "The narrowest a stat may get before its row wraps.",
+      },
     ],
     snippet:
       `<DashboardGrid label="Widgets" items={widgets.map((w) => ({ id: w.id, size: w.size, content: w.render() }))} />`,

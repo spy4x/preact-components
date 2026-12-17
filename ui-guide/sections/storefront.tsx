@@ -444,6 +444,23 @@ export const swatchChipsDemo: DemoFragment = {
         type: "string / string | null / (value, event) => void",
         description: "The colour checked in the server markup, or control it from an island.",
       },
+      {
+        name: "hint",
+        type: "ComponentChildren",
+        description:
+          "Help text under the legend, also the group's description; it stays visible with `hideLegend`.",
+      },
+      {
+        name: "hideLegend",
+        type: "boolean",
+        description: "Keeps the legend for screen readers only.",
+      },
+      {
+        name: "legendClass / optionsClass",
+        type: "string",
+        description:
+          "`legendClass` replaces the legend's `pc-label mb-2`; `optionsClass` adds utilities to the row of swatches.",
+      },
     ],
     snippet: `<SwatchChips
   legend="Colour"

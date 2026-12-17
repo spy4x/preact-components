@@ -381,6 +381,19 @@ export const onboardingDemos = {
         default: `"Finish"`,
         description: "The primary button once every step is done; it calls `onDismiss`.",
       },
+      {
+        name: "headingLevel",
+        type: "2 | 3 | 4 | 5 | 6",
+        default: "2",
+        description: "The level of the card's heading.",
+      },
+      {
+        name: "actionVariant",
+        type: `"primary" | "secondary"`,
+        default: `"primary"`,
+        description:
+          "How the footer's button looks; pass `secondary` when the page already shows its own primary action.",
+      },
     ],
     snippet: `<OnboardingChecklist
   steps={[

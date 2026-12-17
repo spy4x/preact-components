@@ -1446,6 +1446,17 @@ export const fieldDemos = {
         type: "Ref<HTMLInputElement>",
         description: "Reaches the text field, so a form can focus it.",
       },
+      {
+        name: "iconMarginClass",
+        type: "string",
+        default: `"pe-12"`,
+        description: "Replaces the input's right padding when the button is wider than one icon.",
+      },
+      {
+        name: "wrapperClass",
+        type: "string",
+        description: "Utilities on the positioned wrapper around the input and the button.",
+      },
     ],
     snippet: `<InputButton
   type="search"
@@ -1955,6 +1966,18 @@ export const fieldDemos = {
         default: `"primary"`,
         description:
           "A pressed chip's tone, with a check in its top end corner that takes no width; an unpressed chip is plain, on the surface. `color`, with `Badge`'s old palette names, is its deprecated name.",
+      },
+      {
+        name: "label",
+        type: "string",
+        description:
+          "Deprecated: use `ariaLabel`, which wins when both are given. Removed in the next major.",
+      },
+      {
+        name: "color",
+        type: "BadgeColor",
+        description:
+          "Deprecated: use `tone`, which wins when both are given; `BADGE_TONE_OF_COLOR` maps each name. Removed in the next major.",
       },
     ],
     snippet: `<ToggleChips
