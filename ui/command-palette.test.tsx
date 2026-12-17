@@ -116,6 +116,14 @@ describe("matchOptions", () => {
     expect(matchOption("", options[0])).toBeUndefined()
   })
 
+  it("treats a query with no letter or digit as empty: every option, no kind", () => {
+    for (const query of ["?", "-", "...", " . "]) {
+      expect(matchOptions(options, query)).toEqual(options)
+      expect(rankOptions(options, query)).toEqual(options)
+      expect(matchOption(query, options[0])).toBeUndefined()
+    }
+  })
+
   it("returns nothing for an option the query does not match", () => {
     expect(labels("zzzz")).toEqual([])
     expect(matchOption("zzzz", options[0])).toBeUndefined()
@@ -605,6 +613,12 @@ describe("CommandPalette best match", () => {
     expect(bestMatch([theme], "mode")).toBeUndefined()
   })
 
+  it("picks none for a query with no letter or digit, even a command's alias", () => {
+    const help = option("Help", { aliases: ["?"], run: () => {} })
+    expect(bestMatch([help], "?")).toBeUndefined()
+    expect(bestMatch([help], " ? ")).toBeUndefined()
+  })
+
   it("pins the best match on top under its heading and lists it there only", () => {
     const html = render(
       <CommandPalette options={[options[0], theme]} defaultQuery="dark" onSelect={() => {}} />,
@@ -636,6 +650,18 @@ describe("CommandPalette best match", () => {
       <CommandPalette options={[options[0], theme]} defaultQuery="patt" onSelect={() => {}} />,
     )
     expect(html).not.toContain(">Best match<")
+  })
+
+  it("lists for punctuation alone what the empty query lists, and only commands after a >", () => {
+    const rows = (query: string) => {
+      const html = render(
+        <CommandPalette options={[options[0], theme]} defaultQuery={query} onSelect={() => {}} />,
+      )
+      return [...html.matchAll(/<li id="[^"]+-result-([^"]+)"/g)].map((m) => m[1])
+    }
+    expect(rows("?")).toEqual(["Dark%20patterns", "Theme"])
+    expect(rows("?")).toEqual(rows(""))
+    expect(rows(">?")).toEqual(["Theme"])
   })
 })
 

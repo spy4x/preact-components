@@ -28,6 +28,7 @@ import type { KeyValueStore } from "@spy4x/platform/universal/key-value-store"
 import {
   addRecent,
   bestMatch,
+  isBlank,
   isRecentPick,
   paletteCount,
   readRecent,
@@ -250,7 +251,8 @@ export interface CommandPaletteRecent {
 export interface CommandPaletteTrigger {
   /**
    * Opens the palette. With `query`, the field holds that text with the caret after it, as if the
-   * reader had typed it; without, it holds `defaultQuery`, selected. Does nothing while it is open.
+   * reader had typed it; without, it holds `defaultQuery`, the same way. Does nothing while it is
+   * open.
    */
   open: (query?: string) => void
   /**
@@ -331,8 +333,8 @@ export interface CommandPaletteBaseProps<T extends CommandPaletteOption> {
    */
   triggerHref?: string
   /**
-   * The query the field holds each time the palette opens, selected, so the first key typed
-   * replaces it. Defaults to the empty query.
+   * The query the field holds each time the palette opens, with the caret after it, so the reader
+   * refines it and a `">"` default stays in command mode. Defaults to the empty query.
    */
   defaultQuery?: string
   /**
@@ -428,9 +430,9 @@ export interface CommandPaletteGroup<T extends CommandPaletteOption> {
  * The plain substring ranking, kept for callers that want it over {@link matchOptions}: the
  * options that match `query`, best first, at most `limit` of them: names equal to the query,
  * then names that start with it, then names that contain it, then options whose `detail` contains
- * it. The input order breaks ties. Matching folds case and accents the way `Combobox` does, and an
- * empty query matches every option. It reads only `label` and `detail`, so any list with those
- * fields can be ranked.
+ * it. The input order breaks ties. Matching folds case and accents the way `Combobox` does, and a
+ * query with no letter or digit counts as empty and matches every option. It reads only `label`
+ * and `detail`, so any list with those fields can be ranked.
  *
  * @param options The options to search.
  * @param query What the reader typed.
@@ -441,8 +443,8 @@ export function rankOptions<T extends Pick<CommandPaletteOption, "label" | "deta
   query: string,
   limit = 50,
 ): T[] {
+  if (isBlank(query)) return options.slice(0, limit)
   const needle = fold(query.trim())
-  if (needle === "") return options.slice(0, limit)
   const rank = (option: T): number => {
     const label = fold(option.label)
     if (label === needle) return 0
@@ -468,9 +470,9 @@ function detailHolds(needle: string, option: MatchableOption): boolean {
 }
 
 /**
- * How `query` matched one option, or `undefined` when it did not or the query is empty: what
- * `matchEntry` from `@spy4x/platform/universal/text` says of its `label` and `aliases`, else
- * `"detail"` when its `detail` holds the query.
+ * How `query` matched one option, or `undefined` when it did not or the query has no letter or
+ * digit: what `matchEntry` from `@spy4x/platform/universal/text` says of its `label` and
+ * `aliases`, else `"detail"` when its `detail` holds the query.
  *
  * @param query What the reader typed.
  * @param option The option to test.
@@ -487,8 +489,8 @@ type OptionMatch = Omit<EntryMatch, "how" | "score"> & { how: CommandPaletteMatc
 
 /** How `query` matched one option, as {@link matchOption} says, with the label runs it covered. */
 function optionMatch(query: string, option: MatchableOption): OptionMatch | undefined {
+  if (isBlank(query)) return undefined
   const needle = fold(query.trim())
-  if (needle === "") return undefined
   return matchEntry(query, option) ?? (detailHolds(needle, option) ? { how: "detail" } : undefined)
 }
 
@@ -506,7 +508,8 @@ const MATCH_MARK =
  * one typo in a word of four letters or more, and reads a query typed in the other keyboard layout
  * (ЙЦУКЕН and QWERTY) or the other alphabet (Cyrillic and Latin): `"combobx"` finds `"Combobox"`
  * and `"ещфые"` finds `"Toast"`. Options whose `detail` alone holds the query come last. The input
- * order breaks ties, and an empty query matches every option.
+ * order breaks ties, and a query with no letter or digit counts as empty and matches every
+ * option.
  *
  * @param options The options to search.
  * @param query What the reader typed.
@@ -517,8 +520,8 @@ export function matchOptions<T extends MatchableOption>(
   query: string,
   limit = 50,
 ): T[] {
+  if (isBlank(query)) return options.slice(0, limit)
   const needle = fold(query.trim())
-  if (needle === "") return options.slice(0, limit)
   const scored: { option: T; index: number; score: number }[] = []
   options.forEach((option, index) => {
     const match = matchEntry(query, option)
@@ -717,8 +720,8 @@ export function CommandPalette<T extends CommandPaletteOption>(
   }
   /**
    * The groups listed at `at` for `text`. At the top level one group is pinned above the rest: the
-   * Best match for a query, or the Recent picks on the empty query. Its rows leave their own group,
-   * so no option is listed twice.
+   * Best match for a query, or the Recent picks on a query with no letter or digit outside command
+   * mode. Its rows leave their own group, so no option is listed twice.
    */
   const groupsFor = (at: T | undefined, text: string): CommandPaletteGroup<T>[] => {
     const listed = listFor(at, text)
@@ -726,7 +729,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
     const best = bestMatch(listed, needleFor(at, text))
     const pinned: CommandPaletteGroup<T> | undefined = best !== undefined
       ? { label: labels.bestMatch, options: [best] }
-      : text === "" && latest.current.recent !== undefined
+      : isBlank(text) && !text.startsWith(">") && latest.current.recent !== undefined
       ? { label: labels.recent, options: recentOptions(recent.value, listed) }
       : undefined
     if (pinned === undefined || pinned.options.length === 0) return groupOptions(listed)
@@ -853,10 +856,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
     pickWhenAnswered.current = waiting
   }, [props.searchKey])
 
-  /**
-   * Opens the palette with `typed` in the field, the caret after it, or else with `defaultQuery`
-   * selected.
-   */
+  /** Opens the palette with `typed`, or else `defaultQuery`, in the field and the caret after it. */
   const open = (typed?: string) => {
     if (dialog.current?.open) return
     const text = typed ?? latest.current.defaultQuery ?? ""
@@ -881,11 +881,10 @@ export function CommandPalette<T extends CommandPaletteOption>(
     latest.current.onOpenChange?.(true)
     const box = input.current
     if (!box) return
-    // The signal renders the text on the next frame; the field needs it now, to select it.
+    // The signal renders the text on the next frame; the field needs it now, to place the caret.
     box.value = text
     box.focus()
-    if (typed === undefined) box.select()
-    else box.setSelectionRange(text.length, text.length)
+    box.setSelectionRange(text.length, text.length)
   }
 
   /** A printable key on a focused field-shaped trigger opens the palette with that key typed. */

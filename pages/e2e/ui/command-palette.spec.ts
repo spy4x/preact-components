@@ -120,7 +120,7 @@ function forgivingPaletteSpecs(): Spec[] {
   return [
     {
       name: "CommandPalette field trigger at 390 px: shows its placeholder, opens on Enter with " +
-        "the default query selected, a typo finds Combobox and the other layout finds Toast, " +
+        "the default query and the caret after it, a typo finds Combobox and the other layout finds Toast, " +
         "each saying how it matched, and Enter picks with focus back on the trigger",
       pageId: "ui",
       run: async (page) => {
@@ -132,12 +132,12 @@ function forgivingPaletteSpecs(): Spec[] {
         await palette.dialog.waitFor()
         await palette.field.and(page.locator(":focus")).waitFor()
         const query = await palette.field.inputValue()
-        const selected = await palette.selection()
-        if (query !== "combobx" || selected.join() !== "0,7") {
-          throw new Error(`the field holds "${query}", selected ${selected.join("–")}`)
+        const caret = await palette.selection()
+        if (query !== "combobx" || caret.join() !== "7,7") {
+          throw new Error(`the field holds "${query}", selection ${caret.join("–")}`)
         }
         await firstResultIs(palette, "Combobox", "typo", "Typo fixed")
-        // The selected default query is replaced by the first key typed.
+        await palette.field.fill("")
         await page.keyboard.type("ещфые")
         await firstResultIs(palette, "Toast", "layout", "Other keyboard layout")
         const names = (await palette.results()).map((result) => result.name)
@@ -1697,8 +1697,9 @@ function pinnedRowSpecs(): Spec[] {
   const key = "ui-guide:command-palette-recent"
   return [
     {
-      name: "CommandPalette recent: the empty query lists the last picks under Recent, newest " +
-        "first and each once, after a reload too, and Forget recent picks clears them",
+      name: "CommandPalette recent: the empty query and a punctuation-only one list the last " +
+        "picks under Recent, newest first and each once, after a reload too, and Forget recent " +
+        "picks clears them",
       pageId: "ui",
       run: async (page) => {
         let palette = await openPinnedPalette(page, "palette-recent")
@@ -1713,6 +1714,10 @@ function pinnedRowSpecs(): Spec[] {
         await palette.firstGroupIs("Recent", ["Sign out", "New note"])
         const signOut = await palette.dialog.getByRole("option", { name: "Sign out" }).count()
         if (signOut !== 1) throw new Error(`Sign out is listed ${signOut} times`)
+        // Punctuation alone counts as the empty query.
+        await page.keyboard.type("?")
+        await palette.firstGroupIs("Recent", ["Sign out", "New note"])
+        await page.keyboard.press("Backspace")
         // A query lists by relevance, without the Recent group.
         await page.keyboard.type("acc")
         await palette.dialog.getByRole("option", { name: "Account" }).waitFor()
