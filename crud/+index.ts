@@ -15,6 +15,7 @@ export {
   type ListPage,
   listRows,
   pageOf,
+  resultAnnouncement,
   rowsForStatus,
   type StatusFilterLabels,
 } from "./crud-list.tsx"

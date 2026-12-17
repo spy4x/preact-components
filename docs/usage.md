@@ -28,8 +28,8 @@ deno add jsr:@spy4x/preact-playwright
 
 Which package imports which sibling, read from the sources: `ui` imports `cn`, `icons` and
 `signals`; `system` imports `cn`, `icons` and `ui`; `crud` imports `cn`, `icons`, `signals` and
-`ui`; `map` imports `cn`; `ui-guide` imports every other package, for its catalogue.
-`cn`, `icons`, `signals`, `theme` and `charts` import no sibling. JSR resolves a package's own
+`ui`; `map` imports `cn`; `charts` imports `cn`, `icons` and `ui`; `ui-guide` imports every other
+package, for its catalogue. `cn`, `icons`, `signals` and `theme` import no sibling. JSR resolves a package's own
 dependencies, so installing `ui` also resolves `cn`, `icons` and `signals` — none needs adding by
 hand. `charts`, `crud`, `signals`, `system` and `ui` also import helpers from `spy4x/ts-libs`
 (`@spy4x/platform`, `@spy4x/time`, `@spy4x/validation`), which JSR resolves the same way.

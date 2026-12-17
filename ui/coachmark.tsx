@@ -371,11 +371,15 @@ export function Coachmark(
           </Button>
         </div>
         {hasBody && <div id={bodyId} class="text-sm text-muted">{children}</div>}
-        {footer && <div class="flex flex-wrap items-center gap-2">{footer}</div>}
-        {goToName.value !== null && (
-          <Button variant="ghost" size="sm" class="self-start" onClick={goTo}>
-            {goToLabel(goToName.value)}
-          </Button>
+        {(footer || goToName.value !== null) && (
+          <div class="flex flex-col gap-2">
+            {footer && <div class="flex flex-wrap items-center gap-2">{footer}</div>}
+            {goToName.value !== null && (
+              <Button variant="outline" size="sm" class="self-start" onClick={goTo}>
+                {goToLabel(goToName.value)}
+              </Button>
+            )}
+          </div>
         )}
       </div>
     </div>
