@@ -13,11 +13,9 @@ the axis and data helpers behind them.
   inside the chart and the viewport, flipping to the other side of the point near an edge.
 - **Titles fit the page's outline.** `LineChart`, `Bars`, `RankedBars` and `DonutChart` print `title` as an `<h3>`,
   with data and without; `headingLevel` picks another level.
-- **A caller's `class` wins on most components.** `LineChart`, `DonutChart` and `Kpi` merge
-  `class` into their own classes with `tailwind-merge`, so `<Kpi class="px-6">` replaces the card's
-  `px-4` instead of competing with it. `Bars`, `RankedBars` and `DotPlot` add `class` after their own with `join`,
-  so an island that renders them carries no `tailwind-merge`; mark an override important
-  (`gap-4!`). `Bars` renders a wrapper `<div>` around its heading and table, and `class` goes on
+- **A caller's `class` is added, not merged.** Every chart adds `class` after its own classes with
+  `join`, so an island that renders one carries no `tailwind-merge`. To replace one of its own
+  classes, mark yours important: `<Kpi class="px-6!">` replaces the card's `px-4`. `Bars` renders a wrapper `<div>` around its heading and table, and `class` goes on
   that wrapper, not on the `<table>`.
 - **Every value is readable without the picture.** `LineChart` prints its points in a visually
   hidden table after the plot, one row per X position and one column per series, captioned with
@@ -40,14 +38,18 @@ the axis and data helpers behind them.
   them as `--chart-1` … `--chart-8`, switching to the dark steps under a `.dark` ancestor. Every
   step reaches 3:1 against its page (white and gray-50 light; gray-800, gray-900 and the ink
   palette's card and page dark), and neighbours stay apart for colour-blind readers. An app recolours a slot with
-  `--color-chart-1` … `--color-chart-8`, or passes `colors`.
+  `--color-chart-1` … `--color-chart-8`, or passes `colors`. Past the end of the palette the colours
+  repeat, so a donut's last slice that would take the first slice's palette colour takes the palette's middle
+  step instead, and a
+  line chart dashes every series past the palette unless the series sets `dashed`.
 - **Server-renderable.** `document`, `window`, `IntersectionObserver` and `ResizeObserver` are touched
   inside effects and event handlers only. What the server prints, the browser prints too: the time
   axis lays its ticks on the wall clock of `UTC` and prints them in `en-GB` unless told otherwise
   (`timeZone`, `locale`), so hydration never has to replace text.
-- **One sibling import.** `charts/` depends on `preact`, `arktype`, `tailwind-merge`,
-  `@spy4x/platform`'s axis maths and `@spy4x/preact-cn`'s `join`, and nothing else in the
-  workspace, so it stays independent of `ui/` and `signals/`.
+- **What it imports.** `charts/` depends on `preact` (and `preact/hooks`), `arktype`,
+  `@spy4x/platform` (`universal/axis`, `universal/format-number`, `universal/i18n`,
+  `universal/time-constants`), `@spy4x/preact-cn/join`, `@spy4x/preact-icons`, `@spy4x/preact-ui`
+  (`i18n`, `link`) and `@spy4x/time/tz`, and nothing else. It does not import `signals/`.
 
 ## Components
 
@@ -204,7 +206,9 @@ and from its own subpath, except `CHART_PALETTE_CLASS`, which only `./colors` ex
 
 - `seriesColor(index, palette)` picks the colour for series `index` from `palette` (by default
   `DEFAULT_CHART_PALETTE`), wrapping past the end and tolerating a negative index; an empty palette
-  falls back to the default one. Use it to colour a legend or a table row to match its series.
+  falls back to the default one. Use it to colour a legend or a table row to match its series. For
+  a donut, read the colours from `donutGeometry(data).segments[].color` instead: its last slice can
+  skip a step.
 - `CHART_PALETTE_CLASS`, from `./colors` only, is the class list a chart puts on its root so
   `DEFAULT_CHART_PALETTE` resolves to its light steps, or its dark steps under a `.dark` ancestor.
   Put it on the root of chart markup of your own that uses the default palette.

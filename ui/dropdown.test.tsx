@@ -220,6 +220,12 @@ describe("DropdownItem", () => {
     expect(html).not.toContain("tabindex")
   })
 
+  it("sets lang on a button item, as on a link item", () => {
+    const html = render(<DropdownItem lang="de" onClick={() => {}}>Deutsch</DropdownItem>)
+
+    expect(attrOf(html, /<button[^>]*>/, "lang")).toBe("de")
+  })
+
   it("renders a submit button for type submit, so a form around it posts", () => {
     const html = render(<DropdownItem type="submit">Sign out</DropdownItem>)
 
@@ -241,11 +247,12 @@ describe("DropdownItem", () => {
     expect(html).not.toContain("text-foreground")
   })
 
-  it("lightens a highlighted danger item in the dark palette, where red-400 fails on the hover grey", () => {
+  it("colours a highlighted danger item with the theme's danger-on-hover token, as red-400 fails on the dark hover grey", () => {
     const html = render(<DropdownItem danger onClick={() => {}}>Archive</DropdownItem>)
 
-    expect(html).toContain("dark:hover:text-red-300")
-    expect(html).toContain("dark:focus:text-red-300")
+    expect(html).toContain("hover:text-danger-on-hover")
+    expect(html).toContain("focus:text-danger-on-hover")
+    expect(html).not.toContain("red-300")
   })
 
   it("dims a disabled item and only a disabled one, as a disabled Button is dimmed", () => {

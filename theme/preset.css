@@ -67,12 +67,14 @@
 
   /*
    * A plain link focused with the keyboard draws Button's ring, 2px of --color-ring with a 2px gap,
-   * instead of the browser's thin black outline. A link whose classes draw a ring or an outline of
-   * their own keeps it: this layer is under the utilities.
+   * instead of the browser's thin black outline, with `.pc-link`'s rounded corners. A link whose
+   * classes draw a ring, an outline or a rounding of their own keeps it: this layer is under the
+   * utilities.
    */
   :where(.theme-base) :where(a):focus-visible {
     outline: 2px solid var(--color-ring, var(--color-accent-900, oklch(0.381 0.176 304.987)));
     outline-offset: 2px;
+    border-radius: var(--radius-sm, 0.25rem);
   }
 
   /*
@@ -580,11 +582,12 @@
 
 /*
  * The type of an article (`Prose` from `@spy4x/preact-ui`): rendered Markdown, which carries no
- * classes, set from the tokens at a measure of about 65 characters. Every rule reads an element
- * inside the wrapper through `:where()`, so each weighs one class and a class on the element wins.
- * A code block keeps its lines: a wide one scrolls inside the block, which `Prose` makes a Tab
- * stop, so a copied command stays one line. With `copyCode`, the block's copy button sits in its
- * top corner, over the code, on the block's own background. On a phone inline code may break
+ * classes, set from the tokens at most `max-w-2xl` wide (about 88 characters; a `max-w-lg` column
+ * around it gives about 65). Every rule reads an element inside the wrapper through `:where()`, so
+ * each weighs one class and a class on the element wins. A code block keeps its lines: a wide one
+ * scrolls inside the block, which `Prose` makes a Tab stop, so a copied command stays one line.
+ * With `copyCode`, the block's copy button sits in its top corner, over the code, on the block's
+ * own background. On a phone inline code may break
  * anywhere, so a long path in a table cell wraps instead of taking the whole width from the
  * columns beside it; from `sm` it breaks only when it is longer than its line, so a file name that
  * fits stays whole. A table cell holding code keeps room for a short name on a phone too. A table
@@ -856,13 +859,19 @@
 
   /*
    * Tailwind's `outline-*` utilities set width and offset only and leave the colour alone, so a
-   * focused `.btn` draws the browser's own focus colour. That colour is near-black in a dark page,
-   * about 1.07:1 against the default dark canvas and as faint under ink, so under `.dark`
-   * the ring reads the chain the form fields' focused border reads: `--color-focus-ring` (ink
-   * sets it), else the accent `--color-primary-muted`, else purple-400, the default dark accent.
-   * Scoped with `:where()`, so it adds no specificity, and the light palette keeps the browser's
-   * ring. The tone buttons below set their own ring colour, a lighter shade under `.dark`.
+   * focused `.btn` would draw the browser's own focus colour. In light the ring reads the chain a
+   * plain link's ring reads, `--color-ring`, so a `.btn` button and a `.btn` link draw the same
+   * ring. The browser's colour is near-black in a dark page, about 1.07:1 against the default dark
+   * canvas and as faint under ink, so under `.dark` the ring reads the chain the form
+   * fields' focused border reads: `--color-focus-ring` (ink sets it), else the accent
+   * `--color-primary-muted`, else purple-400, the default dark accent. Scoped with `:where()`, so
+   * it adds no specificity. The tone buttons below set their own ring colour, a lighter shade under
+   * `.dark`.
    */
+  &:focus-visible {
+    outline-color: var(--color-ring, var(--color-accent-900, oklch(0.381 0.176 304.987)));
+  }
+
   @variant dark {
     &:focus-visible {
       outline-color: var(--color-focus-ring, var(--color-primary-muted, oklch(0.714 0.203
