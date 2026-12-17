@@ -1234,6 +1234,13 @@ export const crudDemos = {
         description:
           "Shown in place of the table when the search leaves no row; `noMatchDescription` adds a second line.",
       },
+      {
+        name: "resultCountLabel",
+        type: "(count: number) => string",
+        default: `"1 result" / "N results"`,
+        description:
+          "What a screen reader hears after a search or a status change: every matching row, not one page's.",
+      },
     ],
     snippet: `<CrudList
   title="Teams"
