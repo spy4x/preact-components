@@ -2500,6 +2500,13 @@ shows, in the order drawn: its label, detail or reason, match words, state and h
 what a sighted reader sees. A destructive command opens its usual
 confirmation, never acts at once.
 
+A row with `children` shows a chevron, and a screen reader hears it described by
+`labels.hasChildren` ("Has more options"), outside its name. A `takesText` row's text mode shows
+`labels.textPlaceholder` ("Type here…") in the field; Enter with nothing typed says
+`labels.textNeeded` ("Type the text first.") until the next keystroke, and the row's `hint` hides
+once text is typed. Each ">" of `labels.commandsHint` is drawn left to right, so it never mirrors
+in a right-to-left label, and the hint takes the direction of its own words.
+
 The first enabled command whose label or one of whose `aliases` starts with the query is pinned on
 top under "Best match" (`labels.bestMatch`), moved out of its own group so it is listed once: "dark"
 pins a Theme command whose alias is "dark mode". A command with a `disabledReason` is skipped, so

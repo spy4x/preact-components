@@ -68,6 +68,7 @@ CommandPalette.close	9004dcc6726a3281
 CommandPalette.commandsHint	f89eea718ec5d432
 CommandPalette.empty	32ab4da69c2b250a
 CommandPalette.error	84d45b78ca0d728a
+CommandPalette.hasChildren	72a465fe8a80f0d9
 CommandPalette.keysAlternative	27747689baf9903c
 CommandPalette.keysMove	683a62ce15fbabb1
 CommandPalette.keysOpen	2348f99874421257
@@ -86,6 +87,8 @@ CommandPalette.results	44c59fe6d10e0678
 CommandPalette.search	49c266baaaa70981
 CommandPalette.showingResultsFor	2f8c4013fcf7b5e0
 CommandPalette.stateChanged	e2acd428ea254ea4
+CommandPalette.textNeeded	585a4b5808c2820f
+CommandPalette.textPlaceholder	00b85420b216d5b6
 CommandPalette.withText	e0ab1cd5ea680952
 ComparisonTable.capability	5faf58a69db59058
 ComparisonTable.checkedOn	f90a00d2f155ccf7

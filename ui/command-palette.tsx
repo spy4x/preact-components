@@ -82,8 +82,8 @@ export interface CommandPaletteOption {
   /**
    * Makes the row a quick-create entry, such as "New note": Tab or Enter on it puts the palette in
    * its text mode, with the label as a chip before the emptied field and this row alone listed.
-   * Enter then picks it with what was typed as `text`; Enter with nothing typed does nothing, and
-   * Backspace in the empty field leaves the mode.
+   * Enter then picks it with what was typed as `text`; Enter with nothing typed says `textNeeded`,
+   * and Backspace in the empty field leaves the mode.
    */
   takesText?: boolean
   /**
@@ -180,6 +180,12 @@ export interface CommandPaletteLabels {
    * `Showing results for "госуслу"`. Optional, so a caller's own complete labels still type check.
    */
   showingResultsFor?: (query: string) => string
+  /** How a screen reader describes a row with `children`, whose chevron says it opens a submenu. */
+  hasChildren?: string
+  /** What the palette says when Enter is pressed in a text mode with nothing typed. */
+  textNeeded?: string
+  /** The field's placeholder in a text mode. */
+  textPlaceholder?: string
 }
 
 /** English defaults for every {@link CommandPaletteLabels} entry. */
@@ -201,6 +207,9 @@ export const defaultCommandPaletteLabels: Readonly<Required<CommandPaletteLabels
   keysOpen: "open",
   keysAlternative: "alternative",
   showingResultsFor: (query) => `Showing results for “${query}”`,
+  hasChildren: "Has more options",
+  textNeeded: "Type the text first.",
+  textPlaceholder: "Type here…",
 }
 
 /**
@@ -918,7 +927,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
 
   /**
    * Picks `option`: a disabled one only says why, one with `children` or `takesText` is entered, a
-   * text mode's row with nothing typed does nothing, a kept-open command runs with the palette
+   * text mode's row with nothing typed asks for the text, a kept-open command runs with the palette
    * still open, and any other closes the palette, then runs its `run` or hands it to `onSelect`.
    */
   const choose = (option: T | undefined, alternative = false) => {
@@ -931,7 +940,10 @@ export function CommandPalette<T extends CommandPaletteOption>(
       return enter(option)
     }
     const text = query.value.trim()
-    if (option.takesText && text === "") return
+    if (option.takesText && text === "") {
+      notice.value = labels.textNeeded
+      return
+    }
     const details: CommandPaletteSelectDetails = option.takesText
       ? { alternative, text }
       : { alternative }
@@ -1135,6 +1147,9 @@ export function CommandPalette<T extends CommandPaletteOption>(
         // Named by everything it shows, in the order drawn, and the keys in `aria-keyshortcuts`: a
         // name from the label alone did not match what a reader sees.
         aria-keyshortcuts={kbd === undefined ? undefined : ariaKeyShortcuts(kbd, apple)}
+        // The chevron's meaning for a screen reader, as a description: in the row's content it
+        // would change the row's name.
+        aria-describedby={opens && option.children !== undefined ? `${rowId}-more` : undefined}
         data-match={how}
         // Focus stays in the field, as in `Combobox`: a kept-open or disabled row leaves the palette
         // open, and the keys go on working.
@@ -1220,7 +1235,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
                 <span class="truncate">{state}</span>
               </span>
             )}
-            {option.hint !== undefined && (
+            {option.hint !== undefined && !(textMode && query.value.trim() !== "") && (
               <span
                 // On a phone the badge or the reason says enough; the hint makes room for them.
                 class={join(
@@ -1238,8 +1253,12 @@ export function CommandPalette<T extends CommandPaletteOption>(
               </span>
             )}
             {opens && option.children !== undefined && (
-              // Sub-rows behind it, as a menu item with a submenu shows.
-              <IconChevronRight class="size-4 text-muted" />
+              // Sub-rows behind it, as a menu item with a submenu shows. The hidden words still
+              // describe the row, through its `aria-describedby`.
+              <>
+                <IconChevronRight class="size-4 text-muted" />
+                <span id={`${rowId}-more`} hidden>{labels.hasChildren}</span>
+              </>
             )}
           </span>
         )}
@@ -1343,8 +1362,13 @@ export function CommandPalette<T extends CommandPaletteOption>(
             aria-label={labels.search}
             aria-labelledby={level === undefined ? undefined : crumbId}
             aria-describedby={showHint ? hintId : undefined}
-            // The path before the field says what it is for; the placeholder would only crowd it.
-            placeholder={level === undefined ? labels.placeholder : undefined}
+            // In a submenu the path before the field says what it is for; a placeholder would only
+            // crowd it. A text mode's says to type.
+            placeholder={level === undefined
+              ? labels.placeholder
+              : textMode
+              ? labels.textPlaceholder
+              : undefined}
             autocomplete="off"
             spellcheck={false}
             value={query.value}
@@ -1385,7 +1409,15 @@ export function CommandPalette<T extends CommandPaletteOption>(
             </span>
           )}
           {showHint && (
-            <span id={hintId} class="shrink-0 text-xs text-muted">{labels.commandsHint}</span>
+            // Its own direction, so an English hint reads left to right on a right-to-left page,
+            // and each ">" left to right, so it never mirrors into "<".
+            <span id={hintId} dir="auto" class="shrink-0 text-xs text-muted">
+              {labels.commandsHint.split(">").flatMap((part, at) =>
+                at === 0
+                  ? [part]
+                  : [<kbd key={at} dir="ltr" class="[font:inherit]">{">"}</kbd>, part]
+              )}
+            </span>
           )}
           {
             /* Escape and a backdrop click close it too, but a phone has neither a key nor much

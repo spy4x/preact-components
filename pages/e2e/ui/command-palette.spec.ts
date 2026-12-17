@@ -1,5 +1,5 @@
 import { AxeBuilder } from "@axe-core/playwright"
-import type { Page } from "playwright-core"
+import type { Locator, Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
 import { hold } from "../../checks/harness.ts"
 
@@ -1441,9 +1441,9 @@ function paletteKeySpecs(): Spec[] {
     },
     {
       name: "CommandPalette keys: Tab on a text row puts its label before the empty field and " +
-        "lists that row alone with the typed text; Enter with nothing typed does nothing, " +
-        "Backspace in the empty field goes back, and Enter passes the text; axe finds no " +
-        "violation in the text mode",
+        "lists that row alone with the typed text, with a placeholder; Enter with nothing typed " +
+        "says to type first, which typing clears along with the row's hint; Backspace in the " +
+        "empty field goes back, and Enter passes the text; axe finds no violation in the text mode",
       pageId: "ui",
       run: async (page) => {
         const palette = await openCommandsPalette(page, 1440)
@@ -1454,9 +1454,19 @@ function paletteKeySpecs(): Spec[] {
         await path.filter({ hasText: /^Add a task$/ }).waitFor()
         await palette.dialog.getByRole("combobox", { name: "Add a task" }).waitFor()
         await palette.field.and(page.locator(":focus")).waitFor()
+        const placeholder = await palette.field.getAttribute("placeholder")
+        if (placeholder !== "Type here…") throw new Error(`the placeholder is "${placeholder}"`)
+        const hint = palette.row("Add a task").getByText("Type its name", { exact: true })
+        await hint.waitFor()
         await page.keyboard.press("Enter")
+        await palette.status.filter({ hasText: /^Type the text first\.$/ }).waitFor({
+          state: "attached",
+        })
         await page.keyboard.type("buy milk")
         await palette.row("Add a task: “buy milk”").waitFor()
+        await hint.waitFor({ state: "detached" })
+        const said = await palette.status.textContent()
+        if (said?.includes("Type the text first.")) throw new Error(`typing left "${said}"`)
         const rows = await palette.dialog.getByRole("option").count()
         if (rows !== 1) throw new Error(`the text mode lists ${rows} rows`)
         if (!await palette.dialog.isVisible()) throw new Error("Enter with no text closed it")
@@ -1483,7 +1493,8 @@ function paletteKeySpecs(): Spec[] {
       name: "CommandPalette keys: Tab or Enter on a row with children lists them under a path, " +
         "filtered by the query, two levels deep; Backspace in the empty field goes back a " +
         "level with the parent row highlighted; the back button and a click work too; a child " +
-        "is picked; axe finds no violation in a submenu",
+        "is picked; a row with children alone is described as having more options; axe finds " +
+        "no violation in a submenu",
       pageId: "ui",
       run: async (page) => {
         let palette = await openCommandsPalette(page, 1440)
@@ -1493,6 +1504,14 @@ function paletteKeySpecs(): Spec[] {
             rows.map((row) => row.querySelector("span span")?.textContent).join("|")
           )
         const account = palette.dialog.getByRole("option", { name: "Account", exact: true })
+        /** The text of the element `row` is described by, or null. */
+        const description = (row: Locator) =>
+          row.evaluate((row) => {
+            const id = row.getAttribute("aria-describedby")
+            return id === null ? null : document.getElementById(id)?.textContent ?? ""
+          })
+        const more = await description(account)
+        if (more !== "Has more options") throw new Error(`Account is described by "${more}"`)
         // Account is the seventh row, so going back can only highlight it on purpose.
         await page.keyboard.press("PageDown")
         await page.keyboard.press("PageDown")
@@ -1503,6 +1522,8 @@ function paletteKeySpecs(): Spec[] {
         await palette.row("Billing").waitFor()
         const children = await labels()
         if (children !== "Profile|Billing|Security") throw new Error(`children: ${children}`)
+        const plain = await description(palette.row("Profile"))
+        if (plain !== null) throw new Error(`Profile is described by "${plain}"`)
         await noViolations(page)
         await page.keyboard.type("sec")
         await palette.activeIs("Security")
@@ -1584,6 +1605,34 @@ function paletteKeySpecs(): Spec[] {
         await palette.activeIs("Sign out")
         const count = await palette.dialog.getByRole("option").count()
         if (count !== 1) throw new Error(`"> sign" lists ${count} rows`)
+      },
+    },
+    {
+      name: 'CommandPalette on a right-to-left page: the English "> for commands" hint reads ' +
+        'left to right, its ">" laid out left to right before the words; axe finds no violation',
+      pageId: "ui",
+      run: async (page) => {
+        await page.evaluate(() => document.documentElement.dir = "rtl")
+        const palette = await openCommandsPalette(page, 1440)
+        const hint = palette.dialog.getByText("> for commands", { exact: true })
+        await hint.waitFor()
+        const layout = await hint.evaluate((hint) => {
+          const kbd = hint.querySelector("kbd")
+          const words = document.createRange()
+          words.selectNodeContents(hint.lastChild ?? hint)
+          return {
+            direction: kbd === null ? "no kbd" : getComputedStyle(kbd).direction,
+            kbdRight: kbd?.getBoundingClientRect().right ?? Infinity,
+            wordsLeft: words.getBoundingClientRect().left,
+          }
+        })
+        if (layout.direction !== "ltr") throw new Error(`">" is laid out ${layout.direction}`)
+        if (layout.kbdRight > layout.wordsLeft) {
+          throw new Error(
+            `">" ends at ${layout.kbdRight}, after the words start at ${layout.wordsLeft}`,
+          )
+        }
+        await noViolations(page)
       },
     },
     {
