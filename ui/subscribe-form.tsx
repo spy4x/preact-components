@@ -43,7 +43,7 @@ export interface SubscribeFormLabels {
   required: string
   /** The field message for a refused address, when the server gives none. */
   invalid: string
-  /** Under the form after a failed submit. */
+  /** Above the form, focused, after a reload; under it after a submit with `onSubmit`. */
   failed: string
   /** The title once the link is sent. */
   sentTitle: string
@@ -211,7 +211,7 @@ const LINK =
  * `sm`, with a consent line under it. It posts to `action` without JavaScript, and the server
  * renders the result back through `status`, `error` and `email`. With `onSubmit` it stays on the
  * page: a refused address shows under the field and takes focus, a failure shows under the form
- * keeping what was typed, and success replaces the form with a message and a "Use a different
+ * keeping what was typed (after a reload it shows above the form and takes focus), and success replaces the form with a message and a "Use a different
  * email" link, which brings the form back with the address in it.
  *
  * The caller owns the endpoint, the validation, the rate limit, the confirmation email and the
@@ -260,6 +260,8 @@ export function SubscribeForm(
   }, [])
 
   const current = own.value ?? status
+  // A failure the server rendered, before this script submitted: shown above the form, focused.
+  const serverFailed = own.value === null && status === "failed"
   const address = ownEmail.value ?? email
   const fieldError = current !== "invalid"
     ? undefined
@@ -317,7 +319,7 @@ export function SubscribeForm(
       labels={{
         sending: copy.sending,
         done: `${title}. ${body}`,
-        failed: copy.failed,
+        failed: serverFailed ? "" : copy.failed,
         requiredField: copy.required,
       }}
       done={
@@ -344,6 +346,9 @@ export function SubscribeForm(
       )}
     >
       <div class="flex flex-col gap-3">
+        {serverFailed && (
+          <p tabIndex={-1} autoFocus class="text-sm text-danger outline-none">{copy.failed}</p>
+        )}
         {layout === "inline"
           ? (
             <Field id={id} label={copy.email} error={fieldError}>

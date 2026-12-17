@@ -1672,7 +1672,8 @@ An email sign-up for a public page, built from `EnhancedForm`, `Field`, `Input`,
 or `failed` it answers 422 or 503 without a redirect, because the typed address must survive and
 must never go into a URL; on `sent` or `already` it may redirect (303) back to the page. With
 `onSubmit`, the result shows in place: `invalid` puts its message under the field and focus on
-the input, `failed` shows under the form keeping the address, and `sent` and `already` replace the
+the input, `failed` shows under the form keeping the address (a `failed` the server rendered shows above the
+form and takes focus), and `sent` and `already` replace the
 form with a message and a "Use a different email" link that brings the form back with the address
 in it. A filled honeypot resolves as `sent` without calling `onSubmit`. While sending, only the
 button says "Subscribing…" on screen; the status line says it to a screen reader. A keyboard user

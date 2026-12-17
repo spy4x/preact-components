@@ -227,6 +227,28 @@ export const specs: Spec[] = [
   },
   {
     name:
+      "SubscribeForm rendered failed by the server: the message sits above the form, autofocused, and a later failed submit shows it under the form only",
+    pageId: "ui",
+    run: async (page) => {
+      const form = demo(page)
+      await form.show("Failed")
+      // The guide remounts on a chip click, and a browser autofocuses only while loading.
+      const top = form.form.locator(`p[tabindex="-1"][autofocus]`).filter({ hasText: FAILED })
+      await top.waitFor()
+      const above = await box(top, "the top message")
+      const input = await box(form.email, "the input")
+      if (above.y + above.height > input.y) throw new Error("the failure is not above the field")
+      const text = await form.region.textContent()
+      if (text) throw new Error(`the region under the form holds "${text}"`)
+      await form.email.fill("fail@example.com")
+      await form.button.click()
+      await form.region.filter({ hasText: FAILED }).waitFor()
+      const shown = await form.form.getByText(FAILED).count()
+      if (shown !== 1) throw new Error(`the form shows the failure ${shown} times`)
+    },
+  },
+  {
+    name:
       "SubscribeForm honeypot: out of the tab order and the accessibility tree, and a filled one shows sent without calling onSubmit",
     pageId: "ui",
     run: async (page) => {
