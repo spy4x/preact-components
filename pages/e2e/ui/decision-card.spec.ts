@@ -143,6 +143,35 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "DecisionCard at 390 px: a notice function rereads the trimmed note as it is typed and " +
+      "cleared, in a decision's note and in a question's answer field",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      const { card, panel } = decisionCard(page)
+      await card.scrollIntoViewIfNeeded()
+      const empty = panel.getByText("Answers stay in this demo; nothing is sent.", { exact: true })
+      const typed = panel.getByText("Your note stays in this demo too.", { exact: true })
+      await empty.waitFor()
+      await panel.getByRole("button", { name: "Add a note or your own answer" }).click()
+      const note = panel.getByRole("textbox", { name: "Note or your own answer", exact: true })
+      await note.fill("   ")
+      await empty.waitFor()
+      await note.fill("  remark  ")
+      await typed.waitFor()
+      await note.fill("")
+      await empty.waitFor()
+
+      await panel.getByRole("button", { name: /^Wait a week/ }).click()
+      const answer = panel.getByRole("textbox", { name: "Your answer", exact: true })
+      await empty.waitFor()
+      await answer.fill("Falkenstein")
+      await typed.waitFor()
+      await answer.fill("")
+      await empty.waitFor()
+    },
+  },
+  {
     name: "DecisionCard at 390 px (dark): a long context folds behind More and unfolds to Less, " +
       "every option and toggle is at least 44 px tall, and axe passes",
     pageId: "ui",
