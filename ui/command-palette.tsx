@@ -9,12 +9,13 @@ import {
 import type { ComponentChildren, ComponentType, JSX } from "preact"
 import { useSignal } from "@preact/signals"
 import { useCallback, useEffect, useId, useRef } from "preact/hooks"
-import { matchEntry, type SearchMatchKind } from "@spy4x/platform/universal/text"
+import { type EntryMatch, matchEntry, type SearchMatchKind } from "@spy4x/platform/universal/text"
 import { comboboxKeyAction, fold } from "./combobox.tsx"
 import { comboboxKey } from "./combobox-internals.ts"
 import { HotkeyHint } from "./hotkey-hint.tsx"
 import { PALETTE_PLACEHOLDER, PaletteTrigger, typedKey } from "./palette-trigger.tsx"
 import { useLabels } from "./i18n.tsx"
+import { Isolated } from "./bdi.tsx"
 import { focusBefore, focusOnClose } from "./palette-focus.ts"
 import { ariaKeyShortcuts, hotkeyActionBinding, useApplePlatform, useHotkeys } from "./hotkeys.ts"
 import { isComposingInput, useComposedQuery } from "./composed-query.ts"
@@ -24,7 +25,15 @@ import { BADGE_BASE, BADGE_FILLED_GRAY } from "./plain-classes.ts"
 import { acquireScrollLock, type ScrollLock } from "./scroll-lock.ts"
 import { useBackdropPress } from "./backdrop-press.ts"
 import type { KeyValueStore } from "@spy4x/platform/universal/key-value-store"
-import { addRecent, bestMatch, readRecent, recentOptions, writeRecent } from "./palette-pins.ts"
+import {
+  addRecent,
+  bestMatch,
+  isRecentPick,
+  paletteCount,
+  readRecent,
+  recentOptions,
+  writeRecent,
+} from "./palette-pins.ts"
 
 export { addCommandPaletteRecent, clearCommandPaletteRecent } from "./palette-pins.ts"
 
@@ -164,10 +173,16 @@ export interface CommandPaletteLabels {
   keysOpen: string
   /** The word after Ctrl+Enter (⌘Enter on a Mac) in the key hints under the list. */
   keysAlternative: string
+  /**
+   * The muted line above the results when the first one matched only once the query was read in
+   * the other keyboard layout or with a typo fixed, handed the query as it was read, such as
+   * `Showing results for "госуслу"`. Optional, so a caller's own complete labels still type check.
+   */
+  showingResultsFor?: (query: string) => string
 }
 
 /** English defaults for every {@link CommandPaletteLabels} entry. */
-export const defaultCommandPaletteLabels: Readonly<CommandPaletteLabels> = {
+export const defaultCommandPaletteLabels: Readonly<Required<CommandPaletteLabels>> = {
   search: "Search",
   placeholder: PALETTE_PLACEHOLDER,
   close: "Close the search",
@@ -184,6 +199,7 @@ export const defaultCommandPaletteLabels: Readonly<CommandPaletteLabels> = {
   keysMove: "move",
   keysOpen: "open",
   keysAlternative: "alternative",
+  showingResultsFor: (query) => `Showing results for “${query}”`,
 }
 
 /**
@@ -349,6 +365,7 @@ export interface CommandPaletteLocalProps<T extends CommandPaletteOption>
   filter?: (options: readonly T[], query: string) => readonly T[]
   search?: never
   debounce?: never
+  searchKey?: never
 }
 
 /** The remote data mode: the palette asks `search` for the options of each query. */
@@ -383,6 +400,14 @@ export interface CommandPaletteRemoteProps<T extends CommandPaletteOption>
   ) => Promise<readonly T[]>
   /** Milliseconds of quiet typing before `search` is called. Defaults to `200`. */
   debounce?: number
+  /**
+   * What the answers depend on beyond the query, such as a version of the data `search` reads.
+   * When it changes while the palette is open, the palette calls `search` again at once for the
+   * current top-level query, with no debounce. When the listed rows answer that query, it keeps the
+   * highlighted option, found by its `id`. A change while the palette is closed does nothing, since
+   * opening searches anyway.
+   */
+  searchKey?: string | number
   options?: never
   filter?: never
 }
@@ -454,12 +479,25 @@ export function matchOption(
   query: string,
   option: MatchableOption,
 ): CommandPaletteMatchKind | undefined {
+  return optionMatch(query, option)?.how
+}
+
+/** {@link matchOption}'s whole answer: `matchEntry`'s, with its `labelParts` and `corrected`. */
+type OptionMatch = Omit<EntryMatch, "how" | "score"> & { how: CommandPaletteMatchKind }
+
+/** How `query` matched one option, as {@link matchOption} says, with the label runs it covered. */
+function optionMatch(query: string, option: MatchableOption): OptionMatch | undefined {
   const needle = fold(query.trim())
   if (needle === "") return undefined
-  const match = matchEntry(query, option)
-  if (match) return match.how
-  return detailHolds(needle, option) ? "detail" : undefined
+  return matchEntry(query, option) ?? (detailHolds(needle, option) ? { how: "detail" } : undefined)
 }
+
+/**
+ * The house "search match" style: the matched characters keep the row's colour and gain weight and
+ * an underline, so they meet text contrast on every row fill in both palettes.
+ */
+const MATCH_MARK =
+  "bg-transparent text-inherit font-semibold underline decoration-2 underline-offset-2"
 
 /**
  * The options that match `query`, best first, at most `limit` of them: the palette's default
@@ -534,7 +572,10 @@ enum Status {
 interface Remote<T> {
   status: Status
   options: readonly T[]
-  /** The options are an early answer the current call gave through `show`. */
+  /**
+   * The options already answer the current call's query: an early answer it gave through `show`,
+   * or the previous answer a new `searchKey` asks again for.
+   */
   early?: boolean
 }
 
@@ -552,7 +593,10 @@ interface Remote<T> {
  * Give `options` to have it filter a list itself, or `search` to ask a server, which it calls after
  * a pause in typing, cancelling a stale call. The default filter forgives typos, word order, the
  * other keyboard layout and the other alphabet ({@link matchOptions}), and each result carries how
- * it matched in `data-match`, shown in words with `showMatch`. Results with a `group` are listed
+ * it matched in `data-match`, shown in words with `showMatch`. The label's matched characters are
+ * marked, and a muted line above the list says how the query was read when the first result matched
+ * only through the other layout or a fixed typo; both come from `matchEntry` on the listed options,
+ * so a custom `filter` or `search` gets them too. Results with a `group` are listed
  * under headings. On a phone the trigger is an icon button unless `trigger` is `"field"`, and the
  * dialog fills the screen. `defaultQuery` opens it with a query already typed.
  *
@@ -584,11 +628,17 @@ export function CommandPalette<T extends CommandPaletteOption>(
     trigger: triggerShape = "button",
     showMatch = false,
   } = props
-  const labels = useLabels("CommandPalette", defaultCommandPaletteLabels, props.labels, {
-    stateChanged: ["label", "state"],
-    withText: ["label", "text"],
-    results: ["count"],
-  })
+  const labels = useLabels<Required<CommandPaletteLabels>>(
+    "CommandPalette",
+    defaultCommandPaletteLabels,
+    props.labels,
+    {
+      stateChanged: ["label", "state"],
+      withText: ["label", "text"],
+      results: ["count"],
+      showingResultsFor: ["query"],
+    },
+  )
   const matchLabels = useLabels(
     "CommandPalette.match",
     defaultCommandPaletteMatchLabels,
@@ -685,6 +735,10 @@ export function CommandPalette<T extends CommandPaletteOption>(
   const needle = needleFor(level, composedQuery)
   const groups = groupsFor(level, composedQuery)
   const flat = groups.flatMap((group) => group.options)
+  // Matched once here, as a custom `filter` or a `search` answer lists it too: the correction line
+  // follows the first listed result, whoever chose it.
+  const firstMatch = flat[0] === undefined ? undefined : optionMatch(needle, flat[0])
+  const corrected = firstMatch?.corrected
 
   /**
    * Drops a waiting or running `search` call, and an Enter waiting for it; its answer, if it still
@@ -702,14 +756,17 @@ export function CommandPalette<T extends CommandPaletteOption>(
     stale?.abort()
   }
 
-  /** Asks `search` for `text` after `delay` milliseconds, replacing any earlier call. */
-  const ask = (text: string, delay: number) => {
+  /**
+   * Asks `search` for `text` after `delay` milliseconds, replacing any earlier call. `current` says
+   * the listed rows already answer `text`, so they count as an early answer.
+   */
+  const ask = (text: string, delay: number, current = false) => {
     cancel()
     const search = latest.current.search
     if (search === undefined) return
     // The previous query's answer stays listed, so the list does not blink on every keystroke. Enter
     // waits for the new answer instead of picking from it (see `onKeyDown`).
-    remote.value = { status: Status.LOADING, options: remote.value.options }
+    remote.value = { status: Status.LOADING, options: remote.value.options, early: current }
     slowTimer.current = setTimeout(() => {
       slowTimer.current = undefined
       if (remote.value.status === Status.LOADING) {
@@ -784,6 +841,17 @@ export function CommandPalette<T extends CommandPaletteOption>(
       unlock()
     }
   }, [])
+
+  // A new `searchKey` asks the open palette's top-level query again at once. Rows still listed from
+  // an earlier query are not its answer, so Enter keeps waiting over them, and an Enter already
+  // waiting picks the new answer's first row.
+  useEffect(() => {
+    if (!dialog.current?.open) return
+    const waiting = pickWhenAnswered.current
+    const { status, early } = remote.value
+    ask(path.value[0]?.query ?? query.value, 0, status === Status.IDLE || early === true)
+    pickWhenAnswered.current = waiting
+  }, [props.searchKey])
 
   /**
    * Opens the palette with `typed` in the field, the caret after it, or else with `defaultQuery`
@@ -871,7 +939,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
     // A top-level pick, a text row's included, joins the recent ones. The list on screen keeps its
     // order until the next opening, so a kept-open command stays where it is.
     const kept = latest.current.recent
-    if (kept !== undefined && (levels.length === 0 || (levels.length === 1 && option === level))) {
+    if (kept !== undefined && isRecentPick(levels, option)) {
       const { storageKey, storage } = kept
       writeRecent(storageKey, addRecent(readRecent(storageKey, storage), option.id), storage)
     }
@@ -1024,9 +1092,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
     const pause = setTimeout(() => counted.value = flat.length, COUNT_PAUSE_MS)
     return () => clearTimeout(pause)
   }, [countFor])
-  const countText = status === "" && counted.value !== null && counted.value > 0
-    ? labels.results(counted.value)
-    : ""
+  const countText = paletteCount(status, counted.value, labels.results)
   const firstHotkey = hotkeys[0]
   const shortcuts = hotkeys.length === 0
     ? undefined
@@ -1044,7 +1110,8 @@ export function CommandPalette<T extends CommandPaletteOption>(
    * disabled reason, then the match words, the state badge, the hint and the shortcut's keys.
    */
   const row = (option: T, index: number, iconSlot: boolean) => {
-    const how = matchOption(needle, option)
+    const match = option === flat[0] ? firstMatch : optionMatch(needle, option)
+    const how = match?.how
     const shownMatch = showMatch && how !== undefined ? matchLabels[how] : undefined
     const rowId = optionId(option)
     const isActive = index === active
@@ -1115,7 +1182,15 @@ export function CommandPalette<T extends CommandPaletteOption>(
               disabled && "text-muted",
             )}
           >
-            {label}
+            {
+              /* The matched runs in a `<mark>`; their texts join back to the label, so the row's
+              name reads the same. A text mode's needle is empty, so its rows stay plain. */
+            }
+            {match?.labelParts === undefined
+              ? label
+              : match.labelParts.map((part, at) =>
+                part.matched ? <mark key={at} class={MATCH_MARK}>{part.text}</mark> : part.text
+              )}
           </span>
           {second !== undefined && (
             <span
@@ -1357,6 +1432,19 @@ export function CommandPalette<T extends CommandPaletteOption>(
           >
             {countText}
           </p>
+          {
+            /* A plain paragraph, not a live region: the count above is all a screen reader hears
+            while typing, and the line is read in place with the results. */
+          }
+          {corrected !== undefined && (
+            <p
+              data-e2e={dataE2E === undefined ? undefined : `${dataE2E}-corrected`}
+              dir="auto"
+              class="mx-2 px-3 pt-3 text-xs text-muted [overflow-wrap:anywhere]"
+            >
+              <Isolated message={labels.showingResultsFor} value={corrected} />
+            </p>
+          )}
           <ul
             id={listbox}
             role="listbox"

@@ -30,7 +30,10 @@ interface TsType {
 /** The props a component takes: every name, or `null` when the type is open. */
 export type PropNames = ReadonlySet<string> | null
 
-/** Generic wrappers whose first argument holds every prop the result can have. */
+/**
+ * Generic wrappers whose first argument holds every prop the result can have; `Omit` and `Pick`
+ * narrow it by {@link literalKeys}.
+ */
 const WRAPPERS = new Set(["Omit", "Partial", "Readonly", "Required", "Pick"])
 
 /**
@@ -167,13 +170,32 @@ function namesOf(type: TsType, file: string, context: WalkContext): PropNames {
         resolution?: { kind: string; specifier?: string }
       }
       if (WRAPPERS.has(typeName)) {
-        return typeParams?.[0] ? namesOf(typeParams[0], file, context) : null
+        const names = typeParams?.[0] ? namesOf(typeParams[0], file, context) : null
+        const keys = typeName === "Omit" || typeName === "Pick"
+          ? literalKeys(typeParams?.[1])
+          : null
+        if (names === null || keys === null) return names
+        return new Set([...names].filter((name) => keys.has(name) === (typeName === "Pick")))
       }
       return namedType(typeName, whereDeclared(file, resolution), context)
     }
     default:
       return null
   }
+}
+
+/**
+ * The names an `Omit` or `Pick` key argument lists as string literals, alone or in a union; `null`
+ * for keys this reader cannot list (`keyof T`, a type parameter), which then keep every prop.
+ */
+function literalKeys(type: TsType | undefined): Set<string> | null {
+  if (!type) return null
+  const keys = new Set<string>()
+  for (const part of type.kind === "union" ? type.value as TsType[] : [type]) {
+    if (part.kind !== "literal" || part.value?.kind !== "string") return null
+    keys.add(part.value.string)
+  }
+  return keys
 }
 
 /**
