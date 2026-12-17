@@ -425,13 +425,18 @@ export interface CommandPaletteGroup<T extends CommandPaletteOption> {
   options: T[]
 }
 
+/** Whether `query` holds no letter or digit, such as `""` or `"?"`, so it counts as empty. */
+function isBlank(query: string): boolean {
+  return !/[\p{L}\p{N}]/u.test(query)
+}
+
 /**
  * The plain substring ranking, kept for callers that want it over {@link matchOptions}: the
  * options that match `query`, best first, at most `limit` of them: names equal to the query,
  * then names that start with it, then names that contain it, then options whose `detail` contains
- * it. The input order breaks ties. Matching folds case and accents the way `Combobox` does, and an
- * empty query matches every option. It reads only `label` and `detail`, so any list with those
- * fields can be ranked.
+ * it. The input order breaks ties. Matching folds case and accents the way `Combobox` does, and a
+ * query with no letter or digit counts as empty and matches every option. It reads only `label`
+ * and `detail`, so any list with those fields can be ranked.
  *
  * @param options The options to search.
  * @param query What the reader typed.
@@ -442,8 +447,8 @@ export function rankOptions<T extends Pick<CommandPaletteOption, "label" | "deta
   query: string,
   limit = 50,
 ): T[] {
+  if (isBlank(query)) return options.slice(0, limit)
   const needle = fold(query.trim())
-  if (needle === "") return options.slice(0, limit)
   const rank = (option: T): number => {
     const label = fold(option.label)
     if (label === needle) return 0
@@ -469,9 +474,9 @@ function detailHolds(needle: string, option: MatchableOption): boolean {
 }
 
 /**
- * How `query` matched one option, or `undefined` when it did not or the query is empty: what
- * `matchEntry` from `@spy4x/platform/universal/text` says of its `label` and `aliases`, else
- * `"detail"` when its `detail` holds the query.
+ * How `query` matched one option, or `undefined` when it did not or the query has no letter or
+ * digit: what `matchEntry` from `@spy4x/platform/universal/text` says of its `label` and
+ * `aliases`, else `"detail"` when its `detail` holds the query.
  *
  * @param query What the reader typed.
  * @param option The option to test.
@@ -488,8 +493,8 @@ type OptionMatch = Omit<EntryMatch, "how" | "score"> & { how: CommandPaletteMatc
 
 /** How `query` matched one option, as {@link matchOption} says, with the label runs it covered. */
 function optionMatch(query: string, option: MatchableOption): OptionMatch | undefined {
+  if (isBlank(query)) return undefined
   const needle = fold(query.trim())
-  if (needle === "") return undefined
   return matchEntry(query, option) ?? (detailHolds(needle, option) ? { how: "detail" } : undefined)
 }
 
@@ -507,7 +512,8 @@ const MATCH_MARK =
  * one typo in a word of four letters or more, and reads a query typed in the other keyboard layout
  * (ЙЦУКЕН and QWERTY) or the other alphabet (Cyrillic and Latin): `"combobx"` finds `"Combobox"`
  * and `"ещфые"` finds `"Toast"`. Options whose `detail` alone holds the query come last. The input
- * order breaks ties, and an empty query matches every option.
+ * order breaks ties, and a query with no letter or digit counts as empty and matches every
+ * option.
  *
  * @param options The options to search.
  * @param query What the reader typed.
@@ -518,8 +524,8 @@ export function matchOptions<T extends MatchableOption>(
   query: string,
   limit = 50,
 ): T[] {
+  if (isBlank(query)) return options.slice(0, limit)
   const needle = fold(query.trim())
-  if (needle === "") return options.slice(0, limit)
   const scored: { option: T; index: number; score: number }[] = []
   options.forEach((option, index) => {
     const match = matchEntry(query, option)
@@ -718,8 +724,8 @@ export function CommandPalette<T extends CommandPaletteOption>(
   }
   /**
    * The groups listed at `at` for `text`. At the top level one group is pinned above the rest: the
-   * Best match for a query, or the Recent picks on the empty query. Its rows leave their own group,
-   * so no option is listed twice.
+   * Best match for a query, or the Recent picks on a query with no letter or digit outside command
+   * mode. Its rows leave their own group, so no option is listed twice.
    */
   const groupsFor = (at: T | undefined, text: string): CommandPaletteGroup<T>[] => {
     const listed = listFor(at, text)
@@ -727,7 +733,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
     const best = bestMatch(listed, needleFor(at, text))
     const pinned: CommandPaletteGroup<T> | undefined = best !== undefined
       ? { label: labels.bestMatch, options: [best] }
-      : text === "" && latest.current.recent !== undefined
+      : isBlank(text) && !text.startsWith(">") && latest.current.recent !== undefined
       ? { label: labels.recent, options: recentOptions(recent.value, listed) }
       : undefined
     if (pinned === undefined || pinned.options.length === 0) return groupOptions(listed)

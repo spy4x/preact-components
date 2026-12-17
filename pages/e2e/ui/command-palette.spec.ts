@@ -1697,8 +1697,9 @@ function pinnedRowSpecs(): Spec[] {
   const key = "ui-guide:command-palette-recent"
   return [
     {
-      name: "CommandPalette recent: the empty query lists the last picks under Recent, newest " +
-        "first and each once, after a reload too, and Forget recent picks clears them",
+      name: "CommandPalette recent: the empty query and a punctuation-only one list the last " +
+        "picks under Recent, newest first and each once, after a reload too, and Forget recent " +
+        "picks clears them",
       pageId: "ui",
       run: async (page) => {
         let palette = await openPinnedPalette(page, "palette-recent")
@@ -1713,6 +1714,10 @@ function pinnedRowSpecs(): Spec[] {
         await palette.firstGroupIs("Recent", ["Sign out", "New note"])
         const signOut = await palette.dialog.getByRole("option", { name: "Sign out" }).count()
         if (signOut !== 1) throw new Error(`Sign out is listed ${signOut} times`)
+        // Punctuation alone counts as the empty query.
+        await page.keyboard.type("?")
+        await palette.firstGroupIs("Recent", ["Sign out", "New note"])
+        await page.keyboard.press("Backspace")
         // A query lists by relevance, without the Recent group.
         await page.keyboard.type("acc")
         await palette.dialog.getByRole("option", { name: "Account" }).waitFor()
