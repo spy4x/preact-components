@@ -1,6 +1,24 @@
 /** Playwright specs for `crud/` components, on the guide's CRUD page. */
 import type { Locator, Page } from "playwright-core"
+import { axeCleanIn } from "./axe-clean.ts"
 import type { Spec } from "./runner.ts"
+
+/** The list's visually hidden live region that says what a search or a status change left. */
+function resultRegion(card: Locator): Locator {
+  return card.locator(`p.sr-only[role="status"][aria-live="polite"]`)
+}
+
+/** The body rows of the demo list's own table, not of the other tables on its card. */
+function teamRows(card: Locator): Locator {
+  return card.locator("table")
+    .filter({ has: card.page().getByRole("columnheader", { name: "Members", exact: true }) })
+    .locator("tbody tr")
+}
+
+/** The whole of the region's English text for `count` rows, so "3 results" never matches "13". */
+function resultsText(count: number): RegExp {
+  return new RegExp(`^${count} ${count === 1 ? "result" : "results"}$`)
+}
 
 /** Wait until an input shows `value`: Preact sets the property, so no attribute selector sees it. */
 async function waitForValue(page: Page, input: Locator, value: string): Promise<void> {
@@ -91,6 +109,38 @@ export const specs: readonly Spec[] = [
       }
       await waitForValue(page, name, "Design")
       return said
+    },
+  },
+  {
+    name:
+      "CrudEditor: a create refused after the editor left add mode reaches onSaveError, not the form",
+    pageId: "crud",
+    run: async (page) => {
+      const card = page.locator("#demo-CrudEditor")
+      const form = card.locator("form").first()
+      const name = form.getByLabel("Name", { exact: true })
+      const model = card.locator(`[data-e2e="model"]`)
+      const hold = card.locator(`[data-e2e="hold-create"]`)
+      const refuse = card.locator(`[data-e2e="refuse-saves"]`)
+
+      await hold.click()
+      await hold.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await refuse.click()
+      await refuse.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await name.fill("Night shift")
+      await page.keyboard.press("Tab")
+      await form.getByRole("button", { name: "Save" }).click()
+      await card.locator(`[data-e2e="edit-instead"]`).click()
+      await waitForValue(page, name, "Design")
+
+      // The refusal arrives while team #1 is on screen.
+      await hold.click()
+      await model.filter({ hasText: `onSaveError received: "Night shift"` }).waitFor()
+      // The port and the form's error are written in the same task, so the alert would be there now.
+      const alerts = await form.getByRole("alert").count()
+      if (alerts !== 0) throw new Error(`team #1's form shows ${alerts} error alert(s)`)
+      await waitForValue(page, name, "Design")
+      return (await model.locator("p").nth(1).textContent())?.trim()
     },
   },
   {
@@ -293,7 +343,9 @@ export const specs: readonly Spec[] = [
     pageId: "crud",
     run: async (page) => {
       const card = page.locator("#demo-CrudList")
+      // The empty state is the status with a heading; the result region says the same title too.
       const empty = card.getByRole("status").filter({ hasText: "No team has that name" })
+        .filter({ has: page.getByRole("heading") })
 
       await card.locator("table.min-w-full").waitFor()
       await card.getByPlaceholder("Search").fill("zzz")
@@ -308,6 +360,74 @@ export const specs: readonly Spec[] = [
       await card.getByRole("button", { name: "Search teams", exact: true }).click()
       await card.locator("tbody tr").filter({ hasText: "Design" }).waitFor()
       await empty.waitFor({ state: "detached" })
+    },
+  },
+  {
+    name:
+      "CrudList: the result region says nothing on load, then how many rows a search or a search cleared from outside leaves",
+    pageId: "crud",
+    run: async (page) => {
+      const card = page.locator("#demo-CrudList")
+      const rows = teamRows(card)
+      const region = resultRegion(card)
+
+      await rows.filter({ hasText: "Platform" }).waitFor()
+      await region.and(page.locator(":empty")).waitFor()
+
+      await card.getByPlaceholder("Search").fill("Supp")
+      await card.getByRole("button", { name: "Search teams", exact: true }).click()
+      await rows.filter({ hasText: "Design" }).waitFor({ state: "detached" })
+      await region.filter({ hasText: resultsText(await rows.count()) }).waitFor()
+
+      await card.locator(`[data-e2e="clear-search"]`).click()
+      await rows.filter({ hasText: "Design" }).waitFor()
+      await region.filter({ hasText: resultsText(await rows.count()) }).waitFor()
+      return await axeCleanIn(page, "#demo-CrudList")
+    },
+  },
+  {
+    name:
+      "CrudList: a search that matches nothing puts the no-match title into the result region, which outlives the table's swap for the empty state",
+    pageId: "crud",
+    run: async (page) => {
+      const card = page.locator("#demo-CrudList")
+      const region = resultRegion(card)
+
+      await card.locator("table.min-w-full").waitFor()
+      const before = await region.elementHandle()
+      await card.getByPlaceholder("Search").fill("zzz")
+      await card.getByRole("button", { name: "Search teams", exact: true }).click()
+      await region.filter({ hasText: /^No team has that name$/ }).waitFor()
+      // The same element, not a new one: a region created together with its text says nothing.
+      if (!await before?.evaluate((element) => element.isConnected)) {
+        throw new Error(`the table's swap for the empty state replaced the result region`)
+      }
+    },
+  },
+  {
+    name:
+      "CrudList: switching Active and Archived puts the count of every matching row into the result region, not the rows of one page",
+    pageId: "crud",
+    run: async (page) => {
+      const card = page.locator("#demo-CrudList")
+      const rows = teamRows(card)
+      const region = resultRegion(card)
+      const status = card.getByLabel("Status")
+
+      // Two rows a page, so the three active teams fill two pages.
+      await card.locator(`[data-e2e="page-rows"]`).click()
+      await card.getByRole("navigation", { name: "Pages of teams" }).waitFor()
+      await region.and(page.locator(":empty")).waitFor()
+
+      await status.selectOption("archived")
+      await rows.filter({ hasText: "Research" }).waitFor()
+      await region.filter({ hasText: resultsText(1) }).waitFor()
+
+      await status.selectOption("active")
+      await rows.filter({ hasText: "Design" }).waitFor()
+      const onPage = await rows.count()
+      if (onPage !== 2) throw new Error(`page 1 shows ${onPage} rows, not 2`)
+      await region.filter({ hasText: resultsText(3) }).waitFor()
     },
   },
   {

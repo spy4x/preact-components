@@ -53,6 +53,43 @@ function marketingBlockSpecs(): Spec[] {
       name: "Install",
       key: "ArrowRight",
     }),
+    {
+      name:
+        "WindowFrame terminal at 390 px: fades only the side that overflows, and drops the fade when content fits",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 390, height: 800 })
+        const scroller = page.locator(`#demo-WindowFrame div[role="group"][tabindex="0"]`).first()
+        await scroller.waitFor()
+        const waitForFade = async (fade: string) => {
+          await scroller.and(page.locator(`[data-fade="${fade}"]`)).waitFor({ timeout: 5000 })
+          const mask = await scroller.evaluate((node) => getComputedStyle(node).maskImage)
+          if (!mask.includes("gradient")) {
+            throw new Error(`data-fade="${fade}" drew no mask gradient: "${mask}"`)
+          }
+        }
+        await waitForFade("right")
+        await scroller.evaluate((node) => {
+          node.scrollLeft = Math.round((node.scrollWidth - node.clientWidth) / 2)
+        })
+        await waitForFade("both")
+        await scroller.evaluate((node) => {
+          node.scrollLeft = node.scrollWidth - node.clientWidth
+        })
+        await waitForFade("left")
+        // Shorten the text so it fits without scrolling; the edge fade must disappear.
+        await scroller.evaluate((node) => {
+          node.textContent = "$ ls"
+          node.scrollLeft = 0
+        })
+        await scroller.and(page.locator(`:not([data-fade])`)).waitFor({ timeout: 5000 })
+        const maskAfter = await scroller.evaluate((node) => getComputedStyle(node).maskImage)
+        if (maskAfter !== "none") {
+          throw new Error(`expected no mask when content fits, got "${maskAfter}"`)
+        }
+        return "right → both → left → none"
+      },
+    },
     ...(["light", "dark", "ink"] as const).map((palette): Spec => ({
       name: `BrandMark, PageHero, FaqList, FeatureCard, Steps and WindowFrame: axe finds no ` +
         `violation, their text's contrast included, ${palette}`,

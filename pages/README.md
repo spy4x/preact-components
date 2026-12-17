@@ -347,12 +347,13 @@ one, and then that check moves to a spec. Nothing is moved for its own sake.
   checks are recorded in spec order all the same (`e2e/ordered-pool.ts`). A spec shares the
   processor with up to three others.
 - **Waiting.** Use locators and let them wait: `locator.click()`, `locator.waitFor()`,
-  `locator.filter({ hasText })`. No sleeps and no polling loops. A wait to prove that nothing
-  happens uses `hold` from `checks/harness.ts`, which grows with `--cpu-throttle` and the host's
-  load, and `poll` from the same file replaces a loop; `e2e/no-sleeps.test.ts` fails on a fixed
-  sleep. The dependency is
-  `playwright-core`, which has no `expect`; a state is asserted by waiting for a locator that
-  matches only in that state, such as `toggle.and(page.locator('[aria-checked="true"]'))`.
+  `locator.filter({ hasText })`. No hand-written sleeps or polling loops. A wait to prove that
+  nothing happens uses `hold` from `checks/harness.ts`, which grows with `--cpu-throttle` and the
+  host's load, or `holdMs` for the same wait inside an `evaluate`; `poll` from the same file, or
+  `PAGE_UNTIL` inside an `evaluate`, replaces a loop. `no-sleeps.test.ts` fails on a fixed sleep
+  in `e2e/` and in `checks/`. The dependency is `playwright-core`, which has no `expect`; a state
+  is asserted by waiting for a locator that matches only in that state, such as
+  `toggle.and(page.locator('[aria-checked="true"]'))`.
 - **Accessibility.** `e2e/ui-guide.spec.ts` runs axe's default rule set on every guide page, in
   the light and the dark palette, once the page's late content is drawn (the Map's tiles). Each
   page and palette is two specs, the contrast rule and every other rule, because the whole scan of
@@ -690,7 +691,9 @@ as the numerator; and `--static`, which commits no package blocks at all, instea
   Enter and Space; SWUpdater registers and shows its bar; and the filter hook follows the address
   bar. DateRangePicker moves focus into its panel and hands it back to the trigger on every close
   driven from inside it, and leaves focus alone on the two driven from outside; Pagination keeps
-  its end controls, and its focus, when you page to either end. Tabs is still to come.
+  its end controls, and its focus, when you page to either end. Tabs, in `pages/e2e/ui/tabs.spec.ts`,
+  keeps a scrolling row's focus ring whole under Home and End and scrolls a selected tab clear of
+  the row's edges.
 
 ## Not here
 

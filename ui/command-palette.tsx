@@ -9,7 +9,7 @@ import {
 import type { ComponentChildren, ComponentType, JSX } from "preact"
 import { useSignal } from "@preact/signals"
 import { useCallback, useEffect, useId, useRef } from "preact/hooks"
-import { matchEntry, type SearchMatchKind } from "@spy4x/platform/universal/text"
+import { type EntryMatch, matchEntry, type SearchMatchKind } from "@spy4x/platform/universal/text"
 import { comboboxKeyAction, fold } from "./combobox.tsx"
 import { comboboxKey } from "./combobox-internals.ts"
 import { HotkeyHint } from "./hotkey-hint.tsx"
@@ -164,10 +164,16 @@ export interface CommandPaletteLabels {
   keysOpen: string
   /** The word after Ctrl+Enter (⌘Enter on a Mac) in the key hints under the list. */
   keysAlternative: string
+  /**
+   * The muted line above the results when the first one matched only once the query was read in
+   * the other keyboard layout or with a typo fixed, handed the query as it was read, such as
+   * `Showing results for "госуслу"`. Optional, so a caller's own complete labels still type check.
+   */
+  showingResultsFor?: (query: string) => string
 }
 
 /** English defaults for every {@link CommandPaletteLabels} entry. */
-export const defaultCommandPaletteLabels: Readonly<CommandPaletteLabels> = {
+export const defaultCommandPaletteLabels: Readonly<Required<CommandPaletteLabels>> = {
   search: "Search",
   placeholder: PALETTE_PLACEHOLDER,
   close: "Close the search",
@@ -184,6 +190,7 @@ export const defaultCommandPaletteLabels: Readonly<CommandPaletteLabels> = {
   keysMove: "move",
   keysOpen: "open",
   keysAlternative: "alternative",
+  showingResultsFor: (query) => `Showing results for “${query}”`,
 }
 
 /**
@@ -238,8 +245,9 @@ export interface CommandPaletteTrigger {
    */
   open: (query?: string) => void
   /**
-   * The ref for the trigger's element, so focus goes back to it when the palette closes. A trigger
-   * without it gets focus back as a hidden one does: on the element that had it before.
+   * The ref for the trigger's element, so focus goes back to it when the palette closes and the
+   * element that had focus as it opened is gone or hidden, or none had it, as after a hotkey
+   * pressed on the page. Without it, focus then leaves the field.
    */
   ref: (element: HTMLElement | null) => void
   /**
@@ -256,7 +264,8 @@ export interface CommandPaletteBaseProps<T extends CommandPaletteOption> {
   /**
    * Called with the option the reader picked, right after the palette's dialog is told to close:
    * the browser has already put focus back where it was before the palette opened, but the
-   * palette's own close handling, which focuses the trigger, runs later, as a separate task. Focus
+   * palette's own close handling, which focuses that element or the trigger, runs later, as a
+   * separate task. Focus
    * `onSelect` moves to an element outside the palette other than the trigger and the element
    * focused before it stays there. An option with `run` runs that instead, and a disabled one
    * (`disabledReason`) neither. `details` says whether the pick was the alternative one and carries
@@ -452,12 +461,25 @@ export function matchOption(
   query: string,
   option: MatchableOption,
 ): CommandPaletteMatchKind | undefined {
+  return optionMatch(query, option)?.how
+}
+
+/** {@link matchOption}'s whole answer: `matchEntry`'s, with its `labelParts` and `corrected`. */
+type OptionMatch = Omit<EntryMatch, "how" | "score"> & { how: CommandPaletteMatchKind }
+
+/** How `query` matched one option, as {@link matchOption} says, with the label runs it covered. */
+function optionMatch(query: string, option: MatchableOption): OptionMatch | undefined {
   const needle = fold(query.trim())
   if (needle === "") return undefined
-  const match = matchEntry(query, option)
-  if (match) return match.how
-  return detailHolds(needle, option) ? "detail" : undefined
+  return matchEntry(query, option) ?? (detailHolds(needle, option) ? { how: "detail" } : undefined)
 }
+
+/**
+ * The house "search match" style: the matched characters keep the row's colour and gain weight and
+ * an underline, so they meet text contrast on every row fill in both palettes.
+ */
+const MATCH_MARK =
+  "bg-transparent text-inherit font-semibold underline decoration-2 underline-offset-2"
 
 /**
  * The options that match `query`, best first, at most `limit` of them: the palette's default
@@ -540,16 +562,20 @@ interface Remote<T> {
  * A search trigger and the dialog it opens: one field and a list of results that the arrow keys
  * move through, as `Combobox` does. Home and End jump to either end, Enter picks the highlighted
  * result, and Escape, the close button or a click on the backdrop closes it, with focus back on the
- * trigger. `trigger` can be a function that draws a trigger of its own, or none, and opens the
- * palette with text already typed. When the trigger is hidden, or a custom one gives no ref, focus
- * goes back to the element that had it before the palette opened. `/` and ⌘K (Ctrl+K off Apple
+ * element that had it before the palette opened: the trigger after a click, the field or button it
+ * was opened from otherwise. When that element is gone or hidden, or none had focus, focus goes to
+ * the trigger while it is drawn. `trigger` can be a function that draws a trigger of its own, or
+ * none, and opens the palette with text already typed. `/` and ⌘K (Ctrl+K off Apple
  * platforms) open it unless `hotkeys` says otherwise, whatever trigger is drawn. The page behind
  * does not scroll while it is open.
  *
  * Give `options` to have it filter a list itself, or `search` to ask a server, which it calls after
  * a pause in typing, cancelling a stale call. The default filter forgives typos, word order, the
  * other keyboard layout and the other alphabet ({@link matchOptions}), and each result carries how
- * it matched in `data-match`, shown in words with `showMatch`. Results with a `group` are listed
+ * it matched in `data-match`, shown in words with `showMatch`. The label's matched characters are
+ * marked, and a muted line above the list says how the query was read when the first result matched
+ * only through the other layout or a fixed typo; both come from `matchEntry` on the listed options,
+ * so a custom `filter` or `search` gets them too. Results with a `group` are listed
  * under headings. On a phone the trigger is an icon button unless `trigger` is `"field"`, and the
  * dialog fills the screen. `defaultQuery` opens it with a query already typed.
  *
@@ -581,11 +607,17 @@ export function CommandPalette<T extends CommandPaletteOption>(
     trigger: triggerShape = "button",
     showMatch = false,
   } = props
-  const labels = useLabels("CommandPalette", defaultCommandPaletteLabels, props.labels, {
-    stateChanged: ["label", "state"],
-    withText: ["label", "text"],
-    results: ["count"],
-  })
+  const labels = useLabels<Required<CommandPaletteLabels>>(
+    "CommandPalette",
+    defaultCommandPaletteLabels,
+    props.labels,
+    {
+      stateChanged: ["label", "state"],
+      withText: ["label", "text"],
+      results: ["count"],
+      showingResultsFor: ["query"],
+    },
+  )
   const matchLabels = useLabels(
     "CommandPalette.match",
     defaultCommandPaletteMatchLabels,
@@ -601,7 +633,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
   }, [])
   /** The trigger focus goes back to: the custom one's element, or the palette's own button. */
   const triggerElement = () => typeof triggerShape === "function" ? custom.current : trigger.current
-  // What had focus when the palette opened: where focus goes back to while the trigger is hidden.
+  // What had focus when the palette opened: where focus goes back to while it is drawn.
   const before = useRef<HTMLElement | null>(null)
   const id = useId()
   const query = useSignal(props.defaultQuery ?? "")
@@ -682,6 +714,10 @@ export function CommandPalette<T extends CommandPaletteOption>(
   const needle = needleFor(level, composedQuery)
   const groups = groupsFor(level, composedQuery)
   const flat = groups.flatMap((group) => group.options)
+  // Matched once here, as a custom `filter` or a `search` answer lists it too: the correction line
+  // follows the first listed result, whoever chose it.
+  const firstMatch = flat[0] === undefined ? undefined : optionMatch(needle, flat[0])
+  const corrected = firstMatch?.corrected
 
   /**
    * Drops a waiting or running `search` call, and an Enter waiting for it; its answer, if it still
@@ -1041,7 +1077,8 @@ export function CommandPalette<T extends CommandPaletteOption>(
    * disabled reason, then the match words, the state badge, the hint and the shortcut's keys.
    */
   const row = (option: T, index: number, iconSlot: boolean) => {
-    const how = matchOption(needle, option)
+    const match = option === flat[0] ? firstMatch : optionMatch(needle, option)
+    const how = match?.how
     const shownMatch = showMatch && how !== undefined ? matchLabels[how] : undefined
     const rowId = optionId(option)
     const isActive = index === active
@@ -1050,13 +1087,6 @@ export function CommandPalette<T extends CommandPaletteOption>(
     // A disabled row shows neither its state nor its shortcut: neither can be used now.
     const state = disabled ? undefined : option.state
     const kbd = disabled ? undefined : option.kbd
-    // The name is the label alone; the rest of the row describes it, in the order it is drawn.
-    const described = [
-      second !== undefined && `${rowId}-detail`,
-      shownMatch !== undefined && `${rowId}-match`,
-      state !== undefined && `${rowId}-state`,
-      option.hint !== undefined && `${rowId}-hint`,
-    ].filter(Boolean).join(" ")
     const Icon = option.icon
     // A text mode's row says what it will do with the text typed so far.
     const label = textMode && query.value.trim() !== ""
@@ -1070,8 +1100,8 @@ export function CommandPalette<T extends CommandPaletteOption>(
         role="option"
         aria-selected={isActive}
         aria-disabled={disabled ? "true" : undefined}
-        aria-labelledby={`${rowId}-label`}
-        aria-describedby={described === "" ? undefined : described}
+        // Named by everything it shows, in the order drawn, and the keys in `aria-keyshortcuts`: a
+        // name from the label alone did not match what a reader sees.
         aria-keyshortcuts={kbd === undefined ? undefined : ariaKeyShortcuts(kbd, apple)}
         data-match={how}
         // Focus stays in the field, as in `Combobox`: a kept-open or disabled row leaves the palette
@@ -1119,7 +1149,15 @@ export function CommandPalette<T extends CommandPaletteOption>(
               disabled && "text-muted",
             )}
           >
-            {label}
+            {
+              /* The matched runs in a `<mark>`; their texts join back to the label, so the row's
+              name reads the same. A text mode's needle is empty, so its rows stay plain. */
+            }
+            {match?.labelParts === undefined
+              ? label
+              : match.labelParts.map((part, at) =>
+                part.matched ? <mark key={at} class={MATCH_MARK}>{part.text}</mark> : part.text
+              )}
           </span>
           {second !== undefined && (
             <span
@@ -1140,10 +1178,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
           <span class="flex shrink-0 items-center gap-3">
             {shownMatch !== undefined && (
               // How the query found the result, in words: a typo fixed, the other layout.
-              <span
-                id={`${rowId}-match`}
-                class="rounded-md border border-subtle px-2 text-xs text-muted"
-              >
+              <span class="rounded-md border border-subtle px-2 text-xs text-muted">
                 {shownMatch}
               </span>
             )}
@@ -1155,7 +1190,6 @@ export function CommandPalette<T extends CommandPaletteOption>(
             )}
             {option.hint !== undefined && (
               <span
-                id={`${rowId}-hint`}
                 // On a phone the badge or the reason says enough; the hint makes room for them.
                 class={join(
                   "text-xs text-muted",
@@ -1365,6 +1399,18 @@ export function CommandPalette<T extends CommandPaletteOption>(
           >
             {countText}
           </p>
+          {
+            /* A plain paragraph, not a live region: the count above is all a screen reader hears
+            while typing, and the line is read in place with the results. */
+          }
+          {corrected !== undefined && (
+            <p
+              data-e2e={dataE2E === undefined ? undefined : `${dataE2E}-corrected`}
+              class="mx-2 px-3 pt-3 text-xs text-muted [overflow-wrap:anywhere]"
+            >
+              {labels.showingResultsFor(corrected)}
+            </p>
+          )}
           <ul
             id={listbox}
             role="listbox"
