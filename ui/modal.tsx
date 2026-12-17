@@ -406,7 +406,7 @@ export function Modal(
       if (!shouldRetargetFocus(target)) return
       restoreFocus(target)
       // A dialog nested in this one and unmounting in the same render is still modal here, so the
-      // trigger cannot take focus yet, and the teardown then drops focus to the body (#2114). A
+      // trigger cannot take focus yet, and the teardown then drops focus to the body. A
       // microtask runs after the whole commit; it tries once more only if focus was lost.
       const element = target as HTMLElement
       if (document.activeElement === element) return
