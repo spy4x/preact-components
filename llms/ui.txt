@@ -309,7 +309,7 @@ PricingTable	component	@spy4x/preact-ui	Plans side by side, each with its price,
 PricingTableLabels	type	@spy4x/preact-ui	Words `PricingTable` shows or announces.
 Progress	component	@spy4x/preact-ui	Determinate progress bar, or an indeterminate track when the reading is unknown.
 ProgressTone	type	@spy4x/preact-ui	Semantic colour of the filled portion, mapped onto the `theme/` colour atoms.
-Prose	component	@spy4x/preact-ui	The typography of an article: rendered Markdown (headings `h2` to `h4`, paragraphs, lists, code, quotes, tables, images, links and rules) set from the design tokens at a reading measure of about 65 characters, in light and dark.
+Prose	component	@spy4x/preact-ui	The typography of an article: rendered Markdown (headings `h2` to `h4`, paragraphs, lists, code, quotes, tables, images, links and rules) set from the design tokens, at most `max-w-2xl` wide (about 88 characters; a `max-w-lg` column around it gives about 65), in light and dark.
 ProseCodeCopy	component	@spy4x/preact-ui	Renders nothing; once mounted, wires every copy button `Prose` drew with `copyCode` on the page, through `enhanceCodeCopy`, and unwires them when it unmounts.
 ProseLabels	type	@spy4x/preact-ui	The words `Prose` adds to an article.
 QUICK_ADD_ANNOUNCE_PAUSE_MS	constant	@spy4x/preact-ui	How long the typing must pause before the live region reads the recognised parts out.
@@ -529,6 +529,7 @@ keyFaces	helper	@spy4x/preact-ui	The faces of every key in a combination, modifi
 labelOr	helper	@spy4x/preact-ui	The caller's label, or the library's English default.
 labelsFrom	helper	@spy4x/preact-ui	`useLabels` for a given translator, outside a component.
 languageName	helper	@spy4x/preact-ui	The name of a language in that language, first letter capitalised the way the language does it: `languageName("ru")` is `"Русский"`, `languageName("pt-BR")` `"Português (Brasil)"`.
+languageNameIn	helper	@spy4x/preact-ui	A language's name for a reader of `inLanguage`, first letter capitalised the way `inLanguage` does it: `languageNameIn("ru", "en")` is `"Russian"`, `languageNameIn("de", "fr")` `"Allemand"`.
 listboxContent	helper	@spy4x/preact-ui	Split a filtered list into "options to render" and "message to announce".
 matchOption	helper	@spy4x/preact-ui	How `query` matched one option, or `undefined` when it did not or the query is empty: what `matchEntry` from `@spy4x/platform/universal/text` says of its `label` and `aliases`, else `"detail"` when its `detail` holds the query.
 matchOptions	helper	@spy4x/preact-ui	The options that match `query`, best first, at most `limit` of them: the palette's default filter.
