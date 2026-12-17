@@ -2048,7 +2048,8 @@ function matchHighlightSpecs(): Spec[] {
           const line = palette.dialog.locator(`[data-e2e="palette-forgiving-corrected"]`)
           await line.filter({ hasText: /^Showing results for “combobox”$/ }).waitFor()
           await palette.field.fill("date pi")
-          await palette.dialog.getByRole("option", { name: "Date picker", exact: true }).waitFor()
+          // A row is named by everything it shows, label first: the marks must not split the label.
+          await palette.dialog.getByRole("option", { name: /^Date picker Forms\b/ }).waitFor()
           await line.waitFor({ state: "detached" })
           const marked = await marks(palette)
           if (marked.join("|") !== "Date|pi") throw new Error(`"date pi" marks ${marked.join("|")}`)
