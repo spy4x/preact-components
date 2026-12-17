@@ -1,5 +1,5 @@
 import type { Locator, Page } from "playwright-core"
-import { holdMs } from "../../checks/harness.ts"
+import { holdMs, scaleTimeout } from "../../checks/harness.ts"
 import { COPY_BUTTON_CHECKMARK } from "../../checks/ui/shared.ts"
 import type { Spec } from "../runner.ts"
 import { contrast, type Layer, paintedRgb } from "./shared.ts"
@@ -134,7 +134,10 @@ async function arm(page: Page, clipboard: "resolves" | "rejects"): Promise<void>
   }, clipboard === "resolves")
 }
 
-/** Wait until each named button shows its resting glyph and live region, and its text if given. */
+/**
+ * Wait until each named button shows its resting glyph and live region, and its text if given;
+ * throws after 3 s, scaled for a loaded host, as the old check's poll did.
+ */
 function untilAtRest(page: Page, buttons: Record<string, string | null>): Promise<unknown> {
   return page.waitForFunction(
     ({ buttons, cross, checkmark }) =>
@@ -145,6 +148,7 @@ function untilAtRest(page: Page, buttons: Record<string, string | null>): Promis
           icon !== checkmark && (text === null || button.textContent?.trim() === text)
       }),
     { buttons, cross: CROSS, checkmark: COPY_BUTTON_CHECKMARK },
+    { timeout: scaleTimeout(3_000) },
   )
 }
 
