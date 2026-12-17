@@ -899,7 +899,7 @@ function loopVideoSpecs(): Spec[] {
         await hint.waitFor({ state: "visible" })
         await page.keyboard.press("Escape")
         await hint.waitFor({ state: "hidden" })
-        const axe = await axePasses(page, ["#demo-LoopVideo"])
+        const axe = await axeCleanIn(page, ["#demo-LoopVideo"])
 
         // The row: the sibling after the clip's box, which holds the poster.
         const row = frame.locator("div:has(> picture) + div")
