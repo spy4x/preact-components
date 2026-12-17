@@ -331,4 +331,35 @@ describe("propNames", () => {
   it("calls a name with no declaration open, not empty", () => {
     expect(propNames("Missing", byName)).toBeNull()
   })
+
+  it("drops the keys an Omit names and keeps only those a Pick names", () => {
+    /** A one-parameter component whose props are `wrapper<WideProps, keys>`. */
+    const wrapped = (wrapper: string, keys: unknown) =>
+      declarationsByName([[
+        {
+          name: "Wrapped",
+          declarations: [{
+            kind: "function",
+            def: {
+              params: [{
+                tsType: {
+                  kind: "typeRef",
+                  value: { typeName: wrapper, typeParams: [ref("WideProps"), keys] },
+                },
+              }],
+            },
+          }],
+        },
+        { name: "WideProps", declarations: [iface(["text", "href", "mode"])] },
+      ] as never])
+    const key = (name: string) => ({ kind: "literal", value: { kind: "string", string: name } })
+    const keys = { kind: "union", value: [key("href"), key("mode")] }
+    expect(propNames("Wrapped", wrapped("Omit", keys))).toEqual(new Set(["text"]))
+    expect(propNames("Wrapped", wrapped("Omit", key("href")))).toEqual(new Set(["text", "mode"]))
+    expect(propNames("Wrapped", wrapped("Pick", keys))).toEqual(new Set(["href", "mode"]))
+    // Keys this reader cannot list (`keyof T`, a type parameter) keep every prop of the first type.
+    const opaque = { kind: "typeOperator", value: { operator: "keyof", tsType: ref("WideProps") } }
+    expect(propNames("Wrapped", wrapped("Omit", opaque))).toEqual(new Set(["text", "href", "mode"]))
+    expect(propNames("Wrapped", wrapped("Pick", opaque))).toEqual(new Set(["text", "href", "mode"]))
+  })
 })

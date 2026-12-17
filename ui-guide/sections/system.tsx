@@ -3171,6 +3171,12 @@ useEffect(() => {
         description: "A strip drawn right above the phone tab bar, such as an offline notice.",
       },
       {
+        name: "moreTab",
+        type: "RailMoreTab",
+        description:
+          "The phone bar's last slot: an `icon` drawn in place of the dots and a `counter` on its corner, spoken in its name. Its words are `labels.more`.",
+      },
+      {
         name: "footer",
         type: "ComponentChildren",
         description:
@@ -3229,6 +3235,11 @@ useEffect(() => {
         type: "AppShellItem[]",
         description:
           "The daily destinations, each a link with an icon. Four reach the phone bar; the rest go to the sheet.",
+      },
+      {
+        name: "currentKey",
+        type: "string",
+        description: 'The current item\'s key; that item gets `aria-current="page"`.',
       },
       {
         name: "account",
@@ -3450,6 +3461,30 @@ useEffect(() => {
         name: "vertical",
         type: `"up" | "down" | "auto"`,
         description: "Which way the menu opens; `up` by default, for the foot of a sidebar.",
+      },
+      {
+        name: "horizontal",
+        type: `"left" | "right"`,
+        default: `"left"`,
+        description: "Which edge of the trigger the menu lines up with.",
+      },
+      {
+        name: "tag",
+        type: "string",
+        description:
+          'A short word for the role the person is signed in as, such as `"Admin"`, drawn as a neutral badge on the trigger and in the header row.',
+      },
+      {
+        name: "header",
+        type: "boolean",
+        description:
+          "Draws a header row at the top of the menu with the avatar, the name, the e-mail and the `tag`. Without `headerHref` it is no item and is hidden from assistive technology, as the trigger's name already says who is signed in.",
+      },
+      {
+        name: "triggerClasses / panelClasses",
+        type: "string",
+        description:
+          "Utilities merged over the trigger's own, such as a rail cell's shape, and over the open menu's own, such as a placement beside a rail.",
       },
       {
         name: "headerHref / headerKeyshortcuts",
@@ -3811,6 +3846,19 @@ useEffect(() => {
         description: "Starts the week on another day, `1` = Monday … `7` = Sunday.",
       },
       {
+        name: "dateHref / monthHref",
+        type: "(date: string) => string",
+        default: "`?date=YYYY-MM-DD` / `?month=YYYY-MM-DD`",
+        description:
+          "The day links drawn without `onSelectDate` and the month arrows' links without `onSelectMonth`. Both defaults keep the current path.",
+      },
+      {
+        name: "lowAvailabilityThreshold",
+        type: "number",
+        default: "4",
+        description: "The available count at or below which a day gets the low-availability dot.",
+      },
+      {
         name: "headingLevel",
         type: "2 | 3 | 4 | 5 | 6",
         default: "3",
@@ -3900,6 +3948,39 @@ const state = readStateInit<{ userId: string; features: string[] }>()`,
         type: "string",
         description: "The author's Twitter/X handle, as `twitter:creator`.",
       },
+      {
+        name: "twitterSite",
+        type: "string",
+        description: 'The site\'s Twitter/X handle, such as `"@acme"`, as `twitter:site`.',
+      },
+      {
+        name: "twitterCard",
+        type: `"summary" | "summary_large_image"`,
+        default: "`summary_large_image` with an `ogImage`, else `summary`",
+        description: "Sets `twitter:card` when the default is wrong for the page.",
+      },
+      {
+        name: "ogType",
+        type: `"website" | "article" | "profile" | "service"`,
+        default: `"website"`,
+        description: "The page's `og:type`.",
+      },
+      {
+        name: "noindex",
+        type: "boolean",
+        description: "Writes `noindex, nofollow` instead of `index, follow`.",
+      },
+      {
+        name: "locale",
+        type: "string",
+        description: 'The page\'s `og:locale`, such as `"en_US"`.',
+      },
+      {
+        name: "alternates",
+        type: "{ lang: string; url: string }[]",
+        description:
+          'The page in other languages: one `<link rel="alternate" hreflang>` each and, with `locale` set, an `og:locale:alternate` for each other language. The shape is ts-libs\' `SitemapEntry.alternates`, so one list serves the head and the sitemap.',
+      },
     ],
     snippet: `<SEOHead
   title="Blue widget — Acme"
@@ -3945,7 +4026,13 @@ const tags = seoHeadTags(head)`,
         type: "Partial<SWUpdaterLabels>",
         default: "DEFAULT_SW_UPDATER_LABELS",
         description:
-          'The bar\'s words: `message` ("A new version is ready"), `reload` ("Reload") and `dismiss` ("Dismiss"). The props `message`, `reloadLabel` and `dismissLabel` are deprecated aliases that win over them.',
+          'The bar\'s words: `message` ("A new version is ready"), `reload` ("Reload") and `dismiss` ("Dismiss").',
+      },
+      {
+        name: "message / reloadLabel / dismissLabel",
+        type: "string",
+        description:
+          "Deprecated aliases of `labels.message`, `labels.reload` and `labels.dismiss` that win over them; removed in the next major.",
       },
       {
         name: "updateMessage",
