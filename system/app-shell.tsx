@@ -16,7 +16,13 @@
  */
 
 import { cn } from "@spy4x/preact-cn"
-import { IconAlertTriangle, IconBell, IconChevronRight, type IconProps } from "@spy4x/preact-icons"
+import {
+  IconAlertTriangle,
+  IconBell,
+  IconChevronRight,
+  type IconProps,
+  IconSpinner,
+} from "@spy4x/preact-icons"
 import { Avatar } from "@spy4x/preact-ui/avatar"
 import { useApplePlatform } from "@spy4x/preact-ui/hotkeys"
 import { Kbd, type KbdLabels } from "@spy4x/preact-ui/kbd"
@@ -252,14 +258,29 @@ function PendingAvatar({ size }: { size: "size-6" | "size-8" }): JSX.Element {
 /**
  * The control of one row of the sheet's account section, for `AccountEntry`: a link through the
  * router, or a button. A button closes the sheet through `data-rail-close`; `Rail` closes it on a
- * link's plain click itself, and leaves it open on a modified one. `after` follows the key hint,
- * so a trailing mark such as the header row's chevron stays last.
+ * link's plain click itself, and leaves it open on a modified one. `keepOpen` does neither: the
+ * row carries `data-keep-open`, which `Rail` honours. `busy` shows `DropdownItem`'s spinner and
+ * cancels the press, with no native `disabled`, which would drop focus to `<body>`. `after` follows
+ * the key hint, so a trailing mark such as the header row's chevron stays last.
  */
 function SheetControl(
-  { href, navigate, onClick, type = "button", keyshortcuts, dataE2E, children, after }:
+  {
+    href,
+    navigate,
+    onClick,
+    type = "button",
+    keyshortcuts,
+    busy,
+    keepOpen,
+    dataE2E,
+    children,
+    after,
+  }:
     & AccountControlProps
     & { after?: ComponentChildren },
 ): JSX.Element {
+  const ariaBusy = busy ? "true" : undefined
+  const stayOpen = keepOpen ? "" : undefined
   const apple = useApplePlatform()
   const shortcuts = entryKeyShortcuts(keyshortcuts, apple)
   const first = keyshortcuts?.[0]
@@ -279,12 +300,17 @@ function SheetControl(
         href={href}
         class={sheetRow}
         aria-keyshortcuts={shortcuts}
+        aria-busy={ariaBusy}
+        aria-disabled={ariaBusy}
         data-e2e={dataE2E}
+        data-keep-open={stayOpen}
         onClick={(event) => {
+          if (busy) return event.preventDefault()
           onClick?.()
           followLinkClick(event, { href, navigate })
         }}
       >
+        {busy && <IconSpinner class="size-4" />}
         {children}
         {hint}
         {after}
@@ -296,10 +322,15 @@ function SheetControl(
       type={type}
       class={sheetRow}
       aria-keyshortcuts={shortcuts}
-      data-rail-close=""
+      aria-busy={ariaBusy}
+      aria-disabled={ariaBusy}
+      data-rail-close={keepOpen ? undefined : ""}
       data-e2e={dataE2E}
-      onClick={onClick}
+      data-keep-open={stayOpen}
+      // Cancelling the click also stops a submit row from posting its form.
+      onClick={busy ? (event) => event.preventDefault() : onClick}
     >
+      {busy && <IconSpinner class="size-4" />}
       {children}
       {hint}
       {after}

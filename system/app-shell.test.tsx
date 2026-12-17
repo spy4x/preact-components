@@ -391,4 +391,117 @@ describe("AppShell", () => {
       expect(html).not.toContain(word)
     }
   })
+
+  it("draws a busy account row in the sheet with a spinner, busy and unavailable, keeping the sheet open", () => {
+    const html = shell({
+      account: {
+        user,
+        items: [{ label: "Export", href: "/export", busy: true }],
+        signOut: { label: "Sign out", action: "/sign-out", busy: true },
+      },
+    })
+    const sheet = whole(html, "app-shell-sheet-account", "dialog")
+    const busyRow = (tag: string, label: string) =>
+      new RegExp(
+        `<${tag}(?=[^>]*aria-busy="true")(?=[^>]*aria-disabled="true")(?=[^>]*data-keep-open)(?![^>]*data-rail-close)(?![^>]* disabled)[^>]*><svg[^>]*aria-hidden="true"[^>]*animate-spin[^>]*>(?:(?!</svg>).)*</svg>${label}</${tag}>`,
+      )
+    expect(sheet).toMatch(busyRow("a", "Export"))
+    expect(sheet).toMatch(busyRow("button", "Sign out"))
+  })
+
+  it("keeps the sheet open on a press of an account row given busy false, drawn without a spinner", () => {
+    const html = shell({
+      account: {
+        user,
+        items: [{ label: "Export", href: "/export", busy: false }],
+        signOut: { label: "Sign out", action: "/sign-out", busy: false },
+      },
+    })
+    const sheet = whole(html, "app-shell-sheet-account", "dialog")
+    expect(sheet).toMatch(/<a href="\/export"(?![^>]*aria-busy)[^>]*data-keep-open[^>]*>Export</)
+    expect(sheet).toMatch(
+      /<button type="submit"(?![^>]*aria-busy)(?![^>]*data-rail-close)[^>]*data-keep-open[^>]*>Sign out</,
+    )
+  })
+
+  it("leaves account rows without busy as they were: closing the sheet, never keeping it open", () => {
+    const sheet = whole(shell(), "app-shell-sheet-account", "dialog")
+    expect(sheet).not.toContain("data-keep-open")
+    expect(sheet).not.toContain("aria-busy")
+  })
+
+  it("ignores a click on a busy account link or button in the menu and the sheet", () => {
+    for (const busyItem of [{ href: "/export" }, {}]) {
+      const { cancelled, calls } = clickAccountItem({ ...busyItem, busy: true })
+      expect({ cancelled, calls }).toEqual({ cancelled: [true, true], calls: [] })
+    }
+  })
+
+  it("runs a click on an account button given busy false in the menu and the sheet", () => {
+    expect(clickAccountItem({ busy: false }).calls).toEqual(["onClick", "onClick"])
+  })
 })
+
+/**
+ * Render the shell with one account item labelled "Export" over `item`, which records its
+ * `onClick` and `navigate` calls, then plainly left-click it in the rail's menu and in the phone
+ * sheet, on a page at `https://app.example.com/home`. A server render has no click, so each
+ * handler is taken from the control's props as Preact creates it.
+ */
+function clickAccountItem(
+  item: { href?: string; busy?: boolean },
+): { cancelled: boolean[]; calls: string[] } {
+  const calls: string[] = []
+  const handlers: ((event: unknown) => void)[] = []
+  const before = options.vnode
+  options.vnode = (vnode: VNode) => {
+    const given = vnode.props as { "data-e2e"?: string; onClick?: (event: unknown) => void }
+    if (given["data-e2e"] === "export-item" && given.onClick) handlers.push(given.onClick)
+    before?.(vnode)
+  }
+  try {
+    shell({
+      navigate: (href) => calls.push(`navigate ${href}`),
+      account: {
+        user,
+        items: [{
+          label: "Export",
+          ...item,
+          onClick: () => calls.push("onClick"),
+          dataE2E: "export-item",
+        }],
+      },
+    })
+  } finally {
+    options.vnode = before
+  }
+  // One item in the rail's AccountMenu, one row in the phone sheet's account section.
+  if (handlers.length !== 2) throw new Error(`expected 2 Export controls, found ${handlers.length}`)
+  const location = Object.getOwnPropertyDescriptor(globalThis, "location")
+  Object.defineProperty(globalThis, "location", {
+    value: new URL("https://app.example.com/home"),
+    configurable: true,
+  })
+  const cancelled: boolean[] = []
+  try {
+    for (const handler of handlers) {
+      const event = {
+        button: 0,
+        ctrlKey: false,
+        metaKey: false,
+        shiftKey: false,
+        altKey: false,
+        defaultPrevented: false,
+        preventDefault() {
+          event.defaultPrevented = true
+        },
+      }
+      handler(event)
+      cancelled.push(event.defaultPrevented)
+    }
+  } finally {
+    if (location) Object.defineProperty(globalThis, "location", location)
+    else delete (globalThis as { location?: unknown }).location
+  }
+  return { cancelled, calls }
+}
