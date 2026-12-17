@@ -76,7 +76,7 @@ as one neutral line, `+3 vs previous 7 days` or `No change vs yesterday`, never 
 
 `linearScale`, `xLabelStride`, `previousPeriod`, `loadChartPayload`, `chartPayloadSchema`,
 `LoadPayloadResult`, `DateRange`, `useInView`, `InViewRef` and `InViewOptions`' `once` were removed
-(#861): nothing outside this package used them, and nothing inside it does.
+because nothing outside this package used them, and nothing inside it does.
 
 ## Usage
 
@@ -127,7 +127,7 @@ window's length, and pass it as a dashed series.
 
 ### Moving from `D3LineChart` and `CompareChart`
 
-Both were removed in favour of the one `LineChart` (#356), and `MetricPanel` with them.
+Both were removed in favour of the one `LineChart`, and `MetricPanel` with them.
 
 | Before                                             | Now                                                                                                                 |
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
