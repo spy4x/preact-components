@@ -154,8 +154,17 @@ export function DemoCard(
         className,
       )}
     >
+      {
+        /* `dir="auto"` on the title, the summary and each props sentence, each on its own: the
+        guide's English text keeps its direction on a right-to-left page, so a sentence ends with its
+        full stop on the right, while a translated Arabic one still runs right to left. The demo
+        stage and the class chips keep the page's. */
+      }
       <header class="flex flex-col gap-1 p-4 sm:p-6" data-card-part="header">
-        <Heading class="text-base font-semibold [overflow-wrap:anywhere] text-foreground">
+        <Heading
+          dir="auto"
+          class="text-base font-semibold [overflow-wrap:anywhere] text-foreground"
+        >
           {title ?? label}
         </Heading>
         {
@@ -166,7 +175,7 @@ export function DemoCard(
           /* A `div`, not a `p`: a JSX description may hold a list, and a list inside a paragraph
           is invalid HTML the browser repairs into a different tree than the one hydration meets. */
         }
-        <div class="text-sm [overflow-wrap:anywhere] text-muted">
+        <div dir="auto" class="text-sm [overflow-wrap:anywhere] text-muted">
           {description ?? <MarkdownText inline text={summary} />}
         </div>
         {classes && classes.length > 0
@@ -278,7 +287,7 @@ function PropsSummary(
                     </span>
                   )}
               </td>
-              <td class="py-2 text-muted @max-md:col-span-2 @max-md:pt-0">
+              <td dir="auto" class="py-2 text-muted @max-md:col-span-2 @max-md:pt-0">
                 <MarkdownText inline text={prop.description} />
               </td>
             </tr>
