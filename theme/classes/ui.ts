@@ -404,6 +404,7 @@ export const CLASSES: readonly string[] = [
   "h-9",
   "h-auto",
   "h-full",
+  "h-lh",
   "h-px",
   "has-[:checked]:bg-selected",
   "has-[:checked]:border-transparent",

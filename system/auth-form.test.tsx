@@ -345,6 +345,19 @@ describe("AuthForm", () => {
     )
   })
 
+  it("names the form with the caller's `ariaLabel` on every step", () => {
+    const credentials = render(<AuthForm {...base} ariaLabel="Sign in with passkeys" />)
+    expect(credentials).toContain('aria-label="Sign in with passkeys"')
+    expect(credentials).not.toContain('aria-label="Sign in"')
+    const code = render(<AuthForm {...base} step="one-time-code" ariaLabel="Check your email" />)
+    expect(code).toContain('aria-label="Check your email"')
+    expect(code).not.toContain('aria-label="Verify code"')
+  })
+
+  it("falls back to the default name when `ariaLabel` is empty", () => {
+    expect(render(<AuthForm {...base} ariaLabel="" />)).toContain('aria-label="Sign in"')
+  })
+
   it("gives two instances on the same page different field ids", () => {
     // Both in one tree, the way two cards on one guide page or two forms in one modal flow would
     // sit: `useId()` is scoped to the render tree, so two independent `render()` calls are not a
