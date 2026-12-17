@@ -80,7 +80,9 @@ describe("turnstileField", () => {
   it("shows the page's error in the alert after the box, which stays empty without one", () => {
     const html = field(TEST_SITE_KEY, { error: "Confirm you are a person" })
 
-    expect(html).toMatch(/class="peer cf-turnstile[^>]*><\/div><p role="alert"[^>]*>Confirm you are/)
+    expect(html).toMatch(
+      /class="peer cf-turnstile[^>]*><\/div><p role="alert"[^>]*>Confirm you are/,
+    )
     expect(field(TEST_SITE_KEY)).toMatch(/<p role="alert"[^>]*><\/p>/)
   })
 

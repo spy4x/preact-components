@@ -384,7 +384,8 @@ export const specs: readonly Spec[] = [
       if (await loadError.isVisible()) throw new Error("the load error showed before the delay")
       await loadError.waitFor({ timeout: FIELD_DELAY_MS * 3 })
       const after = (await group.boundingBox())?.height ?? 0
-      if (after !== before) throw new Error(`the group went from ${before} to ${after} px`)      await axeClean(page)
+      if (after !== before) throw new Error(`the group went from ${before} to ${after} px`)
+      await axeClean(page)
     },
   },
   {
