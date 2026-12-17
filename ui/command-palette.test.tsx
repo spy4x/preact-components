@@ -433,6 +433,45 @@ describe("CommandPalette command rows", () => {
     expect(row).toMatch(/class="line-clamp-2 [^"]*text-muted"/)
   })
 
+  it("describes a row with children as having more options, and a row without none", () => {
+    const html = render(
+      <CommandPalette
+        options={[option("Account", { children: [option("Profile")] }), option("Theme")]}
+        onSelect={() => {}}
+      />,
+    )
+    const row = rowOf(html, "Account")
+    const id = row.match(/<li id="([^"]+)"/)?.[1]
+    expect(row).toContain(`aria-describedby="${id}-more"`)
+    // Hidden, so it stays out of the row's name, which is the label alone.
+    expect(row).toContain(`<span id="${id}-more" hidden>Has more options</span>`)
+    expect(rowOf(html, "Theme")).not.toContain("aria-describedby")
+    expect(rowOf(html, "Theme")).not.toContain("Has more options")
+  })
+
+  it("puts each > of the commands hint in a left-to-right kbd, the hint's direction its own", () => {
+    const html = render(
+      <CommandPalette options={[option("Theme", { run: () => {} })]} onSelect={() => {}} />,
+    )
+    expect(html).toMatch(
+      /<span id="[^"]+-hint" dir="auto" [^>]*><kbd dir="ltr" [^>]*>><\/kbd> for commands<\/span>/,
+    )
+  })
+
+  it("uses the caller's words for the hint and the submenu cue", () => {
+    const html = render(
+      <CommandPalette
+        options={[option("Konto", { children: [option("Profil")], run: () => {} })]}
+        labels={{ commandsHint: "> für Befehle, > zum Filtern", hasChildren: "Mehr Optionen" }}
+        onSelect={() => {}}
+      />,
+    )
+    expect(html).toMatch(
+      /<kbd dir="ltr" [^>]*>><\/kbd> für Befehle, <kbd dir="ltr" [^>]*>><\/kbd> zum Filtern/,
+    )
+    expect(rowOf(html, "Konto")).toContain(" hidden>Mehr Optionen</span>")
+  })
+
   it("says a changed state as the label and the state by default", () => {
     expect(defaultCommandPaletteLabels.stateChanged("Theme", "Dark")).toBe("Theme: Dark")
   })
