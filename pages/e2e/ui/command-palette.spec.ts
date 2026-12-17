@@ -1480,21 +1480,22 @@ function paletteKeySpecs(): Spec[] {
           await page.keyboard.press("Backspace")
         }
         // The field is empty again but still in the text mode: Enter shows the line again, and a
-        // second Enter changes the live region again so a screen reader repeats it.
-        await palette.status.evaluate((line) => {
-          line.dataset.noticesSeen = "0"
-          new MutationObserver(() => {
-            if (line.textContent !== "Type the text first.") return
-            line.dataset.noticesSeen = String(Number(line.dataset.noticesSeen) + 1)
-          }).observe(line, { childList: true, characterData: true, subtree: true })
-        })
+        // second Enter changes the live region again so a screen reader repeats it. The browser
+        // tells a screen reader only what it lays out, so a laid-out frame must hold the empty
+        // line, still drawn: a resize of the line while it is empty and wider than 1px.
         await page.keyboard.press("Enter")
         await palette.status.filter({ hasText: /^Type the text first\.$/ }).waitFor()
+        await palette.status.evaluate((line) => {
+          new ResizeObserver(([entry]) => {
+            if (line.textContent === "" && entry.contentRect.width > 1) {
+              line.dataset.emptyLaidOut = "yes"
+            }
+          }).observe(line)
+        })
         await page.keyboard.press("Enter")
-        const announcedTwice = palette.status.and(page.locator(`[data-notices-seen="2"]`))
-        await announcedTwice.waitFor({ state: "attached", timeout: 3000 }).catch(async () => {
-          const seen = await palette.status.getAttribute("data-notices-seen")
-          throw new Error(`a second empty Enter was not announced again: seen ${seen} times`)
+        const emptied = palette.status.and(page.locator(`[data-empty-laid-out="yes"]`))
+        await emptied.waitFor({ state: "attached", timeout: 3000 }).catch(() => {
+          throw new Error("a second empty Enter laid out no empty line, so it is not said again")
         })
         await palette.status.filter({ hasText: /^Type the text first\.$/ }).waitFor()
         await page.keyboard.press("Backspace")

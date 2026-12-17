@@ -683,6 +683,8 @@ export function CommandPalette<T extends CommandPaletteOption>(
   // What the status region says after Enter on a disabled row, or after a kept-open command changed
   // its state. The next keystroke or opening clears it.
   const notice = useSignal("")
+  // True while a repeated empty Enter in a text mode holds the notice empty, keeping its line drawn.
+  const repeating = useSignal(false)
   // The kept-open command that ran last and the state it had then, until a render shows a new one.
   const ranKeptOpen = useRef<{ id: string; state: string | undefined } | null>(null)
   // The recent picks, newest first, as storage had them when the palette last opened.
@@ -942,16 +944,18 @@ export function CommandPalette<T extends CommandPaletteOption>(
     }
     const text = query.value.trim()
     if (option.takesText && text === "") {
-      // A second Enter clears the line for a frame first, so the live region changes and is read
-      // again.
+      // A second Enter empties the line for a moment first, so the live region changes and is read
+      // again. One frame is too short: the browser would never lay out, nor tell a screen reader,
+      // the empty line. The line stays drawn meanwhile, so the row below it does not jump.
       const again = notice.value === labels.textNeeded
       notice.value = again ? "" : labels.textNeeded
       if (again) {
-        requestAnimationFrame(() => {
-          if (path.value.at(-1)?.option === option && query.value.trim() === "") {
-            notice.value = labels.textNeeded
-          }
-        })
+        repeating.value = true
+        setTimeout(() => {
+          repeating.value = false
+          const still = dialog.current?.open && path.value.at(-1)?.option === option
+          if (still && query.value.trim() === "") notice.value = labels.textNeeded
+        }, 100)
       }
       return
     }
@@ -1463,7 +1467,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
               ? `m-2 px-3 py-6 text-center text-sm ${
                 status === labels.error ? "text-danger" : "text-muted"
               }`
-              : textMode && notice.value !== ""
+              : textMode && (notice.value !== "" || repeating.value)
               // The text mode lists only its own row, so the notice sits under the field.
               ? "mx-2 px-3 pt-3 text-xs text-muted"
               : "sr-only"}
