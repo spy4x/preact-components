@@ -106,6 +106,35 @@ describe("AppShell", () => {
     expect(region(shell(), "app-shell-sheet-account-header", "div")).not.toContain(chevron)
   })
 
+  it("heads the switcher in the phone sheet with Workspace, or labels.switcher, and not in the rail", () => {
+    const switcher = (place: string) => <p>{`switcher in ${place}`}</p>
+    const html = shell({ switcher })
+    const top = region(html, "rail-shell-overlay-top", "div")
+    expect(top).toMatch(
+      /<div role="group" aria-labelledby="([^"]+)"><h3 id="\1" class="px-3 pt-2 pb-1 text-xs font-medium text-muted">Workspace<\/h3><p>switcher in sheet<\/p>/,
+    )
+    const column = whole(html, "rail-shell-column", "aside")
+    expect(column).toContain("<p>switcher in rail</p>")
+    expect(column).not.toContain(">Workspace<")
+    const named = shell({ switcher, labels: { switcher: "Team" } })
+    expect(region(named, "rail-shell-overlay-top", "div")).toMatch(/<h3 [^>]*>Team<\/h3>/)
+    expect(named).not.toContain(">Workspace<")
+  })
+
+  it("draws no switcher heading in the sheet when the switcher has nothing for it", () => {
+    const html = shell({ switcher: (place) => place === "rail" ? <p>tile</p> : null })
+    expect(html).toContain("<p>tile</p>")
+    expect(html).not.toContain('data-e2e="rail-shell-overlay-top"')
+    expect(html).not.toContain(">Workspace<")
+  })
+
+  it("lets the phone sheet header's e-mail break at its parts", () => {
+    const html = shell({ account: { user: { name: "Ada", email: "ada.lovelace@example.com" } } })
+    expect(region(html, "app-shell-sheet-account-header", "div")).toContain(
+      "ada<wbr/>.lovelace@<wbr/>example<wbr/>.com",
+    )
+  })
+
   it("keeps one live region outside the rail, present and empty with no connection", () => {
     const quiet = shell()
     expect(quiet.match(/data-e2e="shell-ws-status"/g)).toHaveLength(1)

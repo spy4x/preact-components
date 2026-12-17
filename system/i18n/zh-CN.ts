@@ -18,6 +18,7 @@ export default {
     "other": "{count} 条未读",
   },
   "AppShell.notifications": "通知",
+  "AppShell.switcher": "工作区",
   "AuthForm.busy": "请稍候…",
   "AuthForm.code": "一次性验证码",
   "AuthForm.codeHint": "输入我们发给你的验证码。",

@@ -239,6 +239,15 @@ export function hasCount(counter: number | undefined): counter is number {
   return typeof counter === "number" && counter > 0
 }
 
+/**
+ * Whether a slot's render left nothing to draw: `null`, `undefined`, a boolean, an empty string,
+ * or a list of those. A component that renders `null` is not detected, since that needs a render.
+ */
+export function isEmptySlot(node: ComponentChildren): boolean {
+  if (node === null || node === undefined || typeof node === "boolean" || node === "") return true
+  return Array.isArray(node) && node.every((child) => isEmptySlot(child))
+}
+
 /** "99+" past 99: a badge has room for three characters. The accessible name keeps the count. */
 function badgeText(count: number): string {
   return count > 99 ? "99+" : String(count)
