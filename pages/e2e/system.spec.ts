@@ -2348,10 +2348,21 @@ export const specs: readonly Spec[] = [
         await more.scrollIntoViewIfNeeded()
         await more.tap()
         await sheet.waitFor({ state: "visible" })
+        // Settles a task after the `close` event, once every close listener, the sheet's own
+        // included, has run: focus is read where it ends, not where the dialog first restored it.
+        // Armed before the tap, so the listener is in place when the sheet closes.
+        await sheet.evaluate((dialog: Element & { e2eClosed?: Promise<void> }) => {
+          dialog.e2eClosed = new Promise<void>((resolve) =>
+            dialog.addEventListener("close", () => setTimeout(resolve), { once: true })
+          )
+        })
         // The sheet sits at the bottom; the window's top-left corner is backdrop.
         await tab.touchscreen.tap(8, 8)
-        await sheet.waitFor({ state: "hidden" })
-        await more.and(tab.locator(":focus")).waitFor()
+        await sheet.evaluate((dialog: Element & { e2eClosed?: Promise<void> }) => dialog.e2eClosed)
+        const focused = await tab.evaluate(() => document.activeElement?.outerHTML.slice(0, 80))
+        if (!(await more.evaluate((button) => button === document.activeElement))) {
+          throw new Error(`after a backdrop tap focus is on ${focused}, not More`)
+        }
         return "a backdrop tap closed the sheet and focus is on More"
       } finally {
         await context.close()
