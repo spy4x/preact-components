@@ -36,7 +36,6 @@ import { HONEYPOT_FIELD_NAME, honeypotFilled } from "@spy4x/platform/universal/h
 import type { ComponentChildren } from "preact"
 import { useSignal } from "@preact/signals"
 import { useEffect, useState } from "preact/hooks"
-import { ArabicSwitch } from "./arabic-demo.tsx"
 import { DemoNote } from "./demo-note.tsx"
 import type { DemoFragment } from "../registry.ts"
 
@@ -649,30 +648,28 @@ function SubscribeFormDemo() {
           subscribed.
         </DemoNote>
       </Stack>
-      <ArabicSwitch name="subscribe">
-        <Stack gap="xl">
-          {(["inline", "stacked"] as const).map((layout) => (
-            <Stack gap="sm" key={layout} data-e2e={`subscribe-${layout}`}>
-              <DemoNote>
-                {layout === "inline"
-                  ? "Inline, the default"
-                  : "Stacked: the button keeps the height of any form's button; only the inline row stretches it to the field"}
-              </DemoNote>
-              <SubscribeForm
-                key={state.value}
-                id={`guide-subscribe-${layout}`}
-                action={FORM_DEMO_ACTION}
-                layout={layout}
-                status={state.value}
-                email={previewEmail(state.value)}
-                error={previewError(state.value)}
-                privacyHref="https://example.com/privacy"
-                onSubmit={onSubmit}
-              />
-            </Stack>
-          ))}
-        </Stack>
-      </ArabicSwitch>
+      <Stack gap="xl">
+        {(["inline", "stacked"] as const).map((layout) => (
+          <Stack gap="sm" key={layout} data-e2e={`subscribe-${layout}`}>
+            <DemoNote>
+              {layout === "inline"
+                ? "Inline, the default"
+                : "Stacked: the button keeps the height of any form's button; only the inline row stretches it to the field"}
+            </DemoNote>
+            <SubscribeForm
+              key={state.value}
+              id={`guide-subscribe-${layout}`}
+              action={FORM_DEMO_ACTION}
+              layout={layout}
+              status={state.value}
+              email={previewEmail(state.value)}
+              error={previewError(state.value)}
+              privacyHref="https://example.com/privacy"
+              onSubmit={onSubmit}
+            />
+          </Stack>
+        ))}
+      </Stack>
       <Count e2e="subscribe-form-subscribes">subscribes: {subscribes.value}</Count>
     </Stack>
   )

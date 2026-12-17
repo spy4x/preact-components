@@ -1,6 +1,8 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { render } from "preact-render-to-string"
+import type { Translator } from "@spy4x/platform/universal/i18n"
+import { I18nContext, useT } from "@spy4x/preact-ui"
 import { DemoCard, MissingDemoBanner } from "./card.tsx"
 
 /** The opening tag of the card's snippet `<pre>`. */
@@ -19,6 +21,27 @@ describe("DemoCard", () => {
     expect(html).toContain("&lt;button>")
     expect(html).toMatch(/<code\b[^>]*>&lt;button><\/code>/)
     expect(html).not.toContain("`")
+  })
+
+  it("hands its demo the translator around it, with no lang, on a page that is not right to left", () => {
+    const outer: Translator<string> = {
+      language: "de",
+      dir: "ltr",
+      t: (key) => `de:${key}`,
+      parts: (key) => [`de:${key}`],
+    }
+    const Word = () => <span>{useT().t("Pagination.nextLabel")}</span>
+    const html = render(
+      <I18nContext.Provider value={outer}>
+        <DemoCard name="Pagination" label="Pagination" summary="Pages." snippet="x">
+          <Word />
+        </DemoCard>
+      </I18nContext.Provider>,
+    )
+
+    expect(html).toContain("<span>de:Pagination.nextLabel</span>")
+    expect(html).toMatch(/data-card-part="demo"/)
+    expect(html).not.toContain('lang="ar"')
   })
 
   it("makes its snippet a named Tab stop with a focus ring, laid out left to right", () => {
