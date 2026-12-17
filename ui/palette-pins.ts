@@ -1,6 +1,7 @@
-// Package-internal: the rows `CommandPalette` pins above the rest, Recent and Best match, and the
-// storage of the recent picks. Only `addCommandPaletteRecent` and `clearCommandPaletteRecent` are
-// public, re-exported by `command-palette.tsx`.
+// Package-internal: the rows `CommandPalette` pins above the rest, Recent and Best match, the
+// storage of the recent picks, and the two decisions around them: which picks join Recent and what
+// the count region says. Only `addCommandPaletteRecent` and `clearCommandPaletteRecent` are public,
+// re-exported by `command-palette.tsx`.
 
 import type { KeyValueStore } from "@spy4x/platform/universal/key-value-store"
 import { fold } from "./combobox.tsx"
@@ -85,6 +86,33 @@ export function bestMatch<
     option.run !== undefined && option.disabledReason === undefined &&
     [option.label, ...option.aliases ?? []].some((name) => fold(name).startsWith(needle))
   )
+}
+
+/**
+ * Whether a pick joins Recent: one made at the top level, or a text row picked at its own level
+ * (it is the one entered level). A child of an entered level never does.
+ *
+ * @param levels The rows entered so far, outermost first.
+ * @param option The row picked.
+ */
+export function isRecentPick<T>(levels: readonly T[], option: T): boolean {
+  return levels.length === 0 || (levels.length === 1 && option === levels[0])
+}
+
+/**
+ * What the count region says: the number of results through `results`, only when no status line
+ * shows (`status` is empty) and the count was taken and is above zero; otherwise nothing.
+ *
+ * @param status The status line, empty when the list shows rows.
+ * @param counted The rows counted after the typing pause, or `null` before it.
+ * @param results The label that words a count, such as `labels.results`.
+ */
+export function paletteCount(
+  status: string,
+  counted: number | null,
+  results: (count: number) => string,
+): string {
+  return status === "" && counted !== null && counted > 0 ? results(counted) : ""
 }
 
 /**

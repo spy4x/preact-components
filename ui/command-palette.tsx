@@ -25,7 +25,15 @@ import { BADGE_BASE, BADGE_FILLED_GRAY } from "./plain-classes.ts"
 import { acquireScrollLock, type ScrollLock } from "./scroll-lock.ts"
 import { useBackdropPress } from "./backdrop-press.ts"
 import type { KeyValueStore } from "@spy4x/platform/universal/key-value-store"
-import { addRecent, bestMatch, readRecent, recentOptions, writeRecent } from "./palette-pins.ts"
+import {
+  addRecent,
+  bestMatch,
+  isRecentPick,
+  paletteCount,
+  readRecent,
+  recentOptions,
+  writeRecent,
+} from "./palette-pins.ts"
 
 export { addCommandPaletteRecent, clearCommandPaletteRecent } from "./palette-pins.ts"
 
@@ -905,7 +913,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
     // A top-level pick, a text row's included, joins the recent ones. The list on screen keeps its
     // order until the next opening, so a kept-open command stays where it is.
     const kept = latest.current.recent
-    if (kept !== undefined && (levels.length === 0 || (levels.length === 1 && option === level))) {
+    if (kept !== undefined && isRecentPick(levels, option)) {
       const { storageKey, storage } = kept
       writeRecent(storageKey, addRecent(readRecent(storageKey, storage), option.id), storage)
     }
@@ -1058,9 +1066,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
     const pause = setTimeout(() => counted.value = flat.length, COUNT_PAUSE_MS)
     return () => clearTimeout(pause)
   }, [countFor])
-  const countText = status === "" && counted.value !== null && counted.value > 0
-    ? labels.results(counted.value)
-    : ""
+  const countText = paletteCount(status, counted.value, labels.results)
   const firstHotkey = hotkeys[0]
   const shortcuts = hotkeys.length === 0
     ? undefined

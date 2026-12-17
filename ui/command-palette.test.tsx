@@ -18,6 +18,8 @@ import {
   addRecent,
   bestMatch,
   clearCommandPaletteRecent,
+  isRecentPick,
+  paletteCount,
   parseRecent,
   readRecent,
   RECENT_MAX_LENGTH,
@@ -457,6 +459,15 @@ function fakeStorage(throws = false): KeyValueStore & { map: Map<string, string>
 }
 
 describe("CommandPalette recent picks", () => {
+  it("records a top-level pick and a text row's own pick, never a child of an entered level", () => {
+    const [a, b, c] = [option("A"), option("B"), option("C")]
+    expect(isRecentPick([], a)).toBe(true)
+    expect(isRecentPick([a], a)).toBe(true)
+    expect(isRecentPick([a], b)).toBe(false)
+    expect(isRecentPick([a, b], b)).toBe(false)
+    expect(isRecentPick([a, b], c)).toBe(false)
+  })
+
   const ids = (count: number) => Array.from({ length: count }, (_, index) => `id-${index}`)
 
   it("reads nothing from a missing, too long, broken or non-array value", () => {
@@ -576,6 +587,11 @@ describe("CommandPalette best match", () => {
     expect(bestMatch([options[0], theme], "Thè")?.label).toBe("Theme")
   })
 
+  it("ignores spaces, tabs and new lines around the query", () => {
+    expect(bestMatch(options, "  dark  ")?.label).toBe("Darken")
+    expect(bestMatch(options, "\tdark\n")?.label).toBe("Darken")
+  })
+
   it("picks none for an empty query, a plain option or a name that only contains the query", () => {
     expect(bestMatch(options, " ")).toBeUndefined()
     expect(bestMatch([options[0]], "dark")).toBeUndefined()
@@ -620,6 +636,16 @@ describe("CommandPalette count and key hints", () => {
   it("counts one result and many by default", () => {
     expect(defaultCommandPaletteLabels.results(1)).toBe("1 result")
     expect(defaultCommandPaletteLabels.results(5)).toBe("5 results")
+  })
+
+  it("says a count only with no status line and at least one counted row", () => {
+    const { results } = defaultCommandPaletteLabels
+    expect(paletteCount(`Searching…`, 3, results)).toBe("")
+    expect(paletteCount(`Couldn't search. Try again.`, 3, results)).toBe("")
+    expect(paletteCount("", null, results)).toBe("")
+    expect(paletteCount("", 0, results)).toBe("")
+    expect(paletteCount("", 1, results)).toBe("1 result")
+    expect(paletteCount("", 5, results)).toBe("5 results")
   })
 
   it("keeps the count region empty until typing pauses", () => {

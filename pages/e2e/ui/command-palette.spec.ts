@@ -1795,6 +1795,22 @@ function pinnedRowSpecs(): Spec[] {
         await palette.field.fill("zzzz")
         await palette.status.filter({ hasText: "Nothing matches." }).waitFor()
         await palette.count.filter({ hasText: /^$/ }).waitFor({ state: "attached" })
+        // Past the pause (250 ms) the region must still be empty: 0 rows are never counted.
+        await page.waitForFunction(() => {
+          const log = (globalThis as unknown as { paletteCountLog: { at: number; text: string }[] })
+            .paletteCountLog
+          const typed = log.findLast((entry) => entry.text === "<input>")
+          return typed !== undefined && performance.now() - typed.at > 300
+        })
+        const late = await page.evaluate(() => {
+          const log = (globalThis as unknown as { paletteCountLog: { at: number; text: string }[] })
+            .paletteCountLog
+          const typed = log.findLastIndex((entry) => entry.text === "<input>")
+          return log.slice(typed + 1).filter((entry) => entry.text !== "").map((entry) =>
+            entry.text
+          )
+        })
+        if (late.length > 0) throw new Error(`said after Nothing matches.: ${late.join(", ")}`)
       },
     },
     {
