@@ -3184,7 +3184,8 @@ and `BillingInterval`'s `Month` and `Year` match its `BillingPeriod`'s `Monthly`
 `status` and `interval` also take the plain numbers, so an app passes a same-valued enum of its
 own, or that package's, without a cast. Amounts are integers
 in the currency's smallest unit, formatted with `formatMoney` from `@spy4x/platform`. A whole price
-prints without cents ("€9", not "€9.00"); any other keeps them ("€9.99").
+prints without cents ("€9", not "€9.00"); any other keeps them ("€9.99"). An amount that is not
+a safe integer (`12.5`, `NaN`) throws during render, with an error that names the plan.
 
 `PricingTable` lists each price as its own plan: a plan sold monthly and yearly is two entries with
 two IDs, and a plan with no `interval` (a free plan) shows under both. Every "Choose" is a
@@ -3215,7 +3216,9 @@ parked on the form goes back to its button.
 
 A callback that throws or rejects is not swallowed: the error goes to the global `reportError`, so
 it reaches the console and the app's `error` listener, and the form shows and announces the `failed`
-label ("Something went wrong. Try again.") under its button until the next submit.
+label ("Something went wrong. Try again.") under its button until the next submit. In
+`PricingTable`, that is the next submit of any plan, so a failure never shows under a plan the
+visitor has since moved away from.
 
 The app owns `pending`, so the app clears it when the browser restores the page from its
 back/forward cache. Otherwise a visitor who comes Back from checkout finds every "Choose" still
