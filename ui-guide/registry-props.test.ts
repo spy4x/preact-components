@@ -10,7 +10,6 @@ import { entryPoints, memberConfig } from "../infra/scripts/workspace.ts"
 import { isComponent, packageExports } from "./coverage.ts"
 import { demoRegistry, packageIds } from "./registry.ts"
 import { classDemoNames } from "./registry-internals.ts"
-import { KNOWN_UNNAMED_PROPS } from "./registry-props-known.ts"
 import {
   type CardInput,
   declarationsByName,
@@ -82,7 +81,7 @@ describe("guide snippets and props rows", () => {
 
 /**
  * Kinds of prop a card need not name, each with why. Anything else a component declares is named in
- * its props table, a snippet or a demo, or listed in `KNOWN_UNNAMED_PROPS`.
+ * its props table, a snippet or a demo.
  */
 const UNNAMED_KINDS: { test: (prop: string) => boolean; why: string }[] = [
   {
@@ -134,11 +133,8 @@ describe("guide cards", () => {
       (component) => components.has(component) ? propNames(component, byName, own) : undefined,
       demoSources,
     ).filter((name) => !UNNAMED_KINDS.some(({ test }) => test(name.split(".")[1])))
-    const known = new Set(KNOWN_UNNAMED_PROPS)
-    // A new prop fails until its card names it.
-    expect(unnamed.filter((name) => !known.has(name))).toEqual([])
-    // A listed prop the card now names fails until it leaves the list, so the list only shrinks.
-    expect(KNOWN_UNNAMED_PROPS.filter((name) => !unnamed.includes(name))).toEqual([])
+    // A prop fails until its card names it.
+    expect(unnamed).toEqual([])
   })
 })
 

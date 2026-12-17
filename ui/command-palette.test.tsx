@@ -352,6 +352,13 @@ describe("CommandPalette", () => {
     void <CommandPalette search={search} debounce={50} onSelect={() => {}} />
   })
 
+  it("takes searchKey with search only, refusing it with options as a type error", () => {
+    const search = () => Promise.resolve(options)
+    // @ts-expect-error: `searchKey` re-asks `search`, which a local palette has none of.
+    void <CommandPalette options={options} searchKey={1} onSelect={() => {}} />
+    void <CommandPalette search={search} searchKey="v2" onSelect={() => {}} />
+  })
+
   it("hands search a show function for an early answer, typed as the options", () => {
     const early = (_query: string, _signal: AbortSignal, show: (found: typeof options) => void) => {
       show(options)
