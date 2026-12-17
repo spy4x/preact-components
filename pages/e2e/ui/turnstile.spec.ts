@@ -1,5 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright"
 import type { Page } from "playwright-core"
+import { holdsFor } from "../../checks/ui/shared.ts"
 import type { Spec } from "../runner.ts"
 
 /** Every URL Cloudflare's script is loaded from; the specs answer it and never reach the network. */
@@ -399,8 +400,13 @@ export const specs: readonly Spec[] = [
       )
       const { group, loadError } = await drawField(page)
       await group.getByRole("checkbox").waitFor()
-      await page.waitForTimeout(FIELD_DELAY_MS + 1_000)
-      if (await loadError.isVisible()) throw new Error("the load error showed over a drawn widget")
+      const hidden = await holdsFor(
+        async () => !await loadError.isVisible(),
+        FIELD_DELAY_MS + 1_000,
+      )
+      if (!hidden.held) {
+        throw new Error(`the load error showed over a drawn widget after ${hidden.elapsedMs} ms`)
+      }
     },
   },
   {
