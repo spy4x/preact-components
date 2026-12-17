@@ -3351,6 +3351,12 @@ const rows = [
         description: "Quiet milliseconds before `search`.",
       },
       {
+        name: "searchKey",
+        type: "string | number",
+        description:
+          "Change it when the data `search` reads changes: the open palette asks `search` again at once for its top-level query, keeping the highlighted option. A change while closed does nothing.",
+      },
+      {
         name: "labels",
         type: "Partial<CommandPaletteLabels>",
         description:
@@ -3737,12 +3743,13 @@ const paletteLongFruit = {
  * quickly, so a stale answer arrives after the fresh one; `slow` never answers, so the loading state
  * stays as long as anyone looks at it; and `boom` fails. Every other query answers even after
  * `signal` aborts, so the palette alone has to drop the stale answer, and it reports each aborted
- * query through `onAbort`.
+ * query through `onAbort`. With `mango` it also stocks Mango, after the other fruits.
  */
 function paletteFruitSearch(
   query: string,
   signal: AbortSignal,
   onAbort: (query: string) => void,
+  mango: boolean,
 ): Promise<CommandPaletteOption[]> {
   const needle = query.trim().toLowerCase()
   const delay = needle.length === 1 ? 900 : 100
@@ -3753,8 +3760,9 @@ function paletteFruitSearch(
   return new Promise((resolve, reject) =>
     setTimeout(() => {
       if (needle === "boom") return reject(new Error("The pretend server failed"))
+      const stock = mango ? [...paletteFruits, "Mango"] : paletteFruits
       resolve(
-        (needle === "" ? paletteFruits : [...paletteFruits, paletteLongFruit.name])
+        (needle === "" ? stock : [...stock, paletteLongFruit.name])
           .filter((fruit) => fruit.toLowerCase().includes(needle))
           .map((fruit) => ({
             id: fruit,
@@ -3810,7 +3818,8 @@ function paletteNoteSearch(
 /**
  * `CommandPalette` seven ways. The first filters its own options and opens on Ctrl+P (⌘P on a Mac),
  * since this page's header search already owns `/` and Ctrl+K. The second asks a pretend server and
- * has no hotkey. The third puts the first one's options behind the icon trigger, whose tooltip
+ * has no hotkey; a button beside it adds or removes Mango from its stock a second later, and the
+ * new `searchKey` makes an open palette search again. The third puts the first one's options behind the icon trigger, whose tooltip
  * shows Ctrl+Shift+K (⌘⇧K on a Mac). The fourth is the field trigger, opening on a query with a
  * typo, and says how each result matched. The fifth lists commands: a theme toggle that stays open,
  * a shortcut, a command that cannot run, one that moves focus to the card's note, a quick-create
@@ -3827,6 +3836,9 @@ function CommandPaletteDemo() {
   const searches = useSignal(0)
   const answered = useSignal(0)
   const aborted = useSignal<string[]>([])
+  const mango = useSignal(false)
+  const restock = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => () => clearTimeout(restock.current), [])
   const theme = useSignal("Light")
   const ran = useSignal("nothing yet")
   const log = useRef<HTMLSpanElement>(null)
@@ -3858,18 +3870,30 @@ function CommandPaletteDemo() {
               searches.value++
               const answer = paletteFruitSearch(query, signal, (stale) => {
                 aborted.value = [...aborted.value, stale]
-              })
+              }, mango.value)
               // Counts every answer, a stale one too, so a check knows when the last has landed.
               const count = () => answered.value++
               answer.then(count, count)
               return answer
             }}
             hotkeys={[]}
+            searchKey={mango.value ? 1 : 0}
             dataE2E="palette-remote"
             labels={{ placeholder: "Find a fruit…" }}
             onSelect={(option) => pickedRemote.value = option.label}
           />
         </Labelled>
+        <Button
+          variant="outline"
+          size="sm"
+          data-e2e="palette-remote-mango"
+          onClick={() => {
+            clearTimeout(restock.current)
+            restock.current = setTimeout(() => mango.value = !mango.value, 1000)
+          }}
+        >
+          {mango.value ? "Remove Mango in 1 s" : "Add Mango in 1 s"}
+        </Button>
       </Cluster>
       {/* Centred on its own row, so the tooltip under the magnifier fits the column. */}
       <Cluster justify="center">

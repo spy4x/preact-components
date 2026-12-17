@@ -365,6 +365,7 @@ export interface CommandPaletteLocalProps<T extends CommandPaletteOption>
   filter?: (options: readonly T[], query: string) => readonly T[]
   search?: never
   debounce?: never
+  searchKey?: never
 }
 
 /** The remote data mode: the palette asks `search` for the options of each query. */
@@ -399,6 +400,13 @@ export interface CommandPaletteRemoteProps<T extends CommandPaletteOption>
   ) => Promise<readonly T[]>
   /** Milliseconds of quiet typing before `search` is called. Defaults to `200`. */
   debounce?: number
+  /**
+   * What the answers depend on beyond the query, such as a version of the data `search` reads.
+   * When it changes while the palette is open, the palette calls `search` again at once for the
+   * current top-level query, with no debounce, and keeps the highlighted option, found by its `id`.
+   * A change while the palette is closed does nothing, since opening searches anyway.
+   */
+  searchKey?: string | number
   options?: never
   filter?: never
 }
@@ -744,14 +752,17 @@ export function CommandPalette<T extends CommandPaletteOption>(
     stale?.abort()
   }
 
-  /** Asks `search` for `text` after `delay` milliseconds, replacing any earlier call. */
-  const ask = (text: string, delay: number) => {
+  /**
+   * Asks `search` for `text` after `delay` milliseconds, replacing any earlier call. `current` says
+   * the listed rows already answer `text`, so they count as an early answer.
+   */
+  const ask = (text: string, delay: number, current = false) => {
     cancel()
     const search = latest.current.search
     if (search === undefined) return
     // The previous query's answer stays listed, so the list does not blink on every keystroke. Enter
     // waits for the new answer instead of picking from it (see `onKeyDown`).
-    remote.value = { status: Status.LOADING, options: remote.value.options }
+    remote.value = { status: Status.LOADING, options: remote.value.options, early: current }
     slowTimer.current = setTimeout(() => {
       slowTimer.current = undefined
       if (remote.value.status === Status.LOADING) {
@@ -826,6 +837,17 @@ export function CommandPalette<T extends CommandPaletteOption>(
       unlock()
     }
   }, [])
+
+  // A new `searchKey` asks the open palette's top-level query again at once. Rows still listed from
+  // an earlier query are not its answer, so Enter keeps waiting over them, and an Enter already
+  // waiting picks the new answer's first row.
+  useEffect(() => {
+    if (!dialog.current?.open) return
+    const waiting = pickWhenAnswered.current
+    const { status, early } = remote.value
+    ask(path.value[0]?.query ?? query.value, 0, status === Status.IDLE || early === true)
+    pickWhenAnswered.current = waiting
+  }, [props.searchKey])
 
   /**
    * Opens the palette with `typed` in the field, the caret after it, or else with `defaultQuery`
