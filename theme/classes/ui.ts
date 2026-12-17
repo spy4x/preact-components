@@ -95,6 +95,7 @@ export const CLASSES: readonly string[] = [
   "[counter-increment:step]",
   "[counter-reset:step]",
   "[details[open]_&]:hidden",
+  "[font:inherit]",
   "[grid-area:1/1]",
   "[inset-inline-start:calc(0.625rem+(100%-1.25rem)*attr(data-at_type(<number>)))]",
   "[overflow-wrap:anywhere]",
