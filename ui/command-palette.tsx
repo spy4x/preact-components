@@ -403,8 +403,9 @@ export interface CommandPaletteRemoteProps<T extends CommandPaletteOption>
   /**
    * What the answers depend on beyond the query, such as a version of the data `search` reads.
    * When it changes while the palette is open, the palette calls `search` again at once for the
-   * current top-level query, with no debounce, and keeps the highlighted option, found by its `id`.
-   * A change while the palette is closed does nothing, since opening searches anyway.
+   * current top-level query, with no debounce. When the listed rows answer that query, it keeps the
+   * highlighted option, found by its `id`. A change while the palette is closed does nothing, since
+   * opening searches anyway.
    */
   searchKey?: string | number
   options?: never
@@ -571,7 +572,10 @@ enum Status {
 interface Remote<T> {
   status: Status
   options: readonly T[]
-  /** The options are an early answer the current call gave through `show`. */
+  /**
+   * The options already answer the current call's query: an early answer it gave through `show`,
+   * or the previous answer a new `searchKey` asks again for.
+   */
   early?: boolean
 }
 

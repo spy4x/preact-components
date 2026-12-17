@@ -2463,9 +2463,10 @@ It takes its results one of two ways, never both:
   the empty query whenever the listed answer holds an option with `run`, except while "Searching…" or the error shows beside the field.
 - `searchKey`: when the data `search` reads changes, such as a group that loads after the palette
   opened, change `searchKey`. While the palette is open it calls `search` again at once for the
-  top-level query, with no debounce, and keeps the highlighted option by its `id`; the rows already
-  listed count as an early answer, so Enter picks from them. A change while it is closed does
-  nothing, since opening searches anyway.
+  top-level query, with no debounce. When the rows already listed answer that query, they count as
+  an early answer: the highlighted option is kept by its `id` and Enter picks from them. Rows of an
+  earlier query still waiting for its answer do not, as after any keystroke. A change while it is
+  closed does nothing, since opening searches anyway.
 
 An option is `{ id, label, detail?, hint?, group?, aliases? }`, and `onSelect` receives the same
 object, so it can carry whatever the app needs, such as an `href`. Every result row carries how the
