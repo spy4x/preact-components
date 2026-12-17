@@ -576,8 +576,8 @@ const DROPDOWN_TRIGGERS_PER_CARD: Record<string, number> = {
   "demo-WidgetCard": 1,
   // One "Actions for …" menu per widget of the demo dashboard behind the dialog.
   "demo-LayoutCustomiser": 3,
-  // Its Tags and Author menus and the sort.
-  "demo-FilterBar": 3,
+  // Its Tags and Author menus and the sort, then the activity log's Event and Project menus.
+  "demo-FilterBar": 5,
   // One "Actions for …" menu per ready file: tickets.png, the booking PDF and beach.jpg.
   "demo-AttachmentList": 3,
   // The header language menu.
