@@ -101,7 +101,7 @@ function StatusIcon({ status, danger }: { status: CopyStatus; danger: string }):
 
 /**
  * `Button` with its classes composed by `join`: rendering `Button` itself would bring `cn`, and
- * with it `tailwind-merge`, into every island that renders a `CopyButton` (#1490).
+ * with it `tailwind-merge`, into every island that renders a `CopyButton`.
  */
 const JoinedButton = createButton(buttonClassesJoined)
 
