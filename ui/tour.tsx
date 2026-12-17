@@ -18,8 +18,11 @@ export interface TourStep {
   placement?: CoachmarkPlacement
 }
 
-/** Why a tour asked to close: Done on the last step, Skip or × on any step, or Escape. */
-export type TourCloseReason = "done" | "skip" | "escape"
+/**
+ * Why a tour asked to close: Done on the last step, Skip or × on any step, Escape, or Go to, which
+ * has just clicked the step's target.
+ */
+export type TourCloseReason = "done" | "skip" | "escape" | "goto"
 
 export interface TourProps {
   /** The steps in order. */
@@ -30,7 +33,7 @@ export interface TourProps {
   index: number
   /** Called by Next and Back with the index to show. */
   onIndexChange: (next: number) => void
-  /** Called by Done, Skip, × and Escape. The app sets `open` to `false`. */
+  /** Called by Done, Skip, ×, Escape and Go to. The app sets `open` to `false`. */
   onClose: (reason: TourCloseReason) => void
   /** Next's label. Defaults to `"Next"`. */
   nextLabel?: string
@@ -63,7 +66,8 @@ const TOUR_LABELS: Required<
  * A guided tour: one `Coachmark` for the step at `index`, with the step count, Skip, Back and Next
  * (Done on the last step). The app owns `open` and `index`, so it can also move the tour on when
  * the user does what a step asks. Each new step moves focus to its heading; closing hands focus
- * back to where it was when the tour opened. An `index` outside `steps` shows nothing.
+ * back to where it was when the tour opened, except after Go to, which clicks the step's target and
+ * leaves focus where that click put it. An `index` outside `steps` shows nothing.
  */
 export function Tour(
   {
@@ -106,7 +110,7 @@ export function Tour(
       closeLabel={closeLabel}
       goToLabel={goToLabel}
       describedBy={countId}
-      onClose={(reason) => onClose(reason === "escape" ? "escape" : "skip")}
+      onClose={(reason) => onClose(reason === "close" ? "skip" : reason)}
       footer={
         <>
           <p id={countId} class="me-auto text-xs text-muted">

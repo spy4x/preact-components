@@ -15,11 +15,30 @@ function rootClass(html: string): string {
 }
 
 describe("Card", () => {
-  it("emits only the shipped card class", () => {
+  it("emits the shipped card class with the light-only raised shadow", () => {
     const html = render(<Card>x</Card>)
 
-    expect(rootClass(html)).toBe("pc-card")
-    expect(html).toBe('<div class="pc-card">x</div>')
+    expect(rootClass(html)).toBe("pc-card shadow-raised dark:shadow-none")
+    expect(html).toBe('<div class="pc-card shadow-raised dark:shadow-none">x</div>')
+  })
+
+  it("lets a caller override the light raised shadow through class", () => {
+    const html = render(<Card class="shadow-none">x</Card>)
+
+    expect(rootClass(html).split(" ")).not.toContain("shadow-raised")
+    expect(rootClass(html).split(" ")).toContain("shadow-none")
+  })
+
+  it("replaces the default shadow with a caller's variant shadow utility", () => {
+    const html = render(<Card class="p-6 md:shadow-lg">x</Card>)
+
+    expect(rootClass(html)).toBe("pc-card p-6 md:shadow-lg")
+  })
+
+  it("keeps the default shadow beside a caller's drop-shadow filter", () => {
+    const html = render(<Card class="drop-shadow-sm">x</Card>)
+
+    expect(rootClass(html)).toBe("pc-card shadow-raised dark:shadow-none drop-shadow-sm")
   })
 
   it("stacks the caller's utilities after the shipped class", () => {
@@ -28,7 +47,7 @@ describe("Card", () => {
     // section-specific classes — see the `CardBody` case below.
     const html = render(<Card class="max-w-md p-6">x</Card>)
 
-    expect(rootClass(html)).toBe("pc-card max-w-md p-6")
+    expect(rootClass(html)).toBe("pc-card shadow-raised dark:shadow-none max-w-md p-6")
   })
 
   it("passes through id, aria attributes and data-e2e", () => {
@@ -39,7 +58,7 @@ describe("Card", () => {
     )
 
     expect(html).toContain('<div id="invoice" aria-label="Invoice summary" data-e2e="invoice-card"')
-    expect(html).toContain('class="pc-card"')
+    expect(html).toContain('class="pc-card shadow-raised dark:shadow-none"')
   })
 
   it("does not invent header, body or footer children", () => {
@@ -173,7 +192,7 @@ describe("Card composition", () => {
       </Card>,
     )
 
-    expect(rootClass(html)).toBe("pc-card max-w-md")
+    expect(rootClass(html)).toBe("pc-card shadow-raised dark:shadow-none max-w-md")
     expect(html.indexOf("pc-card-header")).toBeLessThan(html.indexOf("pc-card-body"))
     expect(html.indexOf("pc-card-body")).toBeLessThan(html.indexOf("pc-card-footer"))
     expect(html).toContain("No invoices yet.")
@@ -183,7 +202,7 @@ describe("Card composition", () => {
   it("renders a card that only has children and no sections", () => {
     const html = render(<Card>bare</Card>)
 
-    expect(html).toBe('<div class="pc-card">bare</div>')
+    expect(html).toBe('<div class="pc-card shadow-raised dark:shadow-none">bare</div>')
   })
 })
 

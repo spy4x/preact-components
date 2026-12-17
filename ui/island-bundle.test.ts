@@ -12,8 +12,11 @@
  * composes `Button`'s classes with `join`, so an island that styles a link as a button through it
  * carries neither `tailwind-merge` nor `Button`'s own code; `ImageGallery`, `ScreenTour` and
  * `Modal`'s close button use it since #1477, so they, `Lightbox` (through `Modal`) and the modal
- * over a combobox carry neither. Each fixture under `testdata/` is such an island, and is bundled
- * here the way an app's build bundles one: `deno bundle --platform browser --minify`.
+ * over a combobox carry neither. `Kbd`, `Card` and `TagInput` join their classes too (#1715), so
+ * they carry no `tailwind-merge`. `CopyBlock` keeps `cn`: its `CopyButton` renders `Button`, so a
+ * `CopyBlock` island carries it either way, under a ceiling of its own, until #1490. Each fixture
+ * under `testdata/` is such an island, and is bundled here the way an app's build bundles one:
+ * `deno bundle --platform browser --minify`.
  *
  * `tailwind-merge`'s minified code keeps its class-group names as strings, so its presence is read
  * from one of them. The control fixture calls `cn` and must contain that string: if a
@@ -34,8 +37,11 @@ import { fromFileUrl } from "@std/path"
 /** A string `tailwind-merge`'s minified code carries: one of its Tailwind class-group names. */
 const TAILWIND_MERGE_MARKER = "oldstyle-nums"
 
-/** A string only `Button`'s hotkey code carries: the attribute it writes for its `hotkey` prop. */
-const BUTTON_HOTKEY_MARKER = "aria-keyshortcuts"
+/**
+ * A string only `Button`'s hotkey code carries: the selector `ui/hotkeys.ts` finds a hotkey scope
+ * by. Not `aria-keyshortcuts`, which `Toastr` writes for its own Alt+T (#2030).
+ */
+const BUTTON_HOTKEY_MARKER = "[data-hotkey-scope]"
 
 /** A string only `preact-render-to-string` carries: part of its error for a bad tag name. */
 const RENDER_TO_STRING_MARKER = " is not a valid HTML tag name in "
@@ -62,7 +68,10 @@ const ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   // The trigger drawn by a component of its own, which `SiteSearch` draws before its palette
   // loads: 63.1 KB (#1403).
   // `Toastr` pausing on hover and on focus as two separate holds: 64.1 KB (#1875).
-  "island-command-palette.tsx": 65_000,
+  // `matchEntry` from `@spy4x/platform` 1.146 returning label runs and a corrected query: 65.9 KB
+  // (#1970).
+  // Each row's matched runs drawn as marks, and a line naming a corrected query: 66.6 KB (#1237).
+  "island-command-palette.tsx": 68_000,
   // An article figure: `Explorable`, a `Slider`, stacked `Bars` and a `DotPlot`: 36.0 KB (#958, #524).
   // Eight series colours instead of five, in the chart's palette class: 36.2 KB (#957).
   "island-explorable-bars.tsx": 37_000,
@@ -72,9 +81,18 @@ const ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   "island-link-chips-scroll.tsx": 16_000,
   // Tabs, the frame chrome, a lightbox and signals, after `buttonClassesJoined`: 36.3 KB (#1477).
   "island-screen-tour.tsx": 38_000,
+  // Chips, a listbox of suggestions and the combobox behaviour they share, after `join`: 36.1 KB.
+  // `matchEntry` from `@spy4x/platform` 1.140 returning label runs and a corrected query: 37.6 KB
+  // (#1970, #1237).
+  "island-tag-input.tsx": 39_000,
   // A modal around a combobox, after the modal's close button stopped rendering `Button`: 44.0 KB
   // (#1477).
-  "island-modal-combobox.tsx": 46_000,
+  // `matchEntry` from `@spy4x/platform` 1.146 returning label runs and a corrected query: 46.6 KB
+  // (#1970).
+  "island-modal-combobox.tsx": 47_000,
+  // A dashboard: a `KpiGrid` of two `Kpi` cards, a `LineChart` and a `DonutChart`, their
+  // tooltips and i18n labels included: 41.4 KB (#983).
+  "island-dashboard-charts.tsx": 43_000,
 }
 
 /**
@@ -105,6 +123,9 @@ const MERGING_ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   "island-field.tsx": 45_000,
   "island-enhanced-form.tsx": 47_000,
   "island-pricing-table.tsx": 68_000,
+  // 67.4 KB. `CopyBlock` renders `CopyButton`, which renders `Button`, so it carries
+  // `tailwind-merge` until `Button` stops merging (#1490).
+  "island-copy-block.tsx": 70_000,
 }
 
 /**
@@ -170,6 +191,9 @@ describe("a browser bundle of a library component", () => {
       "island-explorable-bars.tsx",
       "island-prose-code-copy.tsx",
       "island-link-chips-scroll.tsx",
+      "island-kbd.tsx",
+      "island-card.tsx",
+      "island-tag-input.tsx",
       // An article with copy buttons, its icons written without a server renderer: 17.2 KB (#1174).
       "island-prose.tsx",
       // A link styled as a button: 12.1 KB, Preact and the class tables alone (#1367).
@@ -178,6 +202,7 @@ describe("a browser bundle of a library component", () => {
       // `cn`'s module imported but `cn` never called: its merge function is built on first call, so
       // the bundler drops it (#1471 built it at load time, which kept it in every importer).
       "island-cn-unused.tsx",
+      "island-dashboard-charts.tsx",
     ]
   ) {
     it(`carries no tailwind-merge, and stays under the ceiling, for ${fixture}`, async () => {
@@ -201,8 +226,12 @@ describe("a browser bundle of a library component", () => {
     })
   }
 
+  it("carries Button's hotkey code when it renders Button, so the marker is real", async () => {
+    expect(await bundle("island-button.tsx")).toContain(BUTTON_HOTKEY_MARKER)
+  })
+
   it("carries none of Button's hotkey code for an island that renders only Toastr", async () => {
-    // `Button` is what writes `aria-keyshortcuts`; the string in this bundle means `Toastr`
+    // `Button`'s hotkeys are what find a hotkey scope; the selector in this bundle means `Toastr`
     // imported something that imports `Button`, which once cost 19 KB minified for one class-name
     // constant (#671).
     expect(await bundle("island-toastr.tsx")).not.toContain(BUTTON_HOTKEY_MARKER)

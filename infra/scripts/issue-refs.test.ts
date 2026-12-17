@@ -19,7 +19,6 @@ const PENDING: readonly string[] = [
   "system",
   "crud",
   "map",
-  "ui-guide",
 ]
 
 /** One issue reference: a `#` and digits in parentheses. */
