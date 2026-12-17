@@ -262,9 +262,10 @@ interface BillingFormProps {
  * throw or a rejection is handed to the global `reportError`, so it reaches the console and the
  * app's `error` listener, and the form shows `failedLabel` under its button.
  *
- * While `pending`, the disabled fieldset drops focus and `EnhancedForm` parks it on its live
- * region, which is off screen here: the busy button's spinner is what a sighted visitor sees. When
- * `pending` ends, focus that is still on the region goes back to the submit button.
+ * While `pending`, the disabled fieldset drops focus to `<body>`: the live region is off screen
+ * here, so `EnhancedForm` does not focus it, and the busy button's spinner is what a sighted
+ * visitor sees. When `pending` ends, focus goes back to the submit button, provided it was inside
+ * this form when the visitor submitted and is still on `<body>` or the region.
  *
  * The form fills its footer and drops the `space-y-4` gap `EnhancedForm` puts under its fields.
  */
@@ -273,20 +274,30 @@ function BillingForm(
 ): JSX.Element {
   const [failed, setFailed] = useState(false)
   const boxRef = useRef<HTMLDivElement>(null)
+  // Focus was inside this form when the visitor last submitted, and no return has used that yet.
+  const inFormAtSubmitRef = useRef(false)
 
   useEffect(() => {
     if (pending) return
     const box = boxRef.current
     const active = globalThis.document?.activeElement
-    if (!box || !active || active.getAttribute("role") !== "status" || !box.contains(active)) {
-      return
-    }
-    box.querySelector<HTMLElement>(`button[type="submit"]`)?.focus()
+    const armed = inFormAtSubmitRef.current
+    inFormAtSubmitRef.current = false
+    if (!box || !active || !armed) return
+    const dropped = active === globalThis.document?.body ||
+      (active.getAttribute("role") === "status" && box.contains(active))
+    if (dropped) box.querySelector<HTMLElement>(`button[type="submit"]`)?.focus()
   }, [pending])
 
   const shownFailure = failed && !pending
   return (
-    <div ref={boxRef} class="w-full">
+    <div
+      ref={boxRef}
+      class="w-full"
+      onSubmitCapture={() => {
+        inFormAtSubmitRef.current = !!boxRef.current?.contains(globalThis.document?.activeElement)
+      }}
+    >
       <EnhancedForm
         action={action}
         status={pending ? "sending" : shownFailure ? "failed" : "idle"}
