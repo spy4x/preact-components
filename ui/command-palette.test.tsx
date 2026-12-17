@@ -24,6 +24,10 @@ import {
   recentOptions,
   writeRecent,
 } from "./palette-pins.ts"
+import { createTranslator } from "@spy4x/platform/universal/i18n"
+import { I18nContext } from "./i18n.tsx"
+import ar from "./i18n/ar.ts"
+import en from "./i18n/en.ts"
 
 const option = (
   label: string,
@@ -678,9 +682,11 @@ describe("CommandPalette match highlight and correction line", () => {
     )
   /** The text of every `<mark>` in `html`, in order. */
   const marks = (html: string) => [...html.matchAll(/<mark[^>]*>(.*?)<\/mark>/g)].map((m) => m[1])
-  /** The correction line's text, or `undefined` when it is not drawn. */
-  const correction = (html: string) =>
+  /** The correction line's markup, or `undefined` when it is not drawn. */
+  const correctionHtml = (html: string) =>
     html.match(/<p data-e2e="palette-corrected"[^>]*>(.*?)<\/p>/)?.[1]
+  /** The correction line's text, tags stripped, or `undefined` when it is not drawn. */
+  const correction = (html: string) => correctionHtml(html)?.replace(/<[^>]+>/g, "")
   /** The text of a row's label, tags stripped: what its accessible name reads. */
   const labelText = (html: string, id: string) =>
     html.match(new RegExp(`id="[^"]+-result-${id}-label"[^>]*>(.*?)</span>`))?.[1]
@@ -732,6 +738,25 @@ describe("CommandPalette match highlight and correction line", () => {
       showingResultsFor: (query) => `Результаты по запросу «${query}»`,
     })
     expect(correction(html)).toBe("Результаты по запросу «госуслу»")
+    // A caller's own words do not isolate the query: the line does.
+    expect(correctionHtml(html)).toContain(`«<bdi translate="no">госуслу</bdi>»`)
+  })
+
+  it("draws the read query in its own direction in the translated line: пшею reads as git in Arabic", () => {
+    const arabic = createTranslator({ language: "ar", catalogs: [{ source: en, translation: ar }] })
+    const html = render(
+      <I18nContext.Provider value={arabic}>
+        <CommandPalette
+          options={[option("git.")]}
+          defaultQuery="пшею"
+          dataE2E="palette"
+          onSelect={() => {}}
+        />
+      </I18nContext.Provider>,
+    )
+    expect(html).toContain(`data-match="layout"`)
+    expect(html).toMatch(/<p data-e2e="palette-corrected" dir="auto"/)
+    expect(correctionHtml(html)).toBe(`عرض نتائج «\u2068<bdi translate="no">git</bdi>\u2069»`)
   })
 
   it("draws no mark and no correction line when only the detail holds the query", () => {
