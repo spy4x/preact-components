@@ -36,7 +36,6 @@ import { HONEYPOT_FIELD_NAME, honeypotFilled } from "@spy4x/platform/universal/h
 import type { ComponentChildren } from "preact"
 import { useSignal } from "@preact/signals"
 import { useEffect, useState } from "preact/hooks"
-import { ArabicSwitch } from "./arabic-demo.tsx"
 import { DemoNote } from "./demo-note.tsx"
 import type { DemoFragment } from "../registry.ts"
 
@@ -359,6 +358,40 @@ function ControlledDemo() {
   )
 }
 
+/**
+ * A form whose caller sets every status by hand from a group outside it, so the form re-renders
+ * many times after one submit without focus moving. `onSubmit` only sets `"sending"`.
+ */
+function StatusDemo() {
+  const status = useSignal<EnhancedFormStatus>("idle")
+  return (
+    <Stack gap="md" class="max-w-md" data-e2e="status-form">
+      <RadioGroup
+        legend="Status the caller passes"
+        name="guide-status-form-status"
+        value={status.value}
+        onChange={(value) => status.value = value as EnhancedFormStatus}
+        options={(["idle", "sending", "done", "failed"] as const).map((value) => ({
+          value,
+          label: value,
+        }))}
+      />
+      <EnhancedForm
+        action={FORM_DEMO_ACTION}
+        status={status.value}
+        onSubmit={() => void (status.value = "sending")}
+        sending={<p class="text-sm text-muted">Saving…</p>}
+        done={<p class="text-sm text-muted">Saved.</p>}
+        failed={<p class="text-sm text-danger">Not saved.</p>}
+      >
+        <Cluster>
+          <Button type="submit">Submit</Button>
+        </Cluster>
+      </EnhancedForm>
+    </Stack>
+  )
+}
+
 /** What the focus demo's address field says is wrong, or `null` when it takes the address. */
 function addressError(email: string): string | null {
   if (!email.trim()) return "Enter your address."
@@ -509,6 +542,12 @@ function EnhancedFormCard() {
       </Stack>
       <Stack gap="md">
         <DemoNote>
+          Pick a status to see what the form shows in each; the caller owns the status.
+        </DemoNote>
+        <StatusDemo />
+      </Stack>
+      <Stack gap="md">
+        <DemoNote>
           Focus on error and on a step change: a refused address puts focus on the field, an
           accepted one on the next step's line.
         </DemoNote>
@@ -609,30 +648,28 @@ function SubscribeFormDemo() {
           subscribed.
         </DemoNote>
       </Stack>
-      <ArabicSwitch name="subscribe">
-        <Stack gap="xl">
-          {(["inline", "stacked"] as const).map((layout) => (
-            <Stack gap="sm" key={layout} data-e2e={`subscribe-${layout}`}>
-              <DemoNote>
-                {layout === "inline"
-                  ? "Inline, the default"
-                  : "Stacked: the button keeps the height of any form's button; only the inline row stretches it to the field"}
-              </DemoNote>
-              <SubscribeForm
-                key={state.value}
-                id={`guide-subscribe-${layout}`}
-                action={FORM_DEMO_ACTION}
-                layout={layout}
-                status={state.value}
-                email={previewEmail(state.value)}
-                error={previewError(state.value)}
-                privacyHref="https://example.com/privacy"
-                onSubmit={onSubmit}
-              />
-            </Stack>
-          ))}
-        </Stack>
-      </ArabicSwitch>
+      <Stack gap="xl">
+        {(["inline", "stacked"] as const).map((layout) => (
+          <Stack gap="sm" key={layout} data-e2e={`subscribe-${layout}`}>
+            <DemoNote>
+              {layout === "inline"
+                ? "Inline, the default"
+                : "Stacked: the button keeps the height of any form's button; only the inline row stretches it to the field"}
+            </DemoNote>
+            <SubscribeForm
+              key={state.value}
+              id={`guide-subscribe-${layout}`}
+              action={FORM_DEMO_ACTION}
+              layout={layout}
+              status={state.value}
+              email={previewEmail(state.value)}
+              error={previewError(state.value)}
+              privacyHref="https://example.com/privacy"
+              onSubmit={onSubmit}
+            />
+          </Stack>
+        ))}
+      </Stack>
       <Count e2e="subscribe-form-subscribes">subscribes: {subscribes.value}</Count>
     </Stack>
   )

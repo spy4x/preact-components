@@ -1949,6 +1949,18 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
         default: `"confirm-dialog-confirm" / "confirm-dialog-cancel"`,
         description: "The buttons' `data-e2e` hooks.",
       },
+      {
+        name: "closeOnBackdrop",
+        type: "boolean",
+        default: "false",
+        description:
+          "Whether a click on the backdrop cancels. Off, so a stray click never decides; use `Modal` for a panel with no stakes.",
+      },
+      {
+        name: "titleId",
+        type: "string",
+        description: "Replaces the id the dialog generates for its title.",
+      },
     ],
     snippet: `// Mounted to open, unmounted to close.
 {confirming.value && (

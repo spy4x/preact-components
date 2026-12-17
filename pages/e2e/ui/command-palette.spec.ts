@@ -1,11 +1,13 @@
 import { AxeBuilder } from "@axe-core/playwright"
 import type { Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
+import { hold } from "../../checks/harness.ts"
 
 /**
  * The remote `CommandPalette` on its card, opened, once its answer for the empty query is listed.
  * Its pretend server answers a one-letter query in 900 ms, a longer one in 100 ms, and fails
- * "boom"; the card counts the searches started and answered, and shows what was picked.
+ * "boom"; the card counts the searches started and answered, and shows what was picked. A button
+ * beside it stocks Mango a second after a click, which changes the palette's `searchKey`.
  *
  * @param page The guide's UI page.
  * @param width The window's width.
@@ -1052,7 +1054,74 @@ function remotePaletteSpecs(): Spec[] {
         await dialog.waitFor({ state: "hidden" })
       },
     },
+    {
+      name: "CommandPalette remote: a new searchKey while it is open searches once more at once " +
+        "and lists the new answer with nothing typed",
+      pageId: "ui",
+      run: async (page) => {
+        const palette = await openRemotePalette(page)
+        const started = Number(await palette.counter("searches"))
+        await clickMangoBehindPalette(page)
+        await palette.resultsAre([...REMOTE_FRUITS, "Mango"])
+        await palette.idle.waitFor({ state: "attached" })
+        const now = await palette.counter("searches")
+        if (now !== String(started + 1)) {
+          throw new Error(`searches went from ${started} to ${now}, not one more`)
+        }
+      },
+    },
+    {
+      name: "CommandPalette remote: the answer a new searchKey asks for keeps the highlighted " +
+        "option by its id",
+      pageId: "ui",
+      run: async (page) => {
+        const palette = await openRemotePalette(page)
+        await page.keyboard.press("ArrowDown")
+        await palette.field.and(page.locator(`[aria-activedescendant$="-result-Apricot"]`))
+          .waitFor()
+        await clickMangoBehindPalette(page)
+        await palette.resultsAre([...REMOTE_FRUITS, "Mango"])
+        await palette.idle.waitFor({ state: "attached" })
+        const highlight = await palette.field.getAttribute("aria-activedescendant")
+        if (!highlight?.endsWith("-result-Apricot")) {
+          throw new Error(`after the new answer the highlight is ${highlight}, not Apricot`)
+        }
+      },
+    },
+    {
+      name: "CommandPalette remote: a new searchKey while it is closed starts no search, and " +
+        "opening lists the new answer",
+      pageId: "ui",
+      run: async (page) => {
+        const palette = await openRemotePalette(page)
+        await page.keyboard.press("Escape")
+        await palette.dialog.waitFor({ state: "hidden" })
+        const started = await palette.counter("searches")
+        const mango = page.locator(`[data-e2e="palette-remote-mango"]`)
+        await mango.click()
+        // The label flips as the stock changes; a search the new key started would follow at once.
+        await mango.filter({ hasText: "Remove Mango" }).waitFor()
+        await hold(300)
+        const now = await palette.counter("searches")
+        if (now !== started) throw new Error(`searches went from ${started} to ${now} while closed`)
+        await page.locator(`[data-e2e="palette-remote-open"]`).click()
+        await palette.resultsAre([...REMOTE_FRUITS, "Mango"])
+      },
+    },
   ]
+}
+
+/** The remote palette's answer for the empty query, in order, before Mango is stocked. */
+const REMOTE_FRUITS = ["Apple", "Apricot", "Banana", "Blackberry", "Cherry", "Grape", "Papaya"]
+
+/**
+ * Clicks the card's "Add Mango in 1 s" button while the modal palette covers it, as a host's data
+ * that changes in the background would, and leaves the open palette to see the stock change.
+ */
+function clickMangoBehindPalette(page: Page) {
+  return page.locator(`[data-e2e="palette-remote-mango"]`).evaluate((button) =>
+    (button as HTMLButtonElement).click()
+  )
 }
 
 /**
@@ -1795,6 +1864,22 @@ function pinnedRowSpecs(): Spec[] {
         await palette.field.fill("zzzz")
         await palette.status.filter({ hasText: "Nothing matches." }).waitFor()
         await palette.count.filter({ hasText: /^$/ }).waitFor({ state: "attached" })
+        // Past the pause (250 ms) the region must still be empty: 0 rows are never counted.
+        await page.waitForFunction(() => {
+          const log = (globalThis as unknown as { paletteCountLog: { at: number; text: string }[] })
+            .paletteCountLog
+          const typed = log.findLast((entry) => entry.text === "<input>")
+          return typed !== undefined && performance.now() - typed.at > 300
+        })
+        const late = await page.evaluate(() => {
+          const log = (globalThis as unknown as { paletteCountLog: { at: number; text: string }[] })
+            .paletteCountLog
+          const typed = log.findLastIndex((entry) => entry.text === "<input>")
+          return log.slice(typed + 1).filter((entry) => entry.text !== "").map((entry) =>
+            entry.text
+          )
+        })
+        if (late.length > 0) throw new Error(`said after Nothing matches.: ${late.join(", ")}`)
       },
     },
     {

@@ -365,3 +365,17 @@ export function contrast(a: readonly number[], b: readonly number[]): number {
   const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x)
   return (light + 0.05) / (dark + 0.05)
 }
+
+/**
+ * Reloads the current guide page with `?dir=rtl` and waits for the card's demo stage to switch to
+ * Arabic, which it does after hydration (`ui-guide/arabic-stage.tsx`). Returns that stage.
+ */
+export async function showArabic(page: Page, card: string): Promise<Locator> {
+  const url = new URL(page.url())
+  url.searchParams.set("dir", "rtl")
+  await page.goto(url.href)
+  await page.locator(`html[dir="rtl"][data-hydrated="true"]`).waitFor()
+  const stage = page.locator(`${card} [data-card-part="demo"][lang="ar"]`)
+  await stage.waitFor()
+  return stage
+}

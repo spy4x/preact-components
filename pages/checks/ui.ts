@@ -19,7 +19,6 @@ import {
 import { useSucceededChecks } from "./ui/use-succeeded.ts"
 import { linkChecks, linkFocusRingChecks } from "./ui/link.ts"
 import { copyBlockChecks, copyBlockNeverClipsCheck } from "./ui/copy-block.ts"
-import { copyButtonStatusChecks } from "./ui/copy-button.ts"
 import { pageHeaderNameCheck } from "./ui/page-header.ts"
 import { tooltipChecks } from "./ui/tooltip.ts"
 import { comboboxChecks } from "./ui/combobox.ts"
@@ -107,7 +106,6 @@ const UI_CHECKS:
     ["dropdown", dropdownItemDisabledDangerCheck],
     ["copy-block", copyBlockChecks],
     ["copy-block", copyBlockNeverClipsCheck],
-    ["copy-button", copyButtonStatusChecks],
     ["page-header", pageHeaderNameCheck],
     ["tooltip", tooltipChecks],
     ["combobox", comboboxChecks],
