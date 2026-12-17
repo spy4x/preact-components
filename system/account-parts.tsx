@@ -78,6 +78,10 @@ export interface AccountControlProps {
   type?: "button" | "submit"
   /** The item's {@link AccountMenuItem.keyshortcuts}, to announce and show; never bound. */
   keyshortcuts?: readonly string[]
+  /** The item's {@link AccountMenuItem.busy}: a spinner, busy and unavailable, presses ignored. */
+  busy?: boolean
+  /** The press leaves the menu or the sheet open: the item was given `busy`, true or false. */
+  keepOpen?: boolean
   dataE2E?: string
   children: ComponentChildren
 }
@@ -98,7 +102,9 @@ export function AccountEntry(
     Control: ComponentType<AccountControlProps>
   },
 ): JSX.Element {
-  const { label, href, action, method = "post", onClick, reload, keyshortcuts, dataE2E } = item
+  const { label, href, action, method = "post", onClick, reload, keyshortcuts, busy, dataE2E } =
+    item
+  const keepOpen = busy !== undefined
   if (action === undefined) {
     return (
       <Control
@@ -106,6 +112,8 @@ export function AccountEntry(
         navigate={reload ? undefined : navigate}
         onClick={onClick}
         keyshortcuts={keyshortcuts}
+        busy={busy}
+        keepOpen={keepOpen}
         dataE2E={dataE2E}
       >
         {label}
@@ -118,12 +126,22 @@ export function AccountEntry(
       action={action}
       role="none"
       onSubmit={(event) => {
+        // A busy item's click is cancelled already; this also stops `requestSubmit()`.
+        if (busy) return event.preventDefault()
         if (!onClick) return
         event.preventDefault()
         onClick()
       }}
     >
-      <Control type="submit" keyshortcuts={keyshortcuts} dataE2E={dataE2E}>{label}</Control>
+      <Control
+        type="submit"
+        keyshortcuts={keyshortcuts}
+        busy={busy}
+        keepOpen={keepOpen}
+        dataE2E={dataE2E}
+      >
+        {label}
+      </Control>
     </form>
   )
 }

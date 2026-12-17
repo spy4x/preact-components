@@ -169,7 +169,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `Section` (`layout`): `title?`, `description?`, `headingLevel?` (2–4), `action?` (controls beside the heading), `as?` (`section`/`article`/`aside`/`div`), `class?`
 - `SectionHeading` (`section-heading`): `children`, `id` (the heading's), `targetId?` (where the anchor links, default `id`; give that element `scroll-mt-16`), `headingLevel?` (`2`–`4`, default 2, `Prose`'s sizes), `labels?`, `class?` (merged) — a heading with `Prose`'s "Link to this section" anchor beside it; no JavaScript
 - `Select` (`input`): `options`, `placeholder?`, native select attrs; forwards `ref`
-- `ScreenTour` (`screen-tour`): `steps` (`{ id, label, text?, group?, image: { src, alt, width, height, srcset?, sizes? } }[]`), `frame` (`"plain"`, `"browser"`, `"phone"`), `browserUrl?`, `numbered?`, `fetchPriority?`, `onSelect?`, labels, `class?` — tabs beside a framed screenshot that swaps
+- `ScreenTour` (`screen-tour`): `steps` (`{ id, label, text?, group?, image: { src, alt, width, height, srcset?, sizes? } }[]`), `frame` (`"plain"`, `"browser"`, `"phone"`), `browserUrl?`, `numbered?`, `fetchPriority?`, `lazy?`, `onSelect?`, labels, `class?` — tabs beside a framed screenshot that swaps
 - `SettingGroup` (`setting-row`): `title` (its `h2`), `description?`, `children`, `dataE2E?`
 - `SettingList` (`setting-row`): `children` (`SettingRow`s) — a card with a rule between rows
 - `SettingRow` (`setting-row`): `label`, `value`, `action?` (stays beside the text on a phone), `stack?` (below `sm`, the action goes on its own line under the text, at the start; for a wide control), `dataE2E?`
@@ -1116,12 +1116,15 @@ The server renders the first step selected and every step's caption and text. Wh
 hydration moves nothing; under `scripting: none` every text shows in a column, and "View full size"
 is a link to the image. Once hydrated, the link opens `Lightbox`, whose Previous and Next move the
 tour with it. A panel that is not selected leaves the Tab order, and a panel fading in is visible
-from its first frame, so a Tab right after an arrow key lands on the new step's panel. From 1024 px the phone frame is 16 rem wide. Only the first screenshot is in the HTML, and so is the only one that loads with the page;
+from its first frame, so a Tab right after an arrow key lands on the new step's panel. From 1024 px the phone frame is 16 rem wide. Only the first screenshot is in the HTML, and so is the only one that loads with the page (unless `lazy`);
 another loads the first time its step is picked. Screenshots and texts share one grid cell each, so
 the tour keeps the height of its tallest text and nothing below it moves on a switch; they
 cross-fade in 150 ms, and switch at once under `prefers-reduced-motion: reduce`. No `fetchpriority`
 is set unless `fetchPriority` asks, because only the page knows whether the tour is its main image.
-`onSelect` gets the step's `id` on every pick by a person (a click, a key or the lightbox), never on
+`lazy` gives the first screenshot `loading="lazy"`, for a tour below the page's first screen, so it
+does not compete with the page's real first image; another screenshot never gets `loading`, since a
+person has just asked for it. `lazy` with `fetchPriority="high"` makes little sense, but both are
+set as given. `onSelect` gets the step's `id` on every pick by a person (a click, a key or the lightbox), never on
 the first render: wire it to analytics. A step with a blank `alt` throws, since its caption would be
 empty, and so does an empty `steps`.
 

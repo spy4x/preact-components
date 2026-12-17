@@ -5,7 +5,7 @@ import { hold } from "../checks/harness.ts"
 import { axeCleanIn } from "./axe-clean.ts"
 import type { Spec } from "./runner.ts"
 import { scrollRegionSpec } from "./scroll-region.ts"
-import { contrast, paintedRgb, showArabic } from "./ui/shared.ts"
+import { contrast, holdTimer, paintedRgb, showArabic } from "./ui/shared.ts"
 
 /** The `InstallPrompt` card, and the words its cases show when an action failed. */
 const INSTALL_DEMO = "#demo-InstallPrompt"
@@ -3607,4 +3607,89 @@ export const specs: readonly Spec[] = [
       return "Retry back and not busy"
     },
   },
+  ...busySignOutSpecs(),
 ]
+
+/** The guide's busy Sign out works this long; `holdTimer` keeps it busy until a spec releases it. */
+const SIGN_OUT_MS = 3000
+
+/** Time for a press that got through to count a run or close its menu, before `hold` scales it. */
+const BUSY_PRESS_SETTLE_MS = 300
+
+/**
+ * Press `signOut` once with the pointer, with the demo's timer held, then wait until it is busy,
+ * focused and still in its open `container`. A second click and Enter follow while it is busy;
+ * throws unless they added no run to `runs` and left it busy, focused and open, and unless it
+ * stays focused and open once the work ends. `beforeRelease` runs while it is busy.
+ */
+async function pressBusySignOut(
+  page: Page,
+  { container, signOut, runs }: { container: Locator; signOut: Locator; runs: Locator },
+  beforeRelease: () => Promise<unknown> = async () => {},
+): Promise<string> {
+  const focused = page.locator(":focus")
+  const busy = signOut.and(page.locator(`[aria-busy="true"][aria-disabled="true"]`)).and(focused)
+  const release = await holdTimer(page, SIGN_OUT_MS)
+  await signOut.click()
+  await busy.waitFor()
+  await signOut.locator("svg.animate-spin").waitFor()
+  // `force`: Playwright waits for an `aria-disabled` element to turn enabled before a click.
+  await signOut.click({ force: true })
+  await page.keyboard.press("Enter")
+  await hold(BUSY_PRESS_SETTLE_MS)
+  const counted = await runs.textContent()
+  if (counted !== "1") throw new Error(`presses while busy got through: ${counted} runs`)
+  if (!await container.isVisible()) throw new Error("a press closed what holds Sign out")
+  await busy.waitFor()
+  await beforeRelease()
+  await release()
+  await signOut.and(page.locator(":not([aria-busy])")).and(focused).waitFor()
+  if (!await container.isVisible()) throw new Error("what holds Sign out closed when busy ended")
+  return `1 run; busy, focused and open throughout`
+}
+
+/**
+ * `AccountMenuItem.busy` (#1731): the guide's Sign out keeps its menu, or the phone sheet, open
+ * and focused while busy, its name unchanged, and ignores a click and Enter meanwhile.
+ */
+function busySignOutSpecs(): Spec[] {
+  return [
+    {
+      name: "AccountMenu busy: a pressed Sign out keeps the menu open and focus on it, named " +
+        "Sign out; a click and Enter while busy add no run; axe passes with it busy",
+      pageId: "system",
+      run: async (page) => {
+        const card = page.locator(`[data-e2e="account-menu-demo"]`)
+        const trigger = card.locator(`[data-e2e="account-menu-button"]`)
+        const menu = card.getByRole("menu")
+        await trigger.scrollIntoViewIfNeeded()
+        await trigger.click()
+        await menu.waitFor()
+        return await pressBusySignOut(page, {
+          container: menu,
+          signOut: menu.getByRole("menuitem", { name: "Sign out", exact: true }),
+          runs: card.locator(`[data-e2e="account-menu-demo-sign-outs"]`),
+        }, () => axeCleanIn(page, `[data-e2e="account-menu-demo"]`))
+      },
+    },
+    {
+      name: "AppShell below md busy: a pressed Sign out in the phone sheet keeps the sheet open " +
+        "and focus on it, named Sign out; a click and Enter while busy add no run",
+      pageId: "system",
+      run: async (page) => {
+        await page.setViewportSize({ width: 390, height: 844 })
+        const tab = inCard(page, APP, "rail-shell-more")
+        const sheet = inCard(page, APP, "rail-shell-dialog")
+        await tab.scrollIntoViewIfNeeded()
+        await tab.click()
+        await sheet.waitFor({ state: "visible" })
+        return await pressBusySignOut(page, {
+          container: sheet,
+          signOut: inCard(page, APP, "app-shell-sheet-account")
+            .getByRole("button", { name: "Sign out", exact: true }),
+          runs: inCard(page, APP, "app-shell-demo-sign-outs"),
+        })
+      },
+    },
+  ]
+}

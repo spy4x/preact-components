@@ -931,6 +931,13 @@ does a link item with `reload: true`, whose click always loads the page: the fla
 the client router does not know, such as a server-only sign-out or export. `AppShell`'s
 sheet passes its account items through the same rule.
 
+**`busy` shows work an item started,** such as a sign-out that first checks for unsent changes.
+An item given `busy`, `true` or `false`, keeps the menu open when pressed, and `AppShell`'s phone
+sheet too, so the press that starts the work does not close it. While `true` the item shows a
+spinner before its label, carries `aria-busy` and `aria-disabled`, and ignores presses: no
+`onClick`, no navigation, and a form item does not post. It stays focusable with its label
+unchanged; in the menu it is `DropdownItem`'s `busy`.
+
 **Two triggers.** `display="full"`, the default, is one wide button with the avatar, the name and
 the e-mail, named by that text (the avatar is `alt=""`, since the name is printed beside it); its
 menu opens upward and spans the button's width. `display="avatar"` is the avatar alone, named by
@@ -1531,7 +1538,8 @@ them. `moreTab` sets the last slot's `icon` and `counter`; its words are `labels
 it natively too where the browser honours `closedby="any"` (Chrome and Edge 134+, Firefox 141+; no
 shipping Safari, the support floor `Modal` documents), and through a click handler elsewhere. The
 close button, choosing an entry, a plain click on any link inside it and a click on an element
-marked `data-rail-close` close it too. Every way of closing ends in the `close` event, which
+marked `data-rail-close` close it too, except a link inside an element marked `data-keep-open`.
+Every way of closing ends in the `close` event, which
 returns focus to the last slot. With no JavaScript every entry that has an `href` is a link, and the
 last slot and the close button carry `command`/`commandfor`, so a browser that supports invoker
 commands still opens and closes the sheet.
