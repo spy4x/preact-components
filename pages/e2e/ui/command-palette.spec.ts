@@ -1443,8 +1443,8 @@ function paletteKeySpecs(): Spec[] {
       name: "CommandPalette keys: Tab on a text row puts its label before the empty field and " +
         "lists that row alone with the typed text, with a placeholder; Enter with nothing typed " +
         "shows and says to type first, again on each Enter, which typing clears along with the " +
-        "row's hint; Backspace in the " +
-        "empty field goes back, and Enter passes the text; axe finds no violation in the text mode",
+        "row's hint; Backspace in the empty field goes back, and Enter passes the text; axe finds " +
+        "no violation in the text mode",
       pageId: "ui",
       run: async (page) => {
         const palette = await openCommandsPalette(page, 1440)
@@ -1482,18 +1482,20 @@ function paletteKeySpecs(): Spec[] {
         // The field is empty again but still in the text mode: Enter shows the line again, and a
         // second Enter changes the live region again so a screen reader repeats it.
         await palette.status.evaluate((line) => {
-          const seen: string[] = []
-          Object.assign(globalThis, { noticesSeen: seen })
+          line.dataset.noticesSeen = "0"
           new MutationObserver(() => {
-            if (line.textContent === "Type the text first.") seen.push(line.textContent)
+            if (line.textContent !== "Type the text first.") return
+            line.dataset.noticesSeen = String(Number(line.dataset.noticesSeen) + 1)
           }).observe(line, { childList: true, characterData: true, subtree: true })
         })
         await page.keyboard.press("Enter")
         await palette.status.filter({ hasText: /^Type the text first\.$/ }).waitFor()
         await page.keyboard.press("Enter")
-        await page.waitForFunction(() =>
-          (globalThis as unknown as { noticesSeen: string[] }).noticesSeen.length === 2
-        )
+        const announcedTwice = palette.status.and(page.locator(`[data-notices-seen="2"]`))
+        await announcedTwice.waitFor({ state: "attached", timeout: 3000 }).catch(async () => {
+          const seen = await palette.status.getAttribute("data-notices-seen")
+          throw new Error(`a second empty Enter was not announced again: seen ${seen} times`)
+        })
         await palette.status.filter({ hasText: /^Type the text first\.$/ }).waitFor()
         await page.keyboard.press("Backspace")
         await path.waitFor({ state: "detached" })
