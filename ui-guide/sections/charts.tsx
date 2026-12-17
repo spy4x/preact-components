@@ -70,7 +70,7 @@ const signups = [{
 
 /**
  * The 30 days of sign-ups again, handed over only when the visitor asks, so the chart mounts empty
- * first, the way it does while an app fetches its data (#1879).
+ * first, the way it does while an app fetches its data.
  */
 function LateLineChart() {
   const series = useSignal<LineSeries[]>([])
