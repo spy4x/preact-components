@@ -120,7 +120,7 @@ export interface PricingTableLabels {
   pending: string
   /**
    * Shown and announced under a plan's "Choose" when `onChoose` threw or its promise rejected,
-   * until another plan's "Choose" is pressed.
+   * until any plan's "Choose" is pressed again.
    * Defaults to `"Something went wrong. Try again."`.
    */
   failed: string
