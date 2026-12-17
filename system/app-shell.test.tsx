@@ -1,6 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import { options, type VNode } from "preact"
+import { Fragment, h, options, type VNode } from "preact"
 import { render } from "preact-render-to-string"
 import { IconHome } from "@spy4x/preact-icons"
 import { AppShell, type AppShellItem, type AppShellProps } from "./app-shell.tsx"
@@ -126,7 +126,7 @@ describe("AppShell", () => {
     expect(html).toContain("<p>tile</p>")
     expect(html).not.toContain('data-e2e="rail-shell-overlay-top"')
     expect(html).not.toContain(">Workspace<")
-    for (const empty of [<></>, <>{false}{[<></>]}</>]) {
+    for (const empty of [h(Fragment, null), h(Fragment, null, false, [h(Fragment, null)])]) {
       const fragment = shell({ switcher: (place) => place === "rail" ? <p>tile</p> : empty })
       expect(fragment).not.toContain('data-e2e="rail-shell-overlay-top"')
       expect(fragment).not.toContain(">Workspace<")
