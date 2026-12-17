@@ -271,10 +271,9 @@ The harness is the six parts, once:
    message yourself with `ctx.reject({ message })` instead of `ctx.mustBe(...)`. The form itself
    carries no margin, and the dependency block is taken out of the flow while it is empty, so the
    editor ends at the form's bottom edge in any parent layout; once the block holds a list, the
-   section's 24px gap separates it from the form (#279). The archive line's time is formatted with
-   `timeAgo` and `formatTime` from `@spy4x/platform/universal/time` (#306); import them from there.
-   This package no longer re-exports them (#359): `formatTimestamp` was `formatTime` under this
-   package's name.
+   section's 24px gap separates it from the form. The archive line's time is formatted with
+   `timeAgo` and `formatTime` from `@spy4x/platform/universal/time`; import them from there.
+   This package does not re-export them.
 
 | Prop             | Default                       | Notes                                                              |
 | ---------------- | ----------------------------- | ------------------------------------------------------------------ |
