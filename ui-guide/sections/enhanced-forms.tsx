@@ -359,6 +359,40 @@ function ControlledDemo() {
   )
 }
 
+/**
+ * A form whose caller sets every status by hand from a group outside it, so the form re-renders
+ * many times after one submit without focus moving. `onSubmit` only sets `"sending"`.
+ */
+function StatusDemo() {
+  const status = useSignal<EnhancedFormStatus>("idle")
+  return (
+    <Stack gap="md" class="max-w-md" data-e2e="status-form">
+      <RadioGroup
+        legend="Status the caller passes"
+        name="guide-status-form-status"
+        value={status.value}
+        onChange={(value) => status.value = value as EnhancedFormStatus}
+        options={(["idle", "sending", "done", "failed"] as const).map((value) => ({
+          value,
+          label: value,
+        }))}
+      />
+      <EnhancedForm
+        action={FORM_DEMO_ACTION}
+        status={status.value}
+        onSubmit={() => void (status.value = "sending")}
+        sending={<p class="text-sm text-muted">Saving…</p>}
+        done={<p class="text-sm text-muted">Saved.</p>}
+        failed={<p class="text-sm text-danger">Not saved.</p>}
+      >
+        <Cluster>
+          <Button type="submit">Submit</Button>
+        </Cluster>
+      </EnhancedForm>
+    </Stack>
+  )
+}
+
 /** What the focus demo's address field says is wrong, or `null` when it takes the address. */
 function addressError(email: string): string | null {
   if (!email.trim()) return "Enter your address."
@@ -506,6 +540,12 @@ function EnhancedFormCard() {
           With status passed in, the caller drives the form, and empty labels make it say nothing.
         </DemoNote>
         <ControlledDemo />
+      </Stack>
+      <Stack gap="md">
+        <DemoNote>
+          Pick a status to see what the form shows in each; the caller owns the status.
+        </DemoNote>
+        <StatusDemo />
       </Stack>
       <Stack gap="md">
         <DemoNote>

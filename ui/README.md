@@ -3377,8 +3377,6 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
 
 - `enhancedFormMessage(status, labels)` is exported for the package's own components and tests: the
   live region's text for each status, and `""` while idle.
-- `enhancedFormFocusMove(focus)` is where `EnhancedForm` moves focus once a submit's status
-  changes: `"slot"`, `"region"`, `"wait"` (only a hidden region could take it) or `"none"`.
 
 ### Field (`./field`)
 

@@ -1,12 +1,8 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { render } from "preact-render-to-string"
-import {
-  EnhancedForm,
-  type EnhancedFormFocus,
-  enhancedFormFocusMove,
-  enhancedFormMessage,
-} from "./enhanced-form.tsx"
+import { type EnhancedFormFocus, enhancedFormFocusMove } from "./enhanced-form-internals.ts"
+import { EnhancedForm, enhancedFormMessage } from "./enhanced-form.tsx"
 
 describe("enhancedFormFocusMove", () => {
   // A visitor submitted from inside the form, and the browser has since dropped focus to <body>.
