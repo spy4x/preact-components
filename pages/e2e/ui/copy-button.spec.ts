@@ -238,8 +238,9 @@ export const specs: readonly Spec[] = [
       // The page reads each element's paint in the render that shows the failure, because the
       // failure clears on a 1.5 s timer a loaded host can outlast between two reads from here.
       // Opacity is folded into the layers: a background drawn inside an ancestor chain of opacities
-      // is that colour at the product of the opacities down to its own element, which paints the
-      // same pixels as compositing each opacity group on its own.
+      // is that colour at the product of the opacities down to its own element. That matches
+      // compositing each opacity group on its own only while a group holds at most one see-through
+      // layer, as every group above this card does; a faded container with two would differ.
       await page.evaluate((crossPath) => {
         const iconButton = document.querySelector(`[data-check-copy="icon"]`)!
         const titledButton = document.querySelector(`[data-check-copy="titled"]`)!
