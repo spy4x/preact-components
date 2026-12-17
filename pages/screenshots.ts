@@ -1,10 +1,10 @@
 /**
  * Takes the screenshots of the UI guide from a local build, with the browser the checks use: the
- * README's hero and the two pictures under `docs/maintaining.md` → "Screenshots".
+ * two pictures under `docs/maintaining.md` → "Screenshots".
  *
  * Serves `pages/dist` the way `verify.ts` does, launches headless Chromium once, and writes PNGs to
  * `docs/screenshots/`: the guide at 1280×800 CSS pixels and a device pixel ratio of 2 (2560×1600,
- * 16:10) in the light, dark and ink palettes, and the 1280×640 social preview GitHub asks for.
+ * 16:10) in the light and ink palettes, and the 1280×640 social preview GitHub asks for.
  * Build first — this script, like `verify`, serves whatever `dist/` holds:
  *
  * ```bash
