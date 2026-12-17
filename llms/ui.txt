@@ -530,7 +530,7 @@ labelsFrom	helper	@spy4x/preact-ui	`useLabels` for a given translator, outside a
 languageName	helper	@spy4x/preact-ui	The name of a language in that language, first letter capitalised the way the language does it: `languageName("ru")` is `"Русский"`, `languageName("pt-BR")` `"Português (Brasil)"`.
 languageNameIn	helper	@spy4x/preact-ui	A language's name for a reader of `inLanguage`, first letter capitalised the way `inLanguage` does it: `languageNameIn("ru", "en")` is `"Russian"`, `languageNameIn("de", "fr")` `"Allemand"`.
 listboxContent	helper	@spy4x/preact-ui	Split a filtered list into "options to render" and "message to announce".
-matchOption	helper	@spy4x/preact-ui	How `query` matched one option, or `undefined` when it did not or the query is empty: what `matchEntry` from `@spy4x/platform/universal/text` says of its `label` and `aliases`, else `"detail"` when its `detail` holds the query.
+matchOption	helper	@spy4x/preact-ui	How `query` matched one option, or `undefined` when it did not or the query has no letter or digit: what `matchEntry` from `@spy4x/platform/universal/text` says of its `label` and `aliases`, else `"detail"` when its `detail` holds the query.
 matchOptions	helper	@spy4x/preact-ui	The options that match `query`, best first, at most `limit` of them: the palette's default filter.
 matchesAccept	helper	@spy4x/preact-ui	Whether `file` matches an `<input accept>`-style pattern list: comma-separated extensions (`.png`), MIME types (`image/png`) and MIME wildcards (`image/*`) — exactly the three shapes the browser's own file chooser filters by.
 matchesQuery	helper	@spy4x/preact-ui	Whether one item matches a query, by the forgiving search of `@spy4x/platform/universal/text` (`matchEntry`).

@@ -2397,13 +2397,13 @@ placeholder and the hotkey hint, as wide as its container. It is still a button:
 Enter or Space opens the palette. A printable key typed on it opens the palette with that key in
 the field and the caret after it, as a real field would take it; a key that is one of `hotkeys`
 opens it the hotkey's way. `defaultQuery` is the query the field holds each time the palette opens,
-selected, so the first key typed replaces it.
+with the caret after it, so the reader refines it.
 
 `trigger` can also be a function, called on every render with a `CommandPaletteTrigger`:
 `open(query?)`, `ref`, `shortcuts` and `hotkey`. It draws a trigger of its own, such as an app
 shell's search button or a "Search for this" button on a 404 page, or returns `null` to draw none.
-`open()` opens the palette with `defaultQuery` selected; `open("x")` opens it with "x" typed and the
-caret after it. Focus goes back on close to the element that had it before; put `ref` on the
+`open()` opens the palette with `defaultQuery` and `open("x")` with "x" typed, the caret after
+either. Focus goes back on close to the element that had it before; put `ref` on the
 element so focus comes to it when that one is gone or hidden, or none had focus. Give the element `aria-haspopup="dialog"` and
 `aria-keyshortcuts={shortcuts}`, and show `hotkey` with `Kbd` if you want a hint.
 
