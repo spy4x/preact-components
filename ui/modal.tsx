@@ -17,6 +17,7 @@ import {
   platformCloseHandler,
   restoreFocus,
   shouldRetargetFocus,
+  shouldRetryFocusReturn,
   supportsClosedBy,
 } from "./modal-internals.ts"
 
@@ -157,7 +158,9 @@ export interface ModalProps {
  * engine that does not hand focus back when a dialog closes. Chromium does, so no check covers the
  * call: deleting it leaves the focus-return check green, which asserts what a person experiences
  * and cannot tell this component's restore from the platform's. The call stays: it costs a focus on
- * an element that already has it.
+ * an element that already has it. The one retry after the commit ({@link shouldRetryFocusReturn})
+ * is covered: when a `ConfirmDialog` inside the `Modal` closes both in one render, Chromium hands
+ * focus to no one, and the spec for that path fails without the retry.
  *
  * **The `closedby` support contract, and what changes without it.** A refused Escape is honourable
  * only where the platform honours `closedby`: the attribute keeps the platform's uncancellable close
@@ -395,12 +398,22 @@ export function Modal(
       // Read the captured trigger before the close and restore after it: closing is what releases
       // the dialog's hold on focus, so a restore written before it has nothing to hold on to.
       // Nothing here asks whether the dialog still holds focus — see `shouldRetargetFocus` for why
-      // that question cannot decide anything. What the restore is for, and what covers it (nothing
-      // in this repository), is the focus-restore paragraph on `Modal`.
+      // that question cannot decide anything. What the restore is for, and what covers it, is the
+      // focus-restore paragraph on `Modal`.
       const target = restoresFocus.current
 
       if (dialog.open || dialog.matches(":modal")) dialog.close()
-      if (shouldRetargetFocus(target)) restoreFocus(target)
+      if (!shouldRetargetFocus(target)) return
+      restoreFocus(target)
+      // A dialog nested in this one and unmounting in the same render is still modal here, so the
+      // trigger cannot take focus yet, and the teardown then drops focus to the body (#2114). A
+      // microtask runs after the whole commit; it tries once more only if focus was lost.
+      const element = target as HTMLElement
+      if (document.activeElement === element) return
+      queueMicrotask(() => {
+        const { activeElement, body } = document
+        if (shouldRetryFocusReturn(element.isConnected, activeElement, body)) element.focus()
+      })
     }
   }, [isOpen])
 
