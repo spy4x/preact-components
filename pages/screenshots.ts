@@ -60,8 +60,6 @@ interface Shot {
 }
 
 const SHOTS: Shot[] = [
-  { file: "guide-overview-light.png", hash: "#/", palette: Palette.LIGHT, ...wide() },
-  { file: "guide-overview-dark.png", hash: "#/", palette: Palette.DARK, ...wide() },
   { file: "guide-ui-ink.png", hash: "#/ui", palette: Palette.INK, ...wide() },
   { file: "guide-charts-light.png", hash: "#/charts", palette: Palette.LIGHT, ...wide() },
   {
