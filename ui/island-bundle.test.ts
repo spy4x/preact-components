@@ -116,13 +116,14 @@ const JOINED_BUTTON_ISLANDS = [
  * bundled then: its size before #861 plus the ~27.5 KB `tailwind-merge` added. Measured when #861
  * merged: `Button` 53.5 KB, `Field` 41.6 KB, `EnhancedForm` 44.8 KB and `PricingTable` 64.8 KB.
  * `PricingTable` has grown since with the `@spy4x/*` libraries it bundles: 66.7 KB on their
- * 1.127.0 and 67.2 KB on 1.139.0.
+ * 1.127.0 and 67.2 KB on 1.139.0, and 67.5 KB in December 2026. It renders an `EnhancedForm`, so
+ * #1542's focus move to the shown slot takes it to 68.1 KB, past the old 68 KB ceiling.
  */
 const MERGING_ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   "island-button.tsx": 56_000,
   "island-field.tsx": 45_000,
   "island-enhanced-form.tsx": 47_000,
-  "island-pricing-table.tsx": 68_000,
+  "island-pricing-table.tsx": 69_000,
   // 67.4 KB. `CopyBlock` renders `CopyButton`, which renders `Button`, so it carries
   // `tailwind-merge` until `Button` stops merging (#1490).
   "island-copy-block.tsx": 70_000,
