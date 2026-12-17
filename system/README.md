@@ -728,8 +728,8 @@ reaching a link twice at one viewport width.
 
 ### The shared mobile-panel hook
 
-`mobile-panel.ts`'s `useMobilePanel` is `SiteHeader`'s half of the piece both #139 and #135 asked to
-be written once: track a `<details>`-based disclosure's open state — synced from the DOM on mount, so
+`mobile-panel.ts`'s `useMobilePanel` is the open/close behaviour `SiteHeader` and `Shell` share,
+written once: track a `<details>`-based disclosure's open state — synced from the DOM on mount, so
 a click that landed before this hook existed is not invisible to it — close it on Escape or on a
 navigating link inside it, and return focus to the element that opened it when, and only when, the
 visitor asked the panel itself to close. It holds no markup of its own — a caller supplies the
@@ -799,8 +799,8 @@ accessibility tree still lists the button as an item of the menu. The button is 
 with `type="submit"`, so it follows its `Dropdown` like every other item: once the page hydrates it
 is a `role="menuitem"` with `tabindex="-1"`, which the arrow keys, Home, End, Escape and the
 close-on-activate reach the same way; before that, or with scripts off, `Dropdown` is a plain
-disclosure, and the button is an ordinary submit button that Tab reaches and Enter posts (#535,
-#537). Given `onClick` too, a hydrated submit calls it and cancels the browser's own post, as
+disclosure, and the button is an ordinary submit button that Tab reaches and Enter posts.
+Given `onClick` too, a hydrated submit calls it and cancels the browser's own post, as
 `AuthForm` does. `action` wins over `href`.
 
 **The header and the drawer coexist without overlapping, and Escape stays scoped to whichever one is
