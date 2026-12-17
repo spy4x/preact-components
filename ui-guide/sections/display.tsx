@@ -2063,6 +2063,11 @@ export const displayDemos = {
         description:
           "`signed` adds a plus and the success colour to income, the danger colour to spending.",
       },
+      {
+        name: "colorNegative",
+        type: "boolean",
+        description: 'Deprecated: use `tone="negative"`, which it stands for.',
+      },
     ],
     snippet: `<MoneyDisplay amount={123456} currency="EUR" />
 <MoneyDisplay amount={-8420} currency="EUR" tone="signed" />
@@ -2222,6 +2227,12 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         type: "string",
         description: "The bar's name when it has no caption; a bar needs one or the other.",
       },
+      {
+        name: "showValue",
+        type: "boolean",
+        default: "true",
+        description: "Shows the percentage in the header row; pass `false` to hide it.",
+      },
     ],
     snippet: `<Progress id="upload" label="Upload" value={42} tone="success" />
 <Progress value={null} ariaLabel="Sync" />`,
@@ -2357,6 +2368,11 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         description:
           "On a phone, one card per row instead of a sideways scroll; name each value with `TableCellLabel`. Off by default.",
       },
+      {
+        name: "rowProps",
+        type: "(index: number) => RowCursorRowProps",
+        description: "Props for body row `index`, such as the `rowProps` of `useRowCursor`.",
+      },
     ],
     snippet: `<Table
   caption="February transactions"
@@ -2425,6 +2441,12 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         type: "{ onOpen, enabled? }",
         description:
           "Turns on `j` and `k` to highlight the next and the previous row, and Enter to open the highlighted one.",
+      },
+      {
+        name: "captionHidden",
+        type: "boolean",
+        default: "false",
+        description: "Hides the caption from sight and keeps it for screen readers.",
       },
     ],
     snippet: `<DataTable
@@ -2589,6 +2611,12 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         type: "string",
         default: `"Couldn't copy"`,
         description: "What a screen reader hears after a copy that failed.",
+      },
+      {
+        name: "copiedForMs",
+        type: "number",
+        default: "1500",
+        description: "Milliseconds the confirmation is shown and announced for.",
       },
     ],
     snippet: `<CopyBlock text="deno add jsr:@spy4x/preact-ui" copyLabel="Copy command" />
@@ -2768,6 +2796,11 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         type: "boolean",
         default: "true",
         description: "Pass `false` when the trigger is already a button or a link.",
+      },
+      {
+        name: "label",
+        type: "string",
+        description: "Deprecated: use `ariaLabel`, which it stands for. Removed in the next major.",
       },
     ],
     snippet: `<Tooltip content="Supplements the trigger" ariaLabel="Total revenue" placement="end">
@@ -2963,6 +2996,12 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         default: "true",
         description: "Gives every image that opens a zoom-in cursor.",
       },
+      {
+        name: "label",
+        type: "string",
+        default: `"Image viewer"`,
+        description: "The lightbox's accessible name.",
+      },
     ],
     snippet: `<ZoomableImages
   containerSelector="[data-lightbox]"
@@ -3111,6 +3150,18 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         description:
           "Below the list, after a divider: a note on when the shortcuts work, or a switch that turns them off.",
       },
+      {
+        name: "defaultGroup",
+        type: "string",
+        default: `"General"`,
+        description: "The heading of shortcuts that name no group.",
+      },
+      {
+        name: "apple",
+        type: "boolean",
+        description:
+          "Whether keys show Apple's modifier glyphs, as `Kbd`'s `apple` does; left out, the platform decides after the first render.",
+      },
     ],
     snippet: `const open = useSignal(false)
 const bindings = [
@@ -3165,6 +3216,12 @@ const rows = [
         name: "labels",
         type: "Partial<KanbanBoardLabels>",
         description: "Overrides for the board's name, the instructions and every announcement.",
+      },
+      {
+        name: "headingLevel",
+        type: "2 | 3 | 4 | 5 | 6",
+        default: "3",
+        description: "The level of each column's heading.",
       },
     ],
     snippet: `<KanbanBoard
@@ -3355,6 +3412,13 @@ const rows = [
         type: "Partial<CommandPaletteLabels>",
         description:
           "The field's name, placeholder, close button, the empty, loading and error words, `stateChanged(label, state)`, the “> for commands” hint, `withText(label, text)`, the back button's name, the “Recent” and “Best match” headings, `results(count)`, the key hints' words (`keysMove`, `keysOpen`, `keysAlternative`) and the optional `showingResultsFor(query)` line.",
+      },
+      {
+        name: "filter",
+        type: "(options, query) => options",
+        default: "matchOptions",
+        description:
+          "With `options`, the ones a query shows, in order. The default forgives typos, word order and the other keyboard layout; `rankOptions` is a plain substring ranking.",
       },
     ],
     snippet: `const options = [
