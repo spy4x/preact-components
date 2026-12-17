@@ -2234,6 +2234,15 @@ function RailDemo() {
   )
 }
 
+/**
+ * The `AppShell` demo's signed-in person, with an e-mail too long for the menu's or the phone
+ * sheet's header, so it shows where the address breaks.
+ */
+const appShellUser = {
+  name: "Uma Lee",
+  email: "uma.lee.konstantinopoulou@accounts.northwindtraders.example.com",
+}
+
 /** The `AppShell` demo's two apps: a product's and its admin panel's destinations. */
 const appShellApps: Record<"product" | "admin", AppShellItem[]> = {
   product: [
@@ -2389,7 +2398,7 @@ function AppShellDemo() {
             keyshortcuts: ["g i"],
           }}
           account={{
-            user: railShellUser,
+            user: appShellUser,
             tag: admin ? "Admin" : undefined,
             headerHref: admin ? undefined : "#app-account",
             headerKeyshortcuts: admin ? undefined : ["g p"],
@@ -3412,7 +3421,7 @@ useEffect(() => {
         name: "switcher",
         type: "(place: RailPlace) => ComponentChildren",
         description:
-          "The workspace switcher, in the column's top zone and the sheet. In the column, wrap its control in `RailCell` and give the control `railFocusRing`, so it gets the rail's tooltip and focus ring.",
+          "The workspace switcher, in the column's top zone and the sheet, where it sits under a \"Workspace\" heading (`labels.switcher`) unless it draws nothing there. In the column, wrap its control in `RailCell` and give the control `railFocusRing`, so it gets the rail's tooltip and focus ring.",
       },
       {
         name: "width",
