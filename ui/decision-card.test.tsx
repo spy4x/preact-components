@@ -149,6 +149,24 @@ describe("DecisionCard", () => {
     expect(html).toMatch(/<span[^>]*>Decision<\/span>/)
   })
 
+  it("calls a notice function with the empty note before anything is typed", () => {
+    const notes: string[] = []
+    const notice = (note: string) => {
+      notes.push(note)
+      return note === "" ? "Stays here." : "Files an issue."
+    }
+    expect(decision({ notice })).toContain(`<p class="text-xs text-muted">Stays here.</p>`)
+    expect(render(<DecisionCard title="Which region?" onSend={() => {}} notice={notice} />))
+      .toContain(`<p class="text-xs text-muted">Stays here.</p>`)
+    expect(notes).toEqual(["", ""])
+  })
+
+  it("draws no notice line when a notice function returns null, false or an empty string", () => {
+    for (const empty of [null, false, ""]) {
+      expect(decision({ notice: () => empty })).not.toContain("text-xs text-muted")
+    }
+  })
+
   it("lets labels replace the English words", () => {
     const html = decision({
       context: "1\n2\n3\n4\n5\n6\n7",

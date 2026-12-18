@@ -39,7 +39,7 @@ export const THEME_PREVIEW_CSS: string = `/*
     --color-scrim-foreground: oklch(1 0 0);
     --color-border-subtle: oklch(0.928 0.006 264.531);
     --color-border-control: oklch(0.872 0.01 258.338);
-    --color-border-strong: oklch(0.707 0.022 261.325);
+    --color-border-strong: oklch(0.64 0.025 264.364);
     --color-border-button: oklch(0.551 0.027 264.364);
     --color-border-frame: transparent;
     --color-foreground: oklch(0.13 0.028 261.692);
@@ -47,6 +47,7 @@ export const THEME_PREVIEW_CSS: string = `/*
     --color-placeholder: oklch(0.54 0.027 264.364);
     --color-danger: oklch(0.505 0.213 27.518);
     --color-danger-foreground: oklch(0.971 0.013 17.38);
+    --color-danger-on-hover: oklch(0.505 0.213 27.518);
     --color-danger-fill: oklch(0.577 0.245 27.325);
     --color-danger-fill-hover: oklch(0.505 0.213 27.518);
     --color-danger-fill-foreground: oklch(1 0 0);
@@ -97,7 +98,7 @@ export const THEME_PREVIEW_CSS: string = `/*
     --color-scrim-foreground: oklch(1 0 0);
     --color-border-subtle: oklch(0.928 0.006 264.531);
     --color-border-control: oklch(0.872 0.01 258.338);
-    --color-border-strong: oklch(0.707 0.022 261.325);
+    --color-border-strong: oklch(0.64 0.025 264.364);
     --color-border-button: oklch(0.551 0.027 264.364);
     --color-border-frame: transparent;
     --color-foreground: oklch(0.13 0.028 261.692);
@@ -105,6 +106,7 @@ export const THEME_PREVIEW_CSS: string = `/*
     --color-placeholder: oklch(0.54 0.027 264.364);
     --color-danger: oklch(0.505 0.213 27.518);
     --color-danger-foreground: oklch(0.971 0.013 17.38);
+    --color-danger-on-hover: oklch(0.505 0.213 27.518);
     --color-danger-fill: oklch(0.577 0.245 27.325);
     --color-danger-fill-hover: oklch(0.505 0.213 27.518);
     --color-danger-fill-foreground: oklch(1 0 0);
@@ -143,6 +145,7 @@ export const THEME_PREVIEW_CSS: string = `/*
     --color-placeholder: oklch(0.707 0.022 261.325);
     --color-danger: oklch(0.704 0.191 22.216);
     --color-danger-foreground: oklch(0.258 0.092 26.042);
+    --color-danger-on-hover: oklch(0.808 0.114 19.571);
     --color-warning: oklch(0.75 0.183 55.934);
     --color-success: oklch(0.792 0.209 151.711);
     --color-warning-fill: oklch(0.646 0.222 41.116);

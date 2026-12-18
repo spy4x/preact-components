@@ -661,6 +661,17 @@ useSucceeded(saving.value, error.value, closeDialog) // once a save ends well`,
         type: "button attributes",
         description: "Passed to the button, for analytics among other things.",
       },
+      {
+        name: "hotkeyHint",
+        type: "boolean",
+        description:
+          "Whether a `Kbd` hint shows the `hotkey`. Defaults to `true` with `text` and `false` on an icon-only button.",
+      },
+      {
+        name: "onClick",
+        type: "(event) => void",
+        description: "Runs first on every click, before the copy starts, for analytics, say.",
+      },
     ],
     snippet: `<CopyButton textToCopy={invoice.id} />
 <CopyButton textToCopy={invoice.id} text="Copy id" copy={app.clipboard.copy} />
@@ -729,6 +740,13 @@ useSucceeded(saving.value, error.value, closeDialog) // once a save ends well`,
         type: "string",
         description:
           "A key that steps the theme, as `Button`'s does. An icon button shows no hint unless `hotkeyHint` asks.",
+      },
+      {
+        name: "hotkeyHint",
+        type: "boolean",
+        default: "false",
+        description:
+          "Shows a `Kbd` hint with the `hotkey`; the icon-only toggle has none unless asked.",
       },
     ],
     snippet: `const theme = createThemeStore()

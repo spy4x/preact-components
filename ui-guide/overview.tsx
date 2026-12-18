@@ -1,5 +1,5 @@
 /**
- * The guide's front page (#400): what the library is, a live app built from it, why a reader would
+ * The guide's front page: what the library is, a live app built from it, why a reader would
  * pick it, how to start, and the packages.
  *
  * It serves a developer first: the two primary actions are the install line and the repository
@@ -28,7 +28,7 @@ import type { ComponentType, JSX } from "preact"
 import { DemoCard } from "./card.tsx"
 import { iconNames } from "./icons.tsx"
 import { CatalogInstructions } from "./instructions.tsx"
-import { InlineMarkdown } from "./markdown.tsx"
+import { MarkdownText } from "@spy4x/preact-ui/markdown-text"
 import { MINI_APP_SNIPPET, MiniApp } from "./mini-app.tsx"
 import {
   catalogueNames,
@@ -380,7 +380,7 @@ export function Overview(
                 <span class="flex min-w-0 flex-col gap-1">
                   <span class="font-semibold text-foreground">{fact.title}</span>
                   <span class={cn("text-sm [overflow-wrap:anywhere]", MUTED)}>
-                    <InlineMarkdown text={fact.body} />
+                    <MarkdownText inline text={fact.body} />
                   </span>
                 </span>
               </li>
@@ -503,7 +503,7 @@ export function Overview(
                     {page.packageName}
                   </span>
                   <span class={cn("text-sm", MUTED)}>
-                    <InlineMarkdown text={page.summary} />
+                    <MarkdownText inline text={page.summary} />
                   </span>
                 </a>
               </li>
@@ -547,7 +547,7 @@ function Step(
           <span class="font-semibold text-foreground">{title}</span>
         </span>
         <p class={cn("text-sm", MUTED)}>
-          <InlineMarkdown text={body} />
+          <MarkdownText inline text={body} />
         </p>
         {footer}
       </div>

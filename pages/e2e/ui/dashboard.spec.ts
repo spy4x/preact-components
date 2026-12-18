@@ -30,6 +30,22 @@ const dashboardSpecs: Spec[] = [
     },
   },
   {
+    name: "WidgetCard: in the error state a screen reader finds the error once, in the status " +
+      "region (#1926)",
+    pageId: "ui",
+    run: async (page) => {
+      const card = page.locator("#demo-WidgetCard")
+      const widget = card.locator(`[data-e2e="widget-card-demo"]`)
+      const error = "We could not load the note count."
+      await card.locator(`[data-e2e="widget-status-error"]`).click()
+      await widget.getByRole("status").filter({ hasText: error }).waitFor()
+      const tree = await widget.ariaSnapshot()
+      const heard = tree.split(error).length - 1
+      if (heard !== 1) throw new Error(`the error is in the accessibility tree ${heard} times`)
+      return "once, in the status region"
+    },
+  },
+  {
     name:
       "WidgetStat: a long value fits a 10 rem card on one line, is text-3xl in a wide card, a short value is text-3xl, a value too long for every step wraps inside its card, and the card passes axe",
     pageId: "ui",

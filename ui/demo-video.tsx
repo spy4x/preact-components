@@ -5,6 +5,7 @@ import { useEffect, useRef } from "preact/hooks"
 import {
   DemoVideoClip,
   type DemoVideoSource,
+  type DemoVideoTrack,
   playClip,
   playOneAtATime,
 } from "./demo-video-clip.tsx"
@@ -18,7 +19,7 @@ import {
   PosterPicture,
 } from "./poster-picture.tsx"
 
-export type { DemoVideoDarkPoster, DemoVideoPoster, DemoVideoSource }
+export type { DemoVideoDarkPoster, DemoVideoPoster, DemoVideoSource, DemoVideoTrack }
 
 /**
  * Props of {@link DemoVideo}. Any other attribute, such as `id` or a `data-*` attribute for
@@ -49,6 +50,12 @@ export interface DemoVideoProps extends
    * reader without JavaScript follows. At least one is required.
    */
   sources: readonly DemoVideoSource[]
+  /**
+   * The clip's captions or other WebVTT files, one `<track>` each. Serve them from the page's own
+   * origin: the browser refuses a track from another origin unless it allows CORS. Without
+   * JavaScript the play link opens the bare clip file, with no captions. Defaults to none.
+   */
+  tracks?: readonly DemoVideoTrack[]
   /** What the clip shows. It names the play link and the video. */
   title: string
   /** Words before the title in the play link's name. Defaults to `"Play video"`. */
@@ -129,6 +136,7 @@ export function DemoVideo(
   {
     poster,
     sources,
+    tracks = [],
     title,
     playLabel: playLabelProp,
     eager = false,
@@ -205,6 +213,7 @@ export function DemoVideo(
         <DemoVideoClip
           videoRef={video}
           sources={sources}
+          tracks={tracks}
           title={title}
           width={poster.width}
           height={poster.height}

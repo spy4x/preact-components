@@ -1,7 +1,8 @@
 import { AxeBuilder } from "@axe-core/playwright"
 import type { Locator, Page } from "playwright-core"
+import { hold } from "../../checks/harness.ts"
 import type { Spec } from "../runner.ts"
-import { axePasses } from "./shared.ts"
+import { axeCleanIn } from "../axe-clean.ts"
 
 /**
  * Ctrl-click and Shift-click on a video's play link open its `href` in a new tab or window, the
@@ -146,6 +147,24 @@ function demoVideoSpecs(): Spec[] {
         }
         if (!/\/video-demo\/clip\.webm$/.test(state.src)) {
           throw new Error(`the clip plays ${state.src}, not the first source`)
+        }
+        // The card's captions ship with the build: one English captions track that loads
+        // (`readyState` 2), within ten seconds. Waiting ends at 2 (loaded) or 3 (failed); a
+        // track still loading at the deadline is reported as it stands.
+        const track = video.locator("track")
+        await page.waitForFunction(
+          (element) => (element as HTMLTrackElement).readyState >= 2,
+          await track.elementHandle(),
+          { timeout: 10_000 },
+        ).catch(() => {})
+        const captions = await track.evaluate((element) => {
+          const track = element as HTMLTrackElement
+          const played = track.parentElement as HTMLVideoElement
+          return `${played.textTracks.length} ${track.track.kind} ${track.track.language} ` +
+            `readyState ${track.readyState}`
+        })
+        if (captions !== "1 captions en readyState 2") {
+          throw new Error(`the captions track is ${captions}, not 1 captions en readyState 2`)
         }
         if (!page.url().includes("#/")) throw new Error(`the click navigated to ${page.url()}`)
         const after = await video.locator("..").boundingBox()
@@ -702,7 +721,7 @@ function loopVideoSpecs(): Spec[] {
         await scrollAway()
         await frame.scrollIntoViewIfNeeded()
         // The observer has had time to call for play if it were going to.
-        await page.waitForTimeout(1_000)
+        await hold(1_000)
         const after = await state()
         if (!after.paused || after.time !== held) {
           throw new Error(`the pause did not hold: paused ${after.paused}, ${held} → ${after.time}`)
@@ -787,7 +806,7 @@ function loopVideoSpecs(): Spec[] {
         await frame.scrollIntoViewIfNeeded()
         const play = button("Play animation")
         await play.waitFor()
-        await page.waitForTimeout(1_000)
+        await hold(1_000)
         if (!(await state()).paused) throw new Error("the clip started by itself")
         const early = await loopRequests()
         if (early.length > 0) throw new Error(`requested before the press: ${early.join(", ")}`)
@@ -812,6 +831,94 @@ function loopVideoSpecs(): Spec[] {
         }
       },
     },
+    {
+      name: "LoopVideo with its button below: at 343 and 600 px, left to right and right to " +
+        "left, the 44 px button sits under the clip at its inline end; Tab focuses it, Escape " +
+        "hides its hint, axe finds no violation, and a failed clip keeps the empty row",
+      pageId: "ui",
+      run: async (page) => {
+        const card = page.locator("#demo-LoopVideo")
+        const frame = card.locator("figure").filter({ hasText: `buttonPlacement="below"` })
+        const clip = frame.locator("video")
+        const root = frame.locator("div:has(> div > picture)")
+        const button = frame.getByRole("button", {
+          name: /^(Pause|Play) animation: Loop with the button below$/,
+        })
+        await frame.scrollIntoViewIfNeeded()
+        await button.waitFor()
+        const seen: string[] = []
+        for (const dir of ["ltr", "rtl"]) {
+          await card.evaluate((element, value) => element.setAttribute("dir", value), dir)
+          for (const width of [343, 600]) {
+            // The loop's root takes the width, and its figure is lifted to the viewport's top
+            // corner, on the page's background, so no card or column clips it.
+            await root.evaluate((element, px) => {
+              ;(element as HTMLElement).style.width = `${px}px`
+              const figure = (element.closest("figure") as HTMLElement).style
+              figure.position = "fixed"
+              figure.insetBlockStart = "0"
+              figure.insetInlineStart = "0"
+              figure.width = "max-content"
+              figure.zIndex = "100"
+              figure.padding = "16px"
+              figure.background = getComputedStyle(document.body).backgroundColor
+            }, width)
+            const box = await clip.boundingBox()
+            const at = await button.boundingBox()
+            if (box === null || at === null) throw new Error("the clip or its button has no box")
+            if (Math.round(box.width) !== width) {
+              throw new Error(`the clip is ${box.width} px wide, not ${width}`)
+            }
+            if (at.y < box.y + box.height) {
+              throw new Error(`${dir} ${width}: the button's top ${at.y} is over the clip`)
+            }
+            const end = dir === "ltr" ? box.x + box.width - (at.x + at.width) : at.x - box.x
+            if (Math.abs(end - 8) > 1) {
+              throw new Error(`${dir} ${width}: the button is ${end} px from the clip's end, not 8`)
+            }
+            if (at.width < 44 || at.height < 44) {
+              throw new Error(`the button is ${at.width}x${at.height} px`)
+            }
+            seen.push(`${dir} ${width}: button top ${at.y - box.y - box.height} px under the clip`)
+          }
+        }
+        await card.evaluate((element) => element.removeAttribute("dir"))
+        await root.evaluate((element) => {
+          element.removeAttribute("style")
+          element.closest("figure")?.removeAttribute("style")
+        })
+        await frame.scrollIntoViewIfNeeded()
+
+        await button.focus()
+        await page.keyboard.press("Shift+Tab")
+        await page.keyboard.press("Tab")
+        await button.and(page.locator(":focus-visible")).waitFor()
+        const hint = frame.locator(`[aria-hidden="true"]`).filter({
+          hasText: "animation: Loop with the button below",
+        })
+        await hint.waitFor({ state: "visible" })
+        await page.keyboard.press("Escape")
+        await hint.waitFor({ state: "hidden" })
+        const axe = await axeCleanIn(page, ["#demo-LoopVideo"])
+
+        // The row: the sibling after the clip's box, which holds the poster.
+        const row = frame.locator("div:has(> picture) + div")
+        const rowBox = await row.boundingBox()
+        await clip.evaluate((element) => element.dispatchEvent(new Event("error")))
+        await clip.waitFor({ state: "detached" })
+        if (await frame.getByRole("button").count() > 0) {
+          throw new Error("the failed loop still draws its button")
+        }
+        const failedBox = await row.boundingBox()
+        if (
+          rowBox === null || failedBox === null || failedBox.height !== rowBox.height ||
+          rowBox.height < 44
+        ) {
+          throw new Error(`the row went from ${rowBox?.height} to ${failedBox?.height} px`)
+        }
+        return `${seen.join("; ")}; ${axe}`
+      },
+    },
     ...(["light", "dark"] as const).map((colorScheme): Spec => ({
       name: `LoopVideo: axe finds no violation on the playing and the failed loop, ${colorScheme}`,
       pageId: "ui",
@@ -822,7 +929,7 @@ function loopVideoSpecs(): Spec[] {
         await playing()
         await page.locator("#demo-LoopVideo figure").filter({ hasText: "no browser can play" })
           .locator("video").waitFor({ state: "detached" })
-        return await axePasses(page, ["#demo-LoopVideo"])
+        return await axeCleanIn(page, ["#demo-LoopVideo"])
       },
     })),
   ]
@@ -852,6 +959,10 @@ function youTubeVideoSpecs(): Spec[] {
         await focusInPlayer(page)
         const src = await player.getAttribute("src")
         if (src !== embed) throw new Error(`the player loads ${src}`)
+        const referrer = await player.getAttribute("referrerpolicy")
+        if (referrer !== "strict-origin-when-cross-origin") {
+          throw new Error(`the player's referrerpolicy is ${referrer}`)
+        }
         const title = await player.getAttribute("title")
         if (title !== "Big Buck Bunny") {
           throw new Error(`the player is titled ${title}`)

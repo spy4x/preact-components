@@ -3,8 +3,10 @@ import {
   check,
   CONTRAST_HELPERS,
   Devtools,
+  holdMs,
   inFreshFrame,
   MISSED,
+  navigateAndLoad,
   openGuidePage,
   PAGE_UNTIL,
   pixelContrast,
@@ -18,7 +20,6 @@ import {
   samePixel,
   scaleTimeout,
   settledScroll,
-  timeoutScale,
 } from "./harness.ts"
 import { pageHref } from "@spy4x/preact-ui-guide/routes"
 
@@ -1816,23 +1817,19 @@ async function waitForScrollSettle(
   stableForMs = 1_000,
   timeoutMs = 20_000,
 ): Promise<boolean> {
-  const deadline = Date.now() + scaleTimeout(timeoutMs)
   let previous = -1
   let stableSince: number | null = null
 
-  while (Date.now() < deadline) {
+  return await poll(async () => {
     const now = await read(devtools, "Math.round(globalThis.scrollY)", -1)
     if (now === previous) {
       stableSince ??= Date.now()
-      if (Date.now() - stableSince >= stableForMs) return true
-    } else {
-      previous = now
-      stableSince = null
+      return Date.now() - stableSince >= stableForMs
     }
-    await new Promise((done) => setTimeout(done, 100))
-  }
-
-  return false
+    previous = now
+    stableSince = null
+    return false
+  }, timeoutMs)
 }
 
 /**
@@ -1868,8 +1865,9 @@ async function waitForScrollSettle(
  * a real run under machine load once left a bare `Page.navigate` plus
  * `next("Page.loadEventFired")` waiting past its timeout, which without a `finally` took the whole
  * rest of the `system` block, and the unrestored page took the next block after it too.
- * {@link waitForLoad} is what makes the restoration itself safe to run unconditionally — it turns
- * that same timeout into a reading rather than a second throw.
+ * {@link reloadAndWaitForLoad} and `navigateAndLoad` are what make the restoration itself safe to
+ * run unconditionally — they turn that same timeout into a reading rather than a second throw, and
+ * both start listening for the load before they send the command, so a fast load is not missed.
  *
  * **The restoring reload does not make this function's `finally` block done, because the
  * catalogue's own route effect is not done with the page yet.** Every load — this reload included —
@@ -1943,8 +1941,7 @@ async function authFormNoScriptChecks(devtools: Devtools): Promise<void> {
     // different one, and `Page.navigate` to that identical address was measured not to reliably
     // rehydrate it — sending both in sequence races two navigations against each other, which is
     // worse, so this is the one command rather than a belt-and-braces pair of them.
-    await devtools.send("Page.reload", { ignoreCache: true }).catch(() => {})
-    await waitForLoad(devtools)
+    await reloadAndWaitForLoad(devtools)
 
     // The one case `reload` alone cannot fix: a target miss or a stray navigation left the page
     // somewhere other than where the run was. Checked rather than assumed, and only acted on when
@@ -1956,8 +1953,7 @@ async function authFormNoScriptChecks(devtools: Devtools): Promise<void> {
       false,
     )
     if (strayed) {
-      await devtools.send("Page.navigate", { url: restoreUrl }).catch(() => {})
-      await waitForLoad(devtools)
+      await navigateAndLoad(devtools, restoreUrl)
     }
 
     // Last, and inside the same `finally`: the catalogue's own deep-link scroll, restarted by the
@@ -2098,9 +2094,9 @@ async function serviceWorkerChecks(devtools: Devtools): Promise<void> {
   // anything about a second tab: no check here opens one.
   const unasked = await devtools.evaluate<SWState>(`(async () => {
     navigator.serviceWorker.dispatchEvent(new Event("controllerchange"))
-    // A fixed wait, not a poll: it proves no reload is called, and an absence has no state to poll
+    // A hold, not a poll: it proves no reload is called, and an absence has no state to poll
     // for.
-    await new Promise((done) => setTimeout(done, 100))
+    await new Promise((done) => setTimeout(done, ${holdMs(100)}))
     return ${READ_STATE}
   })()`)
   check(
@@ -2128,9 +2124,9 @@ async function serviceWorkerChecks(devtools: Devtools): Promise<void> {
   const asked = await devtools.evaluate<SWState>(`(async () => {
     navigator.serviceWorker.dispatchEvent(new Event("controllerchange"))
     await ${PAGE_UNTIL}(() => document.querySelector('${RELOADS}').textContent.trim() !== "0")
-    // A fixed wait, not a poll: it proves no second reload follows the first, and an absence has
+    // A hold, not a poll: it proves no second reload follows the first, and an absence has
     // no state to poll for.
-    await new Promise((done) => setTimeout(done, 150))
+    await new Promise((done) => setTimeout(done, ${holdMs(150)}))
     return ${READ_STATE}
   })()`)
 
@@ -2246,11 +2242,11 @@ const REFUSED_RESET = `${REFUSED} [data-e2e="calendar-refused-reset"]`
 /**
  * The day those checks stand on, and why it is that day rather than any other.
  *
- * The card pins `today` to `2026-03-10`, and a refused request leaves the grid's own Tab stop
- * falling back to today. Standing on the 19th is therefore what separates "the focus went back to
- * the day the reader was on" from "the focus went to the day the grid would have picked anyway":
- * a fix that restored the focus to the Tab stop rather than to the day the press started from
- * would land on the 10th and fail here. The card gives it availability, so it is a selectable
+ * The card's first day that can be picked is `2026-03-11`, and a refused request leaves the grid's
+ * own Tab stop falling back to it. Standing on the 19th is therefore what separates "the focus went
+ * back to the day the reader was on" from "the focus went to the day the grid would have picked
+ * anyway": a fix that restored the focus to the Tab stop rather than to the day the press started
+ * from would land on the 11th and fail here. The card gives it availability, so it is a selectable
  * `<button>`.
  */
 const REFUSED_DAY = "2026-03-19"
@@ -2301,14 +2297,13 @@ function read<T>(devtools: Devtools, expression: string, fallback: T): Promise<T
  */
 async function settleScroll(devtools: Devtools): Promise<number> {
   let previous = -1
-  const attempts = Math.ceil(30 * timeoutScale())
-  for (let attempt = 0; attempt < attempts; attempt++) {
+  const settled = await poll(async () => {
     const now = await read(devtools, "Math.round(globalThis.scrollY)", -1)
-    if (now >= 0 && now === previous) return now
+    const same = now >= 0 && now === previous
     previous = now
-    await new Promise((done) => setTimeout(done, 100))
-  }
-  return -1
+    return same
+  }, 3_000)
+  return settled ? previous : -1
 }
 
 /** Where the focus is, and what the calendar is showing, in one round trip. */
@@ -3052,7 +3047,7 @@ function disarmRefusalProbe(devtools: Devtools): Promise<boolean> {
  * The wait is not decoration. Focusing a cell tells the component where the reader is through the
  * cell's own `focus` handler, and the cursor every key press counts from is reconciled during the
  * render that handler causes. A press sent before that render would count from the day the grid
- * had chosen for itself — today — and the check below would then be measuring the wrong day
+ * had chosen for itself — its first day that can be picked — and the check below would then be measuring the wrong day
  * through no fault of the component.
  *
  * @param devtools The connected session.
@@ -3287,7 +3282,7 @@ async function refusedMonthChecks(devtools: Devtools): Promise<void> {
       ? `with the focus moved to ${afterOut.focusedHook || "nowhere"} during the request, the ` +
         `grid's one Tab stop went ${beforeOut.tabStop || "nowhere"} → ` +
         `${afterOut.tabStop || "nowhere"}; the day the grid falls back to on its own is ` +
-        `2026-03-10, the card's today`
+        `2026-03-11, the card's first day that can be picked`
       : `the focus was never staged on ${REFUSED_DAY} for the move-away press`,
   )
 
@@ -3303,8 +3298,8 @@ async function refusedMonthChecks(devtools: Devtools): Promise<void> {
  *
  * The arrow path never parks the focus — the reader is standing on the arrow — so none of the
  * keyboard's refusal handling above runs for it. What it used to do was leave the grid's Tab stop
- * asking for a day of a month nobody drew, which the grid answered with its own fallback: today,
- * the 10th. Standing on the 19th first is what makes the two tell apart, as it does above.
+ * asking for a day of a month nobody drew, which the grid answered with its own fallback: its first
+ * day that can be picked, the 11th. Standing on the 19th first is what makes the two tell apart, as it does above.
  *
  * The click is a real one through the browser's input pipeline, at the arrow's centre, so the
  * focus lands on the arrow the way a reader's click puts it there, and the check reads it there
@@ -3341,7 +3336,8 @@ async function refusedArrowCheck(devtools: Devtools): Promise<void> {
           after.heading || "unreadable"
         }, ` +
         `the grid's Tab stop is ${after.tabStop || "nowhere"} — the grid's own fallback is ` +
-        `2026-03-10, the card's today — and the focus is on ${after.focused}`,
+        `2026-03-11, the card's first day that can be picked — and the focus is on ` +
+        `${after.focused}`,
   )
 
   // The day the arrow was clicked from belongs to that request and to the screen it was made on.
@@ -4912,13 +4908,11 @@ async function siteHeaderNoScriptCheck(devtools: Devtools): Promise<void> {
     visibleLinkCount = linkVisibility.visible
   } finally {
     await devtools.send("Emulation.setScriptExecutionDisabled", { value: false }).catch(() => {})
-    await devtools.send("Page.reload", { ignoreCache: true }).catch(() => {})
-    await waitForLoad(devtools)
+    await reloadAndWaitForLoad(devtools)
 
     const strayed = await read(devtools, `location.href !== ${JSON.stringify(restoreUrl)}`, false)
     if (strayed) {
-      await devtools.send("Page.navigate", { url: restoreUrl }).catch(() => {})
-      await waitForLoad(devtools)
+      await navigateAndLoad(devtools, restoreUrl)
     }
 
     const scrollSettled = await waitForScrollSettle(devtools)
@@ -5083,8 +5077,7 @@ async function siteHeaderHydrationSyncChecks(devtools: Devtools): Promise<void> 
 
     const strayed = await read(devtools, `location.href !== ${JSON.stringify(restoreUrl)}`, false)
     if (strayed) {
-      await devtools.send("Page.navigate", { url: restoreUrl }).catch(() => {})
-      await waitForLoad(devtools)
+      await navigateAndLoad(devtools, restoreUrl)
     }
 
     const scrollSettled = await waitForScrollSettle(devtools)
@@ -6815,8 +6808,7 @@ async function shellUserMenuNoScriptKeyboardCheck(devtools: Devtools): Promise<v
   } finally {
     await devtools.send("Fetch.disable").catch(() => {})
     await devtools.send("Emulation.setScriptExecutionDisabled", { value: false }).catch(() => {})
-    await devtools.send("Page.reload", { ignoreCache: true }).catch(() => {})
-    await waitForLoad(devtools)
+    await reloadAndWaitForLoad(devtools)
     const rehydrated = await rehydrates(devtools)
     const scrollSettled = await waitForScrollSettle(devtools)
     check(
@@ -7816,12 +7808,10 @@ async function railShellNoScriptCheck(devtools: Devtools): Promise<void> {
     )
   } finally {
     await devtools.send("Emulation.setScriptExecutionDisabled", { value: false }).catch(() => {})
-    await devtools.send("Page.reload", { ignoreCache: true }).catch(() => {})
-    await waitForLoad(devtools)
+    await reloadAndWaitForLoad(devtools)
     const strayed = await read(devtools, `location.href !== ${JSON.stringify(restoreUrl)}`, false)
     if (strayed) {
-      await devtools.send("Page.navigate", { url: restoreUrl }).catch(() => {})
-      await waitForLoad(devtools)
+      await navigateAndLoad(devtools, restoreUrl)
     }
     await waitForScrollSettle(devtools)
   }
@@ -8355,7 +8345,9 @@ function countUnhandledRejections(devtools: Devtools): Promise<unknown> {
 /** How many `unhandledrejection` events the page saw since {@link countUnhandledRejections}. */
 async function unhandledRejections(devtools: Devtools): Promise<number> {
   // Unhandled rejections are reported after a task boundary; give the page one.
-  await devtools.evaluate(`new Promise((resolve) => setTimeout(() => resolve(null), 50))`)
+  await devtools.evaluate(
+    `new Promise((resolve) => setTimeout(() => resolve(null), ${holdMs(50)}))`,
+  )
   return devtools.evaluate<number>(`globalThis.__unhandled ?? -1`)
 }
 
@@ -8410,7 +8402,7 @@ function conflictAnnouncements(devtools: Devtools): Promise<string[]> {
     `new Promise((resolve) => setTimeout(() => {
       globalThis.__conflictObserver?.disconnect()
       resolve(globalThis.__conflictSaid ?? ["not recording"])
-    }, 100))`,
+    }, ${holdMs(100)}))`,
     ["read failed"],
   )
 }

@@ -30,11 +30,11 @@ Extracted from earlier source applications.
 | `AccountMenu`         | `account-menu`          | `user`, `items?`, `language?`, `theme?`, `onThemeChange?`, `signOut?`, `display?`, `tag?`, `header?`, `headerHref?`, `headerKeyshortcuts?`, `vertical?`, `horizontal?`, `navigate?`, `triggerClasses?`, `panelClasses?`, `dataE2E?`, `labels?` |
 | `AccountTag`          | `account-menu`          | `tag` — the neutral role badge `AccountMenu` and `AppShell` draw for `tag`                                                                                                                                                                     |
 | `AppShell`            | `app-shell`             | `items`, `account`, `currentKey?`, `currentPath?`, `navigate?`, `switcher?`, `notifications?`, `connection?`, `banner?`, `width?`, `children`, `labels?`, `class?`                                                                             |
-| `AuthForm`            | `auth-form`             | `mode`, `step`, `onModeChange?`, `modeHrefs?`, `onSignIn?`, `onSignUp?`, `onOneTimeCode?`, `busy?`, `error?`, `labels?`, `names?`, `action?`, `passkeyAutofill?`, `footer?`, `beforeSubmit?`                                                   |
+| `AuthForm`            | `auth-form`             | `mode`, `step`, `onModeChange?`, `modeHrefs?`, `onSignIn?`, `onSignUp?`, `onOneTimeCode?`, `busy?`, `error?`, `labels?`, `names?`, `action?`, `passkeyAutofill?`, `footer?`, `beforeSubmit?`, `ariaLabel?`                                     |
 | `MailedCodeStep`      | `mailed-code-step`      | `sentence`, `minutes?`, `onSubmit`, `onResend`, `onChangeEmail`, `busy?`, `error?`, `pattern?`, `readyAt?`, `resending?`, `headingLevel?`, `labels?`, `class?`                                                                                 |
 | `SEOHead`             | `seo-head`              | `title`, `description`, `canonical`, `alternates?`, `crumbs?`, `ogImage?`, `imageAlt?`, `imageWidth?`, `imageHeight?`, `jsonLd?`, `noindex?`, `twitterCard?`, `twitterCreator?`                                                                |
 | `SWUpdater`           | `sw-updater`            | `scriptUrl?`, `container?`, `labels?`, `updateMessage?`, `reload?`, `onUpdate?`                                                                                                                                                                |
-| `Calendar`            | `calendar`              | `monthAnchor`, `minDate`, `maxDate`, `availableByDate`, `onSelectDate?`                                                                                                                                                                        |
+| `Calendar`            | `calendar`              | `monthAnchor`, `minDate`, `maxDate`, `availableByDate`, `onSelectDate?`, `headingLevel?`                                                                                                                                                       |
 | `SiteHeader`          | `site-header`           | `links?`, `currentPath?`, `brand`, `actions?`, `labels?`, `data-*?` (on the root `<header>`; a link's own `data-*` go on both its copies)                                                                                                      |
 | `SiteFooter`          | `site-footer`           | `groups`, `brand?`, `aside?`, `bottom?`, `class?`, `data-*?` (on the root `<footer>`; a link's own `data-*` go on its `<a>`)                                                                                                                   |
 | `Shell` (deprecated)  | `shell`                 | `navItems`, `currentPath?`, `brand`, `user`, `userMenuItems?`, `status?`, `navigate?`, `sidebarTop?`, `sidebarBottom?`, `collapsed?`, `onCollapsedChange?`, `children`, `labels?`, `class?`                                                    |
@@ -269,7 +269,8 @@ navigable with Enter.
 
 ## The calendar's keyboard
 
-The whole grid is one Tab stop, and the focus moves inside it:
+The whole grid is one Tab stop: the selected day, else today when it can be picked, else the first
+day that can be picked, else today. The focus moves inside it:
 
 | Key                 | What it does                                                       |
 | ------------------- | ------------------------------------------------------------------ |
@@ -472,6 +473,9 @@ a code submit or a mode switch leaves through `onSignIn`, `onSignUp`, `onOneTime
 the same card as the form. Because it is inside the form, a `<button>` there needs `type="button"`
 or it submits, and it cannot hold a form of its own.
 
+The `<form>` is named after its mode or step ("Sign in", "Sign up", "Verify code"). Two forms on
+one page would share a name, so `ariaLabel` gives one of them a name of its own on every step.
+
 **The submitted values are read from `FormData`, not from controlled state.** A controlled
 `Input` needs the password sitting in a signal or a `useState` on every keystroke; reading
 `new FormData(form)` inside the submit handler takes it from the input's own `value` at the one
@@ -582,7 +586,8 @@ an integer back into a string.
 **Tests find a control by its fixed `data-e2e`, not by a prop.** Every control carries one value
 that never changes: `auth-form` on the form, `auth-form-login`, `auth-form-password`,
 `auth-form-password-toggle`, `auth-form-code`, `auth-form-submit` (in both steps),
-`auth-form-mode-switch` and `auth-form-error` on the message in the alert region (visually hidden for a field-named error). This is how `Shell` marks its own parts (`shell-menu-button`,
+`auth-form-mode-switch` and `auth-form-error` on the message in the alert region (visually hidden
+for a field-named error). This is how `Shell` marks its own parts (`shell-menu-button`,
 `shell-sidebar`), and it holds whatever language the labels are in, which a lookup by label does
 not. A prop for test attributes was not added: nothing varies per caller, and a page with two
 forms tells them apart by the form's accessible name (`Sign in`, `Sign up`). Finding a field by
@@ -620,7 +625,7 @@ into. `DEFAULT_MAILED_CODE_STEP_LABELS` holds its English words.
 `SiteHeader` draws a public-site top bar: `brand` on the left; `links` on the right from `lg` up,
 and in a `<details>` disclosure below it; an optional `actions` slot and the menu button always in
 view, beside whichever form `links` is currently taking. It is the public-site sibling of the app
-shell's side navigation (#135) — that one is a signed-in app's frame, this one is a landing page's
+shell's side navigation — that one is a signed-in app's frame, this one is a landing page's
 top bar — and the two share the mobile-panel open/close behaviour rather than each writing their
 own; see `mobile-panel.ts` below.
 
@@ -726,8 +731,8 @@ reaching a link twice at one viewport width.
 
 ### The shared mobile-panel hook
 
-`mobile-panel.ts`'s `useMobilePanel` is `SiteHeader`'s half of the piece both #139 and #135 asked to
-be written once: track a `<details>`-based disclosure's open state — synced from the DOM on mount, so
+`mobile-panel.ts`'s `useMobilePanel` is the open/close behaviour `SiteHeader` and `Shell` share,
+written once: track a `<details>`-based disclosure's open state — synced from the DOM on mount, so
 a click that landed before this hook existed is not invisible to it — close it on Escape or on a
 navigating link inside it, and return focus to the element that opened it when, and only when, the
 visitor asked the panel itself to close. It holds no markup of its own — a caller supplies the
@@ -768,7 +773,7 @@ the house focus ring (2 px `--color-ring` at a 2 px offset) on keyboard focus ev
 **Deprecated:** draw `AppShell`. `Shell` is removed in the next major, and the boundary rule fails
 a test that imports it (see "The screen boundary rule").
 
-`Shell` (#135) is the signed-in app's own frame: a sticky header (menu button, `brand`, `status`,
+`Shell` is the signed-in app's own frame: a sticky header (menu button, `brand`, `status`,
 user menu), a side navigation that is a plain sidebar from `lg` up and a `<details>`-built drawer
 below it, and a content area with a skip link in front of everything. It is the app-shell sibling of
 `SiteHeader` — that one is a public page's top bar, this one is what wraps every page once a visitor
@@ -782,14 +787,14 @@ other's copy, but `brand` and `status` are the caller's own elements and can onl
 one place — both live in the header alone. A nav item with no `href` renders as a plain heading, and
 its `children` are drawn nested beneath it, always visible; there is no collapse/expand per group.
 
-**The user menu is `AccountMenu`, drawn as its avatar alone (#756).** `AccountMenu` is `ui/`'s
+**The user menu is `AccountMenu`, drawn as its avatar alone.** `AccountMenu` is `ui/`'s
 `Dropdown`, not a second implementation; see "The `AccountMenu` contract". `user: null` renders no menu at
 all — a signed-out visitor draws no trigger for an account that has not signed in. Given a user, the
 trigger is an `Avatar` named from `user.name`, and `Dropdown`'s `triggerNamedByContent` is what turns
 that computed name into the trigger button's own accessible name, the same mechanism
 `DateRangePicker` uses for its own trigger.
 
-**A user menu item is a link, a button or a form post (#457).** `href` draws a link, neither field
+**A user menu item is a link, a button or a form post.** `href` draws a link, neither field
 draws a button, and `action` draws a `<form method="post" action>` whose submit button is the item.
 "Sign out" is the reason: it must be a POST, never a link a crawler or a cross-site page can follow,
 and a form posts in a server-rendered app before hydration. The form carries `role="none"`, so the
@@ -797,8 +802,8 @@ accessibility tree still lists the button as an item of the menu. The button is 
 with `type="submit"`, so it follows its `Dropdown` like every other item: once the page hydrates it
 is a `role="menuitem"` with `tabindex="-1"`, which the arrow keys, Home, End, Escape and the
 close-on-activate reach the same way; before that, or with scripts off, `Dropdown` is a plain
-disclosure, and the button is an ordinary submit button that Tab reaches and Enter posts (#535,
-#537). Given `onClick` too, a hydrated submit calls it and cancels the browser's own post, as
+disclosure, and the button is an ordinary submit button that Tab reaches and Enter posts.
+Given `onClick` too, a hydrated submit calls it and cancels the browser's own post, as
 `AuthForm` does. `action` wins over `href`.
 
 **The header and the drawer coexist without overlapping, and Escape stays scoped to whichever one is
@@ -906,7 +911,7 @@ Escape-scoping proof and the Shell-vs-Dropdown one testing the same code path.
 
 ## The `AccountMenu` contract
 
-`AccountMenu` (#756) is the signed-in person's menu, taken out of `Shell` so `AppShell`'s rail
+`AccountMenu` is the signed-in person's menu, taken out of `Shell` so `AppShell`'s rail
 carries the same one at its foot. It is `ui/`'s `Dropdown`, so the keyboard, the no-JavaScript
 fallback and the focus moves are that component's. The menu holds, in order: the caller's `items`
 (a link, a button, or a form post through `action`), the language item when `language` is given,
@@ -923,8 +928,15 @@ and no `action`) calls `navigate(href)` and cancels the browser's own navigation
 not reload the app. A click with Ctrl, Meta, Shift or Alt held, a click with another button, and a
 link to another origin are left to the browser. Form posts and buttons never call it, and neither
 does a link item with `reload: true`, whose click always loads the page: the flag is for a route
-the client router does not know, such as a server-only sign-out or export (#1426). `AppShell`'s
+the client router does not know, such as a server-only sign-out or export. `AppShell`'s
 sheet passes its account items through the same rule.
+
+**`busy` shows work an item started,** such as a sign-out that first checks for unsent changes.
+An item given `busy`, `true` or `false`, keeps the menu open when pressed, and `AppShell`'s phone
+sheet too, so the press that starts the work does not close it. While `true` the item shows a
+spinner before its label, carries `aria-busy` and `aria-disabled`, and ignores presses: no
+`onClick`, no navigation, and a form item does not post. It stays focusable with its label
+unchanged; in the menu it is `DropdownItem`'s `busy`.
 
 **Two triggers.** `display="full"`, the default, is one wide button with the avatar, the name and
 the e-mail, named by that text (the avatar is `alt=""`, since the name is printed beside it); its
@@ -975,7 +987,7 @@ so two menus on one page never repeat a `data-e2e` name.
 
 ## The `SettingsLayout` contract
 
-`SettingsLayout` (#932) is a settings page split into sub-pages, such as a profile with Account,
+`SettingsLayout` is a settings page split into sub-pages, such as a profile with Account,
 Sign-in and security, and Delete account. It draws the page's `PageHeader`, a sub-navigation and
 the open section's heading; the section's content is `children`.
 
@@ -1005,7 +1017,7 @@ script and a modified click opens a new tab. It reads no `location`; the app map
 
 ## The `StateInit` contract
 
-`StateInit` (#135) is a generic SSR→client hydration bridge: the server renders `<StateInit data=
+`StateInit` is a generic SSR→client hydration bridge: the server renders `<StateInit data=
 {value} />` once, and the browser reads the same value back with `readStateInit()`. Which keys
 `data` holds is entirely the caller's business — this file never reads a field of it — which is what
 makes it portable where the source applications' own versions were not: each of those hard-coded
@@ -1351,7 +1363,7 @@ The same file carries the proof of everything on this page that is a key press, 
 click landing somewhere: no test here can reach any of them, because every one of them renders a
 component to an HTML string. What a string render _can_ show — which element carries which role,
 which column header holds which text, that a month anchor is refused — is asserted in
-`calendar.test.tsx` and `date.test.ts`; everything else is in the browser file or is unproven.
+`calendar.test.tsx`; everything else is in the browser file or is unproven.
 
 `auth-form.test.tsx` is the same split again: markup, `autocomplete`, `name`, `required`, `method`
 being `"post"` with and without `action`, the error shape and every fixed `data-e2e` hook are all a
@@ -1422,7 +1434,7 @@ unreachable from a string render.
 
 ## The `Rail` contract
 
-`Rail` (#798) is the house frame's navigation: a column from `md` at every desktop width, and
+`Rail` is the house frame's navigation: a column from `md` at every desktop width, and
 below `md` a bottom tab bar of at most five slots whose last slot opens a sheet with the rest. Apps
 draw `AppShell`, which builds on it; a site whose first-time visitors do not know the icons draws
 `Rail` with `variant="labels"` itself. `Shell` (a header, a sidebar and a `<details>` drawer) and
@@ -1479,8 +1491,9 @@ no `href` carries `data-rail-close`, so choosing it closes the sheet.
 combinations or sequences the app binds to what the entry does, written the way `useHotkeys` takes
 them. The rail binds nothing: the entry announces every combination in `aria-keyshortcuts`, in
 every place, and the icons variant's tooltip shows the first after the label as the platform writes
-it, "Search (Ctrl+K)" or "Search (⌘K)", with a space between a sequence's presses, "Transactions
-(G X)". The labels variant's column draws the first under the label with `Kbd` instead, only where
+it, "Search (Ctrl+K)" or "Search (⌘K)", with the word "then" between a sequence's presses as `Kbd`
+writes them, "Transactions (G then X)", and the `+` key as "Plus" outside Apple platforms, "Zoom
+(Ctrl+Plus)". Its words are `labels.kbd` over the `Kbd.*` catalog keys. The labels variant's column draws the first under the label with `Kbd` instead, only where
 the main pointer is fine, and hidden from screen readers. A sequence is shown but not announced,
 since the attribute has no syntax for one; an entry with only sequences has no `aria-keyshortcuts`.
 `labels.kbd` overrides the words, such as "Ctrl". The phone's tab and sheet row show no hint.
@@ -1525,7 +1538,8 @@ them. `moreTab` sets the last slot's `icon` and `counter`; its words are `labels
 it natively too where the browser honours `closedby="any"` (Chrome and Edge 134+, Firefox 141+; no
 shipping Safari, the support floor `Modal` documents), and through a click handler elsewhere. The
 close button, choosing an entry, a plain click on any link inside it and a click on an element
-marked `data-rail-close` close it too. Every way of closing ends in the `close` event, which
+marked `data-rail-close` close it too, except a link inside an element marked `data-keep-open`.
+Every way of closing ends in the `close` event, which
 returns focus to the last slot. With no JavaScript every entry that has an `href` is a link, and the
 last slot and the close button carry `command`/`commandfor`, so a browser that supports invoker
 commands still opens and closes the sheet.
@@ -1596,7 +1610,7 @@ pointer behaviour, the skip link and which link clicks `navigateLink` takes in
 
 ## The `AppShell` contract
 
-`AppShell` (#798) is all the chrome around an app's page, the same for every product and its admin
+`AppShell` is all the chrome around an app's page, the same for every product and its admin
 panel. An app passes data, never markup: its destinations, the signed-in person, the unread count,
 the connection and the page. It is `Rail`'s icons variant with the bottom zone filled in, and it
 draws no brand mark and no top bar: the page starts with its own `PageHeader`.
@@ -1604,7 +1618,7 @@ draws no brand mark and no top bar: the page starts with its own `PageHeader`.
 - **The bottom zone,** in order: the connection while it is news (`"idle"`, `"closed"` or `"reconnecting"`), a
   warning cell with a tooltip; the bell, a link named with its count ("Notifications, 3 unread"),
   with `notifications.keyshortcuts` treated like an item's `keyshortcuts`: announced in the rail
-  and the sheet, the first in its tooltip ("Notifications (G I)"), never bound;
+  and the sheet, the first in its tooltip ("Notifications (G then I)"), never bound;
   and the account, `AccountMenu` drawn as the avatar with its `header` row, opening beside the
   column. While `account.user` is unknown, a plain placeholder stands in its place and no menu is
   drawn; it fades in only after 300 ms, so a fast load shows nothing.
@@ -1668,6 +1682,6 @@ Each key is `<Component>.<field>`. A label that is a function of a number is a p
 `Calendar.day.availableCount` and the rest for each day's name, `SyncStatus.offline` and
 `SyncStatus.offlineWaiting` for the offline line. Without a provider every component renders the
 English it always has, and a word passed in `labels` still wins. The calendar's month, weekday and
-day names follow its `locale`, not the translator. Error messages meant for a developer stay in
+day names follow its `locale`, not the translator, and are always Gregorian, as its grid is. Error messages meant for a developer stay in
 English. `translate` and `SystemKey` from `@spy4x/preact-system/i18n` are what the components use to
 read a word that is not a field of their labels.

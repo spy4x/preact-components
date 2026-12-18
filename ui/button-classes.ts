@@ -29,7 +29,7 @@ const pressedEdge = "aria-pressed:border-selected"
  * The primary fill reads `--color-primary-fill`, its hover `--color-primary-fill-hover` and its
  * label `--color-primary-fill-foreground`: accent step 900/800 with the accent label in light, and
  * step 500/400 with near-black in dark, so the fill stands 3:1 off both the page and a card in
- * every palette while keeping the label at 4.5:1 (#1797).
+ * every palette while keeping the label at 4.5:1.
  *
  * The secondary fill is the hover step, which in light is the canvas itself, so its edge is a
  * `--color-border-button` border that stands 3:1 off the page and a card in every palette. The
@@ -62,7 +62,7 @@ const variantClasses: Record<ButtonVariant, string> = {
 const sizeClasses: Record<ButtonSize | "none", string> = {
   none: "",
   // The minimum height sets each size, a secondary or outline border included, so every variant
-  // is one height (#825): `sm` is 32 px; `md` and `lg` are at least 44 px on a phone, the tap
+  // is one height: `sm` is 32 px; `md` and `lg` are at least 44 px on a phone, the tap
   // target of the house design language, and 36 and 40 px from the `sm` breakpoint up. The
   // padding only spaces text that wraps past that height.
   sm: "min-h-8 px-2 py-1 text-xs",
