@@ -2,7 +2,8 @@ import type { Locator, Page } from "playwright-core"
 import { Buffer } from "node:buffer"
 import { hold } from "../../checks/harness.ts"
 import type { Spec } from "../runner.ts"
-import { axePasses, beforeAndAfterHydration } from "./shared.ts"
+import { axeCleanIn } from "../axe-clean.ts"
+import { beforeAndAfterHydration } from "./shared.ts"
 
 /** One file for a file chooser, `size` bytes of zeros. */
 function chosenFile(name: string, mimeType: string, size = 16) {
@@ -141,6 +142,17 @@ function fileSpecs(): Spec[] {
         if (box.x < rowBox.x || box.x + box.width > rowBox.x + rowBox.width) {
           throw new Error("the remove button overflows its row")
         }
+      },
+    },
+    {
+      name: "FileInput: a file chosen through the browser shows its size in its row",
+      pageId: "ui",
+      run: async (page) => {
+        await page.locator("#guide-file-input")
+          .setInputFiles(chosenFile("size.png", "image/png", 1536))
+        const row = page.locator("#demo-FileInput li", { hasText: "size.png" })
+        // `formatBytes(1536, "en")`: the guide speaks English.
+        await row.getByText("1.5 KB", { exact: true }).waitFor()
       },
     },
     {
@@ -327,7 +339,7 @@ function fileSpecs(): Spec[] {
         await page.addStyleTag({ content: `[data-card-part="demo"] { background-image: none; }` })
         // The button alone of the FileInput card: its disabled zone is a known contrast finding
         // that `ui-guide.spec.ts` already counts.
-        return await axePasses(page, ["#demo-AttachmentList", "#guide-file-input-button"])
+        return await axeCleanIn(page, ["#demo-AttachmentList", "#guide-file-input-button"])
       },
     })),
   ]

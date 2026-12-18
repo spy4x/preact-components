@@ -102,7 +102,10 @@ export interface ColorFieldProps {
    * colour that reads on it: a tag chip, a group mark.
    */
   preview?: (color: string, textColor: "#000000" | "#ffffff") => ComponentChildren
-  /** Shared `name` of the swatch radios; generated when left out. */
+  /**
+   * The key a plain form post carries the chosen `#rrggbb` under, in lower case, from a hidden
+   * input; empty when none is chosen. The swatch radios keep a generated name of their own.
+   */
   name?: string
   labels?: ColorFieldLabels
   /** Utilities on the `<fieldset>`. */
@@ -226,7 +229,8 @@ export function ColorField(
     : preset.value
   const customColor = selected === CUSTOM ? color : null
 
-  const groupName = name ?? `${id}-swatch`
+  // Not `name`: the radios carry the sentinels "none" and "custom", which a post must not send.
+  const groupName = `${id}-swatch`
   const errorId = error ? `${id}-error` : undefined
   const hintId = hint !== undefined && hint !== null && hint !== false && hint !== ""
     ? `${id}-hint`
@@ -302,6 +306,7 @@ export function ColorField(
   return (
     <fieldset class={className} aria-describedby={describedBy} data-e2e="color-field">
       <legend class="pc-label mb-2">{legend ?? text.legend}</legend>
+      {name !== undefined && <input type="hidden" name={name} value={color ?? ""} />}
       <div class="flex flex-wrap gap-1">
         {allowNone && option(
           NONE,

@@ -24,6 +24,7 @@
  */
 
 import {
+  IconAlertTriangle,
   IconBell,
   IconBookOpen,
   IconBriefcase,
@@ -53,7 +54,11 @@ import {
 import { Calendar } from "@spy4x/preact-system/calendar"
 import type { PageHead } from "@spy4x/preact-system/head"
 import { seoHeadTags } from "@spy4x/preact-system/seo-head"
-import { AccountMenu, type AccountMenuTheme } from "@spy4x/preact-system/account-menu"
+import {
+  AccountMenu,
+  type AccountMenuItem,
+  type AccountMenuTheme,
+} from "@spy4x/preact-system/account-menu"
 import {
   RailShell,
   type RailShellItem,
@@ -65,6 +70,7 @@ import {
   RailEntry,
   railFocusRing,
   type RailItem,
+  type RailPlace,
   type RailVariant,
 } from "@spy4x/preact-system/rail"
 import {
@@ -116,7 +122,6 @@ import { type } from "arktype"
 import type { ComponentChildren } from "preact"
 import { useEffect, useRef } from "preact/hooks"
 import type { DemoFragment } from "../registry.ts"
-import { ArabicSwitch } from "./arabic-demo.tsx"
 import { DEMO_LANGUAGES, InDemoLanguage, useDemoLanguage } from "./language-demo.tsx"
 
 /** One captioned part of a card whose demo shows several things side by side. */
@@ -501,7 +506,7 @@ interface UpdateScenario {
  * The two install scenarios run the whole cycle — `updatefound`, then the installing worker's own
  * `statechange` once it is `installed` — through {@link scriptedWorker}, whose listeners really
  * run. A worker that swallowed the subscription would leave both silent, and the two would print
- * the same word although only one of them is a first install (#197).
+ * the same word although only one of them is a first install.
  */
 const UPDATE_SCENARIOS: UpdateScenario[] = [
   {
@@ -891,10 +896,10 @@ function CalendarRefusingDemo() {
  * How long this card's slower owner waits before it answers, in milliseconds.
  *
  * `pages/checks/system.ts` races this number: it presses Page Down, then scrolls the page and reads
- * the reader's day in the next round trip, and that read has to land before the answer does (#267).
+ * the reader's day in the next round trip, and that read has to land before the answer does.
  * Under `stress-ng --cpu 0` on all sixteen cores that read ran 65 to 72ms after the key went
- * down (the check prints the figure every run); the issue asked the check to survive an extra
- * 350ms pause as well. It was 300ms, which a 350ms pause alone overran. 1000ms leaves about 580ms
+ * down (the check prints the figure every run); the check must also survive an extra
+ * 350ms pause. It was 300ms, which a 350ms pause alone overran. 1000ms leaves about 580ms
  * past both, eight measured round trips, and is still plainly "late" to a person pressing the key.
  */
 const LATE_ANSWER_MS = 1000
@@ -1106,6 +1111,7 @@ function AuthFormNamesDemo() {
         mode="sign-in"
         step={step.value}
         names={{ login: "username", password: "pass", code: "otp" }}
+        ariaLabel="Sign in, custom field names"
         action="/auth/sign-in"
         onSignIn={(credentials) => {
           login.value = credentials.login
@@ -1139,6 +1145,7 @@ function AuthFormModeLinkDemo() {
         step="credentials"
         action={`/auth/${mode.value}`}
         modeHrefs={{ "sign-in": "/auth/sign-in", "sign-up": "/auth/sign-up" }}
+        ariaLabel="Sign in or sign up, mode link"
         onModeChange={(next) => {
           mode.value = next
           switches.value += 1
@@ -1167,6 +1174,7 @@ function AuthFormLoginInputDemo() {
         step="credentials"
         action="/auth/sign-in"
         defaultLogin="ana@example.com"
+        ariaLabel="Sign in, login reported"
         onLoginInput={(typed) => {
           login.value = typed
           reports.value += 1
@@ -1293,6 +1301,7 @@ function AuthFormInteractiveDemo() {
           step={step.value}
           busy={busy.value}
           error={error.value}
+          ariaLabel="Sign in or sign up, driven by buttons"
           onSignIn={() => signIns.value++}
           onSignUp={() => signUps.value++}
           onOneTimeCode={() => codes.value++}
@@ -1319,6 +1328,7 @@ function AuthFormRoundTripDemo() {
         step="credentials"
         busy={busy.value}
         error={error.value}
+        ariaLabel="Sign in, refused submit"
         onSignIn={({ login }) => {
           error.value = null
           busy.value = true
@@ -1743,16 +1753,43 @@ const railShellItems: RailShellItem[] = [
   { key: "settings", label: "Settings", href: "#rail-settings", Icon: IconCog6Tooth },
 ]
 
+/** How long the demos' Sign out works, like a sign-out that first checks for unsent changes. */
+const SIGN_OUT_MS = 3000
+
+/**
+ * A demo's busy Sign out: pressed, it counts a run and stays `busy` for {@link SIGN_OUT_MS}, so a
+ * press while busy visibly adds no run. `pages/e2e/system.spec.ts` holds that timer back.
+ */
+function useBusySignOut(action: string): { signOut: AccountMenuItem; runs: number } {
+  const busy = useSignal(false)
+  const runs = useSignal(0)
+  return {
+    signOut: {
+      label: "Sign out",
+      action,
+      busy: busy.value,
+      onClick: () => {
+        runs.value++
+        busy.value = true
+        setTimeout(() => busy.value = false, SIGN_OUT_MS)
+      },
+    },
+    runs: runs.value,
+  }
+}
+
 /**
  * `AccountMenu` at the foot of a sidebar-width column, opening upward, with the chosen theme and the
  * last address `navigate` took printed under it, so a choice and a routed "Profile" click show.
  * "Keyboard shortcuts" shows its `?` at the right and prints "shortcuts" as the route when chosen.
- * "Language" opens `LanguageDialog`, and a choice there switches the menu's own words.
+ * "Language" opens `LanguageDialog`, and a choice there switches the menu's own words. "Sign out"
+ * is `busy` for three seconds once pressed, keeping the menu open, and its runs are counted.
  */
 function AccountMenuDemo() {
   const theme = useSignal<AccountMenuTheme>("system")
   const route = useSignal("none")
   const language = useDemoLanguage()
+  const { signOut, runs } = useBusySignOut("#account-sign-out")
   return (
     <div
       class="flex min-h-96 w-60 max-w-full flex-col justify-end gap-4"
@@ -1782,7 +1819,7 @@ function AccountMenuDemo() {
           }}
           theme={theme.value}
           onThemeChange={(value) => theme.value = value}
-          signOut={{ label: "Sign out", action: "#account-sign-out", onClick: () => undefined }}
+          signOut={signOut}
         />
       </InDemoLanguage>
       <p class="text-sm text-muted">
@@ -1790,6 +1827,9 @@ function AccountMenuDemo() {
       </p>
       <p class="text-sm text-muted">
         Routed to: <strong data-e2e="account-menu-demo-route">{route.value}</strong>
+      </p>
+      <p class="text-sm text-muted">
+        Sign out runs: <strong data-e2e="account-menu-demo-sign-outs">{runs}</strong>
       </p>
     </div>
   )
@@ -2204,12 +2244,97 @@ const appShellApps: Record<"product" | "admin", AppShellItem[]> = {
     { key: "settings", label: "Settings", href: "#app-settings", Icon: IconCog6Tooth },
   ],
   admin: [
+    { key: "dashboard", label: "Dashboard", href: "#admin-dashboard", Icon: IconHome },
     { key: "users", label: "Users", href: "#admin-users", Icon: IconUsers },
     { key: "teams", label: "Teams", href: "#admin-teams", Icon: IconFolder },
     { key: "billing", label: "Billing", href: "#admin-billing", Icon: IconCreditCard },
     { key: "flags", label: "Flags", href: "#admin-flags", Icon: IconFlag },
     { key: "audit", label: "Audit log", href: "#admin-audit", Icon: IconShieldCheck },
   ],
+}
+
+/** The `AppShell` demo switcher's states: the groups loaded, still loading, or failed to load. */
+type AppShellSwitcherState = "ready" | "loading" | "failed"
+
+/**
+ * The `AppShell` demo's workspace switcher. In the column: a 40 px quiet tile with the
+ * workspace's initial, in a 48 px cell that hovers like an entry; a plain shape after 300 ms while
+ * the groups load; the warning glyph, with "Try again" in its menu, when they failed. In the
+ * sheet: the workspaces as rows, the current one filled.
+ */
+function AppShellDemoSwitcher(
+  { place, state, current, onChoose, onRetry }: {
+    place: RailPlace
+    state: AppShellSwitcherState
+    current: string
+    onChoose: (key: string) => void
+    onRetry: () => void
+  },
+) {
+  const workspace = railShellWorkspaces.find((item) => item.key === current) ??
+    railShellWorkspaces[0]
+  if (place === "sheet") {
+    if (state !== "ready") return null
+    return (
+      <ul class="flex flex-col gap-1">
+        {railShellWorkspaces.map((item) => (
+          <li key={item.key}>
+            <RailEntry
+              item={{ key: item.key, label: item.name }}
+              place="sheet"
+              current={item.key === workspace.key ? "page" : undefined}
+              navigate={onChoose}
+            />
+          </li>
+        ))}
+      </ul>
+    )
+  }
+  if (state === "loading") {
+    return (
+      <div class="flex size-12 items-center justify-center" data-e2e="app-shell-demo-switcher">
+        <span
+          aria-hidden="true"
+          class="block size-10 rounded-primary bg-canvas transition-opacity delay-300 duration-0 starting:opacity-0"
+        />
+      </div>
+    )
+  }
+  const failed = state === "failed"
+  const name = failed ? "Workspaces did not load" : `Workspace: ${workspace.name}`
+  return (
+    <RailCell tip={failed ? "Workspaces did not load" : workspace.name}>
+      <Dropdown
+        trigger={
+          <span
+            class="flex size-10 items-center justify-center rounded-primary border border-subtle bg-surface text-sm font-semibold text-foreground"
+            aria-hidden="true"
+          >
+            {failed ? <IconAlertTriangle class="size-5 text-warning" /> : workspace.name[0]}
+          </span>
+        }
+        triggerLabel={name}
+        triggerClasses={`flex size-12 cursor-pointer items-center justify-center rounded-primary hover:bg-hover [[data-theme=ink]_&]:hover:bg-canvas ${railFocusRing}`}
+        triggerDataE2E="app-shell-demo-switcher"
+        menuLabel="Switch workspace"
+        vertical="down"
+        horizontal="start"
+        panelClasses="z-30 w-60 top-0 start-[calc(100%+1.25rem)] mt-0 rounded-[var(--radius-card,0.75rem)]"
+      >
+        {failed
+          ? <DropdownItem onClick={onRetry}>Try again</DropdownItem>
+          : railShellWorkspaces.map((item) => (
+            <DropdownItem
+              key={item.key}
+              checked={item.key === workspace.key}
+              onClick={() => onChoose(item.key)}
+            >
+              {item.name}
+            </DropdownItem>
+          ))}
+      </Dropdown>
+    </RailCell>
+  )
 }
 
 /** The realtime states the `AppShell` demo's select offers. */
@@ -2230,16 +2355,22 @@ const appShellConnections: readonly AppShellConnection[] = [
  * a page inside the second section, whose entry then reads as the current section, not the page.
  * The account's Language row, in the menu and the phone sheet, switches the whole card's language.
  * The product's account header links to the account and shows its keys, so its menu grows to fit
- * them; the admin's header is plain, so its menu grows to 320 px at most.
+ * them; the admin's header is plain, so its menu grows to 320 px at most. The product has a
+ * workspace switcher, whose second select shows it loading or failed; the admin has none. Sign out
+ * is `busy` for three seconds once pressed, keeping the menu or the phone sheet open, and its runs
+ * are counted.
  */
 function AppShellDemo() {
   const app = useSignal<"product" | "admin">("product")
   const connection = useSignal<AppShellConnection>("open")
+  const switcherState = useSignal<AppShellSwitcherState>("ready")
+  const workspace = useSignal(railShellWorkspaces[0].key)
   const theme = useSignal<AccountMenuTheme>("system")
   const items = appShellApps[app.value]
   const current = useSignal(items[0].href)
   const admin = app.value === "admin"
   const language = useDemoLanguage()
+  const { signOut, runs } = useBusySignOut("#app-sign-out")
   return (
     <InDemoLanguage language={language}>
       <div
@@ -2272,9 +2403,18 @@ function AppShellDemo() {
               pending: language.pending,
               onSelect: language.select,
             },
-            signOut: { label: "Sign out", action: "#app-sign-out", onClick: () => undefined },
+            signOut,
           }}
           connection={connection.value}
+          switcher={admin ? undefined : (place) => (
+            <AppShellDemoSwitcher
+              place={place}
+              state={switcherState.value}
+              current={workspace.value}
+              onChoose={(key) => workspace.value = key}
+              onRetry={() => switcherState.value = "ready"}
+            />
+          )}
           width={admin ? "wide" : "default"}
         >
           <div class="flex flex-col gap-4 text-sm">
@@ -2310,10 +2450,29 @@ function AppShellDemo() {
                 ))}
               </select>
             </label>
+            {!admin && (
+              <label class="flex flex-col gap-1">
+                Switcher
+                <select
+                  class="w-48 rounded-md border border-subtle bg-surface px-2 py-1"
+                  value={switcherState.value}
+                  onChange={(event) =>
+                    switcherState.value = event.currentTarget.value as AppShellSwitcherState}
+                  data-e2e="app-shell-demo-switcher-state"
+                >
+                  <option value="ready">ready</option>
+                  <option value="loading">loading</option>
+                  <option value="failed">failed</option>
+                </select>
+              </label>
+            )}
             <p>
               Current: <strong data-e2e="app-shell-demo-current">{current.value}</strong>, theme:
               {" "}
               <strong>{theme.value}</strong>
+            </p>
+            <p>
+              Sign out runs: <strong data-e2e="app-shell-demo-sign-outs">{runs}</strong>
             </p>
             <p>
               <Button
@@ -2977,9 +3136,7 @@ function InstallPromptDemo() {
         />
       </Part>
       <Part title="iPhone, in an app's own browser: open Safari first">
-        <ArabicSwitch name="install-ios-in-app">
-          <InstallCase name="ios-in-app" navigator={IPHONE_IN_APP} standalone={false} />
-        </ArabicSwitch>
+        <InstallCase name="ios-in-app" navigator={IPHONE_IN_APP} standalone={false} />
       </Part>
       <Part title="Already running installed: nothing to offer">
         <InstallCase name="installed" navigator={IPHONE} standalone />
@@ -3096,11 +3253,7 @@ useEffect(() => {
 >
   <PageContent />
 </Shell>`,
-    render: () => (
-      <ArabicSwitch name="shell">
-        <ShellDemo />
-      </ArabicSwitch>
-    ),
+    render: () => <ShellDemo />,
   },
   Rail: {
     summary:
@@ -3166,6 +3319,12 @@ useEffect(() => {
         description: "A strip drawn right above the phone tab bar, such as an offline notice.",
       },
       {
+        name: "moreTab",
+        type: "RailMoreTab",
+        description:
+          "The phone bar's last slot: an `icon` drawn in place of the dots and a `counter` on its corner, spoken in its name. Its words are `labels.more`.",
+      },
+      {
         name: "footer",
         type: "ComponentChildren",
         description:
@@ -3208,11 +3367,7 @@ useEffect(() => {
 >
   <Page />
 </Rail>`,
-    render: () => (
-      <ArabicSwitch name="rail">
-        <RailDemo />
-      </ArabicSwitch>
-    ),
+    render: () => <RailDemo />,
   },
   AppShell: {
     summary:
@@ -3226,16 +3381,21 @@ useEffect(() => {
           "The daily destinations, each a link with an icon. Four reach the phone bar; the rest go to the sheet.",
       },
       {
+        name: "currentKey",
+        type: "string",
+        description: 'The current item\'s key; that item gets `aria-current="page"`.',
+      },
+      {
         name: "account",
         type: "AppShellAccount",
         description:
-          "The signed-in person, the header row's `headerHref` and `headerKeyshortcuts` (the first shown as `Kbd`, each single press announced), the menu's items, the `language` (`AccountMenuLanguage`: a Language row in the menu and the phone sheet, opening `LanguageDialog`), the theme, **Sign out**, and an optional `tag` such as `\"Admin\"`, drawn as a neutral badge.",
+          "The signed-in person, the header row's `headerHref` and `headerKeyshortcuts` (the first shown as `Kbd`, each single press announced), the menu's items, the `language` (`AccountMenuLanguage`: a Language row in the menu and the phone sheet, opening `LanguageDialog`), the theme, **Sign out**, and an optional `tag` such as `\"Admin\"`, drawn as a neutral badge. An item's `busy` keeps the menu and the phone sheet open and shows a spinner on the row while `true`.",
       },
       {
         name: "notifications",
         type: "AppShellNotifications",
         description:
-          "The bell's `href` and `unread` count, spoken in its name. `keyshortcuts` names the keys the app binds to it, as an item's do: the first in its tooltip, such as \"Notifications (G I)\", and each single press announced; a sequence is not announced.",
+          "The bell's `href` and `unread` count, spoken in its name. `keyshortcuts` names the keys the app binds to it, as an item's do: the first in its tooltip, such as \"Notifications (G then I)\", and each single press announced; a sequence is not announced.",
       },
       {
         name: "connection",
@@ -3292,7 +3452,7 @@ useEffect(() => {
           <Dropdown
             trigger={<GroupMark group={group} />}
             triggerLabel={\`Group: \${group.name}\`}
-            triggerClasses={\`size-10 rounded-md \${railFocusRing}\`}
+            triggerClasses={\`flex size-12 items-center justify-center rounded-primary hover:bg-hover \${railFocusRing}\`}
           >
             {groupItems}
           </Dropdown>
@@ -3390,11 +3550,7 @@ useEffect(() => {
 >
   <Page />
 </RailShell>`,
-    render: () => (
-      <ArabicSwitch name="rail-shell">
-        <RailShellDemo />
-      </ArabicSwitch>
-    ),
+    render: () => <RailShellDemo />,
   },
   AccountMenu: {
     summary:
@@ -3410,7 +3566,7 @@ useEffect(() => {
         name: "items",
         type: "AccountMenuItem[]",
         description:
-          "The caller's entries first: a link, a form post (`action`) or a button. `reload: true` on a link leaves its click to the browser, which loads the page, past `navigate`. `keyshortcuts` announces the keys the app binds to the same action and shows the first at the item's right.",
+          "The caller's entries first: a link, a form post (`action`) or a button. `reload: true` on a link leaves its click to the browser, which loads the page, past `navigate`. `keyshortcuts` announces the keys the app binds to the same action and shows the first at the item's right. `busy`, given at all, keeps the menu open on press; while `true` the item shows a spinner, says it is busy and ignores presses, and a form item does not post.",
       },
       {
         name: "language",
@@ -3427,7 +3583,8 @@ useEffect(() => {
       {
         name: "signOut",
         type: "AccountMenuItem",
-        description: "The last entry, after a divider; a form post, so it is never a link.",
+        description:
+          "The last entry, after a divider; a form post, so it is never a link. Give it `busy` while a slow sign-out runs, so the menu stays open and shows it.",
       },
       {
         name: "navigate",
@@ -3445,6 +3602,30 @@ useEffect(() => {
         name: "vertical",
         type: `"up" | "down" | "auto"`,
         description: "Which way the menu opens; `up` by default, for the foot of a sidebar.",
+      },
+      {
+        name: "horizontal",
+        type: `"left" | "right"`,
+        default: `"left"`,
+        description: "Which edge of the trigger the menu lines up with.",
+      },
+      {
+        name: "tag",
+        type: "string",
+        description:
+          'A short word for the role the person is signed in as, such as `"Admin"`, drawn as a neutral badge on the trigger and in the header row.',
+      },
+      {
+        name: "header",
+        type: "boolean",
+        description:
+          "Draws a header row at the top of the menu with the avatar, the name, the e-mail and the `tag`. Without `headerHref` it is no item and is hidden from assistive technology, as the trigger's name already says who is signed in.",
+      },
+      {
+        name: "triggerClasses / panelClasses",
+        type: "string",
+        description:
+          "Utilities merged over the trigger's own, such as a rail cell's shape, and over the open menu's own, such as a placement beside a rail.",
       },
       {
         name: "headerHref / headerKeyshortcuts",
@@ -3472,7 +3653,8 @@ useEffect(() => {
   language={{ languages: ["en", "de", "ar"], current: language, onSelect: switchLanguage }}
   theme={theme}
   onThemeChange={setTheme}
-  signOut={{ label: "Sign out", action: "/sign-out" }}
+  // busy while a slow sign-out runs; the menu stays open and shows a spinner
+  signOut={{ label: "Sign out", action: "/sign-out", onClick: signOut, busy: signingOut }}
 />`,
     render: () => <AccountMenuDemo />,
   },
@@ -3650,6 +3832,13 @@ useEffect(() => {
         description:
           "Shown on the credentials step between the password and the submit, so the submit stays last: a bot-check widget or a terms checkbox.",
       },
+      {
+        name: "ariaLabel",
+        type: "string",
+        default: "the mode or step: Sign in, Sign up or Verify code",
+        description:
+          "The form's accessible name on every step. Give one when two forms on a page would share a name.",
+      },
     ],
     snippet: `// End-to-end tests find each control by a fixed data-e2e, whatever the labels say:
 // auth-form (the form), auth-form-login, auth-form-password, auth-form-password-toggle,
@@ -3671,72 +3860,80 @@ useEffect(() => {
   action="/auth/sign-in"
   footer={<a class="pc-link" href="/sign-in">Back to sign in</a>}
   beforeSubmit={<BotCheck />} // between the password and the submit, which stays last
+  ariaLabel="Sign in with passkeys" // the form's name, when two forms on a page would share one
 />
 
 // The page's one primary action is above the form, so the form's submit steps down:
 <Button onClick={tryAsGuest}>Try it now</Button>
 <AuthForm mode="sign-up" step="credentials" onSignUp={signUp} submitVariant="secondary" />`,
     render: () => (
-      <ArabicSwitch name="auth-form">
-        <Stack gap="xl">
-          <Part title="Sign in and sign up, side by side">
-            <AuthFormAutofillDemo />
-          </Part>
-          <Part title="Driven by buttons in place of a server">
-            <AuthFormInteractiveDemo />
-          </Part>
-          <Part title="After a refused submit, focus goes to the error">
-            <AuthFormRoundTripDemo />
-          </Part>
-          <Part title="With the field names your API expects">
-            <AuthFormNamesDemo />
-          </Part>
-          <Part title="With the mode switch as a link">
-            <AuthFormModeLinkDemo />
-          </Part>
-          <Part title="With a login handed back, and reported as typed">
-            <AuthFormLoginInputDemo />
-          </Part>
-          <Part title="With passkeys offered in the login field's autofill">
-            <div class="max-w-sm" data-e2e="auth-form-passkey-demo">
-              <AuthForm mode="sign-in" step="credentials" action="/auth/sign-in" passkeyAutofill />
-            </div>
-          </Part>
-          <Part title="With a secondary submit, under the page's one primary action">
-            <div class="flex max-w-sm flex-col gap-4" data-e2e="auth-form-submit-variant-demo">
-              <Button type="button" class="w-full">Try it now</Button>
-              <AuthForm
-                mode="sign-up"
-                step="credentials"
-                action="/auth/sign-up"
-                submitVariant="secondary"
-              />
-            </div>
-          </Part>
-          <Part title="With a link below the form">
-            <div class="max-w-sm" data-e2e="auth-form-footer-demo">
-              <AuthForm
-                mode="sign-up"
-                step="credentials"
-                action="/auth/sign-up"
-                footer={<a class="pc-link" href="#system">Back to sign in</a>}
-              />
-            </div>
-          </Part>
-          <Part title="With a control before the submit">
-            <div class="max-w-sm" data-e2e="auth-form-before-submit-demo">
-              <AuthForm
-                mode="sign-up"
-                step="credentials"
-                action="/auth/sign-up"
-                beforeSubmit={
-                  <Checkbox name="terms" required>I accept the terms of service</Checkbox>
-                }
-              />
-            </div>
-          </Part>
-        </Stack>
-      </ArabicSwitch>
+      <Stack gap="xl">
+        <Part title="Sign in and sign up, side by side">
+          <AuthFormAutofillDemo />
+        </Part>
+        <Part title="Driven by buttons in place of a server">
+          <AuthFormInteractiveDemo />
+        </Part>
+        <Part title="After a refused submit, focus goes to the error">
+          <AuthFormRoundTripDemo />
+        </Part>
+        <Part title="With the field names your API expects">
+          <AuthFormNamesDemo />
+        </Part>
+        <Part title="With the mode switch as a link">
+          <AuthFormModeLinkDemo />
+        </Part>
+        <Part title="With a login handed back, and reported as typed">
+          <AuthFormLoginInputDemo />
+        </Part>
+        <Part title="With passkeys offered in the login field's autofill">
+          <div class="max-w-sm" data-e2e="auth-form-passkey-demo">
+            <AuthForm
+              mode="sign-in"
+              step="credentials"
+              action="/auth/sign-in"
+              passkeyAutofill
+              ariaLabel="Sign in with passkeys"
+            />
+          </div>
+        </Part>
+        <Part title="With a secondary submit, under the page's one primary action">
+          <div class="flex max-w-sm flex-col gap-4" data-e2e="auth-form-submit-variant-demo">
+            <Button type="button" class="w-full">Try it now</Button>
+            <AuthForm
+              mode="sign-up"
+              step="credentials"
+              action="/auth/sign-up"
+              submitVariant="secondary"
+              ariaLabel="Sign up, secondary submit"
+            />
+          </div>
+        </Part>
+        <Part title="With a link below the form">
+          <div class="max-w-sm" data-e2e="auth-form-footer-demo">
+            <AuthForm
+              mode="sign-up"
+              step="credentials"
+              action="/auth/sign-up"
+              footer={<a class="pc-link" href="#system">Back to sign in</a>}
+              ariaLabel="Sign up, link below"
+            />
+          </div>
+        </Part>
+        <Part title="With a control before the submit">
+          <div class="max-w-sm" data-e2e="auth-form-before-submit-demo">
+            <AuthForm
+              mode="sign-up"
+              step="credentials"
+              action="/auth/sign-up"
+              beforeSubmit={
+                <Checkbox name="terms" required>I accept the terms of service</Checkbox>
+              }
+              ariaLabel="Sign up, control before submit"
+            />
+          </div>
+        </Part>
+      </Stack>
     ),
   },
   Calendar: {
@@ -3788,6 +3985,25 @@ useEffect(() => {
         default: "the locale's",
         description: "Starts the week on another day, `1` = Monday … `7` = Sunday.",
       },
+      {
+        name: "dateHref / monthHref",
+        type: "(date: string) => string",
+        default: "`?date=YYYY-MM-DD` / `?month=YYYY-MM-DD`",
+        description:
+          "The day links drawn without `onSelectDate` and the month arrows' links without `onSelectMonth`. Both defaults keep the current path.",
+      },
+      {
+        name: "lowAvailabilityThreshold",
+        type: "number",
+        default: "4",
+        description: "The available count at or below which a day gets the low-availability dot.",
+      },
+      {
+        name: "headingLevel",
+        type: "2 | 3 | 4 | 5 | 6",
+        default: "3",
+        description: "The month heading's level, to fit the page around the calendar.",
+      },
     ],
     snippet: `<Calendar
   monthAnchor="2026-03-01"
@@ -3801,31 +4017,29 @@ useEffect(() => {
   locale="en-GB"
 />`,
     render: () => (
-      <ArabicSwitch name="calendar">
-        <Grid minColumnWidth="md" gap="lg" class="sm:grid-cols-2">
-          <Part title="Links, in three locales">
-            <CalendarLocaleDemo />
-          </Part>
-          <Part title="Buttons and the keyboard">
-            <CalendarInteractiveDemo />
-          </Part>
-          <Part title="An owner that refuses every month">
-            <CalendarRefusingDemo />
-          </Part>
-          <Part title="An owner that answers late">
-            <CalendarLateDemo />
-          </Part>
-          <Part title="A week that starts on Sunday">
-            <CalendarFirstWeekdayDemo />
-          </Part>
-        </Grid>
-      </ArabicSwitch>
+      <Grid minColumnWidth="md" gap="lg" class="sm:grid-cols-2">
+        <Part title="Links, in three locales">
+          <CalendarLocaleDemo />
+        </Part>
+        <Part title="Buttons and the keyboard">
+          <CalendarInteractiveDemo />
+        </Part>
+        <Part title="An owner that refuses every month">
+          <CalendarRefusingDemo />
+        </Part>
+        <Part title="An owner that answers late">
+          <CalendarLateDemo />
+        </Part>
+        <Part title="A week that starts on Sunday">
+          <CalendarFirstWeekdayDemo />
+        </Part>
+      </Grid>
     ),
   },
   StateInit: {
     summary:
       "Hands data from the server render to the browser as JSON in the page, which `readStateInit` reads back.",
-    // Wide: its row partner `ImageLightbox` moved to the ui page as `ZoomableImages` (#355).
+    // Wide: its row partner `ImageLightbox` moved to the ui page as `ZoomableImages`.
     wide: true,
     snippet: `// Wherever the server renders the page:
 <StateInit data={{ userId: user.id, features: enabledFeatures }} />
@@ -3872,6 +4086,39 @@ const state = readStateInit<{ userId: string; features: string[] }>()`,
         type: "string",
         description: "The author's Twitter/X handle, as `twitter:creator`.",
       },
+      {
+        name: "twitterSite",
+        type: "string",
+        description: 'The site\'s Twitter/X handle, such as `"@acme"`, as `twitter:site`.',
+      },
+      {
+        name: "twitterCard",
+        type: `"summary" | "summary_large_image"`,
+        default: "`summary_large_image` with an `ogImage`, else `summary`",
+        description: "Sets `twitter:card` when the default is wrong for the page.",
+      },
+      {
+        name: "ogType",
+        type: `"website" | "article" | "profile" | "service"`,
+        default: `"website"`,
+        description: "The page's `og:type`.",
+      },
+      {
+        name: "noindex",
+        type: "boolean",
+        description: "Writes `noindex, nofollow` instead of `index, follow`.",
+      },
+      {
+        name: "locale",
+        type: "string",
+        description: 'The page\'s `og:locale`, such as `"en_US"`.',
+      },
+      {
+        name: "alternates",
+        type: "{ lang: string; url: string }[]",
+        description:
+          'The page in other languages: one `<link rel="alternate" hreflang>` each and, with `locale` set, an `og:locale:alternate` for each other language. The shape is ts-libs\' `SitemapEntry.alternates`, so one list serves the head and the sitemap.',
+      },
     ],
     snippet: `<SEOHead
   title="Blue widget — Acme"
@@ -3917,7 +4164,13 @@ const tags = seoHeadTags(head)`,
         type: "Partial<SWUpdaterLabels>",
         default: "DEFAULT_SW_UPDATER_LABELS",
         description:
-          'The bar\'s words: `message` ("A new version is ready"), `reload` ("Reload") and `dismiss` ("Dismiss"). The props `message`, `reloadLabel` and `dismissLabel` are deprecated aliases that win over them.',
+          'The bar\'s words: `message` ("A new version is ready"), `reload` ("Reload") and `dismiss` ("Dismiss").',
+      },
+      {
+        name: "message / reloadLabel / dismissLabel",
+        type: "string",
+        description:
+          "Deprecated aliases of `labels.message`, `labels.reload` and `labels.dismiss` that win over them; removed in the next major.",
       },
       {
         name: "updateMessage",
@@ -3941,22 +4194,20 @@ const tags = seoHeadTags(head)`,
 // Only when the worker speaks another dialect — the default is { action: "skipWaiting" }:
 <SWUpdater scriptUrl="/sw.js" updateMessage={{ type: "SKIP_WAITING" }} />`,
     render: () => (
-      <ArabicSwitch name="sw-updater">
-        <Stack gap="xl">
-          <Part title="Mounted with nothing waiting">
-            <SwUpdaterQuietDemo />
-          </Part>
-          <Part title="Handlers that change after mount">
-            <SwUpdaterHandlersDemo />
-          </Part>
-          <Part title="The function underneath, on a fake registration">
-            <SwUpdaterDemo />
-          </Part>
-          <Part title="Against a real service worker">
-            <SwUpdaterLiveDemo />
-          </Part>
-        </Stack>
-      </ArabicSwitch>
+      <Stack gap="xl">
+        <Part title="Mounted with nothing waiting">
+          <SwUpdaterQuietDemo />
+        </Part>
+        <Part title="Handlers that change after mount">
+          <SwUpdaterHandlersDemo />
+        </Part>
+        <Part title="The function underneath, on a fake registration">
+          <SwUpdaterDemo />
+        </Part>
+        <Part title="Against a real service worker">
+          <SwUpdaterLiveDemo />
+        </Part>
+      </Stack>
     ),
   },
   SyncStatus: {
@@ -4197,11 +4448,7 @@ const tags = seoHeadTags(head)`,
   onResend={() => auth.sendCode(email)}
   onChangeEmail={() => setStep("email")}
 />`,
-    render: () => (
-      <ArabicSwitch name="mailed-code-step">
-        <MailedCodeStepDemo />
-      </ArabicSwitch>
-    ),
+    render: () => <MailedCodeStepDemo />,
   },
   InstallPrompt: {
     summary:
