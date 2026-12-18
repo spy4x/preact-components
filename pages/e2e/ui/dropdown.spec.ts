@@ -3,7 +3,7 @@ import type { Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
 import { axeCleanIn } from "../axe-clean.ts"
 import { hold } from "../../checks/harness.ts"
-import { beforeAndAfterHydration, filterBarCard, holdTimer, withoutScripts } from "./shared.ts"
+import { beforeAndAfterHydration, filterBarCard, holdTimer } from "./shared.ts"
 
 /**
  * A highlighted danger `DropdownItem` keeps its text at 4.5:1, in each palette: the row under the
@@ -694,31 +694,11 @@ function busySpecs(): Spec[] {
 }
 
 /**
- * A menu inside another menu leaves its parent open. Without JavaScript the inner fallback joins no
- * `<details>` group, so the browser does not close the outer one. Once hydrated, opening a menu
- * closes an unrelated open `MENU_GROUP` member but not one that holds it, such as `SiteHeader`'s
- * mobile menu; the spec builds both members around the guide's start-anchored menu.
+ * Once hydrated, opening a menu closes an unrelated open `MENU_GROUP` member but not one that holds
+ * it, such as `SiteHeader`'s mobile menu; the spec builds both members around the guide's
+ * start-anchored menu. The fallback's side, no group name when nested, is a server-render test.
  */
 const nestedSpecs: Spec[] = [
-  {
-    name: "Dropdown without JavaScript: opening the menu inside another menu's panel leaves the " +
-      "outer menu open",
-    pageId: "ui",
-    run: (page) =>
-      withoutScripts(page, async (bare) => {
-        const card = bare.locator("#demo-Dropdown")
-        await card.locator(`summary[aria-label="Outer actions"]`).click()
-        await card.locator("summary").filter({ hasText: "Share" }).click()
-        await card.getByRole("link", { name: "Copy link", exact: true }).waitFor()
-        const open = await card.locator(`summary[aria-label="Outer actions"]`).evaluate((summary) =>
-          [summary.parentElement, summary.parentElement?.querySelector("details")].map((details) =>
-            (details as HTMLDetailsElement | null | undefined)?.open
-          )
-        )
-        if (open.join() !== "true,true") throw new Error(`outer, inner open: ${open.join()}`)
-        return "outer and inner both open"
-      }),
-  },
   {
     name:
       "Dropdown once hydrated: opening it closes an unrelated open pc-menu details but leaves " +

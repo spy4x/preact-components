@@ -472,9 +472,9 @@ item does: it follows the same rule and posts with or without JavaScript.
 One menu is open at a time. The fallback `<details>` carries `name="pc-menu"`, `MENU_GROUP`, the
 exclusive group `SiteHeader`'s mobile menu joins too, so the browser closes the others as one
 opens, with no JavaScript. A hydrated `Dropdown` closes the group's open members as it opens, and a
-press outside closes it. A `Dropdown` nested inside another's items, or inside an open member such
-as that mobile menu, leaves its parent open: its fallback joins no group, and once hydrated it skips
-the members around it. Pass `scrimClasses` when the panel acts as a sheet (such as a phone sheet
+press outside closes it. A `Dropdown` nested inside another's items leaves its parent open: its
+fallback joins no group. Once hydrated, a `Dropdown` also leaves open any member around it, such as
+that mobile menu; its fallback there still closes that member. Pass `scrimClasses` when the panel acts as a sheet (such as a phone sheet
 below `sm`) to draw a backdrop element behind the open panel whose tap closes the menu without
 reaching the page underneath; left out, an outside press still reaches its target. `MENU_GROUP` is exported for any other `<details>` menu that should join.
 

@@ -588,8 +588,8 @@ function menuItems(panel: HTMLElement | null): HTMLElement[] {
  * **One menu open at a time.** The fallback joins the {@link MENU_GROUP} `<details>` group, so the
  * browser closes any other member, another fallback or `SiteHeader`'s mobile menu, as it opens. A
  * hydrated menu closes the group's open members as it opens, and a press outside closes it. A menu
- * nested inside another's items, or inside an open member such as that mobile menu, leaves its
- * parent open: its fallback joins no group, and as a hydrated menu it skips the members around it.
+ * nested inside another's items leaves its parent open: its fallback joins no group. A hydrated
+ * menu also leaves open any member around it, such as that mobile menu; its fallback does not.
  *
  * @param props See {@link DropdownProps}.
  */
