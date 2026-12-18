@@ -945,17 +945,19 @@ export function CommandPalette<T extends CommandPaletteOption>(
     const text = query.value.trim()
     if (option.takesText && text === "") {
       // A second Enter empties the line for a moment first, so the live region changes and is read
-      // again. One frame is too short: the browser would never lay out, nor tell a screen reader,
-      // the empty line. The line stays drawn meanwhile, so the row below it does not jump.
+      // again. It stays empty for 100 ms and then two frames, so a busy page that drew no frame in
+      // those 100 ms still lays out, and tells a screen reader, the empty line. The line stays
+      // drawn meanwhile, so the row below it does not jump.
       const again = notice.value === labels.textNeeded
       notice.value = again ? "" : labels.textNeeded
       if (again) {
         repeating.value = true
-        setTimeout(() => {
+        const restore = () => {
           repeating.value = false
           const still = dialog.current?.open && path.value.at(-1)?.option === option
           if (still && query.value.trim() === "") notice.value = labels.textNeeded
-        }, 100)
+        }
+        setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(restore)), 100)
       }
       return
     }
