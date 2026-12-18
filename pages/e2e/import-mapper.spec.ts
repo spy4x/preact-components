@@ -249,9 +249,10 @@ export const specs: readonly Spec[] = [
       // One observer sees every committed state, so a slow host cannot skip one between two reads.
       const states = await page.evaluate(() => {
         const card = document.querySelector("#demo-ImportMapper")!
-        const seen: { busy: boolean; skeleton: boolean; clean: boolean }[] = []
+        const seen: { at: number; busy: boolean; skeleton: boolean; clean: boolean }[] = []
         const snap = () => {
           seen.push({
+            at: performance.now(),
             busy: !!card.querySelector('[aria-busy="true"]'),
             skeleton: !!card.querySelector("tbody .animate-pulse"),
             clean: [...card.querySelectorAll("p")]
@@ -304,7 +305,12 @@ export const specs: readonly Spec[] = [
       if (last.busy || !last.clean) {
         throw new Error("No problems did not come back after the re-read")
       }
-      return `${states.length} states: ${before.length} busy with No problems, then placeholders, then back`
+      // 290, not 300: a timer never fires early, but the clock rounds and the timer starts in an effect.
+      const gap = states[firstSkeleton].at - states.find((s) => s.busy)!.at
+      if (gap < 290) throw new Error(`placeholders came ${Math.round(gap)} ms after busy, not 300`)
+      return `${states.length} states: ${before.length} busy with No problems for ${
+        Math.round(gap)
+      } ms, then placeholders, then back`
     },
   },
   {
