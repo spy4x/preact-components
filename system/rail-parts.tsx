@@ -16,7 +16,7 @@ import { ariaKeyShortcutList, useApplePlatform } from "@spy4x/preact-ui/hotkeys"
 import { ENGLISH, useLabels, useT } from "@spy4x/preact-ui/i18n"
 import { Kbd, KBD_LABELS, type KbdLabels, keyFaces, sequenceSteps } from "@spy4x/preact-ui/kbd"
 import { followLinkClick, isPlainClick, type LinkClickEvent } from "@spy4x/preact-ui/link"
-import { type ComponentChildren, createContext, type JSX } from "preact"
+import { type ComponentChildren, createContext, Fragment, isValidElement, type JSX } from "preact"
 import { useContext } from "preact/hooks"
 import { translate } from "./i18n.ts"
 import type { RailCurrent, RailItem, RailVariant } from "./rail.tsx"
@@ -237,6 +237,19 @@ export function RailCell({ tip, children, dataE2E }: RailCellProps): JSX.Element
 /** Whether a counter is drawn at all: a positive number. */
 export function hasCount(counter: number | undefined): counter is number {
   return typeof counter === "number" && counter > 0
+}
+
+/**
+ * Whether a slot's render left nothing to draw: `null`, `undefined`, a boolean, an empty string,
+ * or a list or fragment of those. A component that renders `null` is not detected, since that
+ * needs a render.
+ */
+export function isEmptySlot(node: ComponentChildren): boolean {
+  if (node === null || node === undefined || typeof node === "boolean" || node === "") return true
+  if (isValidElement(node) && node.type === Fragment) {
+    return isEmptySlot((node.props as { children?: ComponentChildren }).children)
+  }
+  return Array.isArray(node) && node.every((child) => isEmptySlot(child))
 }
 
 /** "99+" past 99: a badge has room for three characters. The accessible name keeps the count. */

@@ -215,6 +215,9 @@ async function appShellAdmin(page: Page): Promise<void> {
 /** A name longer than any account menu is wide. */
 const LONG_NAME = "Maximiliana Konstantinopolskaya-Vandenberghe of Northumberland"
 
+/** The `AppShell` demo's e-mail, too long for the menu's or the phone sheet's header. */
+const LONG_EMAIL = "uma.lee.konstantinopoulou@accounts.northwindtraders.example.com"
+
 /** What {@link measureAccountMenu} reads off the open menu, in CSS pixels. */
 interface AccountMenuWidths {
   panel: number
@@ -1933,13 +1936,32 @@ export const specs: readonly Spec[] = [
       await entries.nth(1).focus()
       await page.keyboard.press("Tab")
       const focused = column.locator(`[data-e2e="rail-shell-entry"]:focus`)
-      const ring = () => focused.evaluate((element) => getComputedStyle(element).outlineColor)
-      const first = await ring()
-      // A fade would change the colour within this time; nothing should change.
-      await hold(400)
-      const settled = await ring()
-      if (first !== settled) throw new Error(`the ring was ${first} at first, ${settled} later`)
-      return `the ring is ${settled} from the start`
+      // A fade would show as a running animation or a transition on the outline with a duration,
+      // and either would leave the colour short of the ring's: no wait decides any of it.
+      const seen = await focused.evaluate((element) => {
+        const probe = element.appendChild(document.createElement("span"))
+        probe.style.color = "var(--color-ring)"
+        const ring = getComputedStyle(probe).color
+        probe.remove()
+        const style = getComputedStyle(element)
+        const durations = style.transitionDuration.split(", ")
+        const fades = style.transitionProperty.split(", ").filter((property, index) =>
+          ["all", "outline", "outline-color"].includes(property) &&
+          parseFloat(durations[index % durations.length]) > 0
+        )
+        return {
+          outline: style.outlineColor,
+          ring,
+          animations: element.getAnimations().length,
+          fades,
+        }
+      })
+      const text = `outline ${seen.outline}, ring ${seen.ring}, ${seen.animations} animations, ` +
+        `outline transitions [${seen.fades.join(", ")}]`
+      if (seen.outline !== seen.ring || seen.animations > 0 || seen.fades.length > 0) {
+        throw new Error(`right after focus: ${text}`)
+      }
+      return `right after focus: ${text}`
     },
   },
   {
@@ -2417,7 +2439,7 @@ export const specs: readonly Spec[] = [
       const column = inCard(page, APP, "rail-shell-column")
       await column.scrollIntoViewIfNeeded()
       const account = column.getByRole("button", {
-        name: "Account: Uma Lee (uma@example.com), Admin",
+        name: `Account: Uma Lee (${LONG_EMAIL}), Admin`,
         exact: true,
       })
       const badge = account.getByText("Admin", { exact: true })
@@ -2737,6 +2759,49 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "AppShell: the phone sheet breaks a long e-mail only after the @ or before a dot, and " +
+      "heads the switcher with Workspace",
+    pageId: "system",
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      const tab = page.locator(APP).getByRole("button", { name: "Account, 3 unread" })
+      await tab.scrollIntoViewIfNeeded()
+      await tab.click()
+      const dialog = inCard(page, APP, "rail-shell-dialog")
+      await dialog.getByRole("group", { name: "Workspace", exact: true }).waitFor()
+      const email = inCard(page, APP, "app-shell-sheet-account-header")
+        .getByText(LONG_EMAIL, { exact: true })
+      // Each drawn line of the address, read from where each of its characters lands.
+      const lines = await email.evaluate((span) => {
+        const lines: string[] = []
+        let top = -Infinity
+        const walker = document.createTreeWalker(span, NodeFilter.SHOW_TEXT)
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const text = node.textContent ?? ""
+          for (let index = 0; index < text.length; index++) {
+            const range = document.createRange()
+            range.setStart(node, index)
+            range.setEnd(node, index + 1)
+            const { top: charTop } = range.getBoundingClientRect()
+            if (charTop > top + 1) lines.push("")
+            top = Math.max(top, charTop)
+            lines[lines.length - 1] += text[index]
+          }
+        }
+        return lines
+      })
+      const seen = lines.join(" | ")
+      if (lines.length < 2 || lines.join("") !== LONG_EMAIL) {
+        throw new Error(`the e-mail is not drawn on several lines: ${seen}`)
+      }
+      const misplaced = lines.slice(0, -1)
+        .filter((line, index) => !line.endsWith("@") && !lines[index + 1].startsWith("."))
+      if (misplaced.length > 0) throw new Error(`a line ends mid-part: ${seen}`)
+      const axe = await expectAxeClean(page, `${APP} [data-e2e="rail-shell-dialog"]`)
+      return `${seen}; ${axe}`
+    },
+  },
+  {
     name: "AppShell: the theme choice in the phone sheet and in the desktop menu are the same " +
       "radio set with the same checked item, before and after a choice",
     pageId: "system",
@@ -2764,7 +2829,7 @@ export const specs: readonly Spec[] = [
         await closeSheet()
         await page.setViewportSize({ width: 1440, height: 900 })
         const trigger = inCard(page, APP, "rail-shell-column")
-          .getByRole("button", { name: "Account: Uma Lee (uma@example.com)", exact: true })
+          .getByRole("button", { name: `Account: Uma Lee (${LONG_EMAIL})`, exact: true })
         await trigger.scrollIntoViewIfNeeded()
         await trigger.click()
         await menuTheme.getByRole("menuitemradio", { name: checked, checked: true }).waitFor()

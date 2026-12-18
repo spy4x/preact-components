@@ -410,6 +410,7 @@ describe("system English defaults match system/i18n/en.ts", () => {
       <AppShell
         items={[{ key: "home", label: "Home", href: "/", Icon: IconHome }]}
         account={{ user: { name: "Ada" }, items: [] }}
+        switcher={() => "Team"}
         notifications={{ href: "/notifications", unread: 3 }}
         connection="reconnecting"
       >
