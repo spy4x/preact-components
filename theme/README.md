@@ -149,9 +149,9 @@ and its `src/app.css` keeps the `@import` lines of the recipe above:
   Deno, Node and Bun. A test passes `memoryFileSystem()` from `@spy4x/platform/server/testing`.
   The old `readTextFile` option is deprecated; given, it wins over `fs`. List it before `deno()`.
 - `denoModuleIds()` gives each module `@deno/vite-plugin` loads one id: its resolved URL, such
-  as `https://jsr.io/@spy4x/preact-ui/6.1.1/format.tsx`. `@deno/vite-plugin` 2.0.4 names a module
-  after the specifier that reached it, so one module imported as `jsr:@spy4x/preact-ui@^6.1.1/format`
-  by the app and as `jsr:/@spy4x/preact-ui@6.1.1/format` or by its URL inside the library ran once
+  as `https://jsr.io/@spy4x/preact-ui/18.1.4/format.tsx`. `@deno/vite-plugin` 2.0.4 names a module
+  after the specifier that reached it, so one module imported as `jsr:@spy4x/preact-ui@^18.1.4/format`
+  by the app and as `jsr:/@spy4x/preact-ui@18.1.4/format` or by its URL inside the library ran once
   per name. A context then split in two: the app's provider filled one copy and a screen read the
   other. List it first, before `npmSpecifiers()` and `deno()`, so it sees every id the Deno plugin
   gives; it needs no options.
@@ -479,7 +479,7 @@ the import map, so the version is written out here:
 ```json
 {
   "lint": {
-    "plugins": ["jsr:@spy4x/preact-theme@^10.11.0/lint"]
+    "plugins": ["jsr:@spy4x/preact-theme@^18.1.4/lint"]
   }
 }
 ```
@@ -774,7 +774,7 @@ browser without it keeps the previous rules (the literal purple steps and
 
 `.btn-danger` and the `Button`'s danger variant read `--color-danger-fill` (red-600 in light,
 red-700 in dark), `--color-danger-fill-hover` (red-700 and red-600) and
-`--color-danger-fill-foreground` (white, 4.77:1 in light and 6.42:1 in dark). `--color-danger`,
+`--color-danger-fill-foreground` (white, 4.76:1 in light and 6.42:1 in dark). `--color-danger`,
 `--color-warning` and `--color-success` are text colours, each at 4.5:1 or better on the surface
 and the canvas in both palettes, so `text-danger`, `text-warning` and `text-success` need no
 `dark:` override: red-700, orange-700 and green-800 in light, red-400, orange-400 and green-400 in

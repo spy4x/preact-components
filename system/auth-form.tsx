@@ -291,6 +291,12 @@ export interface AuthFormProps {
    * rendered for it when this is absent, nor on the one-time-code step.
    */
   beforeSubmit?: ComponentChildren
+  /**
+   * The `<form>`'s accessible name, on every step. Defaults to the name of the mode or step
+   * ("Sign in", "Sign up", "Verify code"); give one when two forms on a page would share a name,
+   * such as a sign-in form in the page and another in a dialog. An empty string keeps the default.
+   */
+  ariaLabel?: string
   /** Utilities for the `<form>` itself. */
   class?: string
 }
@@ -329,6 +335,7 @@ export function AuthForm(
     submitVariant = "primary",
     footer,
     beforeSubmit,
+    ariaLabel,
     class: className,
   }: AuthFormProps,
 ): JSX.Element {
@@ -419,7 +426,7 @@ export function AuthForm(
       action={action}
       method="post"
       onSubmit={handleSubmit}
-      aria-label={formLabel}
+      aria-label={ariaLabel || formLabel}
       class={cn("space-y-4", className)}
       data-e2e="auth-form"
     >

@@ -23,6 +23,12 @@ export default {
   "CrudList.addLabel": "Добавить",
   "CrudList.emptyTitle": "Здесь пока пусто",
   "CrudList.noMatchTitle": "Ничего не нашлось",
+  "CrudList.resultCount": {
+    "one": "{count} результат",
+    "few": "{count} результата",
+    "many": "{count} результатов",
+    "other": "{count} результата",
+  },
   "CrudList.searchLabel": "Поиск",
   "CrudList.searchPlaceholder": "Поиск",
   "CrudList.statusActive": "Активные",

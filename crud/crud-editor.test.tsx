@@ -5,7 +5,14 @@ import { render } from "preact-render-to-string"
 import type { ValidationModel } from "@spy4x/validation/model"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import type { CrudEditorStore } from "./store.ts"
-import { CrudEditor, editorState, submitEditor, toggleArchiveState } from "./crud-editor.tsx"
+import {
+  CrudEditor,
+  type CrudSaveRouteInput,
+  editorState,
+  routeSaveOutcome,
+  submitEditor,
+  toggleArchiveState,
+} from "./crud-editor.tsx"
 import type { CrudRow, DeletionDependency } from "./types.ts"
 import type { JSX } from "preact"
 
@@ -160,6 +167,75 @@ describe("submitEditor", () => {
 
     expect(added).toEqual({ created: null, updated: false, error: { message: "network is down" } })
     expect(edited).toEqual({ created: null, updated: false, error: { message: "network is down" } })
+  })
+})
+
+describe("routeSaveOutcome", () => {
+  const sent = region({ name: "South" })
+  const refused = { message: "the server refused the row" }
+  const failed = { created: null, updated: false, error: refused }
+  const route = (patch: Partial<CrudSaveRouteInput<Region>>) =>
+    routeSaveOutcome<Region>({
+      savedKey: "edit:number:3",
+      currentKey: "edit:number:3",
+      savedId: 3,
+      sent,
+      mounted: true,
+      formUnchanged: true,
+      outcome: failed,
+      ...patch,
+    })
+
+  it("shows a failure in the form while its row is still on screen", () => {
+    expect(route({})).toEqual({ kind: "show-error", error: refused })
+  })
+
+  it("hands a failure that answers after editId changed to onSaveError, with the row and values sent", () => {
+    expect(route({ currentKey: "edit:number:4" })).toEqual({
+      kind: "report-error",
+      failure: { editId: 3, values: sent, error: refused },
+    })
+  })
+
+  it("hands a failed add that answers after the editor switched to edit to onSaveError, with no id", () => {
+    expect(route({ savedKey: "add", savedId: undefined, currentKey: "edit:number:1" })).toEqual({
+      kind: "report-error",
+      failure: { editId: undefined, values: sent, error: refused },
+    })
+  })
+
+  it("hands a failure that answers after the editor unmounted to onSaveError", () => {
+    expect(route({ mounted: false })).toEqual({
+      kind: "report-error",
+      failure: { editId: 3, values: sent, error: refused },
+    })
+  })
+
+  it("does not call onCreated for a create that answers after the editor left add mode", () => {
+    const outcome = { created: region({ id: 9 }), updated: false, error: null }
+    expect(route({ savedKey: "add", currentKey: "edit:number:1", outcome })).toEqual({
+      kind: "none",
+    })
+  })
+
+  it("calls onCreated for a create answered while add mode is still on screen", () => {
+    const row = region({ id: 9 })
+    const outcome = { created: row, updated: false, error: null }
+    expect(route({ savedKey: "add", currentKey: "add", outcome })).toEqual({
+      kind: "created",
+      row,
+    })
+  })
+
+  it("reloads an updated row whose form is unchanged since Save", () => {
+    const outcome = { created: null, updated: true, error: null }
+    expect(route({ outcome })).toEqual({ kind: "reload" })
+    expect(route({ outcome, formUnchanged: false })).toEqual({ kind: "none" })
+  })
+
+  it("does nothing for an update that answers after editId changed", () => {
+    const outcome = { created: null, updated: true, error: null }
+    expect(route({ currentKey: "edit:number:4", outcome })).toEqual({ kind: "none" })
   })
 })
 

@@ -35,7 +35,7 @@ loads, so every demo can be checked mirrored, the way an Arabic page lays it out
 | `verify.ts`               | Asserts the artefact's shape, then drives the built page in headless Chromium                             |
 | `checks/`                 | One browser-check file per workspace package, plus the shared `Devtools`/`check` harness                  |
 | `e2e/`                    | Playwright specs, one `<package>.spec.ts` per package that has one, and `runner.ts`; new checks go here   |
-| `screenshots.ts`          | Writes the README's screenshots and the social preview to `docs/screenshots/` from the built site         |
+| `screenshots.ts`          | Writes the guide pictures in `docs/maintaining.md` and the social preview to `docs/screenshots/`          |
 | `serve.ts`                | Static server that mounts `dist/` at the deployed base (`deno task preview`)                              |
 | `src/app.tsx`             | The host page — the app shell this library deliberately does not ship                                     |
 | `src/accent-switch.tsx`   | The header's accent switch: writes `--color-primary`/`--color-accent` on `:root`, as an app would (#380)  |
@@ -691,7 +691,9 @@ as the numerator; and `--static`, which commits no package blocks at all, instea
   Enter and Space; SWUpdater registers and shows its bar; and the filter hook follows the address
   bar. DateRangePicker moves focus into its panel and hands it back to the trigger on every close
   driven from inside it, and leaves focus alone on the two driven from outside; Pagination keeps
-  its end controls, and its focus, when you page to either end. Tabs is still to come.
+  its end controls, and its focus, when you page to either end. Tabs, in `pages/e2e/ui/tabs.spec.ts`,
+  keeps a scrolling row's focus ring whole under Home and End and scrolls a selected tab clear of
+  the row's edges.
 
 ## Not here
 

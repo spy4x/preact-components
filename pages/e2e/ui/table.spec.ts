@@ -1,6 +1,6 @@
 import type { Locator, Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
-import { axePasses } from "./shared.ts"
+import { axeCleanIn } from "../axe-clean.ts"
 
 /** The stacked demo's body rows: one per transaction in the `Table` card's data. */
 const ROWS = 3
@@ -125,7 +125,7 @@ function stackedTableSpecs(): Spec[] {
       run: async (page) => {
         await stackedDemo(page, 390)
         await page.addStyleTag({ content: `[data-card-part="demo"] { background-image: none; }` })
-        return await axePasses(page, ["#demo-Table"])
+        return await axeCleanIn(page, ["#demo-Table"])
       },
     })),
     {

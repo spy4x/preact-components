@@ -36,13 +36,22 @@ export interface RunStep {
 }
 
 /** The word each state shows in the value's place, until a done step has its value. */
-export type RunStepsLabels = Record<RunStepState, string>
+export interface RunStepsLabels extends Record<RunStepState, string> {
+  /**
+   * What a screen reader hears for a done step's value, which stands in for the word Done on
+   * screen: the state word and the value. Default: `"Done: 2.4 s"`.
+   */
+  stateValue?: (state: string, value: string) => string
+}
 
 /** What {@link RunSteps} takes. */
 export interface RunStepsProps {
   /** The steps, in the order they run. The list keeps every row from start to end. */
   steps: readonly RunStep[]
-  /** The state words. Defaults: Not started, Running, Done, Failed, Not available, Stopped. */
+  /**
+   * The state words, and what a screen reader hears for a done value. Defaults: Not started,
+   * Running, Done, Failed, Not available, Stopped, and `"Done: 2.4 s"`.
+   */
   labels?: Partial<RunStepsLabels>
   /** Names the list, such as the id of the heading above it. */
   "aria-labelledby"?: string
@@ -50,13 +59,14 @@ export interface RunStepsProps {
   class?: string
 }
 
-const RUN_STEPS_LABELS: RunStepsLabels = {
+const RUN_STEPS_LABELS: Required<RunStepsLabels> = {
   pending: "Not started",
   running: "Running",
   done: "Done",
   failed: "Failed",
   unavailable: "Not available",
   stopped: "Stopped",
+  stateValue: (state, value) => `${state}: ${value}`,
 }
 
 /** The mark before each step: its state by shape, so colour never carries it alone. */
@@ -80,7 +90,9 @@ function StateMark({ state }: { state: RunStepState }): JSX.Element {
 }
 
 /** One row: mark, label with its lines, then the value and the verdict. */
-function RunStepRow({ step, labels }: { step: RunStep; labels: RunStepsLabels }): JSX.Element {
+function RunStepRow(
+  { step, labels }: { step: RunStep; labels: Required<RunStepsLabels> },
+): JSX.Element {
   const progressId = useId()
   const shown = step.state === "done" && step.value !== undefined ? step.value : labels[step.state]
   return (
@@ -116,9 +128,16 @@ function RunStepRow({ step, labels }: { step: RunStep; labels: RunStepsLabels })
               : "text-muted",
           )}
         >
-          {/* A done value stands in for the word "Done" on screen; a screen reader still hears it. */}
-          {shown !== labels[step.state] && <span class="sr-only">{`${labels[step.state]}: `}</span>}
-          {shown}
+          {
+            /* A done value stands in for the word "Done" on screen; a screen reader hears both, in
+              the order and with the punctuation of the language's own message. */
+          }
+          {shown === labels[step.state] ? shown : (
+            <>
+              <span class="sr-only">{labels.stateValue(labels[step.state], shown)}</span>
+              <span aria-hidden="true">{shown}</span>
+            </>
+          )}
         </span>
         {step.state === "done" && step.verdict && (
           <Badge
@@ -148,7 +167,9 @@ function RunStepRow({ step, labels }: { step: RunStep; labels: RunStepsLabels })
 export function RunSteps(
   { steps, labels: labelsProp, "aria-labelledby": labelledBy, class: className }: RunStepsProps,
 ): JSX.Element {
-  const labels = useLabels("RunSteps", RUN_STEPS_LABELS, labelsProp)
+  const labels = useLabels<Required<RunStepsLabels>>("RunSteps", RUN_STEPS_LABELS, labelsProp, {
+    stateValue: ["state", "value"],
+  })
   return (
     <ol
       aria-labelledby={labelledBy}

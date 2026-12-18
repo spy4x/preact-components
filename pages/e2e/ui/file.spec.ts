@@ -2,7 +2,8 @@ import type { Locator, Page } from "playwright-core"
 import { Buffer } from "node:buffer"
 import { hold } from "../../checks/harness.ts"
 import type { Spec } from "../runner.ts"
-import { axePasses, beforeAndAfterHydration } from "./shared.ts"
+import { axeCleanIn } from "../axe-clean.ts"
+import { beforeAndAfterHydration } from "./shared.ts"
 
 /** One file for a file chooser, `size` bytes of zeros. */
 function chosenFile(name: string, mimeType: string, size = 16) {
@@ -338,7 +339,7 @@ function fileSpecs(): Spec[] {
         await page.addStyleTag({ content: `[data-card-part="demo"] { background-image: none; }` })
         // The button alone of the FileInput card: its disabled zone is a known contrast finding
         // that `ui-guide.spec.ts` already counts.
-        return await axePasses(page, ["#demo-AttachmentList", "#guide-file-input-button"])
+        return await axeCleanIn(page, ["#demo-AttachmentList", "#guide-file-input-button"])
       },
     })),
   ]
