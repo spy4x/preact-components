@@ -170,7 +170,7 @@ export default {
   "DocsNav.label": "Dokumentation",
   "DocsNav.summary": "Anleitungen: {title}",
   "DocsNav.summaryNone": "Anleitungen",
-  "DropdownItem.newTab": "(öffnet in einem neuen Tab)",
+  "DropdownItem.newTab": "(öffnet sich in einem neuen Tab)",
   "EnhancedForm.done": "Gesendet.",
   "EnhancedForm.failed": "Etwas ist schiefgelaufen. Versuche es noch einmal.",
   "EnhancedForm.requiredCheckbox": "Setze hier ein Häkchen, um fortzufahren.",
