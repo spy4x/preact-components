@@ -1380,7 +1380,7 @@ export const specs: readonly Spec[] = [
         )
       }
       // The tab bar and the closed overlay are not drawn at this width, so the rail's is the one.
-      const notes = rail(page, "rail-shell-rail").getByRole("link", { name: "Notes, 3 unread" })
+      const notes = rail(page, "rail-shell-rail").getByRole("link", { name: "Notes, 5 unread" })
       await notes.waitFor({ state: "visible" })
       return `column ${box.width} px; slots at y ${top.y} and ${bottom.y}`
     },
@@ -1429,7 +1429,7 @@ export const specs: readonly Spec[] = [
         )
       }
       const notes = page.locator(`${RAIL} [data-e2e="rail-shell-rail"]`).getByRole("link", {
-        name: "Notes, 3 unread",
+        name: "Notes, 5 unread",
         exact: true,
       })
       const tip = tipOf(notes)
@@ -1506,6 +1506,47 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "RailShell demo: the notifications link in the rail and the workspace switcher in the " +
+      "overlay, reached with Tab, draw the components' focus ring (#1427)",
+    pageId: "system",
+    run: async (page) => {
+      // Without `.theme-base` the preset rings no plain link, so only the demo's classes can.
+      await page.evaluate(() => document.body.classList.remove("theme-base"))
+      const drawn: string[] = []
+      for (
+        const [width, e2e] of [[900, "notifications-rail"], [390, "switcher-overlay"]] as const
+      ) {
+        await page.setViewportSize({ width, height: 844 })
+        if (width === 390) {
+          const more = page.locator(RAIL).getByRole("button", { name: "Account, 3 unread" })
+          await more.scrollIntoViewIfNeeded()
+          await more.click()
+          await rail(page, "rail-shell-dialog").waitFor({ state: "visible" })
+        }
+        const control = rail(page, `rail-shell-demo-${e2e}`)
+        await control.scrollIntoViewIfNeeded()
+        await control.focus()
+        await page.keyboard.press("Tab")
+        await page.keyboard.press("Shift+Tab")
+        await control.and(page.locator(":focus-visible")).waitFor()
+        const { style, colour, ring } = await control.evaluate((element) => {
+          const probe = document.createElement("span")
+          probe.style.color = "var(--color-ring)"
+          element.after(probe)
+          const ring = getComputedStyle(probe).color
+          probe.remove()
+          const style = getComputedStyle(element)
+          return { style: style.outlineStyle, colour: style.outlineColor, ring }
+        })
+        if (style !== "solid" || colour !== ring) {
+          throw new Error(`the ${e2e} focused draws a ${style} ${colour} outline, not ${ring}`)
+        }
+        drawn.push(`${e2e} ${style} ${colour}`)
+      }
+      return drawn.join("; ")
+    },
+  },
+  {
     name: "RailShell: AccountMenu theme items keep unique data-e2e names across the rail and " +
       "the overlay (#1801)",
     pageId: "system",
@@ -1577,7 +1618,7 @@ export const specs: readonly Spec[] = [
     },
   },
   {
-    name: "RailShell below md: a nine-letter tab label fits its tab at 390 px, " +
+    name: "RailShell below md: a nine-letter tab label fits its tab at 390 and 375 px, " +
       "and every tab stays a 44 px target",
     pageId: "system",
     run: async (page) => {
@@ -1619,6 +1660,9 @@ export const specs: readonly Spec[] = [
             `left, ${last ? pageWidth - last.x - last.width : undefined} px on the right`,
         )
       }
+      await page.setViewportSize({ width: 375, height: 844 })
+      const narrow = await label.evaluate((element) => element.scrollWidth - element.clientWidth)
+      if (narrow > 0) throw new Error(`"Dashboard" is clipped by ${narrow} px at 375 px (#1427)`)
       return `"Dashboard" needs ${fit.scroll} px and has ${fit.client} px; five tabs of 44 px or more`
     },
   },
@@ -1711,8 +1755,8 @@ export const specs: readonly Spec[] = [
   },
   {
     name: "RailShell: the focus ring of an entry and of the account menu's trigger stands 3:1 or " +
-      "more off the rail, as do the primary action's edge and a counter badge, in light, dark " +
-      "and ink at 900 and 1440 px, and axe passes there",
+      "more off the rail, as do the primary action's edge, a counter badge and the demo's " +
+      "notifications badge (#1427), in light, dark and ink at 900 and 1440 px, and axe passes there",
     pageId: "system",
     run: async (page) => {
       // Entries ease their colours, the ring's among them; without motion every colour read below
@@ -1744,6 +1788,10 @@ export const specs: readonly Spec[] = [
             "primary fill": [`[data-e2e="rail-shell-entry"]`, "background-color"],
             "primary border": [`[data-e2e="rail-shell-entry"]`, "border-top-color"],
             "badge": [`[data-e2e="rail-shell-counter"]`, "background-color"],
+            "notifications badge": [
+              `[data-e2e="rail-shell-demo-notifications-rail"] > span:last-child`,
+              "background-color",
+            ],
           })
           const borderWidth = await entries.first().evaluate((element) =>
             parseFloat(getComputedStyle(element).borderTopWidth)
@@ -1752,6 +1800,7 @@ export const specs: readonly Spec[] = [
             ...ring,
             ...accountRing,
             badge: fills.badge,
+            "notifications badge": fills["notifications badge"],
             "primary edge": Math.max(
               fills["primary fill"],
               borderWidth >= 1 ? fills["primary border"] : 1,
@@ -2218,7 +2267,7 @@ export const specs: readonly Spec[] = [
     [
       "Rail below md: the primary action takes the tab bar's centre slot and More the last",
       RAIL,
-      ["Dashboard", "Projects", "Write", "Notes, 3 unread", "Account, 3 unread"],
+      ["Dashboard", "Projects", "Write", "Notes, 5 unread", "Account, 3 unread"],
     ],
     [
       "Rail below md: a personal site's tab bar holds four destinations and More last, with no " +
