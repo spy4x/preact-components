@@ -369,7 +369,7 @@ function DropdownItemDemo() {
           A link to another site, which navigate never sees
         </DropdownItem>
         <DropdownItem href="https://jsr.io/@spy4x/preact-ui" newTab dataE2E="dropdown-item-new-tab">
-          A link that opens in a new tab
+          A link in its own tab, through newTab
         </DropdownItem>
         <DropdownItem onClick={() => {}}>A button, because it has none</DropdownItem>
         <DropdownItem danger onClick={() => {}} dataE2E="dropdown-item-danger">
