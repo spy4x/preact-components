@@ -66,6 +66,7 @@ export const CLASSES: readonly string[] = [
   "sm:grid-cols-6",
   "space-x-2",
   "space-y-1",
+  "sr-only",
   "text-danger",
   "text-end",
   "text-muted",

@@ -41,7 +41,9 @@ const roundBox = [
  * no click handler reimplementing what the platform already does. Give it an `id` anyway when a
  * {@link Field} or a form describes it. With label text, the label's padding makes a one-line row
  * 44 px tall on a phone and 36 px from `sm`, so the whole row is the tap target; a bare box, as in
- * a table cell, gets no padding. `labelClass="py-0 sm:py-0"` removes it.
+ * a table cell, gets no padding. `labelClass="py-0 sm:py-0"` removes it. The box sits centred on
+ * the label's first line, so a long label or one with a description under it (pass both in one
+ * element) starts beside the box.
  *
  * Controlled, natively: `checked` in, and the new state read off `event.currentTarget.checked` in
  * `onChange`. There is no draft state inside.
@@ -81,9 +83,12 @@ export const Checkbox: (
   const box = shape === "round" ? roundBox : "pc-checkbox"
   return (
     <label
-      class={cn("pc-label", children != null && "py-3 sm:py-2", "gap-2 items-center", labelClass)}
+      class={cn("pc-label", children != null && "py-3 sm:py-2", "gap-2 items-start", labelClass)}
     >
-      <input {...rest} ref={ref} type="checkbox" class={cn(box, className)} />
+      {/* One line tall, so the box sits centred on the label's first line however it wraps. */}
+      <span class="flex h-lh shrink-0 items-center">
+        <input {...rest} ref={ref} type="checkbox" class={cn(box, className)} />
+      </span>
       {children}
     </label>
   )

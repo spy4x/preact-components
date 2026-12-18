@@ -1,6 +1,6 @@
 import type { Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
-import { axePasses } from "./shared.ts"
+import { axeCleanIn } from "../axe-clean.ts"
 
 /**
  * `ColorField`: round swatches on native radios. Arrow keys move the choice within one tab stop,
@@ -235,7 +235,7 @@ function colorFieldSpecs(): Spec[] {
         await openCustom(page)
         await group(page).getByRole("textbox", { name: "Hex code" }).waitFor()
         await card(page).getByRole("radio", { name: "No group colour", checked: true }).waitFor()
-        return await axePasses(page, ["#demo-ColorField"])
+        return await axeCleanIn(page, ["#demo-ColorField"])
       },
     })),
   ]
