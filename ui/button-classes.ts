@@ -35,7 +35,7 @@ const pressedEdge = "aria-pressed:border-selected"
  * `--color-border-button` border that stands 3:1 off the page and a card in every palette. The
  * outline variant draws the same edge.
  *
- * A toggle shows its state with `aria-pressed="true"` (#1747). The neutral variants (secondary,
+ * A toggle shows its state with `aria-pressed="true"`. The neutral variants (secondary,
  * outline, ghost and icon) then take the `--color-selected-soft` tint, its hover step under the
  * pointer, and the `--color-selected-text` label (`text-selected`); secondary and outline draw
  * their edge in that colour too (`border-selected`), so the pressed state reads by more than a
