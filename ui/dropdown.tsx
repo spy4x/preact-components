@@ -616,7 +616,9 @@ function menuItems(panel: HTMLElement | null): HTMLElement[] {
  *
  * **One menu open at a time.** The fallback joins the {@link MENU_GROUP} `<details>` group, so the
  * browser closes any other member, another fallback or `SiteHeader`'s mobile menu, as it opens. A
- * hydrated menu closes the group's open members as it opens, and a press outside closes it.
+ * hydrated menu closes the group's open members as it opens, and a press outside closes it. A menu
+ * nested inside another's items leaves its parent open: its fallback joins no group. A hydrated
+ * menu also leaves open any member around it, such as that mobile menu; its fallback does not.
  *
  * @param props See {@link DropdownProps}.
  */
@@ -661,6 +663,9 @@ export function Dropdown(props: DropdownProps): JSX.Element {
   // Reads the render's value, not the signal: the effect above sets the signal during the same
   // flush, before the render that swaps the summary for the button.
   const isEnhanced = enhanced.value
+  // The items' context is `false` only inside a fallback's panel. A fallback nested there joins no
+  // group, since the browser's group would close the parent `<details>` too.
+  const insideFallback = !useContext(DropdownEnhanced)
   useLayoutEffect(() => {
     if (!isEnhanced || !focusTriggerOnUpgrade.current) return
     focusTriggerOnUpgrade.current = false
@@ -738,11 +743,13 @@ export function Dropdown(props: DropdownProps): JSX.Element {
   }, [open])
 
   // A hydrated menu is no `<details>`, so the browser's exclusive group no longer closes the
-  // others for it: an open `<details>` menu, such as `SiteHeader`'s, is closed here.
+  // others for it: an open `<details>` menu, such as `SiteHeader`'s, is closed here, unless it
+  // holds this menu.
   useEffect(() => {
     if (!open) return
+    const root = rootRef.current
     for (const other of document.querySelectorAll<HTMLDetailsElement>(GROUP_OPEN)) {
-      if (!rootRef.current?.contains(other)) other.open = false
+      if (!root?.contains(other) && !other.contains(root)) other.open = false
     }
   }, [open])
 
@@ -899,7 +906,7 @@ export function Dropdown(props: DropdownProps): JSX.Element {
 
   if (!isEnhanced) {
     return (
-      <details class={rootClasses} name={MENU_GROUP}>
+      <details class={rootClasses} name={insideFallback ? undefined : MENU_GROUP}>
         <summary
           // `cursor-default` first: a `<summary>` shows a text cursor where a `<button>` shows the
           // arrow, and a cursor the caller's classes set still wins the merge.
