@@ -1,5 +1,5 @@
 import { cn } from "@spy4x/preact-cn"
-import { IconCheck, IconSpinner } from "@spy4x/preact-icons"
+import { IconCheck, IconExternalLink, IconSpinner } from "@spy4x/preact-icons"
 import { useSignal } from "@preact/signals"
 import { type ComponentChildren, createContext, type JSX, type RefObject } from "preact"
 import { useContext, useEffect, useLayoutEffect, useRef } from "preact/hooks"
@@ -13,6 +13,7 @@ import {
   useApplePlatform,
   useHotkeys,
 } from "./hotkeys.ts"
+import { useLabels } from "./i18n.tsx"
 import { followLinkClick } from "./link.tsx"
 import { useDismiss } from "./use-dismiss.ts"
 
@@ -259,6 +260,14 @@ const hintClasses = "ms-auto shrink-0 whitespace-nowrap ps-4"
  */
 const dangerClasses = "text-danger hover:text-danger-on-hover focus:text-danger-on-hover"
 
+/** The words of a {@link DropdownItem}, each with an English default. */
+export interface DropdownItemLabels {
+  /** Heard after the label of a `newTab` item, `"(opens in a new tab)"`. */
+  newTab?: string
+}
+
+const DROPDOWN_ITEM_LABELS: Required<DropdownItemLabels> = { newTab: "(opens in a new tab)" }
+
 export interface DropdownItemProps extends HotkeyProps {
   /** Target of the item. It is a link when this is set and a `<button>` otherwise. */
   href?: string
@@ -272,6 +281,14 @@ export interface DropdownItemProps extends HotkeyProps {
    * middle click stays the browser's, as on `Link` and a `Button` link. Ignored without `href`.
    */
   navigate?: (href: string) => void
+  /**
+   * Opens `href` in a new tab (`target="_blank"`, `rel="noopener"`), draws an external-link icon
+   * after the text and adds words a screen reader hears after the label. `navigate` never sees its
+   * clicks. Ignored without `href`.
+   */
+  newTab?: boolean
+  /** The words the item shows or announces, each overriding its English default. */
+  labels?: DropdownItemLabels
   /** Runs on every click, before `navigate`. */
   onClick?: () => void
   /**
@@ -358,7 +375,8 @@ export interface DropdownItemProps extends HotkeyProps {
  * because Tab is the only way a keyboard reaches it.
  *
  * A link item given `navigate` hands a plain click to the app's router instead of loading the page,
- * by the rule `Link` runs (`followLinkClick`).
+ * by the rule `Link` runs (`followLinkClick`). With `newTab` it opens the link in a new tab, marked
+ * by an icon and for screen readers, and the router never sees the click.
  *
  * Its `hotkey` works while the menu is closed too, because a menu that shows a key next to an item
  * teaches the reader to press it instead of opening the menu. A closed menu's items are not
@@ -380,6 +398,8 @@ export function DropdownItem(
     hreflang,
     lang,
     navigate,
+    newTab,
+    labels,
     onClick,
     type = "button",
     disabled,
@@ -397,6 +417,7 @@ export function DropdownItem(
     children,
   }: DropdownItemProps,
 ): JSX.Element {
+  const text = useLabels("DropdownItem", DROPDOWN_ITEM_LABELS, labels)
   const item = useRef<HTMLElement>(null)
   const trigger = useContext(DropdownTrigger)
   const apple = useApplePlatform()
@@ -452,6 +473,8 @@ export function DropdownItem(
         href={href}
         hreflang={hreflang}
         lang={lang}
+        target={newTab ? "_blank" : undefined}
+        rel={newTab ? "noopener" : undefined}
         class={classes}
         role={role}
         tabindex={tabindex}
@@ -466,11 +489,17 @@ export function DropdownItem(
         onClick={(event) => {
           if (busy) return event.preventDefault()
           onClick?.()
-          followLinkClick(event, { href, navigate })
+          followLinkClick(event, { href, navigate, target: newTab ? "_blank" : undefined })
         }}
       >
         {mark}
         {children}
+        {newTab && (
+          <>
+            <IconExternalLink class="size-4 shrink-0" aria-hidden="true" />
+            <span class="sr-only">{` ${text.newTab}`}</span>
+          </>
+        )}
         {hint}
       </a>
     )

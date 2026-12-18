@@ -187,6 +187,7 @@ export default {
   "DocsNav.label": "التوثيق",
   "DocsNav.summary": "الأدلة: {title}",
   "DocsNav.summaryNone": "الأدلة",
+  "DropdownItem.newTab": "(يفتح في علامة تبويب جديدة)",
   "EnhancedForm.done": "تم الإرسال.",
   "EnhancedForm.failed": "حدث خطأ ما. حاول مرة أخرى.",
   "EnhancedForm.requiredCheckbox": "حدّد هذا المربع للمتابعة.",
