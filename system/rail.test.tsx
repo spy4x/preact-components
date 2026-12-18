@@ -1,5 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { options, type VNode } from "preact"
 import { render } from "preact-render-to-string"
 import { IconHome } from "@spy4x/preact-icons"
 import type { IconProps } from "@spy4x/preact-icons"
@@ -12,6 +13,10 @@ import {
   entryTip,
 } from "./rail-parts.tsx"
 import type { LinkClickEvent } from "@spy4x/preact-ui/link"
+import { createTranslator } from "@spy4x/platform/universal/i18n"
+import { I18nContext } from "@spy4x/preact-ui/i18n"
+import uiDe from "@spy4x/preact-ui/i18n/de"
+import uiEn from "@spy4x/preact-ui/i18n/en"
 import { onAppPage } from "../ui/testdata/page-at.ts"
 
 /** `count` items keyed `i1`…, each a link to `/i1`…. */
@@ -146,14 +151,15 @@ describe("Rail", () => {
     expect(html).toContain(`<h2 id="${headingId}"`)
   })
 
-  it("highlights More when the current page is behind it, and only then", () => {
+  it("highlights More and tells screen readers when the current page is behind it, and only then", () => {
     const moreTag = (html: string) =>
       html.match(/<button[^>]*data-e2e="rail-shell-more"[^>]*>/)?.[0] ?? ""
     const behind = render(<Rail items={itemsOf(7)} currentKey="i6">page</Rail>)
     expect(moreTag(behind)).toContain("font-semibold")
-    expect(moreTag(behind)).not.toContain("aria-current")
+    expect(moreTag(behind)).toContain('aria-current="true"')
     const inBar = render(<Rail items={itemsOf(7)} currentKey="i2">page</Rail>)
     expect(moreTag(inBar)).not.toContain("font-semibold")
+    expect(moreTag(inBar)).not.toContain("aria-current")
   })
 
   it("prints English defaults for every label", () => {
@@ -255,8 +261,14 @@ describe("Rail", () => {
   })
 
   it("draws five phone slots, not six, for five items and a slot", () => {
-    const html = render(<Rail items={itemsOf(5)} top={() => <span>portrait</span>}>page</Rail>)
-    expect(tabLabels(html)).toEqual(["Item 1", "Item 2", "Item 3", "Item 4", "More"])
+    const withTop = render(
+      <Rail items={itemsOf(5)} top={() => <span>portrait</span>}>page</Rail>,
+    )
+    const withBottom = render(
+      <Rail items={itemsOf(5)} bottom={() => <span>account</span>}>page</Rail>,
+    )
+    expect(tabLabels(withTop)).toEqual(["Item 1", "Item 2", "Item 3", "Item 4", "More"])
+    expect(tabLabels(withBottom)).toEqual(["Item 1", "Item 2", "Item 3", "Item 4", "More"])
   })
 
   it("draws five phone slots, not six, for five column items and a sheet-only one", () => {
@@ -432,6 +444,50 @@ describe("Rail", () => {
     expect(barIn(tabbar("/i2"), link("/i1"))).toEqual([])
     for (const name of tabBar) expect(barIn(tabbar("/about"), moreButton)).toContain(name)
     expect(barIn(tabbar("/i1"), moreButton)).toEqual([])
+  })
+
+  /** The classes of the first `<span>` whose whole text is `text`. */
+  const labelClass = (html: string, text: string) =>
+    html.match(new RegExp(`<span class="([^"]*)">${text}</span>`))?.[1].split(" ") ?? []
+
+  it("keeps the current tab's label medium, so it is as wide as when idle", () => {
+    const html = render(<Rail variant="labels" items={itemsOf(5)} currentKey="i2">page</Rail>)
+    const tabbar = region(html, "rail-shell-tabbar", "nav")
+    for (const text of ["Item 2", "Item 1"]) {
+      expect(labelClass(tabbar, text)).toContain("font-medium")
+      expect(labelClass(tabbar, text)).not.toContain("font-semibold")
+    }
+    const column = region(html, "rail-shell-rail", "nav")
+    expect(controlClass(linkTags(column, "/i2")[0]).split(" ")).toContain("font-semibold")
+    expect(labelClass(column, "Item 2")).not.toContain("font-medium")
+  })
+
+  it("keeps More's label medium while the current page is behind it", () => {
+    for (const currentKey of ["i6", "i1"]) {
+      const html = render(<Rail items={itemsOf(7)} currentKey={currentKey}>page</Rail>)
+      const tabbar = region(html, "rail-shell-tabbar", "nav")
+      expect(labelClass(tabbar, "More")).toContain("font-medium")
+      expect(labelClass(tabbar, "More")).not.toContain("font-semibold")
+    }
+    const dialog = region(
+      render(<Rail items={itemsOf(7)} currentKey="i6">page</Rail>),
+      "rail-shell-dialog",
+      "dialog",
+    )
+    expect(controlClass(linkTags(dialog, "/i6")[0]).split(" ")).toContain("font-semibold")
+    expect(labelClass(dialog, "Item 6")).not.toContain("font-medium")
+  })
+
+  it("lets a tab grow to its label's word, up to half a bar it shares, More included", () => {
+    const tabbar = region(render(<Rail items={itemsOf(7)}>page</Rail>), "rail-shell-tabbar", "nav")
+    const slots = [...tabbar.matchAll(/<li class="([^"]*)"/g)].map((match) => match[1].split(" "))
+    expect(slots.length).toBe(5)
+    for (const slot of slots) {
+      expect(slot).toContain("flex-1")
+      expect(slot).toContain("max-w-1/2")
+      expect(slot).not.toContain("min-w-0")
+      expect(slot).toContain("only:max-w-none")
+    }
   })
 
   it("draws no edge bar on the labels variant's primary action while it is current", () => {
@@ -757,7 +813,15 @@ describe("Rail for a site: RailEntry, sheet-only items, footer", () => {
     }
   })
 
-  it("opens the dock with a 24 px fade band above the notice and the tab bar", () => {
+  it("draws no fade band above the tab bar when Rail has a footer, which already ends the page", () => {
+    const html = render(
+      <Rail items={itemsOf(2)} footer={<footer data-e2e="site-footer">foot</footer>}>page</Rail>,
+    )
+    expect(html).toContain('data-e2e="rail-shell-tabbar"')
+    expect(html).not.toContain("rail-shell-dock-fade")
+  })
+
+  it("opens the dock with a 24 px fade band above the notice and the tab bar with no footer", () => {
     const html = render(
       <Rail items={itemsOf(2)} tabBarNotice={<p data-e2e="notice">offline</p>}>page</Rail>,
     )
@@ -855,14 +919,52 @@ describe("Rail for a site: RailEntry, sheet-only items, footer", () => {
         page
       </Rail>,
     )
-    expect(html).toMatch(/data-e2e="rail-shell-tooltip"><span[^>]*>Transactions \(G X\)</)
+    expect(html).toMatch(/data-e2e="rail-shell-tooltip"><span[^>]*>Transactions \(G then X\)</)
     expect(html).not.toContain("aria-keyshortcuts")
-    // Presses are spaced on Apple platforms too; the keys of one press are not.
-    expect(entryTip("Transactions", ["g x"], true)).toBe("Transactions (G X)")
-    expect(entryTip("Settings", ["mod+g s"], true)).toBe("Settings (⌘G S)")
-    expect(entryTip("Settings", ["mod+g s"], false)).toBe("Settings (Ctrl+G S)")
+    // The word "then" joins presses on Apple platforms too, as Kbd writes them.
+    expect(entryTip("Transactions", ["g x"], true)).toBe("Transactions (G then X)")
+    expect(entryTip("Settings", ["mod+g s"], true)).toBe("Settings (⌘G then S)")
+    expect(entryTip("Settings", ["mod+g s"], false)).toBe("Settings (Ctrl+G then S)")
     expect(entryKeyShortcuts(["mod+k", "g s"], false)).toBe("Control+K")
     expect(entryKeyShortcuts(["g s"], false)).toBeUndefined()
+  })
+
+  it("writes a chord of two modifiers as the platform orders them", () => {
+    expect(entryTip("Find", ["mod+shift+k"], true)).toBe("Find (⇧⌘K)")
+    expect(entryTip("Find", ["mod+shift+k"], false)).toBe("Find (Ctrl+Shift+K)")
+  })
+
+  it("writes the plus key as the word Plus off Apple platforms and as + on them", () => {
+    expect(entryTip("Zoom", ["mod++"], false)).toBe("Zoom (Ctrl+Plus)")
+    expect(entryTip("Zoom", ["mod++"], true)).toBe("Zoom (⌘+)")
+  })
+
+  it("takes the words then and Plus from labels.kbd", () => {
+    expect(entryTip("Zoom", ["g mod++"], false, { then: "dann", plus: "Plus-Taste" }))
+      .toBe("Zoom (G dann Ctrl+Plus-Taste)")
+  })
+
+  it("writes the tooltip in the catalog's words, as the key hint does", () => {
+    const german = createTranslator({
+      language: "de",
+      catalogs: [{ source: uiEn, translation: uiDe }],
+    })
+    const html = render(
+      <I18nContext.Provider value={german}>
+        <Rail
+          items={[{
+            key: "tx",
+            label: "Transactions",
+            href: "/tx",
+            Icon: IconHome,
+            keyshortcuts: ["g x"],
+          }]}
+        >
+          page
+        </Rail>
+      </I18nContext.Provider>,
+    )
+    expect(html).toMatch(/data-e2e="rail-shell-tooltip"><span[^>]*>Transactions \(G dann X\)</)
   })
 })
 
@@ -1126,5 +1228,48 @@ describe("Rail entry ariaLabel", () => {
     )
     expect(html).toMatch(/data-rail-tip data-e2e="rail-shell-tooltip"><span[^>]*>Anton</)
     expect(html).not.toMatch(/data-rail-tip data-e2e="rail-shell-tooltip"><span[^>]*>Anton Shubin/)
+  })
+})
+
+/**
+ * How many times the sheet closes when a link inside the sheet is plainly clicked, the link
+ * itself inside an element carrying `data-keep-open` or not. A server render has no click and
+ * no dialog, so the dialog's handler is taken from its props as Preact creates it, and its ref
+ * is handed a dialog that counts `close()` calls.
+ */
+function sheetClosesOnLinkClick(insideKeepOpen: boolean): number {
+  let handler: ((event: unknown) => void) | undefined
+  let ref: { current: unknown } | undefined
+  const before = options.vnode
+  options.vnode = (vnode: VNode) => {
+    if (vnode.type === "dialog") {
+      handler = (vnode.props as { onClick?: (event: unknown) => void }).onClick
+      ref = vnode.ref as { current: unknown }
+    }
+    before?.(vnode)
+  }
+  try {
+    render(<Rail items={itemsOf(6)}>page</Rail>)
+  } finally {
+    options.vnode = before
+  }
+  if (!handler || !ref) throw new Error("the rail rendered no sheet dialog with a click handler")
+  let closed = 0
+  ref.current = { close: () => closed++ }
+  const target = {
+    closest: (selector: string) =>
+      selector === "a[href]" || (insideKeepOpen && selector === "[data-keep-open]") ? {} : null,
+  }
+  handler({ ...entryClick(), target })
+  return closed
+}
+
+describe("Rail's sheet", () => {
+  it("closes on a plain click on a link", () => {
+    expect(sheetClosesOnLinkClick(false)).toBe(1)
+  })
+
+  it("stays open on a plain click on a link inside data-keep-open", () => {
+    expect(sheetClosesOnLinkClick(true)).toBe(0)
   })
 })

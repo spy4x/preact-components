@@ -22,8 +22,8 @@ import {
   SettingList,
   SettingRow,
   Stack,
-  TOUCH_TARGET,
 } from "@spy4x/preact-ui"
+import { TOUCH_TARGET } from "@spy4x/preact-ui/touch-target"
 import { useSignal } from "@preact/signals"
 import { IconDownload, IconPlus } from "@spy4x/preact-icons"
 import { DemoNote } from "./demo-note.tsx"
@@ -86,7 +86,7 @@ function PageHeaderDemo() {
         headingLevel={4}
         heading={
           <InlineEdit
-            class="[&>button]:text-xl [&>button]:font-semibold sm:[&>button]:text-2xl"
+            class="[&>button]:text-xl [&>button]:font-medium sm:[&>button]:text-2xl"
             value={name.value}
             onSave={(next) => {
               name.value = next
@@ -243,7 +243,7 @@ export const pageHeaderDemos = {
   title={name}
   heading={
     <InlineEdit
-      class="[&>button]:text-xl [&>button]:font-semibold sm:[&>button]:text-2xl"
+      class="[&>button]:text-xl [&>button]:font-medium sm:[&>button]:text-2xl"
       value={name}
       onSave={rename}
       inputLabel="List name"
@@ -277,6 +277,12 @@ export const pageHeaderDemos = {
         name: "keyshortcuts",
         type: "readonly string[]",
         description: "Keys the app binds itself: shown and announced, never bound, as on `Button`.",
+      },
+      {
+        name: "hotkeyHint",
+        type: "boolean",
+        description:
+          "Whether a `Kbd` hint in the button shows the `hotkey`. Defaults to `true`, and to `false` on an icon-only button.",
       },
     ],
     snippet: `<PageAction label="New task" Icon={IconPlus} onClick={addTask} hotkey="p" />

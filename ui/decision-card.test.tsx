@@ -116,7 +116,7 @@ describe("DecisionCard", () => {
     const html = render(<DecisionCard title="Renew the domain" onDone={() => {}} />)
     const done = buttonTags(html).find((tag) => tag.includes(`aria-keyshortcuts="E"`))
     expect(done).toBeDefined()
-    expect(classOf(done!)).toContain("bg-accent-900")
+    expect(classOf(done!)).toContain("bg-primary-fill")
     expect(html).toContain("Mark done")
     expect(html).toMatch(/aria-expanded="false"[^>]*>Add a note/)
   })
@@ -147,6 +147,24 @@ describe("DecisionCard", () => {
       expect(html).toContain(text)
     }
     expect(html).toMatch(/<span[^>]*>Decision<\/span>/)
+  })
+
+  it("calls a notice function with the empty note before anything is typed", () => {
+    const notes: string[] = []
+    const notice = (note: string) => {
+      notes.push(note)
+      return note === "" ? "Stays here." : "Files an issue."
+    }
+    expect(decision({ notice })).toContain(`<p class="text-xs text-muted">Stays here.</p>`)
+    expect(render(<DecisionCard title="Which region?" onSend={() => {}} notice={notice} />))
+      .toContain(`<p class="text-xs text-muted">Stays here.</p>`)
+    expect(notes).toEqual(["", ""])
+  })
+
+  it("draws no notice line when a notice function returns null, false or an empty string", () => {
+    for (const empty of [null, false, ""]) {
+      expect(decision({ notice: () => empty })).not.toContain("text-xs text-muted")
+    }
   })
 
   it("lets labels replace the English words", () => {

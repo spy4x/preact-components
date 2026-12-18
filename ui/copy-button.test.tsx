@@ -36,7 +36,7 @@ describe("CopyButton", () => {
   it("renders the primary button with its label when asked for the primary look", () => {
     const html = render(<CopyButton textToCopy="abc" text="Copy results" variant="primary" />)
 
-    expect(html).toContain("bg-accent-900")
+    expect(html).toContain("bg-primary-fill")
     expect(html).not.toContain("border-button")
     expect(html).toContain("Copy results")
   })
@@ -45,7 +45,7 @@ describe("CopyButton", () => {
     const html = render(<CopyButton textToCopy="abc" variant="primary" />)
 
     expect(html).toContain("size-11 sm:size-9")
-    expect(html).not.toContain("bg-accent-900")
+    expect(html).not.toContain("bg-primary-fill")
   })
 
   it("takes a custom label for tooltip and accessible name", () => {
@@ -67,11 +67,11 @@ describe("CopyButton", () => {
     expect(render(<CopyButton textToCopy="abc" class="ml-2" />)).toContain("ml-2")
   })
 
-  it("lets a caller's conflicting class win over Button's own", () => {
+  it("appends a caller's conflicting class beside the button's own, merging neither", () => {
     const classes = classOf(render(<CopyButton textToCopy="abc" text="Copy" class="px-8" />))
 
-    expect(classes).toContain("px-8")
-    expect(classes).not.toContain("px-3")
+    expect(classes).toContain("px-3")
+    expect(classes.at(-1)).toBe("px-8")
   })
 })
 

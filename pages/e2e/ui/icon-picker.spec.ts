@@ -1,6 +1,6 @@
 import type { Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
-import { axePasses } from "./shared.ts"
+import { axeCleanIn } from "../axe-clean.ts"
 
 /**
  * `IconPicker`: the card's picker in English and, after the language chips, in Russian. The search
@@ -80,7 +80,7 @@ function iconPickerSpecs(): Spec[] {
           await page.setViewportSize({ width, height: 900 })
           await search(page).focus()
           await search(page).press("ArrowDown")
-          results.push(`${width}: ${await axePasses(page, ["#demo-IconPicker"])}`)
+          results.push(`${width}: ${await axeCleanIn(page, ["#demo-IconPicker"])}`)
         }
         return results.join("; ")
       },

@@ -20,9 +20,10 @@ export function focusBefore<T>(active: T | null, body: T | null): T | null {
 }
 
 /**
- * Where focus goes when the palette closes: the trigger while it is drawn; otherwise the element
- * that had focus before the palette opened, while it is still in the page. With neither, the field
- * gives focus up, so it is not left on a control inside the closed dialog.
+ * Where focus goes when the palette closes: the element that had focus before the palette opened,
+ * while it is still in the page and drawn, so a reader who opened it from a control or a field
+ * goes on from there; otherwise the trigger while it is drawn. With neither, the field gives focus
+ * up, so it is not left on a control inside the closed dialog.
  *
  * @param trigger The palette's own button, or the element of a trigger of its caller's.
  * @param before What {@link focusBefore} kept as the palette opened.
@@ -33,7 +34,7 @@ export function focusOnClose(
   before: Focusable | null,
   field: Focusable | null,
 ): void {
+  if (before?.isConnected && before.getClientRects().length > 0) return before.focus()
   if (trigger && trigger.getClientRects().length > 0) return trigger.focus()
-  if (before?.isConnected) return before.focus()
   field?.blur()
 }

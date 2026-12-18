@@ -3,7 +3,14 @@ import { describe, it } from "@std/testing/bdd"
 import { type ReadonlySignal, signal } from "@preact/signals"
 import { render } from "preact-render-to-string"
 import { search } from "@spy4x/platform/universal/text"
-import { CrudList, type CrudListBaseProps, listRows, pageOf, rowsForStatus } from "./crud-list.tsx"
+import {
+  CrudList,
+  type CrudListBaseProps,
+  listRows,
+  pageOf,
+  resultAnnouncement,
+  rowsForStatus,
+} from "./crud-list.tsx"
 import type { CrudListStore } from "./store.ts"
 import type { CrudModel, CrudStatus, StoreErrorLike } from "./types.ts"
 import { buildModelStore } from "@spy4x/preact-signals/build-model-store"
@@ -93,6 +100,9 @@ function realList(store: ReturnType<typeof realStore>): string {
 
 const match = (row: Region, word: string) => search(row.name, word)
 
+/** The opening of `EmptyState`'s root; the list's result region is a `<p>` with the same role. */
+const EMPTY_STATE = `<div role="status"`
+
 /** Everything the base props need, so each test states only what it is about. */
 type ListExtras = Partial<Omit<CrudListBaseProps<Region>, "title" | "match" | "header" | "row">>
 
@@ -176,6 +186,32 @@ describe("pageOf", () => {
   })
 })
 
+describe("resultAnnouncement", () => {
+  const words = {
+    resultCount: (count: number) => count === 1 ? "1 result" : `${count} results`,
+    noMatchTitle: "No such region",
+    emptyTitle: "No regions yet",
+  }
+
+  it("counts every matching row, in the singular for one", () => {
+    expect(resultAnnouncement(3, true, true, words)).toBe("3 results")
+    expect(resultAnnouncement(1, false, true, words)).toBe("1 result")
+  })
+
+  it("says the no-match title when a search leaves no row", () => {
+    expect(resultAnnouncement(0, true, true, words)).toBe("No such region")
+  })
+
+  it("says the empty title when the slice has no row and nothing is searched", () => {
+    expect(resultAnnouncement(0, false, true, words)).toBe("No regions yet")
+  })
+
+  it("says nothing while the rows are not known: still loading, or the load failed", () => {
+    expect(resultAnnouncement(0, true, false, words)).toBe("")
+    expect(resultAnnouncement(2, false, false, words)).toBe("")
+  })
+})
+
 describe("CrudList", () => {
   it("renders one body row per row of the active slice", () => {
     const html = storeList({ store: fakeStore() })
@@ -225,13 +261,19 @@ describe("CrudList", () => {
 
   it("renders the status select with the default wording", () => {
     const html = storeList({ store: fakeStore() })
+    expect(html).toContain(">Status</label>")
     expect(html).toContain(">Active</option>")
     expect(html).toContain(">Archived</option>")
   })
 
-  it("renames the archived option when the app calls it something else", () => {
-    const html = storeList({ store: fakeStore(), statusFilter: { archived: "Banned" } })
+  it("renames the status label and options when the app calls them something else", () => {
+    const html = storeList({
+      store: fakeStore(),
+      statusFilter: { label: "State", archived: "Banned" },
+    })
 
+    expect(html).toContain(">State</label>")
+    expect(html).not.toContain(">Status</label>")
     expect(html).toContain(">Banned</option>")
     expect(html).not.toContain(">Archived</option>")
   })
@@ -287,10 +329,22 @@ describe("CrudList", () => {
   it("shows an empty state in place of the table when the list has no row", () => {
     const html = storeList({ store: fakeStore([], []) })
 
-    expect(html).toContain(`role="status"`)
+    expect(html).toContain(EMPTY_STATE)
     expect(html).toContain(">Nothing here yet</h2>")
     expect(html).not.toContain("<table")
-    expect(storeList({ store: fakeStore() })).not.toContain(`role="status"`)
+    expect(storeList({ store: fakeStore() })).not.toContain(EMPTY_STATE)
+  })
+
+  it("renders the result live region empty on the first render, beside the table or the empty state", () => {
+    const region = `<p class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>`
+
+    const withRows = storeList({ store: fakeStore(), query: signal("north") })
+    expect(withRows).toContain("<table")
+    expect(withRows).toContain(region)
+
+    const empty = storeList({ store: fakeStore([], []) })
+    expect(empty).toContain(">Nothing here yet</h2>")
+    expect(empty).toContain(region)
   })
 
   it("words the empty state as the app asks", () => {
@@ -328,7 +382,7 @@ describe("CrudList", () => {
     const html = storeList({ store: loading })
 
     expect(html).toContain("<table")
-    expect(html).not.toContain(`role="status"`)
+    expect(html).not.toContain(EMPTY_STATE)
   })
 
   it("on a real model store, shows the table before the first rows arrive and the empty state only after an empty list has", async () => {
@@ -336,7 +390,7 @@ describe("CrudList", () => {
 
     const before = realList(store)
     expect(before).toContain("<table")
-    expect(before).not.toContain(`role="status"`)
+    expect(before).not.toContain(EMPTY_STATE)
 
     await store.onWs([], RemoteEvent.LIST)
     const empty = realList(store)
@@ -346,14 +400,14 @@ describe("CrudList", () => {
     await store.onWs([team(1, "Design")], RemoteEvent.LIST)
     const filled = realList(store)
     expect(filled).toContain("<td>Design</td>")
-    expect(filled).not.toContain(`role="status"`)
+    expect(filled).not.toContain(EMPTY_STATE)
   })
 
   it("keeps the table for a store that holds no row and whose load has not settled", () => {
     const html = storeList({ store: unsettledStore() })
 
     expect(html).toContain("<table")
-    expect(html).not.toContain(`role="status"`)
+    expect(html).not.toContain(EMPTY_STATE)
   })
 
   it("keeps the table, and no empty state, for an idle store whose load result is undefined", () => {
@@ -364,7 +418,7 @@ describe("CrudList", () => {
     const html = storeList({ store: unanswered })
 
     expect(html).toContain("<table")
-    expect(html).not.toContain(`role="status"`)
+    expect(html).not.toContain(EMPTY_STATE)
     expect(html).not.toContain("Nothing here yet")
   })
 
@@ -377,7 +431,7 @@ describe("CrudList", () => {
   it("keeps the table of a signal-backed list while its loading signal is true", () => {
     const loading = signalList({ rows: signal<Region[]>([]), loading: signal(true) })
     expect(loading).toContain("<table")
-    expect(loading).not.toContain(`role="status"`)
+    expect(loading).not.toContain(EMPTY_STATE)
 
     const loaded = signalList({ rows: signal<Region[]>([]), loading: signal(false) })
     expect(loaded).toContain(">Nothing here yet</h2>")
@@ -387,7 +441,7 @@ describe("CrudList", () => {
     const html = storeList({ store: fakeStore([], [], { message: "gateway is down" }) })
 
     expect(html).toContain("gateway is down")
-    expect(html).not.toContain(`role="status"`)
+    expect(html).not.toContain(EMPTY_STATE)
 
     // A signal-backed list has no load to wait for, so only the error holds the claim back.
     const nested = signalList({
@@ -395,7 +449,7 @@ describe("CrudList", () => {
       error: signal({ message: "gateway is down" }),
     })
     expect(nested).toContain("gateway is down")
-    expect(nested).not.toContain(`role="status"`)
+    expect(nested).not.toContain(EMPTY_STATE)
   })
 
   it("shows the empty state of a signal-backed list", () => {

@@ -24,6 +24,7 @@ import {
   DataTable,
   describedImages,
   Elapsed,
+  EmptyState,
   Field,
   FormatContext,
   Grid,
@@ -79,7 +80,7 @@ import { createFormatters } from "@spy4x/time/format"
 import { serializeSort, type SortRule } from "@spy4x/platform/universal/sort"
 import { useSignal } from "@preact/signals"
 import { type ComponentChildren, Fragment } from "preact"
-import { useId, useRef } from "preact/hooks"
+import { useEffect, useId, useRef } from "preact/hooks"
 import {
   IconLogout,
   IconMoon,
@@ -103,7 +104,12 @@ import { storefrontDemos } from "./storefront.tsx"
 import { attachmentDemos } from "./attachments.tsx"
 import { LiveTimelineDemo } from "./timeline-live.tsx"
 import { ZoomableImages } from "@spy4x/preact-ui/zoomable-images"
-import { KanbanBoard, type KanbanItem, moveKanbanItem } from "@spy4x/preact-ui/kanban-board"
+import {
+  KanbanBoard,
+  type KanbanColumn,
+  type KanbanItem,
+  moveKanbanItem,
+} from "@spy4x/preact-ui/kanban-board"
 import { type SortableItem, SortableList } from "@spy4x/preact-ui/sortable-list"
 import type { DemoFragment } from "../registry.ts"
 import {
@@ -332,12 +338,28 @@ const belowLightboxImages: LightboxImage[] = [
  * trigger a caller already has, each opening the dialog on a different position, so `index` and
  * `open` are visibly the caller's own state; the third opens the tall screenshot with a two-line
  * caption. The fourth button tries to open a second, separate `Lightbox` fed one undescribed
- * image, which refuses to open, and the fifth opens a third one with its controls below.
+ * image, which refuses to open, and the fifth opens a third one with its controls below. The last
+ * two open a preview the caller ends itself after three seconds: one by setting `open` to `false`,
+ * the other by unmounting it. Neither is a close request, so the count of `onClose` calls under
+ * the buttons, which the first four buttons' lightbox and the previews add to, stays where it was.
  */
 function LightboxDemo() {
   const openIndex = useSignal<number | null>(null)
   const emptyOpen = useSignal(false)
   const belowIndex = useSignal<number | null>(null)
+  const preview = useSignal<"close" | "unmount" | null>(null)
+  const previewTimer = useRef<ReturnType<typeof setTimeout>>()
+  const closeRequests = useSignal(0)
+  const startPreview = (end: "close" | "unmount") => {
+    clearTimeout(previewTimer.current)
+    preview.value = end
+    previewTimer.current = setTimeout(() => preview.value = null, 3_000)
+  }
+  const endPreview = () => {
+    clearTimeout(previewTimer.current)
+    closeRequests.value++
+    preview.value = null
+  }
 
   return (
     <Stack gap="sm">
@@ -373,12 +395,31 @@ function LightboxDemo() {
         >
           Open with controls below
         </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          data-e2e="lightbox-preview-close"
+          onClick={() => startPreview("close")}
+        >
+          Preview, then close it
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          data-e2e="lightbox-preview-unmount"
+          onClick={() => startPreview("unmount")}
+        >
+          Preview, then remove it
+        </Button>
       </Cluster>
       <Lightbox
         images={lightboxImages}
         index={openIndex.value ?? 0}
         open={openIndex.value !== null}
-        onClose={() => openIndex.value = null}
+        onClose={() => {
+          closeRequests.value++
+          openIndex.value = null
+        }}
         onIndexChange={(next) => openIndex.value = next}
       />
       {
@@ -407,9 +448,29 @@ function LightboxDemo() {
           controls="below"
         />
       </div>
+      <div data-e2e="lightbox-preview">
+        <Lightbox
+          images={lightboxImages}
+          index={0}
+          open={preview.value === "close"}
+          onClose={endPreview}
+          onIndexChange={() => {}}
+        />
+        {preview.value === "unmount" && (
+          <Lightbox
+            images={lightboxImages}
+            index={1}
+            open
+            onClose={endPreview}
+            onIndexChange={() => {}}
+          />
+        )}
+      </div>
       <DemoNote>
         The "no description" button opens nothing: its one image has no description, so there is
-        nothing to show.
+        nothing to show. The previews close themselves after three seconds, which is not a close
+        request: <code>onClose</code> calls so far,{" "}
+        <output data-e2e="lightbox-close-requests">{closeRequests.value}</output>.
       </DemoNote>
     </Stack>
   )
@@ -1126,6 +1187,39 @@ function DataTableDemo() {
       </Stack>
       <DataTableServerDemo />
       <DataTableCursorDemo />
+      <DataTableEmptyDemo />
+    </Stack>
+  )
+}
+
+/**
+ * An empty `DataTable` whose columns would overflow a 390 px screen: the empty state replaces the
+ * scrolling table so its message wraps inside the viewport instead of clipping at the right edge.
+ */
+function DataTableEmptyDemo() {
+  return (
+    <Stack gap="sm" data-e2e="data-table-empty">
+      <DataTable
+        caption="Filtered invoices"
+        columns={[
+          { key: "date", header: "Invoice date", sortable: true },
+          { key: "merchant", header: "Merchant name", sortable: true },
+          { key: "amount", header: "Amount due", sortable: true, align: "right" },
+          { id: "status", header: "Payment status", render: () => null },
+          { id: "actions", header: "Row actions", render: () => null },
+        ]}
+        rows={[]}
+        rowKey={(row: DataTableInvoice) => row.id}
+        sort={[]}
+        onSortChange={() => {}}
+        empty={
+          <EmptyState
+            headingLevel={4}
+            title="No matching invoices"
+            description="Try a different search or clear your filters."
+          />
+        }
+      />
     </Stack>
   )
 }
@@ -1969,6 +2063,11 @@ export const displayDemos = {
         description:
           "`signed` adds a plus and the success colour to income, the danger colour to spending.",
       },
+      {
+        name: "colorNegative",
+        type: "boolean",
+        description: 'Deprecated: use `tone="negative"`, which it stands for.',
+      },
     ],
     snippet: `<MoneyDisplay amount={123456} currency="EUR" />
 <MoneyDisplay amount={-8420} currency="EUR" tone="signed" />
@@ -2128,6 +2227,12 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         type: "string",
         description: "The bar's name when it has no caption; a bar needs one or the other.",
       },
+      {
+        name: "showValue",
+        type: "boolean",
+        default: "true",
+        description: "Shows the percentage in the header row; pass `false` to hide it.",
+      },
     ],
     snippet: `<Progress id="upload" label="Upload" value={42} tone="success" />
 <Progress value={null} ariaLabel="Sync" />`,
@@ -2263,6 +2368,11 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         description:
           "On a phone, one card per row instead of a sideways scroll; name each value with `TableCellLabel`. Off by default.",
       },
+      {
+        name: "rowProps",
+        type: "(index: number) => RowCursorRowProps",
+        description: "Props for body row `index`, such as the `rowProps` of `useRowCursor`.",
+      },
     ],
     snippet: `<Table
   caption="February transactions"
@@ -2331,6 +2441,12 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         type: "{ onOpen, enabled? }",
         description:
           "Turns on `j` and `k` to highlight the next and the previous row, and Enter to open the highlighted one.",
+      },
+      {
+        name: "captionHidden",
+        type: "boolean",
+        default: "false",
+        description: "Hides the caption from sight and keeps it for screen readers.",
       },
     ],
     snippet: `<DataTable
@@ -2496,6 +2612,12 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         default: `"Couldn't copy"`,
         description: "What a screen reader hears after a copy that failed.",
       },
+      {
+        name: "copiedForMs",
+        type: "number",
+        default: "1500",
+        description: "Milliseconds the confirmation is shown and announced for.",
+      },
     ],
     snippet: `<CopyBlock text="deno add jsr:@spy4x/preact-ui" copyLabel="Copy command" />
 <CopyBlock text={apiKey} singleLine textLabel="API key" copyLabel="Copy API key" />`,
@@ -2590,6 +2712,17 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         default: "English",
         description: "The words the hints show for a key.",
       },
+      {
+        name: "lazy",
+        type: "boolean",
+        default: "false",
+        description: "Renders only the active panel instead of every panel, hidden.",
+      },
+      {
+        name: "listClass / tabClass / panelClass",
+        type: "string",
+        description: "Utilities added to the tab list, to every tab and to every panel.",
+      },
     ],
     snippet: `<Tabs
   tabs={[
@@ -2663,6 +2796,11 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         type: "boolean",
         default: "true",
         description: "Pass `false` when the trigger is already a button or a link.",
+      },
+      {
+        name: "label",
+        type: "string",
+        description: "Deprecated: use `ariaLabel`, which it stands for. Removed in the next major.",
       },
     ],
     snippet: `<Tooltip content="Supplements the trigger" ariaLabel="Total revenue" placement="end">
@@ -2791,6 +2929,12 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         description: "Whether the dialog is open, with `onClose` to close it.",
       },
       {
+        name: "onClose",
+        type: "() => void",
+        description:
+          "Called on Escape, a backdrop click or the close button; not when `open` turns false or the dialog unmounts.",
+      },
+      {
         name: "onIndexChange",
         type: "(index: number) => void",
         description: "Called when the reader moves to another image.",
@@ -2833,6 +2977,32 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
     summary:
       "Lets a reader open any image inside a container at full size, by click or keyboard, and page through the others.",
     wide: false,
+    props: [
+      {
+        name: "containerSelector",
+        type: "string",
+        default: `"[data-lightbox]"`,
+        description: "The elements whose images open, each paged through on its own.",
+      },
+      {
+        name: "imageSelector",
+        type: "string",
+        default: `"img"`,
+        description: "The images inside a container that open.",
+      },
+      {
+        name: "zoomCursor",
+        type: "boolean",
+        default: "true",
+        description: "Gives every image that opens a zoom-in cursor.",
+      },
+      {
+        name: "label",
+        type: "string",
+        default: `"Image viewer"`,
+        description: "The lightbox's accessible name.",
+      },
+    ],
     snippet: `<ZoomableImages
   containerSelector="[data-lightbox]"
   fallbackAlt="Figure"
@@ -2980,6 +3150,18 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         description:
           "Below the list, after a divider: a note on when the shortcuts work, or a switch that turns them off.",
       },
+      {
+        name: "defaultGroup",
+        type: "string",
+        default: `"General"`,
+        description: "The heading of shortcuts that name no group.",
+      },
+      {
+        name: "apple",
+        type: "boolean",
+        description:
+          "Whether keys show Apple's modifier glyphs, as `Kbd`'s `apple` does; left out, the platform decides after the first render.",
+      },
     ],
     snippet: `const open = useSignal(false)
 const bindings = [
@@ -3034,6 +3216,12 @@ const rows = [
         name: "labels",
         type: "Partial<KanbanBoardLabels>",
         description: "Overrides for the board's name, the instructions and every announcement.",
+      },
+      {
+        name: "headingLevel",
+        type: "2 | 3 | 4 | 5 | 6",
+        default: "3",
+        description: "The level of each column's heading.",
       },
     ],
     snippet: `<KanbanBoard
@@ -3128,13 +3316,13 @@ const rows = [
         name: "options.takesText",
         type: "boolean",
         description:
-          "A quick-create row such as “New note”: Tab or Enter shows its label as a chip before the field, and Enter then picks it with the typed `text`. Backspace in the empty field leaves.",
+          "A quick-create row such as “New note”: Tab or Enter shows its label as a chip before the field, and Enter then picks it with the typed `text`; Enter with nothing typed says “Type the text first.”, and the row's `hint` hides once text is typed. Backspace in the empty field leaves.",
       },
       {
         name: "options.children",
         type: "options[]",
         description:
-          "Sub-rows, such as Theme › Light and Dark: Tab or Enter lists them with the path before the field, Backspace in the empty field goes back. A top-level query does not search them.",
+          "Sub-rows, such as Theme › Light and Dark: Tab or Enter lists them with the path before the field, Backspace in the empty field goes back. A screen reader hears the row described as “Has more options”. A top-level query does not search them.",
       },
       {
         name: "options.keepOpen",
@@ -3170,7 +3358,7 @@ const rows = [
         type: `"button" | "field" | "icon" | ((api: CommandPaletteTrigger) => ComponentChildren)`,
         default: `"button"`,
         description:
-          "`field` draws the field-shaped trigger at every width, phones included, as wide as its container; a letter typed on it opens the palette with that letter. `icon` is the icon button at every width, with a tooltip of its placeholder and first hotkey. A function draws a trigger of its own from `{ open, ref, shortcuts, hotkey }`, or none with `null`: `open(query)` opens with that text typed, `ref` takes focus back on close. The hotkeys open the palette whatever trigger is drawn.",
+          "`field` draws the field-shaped trigger at every width, phones included, as wide as its container; a letter typed on it opens the palette with that letter. `icon` is the icon button at every width, with a tooltip of its placeholder and first hotkey. A function draws a trigger of its own from `{ open, ref, shortcuts, hotkey }`, or none with `null`: `open(query)` opens with that text typed, `ref` takes focus back on close when the element that had it is gone or hidden, or none had it. The hotkeys open the palette whatever trigger is drawn.",
       },
       {
         name: "triggerHref",
@@ -3181,7 +3369,8 @@ const rows = [
       {
         name: "defaultQuery",
         type: "string",
-        description: "The query the field holds, selected, each time the palette opens.",
+        description:
+          "The query the field holds, with the caret after it, each time the palette opens.",
       },
       {
         name: "showMatch",
@@ -3220,10 +3409,23 @@ const rows = [
         description: "Quiet milliseconds before `search`.",
       },
       {
+        name: "searchKey",
+        type: "string | number",
+        description:
+          "Change it when the data `search` reads changes: the open palette asks `search` again at once for its top-level query, keeping the highlighted option. A change while closed does nothing.",
+      },
+      {
         name: "labels",
         type: "Partial<CommandPaletteLabels>",
         description:
-          "The field's name, placeholder, close button, the empty, loading and error words, `stateChanged(label, state)`, the “> for commands” hint, `withText(label, text)`, the back button's name, the “Recent” and “Best match” headings, `results(count)` and the key hints' words (`keysMove`, `keysOpen`, `keysAlternative`).",
+          "The field's name, placeholder, close button, the empty, loading and error words, `stateChanged(label, state)`, the “> for commands” hint, `withText(label, text)`, the back button's name, the “Recent” and “Best match” headings, `results(count)`, the key hints' words (`keysMove`, `keysOpen`, `keysAlternative`) and the optional `showingResultsFor(query)` line, `hasChildren` (a submenu row's description), `textNeeded` (said on an empty Enter in a text mode) and `textPlaceholder` (the text mode's placeholder).",
+      },
+      {
+        name: "filter",
+        type: "(options, query) => options",
+        default: "matchOptions",
+        description:
+          "With `options`, the ones a query shows, in order. The default forgives typos, word order and the other keyboard layout; `rankOptions` is a plain substring ranking.",
       },
     ],
     snippet: `const options = [
@@ -3301,15 +3503,34 @@ const kanbanTasks: readonly DemoTask[] = [
 
 /** The board with its own items, the last move `onMove` reported, and a reset. */
 function KanbanBoardDemo() {
+  const columns = useSignal<readonly KanbanColumn[]>(kanbanColumns)
   const tasks = useSignal<readonly DemoTask[]>(kanbanTasks)
   const last = useSignal("none yet")
   const opened = useSignal("none yet")
   const refuse = useSignal(false)
 
+  // A browser spec changes the board's data while a card is held, as a live update would, without
+  // moving focus: an event with `{ columns?: column ids, removeItem?: item id }`.
+  useEffect(() => {
+    const change = (event: Event) => {
+      const { detail } = event as CustomEvent<{ columns?: string[]; removeItem?: string }>
+      if (detail.columns !== undefined) {
+        columns.value = detail.columns.flatMap((id) =>
+          kanbanColumns.filter((column) => column.id === id)
+        )
+      }
+      if (detail.removeItem !== undefined) {
+        tasks.value = tasks.value.filter((task) => task.id !== detail.removeItem)
+      }
+    }
+    document.addEventListener("kanban-demo-change", change)
+    return () => document.removeEventListener("kanban-demo-change", change)
+  }, [])
+
   return (
     <Stack gap="sm">
       <KanbanBoard
-        columns={kanbanColumns}
+        columns={columns.value}
         items={tasks.value}
         renderItem={(task) => task.title}
         itemLabel={(task) => task.title}
@@ -3336,6 +3557,7 @@ function KanbanBoardDemo() {
             variant="outline"
             data-e2e="kanban-reset"
             onClick={() => {
+              columns.value = kanbanColumns
               tasks.value = kanbanTasks
               last.value = "none yet"
               opened.value = "none yet"
@@ -3586,12 +3808,13 @@ const paletteLongFruit = {
  * quickly, so a stale answer arrives after the fresh one; `slow` never answers, so the loading state
  * stays as long as anyone looks at it; and `boom` fails. Every other query answers even after
  * `signal` aborts, so the palette alone has to drop the stale answer, and it reports each aborted
- * query through `onAbort`.
+ * query through `onAbort`. With `mango` it also stocks Mango, after the other fruits.
  */
 function paletteFruitSearch(
   query: string,
   signal: AbortSignal,
   onAbort: (query: string) => void,
+  mango: boolean,
 ): Promise<CommandPaletteOption[]> {
   const needle = query.trim().toLowerCase()
   const delay = needle.length === 1 ? 900 : 100
@@ -3602,8 +3825,9 @@ function paletteFruitSearch(
   return new Promise((resolve, reject) =>
     setTimeout(() => {
       if (needle === "boom") return reject(new Error("The pretend server failed"))
+      const stock = mango ? [...paletteFruits, "Mango"] : paletteFruits
       resolve(
-        (needle === "" ? paletteFruits : [...paletteFruits, paletteLongFruit.name])
+        (needle === "" ? stock : [...stock, paletteLongFruit.name])
           .filter((fruit) => fruit.toLowerCase().includes(needle))
           .map((fruit) => ({
             id: fruit,
@@ -3659,7 +3883,8 @@ function paletteNoteSearch(
 /**
  * `CommandPalette` seven ways. The first filters its own options and opens on Ctrl+P (⌘P on a Mac),
  * since this page's header search already owns `/` and Ctrl+K. The second asks a pretend server and
- * has no hotkey. The third puts the first one's options behind the icon trigger, whose tooltip
+ * has no hotkey; a button beside it adds or removes Mango from its stock a second later, and the
+ * new `searchKey` makes an open palette search again. The third puts the first one's options behind the icon trigger, whose tooltip
  * shows Ctrl+Shift+K (⌘⇧K on a Mac). The fourth is the field trigger, opening on a query with a
  * typo, and says how each result matched. The fifth lists commands: a theme toggle that stays open,
  * a shortcut, a command that cannot run, one that moves focus to the card's note, a quick-create
@@ -3676,6 +3901,9 @@ function CommandPaletteDemo() {
   const searches = useSignal(0)
   const answered = useSignal(0)
   const aborted = useSignal<string[]>([])
+  const mango = useSignal(false)
+  const restock = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => () => clearTimeout(restock.current), [])
   const theme = useSignal("Light")
   const ran = useSignal("nothing yet")
   const log = useRef<HTMLSpanElement>(null)
@@ -3707,18 +3935,30 @@ function CommandPaletteDemo() {
               searches.value++
               const answer = paletteFruitSearch(query, signal, (stale) => {
                 aborted.value = [...aborted.value, stale]
-              })
+              }, mango.value)
               // Counts every answer, a stale one too, so a check knows when the last has landed.
               const count = () => answered.value++
               answer.then(count, count)
               return answer
             }}
             hotkeys={[]}
+            searchKey={mango.value ? 1 : 0}
             dataE2E="palette-remote"
             labels={{ placeholder: "Find a fruit…" }}
             onSelect={(option) => pickedRemote.value = option.label}
           />
         </Labelled>
+        <Button
+          variant="outline"
+          size="sm"
+          data-e2e="palette-remote-mango"
+          onClick={() => {
+            clearTimeout(restock.current)
+            restock.current = setTimeout(() => mango.value = !mango.value, 1000)
+          }}
+        >
+          {mango.value ? "Remove Mango in 1 s" : "Add Mango in 1 s"}
+        </Button>
       </Cluster>
       {/* Centred on its own row, so the tooltip under the magnifier fits the column. */}
       <Cluster justify="center">

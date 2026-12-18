@@ -3,7 +3,7 @@
  * the caller's items, an optional language item, an optional theme choice and an optional
  * "Sign out".
  *
- * Extracted from `Shell`'s built-in user menu (#756) so `RailShell`'s sidebar can carry the same
+ * Extracted from `Shell`'s built-in user menu so `RailShell`'s sidebar can carry the same
  * menu at its bottom: `Shell` draws it as an avatar in its header, a sidebar draws it as the avatar,
  * name and e-mail on one wide button whose menu opens upward. It is `ui/`'s `Dropdown` underneath,
  * so the keyboard, the no-JavaScript `<details>` fallback and the focus moves are that component's.
@@ -69,6 +69,14 @@ export interface AccountMenuItem {
    * such as `"g x"` is shown, "G then X", but not announced: the attribute has no syntax for one.
    */
   keyshortcuts?: readonly string[]
+  /**
+   * Work the item started is still running, such as a sign-out that first checks for unsent
+   * changes. Given at all, `true` or `false`, the item keeps the menu, and `AppShell`'s phone
+   * sheet, open when pressed, so the press that starts the work does not close it. While `true`
+   * the item shows a spinner before its label, says it is busy and unavailable, ignores presses,
+   * and an {@link action} item does not post; it stays focusable with its label unchanged.
+   */
+  busy?: boolean
   /** `data-e2e` on the rendered menu item, for an app's end-to-end tests. */
   dataE2E?: string
 }
@@ -140,7 +148,11 @@ export interface AccountMenuProps {
    * with {@link AccountMenuItem.reload}. Without it, every link is an ordinary link.
    */
   navigate?: (href: string) => void
-  /** `data-e2e` on the trigger. Defaults to `"account-menu-button"`. */
+  /**
+   * `data-e2e` on the trigger, and the prefix for the menu's own hooks (`-header`, `-language`,
+   * `-theme`, `-theme-{system,light,dark}`), stripping a trailing `"-button"` so the default
+   * `"account-menu-button"` keeps `"account-menu-*"`.
+   */
   dataE2E?: string
   /**
    * A short word for the role the person is signed in as, such as `"Admin"`, drawn as a neutral
@@ -223,6 +235,9 @@ export function AccountMenu(props: AccountMenuProps): JSX.Element {
     labels,
   } = props
   const full = display === "full"
+  const e2ePrefix = dataE2E.endsWith("-button") && dataE2E.length > "-button".length
+    ? dataE2E.slice(0, -"-button".length)
+    : dataE2E || "account-menu"
   const translator = useT()
   const themes: readonly [AccountMenuTheme, string][] = [
     ["system", labels?.system ?? translate(translator, "AccountMenu.system", "System")],
@@ -276,18 +291,18 @@ export function AccountMenu(props: AccountMenuProps): JSX.Element {
             navigate={navigate}
             keyshortcuts={headerKeyshortcuts}
             class="mb-1 gap-3 border-b border-subtle"
-            dataE2E="account-menu-header"
+            dataE2E={`${e2ePrefix}-header`}
           >
-            <AccountIdentity user={user} tag={tag} />
+            <AccountIdentity user={user} tag={tag} wrap />
           </DropdownItem>
         )}
         {header && headerHref === undefined && (
           <div
             aria-hidden="true"
             class="mb-1 flex items-center gap-3 border-b border-subtle px-4 py-2"
-            data-e2e="account-menu-header"
+            data-e2e={`${e2ePrefix}-header`}
           >
-            <AccountIdentity user={user} tag={tag} />
+            <AccountIdentity user={user} tag={tag} wrap />
           </div>
         )}
         {items.map((item, index) => (
@@ -301,7 +316,7 @@ export function AccountMenu(props: AccountMenuProps): JSX.Element {
         {language && (
           <DropdownItem
             onClick={() => languageOpen.value = true}
-            dataE2E="account-menu-language"
+            dataE2E={`${e2ePrefix}-language`}
           >
             <AccountLanguage
               label={labels?.language ??
@@ -311,7 +326,7 @@ export function AccountMenu(props: AccountMenuProps): JSX.Element {
           </DropdownItem>
         )}
         {onThemeChange && (
-          <div role="group" aria-label={themeHeading} data-e2e="account-menu-theme">
+          <div role="group" aria-label={themeHeading} data-e2e={`${e2ePrefix}-theme`}>
             <div aria-hidden="true" class="px-4 pt-2 pb-1 text-xs font-medium text-muted">
               {themeHeading}
             </div>
@@ -320,7 +335,7 @@ export function AccountMenu(props: AccountMenuProps): JSX.Element {
                 key={value}
                 checked={theme === value}
                 onClick={() => onThemeChange(value)}
-                dataE2E={`account-menu-theme-${value}`}
+                dataE2E={`${e2ePrefix}-theme-${value}`}
               >
                 {label}
               </DropdownItem>

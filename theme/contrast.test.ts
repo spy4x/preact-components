@@ -8,6 +8,7 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { linearSrgb } from "./accent-scale.ts"
 import { blockDeclarations } from "./auto-dark.ts"
+import { INK_CSS } from "./ink-css.ts"
 import { PRESET_CSS } from "./preset-css.ts"
 import { TOKENS_CSS } from "./tokens-css.ts"
 
@@ -32,10 +33,13 @@ const ACCENT_STEPS = new Map(
 )
 
 const LIGHT = tokensOf(blockDeclarations(TOKENS_CSS, ":root", [LAYER]))
-const PALETTES = {
-  light: LIGHT,
-  dark: new Map([...LIGHT, ...tokensOf(blockDeclarations(TOKENS_CSS, ".dark", [LAYER]))]),
-}
+const DARK = new Map([...LIGHT, ...tokensOf(blockDeclarations(TOKENS_CSS, ".dark", [LAYER]))])
+const PALETTES = { light: LIGHT, dark: DARK }
+/** Ink overrides the dark palette; only the form edges below are measured in it. */
+const INK = new Map([
+  ...DARK,
+  ...tokensOf(blockDeclarations(INK_CSS, `.dark[data-theme="ink"]`, [])),
+])
 
 /** Follows `var()` until a literal `oklch(L C H)`, and returns its WCAG relative luminance. */
 function luminance(tokens: Map<string, string>, name: string): number {
@@ -88,7 +92,14 @@ const PAIRS: Pair[] = [
       minimum: NON_TEXT,
       use: "a secondary button's edge, an EmptyState's dashed edge",
     },
+    {
+      front: "--color-border-strong",
+      back,
+      minimum: NON_TEXT,
+      use: "a field's, a radio's and a checkbox's edge",
+    },
     { front: "--color-selected", back, minimum: NON_TEXT, use: "a checked control, an on switch" },
+    { front: "--color-primary-fill", back, minimum: NON_TEXT, use: "the primary button's fill" },
   ]),
   {
     front: "--color-muted-foreground",
@@ -97,10 +108,28 @@ const PAIRS: Pair[] = [
     use: "secondary text in a hovered row or a table's head",
   },
   {
+    front: "--color-danger-on-hover",
+    back: "--color-hover",
+    minimum: TEXT,
+    use: "`text-danger-on-hover`, a danger item in a hovered or focused row",
+  },
+  {
     front: "--color-primary-foreground",
     back: "--color-primary",
     minimum: TEXT,
+    use: "the preset `.btn-primary` button's label",
+  },
+  {
+    front: "--color-primary-fill-foreground",
+    back: "--color-primary-fill",
+    minimum: TEXT,
     use: "the primary button's label",
+  },
+  {
+    front: "--color-primary-fill-foreground",
+    back: "--color-primary-fill-hover",
+    minimum: TEXT,
+    use: "the primary button's label under the pointer",
   },
   {
     front: "--color-selected-foreground",
@@ -155,5 +184,45 @@ describe("colour token contrast", () => {
   it("measures black on white as 21:1", () => {
     const tokens = new Map([["--a", "oklch(0 0 0)"], ["--b", "oklch(1 0 0)"]])
     expect(contrast(tokens, "--a", "--b")).toBeCloseTo(21, 2)
+  })
+})
+
+/**
+ * The token a rule of `preset.css` draws its own border with: the `border-color: var(--token, …)`
+ * at the rule's own indent, so a nested `&:focus` or `&[aria-invalid]` border does not count.
+ */
+function edgeToken(opening: string, indent: string): string | undefined {
+  const start = PRESET_CSS.indexOf(opening)
+  if (start < 0) throw new Error(`preset.css has no \`${opening}\``)
+  const body = PRESET_CSS.slice(start, PRESET_CSS.indexOf(`\n${indent.slice(2)}}`, start))
+  return body.match(new RegExp(`^${indent}border-color: var\\((--color-[\\w-]+),`, "m"))?.[1]
+}
+
+/** A person finds an empty control by its edge alone, so each one is drawn at 3:1. */
+const CONTROL_EDGES = [
+  { control: "pc-input", token: edgeToken("@utility pc-input {", "  ") },
+  { control: "pc-textarea", token: edgeToken("@utility pc-textarea {", "  ") },
+  { control: "pc-radio", token: edgeToken("@utility pc-radio {", "  ") },
+  { control: "pc-checkbox", token: edgeToken("@utility pc-checkbox {", "  ") },
+  {
+    control: "a bare dark field under theme-base",
+    token: edgeToken(`& [role="listbox"] {`, "        "),
+  },
+]
+
+describe("form control edges", () => {
+  it("draws every field, radio and checkbox edge in a token held to 3:1 on the surface and the canvas", () => {
+    const held = (token: string | undefined) =>
+      ON_PAGE.every((back) =>
+        PAIRS.some((pair) =>
+          pair.front === token && pair.back === back && pair.minimum === NON_TEXT
+        )
+      )
+    expect(CONTROL_EDGES.filter(({ token }) => !held(token))).toEqual([])
+  })
+
+  it("keeps the strong edge at 3:1 in the ink palette too", () => {
+    const ratios = ON_PAGE.map((back) => contrast(INK, "--color-border-strong", back))
+    expect(ratios.filter((ratio) => ratio < NON_TEXT)).toEqual([])
   })
 })

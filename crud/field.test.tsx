@@ -205,7 +205,9 @@ describe("CheckboxField", () => {
 
     expect(html.split("<label").length - 1).toBe(1)
     expect(attributes(html, "for")).toEqual([])
-    expect(html).toMatch(/<label[^>]*><input[^>]*type="checkbox"[^>]*>Is on<\/label>/)
+    expect(html).toMatch(
+      /<label[^>]*><span[^>]*><input[^>]*type="checkbox"[^>]*><\/span>Is on<\/label>/,
+    )
   })
 
   it("reflects the model's boolean", () => {

@@ -4,7 +4,8 @@
  *
  * - `ETag: W/"<sha-256>"`, and `304` for a matching `If-None-Match`;
  * - a year, `immutable`, for an address that carries this build's id (`asset()` in `render.tsx`)
- *   and for the client build's hashed files under `/assets/`; no caching for any other;
+ *   and for the client build's hashed files under `/assets/`; no caching for any other, unless
+ *   `StaticFilesOptions.unversionedCacheControl` says otherwise;
  * - an address with another build's id answers `307` to the same address without it;
  * - a method other than `GET` and `HEAD` answers `405`.
  *
@@ -58,8 +59,21 @@ export function setStaticFiles(build: StaticBuild | null): void {
   BUILD = build
 }
 
+/** How {@link staticFiles} caches. */
+export interface StaticFilesOptions {
+  /**
+   * The `Cache-Control` for a file whose address has no build id and whose name holds no hash:
+   * `"no-cache"` to revalidate with the ETag, or `"public, max-age=3600"`. Default:
+   * `"no-cache, no-store, max-age=0, must-revalidate"`.
+   */
+  unversionedCacheControl?: string
+}
+
 /** Answer with the file at the request's path, when the build has one; else the next step. */
-export function staticFiles<S>(): Middleware<S> {
+export function staticFiles<S>(
+  { unversionedCacheControl = "no-cache, no-store, max-age=0, must-revalidate" }:
+    StaticFilesOptions = {},
+): Middleware<S> {
   return async (ctx) => {
     if (BUILD === null) return ctx.next()
     const { files, root, fs } = BUILD
@@ -89,17 +103,18 @@ export function staticFiles<S>(): Middleware<S> {
       return new Response(null, { status: 307, headers: { location: url.pathname + url.search } })
     }
     const headers = new Headers({ "Content-Type": file.contentType, vary: "If-None-Match" })
-    const ifNoneMatch = ctx.req.headers.get("If-None-Match")
-    if (ifNoneMatch === file.hash || ifNoneMatch === `W/"${file.hash}"`) {
-      return new Response(null, { status: 304, headers })
-    }
     headers.set("Etag", `W/"${file.hash}"`)
     headers.append(
       "Cache-Control",
       key !== null || file.immutable
         ? "public, max-age=31536000, immutable"
-        : "no-cache, no-store, max-age=0, must-revalidate",
+        : unversionedCacheControl,
     )
+    // The 304 carries the same validators as the 200, so the browser keeps revalidating with them.
+    const ifNoneMatch = ctx.req.headers.get("If-None-Match")
+    if (ifNoneMatch === file.hash || ifNoneMatch === `W/"${file.hash}"`) {
+      return new Response(null, { status: 304, headers })
+    }
     const handle = await fs.open(`${root}/${file.filePath}`)
     if (!handle) throw new HttpError(404)
     headers.set("Content-Length", String(handle.size))

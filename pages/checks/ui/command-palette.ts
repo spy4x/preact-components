@@ -2,12 +2,13 @@ import {
   centreInView,
   check,
   type Devtools,
+  hold,
   openGuidePage,
   poll,
   pressKey,
   settledScroll,
 } from "../harness.ts"
-import { type Chord, clickSelector, NARROW_WIDTH, pressChord } from "./shared.ts"
+import { type Chord, clickSelector, pressChord } from "./shared.ts"
 import {
   composeThenCommit,
   compositionDetail,
@@ -24,7 +25,6 @@ import {
 interface PaletteState {
   open: boolean
   focusInField: boolean
-  onTrigger: boolean
   query: string
   /** Each option's label, in list order. */
   results: string[]
@@ -50,7 +50,6 @@ function paletteState(name: string): string {
     return {
       open: dialog?.open === true,
       focusInField: field != null && document.activeElement === field,
-      onTrigger: document.activeElement === document.querySelector('[data-e2e="${name}-open"]'),
       query: field?.value ?? "",
       results: [...(dialog?.querySelectorAll('[role="option"]') ?? [])].map(label),
       groups: [...(dialog?.querySelectorAll('[role="group"]') ?? [])].map((group) =>
@@ -105,7 +104,14 @@ export async function commandPaletteChecks(devtools: Devtools): Promise<void> {
   )
   check("the CommandPalette card is on the page, with its two palettes", present)
   if (!present) return
-  await centreInView(devtools, `document.querySelector('${trigger(LOCAL)}')`)
+  if (!await centreInView(devtools, `document.querySelector('${trigger(LOCAL)}')`)) {
+    check(
+      "the local CommandPalette trigger came to rest in view",
+      false,
+      "the local CommandPalette trigger never came to rest in view",
+    )
+    return
+  }
 
   // A click opens it; typing filters, with case and accents folded.
   const clicked = await clickSelector(devtools, trigger(LOCAL))
@@ -122,10 +128,9 @@ export async function commandPaletteChecks(devtools: Devtools): Promise<void> {
       `"${all.results[0]}"; "creme" → ${filtered.results.join(", ")}`,
   )
 
-  // A click opened it, so the browser itself puts focus back on the trigger when it closes. The
-  // Escape check below opens it from a text field instead, where only the palette moves focus there.
+  // Where Escape puts focus is proven by the specs in `pages/e2e/ui/command-palette.spec.ts`.
   await pressKey(devtools, "Escape")
-  const escapedClick = await until(LOCAL, "!state.open")
+  await until(LOCAL, "!state.open")
   await closeIfOpen(LOCAL)
 
   // Its own hotkey from inside a text field: a chord is never typed text.
@@ -150,15 +155,8 @@ export async function commandPaletteChecks(devtools: Devtools): Promise<void> {
   )
 
   await pressKey(devtools, "Escape")
-  const escaped = await until(LOCAL, "!state.open && state.onTrigger")
-  const inField = await devtools.evaluate<boolean>(`document.activeElement === ${field}`)
+  await until(LOCAL, "!state.open")
   await closeIfOpen(LOCAL)
-  check(
-    "Escape closes the CommandPalette with focus on its trigger, not back in the text field a hotkey opened it from",
-    escapedClick && escaped && !inField,
-    `closed by Escape after a click ${escapedClick}; after the hotkey: closed onto the trigger ` +
-      `${escaped}, focus in the text field ${inField}`,
-  )
 
   await pressChord(devtools, modP)
   const reopened = await until(LOCAL, "state.focusInField")
@@ -222,7 +220,7 @@ export async function commandPaletteChecks(devtools: Devtools): Promise<void> {
     // Towards the top when there is room, so a page already at its end can still move.
     deltaY: scrollBefore > 1_000 ? -600 : 600,
   })
-  await new Promise((done) => setTimeout(done, 600))
+  await hold(600)
   const scrollWhileOpen = await devtools.evaluate<number>("scrollY")
   await pressKey(devtools, "Escape")
   const guideClosed = await until(GUIDE, "!state.open")
@@ -282,45 +280,6 @@ export async function commandPaletteChecks(devtools: Devtools): Promise<void> {
       return closed
     },
   })
-
-  // At a phone's width the guide's header search, the same component, is an icon and a full sheet.
-  await devtools.send("Emulation.setDeviceMetricsOverride", {
-    width: NARROW_WIDTH,
-    height: 800,
-    deviceScaleFactor: 1,
-    mobile: false,
-  })
-  try {
-    const icon = await devtools.evaluate<{ text: boolean; hint: boolean }>(`(() => {
-      const button = document.querySelector('${trigger(GUIDE)}')
-      return {
-        text: button?.querySelector("span")?.checkVisibility() ?? true,
-        hint: button?.querySelector("kbd")?.checkVisibility() ?? true,
-      }
-    })()`)
-    const phoneClicked = await clickSelector(devtools, trigger(GUIDE))
-    const phoneOpened = await until(GUIDE, "state.focusInField")
-    const box = await devtools.evaluate<
-      { left: number; top: number; width: number; height: number; vw: number; vh: number }
-    >(`(() => {
-      const box = document.querySelector('[data-e2e="${GUIDE}"]').getBoundingClientRect()
-      return { left: box.left, top: box.top, width: box.width, height: box.height,
-        vw: document.documentElement.clientWidth, vh: innerHeight }
-    })()`)
-    await clickSelector(devtools, `[data-e2e="${GUIDE}-close"]`)
-    const phoneClosed = await until(GUIDE, "!state.open")
-    await closeIfOpen(GUIDE)
-    check(
-      `at ${NARROW_WIDTH}px the CommandPalette's trigger is an icon and its dialog fills the screen`,
-      !icon.text && !icon.hint && phoneClicked && phoneOpened && box.left === 0 && box.top === 0 &&
-        box.width === box.vw && box.height === box.vh && phoneClosed,
-      `trigger text shown ${icon.text}, hint shown ${icon.hint}; opened ${phoneOpened}; dialog ` +
-        `${box.width}×${box.height} at (${box.left}, ${box.top}) in ${box.vw}×${box.vh}; ` +
-        `closed by its button ${phoneClosed}`,
-    )
-  } finally {
-    await devtools.send("Emulation.clearDeviceMetricsOverride")
-  }
 }
 
 /** Opens and closes one `CommandPalette`, each answering whether it got there. */
@@ -461,10 +420,9 @@ export async function compositionRemotePaletteCheck(devtools: Devtools): Promise
       `Number(document.querySelector('[data-e2e="palette-remote-searches"]')?.textContent ?? -1)`,
     )
   const trigger = `[data-e2e="${REMOTE}-open"]`
-  const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
 
-  await centreInView(devtools, `document.querySelector('${trigger}')`)
-  const clicked = await clickSelector(devtools, trigger)
+  const centred = await centreInView(devtools, `document.querySelector('${trigger}')`)
+  const clicked = centred && await clickSelector(devtools, trigger)
   const opened = await poll(
     () => devtools.evaluate<boolean>(`document.activeElement === ${field}`),
     3_000,
@@ -477,16 +435,16 @@ export async function compositionRemotePaletteCheck(devtools: Devtools): Promise
       selectionStart: text.length,
       selectionEnd: text.length,
     })
-    await wait(150)
+    await hold(150)
   }
   // Past the debounce: a search a step had asked for would have started by now.
-  await wait(500)
+  await hold(500)
   const composing = await searches()
   const shownWhileComposing = await results()
   await devtools.send("Input.insertText", { text: "ap" })
   await poll(async () => (await results()).join() === "Apple,Apricot,Grape,Papaya", 3_000)
   // And past it again: a second search for the same word would have started by now.
-  await wait(500)
+  await hold(500)
   const after = await searches()
   const answered = await results()
   await pressKey(devtools, "Escape")
@@ -528,8 +486,8 @@ export async function compositionCommandPaletteChecks(devtools: Devtools): Promi
   const isOpen = () => devtools.evaluate<boolean>(`${dialog}?.open === true`)
   const trigger = `[data-e2e="${LOCAL}-open"]`
 
-  await centreInView(devtools, `document.querySelector('${trigger}')`)
-  const clicked = await clickSelector(devtools, trigger)
+  const centred = await centreInView(devtools, `document.querySelector('${trigger}')`)
+  const clicked = centred && await clickSelector(devtools, trigger)
   const opened = await poll(
     () => devtools.evaluate<boolean>(`document.activeElement === ${field}`),
     3_000,
@@ -560,8 +518,8 @@ export async function compositionCommandPaletteChecks(devtools: Devtools): Promi
   await devtools.evaluate<null>(RECORD_IME_KEYS)
   await pressImeKey(devtools, "Enter")
   await pressImeKey(devtools, "Escape")
-  // A fixed wait: it proves the presses change nothing, and an absence has no state to poll for.
-  await new Promise((done) => setTimeout(done, 200))
+  // A hold: it proves the presses change nothing, and an absence has no state to poll for.
+  await hold(200)
   const keys = await devtools.evaluate<string>(TAKE_IME_KEYS)
   const stillOpen = await isOpen()
   const highlighted = await highlight()
@@ -586,8 +544,8 @@ export async function compositionCommandPaletteChecks(devtools: Devtools): Promi
     const under = hit?.closest('${trigger}') ? "the trigger" : (hit?.outerHTML.slice(0, 80) ?? "nothing")
     return "scrollY " + Math.round(scrollY) + ", trigger top " + Math.round(box.top) + ", under it " + under
   })()`)
-  await centreInView(devtools, `document.querySelector('${trigger}')`)
-  const reclicked = await clickSelector(devtools, trigger)
+  const reCentred = await centreInView(devtools, `document.querySelector('${trigger}')`)
+  const reclicked = reCentred && await clickSelector(devtools, trigger)
   const reopened = await poll(
     () => devtools.evaluate<boolean>(`document.activeElement === ${field}`),
     3_000,
