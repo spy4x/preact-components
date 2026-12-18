@@ -1,7 +1,16 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { type JSX, options } from "preact"
 import { render } from "preact-render-to-string"
-import { Dropdown, DropdownItem, dropdownOpensUp, nextMenuIndex } from "./dropdown.tsx"
+import type { LinkClickEvent } from "./link.tsx"
+import { onAppPage } from "./testdata/page-at.ts"
+import {
+  Dropdown,
+  DropdownItem,
+  dropdownOpensUp,
+  dropdownShiftX,
+  nextMenuIndex,
+} from "./dropdown.tsx"
 
 /** The value of `name` on the first tag in `html` that matches `tag`, unescaped, or `undefined`. */
 function attrOf(html: string, tag: RegExp, name: string): string | undefined {
@@ -22,6 +31,21 @@ describe("Dropdown", () => {
     )
     expect(html).toContain("First")
     expect(html.endsWith("</div></details>")).toBe(true)
+  })
+
+  it("server-renders a dropdown inside another's panel out of the pc-menu group, so opening it leaves its parent open", () => {
+    const html = render(
+      <Dropdown trigger="Outer" triggerNamedByContent>
+        <Dropdown trigger="Inner" triggerNamedByContent>
+          <DropdownItem href="/a">First</DropdownItem>
+        </Dropdown>
+      </Dropdown>,
+    )
+    const details = html.match(/<details[^>]*>/g) ?? []
+
+    expect(details).toHaveLength(2)
+    expect(details[0]).toContain(`name="pc-menu"`)
+    expect(details[1]).not.toContain("name=")
   })
 
   it("leaves the fallback's panel to the details, not to a hidden class", () => {
@@ -50,6 +74,17 @@ describe("Dropdown", () => {
     expect(panel).not.toContain("role=")
     expect(panel).not.toContain("aria-orientation")
     expect(panel).not.toContain("aria-label")
+  })
+
+  it("leaves the panel header out of the server-rendered fallback, which opens without it", () => {
+    const html = render(
+      <Dropdown trigger="Menu" triggerNamedByContent panelHeader={<input type="search" />}>
+        item
+      </Dropdown>,
+    )
+
+    expect(html).not.toContain(`type="search"`)
+    expect(html).toContain("item")
   })
 
   it("renders the trigger content", () => {
@@ -220,6 +255,12 @@ describe("DropdownItem", () => {
     expect(html).not.toContain("tabindex")
   })
 
+  it("sets lang on a button item, as on a link item", () => {
+    const html = render(<DropdownItem lang="de" onClick={() => {}}>Deutsch</DropdownItem>)
+
+    expect(attrOf(html, /<button[^>]*>/, "lang")).toBe("de")
+  })
+
   it("renders a submit button for type submit, so a form around it posts", () => {
     const html = render(<DropdownItem type="submit">Sign out</DropdownItem>)
 
@@ -241,11 +282,12 @@ describe("DropdownItem", () => {
     expect(html).not.toContain("text-foreground")
   })
 
-  it("lightens a highlighted danger item in the dark palette, where red-400 fails on the hover grey", () => {
+  it("colours a highlighted danger item with the theme's danger-on-hover token, as red-400 fails on the dark hover grey", () => {
     const html = render(<DropdownItem danger onClick={() => {}}>Archive</DropdownItem>)
 
-    expect(html).toContain("dark:hover:text-red-300")
-    expect(html).toContain("dark:focus:text-red-300")
+    expect(html).toContain("hover:text-danger-on-hover")
+    expect(html).toContain("focus:text-danger-on-hover")
+    expect(html).not.toContain("red-300")
   })
 
   it("dims a disabled item and only a disabled one, as a disabled Button is dimmed", () => {
@@ -476,6 +518,73 @@ describe("DropdownItem", () => {
   })
 })
 
+describe("DropdownItem busy", () => {
+  /** Attributes of the item's own tag: the first `<a>` or `<button>` in the markup. */
+  const itemTag = /<(?:a|button)\b[^>]*>/
+
+  it("marks a busy button item busy, unavailable and menu-keeping, without disabling it, a spinner before its unchanged label", () => {
+    const html = render(
+      <DropdownItem busy hotkey="shift+s" onClick={() => {}}>Sign out</DropdownItem>,
+    )
+
+    expect(attrOf(html, itemTag, "aria-busy")).toBe("true")
+    expect(attrOf(html, itemTag, "aria-disabled")).toBe("true")
+    expect(attrOf(html, itemTag, "role")).toBe("menuitem")
+    expect(html).toMatch(/<button(?![^>]*\sdisabled[\s=>])[^>]*\sdata-keep-open[\s=>]/)
+    expect(html).toMatch(/<button[^>]*><svg[^>]*class="[^"]*\banimate-spin\b[^"]*"[^>]*>/)
+    expect(html).toMatch(/<\/svg>Sign out<span aria-hidden="true" data-hotkey-hint/)
+  })
+
+  it("marks a busy link item the same way and keeps its href", () => {
+    const html = render(<DropdownItem busy href="/sign-out">Sign out</DropdownItem>)
+
+    expect(attrOf(html, itemTag, "href")).toBe("/sign-out")
+    expect(attrOf(html, itemTag, "aria-busy")).toBe("true")
+    expect(attrOf(html, itemTag, "aria-disabled")).toBe("true")
+    expect(html).toMatch(/<a[^>]*\sdata-keep-open[\s=>]/)
+    expect(html).toMatch(/<a[^>]*><svg[^>]*animate-spin[^>]*>.*<\/svg>Sign out<\/a>/)
+  })
+
+  it("keeps a busy submit item a submit button, busy and not disabled", () => {
+    const html = render(<DropdownItem busy type="submit">Sign out</DropdownItem>)
+
+    expect(attrOf(html, itemTag, "type")).toBe("submit")
+    expect(attrOf(html, itemTag, "aria-busy")).toBe("true")
+    expect(attrOf(html, itemTag, "aria-disabled")).toBe("true")
+    expect(html).not.toMatch(/\sdisabled[\s=>]/)
+  })
+
+  it("puts the spinner in place of a busy choice's check or box, keeping its role and aria-checked", () => {
+    const radio = render(<DropdownItem busy checked>Family</DropdownItem>)
+    const box = render(<DropdownItem busy checked multiple>Design</DropdownItem>)
+
+    expect(attrOf(radio, itemTag, "role")).toBe("menuitemradio")
+    expect(attrOf(radio, itemTag, "aria-checked")).toBe("true")
+    expect(radio.match(/<svg/g)?.length).toBe(1)
+    expect(radio).toMatch(/<button[^>]*><svg[^>]*animate-spin[^>]*>.*<\/svg>Family<\/button>/)
+    expect(attrOf(box, itemTag, "role")).toBe("menuitemcheckbox")
+    expect(attrOf(box, itemTag, "aria-checked")).toBe("true")
+    expect(box).not.toContain("bg-selected")
+    expect(box).toMatch(/<button[^>]*><svg[^>]*animate-spin[^>]*>.*<\/svg>Design<\/button>/)
+  })
+
+  it("draws no busy mark on an idle item, which closes the menu as before", () => {
+    for (
+      const html of [
+        render(<DropdownItem busy={false} onClick={() => {}}>Sign out</DropdownItem>),
+        render(<DropdownItem href="/sign-out">Sign out</DropdownItem>),
+        render(<DropdownItem type="submit">Sign out</DropdownItem>),
+        render(<DropdownItem checked>Family</DropdownItem>),
+      ]
+    ) {
+      expect(html).not.toContain("aria-busy")
+      expect(html).not.toContain("aria-disabled")
+      expect(html).not.toContain("animate-spin")
+      expect(html).not.toContain("data-keep-open")
+    }
+  })
+})
+
 describe("nextMenuIndex", () => {
   it("moves down one item and wraps past the last", () => {
     expect(nextMenuIndex("ArrowDown", 0, 3)).toBe(1)
@@ -535,5 +644,181 @@ describe("dropdownOpensUp", () => {
   it("flips up only once the panel and its gap fit above", () => {
     expect(dropdownOpensUp({ top: 337, bottom: 369 }, 330, 400)).toBe(false)
     expect(dropdownOpensUp({ top: 338, bottom: 370 }, 330, 400)).toBe(true)
+  })
+})
+
+describe("dropdownShiftX", () => {
+  const rows: {
+    case: string
+    panel: { left: number; right: number }
+    width: number
+    dx: number
+  }[] = [
+    {
+      case: "leaves a panel that fits where it is",
+      panel: { left: 100, right: 200 },
+      width: 320,
+      dx: 0,
+    },
+    {
+      case: "leaves a panel touching both edges, as a phone sheet",
+      panel: { left: 0, right: 390 },
+      width: 390,
+      dx: 0,
+    },
+    {
+      case: "leaves a panel touching the right edge",
+      panel: { left: 220, right: 320 },
+      width: 320,
+      dx: 0,
+    },
+    {
+      case: "moves a panel past the right edge left, to 16 px from it",
+      panel: { left: 250, right: 400 },
+      width: 320,
+      dx: -96,
+    },
+    {
+      case: "moves a panel past the left edge right, to 16 px from it",
+      panel: { left: -50, right: 100 },
+      width: 320,
+      dx: 66,
+    },
+    {
+      case: "keeps the left edge 16 px in when a right-overflowing panel is too wide",
+      panel: { left: 100, right: 400 },
+      width: 320,
+      dx: -84,
+    },
+    {
+      case: "keeps the left edge 16 px in when the panel overflows both edges",
+      panel: { left: -10, right: 400 },
+      width: 320,
+      dx: 26,
+    },
+    {
+      case: "keeps the left edge 16 px in on a window narrower than both gutters",
+      panel: { left: 0, right: 40 },
+      width: 20,
+      dx: 16,
+    },
+  ]
+  for (const row of rows) {
+    it(row.case, () => {
+      expect(dropdownShiftX(row.panel, row.width)).toBe(row.dx)
+    })
+  }
+})
+
+/** Render `item` to a string and return the click handler Preact gave its `<a>`. */
+function anchorClick(item: JSX.Element): (event: LinkClickEvent) => void {
+  let onClick: ((event: LinkClickEvent) => void) | undefined
+  const previous = options.vnode
+  options.vnode = (vnode) => {
+    if (vnode.type === "a") onClick = (vnode.props as JSX.AnchorHTMLAttributes).onClick as never
+    previous?.(vnode)
+  }
+  try {
+    render(item)
+  } finally {
+    options.vnode = previous
+  }
+  if (!onClick) throw new Error("the item rendered no <a> with an onClick")
+  return onClick
+}
+
+/** A plain click, with a `preventDefault` that records itself. */
+function plainClick(): LinkClickEvent & { cancelled: boolean } {
+  const event = {
+    button: 0,
+    ctrlKey: false,
+    metaKey: false,
+    shiftKey: false,
+    altKey: false,
+    defaultPrevented: false,
+    cancelled: false,
+    preventDefault() {
+      event.cancelled = true
+      event.defaultPrevented = true
+    },
+  }
+  return event
+}
+
+describe("DropdownItem newTab", () => {
+  onAppPage()
+
+  it("opens a link in a new tab without handing the opener over, and says so to a screen reader", () => {
+    const html = render(<DropdownItem href="https://jsr.io/x" newTab>Docs</DropdownItem>)
+
+    expect(html).toContain('target="_blank"')
+    expect(html).toContain('rel="noopener"')
+    expect(html).toContain('<span class="sr-only"> (opens in a new tab)</span>')
+    expect(html).toMatch(/<svg[^>]*aria-hidden="true"/)
+  })
+
+  it("draws the icon and the hidden words after the text", () => {
+    const html = render(<DropdownItem href="/a" newTab>Docs</DropdownItem>)
+
+    expect(html.indexOf("Docs")).toBeLessThan(html.indexOf("<svg"))
+    expect(html.indexOf("<svg")).toBeLessThan(html.indexOf("sr-only"))
+  })
+
+  it("leaves a link that is not newTab in its own tab", () => {
+    const html = render(<DropdownItem href="/a">Docs</DropdownItem>)
+
+    expect(html).not.toContain("target=")
+    expect(html).not.toContain("rel=")
+    expect(html).not.toContain("sr-only")
+    expect(html).not.toContain("<svg")
+  })
+
+  it("ignores newTab on a button", () => {
+    const html = render(<DropdownItem newTab>Docs</DropdownItem>)
+
+    expect(html).toContain("<button")
+    expect(html).not.toContain("target=")
+    expect(html).not.toContain("sr-only")
+  })
+
+  it("takes the words a screen reader hears from labels.newTab", () => {
+    const html = render(
+      <DropdownItem href="/a" newTab labels={{ newTab: "(ouvre un nouvel onglet)" }}>
+        Docs
+      </DropdownItem>,
+    )
+
+    expect(html).toContain("(ouvre un nouvel onglet)")
+    expect(html).not.toContain("(opens in a new tab)")
+  })
+
+  it("never routes a plain click through navigate, and leaves the click to the browser", () => {
+    const calls: string[] = []
+    const event = plainClick()
+
+    anchorClick(
+      <DropdownItem href="/a" newTab navigate={(href) => calls.push(href)}>Docs</DropdownItem>,
+    )(event)
+
+    expect(calls).toEqual([])
+    expect(event.cancelled).toBe(false)
+  })
+
+  it("still routes a plain click on a same-tab link through navigate", () => {
+    const calls: string[] = []
+
+    anchorClick(
+      <DropdownItem href="/a" navigate={(href) => calls.push(href)}>Docs</DropdownItem>,
+    )(plainClick())
+
+    expect(calls).toEqual(["/a"])
+  })
+
+  it("cancels a click on a busy newTab link, so no tab opens", () => {
+    const event = plainClick()
+
+    anchorClick(<DropdownItem href="/a" newTab busy>Docs</DropdownItem>)(event)
+
+    expect(event.cancelled).toBe(true)
   })
 })

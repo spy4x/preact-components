@@ -28,10 +28,16 @@ describe("Radio", () => {
   it("binds the choice to its label by wrapping it", () => {
     const html = render(<Radio name="m" value="email">Email</Radio>)
 
-    expect(html).toContain('<label class="pc-label py-3 sm:py-2 gap-2 items-center"')
+    expect(html).toContain('<label class="pc-label py-3 sm:py-2 gap-2 items-start"')
     expect(html.indexOf("<input")).toBeLessThan(html.indexOf("Email"))
     expect(html.indexOf("Email")).toBeLessThan(html.indexOf("</label>"))
     expect(html).not.toContain("for=")
+  })
+
+  it("holds the radio in a one-line-tall box at the label's start, so it stays on the first line", () => {
+    expect(render(<Radio name="m" value="email">Email</Radio>)).toContain(
+      'items-start"><span class="flex h-lh shrink-0 items-center"><input name="m"',
+    )
   })
 
   it("pads the label into a 44 px tap row on a phone and 36 px from sm, with the 16 px radio", () => {
@@ -51,7 +57,7 @@ describe("Radio", () => {
     const html = render(<Radio class="size-5" labelClass="mt-4">Email</Radio>)
 
     expect(html).toContain("pc-radio size-5")
-    expect(html).toContain("pc-label py-3 sm:py-2 gap-2 items-center mt-4")
+    expect(html).toContain("pc-label py-3 sm:py-2 gap-2 items-start mt-4")
   })
 })
 
@@ -140,6 +146,49 @@ describe("RadioGroup", () => {
     )
 
     expect(html).toContain('value="0" checked')
+  })
+
+  it("leaves out value to pre-check the defaultValue option, so the browser keeps the visitor's pick", () => {
+    const html = render(
+      <RadioGroup
+        legend="Notification method"
+        name="notification-method"
+        options={methods}
+        defaultValue="sms"
+      />,
+    )
+
+    expect(html.match(/checked/g)?.length).toBe(1)
+    expect(html).toContain('value="sms" checked')
+  })
+
+  it("lets a given value win over defaultValue, so a controlled group stays controlled", () => {
+    const html = render(
+      <RadioGroup
+        legend="Notification method"
+        name="notification-method"
+        options={methods}
+        value="push"
+        defaultValue="sms"
+      />,
+    )
+
+    expect(html.match(/checked/g)?.length).toBe(1)
+    expect(html).toContain('value="push" checked')
+  })
+
+  it("treats a null value as controlled with nothing picked, ignoring defaultValue", () => {
+    expect(
+      render(
+        <RadioGroup
+          legend="Notification method"
+          name="notification-method"
+          options={methods}
+          value={null}
+          defaultValue="sms"
+        />,
+      ),
+    ).not.toContain("checked")
   })
 
   it("disables a single option without disabling the group", () => {
@@ -241,7 +290,7 @@ describe("RadioGroup", () => {
     expect(labelsNaming(html, "notification-method-0")).toBe(1)
     expect(html.match(/<legend/g)?.length).toBe(1)
     expect(html).toContain(
-      '<label class="pc-label py-3 sm:py-2 gap-2 items-center"><input id="notification-method-0"',
+      '<label class="pc-label py-3 sm:py-2 gap-2 items-start"><span class="flex h-lh shrink-0 items-center"><input id="notification-method-0"',
     )
   })
 

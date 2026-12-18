@@ -1,10 +1,10 @@
 /**
  * The cards of the blocks a blog, a docs site, a changelog and a record's detail page are read
- * in: `Prose` (with `ProseCodeCopy`, which wires its code blocks' copy buttons), `TldrBox`,
- * `PostList`, `LinkChips` (with `LinkChipsScroll`, which keeps focused and current chips clear of
- * the phone fade), `DocsNav`, `PrevNext`, `ChangeList`, `SectionHeading` and `FactList`.
- * None needs JavaScript; `ProseCodeCopy` and `LinkChipsScroll` add it to a page that has some.
- * They are spread into the Display section.
+ * in: `Prose` (with `ProseCodeCopy`, which wires its code blocks' copy buttons), `MarkdownText`,
+ * `TldrBox`, `PostList`, `LinkChips` (with `LinkChipsScroll`, which keeps focused and current
+ * chips clear of the phone fade), `DocsNav`, `PrevNext`, `ChangeList`, `SectionHeading` and
+ * `FactList`. None needs JavaScript; `ProseCodeCopy` and `LinkChipsScroll` add it to a page that
+ * has some. They are spread into the Display section.
  */
 
 import {
@@ -13,6 +13,7 @@ import {
   FactList,
   LinkChips,
   LinkChipsScroll,
+  MarkdownText,
   PostList,
   PrevNext,
   Prose,
@@ -114,10 +115,44 @@ const POSTS = [
   },
 ]
 
+/** A typical model answer: a heading line, strong text, nested lists, inline code and a block. */
+const ANSWER = `## Why the build is slow
+
+The test step takes **about 40 minutes**, mostly in two places:
+
+1. Browser tests run one at a time:
+   - each starts a *fresh* browser
+   - the slowest file waits on a 30 s timeout
+2. The cache key changes on every run, so \`deno install\` downloads everything again.
+
+Run them in parallel and fetch the cache once:
+
+\`\`\`sh
+deno test --parallel
+curl -fsSL https://example.com/a/very/long/address/that/scrolls/inside/the/block/instead/of/widening/the/page
+\`\`\`
+
+A long address wraps: https://example.com/reports/2026/12/07/a-long-path-with-no-spaces-at-all`
+
+/** Hostile input: every tag and link shows as the characters written. */
+const HOSTILE = `<script>alert(1)</script>
+<img src=x onerror=alert(1)>
+[click](javascript:alert(1))
+snake_case_name and 2 * 3 * 4 stay as written.`
+
+/** An answer in Arabic: each paragraph and item reads right to left, markers on the right. */
+const ARABIC = `الخطوات:
+
+- شغّل **الاختبارات** أولاً
+- ثم راجع \`src/\``
+
+/** A one-line slot's text, with a line break the inline mode keeps. */
+const INLINE = "Inline: **3 files** changed in `src/`\nsecond line"
+
 export const contentBlockDemos: DemoFragment = {
   Prose: {
     summary:
-      "The type of an article: rendered Markdown set from the design tokens at about 65 characters a line, with no JavaScript, its code on the surface colour inside a control's border so it stands off the page.",
+      "The type of an article: rendered Markdown set from the design tokens at most about 88 characters a line (about 65 in a 512 px column), with no JavaScript, its code on the surface colour inside a control's border so it stands off the page.",
     wide: true,
     props: [
       {
@@ -189,6 +224,52 @@ import CodeCopy from "../islands/code-copy.tsx"
       <div data-e2e="prose-code-copy">
         <Prose html={SETUP} copyCode />
         <ProseCodeCopy />
+      </div>
+    ),
+  },
+  MarkdownText: {
+    summary:
+      "Untrusted Markdown, such as a model's answer, rendered from a small subset — paragraphs, lists, code, strong and emphasis — as elements, never as HTML: a tag or a link in the text shows as the characters written.",
+    wide: true,
+    props: [
+      {
+        name: "text",
+        type: "string",
+        description:
+          "The source, untrusted. Everything outside the subset, HTML and `[links](…)` included, shows as written.",
+      },
+      {
+        name: "inline",
+        type: "boolean",
+        default: "false",
+        description:
+          "Inline formatting only, in a `span`, with line breaks kept: for a one-line slot such as a title.",
+      },
+      {
+        name: "renderText",
+        type: "(text: string) => ComponentChildren",
+        description:
+          "Renders each plain-text run, never code: the one way to add a link, for a pattern the app trusts.",
+      },
+    ],
+    snippet: `<MarkdownText text={answer} />
+<MarkdownText text={title} inline />`,
+    render: () => (
+      <div class="grid gap-6 md:grid-cols-2">
+        <div class="min-w-0" data-e2e="markdown-text-answer">
+          <MarkdownText text={ANSWER} />
+        </div>
+        <div class="flex min-w-0 flex-col gap-4">
+          <div data-e2e="markdown-text-hostile">
+            <MarkdownText text={HOSTILE} />
+          </div>
+          <div lang="ar" data-e2e="markdown-text-arabic">
+            <MarkdownText text={ARABIC} />
+          </div>
+          <p class="text-sm text-muted" data-e2e="markdown-text-inline">
+            <MarkdownText text={INLINE} inline />
+          </p>
+        </div>
       </div>
     ),
   },

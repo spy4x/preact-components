@@ -1,6 +1,6 @@
 import type { Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
-import { axePasses } from "./shared.ts"
+import { axeCleanIn } from "../axe-clean.ts"
 
 /** `tokens.css`'s `--color-canvas`: the light value on `:root`, the dark one on `.dark`. */
 const CANVAS = { light: "oklch(0.967 0.003 264.542)", dark: "oklch(0.21 0.034 264.665)" }
@@ -122,7 +122,7 @@ function themePreviewSpecs(): Spec[] {
         // The radio is visually hidden, so a visitor clicks its chip, the label.
         if (theme === "Light") await card(page).locator("label", { hasText: "Light" }).click()
         await radio(page, theme, true).waitFor()
-        return await axePasses(page, ["#demo-ThemePreview"])
+        return await axeCleanIn(page, ["#demo-ThemePreview"])
       },
     })),
   ])

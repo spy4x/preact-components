@@ -596,12 +596,14 @@ function HelpPopoverDemo() {
  * list, a `DateRangePicker` panel and a `HelpPopover`. Escape with one of them open closes only
  * that popup, so the form's draft survives; the next Escape closes the dialog. The City and Tags
  * fields and an info button carry a `Tooltip`, whose shown hint takes one Escape of its own before
- * the dialog's.
+ * the dialog's. Discard asks first in a `ConfirmDialog` nested inside this one: Escape there closes
+ * only the question.
  */
 function ModalFormDialog({ onClose }: { onClose: () => void }) {
   const city = useSignal<string | null>(null)
   const tags = useSignal<string[]>([])
   const range = useSignal<DateRange | null>(null)
+  const discarding = useSignal(false)
 
   return (
     <Modal
@@ -610,7 +612,14 @@ function ModalFormDialog({ onClose }: { onClose: () => void }) {
       title="Plan a trip"
       cancelLabel="Close"
       dataE2E="guide-modal-form"
-      footer={<Button onClick={onClose}>Save</Button>}
+      footer={
+        <>
+          <Button variant="danger-ghost" onClick={() => discarding.value = true}>
+            Discard trip
+          </Button>
+          <Button onClick={onClose}>Save</Button>
+        </>
+      }
     >
       <Stack gap="sm">
         <div class="flex items-start gap-2">
@@ -672,6 +681,20 @@ function ModalFormDialog({ onClose }: { onClose: () => void }) {
           <p>The trip starts on the first day and ends on the last, both in Paris time.</p>
         </HelpPopover>
       </Stack>
+      {discarding.value && (
+        <ConfirmDialog
+          title="Discard changes?"
+          message="Your trip plan will be lost."
+          confirmLabel="Discard trip"
+          cancelLabel="Keep editing"
+          tone="danger"
+          dataE2E="guide-modal-form-discard"
+          onConfirm={onClose}
+          onCancel={() => {
+            discarding.value = false
+          }}
+        />
+      )}
     </Modal>
   )
 }
@@ -1295,7 +1318,10 @@ const RESEND_DEMO_SEND_MS = 800
  *
  * "Make resends fail" shows the failure path: busy clears, `readyAt` stays, the button stays and
  * the card shows the error. "Restart the cooldown" sets a new `readyAt` without a press, as a
- * caller might for another reason, so a reader can see that no "sent" line follows a failure.
+ * caller might for another reason, so a reader can see that no "sent" line follows a failure. It
+ * sets `readyAt` half a second off a whole second, as if the mail went out half a second before,
+ * as a page opened mid-cooldown would, so the countdown starts mid-second like a server-rendered
+ * one. "Leave busy unset" sends without ever setting `busy`, as a caller that skips it would.
  *
  * It opens ready, not counting down, so the card never changes height on its own: a card that
  * grew a few seconds after load moved every card below it while the page checks scrolled to them.
@@ -1307,6 +1333,7 @@ function ResendButtonDemo() {
   const failed = useSignal(false)
   const resends = useSignal(0)
   const failures = useSignal(0)
+  const noBusy = useSignal(false)
 
   return (
     <Stack gap="sm" class="max-w-sm" data-e2e="resend-button-demo">
@@ -1328,7 +1355,7 @@ function ResendButtonDemo() {
               busy={busy.value}
               readyAt={readyAt.value}
               onResend={() => {
-                busy.value = true
+                if (!noBusy.value) busy.value = true
                 failed.value = false
                 setTimeout(() => {
                   if (fail.value) {
@@ -1354,10 +1381,16 @@ function ResendButtonDemo() {
       >
         Make resends fail
       </Checkbox>
+      <Checkbox
+        checked={noBusy.value}
+        onChange={(event) => noBusy.value = event.currentTarget.checked}
+      >
+        Leave busy unset
+      </Checkbox>
       <Button
         variant="ghost"
         class="-ms-3 self-start"
-        onClick={() => readyAt.value = Date.now() + RESEND_DEMO_COOLDOWN_MS}
+        onClick={() => readyAt.value = Date.now() + RESEND_DEMO_COOLDOWN_MS - 500}
       >
         Restart the cooldown
       </Button>
@@ -1645,6 +1678,11 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
   Your card was declined, so the plan renews on the free tier.
 </Notice>
 
+// A one-line body is centred on its action; a longer one keeps its first line at the top:
+<Notice action={<Button size="sm" variant="outline">Review</Button>}>
+  Two invoices are waiting for your approval.
+</Notice>
+
 // Standing instructions that arrive after a fetch, found while reading:
 <Notice live={false} title="Public demo">
   Anyone can sign in with this account.
@@ -1676,6 +1714,21 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
             {body}
           </Notice>
         ))}
+        <Notice
+          data-e2e="notice-one-line"
+          action={<Button size="sm" variant="outline">Review</Button>}
+        >
+          Two invoices are waiting for your approval.
+        </Notice>
+        <Notice
+          data-e2e="notice-long"
+          action={<Button size="sm" variant="outline">Review</Button>}
+        >
+          The sync of your workspace paused overnight while the server was updated, and the changes
+          you made offline were kept in this browser. They are sent the next time you open the app,
+          in the order you made them, and anyone who opens the same record meanwhile sees the older
+          copy until then, with a note that newer changes wait.
+        </Notice>
         <DismissibleNoticeDemo />
       </Stack>
     ),
@@ -1939,6 +1992,18 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
         default: `"confirm-dialog-confirm" / "confirm-dialog-cancel"`,
         description: "The buttons' `data-e2e` hooks.",
       },
+      {
+        name: "closeOnBackdrop",
+        type: "boolean",
+        default: "false",
+        description:
+          "Whether a click on the backdrop cancels. Off, so a stray click never decides; use `Modal` for a panel with no stakes.",
+      },
+      {
+        name: "titleId",
+        type: "string",
+        description: "Replaces the id the dialog generates for its title.",
+      },
     ],
     snippet: `// Mounted to open, unmounted to close.
 {confirming.value && (
@@ -2053,7 +2118,7 @@ export const leaveGuard = createLeaveGuard()
     snippet: `app.toast.info({
   body: "Draft deleted",
   action: { label: "Undo", onAction: () => restore(draft) },
-}) // no duration: stays 10 s, paused while hovered or focused
+}) // no duration: stays 10 s, paused while hovered or focused; Alt+T focuses its Undo
 
 <Toastr
   toasts={app.toast.list.value}
@@ -2124,9 +2189,12 @@ export const leaveGuard = createLeaveGuard()
   busy={sending}
   onResend={async () => {
     sending = true
-    await api.sendLink(address)
-    sentAt = Date.now() // set it before clearing busy
-    sending = false
+    try {
+      await api.sendLink(address)
+      sentAt = Date.now() // set it before clearing busy
+    } finally {
+      sending = false
+    }
   }}
 />`,
     render: () => <ResendButtonDemo />,
