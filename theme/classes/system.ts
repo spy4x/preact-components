@@ -5,6 +5,7 @@
 /** Every Tailwind class the `system` package's published sources render, sorted. */
 export const CLASSES: readonly string[] = [
   "-ms-2",
+  "-mt-1",
   "-mx-1",
   "-translate-y-1/2",
   "[&::-webkit-details-marker]:hidden",
@@ -17,7 +18,6 @@ export const CLASSES: readonly string[] = [
   "[@media(hover:none)]:hidden",
   "[@media(hover:none)]:max-w-none",
   "[@media(hover:none)]:min-h-14",
-  "[@media(hover:none)]:not-sr-only",
   "[@media(hover:none)]:px-0",
   "[@media(hover:none)]:px-1",
   "[@media(hover:none)]:py-2",
