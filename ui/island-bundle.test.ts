@@ -28,6 +28,12 @@
  * an SPA that renders it does not ship a server renderer. The renderer is read from the start of
  * an error message it carries, with a control fixture that renders to a string.
  *
+ * Every ceiling here is a tripwire, not a budget (#1340): it sits a few hundred bytes to about
+ * 3.5 KB over the size measured when it was last set, the shared {@link ISLAND_CEILING_BYTES} over
+ * the largest island under it. That headroom is only for the drift a dependency or `deno bundle`
+ * update brings, so growth past it fails the test. Raising a ceiling needs a comment line beside it
+ * naming what grew, the island's measured size and the issue or PR.
+ *
  * Runs on its own in the root `test` task, with `--allow-run=deno`: no other test gets that grant.
  */
 
