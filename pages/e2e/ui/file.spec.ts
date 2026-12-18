@@ -1,7 +1,9 @@
 import type { Locator, Page } from "playwright-core"
 import { Buffer } from "node:buffer"
+import { hold } from "../../checks/harness.ts"
 import type { Spec } from "../runner.ts"
-import { axePasses, beforeAndAfterHydration } from "./shared.ts"
+import { axeCleanIn } from "../axe-clean.ts"
+import { beforeAndAfterHydration } from "./shared.ts"
 
 /** One file for a file chooser, `size` bytes of zeros. */
 function chosenFile(name: string, mimeType: string, size = 16) {
@@ -69,6 +71,88 @@ function fileSpecs(): Spec[] {
         await row.locator(`[data-e2e="file-input-icon"] > svg`).waitFor()
         const images = await row.locator("img").count()
         if (images !== 0) throw new Error("the row still draws the undecodable image")
+      },
+    },
+    ...([
+      ["the next file's", "b.png", "c.png"],
+      ["the previous file's, when the last one goes,", "c.png", "b.png"],
+    ] as const).map(([where, removed, next]): Spec => ({
+      name: `FileInput: Enter on a file's remove button moves focus to ${where} remove button`,
+      pageId: "ui",
+      run: async (page) => {
+        const card = page.locator("#demo-FileInput")
+        await page.locator("#guide-file-input").setInputFiles(
+          ["a.png", "b.png", "c.png"].map((name) => chosenFile(name, "image/png")),
+        )
+        await card.getByRole("button", { name: `Remove ${removed}` }).focus()
+        await page.keyboard.press("Enter")
+        await card.getByRole("button", { name: `Remove ${removed}` }).waitFor({ state: "detached" })
+        await focused(page, card.getByRole("button", { name: `Remove ${next}` }))
+      },
+    })),
+    {
+      name: "FileInput: Enter on the only file's remove button moves focus to the file input",
+      pageId: "ui",
+      run: async (page) => {
+        const input = page.locator("#guide-file-input")
+        await input.setInputFiles(chosenFile("a.png", "image/png"))
+        const remove = page.locator("#demo-FileInput").getByRole("button", { name: "Remove a.png" })
+        await remove.focus()
+        await page.keyboard.press("Enter")
+        await remove.waitFor({ state: "detached" })
+        await focused(page, input)
+      },
+    },
+    {
+      name: "FileInput: a new choice that replaces the chosen file moves no focus",
+      pageId: "ui",
+      run: async (page) => {
+        const input = page.locator("#guide-file-input-single")
+        const card = page.locator("#demo-FileInput")
+        await input.setInputFiles(chosenFile("a.png", "image/png"))
+        await card.getByRole("button", { name: "Remove a.png" }).focus()
+        await input.setInputFiles(chosenFile("b.png", "image/png"))
+        await card.getByRole("button", { name: "Remove b.png" }).waitFor()
+        // Long enough for Preact's effects to run, so a wrongly moved focus would have landed.
+        await hold(500)
+        const active = await page.evaluate(() =>
+          document.activeElement === document.body
+            ? "body"
+            : document.activeElement?.outerHTML.slice(0, 120)
+        )
+        if (active !== "body") throw new Error(`the replacement moved focus to ${active}`)
+      },
+    },
+    {
+      name: "FileInput: at 390 px a file's remove button is a 44 px target inside its row",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 390, height: 844 })
+        await page.locator("#guide-file-input").setInputFiles(
+          chosenFile("a-long-name-for-a-holiday-photo-from-the-beach.png", "image/png"),
+        )
+        const row = page.locator("#demo-FileInput li").first()
+        const remove = row.getByRole("button")
+        await remove.waitFor()
+        const [box, rowBox] = await Promise.all([remove.boundingBox(), row.boundingBox()])
+        if (!box || !rowBox) throw new Error("the row or its remove button has no box")
+        if (box.width < 44 || box.height < 44) {
+          throw new Error(`the remove button is ${box.width}×${box.height} px, under 44×44`)
+        }
+        if (box.x < rowBox.x || box.x + box.width > rowBox.x + rowBox.width) {
+          throw new Error("the remove button overflows its row")
+        }
+      },
+    },
+    {
+      name: "FileInput: a file chosen through the browser shows its size in its row",
+      pageId: "ui",
+      run: async (page) => {
+        await page.locator("#guide-file-input")
+          .setInputFiles(chosenFile("size.png", "image/png", 1536))
+        const row = page.locator("#demo-FileInput li", { hasText: "size.png" })
+        // `formatBytes(1536, "en")`: the guide speaks English.
+        await row.getByText("1.5 KB", { exact: true }).waitFor()
       },
     },
     {
@@ -255,7 +339,7 @@ function fileSpecs(): Spec[] {
         await page.addStyleTag({ content: `[data-card-part="demo"] { background-image: none; }` })
         // The button alone of the FileInput card: its disabled zone is a known contrast finding
         // that `ui-guide.spec.ts` already counts.
-        return await axePasses(page, ["#demo-AttachmentList", "#guide-file-input-button"])
+        return await axeCleanIn(page, ["#demo-AttachmentList", "#guide-file-input-button"])
       },
     })),
   ]

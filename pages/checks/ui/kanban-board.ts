@@ -1,4 +1,4 @@
-import { centreInView, check, type Devtools, poll, pressKey } from "../harness.ts"
+import { centreInView, check, type Devtools, hold, poll, pressKey } from "../harness.ts"
 
 const KANBAN_CARD = "#demo-KanbanBoard"
 
@@ -323,9 +323,9 @@ async function kanbanRefusedDropFocusCheck(devtools: Devtools): Promise<void> {
   await poll(() => devtools.evaluate<boolean>(`!${refuse}.checked`), 2_000)
   const frame = `new Promise((done) => requestAnimationFrame(done))`
   await devtools.evaluate<null>(`${frame}.then(() => ${frame}).then(() => null)`)
-  // A fixed wait, not a poll: it proves the render does not steal focus, and an absence has no
+  // A hold, not a poll: it proves the render does not steal focus, and an absence has no
   // state to poll for.
-  await new Promise((done) => setTimeout(done, 200))
+  await hold(200)
   const after = await devtools.evaluate<{ onRefuse: boolean; focused: string }>(`({
     onRefuse: document.activeElement === ${refuse},
     focused: document.activeElement?.outerHTML.slice(0, 80) ?? "nothing",
@@ -365,16 +365,16 @@ async function kanbanRefusedDropBlankClickCheck(devtools: Devtools): Promise<voi
   // A deliberate pause, not a poll: the board decides what a blur means a task later, in a timer
   // (`onCardBlur`), and nothing on the page shows when that decision has run. A render before it
   // would still find the card waiting for focus; a poll on focus alone measured exactly that.
-  await new Promise((done) => setTimeout(done, 100))
+  await hold(100)
   const blank = await devtools.evaluate<boolean>(`document.activeElement === document.body`)
   // A render the reader did not cause: `.click()` moves no focus.
   await devtools.evaluate<null>(`(${refuse}.click(), null)`)
   await poll(() => devtools.evaluate<boolean>(`!${refuse}.checked`), 2_000)
   const frame = `new Promise((done) => requestAnimationFrame(done))`
   await devtools.evaluate<null>(`${frame}.then(() => ${frame}).then(() => null)`)
-  // A fixed wait, not a poll: it proves the render does not steal focus, and an absence has no
+  // A hold, not a poll: it proves the render does not steal focus, and an absence has no
   // state to poll for.
-  await new Promise((done) => setTimeout(done, 200))
+  await hold(200)
   const after = await devtools.evaluate<KanbanState>(KANBAN_STATE)
 
   check(

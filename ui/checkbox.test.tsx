@@ -15,11 +15,17 @@ describe("Checkbox", () => {
   it("binds the box to its label by wrapping it", () => {
     const html = render(<Checkbox>Archive</Checkbox>)
 
-    expect(html).toContain('<label class="pc-label py-3 sm:py-2 gap-2 items-center"')
+    expect(html).toContain('<label class="pc-label py-3 sm:py-2 gap-2 items-start"')
     expect(html.indexOf("<label")).toBeLessThan(html.indexOf("<input"))
     expect(html.indexOf("<input")).toBeLessThan(html.indexOf("Archive"))
     expect(html.indexOf("Archive")).toBeLessThan(html.indexOf("</label>"))
     expect(html).not.toContain("for=")
+  })
+
+  it("holds the box in a one-line-tall box at the label's start, so it stays on the first line", () => {
+    expect(render(<Checkbox>Archive</Checkbox>)).toContain(
+      'items-start"><span class="flex h-lh shrink-0 items-center"><input type="checkbox"',
+    )
   })
 
   it("draws a round native checkbox in its label when shape is round", () => {
@@ -61,7 +67,7 @@ describe("Checkbox", () => {
     const html = render(<Checkbox class="mr-2" labelClass="mt-4">Archive</Checkbox>)
 
     expect(html).toContain("pc-checkbox mr-2")
-    expect(html).toContain("pc-label py-3 sm:py-2 gap-2 items-center mt-4")
+    expect(html).toContain("pc-label py-3 sm:py-2 gap-2 items-start mt-4")
   })
 
   it("pads a labelled row to a 44 px tap target, 36 px from sm", () => {

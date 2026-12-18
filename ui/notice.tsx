@@ -148,17 +148,26 @@ export function Notice(
         className,
       )}
     >
-      <Glyph tone={tone} />
-      <div class="min-w-0 flex-1">
-        {title && <p class="font-medium">{title}</p>}
-        {hasBody && <div class={title ? "mt-1" : undefined}>{children}</div>}
+      {
+        // The glyph and the text travel together, centred on the row: a one-line body lines up
+        // with the middle of a taller action, while a body taller than the action sets the row's
+        // height, so the action stays at the top. `min-w-8` is the glyph plus the gap, so the
+        // action wraps under the text at the same width as when the glyph stood alone.
+      }
+      <div class="flex min-w-8 flex-1 items-start gap-3 self-center">
+        <Glyph tone={tone} />
+        <div class="min-w-0 flex-1">
+          {title && <p class="font-medium">{title}</p>}
+          {hasBody && <div class={title ? "mt-1" : undefined}>{children}</div>}
+        </div>
       </div>
       {hasAction && <div class="shrink-0">{action}</div>}
       {
         // Pinned to the top-right corner rather than placed in the row, so it stays on the first
         // line when a narrow row wraps the action under the text. `TOUCH_TARGET` makes it 44 px on
-        // a phone and 36 px from `sm` up; either way the 16 px cross is centred on the first line
-        // of text, and the root's `pe-12` keeps the text clear of it.
+        // a phone and 36 px from `sm` up; either way the 16 px cross is centred on the row's first
+        // 20 px line, and the root's `pe-12` keeps the text clear of it. A one-line body centred
+        // on a taller action sits lower than that line, by half the height difference.
       }
       {onDismiss && (
         <button
