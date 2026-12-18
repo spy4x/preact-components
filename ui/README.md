@@ -174,7 +174,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `SettingList` (`setting-row`): `children` (`SettingRow`s) — a card with a rule between rows
 - `SettingRow` (`setting-row`): `label`, `value`, `action?` (stays beside the text on a phone), `stack?` (below `sm`, the action goes on its own line under the text, at the start; for a wide control), `dataE2E?`
 - `ShortcutsDialog` (`shortcuts-dialog`): `open`, `onClose`, `shortcuts`, `title?`, `closeLabel?`, `defaultGroup?`, `apple?`, `kbdLabels?`
-- `SiteSearch` (`site-search`): `fetch` (the page's `fetch`, a port), `src?` (default `/search.json`, a serialised `@spy4x/search` index), `commands?`, `groupOrder?`, `labels?`, `onSearched?({ query, results, chosenPosition?, chosenKind?, correction? })`, `trigger?` (`"field"` or `"icon"`), `hotkeys?`, `kbdLabels?`, `dataE2E?`, `class?` — a website's search, built on `CommandPalette`; a link to `/search?q=` until hydration; `openSiteSearch(query?)` opens it from elsewhere on the page through the `SITE_SEARCH_OPEN_EVENT` it dispatches
+- `SiteSearch` (`site-search`): `fetch` (the page's `fetch`, a port), `src?` (default `/search.json`, a serialised `@spy4x/search` index), `commands?`, `groupOrder?`, `labels?`, `onSearched?({ query, results, chosenPosition?, chosenKind?, correction? })`, `trigger?` (`"field"` or `"icon"`), `searchPage?` (the search page's address up to `q=`, default `/search?q=`), `hotkeys?`, `kbdLabels?`, `dataE2E?`, `class?` — a website's search, built on `CommandPalette`; a link to `searchPage` until hydration; `openSiteSearch(query?)` opens it from elsewhere on the page through the `SITE_SEARCH_OPEN_EVENT` it dispatches
 - `Slider` (`slider`): `label`, `value`, `min?`, `max?`, `step?`, `onInput?(value)`, `format?`, `valueText?` (`aria-valuetext`), `marks?` (at most two `{ value, label }`), `hint?`, `disabled?`, `id?`, `name?` — a native `<input type="range">`
 - `SortableList` (`sortable-list`): `items` (`{ id }[]`), `renderItem`, `itemLabel`, `onMove(from, to)`, `labels?`, `class?` — controlled; drag a handle (touch or mouse) or use the keyboard
 - `Stack` (`layout`): `gap?` (default `md`), `as?`, `class?` — a column
@@ -2591,7 +2591,8 @@ it opens. A site supplies only its index and its commands.
   `CommandPalette` and the index code with it, loads with `import()` when the pointer reaches the
   trigger, when it takes focus, or on the first click, hotkey or key typed on it; that opening
   happens once the code has loaded, with the keys typed meanwhile in the field. If the code fails
-  to load, an opening goes to `/search?q=` with what was typed. The index is fetched as the
+  to load, an opening goes to the search page (the `searchPage` prop, default `/search?q=`) with
+  what was typed. The index is fetched as the
   palette's code loads, then kept. A failed fetch shows "Search couldn't load. Check your
   connection and type again." in the danger colour, and the next keystroke fetches again, as does
   the pointer or focus coming back onto the trigger; moving inside the open palette does not. Two
@@ -2608,8 +2609,10 @@ it opens. A site supplies only its index and its commands.
   current page sets the hash and focuses the heading (`tabindex="-1"`), so the `:target` tint
   shows it; a hash that is not valid percent-encoding, such as `#100%`, names the heading as
   written. A command runs its `run`.
-- **Without JavaScript.** Until the page hydrates, the trigger is a plain link to `/search?q=`
-  (`SITE_SEARCH_PAGE`), which the site serves with `searchPage`.
+- **Without JavaScript.** Until the page hydrates, the trigger is a plain link to the `searchPage`
+  prop, `/search?q=` (`SITE_SEARCH_PAGE`) by default, which the site serves with the
+  `searchPage(index, query)` function. A site that serves its search page per language passes its
+  own, such as `/de/search?q=`.
 - **On the server.** Both helpers take the index the palette loads and skip the same entries it
   does. `searchPage(index, query, { labels?, suggestions? })` renders the `/search?q=` results: a
   list of links with each entry's detail or snippet, `empty(query)` ("Nothing for “query”") with
