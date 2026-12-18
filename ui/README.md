@@ -2530,9 +2530,9 @@ confirmation, never acts at once.
 
 A row with `children` shows a chevron, and a screen reader hears it described by
 `labels.hasChildren` ("Has more options"), outside its name. A `takesText` row's text mode shows
-`labels.textPlaceholder` ("Type here…") in the field; Enter with nothing typed says
-`labels.textNeeded` ("Type the text first.") until the next keystroke, and the row's `hint` hides
-once text is typed. Each ">" of `labels.commandsHint` is drawn left to right, so it never mirrors
+`labels.textPlaceholder` ("Type here…") in the field; Enter with nothing typed shows and says
+`labels.textNeeded` ("Type the text first."), again on each Enter, until the next keystroke, and
+the row's `hint` hides once text is typed. Each ">" of `labels.commandsHint` is drawn left to right, so it never mirrors
 in a right-to-left label, and the hint takes the direction of its own words.
 
 The first enabled command whose label or one of whose `aliases` starts with the query is pinned on

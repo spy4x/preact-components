@@ -1442,8 +1442,9 @@ function paletteKeySpecs(): Spec[] {
     {
       name: "CommandPalette keys: Tab on a text row puts its label before the empty field and " +
         "lists that row alone with the typed text, with a placeholder; Enter with nothing typed " +
-        "says to type first, which typing clears along with the row's hint; Backspace in the " +
-        "empty field goes back, and Enter passes the text; axe finds no violation in the text mode",
+        "shows and says to type first, again on each Enter, which typing clears along with the " +
+        "row's hint; Backspace in the empty field goes back, and Enter passes the text; axe finds " +
+        "no violation in the text mode",
       pageId: "ui",
       run: async (page) => {
         const palette = await openCommandsPalette(page, 1440)
@@ -1459,12 +1460,14 @@ function paletteKeySpecs(): Spec[] {
         const hint = palette.row("Add a task").getByText("Type its name", { exact: true })
         await hint.waitFor()
         await page.keyboard.press("Enter")
-        await palette.status.filter({ hasText: /^Type the text first\.$/ }).waitFor({
-          state: "attached",
-        })
+        await palette.status.filter({ hasText: /^Type the text first\.$/ }).waitFor()
+        // The status line is always in the page; "drawn" means more than the 1px of `sr-only`.
+        const drawn = async () => ((await palette.status.boundingBox())?.width ?? 0) > 1
+        if (!await drawn()) throw new Error("Enter with nothing typed drew no notice")
         await page.keyboard.type("buy milk")
         await palette.row("Add a task: “buy milk”").waitFor()
         await hint.waitFor({ state: "detached" })
+        if (await drawn()) throw new Error("typing left the notice line drawn")
         const said = await palette.status.textContent()
         if (said?.includes("Type the text first.")) throw new Error(`typing left "${said}"`)
         const rows = await palette.dialog.getByRole("option").count()
@@ -1476,6 +1479,25 @@ function paletteKeySpecs(): Spec[] {
         for (let typed = 0; typed < "buy milk".length; typed++) {
           await page.keyboard.press("Backspace")
         }
+        // The field is empty again but still in the text mode: Enter shows the line again, and a
+        // second Enter changes the live region again so a screen reader repeats it. The browser
+        // tells a screen reader only what it lays out, so a laid-out frame must hold the empty
+        // line, still drawn: a resize of the line while it is empty and wider than 1px.
+        await page.keyboard.press("Enter")
+        await palette.status.filter({ hasText: /^Type the text first\.$/ }).waitFor()
+        await palette.status.evaluate((line) => {
+          new ResizeObserver(([entry]) => {
+            if (line.textContent === "" && entry.contentRect.width > 1) {
+              line.dataset.emptyLaidOut = "yes"
+            }
+          }).observe(line)
+        })
+        await page.keyboard.press("Enter")
+        const emptied = palette.status.and(page.locator(`[data-empty-laid-out="yes"]`))
+        await emptied.waitFor({ state: "attached", timeout: 3000 }).catch(() => {
+          throw new Error("a second empty Enter laid out no empty line, so it is not said again")
+        })
+        await palette.status.filter({ hasText: /^Type the text first\.$/ }).waitFor()
         await page.keyboard.press("Backspace")
         await path.waitFor({ state: "detached" })
         const query = await palette.field.inputValue()
