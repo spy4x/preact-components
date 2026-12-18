@@ -598,7 +598,7 @@ function DropdownItemHotkeyDemo() {
 }
 
 /**
- * The four anchorings, every item a `DropdownItem`.
+ * The four anchorings and a menu inside a menu, every item a `DropdownItem`.
  *
  * The icon triggers pass `triggerLabel`, because they render no text a screen reader could read;
  * the text trigger passes `triggerNamedByContent` instead, so its own words stay its name. The
@@ -680,6 +680,22 @@ function DropdownDemo() {
         >
           <div class="py-1" role="none">
             <DropdownItem onClick={() => {}}>Start action</DropdownItem>
+          </div>
+        </Dropdown>
+      </DropdownRow>
+
+      <DropdownRow title="Menu inside a menu">
+        <Dropdown
+          trigger={<IconEllipsisVertical class="size-5" />}
+          triggerLabel="Outer actions"
+          menuLabel="Outer actions"
+        >
+          <div class="py-1" role="none">
+            <Dropdown trigger="Share" triggerNamedByContent menuLabel="Share" horizontal="start">
+              <div class="py-1" role="none">
+                <DropdownItem href="#inputs">Copy link</DropdownItem>
+              </div>
+            </Dropdown>
           </div>
         </Dropdown>
       </DropdownRow>
