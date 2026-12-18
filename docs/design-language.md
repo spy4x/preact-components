@@ -242,11 +242,12 @@ Every app (every product SPA and its admin panel) uses `AppShell` and draws no c
 An app chooses only its brand hue, its destinations and its content.
 
 - **Rail.** 72 px (`w-18`) from `md`, `bg-surface` with a right hairline. Cells are 48 px squares
-  with a 24 px icon, 4 px apart, at `--radius-primary`. The current destination is a filled
-  rounded square in `--color-surface-active` with the icon in the nav-active colour; hover is the
-  canvas step. Each icon has a tooltip on its right, 8 px past the rail, after 300 ms of hover or
-  at once on keyboard focus. Escape hides it. A control an app draws in a zone, such as the
-  switcher, sits in a `RailCell` and wears `railFocusRing`, so its tooltip and ring match.
+  with a 24 px icon, 4 px apart, at `--radius-primary`. The current destination is a filled rounded
+  square in `--color-surface-active` (in ink, `--color-track`) with the icon in the nav-active
+  colour; hover is the canvas step. Each icon has a tooltip on its right, 8 px past the rail, after
+  300 ms of hover or at once on keyboard focus. Escape hides it. A control an app draws in a zone,
+  such as the switcher, sits in a `RailCell` and wears `railFocusRing`, so its tooltip and ring
+  match.
 - **Zones.** The top holds the switcher, a 40 px tile. The middle holds the destinations and is
   the only part that scrolls on a short screen. The bottom holds the connection while it is not
   live, the bell with its unread count, and the account avatar (32 px) opening `AccountMenu`.
@@ -585,5 +586,5 @@ Smallest change first, and whether it is needed now.
    aligns,** in one release, because it changes every app's headings.
 
 No motion tokens, radius options or per-app font options are needed. `CopyBlock` keeps `cn` rather
-than the lighter `join`: its copy button is a `Button`, which calls `cn`, so an island with a
-`CopyBlock` carries `tailwind-merge` either way, and a caller's `class` must replace its own frame.
+than the lighter `join`: a caller's `class` must replace its own frame, so an island with a
+`CopyBlock` carries `tailwind-merge`, while its `CopyButton` joins its classes (#1490).

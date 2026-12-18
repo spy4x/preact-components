@@ -52,6 +52,17 @@ describe("Dropdown", () => {
     expect(panel).not.toContain("aria-label")
   })
 
+  it("leaves the panel header out of the server-rendered fallback, which opens without it", () => {
+    const html = render(
+      <Dropdown trigger="Menu" triggerNamedByContent panelHeader={<input type="search" />}>
+        item
+      </Dropdown>,
+    )
+
+    expect(html).not.toContain(`type="search"`)
+    expect(html).toContain("item")
+  })
+
   it("renders the trigger content", () => {
     expect(
       render(

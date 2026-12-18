@@ -1,7 +1,8 @@
 import { AxeBuilder } from "@axe-core/playwright"
 import type { Spec } from "../runner.ts"
 import { scrollRegionSpec } from "../scroll-region.ts"
-import { axePasses, luminance, paintedRgb } from "./shared.ts"
+import { axeCleanIn } from "../axe-clean.ts"
+import { luminance, paintedRgb } from "./shared.ts"
 
 /**
  * `BrandMark`, `PageHero`, `FaqList`, `FeatureCard`, `Steps` and `WindowFrame`: the blocks of a
@@ -109,7 +110,7 @@ function marketingBlockSpecs(): Spec[] {
         if (mark.passes.length === 0 && mark.violations.length === 0) {
           throw new Error("axe did not measure the BrandMark's contrast")
         }
-        return await axePasses(page, cards)
+        return await axeCleanIn(page, cards)
       },
     })),
   ]

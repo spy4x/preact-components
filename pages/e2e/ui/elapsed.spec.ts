@@ -1,6 +1,6 @@
 import type { Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
-import { axePasses } from "./shared.ts"
+import { axeCleanIn } from "../axe-clean.ts"
 
 type Tracked = typeof globalThis & { e2eSecondTimers?: Set<number> }
 
@@ -57,7 +57,7 @@ export const specs: readonly Spec[] = [
       await first.locator(`time[datetime="PT1S"]`, { hasText: "00:01" }).waitFor()
       await first.locator(`time[datetime="PT2S"]`, { hasText: "00:02" }).waitFor()
       await secondTimersAre(page, 1)
-      const axe = await axePasses(page, ["#demo-Elapsed"])
+      const axe = await axeCleanIn(page, ["#demo-Elapsed"])
 
       await step.click()
       await first.getByText("Stopped", { exact: true }).waitFor()

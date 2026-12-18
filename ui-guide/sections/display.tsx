@@ -3316,13 +3316,13 @@ const rows = [
         name: "options.takesText",
         type: "boolean",
         description:
-          "A quick-create row such as “New note”: Tab or Enter shows its label as a chip before the field, and Enter then picks it with the typed `text`. Backspace in the empty field leaves.",
+          "A quick-create row such as “New note”: Tab or Enter shows its label as a chip before the field, and Enter then picks it with the typed `text`; Enter with nothing typed says “Type the text first.”, and the row's `hint` hides once text is typed. Backspace in the empty field leaves.",
       },
       {
         name: "options.children",
         type: "options[]",
         description:
-          "Sub-rows, such as Theme › Light and Dark: Tab or Enter lists them with the path before the field, Backspace in the empty field goes back. A top-level query does not search them.",
+          "Sub-rows, such as Theme › Light and Dark: Tab or Enter lists them with the path before the field, Backspace in the empty field goes back. A screen reader hears the row described as “Has more options”. A top-level query does not search them.",
       },
       {
         name: "options.keepOpen",
@@ -3369,7 +3369,8 @@ const rows = [
       {
         name: "defaultQuery",
         type: "string",
-        description: "The query the field holds, selected, each time the palette opens.",
+        description:
+          "The query the field holds, with the caret after it, each time the palette opens.",
       },
       {
         name: "showMatch",
@@ -3417,7 +3418,7 @@ const rows = [
         name: "labels",
         type: "Partial<CommandPaletteLabels>",
         description:
-          "The field's name, placeholder, close button, the empty, loading and error words, `stateChanged(label, state)`, the “> for commands” hint, `withText(label, text)`, the back button's name, the “Recent” and “Best match” headings, `results(count)`, the key hints' words (`keysMove`, `keysOpen`, `keysAlternative`) and the optional `showingResultsFor(query)` line.",
+          "The field's name, placeholder, close button, the empty, loading and error words, `stateChanged(label, state)`, the “> for commands” hint, `withText(label, text)`, the back button's name, the “Recent” and “Best match” headings, `results(count)`, the key hints' words (`keysMove`, `keysOpen`, `keysAlternative`) and the optional `showingResultsFor(query)` line, `hasChildren` (a submenu row's description), `textNeeded` (said on an empty Enter in a text mode) and `textPlaceholder` (the text mode's placeholder).",
       },
       {
         name: "filter",

@@ -67,11 +67,11 @@ describe("CopyButton", () => {
     expect(render(<CopyButton textToCopy="abc" class="ml-2" />)).toContain("ml-2")
   })
 
-  it("lets a caller's conflicting class win over Button's own", () => {
+  it("appends a caller's conflicting class beside the button's own, merging neither", () => {
     const classes = classOf(render(<CopyButton textToCopy="abc" text="Copy" class="px-8" />))
 
-    expect(classes).toContain("px-8")
-    expect(classes).not.toContain("px-3")
+    expect(classes).toContain("px-3")
+    expect(classes.at(-1)).toBe("px-8")
   })
 })
 

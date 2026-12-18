@@ -5,7 +5,7 @@ import { hold } from "../checks/harness.ts"
 import { axeCleanIn } from "./axe-clean.ts"
 import type { Spec } from "./runner.ts"
 import { scrollRegionSpec } from "./scroll-region.ts"
-import { contrast, paintedRgb, showArabic } from "./ui/shared.ts"
+import { contrast, holdTimer, paintedRgb, showArabic } from "./ui/shared.ts"
 
 /** The `InstallPrompt` card, and the words its cases show when an action failed. */
 const INSTALL_DEMO = "#demo-InstallPrompt"
@@ -1774,8 +1774,8 @@ export const specs: readonly Spec[] = [
   },
   {
     name: "RailShell in the 72 px rail: the current entry is a filled cell with no bar, in a " +
-      "different text colour and fill from a hovered entry, in light, dark and ink; under forced " +
-      "colours an outline marks it",
+      "different text colour and fill from a hovered entry, each fill unlike the rail's, in " +
+      "light, dark and ink; under forced colours an outline marks it",
     pageId: "system",
     run: async (page) => {
       // The hovered fill eases in; without motion it is read at its end, not on its way there.
@@ -1799,6 +1799,13 @@ export const specs: readonly Spec[] = [
         const [chosenFill, chosenText] = chosen.split(" / ")
         if (hoveredFill === chosenFill || hoveredText === chosenText) {
           throw new Error(`${palette}: the hovered entry (${hovered}) looks like the current one`)
+        }
+        // Each fill must stand apart from the rail itself, or the cell does not show at all.
+        const railFill = await column.evaluate((element) =>
+          getComputedStyle(element).backgroundColor
+        )
+        for (const [what, fill] of [["hovered", hoveredFill], ["current", chosenFill]]) {
+          if (fill === railFill) throw new Error(`${palette}: the ${what} fill is the rail's`)
         }
         const bar = await current.evaluate((element) =>
           getComputedStyle(element, "::before").content
@@ -1880,6 +1887,55 @@ export const specs: readonly Spec[] = [
       const before = column.locator(`[data-e2e="rail-shell-entry"]:focus`)
       await tipOf(before).waitFor({ state: "visible" })
       return `hover waits ${hoverDelay}, focus ${focusDelay}`
+    },
+  },
+  {
+    name: "Rail: a tooltip disappears at once when the pointer leaves its cell, with no fade out",
+    pageId: "system",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await inCard(page, RAIL_CARD, "rail-demo-variant-icons").check()
+      const column = inCard(page, RAIL_CARD, "rail-shell-column")
+      await column.scrollIntoViewIfNeeded()
+      const tools = column.getByRole("link", { name: "Tools", exact: true })
+      await tools.hover()
+      await tipOf(tools).waitFor({ state: "visible" })
+      // Let the 150 ms fade in end, so the leave starts from a fully shown tooltip.
+      await page.waitForFunction(
+        (tip) => getComputedStyle(tip).opacity === "1" && tip.getAnimations().length === 0,
+        await tipOf(tools).elementHandle(),
+      )
+      await page.mouse.move(1200, 10)
+      // A fade out would still show it here, or run as an animation, or at least have a duration:
+      // the duration does not depend on how fast this read arrives.
+      const left = await tipOf(tools).evaluate((tip) => {
+        const style = getComputedStyle(tip)
+        const fades = tip.getAnimations().length
+        return `${style.visibility} ${style.opacity}, ${fades} fades, ${style.transitionDuration}`
+      })
+      if (left !== "hidden 0, 0 fades, 0s") throw new Error(`right after the pointer left: ${left}`)
+      return `right after the pointer left: ${left}`
+    },
+  },
+  {
+    name: "Rail: an entry's focus ring shows in its final colour at once, not after a fade",
+    pageId: "system",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await inCard(page, RAIL_CARD, "rail-demo-variant-icons").check()
+      const column = inCard(page, RAIL_CARD, "rail-shell-column")
+      await column.scrollIntoViewIfNeeded()
+      const entries = column.locator(`[data-e2e="rail-shell-entry"]`)
+      await entries.nth(1).focus()
+      await page.keyboard.press("Tab")
+      const focused = column.locator(`[data-e2e="rail-shell-entry"]:focus`)
+      const ring = () => focused.evaluate((element) => getComputedStyle(element).outlineColor)
+      const first = await ring()
+      // A fade would change the colour within this time; nothing should change.
+      await hold(400)
+      const settled = await ring()
+      if (first !== settled) throw new Error(`the ring was ${first} at first, ${settled} later`)
+      return `the ring is ${settled} from the start`
     },
   },
   {
@@ -2072,7 +2128,7 @@ export const specs: readonly Spec[] = [
   },
   {
     name: "AppShell on a touch screen at 1024 px: a label wraps only between words, and " +
-      '"Notifications" never breaks between two letters',
+      '"Notifications" never breaks between two letters and fits centred inside the column',
     pageId: "system",
     run: async (page) => {
       const session = await page.context().newCDPSession(page)
@@ -2106,6 +2162,23 @@ export const specs: readonly Spec[] = [
       )
       const notifications = words.find((word) => word.text === "Notifications")
       if (!notifications) throw new Error(`no visible "Notifications" label among ${words.length}`)
+      // The word must sit inside the column, centred on its cell, not run into the border.
+      const fit = await column.getByText("Notifications", { exact: true }).evaluate((span) => {
+        const range = document.createRange()
+        range.selectNodeContents(span)
+        const text = range.getBoundingClientRect()
+        const cell = span.closest("a, button")!.getBoundingClientRect()
+        const edge = span.closest("aside")!.getBoundingClientRect()
+        const offCentre = Math.abs((text.left + text.right) / 2 - (cell.left + cell.right) / 2)
+        return {
+          inside: text.left >= edge.left && text.right <= edge.right - 1,
+          offCentre: Math.round(offCentre * 10) / 10,
+          seen: `text ${text.left}–${text.right}, column ${edge.left}–${edge.right}`,
+        }
+      })
+      if (!fit.inside || fit.offCentre > 1) {
+        throw new Error(`"Notifications" does not fit: ${fit.seen}, ${fit.offCentre} px off centre`)
+      }
       const split = words.filter((word) => word.lines > 1 && !word.hyphenOnly)
       if (split.length > 0) {
         throw new Error(
@@ -2191,23 +2264,25 @@ export const specs: readonly Spec[] = [
     },
   },
   {
-    name: "AppShell below md: closing the account sheet with its close button or Escape returns " +
-      "focus to the account tab",
+    name: "AppShell below md: closing the account sheet with its close button, Escape or a " +
+      "backdrop tap returns focus to the account tab",
     pageId: "system",
     run: async (page) => {
       await page.setViewportSize({ width: 390, height: 844 })
       const tab = page.locator(APP).getByRole("button", { name: "Account, 3 unread" })
       const dialog = inCard(page, APP, "rail-shell-dialog")
       await tab.scrollIntoViewIfNeeded()
-      for (const how of ["close button", "Escape"] as const) {
+      for (const how of ["close button", "Escape", "backdrop tap"] as const) {
         await tab.click()
         await dialog.waitFor({ state: "visible" })
         if (how === "Escape") await page.keyboard.press("Escape")
+        // The sheet sits at the bottom; the window's top-left corner is backdrop.
+        else if (how === "backdrop tap") await page.mouse.click(8, 8)
         else await inCard(page, APP, "rail-shell-close").click()
         await dialog.waitFor({ state: "hidden" })
         await tab.and(page.locator(":focus")).waitFor()
       }
-      return "focus back on the account tab after the close button and after Escape"
+      return "focus back on the account tab after the close button, Escape and a backdrop tap"
     },
   },
   {
@@ -2337,7 +2412,10 @@ export const specs: readonly Spec[] = [
       await appShellAdmin(page)
       const column = inCard(page, APP, "rail-shell-column")
       await column.scrollIntoViewIfNeeded()
-      const account = column.getByRole("button", { name: "Account: Uma Lee, Admin", exact: true })
+      const account = column.getByRole("button", {
+        name: "Account: Uma Lee (uma@example.com), Admin",
+        exact: true,
+      })
       const badge = account.getByText("Admin", { exact: true })
       const [button, tag] = await Promise.all([account.boundingBox(), badge.boundingBox()])
       if (!button || !tag || tag.y < button.y + button.height / 2) {
@@ -2682,7 +2760,7 @@ export const specs: readonly Spec[] = [
         await closeSheet()
         await page.setViewportSize({ width: 1440, height: 900 })
         const trigger = inCard(page, APP, "rail-shell-column")
-          .getByRole("button", { name: "Account: Uma Lee", exact: true })
+          .getByRole("button", { name: "Account: Uma Lee (uma@example.com)", exact: true })
         await trigger.scrollIntoViewIfNeeded()
         await trigger.click()
         await menuTheme.getByRole("menuitemradio", { name: checked, checked: true }).waitFor()
@@ -3598,4 +3676,89 @@ export const specs: readonly Spec[] = [
       return "Retry back and not busy"
     },
   },
+  ...busySignOutSpecs(),
 ]
+
+/** The guide's busy Sign out works this long; `holdTimer` keeps it busy until a spec releases it. */
+const SIGN_OUT_MS = 3000
+
+/** Time for a press that got through to count a run or close its menu, before `hold` scales it. */
+const BUSY_PRESS_SETTLE_MS = 300
+
+/**
+ * Press `signOut` once with the pointer, with the demo's timer held, then wait until it is busy,
+ * focused and still in its open `container`. A second click and Enter follow while it is busy;
+ * throws unless they added no run to `runs` and left it busy, focused and open, and unless it
+ * stays focused and open once the work ends. `beforeRelease` runs while it is busy.
+ */
+async function pressBusySignOut(
+  page: Page,
+  { container, signOut, runs }: { container: Locator; signOut: Locator; runs: Locator },
+  beforeRelease: () => Promise<unknown> = async () => {},
+): Promise<string> {
+  const focused = page.locator(":focus")
+  const busy = signOut.and(page.locator(`[aria-busy="true"][aria-disabled="true"]`)).and(focused)
+  const release = await holdTimer(page, SIGN_OUT_MS)
+  await signOut.click()
+  await busy.waitFor()
+  await signOut.locator("svg.animate-spin").waitFor()
+  // `force`: Playwright waits for an `aria-disabled` element to turn enabled before a click.
+  await signOut.click({ force: true })
+  await page.keyboard.press("Enter")
+  await hold(BUSY_PRESS_SETTLE_MS)
+  const counted = await runs.textContent()
+  if (counted !== "1") throw new Error(`presses while busy got through: ${counted} runs`)
+  if (!await container.isVisible()) throw new Error("a press closed what holds Sign out")
+  await busy.waitFor()
+  await beforeRelease()
+  await release()
+  await signOut.and(page.locator(":not([aria-busy])")).and(focused).waitFor()
+  if (!await container.isVisible()) throw new Error("what holds Sign out closed when busy ended")
+  return `1 run; busy, focused and open throughout`
+}
+
+/**
+ * `AccountMenuItem.busy` (#1731): the guide's Sign out keeps its menu, or the phone sheet, open
+ * and focused while busy, its name unchanged, and ignores a click and Enter meanwhile.
+ */
+function busySignOutSpecs(): Spec[] {
+  return [
+    {
+      name: "AccountMenu busy: a pressed Sign out keeps the menu open and focus on it, named " +
+        "Sign out; a click and Enter while busy add no run; axe passes with it busy",
+      pageId: "system",
+      run: async (page) => {
+        const card = page.locator(`[data-e2e="account-menu-demo"]`)
+        const trigger = card.locator(`[data-e2e="account-menu-button"]`)
+        const menu = card.getByRole("menu")
+        await trigger.scrollIntoViewIfNeeded()
+        await trigger.click()
+        await menu.waitFor()
+        return await pressBusySignOut(page, {
+          container: menu,
+          signOut: menu.getByRole("menuitem", { name: "Sign out", exact: true }),
+          runs: card.locator(`[data-e2e="account-menu-demo-sign-outs"]`),
+        }, () => axeCleanIn(page, `[data-e2e="account-menu-demo"]`))
+      },
+    },
+    {
+      name: "AppShell below md busy: a pressed Sign out in the phone sheet keeps the sheet open " +
+        "and focus on it, named Sign out; a click and Enter while busy add no run",
+      pageId: "system",
+      run: async (page) => {
+        await page.setViewportSize({ width: 390, height: 844 })
+        const tab = inCard(page, APP, "rail-shell-more")
+        const sheet = inCard(page, APP, "rail-shell-dialog")
+        await tab.scrollIntoViewIfNeeded()
+        await tab.click()
+        await sheet.waitFor({ state: "visible" })
+        return await pressBusySignOut(page, {
+          container: sheet,
+          signOut: inCard(page, APP, "app-shell-sheet-account")
+            .getByRole("button", { name: "Sign out", exact: true }),
+          runs: inCard(page, APP, "app-shell-demo-sign-outs"),
+        })
+      },
+    },
+  ]
+}
