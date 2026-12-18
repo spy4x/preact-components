@@ -670,6 +670,7 @@ export const CLASSES: readonly string[] = [
   "min-w-56",
   "min-w-6",
   "min-w-60",
+  "min-w-8",
   "min-w-[4ch]",
   "min-w-full",
   "motion-reduce:animate-none",
