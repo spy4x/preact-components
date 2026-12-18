@@ -616,7 +616,7 @@ export default {
   "Tour.skipLabel": "Tour überspringen",
   "Tour.stepLabel": "Schritt {step} von {total}",
   "Turnstile.expired":
-    "Die Bot-Prüfung ist abgelaufen. Setze das Häkchen erneut, bevor du das Formular sendest.",
+    "Die Bot-Prüfung ist abgelaufen. Warte, bis eine neue Prüfung abgeschlossen ist, bevor du das Formular sendest.",
   "Turnstile.failed":
     "Die Bot-Prüfung ist fehlgeschlagen. Versuche es noch einmal oder lade die Seite neu.",
   "Turnstile.label": "Bot-Prüfung",

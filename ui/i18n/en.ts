@@ -602,7 +602,8 @@ export default {
   "Tour.nextLabel": "Next",
   "Tour.skipLabel": "Skip tour",
   "Tour.stepLabel": "Step {step} of {total}",
-  "Turnstile.expired": "The bot check expired. Check the box again before you send the form.",
+  "Turnstile.expired":
+    "The bot check expired. Wait for a new check to finish before you send the form.",
   "Turnstile.failed": "The bot check failed. Try it again, or reload the page.",
   "Turnstile.label": "Bot check",
   "Turnstile.loadError": "The bot check did not load. Reload the page to try again.",
