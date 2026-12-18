@@ -646,9 +646,11 @@ export function Dropdown(props: DropdownProps): JSX.Element {
   // A single-choice menu opens on its current choice, so the keyboard starts where the check mark
   // is; any other menu, or one whose choice is hidden at this width, on its first item. A
   // checked box is no current choice: a menu of boxes still opens at the top. A `panelHeader` with
-  // a field takes focus first, so typing narrows the items at once.
+  // a field takes focus first, so typing narrows the items at once. An Escape that came before this
+  // effect ran has closed the menu and given the trigger its focus, so a menu closed since this
+  // render takes none: the render that hides it would drop focus to the page.
   useEffect(() => {
-    if (!open) return
+    if (!open || !isOpen.peek()) return
     const field = headerRef.current?.querySelector<HTMLElement>("input, textarea, select")
     if (field) {
       field.focus()
