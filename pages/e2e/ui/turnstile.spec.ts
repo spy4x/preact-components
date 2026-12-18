@@ -1,5 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright"
 import type { Page } from "playwright-core"
+import { holdsFor } from "../../checks/ui/shared.ts"
 import type { Spec } from "../runner.ts"
 
 /** Every URL Cloudflare's script is loaded from; the specs answer it and never reach the network. */
@@ -47,12 +48,29 @@ interface Calls {
   removes: string[]
 }
 
-/** Answers Cloudflare's script with {@link STUB}, or fails it; returns how many requests came. */
-async function stubScript(page: Page, fail = false): Promise<() => number> {
+/**
+ * {@link STUB} whose `render` hands the widget a token, then throws, as Cloudflare's does on a site
+ * key it refuses.
+ */
+const THROWING_STUB = `${STUB}
+  globalThis.turnstile.render = (container, options) => {
+    options.callback("token")
+    throw new Error("Invalid sitekey")
+  }
+`
+
+/**
+ * Answers Cloudflare's script with {@link STUB}, fails it, or answers with {@link THROWING_STUB};
+ * returns how many requests came.
+ */
+async function stubScript(page: Page, fail: boolean | "render" = false): Promise<() => number> {
   let requests = 0
   await page.route(SCRIPT, async (route) => {
     requests++
-    await (fail ? route.abort() : route.fulfill({ contentType: "text/javascript", body: STUB }))
+    await (fail === true ? route.abort() : route.fulfill({
+      contentType: "text/javascript",
+      body: fail === "render" ? THROWING_STUB : STUB,
+    }))
   })
   return () => requests
 }
@@ -103,6 +121,33 @@ async function axeClean(page: Page): Promise<void> {
   if (violations.length > 0) {
     throw new Error(violations.map((v) => `${v.id}: ${v.help}`).join("; "))
   }
+}
+
+/** How long `turnstileField` waits before it shows its load error (`LOAD_ERROR_DELAY`). */
+const FIELD_DELAY_MS = 5_000
+
+/** A stand-in for Cloudflare's implicit rendering: it fills every `.cf-turnstile` box on load. */
+const FILL = `
+  for (const box of document.querySelectorAll(".cf-turnstile")) {
+    const label = document.createElement("label")
+    const input = document.createElement("input")
+    input.type = "checkbox"
+    label.append(input, " Verify you are human")
+    box.append(label)
+  }
+`
+
+/** Presses the card's button that draws the server-rendered field; returns its group and alert. */
+async function drawField(page: Page) {
+  const button = card(page).locator(`[data-e2e="turnstile-field-load"]`)
+  await button.scrollIntoViewIfNeeded()
+  await button.click()
+  const field = card(page).locator(`[data-e2e="turnstile-field"]`)
+  const group = field.getByRole("group", { name: "Bot check" })
+  await group.waitFor()
+  const loadError = field.getByRole("alert")
+    .filter({ hasText: "The bot check did not load. Reload the page to try again." })
+  return { group, loadError }
 }
 
 export const specs: readonly Spec[] = [
@@ -205,18 +250,24 @@ export const specs: readonly Spec[] = [
       await stubScript(page)
       await loadWidgets(page)
       const line = problemLine(page, "light")
+      // The page's clock, paused, drives the grace timer, so a slow host cannot move its end.
+      await page.clock.install()
+      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000))
 
       await fire(page, "0", "expired-callback")
       await fire(page, "0", "callback", "token-renewed")
-      await page.waitForTimeout(EXPIRY_GRACE_MS + 500)
+      await page.clock.runFor(EXPIRY_GRACE_MS + 500)
       if (await line.textContent() !== "") throw new Error("a renewed expiry showed a problem")
 
       await fire(page, "0", "expired-callback")
-      await page.waitForTimeout(EXPIRY_GRACE_MS / 2)
+      await page.clock.runFor(EXPIRY_GRACE_MS - 1)
       if (await line.textContent() !== "") throw new Error("the expiry showed before its grace")
+      await page.clock.runFor(1)
       await line.filter({
-        hasText: "The bot check expired. Check the box again before you send the form.",
+        hasText: "The bot check expired. Wait for a new check to finish before you send the form.",
       }).waitFor()
+      // axe waits on timers of its own, so the clock runs again first.
+      await page.clock.resume()
       await axeClean(page)
       await fire(page, "0", "callback", "token-e")
       await line.filter({ hasText: /^$/ }).waitFor({ state: "attached" })
@@ -233,7 +284,9 @@ export const specs: readonly Spec[] = [
       await fire(page, "0", "error-callback")
       const refuse = card(page).locator(`[data-e2e="turnstile-refuse"]`)
       await refuse.click()
-      await line.filter({ hasText: "The server refused the bot check. Check the box again." })
+      await line.filter({
+        hasText: "The server refused the bot check. Wait for a new check to finish.",
+      })
         .waitFor()
       await refuse.click()
       await line.filter({ hasText: "The bot check failed. Try it again, or reload the page." })
@@ -302,6 +355,75 @@ export const specs: readonly Spec[] = [
       await alert.nth(1).waitFor()
       await tokenLine(page, "light", "none").waitFor()
       await axeClean(page)
+    },
+  },
+  {
+    name:
+      "Turnstile: a render that throws shows the load error in each group and drops the token " +
+      "it handed over",
+    pageId: "ui",
+    run: async (page) => {
+      await stubScript(page, "render")
+      await card(page).locator(`[data-e2e="turnstile-load"]`).click()
+      const alert = card(page).getByRole("group", { name: "Bot check" }).getByRole("alert")
+        .filter({ hasText: "The bot check did not load. Reload the page to try again." })
+      await alert.nth(1).waitFor()
+      await tokenLine(page, "light", "none").waitFor()
+      await tokenLine(page, "dark", "none").waitFor()
+      await axeClean(page)
+    },
+  },
+  {
+    name: "turnstileField: a blocked script shows the load error over the empty box after the " +
+      "delay, with no submit and no change in height, and axe passes",
+    pageId: "ui",
+    run: async (page) => {
+      await page.route(SCRIPT, (route) => route.abort())
+      const { group, loadError } = await drawField(page)
+      const before = (await group.boundingBox())?.height ?? 0
+      if (before < 65) throw new Error(`the group is ${before} px tall before the delay`)
+      if (await loadError.isVisible()) throw new Error("the load error showed before the delay")
+      await loadError.waitFor({ timeout: FIELD_DELAY_MS * 3 })
+      const after = (await group.boundingBox())?.height ?? 0
+      if (after !== before) throw new Error(`the group went from ${before} to ${after} px`)
+      await axeClean(page)
+    },
+  },
+  {
+    name: "turnstileField: a script that fills the box never shows the load error, even after " +
+      "the delay",
+    pageId: "ui",
+    run: async (page) => {
+      await page.route(
+        SCRIPT,
+        (route) => route.fulfill({ contentType: "text/javascript", body: FILL }),
+      )
+      const { group, loadError } = await drawField(page)
+      await group.getByRole("checkbox").waitFor()
+      const hidden = await holdsFor(
+        async () => !await loadError.isVisible(),
+        FIELD_DELAY_MS + 1_000,
+      )
+      if (!hidden.held) {
+        throw new Error(`the load error showed over a drawn widget after ${hidden.elapsedMs} ms`)
+      }
+    },
+  },
+  {
+    name: "turnstileField: a script that loads after the delay shows the load error, then hides " +
+      "it once the box fills",
+    pageId: "ui",
+    run: async (page) => {
+      let release = () => {}
+      const held = new Promise<void>((resolve) => release = resolve)
+      await page.route(SCRIPT, async (route) => {
+        await held
+        await route.fulfill({ contentType: "text/javascript", body: FILL })
+      })
+      const { loadError } = await drawField(page)
+      await loadError.waitFor({ timeout: FIELD_DELAY_MS * 3 })
+      release()
+      await loadError.waitFor({ state: "hidden" })
     },
   },
   ...(["light", "dark"] as const).map((colorScheme): Spec => ({

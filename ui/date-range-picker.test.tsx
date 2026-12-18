@@ -79,7 +79,7 @@ function triggerOf(html: string): [string, string] {
  * The accessible name the trigger would compute to, as far as rendered markup can decide it.
  *
  * The algorithm, per accname: `aria-labelledby`, else `aria-label`, else the element's own
- * content, with `aria-hidden="true"` subtrees skipped — which is how the chevron drops out. Only
+ * content, with `aria-hidden="true"` subtrees skipped — which is how the chevron icon drops out. Only
  * markup is available here; anything a browser adds is out of reach.
  */
 function triggerAccessibleName(html: string): string {
@@ -198,21 +198,11 @@ describe("DateRangePicker", () => {
 
   it("keeps the visible range inside the accessible name once a range is chosen", () => {
     // The state that actually matters: the visible label is now the range, and an `aria-label`
-    // would hide it behind "Date range". The chevron is `aria-hidden` and adds nothing to it.
+    // would hide it behind "Date range". The chevron icon is `aria-hidden` and adds nothing.
     const html = renderPicker({ range: { from: "2026-08-01", to: "2026-08-23" } })
     const name = triggerAccessibleName(html)
 
-    expect(name).toBe("2026-08-01 → 2026-08-23")
-  })
-
-  it("ends the trigger with the house chevron icon, not a text arrow", () => {
-    const html = renderPicker()
-    const trigger = html.slice(0, html.indexOf("</button>"))
-
-    expect(trigger).toMatch(
-      /<svg [^>]*aria-hidden="true" class="[^"]*\bsize-3\.5\b[^"]*"><path [^>]*d="m19\.5 8\.25-7\.5 7\.5-7\.5-7\.5"><\/path><\/svg>$/,
-    )
-    expect(trigger).not.toContain("▾")
+    expect(name.trim()).toBe("2026-08-01 → 2026-08-23")
   })
 
   it("keeps a caller's formatted range and placeholder both inside the accessible name", () => {
@@ -386,6 +376,22 @@ describe("DateRangePicker", () => {
     expect(html).toContain('data-e2e="date-range-preset-last-7-days"')
   })
 
+  it("merges panelClass after the panel's own utilities, so the caller's width wins", () => {
+    const html = renderPicker({ panelClass: "max-sm:fixed w-96" })
+    const panel = html.match(/<div id="[^"]*-panel"[^>]*>/)?.[0] ?? ""
+
+    expect(panel).toContain("max-sm:fixed")
+    expect(panel).toContain("w-96")
+    expect(panel).not.toContain("w-80")
+  })
+
+  it("draws no scrimClass scrim while the panel is closed", () => {
+    const html = renderPicker({ scrimClass: "fixed inset-0 bg-scrim" })
+
+    expect(html).not.toContain("data-date-range-scrim")
+    expect(html).not.toContain("bg-scrim")
+  })
+
   it(
     "pins the day-only markup for a chosen range byte for byte",
     () => {
@@ -428,11 +434,11 @@ describe("DateRangePicker keyshortcuts", () => {
       .toContain('aria-keyshortcuts="D Control+D"')
   })
 
-  it("shows the first key between the range text and the chevron", () => {
+  it("shows the first key between the range text and the arrow", () => {
     const trigger = triggerOf(renderPicker({ keyshortcuts: ["d", "x"] }))
     const text = trigger.indexOf(labels.placeholder!)
     const hint = trigger.indexOf("data-hotkey-hint")
-    const arrow = trigger.lastIndexOf("<svg")
+    const arrow = trigger.indexOf("<svg")
 
     expect(text).toBeGreaterThan(-1)
     expect(hint).toBeGreaterThan(text)

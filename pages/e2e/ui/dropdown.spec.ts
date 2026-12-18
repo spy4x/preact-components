@@ -1,7 +1,8 @@
 import { AxeBuilder } from "@axe-core/playwright"
 import type { Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
-import { axeClean, beforeAndAfterHydration, filterBarCard } from "./shared.ts"
+import { axeCleanIn } from "../axe-clean.ts"
+import { beforeAndAfterHydration, filterBarCard, holdTimer } from "./shared.ts"
 
 /**
  * A highlighted danger `DropdownItem` keeps its text at 4.5:1, in each palette: the row under the
@@ -221,10 +222,23 @@ function dropdownSheetSpecs(): Spec[] {
       colorScheme,
       run: async (page) => {
         const sheet = await openScrollingTagsSheet(page)
-        await axeClean(page, `#demo-FilterBar [role="search"]`)
+        await axeCleanIn(page, `#demo-FilterBar [role="search"]`)
         return `${sheet.size.content} px of items in a ${sheet.size.box} px sheet`
       },
     })),
+    {
+      name: "Dropdown at 390 px, as a sheet: a tap on the backdrop above the sheet closes the " +
+        "menu and hands focus back to its trigger (#1926)",
+      pageId: "ui",
+      run: async (page) => {
+        const sheet = await openScrollingTagsSheet(page)
+        // The sheet sits at the bottom of the window, so the backdrop's top edge is uncovered.
+        // Playwright refuses the click when another element would receive it there.
+        await page.locator("[data-dropdown-scrim]").click({ position: { x: 195, y: 10 } })
+        await sheet.tagsMenu.waitFor({ state: "hidden" })
+        await sheet.focusIsOn(sheet.tags)
+      },
+    },
     {
       name: "Dropdown at 390 px, in a sheet that scrolls: the focused item is the one tab stop; " +
         "the arrow keys, Home and End move it, Shift+Tab reaches the trigger with the menu " +
@@ -384,9 +398,116 @@ const rowHeightSpec: Spec = {
   },
 }
 
+/** The busy demo's Sign out works this long; `holdTimer` keeps it busy until a spec releases it. */
+const SIGN_OUT_MS = 3000
+
+/** Waits for the next frame, so a press that got through has drawn its count. */
+const nextFrame = (page: Page) =>
+  page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => done())))
+
+/**
+ * The busy demo's Account menu, opened, with Sign out pressed by Enter and held busy. Throws
+ * unless Sign out turned busy with focus and the menu open.
+ */
+async function busySignOut(page: Page) {
+  const card = page.locator("#demo-DropdownItem")
+  const menu = card.getByRole("menu", { name: "Account", exact: true })
+  const item = card.locator(`[data-e2e="dropdown-busy-item"]`)
+  const status = card.locator(`[data-e2e="dropdown-busy-status"]`)
+  const focused = page.locator(":focus")
+  const release = await holdTimer(page, SIGN_OUT_MS)
+  await card.locator(`[data-e2e="dropdown-busy-trigger"]`).click()
+  await menu.getByRole("menuitem", { name: "Profile" }).and(focused).waitFor()
+  await page.keyboard.press("ArrowDown")
+  await item.and(focused).waitFor()
+  await page.keyboard.press("Enter")
+  await item.and(page.locator(`[aria-busy="true"]`)).and(focused).waitFor()
+  await item.locator("svg.animate-spin").waitFor()
+  if (!await menu.isVisible()) throw new Error("the press that started the work closed the menu")
+  return { card, menu, item, status, focused, release }
+}
+
+/**
+ * `DropdownItem`'s `busy` (#1112): a busy item keeps focus and the menu, ignores presses in each
+ * form and its hotkey, the arrow keys move on from it, and axe passes on a menu holding one.
+ */
+function busySpecs(): Spec[] {
+  return [
+    {
+      name: "DropdownItem busy: Sign out keeps focus and the menu open while busy; a click, " +
+        "Enter and its hotkey then run nothing, and focus stays on it when busy ends",
+      pageId: "ui",
+      run: async (page) => {
+        const { menu, item, status, focused, release } = await busySignOut(page)
+        // `force`: Playwright waits for an `aria-disabled` element to turn enabled before a click.
+        await item.click({ force: true })
+        await page.keyboard.press("Enter")
+        await page.keyboard.press("Shift+Q")
+        await nextFrame(page)
+        const runs = await status.textContent()
+        if (runs !== "Sign out runs: 1") throw new Error(`presses while busy got through: ${runs}`)
+        if (!await menu.isVisible()) throw new Error("a press while busy closed the menu")
+        await item.and(page.locator(`[aria-busy="true"]`)).and(focused).waitFor()
+        await release()
+        await item.and(page.locator(`:not([aria-busy])`)).and(focused).waitFor()
+        if (!await menu.isVisible()) throw new Error("the menu closed when busy ended")
+        return runs
+      },
+    },
+    {
+      name: "DropdownItem busy: from the focused busy Sign out, Arrow Down moves to Help, Arrow " +
+        "Up back onto Sign out, and Arrow Up again to Profile",
+      pageId: "ui",
+      run: async (page) => {
+        const { menu, item, focused } = await busySignOut(page)
+        await page.keyboard.press("ArrowDown")
+        await menu.getByRole("menuitem", { name: "Help" }).and(focused).waitFor()
+        await page.keyboard.press("ArrowUp")
+        await item.and(focused).waitFor()
+        await page.keyboard.press("ArrowUp")
+        await menu.getByRole("menuitem", { name: "Profile" }).and(focused).waitFor()
+      },
+    },
+    ...(["light", "dark"] as const).map((colorScheme): Spec => ({
+      name: `DropdownItem busy in the ${colorScheme} palette: the open menu with a busy item ` +
+        "passes axe",
+      pageId: "ui",
+      colorScheme,
+      run: async (page) => {
+        await busySignOut(page)
+        await axeCleanIn(page, `#demo-DropdownItem [role="menu"][aria-label="Account"]`)
+      },
+    })),
+    {
+      name: "DropdownItem busy, each form without keepOpen: a click on the busy button, link " +
+        "and submit item runs nothing, routes and posts nothing, and leaves the menu open",
+      pageId: "ui",
+      run: async (page) => {
+        const card = page.locator("#demo-DropdownItem")
+        const menu = card.getByRole("menu", { name: "Busy items", exact: true })
+        const status = card.locator(`[data-e2e="dropdown-busy-forms-status"]`)
+        const url = page.url()
+        await card.locator(`[data-e2e="dropdown-busy-forms-trigger"]`).click()
+        await menu.waitFor()
+        for (const name of ["A busy button", "A busy link", "A busy submit button"]) {
+          await menu.getByRole("menuitem", { name, exact: true }).click({ force: true })
+          await nextFrame(page)
+          if (!await menu.isVisible()) throw new Error(`a click on "${name}" closed the menu`)
+        }
+        const counts = await status.textContent()
+        if (counts !== "pressed 0, routed 0, posted 0" || page.url() !== url) {
+          throw new Error(`${counts}, at ${page.url()} (was ${url})`)
+        }
+        return counts
+      },
+    },
+  ]
+}
+
 export const specs: readonly Spec[] = [
   ...dropdownSheetSpecs(),
   ...openFocusSpecs(),
+  ...busySpecs(),
   rowHeightSpec,
   opensDownSpec,
   flipsUpSpec,

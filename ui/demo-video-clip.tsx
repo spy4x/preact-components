@@ -8,12 +8,31 @@ export interface DemoVideoSource {
   type: string
 }
 
+/** One timed text file of the clip, such as its captions, rendered as a `<track>`. */
+export interface DemoVideoTrack {
+  /** Where the browser loads this WebVTT file from. */
+  src: string
+  /** The language of its text, as a BCP 47 tag such as `"en"`. */
+  srclang: string
+  /** Its name in the player's captions menu, such as `"English"`. */
+  label: string
+  /**
+   * What the text is for. Defaults to `"captions"`, written out because the HTML default is
+   * `"subtitles"`.
+   */
+  kind?: "captions" | "subtitles" | "descriptions" | "chapters" | "metadata"
+  /** Show this track when the clip starts. Defaults to `false`. */
+  default?: boolean
+}
+
 /** Props of {@link DemoVideoClip}. */
 export interface DemoVideoClipProps {
   /** The `<video>` element, for focus and {@link playClip}. */
   videoRef: Ref<HTMLVideoElement>
   /** The clip's files, the preferred one first. */
   sources: readonly DemoVideoSource[]
+  /** The clip's caption and other text files, after the sources. */
+  tracks: readonly DemoVideoTrack[]
   /** The video's accessible name. */
   title: string
   /** The clip's intrinsic width in pixels. */
@@ -33,10 +52,11 @@ export interface DemoVideoClipProps {
  * muted when the browser refuses that.
  *
  * @param props See {@link DemoVideoClipProps}.
- * @returns The `<video>` with one `<source>` per entry of `sources`.
+ * @returns The `<video>` with one `<source>` per entry of `sources`, then one `<track>` per entry of
+ *   `tracks`.
  */
 export function DemoVideoClip(
-  { videoRef, sources, title, width, height, loop, onFail }: DemoVideoClipProps,
+  { videoRef, sources, tracks, title, width, height, loop, onFail }: DemoVideoClipProps,
 ): JSX.Element {
   return (
     <video
@@ -60,6 +80,16 @@ export function DemoVideoClip(
           src={source.src}
           type={source.type}
           onError={index === sources.length - 1 ? onFail : undefined}
+        />
+      ))}
+      {tracks.map((track) => (
+        <track
+          key={track.src}
+          src={track.src}
+          srclang={track.srclang}
+          label={track.label}
+          kind={track.kind ?? "captions"}
+          default={track.default === true}
         />
       ))}
     </video>

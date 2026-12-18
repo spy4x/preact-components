@@ -2,7 +2,7 @@
  * The Map section.
  *
  * One card, one component. The card reaches `LeafletMap` only through `LazyMap` (`map-leaflet.tsx`), so the
- * package, and Leaflet with it, loads only when the map page is shown (#315); the card's
+ * package, and Leaflet with it, loads only when the map page is shown; the card's
  * server-rendered form is a sized placeholder box. Confirming the map loads, the tiles draw and the markers become live pins needs a browser,
  * which `pages/checks/map.ts` and `pages/e2e/map.spec.ts` are; `map/map.test.tsx` proves the box, the list and the escaping of
  * caller data.
@@ -110,6 +110,18 @@ export const mapDemos = {
         name: "listHeadingLevel",
         type: "2 | 3 | 4 | 5 | 6",
         description: "The level of the list's heading. Defaults to 3.",
+      },
+      {
+        name: "label",
+        type: "string",
+        default: `"Map"`,
+        description: "The accessible name of the map region.",
+      },
+      {
+        name: "onLoadError",
+        type: "(error: unknown) => void",
+        description:
+          "Called when Leaflet fails to load or the map fails to build; the list stays usable. Defaults to logging the error. Read once, at mount.",
       },
     ],
     snippet:

@@ -1,6 +1,7 @@
 import type { Locator, Page, Route } from "playwright-core"
+import { hold } from "../../checks/harness.ts"
 import type { Spec } from "../runner.ts"
-import { axePasses } from "./shared.ts"
+import { axeCleanIn } from "../axe-clean.ts"
 
 /** What the home hero demo can hold, by its chip's label. */
 type HeroMedia = "Demo video" | "Loop" | "Screenshot" | "Portrait screenshot"
@@ -127,7 +128,7 @@ function noShiftSpecs(): Spec[] {
           })
         })
       )
-      await page.waitForTimeout(2_000)
+      await hold(2_000)
       const { sum, shifts } = await page.evaluate(() => {
         const record = globalThis as typeof globalThis & { e2eShifts?: string[]; e2eShift?: number }
         return { sum: record.e2eShift ?? -1, shifts: record.e2eShifts ?? [] }
@@ -304,7 +305,7 @@ function motionAndPosterSpecs(): Spec[] {
         await page.locator(`html[data-hydrated="true"]`).waitFor()
         const { media } = await homeHero(page, "Loop")
         await media.getByRole("button", { name: "Play animation: Test loop" }).waitFor()
-        await page.waitForTimeout(1_000)
+        await hold(1_000)
         const paused = await media.locator("video").evaluate((clip) =>
           (clip as HTMLVideoElement).paused
         )
@@ -317,7 +318,7 @@ function motionAndPosterSpecs(): Spec[] {
       run: async (page) => {
         const { media } = await homeHero(page, "Demo video")
         await media.getByRole("link", { name: "Play video: A test pattern" }).waitFor()
-        await page.waitForTimeout(1_000)
+        await hold(1_000)
         const videos = await media.locator("video").count()
         if (videos > 0) throw new Error("a video started before the press")
       },
@@ -352,10 +353,10 @@ function axeSpecs(): Spec[] {
       await page.addStyleTag({ content: `[data-card-part="demo"] { background-image: none; }` })
       const card = "#demo-PageHero"
       await page.locator(card).scrollIntoViewIfNeeded()
-      const results = [await axePasses(page, [card])]
+      const results = [await axeCleanIn(page, [card])]
       for (const media of ["Demo video", "Portrait screenshot"] as const) {
         await homeHero(page, media)
-        results.push(await axePasses(page, [card]))
+        results.push(await axeCleanIn(page, [card]))
       }
       return results.join(", ")
     },

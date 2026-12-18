@@ -139,6 +139,15 @@ describe("AuthForm", () => {
     expect(attr(inputTag(signUp, "login"), "autocomplete")).toBe("username")
   })
 
+  it("keeps phones from capitalising, autocorrecting or spellchecking the login, in both modes", () => {
+    for (const mode of ["sign-in", "sign-up"] as const) {
+      const login = inputTag(render(<AuthForm {...base} mode={mode} />), "login")
+      expect(attr(login, "autocapitalize")).toBe("none")
+      expect(attr(login, "autocorrect")).toBe("off")
+      expect(attr(login, "spellcheck")).toBe("false")
+    }
+  })
+
   it("switches the submit label with mode", () => {
     expect(render(<AuthForm {...base} mode="sign-in" />)).toContain(">Sign in<")
     expect(render(<AuthForm {...base} mode="sign-up" />)).toContain(">Sign up<")
@@ -334,6 +343,19 @@ describe("AuthForm", () => {
     expect(render(<AuthForm {...base} step="one-time-code" />)).toContain(
       'aria-label="Verify code"',
     )
+  })
+
+  it("names the form with the caller's `ariaLabel` on every step", () => {
+    const credentials = render(<AuthForm {...base} ariaLabel="Sign in with passkeys" />)
+    expect(credentials).toContain('aria-label="Sign in with passkeys"')
+    expect(credentials).not.toContain('aria-label="Sign in"')
+    const code = render(<AuthForm {...base} step="one-time-code" ariaLabel="Check your email" />)
+    expect(code).toContain('aria-label="Check your email"')
+    expect(code).not.toContain('aria-label="Verify code"')
+  })
+
+  it("falls back to the default name when `ariaLabel` is empty", () => {
+    expect(render(<AuthForm {...base} ariaLabel="" />)).toContain('aria-label="Sign in"')
   })
 
   it("gives two instances on the same page different field ids", () => {
