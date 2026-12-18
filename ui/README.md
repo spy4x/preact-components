@@ -1558,7 +1558,8 @@ distinct keys" rule, and nothing enforces it.
 
 A real `<form action method>` that posts on its own before hydration, or whenever `onSubmit` is
 left out, and calls `onSubmit(formData)` in the background once one is given, keeping the page in
-place. `method` defaults to `"post"` unconditionally — the same decision `system/`'s `AuthForm`
+place. `formData` includes the pressed submit button's `name` and `value`, as a native post does.
+`method` defaults to `"post"` unconditionally — the same decision `system/`'s `AuthForm`
 makes — so a submit in the gap before hydration finishes never puts a field's value in the address
 bar; `action` is never defaulted, since an endpoint is always the caller's to name.
 
