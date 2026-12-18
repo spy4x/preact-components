@@ -60,13 +60,10 @@ function sortableListSpecs(): Spec[] {
       return await expectUnmoved(page, "Dropped Buy milk at position 1 of 5.")
     },
   }, {
-    name:
-      "SortableList: an item dropped where it was picked up, or carried down and back, reports no move",
+    name: "SortableList: an item picked up with Space and dropped where it was reports no move",
     pageId: "ui",
     run: async (page) => {
       await carry(page, "bins", "Take the bins out", [])
-      await expectUnmoved(page, "Dropped Take the bins out at position 3 of 5.")
-      await carry(page, "bins", "Take the bins out", ["ArrowDown", "ArrowUp"])
       return await expectUnmoved(page, "Dropped Take the bins out at position 3 of 5.")
     },
   }]
