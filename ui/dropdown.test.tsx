@@ -30,6 +30,21 @@ describe("Dropdown", () => {
     expect(html.endsWith("</div></details>")).toBe(true)
   })
 
+  it("server-renders a dropdown inside another's panel out of the pc-menu group, so opening it leaves its parent open", () => {
+    const html = render(
+      <Dropdown trigger="Outer" triggerNamedByContent>
+        <Dropdown trigger="Inner" triggerNamedByContent>
+          <DropdownItem href="/a">First</DropdownItem>
+        </Dropdown>
+      </Dropdown>,
+    )
+    const details = html.match(/<details[^>]*>/g) ?? []
+
+    expect(details).toHaveLength(2)
+    expect(details[0]).toContain(`name="pc-menu"`)
+    expect(details[1]).not.toContain("name=")
+  })
+
   it("leaves the fallback's panel to the details, not to a hidden class", () => {
     const html = render(<Dropdown trigger="Menu" triggerNamedByContent>item</Dropdown>)
     const panelClasses = attrOf(html, /<div[^>]*>/, "class") ?? ""
