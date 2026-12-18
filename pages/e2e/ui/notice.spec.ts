@@ -1,5 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright"
 import type { Page } from "playwright-core"
+import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 
 /** The drawn boxes of a guide notice's glyph, its body text and its action button. */
@@ -14,10 +15,7 @@ async function noticeBoxes(page: Page, e2e: string, body: string) {
   if (glyph === null || text === null || action === null) {
     throw new Error(`${e2e}: the glyph, the text or the action is not drawn`)
   }
-  const { violations } = await new AxeBuilder({ page }).include(`[data-e2e="${e2e}"]`).analyze()
-  if (violations.length > 0) {
-    throw new Error(violations.map((v) => `${v.id}: ${v.help}`).join("; "))
-  }
+  await axeCleanIn(page, `[data-e2e="${e2e}"]`)
   return { glyph, text, action }
 }
 
