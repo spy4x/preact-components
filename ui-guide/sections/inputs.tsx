@@ -2225,6 +2225,12 @@ export const inputDemos = {
       },
       { name: "menuLabel", type: "string", description: "The menu's accessible name." },
       {
+        name: "panelHeader",
+        type: "ComponentChildren",
+        description:
+          "Drawn above the menu while it is open, such as a field that narrows the items; opening focuses its field, and Arrow Down from there reaches the first item. `FilterBar`'s `searchable` menu uses it.",
+      },
+      {
         name: "vertical / horizontal",
         type: `"auto" | "up" | "down" / "start" | "end" | "left" | "right"`,
         default: `"auto" / "end"`,
@@ -2602,6 +2608,18 @@ export const inputDemos = {
         description:
           "Utilities for the trigger button, merged after its defaults; `class` goes on the root.",
       },
+      {
+        name: "panelClass",
+        type: "string",
+        description:
+          "Utilities for the panel, merged after its defaults, such as a sheet at the bottom on a phone.",
+      },
+      {
+        name: "scrimClass",
+        type: "string",
+        description:
+          "Utilities for a scrim drawn behind the open panel, such as a phone sheet's backdrop; tapping it closes the panel without reaching the page underneath.",
+      },
     ],
     snippet: `<DateRangePicker
   range={range.value}
@@ -2622,6 +2640,13 @@ export const inputDemos = {
 
 // Size the trigger button itself; class would go on the root container.
 <DateRangePicker {...props} triggerClass="h-11 min-w-0" />
+
+// Open the panel as a sheet at the bottom on a phone.
+<DateRangePicker
+  {...props}
+  panelClass="max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:w-auto"
+  scrimClass="fixed inset-0 z-50 bg-scrim sm:hidden"
+/>
 
 // Week presets: weeks start on Monday unless firstWeekday says otherwise (7 is Sunday).
 <DateRangePicker
