@@ -604,6 +604,7 @@ SubscriptionStatusValue	type	@spy4x/preact-ui/billing	A subscription status: thi
 ConfirmDialogSecondaryAction	type	@spy4x/preact-ui/confirm-dialog	The optional third answer of a `ConfirmDialog`, between cancel and confirm.
 CommandPaletteSelectDetails	type	@spy4x/preact-ui/command-palette	What a pick tells `onSelect` and `run` besides the option.
 CommandPaletteTrigger	type	@spy4x/preact-ui/command-palette	What a `CommandPalette`'s `trigger` function gets to draw a trigger of its own, such as an app shell's search button.
+DropdownItemLabels	type	@spy4x/preact-ui/dropdown	The words of a `DropdownItem`, each with an English default.
 MENU_GROUP	constant	@spy4x/preact-ui/dropdown	The `name` of the exclusive `<details>` group that every library menu drawn as a `<details>` joins: a `Dropdown` before it hydrates, and `SiteHeader`'s mobile menu.
 dropdownOpensUp	helper	@spy4x/preact-ui/dropdown	Whether a `vertical="auto"` menu opens upward.
 dropdownShiftX	helper	@spy4x/preact-ui/dropdown	How far an open panel moves sideways to stay on screen, in pixels; negative moves it left.

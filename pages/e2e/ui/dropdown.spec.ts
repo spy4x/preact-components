@@ -704,6 +704,29 @@ export const specs: readonly Spec[] = [
   ...dangerItemContrastSpecs(),
   ...itemFocusRingSpecs(),
   {
+    name: "DropdownItem newTab: the link is a menu item that opens in a new tab, is announced " +
+      "as doing so, and the menu passes axe",
+    pageId: "ui",
+    run: async (page) => {
+      const menu = page.locator(`#demo-DropdownItem [role="menu"][aria-label="Item shapes"]`)
+      const item = menu.getByRole("menuitem", { name: /opens in a new tab/ })
+      await item.waitFor()
+      const seen = await item.evaluate((element) => ({
+        e2e: element.getAttribute("data-e2e"),
+        target: element.getAttribute("target"),
+        rel: element.getAttribute("rel"),
+      }))
+      if (
+        seen.e2e !== "dropdown-item-new-tab" || seen.target !== "_blank" ||
+        !seen.rel?.includes("noopener")
+      ) {
+        throw new Error(`the new-tab item: ${JSON.stringify(seen)}`)
+      }
+      await axeCleanIn(page, `#demo-DropdownItem [role="menu"][aria-label="Item shapes"]`)
+      return JSON.stringify(seen)
+    },
+  },
+  {
     name:
       "DropdownItem: in a menu capped at 240 px a 30-character label wraps onto a second line " +
       "and its two-key hint stays whole inside the menu",
