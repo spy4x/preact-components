@@ -79,7 +79,8 @@ export interface DropdownBaseProps {
   /**
    * Which way the menu opens. `"auto"`, the default, prefers down: it flips up only when the menu
    * does not fit below the trigger but fits above it; otherwise a menu that runs past the bottom of
-   * the viewport scrolls the page to show itself (see {@link dropdownOpensUp}).
+   * the viewport scrolls the page to show itself (see {@link dropdownOpensUp}). An upward panel
+   * carries `data-opens-up`, so `panelClasses` that place the panel themselves can follow the flip.
    */
   vertical?: "auto" | "up" | "down"
   /**
@@ -652,6 +653,9 @@ export function Dropdown(props: DropdownProps): JSX.Element {
       panel.offsetHeight,
       document.documentElement.clientHeight,
     )
+    // Marked now, not by the render this write sets off: Preact runs the focus effect below before
+    // that render, and focus would scroll the page to a panel still placed where it opened last.
+    panel.toggleAttribute("data-opens-up", autoOpensUp.value)
   }, [open, vertical])
 
   // A menu that would run off the side of a narrow screen moves back onto it before paint. It
@@ -854,6 +858,7 @@ export function Dropdown(props: DropdownProps): JSX.Element {
         open || !isEnhanced ? "" : "hidden",
         panelClasses,
       )}
+      data-opens-up={opensUp || undefined}
       {...(withHeader ? {} : menuAttributes)}
       onClick={handlePanelClick}
     >
