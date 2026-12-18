@@ -2128,7 +2128,9 @@ export const specs: readonly Spec[] = [
   },
   {
     name: "AppShell on a touch screen at 1024 px: a label wraps only between words, and " +
-      '"Notifications" never breaks between two letters and fits centred inside the column',
+      '"Notifications" and the connection\'s "Reconnecting…" never break between two letters and ' +
+      "fit centred inside the column, cut with an ellipsis where they cannot be hyphenated; at " +
+      "390 px the strip above the tab bar holds the whole word",
     pageId: "system",
     run: async (page) => {
       const session = await page.context().newCDPSession(page)
@@ -2137,6 +2139,8 @@ export const specs: readonly Spec[] = [
       if (!(await page.evaluate(() => matchMedia("(hover: none)").matches))) {
         throw new Error("touch emulation did not make the screen (hover: none)")
       }
+      await inCard(page, APP, "app-shell-demo-connection").selectOption("reconnecting")
+      await inCard(page, APP, "app-shell-connection").waitFor({ state: "attached" })
       const column = inCard(page, APP, "rail-shell-column")
       await column.scrollIntoViewIfNeeded()
       const labels = column.locator("[data-rail-cell] span").filter({ hasNotText: /\s/ })
@@ -2160,24 +2164,38 @@ export const specs: readonly Spec[] = [
           return { text, lines: tops.size, hyphenOnly }
         })
       )
-      const notifications = words.find((word) => word.text === "Notifications")
-      if (!notifications) throw new Error(`no visible "Notifications" label among ${words.length}`)
-      // The word must sit inside the column, centred on its cell, not run into the border.
-      const fit = await column.getByText("Notifications", { exact: true }).evaluate((span) => {
-        const range = document.createRange()
-        range.selectNodeContents(span)
-        const text = range.getBoundingClientRect()
-        const cell = span.closest("a, button")!.getBoundingClientRect()
-        const edge = span.closest("aside")!.getBoundingClientRect()
-        const offCentre = Math.abs((text.left + text.right) / 2 - (cell.left + cell.right) / 2)
-        return {
-          inside: text.left >= edge.left && text.right <= edge.right - 1,
-          offCentre: Math.round(offCentre * 10) / 10,
-          seen: `text ${text.left}–${text.right}, column ${edge.left}–${edge.right}`,
+      const fits: string[] = []
+      for (const label of ["Notifications", "Reconnecting…"]) {
+        if (!words.some((word) => word.text === label)) {
+          throw new Error(`no visible "${label}" label among ${words.length}`)
         }
-      })
-      if (!fit.inside || fit.offCentre > 1) {
-        throw new Error(`"Notifications" does not fit: ${fit.seen}, ${fit.offCentre} px off centre`)
+        // The word must sit inside the column, centred on its cell, not run into the border. A
+        // word wider than the label, where the browser has no dictionary to hyphenate it, is cut
+        // by the label's box and ends in an ellipsis.
+        // `first()`: the connection's tooltip repeats its word, after the label.
+        const fit = await column.getByText(label, { exact: true }).first().evaluate((span) => {
+          const range = document.createRange()
+          range.selectNodeContents(span)
+          const text = range.getBoundingClientRect()
+          const box = span.getBoundingClientRect()
+          const style = getComputedStyle(span)
+          const cut = text.width > box.width + 0.5
+          const shown = cut ? box : text
+          const cell = span.parentElement!.getBoundingClientRect()
+          const edge = span.closest("aside")!.getBoundingClientRect()
+          const offCentre = Math.abs((shown.left + shown.right) / 2 - (cell.left + cell.right) / 2)
+          return {
+            inside: shown.left >= edge.left && shown.right <= edge.right - 1,
+            ellipsis: !cut || (style.overflowX === "hidden" && style.textOverflow === "ellipsis"),
+            offCentre: Math.round(offCentre * 10) / 10,
+            seen: `${cut ? "cut " : ""}text ${shown.left}–${shown.right}, ` +
+              `column ${edge.left}–${edge.right}`,
+          }
+        })
+        if (!fit.inside || !fit.ellipsis || fit.offCentre > 1) {
+          throw new Error(`"${label}" does not fit: ${fit.seen}, ${fit.offCentre} px off centre`)
+        }
+        fits.push(`${label}: ${fit.seen}`)
       }
       const split = words.filter((word) => word.lines > 1 && !word.hyphenOnly)
       if (split.length > 0) {
@@ -2185,7 +2203,25 @@ export const specs: readonly Spec[] = [
           `split between letters with no hyphen: ${split.map((word) => word.text).join(", ")}`,
         )
       }
-      return words.map((word) => `${word.text} on ${word.lines} line(s)`).join(", ")
+      // Below md the column is hidden and the connection is a strip above the tab bar.
+      await page.setViewportSize({ width: 390, height: 844 })
+      const strip = inCard(page, APP, "app-shell-offline-strip")
+      await strip.scrollIntoViewIfNeeded()
+      const phone = await strip.evaluate((element) => {
+        const range = document.createRange()
+        range.selectNodeContents(element)
+        const text = range.getBoundingClientRect()
+        const box = element.getBoundingClientRect()
+        return {
+          inside: element.textContent === "Reconnecting…" && text.left >= box.left &&
+            text.right <= box.right && box.right <= innerWidth,
+          seen:
+            `"${element.textContent}" ${text.left}–${text.right}, strip ${box.left}–${box.right}`,
+        }
+      })
+      if (!phone.inside) throw new Error(`the phone strip does not hold the word: ${phone.seen}`)
+      return words.map((word) => `${word.text} on ${word.lines} line(s)`).join(", ") +
+        `; ${fits.join("; ")}; at 390 px ${phone.seen}`
     },
   },
   {
@@ -2283,6 +2319,88 @@ export const specs: readonly Spec[] = [
         await tab.and(page.locator(":focus")).waitFor()
       }
       return "focus back on the account tab after the close button, Escape and a backdrop tap"
+    },
+  },
+  {
+    name: "Rail below md on a touch screen: a tap on the sheet's backdrop closes it and returns " +
+      "focus to More",
+    pageId: "system",
+    run: async (page) => {
+      const browser = page.context().browser()
+      if (browser === null) throw new Error("the spec's page has no browser to open a context in")
+      const context = await browser.newContext({
+        hasTouch: true,
+        viewport: { width: 390, height: 844 },
+      })
+      try {
+        const tab = await context.newPage()
+        await tab.goto(page.url())
+        await tab.locator(`html[data-hydrated="true"]`).waitFor()
+        const more = inCard(tab, RAIL_CARD, "rail-shell-more")
+        const sheet = inCard(tab, RAIL_CARD, "rail-shell-dialog")
+        if (await sheet.getAttribute("closedby") !== "any") {
+          throw new Error(`the sheet's closedby is ${await sheet.getAttribute("closedby")}`)
+        }
+        await more.scrollIntoViewIfNeeded()
+        await more.tap()
+        await sheet.waitFor({ state: "visible" })
+        // Settles a task after the `close` event, once every close listener, the sheet's own
+        // included, has run: focus is read where it ends, not where the dialog first restored it.
+        // Armed before the tap, so the listener is in place when the sheet closes.
+        await sheet.evaluate((dialog: Element & { e2eClosed?: Promise<void> }) => {
+          dialog.e2eClosed = new Promise<void>((resolve) =>
+            dialog.addEventListener("close", () => setTimeout(resolve), { once: true })
+          )
+        })
+        // The sheet sits at the bottom; the window's top-left corner is backdrop.
+        await tab.touchscreen.tap(8, 8)
+        await sheet.evaluate((dialog: Element & { e2eClosed?: Promise<void> }) => dialog.e2eClosed)
+        const focused = await tab.evaluate(() => document.activeElement?.outerHTML.slice(0, 80))
+        if (!(await more.evaluate((button) => button === document.activeElement))) {
+          throw new Error(`after a backdrop tap focus is on ${focused}, not More`)
+        }
+        return "a backdrop tap closed the sheet and focus is on More"
+      } finally {
+        await context.close()
+      }
+    },
+  },
+  {
+    name:
+      "AppShell and RailShell: the first cell sits 12 px below the column's top whether it is " +
+      "the switcher or, in the admin with none, a destination, and the first destination under " +
+      "a switcher sits at 76 px",
+    pageId: "system",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      // The y of the first top-zone control and of the first destination, from the column's top.
+      const offsets = (column: Locator) =>
+        column.evaluate((aside) => {
+          const top = aside.getBoundingClientRect().top
+          const y = (selector: string) => {
+            const cell = aside.querySelector(selector)
+            return cell ? cell.getBoundingClientRect().top - top : null
+          }
+          return {
+            tile: y(`[data-e2e="rail-shell-top"] :is(a, button)`),
+            nav: y(`[data-e2e="rail-shell-rail"] :is(a, button)`),
+          }
+        })
+      const column = inCard(page, APP, "rail-shell-column")
+      await column.scrollIntoViewIfNeeded()
+      const product = await offsets(column)
+      await inCard(page, APP, "app-shell-demo-admin").check()
+      await inCard(page, APP, "rail-shell-top").waitFor({ state: "detached" })
+      const admin = await offsets(column)
+      const railShell = await offsets(rail(page, "rail-shell-column"))
+      const seen = `product ${JSON.stringify(product)}, admin ${JSON.stringify(admin)}, ` +
+        `RailShell ${JSON.stringify(railShell)}`
+      // 12 px of column padding; then a 48 px switcher and its 16 px margin: 76 px.
+      if (
+        product.tile !== 12 || admin.tile !== null || admin.nav !== 12 || product.nav !== 76 ||
+        railShell.tile !== 12 || railShell.nav !== 76
+      ) throw new Error(`the first cells are off: ${seen}`)
+      return seen
     },
   },
   {

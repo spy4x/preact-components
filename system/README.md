@@ -1561,9 +1561,10 @@ root element the tab bar's scroll padding (`pc-scroll-pb-tab-bar`, setting `scro
 to `--pc-tab-bar-room`), so a control tabbed to near the bottom scrolls into view above it. Because
 that selector targets `:root:has(...)`, it overrides any `scroll-padding-bottom` the app set on
 `html` below `md`; an app that needs extra scroll room on `:root` there adds it onto
-`--pc-tab-bar-room` with a more specific rule or on its own scroll container. A 24 px band above
-the bar, the bar's own surface faded in, takes taps for neither the page nor a tab, so a page link
-half under the dock's top edge is never a tap away from a tab, as axe's `target-size` rule asks. One case stays open: a link peeking out under the bar's last pixels,
+`--pc-tab-bar-room` with a more specific rule or on its own scroll container. Without a `footer`,
+a 24 px band above the bar, the bar's own surface faded in, takes taps for neither the page nor a tab, so a page link
+half under the dock's top edge is never a tap away from a tab, as axe's `target-size` rule asks.
+With a `footer`, which ends the page right above the bar, there is no band. One case stays open: a link peeking out under the bar's last pixels,
 past the window's foot, still fails that rule where the device reports no bottom inset.
 `tabBarNotice` is drawn right above the bar, such as an offline strip. Inside a bounded, scrolling
 container, pass `class="min-h-full"` in place of the default `min-h-dvh`, and that container becomes

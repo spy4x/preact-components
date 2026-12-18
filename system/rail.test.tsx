@@ -813,7 +813,15 @@ describe("Rail for a site: RailEntry, sheet-only items, footer", () => {
     }
   })
 
-  it("opens the dock with a 24 px fade band above the notice and the tab bar", () => {
+  it("draws no fade band above the tab bar when Rail has a footer, which already ends the page", () => {
+    const html = render(
+      <Rail items={itemsOf(2)} footer={<footer data-e2e="site-footer">foot</footer>}>page</Rail>,
+    )
+    expect(html).toContain('data-e2e="rail-shell-tabbar"')
+    expect(html).not.toContain("rail-shell-dock-fade")
+  })
+
+  it("opens the dock with a 24 px fade band above the notice and the tab bar with no footer", () => {
     const html = render(
       <Rail items={itemsOf(2)} tabBarNotice={<p data-e2e="notice">offline</p>}>page</Rail>,
     )
