@@ -16,7 +16,7 @@ import { forwardRef } from "./forward-ref.ts"
  */
 export interface InputProps extends Omit<JSX.InputHTMLAttributes<HTMLInputElement>, "class"> {
   /**
-   * Utilities after `.pc-input`, merged through `cn` (#861): of two utilities of one group, the last
+   * Utilities after `.pc-input`, merged through `cn`: of two utilities of one group, the last
    * one stays. Narrowed from Preact's `Signalish<string>`: this package never renders a signal in
    * `class`.
    */

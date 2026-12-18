@@ -105,6 +105,12 @@ describe("UsageMeter", () => {
     expect(html).not.toContain("<svg")
   })
 
+  it("clamps aria-valuenow to 0 for a negative reading", () => {
+    const html = render(<UsageMeter used={-20} limit={500} format={euros} label="Refunds" />)
+    expect(attribute(html, "aria-valuenow")).toBe("0")
+    expect(attribute(html, "aria-valuemin")).toBe("0")
+  })
+
   it("clamps aria-valuenow to the limit over it, and says how far over", () => {
     const html = render(<UsageMeter used={512} limit={500} format={euros} label="Clothes" />)
     expect(attribute(html, "aria-valuenow")).toBe("500")

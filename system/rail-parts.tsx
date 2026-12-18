@@ -13,7 +13,7 @@
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { cn } from "@spy4x/preact-cn"
 import { ariaKeyShortcutList, useApplePlatform } from "@spy4x/preact-ui/hotkeys"
-import { ENGLISH, useT } from "@spy4x/preact-ui/i18n"
+import { ENGLISH, useLabels, useT } from "@spy4x/preact-ui/i18n"
 import { Kbd, KBD_LABELS, type KbdLabels, keyFaces, sequenceSteps } from "@spy4x/preact-ui/kbd"
 import { followLinkClick, isPlainClick, type LinkClickEvent } from "@spy4x/preact-ui/link"
 import { type ComponentChildren, createContext, type JSX } from "preact"
@@ -43,20 +43,21 @@ export const sectionRule = "divide-y divide-(--color-border-subtle)"
 
 /**
  * An entry at rest: a muted icon, the canvas step and the foreground under the pointer. Ink's hover
- * step is its current row's surface, so in the rail ink hovers on the card step instead and the
- * current cell keeps a fill of its own.
+ * step is its current row's surface, one faint step off the rail, so in the rail ink hovers on its
+ * canvas instead: a step darker than the rail, while the current cell is a step lighter.
  */
 export const entryIdle =
-  "text-muted hover:bg-hover [[data-theme=ink]_&]:hover:bg-(--color-surface-card) hover:text-foreground"
+  "text-muted hover:bg-hover [[data-theme=ink]_&]:hover:bg-canvas hover:text-foreground"
 
 /**
  * The current entry: a tint of the accent (step 100 in light, the selected tint in dark) with its
- * text and icon in the selected colour, so it differs from a hovered entry's neutral fill. Ink sets
- * its own pair, `--color-surface-active` behind and `--color-nav-active` on top, and they win.
- * Forced colours drop every fill, so there a 2 px outline in the text colour marks it instead.
+ * text and icon in the selected colour, so it differs from a hovered entry's neutral fill. Ink
+ * colours it with `--color-nav-active` on its track step (0.40 lightness on a 0.26 rail): its own
+ * `--color-surface-active` (0.30) is too close to the rail to find the page by. Forced colours drop
+ * every fill, so there a 2 px outline in the text colour marks it instead.
  */
 export const entryCurrent =
-  "bg-[var(--color-surface-active,var(--color-accent-100))] dark:bg-[var(--color-surface-active,var(--color-selected-soft))] text-[color:var(--color-nav-active,var(--color-selected-text))] font-semibold forced-colors:outline-2 forced-colors:outline-solid forced-colors:outline-[CanvasText]"
+  "bg-[var(--color-surface-active,var(--color-accent-100))] dark:bg-[var(--color-surface-active,var(--color-selected-soft))] [[data-theme=ink]_&]:dark:bg-(--color-track) text-[color:var(--color-nav-active,var(--color-selected-text))] font-semibold forced-colors:outline-2 forced-colors:outline-solid forced-colors:outline-[CanvasText]"
 
 /**
  * The labels variant's mark on its current entry, on top of {@link entryCurrent}: a 3 px bar in
@@ -86,9 +87,12 @@ export function CurrentBar(props: { place: Exclude<EntryPlace, "sheet"> }): JSX.
 export const entryPrimary =
   "border border-transparent bg-accent-900 text-accent-foreground hover:bg-accent-800 dark:border-accent-400 dark:bg-accent-600 dark:hover:bg-accent-700"
 
-/** What every entry shares: a rounded, focusable cell whose colours ease under motion-safe. */
+/**
+ * What every entry shares: a rounded, focusable cell whose colours ease under motion-safe. The
+ * outline colour is left out of the transition, so the focus ring shows at once, not over 150 ms.
+ */
 const entryBase = cn(
-  "relative flex min-w-0 cursor-pointer items-center rounded-primary text-xs font-medium motion-safe:transition-colors motion-safe:duration-150",
+  "relative flex min-w-0 cursor-pointer items-center rounded-primary text-xs font-medium motion-safe:transition-[color,background-color,border-color] motion-safe:duration-150",
   focusRing,
 )
 
@@ -122,23 +126,37 @@ const entryPlace: Record<Exclude<EntryPlace, "rail">, string> = {
  * single word wider than the cell, such as "Notifications", is hyphenated where the browser has a
  * dictionary for the page's `lang`; it is never split between two letters with no hyphen. In the
  * labels variant it stops at two lines and ends in an ellipsis. In the icons variant on a screen
- * with no hover, the label is shown with `overflow: visible`, which cancels both: a word wider
- * than the cell overflows it slightly, inside the 72 px column, and is not clipped.
+ * with no hover, the label is shown the same way and reaches 4 px past each side of its 64 px
+ * cell, the column's full 72 px, so a word such as "Notifications" fits centred without a hyphen.
  */
+/** A tab's label, More's included: medium even on the current tab, see {@link labelClasses}. */
+export const tabLabel = "min-w-0 max-w-full truncate tracking-tight font-medium"
+
 const cellLabelText =
   "min-w-0 max-w-full text-center leading-4 tracking-tight line-clamp-2 break-normal hyphens-auto text-ellipsis"
 
 /**
  * The label in each place. In the icons variant it is visually hidden and names the cell; on a
  * screen with no hover it shows under the icon, as in the labels variant. A desktop entry with no
- * icon always shows its label.
+ * icon always shows its label. A tab's label stays medium when its tab is current, so it keeps the
+ * width it has at rest and a label that fits idle never truncates once it is the current page.
  */
 function labelClasses(place: EntryPlace, variant: RailVariant, hasIcon: boolean): string {
-  if (place === "tab") return "min-w-0 max-w-full truncate tracking-tight"
+  if (place === "tab") return tabLabel
   if (place === "sheet") return "min-w-0 flex-1 truncate"
   if (variant === "labels" || !hasIcon) return cellLabelText
-  return cn(cellLabelText, "sr-only [@media(hover:none)]:not-sr-only")
+  return iconsCellLabel
 }
+
+/**
+ * The label of an icons-variant cell with an icon, such as the connection's. Hidden only where the
+ * screen can hover, so on a touch screen nothing undoes `sr-only` and the label keeps the clamp's
+ * `overflow: hidden`.
+ */
+export const iconsCellLabel = cn(
+  cellLabelText,
+  "[@media(hover:hover)]:sr-only [@media(hover:none)]:-mx-1 [@media(hover:none)]:max-w-none [@media(hover:none)]:self-stretch",
+)
 
 /**
  * A counter's badge: the accent in light, step 400 with dark text in the dark palettes. A ring in
@@ -163,14 +181,15 @@ function badgeClasses(place: EntryPlace, variant: RailVariant): string {
  * as `--rail-tip-x` and `--rail-tip-y`; until then (`data-placed` missing) it is not drawn at all.
  *
  * It shows 300 ms after the pointer comes to rest on the cell, or at once when the cell's control
- * has keyboard focus, and hides at once when neither holds. The delay is a delay, not an animation,
- * so it stays under reduced motion; only the fade is motion-safe. It is hidden while the cell's
+ * has keyboard focus, and hides at once when neither holds: only the shown state carries the fade,
+ * so leaving runs no transition. The delay is a delay, not an animation, so it stays under reduced
+ * motion; only the fade is motion-safe. It is hidden while the cell's
  * menu is open, after Escape (the column's `data-tips-hidden`), and always on a screen with no
  * hover. A transparent strip before it covers the gap back to the cell, so the pointer can rest on
  * the hint (WCAG 1.4.13).
  */
 export const tooltip =
-  "fixed top-[var(--rail-tip-y)] start-[var(--rail-tip-x)] z-40 block -translate-y-1/2 invisible opacity-0 transition-[visibility] duration-0 motion-safe:transition-[opacity,visibility] motion-safe:duration-150 group-hover/cell:visible group-hover/cell:opacity-100 group-hover/cell:delay-300 group-has-[:focus-visible]/cell:visible group-has-[:focus-visible]/cell:opacity-100 group-has-[:focus-visible]/cell:delay-0 not-data-[placed]:hidden group-has-[[aria-expanded=true]]/cell:hidden group-data-[tips-hidden]/rail:hidden [@media(hover:none)]:hidden before:absolute before:inset-y-0 before:end-full before:w-6"
+  "fixed top-[var(--rail-tip-y)] start-[var(--rail-tip-x)] z-40 block -translate-y-1/2 invisible opacity-0 transition-[visibility] duration-0 group-hover/cell:visible group-hover/cell:opacity-100 group-hover/cell:delay-300 group-hover/cell:motion-safe:transition-[opacity,visibility] group-hover/cell:motion-safe:duration-150 group-has-[:focus-visible]/cell:visible group-has-[:focus-visible]/cell:opacity-100 group-has-[:focus-visible]/cell:delay-0 group-has-[:focus-visible]/cell:motion-safe:transition-[opacity,visibility] group-has-[:focus-visible]/cell:motion-safe:duration-150 not-data-[placed]:hidden group-has-[[aria-expanded=true]]/cell:hidden group-data-[tips-hidden]/rail:hidden [@media(hover:none)]:hidden before:absolute before:inset-y-0 before:end-full before:w-6"
 const tooltipBubble =
   "block max-w-xs rounded-control bg-foreground px-2 py-1 text-xs font-medium text-canvas shadow-popover"
 
@@ -389,7 +408,8 @@ export function entryKeyShortcuts(
 /**
  * A cell's tooltip words: the label, and the first of {@link RailItem.keyshortcuts} in brackets as
  * the platform writes it, such as "Search (Ctrl+K)" or "Search (⌘K)". A sequence's presses are
- * separated by a space on every platform: "Transactions (G X)".
+ * joined by {@link KbdLabels.then}, as `Kbd` joins them: "Transactions (G then X)". The `+` key is
+ * {@link KbdLabels.plus} outside Apple platforms: "Zoom (Ctrl+Plus)", and "Zoom (⌘+)" on them.
  */
 export function entryTip(
   label: string,
@@ -403,7 +423,7 @@ export function entryTip(
   const presses = sequenceSteps(first).map((press) =>
     keyFaces(press, apple, words).map((face) => face.text).join(apple ? "" : "+")
   )
-  return `${label} (${presses.join(" ")})`
+  return `${label} (${presses.join(` ${words.then} `)})`
 }
 
 /**
@@ -427,7 +447,7 @@ function KeyHint(
         keys={keys}
         apple={apple}
         labels={labels}
-        class="flex-wrap justify-center text-current"
+        class="flex-wrap justify-center"
       />
     </span>
   )
@@ -445,6 +465,8 @@ export function Entry(props: EntryProps): JSX.Element {
   const ports: EntryPorts = { navigate, onSelect, navigateLink }
   const { Icon, label, href, key, counter, attributes, keyshortcuts } = item
   const apple = useApplePlatform()
+  // The tooltip's words come from the catalog as the key hint's `Kbd` does, so both say "dann".
+  const kbdWords = useLabels("Kbd", KBD_LABELS, props.kbdLabels)
   const translator = useT()
   const shortcuts = entryKeyShortcuts(keyshortcuts, apple)
   const spoken = item.ariaLabel ?? label
@@ -507,7 +529,7 @@ export function Entry(props: EntryProps): JSX.Element {
     <div class={cellGroup} data-rail-cell="">
       {control}
       {variant === "icons" && Icon && (
-        <RailTooltip>{entryTip(label, keyshortcuts, apple, props.kbdLabels)}</RailTooltip>
+        <RailTooltip>{entryTip(label, keyshortcuts, apple, kbdWords)}</RailTooltip>
       )}
     </div>
   )

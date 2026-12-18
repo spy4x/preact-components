@@ -14,6 +14,7 @@
 import { fromFileUrl, join } from "@std/path"
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { stub } from "@std/testing/mock"
 import { FakeTime } from "@std/testing/time"
 import {
   BlockOutcome,
@@ -27,7 +28,10 @@ import {
   DevtoolsClosedError,
   filteredRunLine,
   frameOverviewHydrates,
+  hold,
+  holdMs,
   linearChannel,
+  loadFactor,
   navigateAndLoad,
   openGuidePage,
   PAGE_UNTIL,
@@ -1844,5 +1848,99 @@ describe("browser checks never discard centreInView (#1873)", () => {
         "return value or use requireCentreInView instead of discarding the result; found " +
         discarded.join(", "),
     ).toEqual([])
+  })
+})
+
+describe("hold grows a nothing-happens wait with the throttle and the host's load (#1922)", () => {
+  it("loadFactor is the 1-minute load per core, clamped to 1 at least and 4 at most", () => {
+    expect(loadFactor(32, 16)).toBe(2)
+    expect(loadFactor(24, 16)).toBe(1.5)
+    expect(loadFactor(8, 16)).toBe(1)
+    expect(loadFactor(100, 16)).toBe(4)
+  })
+
+  it("loadFactor is 1 for a non-finite, zero or negative load or core count", () => {
+    for (
+      const [load1, cores] of [
+        [Number.NaN, 16],
+        [Number.POSITIVE_INFINITY, 16],
+        [0, 16],
+        [-3, 16],
+        [32, Number.NaN],
+        [32, Number.POSITIVE_INFINITY],
+        [32, 0],
+        [32, -16],
+      ]
+    ) {
+      expect(loadFactor(load1, cores), `loadFactor(${load1}, ${cores})`).toBe(1)
+    }
+  })
+
+  /**
+   * Starts `hold(ms)` with `Deno.loadavg` answering `loadavg` on a fake clock, and returns whether
+   * it had resolved at `expectedMs - 1` and at `expectedMs`.
+   */
+  async function holdTimeline(
+    ms: number,
+    loadavg: () => number[],
+    expectedMs: number,
+  ): Promise<{ early: boolean; onTime: boolean }> {
+    const time = new FakeTime()
+    try {
+      using _ = stub(Deno, "loadavg", loadavg)
+      let done = false
+      const pending = hold(ms).then(() => done = true)
+      await time.tickAsync(expectedMs - 1)
+      const early = done
+      await time.tickAsync(1)
+      const onTime = done
+      await pending
+      return { early, onTime }
+    } finally {
+      time.restore()
+    }
+  }
+
+  const cores = navigator.hardwareConcurrency
+
+  it("waits ms times timeoutScale on an idle host", async () => {
+    await withTimeoutScale(4, async () => {
+      expect(await holdTimeline(100, () => [cores / 2, 0, 0], 400))
+        .toEqual({ early: false, onTime: true })
+    })
+  })
+
+  it("waits ms times the load per core on a loaded host", async () => {
+    expect(await holdTimeline(100, () => [cores * 3, 0, 0], 300))
+      .toEqual({ early: false, onTime: true })
+  })
+
+  it("multiplies timeoutScale and the load factor", async () => {
+    await withTimeoutScale(2, async () => {
+      expect(await holdTimeline(100, () => [cores * 4, 0, 0], 800))
+        .toEqual({ early: false, onTime: true })
+    })
+  })
+
+  it("waits the unscaled ms when the load average cannot be read", async () => {
+    const denied = () => {
+      throw new Deno.errors.NotCapable(`Requires sys access to "loadavg"`)
+    }
+    expect(await holdTimeline(100, denied, 100)).toEqual({ early: false, onTime: true })
+  })
+
+  it("waits the unscaled ms when the load average is not a number", async () => {
+    expect(await holdTimeline(100, () => [Number.NaN, 0, 0], 100))
+      .toEqual({ early: false, onTime: true })
+  })
+
+  it("holdMs is the number of milliseconds hold waits, for a page-side wait", async () => {
+    await withTimeoutScale(2, () => {
+      using _ = stub(Deno, "loadavg", () => [cores * 3, 0, 0])
+      expect(holdMs(100)).toBe(600)
+      return Promise.resolve()
+    })
+    using _ = stub(Deno, "loadavg", () => [cores / 2, 0, 0])
+    expect(holdMs(50)).toBe(50)
   })
 })

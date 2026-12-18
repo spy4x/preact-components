@@ -35,6 +35,7 @@ import { compile } from "tailwindcss"
 import { dirname, join } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { BUILD_HASH_FILE, computeBuildFingerprint } from "./build-fingerprint.ts"
+import { readLlms } from "../infra/scripts/llms-join.ts"
 import { demoElementId } from "./src/deep-link.ts"
 import { renderDocument } from "./src/document.tsx"
 import { renderMapPage } from "./src/map-page/page.tsx"
@@ -59,8 +60,6 @@ const REPO_ROOT = dirname(PAGES_DIRECTORY)
 /** What the artefact is built into. Gitignored, and excluded from the repo's own checks. */
 const DIST_DIRECTORY = join(PAGES_DIRECTORY, "dist")
 
-/** Files at the repository root that the build copies to the site root, byte for byte. */
-const LLMS_FILES = ["llms.txt", "llms-full.txt"] as const
 /** GitHub Pages serves a project site from `/<repo>/`; `PAGES_BASE` overrides it for a custom domain. */
 const BASE = normalizeBase(Deno.env.get("PAGES_BASE") ?? DEFAULT_BASE)
 /** Origin written into the canonical and Open Graph URLs. */
@@ -429,6 +428,7 @@ async function main(): Promise<void> {
     [
       "clip.webm",
       "clip.mp4",
+      "clip.vtt",
       "poster.webp",
       "poster-dark.webp",
       "loop-light.webm",
@@ -483,12 +483,12 @@ async function main(): Promise<void> {
     JSON.stringify(createIndex([...siteSearchDemoEntries])),
   )
 
-  // The generated plain-text maps of the library (`deno task llms`), served at the site root. They
-  // are read from the repository root, so a missing file throws here rather than shipping a site
-  // whose `llms.txt` link is a 404.
-  for (const name of LLMS_FILES) {
-    await Deno.copyFile(join(REPO_ROOT, name), join(DIST_DIRECTORY, name))
-  }
+  // The plain-text maps of the library, served at the site root: the committed per-package
+  // `llms/<package>.txt` (`deno task llms`) joined with the package READMEs. A missing package file
+  // throws here rather than shipping a site whose `llms.txt` lacks that package.
+  const llms = await readLlms(pathToFileURL(`${REPO_ROOT}/`))
+  await Deno.writeTextFile(join(DIST_DIRECTORY, "llms.txt"), llms.llms)
+  await Deno.writeTextFile(join(DIST_DIRECTORY, "llms-full.txt"), llms.full)
 
   // Written last, after every other artefact file, so a build that throws partway through never
   // leaves a hash on disk that claims a `dist/` newer than what actually got written — `verify.ts`
@@ -521,7 +521,7 @@ async function main(): Promise<void> {
       } — the Arabic face, fetched only for Arabic text\n` +
       `  ${TYPE_DEMO_DIRECTORY}/index.html, latin.html, japanese.html — the Arabic type rule, a ` +
       `page without it, and Japanese phrase breaks\n` +
-      `  ${LLMS_FILES.join(", ")} — the generated plain-text maps of the library\n` +
+      `  llms.txt, llms-full.txt — the plain-text maps of the library, joined from llms/\n` +
       `  served from ${ORIGIN}${BASE}`,
   )
 }

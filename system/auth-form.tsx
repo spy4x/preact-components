@@ -73,7 +73,9 @@
  * this component passes it straight through. A login with leading whitespace or a password that is
  * meaningfully whitespace-sensitive both survive; normalising either is a decision an app's own
  * auth code is better placed to make, with the rules of the account store behind it, than a
- * component that has never seen that store.
+ * component that has never seen that store. For the same reason the login field turns off a
+ * phone keyboard's capitalisation, autocorrect and spellcheck, so `anna@example.com` is not sent
+ * as `Anna@example.com`.
  *
  * **Every field passes `required` to both `Field` and its control.** `Field` draws the `*` and
  * hands `required` to an element child, but a function child, such as the password's, sets it on
@@ -282,6 +284,19 @@ export interface AuthFormProps {
    * form, and it must not hold a form of its own.
    */
   footer?: ComponentChildren
+  /**
+   * Caller content drawn on the credentials step after the password field and before the submit
+   * button, so the button stays the form's last control: a bot-check widget the submit needs, for
+   * instance. Wrapped in an element carrying `data-e2e="auth-form-before-submit"`; nothing is
+   * rendered for it when this is absent, nor on the one-time-code step.
+   */
+  beforeSubmit?: ComponentChildren
+  /**
+   * The `<form>`'s accessible name, on every step. Defaults to the name of the mode or step
+   * ("Sign in", "Sign up", "Verify code"); give one when two forms on a page would share a name,
+   * such as a sign-in form in the page and another in a dialog. An empty string keeps the default.
+   */
+  ariaLabel?: string
   /** Utilities for the `<form>` itself. */
   class?: string
 }
@@ -319,6 +334,8 @@ export function AuthForm(
     onLoginInput,
     submitVariant = "primary",
     footer,
+    beforeSubmit,
+    ariaLabel,
     class: className,
   }: AuthFormProps,
 ): JSX.Element {
@@ -409,7 +426,7 @@ export function AuthForm(
       action={action}
       method="post"
       onSubmit={handleSubmit}
-      aria-label={formLabel}
+      aria-label={ariaLabel || formLabel}
       class={cn("space-y-4", className)}
       data-e2e="auth-form"
     >
@@ -444,6 +461,9 @@ export function AuthForm(
                 autocomplete={passkeyAutofill && mode === "sign-in"
                   ? "username webauthn"
                   : "username"}
+                autocapitalize="none"
+                autocorrect="off"
+                spellcheck={false}
                 defaultValue={defaultLogin}
                 onInput={onLoginInput &&
                   ((event) => onLoginInput(event.currentTarget.value))}
@@ -471,6 +491,9 @@ export function AuthForm(
                 />
               )}
             </Field>
+            {beforeSubmit !== undefined && beforeSubmit !== null && beforeSubmit !== false
+              ? <div data-e2e="auth-form-before-submit">{beforeSubmit}</div>
+              : null}
             <div class="flex flex-wrap items-center gap-3">
               <Button
                 type="submit"
