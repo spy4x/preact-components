@@ -136,7 +136,7 @@ describe("AppShell", () => {
   it("lets the phone sheet header's e-mail break at its parts", () => {
     const html = shell({ account: { user: { name: "Ada", email: "ada.lovelace@example.com" } } })
     expect(region(html, "app-shell-sheet-account-header", "div")).toContain(
-      "ada<wbr/>.lovelace@<wbr/>example<wbr/>.com",
+      "<span>ada</span><wbr/><span>.lovelace@</span><wbr/><span>example</span><wbr/><span>.com</span>",
     )
   })
 

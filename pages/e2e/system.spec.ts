@@ -2775,8 +2775,9 @@ export const specs: readonly Spec[] = [
       const lines = await email.evaluate((span) => {
         const lines: string[] = []
         let top = -Infinity
-        for (const node of span.childNodes) {
-          const text = node.nodeType === Node.TEXT_NODE ? node.textContent ?? "" : ""
+        const walker = document.createTreeWalker(span, NodeFilter.SHOW_TEXT)
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const text = node.textContent ?? ""
           for (let index = 0; index < text.length; index++) {
             const range = document.createRange()
             range.setStart(node, index)

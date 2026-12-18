@@ -75,27 +75,30 @@ describe("AccountMenu", () => {
     expect(content).toMatch(/alt=""|aria-hidden="true"/)
   })
 
-  it("lets the header's e-mail break only after the @ and before each dot, keeping its text", () => {
+  it("lets the header's e-mail break only after the @ and before each dot, each part its own element, keeping its text", () => {
     /** The header's e-mail span for this address: its classes and its inner markup. */
     const header = (email: string) => {
       const html = render(<AccountMenu user={{ name: "Ada", email }} headerHref="/me" />)
       const start = html.indexOf('data-e2e="account-menu-header"')
-      const span = html.slice(start).match(/<span class="([^"]*text-muted[^"]*)">(.*?)<\/span>/)
+      const span = html.slice(start).match(
+        /<span class="([^"]*text-muted[^"]*)">((?:<span>[^<]*<\/span>|<wbr\/>)*)<\/span>/,
+      )
       if (!span) throw new Error(`no e-mail in the header for ${email}`)
       return { classes: ` ${span[1]} `, inner: span[2] }
     }
     const long = header("alexandra.konstantinopoulou@customer-success.example.com")
     expect(long.inner).toBe(
-      "alexandra<wbr/>.konstantinopoulou@<wbr/>customer-success<wbr/>.example<wbr/>.com",
+      "<span>alexandra</span><wbr/><span>.konstantinopoulou@</span><wbr/>" +
+        "<span>customer-success</span><wbr/><span>.example</span><wbr/><span>.com</span>",
     )
-    expect(long.inner.replace(/<wbr\/>/g, "")).toBe(
+    expect(long.inner.replace(/<wbr\/>|<\/?span>/g, "")).toBe(
       "alexandra.konstantinopoulou@customer-success.example.com",
     )
     expect(long.classes).toContain(" break-words ")
     expect(long.classes).not.toContain("break-all")
-    expect(header("ada@localhost").inner).toBe("ada@<wbr/>localhost")
-    expect(header("ada.example").inner).toBe("ada<wbr/>.example")
-    expect(header("ada").inner).toBe("ada")
+    expect(header("ada@localhost").inner).toBe("<span>ada@</span><wbr/><span>localhost</span>")
+    expect(header("ada.example").inner).toBe("<span>ada</span><wbr/><span>.example</span>")
+    expect(header("ada").inner).toBe("<span>ada</span>")
   })
 
   it("keeps the trigger's e-mail on one line, truncated, with no break points", () => {
@@ -295,7 +298,7 @@ describe("AccountMenu", () => {
       withHeader.indexOf("</div>", start),
     )
     expect(row.slice(0, row.indexOf(">"))).toContain('aria-hidden="true"')
-    expect(row).toContain(">ada@<wbr/>example<wbr/>.com<")
+    expect(row).toContain(">ada@</span><wbr/><span>example</span><wbr/><span>.com<")
     expect(row).toContain(">Admin<")
     expect(render(<AccountMenu user={user} />)).not.toContain("account-menu-header")
   })
@@ -316,7 +319,7 @@ describe("AccountMenu", () => {
     const start = html.indexOf('data-e2e="account-menu-header"')
     const row = html.slice(start, html.indexOf("</a>", start))
     expect(row).toContain(">Ada Lovelace<")
-    expect(row).toContain(">ada@<wbr/>example<wbr/>.com<")
+    expect(row).toContain(">ada@</span><wbr/><span>example</span><wbr/><span>.com<")
     expect(row).toContain(">Admin<")
     expect(start).toBeLessThan(html.indexOf(">Settings<"))
   })
