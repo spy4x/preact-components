@@ -73,26 +73,26 @@ the one dark surface (`bg-scrim-strong`, so it stays dark in both palettes), and
 
 The preset paints a table with the surface colour in the dark palette (`theme/preset.css`, "Chrome
 the popup is painted by"). A demo band must not show that as a box: the guide's own props table
-opts out with `bg-transparent`, and `Bars`, which renders a table, does the same in its own package
-(#337). A lane that finds another component boxed this way fixes it in that component's package.
+opts out with `bg-transparent`, and `Bars`, which renders a table, does the same in its own package.
+A lane that finds another component boxed this way fixes it in that component's package.
 
 Accent is the theme's accent, purple by default: the current page and card in the navigation, the
 package name, and the class chips. The primary button stays the theme's primary. The guide's own
 chrome draws the same accent scale as the components in the cards (`text-accent-700`,
 `theme/README.md` → "Accent"), never a fixed `purple-*` class, so an app that embeds the guide
-gets its own accent on the chrome too, and the demo host's accent switch repaints both (#432).
+gets its own accent on the chrome too, and the demo host's accent switch repaints both.
 
 ## The card
 
 In order, top to bottom:
 
 1. **Name**: the component's own name (`Badge`), or the card's title for a class card.
-2. **One plain sentence** on what it is for. Written as inline Markdown (`` `code` `` and
-   `**strong**`, `markdown.tsx`), so no literal backtick reaches the page; a sentence that needs
-   more is JSX in `description`.
+2. **One plain sentence** on what it is for. Written as inline Markdown, rendered by `MarkdownText`
+   (`` `code` ``, `**strong**`, `*em*`, `_em_` and backslash escapes), so no literal backtick
+   reaches the page; a sentence that needs more is JSX in `description`.
 3. **The demo** on its canvas.
 4. **Props summary**, optional: the few props a reader reaches for first, with type, default and
-   one sentence. The README stays the full reference. A prop name never breaks mid-word (#400):
+   one sentence. The README stays the full reference. A prop name never breaks mid-word:
    names and types wrap with `overflow-wrap: break-word`, not `anywhere`, and a name too long for
    its column wraps at a camel-case hump, where the card puts a `<wbr>` (`conflict`/`Removed`/
    `Message`). `pages/checks/ui-guide.ts` locates every line break inside a name at 1440, 1024 and
@@ -160,7 +160,7 @@ it; focus returns to the menu button.
 
 ## Overview
 
-A landing page for a developer deciding whether to install the library (#400). The two actions it
+A landing page for a developer deciding whether to install the library. The two actions it
 leads to are the install line and "Star on GitHub"; the author is credited quietly, in the header and
 the footer, with no sales block. In order, `2xl` apart:
 

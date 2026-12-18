@@ -13,9 +13,10 @@ demo site and the browser checks, and is not published.
 
 ```bash
 deno task check   # check:all (fmt:check, lint, ts:check, test) in a heavy.sh slot; all must pass
+deno task guards  # the repo-wide guards (sleeps, generated files, issue numbers), ~10 s; before review
 deno task fix     # lint --fix, then fmt
 deno test --no-prompt --allow-read --allow-env ui/button.test.tsx   # one test file
-deno task llms    # rewrite llms.txt and llms-full.txt after an export, JSDoc or README change
+deno task llms    # rewrite llms/<package>.txt after an export, JSDoc or README change
 deno task --cwd pages build && deno task --cwd pages verify --only=ui   # one package's browser checks
 deno task --cwd pages verify --component=<name>   # one ui component's browser checks and specs
 ```
@@ -81,9 +82,10 @@ one `needs-decision` issue, so they do not hold back the rest of their area.
 
 ## Checks
 
-- `llms.txt` and `llms-full.txt` are generated from exports, first JSDoc sentences and package
-  READMEs; never hand-edit them. Every export needs a JSDoc summary sentence. A test fails when they
-  are stale.
+- `llms/<package>.txt` is generated from exports, first JSDoc sentences and README tables; never
+  hand-edit it. Every export needs a JSDoc summary sentence. A test fails when a file is stale,
+  missing or extra. The site build joins them, with the READMEs, into `llms.txt` and
+  `llms-full.txt` (`docs/maintaining.md`, "Generated llms files").
 - `publish:dry` refuses a dirty tree, so it is not in `check`; CI runs it after `check`.
 - Heavy tasks (`check`, `pages` `verify` and `screenshots`, `demo-video`) go through
   `infra/scripts/heavy.sh`: they wait for a slot of the machine-wide limiter when the machine has
@@ -152,7 +154,10 @@ decides who may edit; `CrudList` takes `canAdd?: () => boolean` the same way.
 
 **Labels.** Every user-visible string has an English default and a prop that overrides it. The
 exception is a name only the caller knows, such as an icon-only trigger's accessible name: a
-required prop.
+required prop. The overrides go in one `labels?: { ... }` object, which `useLabels` (`ui/i18n.tsx`)
+resolves field by field, so a caller translates every component the same way. A component with flat
+`somethingLabel?: string` props moves them into `labels` only together with another breaking change
+to it, keeping each flat prop as a deprecated alias for one major.
 
 **Every change updates the UI guide.** A new or changed component updates its `ui-guide/` card in
 the same PR (a new prop gets a demo, a changed default changes the snippet); a new or changed helper

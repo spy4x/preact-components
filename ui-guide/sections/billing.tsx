@@ -417,6 +417,12 @@ export const billingDemos = {
         description:
           "Any `data-*` attribute, such as an analytics event name, on the table's root.",
       },
+      {
+        name: "locale",
+        type: "string",
+        description:
+          "The BCP 47 locale the prices are formatted in. Defaults to the language of the nearest `I18nContext`, `en` without one.",
+      },
     ],
     snippet: `<PricingTable
   plans={[
@@ -534,6 +540,12 @@ export const billingDemos = {
         type: "Partial<PlanCardLabels>",
         description:
           "Replaces any of the English words, the date lines as functions; `status` and `per` merge key by key, `pending` is announced while the card waits, and `failed` after onSubmit throws.",
+      },
+      {
+        name: "locale",
+        type: "string",
+        description:
+          "The BCP 47 locale of the price and the date. Defaults to the language of the nearest `I18nContext`, `en` without one.",
       },
     ],
     snippet: `<PlanCard

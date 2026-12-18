@@ -1,6 +1,7 @@
 import type { Locator, Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
-import { axePasses, contrast, paintedRgb, RING_PALETTES } from "./shared.ts"
+import { axeCleanIn } from "../axe-clean.ts"
+import { contrast, paintedRgb, RING_PALETTES } from "./shared.ts"
 
 /** The colours a round box draws, as CSS colour strings read off its computed style. */
 interface RoundBoxColours {
@@ -155,7 +156,7 @@ export const specs: readonly Spec[] = [
     colorScheme,
     run: async (page) => {
       await page.locator("#demo-Checkbox").getByRole("checkbox").first().waitFor()
-      return await axePasses(page, ["#demo-Checkbox"])
+      return await axeCleanIn(page, ["#demo-Checkbox"])
     },
   })),
   {

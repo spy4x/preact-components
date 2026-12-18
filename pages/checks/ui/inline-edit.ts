@@ -1,4 +1,4 @@
-import { centreInView, check, type Devtools, poll, pressKey } from "../harness.ts"
+import { centreInView, check, type Devtools, hold, poll, pressKey } from "../harness.ts"
 import { inlineEditState } from "./shared.ts"
 import { typeInto } from "./shared-typing.ts"
 
@@ -46,10 +46,10 @@ export async function inlineEditInterruptionChecks(devtools: Devtools): Promise<
     `document.querySelector('#demo-InlineEdit [data-e2e="inline-edit-saved"]').textContent.trim()`
   const remove = `document.querySelector('#demo-InlineEdit [data-e2e="inline-edit-remove"]')`
   const lock = `document.querySelector('#demo-InlineEdit [data-e2e="inline-edit-lock"]')`
-  // Long enough for the demo's 400ms save to finish and change the echo, had one started. A fixed
-  // wait, not a poll: every caller proves a save does not happen, and an absence has no state to
+  // Long enough for the demo's 400ms save to finish and change the echo, had one started. A hold,
+  // not a poll: every caller proves a save does not happen, and an absence has no state to
   // poll for.
-  const saveWindow = () => new Promise((done) => setTimeout(done, 700))
+  const saveWindow = () => hold(700)
   const open = async (text: string): Promise<boolean> => {
     if (!await centreInView(devtools, trigger)) return false
     await devtools.evaluate<null>(`(${trigger}.focus(), null)`)

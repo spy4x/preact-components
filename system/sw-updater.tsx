@@ -23,7 +23,7 @@ import { cn } from "@spy4x/preact-cn"
 import type { JSX } from "preact"
 import { useEffect, useRef, useState } from "preact/hooks"
 import { useT } from "@spy4x/preact-ui/i18n"
-import { TOUCH_TARGET } from "@spy4x/preact-ui/page-header"
+import { TOUCH_TARGET } from "@spy4x/preact-ui/touch-target"
 import { translate } from "./i18n.ts"
 import { swUpdaterWords } from "./sw-updater-internals.ts"
 
@@ -93,7 +93,7 @@ export interface UpdateWatcher {
  * function detaches every listener it added, including the per-worker `statechange`, so an
  * unmounting island leaves no handler behind.
  *
- * "Once" is enforced here rather than left to the browser's order of events (#197). A worker is
+ * "Once" is enforced here rather than left to the browser's order of events. A worker is
  * reported at most once however many times its events arrive, only the worker whose `statechange`
  * fired is asked for its state, and a worker superseded by a later `updatefound` loses its
  * listener. The browser's install algorithm happens to make a duplicate impossible today, but
