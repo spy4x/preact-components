@@ -583,7 +583,7 @@ function activitySpecs(): Spec[] {
         await bar.eventsAre(["Every event"])
         const status = bar.root.getByRole("status").filter({ hasText: "No matches" })
         await status.waitFor()
-        await axeClean(page, `#demo-FilterBar [role="search"]`)
+        await axeCleanIn(page, `#demo-FilterBar [role="search"]`)
         await bar.eventField.fill("invite")
         await bar.eventsAre(["Every event", "Invite sent", "Invite accepted"])
         await status.waitFor({ state: "detached" })
