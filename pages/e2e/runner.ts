@@ -14,6 +14,7 @@ import { type GuidePageId } from "@spy4x/preact-ui-guide/registry"
 import { pageHref } from "@spy4x/preact-ui-guide/routes"
 import { check, describeError } from "../checks/harness.ts"
 import { LOCAL_MAP_TILES_FLAG } from "../src/site.ts"
+import { prSpecs } from "./select.ts"
 import { runInOrder } from "./ordered-pool.ts"
 import { runWithDeadlines, type SpecResult } from "./spec-deadline.ts"
 
@@ -64,24 +65,29 @@ const SPEC_TIMEOUT_MS = 120_000
  * does not export a `specs` list with at least one spec is an error rather than an empty file,
  * because it would otherwise look covered and run nothing.
  *
- * @returns The specs of every file, in file-name order and each file's own order.
+ * @returns All specs, narrowed only for sharded spec-only pull requests.
  * @throws When a spec file exports no `specs` list, or an empty one.
  */
-export async function loadSpecs(): Promise<Spec[]> {
+export async function loadSpecs(shards?: number): Promise<Spec[]> {
   const directory = new URL("./", import.meta.url)
   const files: string[] = []
   for await (const entry of Deno.readDir(directory)) {
     if (entry.isFile && entry.name.endsWith(".spec.ts")) files.push(entry.name)
   }
-  const specs: Spec[] = []
+  const byPath = new Map<string, Spec[]>()
   for (const file of files.sort()) {
     const module: { specs?: unknown } = await import(new URL(file, directory).href)
     if (!Array.isArray(module.specs) || module.specs.length === 0) {
       throw new Error(`pages/e2e/${file} exports no \`specs\` list with a spec in it`)
     }
-    specs.push(...module.specs as Spec[])
+    byPath.set(`pages/e2e/${file}`, module.specs as Spec[])
   }
-  return specs
+  return prSpecs(
+    byPath,
+    shards,
+    Deno.env.get("CI_PIPELINE_EVENT"),
+    Deno.env.get("CI_PIPELINE_FILES"),
+  )
 }
 
 /**

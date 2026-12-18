@@ -256,13 +256,18 @@ A text that matches no spec, or `--grep` with `--only` or `--except`, is a faile
 
 This is also the repository's browser test path, and CI runs it. `.woodpecker/woodpecker.yml` runs
 `deno task check` and `deno task publish:dry` on every ready pull request into `main` and on every
-push to `main`. The build and `verify` run on ready pull requests (unless every changed file is
-Markdown) and on the nightly cron run, which pushes to ntfy when a step fails; a push to `main`
+push to `main`. The build and `verify` run on ready pull requests (unless every change is Markdown
+or a top-level TypeScript file under `server/`) and on the nightly cron run, which pushes to ntfy when a step fails; a push to `main`
 skips them, because its pull request already ran them. They run in Playwright's image, which ships
 Chromium. `verify` runs there as ten steps: `ui`, eight shards of `e2e` and the other nine blocks
 (see "Running a full run in parts"). The Pages deploy waits for the push build, so a red check or a
 red publish dry-run blocks the publish; a red part of `verify` blocks the pull request's merge
 instead.
+
+On PRs confined to top-level Playwright spec files or their runner, the two DevTools steps
+stay out. If every changed path names a discovered spec file, the eight shards run those files,
+adding unchanged specs only to fill empty shards. An unknown path, a deleted spec or a runner
+edit keeps the complete Playwright suite. Nightly runs always cover everything.
 
 ### How long a run may take
 

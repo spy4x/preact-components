@@ -44,12 +44,20 @@ when:
 # step after the merge stops nothing. The nightly run still catches a break that shows only on
 # `main` within a day. A pull request that changes only Markdown skips them too; `check` and
 # `publish-dry` still run, so the workflow still reports its status. A pull request whose changed
-# files Woodpecker does not know runs them.
+# files Woodpecker does not know runs them. The demo never imports the server package.
+# Edits confined to Playwright specs or their runner leave the two DevTools steps out.
+# The shards still run after pages-build, even when those two dependencies are absent.
 variables:
   - &browser_when
     - event: [pull_request, pull_request_metadata]
       path:
-        exclude: ["*.md", "**/*.md"]
+        exclude: ["*.md", "**/*.md", "server/*.ts"]
+    - event: cron
+      cron: nightly
+  - &devtools_when
+    - event: [pull_request, pull_request_metadata]
+      path:
+        exclude: ["*.md", "**/*.md", "server/*.ts", "pages/e2e/*.spec.ts", "pages/e2e/runner.ts"]
     - event: cron
       cron: nightly
 
@@ -104,7 +112,7 @@ steps:
   # the one it reports.
   verify-ui:
     image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
-    when: *browser_when
+    when: *devtools_when
     environment:
       DENO_DIR: /woodpecker/deno-dir
     commands:
@@ -120,7 +128,10 @@ steps:
     commands:
       - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
       - deno task --cwd pages verify --only=e2e --e2e-shard=1/8
-    depends_on: [verify-ui, verify-rest]
+    depends_on:
+      - pages-build
+      - { name: verify-ui, optional: true }
+      - { name: verify-rest, optional: true }
 
   verify-e2e-2:
     image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
@@ -130,7 +141,10 @@ steps:
     commands:
       - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
       - deno task --cwd pages verify --only=e2e --e2e-shard=2/8
-    depends_on: [verify-ui, verify-rest]
+    depends_on:
+      - pages-build
+      - { name: verify-ui, optional: true }
+      - { name: verify-rest, optional: true }
 
   verify-e2e-3:
     image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
@@ -194,7 +208,7 @@ steps:
 
   verify-rest:
     image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
-    when: *browser_when
+    when: *devtools_when
     environment:
       DENO_DIR: /woodpecker/deno-dir
     commands:
