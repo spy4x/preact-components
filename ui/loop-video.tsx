@@ -36,6 +36,12 @@ export interface LoopVideoProps {
    * Defaults to `false`, a lazy poster.
    */
   eager?: boolean
+  /**
+   * Where the button sits: `"over"` the clip, at its bottom-end corner, or `"below"` it, at the
+   * inline end of a 44 px row, for a full-bleed clip whose corners hold content. Defaults to
+   * `"over"`.
+   */
+  buttonPlacement?: "over" | "below"
   /** Utilities for the root, appended to its own and merged with none of them. */
   class?: string
 }
@@ -68,6 +74,9 @@ const fillClass = "block h-full w-full object-cover"
  * changes the clip loads the other files and keeps its position.
  *
  * One 44 px button at the bottom-end corner pauses and plays it, and so does a click on the clip.
+ * With `buttonPlacement="below"` the root is a column instead: the clip's box, then a row under
+ * it, rendered on the server at 44 px high so nothing moves, that holds the button at its inline
+ * end in the library's icon button look.
  * It is named `{pauseLabel}: {name}` or `{playLabel}: {name}` ("Pause animation", "Play
  * animation"), with the same words in a hint on hover and focus that Escape hides. A pause by the
  * visitor holds for the rest of the visit, also when the clip scrolls back into view; nothing is
@@ -78,7 +87,8 @@ const fillClass = "block h-full w-full object-cover"
  * `WindowFrame variant="plain"`.
  *
  * @param props The poster, the sources and the names, see {@link LoopVideoProps}.
- * @returns The box with the poster, and after hydration the clip and its button.
+ * @returns The box with the poster, and after hydration the clip and its button; with
+ * `buttonPlacement="below"`, a column of that box and the button's row.
  * @throws When `sources` is empty, or `darkSources` is set without `poster.dark`.
  */
 export function LoopVideo(
@@ -91,6 +101,7 @@ export function LoopVideo(
     pauseLabel: pauseLabelProp,
     playLabel: playLabelProp,
     eager = false,
+    buttonPlacement = "over",
     class: className,
   }: LoopVideoProps,
 ): JSX.Element {
@@ -156,9 +167,20 @@ export function LoopVideo(
   const files = isDark && darkSources !== undefined ? darkSources : sources
   const fail = () => failed.value = true
   const toggle = () => control.current?.toggle()
+  const below = buttonPlacement === "below"
+  const button = live && (
+    <LoopVideoButton
+      placement={buttonPlacement}
+      playing={playing.value}
+      name={name}
+      pauseLabel={pauseLabel}
+      playLabel={playLabel}
+      onToggle={toggle}
+    />
+  )
 
-  return (
-    <div ref={aspectRef(poster)} class={join(frameClass, className)}>
+  const box = (
+    <div ref={aspectRef(poster)} class={join(frameClass, !below && className)}>
       {/* Named until the clip, which carries the name from then on, takes its place. */}
       <PosterPicture poster={poster} eager={eager} class={fillClass} alt={live ? "" : title} />
       {live && (
@@ -187,15 +209,20 @@ export function LoopVideo(
               />
             ))}
           </video>
-          <LoopVideoButton
-            playing={playing.value}
-            name={name}
-            pauseLabel={pauseLabel}
-            playLabel={playLabel}
-            onToggle={toggle}
-          />
+          {!below && button}
         </>
       )}
+    </div>
+  )
+  if (!below) return box
+  return (
+    <div class={join("flex flex-col gap-2", className)}>
+      {box}
+      {
+        /* Reserved on the server, so the button's arrival moves nothing; empty while it cannot play.
+          The inset keeps the focus ring inside a frame that clips its content. */
+      }
+      <div class="box-content flex min-h-11 justify-end pe-2 pb-2">{button}</div>
     </div>
   )
 }

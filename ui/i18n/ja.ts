@@ -76,6 +76,7 @@ export default {
   "CommandPalette.commandsHint": "> でコマンド",
   "CommandPalette.empty": "一致するものはありません。",
   "CommandPalette.error": "検索できませんでした。もう一度お試しください。",
+  "CommandPalette.hasChildren": "さらに選択肢があります",
   "CommandPalette.keysAlternative": "別の方法で開く",
   "CommandPalette.keysMove": "移動",
   "CommandPalette.keysOpen": "開く",
@@ -94,7 +95,10 @@ export default {
     "other": "{count}件の結果",
   },
   "CommandPalette.search": "検索",
+  "CommandPalette.showingResultsFor": "「{query}」の検索結果を表示しています",
   "CommandPalette.stateChanged": "{label}：{state}",
+  "CommandPalette.textNeeded": "先にテキストを入力してください。",
+  "CommandPalette.textPlaceholder": "ここに入力…",
   "CommandPalette.withText": "{label}：「{text}」",
   "ComparisonTable.capability": "機能",
   "ComparisonTable.checkedOn": "{date}時点の情報です。",
@@ -500,6 +504,7 @@ export default {
   "RunSteps.failed": "失敗",
   "RunSteps.pending": "未開始",
   "RunSteps.running": "実行中",
+  "RunSteps.stateValue": "{state}：{value}",
   "RunSteps.stopped": "停止",
   "RunSteps.unavailable": "利用不可",
   "ScreenTour.label": "画面",
@@ -539,6 +544,9 @@ export default {
   "StatusMark.stopped": "停止",
   "StatusMark.waiting": "待機中",
   "StatusMark.wip": "進行中",
+  "SubscribeForm.alreadyBodyWithEmail":
+    "お知らせはすでに {email} に届きます。これ以上の操作は必要ありません。",
+  "SubscribeForm.alreadyBodyWithoutEmail": "これ以上の操作は必要ありません。",
   "SubscribeForm.alreadyTitle": "このアドレスは登録済みです",
   "SubscribeForm.consent":
     "ときどきお知らせを送ります。それ以外は送りません。登録解除はワンクリックで。",
@@ -550,6 +558,10 @@ export default {
   "SubscribeForm.required": "メールアドレスを入力してください。",
   "SubscribeForm.reset": "別のメールアドレスを使う",
   "SubscribeForm.sending": "登録中…",
+  "SubscribeForm.sentBodyWithEmail":
+    "{email} にリンクを送りました。リンクを開いて登録を確定してください。",
+  "SubscribeForm.sentBodyWithoutEmail":
+    "リンクを送りました。リンクを開いて登録を確定してください。",
   "SubscribeForm.sentTitle": "受信トレイを確認してください",
   "SubscribeForm.submit": "登録する",
   "TagInput.addedMessage": "タグ「{tag}」を追加しました",

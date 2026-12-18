@@ -352,6 +352,12 @@ export const filterBarDemos = {
         description:
           "Clears every filter in one go, such as `clearFilters` of a `useUrlFilters` that holds only the filters; left out, each filter is cleared in turn through its own `onChange`, one render apart, so state an `onChange` spreads from its render's closure keeps every change.",
       },
+      {
+        name: "label",
+        type: "string",
+        default: `"Search and filters"`,
+        description: "The name of the bar, which is a `search` landmark.",
+      },
     ],
     snippet: `// Every value lives in the URL; \`useUrlFilters\` is in @spy4x/preact-signals.
 const { filters: f } = useUrlFilters({

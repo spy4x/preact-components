@@ -16,7 +16,8 @@ export interface CardProps extends CardDivAttributes {
   children?: ComponentChildren
   /**
    * Utilities for the card, appended to its own and merged with none of them. The surface is the
-   * `.pc-card` utility, so a caller's utility lands beside it and the stylesheet's order decides.
+   * `.pc-card` utility, so a caller's utility lands beside it and the stylesheet's order decides;
+   * the one exception is a `shadow-` utility, which replaces the default raised shadow.
    */
   class?: string
 }
@@ -75,8 +76,10 @@ export type CardHeaderProps =
  * Card: the bordered, rounded surface box that groups related content into a panel or tile, with
  * optional header, body and footer children.
  *
- * Emits the shipped `pc-card` utility and nothing else, so it carries no opinion about padding,
- * colour or width beyond the preset. Header, body and footer are all optional children.
+ * Emits the shipped `pc-card` utility with the house light-only raised shadow (`shadow-raised
+ * dark:shadow-none`) and carries no opinion about padding, colour or width beyond the preset; a
+ * caller's `class` carrying any `shadow-` utility (`shadow-none`, `md:shadow-lg`) replaces that
+ * default. Header, body and footer are all optional children.
  *
  * Wrapped in `forwardRef` from `./forward-ref.ts` (see that file for why): `<Card ref={box} />`
  * hands `box` the card's `<div>`, to measure it, scroll it into view or focus it.
@@ -87,7 +90,11 @@ export const Card: (
   { children, class: className, ...rest },
   ref,
 ) {
-  return <div {...rest} ref={ref} class={join("pc-card", className)}>{children}</div>
+  // `join` merges nothing, so a caller's own shadow utility replaces the default here rather than
+  // leaving the stylesheet's order to decide between two shadows.
+  const ownShadow = /(^|\s)(\S+:)?shadow-/.test(className ?? "")
+  const shadow = !ownShadow && "shadow-raised dark:shadow-none"
+  return <div {...rest} ref={ref} class={join("pc-card", shadow, className)}>{children}</div>
 })
 
 /**

@@ -156,7 +156,10 @@ export interface FilterBarSearch {
 
 /** The sort menu of a {@link FilterBar}. */
 export interface FilterBarSort {
-  /** Shown before the current order from `sm` up, and part of the trigger's name. Defaults to `"Sort by"`. */
+  /**
+   * Shown before the current order from `sm` up, unless the trigger shows a direction's words, and
+   * always part of the trigger's name. Defaults to `"Sort by"`.
+   */
   label?: string
   options: FilterBarSortOption[]
   value: string
@@ -173,7 +176,10 @@ export type SortDirection = `asc` | `desc`
 export interface FilterBarSortOption {
   value: string
   label: string
-  /** The words of each direction for this order, such as "Newest first" and "Oldest first". */
+  /**
+   * The words of each direction for this order, such as "Newest first" and "Oldest first". The
+   * trigger shows the current one after the order and a comma from `sm` up, and an arrow on a phone.
+   */
   directions?: Record<SortDirection, string>
 }
 
@@ -849,18 +855,24 @@ export function FilterBar(props: FilterBarProps): JSX.Element {
         triggerNamedByContent
         trigger={
           <>
-            <span class="text-muted max-sm:sr-only">{sort.label ?? sortWord}</span>
-            {sortCurrent?.label ?? sort.value}
+            {/* With the direction's words, the label leaves the line to keep Sort on one row. */}
+            <span class={directions && sort.direction ? `sr-only` : `text-muted max-sm:sr-only`}>
+              {sort.label ?? sortWord}
+            </span>
             {directions && sort.direction
               ? (
                 <>
+                  {/* From `sm` up the words follow the order; a phone shows the arrow instead. */}
+                  <span>
+                    {sortCurrent?.label ?? sort.value}
+                    <span class="max-sm:sr-only">, {directions[sort.direction]}</span>
+                  </span>
                   {sort.direction === `asc`
-                    ? <IconArrowUp class="size-3.5" aria-hidden="true" />
-                    : <IconArrowDown class="size-3.5" aria-hidden="true" />}
-                  <span class="sr-only">, {directions[sort.direction]}</span>
+                    ? <IconArrowUp class="size-3.5 sm:hidden" aria-hidden="true" />
+                    : <IconArrowDown class="size-3.5 sm:hidden" aria-hidden="true" />}
                 </>
               )
-              : null}
+              : sortCurrent?.label ?? sort.value}
             <IconChevronDown class="size-3.5" />
           </>
         }

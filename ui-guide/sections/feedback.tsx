@@ -596,12 +596,14 @@ function HelpPopoverDemo() {
  * list, a `DateRangePicker` panel and a `HelpPopover`. Escape with one of them open closes only
  * that popup, so the form's draft survives; the next Escape closes the dialog. The City and Tags
  * fields and an info button carry a `Tooltip`, whose shown hint takes one Escape of its own before
- * the dialog's.
+ * the dialog's. Discard asks first in a `ConfirmDialog` nested inside this one: Escape there closes
+ * only the question.
  */
 function ModalFormDialog({ onClose }: { onClose: () => void }) {
   const city = useSignal<string | null>(null)
   const tags = useSignal<string[]>([])
   const range = useSignal<DateRange | null>(null)
+  const discarding = useSignal(false)
 
   return (
     <Modal
@@ -610,7 +612,14 @@ function ModalFormDialog({ onClose }: { onClose: () => void }) {
       title="Plan a trip"
       cancelLabel="Close"
       dataE2E="guide-modal-form"
-      footer={<Button onClick={onClose}>Save</Button>}
+      footer={
+        <>
+          <Button variant="danger-ghost" onClick={() => discarding.value = true}>
+            Discard trip
+          </Button>
+          <Button onClick={onClose}>Save</Button>
+        </>
+      }
     >
       <Stack gap="sm">
         <div class="flex items-start gap-2">
@@ -672,6 +681,20 @@ function ModalFormDialog({ onClose }: { onClose: () => void }) {
           <p>The trip starts on the first day and ends on the last, both in Paris time.</p>
         </HelpPopover>
       </Stack>
+      {discarding.value && (
+        <ConfirmDialog
+          title="Discard changes?"
+          message="Your trip plan will be lost."
+          confirmLabel="Discard trip"
+          cancelLabel="Keep editing"
+          tone="danger"
+          dataE2E="guide-modal-form-discard"
+          onConfirm={onClose}
+          onCancel={() => {
+            discarding.value = false
+          }}
+        />
+      )}
     </Modal>
   )
 }
@@ -1948,6 +1971,18 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
         type: "string",
         default: `"confirm-dialog-confirm" / "confirm-dialog-cancel"`,
         description: "The buttons' `data-e2e` hooks.",
+      },
+      {
+        name: "closeOnBackdrop",
+        type: "boolean",
+        default: "false",
+        description:
+          "Whether a click on the backdrop cancels. Off, so a stray click never decides; use `Modal` for a panel with no stakes.",
+      },
+      {
+        name: "titleId",
+        type: "string",
+        description: "Replaces the id the dialog generates for its title.",
       },
     ],
     snippet: `// Mounted to open, unmounted to close.

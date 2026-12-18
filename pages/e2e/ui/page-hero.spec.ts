@@ -1,7 +1,7 @@
 import type { Locator, Page, Route } from "playwright-core"
 import { hold } from "../../checks/harness.ts"
 import type { Spec } from "../runner.ts"
-import { axePasses } from "./shared.ts"
+import { axeCleanIn } from "../axe-clean.ts"
 
 /** What the home hero demo can hold, by its chip's label. */
 type HeroMedia = "Demo video" | "Loop" | "Screenshot" | "Portrait screenshot"
@@ -353,10 +353,10 @@ function axeSpecs(): Spec[] {
       await page.addStyleTag({ content: `[data-card-part="demo"] { background-image: none; }` })
       const card = "#demo-PageHero"
       await page.locator(card).scrollIntoViewIfNeeded()
-      const results = [await axePasses(page, [card])]
+      const results = [await axeCleanIn(page, [card])]
       for (const media of ["Demo video", "Portrait screenshot"] as const) {
         await homeHero(page, media)
-        results.push(await axePasses(page, [card]))
+        results.push(await axeCleanIn(page, [card]))
       }
       return results.join(", ")
     },

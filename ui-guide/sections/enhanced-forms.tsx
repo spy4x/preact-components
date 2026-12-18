@@ -197,7 +197,7 @@ function StartOver({ e2e, onPress }: { e2e: string; onPress: () => void }) {
  * `SubscribeForm`, which `EnhancedForm` drives, as the sign-up form. Every sign-up check in
  * `pages/checks/ui.ts` starts by pressing "Start over", which remounts the form through `key` and
  * zeroes the counter: a real double click, two `form.requestSubmit()` calls in one turn, focus moved
- * elsewhere while sending, a blur to the page while sending, and a filled honeypot. Those checks
+ * elsewhere while sending, and a filled honeypot. Those checks
  * wait for an announcement starting "You're subscribed", which the `sentTitle` label gives.
  */
 function SignUpDemo() {
@@ -358,6 +358,40 @@ function ControlledDemo() {
   )
 }
 
+/**
+ * A form whose caller sets every status by hand from a group outside it, so the form re-renders
+ * many times after one submit without focus moving. `onSubmit` only sets `"sending"`.
+ */
+function StatusDemo() {
+  const status = useSignal<EnhancedFormStatus>("idle")
+  return (
+    <Stack gap="md" class="max-w-md" data-e2e="status-form">
+      <RadioGroup
+        legend="Status the caller passes"
+        name="guide-status-form-status"
+        value={status.value}
+        onChange={(value) => status.value = value as EnhancedFormStatus}
+        options={(["idle", "sending", "done", "failed"] as const).map((value) => ({
+          value,
+          label: value,
+        }))}
+      />
+      <EnhancedForm
+        action={FORM_DEMO_ACTION}
+        status={status.value}
+        onSubmit={() => void (status.value = "sending")}
+        sending={<p class="text-sm text-muted">Saving…</p>}
+        done={<p class="text-sm text-muted">Saved.</p>}
+        failed={<p class="text-sm text-danger">Not saved.</p>}
+      >
+        <Cluster>
+          <Button type="submit">Submit</Button>
+        </Cluster>
+      </EnhancedForm>
+    </Stack>
+  )
+}
+
 /** What the focus demo's address field says is wrong, or `null` when it takes the address. */
 function addressError(email: string): string | null {
   if (!email.trim()) return "Enter your address."
@@ -491,6 +525,30 @@ function RequiredDemo() {
   )
 }
 
+/** Two submit buttons: `onSubmit` receives the pressed one's `name` and `value`, as a post does. */
+function SubmitterDemo() {
+  const intent = useSignal("nothing yet")
+  return (
+    <Stack gap="md" class="max-w-md" data-e2e="submitter-form">
+      <EnhancedForm
+        action={FORM_DEMO_ACTION}
+        onSubmit={(data) => void (intent.value = String(data.get("intent")))}
+      >
+        <Stack gap="md">
+          <Field id="guide-submitter-title" label="Title">
+            <Input name="title" />
+          </Field>
+          <Cluster>
+            <Button type="submit" name="intent" value="draft" variant="outline">Save draft</Button>
+            <Button type="submit" name="intent" value="publish">Publish</Button>
+          </Cluster>
+        </Stack>
+      </EnhancedForm>
+      <Count e2e="submitter-form-last">last: {intent.value}</Count>
+    </Stack>
+  )
+}
+
 /**
  * The card: the raw building block first, then the two forms an app most often builds from it — a
  * sign-up form, shipped as `SubscribeForm`, and a contact form written here from `Field`, `Input`
@@ -508,6 +566,12 @@ function EnhancedFormCard() {
       </Stack>
       <Stack gap="md">
         <DemoNote>
+          Pick a status to see what the form shows in each; the caller owns the status.
+        </DemoNote>
+        <StatusDemo />
+      </Stack>
+      <Stack gap="md">
+        <DemoNote>
           Focus on error and on a step change: a refused address puts focus on the field, an
           accepted one on the next step's line.
         </DemoNote>
@@ -519,6 +583,13 @@ function EnhancedFormCard() {
           browser's.
         </DemoNote>
         <RequiredDemo />
+      </Stack>
+      <Stack gap="md">
+        <DemoNote>
+          Two submit buttons: the data holds the one pressed, also when Enter in a field presses the
+          first.
+        </DemoNote>
+        <SubmitterDemo />
       </Stack>
       <Grid minColumnWidth="md" gap="xl">
         <Stack gap="md">
@@ -550,17 +621,29 @@ function previewEmail(state: SubscribeStatus): string | undefined {
   return state === "invalid" ? "ana@example" : "ana@example.com"
 }
 
+/** The demo server's own message for a refused address, rendered back and resolved alike. */
+const SUBSCRIBE_SERVER_ERROR = "Check the part after the @: it needs a dot, as in example.com."
+
+/** The field message a server renders back with each previewed state: only `invalid` has one. */
+function previewError(state: SubscribeStatus): string | undefined {
+  return state === "invalid" ? SUBSCRIBE_SERVER_ERROR : undefined
+}
+
 /**
- * The demo's subscribe call: an address with no dot after the `@` is refused, `throw@…` throws
- * before any promise exists, `fail@…` rejects, and anything else is sent after a moment, long
- * enough for a second click to land while sending.
+ * The demo's subscribe call: an address with no dot after the `@` is refused with the server's
+ * message, `throw@…` throws before any promise exists, `fail@…` rejects, `already@…` is already
+ * subscribed, and anything else is sent after a moment, long enough for a second click to land
+ * while sending.
  */
 function demoSubscribe(data: FormData): Promise<SubscribeResult> {
   const email = String(data.get("email") ?? "")
   if (email.startsWith("throw@")) throw new SimulatedFailure("The demo threw on purpose.")
-  return delay(400).then(() => {
+  return delay(400).then((): SubscribeResult => {
     if (email.startsWith("fail@")) throw new SimulatedFailure("The demo failed on purpose.")
-    return { status: email.split("@")[1]?.includes(".") ? "sent" : "invalid" }
+    if (!email.split("@")[1]?.includes(".")) {
+      return { status: "invalid", error: SUBSCRIBE_SERVER_ERROR }
+    }
+    return { status: email.startsWith("already@") ? "already" : "sent" }
   })
 }
 
@@ -591,25 +674,33 @@ function SubscribeFormDemo() {
           onChange={(value) => state.value = value as SubscribeStatus}
         />
         <DemoNote>
-          Or submit: an address with no dot after the @ is refused, fail@example.com fails and
-          throw@example.com throws.
+          Or submit: an address with no dot after the @ is refused with the server's message,
+          fail@example.com fails, throw@example.com throws and already@example.com is already
+          subscribed.
         </DemoNote>
       </Stack>
-      {(["inline", "stacked"] as const).map((layout) => (
-        <Stack gap="sm" key={layout} data-e2e={`subscribe-${layout}`}>
-          <DemoNote>{layout === "inline" ? "Inline, the default" : "Stacked"}</DemoNote>
-          <SubscribeForm
-            key={state.value}
-            id={`guide-subscribe-${layout}`}
-            action={FORM_DEMO_ACTION}
-            layout={layout}
-            status={state.value}
-            email={previewEmail(state.value)}
-            privacyHref="https://example.com/privacy"
-            onSubmit={onSubmit}
-          />
-        </Stack>
-      ))}
+      <Stack gap="xl">
+        {(["inline", "stacked"] as const).map((layout) => (
+          <Stack gap="sm" key={layout} data-e2e={`subscribe-${layout}`}>
+            <DemoNote>
+              {layout === "inline"
+                ? "Inline, the default"
+                : "Stacked: the button keeps the height of any form's button; only the inline row stretches it to the field"}
+            </DemoNote>
+            <SubscribeForm
+              key={state.value}
+              id={`guide-subscribe-${layout}`}
+              action={FORM_DEMO_ACTION}
+              layout={layout}
+              status={state.value}
+              email={previewEmail(state.value)}
+              error={previewError(state.value)}
+              privacyHref="https://example.com/privacy"
+              onSubmit={onSubmit}
+            />
+          </Stack>
+        ))}
+      </Stack>
       <Count e2e="subscribe-form-subscribes">subscribes: {subscribes.value}</Count>
     </Stack>
   )
@@ -796,7 +887,8 @@ export const enhancedFormDemos = {
       {
         name: "labels",
         type: "Partial<SubscribeFormLabels>",
-        description: "Every word, including the sent and already messages, which take the address.",
+        description:
+          "Every word. The sent and already messages are functions of the address; the catalogs translate them in every language.",
       },
     ],
     snippet: `<SubscribeForm
@@ -804,6 +896,7 @@ export const enhancedFormDemos = {
   action="/subscribe"
   status={result?.status}
   email={result?.email}
+  error={result?.error}
   privacyHref="/privacy"
   onSubmit={(data) => api.subscribe(data)}
 />`,
