@@ -13,8 +13,9 @@
  * carries neither `tailwind-merge` nor `Button`'s own code; `ImageGallery`, `ScreenTour` and
  * `Modal`'s close button use it since #1477, so they, `Lightbox` (through `Modal`) and the modal
  * over a combobox carry neither. `Kbd`, `Card` and `TagInput` join their classes too (#1715), so
- * they carry no `tailwind-merge`. `CopyBlock` keeps `cn`: its `CopyButton` renders `Button`, so a
- * `CopyBlock` island carries it either way, under a ceiling of its own, until #1490. Each fixture
+ * they carry no `tailwind-merge`. `CopyButton` renders `Button`'s markup with its classes joined
+ * (#1490), so an island that renders only it carries none either. `CopyBlock` keeps `cn` for its
+ * own classes, so its island carries `tailwind-merge`, under a ceiling of its own. Each fixture
  * under `testdata/` is such an island, and is bundled here the way an app's build bundles one:
  * `deno bundle --platform browser --minify`.
  *
@@ -125,8 +126,8 @@ const MERGING_ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   "island-field.tsx": 45_000,
   "island-enhanced-form.tsx": 47_000,
   "island-pricing-table.tsx": 69_000,
-  // 67.4 KB. `CopyBlock` renders `CopyButton`, which renders `Button`, so it carries
-  // `tailwind-merge` until `Button` stops merging (#1490).
+  // 67.4 KB; 67.6 KB once `CopyButton` joined its classes (#1490). `CopyBlock` merges its own
+  // classes through `cn`, so it carries `tailwind-merge` whatever `CopyButton` does.
   "island-copy-block.tsx": 70_000,
 }
 
@@ -196,6 +197,8 @@ describe("a browser bundle of a library component", () => {
       "island-kbd.tsx",
       "island-card.tsx",
       "island-tag-input.tsx",
+      // A copy button with a hotkey, after it stopped rendering `Button`: 29.6 KB (#1490).
+      "island-copy-button.tsx",
       // An article with copy buttons, its icons written without a server renderer: 17.2 KB (#1174).
       "island-prose.tsx",
       // A link styled as a button: 12.1 KB, Preact and the class tables alone (#1367).
@@ -241,7 +244,8 @@ describe("a browser bundle of a library component", () => {
 
   it("carries none of Button's code for the island that wires Prose's copy buttons", async () => {
     // The island copies through the shared clipboard helper, not through `CopyButton`, whose
-    // module renders a `Button`: a docs page that ships only this island stays small.
+    // module renders `Button`'s markup and hotkeys: a docs page that ships only this island stays
+    // small.
     expect(await bundle("island-prose-code-copy.tsx")).not.toContain(BUTTON_HOTKEY_MARKER)
   })
 
