@@ -107,7 +107,10 @@ function LanguagePickerDemo() {
             />
           </Variant>
           <Variant title="Menu, for a website's header">
-            <div class="flex justify-end">
+            <div
+              data-e2e="language-menu-bar"
+              class="relative flex justify-end rounded-lg border border-subtle bg-surface p-4"
+            >
               <LanguagePicker
                 mode="menu"
                 languages={DEMO_LANGUAGES}
