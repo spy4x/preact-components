@@ -487,7 +487,8 @@ It is measured each time the menu opens, before the browser draws it, so an upwa
 drawn downward first. The server renders it downward, which is where a menu without JavaScript
 would open. `"up"` and `"down"` fix the direction. It measures against the viewport only, and once
 per opening: a menu clipped by a scrolling container, such as a modal's body, can still be cut off,
-and scrolling while the menu is open does not flip it.
+and scrolling while the menu is open does not flip it. An upward panel carries `data-opens-up`, so
+`panelClasses` that place the panel themselves can follow the flip.
 
 `dropdownOpensUp(trigger, panelHeight, viewportHeight)` is that decision on its own, a pure function
 of the trigger's `top` and `bottom`, the panel's height and the viewport's height. It opens up when

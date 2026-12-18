@@ -562,6 +562,8 @@ export const CLASSES: readonly string[] = [
   "max-sm:border-0",
   "max-sm:bottom-0",
   "max-sm:bottom-auto",
+  "max-sm:data-opens-up:-translate-y-[calc(100%+2.75rem+0.5rem)]",
+  "max-sm:data-opens-up:mt-0",
   "max-sm:divide-y-0",
   "max-sm:end-16",
   "max-sm:fixed",
