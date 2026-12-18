@@ -97,7 +97,8 @@ const ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   // (#1477).
   // `matchEntry` from `@spy4x/platform` 1.146 returning label runs and a corrected query: 46.6 KB
   // (#1970).
-  "island-modal-combobox.tsx": 47_000,
+  // `Button`'s pressed tint on the neutral variants: 47.1 KB (#1747).
+  "island-modal-combobox.tsx": 48_000,
   // A dashboard: a `KpiGrid` of two `Kpi` cards, a `LineChart` and a `DonutChart`, their
   // tooltips and i18n labels included: 41.4 KB (#983).
   "island-dashboard-charts.tsx": 43_000,
@@ -128,7 +129,8 @@ const JOINED_BUTTON_ISLANDS = [
  * #1542's focus move to the shown slot takes it to 68.1 KB, past the old 68 KB ceiling.
  */
 const MERGING_ISLAND_CEILINGS: Readonly<Record<string, number>> = {
-  "island-button.tsx": 56_000,
+  // `Button`'s pressed tint on the neutral variants: 56.0 KB (#1747).
+  "island-button.tsx": 57_000,
   "island-field.tsx": 45_000,
   "island-enhanced-form.tsx": 47_000,
   "island-pricing-table.tsx": 69_000,

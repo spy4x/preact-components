@@ -447,12 +447,17 @@ describe("stripNavigationClasses", () => {
   /** Shared by both variants: `Button`'s base with `size="none"`. */
   const base =
     "inline-flex items-center justify-center rounded-md font-medium transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50"
+  /** `Button`'s look for a pressed toggle, which both variants carry (#1747). */
+  const PRESSED_TINT =
+    "aria-pressed:bg-selected-soft aria-pressed:hover:bg-selected-soft-hover aria-pressed:text-selected"
 
   it("keeps the outline buttons' classes as they were before the variant existed", () => {
     // Rendered from the component at 3.4.0, before `navigationVariant`: the strip's buttons were
     // `<Button variant="outline" size="none">` with this class list, its edge since moved to the
-    // button border token (#825).
+    // button border token (#825), and the classes of a pressed toggle added, which these buttons
+    // never are (#1747).
     const before = `${base} border border-button bg-surface text-foreground hover:bg-hover ` +
+      `${PRESSED_TINT} aria-pressed:border-selected ` +
       "size-10 aria-disabled:pointer-events-none aria-disabled:opacity-50"
 
     expect(stripNavigationClasses()).toBe(before)
@@ -467,7 +472,7 @@ describe("stripNavigationClasses", () => {
     )
     expect(classes).not.toContain("bg-surface")
     expect(stripNavigationClasses("ghost")).toBe(
-      `${base} bg-transparent text-foreground hover:bg-hover border border-button ` +
+      `${base} bg-transparent text-foreground hover:bg-hover ${PRESSED_TINT} border border-button ` +
         "size-10 aria-disabled:pointer-events-none aria-disabled:opacity-50",
     )
   })

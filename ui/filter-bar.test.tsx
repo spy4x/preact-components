@@ -512,7 +512,10 @@ describe("FilterBar's date range", () => {
     const trigger = html.match(/<button[^>]*data-e2e="filter-dates"[^>]*>/)?.[0] ?? ""
 
     expect(trigger).toContain("bg-surface")
-    expect(trigger).not.toContain("selected")
+    // The trigger's button variant carries an `aria-pressed:` tint, inert without
+    // `aria-pressed`; only an unprefixed token tints the trigger.
+    expect(trigger).not.toMatch(/(?<![:\w-])(bg|text|border)-selected/)
+    expect(trigger).not.toMatch(/\saria-pressed=/)
     expect(html).toMatch(/data-e2e="filter-dates"[^>]*><span>Dates<\/span>/)
     expect(html.indexOf(`data-e2e="filter-author"`)).toBeLessThan(
       html.indexOf(`data-e2e="filter-dates"`),
