@@ -57,8 +57,8 @@ const DARK_MEDIA = "(prefers-color-scheme: dark)"
 
 /**
  * The `DemoVideo` card's clip: a four-second silent test pattern `pages/build.ts` copies into
- * `video-demo/`, beside its poster. Relative, as `form-demo/` is, so it resolves under the guide's
- * base path.
+ * `video-demo/`, beside its poster and its English captions. Relative, as `form-demo/` is, so it
+ * resolves under the guide's base path.
  */
 const DEMO_CLIP = {
   poster: {
@@ -71,6 +71,7 @@ const DEMO_CLIP = {
     { src: "video-demo/clip.webm", type: "video/webm" },
     { src: "video-demo/clip.mp4", type: "video/mp4" },
   ],
+  tracks: [{ src: "video-demo/clip.vtt", srclang: "en", label: "English", default: true }],
 } as const
 
 /**
@@ -323,9 +324,22 @@ export const marketingBlockDemos: DemoFragment = {
           "The clip's files, WebM before MP4. The first is where the link goes without JavaScript.",
       },
       {
+        name: "tracks",
+        type: "{ src, srclang, label, kind?, default? }[]",
+        default: "[]",
+        description:
+          "WebVTT captions, one `<track>` each; `kind` defaults to `captions`. Serve them from the page's origin. Without JavaScript the link opens the clip with no captions.",
+      },
+      {
         name: "title",
         type: "string",
-        description: "What the clip shows; the link is named `Play video: {title}`.",
+        description: "What the clip shows. It names the play link and the video.",
+      },
+      {
+        name: "playLabel",
+        type: "string",
+        default: `"Play video"`,
+        description: "Words before the title in the play link's name.",
       },
       {
         name: "eager",
@@ -346,6 +360,17 @@ export const marketingBlockDemos: DemoFragment = {
         description: "Shown in the clip's box, with a link to the file, when no source can play.",
       },
       {
+        name: "openFileLabel",
+        type: "string",
+        default: `"Open the video file"`,
+        description: "The link to the first source under `errorLabel`.",
+      },
+      {
+        name: "class",
+        type: "string",
+        description: "Utilities for the root, joined after its own.",
+      },
+      {
         name: "...rest",
         type: "anchor attributes",
         description:
@@ -360,16 +385,18 @@ export const marketingBlockDemos: DemoFragment = {
       { src: "/demo.webm", type: "video/webm" },
       { src: "/demo.mp4", type: "video/mp4" },
     ]}
+    tracks={[{ src: "/demo.en.vtt", srclang: "en", label: "English", default: true }]}
     data-umami-event="play-demo"
   />
 </WindowFrame>`,
     render: () => (
       <div class="grid gap-6">
-        <WindowFrame variant="plain" caption="A four-second test clip">
+        <WindowFrame variant="plain" caption="A four-second test clip, with English captions">
           <DemoVideo
             title="A test pattern"
             poster={DEMO_CLIP.poster}
             sources={DEMO_CLIP.sources}
+            tracks={DEMO_CLIP.tracks}
             loop
           />
         </WindowFrame>
@@ -444,6 +471,13 @@ export const marketingBlockDemos: DemoFragment = {
         description: "Load the poster at once, at high priority, for a loop on the first screen.",
       },
       {
+        name: "buttonPlacement",
+        type: `"over" | "below"`,
+        default: `"over"`,
+        description:
+          "Where the button sits: over the clip's bottom-end corner, or below it, at the end of a 44 px row, for a full-bleed clip with content in every corner.",
+      },
+      {
         name: "class",
         type: "string",
         description: "Utilities for the root, joined after its own.",
@@ -478,6 +512,19 @@ export const marketingBlockDemos: DemoFragment = {
             poster={DEMO_LOOP.poster}
             sources={DEMO_LOOP.sources}
             darkSources={DEMO_LOOP.darkSources}
+          />
+        </WindowFrame>
+        <WindowFrame
+          variant="plain"
+          caption={`buttonPlacement="below": the button sits under the clip, off its corners`}
+        >
+          <LoopVideo
+            name="Loop with the button below"
+            title="The same square and bar, with the button under the clip."
+            poster={DEMO_LOOP.poster}
+            sources={DEMO_LOOP.sources}
+            darkSources={DEMO_LOOP.darkSources}
+            buttonPlacement="below"
           />
         </WindowFrame>
         <WindowFrame
@@ -584,6 +631,28 @@ export const marketingBlockDemos: DemoFragment = {
       { name: "Icon", type: "ComponentType<IconProps>", description: "A glyph in an accent tile." },
       { name: "href", type: "string", description: "Where the link goes; left out, no link." },
       {
+        name: "target",
+        type: "string",
+        description: 'The link\'s `target`, such as `"_blank"`. Ignored without `href`.',
+      },
+      {
+        name: "rel",
+        type: "string",
+        description:
+          'The link\'s `rel`, such as `"noopener"`; none by default. Ignored without `href`.',
+      },
+      {
+        name: "linkAttributes",
+        type: "Record<`data-${string}`, string>",
+        description: "`data-*` attributes for the link, such as an analytics event name.",
+      },
+      {
+        name: "data-*",
+        type: "string",
+        description:
+          'Any `data-*` attribute on the card\'s root; its own `data-e2e="feature-card"` wins.',
+      },
+      {
         name: "linkLabel",
         type: "string",
         default: `"Learn more"`,
@@ -615,6 +684,17 @@ export const marketingBlockDemos: DemoFragment = {
     media={<img src="/admin.png" alt="The admin panel's list of users" />}
   >
     Every feature has its operator view on a host of its own.
+  </FeatureCard>
+  <FeatureCard
+    id="feature-source"
+    title="Open source"
+    href="https://github.com/acme/app"
+    target="_blank"
+    rel="noopener"
+    linkAttributes={{ "data-event": "feature-source" }}
+    data-section="features"
+  >
+    Read the code, run it yourself or send a fix.
   </FeatureCard>
 </div>`,
     render: () => (
@@ -744,20 +824,26 @@ export const marketingBlockDemos: DemoFragment = {
         description:
           "The radios' name (generated by default), a screen-reader-only legend, and utilities.",
       },
+      {
+        name: "inputAttributes",
+        type: `Partial<Record<"dark" | "light", Record<string, string>>>`,
+        description:
+          "Extra attributes on each radio, such as an analytics event; the radio's own `data-preview-theme` wins.",
+      },
     ],
     snippet: `// The app's stylesheet imports the palettes after tokens.css:
 // @import "@spy4x/preact-theme/theme-preview.css";
 <ThemePreview>
   <Button variant="primary">Save</Button>
-  <Badge text="Live" tone="success" />
+  <Badge text="Live" tone="success" variant="outline" class="bg-success-soft" />
 </ThemePreview>`,
     render: () => (
       <ThemePreview name="ui-guide-theme-preview">
         <div class="flex flex-col gap-4">
           <div class="flex flex-wrap items-center gap-3">
-            <Button variant="primary">Save</Button>
-            <Button variant="secondary">Cancel</Button>
-            <Badge text="Live" tone="success" />
+            <Button variant="primary" class="transition-none">Save</Button>
+            <Button variant="secondary" class="transition-none">Cancel</Button>
+            <Badge text="Live" tone="success" variant="outline" class="bg-success-soft" />
           </div>
           <Field id="theme-preview-email" label="Email">
             <Input type="email" placeholder="you@example.com" />
@@ -795,6 +881,12 @@ export const marketingBlockDemos: DemoFragment = {
         name: "fetchPriority",
         type: `"high" | "low" | "auto"`,
         description: "Set on the first screenshot, when the tour is the page's main image.",
+      },
+      {
+        name: "lazy",
+        type: "boolean",
+        default: "false",
+        description: "Load the first screenshot lazily, for a tour below the page's first screen.",
       },
       {
         name: "onSelect",

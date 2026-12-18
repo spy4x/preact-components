@@ -42,6 +42,10 @@ Deno.test("isCovered accepts a server package source", () => {
   assertEquals(isCovered("server/app.ts"), true)
 })
 
+Deno.test("isCovered accepts a workspace package stylesheet", () => {
+  assertEquals(isCovered("theme/preset.css"), true)
+})
+
 Deno.test("WORKSPACE_DIRECTORIES matches the workspace in deno.jsonc", async () => {
   assertEquals([...WORKSPACE_DIRECTORIES].sort(), (await workspaceMembers()).sort())
 })
@@ -63,9 +67,23 @@ Deno.test("isCovered rejects anything under a dist/ directory", () => {
   assertEquals(isCovered("pages/dist/assets/main.abcdef01.css"), false)
 })
 
-Deno.test("isCovered rejects a Markdown file", () => {
+Deno.test("isCovered rejects a Markdown file other than a package README", () => {
   assertEquals(isCovered("README.md"), false)
-  assertEquals(isCovered("ui/README.md"), false)
+  assertEquals(isCovered("ui/docs/usage.md"), false)
+  assertEquals(isCovered("docs/maintaining.md"), false)
+})
+
+Deno.test("isCovered accepts a generated llms/<package>.txt, which the site's llms.txt joins", () => {
+  assertEquals(isCovered("llms/ui.txt"), true)
+})
+
+Deno.test("isCovered accepts a package README, which the site's llms-full.txt joins", () => {
+  assertEquals(isCovered("ui/README.md"), true)
+})
+
+Deno.test("isCovered rejects the joined llms files at the root, which are not committed", () => {
+  assertEquals(isCovered("llms.txt"), false)
+  assertEquals(isCovered("llms-full.txt"), false)
 })
 
 Deno.test("isCovered rejects a Playwright spec under pages/e2e", () => {
@@ -80,6 +98,22 @@ Deno.test("isCovered rejects pages/verify.ts", () => {
   assertEquals(isCovered("pages/verify.ts"), false)
 })
 
+Deno.test("isCovered rejects non-build tooling and test files under pages/ (#1781)", () => {
+  for (
+    const path of [
+      "pages/launch.ts",
+      "pages/launch.test.ts",
+      "pages/serve.ts",
+      "pages/screenshots.ts",
+      "pages/build-fingerprint.test.ts",
+      "pages/verify.test.ts",
+      "pages/scratch.ts",
+    ]
+  ) {
+    assertEquals(isCovered(path), false, path)
+  }
+})
+
 Deno.test("isCovered rejects the playwright helper package", () => {
   assertEquals(isCovered("playwright/+index.ts"), false)
 })
@@ -87,6 +121,9 @@ Deno.test("isCovered rejects the playwright helper package", () => {
 Deno.test("isCovered still accepts the build's own sources and package tests", () => {
   assertEquals(isCovered("pages/src/document.tsx"), true)
   assertEquals(isCovered("pages/build.ts"), true)
+  assertEquals(isCovered("pages/build-fingerprint.ts"), true)
+  assertEquals(isCovered("pages/deno.json"), true)
+  assertEquals(isCovered("pages/styles.css"), true)
   assertEquals(isCovered("ui/button.test.tsx"), true)
 })
 
@@ -118,4 +155,8 @@ Deno.test("no file the build reads is excluded from the fingerprint as verify-on
   // An empty graph would pass the check below without proving anything.
   assertEquals(reached.has("pages/src/document.tsx"), true)
   assertEquals([...reached].filter(isVerifyOnly), [])
+  const workspaceReached = [...reached].filter((path) =>
+    WORKSPACE_DIRECTORIES.some((directory) => path.startsWith(`${directory}/`))
+  )
+  assertEquals(workspaceReached.filter((path) => !isCovered(path)), [])
 })

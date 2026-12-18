@@ -10,6 +10,7 @@ import { specs as dashboard } from "./ui/dashboard.spec.ts"
 import { specs as explorable } from "./ui/explorable.spec.ts"
 import { specs as video } from "./ui/video.spec.ts"
 import { specs as button } from "./ui/button.spec.ts"
+import { specs as card } from "./ui/card.spec.ts"
 import { specs as modal } from "./ui/modal.spec.ts"
 import { specs as lostInput } from "./ui/lost-input.spec.ts"
 import { specs as passwordInput } from "./ui/password-input.spec.ts"
@@ -25,6 +26,7 @@ import { specs as toggleField } from "./ui/toggle-field.spec.ts"
 import { specs as toggleSwitch } from "./ui/toggle-switch.spec.ts"
 import { specs as copyBlock } from "./ui/copy-block.spec.ts"
 import { specs as prose } from "./ui/prose.spec.ts"
+import { specs as markdownText } from "./ui/markdown-text.spec.ts"
 import { specs as checklist } from "./ui/checklist.spec.ts"
 import { specs as pageHeader } from "./ui/page-header.spec.ts"
 import { specs as forwardRef } from "./ui/forward-ref.spec.ts"
@@ -34,6 +36,7 @@ import { specs as loading } from "./ui/loading.spec.ts"
 import { specs as unsavedGuard } from "./ui/unsaved-guard.spec.ts"
 import { specs as tagInput } from "./ui/tag-input.spec.ts"
 import { specs as toggleChips } from "./ui/toggle-chips.spec.ts"
+import { specs as pagination } from "./ui/pagination.spec.ts"
 import { specs as linkChips } from "./ui/link-chips.spec.ts"
 import { specs as radio } from "./ui/radio.spec.ts"
 import { specs as radioChips } from "./ui/radio-chips.spec.ts"
@@ -68,6 +71,8 @@ import { specs as avatar } from "./ui/avatar.spec.ts"
 import { specs as commandPalette } from "./ui/command-palette.spec.ts"
 import { specs as siteSearch } from "./ui/site-search.spec.ts"
 import { specs as tabsAndTable } from "./ui/tabs-and-table.spec.ts"
+import { specs as dataTable } from "./ui/data-table.spec.ts"
+import { specs as table } from "./ui/table.spec.ts"
 import { specs as tabs } from "./ui/tabs.spec.ts"
 import { specs as feedback } from "./ui/feedback.spec.ts"
 import { specs as kanbanBoard } from "./ui/kanban-board.spec.ts"
@@ -83,10 +88,14 @@ import { specs as dateRangePicker } from "./ui/date-range-picker.spec.ts"
 import { specs as inlineEdit } from "./ui/inline-edit.spec.ts"
 import { specs as copyButton } from "./ui/copy-button.spec.ts"
 import { specs as helpPopover } from "./ui/help-popover.spec.ts"
+import { specs as tooltip } from "./ui/tooltip.spec.ts"
 import { specs as enhancedForm } from "./ui/enhanced-form.spec.ts"
 import { specs as keyshortcuts } from "./ui/keyshortcuts.spec.ts"
 import { specs as planCard } from "./ui/plan-card.spec.ts"
+import { specs as pricingTable } from "./ui/pricing-table.spec.ts"
 import { specs as imageGallery } from "./ui/image-gallery.spec.ts"
+import { specs as checkbox } from "./ui/checkbox.spec.ts"
+import { specs as turnstile } from "./ui/turnstile.spec.ts"
 
 /** Each file's specs, by its name under `e2e/ui/` without `.spec.ts`. */
 export const specsByFile: Readonly<Record<string, readonly Spec[]>> = {
@@ -98,6 +107,7 @@ export const specsByFile: Readonly<Record<string, readonly Spec[]>> = {
   explorable,
   video,
   button,
+  card,
   modal,
   "lost-input": lostInput,
   "password-input": passwordInput,
@@ -113,6 +123,7 @@ export const specsByFile: Readonly<Record<string, readonly Spec[]>> = {
   "toggle-switch": toggleSwitch,
   "copy-block": copyBlock,
   prose,
+  "markdown-text": markdownText,
   checklist,
   "page-header": pageHeader,
   "forward-ref": forwardRef,
@@ -122,6 +133,7 @@ export const specsByFile: Readonly<Record<string, readonly Spec[]>> = {
   "unsaved-guard": unsavedGuard,
   "tag-input": tagInput,
   "toggle-chips": toggleChips,
+  pagination,
   "link-chips": linkChips,
   radio,
   "radio-chips": radioChips,
@@ -152,6 +164,8 @@ export const specsByFile: Readonly<Record<string, readonly Spec[]>> = {
   "command-palette": commandPalette,
   "site-search": siteSearch,
   "tabs-and-table": tabsAndTable,
+  "data-table": dataTable,
+  table,
   tabs,
   feedback,
   "kanban-board": kanbanBoard,
@@ -167,13 +181,17 @@ export const specsByFile: Readonly<Record<string, readonly Spec[]>> = {
   "inline-edit": inlineEdit,
   "copy-button": copyButton,
   "help-popover": helpPopover,
+  tooltip,
   "status-mark": statusMark,
   elapsed,
   timeline,
   "row-cursor": rowCursor,
   "enhanced-form": enhancedForm,
   "plan-card": planCard,
+  "pricing-table": pricingTable,
   "image-gallery": imageGallery,
+  checkbox,
+  turnstile,
 }
 
 export const specs: readonly Spec[] = Object.values(specsByFile).flat()

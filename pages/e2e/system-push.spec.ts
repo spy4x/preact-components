@@ -135,6 +135,29 @@ export const specs: readonly Spec[] = [
   },
   {
     name:
+      "PushSettings: when onTest goes away while its button has focus, focus moves to the explanation, and the next change of state is still announced (#1880)",
+    pageId: "system",
+    run: async (page) => {
+      const push = pushCase(page, "allow")
+      const explanation = push.block.getByText("Notifications are on for this device")
+
+      await push.turnOn.click()
+      await push.statusIs("on")
+      await push.announces("Notifications turned on.")
+      await push.test.focus()
+      // A dispatched click runs the demo's handler without taking focus off the test button.
+      await push.root.locator(`[data-e2e="push-drop-test"]`).dispatchEvent("click")
+      await push.test.waitFor({ state: "detached" })
+      await push.focusIsOn(explanation)
+
+      await push.turnOff.click()
+      await push.statusIs("off")
+      await push.announces("Notifications turned off.")
+      await push.axe("off")
+    },
+  },
+  {
+    name:
       "PushSettings: notifications blocked in the browser's settings while the page was away show as blocked, and are announced, when the page comes back",
     pageId: "system",
     run: async (page) => {

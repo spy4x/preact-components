@@ -183,6 +183,9 @@ export interface ModelStoreContext<F extends Type<Model>> {
  * none) and returns the body of that error toast; the same text is also the list's load error
  * (`listOp.error`). `malformedResponse` receives the detail of a server answer that is not JSON or
  * fails its schema and returns the error's message, which the error toast shows as its body.
+ * `connectionFailed` returns the error's message when the request never reached the server (the
+ * browser's `fetch` rejected, or answered `Response.error()`), in place of the browser's own text.
+ * That error shows no toast; a form shows its message.
  */
 export interface ModelStoreMessages {
   created: (model: string) => string
@@ -195,6 +198,7 @@ export interface ModelStoreMessages {
   restoreFailed: (model: string) => string
   malformedUpdate: (model: string, issue: string | undefined) => string
   malformedResponse: (model: string, detail: string) => string
+  connectionFailed: (model: string) => string
 }
 
 /** English defaults of {@link ModelStoreMessages}. */
@@ -209,6 +213,7 @@ export const DEFAULT_MODEL_STORE_MESSAGES: ModelStoreMessages = {
   restoreFailed: (model) => `Failed to restore ${model}`,
   malformedUpdate: (model, issue) => `Malformed ${model} update: ${issue ?? "unknown issue"}`,
   malformedResponse: (model, detail) => `Malformed ${model} response: ${detail}`,
+  connectionFailed: () => "No connection. Check your network and try again.",
 }
 
 /** The outcomes whose message is one text, with nothing but the model in it. */
@@ -221,6 +226,7 @@ const PLAIN_EVENTS = [
   "updateFailed",
   "deleteFailed",
   "restoreFailed",
+  "connectionFailed",
 ] as const
 
 /**
@@ -236,6 +242,10 @@ function catalogMessages(
   for (const event of PLAIN_EVENTS) {
     const text = catalogText(translator, `${model}.${event}`)
     if (text !== undefined) found[event] = () => text
+  }
+  const offline = catalogText(translator, "ModelStore.connectionFailed")
+  if (found.connectionFailed === undefined && offline !== undefined) {
+    found.connectionFailed = () => offline
   }
   if (catalogText(translator, `${model}.malformedUpdate`) !== undefined) {
     const unknown = catalogText(translator, "ModelStore.unknownIssue") ?? "unknown issue"
@@ -457,7 +467,7 @@ export function buildModelStore<
     ...config.messages,
   }
   const isNewer = config.isNewer ?? defaultIsNewer
-  const request = createRequest(model, config.fetch ?? globalThis.fetch, words.malformedResponse)
+  const request = createRequest(model, config.fetch ?? globalThis.fetch, words)
   // Encoded, so a string id holding `/`, `?` or `#` stays one path segment. A number or a UUID
   // reads the same either way.
   const pathFor = paths?.one ?? ((id: string | number) => `${endpoint}/${encodeURIComponent(id)}`)
@@ -1039,18 +1049,26 @@ export function buildModelStore<
 function createRequest(
   model: string,
   fetchImpl: typeof fetch,
-  describe: ModelStoreMessages["malformedResponse"],
+  words: Pick<ModelStoreMessages, "malformedResponse" | "connectionFailed">,
 ): ModelStoreRequest {
+  const describe = words.malformedResponse
   return async function request<R extends Type>(url: string, init: RequestInit, schema: R) {
     let response: Response
     try {
       response = await fetchImpl(url, init)
     } catch (error) {
-      return { error: connectionError(errorMessage(error)), result: null }
+      // The browser's own text ("Failed to fetch", "Load failed") differs per browser and is never
+      // translated, so the person reads the store's words and the console keeps the original.
+      console.warn(`${model} request to ${url} failed:`, error)
+      return { error: connectionError(words.connectionFailed(model)), result: null }
     }
 
     if (!response.ok) {
-      return { error: await responseError(response), result: null }
+      const error = await responseError(response)
+      if (error.type === ErrType.Connection) {
+        return { error: connectionError(words.connectionFailed(model)), result: null }
+      }
+      return { error, result: null }
     }
 
     let body: unknown

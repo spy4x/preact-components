@@ -14,7 +14,7 @@
  * `vite` serves the site from `server-entry.ts`, with `static/` and the client code from Vite.
  *
  * The plugin is typed structurally: this package takes no `vite` dependency, and every file it
- * reads goes through the readers in {@link WebsiteOptions}, so it runs on Deno, Node and Bun.
+ * reads goes through the readers in {@link WebsiteOptions}, so it calls no Deno-only API.
  *
  * @module
  */

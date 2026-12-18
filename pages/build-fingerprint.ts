@@ -17,24 +17,29 @@
  * change's PR body), the same way `build.ts` itself is.
  *
  * **What is covered, and why a walk rather than the bundler's own input list.** Every workspace
- * package's source the demo can import (`ui/`, `system/`, `charts/`, …), `pages/` itself — which
- * covers `pages/src` and every other file the build reads — the config files
+ * package's source the demo can import (`ui/`, `system/`, `charts/`, …), the config files
  * that change how a specifier resolves (the root `deno.jsonc`, `deno.lock`, and each package's own
- * `deno.json`, picked up by the walk since it lives inside that package's directory), and the five
+ * `deno.json`, picked up by the walk since it lives inside that package's directory), the build's
+ * own files under `pages/` (`pages/build.ts`, `pages/build-fingerprint.ts`, `pages/deno.json`,
+ * `pages/styles.css` and `pages/src/`), and the five
  * static fixture directories `build.ts` copies into the artefact verbatim and the browser checks
  * are served from — `pages/sw-demo`, `pages/form-demo`, `pages/map-demo`, `pages/video-demo`,
  * `pages/fonts` —
  * covered whole, regardless
- * of extension, since a stale copy of a served file is exactly what #280 is about. `deno bundle`
+ * of extension, since a stale copy of a served file is exactly what #280 is about. So are the
+ * generated `llms/` directory and each package's `README.md`, which the build joins into the
+ * site's `llms.txt` and `llms-full.txt`. `deno bundle`
  * does not expose the module graph it built from, only the emitted bundle, so reading it back out
  * would mean re-parsing the output to recover what went in; a walk of the workspace, filtered by
  * {@link isCovered}, is direct and does not depend on a bundler internal that the pin in
  * `deno.jsonc` could change out from under it.
  *
- * **What is not covered.** The files `verify` alone reads, straight from source — the specs in
- * `pages/e2e/`, the checks in `pages/checks/`, `pages/verify.ts` and the `playwright/` helpers
- * ({@link VERIFY_ONLY_PATHS}) — so editing one, a mutation included, needs no rebuild.
- * `pages/build-fingerprint.test.ts` fails when the build's module graph reaches one of them.
+ * **What is not covered.** Everything `build.ts` never compiles or copies into `dist/` — the
+ * `playwright/` package and every non-build file under `pages/` (`pages/e2e/`, `pages/checks/`,
+ * `pages/verify.ts`, `pages/launch.ts`, `pages/serve.ts`, `pages/screenshots.ts` and tests outside
+ * `pages/src/`) — so editing any of them, including during a verify run or a mutation check, needs
+ * no rebuild (#1781). `pages/build-fingerprint.test.ts` fails when the build's module graph reaches
+ * any file {@link isCovered} leaves out.
  */
 
 import { join, relative } from "node:path"
@@ -65,11 +70,14 @@ export const WORKSPACE_DIRECTORIES = [
   "ui-guide",
 ] as const
 
+/** Root files that change how every specifier in the workspace resolves. */
+const ROOT_FILES = ["deno.jsonc", "deno.lock"] as const
+
 /**
- * Root files that change how every specifier in the workspace resolves, and the two generated
- * files the build copies to the site root byte for byte (`deno task llms`).
+ * The generated `llms/<package>.txt` files (`deno task llms`), covered whole: the build joins them,
+ * with each package's `README.md`, into the site's `llms.txt` and `llms-full.txt`.
  */
-const ROOT_FILES = ["deno.jsonc", "deno.lock", "llms.txt", "llms-full.txt"] as const
+const LLMS_DIRECTORY = "llms"
 
 /**
  * Directories copied into the artefact verbatim and served from it (`build.ts`'s
@@ -85,23 +93,43 @@ const STATIC_FIXTURE_DIRECTORIES = [
 ] as const
 
 /**
- * Paths `verify` reads straight from source at run time, never part of the build: no build entry's
- * module graph reaches them and no Tailwind `@source` in `pages/styles.css` scans them. A directory
- * ends in `/`; anything else is one file. Tests (`*.test.tsx`) stay covered on purpose: Tailwind
- * scans the packages' directories whole, so a class in a test can change the CSS.
+ * Exact files under `pages/` that `build.ts` reads or compiles into `dist/`. Everything else at
+ * the root of `pages/` (`verify.ts`, `launch.ts`, `serve.ts`, `screenshots.ts`, tests) is verify
+ * or tooling code and does not change `dist/` (#1781).
  */
-export const VERIFY_ONLY_PATHS = [
-  "pages/e2e/",
-  "pages/checks/",
-  "pages/verify.ts",
-  "playwright/",
+const PAGES_BUILD_FILES = [
+  "pages/build.ts",
+  "pages/build-fingerprint.ts",
+  "pages/deno.json",
+  "pages/styles.css",
 ] as const
 
-/** Whether a repository-relative path is one of {@link VERIFY_ONLY_PATHS}. */
-export function isVerifyOnly(relativePath: string): boolean {
-  return VERIFY_ONLY_PATHS.some((path) =>
-    path.endsWith("/") ? relativePath.startsWith(path) : relativePath === path
+/**
+ * Source directories under `pages/` that `build.ts` bundles, prerenders or scans through Tailwind's
+ * `@source "./src"` rule. Tests inside `pages/src/` stay covered because Tailwind scans `./src`
+ * whole, so a class in a test there can change the CSS.
+ */
+const PAGES_BUILD_DIRECTORIES = ["pages/src"] as const
+
+/** Whether `relativePath` is one of `directories` or lies beneath one. */
+function isInDirectories(relativePath: string, directories: readonly string[]): boolean {
+  return directories.some((directory) =>
+    relativePath === directory || relativePath.startsWith(`${directory}/`)
   )
+}
+
+/**
+ * Whether a repository-relative path is verify or tooling code outside the build's inputs:
+ * anything under `playwright/`, or anything under `pages/` that is not in
+ * {@link PAGES_BUILD_FILES}, {@link PAGES_BUILD_DIRECTORIES} or {@link STATIC_FIXTURE_DIRECTORIES}.
+ */
+export function isVerifyOnly(relativePath: string): boolean {
+  if (relativePath === "playwright" || relativePath.startsWith("playwright/")) return true
+  if (relativePath !== "pages" && !relativePath.startsWith("pages/")) return false
+  if (isInDirectories(relativePath, STATIC_FIXTURE_DIRECTORIES)) return false
+  if ((PAGES_BUILD_FILES as readonly string[]).includes(relativePath)) return false
+  if (isInDirectories(relativePath, PAGES_BUILD_DIRECTORIES)) return false
+  return true
 }
 
 /** Directory names walked past without descending — build output and caches, never a source. */
@@ -128,6 +156,7 @@ export function isCovered(relativePath: string): boolean {
   if (isVerifyOnly(relativePath)) return false
 
   if ((ROOT_FILES as readonly string[]).includes(relativePath)) return true
+  if (relativePath.startsWith(`${LLMS_DIRECTORY}/`)) return true
 
   const inStaticFixture = STATIC_FIXTURE_DIRECTORIES.some((directory) =>
     relativePath === directory || relativePath.startsWith(`${directory}/`)
@@ -138,6 +167,9 @@ export function isCovered(relativePath: string): boolean {
     relativePath === directory || relativePath.startsWith(`${directory}/`)
   )
   if (!inWorkspaceDirectory) return false
+
+  // A package's own README feeds the site's `llms-full.txt`.
+  if (segments.length === 2 && segments[1] === "README.md") return true
 
   return INCLUDED_EXTENSIONS.some((extension) => relativePath.endsWith(extension))
 }
@@ -201,7 +233,26 @@ async function collectRelativePaths(
 export async function computeBuildFingerprint(repoRoot: string): Promise<string> {
   const candidates: string[] = []
 
-  for (const directory of WORKSPACE_DIRECTORIES) {
+  for (const directory of [...WORKSPACE_DIRECTORIES, LLMS_DIRECTORY]) {
+    if (directory === "playwright") continue
+    if (directory === "pages") {
+      for (const sub of [...PAGES_BUILD_DIRECTORIES, ...STATIC_FIXTURE_DIRECTORIES]) {
+        try {
+          await collectRelativePaths(join(repoRoot, sub), repoRoot, candidates)
+        } catch (error) {
+          if (!(error instanceof Deno.errors.NotFound)) throw error
+        }
+      }
+      for (const file of PAGES_BUILD_FILES) {
+        try {
+          await Deno.stat(join(repoRoot, file))
+          candidates.push(file)
+        } catch (error) {
+          if (!(error instanceof Deno.errors.NotFound)) throw error
+        }
+      }
+      continue
+    }
     try {
       await collectRelativePaths(join(repoRoot, directory), repoRoot, candidates)
     } catch (error) {

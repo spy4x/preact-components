@@ -2,7 +2,7 @@ import { AxeBuilder } from "@axe-core/playwright"
 import type { Locator, Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
 import { scrollRegionSpec } from "../scroll-region.ts"
-import { RING_PALETTES } from "./shared.ts"
+import { contrast, paintedRgb, RING_PALETTES } from "./shared.ts"
 
 /** The ring a focused element draws, and the colours around it, read in the browser. */
 interface DrawnRing {
@@ -14,16 +14,9 @@ interface DrawnRing {
   offset: string
   /** The first opaque background behind the element: what the ring is drawn against outside. */
   behind: string
-  /** Contrast of the ring against `offset`, and against `behind`. */
-  againstOffset: number
-  againstBehind: number
 }
 
-/**
- * Read the ring `ring-2 ring-focus ring-offset-2 ring-offset-focus` draws on an element, with its
- * contrast against both colours it touches. Colours are compared as the browser paints them,
- * through a one-pixel canvas, so an `oklch()` token is measured in sRGB as it is shown.
- */
+/** Read the ring `ring-2 ring-focus ring-offset-2 ring-offset-focus` draws on an element. */
 function drawnRing(element: Element): DrawnRing {
   const resolve = (property: string, value: string) => {
     const probe = document.createElement("span")
@@ -33,23 +26,6 @@ function drawnRing(element: Element): DrawnRing {
     probe.remove()
     return resolved
   }
-  const luminance = (color: string) => {
-    const canvas = document.createElement("canvas")
-    canvas.width = canvas.height = 1
-    const context = canvas.getContext("2d")!
-    context.fillStyle = color
-    context.fillRect(0, 0, 1, 1)
-    const [r, g, b] = context.getImageData(0, 0, 1, 1).data
-    const channel = (value: number) => {
-      const c = value / 255
-      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
-    }
-    return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
-  }
-  const contrast = (a: string, b: string) => {
-    const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x)
-    return (light + 0.05) / (dark + 0.05)
-  }
   let behind = "rgb(255, 255, 255)"
   for (let node = element.parentElement; node; node = node.parentElement) {
     const color = getComputedStyle(node).backgroundColor
@@ -58,16 +34,26 @@ function drawnRing(element: Element): DrawnRing {
       break
     }
   }
-  const ring = resolve("color", "var(--color-ring)")
-  const offset = resolve("color", "var(--color-focus-offset)")
   return {
     shadow: getComputedStyle(element).boxShadow,
-    ring,
-    offset,
+    ring: resolve("color", "var(--color-ring)"),
+    offset: resolve("color", "var(--color-focus-offset)"),
     behind,
-    againstOffset: contrast(ring, offset),
-    againstBehind: contrast(ring, behind),
   }
+}
+
+/**
+ * The contrast of a ring against both colours it touches. Colours are compared as the browser
+ * paints them, through a one-pixel canvas, so an `oklch()` token is measured in sRGB as it is shown.
+ */
+async function ringContrast(
+  page: Page,
+  drawn: DrawnRing,
+): Promise<{ againstOffset: number; againstBehind: number }> {
+  const [ring, offset, behind] = await paintedRgb(page, [[drawn.ring], [drawn.offset], [
+    drawn.behind,
+  ]])
+  return { againstOffset: contrast(ring, offset), againstBehind: contrast(ring, behind) }
 }
 
 /** One element reached with Tab whose focus ring the specs below measure. */
@@ -76,14 +62,17 @@ interface RingTarget {
   what: string
   /** The viewport's width in pixels. */
   width: number
+  /** `true` for a 2px inset ring with no outward offset band. */
+  inset?: boolean
   /** Puts the keyboard focus on the element with real key presses and returns it. */
   reach: (page: Page) => Promise<Locator>
 }
 
 /**
- * Specs proving an element a keyboard lands on draws the components' focus ring, 2px of
- * `--color-ring` set 2px off it, at 3:1 or more against the offset band and the page behind, in
- * the light, dark and ink palettes; and that it draws no ring before the focus arrives.
+ * Specs proving an element a keyboard lands on draws the components' 2px focus ring of
+ * `--color-ring` — either set 2px off it (`inset` omitted) or inset inside it (`inset: true`) —
+ * at 3:1 or more against the colours it touches, in the light, dark and ink palettes; and that it
+ * draws no ring before the focus arrives.
  *
  * @param target The element and how a keyboard reaches it.
  * @returns One spec per palette.
@@ -102,24 +91,40 @@ function focusRingSpecs(target: RingTarget): Spec[] {
       }
       const element = await target.reach(page)
       const drawn = await element.evaluate(drawnRing)
-      const ringShadow = `${drawn.ring} 0px 0px 0px 4px`
+      const ringShadow = target.inset
+        ? `${drawn.ring} 0px 0px 0px 2px inset`
+        : `${drawn.ring} 0px 0px 0px 4px`
       const offsetShadow = `${drawn.offset} 0px 0px 0px 2px`
-      if (!drawn.shadow.includes(ringShadow) || !drawn.shadow.includes(offsetShadow)) {
+      if (target.inset) {
+        if (!drawn.shadow.includes(ringShadow)) {
+          throw new Error(`focused, it draws "${drawn.shadow}"; wanted ${ringShadow}`)
+        }
+      } else if (!drawn.shadow.includes(ringShadow) || !drawn.shadow.includes(offsetShadow)) {
         throw new Error(
           `focused, it draws "${drawn.shadow}"; wanted ${offsetShadow}, ${ringShadow}`,
         )
       }
-      if (drawn.againstOffset < 3 || drawn.againstBehind < 3) {
+      const { againstOffset, againstBehind } = await ringContrast(page, drawn)
+      if (target.inset) {
+        if (againstBehind < 3) {
+          throw new Error(
+            `the ring ${drawn.ring} is ${againstBehind.toFixed(2)}:1 against ${drawn.behind}; ` +
+              "wanted 3:1",
+          )
+        }
+      } else if (againstOffset < 3 || againstBehind < 3) {
         throw new Error(
-          `the ring ${drawn.ring} is ${drawn.againstOffset.toFixed(2)}:1 against ${drawn.offset} ` +
-            `and ${drawn.againstBehind.toFixed(2)}:1 against ${drawn.behind}; wanted 3:1`,
+          `the ring ${drawn.ring} is ${againstOffset.toFixed(2)}:1 against ${drawn.offset} ` +
+            `and ${againstBehind.toFixed(2)}:1 against ${drawn.behind}; wanted 3:1`,
         )
       }
       await page.keyboard.press("Shift+Tab")
       await element.and(page.locator(":focus")).waitFor({ state: "detached" })
       const blurred = await element.evaluate((node) => getComputedStyle(node).boxShadow)
       if (blurred.includes(ringShadow)) throw new Error(`unfocused, it still draws ${blurred}`)
-      return `${drawn.againstOffset.toFixed(2)}:1 and ${drawn.againstBehind.toFixed(2)}:1`
+      return target.inset
+        ? `${againstBehind.toFixed(2)}:1`
+        : `${againstOffset.toFixed(2)}:1 and ${againstBehind.toFixed(2)}:1`
     },
   }))
 }
@@ -164,7 +169,70 @@ function tabsAndTableKeyboardSpecs(): Spec[] {
       key: "ArrowRight",
       width: 390,
     }),
-    ...focusRingSpecs({ what: "A Tabs panel", width: 1440, reach: reachTabPanel }),
+    ...focusRingSpecs({ what: "A Tabs panel", width: 1440, inset: true, reach: reachTabPanel }),
+    {
+      name: "Tabs panel focus ring sits below the tab row and has side padding inside the ring",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 1440, height: 800 })
+        const card = page.locator("#demo-Tabs")
+        const notes: string[] = []
+        for (const tabName of ["Overview", "Profile"]) {
+          const tab = card.getByRole("tab", { name: tabName, exact: true })
+          const panel = card.getByRole("tabpanel", { name: tabName, exact: true })
+          await tab.focus()
+          await page.keyboard.press("Tab")
+          await panel.and(page.locator(":focus-visible")).waitFor()
+
+          const geometry = await panel.evaluate((panelEl) => {
+            const tabEl = document.getElementById(panelEl.getAttribute("aria-labelledby") ?? "")
+            const rowEl = tabEl?.closest<HTMLElement>('[role="tablist"]')
+            const ruleEl = rowEl?.parentElement?.classList.contains("border-b")
+              ? rowEl.parentElement
+              : rowEl
+            if (!tabEl || !ruleEl) throw new Error("missing tab or tablist for focused panel")
+            const style = getComputedStyle(panelEl)
+            const shadow = style.boxShadow
+            const inset = shadow.includes("inset")
+            const panelRect = panelEl.getBoundingClientRect()
+            const tabRect = tabEl.getBoundingClientRect()
+            const ruleRect = ruleEl.getBoundingClientRect()
+            // An outward ring with 2px offset reaches 4px past the panel's top edge.
+            const ringTop = inset ? panelRect.top : panelRect.top - 4
+            return {
+              inset,
+              ringTop,
+              tabBottom: tabRect.bottom,
+              ruleBottom: ruleRect.bottom,
+              paddingLeft: parseFloat(style.paddingLeft),
+              paddingRight: parseFloat(style.paddingRight),
+            }
+          })
+
+          if (!geometry.inset) {
+            throw new Error(`${tabName} panel draws an outward focus ring instead of an inset one`)
+          }
+          const barrier = Math.max(geometry.tabBottom, geometry.ruleBottom)
+          if (geometry.ringTop <= barrier + 0.5) {
+            throw new Error(
+              `${tabName} panel's focus ring starts at ${geometry.ringTop.toFixed(1)}px, ` +
+                `overlapping the tab row ending at ${barrier.toFixed(1)}px`,
+            )
+          }
+          if (geometry.paddingLeft < 8 || geometry.paddingRight < 8) {
+            throw new Error(
+              `${tabName} panel has ${geometry.paddingLeft}px/${geometry.paddingRight}px side ` +
+                "padding, leaving no clear space inside the inset focus ring",
+            )
+          }
+          notes.push(
+            `${tabName}: ${(geometry.ringTop - barrier).toFixed(0)}px below tab row, ` +
+              `${geometry.paddingLeft}px side padding`,
+          )
+        }
+        return notes.join("; ")
+      },
+    },
     ...focusRingSpecs({
       what: "Table's scroll area at 390px",
       width: 390,
