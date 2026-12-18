@@ -355,10 +355,13 @@ const TIPS_HIDDEN = "data-tips-hidden"
 /**
  * A tab's `<li>`, More's included. Tabs share the bar equally while every label fits; with no
  * `min-w-0`, a tab is never narrower than its label's word, so a long word such as "Transactions"
- * widens its tab and takes the room from its neighbours. `max-w-1/2` caps that minimum, so a
- * longer label takes at most half the bar and truncates. A bar's only tab keeps the whole bar.
+ * widens its tab and takes the room from its neighbours. `max-w-2/5` caps that minimum, so a
+ * longer label takes at most 2/5 of the bar and truncates; the other tabs of a five-slot bar on a
+ * 320 px phone keep 44 px each. A tab of a two-slot bar may take half the bar (the first of two,
+ * or the second and last), and a bar's only tab keeps the whole bar.
  */
-const tabSlot = "flex-1 max-w-1/2 only:max-w-none px-px py-1 first:ps-1 last:pe-1"
+const tabSlot =
+  "flex-1 max-w-2/5 first:nth-last-2:max-w-1/2 last:nth-2:max-w-1/2 only:max-w-none px-px py-1 first:ps-1 last:pe-1"
 
 /**
  * The frame: a skip link, the desktop column from `md` up, the page in `<main>`, the phone tab bar
