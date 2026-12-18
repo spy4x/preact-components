@@ -213,9 +213,12 @@ const DropdownTrigger = createContext<RefObject<HTMLButtonElement> | null>(null)
  * without it, the absolute panel shrinks to the trigger's narrow wrapper and short labels wrap.
  *
  * A row is 44 px tall on a phone, a touch target a finger hits, and 36 px from `sm` up.
+ *
+ * Keyboard focus draws the house ring inside the row, rounded like the menu, so a link item and a
+ * button item look alike and the ring stays inside the menu's edges and corners.
  */
 const itemClasses =
-  "flex min-h-11 w-full items-center gap-2 whitespace-normal px-4 py-2 text-start text-sm sm:min-h-9 text-foreground hover:bg-hover focus:bg-hover disabled:pointer-events-none disabled:opacity-50"
+  "flex min-h-11 w-full items-center gap-2 whitespace-normal px-4 py-2 text-start text-sm sm:min-h-9 text-foreground hover:bg-hover focus:bg-hover focus-visible:rounded-md focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--color-ring) disabled:pointer-events-none disabled:opacity-50"
 /** The key hint keeps its width and stays on one line, so a wrapping label never squeezes it. */
 const hintClasses = "ms-auto shrink-0 whitespace-nowrap ps-4"
 /**
