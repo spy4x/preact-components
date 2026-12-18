@@ -90,7 +90,7 @@ in its `deno.json`. It flags JSX text and literal `aria-label`, `title`, `placeh
 ```json
 {
   "lint": {
-    "plugins": ["jsr:@spy4x/preact-theme@^18.1.4/lint"]
+    "plugins": ["jsr:@spy4x/preact-theme@^19.0.0/lint"]
   }
 }
 ```
@@ -121,7 +121,7 @@ either).
   "minimumDependencyAge": { "age": "1440", "exclude": ["jsr:@spy4x/*", "npm:@jsr/spy4x__*"] },
   "imports": {
     "@playwright/test": "npm:@playwright/test@1.64.0",
-    "@jsr/spy4x__preact-playwright": "npm:@jsr/spy4x__preact-playwright@18.1.4"
+    "@jsr/spy4x__preact-playwright": "npm:@jsr/spy4x__preact-playwright@19.0.0"
   }
 }
 ```
