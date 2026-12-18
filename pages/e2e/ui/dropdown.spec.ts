@@ -37,6 +37,73 @@ function dangerItemContrastSpecs(): Spec[] {
 }
 
 /**
+ * A `DropdownItem` focused with the keyboard draws the house ring, 2 px of `--color-ring` inside
+ * its row, whether it is a link or a button, in each palette. The ring's box stays inside the menu,
+ * and its corners take the menu's own radius, so a row at the menu's rounded corner keeps its ring
+ * inside that curve.
+ */
+function itemFocusRingSpecs(): Spec[] {
+  return (["light", "dark"] as const).map((colorScheme) => ({
+    name: `DropdownItem focused with the keyboard in the ${colorScheme} palette: a link item and ` +
+      "a button item draw the same 2 px --color-ring ring inside the menu",
+    pageId: "ui",
+    colorScheme,
+    run: async (page: Page) => {
+      const card = page.locator("#demo-Dropdown")
+      await card.getByRole("button", { name: "Row actions", exact: true }).first().focus()
+      await page.keyboard.press("Enter")
+      const menu = card.getByRole("menu", { name: "Row actions", exact: true })
+      const ring = async (name: string) => {
+        const item = menu.getByRole("menuitem", { name, exact: true })
+        await item.and(page.locator(":focus-visible")).waitFor()
+        return await item.evaluate((element) => {
+          const panel = element.closest('[role="menu"]')!
+          const probe = panel.appendChild(document.createElement("span"))
+          probe.style.color = "var(--color-ring)"
+          const expectedColor = getComputedStyle(probe).color
+          probe.remove()
+          const style = getComputedStyle(element)
+          const reach = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset)
+          const row = element.getBoundingClientRect()
+          const box = panel.getBoundingClientRect()
+          return {
+            tag: element.tagName.toLowerCase(),
+            ring: {
+              style: style.outlineStyle,
+              width: style.outlineWidth,
+              offset: style.outlineOffset,
+              color: style.outlineColor,
+              radius: style.borderRadius,
+            },
+            expectedColor,
+            panelRadius: getComputedStyle(panel).borderRadius,
+            inside: row.left - reach >= box.left && row.right + reach <= box.right &&
+              row.top - reach >= box.top && row.bottom + reach <= box.bottom,
+          }
+        })
+      }
+      const link = await ring("View profile")
+      await page.keyboard.press("ArrowDown")
+      await page.keyboard.press("ArrowDown")
+      const button = await ring("Delete")
+      const seen = JSON.stringify({ link, button })
+      for (const item of [link, button]) {
+        const { style, width, offset, color, radius } = item.ring
+        if (
+          style !== "solid" || width !== "2px" || offset !== "-2px" ||
+          color !== item.expectedColor || radius !== item.panelRadius || !item.inside
+        ) throw new Error(`the ${item.tag} item's ring: ${seen}`)
+      }
+      if (link.tag !== "a" || button.tag !== "button") throw new Error(`item kinds: ${seen}`)
+      if (JSON.stringify(link.ring) !== JSON.stringify(button.ring)) {
+        throw new Error(`the two items draw different rings: ${seen}`)
+      }
+      return `both items: ${JSON.stringify(link.ring)}`
+    },
+  }))
+}
+
+/**
  * A Dropdown sheet whose items overflow it: at 390 by 480 px the FilterBar's Tags sheet, capped at
  * 70% of the window's height, scrolls (#967). Throws when it does not, so a taller sheet cannot
  * turn the specs below into checks of a menu that never scrolls.
@@ -574,6 +641,7 @@ export const specs: readonly Spec[] = [
   opensDownSpec,
   flipsUpSpec,
   ...dangerItemContrastSpecs(),
+  ...itemFocusRingSpecs(),
   {
     name:
       "DropdownItem: in a menu capped at 240 px a 30-character label wraps onto a second line " +
