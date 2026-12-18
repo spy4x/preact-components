@@ -14,12 +14,12 @@ Preact + Tailwind primitives extracted from earlier source applications.
 - **A `class` is merged, except on the exports listed here.** Components pass a caller's `class`
   through `cn` from `@spy4x/preact-cn`, so a caller's utility replaces the component's own of the
   same group: `<Button class="px-8">` replaces the size's padding. `Button`, `buttonClasses`,
-  `Input`, `Textarea`, `Select`, `EnhancedForm` and `CopyButton` merge too since #861, so a browser
+  `Input`, `Textarea`, `Select` and `EnhancedForm` merge too since #861, so a browser
   bundle that renders one of them carries `tailwind-merge`, about 28 KB minified.
   `buttonClassesJoined(variant, size, className)` from `./button-classes` builds the same list
   with `join`, so an island that styles a link as a button carries none; its `className` is
   appended, not merged. `Breadcrumbs`,
-  `Combobox` (with its `inputClass` and `listboxClass`), `CommandPalette`, `DecisionCard`,
+  `Combobox` (with its `inputClass` and `listboxClass`), `CommandPalette`, `CopyButton`, `DecisionCard`,
   `DemoVideo`, `DialogActions`, `Explorable`, `FactList`, `ImageGallery`, `LanguagePicker`,
   `Lightbox`, `ListField`, `LookGrid`, `LookTile`, `LoopVideo`, `MarkdownText`, `Modal`, `OrderBar`,
   `PlanCard`, `PostList`, `PricingTable`, `Prose`, `RadioChips` (its `optionsClass`), `ScreenTour`,
@@ -84,15 +84,15 @@ Each line: the component, its subpath, then its ports and key props.
 - `CurrencyField` (`currency-field`): `value` (code or `null`), `onChange`, `options` (ts-libs `currencyOptions`), `recent?`, `id?`, `ariaLabel?` or `aria-labelledby?`, `required?`, `placeholder?`, `autoFocus?` (focuses with the list closed), `optionLabel?`, `optionNote?` (a muted second line under an option's name, ignored by search), `emptyMessage?`, `countMessage?`, `clearLabel?`, `requiredMessage?`, `class?`
 - `DashboardGrid` (`widget-card`): `items` (`{ id, size: "stat" | "full", content }[]`), `label`, `minStatWidth?` — consecutive stats share a row
 - `DataTable` (`data-table`): `columns`, `rows`, `rowKey`, `sort`, `onSortChange`, `caption`, `captionHidden?`, `empty?`, `paging?`, `mode?` (`"client"` default, or `"server"` with `paging.total`), `rowDataE2E?`, `cursor?` (`{ onOpen(row), enabled? }`: `j`/`k` highlight a row, Enter opens it, through `useRowCursor`), `class?`
-- `DateRangePicker` (`date-range-picker`): `range`, `onChange`, `timeZone`, `presets` or `withTime`, `labels?` (every key optional), `keyshortcuts?` (keys the app binds itself: shown on the trigger and announced, never bound), `kbdLabels?`, `triggerClass?` (utilities for the trigger button, merged after its defaults; `class` goes on the root)
+- `DateRangePicker` (`date-range-picker`): `range`, `onChange`, `timeZone`, `presets` or `withTime`, `labels?` (every key optional), `keyshortcuts?` (keys the app binds itself: shown on the trigger and announced, never bound), `kbdLabels?`, `triggerClass?` (utilities for the trigger button, merged after its defaults; `class` goes on the root), `panelClass?` (utilities for the panel, merged after its defaults, such as a sheet at the bottom on a phone), `scrimClass?` (utilities for a scrim behind the open panel; a tap on it closes the panel without reaching the page)
 - `DateTimeField` (`date-time-field`): `id`, `label`, `value` (ISO instant or `null`), `onChange`, `timeZone` (IANA; the zone and its offset show beside the input), `min?`, `max?`, `hint?`, `error?`, `required?`, `disabled?`, `labels?` — a `datetime-local` read and written as an instant
 - `DecisionCard` (`decision-card`): `title`, `kind?`, `position?`, `meta?`, `context?` (plain text, folded past 6 lines), `options?` (`{ id, label, description?, recommended? }[]`; recommended first, none preselected, `1`–`9`) with `onChoose(option, note)`, `onSend?(text)`, `onDone?(note)` (`e`), `notice?` (or `(note) => notice`, redrawn as the note is typed), `pending?`, `headingLevel?` (`2` default), `autoFocus?`, `hotkeys?` (`true` default), `labels?` — one item of a queue to answer; `n` opens the note
 - `DemoVideo` (`demo-video`): `poster` (`{ src, srcset?, sizes?, width, height, dark? }`), `sources` (`{ src, type }[]`, WebM first; at least one), `tracks?` (`{ src, srclang, label, kind?, default? }[]`, WebVTT captions, `kind` defaults to `captions`), `title` (names the link "Play video: {title}" and the video), `playLabel?`, `errorLabel?`, `openFileLabel?`, `eager?`, `loop?` (ignored under reduced motion), `class?`, any other attribute (`id`, `data-*`) on the play link
 - `DialogActions` (`dialog-actions`): `children` (Cancel first, the submit last), `class?`, any other attribute — a dialog's button row: stacked full width on a phone with the submit at the bottom, right-aligned in one row from `sm`. `Modal`'s `footer` draws the same row
 - `Dock` (`dock`): `open`, `onOpenChange(open)`, `label` (the toggle text and the region name), `count?` (a badge; the toggle is named "{label}: {count}"), `header?`, `children`, `onFocusWithinChange?(inside)`, `labels?`, `class?` — a non-modal panel pinned to the bottom-end corner, above `RailShell`'s tab bar; Escape collapses it, a page's single keys skip it (`data-hotkey-scope`), and it publishes `--pc-dock-height` for `Toastr` and the page
 - `DocsNav` (`docs-nav`): `groups` (`{ title, items: { href, title }[] }[]`), `current?` (the `href` on screen, `aria-current="page"`), `labels?` — a side list from `lg`, a `<details>` below it; no JavaScript
-- `Dropdown` (`dropdown`): `trigger`, `triggerLabel` or `triggerNamedByContent` (one is required), `menuLabel`, `vertical` (`"auto"` by default), `horizontal` (`"end"` by default; `"start"`, or the aliases `"left"` and `"right"`, all mirroring under `dir="rtl"`)
-- `DropdownItem` (`dropdown`): `href`, `navigate?` (a router port), `onClick`, `type`, `disabled` (dims, drops `danger`'s red), `danger`, `class`, `hotkey?`, `hotkeyHint?`, `kbdLabels?`, `checked?`, `multiple?`, `keepOpen?` — a `role="menuitem"` out of the tab order once hydrated, a plain link or button before
+- `Dropdown` (`dropdown`): `trigger`, `triggerLabel` or `triggerNamedByContent` (one is required), `menuLabel`, `panelHeader?` (drawn above the menu while open, such as a search field; opening focuses it), `vertical` (`"auto"` by default), `horizontal` (`"end"` by default; `"start"`, or the aliases `"left"` and `"right"`, all mirroring under `dir="rtl"`; a menu that would leave the screen moves back onto it)
+- `DropdownItem` (`dropdown`): `href`, `navigate?` (a router port), `newTab?` (opens `href` in a new tab; `labels.newTab` is the hidden words), `onClick`, `type`, `disabled` (dims, drops `danger`'s red), `danger`, `class`, `hotkey?`, `hotkeyHint?`, `kbdLabels?`, `checked?`, `multiple?`, `keepOpen?` — a `role="menuitem"` out of the tab order once hydrated, a plain link or button before
 - `Elapsed` (`format`): `start`, `end?` (left out or `null`: still running, ticks each second), `now?` (epoch milliseconds; given, nothing ticks), `labels?` (`duration`, `missing`), `class?` — `02:05` in a `<time datetime="PT2M5S">`
 - `EmptyState` (`empty-state`): `icon?`, `title?`, `headingLevel?` (`1`–`4`, `3` default; same look at every level), `description?`, `action?`, `inset?` (no box, a card body's padding, for an empty section inside a `Card`)
 - `EnhancedForm` (`enhanced-form`): `action?`, `method?`, `onSubmit?`, `sending?`/`done?`/`failed?` slots, `labels?`, `status?`, `class?` (merged) — posts natively before hydration
@@ -105,7 +105,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `FeatureCard` (`feature-card`): `id` (heading id), `title`, `children`, `Icon?`, `href?`, `linkLabel?` ("Learn more", described by the heading), `linkAttributes?` (the link's `data-*`), `target?`, `rel?` (no default), `media?` (a picture to the edges), `wide?` (two columns from `lg`), `headingLevel?` (`2`, `3`), `class?`, `data-*?` (on the root; its own `data-e2e` wins) — a feature on a public site, no JavaScript
 - `Field` (`field`): `id`, `label?`, `children`, `hint?`, `error?`, `required?` (hands `required` to the control, which enforces it; the `*` also shows for a control that is `required` itself), `suffix?`, `labelFor?`
 - `FileInput` (`file-input`): `id`, `accept?`, `multiple?`, `maxSize?`, `name?` (zone only), `onFiles?`, `onReject?`, `previews?`, `labels?`, `appearance?` (`"button"`: one button, no list), `buttonVariant?`, `busy?`, `busyLabel?`; inside `Field` (its own `hint?` and `error?` are deprecated; `label?` is the button's text)
-- `FilterBar` (`filter-bar`): `search?` (`value`, `onChange`, `label?`, `hotkeyHint?`, `delay?`, `maxLength?`), `filters?` (menus: `id`, `label`, `options`, `value`, `onChange`, `multiple?`, `chipLabel?`, `anyLabel?`, `header?`), `toggles?`, `sort?`, `count?`, `onClear?`, labels — a `search` landmark with removable filter chips
+- `FilterBar` (`filter-bar`): `search?` (`value`, `onChange`, `label?`, `hotkeyHint?`, `delay?`, `maxLength?`), `filters?` (menus: `id`, `label`, `options`, `value`, `onChange`, `multiple?`, `chipLabel?`, `anyLabel?`, `header?`, `searchable?`, `searchLabel?`, `noMatchesLabel?`), `dateRange?` (`id`, `range`, `onChange`, `onClear`, `timeZone`, `presets`, `label?`, `chipLabel?`), `toggles?`, `sort?`, `count?`, `onClear?`, labels — a `search` landmark with removable filter chips
 - `FormatContext` (`format`): Preact context: `<FormatContext.Provider value={createFormatters(settings)}>`; `When`, `OnDay` and `useFormat()` read it; without a provider, this device's format
 - `Grid` (`layout`): `gap?` (default `md`), `minColumnWidth?` (`sm`/`md`/`lg`), `as?`, `class?` — equal columns that fill the row
 - `HelpPopover` (`help-popover`): `label` (the trigger's text), `title`, `children`, `closeLabel?`, `id?`, `class?`, `dataE2E?` — a ghost help button opening a native `popover` panel; Escape, a click outside and the close button close it, with no JavaScript; once hydrated, Tab and Shift+Tab wrap inside the open panel, and the Escape that closes it does not reach a `Modal` around it
@@ -491,6 +491,11 @@ and scrolling while the menu is open does not flip it.
 of the trigger's `top` and `bottom`, the panel's height and the viewport's height. It opens up when
 the panel and its 8px gap do not fit below and do fit above.
 
+A menu is at most the screen's width less 32 px. One that would run past a side of the screen,
+such as a `"start"` menu near the end of a phone's row, moves sideways back onto it, 16 px from the
+edge, before it is drawn; `dropdownShiftX(panel, viewportWidth)` is that shift on its own. Without
+JavaScript the menu cannot move, so only the width cap holds.
+
 `DropdownItem` given `checked` is one choice of a set: a `menuitemradio` with a check, and choosing
 it closes the menu. Add `multiple` for a set where any number can be on, such as tags: the item is
 a `menuitemcheckbox`, draws a box (filled, with a check, when on) and leaves the menu open, so the
@@ -525,6 +530,22 @@ the URL with `useUrlFilters` from `@spy4x/preact-signals`.
   notes with"), and the bar draws it as a visible heading over the items and wraps them in the
   group it names. On a phone a `multiple` menu ends with a "Done" item (`doneLabel`) that closes
   the sheet; from `sm` up it is not drawn and the arrow keys skip it.
+- A `searchable` menu opens with a labelled search field on top (`searchLabel`, "Search" by
+  default), under the sheet's title on a phone, and outside the menu role, which may hold only
+  items. Typing narrows the options by name with `matchesQuery`, as `Combobox` does: case and
+  accents do not count ("cafe" finds "Café"), each query word must start a word of the label, in
+  any order, and a word of four letters or more may carry one typo. `anyLabel` and `header` stay.
+  With nothing left, a muted "No matches" line (`noMatchesLabel`) is announced. Opening focuses the
+  field; Arrow Down reaches the first item, Home and End stay in the field, Escape closes the menu
+  and hands focus back to the trigger. The query empties when the menu closes. A chosen option the
+  query hides still counts in the trigger and its chip. A single menu closes on a choice; a
+  `multiple` one stays open with its query.
+- `dateRange` adds a `DateRangePicker` after the menus, on a chip trigger that shows its `label`
+  ("Dates" by default) and takes the active tint while a range is set, opening as a sheet on a
+  phone. A set range adds a chip ("Dates: 2026-05-01 → 2026-05-07", or `chipLabel` and
+  `formatRange`) whose remove ("Remove the Dates: 2026-05-01 → 2026-05-07 filter") calls `onClear`.
+  The range sits in a Unicode isolate (`isolate`), so in a right-to-left language it stays whole
+  and left to right after the label.
 - Toggles are one `ToggleChips` group named by `togglesLabel`. The sort menu sits at the end,
   pushed right from `sm` up, with its `label` ("Sort by") always in its name and shown from `sm` up
   unless the trigger names a direction. An option with `directions` ("Newest first" / "Oldest
@@ -534,18 +555,18 @@ the URL with `useUrlFilters` from `@spy4x/preact-signals`.
   The caller sets each order's starting direction.
 - Under the bar, every active filter is a chip ("Tag: Design") whose remove button ("Remove the
   Design filter") takes that one filter away and moves focus to the chip that took its place, or to
-  the search field when it was the last. "Clear filters" clears every menu and toggle (through
-  `onClear` when given, else through each one's `onChange` in turn, one render apart, so an
-  `onChange` that spreads the state its render saw keeps every change) and moves focus the same
-  way. Search and sort are not filters, so it leaves them. `count` sits at the end of that row, in
-  a polite live region.
+  the search field when it was the last. "Clear filters" clears every menu, toggle and date range
+  (through `onClear` when given, else through each menu's and toggle's `onChange` and the date
+  range's `onClear` in turn, one render apart, so an `onChange` that spreads the state its render
+  saw keeps every change) and moves focus the same way. Search and sort are not filters, so it
+  leaves them. `count` sits at the end of that row, in a polite live region.
 - From `sm` up the search field and every control share one row that wraps, with the search field
   first, and the chips wrap under it. On a phone the field has its own row, the controls scroll
   sideways on theirs and the chips on theirs, each row fading out at an edge that hides more (the
   fade lifts while a menu is open), every control is 44 px tall, and a menu opens as a sheet fixed to the bottom of the screen, with a
   visible title, 44 px items and a scrim whose tap closes the sheet without activating the page behind it, because a panel hanging from a scrolling row would be clipped. From `sm` up, outside presses keep click-through.
 
-`activeFilterChips(filters, toggles)` returns the chips the bar draws, each with its `label`,
+`activeFilterChips(filters, toggles, dateRange?)` returns the chips the bar draws, each with its `label`,
 `valueLabel` and a `remove()` that calls the right `onChange`. `filterTriggerLabel(menu)` returns
 a menu trigger's accessible name.
 
@@ -1558,7 +1579,8 @@ distinct keys" rule, and nothing enforces it.
 
 A real `<form action method>` that posts on its own before hydration, or whenever `onSubmit` is
 left out, and calls `onSubmit(formData)` in the background once one is given, keeping the page in
-place. `method` defaults to `"post"` unconditionally — the same decision `system/`'s `AuthForm`
+place. `formData` includes the pressed submit button's `name` and `value`, as a native post does.
+`method` defaults to `"post"` unconditionally — the same decision `system/`'s `AuthForm`
 makes — so a submit in the gap before hydration finishes never puts a field's value in the address
 bar; `action` is never defaulted, since an endpoint is always the caller's to name.
 
@@ -1656,10 +1678,11 @@ that token with Cloudflare's siteverify before it sends anything.
   - `action` names the form; siteverify returns it, so the server can refuse a token solved on
     another form. A new `theme` draws the widget again, so passing the page's theme follows its
     theme switch.
-- `turnstileField(siteKey, { theme?, language?, action?, error?, label? })` is for a
+- `turnstileField(siteKey, { theme?, language?, action?, error?, label?, loadError? })` is for a
   server-rendered page: the `cf-turnstile` box, a problem line for `error`, and Cloudflare's script
-  tag, which renders the widget and refreshes an expired token itself. Each call brings its own
-  script tag, so a page carries at most one. It returns `null` for an empty site key.
+  tag, which renders the widget and refreshes an expired token itself. A box still empty after 5
+  seconds, because the script was blocked, shows `loadError` over it, in CSS alone. Each call brings
+  its own script tag, so a page carries at most one. It returns `null` for an empty site key.
 
 Cloudflare's test site keys work on any host: `1x00000000000000000000AA` always passes,
 `2x00000000000000000000AB` always fails and `3x00000000000000000000FF` forces an interactive
@@ -3184,7 +3207,8 @@ and `BillingInterval`'s `Month` and `Year` match its `BillingPeriod`'s `Monthly`
 `status` and `interval` also take the plain numbers, so an app passes a same-valued enum of its
 own, or that package's, without a cast. Amounts are integers
 in the currency's smallest unit, formatted with `formatMoney` from `@spy4x/platform`. A whole price
-prints without cents ("€9", not "€9.00"); any other keeps them ("€9.99").
+prints without cents ("€9", not "€9.00"); any other keeps them ("€9.99"). An amount that is not
+a safe integer (`12.5`, `NaN`) throws during render, with an error that names the plan.
 
 `PricingTable` lists each price as its own plan: a plan sold monthly and yearly is two entries with
 two IDs, and a plan with no `interval` (a free plan) shows under both. Every "Choose" is a
@@ -3215,7 +3239,9 @@ parked on the form goes back to its button.
 
 A callback that throws or rejects is not swallowed: the error goes to the global `reportError`, so
 it reaches the console and the app's `error` listener, and the form shows and announces the `failed`
-label ("Something went wrong. Try again.") under its button until the next submit.
+label ("Something went wrong. Try again.") under its button until the next submit. In
+`PricingTable`, that is the next submit of any plan, so a failure never shows under a plan the
+visitor has since moved away from.
 
 The app owns `pending`, so the app clears it when the browser restores the page from its
 back/forward cache. Otherwise a visitor who comes Back from checkout finds every "Choose" still
@@ -3410,9 +3436,10 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
 
 ### FilterBar (`./filter-bar`)
 
-- `nextToClear(filters, toggles, last?)` is exported for the package's own components and tests:
-  the control the default "Clear filters" clears next, the first menu with a value, in order, else
-  the first pressed toggle, or `null` when nothing is on or when `last` is still on.
+- `nextToClear(filters, toggles, last?, dateRange?)` is exported for the package's own components
+  and tests: the control the default "Clear filters" clears next, the first menu with a value, in
+  order, then a set date range, then the first pressed toggle, or `null` when nothing is on or when
+  `last` is still on.
 
 ### I18n (`./i18n`)
 

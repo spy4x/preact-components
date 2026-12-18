@@ -368,6 +368,9 @@ function DropdownItemDemo() {
         >
           A link to another site, which navigate never sees
         </DropdownItem>
+        <DropdownItem href="https://jsr.io/@spy4x/preact-ui" newTab dataE2E="dropdown-item-new-tab">
+          A link in its own tab, through newTab
+        </DropdownItem>
         <DropdownItem onClick={() => {}}>A button, because it has none</DropdownItem>
         <DropdownItem danger onClick={() => {}} dataE2E="dropdown-item-danger">
           Destructive, through danger
@@ -2225,11 +2228,17 @@ export const inputDemos = {
       },
       { name: "menuLabel", type: "string", description: "The menu's accessible name." },
       {
+        name: "panelHeader",
+        type: "ComponentChildren",
+        description:
+          "Drawn above the menu while it is open, such as a field that narrows the items; opening focuses its field, and Arrow Down from there reaches the first item. `FilterBar`'s `searchable` menu uses it.",
+      },
+      {
         name: "vertical / horizontal",
         type: `"auto" | "up" | "down" / "start" | "end" | "left" | "right"`,
         default: `"auto" / "end"`,
         description:
-          "Which way the menu opens and which edge it lines up with. `auto` prefers down: it flips up only when the menu fits above but not below, and otherwise scrolls the page to show it. `start` and `end` follow the reading direction; `left` and `right` are their old names.",
+          "Which way the menu opens and which edge it lines up with. `auto` prefers down: it flips up only when the menu fits above but not below, and otherwise scrolls the page to show it. `start` and `end` follow the reading direction; `left` and `right` are their old names. A menu that would run off a side of the screen moves back onto it.",
       },
       {
         name: "scrimClasses",
@@ -2265,6 +2274,18 @@ export const inputDemos = {
         type: "(href: string) => void",
         description:
           "The app's router, called on a plain click on a link item instead of loading the page; never for a link to another origin.",
+      },
+      {
+        name: "newTab",
+        type: "boolean",
+        default: "false",
+        description:
+          "Opens the link in a new tab, with an external-link icon after the text and words a screen reader hears after the label; `navigate` never sees its clicks. Ignored without `href`.",
+      },
+      {
+        name: "labels",
+        type: "{ newTab?: string }",
+        description: 'The words a screen reader hears for `newTab`, `"(opens in a new tab)"`.',
       },
       { name: "onClick", type: "() => void", description: "What a button item does." },
       {
@@ -2333,6 +2354,7 @@ export const inputDemos = {
     snippet: `<DropdownItem href="/regions/1/edit">Edit</DropdownItem>
 <DropdownItem href="/regions/1" navigate={router.navigate} hotkey="mod+o">Open</DropdownItem>
 <DropdownItem href="/regions/1" navigate={router.navigate}>Open</DropdownItem>
+<DropdownItem href="https://jsr.io/@spy4x/preact-ui" newTab>Open the docs</DropdownItem>
 <DropdownItem danger onClick={archive}>Archive</DropdownItem>
 <DropdownItem disabled onClick={archive}>Archive</DropdownItem>
 <DropdownItem danger disabled onClick={remove}>Delete</DropdownItem>
@@ -2602,6 +2624,18 @@ export const inputDemos = {
         description:
           "Utilities for the trigger button, merged after its defaults; `class` goes on the root.",
       },
+      {
+        name: "panelClass",
+        type: "string",
+        description:
+          "Utilities for the panel, merged after its defaults, such as a sheet at the bottom on a phone.",
+      },
+      {
+        name: "scrimClass",
+        type: "string",
+        description:
+          "Utilities for a scrim drawn behind the open panel, such as a phone sheet's backdrop; tapping it closes the panel without reaching the page underneath.",
+      },
     ],
     snippet: `<DateRangePicker
   range={range.value}
@@ -2622,6 +2656,13 @@ export const inputDemos = {
 
 // Size the trigger button itself; class would go on the root container.
 <DateRangePicker {...props} triggerClass="h-11 min-w-0" />
+
+// Open the panel as a sheet at the bottom on a phone.
+<DateRangePicker
+  {...props}
+  panelClass="max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:w-auto"
+  scrimClass="fixed inset-0 z-50 bg-scrim sm:hidden"
+/>
 
 // Week presets: weeks start on Monday unless firstWeekday says otherwise (7 is Sunday).
 <DateRangePicker

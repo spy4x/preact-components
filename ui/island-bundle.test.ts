@@ -13,8 +13,9 @@
  * carries neither `tailwind-merge` nor `Button`'s own code; `ImageGallery`, `ScreenTour` and
  * `Modal`'s close button use it since #1477, so they, `Lightbox` (through `Modal`) and the modal
  * over a combobox carry neither. `Kbd`, `Card` and `TagInput` join their classes too (#1715), so
- * they carry no `tailwind-merge`. `CopyBlock` keeps `cn`: its `CopyButton` renders `Button`, so a
- * `CopyBlock` island carries it either way, under a ceiling of its own, until #1490. Each fixture
+ * they carry no `tailwind-merge`. `CopyButton` renders `Button`'s markup with its classes joined
+ * (#1490), so an island that renders only it carries none either. `CopyBlock` keeps `cn` for its
+ * own classes, so its island carries `tailwind-merge`, under a ceiling of its own. Each fixture
  * under `testdata/` is such an island, and is bundled here the way an app's build bundles one:
  * `deno bundle --platform browser --minify`.
  *
@@ -26,6 +27,12 @@
  * `Prose` writes its copy button's icons as a string without `preact-render-to-string` (#1174), so
  * an SPA that renders it does not ship a server renderer. The renderer is read from the start of
  * an error message it carries, with a control fixture that renders to a string.
+ *
+ * Every ceiling here is a tripwire, not a budget (#1340): it sits a few hundred bytes to about
+ * 3.5 KB over the size measured when it was last set, the shared {@link ISLAND_CEILING_BYTES} over
+ * the largest island under it. That headroom is only for the drift a dependency or `deno bundle`
+ * update brings, so growth past it fails the test. Raising a ceiling needs a comment line beside it
+ * naming what grew, the island's measured size and the issue or PR.
  *
  * Runs on its own in the root `test` task, with `--allow-run=deno`: no other test gets that grant.
  */
@@ -71,7 +78,8 @@ const ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   // `matchEntry` from `@spy4x/platform` 1.146 returning label runs and a corrected query: 65.9 KB
   // (#1970).
   // Each row's matched runs drawn as marks, and a line naming a corrected query: 66.6 KB (#1237).
-  "island-command-palette.tsx": 68_000,
+  // A text mode's notice drawn under the field and said again on each empty Enter: 68.2 KB (#2091).
+  "island-command-palette.tsx": 69_000,
   // An article figure: `Explorable`, a `Slider`, stacked `Bars` and a `DotPlot`: 36.0 KB (#958, #524).
   // Eight series colours instead of five, in the chart's palette class: 36.2 KB (#957).
   "island-explorable-bars.tsx": 37_000,
@@ -124,8 +132,8 @@ const MERGING_ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   "island-field.tsx": 45_000,
   "island-enhanced-form.tsx": 47_000,
   "island-pricing-table.tsx": 69_000,
-  // 67.4 KB. `CopyBlock` renders `CopyButton`, which renders `Button`, so it carries
-  // `tailwind-merge` until `Button` stops merging (#1490).
+  // 67.4 KB; 67.6 KB once `CopyButton` joined its classes (#1490). `CopyBlock` merges its own
+  // classes through `cn`, so it carries `tailwind-merge` whatever `CopyButton` does.
   "island-copy-block.tsx": 70_000,
 }
 
@@ -195,6 +203,8 @@ describe("a browser bundle of a library component", () => {
       "island-kbd.tsx",
       "island-card.tsx",
       "island-tag-input.tsx",
+      // A copy button with a hotkey, after it stopped rendering `Button`: 29.6 KB (#1490).
+      "island-copy-button.tsx",
       // An article with copy buttons, its icons written without a server renderer: 17.2 KB (#1174).
       "island-prose.tsx",
       // A link styled as a button: 12.1 KB, Preact and the class tables alone (#1367).
@@ -240,7 +250,8 @@ describe("a browser bundle of a library component", () => {
 
   it("carries none of Button's code for the island that wires Prose's copy buttons", async () => {
     // The island copies through the shared clipboard helper, not through `CopyButton`, whose
-    // module renders a `Button`: a docs page that ships only this island stays small.
+    // module renders `Button`'s markup and hotkeys: a docs page that ships only this island stays
+    // small.
     expect(await bundle("island-prose-code-copy.tsx")).not.toContain(BUTTON_HOTKEY_MARKER)
   })
 

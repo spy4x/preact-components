@@ -13,6 +13,7 @@ demo site and the browser checks, and is not published.
 
 ```bash
 deno task check   # check:all (fmt:check, lint, ts:check, test) in a heavy.sh slot; all must pass
+deno task guards  # the repo-wide guards (sleeps, generated files, issue numbers), ~10 s; before review
 deno task fix     # lint --fix, then fmt
 deno test --no-prompt --allow-read --allow-env ui/button.test.tsx   # one test file
 deno task llms    # rewrite llms/<package>.txt after an export, JSDoc or README change

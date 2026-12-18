@@ -178,6 +178,7 @@ export default {
   "DocsNav.label": "Документация",
   "DocsNav.summary": "Руководства: {title}",
   "DocsNav.summaryNone": "Руководства",
+  "DropdownItem.newTab": "(откроется в новой вкладке)",
   "EnhancedForm.done": "Отправлено.",
   "EnhancedForm.failed": "Что-то пошло не так. Попробуйте ещё раз.",
   "EnhancedForm.requiredCheckbox": "Отметьте этот пункт, чтобы продолжить.",
@@ -205,8 +206,10 @@ export default {
   "FilterBar.chipsLabel": "Выбранные фильтры",
   "FilterBar.clearLabel": "Сбросить фильтры",
   "FilterBar.clearSearch": "Очистить поиск",
+  "FilterBar.dates": "Даты",
   "FilterBar.doneLabel": "Готово",
   "FilterBar.label": "Поиск и фильтры",
+  "FilterBar.noMatches": "Ничего не найдено",
   "FilterBar.order": "Порядок",
   "FilterBar.remove": "Убрать фильтр «{value}»",
   "FilterBar.search": "Поиск",
@@ -642,7 +645,7 @@ export default {
   "Tour.skipLabel": "Пропустить",
   "Tour.stepLabel": "Шаг {step} из {total}",
   "Turnstile.expired":
-    "Срок проверки на робота истёк. Отметьте флажок ещё раз, прежде чем отправить форму.",
+    "Срок проверки на робота истёк. Дождитесь завершения новой проверки, прежде чем отправить форму.",
   "Turnstile.failed":
     "Проверка на робота не удалась. Попробуйте ещё раз или перезагрузите страницу.",
   "Turnstile.label": "Проверка на робота",

@@ -170,6 +170,7 @@ export default {
   "DocsNav.label": "Dokumentation",
   "DocsNav.summary": "Anleitungen: {title}",
   "DocsNav.summaryNone": "Anleitungen",
+  "DropdownItem.newTab": "(öffnet sich in einem neuen Tab)",
   "EnhancedForm.done": "Gesendet.",
   "EnhancedForm.failed": "Etwas ist schiefgelaufen. Versuche es noch einmal.",
   "EnhancedForm.requiredCheckbox": "Setze hier ein Häkchen, um fortzufahren.",
@@ -195,8 +196,10 @@ export default {
   "FilterBar.chipsLabel": "Aktive Filter",
   "FilterBar.clearLabel": "Filter zurücksetzen",
   "FilterBar.clearSearch": "Suche löschen",
+  "FilterBar.dates": "Zeitraum",
   "FilterBar.doneLabel": "Fertig",
   "FilterBar.label": "Suche und Filter",
+  "FilterBar.noMatches": "Keine Treffer",
   "FilterBar.order": "Reihenfolge",
   "FilterBar.remove": "Filter „{value}“ entfernen",
   "FilterBar.search": "Suchen",
@@ -616,7 +619,7 @@ export default {
   "Tour.skipLabel": "Tour überspringen",
   "Tour.stepLabel": "Schritt {step} von {total}",
   "Turnstile.expired":
-    "Die Bot-Prüfung ist abgelaufen. Setze das Häkchen erneut, bevor du das Formular sendest.",
+    "Die Bot-Prüfung ist abgelaufen. Warte, bis eine neue Prüfung abgeschlossen ist, bevor du das Formular sendest.",
   "Turnstile.failed":
     "Die Bot-Prüfung ist fehlgeschlagen. Versuche es noch einmal oder lade die Seite neu.",
   "Turnstile.label": "Bot-Prüfung",

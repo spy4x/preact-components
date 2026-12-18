@@ -175,6 +175,7 @@ export default {
   "DocsNav.label": "Documentation",
   "DocsNav.summary": "Guides : {title}",
   "DocsNav.summaryNone": "Guides",
+  "DropdownItem.newTab": "(s’ouvre dans un nouvel onglet)",
   "EnhancedForm.done": "Envoyé.",
   "EnhancedForm.failed": "Un problème est survenu. Réessayez.",
   "EnhancedForm.requiredCheckbox": "Cochez cette case pour continuer.",
@@ -201,8 +202,10 @@ export default {
   "FilterBar.chipsLabel": "Filtres actifs",
   "FilterBar.clearLabel": "Effacer les filtres",
   "FilterBar.clearSearch": "Effacer la recherche",
+  "FilterBar.dates": "Dates",
   "FilterBar.doneLabel": "Terminé",
   "FilterBar.label": "Recherche et filtres",
+  "FilterBar.noMatches": "Aucun résultat",
   "FilterBar.order": "Ordre",
   "FilterBar.remove": "Retirer le filtre {value}",
   "FilterBar.search": "Rechercher",
@@ -629,7 +632,7 @@ export default {
   "Tour.skipLabel": "Passer la visite",
   "Tour.stepLabel": "Étape {step} sur {total}",
   "Turnstile.expired":
-    "La vérification anti-robot a expiré. Cochez de nouveau la case avant d’envoyer le formulaire.",
+    "La vérification anti-robot a expiré. Attendez la fin d’une nouvelle vérification avant d’envoyer le formulaire.",
   "Turnstile.failed": "La vérification anti-robot a échoué. Réessayez ou rechargez la page.",
   "Turnstile.label": "Vérification anti-robot",
   "Turnstile.loadError":

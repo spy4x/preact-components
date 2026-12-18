@@ -62,6 +62,19 @@ function planClass(html: string, id: string): string {
   return item.match(/class="([^"]*)"/)?.[1] ?? ""
 }
 
+/** The error rendering `node` throws; fails when the render does not throw. */
+function renderError(node: ComponentChildren): Error {
+  try {
+    render(<>{node}</>)
+  } catch (error) {
+    return error as Error
+  }
+  throw new Error("the render did not throw")
+}
+
+/** Amounts that are not a whole number of the smallest unit. */
+const BAD_AMOUNTS = [12.5, NaN, Infinity]
+
 describe("PricingTable", () => {
   it("posts each plan's ID in its own form, so a choice works with no script", () => {
     const html = render(<PricingTable plans={[free, proMonth]} />)
@@ -339,6 +352,16 @@ describe("PricingTable", () => {
     expect(buttons[0]).not.toContain("data-umami-event")
     expect(buttons[1]).toContain(`data-umami-event="choose-pro"`)
   })
+
+  it("throws an error naming the plan and its amount when the amount is not a safe integer", () => {
+    for (const amount of BAD_AMOUNTS) {
+      const error = renderError(<PricingTable plans={[free, { ...proMonth, amount }]} />)
+
+      expect(error.message).toContain(`"pro-month" (Pro)`)
+      expect(error.message).toContain(`amount ${amount}`)
+      expect(error.cause).toBeInstanceOf(Error)
+    }
+  })
 })
 
 describe("PricingTable under a translator", () => {
@@ -546,6 +569,16 @@ describe("PlanCard", () => {
     const html = render(<PlanCard {...base} price="Custom" locale="en" />)
 
     expect(html).toContain(">Custom</span>")
+  })
+
+  it("throws an error naming the plan and its amount when the amount is not a safe integer", () => {
+    for (const amount of BAD_AMOUNTS) {
+      const error = renderError(<PlanCard {...base} price={{ amount, currency: "EUR" }} />)
+
+      expect(error.message).toContain(`"Pro"`)
+      expect(error.message).toContain(`amount ${amount}`)
+      expect(error.cause).toBeInstanceOf(Error)
+    }
   })
 
   it("shows no date line without a period end", () => {

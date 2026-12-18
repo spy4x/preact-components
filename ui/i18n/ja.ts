@@ -164,6 +164,7 @@ export default {
   "DocsNav.label": "ドキュメント",
   "DocsNav.summary": "ガイド：{title}",
   "DocsNav.summaryNone": "ガイド",
+  "DropdownItem.newTab": "（新しいタブで開きます）",
   "EnhancedForm.done": "送信しました。",
   "EnhancedForm.failed": "問題が発生しました。もう一度お試しください。",
   "EnhancedForm.requiredCheckbox": "続けるには、チェックを入れてください。",
@@ -188,8 +189,10 @@ export default {
   "FilterBar.chipsLabel": "適用中のフィルター",
   "FilterBar.clearLabel": "フィルターをクリア",
   "FilterBar.clearSearch": "検索をクリア",
+  "FilterBar.dates": "期間",
   "FilterBar.doneLabel": "完了",
   "FilterBar.label": "検索とフィルター",
+  "FilterBar.noMatches": "一致するものはありません",
   "FilterBar.order": "順序",
   "FilterBar.remove": "フィルター「{value}」を外す",
   "FilterBar.search": "検索",
@@ -597,7 +600,7 @@ export default {
   "Tour.skipLabel": "ツアーをスキップ",
   "Tour.stepLabel": "ステップ{step}/{total}",
   "Turnstile.expired":
-    "ボット対策の確認の有効期限が切れました。フォームを送信する前に、もう一度チェックボックスにチェックを入れてください。",
+    "ボット対策の確認の有効期限が切れました。新しい確認が完了するまで待ってから、フォームを送信してください。",
   "Turnstile.failed":
     "ボット対策の確認に失敗しました。もう一度お試しいただくか、ページを再読み込みしてください。",
   "Turnstile.label": "ボット対策の確認",

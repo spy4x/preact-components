@@ -50,7 +50,11 @@ export type SubscriptionStatusValue = SubscriptionStatus | 1 | 2 | 3 | 4 | 5 | 6
 
 /** A price: an amount in the currency's smallest unit, and how often it is charged. */
 export interface PlanPrice {
-  /** In `currency`'s smallest unit: `1299` is €12.99 for `EUR`. A whole amount prints as `€12`. */
+  /**
+   * In `currency`'s smallest unit: `1299` is €12.99 for `EUR`. A whole amount prints as `€12`.
+   *
+   * @throws {Error} During render, naming the plan, when the amount is not a safe integer.
+   */
   amount: number
   /** ISO 4217 code, such as `"EUR"`. */
   currency: string
@@ -115,7 +119,8 @@ export interface PricingTableLabels {
    */
   pending: string
   /**
-   * Shown and announced under a plan's "Choose" when `onChoose` threw or its promise rejected.
+   * Shown and announced under a plan's "Choose" when `onChoose` threw or its promise rejected,
+   * until any plan's "Choose" is pressed again.
    * Defaults to `"Something went wrong. Try again."`.
    */
   failed: string
@@ -224,6 +229,21 @@ export interface PricingTableProps {
 /** A whole price prints without cents (`€9`, not `€9.00`); any other keeps them (`€9.99`). */
 const PRICE_FORMAT: MoneyOptions = { trailingZeroDisplay: `stripIfInteger` }
 
+/**
+ * Formats a plan's price with {@link PRICE_FORMAT}.
+ *
+ * @param plan The plan, as the error names it.
+ * @throws {Error} Naming `plan` and the amount, with `formatMoney`'s error as `cause`, when
+ * `formatMoney` throws, such as for an amount that is not a safe integer.
+ */
+function formatPrice(plan: string, price: PlanPrice, locale: string): string {
+  try {
+    return formatMoney(price.amount, price.currency, locale, PRICE_FORMAT)
+  } catch (cause) {
+    throw new Error(`cannot format the price of plan ${plan}, amount ${price.amount}`, { cause })
+  }
+}
+
 /** Identifier of an interval in markup: the toggle's values and the CSS that reads them. */
 const INTERVAL_KEYS: Record<BillingInterval, "month" | "year"> = {
   [BillingInterval.Month]: "month",
@@ -246,6 +266,8 @@ interface BillingFormProps {
   /** The component's submit port; left out, the form posts natively. */
   onSubmit?: () => unknown
   pending: boolean
+  /** Whether this form's submit started the work last; a failure shows only while it holds. */
+  current?: boolean
   /** Announced while `pending`; `""` keeps the region silent. */
   pendingLabel: string
   /** Shown and announced after `onSubmit` threw or rejected. */
@@ -270,7 +292,8 @@ interface BillingFormProps {
  * The form fills its footer and drops the `space-y-4` gap `EnhancedForm` puts under its fields.
  */
 function BillingForm(
-  { action, onSubmit, pending, pendingLabel, failedLabel, children }: BillingFormProps,
+  { action, onSubmit, pending, current = true, pendingLabel, failedLabel, children }:
+    BillingFormProps,
 ): JSX.Element {
   const [failed, setFailed] = useState(false)
   const boxRef = useRef<HTMLDivElement>(null)
@@ -289,7 +312,7 @@ function BillingForm(
     if (dropped) box.querySelector<HTMLElement>(`button[type="submit"]`)?.focus()
   }, [pending])
 
-  const shownFailure = failed && !pending
+  const shownFailure = failed && !pending && current
   return (
     <div
       ref={boxRef}
@@ -336,6 +359,8 @@ const pillClasses = join(BADGE_BASE, "w-fit")
  * disables every form and refuses a second submit, with or without a script.
  *
  * @param props See {@link PricingTableProps}.
+ * @throws {Error} During render, naming the plan's ID and name, when a plan's `amount` is not a
+ * safe integer.
  */
 export function PricingTable(
   {
@@ -429,11 +454,10 @@ export function PricingTable(
               </div>
               <p class="flex flex-wrap items-baseline gap-1">
                 <span class="text-3xl font-semibold">
-                  {formatMoney(
-                    plan.amount,
-                    plan.currency,
+                  {formatPrice(
+                    `"${plan.id}" (${plan.name})`,
+                    plan,
                     locale ?? translator.language,
-                    PRICE_FORMAT,
                   )}
                 </span>
                 {plan.unit
@@ -456,6 +480,7 @@ export function PricingTable(
               <BillingForm
                 action={action}
                 pending={pending}
+                current={chosenId === plan.id}
                 onSubmit={onChoose &&
                   (() => {
                     setChosenId(plan.id)
@@ -689,6 +714,7 @@ function dateLine(
  * `pending` itself after a back/forward-cache restore; see {@link PlanCardProps.pending}.
  *
  * @param props See {@link PlanCardProps}.
+ * @throws {Error} During render, naming `planName`, when `price.amount` is not a safe integer.
  */
 export function PlanCard(
   {
@@ -764,7 +790,7 @@ export function PlanCard(
             <span class={join("font-semibold", status === undefined ? "text-3xl" : "text-xl")}>
               {typeof price === "string"
                 ? price
-                : formatMoney(price.amount, price.currency, formatLocale, PRICE_FORMAT)}
+                : formatPrice(`"${planName}"`, price, formatLocale)}
             </span>
             {typeof price !== "string" && price.interval !== undefined &&
               words.per[price.interval] && (
