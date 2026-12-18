@@ -1,7 +1,13 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { render } from "preact-render-to-string"
-import { Dropdown, DropdownItem, dropdownOpensUp, nextMenuIndex } from "./dropdown.tsx"
+import {
+  Dropdown,
+  DropdownItem,
+  dropdownOpensUp,
+  dropdownShiftX,
+  nextMenuIndex,
+} from "./dropdown.tsx"
 
 /** The value of `name` on the first tag in `html` that matches `tag`, unescaped, or `undefined`. */
 function attrOf(html: string, tag: RegExp, name: string): string | undefined {
@@ -621,4 +627,67 @@ describe("dropdownOpensUp", () => {
     expect(dropdownOpensUp({ top: 337, bottom: 369 }, 330, 400)).toBe(false)
     expect(dropdownOpensUp({ top: 338, bottom: 370 }, 330, 400)).toBe(true)
   })
+})
+
+describe("dropdownShiftX", () => {
+  const rows: {
+    case: string
+    panel: { left: number; right: number }
+    width: number
+    dx: number
+  }[] = [
+    {
+      case: "leaves a panel that fits where it is",
+      panel: { left: 100, right: 200 },
+      width: 320,
+      dx: 0,
+    },
+    {
+      case: "leaves a panel touching both edges, as a phone sheet",
+      panel: { left: 0, right: 390 },
+      width: 390,
+      dx: 0,
+    },
+    {
+      case: "leaves a panel touching the right edge",
+      panel: { left: 220, right: 320 },
+      width: 320,
+      dx: 0,
+    },
+    {
+      case: "moves a panel past the right edge left, to 16 px from it",
+      panel: { left: 250, right: 400 },
+      width: 320,
+      dx: -96,
+    },
+    {
+      case: "moves a panel past the left edge right, to 16 px from it",
+      panel: { left: -50, right: 100 },
+      width: 320,
+      dx: 66,
+    },
+    {
+      case: "keeps the left edge 16 px in when a right-overflowing panel is too wide",
+      panel: { left: 100, right: 400 },
+      width: 320,
+      dx: -84,
+    },
+    {
+      case: "keeps the left edge 16 px in when the panel overflows both edges",
+      panel: { left: -10, right: 400 },
+      width: 320,
+      dx: 26,
+    },
+    {
+      case: "keeps the left edge 16 px in on a window narrower than both gutters",
+      panel: { left: 0, right: 40 },
+      width: 20,
+      dx: 16,
+    },
+  ]
+  for (const row of rows) {
+    it(row.case, () => {
+      expect(dropdownShiftX(row.panel, row.width)).toBe(row.dx)
+    })
+  }
 })

@@ -141,6 +141,66 @@ const opensDownSpec: Spec = {
   },
 }
 
+/**
+ * Dropdown on a phone (#1146): a start-aligned menu whose trigger ends its row would open past the
+ * right edge of a 320 px screen. Once hydrated it moves back onto the screen; reopened where it
+ * fits, it lines up with its trigger again, with no shift left over from the last open.
+ */
+const fitsPhoneSpec: Spec = {
+  name: "Dropdown at 320 by 640 px, a start-aligned menu whose trigger ends its row: the menu is " +
+    "capped at the screen less 32 px, opens fully on screen, and reopened where it fits lines up " +
+    "with its trigger with no shift left over",
+  pageId: "ui",
+  run: async (page) => {
+    await page.setViewportSize({ width: 320, height: 640 })
+    const card = page.locator("#demo-Dropdown")
+    const trigger = card.getByRole("button", { name: "Start-anchored actions", exact: true })
+    const menu = card.locator(`[role="menu"][aria-label="Start-anchored actions"]`)
+    const boxes = () =>
+      menu.evaluate((panel) => {
+        const m = panel.getBoundingClientRect()
+        const t = panel.parentElement?.querySelector("button")?.getBoundingClientRect()
+        return {
+          left: m.left,
+          right: m.right,
+          screen: document.documentElement.clientWidth,
+          triggerLeft: t?.left,
+          translate: panel.style.translate,
+        }
+      })
+
+    await trigger.scrollIntoViewIfNeeded()
+    await trigger.click()
+    await menu.waitFor()
+    const shifted = await boxes()
+    if (shifted.left < 0 || shifted.right > shifted.screen) {
+      throw new Error(`the menu runs off the screen: ${JSON.stringify(shifted)}`)
+    }
+
+    await page.keyboard.press("Escape")
+    await menu.waitFor({ state: "hidden" })
+    // The trigger moves to the start of its row, where the menu fits as it is.
+    await trigger.evaluate((button) => {
+      const row = button.parentElement?.parentElement
+      if (!row) throw new Error("the trigger has no row")
+      row.style.flexDirection = "row-reverse"
+    })
+    await trigger.click()
+    await menu.waitFor()
+    const reopened = await boxes()
+    if (
+      reopened.translate !== "" || reopened.triggerLeft === undefined ||
+      Math.abs(reopened.left - reopened.triggerLeft) > 1
+    ) {
+      throw new Error(`the reopened menu kept a shift: ${JSON.stringify(reopened)}`)
+    }
+    // The cap is what holds the width without JavaScript, where nothing can move the menu.
+    const maxWidth = await menu.evaluate((panel) => getComputedStyle(panel).maxWidth)
+    if (maxWidth !== "288px") throw new Error(`the menu's max-width is ${maxWidth}, not 288px`)
+    return `shifted ${JSON.stringify(shifted)}, reopened ${JSON.stringify(reopened)}`
+  },
+}
+
 const flipsUpSpec: Spec = {
   name: "Dropdown at 1280 by 520 px, its trigger low enough that the menu fits above but not " +
     "below, with page left to scroll: the menu flips up without scrolling the page",
@@ -573,6 +633,7 @@ export const specs: readonly Spec[] = [
   rowHeightSpec,
   opensDownSpec,
   flipsUpSpec,
+  fitsPhoneSpec,
   ...dangerItemContrastSpecs(),
   {
     name:
