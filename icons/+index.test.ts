@@ -170,6 +170,7 @@ const NOT_MIRRORED = [
   "IconMinus",
   "IconMoon",
   "IconPackage",
+  "IconPause",
   "IconPen",
   "IconPencilSquare",
   "IconPlayCircle",
@@ -229,8 +230,8 @@ describe("icon set", () => {
     // The number is the documented total in README.md — bump both when adding a glyph.
     // Deliberately a literal, never `Object.keys(icons).length`: a guard derived from the
     // module would shrink with the thing it polices and catch nothing.
-    expect(names.length).toBe(127)
-    expect(glyphEntries.length).toBe(120)
+    expect(names.length).toBe(128)
+    expect(glyphEntries.length).toBe(121)
     expect(new Set(names).size).toBe(names.length)
   })
 
@@ -345,7 +346,7 @@ describe("icon set", () => {
     }
   })
 
-  it("fills the seven solid glyphs and strokes every other one, in the text colour", () => {
+  it("fills the eight solid glyphs and strokes every other one, in the text colour", () => {
     // Paint as the browser resolves it for each drawn element: its own attribute, else the root's
     // (no glyph nests a group), else SVG's defaults — a black fill and no stroke.
     const filled = new Set([
@@ -356,6 +357,7 @@ describe("icon set", () => {
       "IconYouTube",
       "IconLockClosedFilled",
       "IconPlaySolid",
+      "IconPause",
     ])
     const wrong: string[] = []
     for (const [name] of iconEntries) {

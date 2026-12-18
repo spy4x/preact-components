@@ -102,6 +102,21 @@ describe("ScreenTour", () => {
     )
   })
 
+  it("loads the first screenshot lazily only when lazy asks, keeping the other attributes", () => {
+    const first = (html: string) => html.match(/<img [^>]*>/g)?.[0] ?? ""
+    expect(first(render(<ScreenTour steps={steps} frame="browser" lazy={false} />))).not.toContain(
+      "loading=",
+    )
+    const lazy = first(render(<ScreenTour steps={steps} frame="browser" lazy />))
+    expect(lazy).toContain('loading="lazy"')
+    expect(lazy).toContain('decoding="async"')
+    const both = first(
+      render(<ScreenTour steps={steps} frame="browser" lazy fetchPriority="high" />),
+    )
+    expect(both).toContain('loading="lazy"')
+    expect(both).toContain('fetchpriority="high"')
+  })
+
   it("cross-fades only under reduced-motion: no-preference", () => {
     const image = render(<ScreenTour steps={steps} frame="browser" />).match(/<img [^>]*>/)![0]
     expect(image).toContain("motion-safe:transition-opacity")

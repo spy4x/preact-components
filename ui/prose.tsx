@@ -203,8 +203,8 @@ function enhanceCode(html: string, copy: boolean, words: ProseLabels): string {
 
 /**
  * The typography of an article: rendered Markdown (headings `h2` to `h4`, paragraphs, lists, code,
- * quotes, tables, images, links and rules) set from the design tokens at a reading measure of
- * about 65 characters, in light and dark.
+ * quotes, tables, images, links and rules) set from the design tokens, at most `max-w-2xl` wide
+ * (about 88 characters; a `max-w-lg` column around it gives about 65), in light and dark.
  *
  * The styles are `.pc-prose` from the theme's preset, on one wrapper, so a server-rendered page
  * shows them with no JavaScript, and the type follows the tokens into dark mode. The page's `h1`
