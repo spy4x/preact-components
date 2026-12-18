@@ -66,7 +66,8 @@ const RESEND_BUTTON_LABELS: Required<
  * The cooldown is a sentence, never a disabled button: a disabled control says nothing about when
  * it will work and cannot be reached with Tab. The countdown sits in `aria-live="off"`, so a screen
  * reader is not told the time every second, even when a caller puts this inside a live region.
- * One interval ticks it while counting down, and is cleared once the time is up or on unmount.
+ * A timer ticks it on each whole-second boundary of `readyAt`, so the first tick comes when the
+ * shown number changes, and stops once the time is up or on unmount.
  *
  * After a press, once `readyAt` moves into the future, focus moves to a `role="status"` line with
  * `sentText`, since the button that had focus is gone. That line stays until the next press. A
@@ -118,12 +119,18 @@ export function ResendButton(
   const seconds = secondsLeft(readyAt)
 
   useEffect(() => {
-    if (secondsLeft(readyAt) === 0) return
-    const timer = setInterval(() => {
-      tick.value += 1
-      if (secondsLeft(readyAt) === 0) clearInterval(timer)
-    }, TICK_MS)
-    return () => clearInterval(timer)
+    if (readyAt === undefined) return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const schedule = () => {
+      if (secondsLeft(readyAt) === 0) return
+      // Fire when the shown whole second changes, not a whole second after mount.
+      timer = setTimeout(() => {
+        tick.value += 1
+        schedule()
+      }, (readyAt - Date.now()) % TICK_MS || TICK_MS)
+    }
+    schedule()
+    return () => clearTimeout(timer)
   }, [readyAt])
 
   // A press is settled once busy clears: sent when readyAt moved into the future, failed when it

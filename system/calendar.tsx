@@ -213,7 +213,7 @@ const cellBase =
   "relative flex size-full items-center justify-center rounded-lg text-sm tabular-nums transition-colors select-none"
 const focusRing =
   "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 ring-offset-surface"
-// 44 px below `sm`, the phone tap target; 32 px from `sm` up, where a pointer is precise (#1420).
+// 44 px below `sm`, the phone tap target; 32 px from `sm` up, where a pointer is precise.
 const arrowBase =
   "inline-flex size-11 items-center justify-center rounded-lg sm:size-8 border border-subtle text-muted transition-colors"
 const arrowEnabled = "hover:bg-hover hover:text-foreground"
@@ -426,7 +426,7 @@ const selectableClass = "text-foreground hover:bg-hover"
 /**
  * The locale's one-letter weekday names for the dates of one week, or `undefined` when two of them
  * read alike. Below the `sm` width a header shows these instead of the abbreviation: Arabic and
- * Persian abbreviate a weekday to its whole name, and seven whole names touch at 390 px (#840).
+ * Persian abbreviate a weekday to its whole name, and seven whole names touch at 390 px.
  * English, whose one-letter forms repeat (T, S), keeps its abbreviations.
  */
 function narrowWeekdays(dates: string[], locale: string): string[] | undefined {
