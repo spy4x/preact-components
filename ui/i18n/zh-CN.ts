@@ -162,6 +162,7 @@ export default {
   "DocsNav.label": "文档",
   "DocsNav.summary": "指南：{title}",
   "DocsNav.summaryNone": "指南",
+  "DropdownItem.newTab": "（在新标签页中打开）",
   "EnhancedForm.done": "已发送。",
   "EnhancedForm.failed": "出了点问题，请重试。",
   "EnhancedForm.requiredCheckbox": "请勾选此项以继续。",

@@ -92,7 +92,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `Dock` (`dock`): `open`, `onOpenChange(open)`, `label` (the toggle text and the region name), `count?` (a badge; the toggle is named "{label}: {count}"), `header?`, `children`, `onFocusWithinChange?(inside)`, `labels?`, `class?` — a non-modal panel pinned to the bottom-end corner, above `RailShell`'s tab bar; Escape collapses it, a page's single keys skip it (`data-hotkey-scope`), and it publishes `--pc-dock-height` for `Toastr` and the page
 - `DocsNav` (`docs-nav`): `groups` (`{ title, items: { href, title }[] }[]`), `current?` (the `href` on screen, `aria-current="page"`), `labels?` — a side list from `lg`, a `<details>` below it; no JavaScript
 - `Dropdown` (`dropdown`): `trigger`, `triggerLabel` or `triggerNamedByContent` (one is required), `menuLabel`, `panelHeader?` (drawn above the menu while open, such as a search field; opening focuses it), `vertical` (`"auto"` by default), `horizontal` (`"end"` by default; `"start"`, or the aliases `"left"` and `"right"`, all mirroring under `dir="rtl"`; a menu that would leave the screen moves back onto it)
-- `DropdownItem` (`dropdown`): `href`, `navigate?` (a router port), `onClick`, `type`, `disabled` (dims, drops `danger`'s red), `danger`, `class`, `hotkey?`, `hotkeyHint?`, `kbdLabels?`, `checked?`, `multiple?`, `keepOpen?` — a `role="menuitem"` out of the tab order once hydrated, a plain link or button before
+- `DropdownItem` (`dropdown`): `href`, `navigate?` (a router port), `newTab?` (opens `href` in a new tab; `labels.newTab` is the hidden words), `onClick`, `type`, `disabled` (dims, drops `danger`'s red), `danger`, `class`, `hotkey?`, `hotkeyHint?`, `kbdLabels?`, `checked?`, `multiple?`, `keepOpen?` — a `role="menuitem"` out of the tab order once hydrated, a plain link or button before
 - `Elapsed` (`format`): `start`, `end?` (left out or `null`: still running, ticks each second), `now?` (epoch milliseconds; given, nothing ticks), `labels?` (`duration`, `missing`), `class?` — `02:05` in a `<time datetime="PT2M5S">`
 - `EmptyState` (`empty-state`): `icon?`, `title?`, `headingLevel?` (`1`–`4`, `3` default; same look at every level), `description?`, `action?`, `inset?` (no box, a card body's padding, for an empty section inside a `Card`)
 - `EnhancedForm` (`enhanced-form`): `action?`, `method?`, `onSubmit?`, `sending?`/`done?`/`failed?` slots, `labels?`, `status?`, `class?` (merged) — posts natively before hydration
@@ -158,7 +158,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `Progress` (`progress`): `value`, `max`, and a name: `label` with `id` (a caption), or `ariaLabel` (no caption)
 - `Prose` (`prose`): `html` (already safe rendered Markdown) or `children`, `as?` (`"div"`/`"article"`), `anchors?` (a link beside each `h2` and `h3` with an `id`), `copyCode?` (a hidden copy button beside each `<pre>`, wired by `ProseCodeCopy`), `labels?`, `class?` — article type from the tokens, at most `max-w-2xl` wide (about 88 characters; a `max-w-lg` column around it gives about 65); each table of `html` in a focusable scroll region named by its caption, else the nearest heading or `<details>` summary before it, else `labels.table`, with a number from the second region of the same name ("Limits 2"); code blocks scroll sideways and are Tab stops; code, inline or in a block, reads left to right on a right-to-left page unless it names its own `dir`; no JavaScript
 - `ProseCodeCopy` (`prose-copy`): `copy?` (clipboard port) — renders nothing; reveals and wires the copy buttons of `Prose` with `copyCode`, as a Fresh page's one island
-- `QuickAdd` (`quick-add`): `onAdd` (gets the parsed line), `zone?`, `now?`, `label?`, `placeholder?`, `hint?` (text or a function of the parsed line), `busy?`, `labels?`, `dueLabel?`, `dataE2E?` — a one-line "add" field with a live preview of what it understood
+- `QuickAdd` (`quick-add`): `onAdd` (gets the parsed line; a returned promise that rejects keeps the line), `zone?`, `now?`, `label?`, `placeholder?`, `hint?` (text or a function of the parsed line), `busy?`, `labels?`, `dueLabel?`, `dataE2E?` — a one-line "add" field with a live preview of what it understood
 - `Radio` (`radio`): `children` (the label), `labelClass`, native radio attrs; forwards `ref`
 - `RadioChips` (`radio-chips`): `legend`, `name`, `options` (`id?`, `inputAttributes?` each), `defaultValue?` or `value?`, `onChange?`, `hideLegend?`, `hint?` — `ToggleChips`' look on native radios; works without JavaScript
 - `RadioGroup` (`radio`): `legend`, `name`, `options`, `defaultValue?` or `value?`, `onChange?`, `required?` (on every radio)
@@ -472,7 +472,9 @@ item does: it follows the same rule and posts with or without JavaScript.
 One menu is open at a time. The fallback `<details>` carries `name="pc-menu"`, `MENU_GROUP`, the
 exclusive group `SiteHeader`'s mobile menu joins too, so the browser closes the others as one
 opens, with no JavaScript. A hydrated `Dropdown` closes the group's open members as it opens, and a
-press outside closes it. Pass `scrimClasses` when the panel acts as a sheet (such as a phone sheet
+press outside closes it. A `Dropdown` nested inside another's items leaves its parent open: its
+fallback joins no group. Once hydrated, a `Dropdown` also leaves open any member around it, such as
+that mobile menu; its fallback there still closes that member. Pass `scrimClasses` when the panel acts as a sheet (such as a phone sheet
 below `sm`) to draw a backdrop element behind the open panel whose tap closes the menu without
 reaching the page underneath; left out, an outside press still reaches its target. `MENU_GROUP` is exported for any other `<details>` menu that should join.
 
@@ -2674,6 +2676,11 @@ message. A blank line adds nothing and shows no message; focus still goes to the
 `busy`, the field is read-only, the button is off, and a send adds nothing and keeps the typed
 text.
 
+`onAdd` may return a promise, such as the request that saves the item. Until it settles the form
+acts as if `busy`, so a second Enter adds nothing. Resolved, the field empties; rejected, the typed
+line stays and focus returns to the field, so a failed save can be tried again. The rejection is
+caught, so no unhandled rejection is raised; show the error message yourself.
+
 `zone` is the IANA time zone "tomorrow" and "3pm" are read in; it defaults to the device's own.
 `now` is the clock, for a test to fix. Every string is a prop with an English default: `label`
 (the field's accessible name), `placeholder`, `hint`, and `labels`, which overrides any of
@@ -2756,6 +2763,11 @@ While the app loads a language, `pending` puts a spinner on its row and a live r
 address, with `aria-current="page"` on the current one and `aria-current="false"` on the others,
 so a framework that marks links to a parent section (`/` is one of `/fr`) leaves them alone: a
 website's footer, working with JavaScript off.
+
+`mode="menu"` is a `Dropdown` of the same links for a website's header. Below `sm` its panel spans
+the nearest positioned ancestor 16 px in from each side, so inside a small `relative` wrapper it
+shrinks to that wrapper's width less 32 px. Give the wrapper no `relative`, or make the bar itself
+the positioned ancestor, as `SiteHeader`'s bar is.
 
 `LanguageDialog` puts the list in a `Modal`. A choice applies at once and the dialog stays open in
 the new language, so a wrong tap is undone with one more; Done closes it. It opens with focus on

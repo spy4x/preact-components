@@ -1,5 +1,5 @@
 import { cn } from "@spy4x/preact-cn"
-import { IconCheck, IconSpinner } from "@spy4x/preact-icons"
+import { IconCheck, IconExternalLink, IconSpinner } from "@spy4x/preact-icons"
 import { useSignal } from "@preact/signals"
 import { type ComponentChildren, createContext, type JSX, type RefObject } from "preact"
 import { useContext, useEffect, useLayoutEffect, useRef } from "preact/hooks"
@@ -13,6 +13,7 @@ import {
   useApplePlatform,
   useHotkeys,
 } from "./hotkeys.ts"
+import { useLabels } from "./i18n.tsx"
 import { followLinkClick } from "./link.tsx"
 import { useDismiss } from "./use-dismiss.ts"
 
@@ -260,6 +261,14 @@ const hintClasses = "ms-auto shrink-0 whitespace-nowrap ps-4"
  */
 const dangerClasses = "text-danger hover:text-danger-on-hover focus:text-danger-on-hover"
 
+/** The words of a {@link DropdownItem}, each with an English default. */
+export interface DropdownItemLabels {
+  /** Heard after the label of a `newTab` item, `"(opens in a new tab)"`. */
+  newTab?: string
+}
+
+const DROPDOWN_ITEM_LABELS: Required<DropdownItemLabels> = { newTab: "(opens in a new tab)" }
+
 export interface DropdownItemProps extends HotkeyProps {
   /** Target of the item. It is a link when this is set and a `<button>` otherwise. */
   href?: string
@@ -273,6 +282,14 @@ export interface DropdownItemProps extends HotkeyProps {
    * middle click stays the browser's, as on `Link` and a `Button` link. Ignored without `href`.
    */
   navigate?: (href: string) => void
+  /**
+   * Opens `href` in a new tab (`target="_blank"`, `rel="noopener"`), draws an external-link icon
+   * after the text and adds words a screen reader hears after the label. `navigate` never sees its
+   * clicks. Ignored without `href`.
+   */
+  newTab?: boolean
+  /** The words the item shows or announces, each overriding its English default. */
+  labels?: DropdownItemLabels
   /** Runs on every click, before `navigate`. */
   onClick?: () => void
   /**
@@ -359,7 +376,8 @@ export interface DropdownItemProps extends HotkeyProps {
  * because Tab is the only way a keyboard reaches it.
  *
  * A link item given `navigate` hands a plain click to the app's router instead of loading the page,
- * by the rule `Link` runs (`followLinkClick`).
+ * by the rule `Link` runs (`followLinkClick`). With `newTab` it opens the link in a new tab, marked
+ * by an icon and for screen readers, and the router never sees the click.
  *
  * Its `hotkey` works while the menu is closed too, because a menu that shows a key next to an item
  * teaches the reader to press it instead of opening the menu. A closed menu's items are not
@@ -381,6 +399,8 @@ export function DropdownItem(
     hreflang,
     lang,
     navigate,
+    newTab,
+    labels,
     onClick,
     type = "button",
     disabled,
@@ -398,6 +418,7 @@ export function DropdownItem(
     children,
   }: DropdownItemProps,
 ): JSX.Element {
+  const text = useLabels("DropdownItem", DROPDOWN_ITEM_LABELS, labels)
   const item = useRef<HTMLElement>(null)
   const trigger = useContext(DropdownTrigger)
   const apple = useApplePlatform()
@@ -453,6 +474,8 @@ export function DropdownItem(
         href={href}
         hreflang={hreflang}
         lang={lang}
+        target={newTab ? "_blank" : undefined}
+        rel={newTab ? "noopener" : undefined}
         class={classes}
         role={role}
         tabindex={tabindex}
@@ -467,11 +490,17 @@ export function DropdownItem(
         onClick={(event) => {
           if (busy) return event.preventDefault()
           onClick?.()
-          followLinkClick(event, { href, navigate })
+          followLinkClick(event, { href, navigate, target: newTab ? "_blank" : undefined })
         }}
       >
         {mark}
         {children}
+        {newTab && (
+          <>
+            <IconExternalLink class="size-4 shrink-0" aria-hidden="true" />
+            <span class="sr-only">{` ${text.newTab}`}</span>
+          </>
+        )}
         {hint}
       </a>
     )
@@ -588,7 +617,9 @@ function menuItems(panel: HTMLElement | null): HTMLElement[] {
  *
  * **One menu open at a time.** The fallback joins the {@link MENU_GROUP} `<details>` group, so the
  * browser closes any other member, another fallback or `SiteHeader`'s mobile menu, as it opens. A
- * hydrated menu closes the group's open members as it opens, and a press outside closes it.
+ * hydrated menu closes the group's open members as it opens, and a press outside closes it. A menu
+ * nested inside another's items leaves its parent open: its fallback joins no group. A hydrated
+ * menu also leaves open any member around it, such as that mobile menu; its fallback does not.
  *
  * @param props See {@link DropdownProps}.
  */
@@ -633,6 +664,9 @@ export function Dropdown(props: DropdownProps): JSX.Element {
   // Reads the render's value, not the signal: the effect above sets the signal during the same
   // flush, before the render that swaps the summary for the button.
   const isEnhanced = enhanced.value
+  // The items' context is `false` only inside a fallback's panel. A fallback nested there joins no
+  // group, since the browser's group would close the parent `<details>` too.
+  const insideFallback = !useContext(DropdownEnhanced)
   useLayoutEffect(() => {
     if (!isEnhanced || !focusTriggerOnUpgrade.current) return
     focusTriggerOnUpgrade.current = false
@@ -713,11 +747,13 @@ export function Dropdown(props: DropdownProps): JSX.Element {
   }, [open])
 
   // A hydrated menu is no `<details>`, so the browser's exclusive group no longer closes the
-  // others for it: an open `<details>` menu, such as `SiteHeader`'s, is closed here.
+  // others for it: an open `<details>` menu, such as `SiteHeader`'s, is closed here, unless it
+  // holds this menu.
   useEffect(() => {
     if (!open) return
+    const root = rootRef.current
     for (const other of document.querySelectorAll<HTMLDetailsElement>(GROUP_OPEN)) {
-      if (!rootRef.current?.contains(other)) other.open = false
+      if (!root?.contains(other) && !other.contains(root)) other.open = false
     }
   }, [open])
 
@@ -875,7 +911,7 @@ export function Dropdown(props: DropdownProps): JSX.Element {
 
   if (!isEnhanced) {
     return (
-      <details class={rootClasses} name={MENU_GROUP}>
+      <details class={rootClasses} name={insideFallback ? undefined : MENU_GROUP}>
         <summary
           // `cursor-default` first: a `<summary>` shows a text cursor where a `<button>` shows the
           // arrow, and a cursor the caller's classes set still wins the merge.

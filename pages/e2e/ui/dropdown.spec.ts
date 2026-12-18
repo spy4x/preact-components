@@ -2,6 +2,7 @@ import { AxeBuilder } from "@axe-core/playwright"
 import type { Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
 import { axeCleanIn } from "../axe-clean.ts"
+import { hold } from "../../checks/harness.ts"
 import { beforeAndAfterHydration, filterBarCard, holdTimer } from "./shared.ts"
 
 /**
@@ -692,7 +693,60 @@ function busySpecs(): Spec[] {
   ]
 }
 
+/**
+ * Once hydrated, opening a menu closes an unrelated open `MENU_GROUP` member but not one that holds
+ * it, such as `SiteHeader`'s mobile menu; the spec builds both members around the guide's
+ * start-anchored menu. The fallback's side, no group name when nested, is a server-render test.
+ */
+const nestedSpecs: Spec[] = [
+  {
+    name:
+      "Dropdown once hydrated: opening it closes an unrelated open pc-menu details but leaves " +
+      "an open pc-menu details around it open",
+    pageId: "ui",
+    run: async (page) => {
+      const card = page.locator("#demo-Dropdown")
+      const trigger = card.getByRole("button", { name: "Start-anchored actions", exact: true })
+      const menu = card.getByRole("menu", { name: "Start-anchored actions", exact: true })
+      await page.evaluate(() => {
+        const other = document.createElement("details")
+        other.name = "pc-menu"
+        other.dataset.e2e = "unrelated-member"
+        other.innerHTML = "<summary>Other menu</summary>"
+        document.body.append(other)
+        other.open = true
+      })
+      await trigger.click()
+      await menu.waitFor()
+      await page.locator(`[data-e2e="unrelated-member"]:not([open])`).waitFor({ state: "attached" })
+      await page.keyboard.press("Escape")
+      await menu.waitFor({ state: "hidden" })
+
+      await trigger.evaluate((button) => {
+        const root = button.parentElement
+        if (!root) throw new Error("the trigger has no dropdown root")
+        const host = document.createElement("details")
+        host.name = "pc-menu"
+        host.dataset.e2e = "ancestor-member"
+        host.innerHTML = "<summary>Host menu</summary>"
+        root.before(host)
+        host.append(root)
+        host.open = true
+      })
+      await trigger.click()
+      await menu.waitFor()
+      await hold(300)
+      const hostOpen = await page.locator(`[data-e2e="ancestor-member"]`).evaluate((host) =>
+        (host as HTMLDetailsElement).open
+      )
+      if (!hostOpen) throw new Error("opening the menu closed the details around it")
+      return "unrelated member closed, ancestor stayed open"
+    },
+  },
+]
+
 export const specs: readonly Spec[] = [
+  ...nestedSpecs,
   ...dropdownSheetSpecs(),
   earlyEscapeSpec,
   ...openFocusSpecs(),
@@ -703,6 +757,29 @@ export const specs: readonly Spec[] = [
   fitsPhoneSpec,
   ...dangerItemContrastSpecs(),
   ...itemFocusRingSpecs(),
+  {
+    name: "DropdownItem newTab: the link is a menu item that opens in a new tab, is announced " +
+      "as doing so, and the menu passes axe",
+    pageId: "ui",
+    run: async (page) => {
+      const menu = page.locator(`#demo-DropdownItem [role="menu"][aria-label="Item shapes"]`)
+      const item = menu.getByRole("menuitem", { name: /opens in a new tab/ })
+      await item.waitFor()
+      const seen = await item.evaluate((element) => ({
+        e2e: element.getAttribute("data-e2e"),
+        target: element.getAttribute("target"),
+        rel: element.getAttribute("rel"),
+      }))
+      if (
+        seen.e2e !== "dropdown-item-new-tab" || seen.target !== "_blank" ||
+        !seen.rel?.includes("noopener")
+      ) {
+        throw new Error(`the new-tab item: ${JSON.stringify(seen)}`)
+      }
+      await axeCleanIn(page, `#demo-DropdownItem [role="menu"][aria-label="Item shapes"]`)
+      return JSON.stringify(seen)
+    },
+  },
   {
     name:
       "DropdownItem: in a menu capped at 240 px a 30-character label wraps onto a second line " +

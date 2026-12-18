@@ -320,7 +320,8 @@ function languagePickerSpecs(): Spec[] {
         // shrinking to its text.
         const span = await menu.evaluate((panel) => ({
           panel: panel.getBoundingClientRect().width,
-          ancestor: (panel as HTMLElement).offsetParent?.getBoundingClientRect().width ?? 0,
+          // `clientWidth`: an absolute panel's `inset-x-4` is measured from the padding box.
+          ancestor: (panel as HTMLElement).offsetParent?.clientWidth ?? 0,
         }))
         if (Math.abs(span.panel - (span.ancestor - 32)) > 1) {
           throw new Error(`panel is ${span.panel} px wide in a ${span.ancestor} px ancestor`)
@@ -413,6 +414,51 @@ function languagePickerSpecs(): Spec[] {
         return `down, up, down again, up in Arabic; ${axe} with the menu open upward`
       },
     })),
+    {
+      name:
+        "LanguagePicker menu: at 320 px the open panel sits under its globe, inside the header bar around it",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 320, height: 900 })
+        const card = page.locator("#demo-LanguagePicker")
+        const globe = card.getByRole("button", { name: "Language: English", exact: true })
+        const menu = card.getByRole("menu", { name: "Language" })
+        await globe.scrollIntoViewIfNeeded()
+        await globe.click()
+        await menu.waitFor()
+        const found = await menu.evaluate((panel, trigger) => {
+          const box = (element: Element | null) => element?.getBoundingClientRect()
+          const bar = box((panel as HTMLElement).offsetParent)
+          const barIsMarked = (panel as HTMLElement).offsetParent?.matches(
+            `[data-e2e="language-menu-bar"]`,
+          )
+          const globeBox = box(document.querySelector(trigger))
+          const p = box(panel)
+          const parent = (panel as HTMLElement).offsetParent
+          return {
+            barIsMarked,
+            parent: parent &&
+              `${parent.tagName} id=${parent.id} e2e=${parent.getAttribute("data-e2e")}`,
+            bar,
+            globe: globeBox,
+            panel: p,
+          }
+        }, `#demo-LanguagePicker [data-e2e="language-menu"]`)
+        const { bar, globe: g, panel } = found
+        if (!found.barIsMarked || !bar || !g || !panel) {
+          throw new Error(`the panel's offsetParent is ${found.parent}, not the language-menu-bar`)
+        }
+        if (panel.top < g.bottom - 1) {
+          throw new Error(`panel top ${panel.top} is above globe bottom ${g.bottom}`)
+        }
+        if (panel.left < bar.left - 1 || panel.right > bar.right + 1) {
+          throw new Error(
+            `panel ${panel.left}..${panel.right} is outside the bar ${bar.left}..${bar.right}`,
+          )
+        }
+        return `panel ${panel.left}..${panel.right} px in bar ${bar.left}..${bar.right}, top ${panel.top} under globe bottom ${g.bottom}`
+      },
+    },
     ...(["light", "dark"] as const).map((colorScheme): Spec => ({
       name:
         `LanguagePicker menu: axe finds no violation in the open menu, in Arabic too, where it lines up with the globe's left edge, ${colorScheme}`,
