@@ -86,6 +86,9 @@ export interface DropdownBaseProps {
    * Which edge of the trigger the menu lines up with: `"end"`, the default, or `"start"`, the ends
    * of a line in the page's reading direction, so the menu mirrors in a right-to-left page.
    * `"left"` and `"right"` are the old names of `"start"` and `"end"`, and mirror the same way.
+   * A menu that would run past a side of the screen moves back onto it once hydrated (see
+   * {@link dropdownShiftX}); without JavaScript it cannot move, and is only capped at the screen's
+   * width less 32 px.
    */
   horizontal?: DropdownAlign
   /** Accessible name for the menu, applied as `aria-label` on the panel. */
@@ -164,6 +167,30 @@ export function dropdownOpensUp(
   const needed = panelHeight + PANEL_GAP
   if (needed <= viewportHeight - trigger.bottom) return false
   return needed <= trigger.top
+}
+
+/** The space a shifted panel keeps from the viewport's edges, in pixels. */
+const PANEL_GUTTER = 16
+
+/**
+ * How far an open panel moves sideways to stay on screen, in pixels; negative moves it left. A
+ * panel that lies within the viewport stays where it is. One that runs past an edge moves back to
+ * 16 px inside it; one wider than the viewport less both gutters keeps its left edge 16 px in.
+ *
+ * Pure and exported so the decision is unit-testable without a layout: the component measures,
+ * this decides. Physical coordinates, so a right-to-left page needs nothing of its own.
+ *
+ * @param panel The open panel's `left` and `right`, in viewport pixels, before any shift.
+ * @param viewportWidth The viewport's width, in pixels.
+ * @returns The horizontal shift to apply, `0` when the panel fits.
+ */
+export function dropdownShiftX(
+  panel: { left: number; right: number },
+  viewportWidth: number,
+): number {
+  if (panel.left >= 0 && panel.right <= viewportWidth) return 0
+  const dx = panel.right > viewportWidth ? viewportWidth - PANEL_GUTTER - panel.right : 0
+  return panel.left + dx < PANEL_GUTTER ? PANEL_GUTTER - panel.left : dx
 }
 
 /**
@@ -627,6 +654,23 @@ export function Dropdown(props: DropdownProps): JSX.Element {
     )
   }, [open, vertical])
 
+  // A menu that would run off the side of a narrow screen moves back onto it before paint. It
+  // shifts with `translate` rather than swapping `start-0` for `end-0`: some callers place the
+  // panel themselves (a rail's `start-[calc(100%+1.25rem)]`, a phone sheet's `inset-x-0`), and a
+  // swapped edge class would stretch or misplace those. Cleared first, and on close, so a reopen
+  // somewhere roomier measures and draws the panel where its classes put it.
+  useLayoutEffect(() => {
+    const panel = panelRef.current
+    if (!panel) return
+    panel.style.translate = ""
+    if (!open) return
+    const dx = dropdownShiftX(
+      panel.getBoundingClientRect(),
+      document.documentElement.clientWidth,
+    )
+    if (dx !== 0) panel.style.translate = `${dx}px 0`
+  }, [open])
+
   // A downward menu that runs past the bottom of the viewport scrolls just enough to show it: the
   // shift `dropdownOpensUp` chose over flipping off the top of the window. Runs once the panel
   // sits below the trigger, a render after the decision when the menu opened upward last time.
@@ -802,7 +846,7 @@ export function Dropdown(props: DropdownProps): JSX.Element {
     <div
       ref={panelRef}
       class={cn(
-        "absolute z-10 w-max whitespace-nowrap rounded-md bg-surface shadow-popover ring-1 ring-subtle focus:outline-hidden",
+        "absolute z-10 w-max max-w-[calc(100vw-2rem)] whitespace-nowrap rounded-md bg-surface shadow-popover ring-1 ring-subtle focus:outline-hidden",
         horizontalClass,
         verticalClass,
         originClass,

@@ -395,7 +395,7 @@ const triggerCount =
  * From `sm` up it is the ordinary dropdown under its trigger.
  */
 const sheetPanel =
-  "max-sm:fixed max-sm:inset-x-0 max-sm:w-auto max-sm:top-auto max-sm:bottom-0 max-sm:z-50 max-sm:m-0 max-sm:max-h-[70dvh] max-sm:overflow-y-auto max-sm:rounded-t-xl max-sm:rounded-b-none max-sm:pb-4 max-sm:whitespace-normal max-sm:[&_button]:min-h-11 max-sm:[&_a]:min-h-11 max-sm:[&_input]:min-h-11 sm:min-w-56"
+  "max-sm:fixed max-sm:inset-x-0 max-sm:w-auto max-sm:max-w-none max-sm:top-auto max-sm:bottom-0 max-sm:z-50 max-sm:m-0 max-sm:max-h-[70dvh] max-sm:overflow-y-auto max-sm:rounded-t-xl max-sm:rounded-b-none max-sm:pb-4 max-sm:whitespace-normal max-sm:[&_button]:min-h-11 max-sm:[&_a]:min-h-11 max-sm:[&_input]:min-h-11 sm:min-w-56"
 
 /**
  * The phone sheet's backdrop: covers the dimmed page behind the sheet so a tap on it closes the
