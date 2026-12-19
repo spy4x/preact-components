@@ -183,7 +183,7 @@ function keyFace(key: string, apple: boolean, labels: KbdLabels): KeyFace {
 
 /** The classes of one key. */
 export const KEY_CLASS =
-  "inline-flex h-6 min-w-6 items-center justify-center rounded border border-control bg-canvas px-1 font-mono text-xs font-medium text-foreground shadow-raised"
+  "inline-flex h-6 min-w-6 items-center justify-center rounded border border-control bg-canvas px-1 font-mono whitespace-nowrap text-xs font-medium text-foreground shadow-raised"
 
 /** The classes of the outer `<kbd>` around a combination of several keys. */
 export const GROUP_CLASS = "inline-flex items-center gap-1 text-xs text-muted"

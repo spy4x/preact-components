@@ -123,8 +123,9 @@ words, a date or a person's name.
 ## Terms kept in English
 
 - Key names on the keyboard: Enter, Tab, Esc, Shift, Ctrl, Control, Alt, Option, Command, Meta,
-  Backspace, Delete. Translate Space and the arrows (`Kbd.space`, `Kbd.up`): those are words a
-  person reads, not the label printed on the key.
+  Backspace, Delete, Page Up, Page Down. A language whose keyboards print another name uses it
+  (German `Strg`, `Bild auf`, `Bild ab`). Translate Space, Menu and the arrows (`Kbd.space`,
+  `Kbd.up`): those are words a person reads, not the label printed on the key.
 - `HEX` in `ColorField.hexCode`, and colour codes such as `#59168b`.
 - Product, brand and file-format names.
 
