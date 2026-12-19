@@ -343,6 +343,36 @@ function kanbanDragSpecs(): Spec[] {
     },
     {
       name:
+        "KanbanBoard with a mouse: Escape during a drag puts the card back, and releasing the " +
+        "button then does not open it",
+      pageId: "ui",
+      run: async (page) => {
+        const kanban = await kanbanDemo(page)
+        const from = await kanban.middle(kanban.handle("notes"))
+        await page.mouse.move(from.x, from.y)
+        await page.mouse.down()
+        await page.mouse.move(from.x + 30, from.y + 10, { steps: 4 })
+        await kanban.liveIs("Picked up Write the release notes. To do, position 1 of 3.")
+        await page.keyboard.press("Escape")
+        await kanban.liveIs("Write the release notes is back in To do, position 1 of 3.")
+        await page.mouse.move(from.x, from.y, { steps: 4 })
+        await page.mouse.up()
+        await twoFrames(page)
+        const after = await kanban.read()
+        if (after.lastMove !== "Last move through onMove: none yet") {
+          throw new Error(`the cancelled drag reported a move: ${after.lastMove}`)
+        }
+        if (after.opened !== "Last card opened through onOpen: none yet") {
+          throw new Error(`releasing after Escape opened the card: ${after.opened}`)
+        }
+        await kanban.handle("notes").click()
+        await kanban.card.getByText("Last card opened through onOpen: Write the release notes", {
+          exact: true,
+        }).waitFor()
+      },
+    },
+    {
+      name:
         "KanbanBoard: a mouse drag of the first card to below the second one's middle reports " +
         "index 1 in its own column and keeps focus on it",
       pageId: "ui",
@@ -510,6 +540,75 @@ function kanbanLiveUpdateSpecs(): Spec[] {
         await kanban.card.getByText("Last card opened through onOpen: Draw the empty-state icon", {
           exact: true,
         }).waitFor()
+      },
+    },
+    {
+      name:
+        "KanbanBoard: a card carried by keyboard that the caller moves to another column shows " +
+        "there, and the next Space picks it up there instead of reporting a move",
+      pageId: "ui",
+      run: async (page) => {
+        const noErrors = pageErrors(page)
+        const kanban = await kanbanDemo(page)
+        await kanban.handle("notes").focus()
+        await page.keyboard.press("Space")
+        await page.keyboard.press("ArrowRight")
+        await page.keyboard.press("ArrowRight")
+        await kanban.liveIs("Write the release notes: Review, position 1 of 2.")
+        await kanban.change({ moveItem: { id: "notes", column: "doing" } })
+        await twoFrames(page)
+        noErrors()
+        const after = await kanban.read()
+        if (after.live !== "Write the release notes is back in Doing, position 1 of 2.") {
+          throw new Error(`the live region says "${after.live}"`)
+        }
+        if (JSON.stringify(after.columns.doing) !== `["notes","export"]`) {
+          throw new Error(`Doing shows ${JSON.stringify(after.columns.doing)}`)
+        }
+        await kanban.handle("notes").and(page.locator(":focus")).waitFor()
+        await page.keyboard.press("Space")
+        await twoFrames(page)
+        const again = await kanban.read()
+        if (again.lastMove !== "Last move through onMove: none yet") {
+          throw new Error(`Space reported a move: ${again.lastMove}`)
+        }
+        if (again.live !== "Picked up Write the release notes. Doing, position 1 of 2.") {
+          throw new Error(`after Space the live region says "${again.live}"`)
+        }
+        noErrors()
+      },
+    },
+    {
+      name: "KanbanBoard: a mouse drag of a card that the caller moves to another column ends " +
+        "there; the release reports no move and leaves no floating card",
+      pageId: "ui",
+      run: async (page) => {
+        const noErrors = pageErrors(page)
+        const kanban = await kanbanDemo(page)
+        const from = await kanban.middle(kanban.handle("notes"))
+        const to = await kanban.middle(kanban.list("review"))
+        await page.mouse.move(from.x, from.y)
+        await page.mouse.down()
+        await page.mouse.move(to.x, to.y, { steps: 10 })
+        await kanban.card.locator(`[data-kanban-column="review"] [data-kanban-indicator]`).waitFor()
+        await kanban.change({ moveItem: { id: "notes", column: "doing" } })
+        await twoFrames(page)
+        await page.mouse.up()
+        await twoFrames(page)
+        noErrors()
+        const after = await kanban.read()
+        if (after.lastMove !== "Last move through onMove: none yet") {
+          throw new Error(`the release reported a move: ${after.lastMove}`)
+        }
+        if (await kanban.card.locator("[data-kanban-dragging]").count() > 0) {
+          throw new Error("the floating copy of the card is left on the page")
+        }
+        if (after.live !== "Write the release notes is back in Doing, position 1 of 2.") {
+          throw new Error(`the live region says "${after.live}"`)
+        }
+        if (JSON.stringify(after.columns.doing) !== `["notes","export"]`) {
+          throw new Error(`Doing shows ${JSON.stringify(after.columns.doing)}`)
+        }
       },
     },
     {

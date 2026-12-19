@@ -197,7 +197,11 @@ export function IconGallery(
     >
       <Stack gap="md">
         <Cluster gap="md" justify="between">
-          <p class="text-sm text-muted" aria-live="polite">
+          {
+            /* `dir="auto"` on each of the gallery's sentences, as on a card's title: the guide's
+            English keeps its full stop on the right on a right-to-left page. */
+          }
+          <p dir="auto" class="text-sm text-muted" aria-live="polite">
             {labels.status(
               matches.length,
               iconNames.length,
@@ -223,18 +227,24 @@ export function IconGallery(
         </Cluster>
 
         <Stack gap="sm" class="text-muted" data-direction-sample>
-          <p class="text-sm">{labels.mirrored}</p>
+          <p dir="auto" class="text-sm">{labels.mirrored}</p>
           {(["ltr", "rtl"] as const).map((dir) => (
             <Cluster key={dir} gap="sm" dir={dir} data-dir={dir}>
               <code dir="ltr" class="w-20 text-xs">{`dir="${dir}"`}</code>
-              {DIRECTION_SAMPLE.map((Icon, index) => <Icon key={index} class="size-6" />)}
+              {
+                /* One group with a tighter gap: the label and all eight fit one line at 390 px,
+                and on a narrower phone the glyphs move under the label together, never one alone. */
+              }
+              <Cluster gap="xs">
+                {DIRECTION_SAMPLE.map((Icon, index) => <Icon key={index} class="size-6" />)}
+              </Cluster>
             </Cluster>
           ))}
         </Stack>
 
         {matches.length === 0
           ? (
-            <p class="text-sm text-muted">
+            <p dir="auto" class="text-sm text-muted">
               {labels.noMatch(query.value.trim())}
             </p>
           )
@@ -264,7 +274,7 @@ export function IconGallery(
             </Grid>
           )}
 
-        <p class="text-sm text-muted" data-deprecated-icons>
+        <p dir="auto" class="text-sm text-muted" data-deprecated-icons>
           {labels.deprecated}{" "}
           {Object.entries(DEPRECATED_ICON_NAMES).flatMap(([old, current], index) => [
             index > 0 ? ", " : "",

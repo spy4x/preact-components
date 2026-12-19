@@ -5,7 +5,7 @@ import type { Page } from "playwright-core"
 import { axeCleanIn } from "./axe-clean.ts"
 import type { Spec } from "./runner.ts"
 import { scrollRegionSpec } from "./scroll-region.ts"
-import { contrast, paintedRgb } from "./ui/shared.ts"
+import { contrast, paintedRgb, showArabic } from "./ui/shared.ts"
 
 /** The left and right edge of one X label, in pixels, with its text. */
 interface LabelBox {
@@ -780,9 +780,8 @@ function lineChartTranslatorSpec(): Spec {
       if (!before.endsWith(chartsEn["LineChart.keyboardHint"])) {
         throw new Error(`English plot aria-label is ${JSON.stringify(before)}`)
       }
-      await card.locator(`[data-e2e="line-chart-arabic"]`).check()
-      const arabic = `#demo-LineChart [data-e2e="line-chart-direction"][dir="rtl"]`
-      const arabicPlot = page.locator(`${arabic} [data-chart-plot][tabindex]`).first()
+      const stage = await showArabic(page, "#demo-LineChart")
+      const arabicPlot = stage.locator(`[data-chart-plot][tabindex]`).first()
       await arabicPlot.waitFor()
       const after = await arabicPlot.getAttribute("aria-label") ?? ""
       if (!after.endsWith(chartsAr["LineChart.keyboardHint"])) {
@@ -794,7 +793,10 @@ function lineChartTranslatorSpec(): Spec {
         )
       }
       // Scan the 30-day chart (no reference line overlapping the plot) under the Arabic provider.
-      const axe = await axeCleanIn(page, `${arabic} [data-e2e="chart-30-days"]`)
+      const axe = await axeCleanIn(
+        page,
+        `#demo-LineChart [data-card-part="demo"][lang="ar"] [data-e2e="chart-30-days"]`,
+      )
       return `aria-label "${after}"; ${axe}`
     },
   }

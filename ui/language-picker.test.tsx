@@ -7,7 +7,7 @@ import type { VNode } from "preact"
 import en from "./i18n/en.ts"
 import de from "./i18n/de.ts"
 import { I18nContext } from "./i18n.tsx"
-import { LanguageButton, languageName, LanguagePicker } from "./language-picker.tsx"
+import { LanguageButton, languageName, languageNameIn, LanguagePicker } from "./language-picker.tsx"
 
 const LANGUAGES = ["en", "de", "es", "pt-BR", "ru", "ar"]
 
@@ -44,6 +44,28 @@ describe("languageName", () => {
 
   it("returns a tag Intl cannot read unchanged", () => {
     expect(languageName("not a tag")).toBe("not a tag")
+  })
+})
+
+describe("languageNameIn", () => {
+  it("names a language for a reader of another language", () => {
+    expect(languageNameIn("ru", "en")).toBe("Russian")
+    expect(languageNameIn("en", "en")).toBe("English")
+  })
+
+  it("capitalises the first letter the way the reader's language does", () => {
+    expect(languageNameIn("de", "fr")).toBe("Allemand")
+  })
+
+  it("names a Chinese region tag by its script, whatever its case", () => {
+    expect(languageNameIn("zh-CN", "en")).toBe("Simplified Chinese")
+    expect(languageNameIn("zh-cn", "en")).toBe("Simplified Chinese")
+    expect(languageNameIn("zh-TW", "en")).toBe("Traditional Chinese")
+  })
+
+  it("returns null when Intl cannot read the tag or the reader's language", () => {
+    expect(languageNameIn("not a tag", "en")).toBeNull()
+    expect(languageNameIn("ru", "not a tag")).toBeNull()
   })
 })
 

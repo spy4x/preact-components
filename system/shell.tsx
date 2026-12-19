@@ -11,7 +11,7 @@
  * brand text or URL.
  *
  * The mobile drawer reuses `useMobilePanel` — the same `<details>`-based disclosure `SiteHeader`
- * uses (#139) — rather than a second implementation of the same open/close behaviour. `navItems` is
+ * uses — rather than a second implementation of the same open/close behaviour. `navItems` is
  * rendered from data twice, once for the desktop sidebar and once inside the drawer, the same way
  * `SiteHeader`'s `links` are: a caller's own vnode can only ever be mounted in one place, so `brand`
  * and `status`, both caller-supplied elements, are rendered exactly once each, in the header, rather
