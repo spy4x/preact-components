@@ -155,7 +155,17 @@ function runSpec(browser: Browser, target: E2eTarget, spec: Spec): Promise<SpecR
         const session = await context.newCDPSession(page)
         await session.send("Emulation.setCPUThrottlingRate", { rate: target.cpuThrottle })
       }
+      // Hydrate the real catalogue, but skip layout of the thousands of nodes the first
+      // route immediately removes. Only the initial navigation belongs to the runner:
+      // specs that reload to measure the prerendered guide must see it normally.
+      const setup = await page.addInitScript(() => {
+        if (globalThis.self !== globalThis.top) return
+        const sheet = new CSSStyleSheet()
+        sheet.replaceSync('[data-guide-page="all"] { display: none !important }')
+        document.adoptedStyleSheets.push(sheet)
+      })
       await page.goto(target.url + pageHref(spec.pageId))
+      await setup.dispose()
       await page.locator(`html[data-hydrated="true"]`).waitFor()
       // Not the page's own `data-guide-page`: it is drawn before the effects of the cards on it
       // run, and a key pressed in between reaches no listener (#1544).
