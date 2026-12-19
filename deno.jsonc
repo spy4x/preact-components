@@ -52,7 +52,7 @@
     // `ts:check` already covers every test source, so each `test:run` group passes `--no-check`
     // and neither `check:all` nor a standalone `test` type-checks those files twice.
     "test": {
-      "description": "Type-checks every source once, then runs every unit test (ts:check, test:run)",
+      "description": "Type-checks every source once while running every unit test (ts:check, test:run)",
       "dependencies": ["ts:check", "test:run"]
     },
     // Every test in the workspace reads its own sources; the theme package's
