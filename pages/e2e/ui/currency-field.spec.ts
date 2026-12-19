@@ -240,6 +240,37 @@ function currencySpecs(): Spec[] {
     },
   })
   return [
+    {
+      name: "CurrencyField on a right-to-left page at 390 px: the AUD row paints A$ and the BRL " +
+        "row R$, letter first, not $A and $R",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 390, height: 844 })
+        // What `?dir=rtl` does on load (`pages/src/+main.tsx`), on a page that is already hydrated.
+        await page.evaluate(() => document.documentElement.dir = "rtl")
+        const card = page.locator("#demo-CurrencyField")
+        const field = card.getByRole("combobox", { name: "Account currency" })
+        const painted: string[] = []
+        for (const [query, code, symbol] of [["aud", "AUD", "A$"], ["brl", "BRL", "R$"]]) {
+          await field.fill(query)
+          const row = card.getByRole("option").first().filter({ hasText: code })
+          await row.waitFor()
+          // The symbol's characters, ordered by where they are painted from left to right.
+          const shown = await row.locator(`[aria-hidden="true"]`).last().evaluate((element) => {
+            const text = element.firstChild!
+            const range = document.createRange()
+            return [...text.textContent!].map((character, index) => {
+              range.setStart(text, index)
+              range.setEnd(text, index + 1)
+              return { character, left: range.getBoundingClientRect().left }
+            }).sort((a, b) => a.left - b.left).map(({ character }) => character).join("")
+          })
+          if (shown !== symbol) throw new Error(`${code} paints "${shown}", not "${symbol}"`)
+          painted.push(`${code} ${shown}`)
+        }
+        return painted.join(", ")
+      },
+    },
     pick("euro"),
     pick("eur"),
     pick("€"),
