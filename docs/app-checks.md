@@ -90,7 +90,7 @@ in its `deno.json`. It flags JSX text and literal `aria-label`, `title`, `placeh
 ```json
 {
   "lint": {
-    "plugins": ["jsr:@spy4x/preact-theme@^10.11.0/lint"]
+    "plugins": ["jsr:@spy4x/preact-theme@^18.1.4/lint"]
   }
 }
 ```
@@ -120,8 +120,8 @@ either).
   "nodeModulesDir": "auto",
   "minimumDependencyAge": { "age": "1440", "exclude": ["jsr:@spy4x/*", "npm:@jsr/spy4x__*"] },
   "imports": {
-    "@playwright/test": "npm:@playwright/test@1.57.0",
-    "@jsr/spy4x__preact-playwright": "npm:@jsr/spy4x__preact-playwright@18.1.3"
+    "@playwright/test": "npm:@playwright/test@1.64.0",
+    "@jsr/spy4x__preact-playwright": "npm:@jsr/spy4x__preact-playwright@18.1.4"
   }
 }
 ```
@@ -188,6 +188,19 @@ The package imports nothing, `@playwright/test` included. `defineConfig` and `de
 the app's own `@playwright/test`, so this library pins no Playwright version, and an app that runs
 no browser test resolves no Playwright package.
 
+## Layout checks
+
+`@spy4x/preact-playwright` also exports two checks for an app's own specs:
+
+- `expectNotCovered(locator)` scrolls the element to the middle of the viewport and fails unless
+  the element, or something inside it, is what the browser hits at its centre and just inside its
+  four corners, so a fixed bar over a button fails it.
+- `expectFitsInLanguages(page, { languages, open, target })` opens the screen in every language at
+  390 px wide (the `width` option changes it) and fails when the element leaves its container or the
+  viewport's width, or clips or spills its text.
+
+[`playwright/README.md`](../playwright/README.md#layout-checks) has the options and the details.
+
 ## axe on a phone page behind the tab bar
 
 Below `md`, the tab bar of `Rail` is a sticky dock at the foot of the window. axe measures a
@@ -195,7 +208,9 @@ control only by the part of it that nothing covers, so its `target-size` rule re
 button the dock half covers as too small, wherever the page happens to be scrolled, although a
 person scrolls it into view. The 24 px fade band at the top of the dock keeps most of these
 passing. One case still fails: a control that peeks out under the bar's last pixels, past the foot
-of the window, on a device that reports no bottom inset.
+of the window, on a device that reports no bottom inset. A `Rail` with a `footer` draws no band,
+since the footer ends the page right above the bar, so there a control the dock half covers fails
+too.
 
 So before an axe run on a phone page longer than one screen, make the window taller than the page.
 Its dock then sits below the content and covers nothing:
@@ -224,7 +239,7 @@ the checksum together in every app:
 
 ```yaml
 e2e:
-  image: mcr.microsoft.com/playwright:v1.57.0-noble
+  image: mcr.microsoft.com/playwright:v1.64.0-noble
   commands:
     # Deno 2.9.7. The checksum is the one published beside the release file
     # (deno-x86_64-unknown-linux-gnu.zip.sha256sum).

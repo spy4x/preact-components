@@ -110,7 +110,7 @@ import { defineConfig } from "vite"
 export default defineConfig({
   plugins: [
     denoModuleIds(),
-    npmSpecifiers({ readTextFile: Deno.readTextFile }),
+    npmSpecifiers(),
     deno(),
     preact(),
     preactThemeCss(),
@@ -144,23 +144,27 @@ and its `src/app.css` keeps the `@import` lines of the recipe above:
   `NpmVersionMismatchError` when the app's copy is not the version the library asks for: a
   specifier with one exact version (`@2.5.1`) needs that version, and one with a range (`@^2.5.1`)
   needs a version inside it, and the error names the range. It reads the
-  resolved package's `package.json` through the `readTextFile` it is given — `Deno.readTextFile`,
-  or Node's `(path) => readFile(path, "utf8")` — so the module itself calls no Deno-only API. List
-  it before `deno()`.
+  resolved package's `package.json` through `fs`, a `FileSystemPort` from
+  `@spy4x/platform/server/ports`; without one it uses `runtimeFileSystem`, which reads the disk on
+  Deno, Node and Bun. A test passes `memoryFileSystem()` from `@spy4x/platform/server/testing`.
+  The old `readTextFile` option is deprecated; given, it wins over `fs`. List it before `deno()`.
 - `denoModuleIds()` gives each module `@deno/vite-plugin` loads one id: its resolved URL, such
-  as `https://jsr.io/@spy4x/preact-ui/6.1.1/format.tsx`. `@deno/vite-plugin` 2.0.4 names a module
-  after the specifier that reached it, so one module imported as `jsr:@spy4x/preact-ui@^6.1.1/format`
-  by the app and as `jsr:/@spy4x/preact-ui@6.1.1/format` or by its URL inside the library ran once
+  as `https://jsr.io/@spy4x/preact-ui/18.1.4/format.tsx`. `@deno/vite-plugin` 2.0.4 names a module
+  after the specifier that reached it, so one module imported as `jsr:@spy4x/preact-ui@^18.1.4/format`
+  by the app and as `jsr:/@spy4x/preact-ui@18.1.4/format` or by its URL inside the library ran once
   per name. A context then split in two: the app's provider filled one copy and a screen read the
   other. List it first, before `npmSpecifiers()` and `deno()`, so it sees every id the Deno plugin
   gives; it needs no options.
-- `serviceWorker({ entry, build, plugins, readDir, readFile })` builds a service worker after the
+- `serviceWorker({ entry, build, plugins, fs })` builds a service worker after the
   app build, because a browser cannot load a worker that imports a `jsr:` or `npm:` specifier. It
   writes `sw.js` (`fileName` changes it) into the output folder as one classic script, with
   `__BUILD_ID__` (`buildIdName` renames it) defined as a hash of every other built file. Name the
   worker's cache after it and a deploy changes both the worker's bytes, so browsers see an update,
-  and the cache name, so the old cache is dropped. Pass Vite's `build`, `[deno()]` as `plugins`,
-  and `Deno.readDir` and `Deno.readFile`. `buildIdOf(files)` is the hash, exported for a test.
+  and the cache name, so the old cache is dropped. Pass Vite's `build` and `[deno()]` as
+  `plugins`. It lists and reads the output folder through `fs` (`readDir` and `readBytes`),
+  `runtimeFileSystem` when none is given; an `fs` without `readBytes` throws at once, and a file
+  gone before it is read fails the build. The old `readDir` and `readFile` options are deprecated;
+  given, each wins over `fs`. `buildIdOf(files)` is the hash, exported for a test.
   It runs in `writeBundle`, after every other plugin's `writeBundle`, so the manifest
   `webManifest` writes is in the hash whatever the plugin order. A failed app build, the CSS
   guard's included, builds no worker, so its own error is the one Vite reports. The dev server
@@ -170,7 +174,7 @@ and its `src/app.css` keeps the `@import` lines of the recipe above:
   on the next fetch, and a broken worker answers 500 with the build error. `dev: false` turns this
   off. In an app with a client and a server build (Fresh), run it on the client build only:
   `{ ...serviceWorker(options), applyToEnvironment: (env) => env.name === "client" }`.
-- `webManifest({ manifest, writeTextFile })` writes `manifest.webmanifest` (`fileName` changes
+- `webManifest({ manifest, fs })` writes `manifest.webmanifest` (`fileName` changes
   it) into the output folder after the build, and serves the same file from the dev server. The
   manifest is a typed object: `name` and `icons` are yours, and what an installable app needs
   defaults: `display: "standalone"`, `start_url`, `scope` and `id` at Vite's `base`, `short_name`
@@ -178,7 +182,9 @@ and its `src/app.css` keeps the `@import` lines of the recipe above:
   `theme_color`, `lang`, `orientation`) are left out of the file when unset. `icons` must hold a
   192x192 icon, a 512x512 one and one with `purpose: "maskable"`, or the config fails to resolve,
   naming each one missing: without them a browser does not offer to install the app, or Android crops the icon.
-  Pass `Deno.writeTextFile`, and link the file from the page's `<head>`:
+  It writes through `fs` (`writeText`), `runtimeFileSystem` when none is given; the old
+  `writeTextFile` option is deprecated and, given, wins over `fs`. Link the file from the page's
+  `<head>`:
   `<link rel="manifest" href="/manifest.webmanifest">`, or `href="./manifest.webmanifest"` with a
   relative `base: "./"`, which the dev server answers at its root. `buildWebManifest(input, base)`
   is the same object with its defaults filled in, for a test or a server that writes the file
@@ -473,7 +479,7 @@ the import map, so the version is written out here:
 ```json
 {
   "lint": {
-    "plugins": ["jsr:@spy4x/preact-theme@^10.11.0/lint"]
+    "plugins": ["jsr:@spy4x/preact-theme@^18.1.4/lint"]
   }
 }
 ```
@@ -641,8 +647,9 @@ does not (4.4:1).
 Focus rings follow the accent. A focused `.pc-input`, `.pc-select` or `.pc-textarea` turns its
 border `--color-primary-muted` and draws the components' ring around it, a 2px outline in
 `--color-ring` with a 2px gap, as `Button` does. A focused `.btn` under `.dark` draws its outline in
-`--color-primary-muted`; in the light palette a `.btn` keeps the browser's own ring. To give focus rings a colour of their own, set `--color-focus-ring`:
-every one of those rules reads it first. The tone buttons (`.btn-danger`, `.btn-warning`,
+`--color-primary-muted`; in the light palette a `.btn` draws `--color-ring`, the colour of a plain
+link's ring under `.theme-base`, whose corners are rounded as `.pc-link`'s. To give the form fields' rings and the dark
+`.btn` ring a colour of their own, set `--color-focus-ring`: every one of those rules reads it first. The tone buttons (`.btn-danger`, `.btn-warning`,
 `.btn-success` and their `-outline` forms) draw their own tone's ring and read neither token.
 A `.pc-checkbox` reached with the keyboard draws the components' ring instead, a 2px outline in
 `--color-ring` with a 2px gap, as the round `Checkbox` does.
@@ -687,8 +694,8 @@ ignore it and break between any two characters, as before.
   in `:root`, after the preset, so no weight is faked. No token of this package is needed.
 - **Radius.** `--radius-primary` (`rounded-primary`, 0.5rem) is the shape of a button and most
   controls; `--radius-control` (`rounded-control`, 0.375rem) is a small field or chip and
-  `--radius-card` (`rounded-card`, 0.75rem) a card, `Card` and `.pc-card` included. An app whose controls use `rounded-lg` sets
-  `--radius-control: 0.5rem`. Pills stay `rounded-full`.
+  `--radius-card` (`rounded-card`, 0.75rem) a card, `Card`, `.pc-card` and `.pc-kpi` included. An
+  app whose controls use `rounded-lg` sets `--radius-control: 0.5rem`. Pills stay `rounded-full`.
 - **Shadows.** `--shadow-raised` (`shadow-raised`) is a card's and `--shadow-popover`
   (`shadow-popover`) a menu's, dialog's or tooltip's. `none` gives flat chrome with hairline
   borders, or a popover-only shadow: set `--shadow-raised: none`.
@@ -767,7 +774,7 @@ browser without it keeps the previous rules (the literal purple steps and
 
 `.btn-danger` and the `Button`'s danger variant read `--color-danger-fill` (red-600 in light,
 red-700 in dark), `--color-danger-fill-hover` (red-700 and red-600) and
-`--color-danger-fill-foreground` (white, 4.77:1 in light and 6.42:1 in dark). `--color-danger`,
+`--color-danger-fill-foreground` (white, 4.76:1 in light and 6.42:1 in dark). `--color-danger`,
 `--color-warning` and `--color-success` are text colours, each at 4.5:1 or better on the surface
 and the canvas in both palettes, so `text-danger`, `text-warning` and `text-success` need no
 `dark:` override: red-700, orange-700 and green-800 in light, red-400, orange-400 and green-400 in
@@ -780,7 +787,11 @@ repainted `--color-danger` also wants a matching `--color-danger-soft`, the back
 draws its message on.
 `bg-danger`, `border-danger` and the unknown map marker read the danger text colour itself. A label
 on `bg-danger` takes `--color-danger-foreground`: red-50 in light (5.88:1 on red-700) and red-950 in
-dark (5.58:1 on red-400). `border-warning` and `border-success` read the warning and success text
+dark (5.58:1 on red-400). Danger text on a hovered or focused row (a menu's delete item, a
+table's row action) takes `text-danger-on-hover`, `--color-danger-on-hover`: red-700 in light
+(5.8:1 on the gray-100 of `--color-hover`) and red-300 in dark (5.4:1 on its gray-700, where
+red-400 reads 3.56:1). An app that repaints `--color-danger` or `--color-hover` sets it too.
+`border-warning` and `border-success` read the warning and success text
 colours, `--color-warning` and `--color-success`, for a box's outline. `--color-danger-soft`,
 `--color-info-soft`, `--color-warning-soft` and `--color-success-soft` are the tinted backgrounds of an error or a
 `Notice`: the 50 step of each hue in light, the text hue at 25–30% over the page in dark. A

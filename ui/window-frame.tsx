@@ -28,7 +28,8 @@ export interface WindowFrameProps {
  * itself matters.
  *
  * The chrome (the window buttons, the address bar, the speaker) is decorative and hidden from
- * assistive tech. Server-rendered with no hooks and no JavaScript.
+ * assistive tech. Renders cleanly on the server without JavaScript; when hydrated, the terminal
+ * fades whichever edge hides scrolled content.
  *
  * @param props The variant, content and caption, see {@link WindowFrameProps}.
  * @returns A `<figure>`, with the caption as its `<figcaption>`.

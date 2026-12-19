@@ -24,6 +24,11 @@ export default {
   "CrudList.addLabel": "Ajouter",
   "CrudList.emptyTitle": "Rien pour l’instant",
   "CrudList.noMatchTitle": "Aucun résultat pour votre recherche",
+  "CrudList.resultCount": {
+    "one": "{count} résultat",
+    "many": "{count} de résultats",
+    "other": "{count} résultats",
+  },
   "CrudList.searchLabel": "Rechercher",
   "CrudList.searchPlaceholder": "Rechercher",
   "CrudList.statusActive": "Actif",

@@ -13,5 +13,6 @@ export interface DemoNoteProps {
  * @param props See {@link DemoNoteProps}.
  */
 export function DemoNote({ children, e2e }: DemoNoteProps) {
-  return <p class="text-xs text-muted" data-e2e={e2e}>{children}</p>
+  // `dir="auto"`: the guide's English caption keeps its own direction on a right-to-left page.
+  return <p dir="auto" class="text-xs text-muted" data-e2e={e2e}>{children}</p>
 }

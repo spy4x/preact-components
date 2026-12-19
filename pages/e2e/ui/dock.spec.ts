@@ -1,6 +1,6 @@
 import type { Locator, Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
-import { axePasses } from "./shared.ts"
+import { axeCleanIn } from "../axe-clean.ts"
 
 /** The gap, in pixels, between the dock and the window's bottom and end edges from `md` up. */
 const EDGE_GAP = 16
@@ -73,13 +73,13 @@ export const specs: readonly Spec[] = [
       const { dock, toggle, region, expanded, focusIsOn } = await showDock(page)
       await page.getByRole("button", { name: "Decisions: 3" }).waitFor()
       await region.waitFor()
-      const open = await axePasses(page, [`[data-e2e="dock"]`])
+      const open = await axeCleanIn(page, [`[data-e2e="dock"]`])
 
       await toggle.click()
       await expanded(false)
       await region.waitFor({ state: "detached" })
       near((await boxOf(toggle, "the collapsed toggle")).height, 44, "the collapsed bar's height")
-      const closed = await axePasses(page, [`[data-e2e="dock"]`])
+      const closed = await axeCleanIn(page, [`[data-e2e="dock"]`])
 
       await toggle.click()
       await expanded(true)

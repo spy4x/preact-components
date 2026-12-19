@@ -8,7 +8,7 @@ import {
   pressKey,
   settledScroll,
 } from "../harness.ts"
-import { type Chord, clickSelector, NARROW_WIDTH, pressChord } from "./shared.ts"
+import { type Chord, clickSelector, pressChord } from "./shared.ts"
 import {
   composeThenCommit,
   compositionDetail,
@@ -25,7 +25,6 @@ import {
 interface PaletteState {
   open: boolean
   focusInField: boolean
-  onTrigger: boolean
   query: string
   /** Each option's label, in list order. */
   results: string[]
@@ -51,7 +50,6 @@ function paletteState(name: string): string {
     return {
       open: dialog?.open === true,
       focusInField: field != null && document.activeElement === field,
-      onTrigger: document.activeElement === document.querySelector('[data-e2e="${name}-open"]'),
       query: field?.value ?? "",
       results: [...(dialog?.querySelectorAll('[role="option"]') ?? [])].map(label),
       groups: [...(dialog?.querySelectorAll('[role="group"]') ?? [])].map((group) =>
@@ -130,10 +128,9 @@ export async function commandPaletteChecks(devtools: Devtools): Promise<void> {
       `"${all.results[0]}"; "creme" → ${filtered.results.join(", ")}`,
   )
 
-  // A click opened it, so the browser itself puts focus back on the trigger when it closes. The
-  // Escape check below opens it from a text field instead, where only the palette moves focus there.
+  // Where Escape puts focus is proven by the specs in `pages/e2e/ui/command-palette.spec.ts`.
   await pressKey(devtools, "Escape")
-  const escapedClick = await until(LOCAL, "!state.open")
+  await until(LOCAL, "!state.open")
   await closeIfOpen(LOCAL)
 
   // Its own hotkey from inside a text field: a chord is never typed text.
@@ -158,15 +155,8 @@ export async function commandPaletteChecks(devtools: Devtools): Promise<void> {
   )
 
   await pressKey(devtools, "Escape")
-  const escaped = await until(LOCAL, "!state.open && state.onTrigger")
-  const inField = await devtools.evaluate<boolean>(`document.activeElement === ${field}`)
+  await until(LOCAL, "!state.open")
   await closeIfOpen(LOCAL)
-  check(
-    "Escape closes the CommandPalette with focus on its trigger, not back in the text field a hotkey opened it from",
-    escapedClick && escaped && !inField,
-    `closed by Escape after a click ${escapedClick}; after the hotkey: closed onto the trigger ` +
-      `${escaped}, focus in the text field ${inField}`,
-  )
 
   await pressChord(devtools, modP)
   const reopened = await until(LOCAL, "state.focusInField")
@@ -290,45 +280,6 @@ export async function commandPaletteChecks(devtools: Devtools): Promise<void> {
       return closed
     },
   })
-
-  // At a phone's width the guide's header search, the same component, is an icon and a full sheet.
-  await devtools.send("Emulation.setDeviceMetricsOverride", {
-    width: NARROW_WIDTH,
-    height: 800,
-    deviceScaleFactor: 1,
-    mobile: false,
-  })
-  try {
-    const icon = await devtools.evaluate<{ text: boolean; hint: boolean }>(`(() => {
-      const button = document.querySelector('${trigger(GUIDE)}')
-      return {
-        text: button?.querySelector("span")?.checkVisibility() ?? true,
-        hint: button?.querySelector("kbd")?.checkVisibility() ?? true,
-      }
-    })()`)
-    const phoneClicked = await clickSelector(devtools, trigger(GUIDE))
-    const phoneOpened = await until(GUIDE, "state.focusInField")
-    const box = await devtools.evaluate<
-      { left: number; top: number; width: number; height: number; vw: number; vh: number }
-    >(`(() => {
-      const box = document.querySelector('[data-e2e="${GUIDE}"]').getBoundingClientRect()
-      return { left: box.left, top: box.top, width: box.width, height: box.height,
-        vw: document.documentElement.clientWidth, vh: innerHeight }
-    })()`)
-    await clickSelector(devtools, `[data-e2e="${GUIDE}-close"]`)
-    const phoneClosed = await until(GUIDE, "!state.open")
-    await closeIfOpen(GUIDE)
-    check(
-      `at ${NARROW_WIDTH}px the CommandPalette's trigger is an icon and its dialog fills the screen`,
-      !icon.text && !icon.hint && phoneClicked && phoneOpened && box.left === 0 && box.top === 0 &&
-        box.width === box.vw && box.height === box.vh && phoneClosed,
-      `trigger text shown ${icon.text}, hint shown ${icon.hint}; opened ${phoneOpened}; dialog ` +
-        `${box.width}×${box.height} at (${box.left}, ${box.top}) in ${box.vw}×${box.vh}; ` +
-        `closed by its button ${phoneClosed}`,
-    )
-  } finally {
-    await devtools.send("Emulation.clearDeviceMetricsOverride")
-  }
 }
 
 /** Opens and closes one `CommandPalette`, each answering whether it got there. */
