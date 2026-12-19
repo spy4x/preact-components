@@ -319,7 +319,45 @@ function RadioGroupDemo() {
       <p class="text-xs text-muted" data-e2e="controlled-value">
         channel: {channel.value}
       </p>
+      <RadioGroupFormDemo />
     </Stack>
+  )
+}
+
+/**
+ * An uncontrolled group in a plain form: no `value`, so the browser keeps the pick, and the
+ * courier note beside it re-renders this form on every keystroke without clearing that pick.
+ */
+function RadioGroupFormDemo() {
+  const note = useSignal("")
+  const posted = useSignal<string | null>(null)
+  return (
+    <form
+      data-e2e="radio-group-form"
+      onSubmit={(event) => {
+        event.preventDefault()
+        posted.value = String(new FormData(event.currentTarget).get("guide-radio-speed") ?? "")
+      }}
+    >
+      <Stack gap="sm">
+        <RadioGroup
+          legend="Delivery speed"
+          name="guide-radio-speed"
+          defaultValue="standard"
+          options={[
+            { value: "standard", label: "Standard" },
+            { value: "express", label: "Express" },
+          ]}
+        />
+        <Field id="guide-radio-note" label="Note for the courier">
+          <Input value={note.value} onInput={(event) => note.value = event.currentTarget.value} />
+        </Field>
+        <Button type="submit" variant="secondary">Save</Button>
+        <p class="text-xs text-muted" aria-live="polite" data-e2e="radio-group-posted">
+          {posted.value === null ? "Nothing saved yet" : `posted speed: ${posted.value}`}
+        </p>
+      </Stack>
+    </form>
   )
 }
 
@@ -483,6 +521,16 @@ function CheckboxDemo() {
         <Checkbox shape="round" checked disabled data-e2e="round-disabled">
           Done, locked
         </Checkbox>
+        {/* A label with a description under it: the box stays on the first line. */}
+        <Checkbox name="guide-checkbox-digest" labelClass="max-w-xs" data-e2e="wrapped-label">
+          <span class="flex flex-col gap-1">
+            Email me a weekly summary
+            <span class="text-xs font-normal text-muted">
+              One message each Monday with the new rows, the changes and anything still waiting on
+              you.
+            </span>
+          </span>
+        </Checkbox>
       </div>
       <p class="text-xs text-muted" data-e2e="controlled-value">
         archived: {archived.value ? "on" : "off"} · plants: {done.value ? "done" : "to do"}
@@ -536,6 +584,17 @@ function RadioDemo() {
           Disabled
         </Radio>
       </Cluster>
+      {/* A label that wraps: the radio stays on the first line. */}
+      <Radio
+        name="guide-radio"
+        value="d"
+        checked={choice.value === "d"}
+        onChange={() => choice.value = "d"}
+        labelClass="max-w-xs"
+        data-e2e="wrapped-label"
+      >
+        A long choice whose label wraps onto a second line, with the radio beside its first line
+      </Radio>
       <Cluster>
         <Button
           variant="outline"
@@ -709,7 +768,6 @@ function CurrencyFieldDemo() {
     <Stack gap="sm" class="max-w-xs">
       <Field id="guide-currency" label="Account currency">
         <CurrencyField
-          ariaLabel="Account currency"
           value={code.value}
           onChange={(next) => code.value = next}
           options={currencyChoices}
@@ -759,7 +817,6 @@ function CurrencyFieldDialogDemo() {
         >
           <Field id="guide-currency-dialog-field" label="Default currency">
             <CurrencyField
-              ariaLabel="Default currency"
               value={code.value}
               onChange={(next) => code.value = next}
               options={currencyChoices}
@@ -864,13 +921,14 @@ const QUICK_ADD_DEMO_NOW = new Date("2026-03-07T18:00:00Z")
 
 /**
  * Three add fields. The first lists what `onAdd` received and has a button that holds it busy, so
- * a refused send can be seen. The second reads its line on a fixed clock in a fixed time zone, so
- * "tomorrow" is the same day for every visitor. The third words its badges, its button and its due
- * day itself.
+ * a refused send can be seen, and one that makes `onAdd` reject, so a failed add keeps the line.
+ * The second reads its line on a fixed clock in a fixed time zone, so "tomorrow" is the same day
+ * for every visitor. The third words its badges, its button and its due day itself.
  */
 function QuickAddDemo() {
   const added = useSignal<string[]>([])
   const busy = useSignal(false)
+  const refuse = useSignal(false)
   const dated = useSignal("")
   return (
     <Stack gap="sm">
@@ -879,8 +937,10 @@ function QuickAddDemo() {
         placeholder="Call Anna #work tomorrow 3pm !high"
         hint={(parsed) => parsed.due ? "Added to Scheduled" : "Added to Inbox"}
         busy={busy.value}
-        onAdd={({ title, tags, contexts, due, priority }) =>
-          added.value = [...added.value, JSON.stringify({ title, tags, contexts, due, priority })]}
+        onAdd={({ title, tags, contexts, due, priority }) => {
+          if (refuse.value) return Promise.reject(new Error("refused"))
+          added.value = [...added.value, JSON.stringify({ title, tags, contexts, due, priority })]
+        }}
       />
       <p class="text-xs text-muted" data-e2e="quick-add-added">
         added {added.value.length}: {added.value.join(" ")}
@@ -894,6 +954,15 @@ function QuickAddDemo() {
           onClick={() => busy.value = !busy.value}
         >
           {busy.value ? "Finish saving" : "Hold it busy"}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          data-e2e="quick-add-refuse"
+          onClick={() => refuse.value = !refuse.value}
+        >
+          {refuse.value ? "Accept adds" : "Refuse adds"}
         </Button>
       </Cluster>
       <QuickAdd
@@ -1312,6 +1381,14 @@ export const fieldDemos = {
   onChange={(event) => done.value = event.currentTarget.checked}
 >
   Water the plants
+</Checkbox>
+
+// A description under the label: pass both in one element; the box stays on the first line.
+<Checkbox checked={digest.value} onChange={(event) => digest.value = event.currentTarget.checked}>
+  <span class="flex flex-col gap-1">
+    Email me a weekly summary
+    <span class="text-xs font-normal text-muted">One message each Monday.</span>
+  </span>
 </Checkbox>`,
     render: () => <CheckboxDemo />,
   },
@@ -1334,6 +1411,12 @@ export const fieldDemos = {
         name: "value / onChange",
         type: "number | string | null / (value: string, event) => void",
         description: "The picked value, and the port that reports a new pick.",
+      },
+      {
+        name: "defaultValue",
+        type: "number | string | null",
+        description:
+          "The first pick when `value` is left out; the browser then keeps the visitor's pick, which a plain form post carries.",
       },
       {
         name: "required",
@@ -1372,6 +1455,17 @@ export const fieldDemos = {
         name: "ref",
         type: "Ref<HTMLInputElement>",
         description: "Reaches the text field, so a form can focus it.",
+      },
+      {
+        name: "iconMarginClass",
+        type: "string",
+        default: `"pe-12"`,
+        description: "Replaces the input's right padding when the button is wider than one icon.",
+      },
+      {
+        name: "wrapperClass",
+        type: "string",
+        description: "Utilities on the positioned wrapper around the input and the button.",
       },
     ],
     snippet: `<InputButton
@@ -1593,9 +1687,9 @@ export const fieldDemos = {
     props: [
       {
         name: "onAdd",
-        type: "(parsed: QuickAddResult) => void",
+        type: "(parsed: QuickAddResult) => unknown",
         description:
-          "Called on Enter or the button with the title and what was taken out of it; not while busy, and not for a line that leaves no title.",
+          "Called on Enter or the button with the title and what was taken out of it; not while busy, and not for a line that leaves no title. A returned promise holds the form busy until it settles, and one that rejects keeps the line.",
       },
       {
         name: "zone",
@@ -1882,6 +1976,18 @@ export const fieldDemos = {
         default: `"primary"`,
         description:
           "A pressed chip's tone, with a check in its top end corner that takes no width; an unpressed chip is plain, on the surface. `color`, with `Badge`'s old palette names, is its deprecated name.",
+      },
+      {
+        name: "label",
+        type: "string",
+        description:
+          "Deprecated: use `ariaLabel`, which wins when both are given. Removed in the next major.",
+      },
+      {
+        name: "color",
+        type: "BadgeColor",
+        description:
+          "Deprecated: use `tone`, which wins when both are given; `BADGE_TONE_OF_COLOR` maps each name. Removed in the next major.",
       },
     ],
     snippet: `<ToggleChips

@@ -11,6 +11,8 @@
  */
 import { AxeBuilder } from "@axe-core/playwright"
 import type { Page } from "playwright-core"
+import ar from "@spy4x/preact-ui/i18n/ar"
+import en from "@spy4x/preact-ui/i18n/en"
 import { type GuidePageId, guidePageIds } from "@spy4x/preact-ui-guide/registry"
 import {
   type KnownCount,
@@ -48,15 +50,14 @@ const KNOWN_VIOLATIONS: Record<GuidePageId, Readonly<Record<string, KnownCount>>
   // All three come from the page showing whole-page components several times inside one page,
   // which an app does not do. `Shell`, `RailShell`, `Rail` and `AppShell` each own the page's
   // `<main>`, correct on an app's page, and their cards put four more inside the guide's own: all
-  // nested, and five in all. `AuthForm` names its `<form>` after its mode, and its card mounts it
-  // several times in the same two modes. The components are right, and a card cannot take a
-  // landmark off what it mounts, so these stay until the owner decides whether the shells may
-  // render a `div` in place of `<main>` and `AuthForm` may take a form name of its own.
+  // nested, and five in all. The components are right, and a card cannot take a landmark off what
+  // it mounts, so these stay until the owner decides whether the shells may render a `div` in
+  // place of `<main>`.
   system: {
     "landmark-main-is-top-level": [4, 4],
     "landmark-no-duplicate-main": [1, 1],
-    // The unnamed `<main>` regions as one group, and the forms named "Sign in" and "Sign up".
-    "landmark-unique": [3, 3],
+    // The unnamed `<main>` regions as one group.
+    "landmark-unique": [1, 1],
   },
   crud: {},
 }
@@ -82,14 +83,15 @@ const KNOWN_INCOMPLETE: Record<GuidePageId, Readonly<Record<string, KnownCount>>
     // The header's version pill, the install command in its scroll region, three captions of a
     // scroll-snap row, and the last column of the `Prose` demo's wide table in its scroll region.
     [OBSCURED]: [9, 9],
-    // Key symbols in `Kbd` (Command, Shift, Option, the arrows) and five disclosure chevrons.
-    [GLYPH]: [11, 11],
+    // Key symbols in `Kbd` (Command, Shift, Option, the arrows).
+    [GLYPH]: [6, 6],
     // A one-character `Kbd` key that axe leaves undecided for its short text, with no ratio
     // measured (#776). Its colours read 18.3:1 in light, 17.0:1 in dark and 16.0:1 in ink.
     [SHORT]: [1, 1],
-    // The `LoopVideo` card's silent loop, which has no `<track kind="captions">`: a clip with no
-    // sound has nothing to caption, and its `aria-label` is its text alternative.
-    "video-caption: caption": [1, 1],
+    // The `LoopVideo` card's two silent loops (button over and below the clip), which have no
+    // `<track kind="captions">`: a clip with no sound has nothing to caption, and its
+    // `aria-label` is its text alternative.
+    "video-caption: caption": [2, 2],
   },
   icons: { [OBSCURED]: [1, 1] },
   // The header's version pill and eight months of the `.pc-scrollbar` card's scrolling row.
@@ -277,6 +279,11 @@ function axeSpec(pageId: GuidePageId, palette: Palette, share: RuleShare): Spec 
       const builder = new AxeBuilder({ page })
       for (const selector of share.include ?? []) builder.include(selector)
       for (const selector of share.exclude ?? []) builder.exclude(selector)
+      // By default axe hands every passing element, with its selector, to a second page to merge,
+      // which made most of the ui page's `region` scan: 34 seconds at a fourfold CPU throttle, past
+      // 120 in CI (#2077). One `axe.run` that keeps a single passing element per rule took 5.5.
+      // Same-origin frames are still scanned. Contrast shares count every element they measured.
+      if (!contrast) builder.setLegacyMode().options({ resultTypes: ["violations", "incomplete"] })
       const { passes, incomplete, violations } =
         await (share.rules
           ? (contrast && apart ? builder.exclude(apart) : builder).withRules([...share.rules])
@@ -373,10 +380,7 @@ function axeSpec(pageId: GuidePageId, palette: Palette, share: RuleShare): Spec 
  */
 const KNOWN_HOVER_INCOMPLETE: Partial<
   Record<GuidePageId, Readonly<Record<string, readonly [light: number, dark: number, ink: number]>>>
-> = {
-  // The five disclosure chevrons, as on the page scan.
-  ui: { nonBmp: [5, 5, 5] },
-}
+> = {}
 
 /** What a pointer can rest on: an element with a hover background, and every table body row. */
 const HOVERED = `[class*="hover:bg-"], tbody tr`
@@ -511,6 +515,8 @@ export const specs: readonly Spec[] = [
   headerNameSpec(),
   headerTapTargetsSpec(),
   lazyRetrySpec(),
+  englishProseOnRtlPageSpec(),
+  arabicDemoOnRtlPageSpec(),
   scrollRegionSpec({
     what: "A card's code at 390 px",
     pageId: "ui",
@@ -529,6 +535,95 @@ export const specs: readonly Spec[] = [
     width: 360,
   }),
 ]
+
+/**
+ * On a right-to-left guide (`?dir=rtl`) the guide's own English prose still runs left to right, so
+ * a sentence ends with its full stop on the right (#1769): the page and section blurbs, a card's
+ * title and summary, a props-table sentence and a demo's `DemoNote`. The demo stage itself stays
+ * right to left, so the components are still shown mirrored. Each part takes its own direction, so
+ * an Arabic summary under a Latin title still runs right to left.
+ */
+function englishProseOnRtlPageSpec(): Spec {
+  return {
+    name: "Guide text: on a right-to-left page the guide's English prose runs left to right and " +
+      "the demo stays right to left",
+    pageId: "ui",
+    run: async (page) => {
+      await page.goto(new URL("?dir=rtl#/display/kbd", page.url()).href)
+      await page.locator(`html[dir="rtl"][data-hydrated="true"]`).waitFor()
+      await page.locator(`#demo-Kbd`).waitFor()
+      const directions = await page.evaluate(() => {
+        const card = document.getElementById("demo-Kbd")!
+        const parts: Record<string, Element | null | undefined> = {
+          "page blurb": document.querySelector("h1")?.nextElementSibling,
+          "section blurb": card.closest("section")?.querySelector(":scope > div > p"),
+          "card title": card.querySelector(`[data-card-part="header"] > :first-child`),
+          "card summary": card.querySelector(`[data-card-part="header"] > div`),
+          "props sentence": card.querySelector("tbody td:last-child"),
+          "demo note": [...card.querySelectorAll(`[data-card-part="demo"] p`)]
+            .find((note) => note.textContent === "On this device:"),
+          "demo stage": card.querySelector(`[data-card-part="demo"]`),
+        }
+        const measured = Object.entries(parts).map(([part, element]) =>
+          [part, element ? getComputedStyle(element).direction : "missing"] as const
+        )
+        // A translated summary: Arabic text under the Latin title "Kbd" resolves right to left.
+        const summary = parts["card summary"]
+        if (summary) summary.textContent = "مفتاح على لوحة المفاتيح."
+        return [
+          ...measured,
+          ["arabic summary", summary ? getComputedStyle(summary).direction : "missing"] as const,
+        ]
+      })
+      const wrong = directions.filter(([part, direction]) =>
+        direction !== (part === "demo stage" || part === "arabic summary" ? "rtl" : "ltr")
+      )
+      if (wrong.length > 0) {
+        throw new Error(wrong.map(([part, direction]) => `${part} is ${direction}`).join(", "))
+      }
+      return directions.map(([part, direction]) => `${part} ${direction}`).join(", ")
+    },
+  }
+}
+
+/**
+ * On a right-to-left guide (`?dir=rtl`) every demo's component text is Arabic, not only the demos
+ * that once had a switch: Pagination's Next button reads from the `ui` catalog. The card's title
+ * and `<html lang>` stay English, and a left-to-right guide has no Arabic stage.
+ */
+function arabicDemoOnRtlPageSpec(): Spec {
+  return {
+    name: "Guide text: on a right-to-left page a demo's component text is Arabic while the card " +
+      "title and the page's language stay English, and a left-to-right page has no Arabic stage",
+    pageId: "ui",
+    run: async (page) => {
+      const card = "#demo-Pagination"
+      const next = (label: string) =>
+        page.locator(`${card} [data-card-part="demo"]`).getByText(label, { exact: true }).first()
+      const guide = new URL("#/display/pagination", page.url())
+      await page.goto(guide.href)
+      await page.locator(`html[data-hydrated="true"]`).waitFor()
+      await next(en["Pagination.nextLabel"]).waitFor()
+      const stages = await page.locator(`[data-card-part="demo"][lang="ar"]`).count()
+      if (stages !== 0) throw new Error(`${stages} stage(s) are Arabic on a left-to-right page`)
+
+      guide.searchParams.set("dir", "rtl")
+      await page.goto(guide.href)
+      await page.locator(`html[dir="rtl"][data-hydrated="true"]`).waitFor()
+      await page.locator(`${card} [data-card-part="demo"][lang="ar"]`).waitFor()
+      await next(ar["Pagination.nextLabel"]).waitFor()
+      const english = await page.locator(`${card} [data-card-part="demo"]`)
+        .getByText(en["Pagination.nextLabel"], { exact: true }).count()
+      const title = (await page.locator(`${card} [data-card-part="header"] > :first-child`)
+        .textContent())?.trim()
+      const lang = await page.evaluate(() => document.documentElement.lang)
+      if (english !== 0 || title !== "Pagination" || lang !== "en") {
+        throw new Error(`English Next ${english}, card title "${title}", html lang "${lang}"`)
+      }
+      return await axeCleanIn(page, card)
+    },
+  }
+}
 
 /**
  * A lazily loaded card whose module failed to load says so plainly, keeps the error's own text off

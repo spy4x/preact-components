@@ -9,7 +9,8 @@ import { cn } from "@spy4x/preact-cn"
 import { IconChevronRight } from "@spy4x/preact-icons"
 import { CopyButton, Notice } from "@spy4x/preact-ui"
 import { type ComponentChildren, Fragment, type JSX } from "preact"
-import { InlineMarkdown } from "./markdown.tsx"
+import { MarkdownText } from "@spy4x/preact-ui/markdown-text"
+import { ArabicStage } from "./arabic-stage.tsx"
 import type { DemoProp } from "./registry.ts"
 
 /** Every word a card prints of its own. Each has an English default ({@link DEFAULT_CARD_LABELS}). */
@@ -70,7 +71,7 @@ export interface DemoCardProps {
   labels?: Partial<DemoCardLabels>
   /** The visible heading. Defaults to {@link DemoCardProps.label}; a component card passes its name. */
   title?: string
-  /** One plain sentence on what it is for, in inline Markdown (`markdown.tsx`). */
+  /** One plain sentence on what it is for, in inline Markdown (`MarkdownText`). */
   summary: string
   /** The description as JSX, shown instead of {@link DemoCardProps.summary}. */
   description?: ComponentChildren
@@ -160,8 +161,17 @@ export function DemoCard(
         className,
       )}
     >
+      {
+        /* `dir="auto"` on the title, the summary and each props sentence, each on its own: the
+        guide's English text keeps its direction on a right-to-left page, so a sentence ends with its
+        full stop on the right, while a translated Arabic one still runs right to left. The demo
+        stage and the class chips keep the page's. */
+      }
       <header class="flex flex-col gap-1 p-4 sm:p-6" data-card-part="header">
-        <Heading class="text-base font-semibold [overflow-wrap:anywhere] text-foreground">
+        <Heading
+          dir="auto"
+          class="text-base font-semibold [overflow-wrap:anywhere] text-foreground"
+        >
           {title ?? label}
         </Heading>
         {
@@ -172,8 +182,8 @@ export function DemoCard(
           /* A `div`, not a `p`: a JSX description may hold a list, and a list inside a paragraph
           is invalid HTML the browser repairs into a different tree than the one hydration meets. */
         }
-        <div class="text-sm [overflow-wrap:anywhere] text-muted">
-          {description ?? <InlineMarkdown text={summary} />}
+        <div dir="auto" class="text-sm [overflow-wrap:anywhere] text-muted">
+          {description ?? <MarkdownText inline text={summary} />}
         </div>
         {classes && classes.length > 0
           ? (
@@ -189,8 +199,7 @@ export function DemoCard(
           )
           : null}
       </header>
-      <div
-        data-card-part="demo"
+      <ArabicStage
         class={cn(
           "min-w-0 flex-1 border-y border-subtle bg-canvas p-4 sm:p-6",
           // A dot grid, the quiet canvas a demo sits on. A background, not a border: the demo is
@@ -199,7 +208,7 @@ export function DemoCard(
         )}
       >
         {children}
-      </div>
+      </ArabicStage>
       {props && props.length > 0 ? <PropsSummary props={props} labels={labels} /> : null}
       <div class="relative" data-e2e="usage">
         <details class="group/code min-w-0">
@@ -242,7 +251,7 @@ function PropsSummary(
         two-column grid: name and type on the first line, the sentence under them at full width, so
         the sentence never shrinks to a word per line. The name takes at most half the row, so a long
         one wraps rather than leaving its type no room.
-        Names and types wrap with `break-word`, not `anywhere` (#400): `anywhere` lets a word break
+        Names and types wrap with `break-word`, not `anywhere`: `anywhere` lets a word break
         when the table asks the cell for its narrowest size, so a wide table whose sentences are
         long squeezed `text` into `tex`/`t`. `break-word` breaks a word only when it cannot fit a
         line on its own. In the two-column grid `min-w-0` lets the name's column shrink below its
@@ -284,8 +293,8 @@ function PropsSummary(
                     </span>
                   )}
               </td>
-              <td class="py-2 text-muted @max-md:col-span-2 @max-md:pt-0">
-                <InlineMarkdown text={prop.description} />
+              <td dir="auto" class="py-2 text-muted @max-md:col-span-2 @max-md:pt-0">
+                <MarkdownText inline text={prop.description} />
               </td>
             </tr>
           ))}
@@ -297,7 +306,7 @@ function PropsSummary(
 
 /**
  * A prop name with a `<wbr>` before every camel-case hump, so a name too long for its column wraps
- * where a reader sees a word end (`conflict`/`Removed`/`Message`) rather than mid-word (#400). A
+ * where a reader sees a word end (`conflict`/`Removed`/`Message`) rather than mid-word. A
  * hyphenated word (`aria-labelledby`) stays on one line: the browser would break it after the
  * hyphen.
  *

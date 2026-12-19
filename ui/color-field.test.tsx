@@ -63,6 +63,31 @@ describe("ColorField", () => {
     expect(html).not.toContain("Hex code")
   })
 
+  it("posts the chosen preset's hex under name from a hidden input, not from the radios", () => {
+    const html = render(<ColorField value="#B91C1C" onChange={noop} name="tag" />)
+
+    expect(html.match(/name="tag"/g)?.length).toBe(1)
+    expect(html).toMatch(/<input type="hidden" name="tag" value="#b91c1c"/)
+    for (const input of radios(html)) expect(input).not.toContain(`name="tag"`)
+  })
+
+  it("posts a custom colour's hex under name", () => {
+    const html = render(<ColorField value="#59168b" onChange={noop} name="tag" />)
+
+    expect(html).toMatch(/<input type="hidden" name="tag" value="#59168b"/)
+  })
+
+  it("posts an empty value under name for No colour", () => {
+    const html = render(<ColorField value={null} onChange={noop} allowNone name="tag" />)
+
+    // The string renderer writes an empty attribute bare; the browser reads it as "".
+    expect(html).toMatch(/<input type="hidden" name="tag" value(="")?\/>/)
+  })
+
+  it("renders no hidden input without a name", () => {
+    expect(render(<ColorField value="#b91c1c" onChange={noop} />)).not.toContain(`type="hidden"`)
+  })
+
   it("draws the check in the readable text colour of its swatch", () => {
     const html = render(<ColorField value="#facc15" onChange={noop} />)
 
@@ -167,6 +192,28 @@ describe("ColorField", () => {
 
     const bare = render(<ColorField value={null} onChange={noop} />)
     expect(bare).not.toMatch(/<fieldset[^>]*aria-describedby/)
+  })
+
+  it("ties the error and the hint to every radio too, and leaves a bare radio without the attribute", () => {
+    const attribute = (input: string) => input.match(/aria-describedby="([^"]+)"/)?.[1]
+    const html = render(
+      <ColorField value={null} onChange={noop} error="Pick a colour" hint="Shown on the tag" />,
+    )
+    const group = html.match(/<fieldset[^>]*aria-describedby="([^"]+)"/)?.[1]
+    expect(group?.split(" ").length).toBe(2)
+    expect(radios(html).length).toBeGreaterThan(1)
+    for (const input of radios(html)) expect(attribute(input)).toBe(group)
+
+    for (const only of [{ error: "Pick a colour" }, { hint: "Shown on the tag" }]) {
+      const one = render(<ColorField value={null} onChange={noop} {...only} />)
+      const ids = one.match(/<fieldset[^>]*aria-describedby="([^"]+)"/)?.[1]
+      expect(ids?.split(" ").length).toBe(1)
+      for (const input of radios(one)) expect(attribute(input)).toBe(ids)
+    }
+
+    for (const input of radios(render(<ColorField value={null} onChange={noop} />))) {
+      expect(input).not.toContain("aria-describedby")
+    }
   })
 
   it("takes every word of the Custom swatch from labels", () => {

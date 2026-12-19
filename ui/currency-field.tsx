@@ -1,7 +1,9 @@
 import type { CurrencyOption } from "@spy4x/platform/universal/money-core"
 import { searchEntries } from "@spy4x/platform/universal/text"
 import type { JSX } from "preact"
+import { useContext } from "preact/hooks"
 import { Combobox } from "./combobox.tsx"
+import { FieldLabelTarget } from "./field-internals.ts"
 import { useLabels } from "./i18n.tsx"
 
 /** A query with a letter or a digit; anything else is symbols, which a word search folds away. */
@@ -153,7 +155,11 @@ export interface CurrencyFieldProps {
   recent?: readonly string[]
   /** `id` of the search input, for a `<label for>`; `Field` sets it. */
   id?: string
-  /** Accessible name when no visible label names the field. Default `"Currency"`, translated. */
+  /**
+   * Accessible name when no visible label names the field. Default `"Currency"`, translated. Left
+   * off while `aria-labelledby` is set or a `Field`'s label points at `id`, so the name a person
+   * hears is the label they see.
+   */
   ariaLabel?: string
   /** `id` of the visible label that names the field; it wins over `ariaLabel`. */
   "aria-labelledby"?: string
@@ -231,6 +237,8 @@ export function CurrencyField(
     clear: clearLabel,
     required: requiredMessage,
   }, { option: ["name", "code"], empty: ["query"], count: ["count"] })
+  const fieldLabelTarget = useContext(FieldLabelTarget)
+  const named = labelledBy !== undefined || (id !== undefined && fieldLabelTarget === id)
   const chosen = value === null ? null : options.find((option) => option.code === value) ?? null
   return (
     <Combobox<CurrencyOption>
@@ -254,7 +262,7 @@ export function CurrencyField(
         )
       }}
       id={id}
-      ariaLabel={labelledBy ? undefined : text.label}
+      ariaLabel={named ? undefined : text.label}
       aria-labelledby={labelledBy}
       required={required}
       requiredMessage={text.required}

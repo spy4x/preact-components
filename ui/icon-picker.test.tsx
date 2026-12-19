@@ -33,6 +33,37 @@ describe("IconPicker", () => {
     expect(checked[0]).toContain(`value="car"`)
   })
 
+  it("adds no hidden field while the chosen icon's radio is in the grid", () => {
+    const html = render(<IconPicker value="car" onChange={noop} name="icon" allowNone />)
+
+    expect(html).not.toContain(`type="hidden"`)
+  })
+
+  it("adds no hidden field while the No icon radio is in the grid", () => {
+    const html = render(<IconPicker value={null} onChange={noop} name="icon" allowNone />)
+
+    expect(html).toContain(`value="None"`)
+    expect(html).not.toContain(`type="hidden"`)
+  })
+
+  it("submits nothing with no icon chosen and no No icon tile, even with no tile shown", () => {
+    const html = render(<IconPicker value={null} onChange={noop} name="icon" icons={[]} />)
+
+    expect(html).not.toContain(`<input type="radio"`)
+    expect(html).not.toContain(`type="hidden"`)
+  })
+
+  it("submits a chosen icon outside the offered list through a hidden field", () => {
+    const html = render(
+      <IconPicker value="coffee" onChange={noop} name="icon" icons={["car", "house"]} />,
+    )
+
+    expect(radios(html).filter((input) => / checked(\s|\/|>)/.test(input))).toHaveLength(0)
+    expect(html.match(/<input[^>]*type="hidden"[^>]*>/g)).toEqual([
+      `<input type="hidden" name="icon" value="coffee"/>`,
+    ])
+  })
+
   it("follows the legend with the chosen icon's name, hidden from the accessible name", () => {
     const html = render(<IconPicker value="car" onChange={noop} />)
 
@@ -66,6 +97,28 @@ describe("IconPicker", () => {
     expect(html).toContain(`>Значок<span`)
     expect(html).toContain(`>· Машина</span>`)
     expect(html).toContain(`aria-label="Найти значок"`)
+  })
+
+  it("ties the error and the hint to every radio too, and leaves a bare radio without the attribute", () => {
+    const attribute = (input: string) => input.match(/aria-describedby="([^"]+)"/)?.[1]
+    const html = render(
+      <IconPicker value={null} onChange={noop} error="Pick an icon" hint="Shown in lists" />,
+    )
+    const group = html.match(/<fieldset[^>]*aria-describedby="([^"]+)"/)?.[1]
+    expect(group?.split(" ").length).toBe(2)
+    expect(radios(html).length).toBeGreaterThan(1)
+    for (const input of radios(html)) expect(attribute(input)).toBe(group)
+
+    for (const only of [{ error: "Pick an icon" }, { hint: "Shown in lists" }]) {
+      const one = render(<IconPicker value={null} onChange={noop} {...only} />)
+      const ids = one.match(/<fieldset[^>]*aria-describedby="([^"]+)"/)?.[1]
+      expect(ids?.split(" ").length).toBe(1)
+      for (const input of radios(one)) expect(attribute(input)).toBe(ids)
+    }
+
+    for (const input of radios(render(<IconPicker value={null} onChange={noop} />))) {
+      expect(input).not.toContain("aria-describedby")
+    }
   })
 
   it("keeps the live region empty until the search is used", () => {
