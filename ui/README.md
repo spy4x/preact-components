@@ -1905,9 +1905,10 @@ that sets none renders exactly what it did before they existed.
   row or a slide changes size. At the first and the last slide a button stays focusable and is
   marked `aria-disabled`, so focus is not lost.
 - `snap="center"` snaps each slide to the row's centre instead of its start.
-- `slideWidth="orientation"` gives narrower slides, about a third of a wide row, when the first
-  image's `width` and `height` say it is portrait, so a row of phone screenshots does not fill the
-  column. A landscape first image keeps the wide slides.
+- `slideWidth="orientation"` sizes each slide by its own image: about a third of a wide row when the
+  image's `width` and `height` say it is portrait, so a phone screenshot does not fill the column,
+  and the wide slide for a landscape or square one. An image without both takes the first image's
+  width, so a strip that gives only its first image sizes keeps one width throughout.
 
 With `navigation`, the row carries `data-gallery-strip` and the counter `data-gallery-counter`,
 stable hooks for an app's own tests and styles. `stripPreviousLabel` and `stripNextLabel` name the
