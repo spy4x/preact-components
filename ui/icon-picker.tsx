@@ -4,10 +4,11 @@ import { CATEGORY_ICONS, type IconName, ICONS } from "@spy4x/preact-icons/regist
 import { searchEntries } from "@spy4x/platform/universal/text"
 import { useSignal } from "@preact/signals"
 import type { ComponentChildren, JSX } from "preact"
-import { useId, useRef } from "preact/hooks"
+import { useEffect, useId, useRef } from "preact/hooks"
 import { Button } from "./button.tsx"
 import { hintBubbleClasses, shiftIntoView } from "./hint-bubble.ts"
 import { translate, type UiKey, useLabels, useT } from "./i18n.tsx"
+import { isImeKeyPress } from "./ime.ts"
 
 /** The words of an {@link IconPicker} besides its legend and "No icon", each with an English default. */
 export interface IconPickerLabels {
@@ -35,9 +36,9 @@ export interface IconPickerProps {
   noneLabel?: string
   /** The group's name, rendered as the `<legend>`, `"Icon"` by default. */
   legend?: ComponentChildren
-  /** Helper text under the grid, tied to the group with `aria-describedby`. */
+  /** Helper text under the grid, tied to the group and to every tile with `aria-describedby`. */
   hint?: ComponentChildren
-  /** A message from the caller (a server refusal, say), under the grid and tied to the group. */
+  /** A message from the caller (a server refusal, say), under the grid and tied to the group and to every tile. */
   error?: string | null
   /**
    * Shared `name` of the tile radios, so a form submits the id, even while a search hides its tile;
@@ -192,7 +193,16 @@ export function IconPicker(
     searchRef.current?.focus()
   }
 
+  // Runs once, after hydration. Preact does not overwrite an input's `value` while hydrating, so
+  // text typed before the bundle ran is still in the field and unknown to `query`. Take it as a
+  // keystroke.
+  useEffect(() => {
+    const text = searchRef.current?.value ?? ""
+    if (text !== "" && text !== query.value) search(text)
+  }, [])
+
   const onSearchKey = (event: KeyboardEvent) => {
+    if (isImeKeyPress(event)) return
     if (event.key === "Enter") {
       // A search box in a form submits it on Enter; here Enter means "this one".
       event.preventDefault()
@@ -221,6 +231,7 @@ export function IconPicker(
     >
       <input
         type="radio"
+        aria-describedby={describedBy}
         class="peer sr-only"
         name={groupName}
         value={optionValue}
