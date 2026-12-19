@@ -1799,7 +1799,8 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
     ),
   },
   Modal: {
-    summary: "A dialog that holds focus until it is closed, on the browser's own `<dialog>`.",
+    summary:
+      "A native `<dialog>` that keeps focus inside. The first editable field takes focus before the close button unless you set `autofocus`.",
     wide: true,
     props: [
       {
@@ -1850,7 +1851,7 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
   cancelLabel="Close"
   footer={<Button onClick={save}>Save</Button>}
 >
-  <p>Modal body.</p>
+  <label>List name <input name="name" /></label>
 </Modal>`,
     render: () => <ModalDemo />,
   },
