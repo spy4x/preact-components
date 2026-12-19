@@ -1,8 +1,8 @@
 /**
  * Playwright specs for the runner's first navigation and the site's generated text files.
- * The build joins llms/<package>.txt and the package READMEs into llms.txt and llms-full.txt.
- * Fetch both relative to the page's base and check their bodies because the catalogue's
- * `index.html` also answers a wrong path with a 200 on some hosts.
+ * The build joins `llms/<package>.txt` and the package READMEs into `llms.txt` and
+ * `llms-full.txt`. Fetch both relative to the page's base and check their bodies because the
+ * catalogue's `index.html` also answers a wrong path with a 200 on some hosts.
  */
 import type { Page } from "playwright-core"
 import type { Spec } from "./runner.ts"
@@ -75,7 +75,7 @@ export const specs: readonly Spec[] = [
     },
   },
   {
-    name: "The runner skips layout of the full catalogue only on its own navigation",
+    name: "The runner hides the all-pages shell on its first load, and a reload shows the guide",
     pageId: "overview",
     run: async (page) => {
       // Recreate the served shell without its thousands of descendants.
