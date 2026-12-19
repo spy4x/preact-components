@@ -61,10 +61,12 @@ const terminalFrame =
  * the top one is a little deeper and holds the speaker, so nothing covers the top of the screenshot,
  * where an app keeps its own bar. The screen's corners are the card radius, small enough that a
  * heading or a tab bar at the screenshot's edge stays whole even at 160 px wide; a phone-sized
- * radius cut the first letter off. The 9:19 shape is a minimum: content taller than that, such as a
- * long screenshot at its own shape, makes the phone taller instead of being cut off.
+ * radius cut the first letter off. The screen is at least 9:19: one grid cell holds an invisible 9:19
+ * box and the content, so taller content, such as a long screenshot at its own shape, makes the
+ * phone taller instead of being cut off. An aspect ratio on the phone itself would not: its
+ * `max-w-xs` caps its height through the ratio.
  */
-const phoneFrame = "relative mx-auto aspect-[9/19] w-full max-w-xs rounded-2xl border " +
+const phoneFrame = "relative mx-auto w-full max-w-xs rounded-2xl border " +
   "border-frame bg-scrim-strong p-1 pt-4 shadow-2xl"
 
 /**
@@ -116,7 +118,10 @@ export function FrameChrome({ variant, title, children }: FrameChromeProps): JSX
           aria-hidden="true"
           class="absolute start-1/2 top-2 h-1 w-10 -translate-x-1/2 [&:dir(rtl)]:translate-x-1/2 rounded-full bg-track"
         />
-        <div class="relative h-full overflow-hidden rounded-xl bg-surface">{children}</div>
+        <div class="relative grid grid-cols-1 overflow-hidden rounded-xl bg-surface">
+          <div aria-hidden="true" class="invisible aspect-[9/19] [grid-area:1/1]" />
+          <div class="[grid-area:1/1]">{children}</div>
+        </div>
       </div>
     )
   }

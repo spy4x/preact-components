@@ -272,10 +272,13 @@ function screenTourSpecs(): Spec[] {
         }
       },
     })),
-    ...([390, 1440] as const).map((width): Spec => ({
+    // 420 px draws the phone at its full 320 px, whatever the scrollbar takes; at 390 px a classic
+    // scrollbar can make it a little narrower, and at 1440 px its column is narrower.
+    ...([390, 420, 1440] as const).map((width): Spec => ({
       name:
-        `ScreenTour in the phone frame at ${width} px: a shot taller than 9:19, a 9:19 one and ` +
-        "a shorter one each show whole in their own shape, and the phone keeps its height",
+        `ScreenTour in the phone frame at ${width} px: a shot shorter than 9:19, a 9:19 one and ` +
+        "a taller one each show whole in their own shape, and the phone keeps its height from " +
+        "the first step",
       pageId: "ui",
       run: async (page) => {
         await page.setViewportSize({ width, height: 900 })
@@ -296,7 +299,7 @@ function screenTourSpecs(): Spec[] {
             async (img: HTMLImageElement) => {
               await img.decode()
               const box = img.getBoundingClientRect()
-              const screen = img.parentElement!.parentElement!
+              const screen = img.closest(`[class*="overflow-hidden"]`)!
               const style = getComputedStyle(img)
               // The drawn picture, which `object-fit` scales past the element's box, placed by
               // `object-position`; under `fill` it is the box itself.
@@ -314,7 +317,7 @@ function screenTourSpecs(): Spec[] {
               return {
                 drawn: { left, top, right: left + drawn.width, bottom: top + drawn.height },
                 screen: screen.getBoundingClientRect().toJSON() as DOMRect,
-                phone: screen.parentElement!.getBoundingClientRect().height,
+                phone: screen.parentElement!.getBoundingClientRect().toJSON() as DOMRect,
                 ratio: drawn.width / drawn.height,
                 natural: img.naturalWidth / img.naturalHeight,
               }
@@ -329,9 +332,14 @@ function screenTourSpecs(): Spec[] {
           if (Math.abs(shown.ratio / shown.natural - 1) > 0.01) {
             throw new Error(`the shot is drawn at ${shown.ratio}, not its own ${shown.natural}`)
           }
-          firstPhone ??= shown.phone
-          if (Math.abs(shown.phone - firstPhone) > 0.5) {
-            throw new Error(`the phone went from ${firstPhone}px to ${shown.phone}px on ${name}`)
+          if (width === 420 && Math.abs(shown.phone.width - 320) > 0.5) {
+            throw new Error(`the phone is ${shown.phone.width}px wide, not its full 320px`)
+          }
+          firstPhone ??= shown.phone.height
+          if (Math.abs(shown.phone.height - firstPhone) > 0.5) {
+            throw new Error(
+              `the phone went from ${firstPhone}px to ${shown.phone.height}px high on ${name}`,
+            )
           }
           said.push(`${name} ${Math.round(drawn.bottom - drawn.top)}px high`)
         }
@@ -347,7 +355,8 @@ function screenTourSpecs(): Spec[] {
           .locator(":scope > div")
         await phone.scrollIntoViewIfNeeded()
         const box = (await phone.boundingBox())!
-        if (Math.abs(box.height - box.width * 19 / 9) > 0.5) {
+        // The screen inside the bezel is the 9:19 box, which leaves the body 0.9 px taller.
+        if (Math.abs(box.height - box.width * 19 / 9) > 1) {
           throw new Error(`the phone is ${box.width}×${box.height}, not 9:19`)
         }
         return `${box.width}×${box.height}`
@@ -390,7 +399,7 @@ function screenTourSpecs(): Spec[] {
         const image = tour.locator("img[data-screen-tour-image]").first()
         await image.scrollIntoViewIfNeeded()
         const edges = await image.evaluate((element) => {
-          const phone = element.closest(`[class*="aspect-"]`)!.getBoundingClientRect()
+          const phone = element.closest(`[class*="max-w-xs"]`)!.getBoundingClientRect()
           const root = element.closest(`[class*="lg:grid-cols"]`)!
           const caption = root.querySelector(`[role="tabpanel"]:not([tabindex="-1"]) p`)!
           const button = root.querySelector("[data-screen-tour-full-size]")!

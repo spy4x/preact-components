@@ -161,18 +161,19 @@ const TOUR_PAGES: ScreenTourStep[] = [
 ]
 
 /**
- * The phone tour: three steps a person follows in order, with a shot taller than the phone's 9:19, a
- * 9:19 one and a shorter one, each of which shows whole.
+ * The phone tour: three steps a person follows in order, with a shot shorter than the phone's 9:19,
+ * a 9:19 one and a taller one, each of which shows whole. The tallest comes last, so the phone
+ * keeping its height from the start shows.
  */
 const TOUR_STEPS: ScreenTourStep[] = [
   {
     id: "guide-tour-pick",
     label: "Pick a template",
     image: {
-      src: tourScreen(30, [390, 844]),
+      src: tourScreen(30, [390, 781]),
       alt: "A list of templates",
       width: 390,
-      height: 844,
+      height: 781,
     },
   },
   {
@@ -190,10 +191,10 @@ const TOUR_STEPS: ScreenTourStep[] = [
     id: "guide-tour-watch",
     label: "Watch",
     image: {
-      src: tourScreen(320, [390, 781]),
+      src: tourScreen(320, [390, 844]),
       alt: "The finished clip playing",
       width: 390,
-      height: 781,
+      height: 844,
     },
   },
 ]

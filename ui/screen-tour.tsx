@@ -194,9 +194,9 @@ const SCREEN_TOUR_LABELS: Required<Pick<ScreenTourProps, "label" | "viewFullSize
  * selected and every step's caption and text: under `scripting: none` they all show, and where
  * scripts run only the selected one does, already in the server markup, so hydration shifts nothing. Only the first screenshot is in the HTML (and so
  * eager, unless `lazy`); another loads the first time its step is picked. Screenshots and texts cross-fade in
- * 150 ms, and switch at once under reduced motion. Every screenshot shows whole, in its own shape:
- * in the phone frame a tall one makes the phone taller, and the frame keeps the height of the
- * tallest screenshot shown so far, so switching steps never makes it jump. "View full size" links to the image and, once
+ * 150 ms, and switch at once under reduced motion. Every screenshot shows whole, in its own shape,
+ * at the top of the frame. From the start the frame fits the tallest step's `width` and `height`,
+ * and a phone screen is at least 9:19, so switching steps never makes the frame jump. "View full size" links to the image and, once
  * hydrated, opens it in `Lightbox`, whose Previous and Next move the tour along with it.
  *
  * @param props The steps, the frame and the labels, see {@link ScreenTourProps}.
@@ -246,6 +246,10 @@ export function ScreenTour(
 
   const selectedIndex = Math.max(0, steps.findIndex((step) => step.id === selected.value))
   const current = steps[selectedIndex]
+  const tallest =
+    steps.reduce((most, step) =>
+      step.image.height / step.image.width > most.image.height / most.image.width ? step : most
+    ).image
   const grouped = steps.some((step) => step.group !== undefined)
   const isHydrated = hydrated.value
   // The `id` of the group label in force for each tab, so the tab names its group as its description.
@@ -352,6 +356,12 @@ export function ScreenTour(
           }
           <FrameChrome variant={frame} title={browserUrl}>
             <div class="grid">
+              {/* The tallest step's shape from the start, so no step grows the frame. */}
+              <svg
+                aria-hidden="true"
+                viewBox={`0 0 ${tallest.width} ${tallest.height}`}
+                class="invisible block h-auto w-full [grid-area:1/1]"
+              />
               {steps.map((step, index) => {
                 if (!visited.value.includes(step.id)) return null
                 const isSelected = index === selectedIndex
