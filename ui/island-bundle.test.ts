@@ -150,7 +150,8 @@ const ARKTYPE_MARKER = "arkKind"
  * KB (199 KB). Both carry `tailwind-merge`.
  */
 const ARKTYPE_FREE_ISLAND_CEILINGS: Readonly<Record<string, number>> = {
-  "island-color-field.tsx": 61_000,
+  // 61.0 KB once `Field` passed its label target to the control through context (#2034).
+  "island-color-field.tsx": 62_000,
   "island-toggle-chips.tsx": 48_000,
 }
 

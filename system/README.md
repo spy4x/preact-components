@@ -571,10 +571,11 @@ manager and a browser's own "please fill this in" rely on, however the child is 
 **The show/hide password control is a real, named button.** It is an eye icon, not a word: a
 square, 44 px on a phone and 36 px from `sm`, sits inside the field's on-scale `pe-12`, while a
 "Show password" label was 105 px wide and ran over a shown password. Its accessible name is
-`labels.showPassword` or `labels.hidePassword` (English defaults), `type="button"` keeps it from
-submitting the form, `aria-pressed` reports whether the password is showing, and it moves the focus
-to itself on activation rather than leaving a click's default focus behaviour to decide — that
-behaviour is not the same in every engine.
+`labels.showPassword` or `labels.hidePassword` (English defaults), the one that says what a press
+does, with no `aria-pressed`, which would read "Hide password, pressed" as hiding being on.
+`type="button"` keeps it from submitting the form, and it moves the focus to itself on activation
+rather than leaving a click's default focus behaviour to decide — that behaviour is not the same in
+every engine.
 
 **`mode` and `step` are string unions**, the same shape every other prop union in this library uses
 (`ButtonVariant`, `CalendarDayReason`) rather than a TypeScript `enum`. An `enum` earns its place in
@@ -1561,9 +1562,10 @@ root element the tab bar's scroll padding (`pc-scroll-pb-tab-bar`, setting `scro
 to `--pc-tab-bar-room`), so a control tabbed to near the bottom scrolls into view above it. Because
 that selector targets `:root:has(...)`, it overrides any `scroll-padding-bottom` the app set on
 `html` below `md`; an app that needs extra scroll room on `:root` there adds it onto
-`--pc-tab-bar-room` with a more specific rule or on its own scroll container. A 24 px band above
-the bar, the bar's own surface faded in, takes taps for neither the page nor a tab, so a page link
-half under the dock's top edge is never a tap away from a tab, as axe's `target-size` rule asks. One case stays open: a link peeking out under the bar's last pixels,
+`--pc-tab-bar-room` with a more specific rule or on its own scroll container. Without a `footer`,
+a 24 px band above the bar, the bar's own surface faded in, takes taps for neither the page nor a tab, so a page link
+half under the dock's top edge is never a tap away from a tab, as axe's `target-size` rule asks.
+With a `footer`, which ends the page right above the bar, there is no band. One case stays open: a link peeking out under the bar's last pixels,
 past the window's foot, still fails that rule where the device reports no bottom inset.
 `tabBarNotice` is drawn right above the bar, such as an offline strip. Inside a bounded, scrolling
 container, pass `class="min-h-full"` in place of the default `min-h-dvh`, and that container becomes

@@ -198,6 +198,11 @@ describe("SiteSearch", () => {
     expect(html).not.toContain("aria-haspopup")
   })
 
+  it("links, before hydration, to the search page the site passes", () => {
+    const html = render(<SiteSearch fetch={noFetch} searchPage="/de/search?q=" />)
+    expect(html).toContain(`<a href="/de/search?q="`)
+  })
+
   it("renders the icon trigger as a named link with no visible words", () => {
     const html = render(<SiteSearch fetch={noFetch} trigger="icon" />)
     const link = html.match(/<a href="\/search\?q="[^>]*>.*?<\/a>/)?.[0] ?? ""
