@@ -194,7 +194,9 @@ const SCREEN_TOUR_LABELS: Required<Pick<ScreenTourProps, "label" | "viewFullSize
  * selected and every step's caption and text: under `scripting: none` they all show, and where
  * scripts run only the selected one does, already in the server markup, so hydration shifts nothing. Only the first screenshot is in the HTML (and so
  * eager, unless `lazy`); another loads the first time its step is picked. Screenshots and texts cross-fade in
- * 150 ms, and switch at once under reduced motion. "View full size" links to the image and, once
+ * 150 ms, and switch at once under reduced motion. Every screenshot shows whole, in its own shape:
+ * in the phone frame a tall one makes the phone taller, and the frame keeps the height of the
+ * tallest screenshot shown so far, so switching steps never makes it jump. "View full size" links to the image and, once
  * hydrated, opens it in `Lightbox`, whose Previous and Next move the tour along with it.
  *
  * @param props The steps, the frame and the labels, see {@link ScreenTourProps}.
@@ -274,10 +276,6 @@ export function ScreenTour(
     moveTo(next)
   }
 
-  const imageClass = frame === "phone"
-    ? "h-full w-full object-cover object-top"
-    : "block h-auto w-full"
-
   return (
     <div
       class={join(
@@ -353,7 +351,7 @@ export function ScreenTour(
             )
           }
           <FrameChrome variant={frame} title={browserUrl}>
-            <div class={join("grid", frame === "phone" && "h-full")}>
+            <div class="grid">
               {steps.map((step, index) => {
                 if (!visited.value.includes(step.id)) return null
                 const isSelected = index === selectedIndex
@@ -370,7 +368,7 @@ export function ScreenTour(
                     loading={index === 0 && lazy ? "lazy" : undefined}
                     fetchpriority={index === 0 ? fetchPriority : undefined}
                     data-screen-tour-image={step.id}
-                    class={join(imageClass, layer, isSelected ? shown : gone)}
+                    class={join("block h-auto w-full", layer, isSelected ? shown : gone)}
                   />
                 )
               })}

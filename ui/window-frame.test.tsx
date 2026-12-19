@@ -50,7 +50,7 @@ describe("WindowFrame", () => {
     expect(html).not.toContain("data-fade=")
   })
 
-  it("hides the phone's speaker from assistive tech and keeps a fixed aspect", () => {
+  it("hides the phone's speaker from assistive tech and keeps its 9:19 shape", () => {
     const html = render(<WindowFrame variant="phone">x</WindowFrame>)
     expect(html).toContain("aspect-[9/19]")
     expect(html).toMatch(/<span aria-hidden="true" class="[^"]*rounded-full bg-track"/)

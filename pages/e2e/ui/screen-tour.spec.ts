@@ -272,6 +272,87 @@ function screenTourSpecs(): Spec[] {
         }
       },
     })),
+    ...([390, 1440] as const).map((width): Spec => ({
+      name:
+        `ScreenTour in the phone frame at ${width} px: a shot taller than 9:19, a 9:19 one and ` +
+        "a shorter one each show whole in their own shape, and the phone keeps its height",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width, height: 900 })
+        const tour = page.locator("#demo-ScreenTour").getByRole("tablist", {
+          name: "Steps to a clip",
+        }).locator("xpath=..")
+        await tour.scrollIntoViewIfNeeded()
+        const steps = [
+          ["Pick a template", "guide-tour-pick"],
+          ["Record", "guide-tour-record"],
+          ["Watch", "guide-tour-watch"],
+        ]
+        const said: string[] = []
+        let firstPhone: number | undefined
+        for (const [name, id] of steps) {
+          await tour.getByRole("tab", { name, exact: true }).click()
+          const shown = await tour.locator(`img[data-screen-tour-image="${id}"]`).evaluate(
+            async (img: HTMLImageElement) => {
+              await img.decode()
+              const box = img.getBoundingClientRect()
+              const screen = img.parentElement!.parentElement!
+              const style = getComputedStyle(img)
+              // The drawn picture, which `object-fit` scales past the element's box, placed by
+              // `object-position`; under `fill` it is the box itself.
+              const fit = style.objectFit
+              const scale = (fit === "cover" ? Math.max : Math.min)(
+                box.width / img.naturalWidth,
+                box.height / img.naturalHeight,
+              )
+              const drawn = fit === "cover" || fit === "contain"
+                ? { width: img.naturalWidth * scale, height: img.naturalHeight * scale }
+                : { width: box.width, height: box.height }
+              const [x, y] = style.objectPosition.split(" ").map((part) => parseFloat(part) / 100)
+              const left = box.left + (box.width - drawn.width) * x
+              const top = box.top + (box.height - drawn.height) * y
+              return {
+                drawn: { left, top, right: left + drawn.width, bottom: top + drawn.height },
+                screen: screen.getBoundingClientRect().toJSON() as DOMRect,
+                phone: screen.parentElement!.getBoundingClientRect().height,
+                ratio: drawn.width / drawn.height,
+                natural: img.naturalWidth / img.naturalHeight,
+              }
+            },
+          )
+          const { drawn, screen } = shown
+          const where = `${name}: drawn ${JSON.stringify(drawn)}, screen ${JSON.stringify(screen)}`
+          if (
+            drawn.top < screen.top - 0.5 || drawn.bottom > screen.bottom + 0.5 ||
+            drawn.left < screen.left - 0.5 || drawn.right > screen.right + 0.5
+          ) throw new Error(`the shot runs past the screen, ${where}`)
+          if (Math.abs(shown.ratio / shown.natural - 1) > 0.01) {
+            throw new Error(`the shot is drawn at ${shown.ratio}, not its own ${shown.natural}`)
+          }
+          firstPhone ??= shown.phone
+          if (Math.abs(shown.phone - firstPhone) > 0.5) {
+            throw new Error(`the phone went from ${firstPhone}px to ${shown.phone}px on ${name}`)
+          }
+          said.push(`${name} ${Math.round(drawn.bottom - drawn.top)}px high`)
+        }
+        return `${said.join(", ")}, phone ${firstPhone}px`
+      },
+    })),
+    ...([390, 1440] as const).map((width): Spec => ({
+      name: `WindowFrame's phone around text keeps its 9:19 shape at ${width} px`,
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width, height: 900 })
+        const phone = page.locator("#demo-WindowFrame figure").filter({ hasText: "A phone" })
+          .locator(":scope > div")
+        await phone.scrollIntoViewIfNeeded()
+        const box = (await phone.boundingBox())!
+        if (Math.abs(box.height - box.width * 19 / 9) > 0.5) {
+          throw new Error(`the phone is ${box.width}×${box.height}, not 9:19`)
+        }
+        return `${box.width}×${box.height}`
+      },
+    })),
     {
       name: "ScreenTour in the phone frame: nothing of the notch covers the screenshot's top 40 px",
       pageId: "ui",

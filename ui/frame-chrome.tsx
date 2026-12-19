@@ -61,7 +61,8 @@ const terminalFrame =
  * the top one is a little deeper and holds the speaker, so nothing covers the top of the screenshot,
  * where an app keeps its own bar. The screen's corners are the card radius, small enough that a
  * heading or a tab bar at the screenshot's edge stays whole even at 160 px wide; a phone-sized
- * radius cut the first letter off.
+ * radius cut the first letter off. The 9:19 shape is a minimum: content taller than that, such as a
+ * long screenshot at its own shape, makes the phone taller instead of being cut off.
  */
 const phoneFrame = "relative mx-auto aspect-[9/19] w-full max-w-xs rounded-2xl border " +
   "border-frame bg-scrim-strong p-1 pt-4 shadow-2xl"
