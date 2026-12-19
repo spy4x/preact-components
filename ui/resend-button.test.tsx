@@ -29,7 +29,8 @@ describe("ResendButton", () => {
 
   it("shows the button once readyAt has passed", () => {
     const html = render(<ResendButton onResend={noop} readyAt={Date.now() - 1} />)
-    expect(html).toContain("Not there? Check your spam folder, or")
+    expect(html).toContain("Not there? Check your spam folder.")
+    expect(html).not.toContain("spam folder, or")
     expect(part(html, "button", "resend-button-send")).toContain("Send it again")
     expect(html).not.toContain('data-e2e="resend-button-waiting"')
   })
@@ -67,6 +68,12 @@ describe("ResendButton", () => {
     expect(status).toContain('role="status"')
     expect(status).toContain('tabindex="-1"')
     expect(status).toMatch(/>\s*<\/p>$/)
+  })
+
+  it("puts the button on a line of its own, pulled back so its text starts with the sentence", () => {
+    const html = render(<ResendButton onResend={noop} />)
+    expect(html).toContain("Not there? Check your spam folder.</p>")
+    expect(part(html, "button", "resend-button-send")).toMatch(/class="[^"]*(?<!\S)-ms-2(?!\S)/)
   })
 
   it("gives the button a 44 px touch target on a phone", () => {

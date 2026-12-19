@@ -1,6 +1,7 @@
 import type { Locator } from "playwright-core"
 import type { Spec } from "../runner.ts"
 import { axeCleanIn } from "../axe-clean.ts"
+import { beforeAndAfterHydration } from "./shared.ts"
 
 /**
  * A controlled `Combobox` keeps its query when it closes (#874), and every `EnhancedForm` demo keeps
@@ -153,6 +154,103 @@ async function countedCalls(card: Locator): Promise<number> {
   return calls
 }
 
+/**
+ * The keyboard never highlights or chooses an option the app marked disabled (#1913). The city
+ * card's list, with no query, is Paris, Tokyo, São Paulo, New York, Berlin and the disabled Lisbon.
+ */
+function disabledOptionSpecs(): Spec[] {
+  return [{
+    name: "Combobox: the keys skip a disabled option, and Enter never chooses it",
+    pageId: "ui",
+    run: async (page) => {
+      const field = page.locator("#guide-combobox-city")
+      const note = page.locator(
+        `div:has(> div > div > #guide-combobox-city) [data-e2e="controlled-value"]`,
+      )
+      const option = (index: number) => `guide-combobox-city-option-${index}`
+      const lisbon = page.locator(`#${option(5)}`)
+      const activeIs = (index: number) =>
+        field.and(page.locator(`[aria-activedescendant="${option(index)}"]`)).waitFor()
+
+      await field.click()
+      await lisbon.and(page.locator(`[aria-disabled="true"]`)).filter({ hasText: "Lisbon" })
+        .waitFor()
+      await field.press("Home")
+      await activeIs(0)
+      for (let index = 1; index <= 4; index++) {
+        await field.press("ArrowDown")
+        await activeIs(index)
+      }
+      await field.press("ArrowDown")
+      await activeIs(0)
+      await field.press("ArrowUp")
+      await activeIs(4)
+      await field.press("End")
+      await activeIs(4)
+
+      await field.press("Escape")
+      await field.pressSequentially("Lisbon")
+      await note.filter({ hasText: /^nothing selected · query "Lisbon"$/ }).waitFor()
+      await field.press("ArrowDown")
+      const active = await field.getAttribute("aria-activedescendant")
+      if (active !== null) {
+        throw new Error(`ArrowDown highlighted "${active}" in a disabled-only list`)
+      }
+      await field.press("Enter")
+      // Escape closes the list, so once it reads closed the Enter before it has rendered.
+      await field.press("Escape")
+      await field.and(page.locator(`[aria-expanded="false"]`)).waitFor()
+      const chosen = (await note.textContent())?.trim()
+      if (chosen !== "nothing selected") throw new Error(`after Enter the card reads "${chosen}"`)
+      return await axeCleanIn(page, `div:has(> div > div > #guide-combobox-city)`)
+    },
+  }]
+}
+
+/**
+ * Text typed before the bundle hydrates is read from the field on mount: it filters the list and
+ * reaches `onQueryChange`, instead of being lost (#1953).
+ */
+function prehydrationTextSpecs(): Spec[] {
+  const card = `div:has(> div > div > #guide-combobox-city)`
+  return [true, false].map((focused) => ({
+    name: `Combobox: text typed before hydration is kept and ${
+      focused ? "filters the open list" : "stays as the query, with the list closed, once blurred"
+    }`,
+    pageId: "ui",
+    run: async (page) => {
+      const field = page.locator("#guide-combobox-city")
+      const note = page.locator(`${card} [data-e2e="controlled-value"]`)
+      let typed = false
+      await beforeAndAfterHydration(page, async () => {
+        if (typed) return
+        typed = true
+        await field.fill("Ber")
+        if (!focused) await field.evaluate((input) => (input as HTMLInputElement).blur())
+      })
+      // Two frames: the mount effect and the render it causes have run, so what follows is read, not
+      // waited for.
+      await page.evaluate(() =>
+        new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      )
+      const read = (await note.textContent())?.trim()
+      if (read !== `nothing selected · query "Ber"`) throw new Error(`the card reads "${read}"`)
+      const value = await field.inputValue()
+      if (value !== "Ber") throw new Error(`the field reads "${value}" after hydration`)
+      const expanded = await field.getAttribute("aria-expanded")
+      if (expanded !== String(focused)) throw new Error(`aria-expanded is ${expanded}`)
+      if (focused) {
+        const options = await page.locator(`[id^="guide-combobox-city-option-"]`).allTextContents()
+        if (options.length !== 1 || !options[0].includes("Berlin")) {
+          throw new Error(`the list shows ${JSON.stringify(options)}`)
+        }
+      }
+    },
+  }))
+}
+
 export const specs: readonly Spec[] = [
   ...comboboxAndFormGapSpecs(),
+  ...disabledOptionSpecs(),
+  ...prehydrationTextSpecs(),
 ]

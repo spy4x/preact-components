@@ -107,7 +107,10 @@ function LanguagePickerDemo() {
             />
           </Variant>
           <Variant title="Menu, for a website's header">
-            <div class="flex justify-end">
+            <div
+              data-e2e="language-menu-bar"
+              class="relative flex justify-end rounded-lg border border-subtle bg-surface p-4"
+            >
               <LanguagePicker
                 mode="menu"
                 languages={DEMO_LANGUAGES}
@@ -183,13 +186,16 @@ function Note(
   return <p class="text-xs text-muted" data-e2e={e2e}>{children}</p>
 }
 
-/** Controlled: the switch renders `value` and reports the intended value through `onChange`. */
+/**
+ * Controlled: the switch renders `value` and reports the intended value through `onChange`. The
+ * rows sit `lg` apart so each switch's 44 px tap area clears its neighbour's track.
+ */
 function ToggleSwitchDemo() {
   const archived = useSignal(false)
   const notifications = useSignal(true)
 
   return (
-    <Stack gap="sm">
+    <Stack gap="lg">
       <Cluster gap="sm">
         <ToggleSwitch
           value={archived.value}
@@ -365,6 +371,9 @@ function DropdownItemDemo() {
         >
           A link to another site, which navigate never sees
         </DropdownItem>
+        <DropdownItem href="https://jsr.io/@spy4x/preact-ui" newTab dataE2E="dropdown-item-new-tab">
+          A link in its own tab, through newTab
+        </DropdownItem>
         <DropdownItem onClick={() => {}}>A button, because it has none</DropdownItem>
         <DropdownItem danger onClick={() => {}} dataE2E="dropdown-item-danger">
           Destructive, through danger
@@ -392,13 +401,100 @@ function DropdownItemDemo() {
       <DropdownItemHotkeyDemo />
       <DropdownItemCheckedDemo />
       <DropdownItemLongLabelDemo />
+      <DropdownItemBusyDemo />
+      <DropdownItemBusyFormsDemo />
     </Stack>
+  )
+}
+
+/** How long the busy demo's Sign out works, like a sign-out that first checks for unsent data. */
+const SIGN_OUT_MS = 3000
+
+/**
+ * `DropdownItem`'s `busy`, paired with `keepOpen`: Sign out works for three seconds, showing a
+ * spinner, and ignores presses and its key `shift+q` meanwhile; focus stays on it throughout.
+ * `pages/e2e/ui/dropdown.spec.ts` presses it while busy and moves the arrow keys from it.
+ */
+function DropdownItemBusyDemo() {
+  const busy = useSignal(false)
+  const runs = useSignal(0)
+  return (
+    <DropdownRow
+      title={<span data-e2e="dropdown-busy-status">Sign out runs: {runs.value}</span>}
+    >
+      <Dropdown
+        trigger="Account"
+        triggerNamedByContent
+        triggerClasses="rounded-md px-3 py-2 text-sm ring-1 ring-subtle"
+        triggerDataE2E="dropdown-busy-trigger"
+        menuLabel="Account"
+      >
+        <DropdownItem onClick={() => {}}>Profile</DropdownItem>
+        <DropdownItem
+          busy={busy.value}
+          keepOpen
+          hotkey="shift+q"
+          onClick={() => {
+            runs.value++
+            busy.value = true
+            setTimeout(() => busy.value = false, SIGN_OUT_MS)
+          }}
+          dataE2E="dropdown-busy-item"
+        >
+          Sign out
+        </DropdownItem>
+        <DropdownItem onClick={() => {}}>Help</DropdownItem>
+      </Dropdown>
+    </DropdownRow>
+  )
+}
+
+/**
+ * A busy item in each form, without `keepOpen`: a press runs nothing, a link does not route, the
+ * submit item does not post, and the menu stays open. The line counts what got through.
+ */
+function DropdownItemBusyFormsDemo() {
+  const pressed = useSignal(0)
+  const routed = useSignal(0)
+  const posted = useSignal(0)
+  return (
+    <DropdownRow
+      title={
+        <span data-e2e="dropdown-busy-forms-status">
+          pressed {pressed.value}, routed {routed.value}, posted {posted.value}
+        </span>
+      }
+    >
+      <Dropdown
+        trigger="Busy items"
+        triggerNamedByContent
+        triggerClasses="rounded-md px-3 py-2 text-sm ring-1 ring-subtle"
+        triggerDataE2E="dropdown-busy-forms-trigger"
+        menuLabel="Busy items"
+      >
+        <DropdownItem busy onClick={() => pressed.value++}>A busy button</DropdownItem>
+        <DropdownItem busy href="#/system" navigate={() => routed.value++}>
+          A busy link
+        </DropdownItem>
+        <form
+          method="post"
+          action="form-demo/"
+          role="none"
+          onSubmit={(event) => {
+            event.preventDefault()
+            posted.value++
+          }}
+        >
+          <DropdownItem busy type="submit">A busy submit button</DropdownItem>
+        </form>
+      </Dropdown>
+    </DropdownRow>
   )
 }
 
 /**
  * A long label in a menu capped at 240 px: the label wraps onto a second line and the key hint
- * stays whole at the item's end (#1381). `pages/e2e/ui/dropdown.spec.ts` measures both.
+ * stays whole at the item's end. `pages/e2e/ui/dropdown.spec.ts` measures both.
  */
 function DropdownItemLongLabelDemo() {
   return (
@@ -789,7 +885,8 @@ function CoinCombobox() {
  *
  * An object list is where the defaults stop being right — `String(item)` would render
  * `[object Object]` — so `getLabel` is the prop that makes `T` usable at all. Lisbon is
- * `isItemDisabled`, which renders `aria-disabled` and makes a press on it a no-op.
+ * `isItemDisabled`, which renders `aria-disabled`: the arrow keys skip it, and neither a click nor
+ * `Enter` chooses it.
  */
 function CityCombobox() {
   const city = useSignal<City | null>(null)
@@ -1680,7 +1777,7 @@ function DateRangePickerWeekDemo() {
  * the two presets that only make sense with a time of day, `"last-hour"` and `"last-24-hours"`.
  * `now` is injected, so the two sub-day presets resolve to the same numbers at every build.
  *
- * The second readout prints the exact instants `onChange` handed back (#264). Paris puts its clocks
+ * The second readout prints the exact instants `onChange` handed back. Paris puts its clocks
  * back on 2026-10-25, so a time typed between 02:00 and 02:59 that day makes the field ask which of
  * the two it means, and the readout shows the answer as the UTC instant.
  */
@@ -1792,12 +1889,16 @@ export const inputDemos = {
     props: [
       { name: "value", type: "boolean", description: "Whether the switch is on." },
       {
-        name: "onChange",
+        name: "onChange / onToggle",
         type: "(value: boolean) => void",
         description: "Called with the value a press asks for; the caller stores it. " +
           "`onToggle` is its deprecated name.",
       },
-      { name: "ariaLabel", type: "string", description: "The switch's accessible name." },
+      {
+        name: "ariaLabel / label",
+        type: "string",
+        description: "The switch's accessible name. `label` is its deprecated name.",
+      },
       { name: "disabled", type: "boolean", default: "false", description: "Greys it out." },
       {
         name: "aria-invalid",
@@ -1902,6 +2003,12 @@ export const inputDemos = {
         name: "labels",
         type: "{ label?, automatic?, loading?, error?, offline? }",
         description: "The words; each language's own name always comes from `Intl.DisplayNames`.",
+      },
+      {
+        name: "labelledBy",
+        type: "string",
+        description:
+          "The id of the element that names the group, such as a dialog's title, in place of `labels.label`.",
       },
     ],
     snippet: `<LanguagePicker
@@ -2014,7 +2121,7 @@ export const inputDemos = {
         description: "The chosen half; `undefined` chooses neither.",
       },
       {
-        name: "onChange",
+        name: "onChange / onSwitch",
         type: "(on: boolean) => void",
         description: "Called with the half that was pressed. `onSwitch` is its deprecated name.",
       },
@@ -2030,7 +2137,7 @@ export const inputDemos = {
         description: "The halves' text.",
       },
       {
-        name: "ariaLabel",
+        name: "ariaLabel / label",
         type: "string",
         default: "the two labels, `ON / OFF`",
         description: "The pair's name for a screen reader, which also hears which half is " +
@@ -2094,7 +2201,7 @@ export const inputDemos = {
       { name: "label", type: "ComponentChildren", description: "The row's visible name." },
       { name: "value", type: "boolean", description: "Whether the switch is on." },
       {
-        name: "onChange",
+        name: "onChange / onToggle",
         type: "(value: boolean) => void",
         description: "Called with the value a press asks for. `onToggle` is its deprecated name.",
       },
@@ -2124,11 +2231,23 @@ export const inputDemos = {
       },
       { name: "menuLabel", type: "string", description: "The menu's accessible name." },
       {
+        name: "panelHeader",
+        type: "ComponentChildren",
+        description:
+          "Drawn above the menu while it is open, such as a field that narrows the items; opening focuses its field, and Arrow Down from there reaches the first item. `FilterBar`'s `searchable` menu uses it.",
+      },
+      {
         name: "vertical / horizontal",
         type: `"auto" | "up" | "down" / "start" | "end" | "left" | "right"`,
         default: `"auto" / "end"`,
         description:
-          "Which way the menu opens and which edge it lines up with. `auto` prefers down: it flips up only when the menu fits above but not below, and otherwise scrolls the page to show it. `start` and `end` follow the reading direction; `left` and `right` are their old names.",
+          "Which way the menu opens and which edge it lines up with. `auto` prefers down: it flips up only when the menu fits above but not below, and otherwise scrolls the page to show it. `start` and `end` follow the reading direction; `left` and `right` are their old names. A menu that would run off a side of the screen moves back onto it.",
+      },
+      {
+        name: "scrimClasses",
+        type: "string",
+        description:
+          "Classes for a scrim element drawn behind the open panel, such as a phone sheet's backdrop; tapping it closes the menu without reaching the page underneath.",
       },
     ],
     snippet: `<Dropdown
@@ -2158,6 +2277,18 @@ export const inputDemos = {
         type: "(href: string) => void",
         description:
           "The app's router, called on a plain click on a link item instead of loading the page; never for a link to another origin.",
+      },
+      {
+        name: "newTab",
+        type: "boolean",
+        default: "false",
+        description:
+          "Opens the link in a new tab, with an external-link icon after the text and words a screen reader hears after the label; `navigate` never sees its clicks. Ignored without `href`.",
+      },
+      {
+        name: "labels",
+        type: "{ newTab?: string }",
+        description: 'The words a screen reader hears for `newTab`, `"(opens in a new tab)"`.',
       },
       { name: "onClick", type: "() => void", description: "What a button item does." },
       {
@@ -2208,11 +2339,25 @@ export const inputDemos = {
         description:
           'Makes it one choice of a set: a `menuitemradio` with `aria-checked`, a check before its text when `true` and an empty space as wide when `false`. Without JavaScript a checked link says `aria-current="page"` and an unchecked one `"false"`.',
       },
+      {
+        name: "busy",
+        type: "boolean",
+        default: "false",
+        description:
+          "Work it started still runs: a spinner before its label, `aria-busy`, presses and its hotkey ignored, the menu kept open, focus kept. Pair it with `keepOpen`, or the press that starts the work closes the menu.",
+      },
+      {
+        name: "multiple",
+        type: "boolean",
+        description:
+          "With `checked`, makes it one of a set where any number can be on, such as tag filters: a `menuitemcheckbox` with a box before its text, and choosing it leaves the menu open.",
+      },
       { name: "class", type: "string", description: "Extra classes, merged over its own." },
     ],
     snippet: `<DropdownItem href="/regions/1/edit">Edit</DropdownItem>
 <DropdownItem href="/regions/1" navigate={router.navigate} hotkey="mod+o">Open</DropdownItem>
 <DropdownItem href="/regions/1" navigate={router.navigate}>Open</DropdownItem>
+<DropdownItem href="https://jsr.io/@spy4x/preact-ui" newTab>Open the docs</DropdownItem>
 <DropdownItem danger onClick={archive}>Archive</DropdownItem>
 <DropdownItem disabled onClick={archive}>Archive</DropdownItem>
 <DropdownItem danger disabled onClick={remove}>Delete</DropdownItem>
@@ -2220,6 +2365,7 @@ export const inputDemos = {
 <form method="post" action="/sign-out" role="none">
   <DropdownItem type="submit">Sign out</DropdownItem>
 </form>
+<DropdownItem busy={signingOut.value} keepOpen onClick={signOut}>Sign out</DropdownItem>
 {groups.map((group) => (
   <DropdownItem checked={group.id === currentId} onClick={() => switchTo(group.id)}>
     {group.name}
@@ -2288,6 +2434,17 @@ export const inputDemos = {
         type: "string / (query: string) => void",
         description:
           "Hands the typed text to the caller, as a server-side search needs. Closing the list leaves a controlled query alone.",
+      },
+      {
+        name: "showClearButton",
+        type: "boolean",
+        default: "true",
+        description: "Shows the clear button whenever there is something to clear.",
+      },
+      {
+        name: "inputClass / listboxClass",
+        type: "string",
+        description: "Utilities added to the search input and to the popup list.",
       },
       {
         name: "emptyMessage",
@@ -2464,6 +2621,24 @@ export const inputDemos = {
         default: "English",
         description: "The words the hint shows for a key, such as Ctrl.",
       },
+      {
+        name: "triggerClass",
+        type: "string",
+        description:
+          "Utilities for the trigger button, merged after its defaults; `class` goes on the root.",
+      },
+      {
+        name: "panelClass",
+        type: "string",
+        description:
+          "Utilities for the panel, merged after its defaults, such as a sheet at the bottom on a phone.",
+      },
+      {
+        name: "scrimClass",
+        type: "string",
+        description:
+          "Utilities for a scrim drawn behind the open panel, such as a phone sheet's backdrop; tapping it closes the panel without reaching the page underneath.",
+      },
     ],
     snippet: `<DateRangePicker
   range={range.value}
@@ -2481,6 +2656,16 @@ export const inputDemos = {
 
 // Shows D, a key the app binds itself; the picker binds nothing.
 <DateRangePicker {...props} keyshortcuts={["d"]} />
+
+// Size the trigger button itself; class would go on the root container.
+<DateRangePicker {...props} triggerClass="h-11 min-w-0" />
+
+// Open the panel as a sheet at the bottom on a phone.
+<DateRangePicker
+  {...props}
+  panelClass="max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:w-auto"
+  scrimClass="fixed inset-0 z-50 bg-scrim sm:hidden"
+/>
 
 // Week presets: weeks start on Monday unless firstWeekday says otherwise (7 is Sunday).
 <DateRangePicker

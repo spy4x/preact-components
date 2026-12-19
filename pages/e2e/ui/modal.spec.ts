@@ -1,5 +1,6 @@
 import type { Locator, Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
+import { axeCleanIn } from "../axe-clean.ts"
 /** A field in the Modal card's form dialog that opens a popup, and how a spec opens it. */
 interface PopupField {
   /** The component, in the spec's name. */
@@ -193,7 +194,7 @@ const phoneLayoutSpec: Spec = {
       throw new Error(`the dialog spans ${box.left}…${box.right}, wanted 16…374`)
     }
     // A title long enough to wrap: the close button must keep its full square beside it.
-    await dialog.locator("h2").evaluate((element) => {
+    await dialog.getByRole("heading", { name: "Plan a trip" }).evaluate((element) => {
       element.textContent = "Delete invoice INV-0007 and every payment record attached to it?"
     })
     const close = dialog.getByRole("button", { name: "Close", exact: true })
@@ -217,7 +218,7 @@ const desktopCloseSpec: Spec = {
   run: async (page: Page) => {
     await page.setViewportSize({ width: 1024, height: 800 })
     const dialog = await openFormDialog(page)
-    await dialog.locator("h2").evaluate((element) => {
+    await dialog.getByRole("heading", { name: "Plan a trip" }).evaluate((element) => {
       element.textContent = "Delete invoice INV-0007 and every payment record attached to it, " +
         "including the refunds issued since the first of the month?"
     })
@@ -232,10 +233,65 @@ const desktopCloseSpec: Spec = {
   },
 }
 
+/**
+ * https://github.com/spy4x/preact-components/issues/1337: Escape in a `ConfirmDialog` nested inside
+ * a `Modal` closes only the question, so the form behind it survives; the next Escape closes the
+ * `Modal`.
+ */
+const nestedDialogSpec: Spec = {
+  name: "A ConfirmDialog inside a Modal: the first Escape closes only it, the second the Modal",
+  pageId: "ui",
+  run: async (page: Page) => {
+    const dialog = await openFormDialog(page)
+    await dialog.getByRole("button", { name: "Discard trip", exact: true }).click()
+    const confirm = page.locator(`dialog[data-e2e="guide-modal-form-discard"]`)
+    // Focus in the question, where `showModal()` put it, so Escape starts from the nested dialog.
+    await page.locator(`dialog[data-e2e="guide-modal-form-discard"]:focus-within`).waitFor()
+    await axeCleanIn(page, `dialog[data-e2e="guide-modal-form-discard"]`)
+
+    await page.keyboard.press("Escape")
+    await confirm.waitFor({ state: "detached" })
+    await expectStillOpen(dialog, "the Escape that closed the nested ConfirmDialog")
+
+    await page.keyboard.press("Escape")
+    await dialog.waitFor({ state: "detached" })
+  },
+}
+
+/**
+ * https://github.com/spy4x/preact-components/issues/2114: confirming a `ConfirmDialog` that closes
+ * the `Modal` around it unmounts both in one render, and focus goes back to the button that opened
+ * the `Modal`, not to the page.
+ */
+const nestedConfirmFocusSpec: Spec = {
+  name: "A ConfirmDialog that closes its Modal: focus returns to the Modal's opener",
+  pageId: "ui",
+  run: async (page: Page) => {
+    const dialog = await openFormDialog(page)
+    await dialog.getByRole("button", { name: "Discard trip", exact: true }).click()
+    const confirm = page.locator(`dialog[data-e2e="guide-modal-form-discard"]`)
+    await page.locator(`dialog[data-e2e="guide-modal-form-discard"]:focus-within`).waitFor()
+
+    await confirm.getByRole("button", { name: "Discard trip", exact: true }).press("Enter")
+    await confirm.waitFor({ state: "detached" })
+    await dialog.waitFor({ state: "detached" })
+    const focused = await page.evaluate(() => {
+      const active = document.activeElement
+      if (active?.matches(`#demo-Modal [data-e2e="modal-form-open"]`)) return null
+      return active?.getAttribute("data-e2e") ?? active?.tagName ?? "nothing"
+    })
+    if (focused !== null) {
+      throw new Error(`focus went to ${focused}, not to the button that opened the Modal`)
+    }
+  },
+}
+
 export const specs: readonly Spec[] = [
   ...escapeInsideModalSpecs(),
   ...focusedHintSpecs(),
   pointerOnlyHintSpec,
   phoneLayoutSpec,
   desktopCloseSpec,
+  nestedDialogSpec,
+  nestedConfirmFocusSpec,
 ]

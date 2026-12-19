@@ -39,7 +39,10 @@ export interface IconPickerProps {
   hint?: ComponentChildren
   /** A message from the caller (a server refusal, say), under the grid and tied to the group. */
   error?: string | null
-  /** Shared `name` of the tile radios, so a form submits the id; generated when left out. */
+  /**
+   * Shared `name` of the tile radios, so a form submits the id, even while a search hides its tile;
+   * generated when left out.
+   */
   name?: string
   labels?: IconPickerLabels
   /** Disables the search box and every tile. */
@@ -105,9 +108,10 @@ function fitBubble(event: Event): void {
  *
  * Built like `ColorField`: a `<fieldset>` named by its `<legend>`, with a visually hidden native
  * radio per tile, so the grid is one tab stop, the arrow keys move the choice and a form submits the
- * id under `name`. Each tile is named by the icon's name in the reader's language, which a bubble
- * also shows on hover and on keyboard focus; the legend reads `Icon · Car` once one is chosen, so a
- * phone, which has no hover, still shows the name.
+ * id under `name`. While the chosen tile is not in the grid (a search hides it), a hidden field
+ * submits the id instead (`None` for "No icon" with `allowNone`). Each tile is named by the icon's
+ * name in the reader's language, which a bubble also shows on hover and on keyboard focus; the
+ * legend reads `Icon · Car` once one is chosen, so a phone, which has no hover, still shows the name.
  *
  * The search ranks the grid by the icon's name and aliases in the reader's language and in English,
  * with the forgiving rules of `searchEntries` (any word order, a typo, the other keyboard layout),
@@ -166,6 +170,10 @@ export function IconPicker(
   const shown = searchEntries(query.value, entries).map((match) => match.entry)
   const searching = query.value.trim() !== ""
   const chosen = value !== null && Object.hasOwn(ICONS, value) ? value : null
+  /** What the group submits, and whether a radio for it is in the grid; a search can hide it. */
+  const posted = chosen ?? (allowNone ? NONE : null)
+  const postedHasRadio = shown.length > 0 &&
+    (chosen === null ? !searching : shown.some((entry) => entry.icon === chosen))
 
   const groupName = name ?? `${id}-icon`
   const errorId = error ? `${id}-error` : undefined
@@ -244,6 +252,13 @@ export function IconPicker(
           </span>
         )}
       </legend>
+      {posted !== null && !postedHasRadio && (
+        <input
+          type="hidden"
+          name={groupName}
+          value={posted}
+        />
+      )}
       <div class="relative mb-2 w-full sm:max-w-xs">
         <IconSearch class="pointer-events-none absolute top-1/2 start-3 size-4 -translate-y-1/2 text-muted" />
         <input

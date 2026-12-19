@@ -2,9 +2,11 @@ import {
   centreInView,
   check,
   CONTRAST_HELPERS,
-  type Devtools,
+  Devtools,
+  holdMs,
   inFreshFrame,
   MISSED,
+  navigateAndLoad,
   openGuidePage,
   PAGE_UNTIL,
   pixelContrast,
@@ -16,6 +18,7 @@ import {
   type RingGapPixels,
   ringGapPixels,
   samePixel,
+  scaleTimeout,
   settledScroll,
 } from "./harness.ts"
 import { pageHref } from "@spy4x/preact-ui-guide/routes"
@@ -589,7 +592,7 @@ const AUTH_ALERT = `${AUTH_INTERACTIVE} [role="alert"]`
 const AUTH_LOGIN = `${AUTH_INTERACTIVE} input[name="login"]`
 const AUTH_PASSWORD = `${AUTH_INTERACTIVE} input[name="password"]`
 const AUTH_CODE = `${AUTH_INTERACTIVE} input[name="code"]`
-const AUTH_TOGGLE = `${AUTH_INTERACTIVE} button[aria-pressed]`
+const AUTH_TOGGLE = `${AUTH_INTERACTIVE} [data-e2e="auth-form-password-toggle"]`
 const AUTH_SET_FORM_ERROR = `${AUTH_INTERACTIVE} [data-e2e="auth-form-set-form-error"]`
 const AUTH_SET_FIELD_ERROR = `${AUTH_INTERACTIVE} [data-e2e="auth-form-set-field-error"]`
 const AUTH_CLEAR_ERROR = `${AUTH_INTERACTIVE} [data-e2e="auth-form-clear-error"]`
@@ -611,7 +614,10 @@ interface AuthFormState {
   found: boolean
   passwordType: string
   passwordAutocomplete: string
-  togglePressed: string
+  /** The show/hide button's `aria-label`: what a press does. */
+  toggleName: string
+  /** Its `aria-pressed`, which it must not carry: `null` when absent. */
+  togglePressed: string | null
   toggleFocused: boolean
   submitDisabled: boolean
   statusText: string
@@ -628,7 +634,8 @@ const NO_AUTH_STATE: AuthFormState = {
   found: false,
   passwordType: "",
   passwordAutocomplete: "",
-  togglePressed: "",
+  toggleName: "",
+  togglePressed: null,
   toggleFocused: false,
   submitDisabled: false,
   statusText: "",
@@ -644,7 +651,7 @@ const AUTH_STATE = `(() => {
   const card = document.querySelector('${AUTH_INTERACTIVE}')
   if (!card) return null
   const password = card.querySelector('input[name="password"]')
-  const toggle = card.querySelector('button[aria-pressed]')
+  const toggle = card.querySelector('[data-e2e="auth-form-password-toggle"]')
   const submit = card.querySelector('button[type="submit"]')
   const status = card.querySelector('[role="status"]')
   const signIns = document.querySelector('${AUTH_SIGNINS}')
@@ -655,6 +662,7 @@ const AUTH_STATE = `(() => {
     found: true,
     passwordType: password ? password.type : "",
     passwordAutocomplete: password ? password.autocomplete : "",
+    toggleName: toggle ? toggle.getAttribute("aria-label") : "",
     togglePressed: toggle ? toggle.getAttribute("aria-pressed") : "",
     toggleFocused: Boolean(toggle) && active === toggle,
     submitDisabled: Boolean(submit) && submit.disabled,
@@ -1375,13 +1383,15 @@ async function authFormToggleChecks(devtools: Devtools): Promise<void> {
   const afterClick = await read(devtools, AUTH_STATE, NO_AUTH_STATE)
 
   check(
-    "a real click on the show/hide button reveals the password and presses the button",
-    clicked && before.passwordType === "password" && before.togglePressed === "false" &&
-      afterClick.passwordType === "text" && afterClick.togglePressed === "true" &&
+    "a real click on the show/hide button reveals the password and renames the button Hide password",
+    clicked && before.passwordType === "password" && before.toggleName === "Show password" &&
+      before.togglePressed === null &&
+      afterClick.passwordType === "text" && afterClick.toggleName === "Hide password" &&
+      afterClick.togglePressed === null &&
       afterClick.toggleFocused,
     clicked
-      ? `type ${before.passwordType} → ${afterClick.passwordType}, aria-pressed ` +
-        `${before.togglePressed} → ${afterClick.togglePressed}, focused after: ` +
+      ? `type ${before.passwordType} → ${afterClick.passwordType}, name ` +
+        `${before.toggleName} → ${afterClick.toggleName}, focused after: ` +
         `${afterClick.toggleFocused}`
       : "no show/hide button to click",
   )
@@ -1392,10 +1402,10 @@ async function authFormToggleChecks(devtools: Devtools): Promise<void> {
   check(
     "a real Space press on the focused button hides the password again",
     afterClick.toggleFocused && afterSpace.passwordType === "password" &&
-      afterSpace.togglePressed === "false",
+      afterSpace.toggleName === "Show password",
     afterClick.toggleFocused
-      ? `type ${afterClick.passwordType} → ${afterSpace.passwordType}, aria-pressed ` +
-        `${afterClick.togglePressed} → ${afterSpace.togglePressed}`
+      ? `type ${afterClick.passwordType} → ${afterSpace.passwordType}, name ` +
+        `${afterClick.toggleName} → ${afterSpace.toggleName}`
       : "the button did not keep the focus after the click, so Space had nothing to press",
   )
 
@@ -1405,10 +1415,10 @@ async function authFormToggleChecks(devtools: Devtools): Promise<void> {
   check(
     "a real Enter press on the focused button reveals the password again",
     afterSpace.toggleFocused && afterEnter.passwordType === "text" &&
-      afterEnter.togglePressed === "true",
+      afterEnter.toggleName === "Hide password",
     afterSpace.toggleFocused
-      ? `type ${afterSpace.passwordType} → ${afterEnter.passwordType}, aria-pressed ` +
-        `${afterSpace.togglePressed} → ${afterEnter.togglePressed}`
+      ? `type ${afterSpace.passwordType} → ${afterEnter.passwordType}, name ` +
+        `${afterSpace.toggleName} → ${afterEnter.toggleName}`
       : "the button did not keep the focus after Space, so Enter had nothing to press",
   )
 
@@ -1653,7 +1663,14 @@ async function authFormModeLinkChecks(devtools: Devtools): Promise<void> {
   )
 
   try {
-    await centreInView(devtools, `document.querySelector('${AUTH_MODE_LINK_SWITCH}')`)
+    if (!await centreInView(devtools, `document.querySelector('${AUTH_MODE_LINK_SWITCH}')`)) {
+      check(
+        "a plain click on AuthForm's mode-switch link calls onModeChange and cancels the page load",
+        false,
+        "the mode-switch link did not come to rest in view",
+      )
+      return
+    }
     const before = await read(devtools, READ_AUTH_MODE_LINK, NO_AUTH_MODE_LINK)
     const plainAim = await shellAim(devtools, AUTH_MODE_LINK_SWITCH)
     if (plainAim?.onTarget) await shellPointerClick(devtools, plainAim)
@@ -1718,12 +1735,12 @@ async function authFormModeLinkChecks(devtools: Devtools): Promise<void> {
  * block, which a throw from this call would skip.
  *
  * @param devtools The connected session.
- * @param timeoutMs How long to wait before giving up.
+ * @param timeoutMs How long to wait before giving up (scaled by {@link timeoutScale}).
  * @returns Whether the event arrived in time.
  */
 async function waitForLoad(devtools: Devtools, timeoutMs = 20_000): Promise<boolean> {
   try {
-    await devtools.next("Page.loadEventFired", timeoutMs)
+    await devtools.next("Page.loadEventFired", scaleTimeout(timeoutMs))
     return true
   } catch {
     return false
@@ -1739,11 +1756,12 @@ async function waitForLoad(devtools: Devtools, timeoutMs = 20_000): Promise<bool
  * or closed". So this waits for the main frame's commit first, then for the load after it.
  *
  * @param devtools The connected session.
- * @param timeoutMs How long the commit and the load may take together.
+ * @param timeoutMs How long the commit and the load may take together (scaled by
+ *                  {@link timeoutScale}).
  * @returns Whether the new document's load event arrived in time.
  */
 async function reloadAndWaitForLoad(devtools: Devtools, timeoutMs = 20_000): Promise<boolean> {
-  const deadline = Date.now() + timeoutMs
+  const deadline = Date.now() + scaleTimeout(timeoutMs)
   const committed = (async () => {
     while (true) {
       const { frame } = await devtools.once<{ frame: { parentId?: string } }>(
@@ -1769,6 +1787,8 @@ async function reloadAndWaitForLoad(devtools: Devtools, timeoutMs = 20_000): Pro
  *
  * Bounded by the session's call budget: 15 s, multiplied by `--cpu-throttle`. A fixed 10 s failed
  * the check after Shell's no-script keyboard check under a throttle of 4 on a loaded machine (#1231).
+ * Passed {@link Devtools.DEFAULT_CALL_TIMEOUT_MS} because {@link poll} applies the throttle scale
+ * itself.
  *
  * @param devtools The connected session.
  * @returns Whether the page hydrated in time.
@@ -1776,7 +1796,7 @@ async function reloadAndWaitForLoad(devtools: Devtools, timeoutMs = 20_000): Pro
 function rehydrates(devtools: Devtools): Promise<boolean> {
   return poll(
     () => read(devtools, `document.documentElement?.dataset.hydrated === "true"`, false),
-    devtools.callTimeoutMs,
+    Devtools.DEFAULT_CALL_TIMEOUT_MS,
   )
 }
 
@@ -1795,7 +1815,8 @@ function rehydrates(devtools: Devtools): Promise<boolean> {
  *
  * @param devtools The connected session.
  * @param stableForMs How long `scrollY` has to stop changing before this resolves `true`.
- * @param timeoutMs How long to keep trying before giving up and resolving `false`.
+ * @param timeoutMs How long to keep trying before giving up and resolving `false` (scaled by
+ *                  {@link timeoutScale}).
  * @returns Whether the page held still for `stableForMs`, within `timeoutMs`.
  */
 async function waitForScrollSettle(
@@ -1803,23 +1824,19 @@ async function waitForScrollSettle(
   stableForMs = 1_000,
   timeoutMs = 20_000,
 ): Promise<boolean> {
-  const deadline = Date.now() + timeoutMs
   let previous = -1
   let stableSince: number | null = null
 
-  while (Date.now() < deadline) {
+  return await poll(async () => {
     const now = await read(devtools, "Math.round(globalThis.scrollY)", -1)
     if (now === previous) {
       stableSince ??= Date.now()
-      if (Date.now() - stableSince >= stableForMs) return true
-    } else {
-      previous = now
-      stableSince = null
+      return Date.now() - stableSince >= stableForMs
     }
-    await new Promise((done) => setTimeout(done, 100))
-  }
-
-  return false
+    previous = now
+    stableSince = null
+    return false
+  }, timeoutMs)
 }
 
 /**
@@ -1855,8 +1872,9 @@ async function waitForScrollSettle(
  * a real run under machine load once left a bare `Page.navigate` plus
  * `next("Page.loadEventFired")` waiting past its timeout, which without a `finally` took the whole
  * rest of the `system` block, and the unrestored page took the next block after it too.
- * {@link waitForLoad} is what makes the restoration itself safe to run unconditionally — it turns
- * that same timeout into a reading rather than a second throw.
+ * {@link reloadAndWaitForLoad} and `navigateAndLoad` are what make the restoration itself safe to
+ * run unconditionally — they turn that same timeout into a reading rather than a second throw, and
+ * both start listening for the load before they send the command, so a fast load is not missed.
  *
  * **The restoring reload does not make this function's `finally` block done, because the
  * catalogue's own route effect is not done with the page yet.** Every load — this reload included —
@@ -1930,8 +1948,7 @@ async function authFormNoScriptChecks(devtools: Devtools): Promise<void> {
     // different one, and `Page.navigate` to that identical address was measured not to reliably
     // rehydrate it — sending both in sequence races two navigations against each other, which is
     // worse, so this is the one command rather than a belt-and-braces pair of them.
-    await devtools.send("Page.reload", { ignoreCache: true }).catch(() => {})
-    await waitForLoad(devtools)
+    await reloadAndWaitForLoad(devtools)
 
     // The one case `reload` alone cannot fix: a target miss or a stray navigation left the page
     // somewhere other than where the run was. Checked rather than assumed, and only acted on when
@@ -1943,8 +1960,7 @@ async function authFormNoScriptChecks(devtools: Devtools): Promise<void> {
       false,
     )
     if (strayed) {
-      await devtools.send("Page.navigate", { url: restoreUrl }).catch(() => {})
-      await waitForLoad(devtools)
+      await navigateAndLoad(devtools, restoreUrl)
     }
 
     // Last, and inside the same `finally`: the catalogue's own deep-link scroll, restarted by the
@@ -2085,9 +2101,9 @@ async function serviceWorkerChecks(devtools: Devtools): Promise<void> {
   // anything about a second tab: no check here opens one.
   const unasked = await devtools.evaluate<SWState>(`(async () => {
     navigator.serviceWorker.dispatchEvent(new Event("controllerchange"))
-    // A fixed wait, not a poll: it proves no reload is called, and an absence has no state to poll
+    // A hold, not a poll: it proves no reload is called, and an absence has no state to poll
     // for.
-    await new Promise((done) => setTimeout(done, 100))
+    await new Promise((done) => setTimeout(done, ${holdMs(100)}))
     return ${READ_STATE}
   })()`)
   check(
@@ -2115,9 +2131,9 @@ async function serviceWorkerChecks(devtools: Devtools): Promise<void> {
   const asked = await devtools.evaluate<SWState>(`(async () => {
     navigator.serviceWorker.dispatchEvent(new Event("controllerchange"))
     await ${PAGE_UNTIL}(() => document.querySelector('${RELOADS}').textContent.trim() !== "0")
-    // A fixed wait, not a poll: it proves no second reload follows the first, and an absence has
+    // A hold, not a poll: it proves no second reload follows the first, and an absence has
     // no state to poll for.
-    await new Promise((done) => setTimeout(done, 150))
+    await new Promise((done) => setTimeout(done, ${holdMs(150)}))
     return ${READ_STATE}
   })()`)
 
@@ -2233,11 +2249,11 @@ const REFUSED_RESET = `${REFUSED} [data-e2e="calendar-refused-reset"]`
 /**
  * The day those checks stand on, and why it is that day rather than any other.
  *
- * The card pins `today` to `2026-03-10`, and a refused request leaves the grid's own Tab stop
- * falling back to today. Standing on the 19th is therefore what separates "the focus went back to
- * the day the reader was on" from "the focus went to the day the grid would have picked anyway":
- * a fix that restored the focus to the Tab stop rather than to the day the press started from
- * would land on the 10th and fail here. The card gives it availability, so it is a selectable
+ * The card's first day that can be picked is `2026-03-11`, and a refused request leaves the grid's
+ * own Tab stop falling back to it. Standing on the 19th is therefore what separates "the focus went
+ * back to the day the reader was on" from "the focus went to the day the grid would have picked
+ * anyway": a fix that restored the focus to the Tab stop rather than to the day the press started
+ * from would land on the 11th and fail here. The card gives it availability, so it is a selectable
  * `<button>`.
  */
 const REFUSED_DAY = "2026-03-19"
@@ -2288,13 +2304,13 @@ function read<T>(devtools: Devtools, expression: string, fallback: T): Promise<T
  */
 async function settleScroll(devtools: Devtools): Promise<number> {
   let previous = -1
-  for (let attempt = 0; attempt < 30; attempt++) {
+  const settled = await poll(async () => {
     const now = await read(devtools, "Math.round(globalThis.scrollY)", -1)
-    if (now >= 0 && now === previous) return now
+    const same = now >= 0 && now === previous
     previous = now
-    await new Promise((done) => setTimeout(done, 100))
-  }
-  return -1
+    return same
+  }, 3_000)
+  return settled ? previous : -1
 }
 
 /** Where the focus is, and what the calendar is showing, in one round trip. */
@@ -2434,23 +2450,31 @@ async function calendarChecks(devtools: Devtools): Promise<void> {
   // The Tab that left the grid landed on the next calendar's month arrow, and the browser scrolled
   // that into view: with the calendars two to a row it is far enough down to take this grid off
   // the top of the viewport. So the card is centred again before focus goes back into the grid.
-  await centreInView(devtools, `document.querySelector('${CALENDAR}')`)
-  await focusGrid(devtools)
-  await settleScroll(devtools)
-  const before = await read(devtools, CALENDAR_STATE, NO_CALENDAR)
-  await pressKey(devtools, "ArrowRight")
-  const right = await read(devtools, CALENDAR_STATE, NO_CALENDAR)
-  await pressKey(devtools, "ArrowDown")
-  const down = await read(devtools, CALENDAR_STATE, NO_CALENDAR)
-  await pressKey(devtools, "ArrowUp")
-  await pressKey(devtools, "ArrowLeft")
-  const back = await read(devtools, CALENDAR_STATE, NO_CALENDAR)
+  const centered = await centreInView(devtools, `document.querySelector('${CALENDAR}')`)
+  let before = NO_CALENDAR
+  let right = NO_CALENDAR
+  let down = NO_CALENDAR
+  let back = NO_CALENDAR
+  if (centered) {
+    await focusGrid(devtools)
+    await settleScroll(devtools)
+    before = await read(devtools, CALENDAR_STATE, NO_CALENDAR)
+    await pressKey(devtools, "ArrowRight")
+    right = await read(devtools, CALENDAR_STATE, NO_CALENDAR)
+    await pressKey(devtools, "ArrowDown")
+    down = await read(devtools, CALENDAR_STATE, NO_CALENDAR)
+    await pressKey(devtools, "ArrowUp")
+    await pressKey(devtools, "ArrowLeft")
+    back = await read(devtools, CALENDAR_STATE, NO_CALENDAR)
+  }
 
   check(
     "the arrow keys move the focus a day and a week through the grid",
-    before.date !== "" && right.date === dayAfter(before.date, 1) &&
+    centered && before.date !== "" && right.date === dayAfter(before.date, 1) &&
       down.date === dayAfter(before.date, 8) && back.date === before.date,
-    before.date
+    !centered
+      ? "the interactive calendar card did not come to rest in view"
+      : before.date
       ? `${before.date} → right ${right.date || "nowhere"} → down ${down.date || "nowhere"} → ` +
         `up and left ${back.date || "nowhere"}`
       : "the focus never reached a day cell, so no movement could be measured",
@@ -3030,7 +3054,7 @@ function disarmRefusalProbe(devtools: Devtools): Promise<boolean> {
  * The wait is not decoration. Focusing a cell tells the component where the reader is through the
  * cell's own `focus` handler, and the cursor every key press counts from is reconciled during the
  * render that handler causes. A press sent before that render would count from the day the grid
- * had chosen for itself — today — and the check below would then be measuring the wrong day
+ * had chosen for itself — its first day that can be picked — and the check below would then be measuring the wrong day
  * through no fault of the component.
  *
  * @param devtools The connected session.
@@ -3265,7 +3289,7 @@ async function refusedMonthChecks(devtools: Devtools): Promise<void> {
       ? `with the focus moved to ${afterOut.focusedHook || "nowhere"} during the request, the ` +
         `grid's one Tab stop went ${beforeOut.tabStop || "nowhere"} → ` +
         `${afterOut.tabStop || "nowhere"}; the day the grid falls back to on its own is ` +
-        `2026-03-10, the card's today`
+        `2026-03-11, the card's first day that can be picked`
       : `the focus was never staged on ${REFUSED_DAY} for the move-away press`,
   )
 
@@ -3281,8 +3305,8 @@ async function refusedMonthChecks(devtools: Devtools): Promise<void> {
  *
  * The arrow path never parks the focus — the reader is standing on the arrow — so none of the
  * keyboard's refusal handling above runs for it. What it used to do was leave the grid's Tab stop
- * asking for a day of a month nobody drew, which the grid answered with its own fallback: today,
- * the 10th. Standing on the 19th first is what makes the two tell apart, as it does above.
+ * asking for a day of a month nobody drew, which the grid answered with its own fallback: its first
+ * day that can be picked, the 11th. Standing on the 19th first is what makes the two tell apart, as it does above.
  *
  * The click is a real one through the browser's input pipeline, at the arrow's centre, so the
  * focus lands on the arrow the way a reader's click puts it there, and the check reads it there
@@ -3319,7 +3343,8 @@ async function refusedArrowCheck(devtools: Devtools): Promise<void> {
           after.heading || "unreadable"
         }, ` +
         `the grid's Tab stop is ${after.tabStop || "nowhere"} — the grid's own fallback is ` +
-        `2026-03-10, the card's today — and the focus is on ${after.focused}`,
+        `2026-03-11, the card's first day that can be picked — and the focus is on ` +
+        `${after.focused}`,
   )
 
   // The day the arrow was clicked from belongs to that request and to the screen it was made on.
@@ -3371,7 +3396,12 @@ async function clickMonthArrow(
   direction: "Next" | "Previous",
 ): Promise<{ onTarget: boolean; landedOn: string }> {
   const arrow = `document.querySelector('${card} button[aria-label^="${direction} month"]')`
-  await centreInView(devtools, arrow)
+  if (!await centreInView(devtools, arrow)) {
+    return {
+      onTarget: false,
+      landedOn: `nothing: the ${direction.toLowerCase()}-month button did not come to rest in view`,
+    }
+  }
   const aim = await read(
     devtools,
     `(() => {
@@ -4885,13 +4915,11 @@ async function siteHeaderNoScriptCheck(devtools: Devtools): Promise<void> {
     visibleLinkCount = linkVisibility.visible
   } finally {
     await devtools.send("Emulation.setScriptExecutionDisabled", { value: false }).catch(() => {})
-    await devtools.send("Page.reload", { ignoreCache: true }).catch(() => {})
-    await waitForLoad(devtools)
+    await reloadAndWaitForLoad(devtools)
 
     const strayed = await read(devtools, `location.href !== ${JSON.stringify(restoreUrl)}`, false)
     if (strayed) {
-      await devtools.send("Page.navigate", { url: restoreUrl }).catch(() => {})
-      await waitForLoad(devtools)
+      await navigateAndLoad(devtools, restoreUrl)
     }
 
     const scrollSettled = await waitForScrollSettle(devtools)
@@ -4979,7 +5007,10 @@ async function siteHeaderHydrationSyncChecks(devtools: Devtools): Promise<void> 
         patterns: [{ urlPattern: islandUrl, requestStage: "Request" }],
       })
 
-      const paused = devtools.once<{ requestId: string }>("Fetch.requestPaused", 20_000)
+      const paused = devtools.once<{ requestId: string }>(
+        "Fetch.requestPaused",
+        scaleTimeout(20_000),
+      )
       await devtools.send("Page.reload", { ignoreCache: true })
       const request = await paused.catch(() => null)
       requestId = request?.requestId
@@ -5053,8 +5084,7 @@ async function siteHeaderHydrationSyncChecks(devtools: Devtools): Promise<void> 
 
     const strayed = await read(devtools, `location.href !== ${JSON.stringify(restoreUrl)}`, false)
     if (strayed) {
-      await devtools.send("Page.navigate", { url: restoreUrl }).catch(() => {})
-      await waitForLoad(devtools)
+      await navigateAndLoad(devtools, restoreUrl)
     }
 
     const scrollSettled = await waitForScrollSettle(devtools)
@@ -5945,13 +5975,13 @@ async function shellPointerClick(
 }
 
 /** Switch to desktop width, where `Shell` draws its sidebar, and bring the sidebar into view. */
-async function showShellSidebar(devtools: Devtools): Promise<void> {
+async function showShellSidebar(devtools: Devtools): Promise<boolean> {
   await devtools.send("Emulation.setDeviceMetricsOverride", {
     ...SHELL_VIEWPORT_DESKTOP,
     deviceScaleFactor: 1,
     mobile: false,
   })
-  await centreInView(devtools, `document.querySelector('${SHELL_SIDEBAR}')`)
+  return await centreInView(devtools, `document.querySelector('${SHELL_SIDEBAR}')`)
 }
 
 /** The centre of an element and whether the browser puts that element there, or `null`. */
@@ -6192,7 +6222,14 @@ async function shellDrawerActionCheck(devtools: Devtools): Promise<void> {
  * @param devtools The connected session, on a hydrated page. Leaves the viewport at desktop width.
  */
 async function shellStickySidebarCheck(devtools: Devtools): Promise<void> {
-  await showShellSidebar(devtools)
+  if (!await showShellSidebar(devtools)) {
+    check(
+      "on a page taller than the screen, Shell's sidebar sticks under the header with its bottom slot in view",
+      false,
+      "Shell's desktop sidebar did not come to rest in view",
+    )
+    return
+  }
   const root = `document.querySelector('${SHELL} > div')`
   const target = await read(
     devtools,
@@ -6261,7 +6298,13 @@ async function shellStickySidebarCheck(devtools: Devtools): Promise<void> {
       })()`,
       false,
     )
-    await centreInView(devtools, `document.querySelector('${SHELL_SIDEBAR}')`)
+    if (!await centreInView(devtools, `document.querySelector('${SHELL_SIDEBAR}')`)) {
+      check(
+        "Shell's sidebar came back to rest in view after restoring the card",
+        false,
+        "Shell's desktop sidebar did not settle in view after unclipping",
+      )
+    }
   }
 }
 
@@ -6280,7 +6323,14 @@ async function shellStickySidebarCheck(devtools: Devtools): Promise<void> {
  */
 async function shellNavigatePortChecks(devtools: Devtools): Promise<void> {
   await ensureShellClosed(devtools)
-  await showShellSidebar(devtools)
+  if (!await showShellSidebar(devtools)) {
+    check(
+      "a plain click on a Shell sidebar link calls navigate with its href and cancels the page load",
+      false,
+      "Shell's desktop sidebar did not come to rest in view",
+    )
+    return
+  }
   await installShellClickSpy(devtools)
 
   try {
@@ -6356,7 +6406,14 @@ async function shellNavigatePortChecks(devtools: Devtools): Promise<void> {
  * @param devtools The connected session, on a hydrated page, at desktop width.
  */
 async function shellItemActionCheck(devtools: Devtools): Promise<void> {
-  await showShellSidebar(devtools)
+  if (!await showShellSidebar(devtools)) {
+    check(
+      "Tab moves from a Shell nav link to its item's action, a separate stop named by its label",
+      false,
+      "Shell's desktop sidebar did not come to rest in view",
+    )
+    return
+  }
   const focusedLink = await read(
     devtools,
     `(() => {
@@ -6678,6 +6735,7 @@ async function shellUserMenuFormChecks(devtools: Devtools): Promise<void> {
 async function shellUserMenuNoScriptKeyboardCheck(devtools: Devtools): Promise<void> {
   let unhydrated = false
   let roles = "(page unreadable)"
+  let centered = false
   let opened = false
   const stops: string[] = []
   let request: { requestId: string; request: { method: string; url: string } } | null = null
@@ -6706,27 +6764,29 @@ async function shellUserMenuNoScriptKeyboardCheck(devtools: Devtools): Promise<v
       unhydrated ? roles : "the reload hydrated anyway, so this proves nothing",
     )
 
-    await centreInView(devtools, `document.querySelector('${SHELL_USER_MENU_SUMMARY}')`)
-    await read(
-      devtools,
-      `(() => {
-        const summary = document.querySelector('${SHELL_USER_MENU_SUMMARY}')
-        summary?.focus()
-        return document.activeElement === summary
-      })()`,
-      false,
-    )
-    await pressKey(devtools, "Enter")
-    opened = await poll(
-      () =>
-        read(
-          devtools,
-          `document.querySelector('${SHELL_USER_MENU_SUMMARY}')
-            ?.parentElement?.open === true`,
-          false,
-        ),
-      3_000,
-    )
+    centered = await centreInView(devtools, `document.querySelector('${SHELL_USER_MENU_SUMMARY}')`)
+    if (centered) {
+      await read(
+        devtools,
+        `(() => {
+          const summary = document.querySelector('${SHELL_USER_MENU_SUMMARY}')
+          summary?.focus()
+          return document.activeElement === summary
+        })()`,
+        false,
+      )
+      await pressKey(devtools, "Enter")
+      opened = await poll(
+        () =>
+          read(
+            devtools,
+            `document.querySelector('${SHELL_USER_MENU_SUMMARY}')
+              ?.parentElement?.open === true`,
+            false,
+          ),
+        3_000,
+      )
+    }
 
     for (let press = 0; opened && press < 5; press++) {
       await pressKey(devtools, "Tab")
@@ -6740,7 +6800,7 @@ async function shellUserMenuNoScriptKeyboardCheck(devtools: Devtools): Promise<v
     })
     const paused = devtools.once<{ requestId: string; request: { method: string; url: string } }>(
       "Fetch.requestPaused",
-      10_000,
+      scaleTimeout(10_000),
     ).catch(() => null)
     if (stops.at(-1) === "sign out everywhere") {
       await pressKey(devtools, "Enter")
@@ -6755,8 +6815,7 @@ async function shellUserMenuNoScriptKeyboardCheck(devtools: Devtools): Promise<v
   } finally {
     await devtools.send("Fetch.disable").catch(() => {})
     await devtools.send("Emulation.setScriptExecutionDisabled", { value: false }).catch(() => {})
-    await devtools.send("Page.reload", { ignoreCache: true }).catch(() => {})
-    await waitForLoad(devtools)
+    await reloadAndWaitForLoad(devtools)
     const rehydrated = await rehydrates(devtools)
     const scrollSettled = await waitForScrollSettle(devtools)
     check(
@@ -6771,10 +6830,12 @@ async function shellUserMenuNoScriptKeyboardCheck(devtools: Devtools): Promise<v
   check(
     "with scripts off, Enter opens Shell's user menu, Tab reaches sign out everywhere, and Enter " +
       "on it sends POST …/sign-out-everywhere (#535)",
-    unhydrated && opened && stops.at(-1) === "sign out everywhere" && method === "POST" &&
-      url.endsWith("/sign-out-everywhere"),
+    unhydrated && centered && opened && stops.at(-1) === "sign out everywhere" &&
+      method === "POST" && url.endsWith("/sign-out-everywhere"),
     !unhydrated
       ? "the reload hydrated anyway, so this proves nothing about a page without scripts"
+      : !centered
+      ? "Shell's fallback user menu summary did not come to rest in view"
       : !opened
       ? "Enter on the focused summary did not open the menu"
       : stops.at(-1) !== "sign out everywhere"
@@ -6822,7 +6883,14 @@ function readShellCollapse(devtools: Devtools, doc = "document"): Promise<ShellC
  * @param devtools The connected session, on a hydrated page. Leaves the viewport at desktop width.
  */
 async function shellCollapseChecks(devtools: Devtools): Promise<void> {
-  await showShellSidebar(devtools)
+  if (!await showShellSidebar(devtools)) {
+    check(
+      "the collapse button hides Shell's desktop sidebar, flips aria-expanded and stores the choice",
+      false,
+      "Shell's desktop sidebar did not come to rest in view",
+    )
+    return
+  }
   if ((await readShellCollapse(devtools)).expanded === "false") {
     await click(devtools, SHELL_SIDEBAR_TOGGLE)
     await poll(async () => (await readShellCollapse(devtools)).expanded === "true", 3_000)
@@ -6845,8 +6913,8 @@ async function shellCollapseChecks(devtools: Devtools): Promise<void> {
     async (frame) => {
       const doc = `${frame}?.contentDocument`
       // A fresh load of the whole guide in the frame outlasted a fixed 15 s under
-      // `--cpu-throttle=4` on a loaded machine (#1231). The session's call budget is 15 s and
-      // grows with the throttle, so a slower page is not reported as wrong.
+      // `--cpu-throttle=4` on a loaded machine (#1231). Pass the unscaled 15 s default because
+      // `poll` multiplies it by `--cpu-throttle`, avoiding double-scaling.
       const started = Date.now()
       const restored = await poll(async () => {
         const hydrated = await read(
@@ -6857,7 +6925,7 @@ async function shellCollapseChecks(devtools: Devtools): Promise<void> {
         if (!hydrated) return false
         const state = await readShellCollapse(devtools, doc)
         return state.found && state.expanded === "false" && !state.sidebarShown
-      }, devtools.callTimeoutMs)
+      }, Devtools.DEFAULT_CALL_TIMEOUT_MS)
       const waited = Date.now() - started
       const state = await readShellCollapse(devtools, doc)
       check(
@@ -7145,7 +7213,14 @@ async function railShellChecks(devtools: Devtools): Promise<void> {
       `tab bar top minus last line bottom: ${lastLine}px`,
     )
 
-    await centreInView(devtools, `document.querySelector('${RAIL_SHELL_TABBAR}')`)
+    if (!await centreInView(devtools, `document.querySelector('${RAIL_SHELL_FRAME}')`)) {
+      check(
+        "a real Enter press on More opens RailShell's overlay and moves focus inside it",
+        false,
+        "RailShell's frame did not come to rest in view",
+      )
+      return
+    }
 
     const byEnter = await openRailShellByKey(devtools, "Enter")
     check(
@@ -7467,13 +7542,27 @@ async function railShellLinkPortChecks(devtools: Devtools): Promise<void> {
   const centreFrame = () => centreInView(devtools, `document.querySelector('${RAIL_SHELL_FRAME}')`)
   /** Centre the frame, then aim at a link in it, so the click lands on a link in view. */
   const aimAt = async (selector: string) => {
-    await centreFrame()
+    if (!await centreFrame()) {
+      return {
+        x: 0,
+        y: 0,
+        onTarget: false,
+        landedOn: "off-screen: the RailShell frame did not come to rest in view",
+      }
+    }
     return await shellAim(devtools, selector)
   }
   /** Whether the card still shows the port call it showed before a click. */
   const unchanged = (before: RailShellPortState, after: RailShellPortState) =>
     after.current === before.current && after.via === before.via
-  await centreFrame()
+  if (!await centreFrame()) {
+    check(
+      "a plain click on a RailShell link calls navigateLink with its key and href and cancels the page load",
+      false,
+      "the RailShell frame did not come to rest in view",
+    )
+    return
+  }
   await read(
     devtools,
     `(() => {
@@ -7726,12 +7815,10 @@ async function railShellNoScriptCheck(devtools: Devtools): Promise<void> {
     )
   } finally {
     await devtools.send("Emulation.setScriptExecutionDisabled", { value: false }).catch(() => {})
-    await devtools.send("Page.reload", { ignoreCache: true }).catch(() => {})
-    await waitForLoad(devtools)
+    await reloadAndWaitForLoad(devtools)
     const strayed = await read(devtools, `location.href !== ${JSON.stringify(restoreUrl)}`, false)
     if (strayed) {
-      await devtools.send("Page.navigate", { url: restoreUrl }).catch(() => {})
-      await waitForLoad(devtools)
+      await navigateAndLoad(devtools, restoreUrl)
     }
     await waitForScrollSettle(devtools)
   }
@@ -7774,10 +7861,19 @@ async function calendarSelectionHoverChecks(devtools: Devtools): Promise<void> {
   const cell = (date: string) => `${LOCALE_CARD} [data-calendar-date="${date}"]`
   const CHOSEN = "2026-03-12"
   const TODAY = "2026-03-10"
-  await centreInView(
-    devtools,
-    `document.querySelector('${cell(CHOSEN)}')`,
-  )
+  if (
+    !await centreInView(
+      devtools,
+      `document.querySelector('${cell(CHOSEN)}')`,
+    )
+  ) {
+    check(
+      "the chosen calendar day, hovered with no selection token set, draws the accent's hover step",
+      false,
+      "the chosen calendar day did not come to rest in view",
+    )
+    return
+  }
 
   /** Wait until a day's colour transition, if one is running, has ended. */
   const settledCell = (date: string) =>
@@ -8117,7 +8213,14 @@ function pressSyncControl(devtools: Devtools, name: string): Promise<boolean> {
  * @param devtools The connected session, on the system page.
  */
 async function syncStatusChecks(devtools: Devtools): Promise<void> {
-  await centreInView(devtools, `document.querySelector('${SYNC}')`)
+  if (!await centreInView(devtools, `document.querySelector('${SYNC}')`)) {
+    check(
+      "SyncStatus starts by saying how many changes wait, in a polite live region",
+      false,
+      "the SyncStatus card did not come to rest in view",
+    )
+    return
+  }
   const first = await readSync(devtools)
   check(
     "SyncStatus starts by saying how many changes wait, in a polite live region",
@@ -8249,7 +8352,9 @@ function countUnhandledRejections(devtools: Devtools): Promise<unknown> {
 /** How many `unhandledrejection` events the page saw since {@link countUnhandledRejections}. */
 async function unhandledRejections(devtools: Devtools): Promise<number> {
   // Unhandled rejections are reported after a task boundary; give the page one.
-  await devtools.evaluate(`new Promise((resolve) => setTimeout(() => resolve(null), 50))`)
+  await devtools.evaluate(
+    `new Promise((resolve) => setTimeout(() => resolve(null), ${holdMs(50)}))`,
+  )
   return devtools.evaluate<number>(`globalThis.__unhandled ?? -1`)
 }
 
@@ -8304,7 +8409,7 @@ function conflictAnnouncements(devtools: Devtools): Promise<string[]> {
     `new Promise((resolve) => setTimeout(() => {
       globalThis.__conflictObserver?.disconnect()
       resolve(globalThis.__conflictSaid ?? ["not recording"])
-    }, 100))`,
+    }, ${holdMs(100)}))`,
     ["read failed"],
   )
 }
@@ -8319,7 +8424,14 @@ function conflictAnnouncements(devtools: Devtools): Promise<string[]> {
  * @param devtools The connected session, on the system page.
  */
 async function conflictChooserChecks(devtools: Devtools): Promise<void> {
-  await centreInView(devtools, `document.querySelector('${CONFLICT}')`)
+  if (!await centreInView(devtools, `document.querySelector('${CONFLICT}')`)) {
+    check(
+      "a ConflictChooser mounted with no conflicts announces nothing, once its effects ran",
+      false,
+      "the ConflictChooser card did not come to rest in view",
+    )
+    return
+  }
   // The page is hydrated by now, so the empty chooser's effects have run.
   const mountedEmpty = await readConflicts(
     devtools,
@@ -8501,7 +8613,14 @@ function focusInstallButton(devtools: Devtools, name: string, label: string): Pr
  * @param devtools The connected session, on the system page.
  */
 async function installPromptChecks(devtools: Devtools): Promise<void> {
-  await centreInView(devtools, `document.querySelector('${INSTALL_CARD}')`)
+  if (!await centreInView(devtools, `document.querySelector('${INSTALL_CARD}')`)) {
+    check(
+      "InstallPrompt shows nothing until beforeinstallprompt fires, then offers Install and Not now",
+      false,
+      "the InstallPrompt card did not come to rest in view",
+    )
+    return
+  }
   const before = await readInstall(devtools, "prompt")
   await click(devtools, `${INSTALL_CARD} [data-e2e="install-offer"]`)
   await poll(async () => (await readInstall(devtools, "prompt")).shown === "prompt", 2_000)

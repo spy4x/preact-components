@@ -338,7 +338,16 @@ async function strayClickCheck(devtools: Devtools): Promise<void> {
   const before = await reopen(devtools)
   // Centre the panel rather than the trigger: the panel is what gets clicked, and the coordinates
   // are viewport pixels, so it has to be on screen and it has to have stopped moving.
-  await centreInView(devtools, `globalThis.__verifyDropdown.panel`)
+  if (!await centreInView(devtools, `globalThis.__verifyDropdown.panel`)) {
+    await pressKey(devtools, "Escape")
+    await poll(() => devtools.evaluate<boolean>(`${DROPDOWN_STATE}.hidden === true`), 3_000)
+    check(
+      "a click on the Dropdown's padding leaves the menu open with focus on its item",
+      false,
+      "the Dropdown panel never came to rest in view",
+    )
+    return
+  }
 
   const spot = await devtools.evaluate<Spot>(`(() => {
     const { panel } = globalThis.__verifyDropdown
@@ -557,18 +566,20 @@ const DROPDOWN_TRIGGERS_PER_CARD: Record<string, number> = {
   "demo-Shell": 1,
   // The workspace switcher and AccountMenu, each drawn for the rail and the overlay.
   "demo-RailShell": 4,
-  // AccountMenu in the rail; the phone sheet lists the account's entries without a dropdown.
-  "demo-AppShell": 1,
+  // The workspace switcher and AccountMenu in the rail; the phone sheet lists the account's
+  // entries without a dropdown.
+  "demo-AppShell": 2,
   "demo-AccountMenu": 1,
   "demo-PageHeader": 3,
   "demo-MoreMenu": 1,
-  "demo-DropdownItem": 3,
+  // Item hotkeys, Switch group, Long label, and the busy demos' Account and Busy items.
+  "demo-DropdownItem": 5,
   // The widget's "Actions for …" menu.
   "demo-WidgetCard": 1,
   // One "Actions for …" menu per widget of the demo dashboard behind the dialog.
   "demo-LayoutCustomiser": 3,
-  // Its Tags and Author menus and the sort.
-  "demo-FilterBar": 3,
+  // Its Tags and Author menus and the sort, then the activity log's Event and Project menus.
+  "demo-FilterBar": 5,
   // One "Actions for …" menu per ready file: tickets.png, the booking PDF and beach.jpg.
   "demo-AttachmentList": 3,
   // The header language menu.

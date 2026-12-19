@@ -1,7 +1,10 @@
 /**
  * The cards of the blocks a blog, a docs site, a changelog and a record's detail page are read
- * in: `Prose` (with `ProseCodeCopy`, which wires its code blocks' copy buttons), `TldrBox`, `PostList`, `LinkChips`, `DocsNav`, `PrevNext`, `ChangeList`, `SectionHeading` and
- * `FactList`. None needs JavaScript; `ProseCodeCopy` adds it to a page that has some. They are spread into the Display section.
+ * in: `Prose` (with `ProseCodeCopy`, which wires its code blocks' copy buttons), `MarkdownText`,
+ * `TldrBox`, `PostList`, `LinkChips` (with `LinkChipsScroll`, which keeps focused and current
+ * chips clear of the phone fade), `DocsNav`, `PrevNext`, `ChangeList`, `SectionHeading` and
+ * `FactList`. None needs JavaScript; `ProseCodeCopy` and `LinkChipsScroll` add it to a page that
+ * has some. They are spread into the Display section.
  */
 
 import {
@@ -9,6 +12,8 @@ import {
   DocsNav,
   FactList,
   LinkChips,
+  LinkChipsScroll,
+  MarkdownText,
   PostList,
   PrevNext,
   Prose,
@@ -41,7 +46,7 @@ and the <code>enqueueJob</code> call.</p>
 <tbody><tr><td><code>apps/api/features/jobs/transports.test.ts</code></td><td>The tests of the HTTP and WebSocket routes that queue and rerun a job</td></tr><tr><td><code>apps/api/features/jobs/repository.ts</code></td><td>The queries that claim, finish and retry a run</td></tr></tbody></table>
 <h4 id="guide-prose-runs">Runs per month</h4>
 <table><thead><tr><th>Job</th><th>May</th><th>Jun</th><th>Jul</th><th>Aug</th><th>Sep</th><th>Oct</th></tr></thead>
-<tbody><tr><td>Email</td><td>1,204</td><td>1,318</td><td>1,277</td><td>1,402</td><td>1,511</td><td>1,630</td></tr><tr><td>Report</td><td>31</td><td>30</td><td>31</td><td>31</td><td>30</td><td>31</td></tr></tbody></table>
+<tbody><tr><td>Email</td><td>1,204</td><td>1,318</td><td>1,277</td><td>1,402</td><td>1,511</td><td>1,630</td></tr><tr><td>Report</td><td>31</td><td>30</td><td>31</td><td>31</td><td>30</td><td><a href="https://status.example.com/jobs/report" target="_blank" rel="noopener">31<span class="sr-only"> (opens in a new tab)</span></a></td></tr></tbody></table>
 <ol><li>Define the job.</li><li>Queue it.</li></ol>
 <hr>
 <p>That is all it takes.</p>`
@@ -81,6 +86,12 @@ const TOPICS = [
   { href: "#demo-LinkChips-scars", label: "Scars", count: 0 },
 ]
 
+/** Same topics with a current chip beyond a phone's first screen width, to prove scroll on load. */
+const TOPICS_LATE_CURRENT = TOPICS.map((topic) => ({
+  ...topic,
+  current: topic.label === "Design",
+}))
+
 const POSTS = [
   {
     href: "#demo-PostList",
@@ -104,10 +115,44 @@ const POSTS = [
   },
 ]
 
+/** A typical model answer: a heading line, strong text, nested lists, inline code and a block. */
+const ANSWER = `## Why the build is slow
+
+The test step takes **about 40 minutes**, mostly in two places:
+
+1. Browser tests run one at a time:
+   - each starts a *fresh* browser
+   - the slowest file waits on a 30 s timeout
+2. The cache key changes on every run, so \`deno install\` downloads everything again.
+
+Run them in parallel and fetch the cache once:
+
+\`\`\`sh
+deno test --parallel
+curl -fsSL https://example.com/a/very/long/address/that/scrolls/inside/the/block/instead/of/widening/the/page
+\`\`\`
+
+A long address wraps: https://example.com/reports/2026/12/07/a-long-path-with-no-spaces-at-all`
+
+/** Hostile input: every tag and link shows as the characters written. */
+const HOSTILE = `<script>alert(1)</script>
+<img src=x onerror=alert(1)>
+[click](javascript:alert(1))
+snake_case_name and 2 * 3 * 4 stay as written.`
+
+/** An answer in Arabic: each paragraph and item reads right to left, markers on the right. */
+const ARABIC = `الخطوات:
+
+- شغّل **الاختبارات** أولاً
+- ثم راجع \`src/\``
+
+/** A one-line slot's text, with a line break the inline mode keeps. */
+const INLINE = "Inline: **3 files** changed in `src/`\nsecond line"
+
 export const contentBlockDemos: DemoFragment = {
   Prose: {
     summary:
-      "The type of an article: rendered Markdown set from the design tokens at about 65 characters a line, with no JavaScript, its code on the surface colour inside a control's border so it stands off the page.",
+      "The type of an article: rendered Markdown set from the design tokens at most about 88 characters a line (about 65 in a 512 px column), with no JavaScript, its code on the surface colour inside a control's border so it stands off the page.",
     wide: true,
     props: [
       {
@@ -132,7 +177,7 @@ export const contentBlockDemos: DemoFragment = {
         type: "boolean",
         default: "false",
         description:
-          "A “Link to this section” link beside every `h2` and `h3` with an `id`, shown on hover and on focus. Tables always scroll in their own focusable region, named after the heading before them.",
+          "A “Link to this section” link beside every `h2` and `h3` with an `id`, shown on hover and on focus. Tables always scroll in their own focusable region, named by their caption, else the nearest heading or `<details>` summary before them, numbered when a name repeats.",
       },
       {
         name: "copyCode",
@@ -145,7 +190,7 @@ export const contentBlockDemos: DemoFragment = {
         name: "labels",
         type: "{ anchor?, table?, copy?, copied?, copyFailed? }",
         description:
-          `The anchor's name, the name of a table region with no heading before it, and the copy button's name and announcements.`,
+          `The anchor's name, the name of a table region with no caption, heading or summary before it, and the copy button's name and announcements.`,
       },
     ],
     snippet: `<Prose as="article" html={renderedMarkdown} anchors copyCode />`,
@@ -179,6 +224,52 @@ import CodeCopy from "../islands/code-copy.tsx"
       <div data-e2e="prose-code-copy">
         <Prose html={SETUP} copyCode />
         <ProseCodeCopy />
+      </div>
+    ),
+  },
+  MarkdownText: {
+    summary:
+      "Untrusted Markdown, such as a model's answer, rendered from a small subset — paragraphs, lists, code, strong and emphasis — as elements, never as HTML: a tag or a link in the text shows as the characters written.",
+    wide: true,
+    props: [
+      {
+        name: "text",
+        type: "string",
+        description:
+          "The source, untrusted. Everything outside the subset, HTML and `[links](…)` included, shows as written.",
+      },
+      {
+        name: "inline",
+        type: "boolean",
+        default: "false",
+        description:
+          "Inline formatting only, in a `span`, with line breaks kept: for a one-line slot such as a title.",
+      },
+      {
+        name: "renderText",
+        type: "(text: string) => ComponentChildren",
+        description:
+          "Renders each plain-text run, never code: the one way to add a link, for a pattern the app trusts.",
+      },
+    ],
+    snippet: `<MarkdownText text={answer} />
+<MarkdownText text={title} inline />`,
+    render: () => (
+      <div class="grid gap-6 md:grid-cols-2">
+        <div class="min-w-0" data-e2e="markdown-text-answer">
+          <MarkdownText text={ANSWER} />
+        </div>
+        <div class="flex min-w-0 flex-col gap-4">
+          <div data-e2e="markdown-text-hostile">
+            <MarkdownText text={HOSTILE} />
+          </div>
+          <div lang="ar" data-e2e="markdown-text-arabic">
+            <MarkdownText text={ARABIC} />
+          </div>
+          <p class="text-sm text-muted" data-e2e="markdown-text-inline">
+            <MarkdownText text={INLINE} inline />
+          </p>
+        </div>
       </div>
     ),
   },
@@ -219,7 +310,7 @@ import CodeCopy from "../islands/code-copy.tsx"
   },
   PostList: {
     summary:
-      "A blog's index or its “Read next”: each post's day, reading time and extra entries, its title as a link and two lines of description.",
+      "A blog's index or its “Read next”: each post's day, reading time and extra entries, its title as a link, two lines of description and an optional cover.",
     wide: true,
     props: [
       {
@@ -248,12 +339,12 @@ import CodeCopy from "../islands/code-copy.tsx"
         description: `The reading time's words, "6 min read" by default.`,
       },
     ],
-    snippet: `<PostList posts={posts.map((post) => ({ ...post, lang: "en" }))} eagerFirst />`,
+    snippet: `<PostList posts={posts.map((post) => ({ ...post, lang: "en" }))} />`,
     render: () => <PostList posts={POSTS} headingLevel={4} label="Recent posts" />,
   },
   LinkChips: {
     summary:
-      "A blog index's topic filter as a row of link chips, each with a count and the current one marked; no JavaScript.",
+      "A blog index's topic filter as a row of link chips, each with a count and the current one marked; plain links without JavaScript, progressively enhanced to keep focused and current chips clear of the phone fade.",
     wide: true,
     props: [
       {
@@ -290,6 +381,29 @@ import CodeCopy from "../islands/code-copy.tsx"
         countUnit={(n) => n === 1 ? " post" : " posts"}
         options={TOPICS}
       />
+    ),
+  },
+  LinkChipsScroll: {
+    summary:
+      "Wires server-rendered `LinkChips` rows so Tab onto a partly hidden chip and an off-screen current chip scroll clear of the phone fade: renders nothing, so a server-rendered page makes it a tiny island.",
+    wide: true,
+    props: [],
+    snippet: `// islands/link-chips-scroll.tsx
+export { LinkChipsScroll as default } from "@spy4x/preact-ui/link-chips-scroll"
+
+// a route
+import LinkChipsScroll from "../islands/link-chips-scroll.tsx"
+<LinkChips ariaLabel="Topics" options={topics} />
+<LinkChipsScroll />`,
+    render: () => (
+      <div data-e2e="link-chips-scroll">
+        <LinkChips
+          ariaLabel="Topics with off-screen current"
+          countUnit={(n) => n === 1 ? " post" : " posts"}
+          options={TOPICS_LATE_CURRENT}
+        />
+        <LinkChipsScroll />
+      </div>
     ),
   },
   DocsNav: {

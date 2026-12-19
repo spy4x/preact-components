@@ -11,21 +11,32 @@ import {
   exportLines,
   firstSentence,
   generate,
-  HEADER,
   kindOf,
+  llmsDifferences,
+  readLlmsDirectory,
   readmeSummary,
 } from "./llms-txt.ts"
+import { HEADER, joinLlms, readLlms } from "./llms-join.ts"
 
-const ROOT = new URL("../../", import.meta.url)
 const COMMAND = "deno task llms"
 
-describe("llms.txt and llms-full.txt", () => {
-  it("match what the generator writes", async () => {
+describe("llms/<package>.txt, and the llms.txt and llms-full.txt joined from them", () => {
+  it("match what the generator writes, file by file", async () => {
+    const { files } = await generate()
+    const { stale, missing, extra } = llmsDifferences(files, await readLlmsDirectory())
+    const problems = [
+      ...stale.map((name) => `llms/${name} is out of date`),
+      ...missing.map((name) => `llms/${name} is missing`),
+      ...extra.map((name) => `llms/${name} belongs to no published package`),
+    ]
+    expect(problems, `run \`${COMMAND}\``).toEqual([])
+  })
+
+  it("join the committed files into what the generator joins", async () => {
     const generated = await generate()
-    const llms = await Deno.readTextFile(new URL("llms.txt", ROOT)).catch(() => "")
-    const full = await Deno.readTextFile(new URL("llms-full.txt", ROOT)).catch(() => "")
-    expect(llms === generated.llms, `llms.txt is out of date: run \`${COMMAND}\``).toBe(true)
-    expect(full === generated.full, `llms-full.txt is out of date: run \`${COMMAND}\``).toBe(true)
+    const read = await readLlms()
+    expect(read.llms === generated.llms, `llms.txt differs: run \`${COMMAND}\``).toBe(true)
+    expect(read.full === generated.full, `llms-full.txt differs: run \`${COMMAND}\``).toBe(true)
   })
 
   it("list an export as four tab-separated fields and keep the READMEs in the full file", async () => {
@@ -91,12 +102,19 @@ describe("describesParameters", () => {
       entry("ClientDeps", "type", "interface"),
     ])
     expect([...dropped].sort()).toEqual([
-      "BadgeLabels",
       "BadgeProps",
       "ClientDeps",
       "NiceScaleOptions",
       "StoreConfig",
     ])
+  })
+
+  it("keeps a labels type, which an app fills in and imports by name", () => {
+    const dropped = describesParameters([
+      entry("PageHero", "component", "function"),
+      entry("PageHeroLabels", "type", "interface"),
+    ])
+    expect([...dropped]).toEqual([])
   })
 
   it("leaves out the props of a component declared as a constant", () => {
@@ -205,6 +223,23 @@ describe("firstSentence", () => {
       "Adds two numbers across lines.",
     )
   })
+
+  it("reads past e.g. and vs. even before a capital", () => {
+    expect(firstSentence("Id of a page, e.g. `Badge` vs. Card. Second one.")).toBe(
+      "Id of a page, e.g. `Badge` vs. Card.",
+    )
+  })
+
+  it("reads past a full stop followed by a lower-case word, as after i.e. or etc.", () => {
+    expect(firstSentence("Its size, i.e. width, height etc. and depth. Second one.")).toBe(
+      "Its size, i.e. width, height etc. and depth.",
+    )
+  })
+
+  it("ends at etc. before a capital and at the end of the text", () => {
+    expect(firstSentence("Colours, sizes etc. Next one.")).toBe("Colours, sizes etc.")
+    expect(firstSentence("Colours, sizes etc.")).toBe("Colours, sizes etc.")
+  })
 })
 
 describe("readmeSummary", () => {
@@ -236,9 +271,10 @@ describe("readmeSummary", () => {
 })
 
 describe("kindOf", () => {
-  it("names the five kinds", () => {
+  it("names the six kinds, an enum apart from the types because it is also a value", () => {
     expect(kindOf("Props", "interface", false)).toBe("type")
     expect(kindOf("Alias", "typeAlias", false)).toBe("type")
+    expect(kindOf("ThemeValue", "enum", false)).toBe("enum")
     expect(kindOf("useThing", "function", false)).toBe("hook")
     expect(kindOf("Button", "function", true)).toBe("component")
     expect(kindOf("DEFAULT_COLOR", "variable", false)).toBe("constant")
@@ -313,6 +349,33 @@ describe("buildEntries", () => {
     })
   })
 
+  it("lists a type re-exported under another name, found by its declaration's line", () => {
+    const alias = (line: number): DocEntryPoint[] => [{
+      specifier: "@spy4x/pkg",
+      symbols: [{
+        name: "ShellUser",
+        declarations: [{ kind: "reference", def: { target: { filename: TARGET, line } } }],
+      }],
+    }]
+    const declared = declarationIndex([[{
+      name: "AccountMenuUser",
+      declarations: [{
+        kind: "interface",
+        declarationKind: "export",
+        location: { filename: TARGET, line: 28 },
+        jsDoc: { doc: "The signed-in person." },
+      }],
+    }]])
+    expect(buildEntries(alias(28), surface(), "", "@spy4x/pkg", declared)).toEqual([{
+      name: "ShellUser",
+      kind: "type",
+      summary: "The signed-in person.",
+      specifier: "@spy4x/pkg",
+      keyword: "interface",
+    }])
+    expect(buildEntries(alias(29), surface(), "", "@spy4x/pkg", declared)).toEqual([])
+  })
+
   it("starts the summary of an export tagged @deprecated with the tag's text", () => {
     const entries = buildEntries(fixture(), surface(), "", "@spy4x/pkg", index())
     expect(entries.find((entry) => entry.name === "oldStep")?.summary).toBe(
@@ -349,5 +412,33 @@ describe("buildEntries", () => {
     expect(() => buildEntries(fixture(), surface("Missing"), "", "@spy4x/pkg", index())).toThrow(
       /exports `Missing`/,
     )
+  })
+})
+
+describe("llmsDifferences", () => {
+  it("names a file whose text differs, one that is not there and one no package writes", () => {
+    const expected = { "a.txt": "A\n", "b.txt": "B\n", "c.txt": "C\n" }
+    expect(llmsDifferences(expected, { "a.txt": "A\n", "b.txt": "old\n", "gone.txt": "G\n" }))
+      .toEqual({ stale: ["b.txt"], missing: ["c.txt"], extra: ["gone.txt"] })
+  })
+
+  it("finds nothing when the directory matches", () => {
+    expect(llmsDifferences({ "a.txt": "A\n" }, { "a.txt": "A\n" }))
+      .toEqual({ stale: [], missing: [], extra: [] })
+  })
+})
+
+describe("joinLlms", () => {
+  it("puts the header first and the packages' lines and READMEs in the order given", () => {
+    const { llms, full } = joinLlms([
+      { id: "b", name: "@spy4x/b", exports: "B\thelper\t@spy4x/b\tB.\n", readme: "# B\n" },
+      { id: "a", name: "@spy4x/a", exports: "A\thelper\t@spy4x/a\tA.\n", readme: "" },
+    ])
+    expect(llms).toBe(
+      `${HEADER.join("\n")}\nB\thelper\t@spy4x/b\tB.\nA\thelper\t@spy4x/a\tA.\n`,
+    )
+    expect(full.endsWith(
+      "<!-- @spy4x/b — b/README.md -->\n\n# B\n\n---\n\n<!-- @spy4x/a — a/README.md -->\n\n\n",
+    )).toBe(true)
   })
 })

@@ -17,8 +17,10 @@ import {
 import { useLabels } from "./i18n.tsx"
 import {
   fetchSiteIndex,
+  hashTarget,
   orderGroups,
   reportedQuery,
+  resultIds,
   searchSite,
   type SiteIndex,
   withFallback,
@@ -41,7 +43,7 @@ interface SiteSearchOption extends CommandPaletteOption {
 export interface SiteSearchPaletteProps extends SiteSearchProps {
   /** The hotkeys `SiteSearch` resolved, which the palette now listens to. */
   hotkeys: readonly string[]
-  /** `SiteSearch`'s trigger, which focus goes back to when the palette closes. */
+  /** `SiteSearch`'s trigger, which focus goes back to when nothing else had it as the palette opened. */
   button: RefObject<HTMLButtonElement>
   /** Called on every render with the palette's `open` and with what fetches the index. */
   bind: (api: CommandPaletteTrigger, warm: () => void) => void
@@ -73,7 +75,7 @@ function openHref(href: string, newTab: boolean): void {
     url.search === location.search
   if (!here || url.hash === "") return location.assign(url.href)
   location.hash = url.hash
-  const target = document.getElementById(decodeURIComponent(url.hash.slice(1)))
+  const target = document.getElementById(hashTarget(url.hash))
   if (target === null) return
   if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1")
   target.focus()
@@ -157,9 +159,10 @@ export function SiteSearchPalette(props: SiteSearchPaletteProps): JSX.Element {
     } else if (!commandsOnly) {
       const hits = searchSite(await load(), text, RESULT_ROWS, location.href)
       correction = hits.correction
+      const ids = resultIds(hits.entries)
       rows = [
         ...hits.entries.map((entry, index) => ({
-          id: entry.id ?? entry.href,
+          id: ids[index],
           label: entry.label,
           detail: entry.detail ?? hits.snippets[index],
           hint: hits.aliases[index],

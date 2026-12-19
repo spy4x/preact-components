@@ -209,9 +209,43 @@ describe("AccountMenu", () => {
     }
   })
 
-  it("puts the caller's data-e2e on the trigger", () => {
-    const html = render(<AccountMenu user={user} dataE2E="sidebar-account" />)
+  it("puts the caller's data-e2e on the trigger and scopes the menu's own hooks with it", () => {
+    const html = render(
+      <AccountMenu
+        user={user}
+        header
+        language={{ languages: ["en", "de"], current: "en", onSelect: () => undefined }}
+        onThemeChange={() => undefined}
+        dataE2E="sidebar-account"
+      />,
+    )
     expect(triggerTag(html, "sidebar-account")).not.toEqual("")
+    expect(html).toContain('data-e2e="sidebar-account-header"')
+    expect(html).toContain('data-e2e="sidebar-account-language"')
+    expect(html).toContain('data-e2e="sidebar-account-theme"')
+    for (const value of ["system", "light", "dark"]) {
+      expect(html).toContain(`data-e2e="sidebar-account-theme-${value}"`)
+    }
+    expect(html).not.toContain('data-e2e="account-menu-')
+  })
+
+  it("strips a trailing -button from dataE2E when scoping the menu's own hooks", () => {
+    const html = render(
+      <AccountMenu
+        user={user}
+        headerHref="/profile"
+        language={{ languages: ["en", "de"], current: "en", onSelect: () => undefined }}
+        onThemeChange={() => undefined}
+        dataE2E="shell-user-menu-button"
+      />,
+    )
+    expect(triggerTag(html, "shell-user-menu-button")).not.toEqual("")
+    expect(html).toContain('data-e2e="shell-user-menu-header"')
+    expect(html).toContain('data-e2e="shell-user-menu-language"')
+    expect(html).toContain('data-e2e="shell-user-menu-theme"')
+    for (const value of ["system", "light", "dark"]) {
+      expect(html).toContain(`data-e2e="shell-user-menu-theme-${value}"`)
+    }
   })
 
   it("draws the tag as a neutral gray badge under the avatar, inside the trigger's name", () => {
@@ -313,4 +347,85 @@ describe("AccountMenu", () => {
     expect(html).toContain("left-[calc(100%+1.25rem)]")
     expect(html).not.toMatch(/class="[^"]*bottom-full[^"]*left-\[calc/)
   })
+
+  it("draws a busy item with a spinner, busy and unavailable, keeping the menu open and its name", () => {
+    const html = render(
+      <AccountMenu
+        user={user}
+        items={[{ label: "Export", onClick: () => undefined, busy: true, keyshortcuts: ["e"] }]}
+        signOut={{ label: "Sign out", action: "/sign-out", busy: true }}
+      />,
+    )
+    for (const label of ["Export", "Sign out"]) {
+      expect(html).toMatch(
+        new RegExp(
+          `<button[^>]*aria-busy="true" aria-disabled="true"[^>]*data-keep-open[^>]*><svg[^>]*aria-hidden="true"[^>]*animate-spin[^>]*>(?:(?!</svg>).)*</svg>${label}<`,
+        ),
+      )
+    }
+    expect(html).toMatch(/>Export<span aria-hidden="true" data-hotkey-hint[^>]*><kbd[^>]*>E</)
+  })
+
+  it("keeps the menu open on press for an item given busy false, drawn without a spinner", () => {
+    const html = render(
+      <AccountMenu
+        user={user}
+        items={[{ label: "Export", onClick: () => undefined, busy: false }]}
+      />,
+    )
+    expect(html).toMatch(/<button(?![^>]*aria-busy)[^>]*data-keep-open[^>]*>Export</)
+  })
+
+  it("leaves an item without busy as it was: the press closes the menu", () => {
+    const html = render(
+      <AccountMenu
+        user={user}
+        items={[{ label: "Export", onClick: () => undefined }]}
+        signOut={{ label: "Sign out", action: "/sign-out" }}
+      />,
+    )
+    expect(html).not.toContain("data-keep-open")
+    expect(html).not.toContain("aria-busy")
+  })
+
+  it("posts nothing and runs nothing on submit while a form item is busy", () => {
+    let runs = 0
+    const onClick = () => runs++
+    expect(submitSignOut({ label: "Sign out", action: "/sign-out", onClick, busy: true }))
+      .toBe(true)
+    expect(submitSignOut({ label: "Sign out", action: "/sign-out", busy: true })).toBe(true)
+    expect(runs).toBe(0)
+  })
+
+  it("runs onClick in place of the post, or posts, when a form item is not busy", () => {
+    let runs = 0
+    const onClick = () => runs++
+    expect(submitSignOut({ label: "Sign out", action: "/sign-out", onClick, busy: false }))
+      .toBe(true)
+    expect(runs).toBe(1)
+    expect(submitSignOut({ label: "Sign out", action: "/sign-out", busy: false })).toBe(false)
+  })
 })
+
+/**
+ * Render the menu with `signOut` and submit its form once. A server render has no submit, so the
+ * handler is taken from the form's props as Preact creates it. Reports whether the submit cancelled
+ * the browser's own post.
+ */
+function submitSignOut(signOut: AccountMenuItem): boolean {
+  let handler: ((event: unknown) => void) | undefined
+  const before = options.vnode
+  options.vnode = (vnode: VNode) => {
+    if (vnode.type === "form") handler = (vnode.props as { onSubmit?: () => void }).onSubmit
+    before?.(vnode)
+  }
+  try {
+    render(<AccountMenu user={user} signOut={signOut} />)
+  } finally {
+    options.vnode = before
+  }
+  if (!handler) throw new Error("the menu rendered no form for signOut")
+  let cancelled = false
+  handler({ preventDefault: () => cancelled = true })
+  return cancelled
+}

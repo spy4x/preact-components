@@ -183,6 +183,15 @@ describe("seoHeadTags", () => {
     expect(tags.has("twitter:image:alt")).toBe(false)
   })
 
+  it("omits both alt tags when imageAlt is empty", () => {
+    const tags = tagMap({ ...PAGE, imageAlt: "" })
+
+    expect(tags.get("og:image")).toBe(PAGE.ogImage)
+    expect(tags.get("twitter:image")).toBe(PAGE.ogImage)
+    expect(tags.has("og:image:alt")).toBe(false)
+    expect(tags.has("twitter:image:alt")).toBe(false)
+  })
+
   it("puts twitter:creator right after twitter:site", () => {
     const keys = seoHeadTags(PAGE).map((tag) => tag.attrs.name)
     const site = keys.indexOf("twitter:site")
@@ -308,6 +317,20 @@ describe("the hreflang alternates seoHeadTags publishes", () => {
         { lang: "en-US", url: "https://acme.example/us/products/widgets" },
         { lang: "de", url: "https://acme.example/de/products/widgets" },
         { lang: "de", url: "https://acme.example/de/products/widgets" },
+      ],
+    })
+      .filter((tag) => tag.attrs.property === "og:locale:alternate")
+      .map((tag) => tag.attrs.content)
+
+    expect(locales).toEqual(["de"])
+  })
+
+  it("never names x-default in og:locale:alternate, even when it points at another page", () => {
+    const locales = seoHeadTags({
+      ...PAGE,
+      alternates: [
+        { lang: "de", url: "https://acme.example/de/products/widgets" },
+        { lang: "X-Default", url: "https://acme.example/choose-language" },
       ],
     })
       .filter((tag) => tag.attrs.property === "og:locale:alternate")

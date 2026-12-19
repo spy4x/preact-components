@@ -1,8 +1,12 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { isHexColor } from "@spy4x/platform/universal/color-core"
+import { createTranslator } from "@spy4x/platform/universal/i18n"
 import { render } from "preact-render-to-string"
 import { COLOR_PRESETS, ColorField } from "./color-field.tsx"
+import de from "./i18n/de.ts"
+import en from "./i18n/en.ts"
+import { I18nContext } from "./i18n.tsx"
 
 /** Each radio's opening tag, in the order of the swatches. */
 function radios(html: string): string[] {
@@ -59,6 +63,31 @@ describe("ColorField", () => {
     expect(html).not.toContain("Hex code")
   })
 
+  it("posts the chosen preset's hex under name from a hidden input, not from the radios", () => {
+    const html = render(<ColorField value="#B91C1C" onChange={noop} name="tag" />)
+
+    expect(html.match(/name="tag"/g)?.length).toBe(1)
+    expect(html).toMatch(/<input type="hidden" name="tag" value="#b91c1c"/)
+    for (const input of radios(html)) expect(input).not.toContain(`name="tag"`)
+  })
+
+  it("posts a custom colour's hex under name", () => {
+    const html = render(<ColorField value="#59168b" onChange={noop} name="tag" />)
+
+    expect(html).toMatch(/<input type="hidden" name="tag" value="#59168b"/)
+  })
+
+  it("posts an empty value under name for No colour", () => {
+    const html = render(<ColorField value={null} onChange={noop} allowNone name="tag" />)
+
+    // The string renderer writes an empty attribute bare; the browser reads it as "".
+    expect(html).toMatch(/<input type="hidden" name="tag" value(="")?\/>/)
+  })
+
+  it("renders no hidden input without a name", () => {
+    expect(render(<ColorField value="#b91c1c" onChange={noop} />)).not.toContain(`type="hidden"`)
+  })
+
   it("draws the check in the readable text colour of its swatch", () => {
     const html = render(<ColorField value="#facc15" onChange={noop} />)
 
@@ -80,14 +109,14 @@ describe("ColorField", () => {
     expect(checked[0]).toContain(`value="custom"`)
     expect(html).toMatch(/background:\s*#59168b/)
     expect(html).toContain(">Hex code</label>")
-    expect(html).toMatch(/<input[^>]*value="#59168b"[^>]*placeholder="#59168b"/)
+    expect(html).toMatch(/<input[^>]*value="#59168b"[^>]*placeholder="#rrggbb"/)
     expect(html).toMatch(/<input type="color"[^>]*aria-label="Colour picker"[^>]*value="#59168b"/)
   })
 
   it("makes the hex field required to a #rrggbb pattern, so a form cannot submit without a colour", () => {
     const html = render(<ColorField value="#59168b" onChange={noop} />)
 
-    const hex = html.match(/<input[^>]*placeholder="#59168b"[^>]*>/)?.[0] ?? ""
+    const hex = html.match(/<input[^>]*placeholder="#rrggbb"[^>]*>/)?.[0] ?? ""
     expect(hex).toMatch(/\srequired(\s|\/|>|=)/)
     expect(hex).toContain(`pattern="#[0-9a-fA-F]{6}"`)
   })
@@ -182,5 +211,41 @@ describe("ColorField", () => {
     expect(html).toContain(`aria-label="Picker"`)
     expect(html).toContain(">Code</label>")
     expect(html).toContain(`placeholder="#000000"`)
+  })
+
+  it("names built-in presets by colour rather than position, and keeps custom labels or falls back to the hex", () => {
+    const german = createTranslator({
+      language: "de",
+      catalogs: [{ source: en, translation: de }],
+    })
+    const reordered = render(
+      <I18nContext.Provider value={german}>
+        <ColorField
+          value="#1d4ed8"
+          onChange={noop}
+          presets={[
+            COLOR_PRESETS[11], // Blue at position 0
+            COLOR_PRESETS[1], // Red at position 1
+            { value: "#b91c1c", label: "Urgent" },
+            { value: "#123456", label: "Brand navy" },
+            { value: "#654321", label: "   " },
+          ]}
+        />
+      </I18nContext.Provider>,
+    )
+    expect(reordered).toContain(`<span class="sr-only">${de["ColorField.preset.blue"]}</span>`)
+    expect(reordered).toContain(`<span class="sr-only">${de["ColorField.preset.red"]}</span>`)
+    expect(reordered).not.toContain(`<span class="sr-only">${de["ColorField.preset.gray"]}</span>`)
+    expect(reordered).toContain(`<span class="sr-only">Urgent</span>`)
+    expect(reordered).toContain(`<span class="sr-only">Brand navy</span>`)
+    expect(reordered).toContain(`<span class="sr-only">#654321</span>`)
+
+    const defaults = render(
+      <I18nContext.Provider value={german}>
+        <ColorField value="#1d4ed8" onChange={noop} />
+      </I18nContext.Provider>,
+    )
+    expect(defaults).toContain(`<span class="sr-only">${de["ColorField.preset.gray"]}</span>`)
+    expect(defaults).toContain(`<span class="sr-only">${de["ColorField.preset.blue"]}</span>`)
   })
 })

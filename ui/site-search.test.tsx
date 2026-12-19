@@ -10,10 +10,12 @@ import {
   SiteSearch,
 } from "./site-search.tsx"
 import {
+  hashTarget,
   isSiteHref,
   MAX_REPORTED_QUERY,
   orderGroups,
   reportedQuery,
+  resultIds,
   searchSite,
   withFallback,
 } from "./site-search-index.ts"
@@ -160,15 +162,45 @@ describe("withFallback", () => {
   })
 })
 
+describe("resultIds", () => {
+  it("gives entries that share an href and have no id distinct ids, the same on every call", () => {
+    const entries = [{ href: "/a" }, { href: "/a" }, { id: "b", href: "/b" }, { href: "/a" }]
+    const ids = resultIds(entries)
+    expect(new Set(ids).size).toBe(entries.length)
+    expect(ids).toEqual(resultIds(entries))
+  })
+
+  it("keeps an entry's own id, and its href when it has none and is the first with it", () => {
+    expect(resultIds([{ id: "intro", href: "/a" }, { href: "/b" }])).toEqual(["intro", "/b"])
+  })
+})
+
+describe("hashTarget", () => {
+  it("decodes a percent-encoded hash into the heading id", () => {
+    expect(hashTarget("#caf%C3%A9")).toBe("café")
+  })
+
+  it("falls back to the raw hash when it is not valid percent-encoding", () => {
+    expect(hashTarget("#100%")).toBe("100%")
+  })
+})
+
 describe("SiteSearch", () => {
   it("renders, before hydration, a field-shaped link to /search?q= with the site's words", () => {
     const html = render(
       <SiteSearch fetch={noFetch} labels={{ placeholder: "Search posts, projects…" }} />,
     )
     expect(html).toContain(`<a href="/search?q="`)
-    expect(html).toContain(`aria-label="Search posts, projects…"`)
+    // Named by its words, which it shows, not by an aria-label that leaves out the hotkey hint
+    // beside them (#2019).
+    expect(html).not.toContain("aria-label=")
     expect(html).toContain(">Search posts, projects…</span>")
     expect(html).not.toContain("aria-haspopup")
+  })
+
+  it("links, before hydration, to the search page the site passes", () => {
+    const html = render(<SiteSearch fetch={noFetch} searchPage="/de/search?q=" />)
+    expect(html).toContain(`<a href="/de/search?q="`)
   })
 
   it("renders the icon trigger as a named link with no visible words", () => {

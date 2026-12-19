@@ -1,6 +1,6 @@
 import type { Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
-import { axePasses } from "./shared.ts"
+import { axeCleanIn } from "../axe-clean.ts"
 
 /** `tokens.css`'s `--color-canvas`: the light value on `:root`, the dark one on `.dark`. */
 const CANVAS = { light: "oklch(0.967 0.003 264.542)", dark: "oklch(0.21 0.034 264.665)" }
@@ -63,14 +63,29 @@ function themePreviewSpecs(): Spec[] {
       pageId: "ui",
       colorScheme,
       run: async (page) => {
-        // Save's `dark:bg-accent-600` and the checkbox's `@variant dark { color-scheme: dark }`.
+        // Save's `--color-primary-fill`, the Badge's soft surface and text, and the checkbox's
+        // `@variant dark { color-scheme: dark }` all follow the frame. Buttons change at once, with
+        // no transition.
         const look = () =>
-          frame(page).evaluate(async (element) => {
-            // Button fades its colours; read them once the fade has ended.
-            const save = element.querySelector("button")!
-            await Promise.all(save.getAnimations().map((animation) => animation.finished))
+          frame(page).evaluate((element) => {
+            const buttons = [...element.querySelectorAll("button")]
+            const [save, cancel] = buttons
+            const badge = [...element.querySelectorAll("span")].find((span) =>
+              span.textContent?.trim() === "Live"
+            )
+            if (save === undefined || cancel === undefined || badge === undefined) {
+              throw new Error("expected Save, Cancel and Live badge inside ThemePreview")
+            }
+            const saveStyle = getComputedStyle(save)
+            const cancelStyle = getComputedStyle(cancel)
+            const badgeStyle = getComputedStyle(badge)
             return {
-              save: getComputedStyle(save).backgroundColor,
+              animations: buttons.flatMap((button) => button.getAnimations()).length,
+              transitions: buttons.map((button) => getComputedStyle(button).transitionProperty),
+              save: saveStyle.backgroundColor,
+              cancel: cancelStyle.backgroundColor,
+              badgeBg: badgeStyle.backgroundColor,
+              badgeColor: badgeStyle.color,
               checkbox: getComputedStyle(element.querySelector('input[type="checkbox"]')!)
                 .colorScheme,
             }
@@ -80,12 +95,21 @@ function themePreviewSpecs(): Spec[] {
         await card(page).locator("label", { hasText: "Light" }).click()
         await radio(page, "Light", true).waitFor()
         const light = await look()
-        if (dark.checkbox !== "dark" || light.checkbox !== "light" || dark.save === light.save) {
+        if (
+          dark.checkbox !== "dark" ||
+          light.checkbox !== "light" ||
+          light.animations !== 0 ||
+          !light.transitions.every((property) => property === "none") ||
+          dark.save === light.save ||
+          dark.cancel === light.cancel ||
+          dark.badgeBg === light.badgeBg ||
+          dark.badgeColor === light.badgeColor
+        ) {
           throw new Error(
             `dark frame ${JSON.stringify(dark)}, light frame ${JSON.stringify(light)}`,
           )
         }
-        return `Save ${dark.save} in the dark frame, ${light.save} in the light one`
+        return `Save ${dark.save} → ${light.save}, Badge ${dark.badgeBg} → ${light.badgeBg}`
       },
     },
     ...(["Dark", "Light"] as const).map((theme): Spec => ({
@@ -98,7 +122,7 @@ function themePreviewSpecs(): Spec[] {
         // The radio is visually hidden, so a visitor clicks its chip, the label.
         if (theme === "Light") await card(page).locator("label", { hasText: "Light" }).click()
         await radio(page, theme, true).waitFor()
-        return await axePasses(page, ["#demo-ThemePreview"])
+        return await axeCleanIn(page, ["#demo-ThemePreview"])
       },
     })),
   ])

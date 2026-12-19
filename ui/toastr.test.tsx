@@ -348,6 +348,12 @@ describe("Toastr", () => {
     expect(html).toContain('aria-label="Notifications"')
   })
 
+  it("announces Alt+T, the shortcut into the stack, on the region", () => {
+    const html = render(<Toastr toasts={[]} onDismiss={() => {}} />)
+
+    expect(html).toMatch(/<div[^>]*role="region"[^>]*aria-keyshortcuts="Alt\+T"/)
+  })
+
   it("takes a custom region label", () => {
     const html = render(
       <Toastr toasts={[{ id: 1, body: "note" }]} onDismiss={() => {}} label="Alerts" />,

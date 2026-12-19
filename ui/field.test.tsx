@@ -509,7 +509,7 @@ describe("Field around a self-labelling control", () => {
     // that claims nothing.
     expect(labelAssociations(html, "archive")).toEqual([0, 1])
     expect(html).toContain(
-      '<label class="pc-label py-3 sm:py-2 gap-2 items-center"><input id="archive"',
+      '<label class="pc-label py-3 sm:py-2 gap-2 items-start"><span class="flex h-lh shrink-0 items-center"><input id="archive"',
     )
     expect(html).toContain('aria-describedby="archive-hint"')
   })
@@ -827,6 +827,31 @@ describe("Field with a character count", () => {
     expect(html).not.toContain("note-hint")
     expect(wiring?.countId).toBe("note-count")
     expect(wiring?.["aria-describedby"]).toBe("note-count")
+  })
+
+  it("reads the error, then the hint, then the count, and keeps the count danger at the limit", () => {
+    const html = render(
+      <Field
+        id="note"
+        label="Note"
+        hint="Short is fine."
+        error="Too long."
+        count={{ value: 2000, max: 2000 }}
+      >
+        <textarea />
+      </Field>,
+    )
+
+    expect(html).toContain('aria-describedby="note-error note-hint note-count"')
+    expect(html).toMatch(/<p id="note-error" class="[^"]*text-danger[^"]*"[^>]*>Too long\.<\/p>/)
+    expect(html).toMatch(/id="note-count" class="[^"]*text-danger"/)
+    expect(html.indexOf('id="note-error"')).toBeLessThan(html.indexOf('id="note-count"'))
+  })
+
+  it("treats a NaN or negative threshold as 0, so the count always shows", () => {
+    for (const from of [Number.NaN, -1, -Infinity]) {
+      expect(field(0, { from })).toContain(">0 / 2,000</p>")
+    }
   })
 
   it("refuses a limit that is not a whole number above 0", () => {

@@ -3,8 +3,8 @@ import { scrollRegionSpec } from "../scroll-region.ts"
 import { axePasses } from "./shared.ts"
 
 /**
- * `Prose`'s table regions and heading anchors, `DocsNav`, `PrevNext`, `ChangeList` and
- * `SectionHeading`: the blocks of a docs site, a changelog and a feature page.
+ * `Prose`'s table regions and heading anchors, `OnThisPage`, `DocsNav`, `PrevNext`, `ChangeList`
+ * and `SectionHeading`: the blocks of a docs site, a changelog and a feature page.
  */
 function docsBlockSpecs(): Spec[] {
   const cards = [
@@ -46,6 +46,26 @@ function docsBlockSpecs(): Spec[] {
         }
         if (sizes.page > 0) throw new Error(`the page scrolls ${sizes.page}px sideways`)
         return `the text column is ${share}% of the ${sizes.region}px region`
+      },
+    },
+    {
+      // An absolute `sr-only` span is clipped only by a positioned scroll region; otherwise it
+      // stretches the page to the table's width (spy4x/seed#1338).
+      name: "Prose at 390 px: screen-reader-only text in a wide table is positioned inside the " +
+        "table's scroll region, so the region clips it",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 390, height: 800 })
+        const region = page.locator(`#demo-Prose [data-prose-table]`)
+          .and(page.getByRole("region", { name: "Runs per month", exact: true }))
+        await region.waitFor()
+        const parent = await region.evaluate((node) => {
+          const span = node.querySelector<HTMLElement>(".sr-only")
+          if (!span) throw new Error(`the table has no sr-only span`)
+          return node.contains(span.offsetParent) ? `` : span.offsetParent?.tagName ?? `none`
+        })
+        if (parent) throw new Error(`the sr-only span is positioned by ${parent}, not the region`)
+        return "the sr-only span is positioned by the table's region"
       },
     },
     {
@@ -123,6 +143,34 @@ function docsBlockSpecs(): Spec[] {
         return `rotate ${closed} closed, ${open} open`
       },
     },
+    ...([
+      ["OnThisPage", `#demo-OnThisPage [data-e2e="on-this-page"]`],
+      ["DocsNav", `#demo-DocsNav [data-e2e="docs-nav"]`],
+    ] as const).map(([component, selector]): Spec => ({
+      name: `${component} at 390 px: the folded list's summary and every link in it are at ` +
+        `least 44 px tall, so a thumb hits one`,
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 390, height: 900 })
+        const details = page.locator(`${selector} details`)
+        await details.locator("summary").click()
+        await page.locator(`${selector} details[open]`).waitFor()
+        const rows = await details.evaluate((node) =>
+          [node.querySelector("summary")!, ...node.querySelectorAll("a")].map((row) => ({
+            text: row.textContent?.trim(),
+            height: row.getBoundingClientRect().height,
+          }))
+        )
+        if (rows.length < 2) throw new Error("the folded list shows no link")
+        const short = rows.filter(({ height }) => height < 44)
+        if (short.length) {
+          throw new Error(
+            `under 44 px: ${short.map(({ text, height }) => `"${text}" ${height}px`).join(", ")}`,
+          )
+        }
+        return `${rows.length} rows, the lowest ${Math.min(...rows.map((row) => row.height))}px`
+      },
+    })),
     {
       name: `PrevNext: the links are named "Previous: <title>" and "Next: <title>"`,
       pageId: "ui",

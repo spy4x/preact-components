@@ -26,6 +26,13 @@ describe("layoutGraph", () => {
     expect(layout.rows).toBe(1)
   })
 
+  it("lays out 200,000 nodes in one column without passing the engine's argument limit", () => {
+    const many = Array.from({ length: 200_000 }, (_, index) => ({ id: `${index}` }))
+    const layout = layoutGraph(many, [])
+    expect(layout.columns).toBe(1)
+    expect(layout.rows).toBe(200_000)
+  })
+
   it("orders a column by its neighbours' rows, so the lines do not cross", () => {
     // Input order alone would draw x beside b and y beside a, crossing both lines.
     const layout = layoutGraph(ids("a", "b", "y", "x"), [edge("a", "x"), edge("b", "y")])
@@ -147,6 +154,13 @@ describe("DependencyGraph", () => {
     expect(html).toMatch(/<g data-node="\d" [^>]*aria-hidden="true"/)
   })
 
+  it("draws a node whose href has an unsafe scheme as a plain box, not a link", () => {
+    const html = graph([{ id: "a", label: "Ship", href: "javascript:alert(1)" }], [])
+    expect(html).not.toContain("<a ")
+    expect(html).not.toContain("javascript:")
+    expect(html).toMatch(/<g data-node="0" [^>]*aria-hidden="true"/)
+  })
+
   it("draws the nodes column by column, so Tab follows the columns", () => {
     const order = [...graph().matchAll(/<[ag] data-node="\d"[^]*?title="([^"]+)"/g)].map((match) =>
       match[1].split(",")[0]
@@ -182,6 +196,21 @@ describe("DependencyGraph", () => {
       'title="Write the documentation for every endpoint, Owned by the docs team"',
     )
     expect(html).toContain("<li>Write the documentation for every endpoint, Owned by the docs team")
+  })
+
+  it("lets each label and badge take its own text's direction, so a right-to-left page keeps English in order", () => {
+    const html = graph()
+    expect(html.match(/<span dir="auto" class="line-clamp-2 /g)?.length).toBe(5)
+    expect(html).toMatch(
+      /<span class="flex min-w-0 ps-4"><span dir="auto" class="[^"]*">3 steps<\/span>/,
+    )
+  })
+
+  it("mirrors the drawing on a right-to-left page and turns each box's text back", () => {
+    const html = graph()
+    expect(html).toMatch(/<svg [^>]*class="[^"]*\[&amp;:dir\(rtl\)\]:-scale-x-100"/)
+    expect(html.match(/<div class="h-full p-2 \[&amp;:dir\(rtl\)\]:-scale-x-100">/g)?.length)
+      .toBe(5)
   })
 
   it("dashes a dashed edge and leaves a solid one solid", () => {
@@ -241,7 +270,7 @@ describe("DependencyGraph", () => {
     )
     // The ring and its gap, 6 px, fit inside the box's 8 px of room on every side.
     expect(html).toMatch(
-      /<foreignObject x="0" y="0" width="200" height="88"><div class="h-full p-2"/,
+      /<foreignObject x="0" y="0" width="200" height="88"><div class="h-full p-2 /,
     )
   })
 

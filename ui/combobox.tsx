@@ -45,6 +45,9 @@ import { useLabels } from "./i18n.tsx"
  * | `Enter`               | consumed, no-op                           | selects the active option, closes       |
  * | `Escape`              | consumed, no-op, reaches a dialog         | closes, drops the query, stops there    |
  * | `Tab`                 | not consumed anywhere                     | list closes when focus leaves the input |
+ *
+ * "Option" in the table means an enabled one: the keys skip a disabled option, and `Enter` on one
+ * changes nothing.
  */
 export type ComboboxKey =
   | "ArrowDown"
@@ -214,15 +217,20 @@ export function comboboxSections<T>(
  *
  * The component's key handler takes the same path, so what these tests pin is what the browser runs.
  *
+ * Arrows, `Home` and `End` step over a disabled option, and over every one, which leaves nothing
+ * active. `Enter` on a disabled option changes nothing.
+ *
  * @param state State before the press.
  * @param key The pressed key, from the table above.
  * @param count Length of the *filtered* list — the list on screen, not the `items` prop.
+ * @param isDisabled Whether the option at an index may not be highlighted or chosen. Default: none.
  * @returns The next state, plus `handled: false` for a key the combobox does not act on.
  */
 export function nextComboboxState(
   state: ComboboxState,
   key: ComboboxKey,
   count: number,
+  isDisabled: (index: number) => boolean = () => false,
 ): ComboboxKeyResult {
   const { activeIndex, isOpen } = state
   const empty = count === 0
@@ -234,24 +242,38 @@ export function nextComboboxState(
     isOpen: open,
     handled: true,
   })
+  /** The first enabled index from `start` on, stepping by `step` and wrapping; `-1` for none. */
+  const enabled = (start: number, step: 1 | -1) => {
+    for (let i = 0; i < count; i++) {
+      const index = (start + step * i + count) % count
+      if (!isDisabled(index)) return index
+    }
+    return -1
+  }
 
   switch (key) {
     case "ArrowDown":
       if (empty) return next(activeIndex, true)
-      return next(activeIndex >= last ? first : activeIndex < first ? first : activeIndex + 1, true)
+      return next(
+        enabled(activeIndex >= last ? first : activeIndex < first ? first : activeIndex + 1, 1),
+        true,
+      )
     case "ArrowUp":
       if (empty) return next(activeIndex, true)
-      return next(activeIndex <= first ? last : activeIndex > last ? last : activeIndex - 1, true)
+      return next(
+        enabled(activeIndex <= first ? last : activeIndex > last ? last : activeIndex - 1, -1),
+        true,
+      )
     case "Alt+ArrowDown":
       return next(-1, true)
     case "Alt+ArrowUp":
       return next(-1, false)
     case "Home":
-      return isOpen && !empty ? next(first, true) : keep()
+      return isOpen && !empty ? next(enabled(first, 1), true) : keep()
     case "End":
-      return isOpen && !empty ? next(last, true) : keep()
+      return isOpen && !empty ? next(enabled(last, -1), true) : keep()
     case "Enter":
-      return isOpen ? next(-1, false) : keep()
+      return isOpen && !(activeIndex >= 0 && isDisabled(activeIndex)) ? next(-1, false) : keep()
     case "Escape":
       return isOpen ? next(-1, false) : keep()
     default:
@@ -276,7 +298,8 @@ export interface ComboboxKeyAction {
 
 /**
  * The whole key decision table of the combobox: state, `preventDefault` and selection, decided
- * purely from the key, the current state and the length of the filtered list.
+ * purely from the key, the current state, the length of the filtered list and which of its options
+ * are disabled.
  *
  * A superset of {@link nextComboboxState}, which owns the highlight arithmetic. This function adds
  * the two things the DOM handler needs beyond it: whether the key belongs to the browser after all,
@@ -290,20 +313,24 @@ export interface ComboboxKeyAction {
  * @param key Key from the table above.
  * @param state State before the press.
  * @param count Length of the filtered list.
+ * @param isDisabled Whether the option at an index may not be highlighted or chosen. Default: none.
  */
 export function comboboxKeyAction(
   key: ComboboxKey,
   state: ComboboxState,
   count: number,
+  isDisabled: (index: number) => boolean = () => false,
 ): ComboboxKeyAction {
-  const target = nextComboboxState(state, key, count)
+  const target = nextComboboxState(state, key, count, isDisabled)
   const next: ComboboxState = { activeIndex: target.activeIndex, isOpen: target.isOpen }
   const caret = key === "Home" || key === "End"
   if (key === "Escape") {
     return { state: next, preventDefault: true, stopPropagation: state.isOpen, select: -1 }
   }
   if (key === "Enter") {
-    const chosen = state.isOpen && state.activeIndex >= 0 ? state.activeIndex : -1
+    const chosen = state.isOpen && state.activeIndex >= 0 && !isDisabled(state.activeIndex)
+      ? state.activeIndex
+      : -1
     return { state: next, preventDefault: true, stopPropagation: false, select: chosen }
   }
   return { state: next, preventDefault: !caret || state.isOpen, stopPropagation: false, select: -1 }
@@ -485,7 +512,10 @@ export interface ComboboxProps<T> extends ComboboxNamingProps {
   createErrorMessage?: (query: string) => string
   /** Custom option markup. Keep it inside the `role="option"` element the component renders. */
   renderOption?: (item: T, state: ComboboxOptionState) => ComponentChildren
-  /** Marks an item unselectable: rendered `aria-disabled`, and a click on it does nothing. */
+  /**
+   * Marks an item unselectable: rendered `aria-disabled`, the arrow keys, `Home` and `End` skip it,
+   * and neither a click nor `Enter` selects it.
+   */
   isItemDisabled?: (item: T) => boolean
   /** Shown in the input while nothing is selected. English default, `"Choose…"`; override at will. */
   placeholder?: string
@@ -970,6 +1000,15 @@ export function Combobox<T>({
   }
 
   const close = () => apply({ isOpen: false, activeIndex: -1 })
+  // Runs once, after hydration. Preact does not overwrite an input's `value` while hydrating, so
+  // text typed before the bundle ran is still in the field and unknown to `draft`. Take it as a
+  // keystroke. Unfocused, it stays as the draft, but only while no selection hides it.
+  useEffect(() => {
+    const text = inputRef.current?.value ?? ""
+    if (controlledQuery !== undefined || text === inputValue) return
+    if (document.activeElement === inputRef.current) onTyped(text)
+    else if (!hasSelection) setQuery(text)
+  }, [])
   useDismiss(rootRef, isOpen.value, close)
 
   /**
@@ -1048,10 +1087,15 @@ export function Combobox<T>({
     if (replacesLabel(event)) event.currentTarget.select()
     const key = comboboxKey(event)
     if (key === undefined) return
-    const action = comboboxKeyAction(key, {
-      activeIndex: active,
-      isOpen: isOpen.value,
-    }, rowCount)
+    const action = comboboxKeyAction(
+      key,
+      {
+        activeIndex: active,
+        isOpen: isOpen.value,
+      },
+      rowCount,
+      (index) => index < rows.length && isDisabled(rows[index]),
+    )
     if (action.preventDefault) event.preventDefault()
     if (action.stopPropagation) event.stopPropagation()
     if (action.select >= 0) {
@@ -1060,7 +1104,7 @@ export function Combobox<T>({
         return
       }
       const item = rows[action.select]
-      if (item !== undefined) select(item)
+      if (item !== undefined && !isDisabled(item)) select(item)
       return
     }
     apply(action.state)
