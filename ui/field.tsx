@@ -7,7 +7,7 @@ import {
   type JSX,
   type VNode,
 } from "preact"
-import { fieldErrorClass, fieldHintClass } from "./field-internals.ts"
+import { fieldErrorClass, fieldHintClass, FieldLabelTarget } from "./field-internals.ts"
 
 /**
  * The DOM attributes of one {@link Field}, handed to the control.
@@ -56,7 +56,8 @@ export interface FieldCount {
   value: number
   /** The most it may hold. A whole number above 0. */
   max: number
-  /** The count shows once `value` reaches this. Default: 90 % of `max`, rounded down. */
+  /** The count shows once `value` reaches this. Default: 90 % of `max`, rounded down. A NaN or
+   * negative value counts as 0. */
   from?: number
   /** The count's words. Default: `"1,850 / 2,000"`, with English digit grouping. */
   text?: (value: number, max: number) => string
@@ -290,7 +291,11 @@ export function Field(
   return (
     <div class={className}>
       {!suffix && labelElement}
-      <div class="mt-2">{control}</div>
+      <div class="mt-2">
+        <FieldLabelTarget.Provider value={labelElement ? labelTarget(labelFor, id) : undefined}>
+          {control}
+        </FieldLabelTarget.Provider>
+      </div>
       {suffix && labelElement}
       {message !== undefined && (
         <p id={errorId} class={fieldErrorClass} aria-live="polite">{message}</p>
@@ -330,7 +335,10 @@ function countFrom(id: string, count: FieldCount): number {
   if (!Number.isInteger(count.max) || count.max < 1) {
     throw new TypeError(`Field(${id}): count.max must be a whole number above 0, got ${count.max}.`)
   }
-  return count.from ?? Math.floor(count.max * 0.9)
+  const { from } = count
+  if (from === undefined) return Math.floor(count.max * 0.9)
+  // A NaN would hide the count forever, since every comparison with it is false.
+  return Number.isNaN(from) || from < 0 ? 0 : from
 }
 
 /**

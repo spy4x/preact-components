@@ -173,9 +173,9 @@ describe("ImportMapper", () => {
     expect(html).toContain(
       "<li>Can't read &quot;n/a&quot; as an amount.</li><li>The payee is empty.</li>",
     )
-    // In the dark palette a hovered note takes red-300: red-400 reads 3.6:1 on the hover fill.
+    // A hovered note takes the danger-on-hover token: dark red-400 reads 3.6:1 on the hover fill.
     expect(html).toMatch(
-      /<td colspan="4" class="pt-0! text-danger dark:\[tr:hover>&amp;\]:text-red-300">/,
+      /<td colspan="4" class="pt-0! text-danger \[tr:hover>&amp;\]:text-danger-on-hover">/,
     )
     const cleanRow = /<th scope="row" id="imp-line-2"[^>]*>(.*?)<\/th>/.exec(html)?.[1] ?? ""
     expect(cleanRow).not.toContain("Problem")
@@ -258,6 +258,15 @@ describe("ImportMapper", () => {
       "Line 7: Bad payee.",
     ])
     expect(html).toContain(">6 of 6 rows have a problem</p>")
+  })
+
+  it("lists every error of a row in its summary item, not only the first", () => {
+    const html = draw({
+      preview: [{ line: 7, values: {}, errors: ["Bad date.", "The payee is empty."] }],
+    })
+    const rows = [...html.matchAll(/<button[^>]*>(Line [^<]*)<\/button><span[^>]*>([^<]*)</g)]
+      .map(([, label, message]) => `${label}: ${message}`)
+    expect(rows).toEqual(["Line 7: Bad date. The payee is empty."])
   })
 
   it("lets a long text cell keep up to 32 characters a line before it wraps", () => {

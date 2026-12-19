@@ -107,7 +107,8 @@ export const COMBOBOX_STATE = `(() => {
  *
  * @param devtools The connected session.
  */
-export async function scrollToParked(devtools: Devtools): Promise<void> {
-  await centreInView(devtools, `globalThis.__verifyCombobox?.input ?? null`)
+export async function scrollToParked(devtools: Devtools): Promise<boolean> {
+  const centred = await centreInView(devtools, `globalThis.__verifyCombobox?.input ?? null`)
   await pointerToCorner(devtools)
+  return centred
 }

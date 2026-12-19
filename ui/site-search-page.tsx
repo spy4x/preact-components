@@ -6,8 +6,9 @@ import type { SearchEntry, SearchIndex } from "@spy4x/search"
 import { isSiteHref, searchSite, type SiteIndex } from "./site-search-index.ts"
 
 /**
- * Where `SiteSearch`'s trigger leads until the page hydrates: the site's search page at `/search`,
- * with the query in `q`. The site serves it with {@link searchPage}.
+ * Where `SiteSearch`'s trigger leads until the page hydrates, unless its `searchPage` prop says
+ * otherwise: the site's search page at `/search`, with the query in `q`. The site serves it with
+ * {@link searchPage}.
  */
 export const SITE_SEARCH_PAGE = "/search?q="
 

@@ -39,6 +39,14 @@ async function openCurrencyDialog(
 const listOpens = (page: Page, field: Locator) =>
   field.and(page.locator(`[aria-expanded="true"]`)).waitFor()
 
+/** Focus on the field opened nothing, read after two frames so a pending render has shown. */
+async function staysClosed(page: Page, field: Locator) {
+  await field.and(page.locator(":focus")).waitFor()
+  await twoFrames(page)
+  const expanded = await field.getAttribute("aria-expanded")
+  if (expanded !== "false") throw new Error(`focus opened the list (aria-expanded ${expanded})`)
+}
+
 /** Scroll positions of the dialog, the page and the field's popup, with the popup's active row. */
 function scrolls(page: Page) {
   return page.evaluate((selector) => {
@@ -132,14 +140,14 @@ function dialogSpecs(): Spec[] {
     },
     {
       name: "CurrencyField with autoFocus in a Modal: Tab back into the field after leaving it " +
-        "opens the list, since only the first focus is quiet",
+        "leaves the list closed, like every focus",
       pageId: "ui",
       run: async (page) => {
         const { dialog, field } = await openCurrencyDialog(page)
         await field.press("Shift+Tab")
         await dialog.getByRole("button", { name: "Close" }).and(page.locator(":focus")).waitFor()
         await page.keyboard.press("Tab")
-        await listOpens(page, field)
+        await staysClosed(page, field)
       },
     },
     {
@@ -245,6 +253,17 @@ function currencySpecs(): Spec[] {
     pick("€"),
     pick("R$", "Brazilian Real", "BRL"),
     {
+      name: "CurrencyField in a Field: the input is named by the Field's label, with no aria-label",
+      pageId: "ui",
+      run: async (page) => {
+        const card = page.locator("#demo-CurrencyField")
+        const field = card.getByRole("combobox", { name: "Account currency", exact: true })
+        await field.waitFor()
+        const own = await field.getAttribute("aria-label")
+        if (own !== null) throw new Error(`the input carries aria-label="${own}"`)
+      },
+    },
+    {
       name: "CurrencyField: with nothing typed, the recent codes come first in their order",
       pageId: "ui",
       run: async (page) => {
@@ -275,7 +294,7 @@ function currencySpecs(): Spec[] {
       },
     },
     {
-      name: "CurrencyField without autoFocus: Tab into the field opens its list, as before",
+      name: "CurrencyField without autoFocus: Tab into the field leaves its list closed",
       pageId: "ui",
       run: async (page) => {
         const card = page.locator("#demo-CurrencyField")
@@ -284,7 +303,7 @@ function currencySpecs(): Spec[] {
         await card.locator(`[data-e2e="currency-dialog-open"]`).focus()
         await page.keyboard.press("Shift+Tab")
         await field.and(page.locator(":focus")).waitFor()
-        await listOpens(page, field)
+        await staysClosed(page, field)
       },
     },
     {

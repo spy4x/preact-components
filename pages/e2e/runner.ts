@@ -14,7 +14,9 @@ import { type GuidePageId } from "@spy4x/preact-ui-guide/registry"
 import { pageHref } from "@spy4x/preact-ui-guide/routes"
 import { check, describeError } from "../checks/harness.ts"
 import { LOCAL_MAP_TILES_FLAG } from "../src/site.ts"
+import { prSpecs } from "./select.ts"
 import { runInOrder } from "./ordered-pool.ts"
+import { runWithDeadlines, type SpecResult } from "./spec-deadline.ts"
 
 /** One browser check written with Playwright. */
 export interface Spec {
@@ -63,30 +65,29 @@ const SPEC_TIMEOUT_MS = 120_000
  * does not export a `specs` list with at least one spec is an error rather than an empty file,
  * because it would otherwise look covered and run nothing.
  *
- * @returns The specs of every file, in file-name order and each file's own order.
+ * @returns All specs, narrowed only for sharded spec-only pull requests.
  * @throws When a spec file exports no `specs` list, or an empty one.
  */
-export async function loadSpecs(): Promise<Spec[]> {
+export async function loadSpecs(shards?: number): Promise<Spec[]> {
   const directory = new URL("./", import.meta.url)
   const files: string[] = []
   for await (const entry of Deno.readDir(directory)) {
     if (entry.isFile && entry.name.endsWith(".spec.ts")) files.push(entry.name)
   }
-  const specs: Spec[] = []
+  const byPath = new Map<string, Spec[]>()
   for (const file of files.sort()) {
     const module: { specs?: unknown } = await import(new URL(file, directory).href)
     if (!Array.isArray(module.specs) || module.specs.length === 0) {
       throw new Error(`pages/e2e/${file} exports no \`specs\` list with a spec in it`)
     }
-    specs.push(...module.specs as Spec[])
+    byPath.set(`pages/e2e/${file}`, module.specs as Spec[])
   }
-  return specs
-}
-
-/** What one spec came to: the check it records. */
-interface SpecResult {
-  ok: boolean
-  detail: string
+  return prSpecs(
+    byPath,
+    shards,
+    Deno.env.get("CI_PIPELINE_EVENT"),
+    Deno.env.get("CI_PIPELINE_FILES"),
+  )
 }
 
 /**
@@ -133,45 +134,49 @@ export async function runSpecs(target: E2eTarget, specs: readonly Spec[]): Promi
 }
 
 /**
- * Run one spec in a browser context of its own, opened for it and closed after it.
+ * Run one spec in a browser context of its own, opened for it and closed after it. Opening the
+ * context and running the spec share the spec's deadline; closing it has a locator's.
  *
  * @returns The spec's check; never rejects.
  */
-async function runSpec(browser: Browser, target: E2eTarget, spec: Spec): Promise<SpecResult> {
-  const context = await browser.newContext({ colorScheme: spec.colorScheme ?? "light" })
-  context.setDefaultTimeout(ACTION_TIMEOUT_MS * target.cpuThrottle)
-  context.setDefaultNavigationTimeout(NAVIGATION_TIMEOUT_MS * target.cpuThrottle)
-  let deadline: ReturnType<typeof setTimeout> | undefined
-  try {
-    const detail = await Promise.race([
-      (async () => {
-        // The same switch `verify` sets for its own page: the Map card draws a local tile.
-        await context.addInitScript(`globalThis.${LOCAL_MAP_TILES_FLAG} = true`)
-        const page = await context.newPage()
-        if (target.cpuThrottle > 1) {
-          const session = await context.newCDPSession(page)
-          await session.send("Emulation.setCPUThrottlingRate", { rate: target.cpuThrottle })
-        }
-        await page.goto(target.url + pageHref(spec.pageId))
-        await page.locator(`html[data-hydrated="true"]`).waitFor()
-        // Not the page's own `data-guide-page`: it is drawn before the effects of the cards on it
-        // run, and a key pressed in between reaches no listener (#1544).
-        await page.locator(`html[data-shown-page="${spec.pageId}"]`).waitFor({ state: "attached" })
-        return await spec.run(page)
-      })(),
-      new Promise<never>((_, reject) => {
-        const ms = SPEC_TIMEOUT_MS * target.cpuThrottle
-        deadline = setTimeout(() => reject(new Error(`no result after ${ms}ms`)), ms)
-      }),
-    ])
-    return { ok: true, detail: detail ?? "" }
-  } catch (error) {
-    // Playwright's message carries its call log on further lines; the report is one line each.
-    return { ok: false, detail: describeError(error).replace(/\s+/g, " ").trim() }
-  } finally {
-    clearTimeout(deadline)
-    await context.close().catch((error) =>
-      console.error(`e2e: closing the context of "${spec.name}" failed: ${describeError(error)}`)
-    )
-  }
+function runSpec(browser: Browser, target: E2eTarget, spec: Spec): Promise<SpecResult> {
+  return runWithDeadlines({
+    open: async () => {
+      const context = await browser.newContext({ colorScheme: spec.colorScheme ?? "light" })
+      context.setDefaultTimeout(ACTION_TIMEOUT_MS * target.cpuThrottle)
+      context.setDefaultNavigationTimeout(NAVIGATION_TIMEOUT_MS * target.cpuThrottle)
+      return context
+    },
+    run: async (context) => {
+      // The same switch `verify` sets for its own page: the Map card draws a local tile.
+      await context.addInitScript(`globalThis.${LOCAL_MAP_TILES_FLAG} = true`)
+      const page = await context.newPage()
+      if (target.cpuThrottle > 1) {
+        const session = await context.newCDPSession(page)
+        await session.send("Emulation.setCPUThrottlingRate", { rate: target.cpuThrottle })
+      }
+      // Hydrate the real catalogue, but skip layout of the thousands of nodes the first
+      // route immediately removes. Only the initial navigation belongs to the runner:
+      // specs that reload to measure the prerendered guide must see it normally.
+      const setup = await page.addInitScript(() => {
+        if (globalThis.self !== globalThis.top) return
+        const sheet = new CSSStyleSheet()
+        sheet.replaceSync('[data-guide-page="all"] { display: none !important }')
+        document.adoptedStyleSheets.push(sheet)
+      })
+      await page.goto(target.url + pageHref(spec.pageId))
+      await setup.dispose()
+      await page.locator(`html[data-hydrated="true"]`).waitFor()
+      // Not the page's own `data-guide-page`: it is drawn before the effects of the cards on it
+      // run, and a key pressed in between reaches no listener (#1544).
+      await page.locator(`html[data-shown-page="${spec.pageId}"]`).waitFor({ state: "attached" })
+      return await spec.run(page)
+    },
+    close: (context) => context.close(),
+    closeFailed: (error) =>
+      console.error(`e2e: closing the context of "${spec.name}" failed: ${describeError(error)}`),
+  }, {
+    runMs: SPEC_TIMEOUT_MS * target.cpuThrottle,
+    closeMs: ACTION_TIMEOUT_MS * target.cpuThrottle,
+  })
 }

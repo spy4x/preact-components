@@ -183,8 +183,8 @@ function TypographyDemo() {
           pointer is on it, with the components' focus ring.
         </li>
         <li>
-          <a href="#surfaces" data-e2e="plain-link">A plain link</a>, with no class: under{" "}
-          <code>.theme-base</code> it draws the same ring.
+          <a class="underline" href="#surfaces" data-e2e="plain-link">A plain link</a>, with no ring
+          class, only <code>underline</code>: under <code>.theme-base</code> it draws the same ring.
         </li>
       </ul>
       <p class="text-xs text-muted">
@@ -326,6 +326,9 @@ const WARM_TOKENS = [
   "--color-accent-700: oklch(0.6 0.17 47)",
   "--color-accent-600: oklch(0.6 0.17 47)",
   "--color-accent-foreground: oklch(0.17 0.01 60)",
+  "--color-primary-fill: oklch(0.705 0.19 47)",
+  "--color-primary-fill-hover: oklch(0.6 0.17 47)",
+  "--color-primary-fill-foreground: oklch(0.17 0.01 60)",
   "--color-selected: oklch(0.33 0.012 60)",
   "--color-selected-foreground: oklch(0.94 0.012 80)",
   "--color-selected-hover: oklch(0.37 0.012 60)",
@@ -398,6 +401,8 @@ function TokenClassesDemo() {
         </span>
         <span class={`bg-selected-soft-hover text-selected ${swatch}`}>bg-selected-soft-hover</span>
         <span class={`bg-hover ${swatch}`}>bg-hover</span>
+        {/* Danger text on a hovered or focused row: red-700 in light, red-300 in dark. */}
+        <span class={`bg-hover text-danger-on-hover ${swatch}`}>text-danger-on-hover</span>
         <span class={`bg-track ${swatch}`}>bg-track</span>
         <span class={`bg-foreground text-canvas ${swatch}`}>bg-foreground</span>
         <span class={`bg-scrim text-scrim-foreground ${swatch}`}>bg-scrim</span>
@@ -406,6 +411,12 @@ function TokenClassesDemo() {
         <span class={`bg-info text-info-foreground ${swatch}`}>bg-info</span>
         <span class={`text-info border-info ${outlined}`}>text-info</span>
         <span class={`text-warning border-warning ${outlined}`}>border-warning</span>
+        <span class={`bg-primary-fill text-primary-fill-foreground ${swatch}`}>
+          bg-primary-fill
+        </span>
+        <span class={`bg-primary-fill-hover text-primary-fill-foreground ${swatch}`}>
+          bg-primary-fill-hover
+        </span>
         <span class={`bg-danger-fill text-danger-fill-foreground ${swatch}`}>bg-danger-fill</span>
         <span class={`bg-danger-fill-hover text-danger-fill-foreground ${swatch}`}>
           bg-danger-fill-hover
@@ -599,6 +610,7 @@ export const surfaceDemos = {
       "bg-selected-hover",
       "bg-selected-soft-hover",
       "bg-hover",
+      "text-danger-on-hover",
       "bg-track",
       "bg-foreground",
       "text-canvas",
@@ -613,6 +625,9 @@ export const surfaceDemos = {
       "text-info",
       "border-info",
       "text-info-foreground",
+      "bg-primary-fill",
+      "bg-primary-fill-hover",
+      "text-primary-fill-foreground",
       "bg-danger-fill",
       "bg-danger-fill-hover",
       "bg-danger",
@@ -671,6 +686,8 @@ export const surfaceDemos = {
       "text-muted",
       "border-subtle",
       "rounded-card",
+      "bg-primary-fill",
+      "text-primary-fill-foreground",
       "bg-danger-fill",
       "bg-selected",
       "bg-selected-soft",
@@ -681,7 +698,6 @@ export const surfaceDemos = {
       "ring-offset-focus",
       "rounded-control",
       "shadow-raised",
-      "text-accent-foreground",
       "text-danger-fill-foreground",
       "text-foreground",
       "text-placeholder",

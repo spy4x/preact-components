@@ -51,7 +51,7 @@ describe("the [WIP] pull request workflows", () => {
   it("runs no browser step on a push to main", () => {
     const browser = Object.entries(full.steps)
       .filter(([name]) => name === "pages-build" || name.startsWith("verify-"))
-    expect(browser.length).toBe(7)
+    expect(browser.length).toBe(11)
     const onPush = browser.filter(([, step]) =>
       !step.when || [step.when].flat().some((w) => !w.event || events(w).includes("push"))
     ).map(([name]) => name)
@@ -62,4 +62,29 @@ describe("the [WIP] pull request workflows", () => {
     expect(Object.keys(wip.steps)).toEqual(["check"])
     expect(wip.steps.check).toEqual(full.steps.check)
   })
+})
+
+Deno.test("browser steps skip server code, and only non-e2e steps skip e2e-only edits", () => {
+  for (const [name, step] of Object.entries(full.steps)) {
+    if (name !== "pages-build" && !name.startsWith("verify-")) continue
+    const exclude = ["*.md", "**/*.md", "server/*.ts"]
+    if (name === "verify-ui" || name === "verify-rest") {
+      exclude.push("pages/e2e/*.spec.ts", "pages/e2e/runner.ts")
+    }
+    expect(step.when, name).toEqual([
+      { event: ["pull_request", "pull_request_metadata"], path: { exclude } },
+      { event: "cron", cron: "nightly" },
+    ])
+  }
+})
+
+Deno.test("the first shard pair still waits for the build when other checks are absent", () => {
+  for (const name of ["verify-e2e-1", "verify-e2e-2"]) {
+    expect(full.steps[name]).toMatchObject({
+      depends_on: ["pages-build", { name: "verify-ui", optional: true }, {
+        name: "verify-rest",
+        optional: true,
+      }],
+    })
+  }
 })

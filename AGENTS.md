@@ -12,15 +12,16 @@ demo site and the browser checks, and is not published.
 ## Commands
 
 ```bash
-deno task check   # check:all (fmt:check, lint, ts:check, test) in a heavy.sh slot; all must pass
+deno task check   # check:all (fmt:check, lint, ts:check, test:run) in a heavy.sh slot; all must pass
+deno task guards  # the repo-wide guards (sleeps, generated files, issue numbers), ~10 s; before review
 deno task fix     # lint --fix, then fmt
 deno test --no-prompt --allow-read --allow-env ui/button.test.tsx   # one test file
-deno task llms    # rewrite llms.txt and llms-full.txt after an export, JSDoc or README change
+deno task llms    # rewrite llms/<package>.txt after an export, JSDoc or README change
 deno task --cwd pages build && deno task --cwd pages verify --only=ui   # one package's browser checks
 deno task --cwd pages verify --component=<name>   # one ui component's browser checks and specs
 ```
 
-A few test files need more permissions; the `test` task in `deno.jsonc` lists them.
+A few test files need more permissions; the `test:run` task in `deno.jsonc` lists them.
 
 **Mutations.** Prove each `Mutation:` line with the narrowest run that guards it. A unit-tested
 decision: the one-file command above, no build (about 2 s). A browser-checked one: one `build` per
@@ -41,9 +42,10 @@ Business wording, one app's data model, or a renamed copy of something generic d
 - Removing an export breaks apps: move every app that imports it onto a replacement first.
 - This is a public repository: no private application's code, paths, file lists or vocabulary,
   and never a raw production URL.
-  Known mentions are tracked in [#859](https://github.com/spy4x/preact-components/issues/859); do
-  not remove one in an unrelated change. A project deleted before its components were extracted is
-  not a source; do not name it.
+  Known mentions are tracked in [#1607](https://github.com/spy4x/preact-components/issues/1607)
+  and [#1928](https://github.com/spy4x/preact-components/issues/1928); do not remove one in an
+  unrelated change. A project deleted before its components were extracted is not a source; do not
+  name it.
 
 ## Adding a package
 
@@ -54,8 +56,9 @@ Business wording, one app's data model, or a renamed copy of something generic d
   and `pages` have one.
 - Add the directory to `packageIds` or `helperPackageIds` (`ui-guide/registry-ids.ts`), or to
   `EXCLUDED_PACKAGES` (`ui-guide/coverage.ts`) with a reason, to `PUBLISHED_PACKAGES`
-  (`infra/scripts/private-names.ts`) and to `WORKSPACE_DIRECTORIES` (`pages/build-fingerprint.ts`;
-  its test checks it against `deno.jsonc`).
+  (`infra/scripts/private-names.ts`), to the `jsr` list in `.ringmaster/release.json` (its test
+  checks it against `PUBLISHED_PACKAGES`) and to `WORKSPACE_DIRECTORIES`
+  (`pages/build-fingerprint.ts`; its test checks it against `deno.jsonc`).
 - Add a row to the "Scope" table in `docs/maintaining.md`, a `deno add` line in `docs/usage.md`, a
   link in the README's "Packages" table and, for a package in `packageIds`, a complete list of its
   components in its own README; `infra/scripts/export-lists.test.ts` checks all four.
@@ -79,23 +82,31 @@ one `needs-decision` issue, so they do not hold back the rest of their area.
 
 ## Checks
 
-- `llms.txt` and `llms-full.txt` are generated from exports, first JSDoc sentences and package
-  READMEs; never hand-edit them. Every export needs a JSDoc summary sentence. A test fails when they
-  are stale.
+- `llms/<package>.txt` is generated from exports, first JSDoc sentences and README tables; never
+  hand-edit it. Every export needs a JSDoc summary sentence. A test fails when a file is stale,
+  missing or extra. The site build joins them, with the READMEs, into `llms.txt` and
+  `llms-full.txt` (`docs/maintaining.md`, "Generated llms files").
 - `publish:dry` refuses a dirty tree, so it is not in `check`; CI runs it after `check`.
 - Heavy tasks (`check`, `pages` `verify` and `screenshots`, `demo-video`) go through
   `infra/scripts/heavy.sh`: they wait for a slot of the machine-wide limiter when the machine has
   one, and run plainly elsewhere (CI).
+- `check`, `fmt` and `fmt:check` run on the Deno version CI pins (`infra/scripts/pinned-deno.sh`),
+  downloaded once into `~/.cache/deno-pinned/<version>/`, because another `deno fmt` version
+  formats some files differently.
 - **Behaviour needs a browser check.** String-render tests never run an effect, a ref, a key press,
-  a focus change or a timer. A new browser check, or one you edit, is a Playwright spec in
-  `pages/e2e/<package>.spec.ts` with axe-core; untouched ones stay in `pages/checks/`. Read
+  a focus change or a timer. A new browser check, or one you edit, is a Playwright spec with
+  axe-core in `pages/e2e/<package>.spec.ts`, or in `pages/e2e/ui/<component>.spec.ts` for a `ui`
+  component; untouched ones stay in `pages/checks/`. Read
   [`pages/README.md`](./pages/README.md), "Writing a browser check", first. `build` before
   `verify` after any change outside the verify-only files ("Mutations" above); `--static` and
   `--only` are not full runs. On a busy machine run the full run in parts
   (same file, "Running a full run in parts").
-- CI: Woodpecker runs `check`, `publish:dry`, the build and the browser checks (`e2e` in four
-  shards) on every PR and every push to `main`; a PR whose title starts with `[WIP]` runs only
-  `check` (`.woodpecker/wip.yml`). GitHub Actions only deploys `main` to Pages.
+- CI (`.woodpecker/woodpecker.yml`): Woodpecker runs `check` and `publish:dry` on every PR and
+  every push to `main`. The build and the browser checks (`verify-ui`, `e2e` in eight shards and
+  `verify-rest`) run only on a ready PR and on the nightly cron, never on a push to `main`, and a
+  PR limited to Markdown and top-level server TypeScript skips them. See the browser test path in
+  `pages/README.md` for narrower spec-only runs. A PR whose title starts with `[WIP]` runs only `check`
+  (`.woodpecker/wip.yml`). GitHub Actions only deploys `main` to Pages.
 
 ## Releases
 
@@ -144,7 +155,10 @@ decides who may edit; `CrudList` takes `canAdd?: () => boolean` the same way.
 
 **Labels.** Every user-visible string has an English default and a prop that overrides it. The
 exception is a name only the caller knows, such as an icon-only trigger's accessible name: a
-required prop.
+required prop. The overrides go in one `labels?: { ... }` object, which `useLabels` (`ui/i18n.tsx`)
+resolves field by field, so a caller translates every component the same way. A component with flat
+`somethingLabel?: string` props moves them into `labels` only together with another breaking change
+to it, keeping each flat prop as a deprecated alias for one major.
 
 **Every change updates the UI guide.** A new or changed component updates its `ui-guide/` card in
 the same PR (a new prop gets a demo, a changed default changes the snippet); a new or changed helper

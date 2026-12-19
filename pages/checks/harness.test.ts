@@ -11,8 +11,11 @@
  * block recorded any checks before it threw.
  */
 
+import { fromFileUrl, join } from "@std/path"
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { stub } from "@std/testing/mock"
+import { FakeTime } from "@std/testing/time"
 import {
   BlockOutcome,
   blocksThatRan,
@@ -24,8 +27,13 @@ import {
   Devtools,
   DevtoolsClosedError,
   filteredRunLine,
+  frameOverviewHydrates,
+  hold,
+  holdMs,
   linearChannel,
+  loadFactor,
   navigateAndLoad,
+  openGuidePage,
   PAGE_UNTIL,
   type PageReader,
   PhaseVerdict,
@@ -35,11 +43,16 @@ import {
   readOr,
   relativeLuminance,
   reloadAndHydrate,
+  requireCentreInView,
+  resolveActiveBlocks,
   ringGapProbePoints,
   Run,
   samePixel,
+  scaleTimeout,
   selectBlocks,
+  setTimeoutScale,
   settledScroll,
+  timeoutScale,
 } from "./harness.ts"
 
 /** A block that records one passing check per name it is given and returns. */
@@ -483,6 +496,80 @@ describe("selectBlocks", () => {
     expect(selection.selected).toEqual([])
     expect(selection.excluded.map((block) => block.name)).toEqual(["theme", "ui"])
     expect(selection.unknown).toEqual([])
+  })
+})
+
+describe("resolveActiveBlocks", () => {
+  const all = [passing("theme"), passing("icons"), passing("ui"), passing("e2e")]
+
+  it("returns every block when neither --only nor --except is passed", () => {
+    const result = resolveActiveBlocks(all, {})
+
+    expect(result).toEqual({ ok: true, blocks: all })
+  })
+
+  it("returns every block except the named ones for --except (#1805)", () => {
+    const result = resolveActiveBlocks(all, { except: ["ui", "e2e"] })
+
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      expect(result.blocks.map((block) => block.name)).toEqual(["theme", "icons"])
+    }
+  })
+
+  it("returns only the named blocks in original order for --only", () => {
+    const result = resolveActiveBlocks(all, { only: ["e2e", "theme"] })
+
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      expect(result.blocks.map((block) => block.name)).toEqual(["theme", "e2e"])
+    }
+  })
+
+  it("refuses --only and --except passed together", () => {
+    const result = resolveActiveBlocks(all, { only: ["ui"], except: ["e2e"] })
+
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.check).toBe("--only and --except are not passed together")
+    }
+  })
+
+  it("refuses an unknown or empty --only list", () => {
+    const unknown = resolveActiveBlocks(all, { only: ["bogus"] })
+    expect(unknown.ok).toBe(false)
+    if (!unknown.ok) {
+      expect(unknown.check).toBe("--only names only known package blocks")
+      expect(unknown.detail).toContain("bogus")
+    }
+
+    const empty = resolveActiveBlocks(all, { only: [] })
+    expect(empty.ok).toBe(false)
+    if (!empty.ok) {
+      expect(empty.check).toBe("--only names at least one known package block")
+    }
+  })
+
+  it("refuses an unknown, empty, or all-matching --except list", () => {
+    const unknown = resolveActiveBlocks(all, { except: ["bogus"] })
+    expect(unknown.ok).toBe(false)
+    if (!unknown.ok) {
+      expect(unknown.check).toBe("--except names only known package blocks, and at least one")
+      expect(unknown.detail).toContain("bogus")
+    }
+
+    const empty = resolveActiveBlocks(all, { except: [] })
+    expect(empty.ok).toBe(false)
+    if (!empty.ok) {
+      expect(empty.check).toBe("--except names only known package blocks, and at least one")
+      expect(empty.detail).toContain("--except was empty")
+    }
+
+    const allExcluded = resolveActiveBlocks(all, { except: ["theme", "icons", "ui", "e2e"] })
+    expect(allExcluded.ok).toBe(false)
+    if (!allExcluded.ok) {
+      expect(allExcluded.check).toBe("--except leaves at least one package block to run")
+    }
   })
 })
 
@@ -1166,6 +1253,9 @@ describe("centreInView", () => {
     await centreInView(page, "document.body", 1_000)
 
     expect(seen[0]).toContain(`scrollIntoView({ block: "center" })`)
+    expect(seen[0].indexOf(`scrollIntoView({ block: "center" })`)).toBeLessThan(
+      seen[0].indexOf("getBoundingClientRect()"),
+    )
   })
 
   it("reports a missing element without waiting on the page", async () => {
@@ -1356,5 +1446,501 @@ describe("ringGapProbePoints", () => {
       { x: 97, y: 40 },
       { x: 88, y: 40 },
     ])
+  })
+})
+
+/** Run `body` with `setTimeoutScale(scale)` active and restore the scale to `1` afterwards. */
+async function withTimeoutScale(scale: number, body: () => Promise<void>): Promise<void> {
+  setTimeoutScale(scale)
+  try {
+    await body()
+  } finally {
+    setTimeoutScale(1)
+  }
+}
+
+/** Step a fake clock in `stepMs` increments so chained timers and microtasks resolve in turn. */
+async function advance(time: FakeTime, totalMs: number, stepMs = 100): Promise<void> {
+  await time.runMicrotasks()
+  for (let elapsed = 0; elapsed < totalMs; elapsed += stepMs) {
+    await time.tickAsync(Math.min(stepMs, totalMs - elapsed))
+  }
+}
+
+describe("timeout scaling for --cpu-throttle (#1873)", () => {
+  class ScriptedSocket {
+    onopen: (() => void) | null = null
+    onmessage: ((event: { data: string }) => void) | null = null
+    onclose: (() => void) | null = null
+    onerror: (() => void) | null = null
+    sent: string[] = []
+    #onSend: (raw: string, socket: ScriptedSocket) => void
+
+    constructor(onSend: (raw: string, socket: ScriptedSocket) => void) {
+      this.#onSend = onSend
+    }
+
+    send(data: string): void {
+      this.sent.push(data)
+      this.#onSend(data, this)
+    }
+
+    close(): void {}
+  }
+
+  async function withScriptedDevtools(
+    onSend: (raw: string, socket: ScriptedSocket) => void,
+    body: (devtools: Devtools, socket: ScriptedSocket) => Promise<void>,
+  ): Promise<void> {
+    const socket = new ScriptedSocket(onSend)
+    const real = globalThis.WebSocket
+    Object.defineProperty(globalThis, "WebSocket", {
+      configurable: true,
+      value: function FakeWebSocketConstructor() {
+        return socket
+      },
+    })
+    try {
+      const connecting = Devtools.connect("ws://fake")
+      socket.onopen?.()
+      const devtools = await connecting
+      await body(devtools, socket)
+    } finally {
+      Object.defineProperty(globalThis, "WebSocket", { configurable: true, value: real })
+    }
+  }
+
+  it("defaults timeoutScale to 1, scales budgets by it, and rejects invalid rates", () => {
+    expect(timeoutScale()).toBe(1)
+    expect(scaleTimeout(3_000)).toBe(3_000)
+
+    setTimeoutScale(4)
+    try {
+      expect(timeoutScale()).toBe(4)
+      expect(scaleTimeout(3_000)).toBe(12_000)
+    } finally {
+      setTimeoutScale(1)
+    }
+
+    expect(timeoutScale()).toBe(1)
+    expect(() => setTimeoutScale(0)).toThrow()
+    expect(() => setTimeoutScale(-1)).toThrow()
+    expect(() => setTimeoutScale(Number.NaN)).toThrow()
+    expect(() => setTimeoutScale(Number.POSITIVE_INFINITY)).toThrow()
+  })
+
+  it("initializes Devtools.callTimeoutMs using the active timeout scale", async () => {
+    await withTimeoutScale(4, async () => {
+      await withScriptedDevtools(() => {}, (devtools) => {
+        expect(devtools.callTimeoutMs).toBe(Devtools.DEFAULT_CALL_TIMEOUT_MS * 4)
+        return Promise.resolve()
+      })
+    })
+  })
+
+  it("scales poll's deadline with timeoutScale", async () => {
+    const time = new FakeTime()
+    try {
+      await withTimeoutScale(4, async () => {
+        let ready = false
+        let done: boolean | undefined
+        const pending = poll(() => Promise.resolve(ready), 100).then((value) => {
+          done = value
+        })
+
+        // Past the unscaled 100ms budget, still polling under 4x scale (400ms total).
+        await advance(time, 200)
+        expect(done).toBeUndefined()
+
+        ready = true
+        await advance(time, 100)
+        await pending
+        expect(done).toBe(true)
+      })
+    } finally {
+      time.restore()
+    }
+  })
+
+  it("scales PAGE_UNTIL's default and explicit deadlines with timeoutScale", async () => {
+    type Until = (ready: () => unknown, timeoutMs?: number) => Promise<boolean>
+    const time = new FakeTime()
+    try {
+      await withTimeoutScale(4, async () => {
+        const until = new Function(`return ${PAGE_UNTIL}`)() as Until
+        let ready = false
+        let explicitDone: boolean | undefined
+        const explicit = until(() => ready, 100).then((value) => {
+          explicitDone = value
+        })
+
+        await advance(time, 200, 20)
+        expect(explicitDone).toBeUndefined()
+
+        ready = true
+        await advance(time, 20, 20)
+        await explicit
+        expect(explicitDone).toBe(true)
+
+        // Default 3000ms scales to 12000ms too.
+        let defaultedDone: boolean | undefined
+        const defaulted = until(() => false).then((value) => {
+          defaultedDone = value
+        })
+        await advance(time, 6_000, 20)
+        expect(defaultedDone).toBeUndefined()
+        await advance(time, 6_020, 20)
+        await defaulted
+        expect(defaultedDone).toBe(false)
+      })
+    } finally {
+      time.restore()
+    }
+  })
+
+  it("scales settledScroll and centreInView deadlines with timeoutScale", async () => {
+    const time = new FakeTime()
+    try {
+      await withTimeoutScale(4, async () => {
+        let currentY = 0
+        const page: PageReader = {
+          evaluate<T>(expression: string): Promise<T> {
+            if (expression.startsWith("Math.round(globalThis.scrollY)")) {
+              return Promise.resolve(currentY as T)
+            }
+            return Promise.resolve(800 as T)
+          },
+        }
+
+        let settled: boolean | undefined
+        const pending = centreInView(page, "document.body", 150).then((value) => {
+          settled = value
+        })
+
+        // Past unscaled 150ms, still within 4 * 150 = 600ms.
+        await advance(time, 200)
+        expect(settled).toBeUndefined()
+
+        currentY = 800
+        await advance(time, 300)
+        await pending
+        expect(settled).toBe(true)
+      })
+    } finally {
+      time.restore()
+    }
+  })
+
+  it("scales openGuidePage's page-appearance wait and names the scaled budget on timeout", async () => {
+    const time = new FakeTime()
+    try {
+      await withTimeoutScale(4, async () => {
+        let shown = false
+        const page: PageReader = {
+          evaluate<T>(expression: string): Promise<T> {
+            if (expression.includes("data-guide-page")) return Promise.resolve(shown as T)
+            if (expression.startsWith("Math.round(globalThis.scrollY)")) {
+              return Promise.resolve(0 as T)
+            }
+            return Promise.resolve(null as T)
+          },
+        }
+
+        let opened = false
+        const pending = openGuidePage(page, "ui", 100).then(() => {
+          opened = true
+        })
+
+        await advance(time, 200)
+        expect(opened).toBe(false)
+
+        shown = true
+        await advance(time, 300)
+        await pending
+        expect(opened).toBe(true)
+
+        const failingPage: PageReader = {
+          evaluate<T>(expression: string): Promise<T> {
+            if (expression.includes("data-guide-page")) return Promise.resolve(false as T)
+            return Promise.resolve(null as T)
+          },
+        }
+        const failure = openGuidePage(failingPage, "ui", 100).catch((error: unknown) => error)
+        await advance(time, 500)
+        const error = await failure
+        expect(error).toBeInstanceOf(Error)
+        expect((error as Error).message).toContain("400ms")
+      })
+    } finally {
+      time.restore()
+    }
+  })
+
+  it("scales frameOverviewHydrates' poll and post-hydration settle wait with timeoutScale", async () => {
+    const time = new FakeTime()
+    try {
+      await withTimeoutScale(4, async () => {
+        const started = Date.now()
+        await withScriptedDevtools((raw, socket) => {
+          const message = JSON.parse(raw) as { id: number; method: string }
+          if (message.method === "Runtime.evaluate") {
+            const hydrated = Date.now() - started >= 20_000
+            queueMicrotask(() => {
+              socket.onmessage?.({
+                data: JSON.stringify({ id: message.id, result: { result: { value: hydrated } } }),
+              })
+            })
+          }
+        }, async (devtools) => {
+          let outcome: boolean | undefined
+          const pending = frameOverviewHydrates(devtools, "frame").then((value) => {
+            outcome = value
+          })
+
+          // Past the unscaled 15s poll deadline, still waiting inside 60s.
+          await advance(time, 20_000)
+          expect(outcome).toBeUndefined()
+
+          // Hydrated at 20s; post-hydration settle wait scales 1_000ms -> 4_000ms.
+          await advance(time, 1_500)
+          expect(outcome).toBeUndefined()
+
+          await advance(time, 3_000)
+          await pending
+          expect(outcome).toBe(true)
+        })
+      })
+    } finally {
+      time.restore()
+    }
+  })
+
+  it("scales reloadAndHydrate and navigateAndLoad deadlines with timeoutScale", async () => {
+    const time = new FakeTime()
+    try {
+      await withTimeoutScale(4, async () => {
+        await withScriptedDevtools((raw, socket) => {
+          const message = JSON.parse(raw) as { id: number; method: string }
+          if (message.method === "Page.reload") {
+            queueMicrotask(() => {
+              socket.onmessage?.({ data: JSON.stringify({ id: message.id, result: {} }) })
+              socket.onmessage?.({
+                data: JSON.stringify({ method: "Page.loadEventFired", params: {} }),
+              })
+            })
+          }
+        }, async (devtools, socket) => {
+          let reloaded: boolean | undefined
+          const pendingReload = reloadAndHydrate(devtools, { timeoutMs: 100 }).then((value) => {
+            reloaded = value
+          })
+
+          let ready = false
+          const responder = setInterval(() => {
+            for (const raw of socket.sent) {
+              const msg = JSON.parse(raw) as { id: number; method: string }
+              if (msg.method === "Runtime.evaluate") {
+                socket.onmessage?.({
+                  data: JSON.stringify({ id: msg.id, result: { result: { value: ready } } }),
+                })
+              }
+            }
+            socket.sent = []
+          }, 50)
+          try {
+            await advance(time, 200, 50)
+            expect(reloaded).toBeUndefined()
+            ready = true
+            await advance(time, 200, 50)
+            await pendingReload
+            expect(reloaded).toBe(true)
+          } finally {
+            clearInterval(responder)
+          }
+        })
+
+        await withScriptedDevtools((raw, socket) => {
+          const message = JSON.parse(raw) as { id: number; method: string }
+          if (message.method === "Page.navigate") {
+            queueMicrotask(() => {
+              socket.onmessage?.({
+                data: JSON.stringify({ id: message.id, result: { frameId: "F", loaderId: "L" } }),
+              })
+            })
+          }
+        }, async (devtools, socket) => {
+          let loaded: boolean | undefined
+          const pendingLoad = navigateAndLoad(devtools, "http://localhost/form-demo/", 100).then(
+            (value) => {
+              loaded = value
+            },
+          )
+
+          await advance(time, 200)
+          expect(loaded).toBeUndefined()
+
+          socket.onmessage?.({
+            data: JSON.stringify({ method: "Page.loadEventFired", params: {} }),
+          })
+          await time.runMicrotasks()
+          await pendingLoad
+          expect(loaded).toBe(true)
+        })
+      })
+    } finally {
+      time.restore()
+    }
+  })
+})
+
+describe("requireCentreInView", () => {
+  it("resolves when centreInView settles on the element", async () => {
+    const { page } = scriptedPage([0, 800, 800], 800)
+
+    await expect(requireCentreInView(page, "document.body", 1_000)).resolves.toBeUndefined()
+  })
+
+  it("throws a concrete error naming the element and scaled budget when scroll never settles", async () => {
+    const { page } = scriptedPage([0], null)
+
+    await withTimeoutScale(4, async () => {
+      const error = await requireCentreInView(page, "#missing-card", 50).catch(
+        (caught: unknown) => caught,
+      )
+      expect(error).toBeInstanceOf(Error)
+      expect((error as Error).message).toContain("#missing-card")
+      expect((error as Error).message).toContain("200ms")
+    })
+  })
+})
+
+describe("browser checks never discard centreInView (#1873)", () => {
+  async function checkFilesUnder(directory: string): Promise<string[]> {
+    const files: string[] = []
+    for await (const entry of Deno.readDir(directory)) {
+      const path = join(directory, entry.name)
+      if (entry.isDirectory) files.push(...await checkFilesUnder(path))
+      else if (entry.isFile && entry.name.endsWith(".ts") && !entry.name.endsWith(".test.ts")) {
+        files.push(path)
+      }
+    }
+    return files
+  }
+
+  it("requires every browser check and verify.ts caller of centreInView to handle its boolean return", async () => {
+    const checksDir = fromFileUrl(new URL(".", import.meta.url))
+    const verifyFile = fromFileUrl(new URL("../verify.ts", import.meta.url))
+    const targets = [verifyFile, ...await checkFilesUnder(checksDir)]
+    const discarded: string[] = []
+
+    for (const file of targets) {
+      const lines = (await Deno.readTextFile(file)).split("\n")
+      lines.forEach((line, index) => {
+        if (/^\s*(?:await\s+)?centreInView\s*\(/.test(line)) {
+          discarded.push(`${file}:${index + 1}`)
+        }
+      })
+    }
+
+    expect(
+      discarded,
+      "Every centreInView call in pages/checks/ and pages/verify.ts must check its boolean " +
+        "return value or use requireCentreInView instead of discarding the result; found " +
+        discarded.join(", "),
+    ).toEqual([])
+  })
+})
+
+describe("hold grows a nothing-happens wait with the throttle and the host's load (#1922)", () => {
+  it("loadFactor is the 1-minute load per core, clamped to 1 at least and 4 at most", () => {
+    expect(loadFactor(32, 16)).toBe(2)
+    expect(loadFactor(24, 16)).toBe(1.5)
+    expect(loadFactor(8, 16)).toBe(1)
+    expect(loadFactor(100, 16)).toBe(4)
+  })
+
+  it("loadFactor is 1 for a non-finite, zero or negative load or core count", () => {
+    for (
+      const [load1, cores] of [
+        [Number.NaN, 16],
+        [Number.POSITIVE_INFINITY, 16],
+        [0, 16],
+        [-3, 16],
+        [32, Number.NaN],
+        [32, Number.POSITIVE_INFINITY],
+        [32, 0],
+        [32, -16],
+      ]
+    ) {
+      expect(loadFactor(load1, cores), `loadFactor(${load1}, ${cores})`).toBe(1)
+    }
+  })
+
+  /**
+   * Starts `hold(ms)` with `Deno.loadavg` answering `loadavg` on a fake clock, and returns whether
+   * it had resolved at `expectedMs - 1` and at `expectedMs`.
+   */
+  async function holdTimeline(
+    ms: number,
+    loadavg: () => number[],
+    expectedMs: number,
+  ): Promise<{ early: boolean; onTime: boolean }> {
+    const time = new FakeTime()
+    try {
+      using _ = stub(Deno, "loadavg", loadavg)
+      let done = false
+      const pending = hold(ms).then(() => done = true)
+      await time.tickAsync(expectedMs - 1)
+      const early = done
+      await time.tickAsync(1)
+      const onTime = done
+      await pending
+      return { early, onTime }
+    } finally {
+      time.restore()
+    }
+  }
+
+  const cores = navigator.hardwareConcurrency
+
+  it("waits ms times timeoutScale on an idle host", async () => {
+    await withTimeoutScale(4, async () => {
+      expect(await holdTimeline(100, () => [cores / 2, 0, 0], 400))
+        .toEqual({ early: false, onTime: true })
+    })
+  })
+
+  it("waits ms times the load per core on a loaded host", async () => {
+    expect(await holdTimeline(100, () => [cores * 3, 0, 0], 300))
+      .toEqual({ early: false, onTime: true })
+  })
+
+  it("multiplies timeoutScale and the load factor", async () => {
+    await withTimeoutScale(2, async () => {
+      expect(await holdTimeline(100, () => [cores * 4, 0, 0], 800))
+        .toEqual({ early: false, onTime: true })
+    })
+  })
+
+  it("waits the unscaled ms when the load average cannot be read", async () => {
+    const denied = () => {
+      throw new Deno.errors.NotCapable(`Requires sys access to "loadavg"`)
+    }
+    expect(await holdTimeline(100, denied, 100)).toEqual({ early: false, onTime: true })
+  })
+
+  it("waits the unscaled ms when the load average is not a number", async () => {
+    expect(await holdTimeline(100, () => [Number.NaN, 0, 0], 100))
+      .toEqual({ early: false, onTime: true })
+  })
+
+  it("holdMs is the number of milliseconds hold waits, for a page-side wait", async () => {
+    await withTimeoutScale(2, () => {
+      using _ = stub(Deno, "loadavg", () => [cores * 3, 0, 0])
+      expect(holdMs(100)).toBe(600)
+      return Promise.resolve()
+    })
+    using _ = stub(Deno, "loadavg", () => [cores / 2, 0, 0])
+    expect(holdMs(50)).toBe(50)
   })
 })

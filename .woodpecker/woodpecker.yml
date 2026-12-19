@@ -13,7 +13,12 @@
 # context, `ci/woodpecker/pr/woodpecker`, so a `[WIP]` head cannot merge. Removing `[WIP]` from
 # the title is a `pull_request_metadata` event with reason `edited` (Woodpecker sets
 # `CI_COMMIT_MESSAGE` to the title on pull request events), and it starts this workflow without a
-# new push. Other metadata events (labels, review requests) run nothing. Every step condition that
+# new push. Editing the body of a ready pull request sends the same event and reason (Woodpecker
+# 3.21 does not say which field changed), so it starts this workflow again. The repository's
+# Woodpecker setting "Cancel previous pipelines" lists `push`, `pull_request` and
+# `pull_request_metadata`, so each such run cancels the older one of the same event on the same
+# pull request: two quick body edits leave one run. Other metadata events (labels, review
+# requests) and any edit while the title has `[WIP]` run nothing. Every step condition that
 # names `pull_request` also names `pull_request_metadata`, or a title-edit run would skip it and
 # still report green. The `[WIP]` conditions here are the exact negation of `wip.yml`'s, which
 # `infra/scripts/woodpecker-wip.test.ts` checks.
@@ -34,17 +39,25 @@ when:
   - event: cron
     cron: nightly
 
-# The browser steps (`pages-build` and the six `verify-*`) run on a ready pull request and on the
+# The browser steps (`pages-build` and the ten `verify-*`) run on a ready pull request and on the
 # nightly run, never on a push to `main`: the same commit's pull request already ran them, and a red
 # step after the merge stops nothing. The nightly run still catches a break that shows only on
 # `main` within a day. A pull request that changes only Markdown skips them too; `check` and
 # `publish-dry` still run, so the workflow still reports its status. A pull request whose changed
-# files Woodpecker does not know runs them.
+# files Woodpecker does not know runs them. The demo never imports the server package.
+# Edits confined to Playwright specs or their runner leave the two DevTools steps out.
+# The shards still run after pages-build, even when those two dependencies are absent.
 variables:
   - &browser_when
     - event: [pull_request, pull_request_metadata]
       path:
-        exclude: ["*.md", "**/*.md"]
+        exclude: ["*.md", "**/*.md", "server/*.ts"]
+    - event: cron
+      cron: nightly
+  - &devtools_when
+    - event: [pull_request, pull_request_metadata]
+      path:
+        exclude: ["*.md", "**/*.md", "server/*.ts", "pages/e2e/*.spec.ts", "pages/e2e/runner.ts"]
     - event: cron
       cron: nightly
 
@@ -86,19 +99,20 @@ steps:
       - deno task --cwd pages build
     depends_on: [check]
 
-  # The parts run two at a time, in three pairs balanced by their usual time: `verify-ui` with
-  # `verify-rest`, then `verify-e2e-1` with `verify-e2e-2`, then `verify-e2e-3` with
-  # `verify-e2e-4`. Woodpecker runs `depends_on` as levels: a pair starts only once the whole pair
-  # before it has finished, and a red part skips every later pair. Two at a time, not six: each
-  # part already drives four browser contexts, and the agent host runs other pipelines too, so
-  # more browsers at once push the heavy checks past their limits (#1052).
-  # `e2e` runs as four shards (#975): as one step it ran past its 900-second ceiling whenever other
-  # pipelines shared the agent. `pages/e2e/shard.test.ts` fails when a shard is missing here or
-  # listed twice. `CHROME_PATH` names the image's Chromium, so the browser `verify` drives is the
-  # one it reports.
+  # The parts run two at a time, in five pairs balanced by their usual time: `verify-ui` with
+  # `verify-rest`, then the e2e shards in pairs, `verify-e2e-1` with `verify-e2e-2` up to
+  # `verify-e2e-7` with `verify-e2e-8`. Woodpecker runs `depends_on` as levels: a pair starts only
+  # once the whole pair before it has finished, and a red part skips every later pair. Two at a
+  # time, not all at once: each part already drives four browser contexts, and the agent host runs
+  # other pipelines too, so more browsers at once push the heavy checks past their limits (#1052).
+  # `e2e` runs as eight shards: as one step it ran past its 900-second ceiling whenever other
+  # pipelines shared the agent (#975), and as four shards it ran past the 30-minute ceiling once
+  # the agent's backlog grew (#1830). `pages/e2e/shard.test.ts` fails when a shard is missing here
+  # or listed twice. `CHROME_PATH` names the image's Chromium, so the browser `verify` drives is
+  # the one it reports.
   verify-ui:
     image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
-    when: *browser_when
+    when: *devtools_when
     environment:
       DENO_DIR: /woodpecker/deno-dir
     commands:
@@ -113,8 +127,11 @@ steps:
       DENO_DIR: /woodpecker/deno-dir
     commands:
       - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
-      - deno task --cwd pages verify --only=e2e --e2e-shard=1/4
-    depends_on: [verify-ui, verify-rest]
+      - deno task --cwd pages verify --only=e2e --e2e-shard=1/8
+    depends_on:
+      - pages-build
+      - { name: verify-ui, optional: true }
+      - { name: verify-rest, optional: true }
 
   verify-e2e-2:
     image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
@@ -123,8 +140,11 @@ steps:
       DENO_DIR: /woodpecker/deno-dir
     commands:
       - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
-      - deno task --cwd pages verify --only=e2e --e2e-shard=2/4
-    depends_on: [verify-ui, verify-rest]
+      - deno task --cwd pages verify --only=e2e --e2e-shard=2/8
+    depends_on:
+      - pages-build
+      - { name: verify-ui, optional: true }
+      - { name: verify-rest, optional: true }
 
   verify-e2e-3:
     image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
@@ -133,7 +153,7 @@ steps:
       DENO_DIR: /woodpecker/deno-dir
     commands:
       - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
-      - deno task --cwd pages verify --only=e2e --e2e-shard=3/4
+      - deno task --cwd pages verify --only=e2e --e2e-shard=3/8
     depends_on: [verify-e2e-1, verify-e2e-2]
 
   verify-e2e-4:
@@ -143,12 +163,52 @@ steps:
       DENO_DIR: /woodpecker/deno-dir
     commands:
       - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
-      - deno task --cwd pages verify --only=e2e --e2e-shard=4/4
+      - deno task --cwd pages verify --only=e2e --e2e-shard=4/8
     depends_on: [verify-e2e-1, verify-e2e-2]
+
+  verify-e2e-5:
+    image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
+    when: *browser_when
+    environment:
+      DENO_DIR: /woodpecker/deno-dir
+    commands:
+      - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
+      - deno task --cwd pages verify --only=e2e --e2e-shard=5/8
+    depends_on: [verify-e2e-3, verify-e2e-4]
+
+  verify-e2e-6:
+    image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
+    when: *browser_when
+    environment:
+      DENO_DIR: /woodpecker/deno-dir
+    commands:
+      - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
+      - deno task --cwd pages verify --only=e2e --e2e-shard=6/8
+    depends_on: [verify-e2e-3, verify-e2e-4]
+
+  verify-e2e-7:
+    image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
+    when: *browser_when
+    environment:
+      DENO_DIR: /woodpecker/deno-dir
+    commands:
+      - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
+      - deno task --cwd pages verify --only=e2e --e2e-shard=7/8
+    depends_on: [verify-e2e-5, verify-e2e-6]
+
+  verify-e2e-8:
+    image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
+    when: *browser_when
+    environment:
+      DENO_DIR: /woodpecker/deno-dir
+    commands:
+      - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
+      - deno task --cwd pages verify --only=e2e --e2e-shard=8/8
+    depends_on: [verify-e2e-5, verify-e2e-6]
 
   verify-rest:
     image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
-    when: *browser_when
+    when: *devtools_when
     environment:
       DENO_DIR: /woodpecker/deno-dir
     commands:
@@ -162,7 +222,7 @@ steps:
   # allow the `cron` event. `$$` stops Woodpecker substituting the variables itself.
   notify-nightly:
     image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
-    depends_on: [publish-dry, verify-e2e-3, verify-e2e-4]
+    depends_on: [publish-dry, verify-e2e-7, verify-e2e-8]
     when:
       event: cron
       cron: nightly
