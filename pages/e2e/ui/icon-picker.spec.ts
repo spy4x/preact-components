@@ -1,12 +1,14 @@
 import type { Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
 import { axeCleanIn } from "../axe-clean.ts"
+import { beforeAndAfterHydration } from "./shared.ts"
 
 /**
  * `IconPicker`: the card's picker in English and, after the language chips, in Russian. The search
  * finds the car by its Russian name and by "car", every tile is named in the reader's language,
  * Enter in the search box chooses and never submits the form, ArrowDown moves to the checked tile,
- * Escape empties the box, a search with no match offers Clear search, the form submits the chosen
+ * Escape empties the box, none of those keys acts while text is being composed, text typed before
+ * hydration is kept and filters the tiles (#1954), a search with no match offers Clear search, the form submits the chosen
  * icon (or None) exactly once whether or not a search hides its tile, and axe passes in both
  * palettes at 390 and 1440 px with a tile's name bubble showing.
  */
@@ -54,6 +56,74 @@ function iconPickerSpecs(): Spec[] {
         await search(page).press("Escape")
         const left = await search(page).inputValue()
         if (left !== "") throw new Error(`Escape left "${left}" in the search box`)
+      },
+    },
+    {
+      name:
+        "IconPicker: Enter and Escape in the search change nothing while text is being composed, and a plain Enter still chooses",
+      pageId: "ui",
+      run: async (page) => {
+        const note = card(page).locator(`[data-e2e="icon-picker-value"]`)
+        const frames = () =>
+          page.evaluate(() =>
+            new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+          )
+        // A composing press cannot be typed from here; a dispatched one reaches the same handler.
+        const press = (key: string, init: KeyboardEventInit) =>
+          search(page).evaluate((input, [key, init]) => {
+            input.dispatchEvent(
+              new KeyboardEvent("keydown", {
+                key: key as string,
+                ...init as KeyboardEventInit,
+                bubbles: true,
+                cancelable: true,
+              }),
+            )
+          }, [key, init])
+        await search(page).fill("coffee")
+        const before = (await note.textContent())?.trim()
+        for (
+          const [key, init] of [
+            ["Enter", { isComposing: true }],
+            ["Enter", { isComposing: false, keyCode: 229 }],
+            ["Escape", { isComposing: true }],
+          ] as const
+        ) {
+          await press(key, init)
+          await frames()
+          const left = await search(page).inputValue()
+          if (left !== "coffee") throw new Error(`composing ${key} left "${left}" in the box`)
+          const after = (await note.textContent())?.trim()
+          if (after !== before) {
+            throw new Error(`composing ${key} changed "${before}" to "${after}"`)
+          }
+        }
+        await search(page).press("Enter")
+        await stored(page, "coffee")
+      },
+    },
+    {
+      name: "IconPicker: text typed before hydration is kept and filters the tiles",
+      pageId: "ui",
+      run: async (page) => {
+        let typed = false
+        await beforeAndAfterHydration(page, async () => {
+          if (typed) return
+          typed = true
+          await search(page).fill("coffee")
+        })
+        // Two frames: the mount effect and the render it causes have run, so what follows is read.
+        await page.evaluate(() =>
+          new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+        )
+        const value = await search(page).inputValue()
+        if (value !== "coffee") throw new Error(`the box reads "${value}" after hydration`)
+        const names = await card(page).getByRole("radio").evaluateAll((radios) =>
+          radios.map((radio) => (radio as HTMLInputElement).value)
+        )
+        if (!names.includes("coffee") || names.includes("car") || names.length > 6) {
+          throw new Error(`the tiles after hydration are ${JSON.stringify(names)}`)
+        }
       },
     },
     {
