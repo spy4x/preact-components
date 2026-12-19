@@ -841,29 +841,24 @@ function remotePaletteSpecs(): Spec[] {
         // A paused clock: the answer for "b" (debounce, then 900 ms) comes only when the spec
         // moves the time on, however slowly the keys below land.
         await page.clock.pauseAt(Date.now() + 60_000)
-        // The page is shared with the next specs, so the clock runs again whatever happens.
-        try {
-          await page.keyboard.type("b")
-          await page.keyboard.press("Enter")
-          const before = await highlight()
-          await page.keyboard.press("ArrowDown")
-          await page.keyboard.press("End")
-          await page.keyboard.press("PageDown")
-          const after = await highlight()
-          const midLoad = await page.evaluate(() => ({
-            open: document.querySelector<HTMLDialogElement>(`[data-e2e="palette-remote"]`)?.open,
-            picked: document.querySelector(`[data-e2e="palette-remote-picked"]`)?.textContent,
-          }))
-          if (!midLoad.open || midLoad.picked !== "nothing yet") {
-            throw new Error(`after the keys: open ${midLoad.open}, picked "${midLoad.picked}"`)
-          }
-          if (before === null || after !== before) {
-            throw new Error(`while the Enter waited the highlight moved from ${before} to ${after}`)
-          }
-          await page.clock.runFor(2_000)
-        } finally {
-          await page.clock.resume()
+        await page.keyboard.type("b")
+        await page.keyboard.press("Enter")
+        const before = await highlight()
+        await page.keyboard.press("ArrowDown")
+        await page.keyboard.press("End")
+        await page.keyboard.press("PageDown")
+        const after = await highlight()
+        const midLoad = await page.evaluate(() => ({
+          open: document.querySelector<HTMLDialogElement>(`[data-e2e="palette-remote"]`)?.open,
+          picked: document.querySelector(`[data-e2e="palette-remote-picked"]`)?.textContent,
+        }))
+        if (!midLoad.open || midLoad.picked !== "nothing yet") {
+          throw new Error(`after the keys: open ${midLoad.open}, picked "${midLoad.picked}"`)
         }
+        if (before === null || after !== before) {
+          throw new Error(`while the Enter waited the highlight moved from ${before} to ${after}`)
+        }
+        await page.clock.runFor(2_000)
         await picked.filter({ hasText: /^Banana$/ }).waitFor()
         await palette.dialog.waitFor({ state: "hidden" })
       },
