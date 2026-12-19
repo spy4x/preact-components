@@ -17,6 +17,25 @@ function iconPickerSpecs(): Spec[] {
     card(page).locator(`[data-e2e="icon-picker-value"]`).getByText(text).waitFor()
   return [
     {
+      name: "IconPicker: a focused tile is described by the hint, not only its group",
+      pageId: "ui",
+      run: async (page) => {
+        const tile = card(page).getByRole("group", { name: "Icon", exact: true }).getByRole("radio")
+          .first()
+        await tile.focus()
+        const hint = "Shown next to the category in lists and reports."
+        const described = await tile.evaluate((element) =>
+          (element.getAttribute("aria-describedby") ?? "").split(" ")
+            .map((id) => document.getElementById(id)?.textContent ?? "").join(" ")
+        )
+        if (!described.includes(hint)) {
+          throw new Error(
+            `expected the focused tile to be described by the hint, got "${described}"`,
+          )
+        }
+      },
+    },
+    {
       name:
         "IconPicker: in Russian the search finds the car by машина and by car, and each tile is named in Russian",
       pageId: "ui",

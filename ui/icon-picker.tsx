@@ -36,9 +36,9 @@ export interface IconPickerProps {
   noneLabel?: string
   /** The group's name, rendered as the `<legend>`, `"Icon"` by default. */
   legend?: ComponentChildren
-  /** Helper text under the grid, tied to the group with `aria-describedby`. */
+  /** Helper text under the grid, tied to the group and to every tile with `aria-describedby`. */
   hint?: ComponentChildren
-  /** A message from the caller (a server refusal, say), under the grid and tied to the group. */
+  /** A message from the caller (a server refusal, say), under the grid and tied to the group and to every tile. */
   error?: string | null
   /**
    * Shared `name` of the tile radios, so a form submits the id, even while a search hides its tile;
@@ -222,6 +222,7 @@ export function IconPicker(
     >
       <input
         type="radio"
+        aria-describedby={describedBy}
         class="peer sr-only"
         name={groupName}
         value={optionValue}
