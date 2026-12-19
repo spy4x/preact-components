@@ -99,6 +99,28 @@ describe("IconPicker", () => {
     expect(html).toContain(`aria-label="Найти значок"`)
   })
 
+  it("ties the error and the hint to every radio too, and leaves a bare radio without the attribute", () => {
+    const attribute = (input: string) => input.match(/aria-describedby="([^"]+)"/)?.[1]
+    const html = render(
+      <IconPicker value={null} onChange={noop} error="Pick an icon" hint="Shown in lists" />,
+    )
+    const group = html.match(/<fieldset[^>]*aria-describedby="([^"]+)"/)?.[1]
+    expect(group?.split(" ").length).toBe(2)
+    expect(radios(html).length).toBeGreaterThan(1)
+    for (const input of radios(html)) expect(attribute(input)).toBe(group)
+
+    for (const only of [{ error: "Pick an icon" }, { hint: "Shown in lists" }]) {
+      const one = render(<IconPicker value={null} onChange={noop} {...only} />)
+      const ids = one.match(/<fieldset[^>]*aria-describedby="([^"]+)"/)?.[1]
+      expect(ids?.split(" ").length).toBe(1)
+      for (const input of radios(one)) expect(attribute(input)).toBe(ids)
+    }
+
+    for (const input of radios(render(<IconPicker value={null} onChange={noop} />))) {
+      expect(input).not.toContain("aria-describedby")
+    }
+  })
+
   it("keeps the live region empty until the search is used", () => {
     const html = render(<IconPicker value={null} onChange={noop} />)
 
