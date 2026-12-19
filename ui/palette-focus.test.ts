@@ -13,24 +13,35 @@ function element(name: string, log: string[], drawn = true, connected = true): F
 }
 
 describe("focusOnClose", () => {
-  it("gives focus back to the trigger while it is drawn", () => {
+  // #2019: a palette opened from a button elsewhere on the page sent focus to its trigger.
+  it("gives focus back to what had it before the palette opened, even over a drawn trigger", () => {
     const log: string[] = []
     focusOnClose(element("trigger", log), element("before", log), element("field", log))
-    expect(log).toEqual(["focus trigger"])
-  })
-
-  it("gives focus back to what had it before the palette opened while the trigger is hidden", () => {
-    const log: string[] = []
-    focusOnClose(element("trigger", log, false), element("before", log), element("field", log))
     expect(log).toEqual(["focus before"])
   })
 
-  it("takes focus off the field when the trigger is hidden and nothing in the page had it", () => {
-    for (const before of [null, element("gone", [], true, false)]) {
+  it("gives focus to the trigger when what had it before is hidden, gone or nothing", () => {
+    for (const drawn of [true, false]) {
+      for (const before of [null, element("gone", [], drawn, false)]) {
+        const log: string[] = []
+        focusOnClose(element("trigger", log), before, element("field", log))
+        expect(log).toEqual(["focus trigger"])
+      }
+    }
+    const log: string[] = []
+    focusOnClose(element("trigger", log), element("hidden", log, false), element("field", log))
+    expect(log).toEqual(["focus trigger"])
+  })
+
+  it("takes focus off the field when neither the trigger nor what had focus is drawn", () => {
+    for (const before of [null, element("gone", [], true, false), element("hidden", [], false)]) {
       const log: string[] = []
       focusOnClose(element("trigger", log, false), before, element("field", log))
       expect(log).toEqual(["blur field"])
     }
+    const log: string[] = []
+    focusOnClose(null, null, element("field", log))
+    expect(log).toEqual(["blur field"])
   })
 })
 

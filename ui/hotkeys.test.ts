@@ -1,7 +1,8 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import { h } from "preact"
+import { type ComponentChild, h, render as mount } from "preact"
 import { render } from "preact-render-to-string"
+import { act } from "preact/test-utils"
 import {
   activeShortcuts,
   ariaKeyShortcutList,
@@ -15,6 +16,7 @@ import {
   type HotkeyPress,
   isSingleKey,
   pickHotkey,
+  useHotkeyClick,
   useHotkeys,
 } from "./hotkeys.ts"
 
@@ -249,6 +251,28 @@ describe("createHotkeyListener", () => {
   it("leaves a press another handler cancelled alone", () => {
     const { ran, send } = listen([binding("n")])
     send({ key: "n", defaultPrevented: true })
+    expect(ran).toEqual([])
+  })
+
+  it("drops a waiting first key on a press another handler cancelled", () => {
+    const { ran, send } = listen([binding("g i")])
+    send({ key: "g", timeStamp: 0 })
+    send({ key: "x", timeStamp: 50, defaultPrevented: true })
+    send({ key: "i", timeStamp: 100 })
+    expect(ran).toEqual([])
+  })
+
+  it("starts no sequence on a first key another handler cancelled", () => {
+    const { ran, send } = listen([binding("g i")])
+    send({ key: "g", timeStamp: 0, defaultPrevented: true })
+    send({ key: "i", timeStamp: 100 })
+    expect(ran).toEqual([])
+  })
+
+  it("completes no sequence on a last key another handler cancelled", () => {
+    const { ran, send } = listen([binding("g i")])
+    send({ key: "g", timeStamp: 0 })
+    send({ key: "i", timeStamp: 100, defaultPrevented: true })
     expect(ran).toEqual([])
   })
 
@@ -834,5 +858,107 @@ describe("a press inside a closed dialog", () => {
       send({ key: "n", target })
     }
     expect([button.clicks, ran]).toEqual([0, []])
+  })
+})
+
+/** A page the hooks run on: a stand-in `document` that keeps its `keydown` listeners. */
+interface FakePage {
+  /** The `keydown` listeners attached to the document now. */
+  listeners: Set<(event: KeyboardEvent) => void>
+  /** How many times the document was asked for an open modal dialog. */
+  modalQueries: number
+  /** Renders `node` into the page, running its effects; `null` unmounts what was there. */
+  show(node: ComponentChild): void
+  /** Sends a press of `key`, outside any field or dialog, to every listener. */
+  press(key: string): void
+}
+
+/**
+ * Runs `run` with `document` set to a {@link FakePage}'s stand-in, so a hook's effects attach their
+ * listeners to it, then unmounts what `run` rendered and restores `document`.
+ */
+function onFakePage(run: (page: FakePage) => void): void {
+  const saved = Object.getOwnPropertyDescriptor(globalThis, "document")
+  const container = { childNodes: [], firstChild: null } as unknown as Element
+  const page: FakePage = {
+    listeners: new Set(),
+    modalQueries: 0,
+    show: (node) => act(() => mount(node, container)),
+    press: (key) => {
+      const event = {
+        key,
+        code: "",
+        ctrlKey: false,
+        metaKey: false,
+        altKey: false,
+        shiftKey: false,
+        isComposing: false,
+        keyCode: 0,
+        repeat: false,
+        target: null,
+        timeStamp: 0,
+        defaultPrevented: false,
+        preventDefault: () => void (event.defaultPrevented = true),
+      }
+      for (const listener of [...page.listeners]) listener(event as unknown as KeyboardEvent)
+    },
+  }
+  Object.defineProperty(globalThis, "document", {
+    configurable: true,
+    value: {
+      addEventListener: (_: string, listener: (event: KeyboardEvent) => void) =>
+        void page.listeners.add(listener),
+      removeEventListener: (_: string, listener: (event: KeyboardEvent) => void) =>
+        void page.listeners.delete(listener),
+      querySelector: (selector: string) => {
+        if (selector === "dialog:modal") page.modalQueries++
+        return null
+      },
+    },
+  })
+  try {
+    run(page)
+  } finally {
+    page.show(null)
+    if (saved === undefined) delete (globalThis as { document?: unknown }).document
+    else Object.defineProperty(globalThis, "document", saved)
+  }
+}
+
+describe("useHotkeys on a page", () => {
+  it("stops listening when its shortcuts turn off and when its component unmounts", () => {
+    onFakePage((page) => {
+      const ran: string[] = []
+      const Bound = ({ enabled }: { enabled: boolean }) => {
+        useHotkeys([binding("n", { handler: () => void ran.push("n") })], { enabled, apple: false })
+        return null
+      }
+      page.show(h(Bound, { enabled: true }))
+      page.press("n")
+      page.show(h(Bound, { enabled: false }))
+      page.press("n")
+      page.show(h(Bound, { enabled: true }))
+      page.press("n")
+      page.show(null)
+      page.press("n")
+      expect([ran, page.listeners.size]).toEqual([["n", "n"], 0])
+    })
+  })
+})
+
+describe("useHotkeyClick on a page", () => {
+  it("asks for an open modal dialog only to click, for a press of its own key", () => {
+    onFakePage((page) => {
+      const button = fakeButton()
+      const Clicked = () => {
+        useHotkeyClick<HTMLElement>("n", { apple: false }).current = button.element
+        return null
+      }
+      page.show(h(Clicked, null))
+      page.press("x")
+      const missed = page.modalQueries
+      page.press("n")
+      expect([missed, page.modalQueries, button.clicks]).toEqual([0, 1, 1])
+    })
   })
 })

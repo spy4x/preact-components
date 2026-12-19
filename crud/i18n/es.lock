@@ -21,6 +21,7 @@ CrudList.actionsLabel	ff8059dc6752afdd
 CrudList.addLabel	acda6ccaebc54a3b
 CrudList.emptyTitle	49abaf804ab38c1d
 CrudList.noMatchTitle	61ddfc9809c6e4c5
+CrudList.resultCount	44c59fe6d10e0678
 CrudList.searchLabel	49c266baaaa70981
 CrudList.searchPlaceholder	49c266baaaa70981
 CrudList.statusActive	92340695899bd2d8

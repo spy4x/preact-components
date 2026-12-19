@@ -7,7 +7,7 @@ import {
   type JSX,
   type VNode,
 } from "preact"
-import { fieldErrorClass, fieldHintClass } from "./field-internals.ts"
+import { fieldErrorClass, fieldHintClass, FieldLabelTarget } from "./field-internals.ts"
 
 /**
  * The DOM attributes of one {@link Field}, handed to the control.
@@ -291,7 +291,11 @@ export function Field(
   return (
     <div class={className}>
       {!suffix && labelElement}
-      <div class="mt-2">{control}</div>
+      <div class="mt-2">
+        <FieldLabelTarget.Provider value={labelElement ? labelTarget(labelFor, id) : undefined}>
+          {control}
+        </FieldLabelTarget.Provider>
+      </div>
       {suffix && labelElement}
       {message !== undefined && (
         <p id={errorId} class={fieldErrorClass} aria-live="polite">{message}</p>

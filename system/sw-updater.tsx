@@ -93,7 +93,7 @@ export interface UpdateWatcher {
  * function detaches every listener it added, including the per-worker `statechange`, so an
  * unmounting island leaves no handler behind.
  *
- * "Once" is enforced here rather than left to the browser's order of events (#197). A worker is
+ * "Once" is enforced here rather than left to the browser's order of events. A worker is
  * reported at most once however many times its events arrive, only the worker whose `statechange`
  * fired is asked for its state, and a worker superseded by a later `updatefound` loses its
  * listener. The browser's install algorithm happens to make a duplicate impossible today, but
