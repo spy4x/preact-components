@@ -1575,7 +1575,7 @@ async function e2eSpecs(): Promise<void> {
  */
 async function specsInScope(grep: boolean): Promise<Spec[]> {
   const specs = COMPONENT === undefined
-    ? await loadSpecs()
+    ? await loadSpecs(E2E_SHARD?.count)
     : Object.entries(specsByFile).flatMap(([file, specs]) =>
       ofComponent(file, COMPONENT) ? specs : []
     )

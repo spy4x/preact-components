@@ -548,6 +548,12 @@ function remotePaletteSpecs(): Spec[] {
         const palette = await openRemotePalette(page)
         // Every change to the dialog, timed, from the keystroke to the answer.
         const log = await palette.dialog.evaluateHandle((dialog) => {
+          // The keystroke's own time: the palette arms its 300 ms timer from the input that
+          // follows it, so no later record can be earlier than that timer's start.
+          const typed = { at: Infinity }
+          dialog.addEventListener("keydown", () => {
+            typed.at = Math.min(typed.at, performance.now())
+          }, { capture: true })
           const entries: {
             at: number
             busy: boolean
@@ -583,12 +589,12 @@ function remotePaletteSpecs(): Spec[] {
             attributes: true,
             characterData: true,
           })
-          return entries
+          return { entries, typed }
         })
         await page.keyboard.type("a")
         await palette.status.filter({ hasText: "Searching…" }).waitFor({ state: "attached" })
         await palette.idle.waitFor({ state: "attached" })
-        const entries = await log.jsonValue()
+        const { entries, typed } = await log.jsonValue()
         const busy = entries.findIndex((entry) => entry.busy)
         const slow = entries.findIndex((entry) => entry.status === "Searching…")
         const answered = entries.findIndex((entry, index) => index > busy && !entry.busy)
@@ -602,9 +608,11 @@ function remotePaletteSpecs(): Spec[] {
               `shown ${first.searching}`,
           )
         }
-        const waited = entries[slow].at - first.at
-        // A timer never fires early; the 10 ms are rendering's slack between the two records.
-        if (waited < 290) throw new Error(`Searching… came ${Math.round(waited)} ms in`)
+        // From the keystroke, not from the busy record: under load that record comes late and
+        // would shorten the wait. The timer starts after the keystroke and never fires early; 1 ms
+        // is the clock's rounding.
+        const waited = entries[slow].at - typed.at
+        if (waited < 299) throw new Error(`Searching… came ${Math.round(waited)} ms in`)
         if (entries[slow].rows !== 7 || !entries[slow].searching) {
           throw new Error(
             `with Searching… announced: ${entries[slow].rows} rows, shown beside the field ` +
@@ -826,9 +834,13 @@ function remotePaletteSpecs(): Spec[] {
         "for a search, and its answer's first row is picked with the highlight never moved",
       pageId: "ui",
       run: async (page) => {
+        await page.clock.install()
         const palette = await openRemotePalette(page)
         const picked = page.locator(`[data-e2e="palette-remote-picked"]`)
         const highlight = () => palette.field.getAttribute("aria-activedescendant")
+        // A paused clock: the answer for "b" (debounce, then 900 ms) comes only when the spec
+        // moves the time on, however slowly the keys below land.
+        await page.clock.pauseAt(Date.now() + 60_000)
         await page.keyboard.type("b")
         await page.keyboard.press("Enter")
         const before = await highlight()
@@ -836,7 +848,6 @@ function remotePaletteSpecs(): Spec[] {
         await page.keyboard.press("End")
         await page.keyboard.press("PageDown")
         const after = await highlight()
-        // "b" answers 1.1 s after the keystroke: the keys above land while the Enter waits.
         const midLoad = await page.evaluate(() => ({
           open: document.querySelector<HTMLDialogElement>(`[data-e2e="palette-remote"]`)?.open,
           picked: document.querySelector(`[data-e2e="palette-remote-picked"]`)?.textContent,
@@ -847,6 +858,7 @@ function remotePaletteSpecs(): Spec[] {
         if (before === null || after !== before) {
           throw new Error(`while the Enter waited the highlight moved from ${before} to ${after}`)
         }
+        await page.clock.runFor(2_000)
         await picked.filter({ hasText: /^Banana$/ }).waitFor()
         await palette.dialog.waitFor({ state: "hidden" })
       },

@@ -104,7 +104,8 @@ one `needs-decision` issue, so they do not hold back the rest of their area.
 - CI (`.woodpecker/woodpecker.yml`): Woodpecker runs `check` and `publish:dry` on every PR and
   every push to `main`. The build and the browser checks (`verify-ui`, `e2e` in eight shards and
   `verify-rest`) run only on a ready PR and on the nightly cron, never on a push to `main`, and a
-  PR that changes only Markdown skips them. A PR whose title starts with `[WIP]` runs only `check`
+  PR limited to Markdown and top-level server TypeScript skips them. See the browser test path in
+  `pages/README.md` for narrower spec-only runs. A PR whose title starts with `[WIP]` runs only `check`
   (`.woodpecker/wip.yml`). GitHub Actions only deploys `main` to Pages.
 
 ## Releases
