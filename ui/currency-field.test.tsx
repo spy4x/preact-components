@@ -3,6 +3,7 @@ import { describe, it } from "@std/testing/bdd"
 import { render } from "preact-render-to-string"
 import { type CurrencyOption, currencyOptions } from "@spy4x/platform/universal/money-core"
 import { CurrencyField, filterCurrencies } from "./currency-field.tsx"
+import { Field } from "./field.tsx"
 
 const OPTIONS = currencyOptions("en")
 const codes = (query: string, recent?: string[]) =>
@@ -95,6 +96,46 @@ describe("CurrencyField", () => {
     )
     expect(html).toContain('aria-labelledby="lbl"')
     expect(html).not.toContain('aria-label="Currency"')
+  })
+
+  describe("inside a Field", () => {
+    const field = (props: Record<string, unknown>, own: Record<string, unknown> = {}) =>
+      render(
+        <Field id="cur" {...props}>
+          <CurrencyField value={null} onChange={() => {}} options={OPTIONS} {...own} />
+        </Field>,
+      )
+    const input = (html: string) => /<input[^>]*>/.exec(html)?.[0] ?? ""
+
+    it("leaves the name to the Field's label, which points at its input", () => {
+      const html = field({ label: "Billing currency" })
+      expect(html).toContain('for="cur"')
+      expect(input(html)).toContain('id="cur"')
+      expect(input(html)).not.toContain("aria-label=")
+    })
+
+    it("drops its own ariaLabel too while the Field's label names it", () => {
+      const html = field({ label: "Billing currency" }, { ariaLabel: "Billing currency" })
+      expect(input(html)).not.toContain("aria-label=")
+    })
+
+    it("keeps the name Currency when the Field has no label", () => {
+      expect(input(field({}))).toContain('aria-label="Currency"')
+    })
+
+    it("keeps the name Currency when the Field's label points elsewhere or nowhere", () => {
+      expect(input(field({ label: "Billing currency", labelFor: false })))
+        .toContain('aria-label="Currency"')
+      expect(input(field({ label: "Billing currency", labelFor: "other" })))
+        .toContain('aria-label="Currency"')
+    })
+
+    it("keeps the name Currency for an id no Field's label points at", () => {
+      const html = render(
+        <CurrencyField id="cur" value={null} onChange={() => {}} options={OPTIONS} />,
+      )
+      expect(input(html)).toContain('aria-label="Currency"')
+    })
   })
 
   describe("optionNote", () => {

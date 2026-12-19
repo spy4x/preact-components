@@ -308,6 +308,22 @@ describe("Rail", () => {
     expect(html).not.toMatch(/data-e2e="rail-shell-counter">120</)
   })
 
+  it("keeps a tab badge on its icon's corner, the last slot's stopping short of its end by its width", () => {
+    const items = [3, 99, 120].map((counter, index) => ({ ...itemsOf(3)[index], counter }))
+    const tabbar = region(render(<Rail items={items}>page</Rail>), "rail-shell-tabbar", "nav")
+    const badges = [...tabbar.matchAll(/<span class="([^"]*)"[^>]*data-e2e="rail-shell-counter">/g)]
+      .map((match) => match[1].replaceAll("&amp;", "&").split(" "))
+    expect(badges.length).toBe(3)
+    for (const badge of badges) expect(badge).toEqual(expect.arrayContaining(["start-1/2", "ms-2"]))
+    const short = "[li:last-child>*>&]:start-[min(50%,100%_-_1.75rem)]"
+    const wide = "[li:last-child>*>&]:start-[min(50%,100%_-_2.25rem)]"
+    expect(badges.map((badge) => badge.filter((name) => name.startsWith("[li:")))).toEqual([
+      [short],
+      [short],
+      [wide],
+    ])
+  })
+
   it("draws the last slot's icon and counter from moreTab, under labels.more", () => {
     const html = render(
       <Rail
@@ -478,13 +494,15 @@ describe("Rail", () => {
     expect(labelClass(dialog, "Item 6")).not.toContain("font-medium")
   })
 
-  it("lets a tab grow to its label's word, up to half a bar it shares, More included", () => {
+  it("lets a tab grow to its label's word, up to 2/5 of the bar or half of two slots", () => {
     const tabbar = region(render(<Rail items={itemsOf(7)}>page</Rail>), "rail-shell-tabbar", "nav")
     const slots = [...tabbar.matchAll(/<li class="([^"]*)"/g)].map((match) => match[1].split(" "))
     expect(slots.length).toBe(5)
     for (const slot of slots) {
       expect(slot).toContain("flex-1")
-      expect(slot).toContain("max-w-1/2")
+      expect(slot).toContain("max-w-2/5")
+      expect(slot).toContain("first:nth-last-2:max-w-1/2")
+      expect(slot).toContain("last:nth-2:max-w-1/2")
       expect(slot).not.toContain("min-w-0")
       expect(slot).toContain("only:max-w-none")
     }
@@ -813,7 +831,15 @@ describe("Rail for a site: RailEntry, sheet-only items, footer", () => {
     }
   })
 
-  it("opens the dock with a 24 px fade band above the notice and the tab bar", () => {
+  it("draws no fade band above the tab bar when Rail has a footer, which already ends the page", () => {
+    const html = render(
+      <Rail items={itemsOf(2)} footer={<footer data-e2e="site-footer">foot</footer>}>page</Rail>,
+    )
+    expect(html).toContain('data-e2e="rail-shell-tabbar"')
+    expect(html).not.toContain("rail-shell-dock-fade")
+  })
+
+  it("opens the dock with a 24 px fade band above the notice and the tab bar with no footer", () => {
     const html = render(
       <Rail items={itemsOf(2)} tabBarNotice={<p data-e2e="notice">offline</p>}>page</Rail>,
     )

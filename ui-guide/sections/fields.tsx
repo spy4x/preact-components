@@ -768,7 +768,6 @@ function CurrencyFieldDemo() {
     <Stack gap="sm" class="max-w-xs">
       <Field id="guide-currency" label="Account currency">
         <CurrencyField
-          ariaLabel="Account currency"
           value={code.value}
           onChange={(next) => code.value = next}
           options={currencyChoices}
@@ -818,7 +817,6 @@ function CurrencyFieldDialogDemo() {
         >
           <Field id="guide-currency-dialog-field" label="Default currency">
             <CurrencyField
-              ariaLabel="Default currency"
               value={code.value}
               onChange={(next) => code.value = next}
               options={currencyChoices}
@@ -923,13 +921,14 @@ const QUICK_ADD_DEMO_NOW = new Date("2026-03-07T18:00:00Z")
 
 /**
  * Three add fields. The first lists what `onAdd` received and has a button that holds it busy, so
- * a refused send can be seen. The second reads its line on a fixed clock in a fixed time zone, so
- * "tomorrow" is the same day for every visitor. The third words its badges, its button and its due
- * day itself.
+ * a refused send can be seen, and one that makes `onAdd` reject, so a failed add keeps the line.
+ * The second reads its line on a fixed clock in a fixed time zone, so "tomorrow" is the same day
+ * for every visitor. The third words its badges, its button and its due day itself.
  */
 function QuickAddDemo() {
   const added = useSignal<string[]>([])
   const busy = useSignal(false)
+  const refuse = useSignal(false)
   const dated = useSignal("")
   return (
     <Stack gap="sm">
@@ -938,8 +937,10 @@ function QuickAddDemo() {
         placeholder="Call Anna #work tomorrow 3pm !high"
         hint={(parsed) => parsed.due ? "Added to Scheduled" : "Added to Inbox"}
         busy={busy.value}
-        onAdd={({ title, tags, contexts, due, priority }) =>
-          added.value = [...added.value, JSON.stringify({ title, tags, contexts, due, priority })]}
+        onAdd={({ title, tags, contexts, due, priority }) => {
+          if (refuse.value) return Promise.reject(new Error("refused"))
+          added.value = [...added.value, JSON.stringify({ title, tags, contexts, due, priority })]
+        }}
       />
       <p class="text-xs text-muted" data-e2e="quick-add-added">
         added {added.value.length}: {added.value.join(" ")}
@@ -953,6 +954,15 @@ function QuickAddDemo() {
           onClick={() => busy.value = !busy.value}
         >
           {busy.value ? "Finish saving" : "Hold it busy"}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          data-e2e="quick-add-refuse"
+          onClick={() => refuse.value = !refuse.value}
+        >
+          {refuse.value ? "Accept adds" : "Refuse adds"}
         </Button>
       </Cluster>
       <QuickAdd
@@ -1677,9 +1687,9 @@ export const fieldDemos = {
     props: [
       {
         name: "onAdd",
-        type: "(parsed: QuickAddResult) => void",
+        type: "(parsed: QuickAddResult) => unknown",
         description:
-          "Called on Enter or the button with the title and what was taken out of it; not while busy, and not for a line that leaves no title.",
+          "Called on Enter or the button with the title and what was taken out of it; not while busy, and not for a line that leaves no title. A returned promise holds the form busy until it settles, and one that rejects keeps the line.",
       },
       {
         name: "zone",

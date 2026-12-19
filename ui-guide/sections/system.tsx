@@ -1880,7 +1880,7 @@ function RailShellDemoSwitcher(
       )}
       triggerLabel={`Workspace: ${workspace.name}`}
       triggerClasses={compact
-        ? `flex w-full cursor-pointer justify-center rounded-md py-2 hover:bg-hover ${railFocusRing}`
+        ? `flex w-full cursor-pointer justify-center rounded-md py-2 hover:bg-hover [[data-theme=ink]_&]:hover:bg-canvas ${railFocusRing}`
         : "flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-md px-2 py-2 hover:bg-hover"}
       containerClasses="flex w-full"
       triggerDataE2E={`rail-shell-demo-switcher-${place}`}
@@ -3452,7 +3452,7 @@ useEffect(() => {
           <Dropdown
             trigger={<GroupMark group={group} />}
             triggerLabel={\`Group: \${group.name}\`}
-            triggerClasses={\`flex size-12 items-center justify-center rounded-primary hover:bg-hover \${railFocusRing}\`}
+            triggerClasses={\`flex size-12 items-center justify-center rounded-primary hover:bg-hover [[data-theme=ink]_&]:hover:bg-canvas \${railFocusRing}\`}
           >
             {groupItems}
           </Dropdown>

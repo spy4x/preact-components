@@ -66,27 +66,47 @@ describe("hydrateIslands", () => {
     expect(loads).toBe(0)
   })
 
-  it("gives the browser a turn between loading an island and hydrating it (#623)", async () => {
+  it("gives the browser a turn between loading an island and hydrating it (spy4x/seed#623)", async () => {
     const steps: string[] = []
     const scope = globalThis as Record<string, unknown>
-    scope.scheduler = { yield: () => (steps.push(`yield`), Promise.resolve()) }
-    const islands = [{ file: "./islands/a.tsx", exportName: "A", props: {} }]
-    const end = { nodeValue: "/island:0" }
-    const start = { nodeValue: "island:0", nextSibling: end, parentNode: { namespaceURI: null } }
+    scope.scheduler = { yield: () => (steps.push("yield"), Promise.resolve()) }
     try {
-      await withPage(JSON.stringify(islands), [], async () => {
-        ;(document as unknown as { createTreeWalker: () => unknown }).createTreeWalker = () => {
-          const nodes = [start, end]
-          return { nextNode: () => nodes.shift() ?? null }
-        }
-        const A = () => (steps.push(`render`), null)
-        await hydrateIslands({
-          "./islands/a.tsx": () => (steps.push(`load`), Promise.resolve({ A })),
-        })
-      })
+      await hydrateOneIsland(steps)
     } finally {
       delete scope.scheduler
     }
-    expect(steps).toEqual([`load`, `yield`, `render`])
+    expect(steps).toEqual(["load", "yield", "render"])
+  })
+
+  it("still hydrates an island in a browser without scheduler.yield", async () => {
+    expect("scheduler" in globalThis).toBe(false)
+    const steps: string[] = []
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const tooSlow = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error("the island never hydrated")), 1000)
+    })
+    try {
+      await Promise.race([hydrateOneIsland(steps), tooSlow])
+    } finally {
+      clearTimeout(timer)
+    }
+    expect(steps).toEqual(["load", "render"])
   })
 })
+
+/** Hydrates one island on a stand-in page, recording `load` and `render` in `steps`. */
+async function hydrateOneIsland(steps: string[]): Promise<void> {
+  const islands = [{ file: "./islands/a.tsx", exportName: "A", props: {} }]
+  const end = { nodeValue: "/island:0" }
+  const start = { nodeValue: "island:0", nextSibling: end, parentNode: { namespaceURI: null } }
+  await withPage(JSON.stringify(islands), [], async () => {
+    ;(document as unknown as { createTreeWalker: () => unknown }).createTreeWalker = () => {
+      const nodes = [start, end]
+      return { nextNode: () => nodes.shift() ?? null }
+    }
+    const A = () => (steps.push("render"), null)
+    await hydrateIslands({
+      "./islands/a.tsx": () => (steps.push("load"), Promise.resolve({ A })),
+    })
+  })
+}
