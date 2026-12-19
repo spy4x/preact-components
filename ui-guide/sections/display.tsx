@@ -252,6 +252,20 @@ function ImageGalleryDemo() {
           further to scroll.
         </DemoNote>
       </Stack>
+      <Stack gap="sm" data-e2e="gallery-strip-mixed">
+        <ImageGallery
+          images={stripMixedImages}
+          layout="strip"
+          navigation
+          slideWidth="orientation"
+          lazy
+        />
+        <DemoNote>
+          Landscape and portrait images in one strip: with slideWidth="orientation" each slide takes
+          its own image's width, so a wide screenshot stays readable beside narrow phone screens.
+          Next and Previous land on each slide's start.
+        </DemoNote>
+      </Stack>
     </Stack>
   )
 }
@@ -289,7 +303,7 @@ const stripNavImages: ImageGalleryImage[] = [
   { src: placeholder("0891b2", 640, 400), alt: "The billing page", width: 640, height: 400 },
 ]
 
-/** Three phone-shaped images, for the strip whose slides follow the first image's orientation. */
+/** Three phone-shaped images, for the strip whose slides follow each image's orientation. */
 const stripPortraitImages: ImageGalleryImage[] = [
   { src: placeholder("9333ea", 360, 780), alt: "A tall purple screen", width: 360, height: 780 },
   { src: placeholder("2563eb", 360, 780), alt: "A tall blue screen", width: 360, height: 780 },
@@ -304,6 +318,18 @@ const stripSixPortraitImages: ImageGalleryImage[] = [
   { src: placeholder("ea580c", 360, 780), alt: "Phone screen four", width: 360, height: 780 },
   { src: placeholder("0891b2", 360, 780), alt: "Phone screen five", width: 360, height: 780 },
   { src: placeholder("db2777", 360, 780), alt: "Phone screen six", width: 360, height: 780 },
+]
+
+/**
+ * Landscape and portrait images mixed, ending on two portrait ones, so the row overflows and its
+ * last two slides share the row's end.
+ */
+const stripMixedImages: ImageGalleryImage[] = [
+  { src: placeholder("9333ea", 640, 360), alt: "A wide desktop screen", width: 640, height: 360 },
+  { src: placeholder("2563eb", 360, 780), alt: "A tall phone screen", width: 360, height: 780 },
+  { src: placeholder("16a34a", 640, 360), alt: "A wide settings screen", width: 640, height: 360 },
+  { src: placeholder("ea580c", 360, 780), alt: "A tall sign-in screen", width: 360, height: 780 },
+  { src: placeholder("0891b2", 360, 780), alt: "A tall checkout screen", width: 360, height: 780 },
 ]
 
 /**
@@ -2867,7 +2893,7 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         name: "slideWidth",
         type: `"wide" | "orientation"`,
         default: `"wide"`,
-        description: "Strip only: narrower slides when the first image is portrait.",
+        description: "Strip only: narrower slides for portrait images, each slide by its own.",
       },
       {
         name: "stripPreviousLabel / stripNextLabel",
