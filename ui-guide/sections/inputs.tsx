@@ -201,6 +201,7 @@ function ToggleSwitchDemo() {
           value={archived.value}
           onChange={(next) => archived.value = next}
           ariaLabel="Show archived"
+          name="archived"
         />
         <span class="text-sm text-muted">
           archived: {archived.value ? "on" : "off"}
@@ -1905,6 +1906,12 @@ export const inputDemos = {
         type: "boolean",
         description: "Marks the switch invalid; `Field` sets it while it carries an error.",
       },
+      {
+        name: "name",
+        type: "string",
+        description: "Form field name: posts `on` while the switch is on and enabled, " +
+          "nothing otherwise, like a checkbox.",
+      },
     ],
     snippet: `<ToggleSwitch
   value={archived.value}
@@ -2207,6 +2214,11 @@ export const inputDemos = {
       },
       { name: "description", type: "ComponentChildren", description: "A hint under the row." },
       { name: "error", type: "string | null", description: "An error under the row, announced." },
+      {
+        name: "name",
+        type: "string",
+        description: "Form field name, handed to the switch: the row posts `on` while on.",
+      },
     ],
     snippet: `<ToggleField
   id="show-archived"
