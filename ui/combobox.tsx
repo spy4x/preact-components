@@ -1250,7 +1250,7 @@ export function Combobox<T>({
           {showClearButton && (hasSelection || hasText) && (
             <button
               type="button"
-              class="btn-input-icon size-7 text-placeholder hover:text-muted"
+              class="btn-input-icon size-7 text-placeholder hover:text-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus"
               aria-label={clearLabel}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => {
