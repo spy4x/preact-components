@@ -261,9 +261,10 @@ function ImageGalleryDemo() {
           lazy
         />
         <DemoNote>
-          Landscape and portrait images in one strip: with slideWidth="orientation" each slide takes
-          its own image's width, so a wide screenshot stays readable beside narrow phone screens.
-          Next and Previous land on each slide's start.
+          Landscape and portrait images in one strip: with slideWidth="orientation" each slide is
+          narrow or wide by its own image's orientation, so a wide screenshot stays readable beside
+          narrow phone screens. Next and Previous land on each slide's start until the row reaches
+          its end.
         </DemoNote>
       </Stack>
     </Stack>
