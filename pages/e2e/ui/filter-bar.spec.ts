@@ -1,7 +1,7 @@
 import type { Locator, Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
 import { axeCleanIn } from "../axe-clean.ts"
-import { filterBarCard } from "./shared.ts"
+import { beforeAndAfterHydration, filterBarCard } from "./shared.ts"
 
 /** FilterBar: each control's onChange, the menus' keys, the chips' focus, the phone layout, axe. */
 function filterBarSpecs(): Spec[] {
@@ -18,6 +18,85 @@ function filterBarSpecs(): Spec[] {
     },
   })
   return [
+    {
+      name: "FilterBar: delayed search keeps and sends text typed before hydration once",
+      pageId: "ui",
+      run: async (page) => {
+        const bar = filterBarCard(page)
+        let typed = false
+        await beforeAndAfterHydration(page, async () => {
+          if (typed) return
+          typed = true
+          await bar.search.fill("plan ")
+        })
+        await bar.stateHas("q: plan ·")
+        if (await bar.search.inputValue() !== "plan ") throw new Error("early text changed")
+        await bar.card.locator('[data-searches="1"]').waitFor()
+      },
+    },
+    ...[true, false].map((delayed): Spec => ({
+      name: `FilterBar: ${
+        delayed ? "delayed" : "immediate"
+      } search sends only the finished word once`,
+      pageId: "ui",
+      run: async (page) => {
+        const bar = filterBarCard(page)
+        const field = page.getByRole("searchbox", {
+          name: delayed ? "Search notes" : "Search activity",
+        })
+        const count = bar.card.locator("[data-searches]").filter({ has: field })
+        const input = bar.card.locator("input").and(field)
+        await page.clock.install()
+        await page.clock.pauseAt(Date.now() + 60_000)
+        try {
+          // Even without a start event, composing input must stay local until cancellation.
+          await input.evaluate((el) => {
+            const field = el as HTMLInputElement
+            field.value = "k"
+            field.dispatchEvent(new InputEvent("input", { isComposing: true }))
+          })
+          await page.clock.runFor(301)
+          if (await count.getAttribute("data-searches") !== "0") throw new Error("sent a fragment")
+          await input.evaluate((el) => {
+            const field = el as HTMLInputElement
+            field.value = ""
+            field.dispatchEvent(new CompositionEvent("compositionend"))
+          })
+          if (delayed) await input.fill("pending")
+          await input.dispatchEvent("compositionstart")
+          await page.clock.runFor(301)
+          await input.evaluate((el) => {
+            const field = el as HTMLInputElement
+            field.value = "ka"
+            field.dispatchEvent(new InputEvent("input"))
+          })
+          await input.press("Enter")
+          await page.clock.runFor(301)
+          if (await input.inputValue() !== "ka") throw new Error("composition draft lost")
+          if (await count.getAttribute("data-searches") !== "0") throw new Error("sent a draft")
+          await input.evaluate((el) => {
+            const field = el as HTMLInputElement
+            field.value = "か"
+            field.dispatchEvent(new CompositionEvent("compositionend"))
+          })
+          await input.dispatchEvent("input")
+          if (delayed) {
+            await input.dispatchEvent("keydown", { key: "Enter", keyCode: 229 })
+            await input.dispatchEvent("keydown", { key: "Enter", isComposing: true })
+            await page.clock.runFor(299)
+            if (await count.getAttribute("data-searches") !== "0") {
+              throw new Error("IME Enter flushed")
+            }
+            await page.clock.runFor(1)
+          }
+          await (delayed ? bar : activityBar(page)).stateHas("q: か ·")
+          await page.clock.runFor(301)
+          if (await count.getAttribute("data-searches") !== "1") throw new Error("duplicate search")
+        } finally {
+          await page.clock.resume()
+        }
+      },
+    })),
     {
       name:
         "FilterBar: a search with a delay keeps the typed text and its trailing space, sends it once the " +

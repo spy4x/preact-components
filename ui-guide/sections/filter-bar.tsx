@@ -93,6 +93,7 @@ function visibleNotes(
 /** A notes list under a bar with every part: search, two menus, a toggle, a sort and a count. */
 function FilterBarDemo() {
   const query = useSignal("")
+  const searches = useSignal(0)
   const match = useSignal("any")
   // One object set from each render's closure: the shape the default Clear filters must handle.
   const [filters, setFilters] = useState({
@@ -125,12 +126,15 @@ function FilterBarDemo() {
       .length
 
   return (
-    <div class="flex flex-col gap-4">
+    <div class="flex flex-col gap-4" data-searches={searches.value}>
       <FilterBar
         search={{
           value: query.value,
           // Trimmed, as an app that keeps the query in the address does.
-          onChange: (next) => query.value = next.trim(),
+          onChange: (next) => {
+            searches.value++
+            query.value = next.trim()
+          },
           label: "Search notes",
           hotkeyHint: "/",
           // As a list the server searches would: the readout changes once the typing pauses.
@@ -260,14 +264,24 @@ const DAY_PRESETS = [
  * one, and a date range with the default "Dates" label.
  */
 function ActivityBarDemo() {
+  const query = useSignal("")
+  const searches = useSignal(0)
   const event = useSignal<string | null>(null)
   const projects = useSignal<string[]>([])
   const range = useSignal<DateRange | null>(null)
 
   return (
-    <div class="flex flex-col gap-4 border-t border-subtle pt-4">
+    <div class="flex flex-col gap-4 border-t border-subtle pt-4" data-searches={searches.value}>
       <FilterBar
         label="Activity filters"
+        search={{
+          label: "Search activity",
+          value: query.value,
+          onChange: (next) => {
+            searches.value++
+            query.value = next
+          },
+        }}
         filters={[
           {
             id: "event",
@@ -275,7 +289,8 @@ function ActivityBarDemo() {
             anyLabel: "Every event",
             options: EVENTS,
             value: event.value,
-            onChange: (next) => event.value = next,
+            onChange: (next) =>
+              event.value = next,
             searchable: true,
             searchLabel: "Search events",
           },
@@ -285,7 +300,8 @@ function ActivityBarDemo() {
             multiple: true,
             options: PROJECTS,
             value: projects.value,
-            onChange: (next) => projects.value = next,
+            onChange: (next) =>
+              projects.value = next,
             searchable: true,
           },
         ]}
@@ -299,8 +315,9 @@ function ActivityBarDemo() {
         }}
       />
       <DemoNote e2e="activity-bar-state">
-        event: {event.value ?? "(every)"} · projects: {projects.value.join(", ") || "(all)"}{" "}
-        · dates: {range.value ? `${range.value.from}–${range.value.to}` : "(any day)"}
+        q: {query.value || "(empty)"} · event: {event.value ?? "(every)"} · projects:{" "}
+        {projects.value.join(", ") || "(all)"} · dates:{" "}
+        {range.value ? `${range.value.from}–${range.value.to}` : "(any day)"}
       </DemoNote>
     </div>
   )
@@ -317,7 +334,7 @@ export const filterBarDemos = {
         type:
           "{ value, onChange, label?, placeholder?, hotkeyHint?, clearLabel?, delay?, maxLength? }",
         description:
-          "A search field with a clear button; `hotkeyHint` shows a key the app already binds, such as `/`; `delay` (ms) calls `onChange` once the typing pauses, for a list the server searches, and at once on Enter; `maxLength` caps how many characters it takes.",
+          "A search field with a clear button. `hotkeyHint` shows a key the app already binds, such as `/`. `delay` (ms) waits for a pause in typing or Enter and keeps edits made before hydration. While composing a word, Enter confirms the candidate. Only the finished word starts a search. `maxLength` caps the text length.",
       },
       {
         name: "filters",
