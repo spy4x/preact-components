@@ -571,10 +571,11 @@ manager and a browser's own "please fill this in" rely on, however the child is 
 **The show/hide password control is a real, named button.** It is an eye icon, not a word: a
 square, 44 px on a phone and 36 px from `sm`, sits inside the field's on-scale `pe-12`, while a
 "Show password" label was 105 px wide and ran over a shown password. Its accessible name is
-`labels.showPassword` or `labels.hidePassword` (English defaults), `type="button"` keeps it from
-submitting the form, `aria-pressed` reports whether the password is showing, and it moves the focus
-to itself on activation rather than leaving a click's default focus behaviour to decide — that
-behaviour is not the same in every engine.
+`labels.showPassword` or `labels.hidePassword` (English defaults), the one that says what a press
+does, with no `aria-pressed`, which would read "Hide password, pressed" as hiding being on.
+`type="button"` keeps it from submitting the form, and it moves the focus to itself on activation
+rather than leaving a click's default focus behaviour to decide — that behaviour is not the same in
+every engine.
 
 **`mode` and `step` are string unions**, the same shape every other prop union in this library uses
 (`ButtonVariant`, `CalendarDayReason`) rather than a TypeScript `enum`. An `enum` earns its place in
