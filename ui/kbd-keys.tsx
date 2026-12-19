@@ -52,6 +52,21 @@ export interface KbdLabels {
    * existed still type-checks; left out, it is "Plus".
    */
   plus?: string
+  /**
+   * The Page Up key's text. Optional, so a full set written before it existed still type-checks;
+   * left out, it is "Page Up".
+   */
+  pageUp?: string
+  /**
+   * The Page Down key's text. Optional, so a full set written before it existed still type-checks;
+   * left out, it is "Page Down".
+   */
+  pageDown?: string
+  /**
+   * The context menu key's text. Optional, so a full set written before it existed still
+   * type-checks; left out, it is "Menu".
+   */
+  contextMenu?: string
 }
 
 /** English defaults for every {@link KbdLabels} entry. */
@@ -75,6 +90,9 @@ export const KBD_LABELS: Readonly<Required<KbdLabels>> = {
   right: "Right arrow",
   then: "then",
   plus: "Plus",
+  pageUp: "Page Up",
+  pageDown: "Page Down",
+  contextMenu: "Menu",
 }
 
 /** How one key of a combination is drawn: what is on the key, and its name when that is a glyph. */
@@ -86,13 +104,16 @@ export interface KeyFace {
 }
 
 /** Keys named by a word in {@link KbdLabels}, by their lowercased `KeyboardEvent.key`. */
-const WORD_KEYS: Readonly<Record<string, Exclude<keyof KbdLabels, "plus">>> = {
+const WORD_KEYS: Readonly<Record<string, keyof KbdLabels>> = {
   escape: "escape",
   enter: "enter",
   " ": "space",
   tab: "tab",
   backspace: "backspace",
   delete: "delete",
+  pageup: "pageUp",
+  pagedown: "pageDown",
+  contextmenu: "contextMenu",
 }
 
 /** Arrow keys: the glyph on the key and the label that names it. */
@@ -153,7 +174,7 @@ function keyFace(key: string, apple: boolean, labels: KbdLabels): KeyFace {
     return apple ? { text: "+", name: plus } : { text: plus }
   }
   const word = WORD_KEYS[key]
-  if (word !== undefined) return { text: labels[word] }
+  if (word !== undefined) return { text: labels[word] ?? KBD_LABELS[word] }
   const arrow = ARROW_KEYS[key]
   if (arrow !== undefined) return { text: arrow[0], name: labels[arrow[1]] }
   if (key.length === 1 || /^f\d+$/.test(key)) return { text: key.toUpperCase() }
