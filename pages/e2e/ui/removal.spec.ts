@@ -187,6 +187,24 @@ function removalSpecs(): Spec[] {
     },
     {
       name:
+        "useFocusAfterRemoval: a person who moved on to another control while the request ran keeps focus there when the row leaves",
+      pageId: "ui",
+      run: async (page) => {
+        const { dialog, end, showTestControls, tick, confirm, settledIs, focusIsOn } = removalDemo(
+          page,
+        )
+        await showTestControls()
+        await tick("Close the dialog and hold the request")
+        await confirm("Grace")
+        await dialog.waitFor({ state: "detached" })
+        // The person moves on: the click puts focus on this button, and there it must stay.
+        await end.click()
+        await settledIs("on the list: Ada, Linus · removing nobody")
+        await focusIsOn(end)
+      },
+    },
+    {
+      name:
         "useFocusAfterRemoval: a row that leaves by itself, after its removal was refused, moves nothing",
       pageId: "ui",
       run: async (page) => {
