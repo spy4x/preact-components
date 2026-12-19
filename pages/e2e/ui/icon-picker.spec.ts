@@ -8,9 +8,9 @@ import { beforeAndAfterHydration } from "./shared.ts"
  * finds the car by its Russian name and by "car", every tile is named in the reader's language,
  * Enter in the search box chooses and never submits the form, ArrowDown moves to the checked tile,
  * Escape empties the box, none of those keys acts while text is being composed, text typed before
- * hydration is kept and filters the tiles (#1954), a search with no match offers Clear search, the form submits the chosen
- * icon (or None) exactly once whether or not a search hides its tile, and axe passes in both
- * palettes at 390 and 1440 px with a tile's name bubble showing.
+ * hydration is kept and filters the tiles (#1954), a search with no match offers Clear search, the
+ * form submits the chosen icon (or None) exactly once whether or not a search hides its tile, and
+ * axe passes in both palettes at 390 and 1440 px with a tile's name bubble showing.
  */
 function iconPickerSpecs(): Spec[] {
   const card = (page: Page) => page.locator("#demo-IconPicker")
