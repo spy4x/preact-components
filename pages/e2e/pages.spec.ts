@@ -1,11 +1,12 @@
 /**
- * Playwright specs for the site itself: the generated `llms.txt` and `llms-full.txt`, which the
- * build copies from the repository root to the site root. Each is fetched by its address relative
- * to the page's base, so the spec follows whatever base the site is built for. The catalogue's
- * `index.html` also answers a wrong path with a 200 on some hosts, so the body is checked too.
+ * Playwright specs for the runner's first navigation and the site's generated text files.
+ * The build joins llms/<package>.txt and the package READMEs into llms.txt and llms-full.txt.
+ * Fetch both relative to the page's base and check their bodies because the catalogue's
+ * `index.html` also answers a wrong path with a 200 on some hosts.
  */
 import type { Page } from "playwright-core"
 import type { Spec } from "./runner.ts"
+import { beforeAndAfterHydration } from "./ui/shared.ts"
 
 /** What the site answered for one file. */
 interface Served {
@@ -71,6 +72,27 @@ export const specs: readonly Spec[] = [
         throw new Error(`llms-full.txt (${full.text.length}) is not longer than llms.txt`)
       }
       return found
+    },
+  },
+  {
+    name: "The runner skips layout of the full catalogue only on its own navigation",
+    pageId: "overview",
+    run: async (page) => {
+      // Recreate the served shell without its thousands of descendants.
+      const laidOut = await page.locator('[data-guide-page="overview"]').evaluate((guide) => {
+        const shell = guide.cloneNode(false) as HTMLElement
+        shell.dataset.guidePage = "all"
+        guide.before(shell)
+        const boxes = shell.getClientRects().length
+        shell.remove()
+        return boxes > 0
+      })
+      if (laidOut) throw new Error("The initial all-pages shell still has a layout box")
+      const { before, after } = await beforeAndAfterHydration(
+        page,
+        () => page.locator("[data-guide-page]").isVisible(),
+      )
+      if (!before || !after) throw new Error("The runner hid the guide on a spec's reload")
     },
   },
 ]

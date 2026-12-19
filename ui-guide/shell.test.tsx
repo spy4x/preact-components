@@ -382,7 +382,8 @@ describe("the shell's other words", () => {
       />,
     )
 
-    expect(html).toContain('aria-label="Komponenten suchen…"')
+    // The search button's words, which are its name.
+    expect(html).toContain(">Komponenten suchen…</span>")
     expect(html).toContain('aria-label="Suche schließen"')
     // The empty search lists every page, each marked with the kind word.
     expect(html.match(/>Seite</g)?.length).toBeGreaterThan(1)
@@ -464,7 +465,7 @@ describe("a card", () => {
       </DemoCard>,
     )
 
-    expect(html).toMatch(/<div class="text-sm[^"]*"><ul><li>one<\/li><\/ul><\/div>/)
+    expect(html).toMatch(/<div dir="auto" class="text-sm[^"]*"><ul><li>one<\/li><\/ul><\/div>/)
   })
 
   it("reads a prop's sentence as inline Markdown", () => {

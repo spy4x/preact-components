@@ -1,6 +1,6 @@
 import type { Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
-import { axePasses } from "./shared.ts"
+import { axeCleanIn } from "../axe-clean.ts"
 
 /**
  * `ZoomableImages` opens the file an image names in `data-lightbox-src`, and an image without the
@@ -79,6 +79,27 @@ const zoomableFocusSpec: Spec = {
     if (parseFloat(ring.offset) >= 0) {
       throw new Error(
         `the focus ring sits outside the image, where a frame clips it: ${ring.offset}`,
+      )
+    }
+    // A theme without `--color-ring` gets the accent colour, as `ring-focus` does, not the text's.
+    const fallback = await crop.evaluate((element) => {
+      element.style.setProperty("--color-ring", "initial")
+      const probe = document.createElement("span")
+      probe.style.color = "var(--color-accent-900)"
+      element.parentElement!.append(probe)
+      const style = getComputedStyle(element)
+      const result = {
+        colour: style.outlineColor,
+        accent: getComputedStyle(probe).color,
+        text: style.color,
+      }
+      probe.remove()
+      element.style.removeProperty("--color-ring")
+      return result
+    })
+    if (fallback.colour !== fallback.accent || fallback.colour === fallback.text) {
+      throw new Error(
+        `without --color-ring the focus ring is not the accent colour: ${JSON.stringify(fallback)}`,
       )
     }
   },
@@ -349,7 +370,7 @@ const zoomableGainsAltSpec: Spec = {
       .and(page.locator(`[tabindex="0"]`)).waitFor()
     await late.evaluate((image) => image.setAttribute("alt", "A renamed image"))
     await bare.getByRole("button", { name: "Zoom: A renamed image", exact: true }).waitFor()
-    const axe = await axePasses(page, [`#demo-ZoomableImages [data-e2e="lightbox-bare"]`])
+    const axe = await axeCleanIn(page, [`#demo-ZoomableImages [data-e2e="lightbox-bare"]`])
     return `marked once described; renamed on the next change; ${axe}`
   },
 }

@@ -23,6 +23,9 @@ export default {
   "CrudList.addLabel": "新建",
   "CrudList.emptyTitle": "这里还没有内容",
   "CrudList.noMatchTitle": "没有符合搜索条件的结果",
+  "CrudList.resultCount": {
+    "other": "{count} 个结果",
+  },
   "CrudList.searchLabel": "搜索",
   "CrudList.searchPlaceholder": "搜索",
   "CrudList.statusActive": "使用中",

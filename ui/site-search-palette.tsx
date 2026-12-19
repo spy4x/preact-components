@@ -43,7 +43,7 @@ interface SiteSearchOption extends CommandPaletteOption {
 export interface SiteSearchPaletteProps extends SiteSearchProps {
   /** The hotkeys `SiteSearch` resolved, which the palette now listens to. */
   hotkeys: readonly string[]
-  /** `SiteSearch`'s trigger, which focus goes back to when the palette closes. */
+  /** `SiteSearch`'s trigger, which focus goes back to when nothing else had it as the palette opened. */
   button: RefObject<HTMLButtonElement>
   /** Called on every render with the palette's `open` and with what fetches the index. */
   bind: (api: CommandPaletteTrigger, warm: () => void) => void

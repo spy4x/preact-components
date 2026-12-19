@@ -42,16 +42,41 @@ describe("YouTubeVideo", () => {
     expect(html).toMatch(/<span aria-hidden="true"[^>]*><span [^>]*rounded-full bg-scrim/)
   })
 
+  it("draws the dark poster from a source in a picture around the light img", () => {
+    const dark = "(prefers-color-scheme: dark)"
+    const poster = { ...PROPS.poster, dark: { srcset: "/tour-dark.webp", media: dark } }
+    const html = render(<YouTubeVideo {...PROPS} poster={poster} />)
+    expect(html).toContain(
+      `<picture class="contents"><source media="${dark}" srcset="/tour-dark.webp"/>`,
+    )
+    expect(html).toMatch(/<img src="\/tour\.webp"[^>]* width="1280" height="720"/)
+  })
+
   it("words the link's name with playLabel", () => {
     expect(render(<YouTubeVideo {...PROPS} playLabel="Watch" />)).toContain(
       'aria-label="Watch: A product tour"',
     )
   })
 
-  it("escapes the video id in the link", () => {
-    expect(render(<YouTubeVideo {...PROPS} videoId="a&b=c" />)).toContain(
-      'href="https://www.youtube.com/watch?v=a%26b%3Dc"',
+  it("links a valid id to its exact watch page", () => {
+    expect(render(<YouTubeVideo {...PROPS} />)).toContain(
+      'href="https://www.youtube.com/watch?v=abc_DEF-123"',
     )
+  })
+
+  it("throws when the video id is not 11 letters, digits, - or _", () => {
+    for (
+      const videoId of [
+        "abc_DEF-12",
+        "abc_DEF-1234",
+        "abc&DEF=123",
+        "https://www.youtube.com/watch?v=abc_DEF-123",
+      ]
+    ) {
+      expect(() => render(<YouTubeVideo {...PROPS} videoId={videoId} />)).toThrow(
+        "YouTubeVideo needs an 11-character YouTube videoId",
+      )
+    }
   })
 
   it("puts the caller's other attributes on the play link and appends its class", () => {
@@ -64,7 +89,7 @@ describe("YouTubeVideo", () => {
 
   it("throws when the video id is empty", () => {
     expect(() => render(<YouTubeVideo {...PROPS} videoId="" />)).toThrow(
-      "YouTubeVideo needs a videoId",
+      "YouTubeVideo needs an 11-character YouTube videoId",
     )
   })
 })

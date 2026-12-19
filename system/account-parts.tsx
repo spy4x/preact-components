@@ -7,6 +7,7 @@
  * @module
  */
 
+import { cn } from "@spy4x/preact-cn"
 import { IconGlobe } from "@spy4x/preact-icons"
 import { Avatar } from "@spy4x/preact-ui/avatar"
 import { Badge } from "@spy4x/preact-ui/badge"
@@ -29,10 +30,12 @@ export function AccountTag({ tag }: { tag: string }): JSX.Element {
 /**
  * Who is signed in, on one row: the decorative avatar (`alt=""`, as the name is printed beside it),
  * then the name with the tag after it, and the e-mail under them. A fragment, so the caller's own
- * flex row (a trigger, a menu header, the sheet's header) lays it out.
+ * flex row (a trigger, a menu header, the sheet's header) lays it out. With `wrap`, as in a menu's
+ * or the sheet's header, a long e-mail breaks onto more lines instead of ending in an ellipsis,
+ * so the whole address can be read; a trigger keeps it on one line.
  */
 export function AccountIdentity(
-  { user, tag }: { user: AccountMenuUser; tag?: string },
+  { user, tag, wrap = false }: { user: AccountMenuUser; tag?: string; wrap?: boolean },
 ): JSX.Element {
   return (
     <>
@@ -42,7 +45,11 @@ export function AccountIdentity(
           <span class="truncate text-sm font-medium text-foreground">{user.name}</span>
           {tag && <AccountTag tag={tag} />}
         </span>
-        {user.email && <span class="truncate text-xs text-muted">{user.email}</span>}
+        {user.email && (
+          <span class={cn("text-xs text-muted", wrap ? "break-all" : "truncate")}>
+            {user.email}
+          </span>
+        )}
       </span>
     </>
   )
@@ -78,6 +85,10 @@ export interface AccountControlProps {
   type?: "button" | "submit"
   /** The item's {@link AccountMenuItem.keyshortcuts}, to announce and show; never bound. */
   keyshortcuts?: readonly string[]
+  /** The item's {@link AccountMenuItem.busy}: a spinner, busy and unavailable, presses ignored. */
+  busy?: boolean
+  /** The press leaves the menu or the sheet open: the item was given `busy`, true or false. */
+  keepOpen?: boolean
   dataE2E?: string
   children: ComponentChildren
 }
@@ -88,8 +99,8 @@ export interface AccountControlProps {
  * `reload` gets no `navigate`, so its click loads the page.
  *
  * The form carries `role="none"`, so the accessibility tree keeps the submit button as the item
- * itself, the way `Dropdown` expects its items to sit in a wrapper with no role of its own (#535,
- * #537). The post needs no client code; once hydrated, an `onClick` cancels it and runs instead.
+ * itself, the way `Dropdown` expects its items to sit in a wrapper with no role of its own.
+ * The post needs no client code; once hydrated, an `onClick` cancels it and runs instead.
  */
 export function AccountEntry(
   { item, navigate, Control }: {
@@ -98,7 +109,9 @@ export function AccountEntry(
     Control: ComponentType<AccountControlProps>
   },
 ): JSX.Element {
-  const { label, href, action, method = "post", onClick, reload, keyshortcuts, dataE2E } = item
+  const { label, href, action, method = "post", onClick, reload, keyshortcuts, busy, dataE2E } =
+    item
+  const keepOpen = busy !== undefined
   if (action === undefined) {
     return (
       <Control
@@ -106,6 +119,8 @@ export function AccountEntry(
         navigate={reload ? undefined : navigate}
         onClick={onClick}
         keyshortcuts={keyshortcuts}
+        busy={busy}
+        keepOpen={keepOpen}
         dataE2E={dataE2E}
       >
         {label}
@@ -118,12 +133,22 @@ export function AccountEntry(
       action={action}
       role="none"
       onSubmit={(event) => {
+        // A busy item's click is cancelled already; this also stops `requestSubmit()`.
+        if (busy) return event.preventDefault()
         if (!onClick) return
         event.preventDefault()
         onClick()
       }}
     >
-      <Control type="submit" keyshortcuts={keyshortcuts} dataE2E={dataE2E}>{label}</Control>
+      <Control
+        type="submit"
+        keyshortcuts={keyshortcuts}
+        busy={busy}
+        keepOpen={keepOpen}
+        dataE2E={dataE2E}
+      >
+        {label}
+      </Control>
     </form>
   )
 }

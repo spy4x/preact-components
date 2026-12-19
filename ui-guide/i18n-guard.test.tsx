@@ -18,7 +18,9 @@ import { catalogueSections, demoRegistry } from "./registry.ts"
 /**
  * Every guide demo of the `ui`, `system`, `crud`, `charts` and `map` packages rendered three times.
  * It checks only what the demos render: a word no demo shows (an empty `DataTable`'s "No rows to show", for
- * one) is not checked here.
+ * one) is not checked here. `infra/scripts/english-defaults.test.ts` holds such a word's English
+ * default equal to `en.ts` from the source instead, when its scanner can read that default; one it
+ * cannot read (a key built at run time, a computed text) neither test checks.
  *
  * Under `en-XA`, the pseudo-language that wraps each catalog message in `⟦ ⟧`, a run of text with
  * no brackets that matches a text written in the package's sources is a component word that skipped
@@ -123,10 +125,20 @@ function decode(text: string): string {
     .replaceAll("&amp;", "&")
 }
 
-/** The runs of a text left once every `⟦…⟧` span is taken out, trimmed, with letters in them. */
+/**
+ * The runs of a text left once every `⟦…⟧` span is taken out, trimmed, with letters in them. A
+ * span may hold another in a slot (`⟦⟦Dóñé~~⟧: 2.4 s~⟧`); the outermost span is taken out whole.
+ */
 export function untranslatedRuns(text: string): string[] {
-  return text
-    .split(/⟦[^⟧]*⟧/)
+  const runs = [``]
+  let depth = 0
+  for (const char of text) {
+    if (char === `⟦`) depth++
+    else if (char === `⟧` && depth > 0) {
+      if (--depth === 0) runs.push(``)
+    } else if (depth === 0) runs[runs.length - 1] += char
+  }
+  return runs
     .map((run) => run.replace(/\s+/g, " ").trim())
     .filter((run) => /\p{L}/u.test(run))
 }
@@ -384,6 +396,11 @@ describe("untranslatedRuns", () => {
   it("keeps only the runs outside the pseudo brackets that hold letters", () => {
     expect(untranslatedRuns("⟦Ñéxt~~⟧ 3 / 4 Left")).toEqual(["3 / 4 Left"])
     expect(untranslatedRuns("⟦Pááge⟧ 3")).toEqual([])
+  })
+
+  it("treats a message nested in another message's slot as inside the outer brackets", () => {
+    expect(untranslatedRuns("⟦⟦Dóñé~~⟧: 12% of frames dropped~⟧")).toEqual([])
+    expect(untranslatedRuns("Saved ⟦⟦Dóñé~~⟧: 2.4 s~⟧ Left")).toEqual(["Saved", "Left"])
   })
 })
 

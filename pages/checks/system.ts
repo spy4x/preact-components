@@ -592,7 +592,7 @@ const AUTH_ALERT = `${AUTH_INTERACTIVE} [role="alert"]`
 const AUTH_LOGIN = `${AUTH_INTERACTIVE} input[name="login"]`
 const AUTH_PASSWORD = `${AUTH_INTERACTIVE} input[name="password"]`
 const AUTH_CODE = `${AUTH_INTERACTIVE} input[name="code"]`
-const AUTH_TOGGLE = `${AUTH_INTERACTIVE} button[aria-pressed]`
+const AUTH_TOGGLE = `${AUTH_INTERACTIVE} [data-e2e="auth-form-password-toggle"]`
 const AUTH_SET_FORM_ERROR = `${AUTH_INTERACTIVE} [data-e2e="auth-form-set-form-error"]`
 const AUTH_SET_FIELD_ERROR = `${AUTH_INTERACTIVE} [data-e2e="auth-form-set-field-error"]`
 const AUTH_CLEAR_ERROR = `${AUTH_INTERACTIVE} [data-e2e="auth-form-clear-error"]`
@@ -614,7 +614,10 @@ interface AuthFormState {
   found: boolean
   passwordType: string
   passwordAutocomplete: string
-  togglePressed: string
+  /** The show/hide button's `aria-label`: what a press does. */
+  toggleName: string
+  /** Its `aria-pressed`, which it must not carry: `null` when absent. */
+  togglePressed: string | null
   toggleFocused: boolean
   submitDisabled: boolean
   statusText: string
@@ -631,7 +634,8 @@ const NO_AUTH_STATE: AuthFormState = {
   found: false,
   passwordType: "",
   passwordAutocomplete: "",
-  togglePressed: "",
+  toggleName: "",
+  togglePressed: null,
   toggleFocused: false,
   submitDisabled: false,
   statusText: "",
@@ -647,7 +651,7 @@ const AUTH_STATE = `(() => {
   const card = document.querySelector('${AUTH_INTERACTIVE}')
   if (!card) return null
   const password = card.querySelector('input[name="password"]')
-  const toggle = card.querySelector('button[aria-pressed]')
+  const toggle = card.querySelector('[data-e2e="auth-form-password-toggle"]')
   const submit = card.querySelector('button[type="submit"]')
   const status = card.querySelector('[role="status"]')
   const signIns = document.querySelector('${AUTH_SIGNINS}')
@@ -658,6 +662,7 @@ const AUTH_STATE = `(() => {
     found: true,
     passwordType: password ? password.type : "",
     passwordAutocomplete: password ? password.autocomplete : "",
+    toggleName: toggle ? toggle.getAttribute("aria-label") : "",
     togglePressed: toggle ? toggle.getAttribute("aria-pressed") : "",
     toggleFocused: Boolean(toggle) && active === toggle,
     submitDisabled: Boolean(submit) && submit.disabled,
@@ -1378,13 +1383,15 @@ async function authFormToggleChecks(devtools: Devtools): Promise<void> {
   const afterClick = await read(devtools, AUTH_STATE, NO_AUTH_STATE)
 
   check(
-    "a real click on the show/hide button reveals the password and presses the button",
-    clicked && before.passwordType === "password" && before.togglePressed === "false" &&
-      afterClick.passwordType === "text" && afterClick.togglePressed === "true" &&
+    "a real click on the show/hide button reveals the password and renames the button Hide password",
+    clicked && before.passwordType === "password" && before.toggleName === "Show password" &&
+      before.togglePressed === null &&
+      afterClick.passwordType === "text" && afterClick.toggleName === "Hide password" &&
+      afterClick.togglePressed === null &&
       afterClick.toggleFocused,
     clicked
-      ? `type ${before.passwordType} → ${afterClick.passwordType}, aria-pressed ` +
-        `${before.togglePressed} → ${afterClick.togglePressed}, focused after: ` +
+      ? `type ${before.passwordType} → ${afterClick.passwordType}, name ` +
+        `${before.toggleName} → ${afterClick.toggleName}, focused after: ` +
         `${afterClick.toggleFocused}`
       : "no show/hide button to click",
   )
@@ -1395,10 +1402,10 @@ async function authFormToggleChecks(devtools: Devtools): Promise<void> {
   check(
     "a real Space press on the focused button hides the password again",
     afterClick.toggleFocused && afterSpace.passwordType === "password" &&
-      afterSpace.togglePressed === "false",
+      afterSpace.toggleName === "Show password",
     afterClick.toggleFocused
-      ? `type ${afterClick.passwordType} → ${afterSpace.passwordType}, aria-pressed ` +
-        `${afterClick.togglePressed} → ${afterSpace.togglePressed}`
+      ? `type ${afterClick.passwordType} → ${afterSpace.passwordType}, name ` +
+        `${afterClick.toggleName} → ${afterSpace.toggleName}`
       : "the button did not keep the focus after the click, so Space had nothing to press",
   )
 
@@ -1408,10 +1415,10 @@ async function authFormToggleChecks(devtools: Devtools): Promise<void> {
   check(
     "a real Enter press on the focused button reveals the password again",
     afterSpace.toggleFocused && afterEnter.passwordType === "text" &&
-      afterEnter.togglePressed === "true",
+      afterEnter.toggleName === "Hide password",
     afterSpace.toggleFocused
-      ? `type ${afterSpace.passwordType} → ${afterEnter.passwordType}, aria-pressed ` +
-        `${afterSpace.togglePressed} → ${afterEnter.togglePressed}`
+      ? `type ${afterSpace.passwordType} → ${afterEnter.passwordType}, name ` +
+        `${afterSpace.toggleName} → ${afterEnter.toggleName}`
       : "the button did not keep the focus after Space, so Enter had nothing to press",
   )
 
@@ -2242,11 +2249,11 @@ const REFUSED_RESET = `${REFUSED} [data-e2e="calendar-refused-reset"]`
 /**
  * The day those checks stand on, and why it is that day rather than any other.
  *
- * The card pins `today` to `2026-03-10`, and a refused request leaves the grid's own Tab stop
- * falling back to today. Standing on the 19th is therefore what separates "the focus went back to
- * the day the reader was on" from "the focus went to the day the grid would have picked anyway":
- * a fix that restored the focus to the Tab stop rather than to the day the press started from
- * would land on the 10th and fail here. The card gives it availability, so it is a selectable
+ * The card's first day that can be picked is `2026-03-11`, and a refused request leaves the grid's
+ * own Tab stop falling back to it. Standing on the 19th is therefore what separates "the focus went
+ * back to the day the reader was on" from "the focus went to the day the grid would have picked
+ * anyway": a fix that restored the focus to the Tab stop rather than to the day the press started
+ * from would land on the 11th and fail here. The card gives it availability, so it is a selectable
  * `<button>`.
  */
 const REFUSED_DAY = "2026-03-19"
@@ -3047,7 +3054,7 @@ function disarmRefusalProbe(devtools: Devtools): Promise<boolean> {
  * The wait is not decoration. Focusing a cell tells the component where the reader is through the
  * cell's own `focus` handler, and the cursor every key press counts from is reconciled during the
  * render that handler causes. A press sent before that render would count from the day the grid
- * had chosen for itself — today — and the check below would then be measuring the wrong day
+ * had chosen for itself — its first day that can be picked — and the check below would then be measuring the wrong day
  * through no fault of the component.
  *
  * @param devtools The connected session.
@@ -3282,7 +3289,7 @@ async function refusedMonthChecks(devtools: Devtools): Promise<void> {
       ? `with the focus moved to ${afterOut.focusedHook || "nowhere"} during the request, the ` +
         `grid's one Tab stop went ${beforeOut.tabStop || "nowhere"} → ` +
         `${afterOut.tabStop || "nowhere"}; the day the grid falls back to on its own is ` +
-        `2026-03-10, the card's today`
+        `2026-03-11, the card's first day that can be picked`
       : `the focus was never staged on ${REFUSED_DAY} for the move-away press`,
   )
 
@@ -3298,8 +3305,8 @@ async function refusedMonthChecks(devtools: Devtools): Promise<void> {
  *
  * The arrow path never parks the focus — the reader is standing on the arrow — so none of the
  * keyboard's refusal handling above runs for it. What it used to do was leave the grid's Tab stop
- * asking for a day of a month nobody drew, which the grid answered with its own fallback: today,
- * the 10th. Standing on the 19th first is what makes the two tell apart, as it does above.
+ * asking for a day of a month nobody drew, which the grid answered with its own fallback: its first
+ * day that can be picked, the 11th. Standing on the 19th first is what makes the two tell apart, as it does above.
  *
  * The click is a real one through the browser's input pipeline, at the arrow's centre, so the
  * focus lands on the arrow the way a reader's click puts it there, and the check reads it there
@@ -3336,7 +3343,8 @@ async function refusedArrowCheck(devtools: Devtools): Promise<void> {
           after.heading || "unreadable"
         }, ` +
         `the grid's Tab stop is ${after.tabStop || "nowhere"} — the grid's own fallback is ` +
-        `2026-03-10, the card's today — and the focus is on ${after.focused}`,
+        `2026-03-11, the card's first day that can be picked — and the focus is on ` +
+        `${after.focused}`,
   )
 
   // The day the arrow was clicked from belongs to that request and to the screen it was made on.

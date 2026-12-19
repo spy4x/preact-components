@@ -278,6 +278,12 @@ export const pageHeaderDemos = {
         type: "readonly string[]",
         description: "Keys the app binds itself: shown and announced, never bound, as on `Button`.",
       },
+      {
+        name: "hotkeyHint",
+        type: "boolean",
+        description:
+          "Whether a `Kbd` hint in the button shows the `hotkey`. Defaults to `true`, and to `false` on an icon-only button.",
+      },
     ],
     snippet: `<PageAction label="New task" Icon={IconPlus} onClick={addTask} hotkey="p" />
 <PageAction label="Export" Icon={IconDownload} href="/export" variant="secondary" />
