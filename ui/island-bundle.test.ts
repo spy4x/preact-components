@@ -128,7 +128,9 @@ const JOINED_BUTTON_ISLANDS = [
  * #1542's focus move to the shown slot takes it to 68.1 KB, past the old 68 KB ceiling.
  */
 const MERGING_ISLAND_CEILINGS: Readonly<Record<string, number>> = {
-  "island-button.tsx": 56_000,
+  // `Button`'s hotkey hint bundles `Kbd`'s key names: 55.9 KB, and 56.0 KB once `Kbd` named the
+  // page and menu keys (#2121).
+  "island-button.tsx": 57_000,
   "island-field.tsx": 45_000,
   "island-enhanced-form.tsx": 47_000,
   "island-pricing-table.tsx": 69_000,

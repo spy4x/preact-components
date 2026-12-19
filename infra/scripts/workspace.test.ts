@@ -65,3 +65,12 @@ Deno.test("check and test share one workspace type check across all test groups"
   const groups = tasks["test:run"].split("&&")
   for (const group of groups) expect(group).toContain("deno test --no-check ")
 })
+
+Deno.test("the theme test task leaves type checks to the root ts:check", async () => {
+  const { tasks } = await readConfig(new URL("theme/deno.json", ROOT)) as {
+    tasks: { test: string }
+  }
+  const groups = tasks.test.split("&&")
+  expect(groups).toHaveLength(3)
+  for (const group of groups) expect(group).toContain("deno test --no-check ")
+})

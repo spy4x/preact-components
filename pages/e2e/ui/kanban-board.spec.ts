@@ -343,6 +343,36 @@ function kanbanDragSpecs(): Spec[] {
     },
     {
       name:
+        "KanbanBoard with a mouse: Escape during a drag puts the card back, and releasing the " +
+        "button then does not open it",
+      pageId: "ui",
+      run: async (page) => {
+        const kanban = await kanbanDemo(page)
+        const from = await kanban.middle(kanban.handle("notes"))
+        await page.mouse.move(from.x, from.y)
+        await page.mouse.down()
+        await page.mouse.move(from.x + 30, from.y + 10, { steps: 4 })
+        await kanban.liveIs("Picked up Write the release notes. To do, position 1 of 3.")
+        await page.keyboard.press("Escape")
+        await kanban.liveIs("Write the release notes is back in To do, position 1 of 3.")
+        await page.mouse.move(from.x, from.y, { steps: 4 })
+        await page.mouse.up()
+        await twoFrames(page)
+        const after = await kanban.read()
+        if (after.lastMove !== "Last move through onMove: none yet") {
+          throw new Error(`the cancelled drag reported a move: ${after.lastMove}`)
+        }
+        if (after.opened !== "Last card opened through onOpen: none yet") {
+          throw new Error(`releasing after Escape opened the card: ${after.opened}`)
+        }
+        await kanban.handle("notes").click()
+        await kanban.card.getByText("Last card opened through onOpen: Write the release notes", {
+          exact: true,
+        }).waitFor()
+      },
+    },
+    {
+      name:
         "KanbanBoard: a mouse drag of the first card to below the second one's middle reports " +
         "index 1 in its own column and keeps focus on it",
       pageId: "ui",

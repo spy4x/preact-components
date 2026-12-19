@@ -12,7 +12,7 @@ demo site and the browser checks, and is not published.
 ## Commands
 
 ```bash
-deno task check   # check:all (fmt:check, lint, ts:check, test) in a heavy.sh slot; all must pass
+deno task check   # check:all (fmt:check, lint, ts:check, test:run) in a heavy.sh slot; all must pass
 deno task guards  # the repo-wide guards (sleeps, generated files, issue numbers), ~10 s; before review
 deno task fix     # lint --fix, then fmt
 deno test --no-prompt --allow-read --allow-env ui/button.test.tsx   # one test file
@@ -21,7 +21,7 @@ deno task --cwd pages build && deno task --cwd pages verify --only=ui   # one pa
 deno task --cwd pages verify --component=<name>   # one ui component's browser checks and specs
 ```
 
-A few test files need more permissions; the `test` task in `deno.jsonc` lists them.
+A few test files need more permissions; the `test:run` task in `deno.jsonc` lists them.
 
 **Mutations.** Prove each `Mutation:` line with the narrowest run that guards it. A unit-tested
 decision: the one-file command above, no build (about 2 s). A browser-checked one: one `build` per
