@@ -92,9 +92,9 @@ export interface ColorFieldProps {
   noneLabel?: string
   /** The group's name, rendered as the `<legend>`, `"Colour"` by default. */
   legend?: ComponentChildren
-  /** Helper text under the swatches, tied to the group with `aria-describedby`. */
+  /** Helper text under the swatches, tied to the group and to every swatch with `aria-describedby`. */
   hint?: ComponentChildren
-  /** A message from the caller (a server refusal, say), under the swatches and tied to the group. */
+  /** A message from the caller (a server refusal, say), under the swatches and tied to the group and to every swatch. */
   error?: string | null
   /**
    * A live sample drawn under the swatches while a colour is chosen, given the colour and the text
@@ -274,6 +274,7 @@ export function ColorField(
     <label key={optionValue} class={touch} title={label}>
       <input
         type="radio"
+        aria-describedby={describedBy}
         class={radio}
         name={groupName}
         value={optionValue}
