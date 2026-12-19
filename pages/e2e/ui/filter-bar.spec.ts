@@ -32,6 +32,13 @@ function filterBarSpecs(): Spec[] {
         await bar.stateHas("q: plan ·")
         if (await bar.search.inputValue() !== "plan ") throw new Error("early text changed")
         await bar.card.locator('[data-searches="1"]').waitFor()
+        // Composition may already have started when the listeners attached.
+        await bar.search.evaluate((el) => {
+          const input = el as HTMLInputElement
+          input.value = "東京"
+          el.dispatchEvent(new CompositionEvent("compositionend"))
+        })
+        await bar.stateHas("q: 東京 ·")
       },
     },
     ...[true, false].map((delayed): Spec => ({

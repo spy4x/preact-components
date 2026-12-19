@@ -695,8 +695,8 @@ function useSearchText(search: FilterBarSearch | undefined, field: RefObject<HTM
     }
     const end = () => {
       const next = input.value
-      const before = composing.current
-      if (before === null) return
+      // Composition can start before hydration, leaving only the end event to observe.
+      const before = composing.current ?? latest.current?.value
       composing.current = null
       // Cancelling can leave an unsent edit. Delayed send already skips unchanged text.
       if (delayed || next !== before) type(next)
