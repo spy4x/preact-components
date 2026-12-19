@@ -19,10 +19,12 @@ export const specs: readonly Spec[] = [
       // The runner's page already drew its tiles; load it again with every tile request refused,
       // which is also what a reader sees when the tile server is down.
       await page.route(TILE, (route) => route.abort())
-      const asked = page.waitForRequest(TILE)
-      await page.reload()
-      await page.locator(`html[data-hydrated="true"]`).waitFor()
-      await asked
+      // One `Promise.all`, so a tile wait that times out while the reload is still running fails
+      // this spec instead of rejecting unhandled and ending the whole shard (#2117).
+      await Promise.all([
+        page.waitForRequest(TILE),
+        page.reload().then(() => page.locator(`html[data-hydrated="true"]`).waitFor()),
+      ])
       await page.locator("#demo-LeafletMap .leaflet-container").waitFor()
       await page.locator(ATTRIBUTION).waitFor()
 

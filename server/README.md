@@ -2,8 +2,8 @@
 
 A small server for a public website, with Fresh 2's API shape: routes, middleware, layouts, pages
 rendered with Preact, islands woken in the browser, and static files with Fresh's cache rules. A
-site moved off Fresh keeps its routes, its HTML and its cache headers. Web standards only, so the
-server runs on Deno, Node and Bun.
+site moved off Fresh keeps its routes, its HTML and its cache headers. It is written on web
+standards for Deno, Node and Bun, and tested under Deno only.
 
 Three entry points, one per place the code runs:
 
@@ -121,6 +121,8 @@ export default defineConfig({
 - `staticFiles()` — middleware that answers with the build's files: a weak `ETag` and `304` for a
   match, a year and `immutable` for an address with this build's id and for `/assets/`, no caching
   otherwise, `307` for another build's id and `405` for a method other than `GET` and `HEAD`.
+  `staticFiles({ unversionedCacheControl: "no-cache" })` sets the `Cache-Control` of the other
+  files, here to revalidate with the `ETag` instead of downloading again.
 - `setStaticFiles(build)` — the build's file list, its folder and how to open a file. Without one,
   as in development, `staticFiles()` passes every request on.
 

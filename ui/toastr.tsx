@@ -1,9 +1,11 @@
 import { join } from "@spy4x/preact-cn/join"
 import { IconXMark } from "@spy4x/preact-icons"
 import type { ComponentChildren, JSX } from "preact"
-import { useEffect, useRef, useState } from "preact/hooks"
+import { useSignal } from "@preact/signals"
+import { useEffect, useRef } from "preact/hooks"
 import { TOUCH_TARGET } from "./touch-target.ts"
 import { useLabels } from "./i18n.tsx"
+import { listenToKeydown } from "./keydown.ts"
 
 /** The window corner a {@link Toastr} stack sits in. */
 export type ToastCorner = "top-left" | "top-right" | "bottom-left" | "bottom-right"
@@ -295,8 +297,14 @@ const TOASTR_LABELS: Required<Pick<ToastrProps, "label" | "dismissLabel">> = {
  * what makes the reader announce a whole toast rather than only the text that changed.
  *
  * The auto-dismiss timer pauses while the pointer is over the stack or focus is inside it, and
- * resumes with the time it had left. Without that, reaching the dismiss control, a toast's action
- * button or a link in a toast's body is a race against the timer.
+ * resumes with the time it had left once neither holds: the pointer leaving does not resume a toast
+ * that focus is still inside, nor focus leaving one the pointer rests on. That alone leaves a
+ * keyboard user racing the timer to Tab across the page, so the stack also answers Alt+T, announced
+ * in `aria-keyshortcuts`, anywhere on the page: it moves focus to the action of the last toast in
+ * `toasts`, the newest in `createToastStore`'s order, or to its dismiss control when it has none,
+ * which pauses every timer. Escape inside the stack then returns focus to where it came from and
+ * dismisses nothing; the timers resume once focus has left and the pointer is off the stack. The
+ * physical key is read, so Option+T works on a Mac too.
  *
  * **This component owns every dismiss timer, including for toasts that came out of a store.**
  * `createToastStore` in `@spy4x/preact-signals` holds the list and schedules nothing; the
@@ -321,10 +329,36 @@ export function Toastr(
     TOASTR_LABELS,
     { label: labelProp, dismissLabel: dismissLabelProp },
   )
-  const [paused, setPaused] = useState(false)
+  // Two flags, not one: the pointer leaving must not resume a toast that focus is still inside, and
+  // focus leaving must not resume one the pointer still rests on.
+  const hovered = useSignal(false)
+  const focused = useSignal(false)
+  const empty = toasts.length === 0
+  // An empty stack has no box, so it can miss the `mouseleave` that would clear `hovered`; a stale
+  // flag would then pause the next toast before anyone touched it.
+  useEffect(() => {
+    if (!empty) return
+    hovered.value = false
+    focused.value = false
+  }, [empty])
   // Where focus was before it entered the stack, so dismissing the toast that holds focus can hand
   // it back instead of dropping it on the page body.
   const returnFocusTo = useRef<HTMLElement | null>(null)
+  const region = useRef<HTMLDivElement>(null)
+
+  // Alt+T focuses the last toast's first button: its action, else its dismiss control. `code`,
+  // not `key`: Option+T types "†" on a Mac. Read from the DOM, so the listener outlives `toasts`.
+  useEffect(() =>
+    listenToKeydown(document, (event) => {
+      if (
+        event.code !== "KeyT" || !event.altKey || event.ctrlKey || event.metaKey ||
+        event.shiftKey || event.defaultPrevented || event.isComposing
+      ) return
+      const control = region.current?.lastElementChild?.querySelector("button")
+      if (!control) return
+      event.preventDefault()
+      control.focus()
+    }), [])
 
   function returnFocus(): void {
     const target = returnFocusTo.current
@@ -341,13 +375,21 @@ export function Toastr(
         cornerClasses[corner],
         className,
       )}
+      ref={region}
       role="region"
       aria-label={label}
       aria-live="polite"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
+      aria-keyshortcuts="Alt+T"
+      onKeyDown={(event) => {
+        // Escape hands focus back to where it came from; it dismisses nothing.
+        if (event.key !== "Escape" || !returnFocusTo.current) return
+        event.preventDefault()
+        returnFocus()
+      }}
+      onMouseEnter={() => hovered.value = true}
+      onMouseLeave={() => hovered.value = false}
       onFocusIn={(event) => {
-        setPaused(true)
+        focused.value = true
         const from = event.relatedTarget
         // A move between toasts keeps the element focus first came from.
         if (from instanceof Node && event.currentTarget.contains(from)) return
@@ -356,7 +398,7 @@ export function Toastr(
       onFocusOut={(event) => {
         // Defensive, and unreachable under Preact's deferred rendering: a focus move inside the
         // stack fires `focusout` and then `focusin` in the same task, and the re-render is deferred
-        // past both, so the pair collapses into a single update that is already `true` and this
+        // past both, so the pair collapses into a single render that sees `focused` true and this
         // guard never gets to decide the outcome. Kept because the two lines say what the handler
         // means — resume when focus has left the stack, not when it moved within it — and removing
         // them changes nothing measurable, which is stated in the pull request rather than dressed
@@ -364,14 +406,14 @@ export function Toastr(
         // leaving.
         const next = event.relatedTarget
         if (next instanceof Node && event.currentTarget.contains(next)) return
-        setPaused(false)
+        focused.value = false
       }}
     >
       {toasts.map((toast) => (
         <Toast
           key={toast.id}
           toast={toast}
-          paused={paused}
+          paused={hovered.value || focused.value}
           onDismiss={onDismiss}
           returnFocus={returnFocus}
           dismissLabel={toast.dismissLabel ?? dismissLabel}

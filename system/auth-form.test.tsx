@@ -345,6 +345,19 @@ describe("AuthForm", () => {
     )
   })
 
+  it("names the form with the caller's `ariaLabel` on every step", () => {
+    const credentials = render(<AuthForm {...base} ariaLabel="Sign in with passkeys" />)
+    expect(credentials).toContain('aria-label="Sign in with passkeys"')
+    expect(credentials).not.toContain('aria-label="Sign in"')
+    const code = render(<AuthForm {...base} step="one-time-code" ariaLabel="Check your email" />)
+    expect(code).toContain('aria-label="Check your email"')
+    expect(code).not.toContain('aria-label="Verify code"')
+  })
+
+  it("falls back to the default name when `ariaLabel` is empty", () => {
+    expect(render(<AuthForm {...base} ariaLabel="" />)).toContain('aria-label="Sign in"')
+  })
+
   it("gives two instances on the same page different field ids", () => {
     // Both in one tree, the way two cards on one guide page or two forms in one modal flow would
     // sit: `useId()` is scoped to the render tree, so two independent `render()` calls are not a
@@ -364,8 +377,11 @@ describe("AuthForm", () => {
 
   it("renders the toggle as an eye icon named by its label, inside the field's padding", () => {
     const html = render(<AuthForm {...base} />)
-    const toggle = /<button[^>]*aria-pressed="false"[^>]*>(.*?)<\/button>/.exec(html)
+    const toggle = /<button[^>]*data-e2e="auth-form-password-toggle"[^>]*>(.*?)<\/button>/.exec(
+      html,
+    )
     expect(toggle?.[0]).toContain('aria-label="Show password"')
+    expect(toggle?.[0]).not.toContain("aria-pressed")
     expect(toggle?.[1]).toMatch(/^<svg/)
     expect(toggle?.[1]).not.toContain("Show password")
     expect(toggle?.[0]).toContain("size-11 sm:size-9")
@@ -403,9 +419,8 @@ describe("AuthForm", () => {
 
   it("never renders a show/hide toggle that could submit the form", () => {
     const html = render(<AuthForm {...base} />)
-    expect(html).toMatch(
-      /aria-pressed="false"[^>]*type="button"|type="button"[^>]*aria-pressed="false"/,
-    )
+    const toggle = /<button[^>]*data-e2e="auth-form-password-toggle"[^>]*>/.exec(html)?.[0]
+    expect(toggle).toContain('type="button"')
   })
 
   it("renders the caller's footer inside the form, after its submit and mode switch", () => {
