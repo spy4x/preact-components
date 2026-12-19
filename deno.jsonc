@@ -41,14 +41,18 @@
     // Writes `<package>/i18n/<language>.lock` for every translated catalog
     // (`infra/scripts/i18n-stamp.ts`). Run once the translations match the English: TRANSLATING.md.
     "i18n:stamp": "deno run --allow-read --allow-write infra/scripts/i18n-stamp.ts",
+    // `fmt` formats every file in place; `fmt:check` only reports the files it would change.
     "fmt": "bash infra/scripts/pinned-deno.sh deno fmt",
     "fmt:check": "bash infra/scripts/pinned-deno.sh deno fmt --check",
+    // `lint` reports lint errors; `lint:fix` applies the fixes Deno's linter knows.
     "lint": "deno lint",
     "lint:fix": "deno lint --fix",
+    // Type-checks every source, test files included (`infra/scripts/type-check.ts`).
     "ts:check": "deno run --allow-read --allow-run=deno infra/scripts/type-check.ts",
-    // ts:check includes every test source. Run it alongside the seven permission groups so
-    // neither check:all nor a standalone test task type-checks those files twice.
+    // `ts:check` already covers every test source, so each `test:run` group passes `--no-check`
+    // and neither `check:all` nor a standalone `test` type-checks those files twice.
     "test": {
+      "description": "Type-checks every source once while running every unit test (ts:check, test:run)",
       "dependencies": ["ts:check", "test:run"]
     },
     // Every test in the workspace reads its own sources; the theme package's
