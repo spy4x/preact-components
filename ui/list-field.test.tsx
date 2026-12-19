@@ -73,8 +73,21 @@ describe("ListField", () => {
     )
     expect(html).not.toContain("<input")
     expect(html).toMatch(/<fieldset[^>]* aria-describedby="p-error"/)
-    expect(html).toContain('<p id="p-error" class="mt-2 text-sm text-danger" aria-live="polite">')
-    expect(html).toContain("Add one point.")
+    expect(html).toContain(
+      '<p id="p-error" class="mt-2 text-sm text-danger" aria-live="polite" aria-atomic="true">Add one point.</p>',
+    )
+  })
+
+  // #2039: a live region that arrives already holding its text is commonly not announced.
+  it("keeps an empty live region with no id and no description while there is no error", () => {
+    for (const error of [undefined, ""]) {
+      const html = render(
+        <ListField id="p" label="Points" value={["a"]} onChange={noop} error={error} />,
+      )
+      expect(html).toContain('<p aria-live="polite" aria-atomic="true"></p>')
+      expect(html).not.toContain("p-error")
+      expect(html).not.toContain("aria-describedby")
+    }
   })
 
   it("takes its words from labels", () => {
