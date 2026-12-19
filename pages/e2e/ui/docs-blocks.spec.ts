@@ -1,6 +1,32 @@
+import type { Page } from "playwright-core"
+import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 import { scrollRegionSpec } from "../scroll-region.ts"
 import { axePasses } from "./shared.ts"
+
+/** The first `Prose` heading row and the `SectionHeading` row, each with its anchor's box. */
+function measureHeadings(page: Page) {
+  return page.evaluate(() => {
+    const rows = [
+      document.querySelector("#demo-Prose [data-prose-heading]"),
+      document.querySelector("#demo-SectionHeading .group\\/heading"),
+    ]
+    return rows.map((row) => {
+      const anchor = row?.querySelector("a")?.getBoundingClientRect()
+      if (!row || !anchor) throw new Error("a heading row or its anchor is not drawn")
+      return { row: row.getBoundingClientRect().height, width: anchor.width, height: anchor.height }
+    })
+  })
+}
+
+/** Turns on touch emulation, so the screen matches `(pointer: coarse)` and `(hover: none)`. */
+async function emulateTouch(page: Page) {
+  const session = await page.context().newCDPSession(page)
+  await session.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 })
+  if (!(await page.evaluate(() => matchMedia("(pointer: coarse)").matches))) {
+    throw new Error("touch emulation did not make the pointer coarse")
+  }
+}
 
 /**
  * `Prose`'s table regions and heading anchors, `OnThisPage`, `DocsNav`, `PrevNext`, `ChangeList`
@@ -244,6 +270,52 @@ function docsBlockSpecs(): Spec[] {
           )
         }
         return `heading at ${tops.heading} px, header ends at ${tops.header} px`
+      },
+    },
+    {
+      name: "Prose and SectionHeading at 390 px with a touch screen: both heading anchors are " +
+        "44 px touch targets of one size, and Prose's heading row is no taller than without touch",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 390, height: 844 })
+        await page.locator("#demo-Prose [data-prose-anchor]").first().waitFor({ state: "attached" })
+        // One short line, so the wider anchor cannot wrap the heading in any font.
+        await page.locator("#demo-Prose [data-prose-heading] > :first-child").first()
+          .evaluate((heading) => heading.textContent = "Why")
+        const [mouse] = await measureHeadings(page)
+        await emulateTouch(page)
+        const [prose, section] = await measureHeadings(page)
+        for (const [name, anchor] of [["Prose", prose], ["SectionHeading", section]] as const) {
+          if (anchor.width < 44 || anchor.height < 44) {
+            throw new Error(`${name}'s anchor is ${anchor.width} × ${anchor.height} px`)
+          }
+        }
+        if (prose.width !== section.width || prose.height !== section.height) {
+          throw new Error(
+            `Prose's anchor is ${prose.width} × ${prose.height} px, ` +
+              `SectionHeading's ${section.width} × ${section.height} px`,
+          )
+        }
+        if (prose.row > mouse.row) {
+          throw new Error(`Prose's heading row grew from ${mouse.row} to ${prose.row} px`)
+        }
+        return `anchors ${prose.width} × ${prose.height} px; Prose row ${mouse.row} → ` +
+          `${prose.row} px; SectionHeading row ${section.row} px`
+      },
+    },
+    {
+      name: "Prose, DocsNav, PrevNext, ChangeList, SectionHeading and Breadcrumbs at 390 px: " +
+        "axe finds no violation, target size included",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 390, height: 844 })
+        await page.locator(cards[0]).waitFor()
+        // At 390 px Prose's wide tables scroll out of view, where axe cannot judge contrast, so
+        // Prose is scanned by its heading rows, which hold its anchors.
+        const scanned = cards.map((card) =>
+          card === "#demo-Prose" ? "#demo-Prose [data-prose-heading]" : card
+        )
+        return await axeCleanIn(page, [...scanned, "#demo-Breadcrumbs"], ["target-size"])
       },
     },
     ...(["light", "dark"] as const).map((palette): Spec => ({
