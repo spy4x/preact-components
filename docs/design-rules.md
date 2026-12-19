@@ -11,7 +11,7 @@ Storefront, the Component patterns table, Taste.
 - Weights: 400 body; 500 buttons, labels, app headings; 600 marketing; 700 hero; 800 storefront.
 - Arabic: Noto Sans Arabic, loaded only for Arabic letters.
 - Tailwind's text sizes only, never `text-[17px]`.
-- Paragraphs `max-w-2xl` at most, `text-pretty`; headings `text-balance`.
+- Paragraphs `max-w-lg` at most (about 65 characters), `text-pretty`; headings `text-balance`.
 - Sentence case; uppercase only where the library draws it.
 
 ## [Spacing and width](./design-language.md#spacing-and-width)

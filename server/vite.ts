@@ -14,7 +14,7 @@
  * `vite` serves the site from `server-entry.ts`, with `static/` and the client code from Vite.
  *
  * The plugin is typed structurally: this package takes no `vite` dependency, and every file it
- * reads goes through the readers in {@link WebsiteOptions}, so it runs on Deno, Node and Bun.
+ * reads goes through the readers in {@link WebsiteOptions}, so it calls no Deno-only API.
  *
  * @module
  */
@@ -181,7 +181,8 @@ export function website(options: WebsiteOptions): WebsitePlugin[] {
     async transform(code, id) {
       if (!id.endsWith(`/${SERVER_ENTRY}`) || !code.includes(BUILD_PLACEHOLDER)) return null
       const build = this.environment.mode === "build" ? await clientBuild(root, options) : null
-      return code.replace(`= ${BUILD_PLACEHOLDER}`, `= ${JSON.stringify(build)}`)
+      // A function, so `$'` or `$&` in a file name is kept, not read as a replacement pattern.
+      return code.replace(`= ${BUILD_PLACEHOLDER}`, () => `= ${JSON.stringify(build)}`)
     },
     generateBundle() {
       if (this.environment.name !== "ssr") return

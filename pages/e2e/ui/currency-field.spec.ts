@@ -253,6 +253,17 @@ function currencySpecs(): Spec[] {
     pick("€"),
     pick("R$", "Brazilian Real", "BRL"),
     {
+      name: "CurrencyField in a Field: the input is named by the Field's label, with no aria-label",
+      pageId: "ui",
+      run: async (page) => {
+        const card = page.locator("#demo-CurrencyField")
+        const field = card.getByRole("combobox", { name: "Account currency", exact: true })
+        await field.waitFor()
+        const own = await field.getAttribute("aria-label")
+        if (own !== null) throw new Error(`the input carries aria-label="${own}"`)
+      },
+    },
+    {
       name: "CurrencyField: with nothing typed, the recent codes come first in their order",
       pageId: "ui",
       run: async (page) => {

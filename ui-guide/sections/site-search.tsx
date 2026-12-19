@@ -58,6 +58,7 @@ function SiteSearchDemo() {
         trigger="icon"
         hotkeys={[]}
         dataE2E="site-search-icon"
+        searchPage="/de/search?q="
         onSearched={onSearched}
       />
       <Button
@@ -127,7 +128,14 @@ export const siteSearchDemos = {
         type: `"field" | "icon"`,
         default: `"field"`,
         description:
-          "The field-shaped button with the placeholder and hotkey hint, or a magnifier whose tooltip shows both. A link to `/search?q=` until hydration, which the site serves with `searchPage(index, query)`; a 404 page lists `notFoundMatches(index, pathname)`.",
+          "The field-shaped button with the placeholder and hotkey hint, or a magnifier whose tooltip shows both. A link to the `searchPage` prop's address until hydration, which the site serves with `searchPage(index, query)`; a 404 page lists `notFoundMatches(index, pathname)`.",
+      },
+      {
+        name: "searchPage",
+        type: "string",
+        default: `"/search?q="`,
+        description:
+          "The search page's address up to and including `q=`, such as `/de/search?q=` on a site per language: the link before hydration, and where an opening goes with what was typed when the palette fails to load.",
       },
       {
         name: "hotkeys",
@@ -152,7 +160,7 @@ export const siteSearchDemos = {
   onSearched={(event) => analytics.track("search", event)}
 />
 
-<SiteSearch fetch={fetch} trigger="icon" />
+<SiteSearch fetch={fetch} trigger="icon" searchPage="/de/search?q=" />
 
 // From another island, such as a 404 page's button: opens the palette with the query.
 <Button onClick={() => openSiteSearch("pricing")}>Search for “pricing”</Button>

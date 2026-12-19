@@ -9,7 +9,6 @@ import { Avatar, Button, NumberStepper, SettingList, SettingRow, Stack } from "@
 import { useSignal } from "@preact/signals"
 import type { ComponentChildren } from "preact"
 import type { DemoFragment } from "../registry.ts"
-import { ArabicSwitch } from "./arabic-demo.tsx"
 
 /** The demo's sub-pages. Their addresses are fragments, so a new tab opens this guide. */
 const SECTIONS: readonly SettingsSection[] = [
@@ -194,10 +193,6 @@ export const settingsLayoutDemos = {
 >
   {sectionId === "security" ? <SecuritySettings /> : <AccountSettings />}
 </SettingsLayout>`,
-    render: () => (
-      <ArabicSwitch name="settings-layout">
-        <SettingsLayoutDemo />
-      </ArabicSwitch>
-    ),
+    render: () => <SettingsLayoutDemo />,
   },
 } satisfies DemoFragment

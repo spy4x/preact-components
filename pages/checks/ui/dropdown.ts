@@ -566,18 +566,20 @@ const DROPDOWN_TRIGGERS_PER_CARD: Record<string, number> = {
   "demo-Shell": 1,
   // The workspace switcher and AccountMenu, each drawn for the rail and the overlay.
   "demo-RailShell": 4,
-  // AccountMenu in the rail; the phone sheet lists the account's entries without a dropdown.
-  "demo-AppShell": 1,
+  // The workspace switcher and AccountMenu in the rail; the phone sheet lists the account's
+  // entries without a dropdown.
+  "demo-AppShell": 2,
   "demo-AccountMenu": 1,
   "demo-PageHeader": 3,
   "demo-MoreMenu": 1,
-  "demo-DropdownItem": 3,
+  // Item hotkeys, Switch group, Long label, and the busy demos' Account and Busy items.
+  "demo-DropdownItem": 5,
   // The widget's "Actions for …" menu.
   "demo-WidgetCard": 1,
   // One "Actions for …" menu per widget of the demo dashboard behind the dialog.
   "demo-LayoutCustomiser": 3,
-  // Its Tags and Author menus and the sort.
-  "demo-FilterBar": 3,
+  // Its Tags and Author menus and the sort, then the activity log's Event and Project menus.
+  "demo-FilterBar": 5,
   // One "Actions for …" menu per ready file: tickets.png, the booking PDF and beach.jpg.
   "demo-AttachmentList": 3,
   // The header language menu.

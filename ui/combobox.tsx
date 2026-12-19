@@ -998,6 +998,15 @@ export function Combobox<T>({
   }
 
   const close = () => apply({ isOpen: false, activeIndex: -1 })
+  // Runs once, after hydration. Preact does not overwrite an input's `value` while hydrating, so
+  // text typed before the bundle ran is still in the field and unknown to `draft`. Take it as a
+  // keystroke. Unfocused, it stays as the draft, but only while no selection hides it.
+  useEffect(() => {
+    const text = inputRef.current?.value ?? ""
+    if (controlledQuery !== undefined || text === inputValue) return
+    if (document.activeElement === inputRef.current) onTyped(text)
+    else if (!hasSelection) setQuery(text)
+  }, [])
   useDismiss(rootRef, isOpen.value, close)
 
   /**

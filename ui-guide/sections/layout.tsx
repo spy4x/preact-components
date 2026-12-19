@@ -87,6 +87,12 @@ export const layoutDemos = {
         default: `"start"`,
         description: "Places the children along the row: `start`, `center`, `end` or `between`.",
       },
+      {
+        name: "as",
+        type: "LayoutElement",
+        default: `"div"`,
+        description: "The element it renders, such as `ul` for a list of tags or `nav` for links.",
+      },
     ],
     snippet: `<Cluster justify="between">
   <h4 class="pc-h3">Invoices</h4>
@@ -175,6 +181,12 @@ export const layoutDemos = {
         default: `"md"`,
         description: "The space between the cells, across and down.",
       },
+      {
+        name: "as",
+        type: "LayoutElement",
+        default: `"div"`,
+        description: "The element it renders, such as `ul` for a list of cards.",
+      },
     ],
     snippet: `<Grid minColumnWidth="sm">
   <Card>…</Card>
@@ -193,6 +205,14 @@ export const layoutDemos = {
     summary:
       "The content column of a page: centred, with the page's side gutter and room between its sections.",
     wide: true,
+    props: [
+      {
+        name: "as",
+        type: "LayoutElement",
+        default: `"div"`,
+        description: "The element it renders; pass `main` when the app's shell has no `<main>`.",
+      },
+    ],
     snippet: `<Page>
   <PageTitle>Billing</PageTitle>
   <Section title="Invoices">…</Section>

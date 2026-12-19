@@ -75,6 +75,12 @@ export interface ScreenTourProps {
    * the tour is its largest first-screen image.
    */
   fetchPriority?: "high" | "low" | "auto"
+  /**
+   * Set `loading="lazy"` on the first screenshot, for a tour below the page's first screen, so it
+   * does not compete with the page's real first image. Defaults to `false`. Another screenshot
+   * loads when its step is picked, so it never gets `loading`.
+   */
+  lazy?: boolean
   /** Called with a step's `id` each time the person picks another step, never on the first render. */
   onSelect?: (id: string) => void
   /** Accessible name of the tab list. Defaults to `"Screens"`. */
@@ -187,7 +193,7 @@ const SCREEN_TOUR_LABELS: Required<Pick<ScreenTourProps, "label" | "viewFullSize
  * Tab stop; the arrow keys move and select, Home and End jump. The server renders the first step
  * selected and every step's caption and text: under `scripting: none` they all show, and where
  * scripts run only the selected one does, already in the server markup, so hydration shifts nothing. Only the first screenshot is in the HTML (and so
- * eager); another loads the first time its step is picked. Screenshots and texts cross-fade in
+ * eager, unless `lazy`); another loads the first time its step is picked. Screenshots and texts cross-fade in
  * 150 ms, and switch at once under reduced motion. "View full size" links to the image and, once
  * hydrated, opens it in `Lightbox`, whose Previous and Next move the tour along with it.
  *
@@ -202,6 +208,7 @@ export function ScreenTour(
     browserUrl,
     numbered = false,
     fetchPriority,
+    lazy = false,
     onSelect,
     label: labelProp,
     viewFullSizeLabel: viewFullSizeLabelProp,
@@ -360,6 +367,7 @@ export function ScreenTour(
                     width={step.image.width}
                     height={step.image.height}
                     decoding="async"
+                    loading={index === 0 && lazy ? "lazy" : undefined}
                     fetchpriority={index === 0 ? fetchPriority : undefined}
                     data-screen-tour-image={step.id}
                     class={join(imageClass, layer, isSelected ? shown : gone)}

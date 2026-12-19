@@ -83,9 +83,9 @@
  * password manager and a browser's own "please fill this in" rely on, however the child is passed.
  *
  * **The show/hide control is a real, named button, not a click zone on an icon.** It never submits
- * — `type="button"` — and it reports whether the password is showing through `aria-pressed` rather
- * than through its own changing label alone, and it moves the focus to itself on activation so a
- * keyboard user does not have to find it again after the toggle re-renders. The field is
+ * — `type="button"` — and its name says what a press does ("Show password", then "Hide password"),
+ * with no `aria-pressed` that would read as the opposite, and it moves the focus to itself on
+ * activation so a keyboard user does not have to find it again after the toggle re-renders. The field is
  * `PasswordInput` from `@spy4x/preact-ui`, so an app's other password fields behave the same.
  *
  * **Every control carries a fixed `data-e2e`** (`auth-form-login`, `auth-form-password`, …), the
@@ -291,6 +291,12 @@ export interface AuthFormProps {
    * rendered for it when this is absent, nor on the one-time-code step.
    */
   beforeSubmit?: ComponentChildren
+  /**
+   * The `<form>`'s accessible name, on every step. Defaults to the name of the mode or step
+   * ("Sign in", "Sign up", "Verify code"); give one when two forms on a page would share a name,
+   * such as a sign-in form in the page and another in a dialog. An empty string keeps the default.
+   */
+  ariaLabel?: string
   /** Utilities for the `<form>` itself. */
   class?: string
 }
@@ -329,6 +335,7 @@ export function AuthForm(
     submitVariant = "primary",
     footer,
     beforeSubmit,
+    ariaLabel,
     class: className,
   }: AuthFormProps,
 ): JSX.Element {
@@ -419,7 +426,7 @@ export function AuthForm(
       action={action}
       method="post"
       onSubmit={handleSubmit}
-      aria-label={formLabel}
+      aria-label={ariaLabel || formLabel}
       class={cn("space-y-4", className)}
       data-e2e="auth-form"
     >

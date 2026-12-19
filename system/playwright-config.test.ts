@@ -9,8 +9,10 @@
  * app's `e2e` task starts Playwright.
  *
  * It installs the published package the docs name, not this checkout, so it needs the network. A
- * failed install fails the test; nothing here skips. The run has a deadline, and it may not start
- * another process (`--deny-run`): listing needs neither a browser nor a worker.
+ * failed install fails the test; nothing here skips. The run has a deadline. It runs with a bare
+ * `-A`, as an app's `e2e` task does: Playwright 1.64 reads `/proc/sys/fs/binfmt_misc/WSLInterop`
+ * when it loads, and Deno allows that path only when no permission is denied, so `--deny-run`
+ * would fail the run before it lists anything.
  *
  * Runs on its own in the root `test` task, with `--allow-run=deno` and `--allow-write` for the
  * folder.
@@ -67,7 +69,7 @@ async function listThroughPlaywright(docs: string, config: string): Promise<List
     await Deno.writeTextFile(join(folder, "e2e", "left-out.spec.ts"), spec)
 
     const { code, stdout, stderr } = await new Deno.Command("deno", {
-      args: ["run", "-A", "--deny-run", `npm:playwright@${version}`, "test", "--list"],
+      args: ["run", "-A", `npm:playwright@${version}`, "test", "--list"],
       cwd: folder,
       env: { NO_COLOR: "1" },
       signal: AbortSignal.timeout(DEADLINE_MS),

@@ -1,7 +1,7 @@
 /**
  * A website's server: routes, middleware and page rendering with Fresh 2's API shape (`define`,
- * `ctx.render`, `ctx.next`, `routes/` conventions), on web standards only, so it runs on Deno,
- * Node and Bun.
+ * `ctx.render`, `ctx.next`, `routes/` conventions), written on web standards for Deno, Node and
+ * Bun, and tested under Deno only.
  *
  * @module
  */
