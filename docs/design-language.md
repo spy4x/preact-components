@@ -106,8 +106,8 @@ language fixes both: the apps feel related, and the work of making one look good
   The phone tab bar label stays at `text-xs` on purpose, since it sits under its icon in a fifth of
   the width. Five equal tabs at 360 px leave each label about 69 px: "Transactions" needs about
   80 px at `text-sm`, while at `text-xs` it needs about 69 px. Tabs share the bar equally while
-  every label fits; a longer word widens its tab and narrows the others, up to half the bar, and
-  only past that truncates.
+  every label fits; a longer word widens its tab and narrows the others, up to 2/5 of the bar (half
+  of a bar of two tabs), and only past that truncates.
 
 - **Measure.** Paragraphs at most `max-w-lg` (512 px, about 65 characters of Geist at 16 px;
   `max-w-2xl` gives about 88). Headings use `text-balance`, paragraphs `text-pretty`.
@@ -256,7 +256,8 @@ An app chooses only its brand hue, its destinations and its content.
   `RailCell`'s included. On touch-only screens, where tooltips cannot appear, the icons variant
   shows its labels too, in 64 px cells inside its 72 px column. A link a site draws in a zone,
   such as its portrait, is a `RailEntry`, so it is drawn exactly as the rail's own entries; a site
-  writes no rail CSS. Its current entry adds a 3 px bar in `--color-nav-active` on its inner edge
+  writes no rail CSS. The portrait is 32 px (`Avatar size="sm"` as the entry's `Icon`), the size of
+  the account avatar, not the switcher's 40 px tile. Its current entry adds a 3 px bar in `--color-nav-active` on its inner edge
   (the left edge of a cell, the top edge of a tab, "More" included) to the fill and, in the column
   and the sheet, the semibold label, because a site's dark palette can leave the fill too faint to
   find the page by; the icons variant keeps its fill-only current style. A tab's label stays medium
@@ -265,9 +266,10 @@ An app chooses only its brand hue, its destinations and its content.
   tables. Screens never set a width.
 - **Phone.** Below `md`, a 64 px tab bar of at most four destinations plus the account slot, which
   opens a sheet with the switcher, the rest, notifications and the account menu. Tabs are equal
-  while every label fits; a longer word widens its tab, up to half the bar. Offline shows as a
+  while every label fits; a longer word widens its tab, up to 2/5 of the bar. Offline shows as a
   strip on top of the tab bar. The page fades into the bar through a 24 px band that takes no taps,
-  so no page link sits a tap away from a tab.
+  so no page link sits a tap away from a tab. A page with a footer has no band: the footer ends the
+  page right above the bar.
 - **Counts** sit on the icon's top-right corner and read "99+" above 99.
 
 ### Component patterns
