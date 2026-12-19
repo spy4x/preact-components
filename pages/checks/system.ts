@@ -3937,8 +3937,11 @@ async function localeChecks(devtools: Devtools): Promise<void> {
     const tag = card.querySelector('[data-e2e="calendar-locale-tag"]')
     return {
       tag: tag ? tag.textContent.trim() : "",
+      // Only the label shown at this width: a header also holds the narrow one, hidden here.
+      // Not innerText, which would apply the header's uppercase.
       headers: [...card.querySelectorAll('[role="columnheader"]')].map((cell) =>
-        cell.textContent.trim()
+        [...cell.children].filter((label) => getComputedStyle(label).display !== "none")
+          .map((label) => label.textContent).join("").trim()
       ),
     }
   })()`
