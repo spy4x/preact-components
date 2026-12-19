@@ -106,7 +106,10 @@ function QueueCard(
       onChoose={item.options && ((option, note) => next(withNote(option.label, note)))}
       onSend={item.options || item.answer ? (text) => next(`"${text}"`) : undefined}
       onDone={item.done ? (note) => next(withNote("Marked done", note)) : undefined}
-      notice="Answers stay in this demo; nothing is sent."
+      notice={(note) =>
+        note === ""
+          ? "Answers stay in this demo; nothing is sent."
+          : "Your note stays in this demo too."}
       pending={state.pending}
       autoFocus={live}
       hotkeys={live}
@@ -201,7 +204,11 @@ export const decisionCardDemos: DemoFragment = {
         type: "(note: string) => void",
         description: "Adds Mark done, pressed with `e`.",
       },
-      { name: "notice", type: "ComponentChildren", description: "A quiet line at the bottom." },
+      {
+        name: "notice",
+        type: "ComponentChildren | ((note: string) => ComponentChildren)",
+        description: "A quiet line at the bottom; a function reruns with the note as it is typed.",
+      },
       { name: "pending", type: "boolean", default: "false", description: "Disables every action." },
       {
         name: "headingLevel",

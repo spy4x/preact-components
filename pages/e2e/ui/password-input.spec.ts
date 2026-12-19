@@ -6,7 +6,7 @@ import type { Spec } from "../runner.ts"
 export const specs: readonly Spec[] = [
   {
     name:
-      "PasswordInput: the eye shows the password and back, renames itself, never submits the form, and the card passes axe",
+      "PasswordInput: the eye shows the password and back, renames itself with no pressed state, never submits the form, and the card passes axe",
     pageId: "ui",
     run: async (page) => {
       const card = page.locator("#demo-PasswordInput")
@@ -16,14 +16,14 @@ export const specs: readonly Spec[] = [
 
       await card.getByRole("button", { name: "Show password", exact: true }).click()
       await input.and(page.locator(`[type="text"]`)).waitFor()
-      await toggle.and(page.locator(`[aria-pressed="true"][aria-label="Hide password"]`)).waitFor()
+      await toggle.and(page.locator(`[aria-label="Hide password"]:not([aria-pressed])`)).waitFor()
       // The Enter below goes to the toggle. Chromium focuses a clicked button on its own, so this
       // does not prove the component's own focus call, which is there for engines that do not.
       await toggle.and(page.locator(":focus")).waitFor()
 
       await page.keyboard.press("Enter")
       await input.and(page.locator(`[type="password"]`)).waitFor()
-      await toggle.and(page.locator(`[aria-pressed="false"][aria-label="Show password"]`))
+      await toggle.and(page.locator(`[aria-label="Show password"]:not([aria-pressed])`))
         .waitFor()
       await card.locator(`[data-e2e="password-submits"]`).getByText("submits: 0", { exact: true })
         .waitFor()

@@ -2,7 +2,7 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { parseQuickAdd, QuickAddPriority } from "@spy4x/platform/universal/quick-add"
 import { render } from "preact-render-to-string"
-import { quickAddDueLabel, quickAddParts } from "./quick-add-internals.ts"
+import { quickAddDueLabel, quickAddParts, quickAddSucceeded } from "./quick-add-internals.ts"
 import { defaultQuickAddLabels, QuickAdd, type QuickAddLabels } from "./quick-add.tsx"
 
 const ZONE = "Asia/Ho_Chi_Minh"
@@ -91,6 +91,21 @@ describe("quickAddParts", () => {
     expect(parsed.due).toEqual({ date: "2027-03-28", time: "02:30" })
     expect(quickAddParts(parsed, { now, zone: "Europe/Berlin", labels: defaultQuickAddLabels }))
       .toEqual(["Due Tomorrow 02:30"])
+  })
+})
+
+describe("quickAddSucceeded", () => {
+  it("counts a plain return as added at once, so the field empties in the same send", () => {
+    expect(quickAddSucceeded(undefined)).toBe(true)
+  })
+
+  it("counts a resolved promise as added", async () => {
+    expect(await quickAddSucceeded(Promise.resolve("saved"))).toBe(true)
+  })
+
+  it("counts a rejected promise as not added, and catches the rejection", async () => {
+    // An uncaught rejection would fail this test through Deno's sanitizer.
+    expect(await quickAddSucceeded(Promise.reject(new Error("refused")))).toBe(false)
   })
 })
 

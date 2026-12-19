@@ -76,4 +76,49 @@ export const specs: readonly Spec[] = [
       }
     },
   },
+  {
+    name: "ResendButton: a countdown that starts mid-second ticks when the shown second changes, " +
+      "not a whole second after mount",
+    pageId: "ui",
+    run: async (page) => {
+      const card = page.locator(`[data-e2e="resend-button-demo"]`)
+      const restart = card.getByRole("button", { name: "Restart the cooldown", exact: true })
+      await restart.scrollIntoViewIfNeeded()
+      // The page's clock, paused, drives the countdown and the effects that start it.
+      await page.clock.install()
+      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000))
+
+      // The demo sets readyAt 4.5 seconds ahead, so the shown second changes 500 ms in.
+      await restart.click()
+      const waiting = card.locator(`[data-e2e="resend-button-waiting"]`)
+      const first = await waiting.textContent()
+      if (!first?.includes("in 5 seconds")) throw new Error(`the countdown starts at "${first}"`)
+      await page.clock.runFor(600)
+      const next = await waiting.textContent()
+      if (!next?.includes("in 4 seconds")) {
+        throw new Error(`600 ms in, 3.9 seconds are left and the countdown says "${next}"`)
+      }
+    },
+  },
+  {
+    name: "ResendButton: a caller that never sets busy gets no busy button, and the sent line " +
+      "takes focus once readyAt moves into the future",
+    pageId: "ui",
+    run: async (page) => {
+      const card = page.locator(`[data-e2e="resend-button-demo"]`)
+      const send = card.getByRole("button", { name: "Send a new link", exact: true })
+      await send.scrollIntoViewIfNeeded()
+      await card.getByRole("checkbox", { name: "Leave busy unset" }).check()
+
+      await send.focus()
+      await page.keyboard.press("Enter")
+      if (await card.locator(`[aria-busy="true"]`).count() > 0) {
+        throw new Error("the button went busy though the caller never set busy")
+      }
+      await card.locator(`[data-e2e="resend-button-sent"]:focus`)
+        .filter({ hasText: "A new link is on its way." }).waitFor()
+      await card.locator(`[data-e2e="resend-button-demo-count"]`).filter({ hasText: "1" })
+        .waitFor()
+    },
+  },
 ]

@@ -63,3 +63,28 @@ describe("the [WIP] pull request workflows", () => {
     expect(wip.steps.check).toEqual(full.steps.check)
   })
 })
+
+Deno.test("browser steps skip server code, and only non-e2e steps skip e2e-only edits", () => {
+  for (const [name, step] of Object.entries(full.steps)) {
+    if (name !== "pages-build" && !name.startsWith("verify-")) continue
+    const exclude = ["*.md", "**/*.md", "server/*.ts"]
+    if (name === "verify-ui" || name === "verify-rest") {
+      exclude.push("pages/e2e/*.spec.ts", "pages/e2e/runner.ts")
+    }
+    expect(step.when, name).toEqual([
+      { event: ["pull_request", "pull_request_metadata"], path: { exclude } },
+      { event: "cron", cron: "nightly" },
+    ])
+  }
+})
+
+Deno.test("the first shard pair still waits for the build when other checks are absent", () => {
+  for (const name of ["verify-e2e-1", "verify-e2e-2"]) {
+    expect(full.steps[name]).toMatchObject({
+      depends_on: ["pages-build", { name: "verify-ui", optional: true }, {
+        name: "verify-rest",
+        optional: true,
+      }],
+    })
+  }
+})

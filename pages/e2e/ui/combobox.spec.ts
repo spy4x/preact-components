@@ -1,6 +1,7 @@
 import type { Locator } from "playwright-core"
 import type { Spec } from "../runner.ts"
 import { axeCleanIn } from "../axe-clean.ts"
+import { beforeAndAfterHydration } from "./shared.ts"
 
 /**
  * A controlled `Combobox` keeps its query when it closes (#874), and every `EnhancedForm` demo keeps
@@ -206,7 +207,50 @@ function disabledOptionSpecs(): Spec[] {
   }]
 }
 
+/**
+ * Text typed before the bundle hydrates is read from the field on mount: it filters the list and
+ * reaches `onQueryChange`, instead of being lost (#1953).
+ */
+function prehydrationTextSpecs(): Spec[] {
+  const card = `div:has(> div > div > #guide-combobox-city)`
+  return [true, false].map((focused) => ({
+    name: `Combobox: text typed before hydration is kept and ${
+      focused ? "filters the open list" : "stays as the query, with the list closed, once blurred"
+    }`,
+    pageId: "ui",
+    run: async (page) => {
+      const field = page.locator("#guide-combobox-city")
+      const note = page.locator(`${card} [data-e2e="controlled-value"]`)
+      let typed = false
+      await beforeAndAfterHydration(page, async () => {
+        if (typed) return
+        typed = true
+        await field.fill("Ber")
+        if (!focused) await field.evaluate((input) => (input as HTMLInputElement).blur())
+      })
+      // Two frames: the mount effect and the render it causes have run, so what follows is read, not
+      // waited for.
+      await page.evaluate(() =>
+        new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      )
+      const read = (await note.textContent())?.trim()
+      if (read !== `nothing selected · query "Ber"`) throw new Error(`the card reads "${read}"`)
+      const value = await field.inputValue()
+      if (value !== "Ber") throw new Error(`the field reads "${value}" after hydration`)
+      const expanded = await field.getAttribute("aria-expanded")
+      if (expanded !== String(focused)) throw new Error(`aria-expanded is ${expanded}`)
+      if (focused) {
+        const options = await page.locator(`[id^="guide-combobox-city-option-"]`).allTextContents()
+        if (options.length !== 1 || !options[0].includes("Berlin")) {
+          throw new Error(`the list shows ${JSON.stringify(options)}`)
+        }
+      }
+    },
+  }))
+}
+
 export const specs: readonly Spec[] = [
   ...comboboxAndFormGapSpecs(),
   ...disabledOptionSpecs(),
+  ...prehydrationTextSpecs(),
 ]

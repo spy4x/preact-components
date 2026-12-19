@@ -337,6 +337,7 @@ export {
   type LanguageDialogLabels,
   type LanguageDialogProps,
   languageName,
+  languageNameIn,
   LanguagePicker,
   type LanguagePickerLabels,
   type LanguagePickerProps,
@@ -685,6 +686,7 @@ export {
 export { type FaqItem, FaqList, type FaqListProps } from "./faq-list.tsx"
 export { FeatureCard, type FeatureCardProps } from "./feature-card.tsx"
 export { Prose, PROSE_LABELS, type ProseLabels, type ProseProps } from "./prose.tsx"
+export { MarkdownText, type MarkdownTextProps } from "./markdown-text.tsx"
 export { enhanceCodeCopy, ProseCodeCopy, type ProseCodeCopyProps } from "./prose-copy.tsx"
 export {
   type ChecklistControl,
@@ -783,6 +785,7 @@ export {
   activeFilterChips,
   FilterBar,
   type FilterBarChip,
+  type FilterBarDateRange,
   type FilterBarMenu,
   type FilterBarMultipleMenu,
   type FilterBarOption,
