@@ -260,8 +260,7 @@ const DAY_PRESETS = [
 ] as const
 
 /**
- * An activity log's bar: two searchable menus, a single one with "Every event" and a multiple
- * one, and a date range with the default "Dates" label.
+ * Activity filters with two searchable menus and a date range, followed by instant search.
  */
 function ActivityBarDemo() {
   const query = useSignal("")
@@ -274,14 +273,6 @@ function ActivityBarDemo() {
     <div class="flex flex-col gap-4 border-t border-subtle pt-4" data-searches={searches.value}>
       <FilterBar
         label="Activity filters"
-        search={{
-          label: "Search activity",
-          value: query.value,
-          onChange: (next) => {
-            searches.value++
-            query.value = next
-          },
-        }}
         filters={[
           {
             id: "event",
@@ -312,6 +303,17 @@ function ActivityBarDemo() {
           onClear: () => range.value = null,
           timeZone: "UTC",
           presets: DAY_PRESETS,
+        }}
+      />
+      <FilterBar
+        label="Activity search"
+        search={{
+          label: "Search activity",
+          value: query.value,
+          onChange: (next) => {
+            searches.value++
+            query.value = next
+          },
         }}
       />
       <DemoNote e2e="activity-bar-state">
