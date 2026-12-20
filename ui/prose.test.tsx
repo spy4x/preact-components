@@ -91,10 +91,31 @@ describe("Prose", () => {
         html={`<p>ثبّت <code>@spy4x/billing</code> ثم <code class="x" dir="auto">POST /api/call/&lt;name&gt;</code></p><pre><code>deno task check</code></pre>`}
       />,
     )
-    expect(html).toContain('<code dir="ltr">@spy4x/billing</code>')
+    expect(html).toContain('<code dir="ltr">@spy4x/<wbr>billing</code>')
     expect(html).toContain('<code class="x" dir="auto">POST')
     expect(html).toContain('<pre dir="ltr" tabindex="0"><code>deno task check</code></pre>')
     expect(render(<Prose html={`<p><codex>x</codex></p>`} />)).toContain(`<codex>x</codex>`)
+  })
+
+  it("offers breaks after separators in plain inline code in tables and anchored headings", () => {
+    const html = render(
+      <Prose
+        anchors
+        html={`<h2 id="path"><code title="a > b">jobs/run.test.ts</code></h2>
+<table><tr><td><code dir="auto">JOB_KEEP_DAYS</code></td></tr></table>`}
+      />,
+    )
+    expect(html).toContain('<code title="a > b" dir="ltr">jobs/<wbr>run.<wbr>test.<wbr>ts</code>')
+    expect(html).toContain('<code dir="auto">JOB_<wbr>KEEP_<wbr>DAYS</code>')
+  })
+
+  it("keeps markup, existing breaks, empty code, entities and block code intact", () => {
+    for (const text of ["a_b<em>c.d</em>", "a_<wbr>b_c", "", "&lt;a&amp;b&gt;", "a_ b/ c."]) {
+      expect(render(<Prose html={`<code>${text}</code>`} />))
+        .toContain(`<code dir="ltr">${text}</code>`)
+    }
+    expect(render(<Prose html="<pre><code>a_b/c.d</code></pre>" />))
+      .toContain("<code>a_b/c.d</code>")
   })
 
   it("draws no copy button without copyCode", () => {

@@ -86,15 +86,20 @@ const PRE = /<pre\b([^>]*)>([\s\S]*?)<\/pre>/g
 const TABINDEX = /\btabindex=/i
 /** A `dir` attribute among an opening tag's attributes. */
 const DIR = /\bdir=/i
-/** A whole `<pre>` element, or else the attributes of a `<code>` opening tag outside one. */
-const INLINE_CODE = /<pre\b[\s\S]*?<\/pre>|<code((?:\s[^>]*)?)>/g
+/** Skip blocks. Consume the closing code tag only when the contents are plain text. */
+const INLINE_CODE =
+  /<pre\b[\s\S]*?<\/pre>|<code((?:\s(?:[^"'<>]|"[^"]*"|'[^']*')*)?)>(?:([^<]*)<\/code>)?/g
 
-/** `html` with each inline `<code>` laid out left to right, unless it names its own `dir`. */
-function ltrInlineCode(html: string): string {
+/** Keep direction explicit and offer line breaks without adding characters to copied code. */
+function enhanceInlineCode(html: string): string {
   return html.replace(
     INLINE_CODE,
-    (match: string, attributes?: string) =>
-      attributes === undefined || DIR.test(attributes) ? match : `<code${attributes} dir="ltr">`,
+    (match: string, attributes?: string, text?: string) => {
+      if (attributes === undefined) return match
+      const open = `<code${attributes}${DIR.test(attributes) ? "" : ' dir="ltr"'}>`
+      if (text === undefined) return open
+      return `${open}${text.replace(/[_/.](?=\S)/g, "$&<wbr>")}</code>`
+    },
   )
 }
 
@@ -253,7 +258,7 @@ export function Prose(
         class={classes}
         data-prose=""
         dangerouslySetInnerHTML={{
-          __html: enhanceCode(ltrInlineCode(enhance(html, anchors, words)), copyCode, words),
+          __html: enhanceCode(enhanceInlineCode(enhance(html, anchors, words)), copyCode, words),
         }}
       />
     )
