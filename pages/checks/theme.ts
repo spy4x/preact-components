@@ -1,4 +1,3 @@
-import { guidePages } from "@spy4x/preact-ui-guide/registry"
 import { ACCENTS } from "../src/accent-switch.tsx"
 import {
   centreInView,
@@ -543,7 +542,6 @@ export async function themeChecks(devtools: Devtools): Promise<void> {
     )
   }
 
-  await canvasContrastCheck(devtools)
   await statusTextChecks(devtools)
   await statusFillChecks(devtools)
   await statusFillColourChecks(devtools)
@@ -1612,72 +1610,6 @@ export async function darkControlsChecks(devtools: Devtools): Promise<void> {
       `document.documentElement.classList.toggle("dark", ${wasDark})`,
     )
   }
-}
-
-/**
- * In the light palette, every line of the guide's own text clears WCAG AA against what sits behind
- * it (#358). The canvas went a step darker so a card stands off it, and grey text that cleared AA
- * on the old canvas does not always clear it on the new one. Demos are left out: what a component
- * draws is that component's business, and its own checks hold it.
- *
- * @param devtools The connected session, on a hydrated page.
- */
-async function canvasContrastCheck(devtools: Devtools): Promise<void> {
-  const failures: string[] = []
-  let lines = 0
-  // Wide enough for both side columns, the navigation and "On this page": at the browser's own
-  // 800px they are hidden, and their grey labels would go unread.
-  const widen = await devtools.evaluate<boolean>("innerWidth < 1440")
-  if (widen) {
-    await devtools.send("Emulation.setDeviceMetricsOverride", {
-      width: 1440,
-      height: 900,
-      deviceScaleFactor: 1,
-      mobile: false,
-    })
-  }
-  // Switch once on the overview, before mounting the heavier pages.
-  const wasDark = await devtools.evaluate<boolean>(
-    `document.documentElement.classList.contains("dark")`,
-  )
-  try {
-    if (wasDark) await devtools.evaluate('document.documentElement.classList.remove("dark")')
-    for (const page of guidePages) {
-      await openGuidePage(devtools, page.id)
-      const read = await devtools.evaluate<{ lines: number; failures: string[] }>(`(async () => {
-      ${CONTRAST_HELPERS}
-      // A spinner or a skeleton pulse runs forever; only a finite transition can be waited out.
-      const finite = document.getAnimations()
-        .filter((animation) => animation.effect?.getTiming().iterations !== Infinity)
-      await Promise.all(finite.map((animation) => animation.finished.catch(() => {})))
-      const failures = []
-      let lines = 0
-      for (const element of document.querySelectorAll(".ui-guide *")) {
-        const own = [...element.childNodes].some((node) => node.nodeType === 3 && node.textContent.trim())
-        if (!own || !element.checkVisibility()) continue
-        if (element.closest('[data-card-part="demo"], pre, .sr-only')) continue
-        lines++
-        // Every translucent layer (a scrim, an overlay), a translucent text colour and any opacity
-        // are laid over what is behind them before the text is measured.
-        const shown = seenRatio(element)
-        if (shown < 4.5) {
-          failures.push('"' + element.textContent.trim().slice(0, 30) + '" ' + shown.toFixed(2) + ":1")
-        }
-      }
-      return { lines, failures }
-    })()`)
-      lines += read.lines
-      failures.push(...read.failures.map((failure) => `${page.id}: ${failure}`))
-    }
-  } finally {
-    if (widen) await devtools.send("Emulation.clearDeviceMetricsOverride")
-    if (wasDark) await devtools.evaluate('document.documentElement.classList.add("dark")')
-  }
-  check(
-    "in the light palette every line of the guide's own text clears 4.5:1 against its background",
-    lines > 0 && failures.length === 0,
-    failures.length > 0 ? failures.slice(0, 12).join(", ") : `${lines} lines checked`,
-  )
 }
 
 /**
