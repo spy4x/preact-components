@@ -259,9 +259,7 @@ const DAY_PRESETS = [
   { preset: "custom", label: "Custom" },
 ] as const
 
-/**
- * Activity filters with two searchable menus and a date range, followed by instant search.
- */
+/** Instant search above two searchable activity menus and a date range. */
 function ActivityBarDemo() {
   const query = useSignal("")
   const searches = useSignal(0)
@@ -271,6 +269,17 @@ function ActivityBarDemo() {
 
   return (
     <div class="flex flex-col gap-4 border-t border-subtle pt-4" data-searches={searches.value}>
+      <FilterBar
+        label="Activity search"
+        search={{
+          label: "Search activity",
+          value: query.value,
+          onChange: (next) => {
+            searches.value++
+            query.value = next
+          },
+        }}
+      />
       <FilterBar
         label="Activity filters"
         filters={[
@@ -303,17 +312,6 @@ function ActivityBarDemo() {
           onClear: () => range.value = null,
           timeZone: "UTC",
           presets: DAY_PRESETS,
-        }}
-      />
-      <FilterBar
-        label="Activity search"
-        search={{
-          label: "Search activity",
-          value: query.value,
-          onChange: (next) => {
-            searches.value++
-            query.value = next
-          },
         }}
       />
       <DemoNote e2e="activity-bar-state">

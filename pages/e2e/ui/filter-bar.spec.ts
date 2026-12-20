@@ -569,7 +569,7 @@ const EVENT_NAMES = [
   "Résumé uploaded",
 ]
 
-/** The FilterBar card's second bar: two searchable menus and a date range. */
+/** The activity filters on the FilterBar card: two searchable menus and a date range. */
 function activityBar(page: Page) {
   const { card, focusIsOn } = filterBarCard(page)
   const root = card.getByRole("search", { name: "Activity filters" })
