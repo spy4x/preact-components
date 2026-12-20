@@ -522,7 +522,8 @@ the URL with `useUrlFilters` from `@spy4x/preact-signals`.
   back to the field. `hotkeyHint` shows a key the app already binds (such as `/`) while the field
   is empty, and announces it in `aria-keyshortcuts`; the bar binds no key itself. For a list the
   server searches, `delay` (such as `300` ms) calls `onChange` once the typing pauses, and at once
-  on Enter or the clear button; the field keeps what was typed meanwhile.
+  on Enter or the clear button. Delayed search keeps edits made before hydration. While composing
+  a word, Enter belongs to the input method. Only the finished text starts a search.
 - Each menu is a `Dropdown` with a chip trigger that shows its `label`. While something is
   chosen the trigger adds a count badge ("Tags 2") and the chips' soft tint with an outline, so it
   keeps its width and never takes the accent fill of the page's primary button; its accessible
@@ -1905,9 +1906,10 @@ that sets none renders exactly what it did before they existed.
   row or a slide changes size. At the first and the last slide a button stays focusable and is
   marked `aria-disabled`, so focus is not lost.
 - `snap="center"` snaps each slide to the row's centre instead of its start.
-- `slideWidth="orientation"` gives narrower slides, about a third of a wide row, when the first
-  image's `width` and `height` say it is portrait, so a row of phone screenshots does not fill the
-  column. A landscape first image keeps the wide slides.
+- `slideWidth="orientation"` sizes each slide by its own image: about a third of a wide row when the
+  image's `width` and `height` say it is portrait, so a phone screenshot does not fill the column,
+  and the wide slide for a landscape or square one. An image without both takes the first image's
+  width, so a strip that gives only its first image sizes keeps one width throughout.
 
 With `navigation`, the row carries `data-gallery-strip` and the counter `data-gallery-counter`,
 stable hooks for an app's own tests and styles. `stripPreviousLabel` and `stripNextLabel` name the
