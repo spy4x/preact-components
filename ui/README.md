@@ -204,6 +204,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `UpgradePrompt` (`billing`): `href`, `navigate?` (router port), `labels?` (`title`, `message`, `action`) — draws no box, so it sits inside a card
 - `UnsavedGuard` (`unsaved-guard`): `when`, `navigate` (router port), `owns(url)` (which addresses the router handles), `onDiscard?`, `labels?`, `leaveGuard?` (guards navigation started from code) — asks before leaving with unsaved changes, by a link, from code, by Back or Forward, or by closing the tab
 - `UsageMeter` (`usage-meter`): `used`, `limit`, `format`, `label`, `warnAt?` (80), `labels?`, `locale?` — the figures, a bar and a line saying what is left or how far over; `role="meter"`
+- `VirtualList` (`virtual-list`): `items`, `estimates`, `renderItem`, `listRef?` — a page-scrolling list with variable row heights
 - `When` (`format`): `at`, `now?` (epoch milliseconds; default the time of the render, so an app that renders on the server passes the same `now` to the server and the browser render, or the two can disagree by a minute), `labels?` (`relative`, `missing`, `title`), `class?` — `3 days ago` in a `<time datetime>` titled with the exact instant
 - `WidgetCard` (`widget-card`): `title`, `status` (`loading`/`error`/`empty`/`ready`), `size?`, `loadingLabel`, `caption?`, `menu?`, `href?`, `errorMessage?`, `onRetry?`, `emptyLabel?`, `skeletonDelay?`
 - `WidgetStat` (`widget-card`): `value`, `valueLabel?`, `lines?`
@@ -1314,6 +1315,29 @@ removed line hands focus to the line that took its place. `DateTimeField` edits 
 named zone: the person types the wall clock of `timeZone`, the field shows that zone and its offset
 beside the input, and `onChange` receives `toISOString()`. A time a clock change skips moves
 forward by the gap; a repeated one is the earlier of the two.
+
+## VirtualList
+
+Give each item a unique, stable string `key` and a `kind` of `"heading"` or `"row"`. Replace
+the array when filtering or reordering. Supply positive estimated heights in pixels. The list
+measures rendered items and keeps the section heading and focused row mounted. Render semantic
+headings and a keyboard stop in each interactive row so native Tab can move between rows.
+
+```tsx
+const list = useRef<VirtualListHandle>(null)
+return (
+  <VirtualList
+    items={items}
+    estimates={{ heading: 36, row: 64 }}
+    listRef={list}
+    renderItem={(item) =>
+      item.kind === "heading" ? <h2>{item.title}</h2> : <a href={item.href}>{item.title}</a>}
+  />
+)
+```
+
+Call `list.current?.scrollToKey(key)` after mount to bring an item into view. Missing keys do
+nothing. To move focus too, focus the control in its ref callback when it mounts.
 
 ## Timeline
 

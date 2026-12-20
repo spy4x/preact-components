@@ -437,6 +437,9 @@ UsageMeter	component	@spy4x/preact-ui	How much of a limit is used: a budget's sp
 UsageMeterLabels	type	@spy4x/preact-ui	Every word `UsageMeter` renders or announces.
 UsageMeterState	type	@spy4x/preact-ui	Where a reading stands against its limit.
 UsageReading	type	@spy4x/preact-ui	The numbers `UsageMeter` draws, worked out from a reading and its limit.
+VirtualList	component	@spy4x/preact-ui	Render the visible portion of a variable-height list, keeping its headings and keyboard focus.
+VirtualListHandle	type	@spy4x/preact-ui	Page navigation for a mounted VirtualList.
+VirtualListItem	type	@spy4x/preact-ui	A heading or row with a stable key unique across the entire list.
 WHEN_LABELS	constant	@spy4x/preact-ui	The English words of `When` and `OnDay`.
 WallClockOccurrence	type	@spy4x/preact-ui	Which of the two instants a repeated wall-clock time names: before or after the clocks go back.
 When	component	@spy4x/preact-ui	A moment as its distance from now, `3 days ago`, in a `<time datetime>` whose hover text is the exact instant in the person's format (`FormatContext`).

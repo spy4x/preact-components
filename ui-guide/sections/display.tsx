@@ -103,6 +103,7 @@ import { pageNavigationDemos } from "./page-navigation.tsx"
 import { storefrontDemos } from "./storefront.tsx"
 import { attachmentDemos } from "./attachments.tsx"
 import { LiveTimelineDemo } from "./timeline-live.tsx"
+import { VirtualListDemo } from "./virtual-list.tsx"
 import { ZoomableImages } from "@spy4x/preact-ui/zoomable-images"
 import {
   KanbanBoard,
@@ -3013,6 +3014,40 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
   data-lightbox-src="full.png" data-lightbox-webp="full.webp"
   data-lightbox-alt="The whole sign-in screen" />`,
     render: () => <ZoomableImagesDemo />,
+  },
+  VirtualList: {
+    summary:
+      "Browse 10,000 items with page scrolling. Jump to a row, then use Tab to cross a section or Escape to close the demo.",
+    wide: false,
+    props: [
+      {
+        name: "items",
+        type: "readonly VirtualListItem[]",
+        description: "Headings and rows in reading order, each with a unique stable key.",
+      },
+      {
+        name: "estimates",
+        type: "{ heading: number, row: number }",
+        description: "Estimated heights in pixels before measurement.",
+      },
+      {
+        name: "renderItem",
+        type: "(item: T) => ComponentChildren",
+        description: "The heading or row to display.",
+      },
+      {
+        name: "listRef",
+        type: "Ref<VirtualListHandle>",
+        description: "Call scrollToKey(key) to bring an item into view.",
+      },
+    ],
+    snippet: `<VirtualList
+  items={items}
+  estimates={{ heading: 36, row: 68 }}
+  listRef={list}
+  renderItem={(item) => item.kind === "heading" ? <h4>{item.key}</h4> : <Button>{item.key}</Button>}
+/>`,
+    render: () => <VirtualListDemo />,
   },
   Timeline: {
     summary:
