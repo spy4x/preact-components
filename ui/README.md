@@ -81,7 +81,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `ConfirmDialog` (`confirm-dialog`): `title`, `message?`, `onConfirm`, `onCancel`, `confirmLabel?`, `cancelLabel?`, `closeLabel?`, `tone?`, `busy?` and `busyLabel?` (no cancel while busy), `confirmDataE2E?`, `cancelDataE2E?`, `secondaryAction?` (a third button between cancel and confirm; a blank label draws none) and `busyAction?` (`"confirm"` or `"secondary"`: which button is busy)
 - `CopyBlock` (`copy-block`): `text`, `singleLine?`, `textLabel?` (names `singleLine` text that overflows), `copy?` (clipboard port), `copyLabel?`, `copiedLabel?`, `failedLabel?` — built on `CopyButton`
 - `CopyButton` (`copy-button`): `textToCopy` (string, or function read on click), `text?` (visible text; without it, the icon alone; deprecated `title`), `copy?` (port; `false` or a throw is a failure), `variant?` (`"outline"` or `"primary"`, for a button with `text`), `copiedLabel?`, `failedLabel?`, `data-*`, `hotkey?`
-- `CurrencyField` (`currency-field`): `value` (code or `null`), `onChange`, `options` (ts-libs `currencyOptions`), `recent?`, `id?`, `ariaLabel?` or `aria-labelledby?`, `required?`, `placeholder?`, `autoFocus?` (focuses with the list closed), `optionLabel?`, `optionNote?` (a muted second line under an option's name, ignored by search), `emptyMessage?`, `countMessage?`, `clearLabel?`, `requiredMessage?`, `class?`
+- `CurrencyField` (`currency-field`): `value` (code or `null`), `onChange`, `options` (ts-libs `currencyOptions`), `recent?`, `id?`, `ariaLabel?` or `aria-labelledby?` (inside a `Field` its label names the input, and `ariaLabel` is left off), `required?`, `placeholder?`, `autoFocus?` (focuses with the list closed), `optionLabel?`, `optionNote?` (a muted second line under an option's name, ignored by search), `emptyMessage?`, `countMessage?`, `clearLabel?`, `requiredMessage?`, `class?`
 - `DashboardGrid` (`widget-card`): `items` (`{ id, size: "stat" | "full", content }[]`), `label`, `minStatWidth?` — consecutive stats share a row
 - `DataTable` (`data-table`): `columns`, `rows`, `rowKey`, `sort`, `onSortChange`, `caption`, `captionHidden?`, `empty?`, `paging?`, `mode?` (`"client"` default, or `"server"` with `paging.total`), `rowDataE2E?`, `cursor?` (`{ onOpen(row), enabled? }`: `j`/`k` highlight a row, Enter opens it, through `useRowCursor`), `class?`
 - `DateRangePicker` (`date-range-picker`): `range`, `onChange`, `timeZone`, `presets` or `withTime`, `labels?` (every key optional), `keyshortcuts?` (keys the app binds itself: shown on the trigger and announced, never bound), `kbdLabels?`, `triggerClass?` (utilities for the trigger button, merged after its defaults; `class` goes on the root), `panelClass?` (utilities for the panel, merged after its defaults, such as a sheet at the bottom on a phone), `scrimClass?` (utilities for a scrim behind the open panel; a tap on it closes the panel without reaching the page)
@@ -144,12 +144,12 @@ Each line: the component, its subpath, then its ports and key props.
 - `OnThisPage` (`on-this-page`): `links` (`{ label, href }` plus any anchor attribute, such as `data-*`), `label?` ("On this page"), `openFrom?` (`lg` default, `xl`) — a named `<nav>`: a sticky list in a side column from `openFrom`, a `<details>` below it; nothing for an empty list
 - `OrderBar` (`order-bar`): `message`, `actions` (one or two `{ label, shortLabel?, icon?, href?, name?, value?, attributes? }`), `secondary?`, `status?`, `note?`, `form?`, `labels?` — sticky bar on a phone, sticky panel from `lg`; links or submit buttons
 - `Page` (`layout`): `as?`, `class?` — the content column: max width, page gutter, `xl` between sections
-- `PageAction` (`page-header`): `label` (always its name), `Icon`, `href?` (a link) or `onClick?`, `navigate?`, `variant?`, `disabled?`, `dataE2E?`; the icon alone on a phone; `hotkey?`, `keyshortcuts?` (shown and announced, never bound)
+- `PageAction` (`page-header`): `label` (always its name), `Icon`, `href?` (a link) or `onClick?`, `navigate?`, `variant?`, `disabled?`, `dataE2E?`; icon and label at every width; `hotkey?`, `keyshortcuts?` (shown and announced, never bound)
 - `PageHeader` (`page-header`): `title` (two lines on a phone, one from `sm`, then an ellipsis), `headingLevel?` (1–6), `heading?` (in place of the title; truncates itself), `subtitle?` (wraps in full, never cut), `mark?`, `back?` + `navigate?`, `action?`, `menu?` + `menuLabel?`, `menuDataE2E?`, `titleDataE2E?`, `subtitleDataE2E?`
 - `PageHero` (`page-hero`): `title` (the page's `<h1>`), `eyebrow?`, `lead?`, `children?` (buttons), `author?` (`name`, `href?`), `updated?` (`YYYY-MM-DD`, a `<time datetime>` counted in UTC), `note?` (a caveat under the byline), `labels?` (`by`, `updated`), `size?` (`"page"` or `"home"`, the marketing hero `h1`), `media?` (product media after the text), `mediaPlacement?` (`"below"` or `"side"` from `lg`), `class?` (the band's background) — the top band of a public page, with a quiet byline under the buttons, or a home page hero with the product's media, no JavaScript
 - `PageTitle` (`page-title`): deprecated, use `PageHeader`; removed in the next major. `children`, `headingLevel?` (default 1), `class`
 - `Pagination` (`pagination`): `page`, `pageCount`, `onChange`, `label`, `previousLabel`, `nextLabel`, `previousName?`, `nextName?` (the two buttons' accessible names, `"Previous page"` / `"Next page"`), `pageLabel`
-- `PasswordInput` (`password-input`): native input attrs except `type`, `labels?` (`show`, `hide`; English in `defaultPasswordInputLabels`), `toggleDataE2E?` — an `Input` with an eye button that shows and hides the password; the button is `type="button"`, `aria-pressed`, and never submits
+- `PasswordInput` (`password-input`): native input attrs except `type`, `labels?` (`show`, `hide`; English in `defaultPasswordInputLabels`), `toggleDataE2E?` — an `Input` with an eye button that shows and hides the password; the button is `type="button"`, named "Show password" or "Hide password" for what a press does, and never submits
 - `PeriodStepper` (`period-stepper`): `period`, `onChange`, `now`, `timeZone`, `options?` (first weekday), `labels?`, `locale?`, `currentHotkey?`, `singleKeys?`, `align?` (`"start"` or `"end"`, the side it is aligned to) — steps through weeks or months with `[`, `]` and `t`; the period maths is `@spy4x/time/period`
 - `PlanCard` (`billing`): `planName`, `status` (`SubscriptionStatusValue`), `price?`, `periodEnd?`, `cancelAtPeriodEnd?`, `manageAction` (a form posts there), `onSubmit?`, `pending?`, `locale?`, `timeZone?` (default `"UTC"`), `labels?`
 - `PostList` (`post-list`): `posts` (`{ href, title, description?, publishedAt, readMinutes?, meta?, lang?, dir?, image? }[]`; `meta` adds plain-text entries to the muted line; `lang` sets the title's and description's language, `dir="auto"` unless `dir` is given; `image` is a decorative `{ src, width, height, srcset?, sizes? }` cover, uncropped in its own shape, above the text on a phone and 224 px wide beside it from 640 px), `headingLevel?` (`2` default), `label?`, `labels?`, `eagerFirst?` (the first cover loads eagerly) — the whole row is the link's target; dates in UTC; no JavaScript
@@ -174,7 +174,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `SettingList` (`setting-row`): `children` (`SettingRow`s) — a card with a rule between rows
 - `SettingRow` (`setting-row`): `label`, `value`, `action?` (stays beside the text on a phone), `stack?` (below `sm`, the action goes on its own line under the text, at the start; for a wide control), `dataE2E?`
 - `ShortcutsDialog` (`shortcuts-dialog`): `open`, `onClose`, `shortcuts`, `title?`, `closeLabel?`, `defaultGroup?`, `apple?`, `kbdLabels?`
-- `SiteSearch` (`site-search`): `fetch` (the page's `fetch`, a port), `src?` (default `/search.json`, a serialised `@spy4x/search` index), `commands?`, `groupOrder?`, `labels?`, `onSearched?({ query, results, chosenPosition?, chosenKind?, correction? })`, `trigger?` (`"field"` or `"icon"`), `hotkeys?`, `kbdLabels?`, `dataE2E?`, `class?` — a website's search, built on `CommandPalette`; a link to `/search?q=` until hydration; `openSiteSearch(query?)` opens it from elsewhere on the page through the `SITE_SEARCH_OPEN_EVENT` it dispatches
+- `SiteSearch` (`site-search`): `fetch` (the page's `fetch`, a port), `src?` (default `/search.json`, a serialised `@spy4x/search` index), `commands?`, `groupOrder?`, `labels?`, `onSearched?({ query, results, chosenPosition?, chosenKind?, correction? })`, `trigger?` (`"field"` or `"icon"`), `searchPage?` (the search page's address up to `q=`, default `/search?q=`), `hotkeys?`, `kbdLabels?`, `dataE2E?`, `class?` — a website's search, built on `CommandPalette`; a link to `searchPage` until hydration; `openSiteSearch(query?)` opens it from elsewhere on the page through the `SITE_SEARCH_OPEN_EVENT` it dispatches
 - `Slider` (`slider`): `label`, `value`, `min?`, `max?`, `step?`, `onInput?(value)`, `format?`, `valueText?` (`aria-valuetext`), `marks?` (at most two `{ value, label }`), `hint?`, `disabled?`, `id?`, `name?` — a native `<input type="range">`
 - `SortableList` (`sortable-list`): `items` (`{ id }[]`), `renderItem`, `itemLabel`, `onMove(from, to)`, `labels?`, `class?` — controlled; drag a handle (touch or mouse) or use the keyboard
 - `Stack` (`layout`): `gap?` (default `md`), `as?`, `class?` — a column
@@ -204,6 +204,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `UpgradePrompt` (`billing`): `href`, `navigate?` (router port), `labels?` (`title`, `message`, `action`) — draws no box, so it sits inside a card
 - `UnsavedGuard` (`unsaved-guard`): `when`, `navigate` (router port), `owns(url)` (which addresses the router handles), `onDiscard?`, `labels?`, `leaveGuard?` (guards navigation started from code) — asks before leaving with unsaved changes, by a link, from code, by Back or Forward, or by closing the tab
 - `UsageMeter` (`usage-meter`): `used`, `limit`, `format`, `label`, `warnAt?` (80), `labels?`, `locale?` — the figures, a bar and a line saying what is left or how far over; `role="meter"`
+- `VirtualList` (`virtual-list`): `items`, `estimates`, `renderItem`, `listRef?` — a page-scrolling list with variable row heights
 - `When` (`format`): `at`, `now?` (epoch milliseconds; default the time of the render, so an app that renders on the server passes the same `now` to the server and the browser render, or the two can disagree by a minute), `labels?` (`relative`, `missing`, `title`), `class?` — `3 days ago` in a `<time datetime>` titled with the exact instant
 - `WidgetCard` (`widget-card`): `title`, `status` (`loading`/`error`/`empty`/`ready`), `size?`, `loadingLabel`, `caption?`, `menu?`, `href?`, `errorMessage?`, `onRetry?`, `emptyLabel?`, `skeletonDelay?`
 - `WidgetStat` (`widget-card`): `value`, `valueLabel?`, `lines?`
@@ -487,7 +488,8 @@ It is measured each time the menu opens, before the browser draws it, so an upwa
 drawn downward first. The server renders it downward, which is where a menu without JavaScript
 would open. `"up"` and `"down"` fix the direction. It measures against the viewport only, and once
 per opening: a menu clipped by a scrolling container, such as a modal's body, can still be cut off,
-and scrolling while the menu is open does not flip it.
+and scrolling while the menu is open does not flip it. An upward panel carries `data-opens-up`, so
+`panelClasses` that place the panel themselves can follow the flip.
 
 `dropdownOpensUp(trigger, panelHeight, viewportHeight)` is that decision on its own, a pure function
 of the trigger's `top` and `bottom`, the panel's height and the viewport's height. It opens up when
@@ -521,7 +523,8 @@ the URL with `useUrlFilters` from `@spy4x/preact-signals`.
   back to the field. `hotkeyHint` shows a key the app already binds (such as `/`) while the field
   is empty, and announces it in `aria-keyshortcuts`; the bar binds no key itself. For a list the
   server searches, `delay` (such as `300` ms) calls `onChange` once the typing pauses, and at once
-  on Enter or the clear button; the field keeps what was typed meanwhile.
+  on Enter or the clear button. Delayed search keeps edits made before hydration. While composing
+  a word, Enter belongs to the input method. Only the finished text starts a search.
 - Each menu is a `Dropdown` with a chip trigger that shows its `label`. While something is
   chosen the trigger adds a count badge ("Tags 2") and the chips' soft tint with an outline, so it
   keeps its width and never takes the accent fill of the page's primary button; its accessible
@@ -1314,6 +1317,29 @@ named zone: the person types the wall clock of `timeZone`, the field shows that 
 beside the input, and `onChange` receives `toISOString()`. A time a clock change skips moves
 forward by the gap; a repeated one is the earlier of the two.
 
+## VirtualList
+
+Give each item a unique, stable string `key` and a `kind` of `"heading"` or `"row"`. Replace
+the array when filtering or reordering. Supply positive estimated heights in pixels. The list
+measures rendered items and keeps the section heading and focused row mounted. Render semantic
+headings and a keyboard stop in each interactive row so native Tab can move between rows.
+
+```tsx
+const list = useRef<VirtualListHandle>(null)
+return (
+  <VirtualList
+    items={items}
+    estimates={{ heading: 36, row: 64 }}
+    listRef={list}
+    renderItem={(item) =>
+      item.kind === "heading" ? <h2>{item.title}</h2> : <a href={item.href}>{item.title}</a>}
+  />
+)
+```
+
+Call `list.current?.scrollToKey(key)` after mount to bring an item into view. Missing keys do
+nothing. To move focus too, focus the control in its ref callback when it mounts.
+
 ## Timeline
 
 `Timeline` lists events as an ordered list with an accessible name (`label`, `"Timeline"` by
@@ -1904,9 +1930,10 @@ that sets none renders exactly what it did before they existed.
   row or a slide changes size. At the first and the last slide a button stays focusable and is
   marked `aria-disabled`, so focus is not lost.
 - `snap="center"` snaps each slide to the row's centre instead of its start.
-- `slideWidth="orientation"` gives narrower slides, about a third of a wide row, when the first
-  image's `width` and `height` say it is portrait, so a row of phone screenshots does not fill the
-  column. A landscape first image keeps the wide slides.
+- `slideWidth="orientation"` sizes each slide by its own image: about a third of a wide row when the
+  image's `width` and `height` say it is portrait, so a phone screenshot does not fill the column,
+  and the wide slide for a landscape or square one. An image without both takes the first image's
+  width, so a strip that gives only its first image sizes keeps one width throughout.
 
 With `navigation`, the row carries `data-gallery-strip` and the counter `data-gallery-counter`,
 stable hooks for an app's own tests and styles. `stripPreviousLabel` and `stripNextLabel` name the
@@ -2530,9 +2557,9 @@ confirmation, never acts at once.
 
 A row with `children` shows a chevron, and a screen reader hears it described by
 `labels.hasChildren` ("Has more options"), outside its name. A `takesText` row's text mode shows
-`labels.textPlaceholder` ("Type here…") in the field; Enter with nothing typed says
-`labels.textNeeded` ("Type the text first.") until the next keystroke, and the row's `hint` hides
-once text is typed. Each ">" of `labels.commandsHint` is drawn left to right, so it never mirrors
+`labels.textPlaceholder` ("Type here…") in the field; Enter with nothing typed shows and says
+`labels.textNeeded` ("Type the text first."), again on each Enter, until the next keystroke, and
+the row's `hint` hides once text is typed. Each ">" of `labels.commandsHint` is drawn left to right, so it never mirrors
 in a right-to-left label, and the hint takes the direction of its own words.
 
 The first enabled command whose label or one of whose `aliases` starts with the query is pinned on
@@ -2591,7 +2618,8 @@ it opens. A site supplies only its index and its commands.
   `CommandPalette` and the index code with it, loads with `import()` when the pointer reaches the
   trigger, when it takes focus, or on the first click, hotkey or key typed on it; that opening
   happens once the code has loaded, with the keys typed meanwhile in the field. If the code fails
-  to load, an opening goes to `/search?q=` with what was typed. The index is fetched as the
+  to load, an opening goes to the search page (the `searchPage` prop, default `/search?q=`) with
+  what was typed. The index is fetched as the
   palette's code loads, then kept. A failed fetch shows "Search couldn't load. Check your
   connection and type again." in the danger colour, and the next keystroke fetches again, as does
   the pointer or focus coming back onto the trigger; moving inside the open palette does not. Two
@@ -2608,8 +2636,10 @@ it opens. A site supplies only its index and its commands.
   current page sets the hash and focuses the heading (`tabindex="-1"`), so the `:target` tint
   shows it; a hash that is not valid percent-encoding, such as `#100%`, names the heading as
   written. A command runs its `run`.
-- **Without JavaScript.** Until the page hydrates, the trigger is a plain link to `/search?q=`
-  (`SITE_SEARCH_PAGE`), which the site serves with `searchPage`.
+- **Without JavaScript.** Until the page hydrates, the trigger is a plain link to the `searchPage`
+  prop, `/search?q=` (`SITE_SEARCH_PAGE`) by default, which the site serves with the
+  `searchPage(index, query)` function. A site that serves its search page per language passes its
+  own, such as `/de/search?q=`.
 - **On the server.** Both helpers take the index the palette loads and skip the same entries it
   does. `searchPage(index, query, { labels?, suggestions? })` renders the `/search?q=` results: a
   list of links with each entry's detail or snippet, `empty(query)` ("Nothing for “query”") with
@@ -3817,10 +3847,12 @@ useFocusAfterRemoval(list, members.map((member) => member.id), removingId, {
 
 - `useRowCursor({ count, onOpen, enabled? })` is a keyboard cursor over a list of rows: `j`
   highlights the next row and `k` the one before, scrolling it into view, and Enter calls
-  `onOpen(index)`. It returns `{ index, rowProps }`; spread `rowProps(index)` on each row for its
-  `aria-current`, its highlight and a ref. Nothing is highlighted before the first `j` or `k`, both
-  start on the first row, the cursor stops at either end, and an empty list ignores the keys. The
-  keys match the physical key too, so they work on a Cyrillic layout, and do nothing with a
+  `onOpen(index)`. It returns `{ index, moveTo, rowProps }`. Spread `rowProps(index)` on each row for
+  its `aria-current`, highlight and ref. `moveTo(index)` highlights and scrolls to a row without
+  opening it or moving focus, even with keys disabled. It ignores non-integer and out-of-range
+  indexes. From no highlight, both keys start on the first row. The cursor stops at either end,
+  and an empty list ignores the keys. The keys match the physical key too, so they work on a
+  Cyrillic layout, and do nothing with a
   modifier, in a text field or inside a dialog; Enter on a link or a button stays with it. Only
   one list on a page should listen: give the others `enabled: false`. `DataTable`'s `cursor` uses
   it.

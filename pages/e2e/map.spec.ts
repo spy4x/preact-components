@@ -19,12 +19,18 @@ export const specs: readonly Spec[] = [
       // The runner's page already drew its tiles; load it again with every tile request refused,
       // which is also what a reader sees when the tile server is down.
       await page.route(TILE, (route) => route.abort())
-      const asked = page.waitForRequest(TILE)
       await page.reload()
       await page.locator(`html[data-hydrated="true"]`).waitFor()
-      await asked
       await page.locator("#demo-LeafletMap .leaflet-container").waitFor()
       await page.locator(ATTRIBUTION).waitFor()
+      // Several tiles share one URL. Wait for the images themselves, even if a request was missed.
+      await page.waitForFunction(() => {
+        const selector = "#demo-LeafletMap img.leaflet-tile"
+        const tiles = [...document.querySelectorAll<HTMLImageElement>(selector)]
+        if (!tiles.length || tiles.some((tile) => !tile.src || !tile.complete)) return false
+        if (tiles.some((tile) => tile.naturalWidth > 0)) throw new Error("a map tile loaded")
+        return true
+      })
 
       const { passes, violations, incomplete } = await new AxeBuilder({ page })
         .include(ATTRIBUTION).withRules(["color-contrast"]).analyze()

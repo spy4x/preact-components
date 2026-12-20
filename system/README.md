@@ -571,10 +571,11 @@ manager and a browser's own "please fill this in" rely on, however the child is 
 **The show/hide password control is a real, named button.** It is an eye icon, not a word: a
 square, 44 px on a phone and 36 px from `sm`, sits inside the field's on-scale `pe-12`, while a
 "Show password" label was 105 px wide and ran over a shown password. Its accessible name is
-`labels.showPassword` or `labels.hidePassword` (English defaults), `type="button"` keeps it from
-submitting the form, `aria-pressed` reports whether the password is showing, and it moves the focus
-to itself on activation rather than leaving a click's default focus behaviour to decide — that
-behaviour is not the same in every engine.
+`labels.showPassword` or `labels.hidePassword` (English defaults), the one that says what a press
+does, with no `aria-pressed`, which would read "Hide password, pressed" as hiding being on.
+`type="button"` keeps it from submitting the form, and it moves the focus to itself on activation
+rather than leaving a click's default focus behaviour to decide — that behaviour is not the same in
+every engine.
 
 **`mode` and `step` are string unions**, the same shape every other prop union in this library uses
 (`ButtonVariant`, `CalendarDayReason`) rather than a TypeScript `enum`. An `enum` earns its place in
@@ -602,6 +603,9 @@ is given, a code field with Continue as the one primary action and a `ResendButt
 is. A code, unlike a mailed link, works in whichever browser the person types it
 into. `DEFAULT_MAILED_CODE_STEP_LABELS` holds its English words.
 
+- **The spam reminder now appears under the code field** throughout the resend countdown and
+  when the button is ready. A screen reader reads it after any error. Change it with
+  `labels.spam`, or pass an empty string to hide it. `labels.waiting` formats the countdown.
 - **The code leaves without whitespace, and nothing else is removed.** A code copied from a mail
   carries spaces or a line break; a `-` or `_` may be part of it, so the app's check decides.
 - **`pattern` is the code's shape**, tested after whitespace is removed. A code it refuses shows

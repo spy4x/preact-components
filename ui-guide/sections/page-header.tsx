@@ -124,7 +124,7 @@ function PageActionDemo() {
   const presses = useSignal(0)
   return (
     <Stack>
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2">
         <PageAction
           label="New task"
           Icon={IconPlus}
@@ -144,8 +144,7 @@ function PageActionDemo() {
       </div>
       <DemoNote e2e="page-action-presses">
         Pressed {presses.value}{" "}
-        times; P presses New task. Export only shows E, a key the app binds itself. On a phone each
-        shows its icon alone.
+        times; P presses New task. Export only shows E, a key the app binds itself.
       </DemoNote>
     </Stack>
   )
@@ -217,7 +216,7 @@ export const pageHeaderDemos = {
       {
         name: "action",
         type: "ComponentChildren",
-        description: "The one primary action, usually a `PageAction`.",
+        description: "The primary action moves with the menu to a new row when space is tight.",
       },
       {
         name: "menu",
@@ -254,11 +253,10 @@ export const pageHeaderDemos = {
   },
   ...filterBarDemos,
   PageAction: {
-    summary:
-      "A page header's primary action: icon and label from `sm` up, the icon alone on a phone, named at every width.",
+    summary: "A page header's primary action: an icon and a visible label at every width.",
     wide: false,
     props: [
-      { name: "label", type: "string", description: "Visible from `sm` up; always its name." },
+      { name: "label", type: "string", description: "The visible and accessible name." },
       { name: "Icon", type: "ComponentType<IconProps>", description: "Shown at every width." },
       { name: "href", type: "string", description: "Makes it a link; otherwise a button." },
       { name: "onClick", type: "() => void", description: "Runs on a press of the button form." },

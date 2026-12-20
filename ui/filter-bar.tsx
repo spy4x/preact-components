@@ -7,15 +7,17 @@ import {
   IconXMark,
 } from "@spy4x/preact-icons"
 import { type Signal, useSignal } from "@preact/signals"
-import type { ComponentChildren, JSX } from "preact"
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "preact/hooks"
+import type { ComponentChildren, JSX, RefObject } from "preact"
+import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks"
 import { badgeClasses } from "./badge.tsx"
 import { isolate } from "./bdi.tsx"
 import { matchesQuery } from "./combobox.tsx"
+import { isComposingInput } from "./composed-query.ts"
 import { DateRangePicker, type DateRangePickerProps } from "./date-range-picker.tsx"
 import { Dropdown, DropdownItem } from "./dropdown.tsx"
 import { HotkeyHint } from "./hotkey-hint.tsx"
 import { ariaKeyShortcuts, useApplePlatform } from "./hotkeys.ts"
+import { isImeKeyPress } from "./ime.ts"
 import type { KbdLabels } from "./kbd-keys.tsx"
 import { SCROLL_FADE, useScrollFade } from "./scroll-fade.ts"
 import { ToggleChips, toggleChipSelection } from "./toggle-chips.tsx"
@@ -127,13 +129,13 @@ export interface FilterBarDateRange extends
 export interface FilterBarSearch {
   value: string
   /**
-   * Called with the field's whole text on every keystroke, and with `""` by the clear button. With
-   * `delay`, called once the typing pauses instead.
+   * Called with the field's whole text after each edit or once a composed word is finished.
+   * With `delay`, waits for typing to pause. Clearing sends `""` at once.
    */
   onChange: (value: string) => void
   /**
    * Milliseconds to wait after the last keystroke before calling `onChange`, for a list the server
-   * searches, such as `300`. The field keeps what was typed meanwhile, Enter and the clear button
+   * searches, such as `300`. The field keeps early edits. Plain Enter and the clear button
    * call `onChange` at once, and a new `value` from outside (Back) replaces the field's text.
    */
   delay?: number
@@ -636,48 +638,100 @@ const FILTER_BAR_DATES = "Dates"
  * the text; the echo of what was sent does not, so a slow reply never overwrites newer typing.
  *
  * @param search The bar's search, if any.
- * @returns The field's text, `type` for each keystroke and `send` for Enter and the clear button.
+ * @param field The search input, including edits made before hydration.
  */
-function useSearchText(search: FilterBarSearch | undefined): {
-  text: string
-  type: (text: string) => void
-  send: (text: string) => void
-} {
+function useSearchText(search: FilterBarSearch | undefined, field: RefObject<HTMLInputElement>) {
   const value = search?.value ?? ""
-  const [text, setText] = useState(value)
+  const delayed = search?.delay !== undefined
+  const enabled = !!search
+  const draft = useSignal<string | null>(null)
+  const composing = useRef<string | null>(null)
+  const finished = useRef<string | null>(null)
   const sent = useRef(value)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   // The timer calls the newest `onChange`, so a filter changed during the pause is not undone.
   const latest = useRef(search)
   latest.current = search
-  useEffect(() => {
-    // An app that trims the query sends back the text without its edge spaces: keep the typed text.
-    if (value === sent.current.trim()) return
-    sent.current = value
-    clearTimeout(timer.current)
-    setText(value)
-  }, [value])
-  useEffect(() => () => clearTimeout(timer.current), [])
+
   const send = (next: string) => {
     clearTimeout(timer.current)
-    setText(next)
+    composing.current = finished.current = null
+    if (latest.current?.delay === undefined) {
+      draft.value = null
+      return latest.current?.onChange(next)
+    }
+    draft.value = next
     if (next === sent.current) return
     sent.current = next
-    latest.current?.onChange(next)
+    latest.current.onChange(next)
   }
   const type = (next: string) => {
-    if (search?.delay === undefined) return send(next)
-    setText(next)
+    if (latest.current?.delay === undefined) return send(next)
+    draft.value = next
     clearTimeout(timer.current)
-    timer.current = setTimeout(() => send(next), search.delay)
+    timer.current = setTimeout(() => send(next), latest.current.delay)
   }
-  return search?.delay === undefined
-    ? {
-      text: value,
-      type: (next) => search?.onChange(next),
-      send: (next) => search?.onChange(next),
+
+  useLayoutEffect(() => {
+    // An app that trims the query sends back the text without its edge spaces: keep the typed text.
+    if (delayed && (value === sent.current || value === sent.current.trim())) return
+    if (enabled && !delayed && (value === finished.current || value === finished.current?.trim())) {
+      return
     }
-    : { text, type, send }
+    sent.current = value
+    clearTimeout(timer.current)
+    composing.current = finished.current = null
+    draft.value = null
+  }, [value, delayed, enabled])
+
+  useLayoutEffect(() => {
+    const input = field.current
+    if (!input) return
+    if (delayed && input.value !== value) type(input.value)
+    // Preact does not lowercase JSX composition event names. Listen on the field itself.
+    const start = () => {
+      clearTimeout(timer.current)
+      composing.current = input.value
+    }
+    const end = () => {
+      const next = input.value
+      // Composition can start before hydration, leaving only the end event to observe.
+      const before = composing.current ?? latest.current?.value
+      composing.current = null
+      // Cancelling can leave an unsent edit. Delayed send already skips unchanged text.
+      if (delayed || next !== before) type(next)
+      else draft.value = null
+      // Some browsers follow compositionend with an input for the same text.
+      finished.current = next
+    }
+    input.addEventListener("compositionstart", start)
+    input.addEventListener("compositionend", end)
+    return () => {
+      clearTimeout(timer.current)
+      input.removeEventListener("compositionstart", start)
+      input.removeEventListener("compositionend", end)
+    }
+  }, [enabled, delayed])
+
+  return {
+    text: draft.value ?? value,
+    send,
+    onInput(event: JSX.TargetedEvent<HTMLInputElement>) {
+      const next = event.currentTarget.value
+      const duplicate = finished.current === next
+      finished.current = null
+      if (isComposingInput(event) || composing.current !== null) {
+        clearTimeout(timer.current)
+        composing.current ??= draft.peek() ?? value
+        draft.value = next
+      } else if (!duplicate) type(next)
+    },
+    onKeyDown(event: JSX.TargetedKeyboardEvent<HTMLInputElement>) {
+      if (event.key === "Enter" && !isImeKeyPress(event) && composing.current === null) {
+        send(event.currentTarget.value)
+      }
+    },
+  }
 }
 
 /**
@@ -743,7 +797,7 @@ export function FilterBar(props: FilterBarProps): JSX.Element {
   const searchRef = useRef<HTMLInputElement>(null)
   const refocus = useRef<Refocus | null>(null)
   const searchId = useId()
-  const searchText = useSearchText(search)
+  const searchText = useSearchText(search, searchRef)
   const apple = useApplePlatform()
   const controlsFade = useScrollFade()
   const chipsFade = useScrollFade()
@@ -802,14 +856,8 @@ export function FilterBar(props: FilterBarProps): JSX.Element {
           aria-keyshortcuts={search.hotkeyHint === undefined
             ? undefined
             : ariaKeyShortcuts(search.hotkeyHint, apple)}
-          onInput={(event) => searchText.type((event.currentTarget as HTMLInputElement).value)}
-          onKeyDown={search.delay === undefined ? undefined : (event) => {
-            if (event.key === "Enter") {
-              searchText.send(
-                (event.currentTarget as HTMLInputElement).value,
-              )
-            }
-          }}
+          onInput={searchText.onInput}
+          onKeyDown={search.delay === undefined ? undefined : searchText.onKeyDown}
           class="pc-input h-11 pe-12 ps-8 text-sm sm:h-8 [&::-webkit-search-cancel-button]:appearance-none"
           data-e2e="filter-search"
         />

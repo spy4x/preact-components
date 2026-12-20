@@ -350,6 +350,51 @@ async function railFrameAlone(page: Page): Promise<Locator> {
   return page.locator("body > #e2e-rail-frame")
 }
 
+/**
+ * Widen the window by its scrollbar, which takes its width off the page where a phone's overlay
+ * scrollbar does not, so the page itself is `width` px wide, and fail when it is not.
+ */
+async function pageOfWidth(page: Page, width: number): Promise<void> {
+  await page.setViewportSize({ width, height: 844 })
+  const scrollbar = await page.evaluate(() => innerWidth - document.documentElement.clientWidth)
+  await page.setViewportSize({ width: width + scrollbar, height: 844 })
+  const pageWidth = await page.evaluate(() => document.documentElement.clientWidth)
+  if (pageWidth !== width) throw new Error(`the page is ${pageWidth} px, not ${width}`)
+}
+
+/**
+ * Measure a 320 px tab bar whose first tab holds a 200-letter label, and fail unless the first tab
+ * takes at most 2/5 of the bar, every other target keeps 44 px, the page does not scroll sideways
+ * and the last tab's badge, too wide for its narrow tab, moves just inside its slot: its ring ends
+ * at most 2.5 px before the slot's end, so it covers no more of its icon than it must.
+ */
+async function lastTabBeside200Letters(page: Page): Promise<string> {
+  const sizes = await page.evaluate(() => {
+    const list = document.querySelector(`[data-e2e="rail-shell-tabbar"] ul`)
+    const slot = list?.lastElementChild
+    const badge = slot?.querySelector(`[data-e2e="rail-shell-counter"]`)
+    if (!list || !slot || !badge) throw new Error("the tab bar has no list, last slot or badge")
+    return {
+      bar: list.clientWidth,
+      slots: [...list.children].map((slot) => slot.getBoundingClientRect().width),
+      targets: [...list.querySelectorAll(":scope > li > :is(a, button)")]
+        .map((target) => target.getBoundingClientRect().width),
+      // The badge's 2 px ring counts: it is drawn, though it adds nothing to `scrollWidth`.
+      badgePast: badge.getBoundingClientRect().right + 2 - slot.getBoundingClientRect().right,
+      badge: `a ${badge.getBoundingClientRect().width} px "${badge.textContent}" badge`,
+      scroll: document.documentElement.scrollWidth,
+    }
+  })
+  const report = `tabs ${sizes.slots.map(Math.round).join(", ")} of a ${sizes.bar} px bar, ` +
+    `targets ${sizes.targets.map((width) => width.toFixed(1)).join(", ")}, ` +
+    `${sizes.badge} ${sizes.badgePast} px past its slot, page ${sizes.scroll} px wide`
+  if (
+    sizes.slots[0] > sizes.bar * 2 / 5 + 0.5 || sizes.targets.slice(1).some((w) => w < 44) ||
+    sizes.badgePast > 0.5 || sizes.badgePast < -2.5 || sizes.scroll > 320
+  ) throw new Error(report)
+  return report
+}
+
 /** A palette of the rail checks: ink is the opt-in dark palette, `data-theme="ink"` with `.dark`. */
 type RailPalette = "light" | "dark" | "ink"
 
@@ -1624,7 +1669,7 @@ export const specs: readonly Spec[] = [
   },
   {
     name: "RailShell below md: a long tab label widens its tab at 360 px, tabs stay equal at " +
-      "390 px, and no tab takes more than half the bar",
+      "390 px, and no tab takes more than 2/5 of a five-tab bar",
     pageId: "system",
     run: async (page) => {
       await page.setViewportSize({ width: 360, height: 844 })
@@ -1680,12 +1725,12 @@ export const specs: readonly Spec[] = [
       }
 
       // The other four tabs never shrink below their own words, about 170 px in this demo, so
-      // beside a tab capped at half the bar they fit a bar of 345 px or more, as this 375 px one.
+      // beside a tab capped at 2/5 of the bar they fit a bar of 285 px or more, as this 375 px one.
       await bar.locator(`[data-e2e-long-label]`).evaluate((span) =>
         span.textContent = "W".repeat(200)
       )
       const worst = await measure()
-      if (worst.slots[0] > worst.bar / 2 + 0.5 || worst.overflow > 0.5) {
+      if (worst.slots[0] > worst.bar * 2 / 5 + 0.5 || worst.overflow > 0.5) {
         throw new Error(
           `a 200-letter label takes ${worst.slots[0]} px of a ${worst.bar} px bar, ` +
             `${worst.overflow} px past its end`,
@@ -1698,6 +1743,104 @@ export const specs: readonly Spec[] = [
         `${narrow.slots.map(Math.round).join(", ")}; 390 px: tabs ` +
         `${wide.slots.map(Math.round).join(", ")}; 200 letters: ${Math.round(worst.slots[0])} ` +
         `of ${worst.bar} px, others ${worst.slots.slice(1).map(Math.round).join(", ")}`
+    },
+  },
+  {
+    name: "RailShell below md: beside a 200-letter tab label on a 320 px page, every other tab " +
+      "stays a 44 px target and a one-digit or 99+ badge on the last tab moves just inside it, " +
+      "scrolling nothing",
+    pageId: "system",
+    run: async (page) => {
+      const bar = (await railFrameAlone(page)).locator(`[data-e2e="rail-shell-tabbar"]`)
+      await pageOfWidth(page, 320)
+      await bar.scrollIntoViewIfNeeded()
+      const slots = bar.locator(`ul > li`)
+      if (await slots.count() !== 5) throw new Error(`the bar holds ${await slots.count()} tabs`)
+      await bar.getByRole("link", { name: "Dashboard" }).getByText("Dashboard").evaluate((span) =>
+        span.textContent = "W".repeat(200)
+      )
+      const reports = [await lastTabBeside200Letters(page)]
+      // The demo's More tab counts 3. For "99+", the widest text a badge shows, swap in the text
+      // and the class `CounterBadge` draws for a count above 99 (`system/rail.test.tsx` holds it).
+      await bar.locator(`[data-e2e="rail-shell-more"] [data-e2e="rail-shell-counter"]`).evaluate(
+        (badge) => {
+          badge.textContent = "99+"
+          badge.classList.replace(
+            "[li:last-child>*>&]:start-[min(50%,100%_-_1.75rem)]",
+            "[li:last-child>*>&]:start-[min(50%,100%_-_2.25rem)]",
+          )
+        },
+      )
+      reports.push(await lastTabBeside200Letters(page))
+      return reports.join("; ")
+    },
+  },
+  {
+    name: "RailShell below md: a counter badge on a tab before the last sits 8 px past its " +
+      "tab's centre, on its icon's corner, at 360 and 320 px and on a 44 px tab",
+    pageId: "system",
+    run: async (page) => {
+      const bar = (await railFrameAlone(page)).locator(`[data-e2e="rail-shell-tabbar"]`)
+      const reports: string[] = []
+      // The last pass narrows Notes to a 44 px target with a 200-letter label in the first tab.
+      for (const [width, long] of [[360, false], [320, false], [320, true]] as const) {
+        await pageOfWidth(page, width)
+        await bar.scrollIntoViewIfNeeded()
+        if (long) {
+          await bar.getByRole("link", { name: "Dashboard" }).getByText("Dashboard").evaluate(
+            (span) => span.textContent = "W".repeat(200),
+          )
+        }
+        // The demo's Notes tab, the fourth of five, counts 3.
+        const notes = bar.getByRole("link", { name: "Notes, 3" })
+        const tab = await notes.boundingBox()
+        const badge = await notes.locator(`[data-e2e="rail-shell-counter"]`).boundingBox()
+        if (!tab || !badge) throw new Error("the Notes tab or its badge is not drawn")
+        const past = badge.x - (tab.x + tab.width / 2)
+        const report = `at ${width} px${long ? " beside 200 letters" : ""} the badge starts ` +
+          `${past} px past its ${tab.width} px tab's centre`
+        if (Math.abs(past - 8) > 0.5) throw new Error(report)
+        reports.push(report)
+      }
+      return reports.join("; ")
+    },
+  },
+  {
+    name: 'RailShell below md: "Dashboard" beside "Subscriptions" on a 320 px page keep a ' +
+      "visible gap between their words",
+    pageId: "system",
+    run: async (page) => {
+      const bar = (await railFrameAlone(page)).locator(`[data-e2e="rail-shell-tabbar"]`)
+      // At 320 px both tabs shrink to their own word, so the gap is only what keeps them apart.
+      // On a wider page "Dashboard" gets a share with room to spare, which widens the gap anyway.
+      await pageOfWidth(page, 320)
+      await bar.scrollIntoViewIfNeeded()
+      await bar.getByRole("link", { name: "Projects" }).getByText("Projects").evaluate((span) =>
+        span.textContent = "Subscriptions"
+      )
+      // The text's own extent, through a Range, not the label's box, whose padding is the gap.
+      const words = await page.evaluate(() =>
+        [...document.querySelectorAll(`[data-e2e="rail-shell-tabbar"] li:nth-child(-n+2) a span`)]
+          .filter((span) => span.childElementCount === 0 && span.textContent?.trim())
+          .map((span) => {
+            const range = document.createRange()
+            range.selectNodeContents(span)
+            const text = range.getBoundingClientRect()
+            return {
+              text: span.textContent,
+              left: text.left,
+              right: text.right,
+              clipped: span.scrollWidth > span.clientWidth,
+            }
+          })
+      )
+      if (words.length !== 2) throw new Error(`found ${JSON.stringify(words)}, not two labels`)
+      const gap = words[1].left - words[0].right
+      const report = `${words.map((word) => word.text).join(" and ")} sit ${gap} px apart`
+      if (words.some((word) => word.clipped)) throw new Error(`a label truncates: ${report}`)
+      // 1 px of each `<li>` and 1 px of each label: 4 px, with half a pixel for rounding.
+      if (gap < 3.5) throw new Error(report)
+      return report
     },
   },
   {
@@ -3241,25 +3384,35 @@ export const specs: readonly Spec[] = [
       await row.waitFor()
       const read = () =>
         row.evaluate((element) =>
-          [...element.children].map((header) => ({
-            letter: getComputedStyle(header, "::before").content,
-            word: (header.firstElementChild as HTMLElement).checkVisibility(),
-            text: header.textContent,
-          }))
+          [...element.children].map((header) => {
+            const shown = [...header.children].filter((span) =>
+              (span as HTMLElement).checkVisibility()
+            )
+            return {
+              shown: shown.map((span) => span.textContent ?? ``),
+              spans: header.children.length,
+            }
+          })
         )
       await page.setViewportSize({ width: 390, height: 900 })
       const phone = await read()
+      const axe = await axeCleanIn(page, `#demo-Calendar`)
       await page.setViewportSize({ width: 1440, height: 900 })
       const desktop = await read()
-      const letters = phone.map((header) => header.letter.replaceAll(`"`, ""))
+      const letters = phone.map((header) => header.shown[0])
       if (
-        phone.length !== 7 || phone.some((header) => header.word) ||
-        letters.some((letter) => [...letter].length !== 1) || new Set(letters).size !== 7 ||
-        desktop.some((header) => !header.word || header.letter !== "none")
+        phone.length !== 7 ||
+        phone.some((header) => header.shown.length !== 1 || [...header.shown[0]].length !== 1) ||
+        new Set(letters).size !== 7 ||
+        desktop.some((header) =>
+          header.spans !== 2 || header.shown.length !== 1 || [...header.shown[0]].length < 2
+        )
       ) {
         throw new Error(`390 px: ${JSON.stringify(phone)}; 1440 px: ${JSON.stringify(desktop)}`)
       }
-      return `390 px: ${letters.join(" ")}; 1440 px: ${desktop.map((h) => h.text).join(" ")}`
+      return `390 px: ${letters.join(" ")}; 1440 px: ${
+        desktop.map((h) => h.shown[0]).join(" ")
+      }; ${axe}`
     },
   },
   {
@@ -3282,14 +3435,18 @@ export const specs: readonly Spec[] = [
     },
   },
   {
-    name: "Calendar month arrows at 1024 px: every arrow is 32 by 32 px",
+    name: "Calendar month arrows at 640 and 1024 px: every arrow is 36 by 36 px",
     pageId: "system",
     run: async (page) => {
-      await page.setViewportSize({ width: 1024, height: 900 })
-      const boxes = await calendarArrowBoxes(page)
-      const wrong = boxes.filter((box) => box.width !== 32 || box.height !== 32)
-      if (wrong.length > 0) throw new Error(`arrows not 32 px: ${JSON.stringify(wrong)}`)
-      return `${boxes.length} arrows, all 32 by 32 px`
+      for (const width of [640, 1024]) {
+        await page.setViewportSize({ width, height: 900 })
+        const boxes = await calendarArrowBoxes(page)
+        const wrong = boxes.filter((box) => box.width !== 36 || box.height !== 36)
+        if (wrong.length > 0) {
+          throw new Error(`at ${width} px, arrows not 36 by 36 px: ${JSON.stringify(wrong)}`)
+        }
+      }
+      return "All arrows are 36 by 36 px at both widths"
     },
   },
   {

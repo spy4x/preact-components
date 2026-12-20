@@ -10,6 +10,18 @@ const presetCss = await Deno.readTextFile(new URL("../theme/preset.css", import.
 /** The body of the `pc-prose` utility, up to the next top-level rule. */
 const proseCss = /@utility pc-prose \{([\s\S]*?)\n\}/.exec(presetCss)?.[1] ?? ""
 
+describe("Prose with several headings before tables", () => {
+  it("names each table's region by the heading right before it, not the first heading", () => {
+    const table = "<table><tr><td>A</td></tr></table>"
+    const html = render(
+      <Prose html={`<h2 id="limits">Limits</h2>${table}<h2 id="prices">Prices</h2>${table}`} />,
+    )
+    const names = [...html.matchAll(/role="region" tabindex="0" aria-labelledby="([^"]+)"/g)]
+      .map(([, id]) => id)
+    expect(names).toEqual(["limits", "prices"])
+  })
+})
+
 describe("Prose", () => {
   it("renders the article HTML it is given inside one wrapper with the prose class", () => {
     const html = render(<Prose html='<h2 id="why">Why</h2><p>Because.</p>' />)
@@ -79,10 +91,32 @@ describe("Prose", () => {
         html={`<p>ثبّت <code>@spy4x/billing</code> ثم <code class="x" dir="auto">POST /api/call/&lt;name&gt;</code></p><pre><code>deno task check</code></pre>`}
       />,
     )
-    expect(html).toContain('<code dir="ltr">@spy4x/billing</code>')
+    expect(html).toContain('<code dir="ltr">@spy4x/<wbr class="sm:hidden">billing</code>')
     expect(html).toContain('<code class="x" dir="auto">POST')
     expect(html).toContain('<pre dir="ltr" tabindex="0"><code>deno task check</code></pre>')
     expect(render(<Prose html={`<p><codex>x</codex></p>`} />)).toContain(`<codex>x</codex>`)
+  })
+
+  it("offers inline code breaks only on phones in tables and anchored headings", () => {
+    const html = render(
+      <Prose
+        anchors
+        html={`<h2 id="path"><code title="a > b">jobs/run.test.ts</code></h2>
+<table><tr><td><code dir="auto">JOB_KEEP_DAYS</code></td></tr></table>`}
+      />,
+    )
+    const br = '<wbr class="sm:hidden">'
+    expect(html).toContain(`<code title="a > b" dir="ltr">jobs/${br}run.${br}test.${br}ts</code>`)
+    expect(html).toContain(`<code dir="auto">JOB_${br}KEEP_${br}DAYS</code>`)
+  })
+
+  it("keeps markup, existing breaks, empty code, entities and block code intact", () => {
+    for (const text of ["a_b<em>c.d</em>", "a_<wbr>b_c", "", "&lt;a&amp;b&gt;", "a_ b/ c."]) {
+      expect(render(<Prose html={`<code>${text}</code>`} />))
+        .toContain(`<code dir="ltr">${text}</code>`)
+    }
+    expect(render(<Prose html="<pre><code>a_b/c.d</code></pre>" />))
+      .toContain("<code>a_b/c.d</code>")
   })
 
   it("draws no copy button without copyCode", () => {
@@ -186,6 +220,20 @@ describe("Prose", () => {
     expect(proseCss).toMatch(
       /@media \(hover: none\) \{\s*& \[data-prose-anchor\] \{\s*@apply opacity-100/,
     )
+  })
+
+  it("makes a heading's anchor a 44 px touch target under a coarse pointer, in the line", () => {
+    const anchor = /\n {2}& \[data-prose-anchor\] \{\s*@apply ([^;]*);/.exec(proseCss)?.[1] ?? ""
+    for (
+      const utility of [
+        "inline-flex",
+        "items-center",
+        "justify-center",
+        "pointer-coarse:min-h-11",
+        "pointer-coarse:min-w-11",
+        "pointer-coarse:-my-2",
+      ]
+    ) expect(anchor.split(/\s+/)).toContain(utility)
   })
 
   describe("table region names", () => {

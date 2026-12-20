@@ -258,7 +258,24 @@ export async function themeChecks(devtools: Devtools): Promise<void> {
     `canvas ${styled.light} light / ${styled.dark} dark`,
   )
 
-  await accentChecks(devtools)
+  // Only the Button and LoadingSpinner demos on the UI page take part in the accent checks.
+  // Keep unrelated cards out of layout while each root colour changes in both palettes.
+  await devtools.evaluate(`(() => {
+    const style = document.createElement("style")
+    style.id = "accent-check-cards"
+    style.textContent = '[data-guide-page="ui"] [data-card-size]:not(#demo-Button, #demo-LoadingSpinner) { display: none }'
+    document.head.append(style)
+  })()`)
+  try {
+    await accentChecks(devtools)
+  } finally {
+    await devtools.evaluate('document.getElementById("accent-check-cards")?.remove()')
+  }
+  await darkControlsChecks(devtools)
+  // The remaining probes need only the stylesheet. Leave the large UI catalogue before
+  // changing root tokens and widening the viewport for the guide's side columns.
+  await openGuidePage(devtools, "overview")
+  await tokenChecks(devtools)
 
   // Ink (#257) is opt-in and applies only together with .dark, on <html> — the same element the
   // light/dark toggle above already owns, per the convention `ui-guide/sections/surfaces.tsx`'s
@@ -526,7 +543,6 @@ export async function themeChecks(devtools: Devtools): Promise<void> {
     )
   }
 
-  await darkControlsChecks(devtools)
   await canvasContrastCheck(devtools)
   await statusTextChecks(devtools)
   await statusFillChecks(devtools)
@@ -859,21 +875,9 @@ async function selectionAndRingChecks(devtools: Devtools): Promise<void> {
     on?.click()
     await ${PAGE_UNTIL}(() => on?.className.includes("bg-selected") ?? true)
   })()`)
-  const readPalette = async (dark: boolean): Promise<SelectionPalette> => {
-    await devtools.evaluate(`(async () => {
-      document.documentElement.classList.toggle("dark", ${dark})
-      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
-    })()`)
-    // A real key press first, so the scripted focus below counts as keyboard focus.
-    await pressKey(devtools, "Tab")
-    return await devtools.evaluate<SelectionPalette>(`(async () => {
+  const helpers = `
       ${CONTRAST_HELPERS}
       const frames = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
-      // Transitions would hand back a colour part-way between the palettes.
-      const still = document.createElement("style")
-      still.textContent = "*, *::before, *::after { transition: none !important; }"
-      document.head.append(still)
-      await frames()
       // What a mark drawn outside the element's box sits on, every layer and opacity folded in.
       const ground = (element) =>
         "rgb(" + seen(element, undefined, { outside: true }).ground.join(" ") + ")"
@@ -893,6 +897,35 @@ async function selectionAndRingChecks(devtools: Devtools): Promise<void> {
           ratio: seenRatio(element, colour, { outside: true }),
         }
       }
+  `
+  const targets = [
+    [
+      "FileInput drop zone",
+      "#demo-FileInput input[type=file]:not(:disabled)",
+      '[data-e2e="file-input-zone"]',
+    ],
+    ["KanbanBoard card", "#demo-KanbanBoard [tabindex='0']"],
+    ["Button", "#demo-Button button:not(:disabled)"],
+    ["Tabs tab", '#demo-Tabs [role="tab"]'],
+    ["ToggleSwitch", '#demo-ToggleSwitch [role="switch"]:not(:disabled)'],
+    ["the guide's own button", null],
+    ["ToggleChips chip", "#demo-ToggleChips button:not(:disabled)"],
+    ["DataTable sort button", "#demo-DataTable th button"],
+    ["ImageGallery thumbnail", "#demo-ImageGallery button"],
+    [
+      "Tooltip trigger",
+      '#demo-Tooltip button[aria-label], #demo-Tooltip [tabindex="0"][aria-label]',
+    ],
+  ] as const
+  const readPalette = async (dark: boolean): Promise<SelectionPalette> => {
+    await devtools.evaluate(`(async () => {
+      document.documentElement.classList.toggle("dark", ${dark})
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+    })()`)
+    // A real key press first, so the scripted focus below counts as keyboard focus.
+    await pressKey(devtools, "Tab")
+    const fills = await devtools.evaluate<Omit<SelectionPalette, "rings">>(`(() => {
+      ${helpers}
       const track = document.querySelector('#demo-ToggleSwitch [role="switch"][aria-checked="true"]')
       const half = [...document.querySelectorAll("#demo-OnOffButtons button")]
         .find((button) => button.textContent.trim() === "ON")
@@ -906,38 +939,23 @@ async function selectionAndRingChecks(devtools: Devtools): Promise<void> {
         ? seenRatio(half, resolve("var(--color-selected-hover)"), { outside: true })
         : 0
 
-      const token = resolve("var(--color-ring)")
-      const rings = []
-      const zone = document.querySelector("#demo-FileInput input[type=file]:not(:disabled)")
-      const card = document.querySelector("#demo-KanbanBoard [tabindex='0']")
-      const button = document.querySelector("#demo-Button button:not(:disabled)")
-      const tab = document.querySelector('#demo-Tabs [role="tab"]')
-      const toggle = document.querySelector('#demo-ToggleSwitch [role="switch"]:not(:disabled)')
-      // One of the guide's own buttons, outside every demo.
-      const guideButton = [...document.querySelectorAll(".ui-guide button")].find((element) =>
-        !element.closest('[data-card-part="demo"]') && element.className.includes("ring-focus") &&
-        element.checkVisibility()
-      )
-      const chip = document.querySelector("#demo-ToggleChips button:not(:disabled)")
-      const sort = document.querySelector("#demo-DataTable th button")
-      const thumbnail = document.querySelector("#demo-ImageGallery button")
-      const trigger = document.querySelector(
-        '#demo-Tooltip button[aria-label], #demo-Tooltip [tabindex="0"][aria-label]',
-      )
-      const targets = [
-        ["FileInput drop zone", zone, zone?.closest('[data-e2e="file-input-zone"]')],
-        ["KanbanBoard card", card, card],
-        ["Button", button, button],
-        ["Tabs tab", tab, tab],
-        ["ToggleSwitch", toggle, toggle],
-        ["the guide's own button", guideButton, guideButton],
-        ["ToggleChips chip", chip, chip],
-        ["DataTable sort button", sort, sort],
-        ["ImageGallery thumbnail", thumbnail, thumbnail],
-        ["Tooltip trigger", trigger, trigger],
-      ]
-      for (const [name, focusable, ringed] of targets) {
-        if (!focusable || !ringed) continue
+      return { fills, labelOnFill, hoverOnGround }
+    })()`)
+    // Repainting a root token restyles the entire catalogue. Give each target its own CDP call.
+    const rings: SelectionPalette["rings"] = []
+    for (const [name, selector, ancestor] of targets) {
+      const ring = await devtools.evaluate<SelectionPalette["rings"][number] | null>(`(async () => {
+        ${helpers}
+        const name = ${JSON.stringify(name)}
+        const selector = ${JSON.stringify(selector)}
+        const ancestor = ${JSON.stringify(ancestor)}
+        const focusable = selector ? document.querySelector(selector)
+          : [...document.querySelectorAll(".ui-guide button")].find((element) =>
+            !element.closest('[data-card-part="demo"]') && element.className.includes("ring-focus") &&
+            element.checkVisibility())
+        const ringed = ancestor ? focusable?.closest(ancestor) : focusable
+        if (!focusable || !ringed) return null
+        const token = resolve("var(--color-ring)")
         focusable.focus({ preventScroll: true })
         await frames()
         const style = getComputedStyle(ringed)
@@ -955,22 +973,38 @@ async function selectionAndRingChecks(devtools: Devtools): Promise<void> {
         await frames()
         const repainted = resolve(getComputedStyle(ringed).getPropertyValue("--tw-ring-color"))
         repaint.remove()
-        rings.push({
+        const reading = {
           ...edge(name, ringed, colour),
           token,
           offset,
           onOffset: contrast(colour, offset),
           followsRepaint: repainted === resolve("rgb(0, 128, 0)"),
-        })
+        }
         focusable.blur()
-      }
-      still.remove()
-      return { fills, labelOnFill, hoverOnGround, rings }
+        return reading
+      })()`)
+      if (ring) rings.push(ring)
+    }
+    return { ...fills, rings }
+  }
+  // Transitions would hand back a colour part-way between the palettes.
+  await devtools.evaluate(`(() => {
+    const still = document.createElement("style")
+    still.id = "selection-ring-still"
+    still.textContent = "*, *::before, *::after { transition: none !important; }"
+    document.head.append(still)
+  })()`)
+  let light: SelectionPalette
+  let dark: SelectionPalette
+  try {
+    light = await readPalette(false)
+    dark = await readPalette(true)
+  } finally {
+    await devtools.evaluate(`(() => {
+      document.documentElement.classList.toggle("dark", ${wasDark})
+      document.getElementById("selection-ring-still")?.remove()
     })()`)
   }
-  const light = await readPalette(false)
-  const dark = await readPalette(true)
-  await devtools.evaluate(`(document.documentElement.classList.toggle("dark", ${wasDark}), null)`)
   const describe = (readings: EdgeReading[]) =>
     readings.map((reading) =>
       `${reading.name} ${reading.colour} on ${reading.ground}: ${reading.ratio.toFixed(2)}:1`
@@ -1593,21 +1627,25 @@ async function canvasContrastCheck(devtools: Devtools): Promise<void> {
   let lines = 0
   // Wide enough for both side columns, the navigation and "On this page": at the browser's own
   // 800px they are hidden, and their grey labels would go unread.
-  await devtools.send("Emulation.setDeviceMetricsOverride", {
-    width: 1440,
-    height: 900,
-    deviceScaleFactor: 1,
-    mobile: false,
-  })
+  const widen = await devtools.evaluate<boolean>("innerWidth < 1440")
+  if (widen) {
+    await devtools.send("Emulation.setDeviceMetricsOverride", {
+      width: 1440,
+      height: 900,
+      deviceScaleFactor: 1,
+      mobile: false,
+    })
+  }
+  // Switch once on the overview, before mounting the heavier pages.
+  const wasDark = await devtools.evaluate<boolean>(
+    `document.documentElement.classList.contains("dark")`,
+  )
   try {
+    if (wasDark) await devtools.evaluate('document.documentElement.classList.remove("dark")')
     for (const page of guidePages) {
       await openGuidePage(devtools, page.id)
       const read = await devtools.evaluate<{ lines: number; failures: string[] }>(`(async () => {
       ${CONTRAST_HELPERS}
-      // Put back afterwards: the header's theme switch reads the store, not the class, and a later
-      // check expects the two to agree.
-      const wasDark = document.documentElement.classList.contains("dark")
-      document.documentElement.classList.remove("dark")
       // A spinner or a skeleton pulse runs forever; only a finite transition can be waited out.
       const finite = document.getAnimations()
         .filter((animation) => animation.effect?.getTiming().iterations !== Infinity)
@@ -1626,14 +1664,14 @@ async function canvasContrastCheck(devtools: Devtools): Promise<void> {
           failures.push('"' + element.textContent.trim().slice(0, 30) + '" ' + shown.toFixed(2) + ":1")
         }
       }
-      document.documentElement.classList.toggle("dark", wasDark)
       return { lines, failures }
     })()`)
       lines += read.lines
       failures.push(...read.failures.map((failure) => `${page.id}: ${failure}`))
     }
   } finally {
-    await devtools.send("Emulation.clearDeviceMetricsOverride")
+    if (widen) await devtools.send("Emulation.clearDeviceMetricsOverride")
+    if (wasDark) await devtools.evaluate('document.documentElement.classList.add("dark")')
   }
   check(
     "in the light palette every line of the guide's own text clears 4.5:1 against its background",
@@ -2144,12 +2182,6 @@ async function accentChecks(devtools: Devtools): Promise<void> {
  *   Button's is white, at 4.5:1 or better on its fill in light and dark, with the hover steps the
  *   Button had before.
  * - With `#f97316` as the accent, the label reads at 4.5:1 on the fill, the hover and the dark fill.
- * - A sweep of {@link SWEEP_HUES} x {@link SWEEP_LIGHTNESSES} accents at high chroma: the label
- *   `--color-accent-foreground` reads at 4.5:1 on steps 900, 800, 700 and 600 for every one. That
- *   sweep is the whole claim the README makes about a light accent.
- * - Headings follow `--font-heading` and inherit without it; `font-medium` follows
- *   `--font-weight-medium`.
- *
  * Contrast is measured on pixels the browser drew (a 1x1 canvas), never computed from a token.
  *
  * @param devtools The connected session, on the `ui` page.
@@ -2275,12 +2307,17 @@ async function lightAccentChecks(devtools: Devtools): Promise<void> {
       `${light.hoverContrast.toFixed(2)}:1, dark ${light.darkFillContrast.toFixed(2)}:1, dark ` +
       `hover ${light.darkHoverContrast.toFixed(2)}:1`,
   )
+}
 
-  // One call per hue, and no frame between accents. Each accent set on :root restyles the whole
-  // catalogue, about 7,400 elements, and that is where the time goes: at a load average near 100
-  // the 56 accents took 21 seconds in one call, and 33 with a frame after each, past the 15 seconds
-  // one call gets (#696). `resolve` reads a computed style, which the browser brings up to date
-  // before it answers, so a read never needed the frame.
+/**
+ * - A sweep of {@link SWEEP_HUES} x {@link SWEEP_LIGHTNESSES} accents at high chroma: the label
+ *   `--color-accent-foreground` reads at 4.5:1 on steps 900, 800, 700 and 600 for every one. That
+ *   sweep is the whole claim the README makes about a light accent.
+ * - Headings follow `--font-heading` and inherit without it; `font-medium` follows
+ *   `--font-weight-medium`.
+ */
+async function tokenChecks(devtools: Devtools): Promise<void> {
+  // One call per hue. A computed style read already flushes the new accent.
   const sweep = { tried: 0, failures: [] as string[], dark: 0 }
   for (const hue of SWEEP_HUES) {
     const part = await devtools.evaluate<typeof sweep>(`(() => {

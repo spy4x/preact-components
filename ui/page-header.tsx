@@ -62,10 +62,10 @@ const PAGE_HEADER_LABELS: Required<Pick<PageHeaderProps, "menuLabel">> = {
  * The header a page starts with: an optional back arrow, the title (and a subtitle) at the start,
  * the primary action and an optional "More actions" menu at the end.
  *
- * On a phone the title wraps to at most two lines and the actions stay beside it, so a long title
- * never pushes them under it; from `sm` up it keeps to one line. A cut title ends in an ellipsis.
+ * The title takes up to two lines on a phone and one from `sm` up, ending in an ellipsis if cut.
+ * The actions move together to the end of a new row if their labels need more room.
  * The subtitle is never cut: it wraps in full under the title at every width, and the back arrow,
- * the mark and the actions stay centred on the title's first line however many lines it takes.
+ * the mark and any actions beside the title stay centred on its first line.
  * With the `heading` slot set, the row centres its items on the whole column instead, as before.
  * The root carries no margin: the space under it is the parent's gap.
  *
@@ -99,7 +99,7 @@ export function PageHeader(
   const lineUp = !slot && (back || action || menu) ? LINE_UP_WITH_CONTROLS : ""
   return (
     <header
-      class={`flex min-w-0 ${slot ? "items-center" : "items-start"} gap-3 ${TITLE_LINE}`}
+      class={`flex min-w-0 flex-wrap ${slot ? "items-center" : "items-start"} gap-3 ${TITLE_LINE}`}
       data-e2e="page-header"
     >
       {back && (
@@ -117,7 +117,7 @@ export function PageHeader(
       )}
       {mark && <div class={`flex h-(--title-line) shrink-0 items-center ${lineUp}`}>{mark}</div>}
       <div
-        class={`flex min-w-0 flex-1 flex-col gap-1 [text-align:left] [text-align-last:left] [&:dir(rtl)]:[text-align:right] [&:dir(rtl)]:[text-align-last:right] ${lineUp}`}
+        class={`flex min-w-0 basis-16 grow flex-col gap-1 [text-align:left] [text-align-last:left] [&:dir(rtl)]:[text-align:right] [&:dir(rtl)]:[text-align-last:right] ${lineUp}`}
       >
         {
           /* The plain title is cut short in its own span: clipping on the heading would clip the
@@ -154,7 +154,7 @@ export function PageHeader(
         )}
       </div>
       {(action || menu) && (
-        <div class="flex shrink-0 items-center gap-2">
+        <div class="flex shrink-0 ms-auto max-w-full items-center gap-2">
           {action}
           {menu && <MoreMenu label={menuLabel} dataE2E={menuDataE2E}>{menu}</MoreMenu>}
         </div>
@@ -231,9 +231,9 @@ export function MoreMenu({ label, dataE2E, children }: MoreMenuProps): JSX.Eleme
 
 /** What {@link PageAction} takes: `href` makes it a link, otherwise it is a button. */
 export interface PageActionProps extends HotkeyProps {
-  /** Visible from `sm` up, and always the accessible name. */
+  /** Visible at every width and used as the accessible name. */
   label: string
-  /** Shown on every screen; on a phone it is all a person sees of the action. */
+  /** Decorative icon beside the label. */
   Icon: ComponentType<IconProps>
   /** Makes the action a link to this address. */
   href?: string
@@ -251,9 +251,9 @@ export interface PageActionProps extends HotkeyProps {
 }
 
 /**
- * A page header's primary action: icon and label from `sm` up, the icon alone on a phone.
+ * A page header's primary action, with an icon and a visible label at every width.
  *
- * The label stays in the markup for screen readers, so the action keeps its name at every width.
+ * Long labels wrap inside the button or link.
  *
  * @param props See {@link PageActionProps}.
  */
@@ -276,8 +276,8 @@ export function PageAction(
   const keys = { hotkey, hotkeyHint, kbdLabels, keyshortcuts }
   const content = (
     <>
-      <Icon class="size-5" aria-hidden="true" />
-      <span class="sr-only sm:not-sr-only">{label}</span>
+      <Icon class="size-5 shrink-0" aria-hidden="true" />
+      <span class="wrap-anywhere">{label}</span>
     </>
   )
   return href !== undefined

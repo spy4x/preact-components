@@ -3,6 +3,7 @@ import { IconPlus, IconXMark } from "@spy4x/preact-icons"
 import type { ComponentChildren, JSX } from "preact"
 import { useLayoutEffect, useRef } from "preact/hooks"
 import { Button } from "./button.tsx"
+import { FieldError } from "./field-error.tsx"
 import { isImeKeyPress } from "./ime.ts"
 import { Input } from "./input.tsx"
 import { type FocusTarget, focusTarget, type PendingFocus } from "./list-field-focus.ts"
@@ -227,9 +228,7 @@ export function ListField(
           </span>
         )}
       </div>
-      {message !== undefined && (
-        <p id={errorId} class="mt-2 text-sm text-danger" aria-live="polite">{message}</p>
-      )}
+      <FieldError id={errorId} message={message} />
       {hintId !== undefined && <p id={hintId} class="mt-2 text-sm text-muted">{hint}</p>}
     </fieldset>
   )
