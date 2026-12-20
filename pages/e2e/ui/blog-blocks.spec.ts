@@ -19,6 +19,12 @@ function blogBlockSpecs(): Spec[] {
   const line = (page: Page, n: number) =>
     page.locator("#demo-ListField").getByRole("textbox", { name: `Key point ${n}`, exact: true })
   const value = (page: Page) => page.locator(`[data-e2e="list-field-value"]`)
+  const summaryLine = (page: Page, n: number) =>
+    page.locator("#demo-ListField").getByRole("textbox", {
+      name: `Summary line ${n}`,
+      exact: true,
+    })
+  const summaryValue = (page: Page) => page.locator(`[data-e2e="list-field-multiline-value"]`)
   return [
     {
       name:
@@ -89,6 +95,74 @@ function blogBlockSpecs(): Spec[] {
         await line(page, 6).waitFor({ state: "detached" })
         await line(page, 5).and(page.locator(":focus")).waitFor()
         await value(page).filter({ hasText: "submitted 0 times" }).waitFor()
+      },
+    },
+    {
+      name:
+        "ListField multiline: Enter adds a line after the focused one, holds no newline, and moves there",
+      pageId: "ui",
+      run: async (page) => {
+        await summaryLine(page, 1).click()
+        await page.keyboard.press("Enter")
+        await page.keyboard.type("Typed in the new line.")
+        await summaryLine(page, 2).and(page.locator(":focus")).waitFor()
+        if (await summaryLine(page, 2).evaluate((box) => box.tagName) !== "TEXTAREA") {
+          throw new Error("the new line is not a textarea")
+        }
+        await summaryValue(page).filter({ hasText: `","Typed in the new line."]` }).waitFor()
+        const lines = JSON.parse(await summaryValue(page).innerText()) as string[]
+        if (lines.length !== 2 || lines.some((line) => /[\r\n]/.test(line))) {
+          throw new Error(`the lines are ${JSON.stringify(lines)}`)
+        }
+      },
+    },
+    {
+      name:
+        "ListField multiline: Backspace in an empty line removes it and returns to the end of the line before",
+      pageId: "ui",
+      run: async (page) => {
+        await summaryLine(page, 1).click()
+        await page.keyboard.press("Enter")
+        await summaryLine(page, 2).and(page.locator(":focus")).waitFor()
+        await page.keyboard.press("Backspace")
+        await summaryLine(page, 2).waitFor({ state: "detached" })
+        await summaryLine(page, 1).and(page.locator(":focus")).waitFor()
+        const caret = await summaryLine(page, 1).evaluate((box: HTMLTextAreaElement) =>
+          box.selectionStart === box.value.length
+        )
+        if (!caret) throw new Error("the caret is not at the end of the line before")
+      },
+    },
+    {
+      name: "ListField multiline: a pasted newline becomes a space",
+      pageId: "ui",
+      run: async (page) => {
+        await summaryLine(page, 1).fill("First half\nsecond half")
+        await summaryValue(page).filter({ hasText: `["First half second half"]` }).waitFor()
+      },
+    },
+    {
+      name:
+        "ListField multiline: a short line is as tall as a single-line one, and a 200-character line grows to show in full at 390 px",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 390, height: 900 })
+        const box = summaryLine(page, 1)
+        await box.fill("Short.")
+        const input = await line(page, 1).evaluate((field: HTMLInputElement) => field.offsetHeight)
+        const short = await box.evaluate((field: HTMLTextAreaElement) => field.offsetHeight)
+        if (short !== input) throw new Error(`a short line is ${short} px tall, the input ${input}`)
+        await box.fill("A long key point. ".repeat(12).slice(0, 200))
+        const long = await box.evaluate((field: HTMLTextAreaElement) => ({
+          height: field.offsetHeight,
+          scroll: field.scrollHeight,
+          client: field.clientHeight,
+        }))
+        const said =
+          `${long.height} px tall, scrollHeight ${long.scroll}, clientHeight ${long.client}`
+        if (long.scroll > long.client) throw new Error(`the line is cut off: ${said}`)
+        if (long.height <= short) throw new Error(`the line did not grow: ${said}`)
+        return said
       },
     },
     {
