@@ -133,7 +133,8 @@ const MERGING_ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   "island-button.tsx": 57_000,
   "island-field.tsx": 45_000,
   "island-enhanced-form.tsx": 47_000,
-  "island-pricing-table.tsx": 69_000,
+  // The standalone table with signals for the billing choice and form state measures 77.0 KB.
+  "island-pricing-table.tsx": 78_000,
   // 67.4 KB; 67.6 KB once `CopyButton` joined its classes (#1490). `CopyBlock` merges its own
   // classes through `cn`, so it carries `tailwind-merge` whatever `CopyButton` does.
   "island-copy-block.tsx": 70_000,
