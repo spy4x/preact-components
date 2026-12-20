@@ -10,6 +10,11 @@ const items = Array.from({ length: 10000 }, (_, i): VirtualListItem => ({
 
 /** Just the elements Preact mounts for a list whose renderItem returns null. */
 class Box extends EventTarget {
+  onfocusin = null
+  onfocusout = null
+  contains(node: Box | null) {
+    return node !== null && this.children.includes(node)
+  }
   children: Box[] = []
   style = { top: "" }
   dataset = { key: "" }
@@ -70,6 +75,7 @@ function mount(top = 0) {
   draw(items)
   return {
     draw,
+    row: (key: string) => body.children[0].children.find((box) => box.dataset.key === key),
     get top() {
       return top
     },
@@ -105,6 +111,44 @@ Deno.test("a keyed jump stays centered through successive measurements", () => {
   list.jump()
   for (let i = 0; i < 6; i++) list.measure()
   expect(list.rowTop("750")).toBe(400)
+})
+
+Deno.test("offscreen Tab keeps its destination mounted between focusout and focusin", () => {
+  using list = mount()
+  list.jump()
+  const from = list.row("750")!
+  act(() => {
+    from.dispatchEvent(new Event("focusin"))
+  })
+  list.moveTo(0)
+  act(() => {
+    dispatchEvent(new Event("scroll"))
+  })
+  const to = list.row("751")!
+  act(() => {
+    from.dispatchEvent(Object.assign(new Event("focusout"), { relatedTarget: to }))
+  })
+  expect(list.row("751")).toBe(to)
+  act(() => {
+    to.dispatchEvent(new Event("focusin"))
+  })
+  expect(list.row("752")).toBeDefined()
+  act(() => {
+    to.dispatchEvent(Object.assign(new Event("focusout"), { relatedTarget: document.body }))
+  })
+  expect(list.row("751")).toBeUndefined()
+})
+
+Deno.test("a removed focused row stays unpinned when its key returns", () => {
+  using list = mount()
+  list.jump()
+  act(() => {
+    list.row("750")!.dispatchEvent(new Event("focusin"))
+  })
+  list.moveTo(0)
+  list.draw([])
+  list.draw(items)
+  expect(list.row("750")).toBeUndefined()
 })
 
 Deno.test("collapsing a panel above the list fills the viewport without scrolling", () => {

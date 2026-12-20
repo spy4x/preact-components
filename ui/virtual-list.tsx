@@ -43,6 +43,8 @@ export function VirtualList<T extends VirtualListItem>(
 
   useLayoutEffect(() => {
     const node = root.current!
+    const key = focused.peek()
+    if (key !== undefined && layout.offset(key) === undefined) focused.value = undefined
     function update() {
       const top = -node.getBoundingClientRect().top
       const previous = viewport.peek()
@@ -118,8 +120,11 @@ export function VirtualList<T extends VirtualListItem>(
             data-key={item.key}
             style={{ position: "absolute", top: layout.offsets[i], insetInline: 0 }}
             onFocusIn={() => focused.value = item.key}
-            onFocusOut={() => {
-              focused.value = undefined
+            onFocusOut={(event) => {
+              // A render before focusin would unmount the next offscreen Tab stop.
+              if (!root.current?.contains(event.relatedTarget as Node | null)) {
+                focused.value = undefined
+              }
             }}
           >
             {renderItem(item)}
