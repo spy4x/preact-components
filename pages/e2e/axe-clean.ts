@@ -8,10 +8,12 @@ import type { Page } from "playwright-core"
  *
  * @param page The page.
  * @param selector One CSS selector, or several scanned in one run.
+ * @param extraRules Rules axe leaves off by default, such as `target-size`, to run and see pass.
  */
 export async function axeCleanIn(
   page: Page,
   selector: string | readonly string[],
+  extraRules: readonly string[] = [],
 ): Promise<string> {
   const selectors = typeof selector === `string` ? [selector] : selector
   if (selectors.length === 0) throw new Error(`axeCleanIn needs at least one selector`)
@@ -22,7 +24,9 @@ export async function axeCleanIn(
     content: `[class*="bg-[radial-gradient(var(--color-border-subtle)_1px"] ` +
       `{ background-image: none !important; }`,
   })
-  let builder = new AxeBuilder({ page })
+  let builder = new AxeBuilder({ page }).options({
+    rules: Object.fromEntries(extraRules.map((rule) => [rule, { enabled: true }])),
+  })
   for (const one of selectors) builder = builder.include(one)
   const { violations, passes, incomplete } = await builder.analyze()
   if (violations.length > 0) {
@@ -41,5 +45,7 @@ export async function axeCleanIn(
   if (!passes.some((rule) => rule.id === "color-contrast")) {
     throw new Error(`axe did not measure colour contrast in ${name}`)
   }
+  const unmeasured = extraRules.filter((rule) => !passes.some((pass) => pass.id === rule))
+  if (unmeasured.length > 0) throw new Error(`axe did not pass ${unmeasured.join(`, `)} in ${name}`)
   return `${passes.length} rules`
 }
