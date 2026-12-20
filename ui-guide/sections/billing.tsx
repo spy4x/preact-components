@@ -403,7 +403,7 @@ export const billingDemos = {
         name: "defaultInterval",
         type: "BillingIntervalValue",
         default: "BillingInterval.Month",
-        description: "The interval shown first.",
+        description: "The initial interval. Choices made before JavaScript loads are kept.",
       },
       {
         name: "labels",

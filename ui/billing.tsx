@@ -3,7 +3,8 @@ import { IconAlertTriangle, IconCheck, IconLockClosed } from "@spy4x/preact-icon
 import { formatMoney, type MoneyOptions } from "@spy4x/platform/universal/money-core"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import type { ComponentChildren, JSX } from "preact"
-import { useEffect, useId, useRef, useState } from "preact/hooks"
+import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks"
+import { useSignal } from "@preact/signals"
 import { Button, type ButtonLinkProps } from "./button.tsx"
 import { dataAttributes } from "./data-attributes.ts"
 import { EnhancedForm } from "./enhanced-form.tsx"
@@ -295,7 +296,7 @@ function BillingForm(
   { action, onSubmit, pending, current = true, pendingLabel, failedLabel, children }:
     BillingFormProps,
 ): JSX.Element {
-  const [failed, setFailed] = useState(false)
+  const failed = useSignal(false)
   const boxRef = useRef<HTMLDivElement>(null)
   // Focus was inside this form when the visitor last submitted, and no return has used that yet.
   const inFormAtSubmitRef = useRef(false)
@@ -312,7 +313,7 @@ function BillingForm(
     if (dropped) box.querySelector<HTMLElement>(`button[type="submit"]`)?.focus()
   }, [pending])
 
-  const shownFailure = failed && !pending && current
+  const shownFailure = failed.value && !pending && current
   return (
     <div
       ref={boxRef}
@@ -326,11 +327,11 @@ function BillingForm(
         status={pending ? "sending" : shownFailure ? "failed" : "idle"}
         onSubmit={onSubmit &&
           (async () => {
-            setFailed(false)
+            failed.value = false
             try {
               await onSubmit()
             } catch (error) {
-              setFailed(true)
+              failed.value = true
               // Safari before 15.4 has no `reportError`.
               if (typeof globalThis.reportError === "function") globalThis.reportError(error)
               else console.error(error)
@@ -392,20 +393,27 @@ export function PricingTable(
   const chooseName = labels?.chooseName ??
     (labels?.choose === undefined ? base.chooseName : (name: string) => `${words.choose} ${name}`)
   const groupName = useId()
-  const [interval, setInterval] = useState<BillingIntervalValue>(defaultInterval)
+  const interval = useSignal<BillingIntervalValue>(defaultInterval)
+  const switchRef = useRef<HTMLFieldSetElement>(null)
   // The plan whose "Choose" started the current work: only its form announces `pending`, so a
   // screen reader hears it once rather than once per plan.
-  const [chosenId, setChosenId] = useState<string | null>(null)
+  const chosenId = useSignal<string | null>(null)
   const intervals = [BillingInterval.Month, BillingInterval.Year].filter((each) =>
     plans.some((plan) => plan.interval === each)
   )
   const toggled = intervals.length > 1
+  // Read a native choice made before hydration before another render restores the default.
+  useLayoutEffect(() => {
+    const checked = switchRef.current?.querySelector<HTMLInputElement>("input:checked")
+    const selected = intervals.find((each) => INTERVAL_KEYS[each] === checked?.value)
+    if (selected !== undefined) interval.value = selected
+  }, [])
   const Heading = `h${headingLevel}` as "h3"
 
   return (
     <div {...dataAttributes(rest)} class={join("group/pricing flex flex-col gap-6", className)}>
       {toggled && (
-        <fieldset class="flex justify-center">
+        <fieldset ref={switchRef} class="flex justify-center">
           <legend class="sr-only">{words.intervalLegend}</legend>
           <div class="inline-flex gap-1 rounded-lg border border-control bg-surface p-1">
             {intervals.map((each) => (
@@ -419,8 +427,8 @@ export function PricingTable(
                   name={groupName}
                   value={INTERVAL_KEYS[each]}
                   data-pricing-interval={INTERVAL_KEYS[each]}
-                  checked={interval === each}
-                  onChange={() => setInterval(each)}
+                  checked={interval.value === each}
+                  onChange={() => interval.value = each}
                 />
                 <IconCheck class="hidden size-4 group-has-[:checked]/option:block" />
                 {words.intervals[each]}
@@ -480,13 +488,13 @@ export function PricingTable(
               <BillingForm
                 action={action}
                 pending={pending}
-                current={chosenId === plan.id}
+                current={chosenId.value === plan.id}
                 onSubmit={onChoose &&
                   (() => {
-                    setChosenId(plan.id)
+                    chosenId.value = plan.id
                     return onChoose(plan)
                   })}
-                pendingLabel={chosenId === plan.id ? words.pending : ""}
+                pendingLabel={chosenId.value === plan.id ? words.pending : ""}
                 failedLabel={words.failed}
               >
                 <input type="hidden" name={fieldName} value={plan.id} />
