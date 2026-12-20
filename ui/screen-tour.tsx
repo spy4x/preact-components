@@ -228,10 +228,14 @@ export function ScreenTour(
     { label: labelProp, viewFullSizeLabel: viewFullSizeLabelProp },
   )
   if (steps.length === 0) throw new Error("ScreenTour needs at least one step")
-  for (const step of steps) {
-    if (step.image.alt.trim() === "") {
-      throw new Error(`ScreenTour step "${step.id}" needs an image alt: it is also the caption`)
+  let tallest = steps[0].image
+  let grouped = false
+  for (const { id, image, group } of steps) {
+    if (image.alt.trim() === "") {
+      throw new Error(`ScreenTour step "${id}" needs an image alt: it is also the caption`)
     }
+    if (image.height / image.width > tallest.height / tallest.width) tallest = image
+    if (group !== undefined) grouped = true
   }
 
   const selected = useSignal(steps[0].id)
@@ -246,11 +250,6 @@ export function ScreenTour(
 
   const selectedIndex = Math.max(0, steps.findIndex((step) => step.id === selected.value))
   const current = steps[selectedIndex]
-  const tallest =
-    steps.reduce((most, step) =>
-      step.image.height / step.image.width > most.image.height / most.image.width ? step : most
-    ).image
-  const grouped = steps.some((step) => step.group !== undefined)
   const isHydrated = hydrated.value
   // The `id` of the group label in force for each tab, so the tab names its group as its description.
   let groupLabelId: string | undefined
@@ -362,22 +361,22 @@ export function ScreenTour(
                 viewBox={`0 0 ${tallest.width} ${tallest.height}`}
                 class="invisible block h-auto w-full [grid-area:1/1]"
               />
-              {steps.map((step, index) => {
-                if (!visited.value.includes(step.id)) return null
+              {steps.map(({ id, image }, index) => {
+                if (!visited.value.includes(id)) return null
                 const isSelected = index === selectedIndex
                 return (
                   <img
-                    key={step.id}
-                    src={step.image.src}
-                    srcset={step.image.srcset}
-                    sizes={step.image.sizes}
-                    alt={step.image.alt}
-                    width={step.image.width}
-                    height={step.image.height}
+                    key={id}
+                    src={image.src}
+                    srcset={image.srcset}
+                    sizes={image.sizes}
+                    alt={image.alt}
+                    width={image.width}
+                    height={image.height}
                     decoding="async"
                     loading={index === 0 && lazy ? "lazy" : undefined}
                     fetchpriority={index === 0 ? fetchPriority : undefined}
-                    data-screen-tour-image={step.id}
+                    data-screen-tour-image={id}
                     class={join("block h-auto w-full", layer, isSelected ? shown : gone)}
                   />
                 )
