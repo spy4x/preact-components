@@ -51,6 +51,8 @@ export interface MailedCodeStepLabels {
   expires: (minutes: number) => string
   /** The field's label. Defaults to `"Code"`. */
   code: string
+  /** Hint under the code field. Pass an empty string to hide it. */
+  spam?: string
   /** The submit button. Defaults to `"Continue"`. */
   submit: string
   /** The submit button while `busy`. Defaults to `"Checking…"`. */
@@ -59,6 +61,8 @@ export interface MailedCodeStepLabels {
   invalid: string
   /** The resend button. Defaults to `"Send a new code"`. */
   resend: string
+  /** Time until another code can be sent, in whole seconds. */
+  waiting?: (seconds: number) => string
   /** The line announced once a new code went out. Defaults to `"A new code is on its way."`. */
   resent: string
   /** The words before the way back. Defaults to `"Wrong email?"`. */
@@ -68,14 +72,17 @@ export interface MailedCodeStepLabels {
 }
 
 /** The English words {@link MailedCodeStep} shows when the caller passes none. */
-export const DEFAULT_MAILED_CODE_STEP_LABELS: MailedCodeStepLabels = {
+export const DEFAULT_MAILED_CODE_STEP_LABELS: Required<MailedCodeStepLabels> = {
   title: "Check your inbox",
   expires: (minutes) => `The code works for ${minutes} ${minutes === 1 ? "minute" : "minutes"}.`,
   code: "Code",
+  spam: "Not there? Check your spam folder.",
   submit: "Continue",
   checking: "Checking…",
   invalid: "That doesn't look like the code we sent. Check it and try again.",
   resend: "Send a new code",
+  waiting: (seconds) =>
+    `You can send it again in ${seconds} ${seconds === 1 ? "second" : "seconds"}.`,
   resent: "A new code is on its way.",
   wrongEmail: "Wrong email?",
   changeEmail: "Use a different one",
@@ -161,6 +168,7 @@ export function MailedCodeStep(
 ): JSX.Element {
   const words = useLabels("MailedCodeStep", DEFAULT_MAILED_CODE_STEP_LABELS, labels, {
     expires: ["count"],
+    waiting: ["count"],
   })
   const id = useId()
   const field = useRef<HTMLInputElement>(null)
@@ -216,7 +224,7 @@ export function MailedCodeStep(
             submit(cleanCode(field.current?.value ?? ""))
           }}
         >
-          <Field id={`${id}-code`} label={words.code} error={shown} required>
+          <Field id={`${id}-code`} label={words.code} hint={words.spam} error={shown} required>
             {(wiring) => (
               <Input
                 ref={field}
@@ -267,6 +275,8 @@ export function MailedCodeStep(
             busy={resending}
             readyAt={readyAt}
             label={words.resend}
+            readyText=""
+            waitingText={words.waiting}
             sentText={words.resent}
           />
         </div>

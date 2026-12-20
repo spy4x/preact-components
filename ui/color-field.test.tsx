@@ -194,6 +194,26 @@ describe("ColorField", () => {
     expect(bare).not.toMatch(/<fieldset[^>]*aria-describedby/)
   })
 
+  // #2039: a live region that arrives already holding its text is commonly not announced.
+  it("keeps an empty live region with no id and no description while there is no error", () => {
+    for (const error of [undefined, null, ""]) {
+      const html = render(<ColorField value={null} onChange={noop} error={error} />)
+      expect(html).toContain('<p aria-live="polite" aria-atomic="true"></p>')
+      expect(html).not.toContain('-error"')
+      expect(html).not.toContain("aria-describedby")
+    }
+  })
+
+  it("puts the error in the live region and describes the group by it", () => {
+    const html = render(<ColorField value={null} onChange={noop} error="Pick a colour" />)
+
+    const describedBy = html.match(/<fieldset[^>]*aria-describedby="([^"]+)"/)?.[1]
+    expect(describedBy).toMatch(/-error$/)
+    expect(html).toContain(
+      `<p id="${describedBy}" class="mt-2 text-sm text-danger" aria-live="polite" aria-atomic="true">Pick a colour</p>`,
+    )
+  })
+
   it("ties the error and the hint to every radio too, and leaves a bare radio without the attribute", () => {
     const attribute = (input: string) => input.match(/aria-describedby="([^"]+)"/)?.[1]
     const html = render(

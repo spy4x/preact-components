@@ -358,13 +358,10 @@ export function Calendar(
               role="columnheader"
               aria-colindex={column + 1}
               aria-label={weekday.long}
-              data-narrow={narrow?.[column]}
-              class={cn(
-                "py-1 text-center text-xs font-medium tracking-wide text-placeholder uppercase",
-                narrow && "max-sm:before:content-[attr(data-narrow)]",
-              )}
+              class="py-1 text-center text-xs font-medium tracking-wide text-placeholder uppercase"
             >
               <span class={narrow && "max-sm:hidden"}>{weekday.short}</span>
+              {narrow && <span class="sm:hidden">{narrow[column]}</span>}
             </div>
           ))}
         </div>

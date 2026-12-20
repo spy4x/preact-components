@@ -473,17 +473,16 @@ describe("Calendar, as the locale shapes it", () => {
 
   it("gives Arabic headers their language and distinct one-letter names for phones, and English none", () => {
     const narrow = (html: string) =>
-      [...html.matchAll(/role="columnheader"[^>]*data-narrow="([^"]*)"/g)].map((match) => match[1])
+      [...html.matchAll(/<span class="sm:hidden">([^<]*)</g)].map((match) => match[1])
     const arabic = render(<Calendar {...base} locale="ar-EG" />)
     expect(narrow(arabic)).toEqual(["س", "ح", "ن", "ث", "ر", "خ", "ج"])
-    expect(arabic).toContain("max-sm:before:content-[attr(data-narrow)]")
     expect(arabic).toContain('<span class="max-sm:hidden">')
     // In the locale's language, so the Arabic type rule keeps the letters joined on any page.
     expect(arabic).toContain('<div role="row" lang="ar-EG"')
     // T and S repeat in English, so a header keeps its abbreviation at every width.
     const english = render(<Calendar {...base} locale="en-US" />)
     expect(narrow(english)).toEqual([])
-    expect(english).not.toContain("max-sm:hidden")
+    expect(english).not.toContain("sm:hidden")
   })
 
   it("writes the day labels in the locale's language", () => {
@@ -524,8 +523,7 @@ describe("Calendar, given a first day of the week", () => {
 
   it("moves the one-letter phone headers with the chosen first day", () => {
     const html = render(<Calendar {...base} locale="ar-EG" firstWeekday={7} />)
-    const narrow = [...html.matchAll(/role="columnheader"[^>]*data-narrow="([^"]*)"/g)]
-      .map((match) => match[1])
+    const narrow = [...html.matchAll(/<span class="sm:hidden">([^<]*)</g)].map((match) => match[1])
     expect(narrow).toEqual(["ح", "ن", "ث", "ر", "خ", "ج", "س"])
   })
 
