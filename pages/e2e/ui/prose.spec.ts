@@ -96,6 +96,47 @@ const noGrowthSpecs: Spec[] = [
 export const specs: readonly Spec[] = [
   ...noGrowthSpecs,
   ...(["light", "dark"] as const).map((palette): Spec => ({
+    name: `Prose on a phone, ${palette}: inline code wraps at underscores without changing the ` +
+      "selection or pushing a heading link off screen",
+    pageId: "ui",
+    colorScheme: palette,
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      const article = page.locator("#demo-Prose .pc-prose").first()
+      await page.evaluate(() => document.fonts.ready)
+      const code = article.locator("td code").filter({ hasText: "JOB_KEEP_DAYS" })
+      const lines = await code.evaluate((node) => {
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        const selection = document.getSelection()!
+        selection.removeAllRanges()
+        selection.addRange(range)
+        const copied = selection.toString()
+        selection.removeAllRanges()
+        if (copied !== "JOB_KEEP_DAYS") throw new Error(`selected "${copied}"`)
+        const rows = new Map<number, string>()
+        for (const text of node.childNodes) {
+          if (!(text instanceof Text)) continue
+          for (let i = 0; i < text.length; i++) {
+            range.setStart(text, i)
+            range.setEnd(text, i + 1)
+            const top = range.getBoundingClientRect().top
+            rows.set(top, (rows.get(top) ?? "") + text.data[i])
+          }
+        }
+        return [...rows.values()]
+      })
+      if (lines.join("|") !== "JOB_KEEP_|DAYS") throw new Error(`code lines: ${lines}`)
+
+      await page.setViewportSize({ width: 360, height: 844 })
+      const link = article.locator('a[href="#guide-prose-alerts"]')
+      await link.focus()
+      const box = await link.boundingBox()
+      if (!box || box.x < 0 || box.x + box.width > 360) throw new Error("heading link off screen")
+      await axeCleanIn(page, "#guide-prose-alerts, a[href='#guide-prose-alerts']")
+    },
+  })),
+  ...(["light", "dark"] as const).map((palette): Spec => ({
     name: `Prose on a 390 px phone, ${palette}: a long code line keeps its words whole and ` +
       "scrolls inside the block, inline code and the block stand off the canvas, and axe finds " +
       "nothing",
