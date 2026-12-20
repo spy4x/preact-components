@@ -45,13 +45,22 @@ export function VirtualList<T extends VirtualListItem>(
     const node = root.current!
     function update() {
       const top = -node.getBoundingClientRect().top
-      if (top !== viewport.peek().top) jump.current = undefined
+      const previous = viewport.peek()
+      if (top === previous.top && innerHeight === previous.height) return
+      if (top !== previous.top) jump.current = undefined
       viewport.value = { top, height: innerHeight }
     }
     update()
+    // Content above the list can collapse without a page scroll or a window resize.
+    const page = new ResizeObserver(update)
+    page.observe(document.body)
+    const intersection = new IntersectionObserver(update)
+    intersection.observe(node)
     addEventListener("scroll", update)
     addEventListener("resize", update)
     return () => {
+      page.disconnect()
+      intersection.disconnect()
       removeEventListener("scroll", update)
       removeEventListener("resize", update)
     }
@@ -70,13 +79,17 @@ export function VirtualList<T extends VirtualListItem>(
 
   useImperativeHandle(listRef ?? null, () => ({ scrollToKey }), [layout])
 
-  // Reposition once after measuring overscan rows above a newly mounted target.
+  // Each correction can expose more unmeasured rows above the target.
   useLayoutEffect(() => {
-    if (jump.current !== undefined) {
-      scrollToKey(jump.current)
+    const key = jump.current
+    if (key === undefined) return
+    const top = -root.current!.getBoundingClientRect().top
+    if (layout.offset(key) === undefined || top !== viewport.peek().top) {
       jump.current = undefined
+      return
     }
-  }, [measured])
+    scrollToKey(key)
+  }, [layout])
 
   useLayoutEffect(() => {
     const observer = new ResizeObserver((entries) => {
@@ -93,7 +106,7 @@ export function VirtualList<T extends VirtualListItem>(
     })
     for (const row of root.current!.children) observer.observe(row)
     return () => observer.disconnect()
-  }, [items, visible.join(","), measured])
+  }, [items, visible.join(","), measured, jump.current])
 
   return (
     <div ref={root} style={{ position: "relative", height: layout.height, overflowAnchor: "none" }}>
