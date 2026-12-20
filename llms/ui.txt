@@ -281,7 +281,7 @@ POST_LIST_LABELS	constant	@spy4x/preact-ui	The English words `PostList` shows wh
 PREV_NEXT_LABELS	constant	@spy4x/preact-ui	The English words `PrevNext` shows when the caller passes none.
 PROSE_LABELS	constant	@spy4x/preact-ui	The English words `Prose` adds when the caller passes none.
 Page	component	@spy4x/preact-ui	The content column of a page: a readable maximum width, centred, with the page gutter (16 px on a phone, 24 px from `sm`, 32 px from `lg`) and the `xl` gap (32 px) between its sections.
-PageAction	component	@spy4x/preact-ui	A page header's primary action: icon and label from `sm` up, the icon alone on a phone.
+PageAction	component	@spy4x/preact-ui	A page header's primary action, with an icon and a visible label at every width.
 PageHeader	component	@spy4x/preact-ui	The header a page starts with: an optional back arrow, the title (and a subtitle) at the start, the primary action and an optional "More actions" menu at the end.
 PageHero	component	@spy4x/preact-ui	The top band of an inner page on a public site: an eyebrow, the page's `<h1>`, a lead and its buttons, in the marketing column (`max-w-6xl`) with a hairline under it.
 PageHeroAuthor	type	@spy4x/preact-ui	The person who wrote a page, named in `PageHero`'s meta line.
