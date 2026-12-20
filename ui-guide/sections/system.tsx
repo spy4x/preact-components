@@ -157,6 +157,11 @@ const pageHead: PageHead = {
   twitterSite: "@acme",
   twitterCreator: "@jane",
   locale: "en_GB",
+  alternates: [{
+    lang: "ru",
+    url: "https://example.com/ru/products/widgets/12",
+    ogLocale: "ru_RU",
+  }],
   jsonLd: [{ "@type": "Organization", name: "Acme" }],
   crumbs: [
     { name: "Home", href: "/" },
@@ -4128,9 +4133,9 @@ const state = readStateInit<{ userId: string; features: string[] }>()`,
       },
       {
         name: "alternates",
-        type: "{ lang: string; url: string }[]",
+        type: "{ lang: string; url: string; ogLocale?: string }[]",
         description:
-          "Each entry adds a `hreflang` link with `lang` unchanged. With `locale` set, each distinct alternative locale also gets an `og:locale:alternate` tag (`pt-br` becomes `pt_BR`). Invalid tags and `x-default` keep their links but get no Open Graph tag. You can reuse `SitemapEntry.alternates` from ts-libs.",
+          "Each link keeps `lang` as its `hreflang`. With `locale` set, each distinct other locale gets an `og:locale:alternate` tag. Set `ogLocale` to supply its value or omit it to derive it from `lang` (`pt-br` becomes `pt_BR`). Links to this page and `x-default` get no Open Graph tag.",
       },
     ],
     snippet: `<SEOHead
@@ -4143,6 +4148,8 @@ const state = readStateInit<{ userId: string; features: string[] }>()`,
   imageHeight={630}
   siteName="Acme"
   twitterCreator="@jane"
+  locale="en_GB"
+  alternates={[{ lang: "ru", url: "https://example.com/ru/products/widgets/12", ogLocale: "ru_RU" }]}
   jsonLd={[{ "@type": "Organization", name: "Acme" }]}
   crumbs={[
     { name: "Home", href: "/" },
