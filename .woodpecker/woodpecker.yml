@@ -13,15 +13,10 @@
 # context, `ci/woodpecker/pr/woodpecker`, so a `[WIP]` head cannot merge. Removing `[WIP]` from
 # the title is a `pull_request_metadata` event with reason `edited` (Woodpecker sets
 # `CI_COMMIT_MESSAGE` to the title on pull request events), and it starts this workflow without a
-# new push. Editing the body of a ready pull request sends the same event and reason (Woodpecker
-# 3.21 does not say which field changed), so it starts this workflow again. The repository's
-# Woodpecker setting "Cancel previous pipelines" lists `push`, `pull_request` and
-# `pull_request_metadata`, so each such run cancels the older one of the same event on the same
-# pull request: two quick body edits leave one run. Other metadata events (labels, review
-# requests) and any edit while the title has `[WIP]` run nothing. Every step condition that
-# names `pull_request` also names `pull_request_metadata`, or a title-edit run would skip it and
-# still report green. The `[WIP]` conditions here are the exact negation of `wip.yml`'s, which
-# `infra/scripts/woodpecker-wip.test.ts` checks.
+# new push. A body edit sends the same event. Skip it only if a pending, running or successful
+# ready PR pipeline already covers this commit, ref and target. A previous [WIP] run only checked
+# the code, so removing [WIP] still starts the full workflow. Labels and review requests run
+# nothing. Every PR step also accepts metadata events so a title edit runs the same checks.
 when:
   - event: push
     branch: main
@@ -31,7 +26,13 @@ when:
   # `CI_PIPELINE_EVENT_REASON` joins the reasons with commas; GitHub sends one per event.
   - event: pull_request_metadata
     branch: main
-    evaluate: 'CI_PIPELINE_EVENT_REASON contains "edited" && not (CI_COMMIT_MESSAGE startsWith "[WIP]")'
+    evaluate: >-
+      CI_PIPELINE_EVENT_REASON contains "edited" && not (CI_COMMIT_MESSAGE startsWith "[WIP]") &&
+      not (CI_PREV_COMMIT_SHA == CI_COMMIT_SHA && CI_PREV_COMMIT_REF == CI_COMMIT_REF &&
+      CI_PREV_COMMIT_REFSPEC == CI_COMMIT_REFSPEC &&
+      CI_PREV_PIPELINE_EVENT in ["pull_request", "pull_request_metadata"] &&
+      CI_PREV_PIPELINE_STATUS in ["pending", "running", "success"] &&
+      not (CI_PREV_COMMIT_MESSAGE startsWith "[WIP]"))
   - event: tag
     ref: refs/tags/v*
   # The nightly run on `main`: a Woodpecker cron named `nightly`, created once in the repository's

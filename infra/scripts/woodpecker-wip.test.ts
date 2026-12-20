@@ -27,14 +27,23 @@ describe("the [WIP] pull request workflows", () => {
     expect(wip.when).toEqual([{ event: "pull_request", branch: "main", evaluate: isWip }])
   })
 
-  it("runs woodpecker.yml for every pull request wip.yml skips, and on a title edit", () => {
+  it("runs ready PRs and skips edits already covered by a ready PR pipeline", () => {
     const pulls = full.when.filter((w) => events(w).some((e) => e.startsWith("pull_request")))
-    expect(pulls).toEqual([
+    const covered = [
+      "CI_PREV_COMMIT_SHA == CI_COMMIT_SHA",
+      "CI_PREV_COMMIT_REF == CI_COMMIT_REF",
+      "CI_PREV_COMMIT_REFSPEC == CI_COMMIT_REFSPEC",
+      'CI_PREV_PIPELINE_EVENT in ["pull_request", "pull_request_metadata"]',
+      'CI_PREV_PIPELINE_STATUS in ["pending", "running", "success"]',
+      'not (CI_PREV_COMMIT_MESSAGE startsWith "[WIP]")',
+    ].join(" && ")
+    expect(pulls, "Restore the ready PR and covered edit conditions in woodpecker.yml").toEqual([
       { event: "pull_request", branch: "main", evaluate: `not (${isWip})` },
       {
         event: "pull_request_metadata",
         branch: "main",
-        evaluate: `CI_PIPELINE_EVENT_REASON contains "edited" && not (${isWip})`,
+        evaluate:
+          `CI_PIPELINE_EVENT_REASON contains "edited" && not (${isWip}) && not (${covered})`,
       },
     ])
   })
