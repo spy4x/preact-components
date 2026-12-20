@@ -3713,7 +3713,7 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
 ### Textarea lines (`./textarea-line`)
 
 - `selectTextareaLine(textarea, line)` focuses a textarea, selects its 1-based line and scrolls the
-  textarea so the line sits in its middle, soft wraps counted. Use it from an `ErrorSummary` row
+  line to the middle using the textarea's own wrapping rules. Use it from an `ErrorSummary` row
   or a "next problem" key to take the reader to a problem on a line.
 - `textLineRange(text, line)` is the `[start, end]` offsets of a 1-based line, its line break left
   out; a line out of range is the nearest one.
