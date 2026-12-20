@@ -62,9 +62,10 @@ function rowBottom(textarea: HTMLTextAreaElement, offset: number): number {
   const borders = parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth)
   const padding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight)
   const scrollbar = textarea.offsetWidth - textarea.clientWidth - Math.round(borders)
-  const inset = style.boxSizing === "border-box" ? borders + padding : 0
+  // A computed content-box width already excludes the scrollbar.
+  const inset = style.boxSizing === "border-box" ? borders + padding + scrollbar : 0
   copy.style.boxSizing = "content-box"
-  copy.style.width = `${parseFloat(style.width) - inset - scrollbar}px`
+  copy.style.width = `${parseFloat(style.width) - inset}px`
   copy.style.height = "auto"
   copy.textContent = `${textarea.value.slice(0, offset)}\u200b`
   doc.body.append(copy)

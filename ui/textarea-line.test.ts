@@ -51,11 +51,11 @@ describe("selectTextareaLine", () => {
       },
       remove: () => removed = true,
     }
+    const sizing = { width: "300.25px", boxSizing: "border-box" }
     const doc = {
       defaultView: {
         getComputedStyle: () => ({
-          width: "300.25px",
-          boxSizing: "border-box",
+          ...sizing,
           borderLeftWidth: "2px",
           borderRightWidth: "2px",
           paddingLeft: "8px",
@@ -94,5 +94,12 @@ describe("selectTextareaLine", () => {
       overflowWrap: "normal",
     })
     expect(removed).toBe(true)
+
+    // The same textarea's computed content width already excludes the scrollbar.
+    sizing.width = "260.25px"
+    sizing.boxSizing = "content-box"
+    copy.style = {}
+    selectTextareaLine(textarea as unknown as HTMLTextAreaElement, 3)
+    expect(copy.style.width).toBe("260.25px")
   })
 })
