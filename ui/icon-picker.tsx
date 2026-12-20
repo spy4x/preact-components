@@ -6,6 +6,7 @@ import { useSignal } from "@preact/signals"
 import type { ComponentChildren, JSX } from "preact"
 import { useEffect, useId, useRef } from "preact/hooks"
 import { Button } from "./button.tsx"
+import { FieldError } from "./field-error.tsx"
 import { hintBubbleClasses, shiftIntoView } from "./hint-bubble.ts"
 import { translate, type UiKey, useLabels, useT } from "./i18n.tsx"
 import { isImeKeyPress } from "./ime.ts"
@@ -323,9 +324,7 @@ export function IconPicker(
           ? shown.length > 0 ? text.count(shown.length) : text.empty(query.value.trim())
           : ""}
       </p>
-      {errorId !== undefined && (
-        <p id={errorId} class="mt-2 text-sm text-danger" aria-live="polite">{error}</p>
-      )}
+      <FieldError id={errorId} message={error} />
       {hintId !== undefined && <p id={hintId} class="mt-2 text-sm text-muted">{hint}</p>}
     </fieldset>
   )
