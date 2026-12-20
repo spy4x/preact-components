@@ -74,10 +74,7 @@ export interface CrudListBaseProps<M extends CrudModel> {
   actionsLabel?: string
   /** Where the add action points: the page header's primary action. Omit to hide it. */
   addHref?: string
-  /**
-   * Label of the add action. Defaults to `"Add new"`. Shown from `sm` up and always its
-   * accessible name; a phone shows the plus icon alone.
-   */
+  /** Visible and accessible name of the add action. Defaults to `"Add new"`. */
   addLabel?: string
   /** Whether the current user may add. Defaults to `true`. */
   canAdd?: () => boolean
