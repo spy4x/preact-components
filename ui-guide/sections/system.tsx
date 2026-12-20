@@ -4448,6 +4448,7 @@ const tags = seoHeadTags(head)`,
     ],
     snippet: `// data-e2e: mailed-code-step, mailed-code-step-code, mailed-code-step-submit,
 // mailed-code-step-change-email, plus ResendButton's resend-button-*.
+// The code field hints “Not there? Check your spam folder.” Set labels.spam to "" to hide it.
 <MailedCodeStep
   sentence={<>We sent a code to <strong>{email}</strong>.</>}
   minutes={15}
