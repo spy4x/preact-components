@@ -1,5 +1,6 @@
 import type { Locator, Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
+import { axeCleanIn } from "../axe-clean.ts"
 import { AxeBuilder } from "@axe-core/playwright"
 
 /** The `ImageGallery` card's strip of six portrait slides, three of which fit at 1440 px. */
@@ -176,11 +177,7 @@ export const specs: readonly Spec[] = [
         throw new Error(`${aligned.length} landings aligned, ${atEnd.length} at the row's end`)
       }
 
-      const { violations } = await new AxeBuilder({ page }).include(MIXED)
-        .disableRules(["color-contrast"]).analyze()
-      if (violations.length > 0) {
-        throw new Error(violations.map((rule) => `${rule.id}: ${rule.help}`).join("; "))
-      }
+      await axeCleanIn(page, MIXED)
       return `widths ${widths}; aligned on ${aligned.join(", ")}; at the end on ` +
         `${atEnd.join(", ")}; axe clean`
     },
