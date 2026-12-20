@@ -383,7 +383,6 @@ export const CLASSES: readonly string[] = [
   "sm:px-6",
   "sm:py-8",
   "sm:rounded-lg",
-  "sm:size-8",
   "sm:size-9",
   "sm:start-auto",
   "sm:top-4",

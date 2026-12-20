@@ -3435,14 +3435,18 @@ export const specs: readonly Spec[] = [
     },
   },
   {
-    name: "Calendar month arrows at 1024 px: every arrow is 32 by 32 px",
+    name: "Calendar month arrows at 640 and 1024 px: every arrow is 36 by 36 px",
     pageId: "system",
     run: async (page) => {
-      await page.setViewportSize({ width: 1024, height: 900 })
-      const boxes = await calendarArrowBoxes(page)
-      const wrong = boxes.filter((box) => box.width !== 32 || box.height !== 32)
-      if (wrong.length > 0) throw new Error(`arrows not 32 px: ${JSON.stringify(wrong)}`)
-      return `${boxes.length} arrows, all 32 by 32 px`
+      for (const width of [640, 1024]) {
+        await page.setViewportSize({ width, height: 900 })
+        const boxes = await calendarArrowBoxes(page)
+        const wrong = boxes.filter((box) => box.width !== 36 || box.height !== 36)
+        if (wrong.length > 0) {
+          throw new Error(`at ${width} px, arrows not 36 by 36 px: ${JSON.stringify(wrong)}`)
+        }
+      }
+      return "All arrows are 36 by 36 px at both widths"
     },
   },
   {

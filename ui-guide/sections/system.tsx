@@ -3976,7 +3976,8 @@ useEffect(() => {
       {
         name: "onSelectMonth",
         type: "(monthAnchor: string) => void",
-        description: "Asked for another month; the owner decides whether to show it.",
+        description:
+          "Asked for another month; the owner decides whether to show it. Month arrows are 44 px square below `sm` and 36 px square from `sm` up.",
       },
       {
         name: "today",
