@@ -14,9 +14,11 @@ describe("ToggleSwitch", () => {
     expect(off).toContain('aria-checked="false"')
   })
 
-  it("colours the track by state", () => {
+  it("uses the strong border colour for the off track and the selected fill for on", () => {
     expect(render(<ToggleSwitch value onChange={() => {}} />)).toMatch(/[" ]bg-selected[" ]/)
-    expect(render(<ToggleSwitch value={false} onChange={() => {}} />)).toContain("bg-track")
+    expect(render(<ToggleSwitch value={false} onChange={() => {}} />)).toContain(
+      "bg-[var(--color-border-strong,oklch(0.64_0.025_264.364))]",
+    )
   })
 
   it("slides the knob by state", () => {
