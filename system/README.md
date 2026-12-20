@@ -603,6 +603,9 @@ is given, a code field with Continue as the one primary action and a `ResendButt
 is. A code, unlike a mailed link, works in whichever browser the person types it
 into. `DEFAULT_MAILED_CODE_STEP_LABELS` holds its English words.
 
+- **The spam reminder now appears under the code field** throughout the resend countdown and
+  when the button is ready. A screen reader reads it after any error. Change it with
+  `labels.spam`, or pass an empty string to hide it. `labels.waiting` formats the countdown.
 - **The code leaves without whitespace, and nothing else is removed.** A code copied from a mail
   carries spaces or a line break; a `-` or `_` may be part of it, so the app's check decides.
 - **`pattern` is the code's shape**, tested after whitespace is removed. A code it refuses shows
