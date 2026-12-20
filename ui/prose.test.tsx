@@ -91,13 +91,13 @@ describe("Prose", () => {
         html={`<p>ثبّت <code>@spy4x/billing</code> ثم <code class="x" dir="auto">POST /api/call/&lt;name&gt;</code></p><pre><code>deno task check</code></pre>`}
       />,
     )
-    expect(html).toContain('<code dir="ltr">@spy4x/<wbr>billing</code>')
+    expect(html).toContain('<code dir="ltr">@spy4x/<wbr class="sm:hidden">billing</code>')
     expect(html).toContain('<code class="x" dir="auto">POST')
     expect(html).toContain('<pre dir="ltr" tabindex="0"><code>deno task check</code></pre>')
     expect(render(<Prose html={`<p><codex>x</codex></p>`} />)).toContain(`<codex>x</codex>`)
   })
 
-  it("offers breaks after separators in plain inline code in tables and anchored headings", () => {
+  it("offers inline code breaks only on phones in tables and anchored headings", () => {
     const html = render(
       <Prose
         anchors
@@ -105,8 +105,9 @@ describe("Prose", () => {
 <table><tr><td><code dir="auto">JOB_KEEP_DAYS</code></td></tr></table>`}
       />,
     )
-    expect(html).toContain('<code title="a > b" dir="ltr">jobs/<wbr>run.<wbr>test.<wbr>ts</code>')
-    expect(html).toContain('<code dir="auto">JOB_<wbr>KEEP_<wbr>DAYS</code>')
+    const br = '<wbr class="sm:hidden">'
+    expect(html).toContain(`<code title="a > b" dir="ltr">jobs/${br}run.${br}test.${br}ts</code>`)
+    expect(html).toContain(`<code dir="auto">JOB_${br}KEEP_${br}DAYS</code>`)
   })
 
   it("keeps markup, existing breaks, empty code, entities and block code intact", () => {

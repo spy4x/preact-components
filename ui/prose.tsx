@@ -98,7 +98,7 @@ function enhanceInlineCode(html: string): string {
       if (attributes === undefined) return match
       const open = `<code${attributes}${DIR.test(attributes) ? "" : ' dir="ltr"'}>`
       if (text === undefined) return open
-      return `${open}${text.replace(/[_/.](?=\S)/g, "$&<wbr>")}</code>`
+      return `${open}${text.replace(/[_/.](?=\S)/g, '$&<wbr class="sm:hidden">')}</code>`
     },
   )
 }
