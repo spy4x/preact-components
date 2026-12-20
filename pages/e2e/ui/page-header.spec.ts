@@ -1,5 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright"
 import type { Page } from "playwright-core"
+import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 
 /** How one line of text in the long-titled header is drawn. */
@@ -396,8 +397,7 @@ export const specs: readonly Spec[] = [
               : menu.left >= box.right && Math.abs(menu.right - bounds.right) < 1)
         })
         expectThat("the full label and menu fit on the next row", fits, dir)
-        const { violations } = await new AxeBuilder({ page }).include("#demo-PageHeader").analyze()
-        expectThat("the card passes axe", violations.length === 0, violations.map((v) => v.id))
+        await axeCleanIn(page, "#demo-PageHeader")
       }
       return "the label wraps and the menu stays at the end"
     },
