@@ -831,6 +831,7 @@ export const CLASSES: readonly string[] = [
   "py-8",
   "py-px",
   "relative",
+  "resize",
   "ring-(--color-scrim-foreground)/40",
   "ring-(--color-selected-text)",
   "ring-0",

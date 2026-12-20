@@ -108,6 +108,7 @@
     "./tour": "./tour.tsx",
     "./touch-target": "./touch-target.ts",
     "./turnstile": "./turnstile.tsx",
+    "./virtual-list": "./virtual-list.tsx",
     "./youtube-video": "./youtube-video.tsx",
     "./zoomable-images": "./zoomable-images.tsx",
     "./hotkeys": "./hotkeys.ts",
