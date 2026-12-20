@@ -2,7 +2,7 @@
 import type { Locator, Page } from "playwright-core"
 import { axeCleanIn } from "./axe-clean.ts"
 import type { Spec } from "./runner.ts"
-import { showArabic } from "./ui/shared.ts"
+import { beforeAndAfterHydration, showArabic } from "./ui/shared.ts"
 
 /** The list's visually hidden live region that says what a search or a status change left. */
 function resultRegion(card: Locator): Locator {
@@ -32,6 +32,35 @@ async function waitForValue(page: Page, input: Locator, value: string): Promise<
 }
 
 export const specs: readonly Spec[] = [
+  {
+    name: "CrudList: text typed before hydration filters the rows without another keystroke",
+    pageId: "crud",
+    run: async (page) => {
+      const card = page.locator("#demo-CrudList")
+      const field = card.getByPlaceholder("Search")
+      const rows = teamRows(card)
+      let typed = false
+      await beforeAndAfterHydration(page, async () => {
+        if (typed) return
+        typed = true
+        await field.fill("Supp ")
+        await field.evaluate((input: HTMLInputElement) => input.setSelectionRange(2, 2))
+      })
+      await rows.filter({ hasText: "Design" }).waitFor({ state: "detached" }).catch(() => {
+        throw new Error("Design still appears after typing Supp before hydration")
+      })
+      if (await rows.count() !== 1 || !await rows.filter({ hasText: "Support" }).count()) {
+        throw new Error("the early search should leave only Support")
+      }
+      if (await field.inputValue() !== "Supp ") throw new Error("the early draft changed")
+      const keptCaret = await field.evaluate((input: HTMLInputElement) =>
+        input === document.activeElement && input.selectionStart === 2 && input.selectionEnd === 2
+      )
+      if (!keptCaret) throw new Error("the early search lost focus or moved the caret")
+      await resultRegion(card).filter({ hasText: resultsText(1) }).waitFor()
+      return await axeCleanIn(page, "#demo-CrudList")
+    },
+  },
   {
     name: "CrudList: the Search button searches at once, without waiting for the typing pause",
     pageId: "crud",
@@ -758,6 +787,7 @@ export const specs: readonly Spec[] = [
         await rows.filter({ hasText: "Sales" }).waitFor()
         await rows.filter({ hasText: "Marketing" }).waitFor()
         await pager.locator(`[aria-current="page"]`).filter({ hasText: "2" }).waitFor()
+        if (await field.inputValue() !== "a") throw new Error(`${step}: the field should show "a"`)
         const now = await search()
         if (now !== "?q=a&page=2") throw new Error(`${step}: the address became "${now}"`)
       }

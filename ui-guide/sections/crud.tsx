@@ -1173,7 +1173,7 @@ export const crudDemos = {
         type: "number",
         default: "300",
         description:
-          "Milliseconds the search waits after the last key; Enter and the Search button search at once.",
+          "Milliseconds to wait after typing, including text entered before hydration. Enter and the Search button search at once.",
       },
       {
         name: "status",
