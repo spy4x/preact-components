@@ -3845,10 +3845,12 @@ useFocusAfterRemoval(list, members.map((member) => member.id), removingId, {
 
 - `useRowCursor({ count, onOpen, enabled? })` is a keyboard cursor over a list of rows: `j`
   highlights the next row and `k` the one before, scrolling it into view, and Enter calls
-  `onOpen(index)`. It returns `{ index, rowProps }`; spread `rowProps(index)` on each row for its
-  `aria-current`, its highlight and a ref. Nothing is highlighted before the first `j` or `k`, both
-  start on the first row, the cursor stops at either end, and an empty list ignores the keys. The
-  keys match the physical key too, so they work on a Cyrillic layout, and do nothing with a
+  `onOpen(index)`. It returns `{ index, moveTo, rowProps }`. Spread `rowProps(index)` on each row for
+  its `aria-current`, highlight and ref. `moveTo(index)` highlights and scrolls to a row without
+  opening it or moving focus, even with keys disabled. It ignores non-integer and out-of-range
+  indexes. From no highlight, both keys start on the first row. The cursor stops at either end,
+  and an empty list ignores the keys. The keys match the physical key too, so they work on a
+  Cyrillic layout, and do nothing with a
   modifier, in a text field or inside a dialog; Enter on a link or a button stays with it. Only
   one list on a page should listen: give the others `enabled: false`. `DataTable`'s `cursor` uses
   it.

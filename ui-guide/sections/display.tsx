@@ -841,6 +841,7 @@ function ElapsedDemo() {
     enabled: keys.value,
   })
   const step = () => {
+    cursor.moveTo(0)
     if (started.value === null) started.value = Date.now()
     else if (ended.value === null) ended.value = Date.now()
     else started.value = ended.value = null
