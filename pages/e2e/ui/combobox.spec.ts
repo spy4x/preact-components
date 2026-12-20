@@ -376,4 +376,25 @@ export const specs: readonly Spec[] = [
   ...comboboxAndFormGapSpecs(),
   ...disabledOptionSpecs(),
   ...prehydrationTextSpecs(),
+  {
+    name: "Combobox: the clear button reached by Tab shows the house focus ring, not an outline",
+    pageId: "ui",
+    colorScheme: "dark",
+    run: async (page) => {
+      const field = page.locator("#guide-combobox-coin")
+      const clear = field.locator("xpath=..").getByRole("button", { name: "Clear selection" })
+      await field.click()
+      await field.press("Tab")
+      await clear.and(page.locator(":focus-visible")).waitFor()
+      const look = await clear.evaluate((element) => {
+        const style = getComputedStyle(element)
+        return { ring: style.boxShadow, outline: style.outlineStyle }
+      })
+      if (look.ring === "none") throw new Error(`the focused clear button shows no ring`)
+      if (look.outline !== "none") {
+        throw new Error(`the clear button shows a ${look.outline} outline`)
+      }
+      return look.ring
+    },
+  },
 ]
