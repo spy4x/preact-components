@@ -11,13 +11,17 @@ export function VirtualListDemo(): JSX.Element {
   const list = useRef<VirtualListHandle>(null)
   const pending = useRef<"jump" | "restore" | null>(null)
   const open = expanded.value
-  const items = useMemo(() =>
-    Array.from({ length: open ? 10000 : 3 }, (_, i): VirtualListItem => {
-      const group = Math.floor(i / 51)
-      return i % 51 === 0
-        ? { kind: "heading", key: `Section ${group + 1}` }
-        : { kind: "row", key: String(i - group) }
-    }), [open])
+  const items = useMemo(
+    () =>
+      Array.from({ length: open ? 10000 : 2 }, (_, index): VirtualListItem => {
+        const i = open ? index : index + 1
+        const group = Math.floor(i / 51)
+        return i % 51 === 0
+          ? { kind: "heading", key: `Section ${group + 1}` }
+          : { kind: "row", key: String(i - group) }
+      }),
+    [open],
+  )
 
   useLayoutEffect(() => {
     if (open) {
@@ -71,16 +75,14 @@ export function VirtualListDemo(): JSX.Element {
         </Button>
       </div>
       <div data-list="">
-        {open
-          ? (
-            <VirtualList
-              items={items}
-              estimates={{ heading: 36, row: 68 }}
-              listRef={list}
-              renderItem={renderItem}
-            />
-          )
-          : items.map(renderItem)}
+        {/* Keep both preview rows in the list's two-item overscan when offscreen. */}
+        {!open && renderItem({ kind: "heading", key: "Section 1" })}
+        <VirtualList
+          items={items}
+          estimates={{ heading: 36, row: 68 }}
+          listRef={list}
+          renderItem={renderItem}
+        />
       </div>
     </div>
   )
