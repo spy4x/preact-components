@@ -51,13 +51,13 @@ export function seoHeadJsonLd(head: PageHead): unknown[] {
 }
 
 /**
- * Each valid alternate locale in Open Graph form (`pt-br` → `pt_BR`), once each.
+ * Each alternate Open Graph locale, supplied or derived from `lang`, once each.
  * Excludes `x-default`, links to this page and the page's own locale.
  */
 function alternateLocales(
   locale: string,
   canonical: string,
-  alternates: readonly { lang: string; url: string }[],
+  alternates: NonNullable<PageHead["alternates"]>,
 ): string[] {
   function canonicalLocale(lang: string): string | undefined {
     try {
@@ -69,9 +69,9 @@ function alternateLocales(
 
   const seen = new Set([canonicalLocale(locale.replaceAll("_", "-"))])
   const locales: string[] = []
-  for (const { lang, url } of alternates) {
+  for (const { lang, url, ogLocale } of alternates) {
     if (lang.toLowerCase() === "x-default" || url === canonical) continue
-    const value = canonicalLocale(lang)
+    const value = ogLocale ?? canonicalLocale(lang)
     if (!value || seen.has(value)) continue
     seen.add(value)
     locales.push(value)
@@ -99,8 +99,9 @@ export function seoHeadTags(head: PageHead): HeadTag[] {
   // `ogImage` is given, unless the caller overrides it — see `PageHead.twitterCard`.
   const twitterCard = head.twitterCard ?? (head.ogImage ? "summary_large_image" : "summary")
 
-  const alternates = (head.alternates ?? []).map(({ lang, url }) => ({
+  const alternates = (head.alternates ?? []).map(({ lang, url, ogLocale }) => ({
     lang,
+    ogLocale,
     url: normalizeCanonical(url),
   }))
 
