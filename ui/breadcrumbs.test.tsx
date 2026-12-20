@@ -37,8 +37,15 @@ describe("Breadcrumbs", () => {
     expect(html.indexOf("<svg")).toBeGreaterThan(html.indexOf(">Seed<"))
   })
 
-  it("does not mark a step without an address as current when it is not the last", () => {
-    const html = render(<Breadcrumbs items={[{ label: "Docs" }, { label: "Guide", href: "/g" }]} />)
+  it("mutes an unlinked ancestor and gives only the current page foreground text", () => {
+    const html = render(<Breadcrumbs items={[TRAIL[0], { label: "Features" }, TRAIL[2]]} />)
+    expect(html).toContain('<span class="text-muted">Features</span>')
+    expect(html).toContain('<span aria-current="page" class="text-foreground">Sign-in</span>')
+  })
+
+  it("keeps an empty href as a link and marks no page current when the last step links", () => {
+    const html = render(<Breadcrumbs items={[{ label: "Docs" }, { label: "Guide", href: "" }]} />)
+    expect(html).toMatch(/<a href [^>]*>Guide<\/a>/)
     expect(html).not.toContain("aria-current")
   })
 

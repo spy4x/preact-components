@@ -213,9 +213,9 @@ const cellBase =
   "relative flex size-full items-center justify-center rounded-lg text-sm tabular-nums transition-colors select-none"
 const focusRing =
   "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 ring-offset-surface"
-// 44 px below `sm`, the phone tap target; 32 px from `sm` up, where a pointer is precise.
+// Month arrows meet the touch target minimum of 44 px below `sm` and 36 px from `sm` up.
 const arrowBase =
-  "inline-flex size-11 items-center justify-center rounded-lg sm:size-8 border border-subtle text-muted transition-colors"
+  "inline-flex size-11 items-center justify-center rounded-lg sm:size-9 border border-subtle text-muted transition-colors"
 const arrowEnabled = "hover:bg-hover hover:text-foreground"
 const arrowDisabled = "cursor-not-allowed opacity-30"
 

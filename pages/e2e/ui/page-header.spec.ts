@@ -1,5 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright"
 import type { Page } from "playwright-core"
+import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 
 /** How one line of text in the long-titled header is drawn. */
@@ -22,7 +23,7 @@ interface PageHeaderLayout {
   pastViewport: number
   /** The smallest side among the back arrow, the primary action and the menu trigger, in pixels. */
   smallestTarget: number
-  /** The primary action's label width, in pixels: 1 or less while it is screen-reader-only. */
+  /** The primary action's label width in pixels. */
   labelWidth: number
 }
 
@@ -150,6 +151,7 @@ async function measure(page: Page, width: number, lines: number): Promise<PageHe
   await page.setViewportSize({ width, height: 900 })
   await page.locator(`#demo-PageHeader`).scrollIntoViewIfNeeded()
   const layout = await pageHeaderLayout(page)
+  expectThat(`at ${width} px New task is visible`, layout.labelWidth > 1, layout)
   expectThat(
     `at ${width} px the long title is cut after ${lines} line(s)`,
     layout.title.lines === lines && layout.title.cut,
@@ -355,22 +357,49 @@ export const specs: readonly Spec[] = [
   },
   {
     name: "PageHeader at 390 and 375 px: a long title takes two lines, cut short, a long " +
-      "subtitle shows in full, the actions stay beside the title as 44 px icon buttons, and the " +
+      "subtitle shows in full, the named action and menu stay beside the title, and the " +
       "card passes axe",
     pageId: "ui",
     run: async (page) => {
       await measure(page, 390, 2)
       const layout = await measure(page, 375, 2)
       expectThat("every control is a 44 px touch target", layout.smallestTarget >= 44, layout)
-      expectThat(
-        "the primary action shows its icon alone",
-        layout.labelWidth >= 0 && layout.labelWidth <= 1,
-        layout,
-      )
       const { violations } = await new AxeBuilder({ page }).include("#demo-PageHeader").analyze()
       expectThat("the card passes axe", violations.length === 0, violations.map((v) => v.id))
       return `title ${layout.title.lines} lines, subtitle ${layout.subtitle.lines} lines, ` +
         `smallest target ${Math.round(layout.smallestTarget)} px`
+    },
+  },
+  {
+    name: "PageHeader at 375 px: long labels wrap with the menu below the title in LTR and RTL",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 375, height: 900 })
+      const card = page.locator("#demo-PageHeader")
+      const action = card.getByRole("button", { name: "New task", exact: true })
+      const label = action.getByText("New task", { exact: true })
+      await label.evaluate((span) => span.textContent = "NewTask".repeat(10))
+      for (const dir of ["ltr", "rtl"]) {
+        await card.evaluate((element, dir) => element.setAttribute("dir", dir), dir)
+        const fits = await card.locator("[data-e2e=page-header-long-title]").evaluate((title) => {
+          const header = title.closest("header")!
+          const button = header.querySelector("button:not([aria-haspopup])")!
+          const label = button.querySelector("span")!
+          const menu = header.querySelector("button[aria-haspopup=menu]")!.getBoundingClientRect()
+          const box = button.getBoundingClientRect()
+          const bounds = header.getBoundingClientRect()
+          return box.top >= title.parentElement!.getBoundingClientRect().bottom &&
+            label.clientHeight > parseFloat(getComputedStyle(label).lineHeight) &&
+            label.scrollWidth <= label.clientWidth && header.scrollWidth <= header.clientWidth &&
+            menu.width >= 44 && menu.top >= box.top && menu.bottom <= box.bottom &&
+            (header.matches(":dir(rtl)")
+              ? menu.right <= box.left && Math.abs(menu.left - bounds.left) < 1
+              : menu.left >= box.right && Math.abs(menu.right - bounds.right) < 1)
+        })
+        expectThat("the full label and menu fit on the next row", fits, dir)
+        await axeCleanIn(page, "#demo-PageHeader")
+      }
+      return "the label wraps and the menu stays at the end"
     },
   },
   {
@@ -379,7 +408,6 @@ export const specs: readonly Spec[] = [
     pageId: "ui",
     run: async (page) => {
       const layout = await measure(page, 1440, 1)
-      expectThat("the primary action shows its label", layout.labelWidth > 1, layout)
       return `title ${layout.title.lines} line, subtitle ${layout.subtitle.lines} lines, ` +
         `label ${Math.round(layout.labelWidth)} px wide`
     },
