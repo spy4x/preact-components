@@ -2007,27 +2007,34 @@ function pinnedRowSpecs(): Spec[] {
       },
     },
     ...(["light", "dark"] as const).flatMap((colorScheme) =>
-      [390, 1440].map((width): Spec => ({
-        name: `CommandPalette pinned rows at ${width} px in the ${colorScheme} palette: axe ` +
-          "finds no violation with the Recent group, the Best match row and the key hints, " +
-          "colour contrast included",
-        pageId: "ui",
-        colorScheme,
-        run: async (page) => {
-          await pickRecent(page, "sign")
-          let palette = await openPinnedPalette(page, "palette-recent", width)
-          await palette.firstGroupIs("Recent", ["Sign out"])
-          if (width === 1440) await palette.keys.waitFor()
-          const recent = await noViolationsIn(page, "palette-recent")
-          await page.keyboard.press("Escape")
-          palette = await openPinnedPalette(page, "palette-commands", width)
-          await page.keyboard.type("dark")
-          await palette.firstGroupIs("Best match", ["Theme"])
-          await palette.count.filter({ hasText: /results?$/ }).waitFor({ state: "attached" })
-          const best = await noViolationsIn(page, "palette-commands")
-          return `${recent} and ${best} rules pass`
+      [390, 1440].flatMap((width): Spec[] => [
+        {
+          name: `CommandPalette pinned rows at ${width} px in the ${colorScheme} palette: axe ` +
+            "finds no violation with the Recent group, colour contrast included",
+          pageId: "ui",
+          colorScheme,
+          run: async (page) => {
+            await pickRecent(page, "sign")
+            const palette = await openPinnedPalette(page, "palette-recent", width)
+            await palette.firstGroupIs("Recent", ["Sign out"])
+            if (width === 1440) await palette.keys.waitFor()
+            return `${await noViolationsIn(page, "palette-recent")} rules pass`
+          },
         },
-      }))
+        {
+          name: `CommandPalette pinned rows at ${width} px in the ${colorScheme} palette: axe ` +
+            "finds no violation with the Best match row, colour contrast included",
+          pageId: "ui",
+          colorScheme,
+          run: async (page) => {
+            const palette = await openPinnedPalette(page, "palette-commands", width)
+            await page.keyboard.type("dark")
+            await palette.firstGroupIs("Best match", ["Theme"])
+            await palette.count.filter({ hasText: /results?$/ }).waitFor({ state: "attached" })
+            return `${await noViolationsIn(page, "palette-commands")} rules pass`
+          },
+        },
+      ])
     ),
   ]
 }
