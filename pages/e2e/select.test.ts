@@ -44,6 +44,11 @@ Deno.test("spec-only PR shards keep every changed spec and fill small shards", (
   }
 })
 
+Deno.test("unsharded spec-only PRs keep every spec", () => {
+  const paths = '["pages/e2e/b.spec.ts"]'
+  assertEquals(prSpecs(files, undefined, "pull_request", paths), [1, 2, 3, 4, 5, 6])
+})
+
 Deno.test("nightly, mixed, missing, deleted and malformed inputs keep every spec", () => {
   const all = [1, 2, 3, 4, 5, 6]
   const file = "pages/e2e/b.spec.ts"
