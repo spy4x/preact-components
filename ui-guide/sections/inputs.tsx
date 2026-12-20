@@ -1884,7 +1884,7 @@ function DateRangePickersDemo() {
 export const inputDemos = {
   ToggleSwitch: {
     summary:
-      "An on/off switch for one setting that applies at once, such as showing archived rows.",
+      "An on/off switch for one setting that applies at once, such as showing archived rows. The track uses the strong border colour when off and the selected fill when on.",
     wide: false,
     props: [
       { name: "value", type: "boolean", description: "Whether the switch is on." },
