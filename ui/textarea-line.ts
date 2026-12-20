@@ -27,16 +27,11 @@ export function textLineRange(text: string, line: number): [number, number] {
 
 /** The styles that decide where a textarea wraps its text, copied onto the measuring copy. */
 const WRAP_STYLES = [
-  "boxSizing",
-  "width",
+  "whiteSpace",
+  "wordBreak",
+  "overflowWrap",
   "paddingTop",
-  "paddingRight",
   "paddingBottom",
-  "paddingLeft",
-  "borderTopWidth",
-  "borderRightWidth",
-  "borderBottomWidth",
-  "borderLeftWidth",
   "fontFamily",
   "fontSize",
   "fontWeight",
@@ -62,8 +57,14 @@ function rowBottom(textarea: HTMLTextAreaElement, offset: number): number {
   for (const name of WRAP_STYLES) copy.style[name] = style[name]
   copy.style.position = "absolute"
   copy.style.visibility = "hidden"
-  copy.style.whiteSpace = "pre-wrap"
-  copy.style.overflowWrap = "break-word"
+  // clientWidth rounds to whole pixels. Keep the computed width's fraction so a character
+  // that just fits on a row stays there. Only the scrollbar needs the integer measurements.
+  const borders = parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth)
+  const padding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight)
+  const scrollbar = textarea.offsetWidth - textarea.clientWidth - Math.round(borders)
+  const inset = style.boxSizing === "border-box" ? borders + padding : 0
+  copy.style.boxSizing = "content-box"
+  copy.style.width = `${parseFloat(style.width) - inset - scrollbar}px`
   copy.style.height = "auto"
   copy.textContent = `${textarea.value.slice(0, offset)}\u200b`
   doc.body.append(copy)
