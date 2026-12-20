@@ -4,10 +4,11 @@ import { CATEGORY_ICONS, type IconName, ICONS } from "@spy4x/preact-icons/regist
 import { searchEntries } from "@spy4x/platform/universal/text"
 import { useSignal } from "@preact/signals"
 import type { ComponentChildren, JSX } from "preact"
-import { useId, useRef } from "preact/hooks"
+import { useEffect, useId, useRef } from "preact/hooks"
 import { Button } from "./button.tsx"
 import { hintBubbleClasses, shiftIntoView } from "./hint-bubble.ts"
 import { translate, type UiKey, useLabels, useT } from "./i18n.tsx"
+import { isImeKeyPress } from "./ime.ts"
 
 /** The words of an {@link IconPicker} besides its legend and "No icon", each with an English default. */
 export interface IconPickerLabels {
@@ -192,7 +193,16 @@ export function IconPicker(
     searchRef.current?.focus()
   }
 
+  // Runs once, after hydration. Preact does not overwrite an input's `value` while hydrating, so
+  // text typed before the bundle ran is still in the field and unknown to `query`. Take it as a
+  // keystroke.
+  useEffect(() => {
+    const text = searchRef.current?.value ?? ""
+    if (text !== "" && text !== query.value) search(text)
+  }, [])
+
   const onSearchKey = (event: KeyboardEvent) => {
+    if (isImeKeyPress(event)) return
     if (event.key === "Enter") {
       // A search box in a form submits it on Enter; here Enter means "this one".
       event.preventDefault()
