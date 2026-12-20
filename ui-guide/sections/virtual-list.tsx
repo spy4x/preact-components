@@ -30,6 +30,35 @@ export function VirtualListDemo(): JSX.Element {
     }
   }, [open])
 
+  /** Keep the preview and the full list selectable with the same row keys. */
+  const renderItem = ({ key, kind }: VirtualListItem) =>
+    kind === "heading" ? <h4 key={key} class="py-2 font-semibold">{key}</h4> : (
+      <Button
+        key={key}
+        variant="ghost"
+        class="w-full justify-start py-2 text-start"
+        data-row={key}
+        ref={(node) => {
+          if (node && key === "750" && pending.current === "jump") {
+            pending.current = "restore"
+            node.focus()
+          }
+        }}
+        aria-pressed={selected.value === key}
+        onClick={() => selected.value = selected.value === key ? "" : key}
+      >
+        <span>
+          Row {key}
+          {selected.value === key ? " · Selected" : ""}
+          <span class="block font-normal text-muted">
+            {Number(key) % 2 === 0
+              ? "A longer description that wraps onto another line on smaller screens."
+              : "Short description"}
+          </span>
+        </span>
+      </Button>
+    )
+
   return (
     <div
       onKeyDown={(event) => {
@@ -42,37 +71,16 @@ export function VirtualListDemo(): JSX.Element {
         </Button>
       </div>
       <div data-list="">
-        <VirtualList
-          items={items}
-          estimates={{ heading: 36, row: 68 }}
-          listRef={list}
-          renderItem={({ key, kind }) =>
-            kind === "heading" ? <h4 class="py-2 font-semibold">{key}</h4> : (
-              <Button
-                variant="ghost"
-                class="w-full justify-start py-2 text-start"
-                data-row={key}
-                ref={(node) => {
-                  if (node && key === "750" && pending.current === "jump") {
-                    pending.current = "restore"
-                    node.focus()
-                  }
-                }}
-                aria-pressed={selected.value === key}
-                onClick={() => selected.value = selected.value === key ? "" : key}
-              >
-                <span>
-                  Row {key}
-                  {selected.value === key ? " · Selected" : ""}
-                  <span class="block font-normal text-muted">
-                    {Number(key) % 2 === 0
-                      ? "A longer description that wraps onto another line on smaller screens."
-                      : "Short description"}
-                  </span>
-                </span>
-              </Button>
-            )}
-        />
+        {open
+          ? (
+            <VirtualList
+              items={items}
+              estimates={{ heading: 36, row: 68 }}
+              listRef={list}
+              renderItem={renderItem}
+            />
+          )
+          : items.map(renderItem)}
       </div>
     </div>
   )
