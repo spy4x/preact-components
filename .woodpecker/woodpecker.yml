@@ -13,10 +13,18 @@
 # context, `ci/woodpecker/pr/woodpecker`, so a `[WIP]` head cannot merge. Removing `[WIP]` from
 # the title is a `pull_request_metadata` event with reason `edited` (Woodpecker sets
 # `CI_COMMIT_MESSAGE` to the title on pull request events), and it starts this workflow without a
-# new push. A body edit sends the same event. Skip it only if a pending, running or successful
-# ready PR pipeline already covers this commit, ref and target. A previous [WIP] run only checked
-# the code, so removing [WIP] still starts the full workflow. Labels and review requests run
-# nothing. Every PR step also accepts metadata events so a title edit runs the same checks.
+# new push. Editing the body of a ready pull request sends the same event and reason (Woodpecker
+# 3.21 does not say which field changed). Such a run is skipped when the previous pipeline into
+# `main` is a pending, running or successful ready run of this same commit, ref and refspec.
+# Woodpecker's previous pipeline is the newest earlier one into `main` from any pull request or
+# push, so an edit after another pull request's run still starts the full workflow. A `[WIP]` run
+# never counts, so removing `[WIP]` always starts it. The repository's Woodpecker setting "Cancel
+# previous pipelines" lists `push`, `pull_request` and `pull_request_metadata`, so each run cancels
+# the older one of the same event on the same pull request. Other metadata events (labels, review
+# requests) and any edit while the title has `[WIP]` run nothing. Every step condition that names
+# `pull_request` also names `pull_request_metadata`, or a title-edit run would skip it and still
+# report green. The `[WIP]` conditions here are the exact negation of `wip.yml`'s, which
+# `infra/scripts/woodpecker-wip.test.ts` checks.
 when:
   - event: push
     branch: main
