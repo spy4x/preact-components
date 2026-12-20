@@ -3017,7 +3017,7 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
   },
   VirtualList: {
     summary:
-      "Browse 10,000 items with page scrolling. Jump to a row, then use Tab to cross a section or Escape to close the demo.",
+      "Jump to row 750 in a list of 10,000 items, then press Tab to enter the next section or Escape to close the demo.",
     wide: false,
     props: [
       {
