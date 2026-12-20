@@ -51,23 +51,29 @@ export function seoHeadJsonLd(head: PageHead): unknown[] {
 }
 
 /**
- * The `og:locale:alternate` values for a page's alternates: each `lang` written the Open Graph
- * way, with `_` (`pt-BR` → `pt_BR`), once each. `x-default`, the entry pointing at this page and
- * the page's own `og:locale` are left out, since they name no other language.
+ * Each valid alternate locale in Open Graph form (`pt-br` → `pt_BR`), once each.
+ * Excludes `x-default`, links to this page and the page's own locale.
  */
 function alternateLocales(
   locale: string,
   canonical: string,
   alternates: readonly { lang: string; url: string }[],
 ): string[] {
-  const own = locale.replaceAll("-", "_").toLowerCase()
-  const seen = new Set<string>([own])
+  function canonicalLocale(lang: string): string | undefined {
+    try {
+      return Intl.getCanonicalLocales(lang)[0].replaceAll("-", "_")
+    } catch {
+      return undefined
+    }
+  }
+
+  const seen = new Set([canonicalLocale(locale.replaceAll("_", "-"))])
   const locales: string[] = []
   for (const { lang, url } of alternates) {
-    const value = lang.replaceAll("-", "_")
     if (lang.toLowerCase() === "x-default" || url === canonical) continue
-    if (seen.has(value.toLowerCase())) continue
-    seen.add(value.toLowerCase())
+    const value = canonicalLocale(lang)
+    if (!value || seen.has(value)) continue
+    seen.add(value)
     locales.push(value)
   }
   return locales
@@ -81,9 +87,8 @@ function alternateLocales(
  * rather than emitted empty — no `og:image=""`, no `og:site_name` a caller did not supply. The
  * image's alt text and size are emitted only with the image they describe.
  *
- * `<link rel="canonical">`, `og:url` and every `hreflang` link carry the *normalised* address rather than the string the
- * caller handed in, and the whole set is refused before a tag exists when that address is not an
- * `http`/`https` one: a tag set built on a wrong canonical address is wrong everywhere it is read.
+ * `<link rel="canonical">`, `og:url` and every `hreflang` link carry the *normalised* address.
+ * An address outside `http`/`https` rejects the whole set before any tags are emitted.
  *
  * @param head Page head; only `title`, `description` and `canonical` are required.
  * @returns Tag descriptors, ready to render or to hand to a non-JSX head pipeline.
@@ -205,7 +210,7 @@ function renderTag(tag: HeadTag) {
       return (
         <script
           {...tag.attrs}
-          // The body is JSON this module serialised, with `<`, `>` and `&` escaped; see `jsonLdText`.
+          // `jsonLdText` serialises this JSON with `<`, `>` and `&` escaped.
           dangerouslySetInnerHTML={{ __html: tag.text ?? "" }}
         />
       )

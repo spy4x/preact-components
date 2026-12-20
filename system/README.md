@@ -98,9 +98,10 @@ once.
 `x-default` included, as `{ lang, url }` entries: the shape of ts-libs' `SitemapEntry.alternates`,
 so a site hands the same list to its head and its sitemap. Each entry becomes one
 `<link rel="alternate" hreflang="…" href="…">` right after the canonical link, its address cleaned
-like the canonical one below. When `locale` is set, every other language also becomes an
-`og:locale:alternate`, written with `_` (`pt-BR` → `pt_BR`); the entry pointing at this page,
-`x-default` and the page's own `locale` are left out. Those meta tags share their attributes and
+like the canonical one below and its `lang` unchanged. When `locale` is set, each distinct other
+locale gets one `og:locale:alternate` in canonical form with underscores (`pt-br` → `pt_BR`).
+Entries pointing at this page, the page's own locale, `x-default` and tags rejected by
+`Intl.getCanonicalLocales` keep only their links. Those meta tags share their attributes and
 differ only in `content`, so each carries a `key` named after its value, which keeps Fresh's
 `<Head>` from merging them and cannot equal another block's index key.
 

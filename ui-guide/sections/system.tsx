@@ -4130,7 +4130,7 @@ const state = readStateInit<{ userId: string; features: string[] }>()`,
         name: "alternates",
         type: "{ lang: string; url: string }[]",
         description:
-          'The page in other languages: one `<link rel="alternate" hreflang>` each and, with `locale` set, an `og:locale:alternate` for each other language. The shape is ts-libs\' `SitemapEntry.alternates`, so one list serves the head and the sitemap.',
+          "Each entry adds a `hreflang` link with `lang` unchanged. With `locale` set, each distinct alternative locale also gets an `og:locale:alternate` tag (`pt-br` becomes `pt_BR`). Invalid tags and `x-default` keep their links but get no Open Graph tag. You can reuse `SitemapEntry.alternates` from ts-libs.",
       },
     ],
     snippet: `<SEOHead
