@@ -46,7 +46,7 @@ when:
 # `main` within a day. A pull request that changes only Markdown skips them too; `check` and
 # `publish-dry` still run, so the workflow still reports its status. A pull request whose changed
 # files Woodpecker does not know runs them. The demo never imports the server package.
-# Edits confined to Playwright specs or their runner leave the two DevTools steps out.
+# Only top-level Playwright specs skip the two DevTools steps. Both import the runner via verify.ts.
 # The shards still run after pages-build, even when those two dependencies are absent.
 variables:
   - &browser_when
@@ -58,7 +58,7 @@ variables:
   - &devtools_when
     - event: [pull_request, pull_request_metadata]
       path:
-        exclude: ["*.md", "**/*.md", "server/*.ts", "pages/e2e/*.spec.ts", "pages/e2e/runner.ts"]
+        exclude: ["*.md", "**/*.md", "server/*.ts", "pages/e2e/*.spec.ts"]
     - event: cron
       cron: nightly
 

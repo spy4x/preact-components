@@ -73,17 +73,18 @@ describe("the [WIP] pull request workflows", () => {
   })
 })
 
-Deno.test("browser steps skip server code, and only non-e2e steps skip e2e-only edits", () => {
+Deno.test("browser steps skip server code, and only DevTools steps skip spec-only edits", () => {
   for (const [name, step] of Object.entries(full.steps)) {
     if (name !== "pages-build" && !name.startsWith("verify-")) continue
     const exclude = ["*.md", "**/*.md", "server/*.ts"]
     if (name === "verify-ui" || name === "verify-rest") {
-      exclude.push("pages/e2e/*.spec.ts", "pages/e2e/runner.ts")
+      exclude.push("pages/e2e/*.spec.ts")
     }
-    expect(step.when, name).toEqual([
-      { event: ["pull_request", "pull_request_metadata"], path: { exclude } },
-      { event: "cron", cron: "nightly" },
-    ])
+    expect(step.when, `Restore the ${name} path filters in woodpecker.yml so runner edits run it`)
+      .toEqual([
+        { event: ["pull_request", "pull_request_metadata"], path: { exclude } },
+        { event: "cron", cron: "nightly" },
+      ])
   }
 })
 
