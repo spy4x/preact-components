@@ -222,8 +222,8 @@ Pick the shell by the kind of app; all of them are library components.
 
 **Every signed-in page starts with `PageHeader`:** the title on the left; the one primary action
 and, if needed, one "More actions" menu on the right. On a phone the title wraps to at most two
-lines and the actions, beside it, become icon buttons with accessible names. Nothing else draws a
-page title.
+lines. The primary action keeps its icon and label. If space is tight, it moves with the menu to
+the end of the next row. Nothing else draws a page title.
 
 **A settings page with sub-pages is `SettingsLayout`:** a 200 px sticky nav beside one section
 in a `max-w-2xl` column from `md` up, the current item in the accent tint, a danger item such as
