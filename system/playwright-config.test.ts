@@ -8,21 +8,24 @@
  * them in an empty folder with two spec files, and runs `playwright test --list` on it, the way an
  * app's `e2e` task starts Playwright.
  *
- * It installs the published package the docs name, not this checkout, so it needs the network. A
+ * It installs the published package the docs name, not this checkout, so it needs the network
+ * (`publishedManifest` says what it does while that version waits for its tag). A
  * failed install fails the test; nothing here skips. The run has a deadline. It runs with a bare
  * `-A`, as an app's `e2e` task does: Playwright 1.64 reads `/proc/sys/fs/binfmt_misc/WSLInterop`
  * when it loads, and Deno allows that path only when no permission is denied, so `--deny-run`
  * would fail the run before it lists anything.
  *
- * Runs on its own in the root `test` task, with `--allow-run=deno` and `--allow-write` for the
- * folder.
+ * Runs on its own in the root `test` task, with `--allow-run=deno`, `--allow-write` for the
+ * folder and `--allow-net=jsr.io` to ask JSR which versions it has.
  */
 
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { join } from "@std/path"
+import { readConfig } from "../infra/scripts/workspace.ts"
 
 const DOCS = new URL("../docs/app-checks.md", import.meta.url)
+const RELEASING = new URL("../playwright/deno.json", import.meta.url)
 
 /** How long the install and the listing may take together before the run is killed. */
 const DEADLINE_MS = 240_000
@@ -37,6 +40,27 @@ function docsBlock(docs: string, marker: string): string {
     if (match[1].startsWith(`${marker}\n`)) return match[1]
   }
   throw new Error(`docs/app-checks.md has no code block that starts with "${marker}"`)
+}
+
+/**
+ * The docs' `deno.jsonc` block, with its `preact-playwright` pin moved to JSR's latest version
+ * when it names the version this checkout releases and JSR does not have it yet.
+ *
+ * A release bump names the new version in the docs before the tag publishes it, so without this
+ * the bump pull request, `main` and the tag build itself fail here. Any other unpublished version
+ * stays as written and fails the install.
+ *
+ * @throws When the block pins no `preact-playwright` version.
+ */
+async function publishedManifest(manifest: string): Promise<string> {
+  const pin = /"npm:@jsr\/spy4x__preact-playwright@([0-9.]+)"/.exec(manifest)
+  if (!pin) throw new Error("the docs' deno.jsonc block pins no preact-playwright version")
+  if (pin[1] !== (await readConfig(RELEASING)).version) return manifest
+  const response = await fetch("https://jsr.io/@spy4x/preact-playwright/meta.json")
+  if (!response.ok) throw new Error(`JSR answered ${response.status} for preact-playwright`)
+  const meta: { latest: string; versions: Record<string, unknown> } = await response.json()
+  if (pin[1] in meta.versions) return manifest
+  return manifest.replace(pin[0], pin[0].replace(pin[1], meta.latest))
 }
 
 /** What one `playwright test --list` run printed. */
@@ -54,7 +78,7 @@ interface Listing {
  * @param config The text of `playwright.config.ts`.
  */
 async function listThroughPlaywright(docs: string, config: string): Promise<Listing> {
-  const manifest = docsBlock(docs, "// deno.jsonc")
+  const manifest = await publishedManifest(docsBlock(docs, "// deno.jsonc"))
   const version = /"npm:@playwright\/test@([0-9.]+)"/.exec(manifest)?.[1]
   if (!version) throw new Error("the docs' deno.jsonc block pins no @playwright/test version")
 

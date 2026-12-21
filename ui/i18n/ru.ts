@@ -178,6 +178,7 @@ export default {
   "DocsNav.label": "Документация",
   "DocsNav.summary": "Руководства: {title}",
   "DocsNav.summaryNone": "Руководства",
+  "DropdownItem.newTab": "(откроется в новой вкладке)",
   "EnhancedForm.done": "Отправлено.",
   "EnhancedForm.failed": "Что-то пошло не так. Попробуйте ещё раз.",
   "EnhancedForm.requiredCheckbox": "Отметьте этот пункт, чтобы продолжить.",

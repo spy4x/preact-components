@@ -107,7 +107,10 @@ function LanguagePickerDemo() {
             />
           </Variant>
           <Variant title="Menu, for a website's header">
-            <div class="flex justify-end">
+            <div
+              data-e2e="language-menu-bar"
+              class="relative flex justify-end rounded-lg border border-subtle bg-surface p-4"
+            >
               <LanguagePicker
                 mode="menu"
                 languages={DEMO_LANGUAGES}
@@ -367,6 +370,9 @@ function DropdownItemDemo() {
           dataE2E="dropdown-item-foreign"
         >
           A link to another site, which navigate never sees
+        </DropdownItem>
+        <DropdownItem href="https://jsr.io/@spy4x/preact-ui" newTab dataE2E="dropdown-item-new-tab">
+          A link in its own tab, through newTab
         </DropdownItem>
         <DropdownItem onClick={() => {}}>A button, because it has none</DropdownItem>
         <DropdownItem danger onClick={() => {}} dataE2E="dropdown-item-danger">
@@ -1878,7 +1884,7 @@ function DateRangePickersDemo() {
 export const inputDemos = {
   ToggleSwitch: {
     summary:
-      "An on/off switch for one setting that applies at once, such as showing archived rows.",
+      "Changes apply immediately, and the track uses the strong border colour when off and the selected fill when on.",
     wide: false,
     props: [
       { name: "value", type: "boolean", description: "Whether the switch is on." },
@@ -2235,7 +2241,7 @@ export const inputDemos = {
         type: `"auto" | "up" | "down" / "start" | "end" | "left" | "right"`,
         default: `"auto" / "end"`,
         description:
-          "Which way the menu opens and which edge it lines up with. `auto` prefers down: it flips up only when the menu fits above but not below, and otherwise scrolls the page to show it. `start` and `end` follow the reading direction; `left` and `right` are their old names.",
+          "Which way the menu opens and which edge it lines up with. `auto` prefers down: it flips up only when the menu fits above but not below, and otherwise scrolls the page to show it. `start` and `end` follow the reading direction; `left` and `right` are their old names. A menu that would run off a side of the screen moves back onto it.",
       },
       {
         name: "scrimClasses",
@@ -2271,6 +2277,18 @@ export const inputDemos = {
         type: "(href: string) => void",
         description:
           "The app's router, called on a plain click on a link item instead of loading the page; never for a link to another origin.",
+      },
+      {
+        name: "newTab",
+        type: "boolean",
+        default: "false",
+        description:
+          "Opens the link in a new tab, with an external-link icon after the text and words a screen reader hears after the label; `navigate` never sees its clicks. Ignored without `href`.",
+      },
+      {
+        name: "labels",
+        type: "{ newTab?: string }",
+        description: 'The words a screen reader hears for `newTab`, `"(opens in a new tab)"`.',
       },
       { name: "onClick", type: "() => void", description: "What a button item does." },
       {
@@ -2339,6 +2357,7 @@ export const inputDemos = {
     snippet: `<DropdownItem href="/regions/1/edit">Edit</DropdownItem>
 <DropdownItem href="/regions/1" navigate={router.navigate} hotkey="mod+o">Open</DropdownItem>
 <DropdownItem href="/regions/1" navigate={router.navigate}>Open</DropdownItem>
+<DropdownItem href="https://jsr.io/@spy4x/preact-ui" newTab>Open the docs</DropdownItem>
 <DropdownItem danger onClick={archive}>Archive</DropdownItem>
 <DropdownItem disabled onClick={archive}>Archive</DropdownItem>
 <DropdownItem danger disabled onClick={remove}>Delete</DropdownItem>

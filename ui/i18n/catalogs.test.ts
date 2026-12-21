@@ -31,6 +31,11 @@ describe("the ui catalogs", () => {
     expect(mismatches).toEqual([])
   })
 
+  it("write Ctrl in German as Strg, as German keyboards print it", async () => {
+    const { languages } = await readCatalogs(DIR)
+    expect(languages.de["Kbd.ctrl"]).toBe("Strg")
+  })
+
   it("ship every supported language", async () => {
     const { languages } = await readCatalogs(DIR)
     expect(Object.keys(languages).sort()).toEqual(SHIPPED)

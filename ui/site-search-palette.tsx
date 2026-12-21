@@ -15,6 +15,7 @@ import {
   matchOptions,
 } from "./command-palette.tsx"
 import { useLabels } from "./i18n.tsx"
+import { bestMatch } from "./palette-pins.ts"
 import {
   fetchSiteIndex,
   hashTarget,
@@ -58,6 +59,29 @@ interface Session {
   fellBack?: boolean
   chosen?: SiteSearchOption
   reported: boolean
+}
+
+/**
+ * The 1-based place of `chosen` in the list the palette draws: the Best match for `query` pinned
+ * first, then the other rows by group. `undefined` when nothing was chosen or `chosen` is not in
+ * `rows`.
+ *
+ * @param rows The rows listed, in the order the search ranked them.
+ * @param query What the reader typed.
+ * @param chosen The row picked.
+ */
+export function chosenPosition(
+  rows: readonly SiteSearchOption[],
+  query: string,
+  chosen: SiteSearchOption | undefined,
+): number | undefined {
+  const best = bestMatch(rows, query)
+  const order = [
+    ...best === undefined ? [] : [best],
+    ...groupOptions(rows.filter((row) => row !== best)).flatMap((group) => group.options),
+  ]
+  const index = chosen === undefined ? -1 : order.indexOf(chosen)
+  return index < 0 ? undefined : index + 1
 }
 
 /**
@@ -116,13 +140,10 @@ export function SiteSearchPalette(props: SiteSearchPaletteProps): JSX.Element {
     const now = session.current
     if (now.reported) return
     now.reported = true
-    const position = now.chosen === undefined
-      ? 0
-      : groupOptions(now.rows).flatMap((group) => group.options).indexOf(now.chosen) + 1
     latest.current.onSearched?.({
       query: reportedQuery(now.query),
       results: now.fellBack ? 0 : now.rows.length,
-      chosenPosition: position > 0 ? position : undefined,
+      chosenPosition: chosenPosition(now.rows, now.query, now.chosen),
       chosenKind: now.chosen === undefined ? undefined : now.chosen.run ? "command" : "result",
       correction: now.correction,
     })

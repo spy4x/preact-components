@@ -38,6 +38,8 @@ and the <code>enqueueJob</code> call.</p>
 <h3 id="guide-prose-how">Queue it in the same transaction</h3>
 <pre><code>await enqueueJob(tx, "blog.publish", post.id, { at: post.publishAt })</code></pre>
 <blockquote><p>A job that sends email may send it twice if it partly ran before.</p></blockquote>
+<h3 id="guide-prose-alerts">Set <code>JOB_FAILURE_WEBHOOK_URL</code></h3>
+<p>Choose where to send an alert when a job runs out of retries.</p>
 <h4 id="guide-prose-limits">Limits</h4>
 <table><thead><tr><th>Setting</th><th>Default</th><th>Where it is set</th><th>What it changes</th></tr></thead>
 <tbody><tr><td>Attempts</td><td>20</td><td><code>JOB_ATTEMPTS</code></td><td>How often a failed run is tried again</td></tr><tr><td>Kept after it finished</td><td>7 days</td><td><code>JOB_KEEP_DAYS</code></td><td>When a finished run leaves the Jobs page</td></tr><tr><td>Alert sent to</td><td><code>https://hooks.example.com/jobs/failed</code></td><td><code>JOB_FAILURE_WEBHOOK_URL</code></td><td>Where a run that failed for good is reported</td></tr></tbody></table>
@@ -113,6 +115,14 @@ const POSTS = [
     lang: "en",
     image: WIDE_COVER,
   },
+  {
+    href: "#demo-PostList",
+    title: "Retries that wait longer each time",
+    description: "A failed job waits a little longer before every new attempt.",
+    publishedAt: "2026-09-18T09:00:00.000Z",
+    readMinutes: 3,
+    lang: "en",
+  },
 ]
 
 /** A typical model answer: a heading line, strong text, nested lists, inline code and a block. */
@@ -159,7 +169,7 @@ export const contentBlockDemos: DemoFragment = {
         name: "html",
         type: "string",
         description:
-          "Rendered article HTML, set as `innerHTML`. It must already be safe: `Prose` styles it and cleans nothing.",
+          "Rendered article HTML, set as `innerHTML`. It must already be safe. Plain inline code can wrap after underscores, slashes and dots without changing the copied text.",
       },
       {
         name: "children",
@@ -582,8 +592,8 @@ import LinkChipsScroll from "../islands/link-chips-scroll.tsx"
   },
   FactList: {
     summary:
-      "Labels and their values, such as a record's details, as a description list: stacked on a phone, two columns from `sm`.",
-    wide: false,
+      "Labels and their values, such as a record's details, as a description list: stacked in a narrow box, two columns once the list is 28rem wide.",
+    wide: true,
     props: [
       {
         name: "facts",
@@ -596,6 +606,7 @@ import LinkChipsScroll from "../islands/link-chips-scroll.tsx"
   facts={[
     { label: "Status", value: "Failed" },
     { label: "Attempts", value: "20 of 20" },
+    { label: "Waiting to retry", value: "No" },
     { label: "Last error", value: "TimeoutError", hint: "The error type only." },
   ]}
 />`,
@@ -605,6 +616,7 @@ import LinkChipsScroll from "../islands/link-chips-scroll.tsx"
           { label: "Job", value: "Password reset email" },
           { label: "Status", value: "Failed" },
           { label: "Attempts", value: "20 of 20" },
+          { label: "Waiting to retry", value: "No" },
           {
             label: "Last error",
             value: "TimeoutError",

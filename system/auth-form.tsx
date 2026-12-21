@@ -83,9 +83,9 @@
  * password manager and a browser's own "please fill this in" rely on, however the child is passed.
  *
  * **The show/hide control is a real, named button, not a click zone on an icon.** It never submits
- * — `type="button"` — and it reports whether the password is showing through `aria-pressed` rather
- * than through its own changing label alone, and it moves the focus to itself on activation so a
- * keyboard user does not have to find it again after the toggle re-renders. The field is
+ * — `type="button"` — and its name says what a press does ("Show password", then "Hide password"),
+ * with no `aria-pressed` that would read as the opposite, and it moves the focus to itself on
+ * activation so a keyboard user does not have to find it again after the toggle re-renders. The field is
  * `PasswordInput` from `@spy4x/preact-ui`, so an app's other password fields behave the same.
  *
  * **Every control carries a fixed `data-e2e`** (`auth-form-login`, `auth-form-password`, …), the
