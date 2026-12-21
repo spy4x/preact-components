@@ -139,6 +139,15 @@ describe("AuthForm", () => {
     expect(attr(inputTag(signUp, "login"), "autocomplete")).toBe("username")
   })
 
+  it("keeps phones from capitalising, autocorrecting or spellchecking the login, in both modes", () => {
+    for (const mode of ["sign-in", "sign-up"] as const) {
+      const login = inputTag(render(<AuthForm {...base} mode={mode} />), "login")
+      expect(attr(login, "autocapitalize")).toBe("none")
+      expect(attr(login, "autocorrect")).toBe("off")
+      expect(attr(login, "spellcheck")).toBe("false")
+    }
+  })
+
   it("switches the submit label with mode", () => {
     expect(render(<AuthForm {...base} mode="sign-in" />)).toContain(">Sign in<")
     expect(render(<AuthForm {...base} mode="sign-up" />)).toContain(">Sign up<")
@@ -278,17 +287,17 @@ describe("AuthForm", () => {
   })
 
   it("draws the credentials submit as the primary button unless the caller picks a variant", () => {
-    expect(submitButtonTag(render(<AuthForm {...base} />))).toContain("bg-accent-900")
+    expect(submitButtonTag(render(<AuthForm {...base} />))).toContain("bg-primary-fill")
     const secondary = submitButtonTag(
       render(<AuthForm {...base} mode="sign-up" submitVariant="secondary" />),
     )
-    expect(secondary).not.toContain("bg-accent-900")
+    expect(secondary).not.toContain("bg-primary-fill")
     expect(secondary).toContain("bg-hover")
   })
 
   it("keeps the one-time-code submit primary whatever variant the credentials submit has", () => {
     const html = render(<AuthForm {...base} step="one-time-code" submitVariant="secondary" />)
-    expect(submitButtonTag(html)).toContain("bg-accent-900")
+    expect(submitButtonTag(html)).toContain("bg-primary-fill")
   })
 
   it("accepts a partial labels override, keeping the rest of the defaults", () => {
@@ -336,6 +345,19 @@ describe("AuthForm", () => {
     )
   })
 
+  it("names the form with the caller's `ariaLabel` on every step", () => {
+    const credentials = render(<AuthForm {...base} ariaLabel="Sign in with passkeys" />)
+    expect(credentials).toContain('aria-label="Sign in with passkeys"')
+    expect(credentials).not.toContain('aria-label="Sign in"')
+    const code = render(<AuthForm {...base} step="one-time-code" ariaLabel="Check your email" />)
+    expect(code).toContain('aria-label="Check your email"')
+    expect(code).not.toContain('aria-label="Verify code"')
+  })
+
+  it("falls back to the default name when `ariaLabel` is empty", () => {
+    expect(render(<AuthForm {...base} ariaLabel="" />)).toContain('aria-label="Sign in"')
+  })
+
   it("gives two instances on the same page different field ids", () => {
     // Both in one tree, the way two cards on one guide page or two forms in one modal flow would
     // sit: `useId()` is scoped to the render tree, so two independent `render()` calls are not a
@@ -355,8 +377,11 @@ describe("AuthForm", () => {
 
   it("renders the toggle as an eye icon named by its label, inside the field's padding", () => {
     const html = render(<AuthForm {...base} />)
-    const toggle = /<button[^>]*aria-pressed="false"[^>]*>(.*?)<\/button>/.exec(html)
+    const toggle = /<button[^>]*data-e2e="auth-form-password-toggle"[^>]*>(.*?)<\/button>/.exec(
+      html,
+    )
     expect(toggle?.[0]).toContain('aria-label="Show password"')
+    expect(toggle?.[0]).not.toContain("aria-pressed")
     expect(toggle?.[1]).toMatch(/^<svg/)
     expect(toggle?.[1]).not.toContain("Show password")
     expect(toggle?.[0]).toContain("size-11 sm:size-9")
@@ -394,9 +419,8 @@ describe("AuthForm", () => {
 
   it("never renders a show/hide toggle that could submit the form", () => {
     const html = render(<AuthForm {...base} />)
-    expect(html).toMatch(
-      /aria-pressed="false"[^>]*type="button"|type="button"[^>]*aria-pressed="false"/,
-    )
+    const toggle = /<button[^>]*data-e2e="auth-form-password-toggle"[^>]*>/.exec(html)?.[0]
+    expect(toggle).toContain('type="button"')
   })
 
   it("renders the caller's footer inside the form, after its submit and mode switch", () => {
@@ -420,5 +444,27 @@ describe("AuthForm", () => {
   it("renders no footer wrapper when the caller gives no footer", () => {
     expect(render(<AuthForm {...base} />)).not.toContain("auth-form-footer")
     expect(render(<AuthForm {...base} footer={null} />)).not.toContain("auth-form-footer")
+  })
+
+  it("puts beforeSubmit after the password and before the submit button, so the button stays last", () => {
+    for (const mode of ["sign-in", "sign-up"] as const) {
+      const html = render(
+        <AuthForm {...base} mode={mode} beforeSubmit={<div data-e2e="bot-check">check</div>} />,
+      )
+      const slot = html.indexOf(
+        '<div data-e2e="auth-form-before-submit"><div data-e2e="bot-check">',
+      )
+      expect(slot).toBeGreaterThan(html.indexOf('data-e2e="auth-form-password"'))
+      expect(slot).toBeLessThan(html.indexOf('data-e2e="auth-form-submit"'))
+    }
+  })
+
+  it("renders no beforeSubmit wrapper without one, nor on the one-time-code step", () => {
+    expect(render(<AuthForm {...base} />)).not.toContain("auth-form-before-submit")
+    expect(render(<AuthForm {...base} beforeSubmit={null} />)).not.toContain(
+      "auth-form-before-submit",
+    )
+    expect(render(<AuthForm {...base} step="one-time-code" beforeSubmit={<p>check</p>} />))
+      .not.toContain("auth-form-before-submit")
   })
 })

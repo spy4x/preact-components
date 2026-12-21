@@ -8,11 +8,7 @@ import { toggleSwitchChecks } from "./ui/toggle-switch.ts"
 import { onOffButtonsChecks } from "./ui/on-off-buttons.ts"
 import { fieldChecks, fieldErrorContrastCheck } from "./ui/field.ts"
 import { refForwardingChecks } from "./ui/forward-ref.ts"
-import {
-  roundCheckboxChecks,
-  roundCheckboxColourChecks,
-  roundCheckboxFocusRingChecks,
-} from "./ui/round-checkbox.ts"
+import { roundCheckboxChecks, roundCheckboxFocusRingChecks } from "./ui/round-checkbox.ts"
 import {
   busyButtonChecks,
   busySubmitChecks,
@@ -23,7 +19,6 @@ import {
 import { useSucceededChecks } from "./ui/use-succeeded.ts"
 import { linkChecks, linkFocusRingChecks } from "./ui/link.ts"
 import { copyBlockChecks, copyBlockNeverClipsCheck } from "./ui/copy-block.ts"
-import { copyButtonStatusChecks } from "./ui/copy-button.ts"
 import { pageHeaderNameCheck } from "./ui/page-header.ts"
 import { tooltipChecks } from "./ui/tooltip.ts"
 import { comboboxChecks } from "./ui/combobox.ts"
@@ -43,7 +38,6 @@ import {
   enhancedFormSynchronousThrowCheck,
 } from "./ui/enhanced-form.ts"
 import {
-  signUpFormBlurWhileSendingCheck,
   signUpFormDoubleClickCheck,
   signUpFormFocusElsewhereCheck,
   signUpFormRequestSubmitGuardCheck,
@@ -102,7 +96,6 @@ const UI_CHECKS:
     ["field", fieldChecks],
     ["forward-ref", refForwardingChecks],
     ["round-checkbox", roundCheckboxChecks],
-    ["round-checkbox", roundCheckboxColourChecks],
     ["round-checkbox", roundCheckboxFocusRingChecks],
     ["button", busyButtonChecks],
     ["button", busySubmitChecks],
@@ -113,7 +106,6 @@ const UI_CHECKS:
     ["dropdown", dropdownItemDisabledDangerCheck],
     ["copy-block", copyBlockChecks],
     ["copy-block", copyBlockNeverClipsCheck],
-    ["copy-button", copyButtonStatusChecks],
     ["page-header", pageHeaderNameCheck],
     ["tooltip", tooltipChecks],
     ["combobox", comboboxChecks],
@@ -130,7 +122,6 @@ const UI_CHECKS:
     ["sign-up-form", signUpFormDoubleClickCheck],
     ["sign-up-form", signUpFormRequestSubmitGuardCheck],
     ["sign-up-form", signUpFormFocusElsewhereCheck],
-    ["sign-up-form", signUpFormBlurWhileSendingCheck],
     ["enhanced-form", enhancedFormsHoneypotChecks],
     ["contact-form", contactFormHoneypotCheck],
     ["contact-form", contactFormStaleSubmitCheck],

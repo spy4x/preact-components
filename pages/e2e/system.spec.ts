@@ -1,14 +1,40 @@
 /** Playwright specs for `system/` components, on the guide's system page. */
 import { AxeBuilder } from "@axe-core/playwright"
 import type { Locator, Page } from "playwright-core"
+import { hold } from "../checks/harness.ts"
 import { axeCleanIn } from "./axe-clean.ts"
 import type { Spec } from "./runner.ts"
 import { scrollRegionSpec } from "./scroll-region.ts"
-import { contrast, paintedRgb } from "./ui/shared.ts"
+import { contrast, holdTimer, paintedRgb, showArabic } from "./ui/shared.ts"
 
 /** The `InstallPrompt` card, and the words its cases show when an action failed. */
 const INSTALL_DEMO = "#demo-InstallPrompt"
 const INSTALL_FAILED = "That didn't work. Try again."
+const INSTALL_GONE =
+  "The install didn't open. You can install the app later from your browser's menu."
+
+/** What an install card shows: its status line, its buttons, and where focus is. */
+const readInstallCard = (card: Locator) =>
+  card.evaluate((element) => ({
+    status: element.querySelector('[role="status"]')?.textContent,
+    buttons: [...element.querySelectorAll("button")].map((button) => button.textContent).join("|"),
+    focus: document.activeElement?.textContent?.trim(),
+    inCard: element.contains(document.activeElement),
+  }))
+
+/**
+ * Fires the prompt case's event whose dialog fails to open, presses Install with Enter and waits
+ * for the card to say the offer has ended. Returns the card.
+ */
+async function failInstallDialog(page: Page): Promise<Locator> {
+  const part = page.locator(`${INSTALL_DEMO} [data-e2e="install-prompt"]`)
+  await part.locator('[data-e2e="install-offer-broken"]').click()
+  const card = part.getByRole("region", { name: "Install this app in your browser" })
+  await card.getByRole("button", { name: "Install" }).press("Enter")
+  await card.locator(".text-danger", { hasText: INSTALL_GONE }).waitFor()
+  await part.locator('[data-e2e="install-mode"]', { hasText: "mode: unavailable" }).waitFor()
+  return card
+}
 
 /** The `ConflictChooser` card, its inline chooser, and the words a failed choice shows. */
 const CONFLICT_DEMO = "#demo-ConflictChooser"
@@ -28,6 +54,37 @@ function focusedConflictButton(page: Page): Promise<string> {
       ? `${item.getAttribute("data-conflict-id")}:${active?.textContent?.trim()}`
       : active?.tagName ?? ""
   })
+}
+
+/** The `SyncStatus` card. */
+const SYNC_DEMO = "#demo-SyncStatus"
+
+/** The mounted `SyncStatus`'s Retry button. */
+const syncRetry = (page: Page) =>
+  page.locator(`${SYNC_DEMO} [data-e2e="sync-mount"] > [data-sync-state] > button`)
+
+/** Waits for the mounted `SyncStatus` to show one state. */
+const syncStateIs = (page: Page, state: string) =>
+  page.locator(`${SYNC_DEMO} [data-e2e="sync-mount"] > [data-sync-state="${state}"]`).waitFor()
+
+/**
+ * Fails unless each of `count` buttons is at least 44 px tall at a 390 px phone width and at least
+ * 36 px tall at 1280 px, the sizes `TOUCH_TARGET` gives. Returns the heights it measured.
+ */
+async function touchTargets(page: Page, buttons: Locator, count: number): Promise<string> {
+  const seen: string[] = []
+  for (const [width, least] of [[390, 44], [1280, 36]]) {
+    await page.setViewportSize({ width, height: 844 })
+    await buttons.nth(count - 1).waitFor()
+    const heights = await buttons.evaluateAll((all) =>
+      all.map((button) => button.getBoundingClientRect().height)
+    )
+    if (heights.length !== count || heights.some((height) => height < least)) {
+      throw new Error(`at ${width} px the buttons are ${heights.join(", ")} px tall; want ${least}`)
+    }
+    seen.push(`${width} px: ${heights.join(", ")}`)
+  }
+  return seen.join("; ")
 }
 
 /** The `SavedCopyNotice` card and the live region of the notice mounted in it. */
@@ -202,12 +259,8 @@ async function measureAccountMenu(page: Page, name = LONG_NAME): Promise<Account
   }, name)
 }
 
-/**
- * Close the open account menu with Escape and wait for focus back on the account button. Waits for
- * focus to enter the menu first, as an Escape before that loses focus (#1399).
- */
+/** Close the open account menu with Escape and wait for focus back on the account button. */
 async function closeAccountMenu(page: Page): Promise<void> {
-  await page.locator(`${APP} [role="menu"] :focus`).waitFor()
   await page.keyboard.press("Escape")
   await inCard(page, APP, "account-menu-header").waitFor({ state: "hidden" })
   await inCard(page, APP, "account-menu-button").and(page.locator(":focus")).waitFor()
@@ -295,6 +348,51 @@ async function railFrameAlone(page: Page): Promise<Locator> {
     document.body.replaceChildren(frame)
   })
   return page.locator("body > #e2e-rail-frame")
+}
+
+/**
+ * Widen the window by its scrollbar, which takes its width off the page where a phone's overlay
+ * scrollbar does not, so the page itself is `width` px wide, and fail when it is not.
+ */
+async function pageOfWidth(page: Page, width: number): Promise<void> {
+  await page.setViewportSize({ width, height: 844 })
+  const scrollbar = await page.evaluate(() => innerWidth - document.documentElement.clientWidth)
+  await page.setViewportSize({ width: width + scrollbar, height: 844 })
+  const pageWidth = await page.evaluate(() => document.documentElement.clientWidth)
+  if (pageWidth !== width) throw new Error(`the page is ${pageWidth} px, not ${width}`)
+}
+
+/**
+ * Measure a 320 px tab bar whose first tab holds a 200-letter label, and fail unless the first tab
+ * takes at most 2/5 of the bar, every other target keeps 44 px, the page does not scroll sideways
+ * and the last tab's badge, too wide for its narrow tab, moves just inside its slot: its ring ends
+ * at most 2.5 px before the slot's end, so it covers no more of its icon than it must.
+ */
+async function lastTabBeside200Letters(page: Page): Promise<string> {
+  const sizes = await page.evaluate(() => {
+    const list = document.querySelector(`[data-e2e="rail-shell-tabbar"] ul`)
+    const slot = list?.lastElementChild
+    const badge = slot?.querySelector(`[data-e2e="rail-shell-counter"]`)
+    if (!list || !slot || !badge) throw new Error("the tab bar has no list, last slot or badge")
+    return {
+      bar: list.clientWidth,
+      slots: [...list.children].map((slot) => slot.getBoundingClientRect().width),
+      targets: [...list.querySelectorAll(":scope > li > :is(a, button)")]
+        .map((target) => target.getBoundingClientRect().width),
+      // The badge's 2 px ring counts: it is drawn, though it adds nothing to `scrollWidth`.
+      badgePast: badge.getBoundingClientRect().right + 2 - slot.getBoundingClientRect().right,
+      badge: `a ${badge.getBoundingClientRect().width} px "${badge.textContent}" badge`,
+      scroll: document.documentElement.scrollWidth,
+    }
+  })
+  const report = `tabs ${sizes.slots.map(Math.round).join(", ")} of a ${sizes.bar} px bar, ` +
+    `targets ${sizes.targets.map((width) => width.toFixed(1)).join(", ")}, ` +
+    `${sizes.badge} ${sizes.badgePast} px past its slot, page ${sizes.scroll} px wide`
+  if (
+    sizes.slots[0] > sizes.bar * 2 / 5 + 0.5 || sizes.targets.slice(1).some((w) => w < 44) ||
+    sizes.badgePast > 0.5 || sizes.badgePast < -2.5 || sizes.scroll > 320
+  ) throw new Error(report)
+  return report
 }
 
 /** A palette of the rail checks: ink is the opt-in dark palette, `data-theme="ink"` with `.dark`. */
@@ -598,7 +696,7 @@ interface ArrowBox {
  * its demos. Throws when the card draws fewer than eight, so a renamed header cannot pass empty.
  */
 async function calendarArrowBoxes(page: Page): Promise<ArrowBox[]> {
-  const arrows = page.locator(`#demo-Calendar h3 + div > *`)
+  const arrows = page.locator(`#demo-Calendar h3[id$="-month"] + div > *`)
   await arrows.nth(7).waitFor()
   return await arrows.evaluateAll((elements) =>
     elements.map((element) => {
@@ -662,6 +760,53 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "AuthForm: a form mounted not busy moves no focus on its first render",
+    pageId: "system",
+    run: async (page) => {
+      await page.locator(`[data-e2e="auth-form-interactive"] [data-e2e="auth-form"]`).waitFor()
+      const focused = await page.evaluate(async () => {
+        // Two frames and a task: past the point Preact runs the mount effects.
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+        await new Promise((done) => setTimeout(done))
+        const active = document.activeElement
+        return { inForm: !!active?.closest(`[data-e2e="auth-form"]`), at: active?.outerHTML ?? "" }
+      })
+      const at = focused.at.slice(0, 80)
+      if (focused.inForm) throw new Error(`focus is inside an AuthForm on load: ${at}`)
+      return `focus on load: ${at}`
+    },
+  },
+  {
+    name: "AuthForm: when busy ends while focus is on a control outside the form, focus stays " +
+      "there, even with a form-level error to show",
+    pageId: "system",
+    run: async (page) => {
+      const demo = page.locator(`[data-e2e="auth-form-interactive"]`)
+      const toggle = demo.locator(`[data-e2e="auth-form-toggle-busy"]`)
+      await toggle.scrollIntoViewIfNeeded()
+      await toggle.focus()
+      await toggle.click()
+      await toggle.filter({ hasText: "(on)" }).waitFor()
+      await demo.locator(`[data-e2e="auth-form-set-form-error"]`).click()
+      await demo.locator(`[data-e2e="auth-form-error"]`).waitFor()
+      await toggle.focus()
+      await toggle.click()
+      await toggle.filter({ hasText: "(off)" }).waitFor()
+      const focused = await page.evaluate(async () => {
+        // Two frames and a task: past the point Preact runs the busy effect.
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+        await new Promise((done) => setTimeout(done))
+        return document.activeElement?.getAttribute("data-e2e") ?? document.activeElement?.tagName
+      })
+      // Back to the demo's starting state: busy is already off; the error goes.
+      await demo.locator(`[data-e2e="auth-form-clear-error"]`).click()
+      await demo.locator(`[data-e2e="auth-form-error"]`).waitFor({ state: "detached" })
+      if (focused !== "auth-form-toggle-busy") {
+        throw new Error(`after busy ended, focus is on ${focused}`)
+      }
+    },
+  },
+  {
     name: "AuthForm: when the error comes a render after busy ends, focus moves on from the " +
       "submit button to the form-level message, or to the login a field error names",
     pageId: "system",
@@ -682,10 +827,12 @@ export const specs: readonly Spec[] = [
       await login.focus()
       if (await message.count() !== 0) throw new Error("the error came before focus moved")
       await message.waitFor()
-      // Preact runs effects after the frame that painted the message; let that frame pass.
+      // Preact runs effects after the frame that painted the message; let that frame pass, then
+      // hold long enough for a late focus move to land.
       await page.evaluate(() =>
-        new Promise((done) => requestAnimationFrame(() => setTimeout(done, 50)))
+        new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)))
       )
+      await hold(50)
       if (!await login.evaluate((el) => el === document.activeElement)) {
         throw new Error("the late error took the focus from the login")
       }
@@ -1404,6 +1551,40 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "RailShell: AccountMenu theme items keep unique data-e2e names across the rail and " +
+      "the overlay (#1801)",
+    pageId: "system",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      const trigger = rail(page, "rail-shell-demo-account-menu-rail")
+      await trigger.scrollIntoViewIfNeeded()
+      await trigger.click()
+      for (const place of ["rail", "overlay"]) {
+        for (const theme of ["system", "light", "dark"]) {
+          const count = await rail(page, `rail-shell-demo-account-menu-${place}-theme-${theme}`)
+            .count()
+          if (count !== 1) {
+            throw new Error(
+              `expected 1 rail-shell-demo-account-menu-${place}-theme-${theme}, found ${count}`,
+            )
+          }
+        }
+      }
+      if (await rail(page, "account-menu-theme-dark").count() !== 0) {
+        throw new Error("unscoped account-menu-theme-dark appeared inside RailShell")
+      }
+      const dark = rail(page, "rail-shell-demo-account-menu-rail-theme-dark")
+      await dark.click()
+      await trigger.click()
+      if (await dark.getAttribute("aria-checked") !== "true") {
+        throw new Error("Dark is not checked after clicking its scoped data-e2e hook")
+      }
+      await expectAxeClean(page, `${RAIL} [data-e2e="rail-shell-column"]`)
+      await page.keyboard.press("Escape")
+      return "each theme item data-e2e unique; rail Dark item clicked and checked"
+    },
+  },
+  {
     name: "RailShell: the column with its slots passes axe at 1440 px, colour contrast included",
     pageId: "system",
     run: async (page) => {
@@ -1487,6 +1668,182 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "RailShell below md: a long tab label widens its tab at 360 px, tabs stay equal at " +
+      "390 px, and no tab takes more than 2/5 of a five-tab bar",
+    pageId: "system",
+    run: async (page) => {
+      await page.setViewportSize({ width: 360, height: 844 })
+      const bar = (await railFrameAlone(page)).locator(`[data-e2e="rail-shell-tabbar"]`)
+      await bar.scrollIntoViewIfNeeded()
+      // The window's scrollbar takes about 15 px off the page, which a phone's overlay scrollbar
+      // does not: "Transactions" fits an equal fifth of a full 360 px bar with no pixel to spare,
+      // so only the narrower page shows whether a tab can grow past its fifth.
+      const pageWidth = await page.evaluate(() => document.documentElement.clientWidth)
+      if (pageWidth >= 360) throw new Error(`the page is ${pageWidth} px, with no scrollbar`)
+      const list = bar.locator(`ul`)
+      const slots = list.locator(`:scope > li`)
+      // The first tab is an outer one, whose 4 px edge leaves its label the least room.
+      const label = bar.getByRole("link", { name: "Dashboard" }).getByText("Dashboard")
+      const measure = () =>
+        page.evaluate(() => {
+          const list = document.querySelector(`[data-e2e="rail-shell-tabbar"] ul`)
+          if (!list) throw new Error("the tab bar has no list")
+          const span = list.querySelector("[data-e2e-long-label]")
+          return {
+            bar: list.clientWidth,
+            // The last tab's end past the bar's: its badge may poke out, so not `scrollWidth`.
+            overflow: (list.lastElementChild?.getBoundingClientRect().right ?? 0) -
+              list.getBoundingClientRect().right,
+            label: { scroll: span?.scrollWidth ?? 0, client: span?.clientWidth ?? 0 },
+            slots: [...list.children].map((slot) => slot.getBoundingClientRect().width),
+            targets: [...list.querySelectorAll(":scope > li > :is(a, button)")]
+              .map((target) => target.getBoundingClientRect().width),
+          }
+        })
+      if (await slots.count() !== 5) throw new Error(`the bar holds ${await slots.count()} tabs`)
+
+      await label.evaluate((span) => {
+        span.textContent = "Transactions"
+        span.setAttribute("data-e2e-long-label", "")
+      })
+      const narrow = await measure()
+      if (narrow.label.scroll > narrow.label.client) {
+        throw new Error(
+          `"Transactions" is clipped at 360 px: ${narrow.label.scroll} px of text in ` +
+            `${narrow.label.client} px`,
+        )
+      }
+      if (narrow.targets.some((width) => width < 44)) {
+        throw new Error(`a tab is under 44 px at 360 px: ${narrow.targets.join(", ")}`)
+      }
+
+      await page.setViewportSize({ width: 390, height: 844 })
+      const wide = await measure()
+      // The outer `<li>`s are 3 px wider for their focus ring's edge, so the tabs inside compare.
+      if (Math.max(...wide.targets) - Math.min(...wide.targets) > 1) {
+        throw new Error(`the tabs are unequal at 390 px: ${wide.targets.join(", ")}`)
+      }
+
+      // The other four tabs never shrink below their own words, about 170 px in this demo, so
+      // beside a tab capped at 2/5 of the bar they fit a bar of 285 px or more, as this 375 px one.
+      await bar.locator(`[data-e2e-long-label]`).evaluate((span) =>
+        span.textContent = "W".repeat(200)
+      )
+      const worst = await measure()
+      if (worst.slots[0] > worst.bar * 2 / 5 + 0.5 || worst.overflow > 0.5) {
+        throw new Error(
+          `a 200-letter label takes ${worst.slots[0]} px of a ${worst.bar} px bar, ` +
+            `${worst.overflow} px past its end`,
+        )
+      }
+      if (worst.label.scroll <= worst.label.client) {
+        throw new Error("a 200-letter label is not truncated")
+      }
+      return `360 px: "Transactions" ${narrow.label.scroll}/${narrow.label.client} px, tabs ` +
+        `${narrow.slots.map(Math.round).join(", ")}; 390 px: tabs ` +
+        `${wide.slots.map(Math.round).join(", ")}; 200 letters: ${Math.round(worst.slots[0])} ` +
+        `of ${worst.bar} px, others ${worst.slots.slice(1).map(Math.round).join(", ")}`
+    },
+  },
+  {
+    name: "RailShell below md: beside a 200-letter tab label on a 320 px page, every other tab " +
+      "stays a 44 px target and a one-digit or 99+ badge on the last tab moves just inside it, " +
+      "scrolling nothing",
+    pageId: "system",
+    run: async (page) => {
+      const bar = (await railFrameAlone(page)).locator(`[data-e2e="rail-shell-tabbar"]`)
+      await pageOfWidth(page, 320)
+      await bar.scrollIntoViewIfNeeded()
+      const slots = bar.locator(`ul > li`)
+      if (await slots.count() !== 5) throw new Error(`the bar holds ${await slots.count()} tabs`)
+      await bar.getByRole("link", { name: "Dashboard" }).getByText("Dashboard").evaluate((span) =>
+        span.textContent = "W".repeat(200)
+      )
+      const reports = [await lastTabBeside200Letters(page)]
+      // The demo's More tab counts 3. For "99+", the widest text a badge shows, swap in the text
+      // and the class `CounterBadge` draws for a count above 99 (`system/rail.test.tsx` holds it).
+      await bar.locator(`[data-e2e="rail-shell-more"] [data-e2e="rail-shell-counter"]`).evaluate(
+        (badge) => {
+          badge.textContent = "99+"
+          badge.classList.replace(
+            "[li:last-child>*>&]:start-[min(50%,100%_-_1.75rem)]",
+            "[li:last-child>*>&]:start-[min(50%,100%_-_2.25rem)]",
+          )
+        },
+      )
+      reports.push(await lastTabBeside200Letters(page))
+      return reports.join("; ")
+    },
+  },
+  {
+    name: "RailShell below md: a counter badge on a tab before the last sits 8 px past its " +
+      "tab's centre, on its icon's corner, at 360 and 320 px and on a 44 px tab",
+    pageId: "system",
+    run: async (page) => {
+      const bar = (await railFrameAlone(page)).locator(`[data-e2e="rail-shell-tabbar"]`)
+      const reports: string[] = []
+      // The last pass narrows Notes to a 44 px target with a 200-letter label in the first tab.
+      for (const [width, long] of [[360, false], [320, false], [320, true]] as const) {
+        await pageOfWidth(page, width)
+        await bar.scrollIntoViewIfNeeded()
+        if (long) {
+          await bar.getByRole("link", { name: "Dashboard" }).getByText("Dashboard").evaluate(
+            (span) => span.textContent = "W".repeat(200),
+          )
+        }
+        // The demo's Notes tab, the fourth of five, counts 3.
+        const notes = bar.getByRole("link", { name: "Notes, 3" })
+        const tab = await notes.boundingBox()
+        const badge = await notes.locator(`[data-e2e="rail-shell-counter"]`).boundingBox()
+        if (!tab || !badge) throw new Error("the Notes tab or its badge is not drawn")
+        const past = badge.x - (tab.x + tab.width / 2)
+        const report = `at ${width} px${long ? " beside 200 letters" : ""} the badge starts ` +
+          `${past} px past its ${tab.width} px tab's centre`
+        if (Math.abs(past - 8) > 0.5) throw new Error(report)
+        reports.push(report)
+      }
+      return reports.join("; ")
+    },
+  },
+  {
+    name: 'RailShell below md: "Dashboard" beside "Subscriptions" on a 320 px page keep a ' +
+      "visible gap between their words",
+    pageId: "system",
+    run: async (page) => {
+      const bar = (await railFrameAlone(page)).locator(`[data-e2e="rail-shell-tabbar"]`)
+      // At 320 px both tabs shrink to their own word, so the gap is only what keeps them apart.
+      // On a wider page "Dashboard" gets a share with room to spare, which widens the gap anyway.
+      await pageOfWidth(page, 320)
+      await bar.scrollIntoViewIfNeeded()
+      await bar.getByRole("link", { name: "Projects" }).getByText("Projects").evaluate((span) =>
+        span.textContent = "Subscriptions"
+      )
+      // The text's own extent, through a Range, not the label's box, whose padding is the gap.
+      const words = await page.evaluate(() =>
+        [...document.querySelectorAll(`[data-e2e="rail-shell-tabbar"] li:nth-child(-n+2) a span`)]
+          .filter((span) => span.childElementCount === 0 && span.textContent?.trim())
+          .map((span) => {
+            const range = document.createRange()
+            range.selectNodeContents(span)
+            const text = range.getBoundingClientRect()
+            return {
+              text: span.textContent,
+              left: text.left,
+              right: text.right,
+              clipped: span.scrollWidth > span.clientWidth,
+            }
+          })
+      )
+      if (words.length !== 2) throw new Error(`found ${JSON.stringify(words)}, not two labels`)
+      const gap = words[1].left - words[0].right
+      const report = `${words.map((word) => word.text).join(" and ")} sit ${gap} px apart`
+      if (words.some((word) => word.clipped)) throw new Error(`a label truncates: ${report}`)
+      // 1 px of each `<li>` and 1 px of each label: 4 px, with half a pixel for rounding.
+      if (gap < 3.5) throw new Error(report)
+      return report
+    },
+  },
+  {
     name: "RailShell: the icon rail with its slots passes axe in dark mode",
     pageId: "system",
     colorScheme: "dark",
@@ -1560,8 +1917,8 @@ export const specs: readonly Spec[] = [
   },
   {
     name: "RailShell in the 72 px rail: the current entry is a filled cell with no bar, in a " +
-      "different text colour and fill from a hovered entry, in light, dark and ink; under forced " +
-      "colours an outline marks it",
+      "different text colour and fill from a hovered entry, each fill unlike the rail's, in " +
+      "light, dark and ink; under forced colours an outline marks it",
     pageId: "system",
     run: async (page) => {
       // The hovered fill eases in; without motion it is read at its end, not on its way there.
@@ -1585,6 +1942,13 @@ export const specs: readonly Spec[] = [
         const [chosenFill, chosenText] = chosen.split(" / ")
         if (hoveredFill === chosenFill || hoveredText === chosenText) {
           throw new Error(`${palette}: the hovered entry (${hovered}) looks like the current one`)
+        }
+        // Each fill must stand apart from the rail itself, or the cell does not show at all.
+        const railFill = await column.evaluate((element) =>
+          getComputedStyle(element).backgroundColor
+        )
+        for (const [what, fill] of [["hovered", hoveredFill], ["current", chosenFill]]) {
+          if (fill === railFill) throw new Error(`${palette}: the ${what} fill is the rail's`)
         }
         const bar = await current.evaluate((element) =>
           getComputedStyle(element, "::before").content
@@ -1666,6 +2030,55 @@ export const specs: readonly Spec[] = [
       const before = column.locator(`[data-e2e="rail-shell-entry"]:focus`)
       await tipOf(before).waitFor({ state: "visible" })
       return `hover waits ${hoverDelay}, focus ${focusDelay}`
+    },
+  },
+  {
+    name: "Rail: a tooltip disappears at once when the pointer leaves its cell, with no fade out",
+    pageId: "system",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await inCard(page, RAIL_CARD, "rail-demo-variant-icons").check()
+      const column = inCard(page, RAIL_CARD, "rail-shell-column")
+      await column.scrollIntoViewIfNeeded()
+      const tools = column.getByRole("link", { name: "Tools", exact: true })
+      await tools.hover()
+      await tipOf(tools).waitFor({ state: "visible" })
+      // Let the 150 ms fade in end, so the leave starts from a fully shown tooltip.
+      await page.waitForFunction(
+        (tip) => getComputedStyle(tip).opacity === "1" && tip.getAnimations().length === 0,
+        await tipOf(tools).elementHandle(),
+      )
+      await page.mouse.move(1200, 10)
+      // A fade out would still show it here, or run as an animation, or at least have a duration:
+      // the duration does not depend on how fast this read arrives.
+      const left = await tipOf(tools).evaluate((tip) => {
+        const style = getComputedStyle(tip)
+        const fades = tip.getAnimations().length
+        return `${style.visibility} ${style.opacity}, ${fades} fades, ${style.transitionDuration}`
+      })
+      if (left !== "hidden 0, 0 fades, 0s") throw new Error(`right after the pointer left: ${left}`)
+      return `right after the pointer left: ${left}`
+    },
+  },
+  {
+    name: "Rail: an entry's focus ring shows in its final colour at once, not after a fade",
+    pageId: "system",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await inCard(page, RAIL_CARD, "rail-demo-variant-icons").check()
+      const column = inCard(page, RAIL_CARD, "rail-shell-column")
+      await column.scrollIntoViewIfNeeded()
+      const entries = column.locator(`[data-e2e="rail-shell-entry"]`)
+      await entries.nth(1).focus()
+      await page.keyboard.press("Tab")
+      const focused = column.locator(`[data-e2e="rail-shell-entry"]:focus`)
+      const ring = () => focused.evaluate((element) => getComputedStyle(element).outlineColor)
+      const first = await ring()
+      // A fade would change the colour within this time; nothing should change.
+      await hold(400)
+      const settled = await ring()
+      if (first !== settled) throw new Error(`the ring was ${first} at first, ${settled} later`)
+      return `the ring is ${settled} from the start`
     },
   },
   {
@@ -1858,7 +2271,9 @@ export const specs: readonly Spec[] = [
   },
   {
     name: "AppShell on a touch screen at 1024 px: a label wraps only between words, and " +
-      '"Notifications" never breaks between two letters',
+      '"Notifications" and the connection\'s "Reconnecting…" never break between two letters and ' +
+      "fit centred inside the column, cut with an ellipsis where they cannot be hyphenated; at " +
+      "390 px the strip above the tab bar holds the whole word",
     pageId: "system",
     run: async (page) => {
       const session = await page.context().newCDPSession(page)
@@ -1867,6 +2282,8 @@ export const specs: readonly Spec[] = [
       if (!(await page.evaluate(() => matchMedia("(hover: none)").matches))) {
         throw new Error("touch emulation did not make the screen (hover: none)")
       }
+      await inCard(page, APP, "app-shell-demo-connection").selectOption("reconnecting")
+      await inCard(page, APP, "app-shell-connection").waitFor({ state: "attached" })
       const column = inCard(page, APP, "rail-shell-column")
       await column.scrollIntoViewIfNeeded()
       const labels = column.locator("[data-rail-cell] span").filter({ hasNotText: /\s/ })
@@ -1890,15 +2307,64 @@ export const specs: readonly Spec[] = [
           return { text, lines: tops.size, hyphenOnly }
         })
       )
-      const notifications = words.find((word) => word.text === "Notifications")
-      if (!notifications) throw new Error(`no visible "Notifications" label among ${words.length}`)
+      const fits: string[] = []
+      for (const label of ["Notifications", "Reconnecting…"]) {
+        if (!words.some((word) => word.text === label)) {
+          throw new Error(`no visible "${label}" label among ${words.length}`)
+        }
+        // The word must sit inside the column, centred on its cell, not run into the border. A
+        // word wider than the label, where the browser has no dictionary to hyphenate it, is cut
+        // by the label's box and ends in an ellipsis.
+        // `first()`: the connection's tooltip repeats its word, after the label.
+        const fit = await column.getByText(label, { exact: true }).first().evaluate((span) => {
+          const range = document.createRange()
+          range.selectNodeContents(span)
+          const text = range.getBoundingClientRect()
+          const box = span.getBoundingClientRect()
+          const style = getComputedStyle(span)
+          const cut = text.width > box.width + 0.5
+          const shown = cut ? box : text
+          const cell = span.parentElement!.getBoundingClientRect()
+          const edge = span.closest("aside")!.getBoundingClientRect()
+          const offCentre = Math.abs((shown.left + shown.right) / 2 - (cell.left + cell.right) / 2)
+          return {
+            inside: shown.left >= edge.left && shown.right <= edge.right - 1,
+            ellipsis: !cut || (style.overflowX === "hidden" && style.textOverflow === "ellipsis"),
+            offCentre: Math.round(offCentre * 10) / 10,
+            seen: `${cut ? "cut " : ""}text ${shown.left}–${shown.right}, ` +
+              `column ${edge.left}–${edge.right}`,
+          }
+        })
+        if (!fit.inside || !fit.ellipsis || fit.offCentre > 1) {
+          throw new Error(`"${label}" does not fit: ${fit.seen}, ${fit.offCentre} px off centre`)
+        }
+        fits.push(`${label}: ${fit.seen}`)
+      }
       const split = words.filter((word) => word.lines > 1 && !word.hyphenOnly)
       if (split.length > 0) {
         throw new Error(
           `split between letters with no hyphen: ${split.map((word) => word.text).join(", ")}`,
         )
       }
-      return words.map((word) => `${word.text} on ${word.lines} line(s)`).join(", ")
+      // Below md the column is hidden and the connection is a strip above the tab bar.
+      await page.setViewportSize({ width: 390, height: 844 })
+      const strip = inCard(page, APP, "app-shell-offline-strip")
+      await strip.scrollIntoViewIfNeeded()
+      const phone = await strip.evaluate((element) => {
+        const range = document.createRange()
+        range.selectNodeContents(element)
+        const text = range.getBoundingClientRect()
+        const box = element.getBoundingClientRect()
+        return {
+          inside: element.textContent === "Reconnecting…" && text.left >= box.left &&
+            text.right <= box.right && box.right <= innerWidth,
+          seen:
+            `"${element.textContent}" ${text.left}–${text.right}, strip ${box.left}–${box.right}`,
+        }
+      })
+      if (!phone.inside) throw new Error(`the phone strip does not hold the word: ${phone.seen}`)
+      return words.map((word) => `${word.text} on ${word.lines} line(s)`).join(", ") +
+        `; ${fits.join("; ")}; at 390 px ${phone.seen}`
     },
   },
   {
@@ -1977,23 +2443,107 @@ export const specs: readonly Spec[] = [
     },
   },
   {
-    name: "AppShell below md: closing the account sheet with its close button or Escape returns " +
-      "focus to the account tab",
+    name: "AppShell below md: closing the account sheet with its close button, Escape or a " +
+      "backdrop tap returns focus to the account tab",
     pageId: "system",
     run: async (page) => {
       await page.setViewportSize({ width: 390, height: 844 })
       const tab = page.locator(APP).getByRole("button", { name: "Account, 3 unread" })
       const dialog = inCard(page, APP, "rail-shell-dialog")
       await tab.scrollIntoViewIfNeeded()
-      for (const how of ["close button", "Escape"] as const) {
+      for (const how of ["close button", "Escape", "backdrop tap"] as const) {
         await tab.click()
         await dialog.waitFor({ state: "visible" })
         if (how === "Escape") await page.keyboard.press("Escape")
+        // The sheet sits at the bottom; the window's top-left corner is backdrop.
+        else if (how === "backdrop tap") await page.mouse.click(8, 8)
         else await inCard(page, APP, "rail-shell-close").click()
         await dialog.waitFor({ state: "hidden" })
         await tab.and(page.locator(":focus")).waitFor()
       }
-      return "focus back on the account tab after the close button and after Escape"
+      return "focus back on the account tab after the close button, Escape and a backdrop tap"
+    },
+  },
+  {
+    name: "Rail below md on a touch screen: a tap on the sheet's backdrop closes it and returns " +
+      "focus to More",
+    pageId: "system",
+    run: async (page) => {
+      const browser = page.context().browser()
+      if (browser === null) throw new Error("the spec's page has no browser to open a context in")
+      const context = await browser.newContext({
+        hasTouch: true,
+        viewport: { width: 390, height: 844 },
+      })
+      try {
+        const tab = await context.newPage()
+        await tab.goto(page.url())
+        await tab.locator(`html[data-hydrated="true"]`).waitFor()
+        const more = inCard(tab, RAIL_CARD, "rail-shell-more")
+        const sheet = inCard(tab, RAIL_CARD, "rail-shell-dialog")
+        if (await sheet.getAttribute("closedby") !== "any") {
+          throw new Error(`the sheet's closedby is ${await sheet.getAttribute("closedby")}`)
+        }
+        await more.scrollIntoViewIfNeeded()
+        await more.tap()
+        await sheet.waitFor({ state: "visible" })
+        // Settles a task after the `close` event, once every close listener, the sheet's own
+        // included, has run: focus is read where it ends, not where the dialog first restored it.
+        // Armed before the tap, so the listener is in place when the sheet closes.
+        await sheet.evaluate((dialog: Element & { e2eClosed?: Promise<void> }) => {
+          dialog.e2eClosed = new Promise<void>((resolve) =>
+            dialog.addEventListener("close", () => setTimeout(resolve), { once: true })
+          )
+        })
+        // The sheet sits at the bottom; the window's top-left corner is backdrop.
+        await tab.touchscreen.tap(8, 8)
+        await sheet.evaluate((dialog: Element & { e2eClosed?: Promise<void> }) => dialog.e2eClosed)
+        const focused = await tab.evaluate(() => document.activeElement?.outerHTML.slice(0, 80))
+        if (!(await more.evaluate((button) => button === document.activeElement))) {
+          throw new Error(`after a backdrop tap focus is on ${focused}, not More`)
+        }
+        return "a backdrop tap closed the sheet and focus is on More"
+      } finally {
+        await context.close()
+      }
+    },
+  },
+  {
+    name:
+      "AppShell and RailShell: the first cell sits 12 px below the column's top whether it is " +
+      "the switcher or, in the admin with none, a destination, and the first destination under " +
+      "a switcher sits at 76 px",
+    pageId: "system",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      // The y of the first top-zone control and of the first destination, from the column's top.
+      const offsets = (column: Locator) =>
+        column.evaluate((aside) => {
+          const top = aside.getBoundingClientRect().top
+          const y = (selector: string) => {
+            const cell = aside.querySelector(selector)
+            return cell ? cell.getBoundingClientRect().top - top : null
+          }
+          return {
+            tile: y(`[data-e2e="rail-shell-top"] :is(a, button)`),
+            nav: y(`[data-e2e="rail-shell-rail"] :is(a, button)`),
+          }
+        })
+      const column = inCard(page, APP, "rail-shell-column")
+      await column.scrollIntoViewIfNeeded()
+      const product = await offsets(column)
+      await inCard(page, APP, "app-shell-demo-admin").check()
+      await inCard(page, APP, "rail-shell-top").waitFor({ state: "detached" })
+      const admin = await offsets(column)
+      const railShell = await offsets(rail(page, "rail-shell-column"))
+      const seen = `product ${JSON.stringify(product)}, admin ${JSON.stringify(admin)}, ` +
+        `RailShell ${JSON.stringify(railShell)}`
+      // 12 px of column padding; then a 48 px switcher and its 16 px margin: 76 px.
+      if (
+        product.tile !== 12 || admin.tile !== null || admin.nav !== 12 || product.nav !== 76 ||
+        railShell.tile !== 12 || railShell.nav !== 76
+      ) throw new Error(`the first cells are off: ${seen}`)
+      return seen
     },
   },
   {
@@ -2123,7 +2673,10 @@ export const specs: readonly Spec[] = [
       await appShellAdmin(page)
       const column = inCard(page, APP, "rail-shell-column")
       await column.scrollIntoViewIfNeeded()
-      const account = column.getByRole("button", { name: "Account: Uma Lee, Admin", exact: true })
+      const account = column.getByRole("button", {
+        name: "Account: Uma Lee (uma@example.com), Admin",
+        exact: true,
+      })
       const badge = account.getByText("Admin", { exact: true })
       const [button, tag] = await Promise.all([account.boundingBox(), badge.boundingBox()])
       if (!button || !tag || tag.y < button.y + button.height / 2) {
@@ -2468,7 +3021,7 @@ export const specs: readonly Spec[] = [
         await closeSheet()
         await page.setViewportSize({ width: 1440, height: 900 })
         const trigger = inCard(page, APP, "rail-shell-column")
-          .getByRole("button", { name: "Account: Uma Lee", exact: true })
+          .getByRole("button", { name: "Account: Uma Lee (uma@example.com)", exact: true })
         await trigger.scrollIntoViewIfNeeded()
         await trigger.click()
         await menuTheme.getByRole("menuitemradio", { name: checked, checked: true }).waitFor()
@@ -2529,7 +3082,9 @@ export const specs: readonly Spec[] = [
     run: async (page) => {
       const part = page.locator('#demo-InstallPrompt [data-e2e="install-unmount"]')
       await part.scrollIntoViewIfNeeded()
-      const card = part.getByRole("region", { name: "Install this app" })
+      const card = part.getByRole("region", {
+        name: "Install this app, then let the caller unmount it",
+      })
       const hiddenAtMount = await card.count()
       await part.locator('[data-e2e="install-offer"]').click()
       const notNow = card.getByRole("button", { name: "Not now" })
@@ -2564,29 +3119,118 @@ export const specs: readonly Spec[] = [
     },
   },
   {
-    name: "InstallPrompt: when the install dialog fails to open, the card stays and says it did " +
-      "not work, focus stays on Install, and nothing is left uncaught",
+    name: "InstallPrompt: when the install dialog fails to open and the offer ends, the card " +
+      "stays and says to install from the browser's menu, with no Install button to retry, " +
+      "focus on Not now, nothing uncaught, and an axe-clean demo",
     pageId: "system",
     run: async (page) => {
       const errors: string[] = []
       page.on("pageerror", (error) => errors.push(error.message))
-      const part = page.locator(`${INSTALL_DEMO} [data-e2e="install-prompt"]`)
-      await part.locator('[data-e2e="install-offer-broken"]').click()
-      const card = part.getByRole("region", { name: "Install this app" })
-      await card.getByRole("button", { name: "Install" }).press("Enter")
-      await card.locator(".text-danger", { hasText: INSTALL_FAILED }).waitFor()
-      await part.locator('[data-e2e="install-mode"]', { hasText: "mode: unavailable" }).waitFor()
-      const seen = await card.evaluate((element) => ({
-        status: element.querySelector('[role="status"]')?.textContent,
-        focus: document.activeElement?.textContent?.trim(),
-        inCard: element.contains(document.activeElement),
-      }))
-      if (seen.status !== INSTALL_FAILED || seen.focus !== "Install" || !seen.inCard) {
+      const card = await failInstallDialog(page)
+      const seen = await readInstallCard(card)
+      if (seen.status !== INSTALL_GONE || seen.buttons !== "Not now" || seen.focus !== "Not now") {
         throw new Error(`after the failed dialog: ${JSON.stringify(seen)}`)
       }
       if (errors.length > 0) throw new Error(`uncaught: ${errors.join("; ")}`)
-      const axe = await axeCleanIn(page, `${INSTALL_DEMO} [data-e2e="install-prompt"] section`)
-      return `card kept with "${seen.status}", focus on Install, mode unavailable; axe: ${axe}`
+      const axe = await axeCleanIn(page, INSTALL_DEMO)
+      return `card kept with "${seen.status}", only Not now, focused; the demo's axe: ${axe}`
+    },
+  },
+  {
+    name: "InstallPrompt: on 390 and 360 px phones, the ended offer's sentence wraps inside the " +
+      "card and Not now stays 44 px tall",
+    pageId: "system",
+    run: async (page) => {
+      const seen = []
+      await page.setViewportSize({ width: 390, height: 800 })
+      const card = await failInstallDialog(page)
+      for (const width of [390, 360]) {
+        await page.setViewportSize({ width, height: 800 })
+        const fit = await card.evaluate((element) => {
+          const box = element.getBoundingClientRect()
+          const sentence = element.querySelector(".text-danger") as HTMLElement
+          const line = parseFloat(getComputedStyle(sentence).lineHeight)
+          const words = sentence.getBoundingClientRect()
+          const notNow = element.querySelector("button") as HTMLElement
+          return {
+            inside: words.left >= box.left && words.right <= box.right &&
+              box.right <= document.documentElement.clientWidth,
+            lines: Math.round(words.height / line),
+            notNow: notNow.getBoundingClientRect().height,
+          }
+        })
+        if (!fit.inside || fit.lines < 2 || fit.notNow < 44) {
+          throw new Error(`at ${width} px: ${JSON.stringify(fit)}`)
+        }
+        seen.push(`${width} px: ${fit.lines} lines, Not now ${fit.notNow} px`)
+      }
+      return seen.join("; ")
+    },
+  },
+  {
+    name: "InstallPrompt: Not now on a card whose install dialog failed hides it, stores the " +
+      "dismissal, and hands focus to returnFocus",
+    pageId: "system",
+    run: async (page) => {
+      const card = await failInstallDialog(page)
+      await card.getByRole("button", { name: "Not now" }).press("Enter")
+      await card.waitFor({ state: "detached" })
+      const part = page.locator(`${INSTALL_DEMO} [data-e2e="install-prompt"]`)
+      const state = await part.locator('[data-e2e="install-mode"]').textContent()
+      const focused = await page.evaluate(() => document.activeElement?.getAttribute("data-e2e"))
+      if (focused !== "install-mode" || state !== "mode: unavailable, dismissed: true") {
+        throw new Error(`after Not now: focus on ${focused}, ${state}`)
+      }
+      return `card gone, ${state}, focus on the returnFocus line`
+    },
+  },
+  {
+    name: "InstallPrompt: a caller's Install that fails while the offer stays says try again and " +
+      "keeps Install, and the pressed toggle looks pressed",
+    pageId: "system",
+    run: async (page) => {
+      const part = page.locator(`${INSTALL_DEMO} [data-e2e="install-caller"]`)
+      await part.scrollIntoViewIfNeeded()
+      const toggle = part.locator('[data-e2e="install-keep-offer"]')
+      const fill = () => toggle.evaluate((element) => getComputedStyle(element).backgroundColor)
+      const off = await fill()
+      await toggle.click()
+      await page.mouse.move(0, 0)
+      await part.locator('[data-e2e="install-keep-offer"][aria-pressed="true"]').waitFor()
+      const on = await fill()
+      const card = part.getByRole("region", { name: "Install this app from your own store" })
+      await card.getByRole("button", { name: "Install" }).press("Enter")
+      await card.locator(".text-danger", { hasText: INSTALL_FAILED }).waitFor()
+      const seen = await readInstallCard(card)
+      const state = await part.locator('[data-e2e="install-mode"]').textContent()
+      if (
+        seen.status !== INSTALL_FAILED || seen.buttons !== "Install|Not now" ||
+        state !== "mode: prompt" || off === on
+      ) {
+        throw new Error(`after a kept offer failed: ${JSON.stringify({ seen, state, off, on })}`)
+      }
+      return `"${seen.status}" with Install and Not now, ${state}; toggle ${off} → ${on}`
+    },
+  },
+  {
+    name: "InstallPrompt: a caller's Install that resolves unavailable and ends the offer keeps " +
+      "the card, says to install from the browser's menu, and drops Install",
+    pageId: "system",
+    run: async (page) => {
+      const part = page.locator(`${INSTALL_DEMO} [data-e2e="install-caller"]`)
+      await part.scrollIntoViewIfNeeded()
+      const card = part.getByRole("region", { name: "Install this app from your own store" })
+      await card.getByRole("button", { name: "Install" }).press("Enter")
+      await card.locator(".text-danger", { hasText: INSTALL_GONE }).waitFor()
+      const seen = await readInstallCard(card)
+      const state = await part.locator('[data-e2e="install-mode"]').textContent()
+      if (
+        seen.status !== INSTALL_GONE || seen.buttons !== "Not now" || !seen.inCard ||
+        state !== "mode: unavailable"
+      ) {
+        throw new Error(`after "unavailable": ${JSON.stringify({ seen, state })}`)
+      }
+      return `card kept with "${seen.status}", only Not now, focus in the card, ${state}`
     },
   },
   {
@@ -2598,7 +3242,7 @@ export const specs: readonly Spec[] = [
       page.on("pageerror", (error) => errors.push(error.message))
       const part = page.locator(`${INSTALL_DEMO} [data-e2e="install-ios"]`)
       await part.locator('[data-e2e="install-throw-next"]').click()
-      const card = part.getByRole("region", { name: "Install this app" })
+      const card = part.getByRole("region", { name: "Install this app on your iPhone" })
       await card.getByRole("button", { name: "Not now" }).press("Enter")
       await card.locator(".text-danger", { hasText: INSTALL_FAILED }).waitFor()
       const state = await part.locator('[data-e2e="install-mode"]').textContent()
@@ -2690,10 +3334,8 @@ export const specs: readonly Spec[] = [
       "before, as the grid's columns run",
     pageId: "system",
     run: async (page) => {
-      await page.locator(`[data-e2e="calendar-arabic"]`).check()
-      const grid = page.locator(
-        `[data-e2e="calendar-direction"][dir="rtl"] [data-e2e="calendar-interactive"] [role="grid"]`,
-      )
+      const stage = await showArabic(page, "#demo-Calendar")
+      const grid = stage.locator(`[data-e2e="calendar-interactive"] [role="grid"]`)
       const day = (date: string) => grid.locator(`[data-calendar-date="${date}"]`)
       const focusedDay = () =>
         page.evaluate(() => document.activeElement?.getAttribute("data-calendar-date"))
@@ -2742,25 +3384,35 @@ export const specs: readonly Spec[] = [
       await row.waitFor()
       const read = () =>
         row.evaluate((element) =>
-          [...element.children].map((header) => ({
-            letter: getComputedStyle(header, "::before").content,
-            word: (header.firstElementChild as HTMLElement).checkVisibility(),
-            text: header.textContent,
-          }))
+          [...element.children].map((header) => {
+            const shown = [...header.children].filter((span) =>
+              (span as HTMLElement).checkVisibility()
+            )
+            return {
+              shown: shown.map((span) => span.textContent ?? ``),
+              spans: header.children.length,
+            }
+          })
         )
       await page.setViewportSize({ width: 390, height: 900 })
       const phone = await read()
+      const axe = await axeCleanIn(page, `#demo-Calendar`)
       await page.setViewportSize({ width: 1440, height: 900 })
       const desktop = await read()
-      const letters = phone.map((header) => header.letter.replaceAll(`"`, ""))
+      const letters = phone.map((header) => header.shown[0])
       if (
-        phone.length !== 7 || phone.some((header) => header.word) ||
-        letters.some((letter) => [...letter].length !== 1) || new Set(letters).size !== 7 ||
-        desktop.some((header) => !header.word || header.letter !== "none")
+        phone.length !== 7 ||
+        phone.some((header) => header.shown.length !== 1 || [...header.shown[0]].length !== 1) ||
+        new Set(letters).size !== 7 ||
+        desktop.some((header) =>
+          header.spans !== 2 || header.shown.length !== 1 || [...header.shown[0]].length < 2
+        )
       ) {
         throw new Error(`390 px: ${JSON.stringify(phone)}; 1440 px: ${JSON.stringify(desktop)}`)
       }
-      return `390 px: ${letters.join(" ")}; 1440 px: ${desktop.map((h) => h.text).join(" ")}`
+      return `390 px: ${letters.join(" ")}; 1440 px: ${
+        desktop.map((h) => h.shown[0]).join(" ")
+      }; ${axe}`
     },
   },
   {
@@ -2783,14 +3435,18 @@ export const specs: readonly Spec[] = [
     },
   },
   {
-    name: "Calendar month arrows at 1024 px: every arrow is 32 by 32 px",
+    name: "Calendar month arrows at 640 and 1024 px: every arrow is 36 by 36 px",
     pageId: "system",
     run: async (page) => {
-      await page.setViewportSize({ width: 1024, height: 900 })
-      const boxes = await calendarArrowBoxes(page)
-      const wrong = boxes.filter((box) => box.width !== 32 || box.height !== 32)
-      if (wrong.length > 0) throw new Error(`arrows not 32 px: ${JSON.stringify(wrong)}`)
-      return `${boxes.length} arrows, all 32 by 32 px`
+      for (const width of [640, 1024]) {
+        await page.setViewportSize({ width, height: 900 })
+        const boxes = await calendarArrowBoxes(page)
+        const wrong = boxes.filter((box) => box.width !== 36 || box.height !== 36)
+        if (wrong.length > 0) {
+          throw new Error(`at ${width} px, arrows not 36 by 36 px: ${JSON.stringify(wrong)}`)
+        }
+      }
+      return "All arrows are 36 by 36 px at both widths"
     },
   },
   {
@@ -2799,8 +3455,8 @@ export const specs: readonly Spec[] = [
     pageId: "system",
     run: async (page) => {
       await page.setViewportSize({ width: 1024, height: 900 })
-      await page.locator(`[data-e2e="rail-shell-arabic"]`).check()
-      const frame = page.locator(`[data-e2e="rail-shell-direction"][dir="rtl"]`)
+      const stage = await showArabic(page, "#demo-RailShell")
+      const frame = stage.locator(`[data-e2e="rail-shell-demo"]`)
       const column = frame.locator(`[data-e2e="rail-shell-column"]`)
       await column.scrollIntoViewIfNeeded()
       const entry = frame.locator(`[data-e2e="rail-shell-rail"] [data-e2e="rail-shell-entry"]`)
@@ -2851,9 +3507,7 @@ export const specs: readonly Spec[] = [
         insets: { left: 20, right: 36, top: 0, bottom: 0 },
       })
       const padding = async () => {
-        const column = page.locator(
-          `[data-e2e="rail-shell-direction"] [data-e2e="rail-shell-column"]`,
-        )
+        const column = page.locator(`#demo-RailShell [data-e2e="rail-shell-column"]`)
         await column.scrollIntoViewIfNeeded()
         return await column.evaluate((element) => {
           const style = getComputedStyle(element)
@@ -2862,8 +3516,7 @@ export const specs: readonly Spec[] = [
       }
       try {
         const ltr = await padding()
-        await page.locator(`[data-e2e="rail-shell-arabic"]`).check()
-        await page.locator(`[data-e2e="rail-shell-direction"][dir="rtl"]`).waitFor()
+        await showArabic(page, "#demo-RailShell")
         const rtl = await padding()
         if (ltr !== "ltr left 20px right 0px" || rtl !== "rtl left 0px right 36px") {
           throw new Error(`left to right: ${ltr}; right to left: ${rtl}`)
@@ -2882,8 +3535,7 @@ export const specs: readonly Spec[] = [
       "the right padding, before and after the password is shown",
     pageId: "system",
     run: async (page) => {
-      await page.locator(`[data-e2e="auth-form-arabic"]`).check()
-      const frame = page.locator(`[data-e2e="auth-form-direction"][dir="rtl"]`)
+      const frame = await showArabic(page, "#demo-AuthForm")
       const password = frame.locator(`[data-e2e="auth-form-password"]`).first()
       const toggle = frame.locator(`[data-e2e="auth-form-password-toggle"]`).first()
       await password.scrollIntoViewIfNeeded()
@@ -3007,6 +3659,36 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "SiteHeader at 390 px: a Ctrl-click or Shift-click on a link in the phone panel leaves " +
+      "the panel open, and a plain click closes it",
+    pageId: "system",
+    run: async (page) => {
+      const { context, menuButton, links } = await openLanguageHeader(page, true, "ltr")
+      try {
+        await menuButton.click()
+        await links.waitFor()
+        const link = links.getByRole("link", { name: "Product", exact: true })
+        // Keep every click on this page: the check is about the panel, not where the link goes.
+        await link.evaluate((element) =>
+          element.addEventListener("click", (event) => event.preventDefault())
+        )
+        for (const modifier of ["Control", "Shift"] as const) {
+          await link.click({ modifiers: [modifier] })
+          if (!await links.isVisible()) {
+            throw new Error(`a ${modifier}-click on a panel link closed the panel`)
+          }
+        }
+        await link.click()
+        await links.waitFor({ state: "hidden" }).catch(() => {
+          throw new Error(`a plain click on a panel link left the panel open`)
+        })
+      } finally {
+        await context.close()
+      }
+      return "modified clicks left the panel open, a plain click closed it"
+    },
+  },
+  {
     name: "SiteFooter at 390 px: an external link with a 60-character label keeps its icon at " +
       "16 px",
     pageId: "system",
@@ -3029,14 +3711,152 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "SiteFooter at 1440 px: columns size to their content with a steady gap (#1729)",
+    pageId: "system",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      const demo = page.locator('[data-e2e="site-footer-demo"]')
+      await demo.scrollIntoViewIfNeeded()
+      const columns = await demo.locator("footer nav").evaluateAll((elements) =>
+        elements.map((element) => {
+          const rect = element.getBoundingClientRect()
+          const range = document.createRange()
+          let contentWidth = 0
+          for (const item of element.querySelectorAll("h2, a")) {
+            range.selectNodeContents(item)
+            contentWidth = Math.max(contentWidth, range.getBoundingClientRect().width)
+          }
+          return {
+            label: element.getAttribute("aria-label") ?? "",
+            left: rect.left,
+            right: rect.right,
+            top: rect.top,
+            width: rect.width,
+            contentWidth,
+          }
+        })
+      )
+      if (columns.length < 3) {
+        throw new Error(`expected at least 3 footer columns, got ${columns.length}`)
+      }
+      for (const column of columns) {
+        if (Math.abs(column.top - columns[0].top) > 1) {
+          throw new Error(
+            `${column.label} wrapped onto another row (top ${column.top} vs ${columns[0].top})`,
+          )
+        }
+        if (column.width > column.contentWidth + 12) {
+          throw new Error(
+            `${column.label} is ${Math.round(column.width)} px wide for ${
+              Math.round(column.contentWidth)
+            } px of content`,
+          )
+        }
+      }
+      if (!(columns[0].width < columns[2].width)) {
+        throw new Error(
+          `short first column (${columns[0].label}, ${Math.round(columns[0].width)} px) is not ` +
+            `narrower than wider column (${columns[2].label}, ${Math.round(columns[2].width)} px)`,
+        )
+      }
+      const gap1 = columns[1].left - columns[0].right
+      const gap2 = columns[2].left - columns[1].right
+      if (Math.abs(gap1 - 48) > 1 || Math.abs(gap2 - 48) > 1) {
+        throw new Error(
+          `column gaps are ${Math.round(gap1)} px and ${Math.round(gap2)} px; wanted steady 48 px`,
+        )
+      }
+      const axe = await axeCleanIn(page, '[data-e2e="site-footer-demo"]')
+      return `${columns.map((c) => `${c.label} ${Math.round(c.width)}px`).join(", ")}; gaps ${
+        Math.round(gap1)
+      }px, ${Math.round(gap2)}px; ${axe}`
+    },
+  },
+  ...(["light", "dark"] as const).map((colorScheme): Spec => ({
+    name: `SiteFooter links reached with Tab draw the house focus ring in ${colorScheme} (#1729)`,
+    pageId: "system",
+    colorScheme,
+    run: async (page) => {
+      const links = page.locator('[data-e2e="site-footer-demo"] footer nav a')
+      const count = await links.count()
+      if (count === 0) throw new Error("SiteFooter demo has no links")
+      const readOutline = (locator: ReturnType<typeof links.nth>) =>
+        locator.evaluate((element) => {
+          const probe = document.createElement("span")
+          probe.style.color = "var(--color-ring)"
+          element.after(probe)
+          const ringToken = getComputedStyle(probe).color
+          probe.remove()
+          const style = getComputedStyle(element)
+          return {
+            style: style.outlineStyle,
+            width: style.outlineWidth,
+            offset: style.outlineOffset,
+            color: style.outlineColor,
+            radius: style.borderTopLeftRadius,
+            ringToken,
+          }
+        })
+
+      for (let i = 0; i < count; i++) {
+        const link = links.nth(i)
+        await link.scrollIntoViewIfNeeded()
+        const before = await readOutline(link)
+        if (before.style !== "none") {
+          throw new Error(`link ${i} draws a ${before.style} outline before focus`)
+        }
+        await link.focus()
+        await page.keyboard.press("Shift+Tab")
+        await page.keyboard.press("Tab")
+        await link.and(page.locator(":focus-visible")).waitFor()
+        const focused = await readOutline(link)
+        if (
+          focused.style !== "solid" || focused.width !== "2px" || focused.offset !== "2px" ||
+          focused.color !== focused.ringToken || focused.radius === "0px"
+        ) {
+          throw new Error(
+            `link ${i} focused draws ${focused.width} ${focused.style} ${focused.color} ` +
+              `(offset ${focused.offset}, radius ${focused.radius}); ` +
+              `wanted 2px solid ${focused.ringToken}, offset 2px, rounded`,
+          )
+        }
+      }
+
+      // Also verify the ring holds without `.theme-base` on <body>.
+      const first = links.first()
+      await page.evaluate(() => document.body.classList.remove("theme-base"))
+      try {
+        await first.focus()
+        await page.keyboard.press("Shift+Tab")
+        await page.keyboard.press("Tab")
+        await first.and(page.locator(":focus-visible")).waitFor()
+        const withoutBase = await readOutline(first)
+        if (
+          withoutBase.style !== "solid" || withoutBase.width !== "2px" ||
+          withoutBase.offset !== "2px" || withoutBase.color !== withoutBase.ringToken
+        ) {
+          throw new Error(
+            `without .theme-base, focused link draws ${withoutBase.width} ${withoutBase.style} ` +
+              `${withoutBase.color} (offset ${withoutBase.offset}); ` +
+              `wanted 2px solid ${withoutBase.ringToken}, offset 2px`,
+          )
+        }
+      } finally {
+        await page.evaluate(() => document.body.classList.add("theme-base"))
+      }
+
+      const axe = await axeCleanIn(page, '[data-e2e="site-footer-demo"]')
+      return `${count} links in ${colorScheme}, with and without .theme-base; ${axe}`
+    },
+  })),
+  {
     name: "SWUpdater under an Arabic translator: the bar's buttons read the system catalog's " +
       "Arabic words",
     pageId: "system",
     run: async (page) => {
-      await page.locator(`[data-e2e="sw-updater-arabic"]`).check()
+      await showArabic(page, "#demo-SWUpdater")
       // The quiet demo sets only `labels.message`, so both buttons fall back to the translator.
-      const quiet = `#demo-SWUpdater [data-e2e="sw-updater-direction"][dir="rtl"] ` +
-        `[data-e2e="sw-quiet"]`
+      const quiet = `#demo-SWUpdater [data-card-part="demo"][lang="ar"] [data-e2e="sw-quiet"]`
       await page.locator(`${quiet} [data-e2e="sw-quiet-announce"]`).click()
       const buttons = page.locator(`${quiet} [role="status"] button`)
       await buttons.first().waitFor()
@@ -3049,4 +3869,171 @@ export const specs: readonly Spec[] = [
       return `buttons ${JSON.stringify(said)}; ${axe}`
     },
   },
+  ...(["onUpdate", "onError"] as const).map((port): Spec => ({
+    name:
+      `SWUpdater calls the ${port} it was last given, not the one from its first render (#1880)`,
+    pageId: "system",
+    run: async (page) => {
+      const demo = page.locator(`#demo-SWUpdater [data-e2e="sw-handlers"]`)
+      await demo.locator(`[data-e2e="sw-handlers-swap"]`).click()
+      await demo.locator(`[data-e2e="sw-handlers-swap"][aria-pressed="true"]`).waitFor()
+      const press = port === "onUpdate" ? "sw-handlers-succeed" : "sw-handlers-fail"
+      await demo.locator(`[data-e2e="${press}"]`).click()
+      const ran = demo.locator(`[data-e2e="sw-handlers-ran"]`)
+      await ran.getByText(`${port}: `).waitFor()
+      const said = (await ran.textContent())?.trim()
+      if (said !== `${port}: second`) throw new Error(`the demo's line reads "${said}"`)
+      const axe = await axeCleanIn(page, `#demo-SWUpdater [data-e2e="sw-handlers"]`)
+      return `${said}; ${axe}`
+    },
+  })),
+  {
+    name: "SWUpdater's Reload and Dismiss are at least 44 px tall on a phone and 36 px from sm " +
+      "up (#1880)",
+    pageId: "system",
+    run: async (page) => {
+      const quiet = `#demo-SWUpdater [data-e2e="sw-quiet"]`
+      await page.locator(`${quiet} [data-e2e="sw-quiet-announce"]`).click()
+      const buttons = page.locator(`${quiet} [role="status"] button`)
+      return await touchTargets(page, buttons, 2)
+    },
+  },
+  {
+    name: "SyncStatus's Retry is at least 44 px tall on a phone and 36 px from sm up (#1880)",
+    pageId: "system",
+    run: async (page) => {
+      await page.locator(`${SYNC_DEMO} [data-e2e="sync-fail"]`).click()
+      return await touchTargets(page, syncRetry(page), 1)
+    },
+  },
+  {
+    name: "SyncStatus: a Retry that leaves the sync failed is not busy, and a later automatic " +
+      "sync shows no busy Retry (#1880)",
+    pageId: "system",
+    run: async (page) => {
+      await page.locator(`${SYNC_DEMO} [data-e2e="sync-fail"]`).click()
+      await page.locator(`${SYNC_DEMO} [data-e2e="sync-retry-stuck"]`).click()
+      await syncRetry(page).click()
+      await syncStateIs(page, "failed")
+      await syncRetry(page).and(page.locator(`:not([aria-busy="true"])`)).waitFor()
+      await page.locator(`${SYNC_DEMO} [data-e2e="sync-start"]`).click()
+      await syncStateIs(page, "syncing")
+      const left = await syncRetry(page).count()
+      if (left !== 0) throw new Error(`an automatic sync shows ${left} Retry button`)
+      return await axeCleanIn(page, SYNC_DEMO)
+    },
+  },
+  {
+    name: "SyncStatus: an automatic sync after a failure shows no Retry while it runs (#1880)",
+    pageId: "system",
+    run: async (page) => {
+      await page.locator(`${SYNC_DEMO} [data-e2e="sync-fail"]`).click()
+      await syncRetry(page).waitFor()
+      await page.locator(`${SYNC_DEMO} [data-e2e="sync-start"]`).click()
+      await syncStateIs(page, "syncing")
+      const left = await syncRetry(page).count()
+      if (left !== 0) throw new Error(`an automatic sync shows ${left} Retry button`)
+      return "no Retry while syncing"
+    },
+  },
+  {
+    name: "SyncStatus: a Retry whose sync fails again comes back as a Retry that is not busy " +
+      "(#1880)",
+    pageId: "system",
+    run: async (page) => {
+      await page.locator(`${SYNC_DEMO} [data-e2e="sync-fail"]`).click()
+      await syncRetry(page).click()
+      await syncStateIs(page, "syncing")
+      await syncRetry(page).and(page.locator(`[aria-busy="true"]`)).waitFor()
+      await page.locator(`${SYNC_DEMO} [data-e2e="sync-fail"]`).click()
+      await syncStateIs(page, "failed")
+      await syncRetry(page).and(page.locator(`:not([aria-busy="true"])`)).waitFor()
+      return "Retry back and not busy"
+    },
+  },
+  ...busySignOutSpecs(),
 ]
+
+/** The guide's busy Sign out works this long; `holdTimer` keeps it busy until a spec releases it. */
+const SIGN_OUT_MS = 3000
+
+/** Time for a press that got through to count a run or close its menu, before `hold` scales it. */
+const BUSY_PRESS_SETTLE_MS = 300
+
+/**
+ * Press `signOut` once with the pointer, with the demo's timer held, then wait until it is busy,
+ * focused and still in its open `container`. A second click and Enter follow while it is busy;
+ * throws unless they added no run to `runs` and left it busy, focused and open, and unless it
+ * stays focused and open once the work ends. `beforeRelease` runs while it is busy.
+ */
+async function pressBusySignOut(
+  page: Page,
+  { container, signOut, runs }: { container: Locator; signOut: Locator; runs: Locator },
+  beforeRelease: () => Promise<unknown> = async () => {},
+): Promise<string> {
+  const focused = page.locator(":focus")
+  const busy = signOut.and(page.locator(`[aria-busy="true"][aria-disabled="true"]`)).and(focused)
+  const release = await holdTimer(page, SIGN_OUT_MS)
+  await signOut.click()
+  await busy.waitFor()
+  await signOut.locator("svg.animate-spin").waitFor()
+  // `force`: Playwright waits for an `aria-disabled` element to turn enabled before a click.
+  await signOut.click({ force: true })
+  await page.keyboard.press("Enter")
+  await hold(BUSY_PRESS_SETTLE_MS)
+  const counted = await runs.textContent()
+  if (counted !== "1") throw new Error(`presses while busy got through: ${counted} runs`)
+  if (!await container.isVisible()) throw new Error("a press closed what holds Sign out")
+  await busy.waitFor()
+  await beforeRelease()
+  await release()
+  await signOut.and(page.locator(":not([aria-busy])")).and(focused).waitFor()
+  if (!await container.isVisible()) throw new Error("what holds Sign out closed when busy ended")
+  return `1 run; busy, focused and open throughout`
+}
+
+/**
+ * `AccountMenuItem.busy` (#1731): the guide's Sign out keeps its menu, or the phone sheet, open
+ * and focused while busy, its name unchanged, and ignores a click and Enter meanwhile.
+ */
+function busySignOutSpecs(): Spec[] {
+  return [
+    {
+      name: "AccountMenu busy: a pressed Sign out keeps the menu open and focus on it, named " +
+        "Sign out; a click and Enter while busy add no run; axe passes with it busy",
+      pageId: "system",
+      run: async (page) => {
+        const card = page.locator(`[data-e2e="account-menu-demo"]`)
+        const trigger = card.locator(`[data-e2e="account-menu-button"]`)
+        const menu = card.getByRole("menu")
+        await trigger.scrollIntoViewIfNeeded()
+        await trigger.click()
+        await menu.waitFor()
+        return await pressBusySignOut(page, {
+          container: menu,
+          signOut: menu.getByRole("menuitem", { name: "Sign out", exact: true }),
+          runs: card.locator(`[data-e2e="account-menu-demo-sign-outs"]`),
+        }, () => axeCleanIn(page, `[data-e2e="account-menu-demo"]`))
+      },
+    },
+    {
+      name: "AppShell below md busy: a pressed Sign out in the phone sheet keeps the sheet open " +
+        "and focus on it, named Sign out; a click and Enter while busy add no run",
+      pageId: "system",
+      run: async (page) => {
+        await page.setViewportSize({ width: 390, height: 844 })
+        const tab = inCard(page, APP, "rail-shell-more")
+        const sheet = inCard(page, APP, "rail-shell-dialog")
+        await tab.scrollIntoViewIfNeeded()
+        await tab.click()
+        await sheet.waitFor({ state: "visible" })
+        return await pressBusySignOut(page, {
+          container: sheet,
+          signOut: inCard(page, APP, "app-shell-sheet-account")
+            .getByRole("button", { name: "Sign out", exact: true }),
+          runs: inCard(page, APP, "app-shell-demo-sign-outs"),
+        })
+      },
+    },
+  ]
+}

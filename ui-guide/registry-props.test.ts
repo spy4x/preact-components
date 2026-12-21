@@ -17,6 +17,7 @@ import {
   propsReport,
   rowNames,
   snippetTags,
+  unnamedProps,
 } from "./registry-props.ts"
 
 /** Every card of a component, with its snippet and the names of its props rows. */
@@ -75,6 +76,84 @@ describe("guide snippets and props rows", () => {
     for (const name of ["Badge", "Button", "Card", "Input", "Checkbox", "TextField"]) {
       expect(report.checked).toContain(name)
     }
+  })
+})
+
+/**
+ * Kinds of prop a card need not name, each with why. Anything else a component declares is named in
+ * its props table, a snippet or a demo.
+ */
+const UNNAMED_KINDS: { test: (prop: string) => boolean; why: string }[] = [
+  {
+    test: (prop) => prop === "class",
+    why: "Every component takes `class` for extra utilities; the design docs say so once.",
+  },
+  {
+    test: (prop) => prop.startsWith("aria-"),
+    why: "An `aria-*` attribute a field forwards to its control, as the HTML attribute does.",
+  },
+  {
+    test: (prop) => /(Label|Labels|Message)$/.test(prop) || prop === "labels",
+    why: "A text override: every string has an English default and a prop to replace it.",
+  },
+  {
+    test: (prop) => /^dataE2E$|DataE2E$/.test(prop),
+    why: "A `data-e2e` hook for an app's browser tests, with nothing to show in a demo.",
+  },
+  {
+    test: (prop) =>
+      ["id", "placeholder", "required", "disabled", "title", "name", "target", "download", "role"]
+        .includes(prop) || prop === "autoFocus",
+    why: "An HTML attribute passed to the element underneath, doing what the attribute does.",
+  },
+]
+
+describe("guide cards", () => {
+  it("name every prop their component declares, or list it with why", async () => {
+    const byName = await declarations()
+    const exports = await packageExports()
+    const components = new Set(
+      packageIds.flatMap((id) =>
+        Object.entries(exports[id]).filter(([name, value]) => isComponent(name, value))
+          .map(([name]) => name)
+      ),
+    )
+    // Only props declared in this repository count: Preact's HTML attributes are its own docs'.
+    const root = new URL("../", import.meta.url).href
+    const own = (file: string) => file.startsWith(root) && !file.includes("/node_modules/")
+    const sections = new URL("./sections/", import.meta.url)
+    const demoSources: string[] = []
+    for await (const entry of Deno.readDir(sections)) {
+      if (entry.isFile && entry.name.endsWith(".tsx") && !entry.name.endsWith(".test.tsx")) {
+        demoSources.push(await Deno.readTextFile(new URL(entry.name, sections)))
+      }
+    }
+    const unnamed = unnamedProps(
+      CARDS,
+      (component) => components.has(component) ? propNames(component, byName, own) : undefined,
+      demoSources,
+    ).filter((name) => !UNNAMED_KINDS.some(({ test }) => test(name.split(".")[1])))
+    // A prop fails until its card names it.
+    expect(unnamed).toEqual([])
+  })
+})
+
+describe("unnamedProps", () => {
+  const ownProps = (component: string) =>
+    ({ Badge: new Set(["text", "color", "size", "tone", "children"]), Field: null } as Record<
+      string,
+      Set<string> | null
+    >)[component]
+
+  it("counts a props row, a snippet attribute and a demo attribute, and nothing else", () => {
+    const cards = [
+      { name: "Badge", snippet: `<Badge text="paid" />`, propRows: ["size / tone"] },
+      { name: "Field", snippet: `<Field x="1" />`, propRows: [] },
+    ]
+    expect(unnamedProps(cards, ownProps, [])).toEqual(["Badge.color"])
+    expect(unnamedProps(cards, ownProps, [`<Badge color={c}>x</Badge>`])).toEqual([])
+    // A prop written on another component's tag names nothing for this one.
+    expect(unnamedProps(cards, ownProps, [`<Other color="red" />`])).toEqual(["Badge.color"])
   })
 })
 
@@ -184,6 +263,22 @@ describe("propNames", () => {
       declarations: [{ kind: "function", def: { params: [{ tsType: ref("LooseProps") }] } }],
     },
     { name: "LooseProps", declarations: [indexed(["href"])] },
+    {
+      name: "Own",
+      declarations: [{ kind: "function", def: { params: [{ tsType: ref("OwnProps") }] } }],
+    },
+    {
+      name: "OwnProps",
+      declarations: [{
+        ...iface(["label"]),
+        location: { filename: "file:///repo/own.ts" },
+        def: { ...iface(["label"]).def, extends: [ref("HtmlProps")] },
+      }],
+    },
+    {
+      name: "HtmlProps",
+      declarations: [{ ...iface(["title"]), location: { filename: "file:///preact/jsx.d.ts" } }],
+    },
   ] as never])
 
   function ref(typeName: string) {
@@ -223,7 +318,44 @@ describe("propNames", () => {
     expect(propNames("Loose", byName)).toBeNull()
   })
 
+  it("counts only props declared in an own file when asked to", () => {
+    expect(propNames("Own", byName)).toEqual(new Set(["label", "title"]))
+    const own = (file: string) => file.startsWith("file:///repo/")
+    expect(propNames("Own", byName, own)).toEqual(new Set(["label"]))
+  })
+
   it("calls a name with no declaration open, not empty", () => {
     expect(propNames("Missing", byName)).toBeNull()
+  })
+
+  it("drops the keys an Omit names and keeps only those a Pick names", () => {
+    /** A one-parameter component whose props are `wrapper<WideProps, keys>`. */
+    const wrapped = (wrapper: string, keys: unknown) =>
+      declarationsByName([[
+        {
+          name: "Wrapped",
+          declarations: [{
+            kind: "function",
+            def: {
+              params: [{
+                tsType: {
+                  kind: "typeRef",
+                  value: { typeName: wrapper, typeParams: [ref("WideProps"), keys] },
+                },
+              }],
+            },
+          }],
+        },
+        { name: "WideProps", declarations: [iface(["text", "href", "mode"])] },
+      ] as never])
+    const key = (name: string) => ({ kind: "literal", value: { kind: "string", string: name } })
+    const keys = { kind: "union", value: [key("href"), key("mode")] }
+    expect(propNames("Wrapped", wrapped("Omit", keys))).toEqual(new Set(["text"]))
+    expect(propNames("Wrapped", wrapped("Omit", key("href")))).toEqual(new Set(["text", "mode"]))
+    expect(propNames("Wrapped", wrapped("Pick", keys))).toEqual(new Set(["href", "mode"]))
+    // Keys this reader cannot list (`keyof T`, a type parameter) keep every prop of the first type.
+    const opaque = { kind: "typeOperator", value: { operator: "keyof", tsType: ref("WideProps") } }
+    expect(propNames("Wrapped", wrapped("Omit", opaque))).toEqual(new Set(["text", "href", "mode"]))
+    expect(propNames("Wrapped", wrapped("Pick", opaque))).toEqual(new Set(["text", "href", "mode"]))
   })
 })

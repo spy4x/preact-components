@@ -1,13 +1,15 @@
 name: Pages
 
-# Deploys `main` to GitHub Pages, and does nothing else. Every check, the browser run included,
-# lives in Woodpecker (`.woodpecker.yml`); GitHub Pages can only be deployed by a GitHub workflow,
-# which is why this file exists at all.
+# Deploys `main` to GitHub Pages, and does nothing else. Every check lives in Woodpecker
+# (`.woodpecker/woodpecker.yml`); GitHub Pages can only be deployed by a GitHub workflow, which is
+# why this file exists at all.
 #
 # The deploy waits for Woodpecker: Woodpecker posts a commit status when its push build of `main`
 # ends, and that status event starts this workflow. Only a green `ci/woodpecker/push/woodpecker`
-# status deploys, so a red check, build or browser part never reaches the site. A `status` event
-# runs the workflow file from `main`, whatever commit the status is for.
+# status deploys, so a red `check` or `publish-dry` never reaches the site. That push build runs no
+# browser step: the same commit's pull request ran them, and the nightly run repeats them on `main`
+# (see the comment above `browser_when` in `.woodpecker/woodpecker.yml`). A `status` event runs the
+# workflow file from `main`, whatever commit the status is for.
 on:
   status:
 

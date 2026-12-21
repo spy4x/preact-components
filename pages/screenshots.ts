@@ -1,10 +1,10 @@
 /**
  * Takes the screenshots of the UI guide from a local build, with the browser the checks use: the
- * README's hero and the two pictures under `docs/maintaining.md` → "Screenshots".
+ * two pictures under `docs/maintaining.md` → "Screenshots".
  *
  * Serves `pages/dist` the way `verify.ts` does, launches headless Chromium once, and writes PNGs to
  * `docs/screenshots/`: the guide at 1280×800 CSS pixels and a device pixel ratio of 2 (2560×1600,
- * 16:10) in the light, dark and ink palettes, and the 1280×640 social preview GitHub asks for.
+ * 16:10) in the light and ink palettes, and the 1280×640 social preview GitHub asks for.
  * Build first — this script, like `verify`, serves whatever `dist/` holds:
  *
  * ```bash
@@ -22,7 +22,7 @@
 
 import { join } from "@std/path"
 import { connect, debuggingPort, type Devtools, poll } from "./checks/harness.ts"
-import { shutdownChromium } from "./launch.ts"
+import { shutdownChromium, spawnChromium } from "./launch.ts"
 import { serveDist } from "./serve.ts"
 import { DEFAULT_BASE, normalizeBase } from "./src/site.ts"
 
@@ -60,8 +60,6 @@ interface Shot {
 }
 
 const SHOTS: Shot[] = [
-  { file: "guide-overview-light.png", hash: "#/", palette: Palette.LIGHT, ...wide() },
-  { file: "guide-overview-dark.png", hash: "#/", palette: Palette.DARK, ...wide() },
   { file: "guide-ui-ink.png", hash: "#/ui", palette: Palette.INK, ...wide() },
   { file: "guide-charts-light.png", hash: "#/charts", palette: Palette.LIGHT, ...wide() },
   {
@@ -232,24 +230,7 @@ async function main(): Promise<void> {
   }
 
   try {
-    process = new Deno.Command(chromium, {
-      args: [
-        "--headless=new",
-        "--no-sandbox",
-        "--disable-gpu",
-        "--disable-dev-shm-usage",
-        "--no-first-run",
-        // Keep the checks silent: a demo such as `YouTubeVideo` autoplays once it is pressed, and
-        // headless Chromium plays its sound through the machine's speakers.
-        "--mute-audio",
-        "--hide-scrollbars",
-        "--remote-debugging-port=0",
-        `--user-data-dir=${profile}`,
-        "about:blank",
-      ],
-      stdout: "null",
-      stderr: "null",
-    }).spawn()
+    process = spawnChromium(chromium, profile, ["--hide-scrollbars"])
     devtools = await connect(await debuggingPort(profile))
     await devtools.send("Page.enable", {})
     if (ARGS.review && !ARGS.out) throw new Error("--review needs --out=<directory>")

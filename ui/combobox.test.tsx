@@ -462,6 +462,74 @@ describe("comboboxKeyAction", () => {
   })
 })
 
+// https://github.com/spy4x/preact-components/issues/1913: the keyboard reached and chose options
+// the app marked unselectable.
+describe("keys skip disabled options", () => {
+  /** A predicate for `nextComboboxState` that disables the given indexes. */
+  const off = (...indexes: number[]) => (index: number) => indexes.includes(index)
+
+  it("moves ArrowDown past a disabled option", () => {
+    expect(nextComboboxState(openAt(0), "ArrowDown", 4, off(1)).activeIndex).toBe(2)
+  })
+
+  it("moves ArrowUp past a disabled option", () => {
+    expect(nextComboboxState(openAt(2), "ArrowUp", 4, off(1)).activeIndex).toBe(0)
+  })
+
+  it("opens on the first enabled option from closed", () => {
+    expect(nextComboboxState(closed, "ArrowDown", 4, off(0, 1))).toEqual({
+      activeIndex: 2,
+      isOpen: true,
+      handled: true,
+    })
+    expect(nextComboboxState(closed, "ArrowUp", 4, off(3)).activeIndex).toBe(2)
+  })
+
+  it("wraps past disabled options at the end of the list", () => {
+    expect(nextComboboxState(openAt(3), "ArrowDown", 4, off(0, 1)).activeIndex).toBe(2)
+  })
+
+  it("sends Home to the first enabled option", () => {
+    expect(nextComboboxState(openAt(3), "Home", 4, off(0, 1)).activeIndex).toBe(2)
+  })
+
+  it("sends End to the last enabled option", () => {
+    expect(nextComboboxState(openAt(0), "End", 4, off(1, 3)).activeIndex).toBe(2)
+  })
+
+  it("keeps the list open with nothing active when every option is disabled", () => {
+    const all = off(0, 1, 2, 3)
+    expect(nextComboboxState(closed, "ArrowDown", 4, all)).toEqual({
+      activeIndex: -1,
+      isOpen: true,
+      handled: true,
+    })
+    expect(nextComboboxState(openAt(-1), "Home", 4, all)).toEqual({
+      activeIndex: -1,
+      isOpen: true,
+      handled: true,
+    })
+  })
+
+  it("selects nothing on Enter over a disabled option and keeps the list as it was", () => {
+    expect(comboboxKeyAction("Enter", openAt(1), 4, off(1))).toEqual({
+      state: openAt(1),
+      preventDefault: true,
+      stopPropagation: false,
+      select: -1,
+    })
+  })
+
+  it("selects an enabled option on Enter and closes, as without disabled options", () => {
+    expect(comboboxKeyAction("Enter", openAt(2), 4, off(1))).toEqual({
+      state: closed,
+      preventDefault: true,
+      stopPropagation: false,
+      select: 2,
+    })
+  })
+})
+
 describe("ids and aria-activedescendant", () => {
   it("derives the listbox id from the base id", () => {
     expect(comboboxListboxId("cb")).toBe("cb-listbox")
@@ -597,6 +665,12 @@ describe("Combobox markup", () => {
     expect(html).toContain('role="combobox"')
     expect(html).toContain('aria-expanded="false"')
     expect(html).toContain('aria-autocomplete="list"')
+  })
+
+  it("turns spell-check off on the input, which holds a label or a query, never prose", () => {
+    const html = render(<Combobox items={items} value="ETH" onChange={() => {}} />)
+
+    expect(html.match(/<input[^>]*>/)?.[0]).toContain('spellcheck="false"')
   })
 
   it("carries no active descendant while closed", () => {

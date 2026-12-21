@@ -15,7 +15,7 @@
  */
 
 import { Cluster, Grid, Section, Stack } from "@spy4x/preact-ui/layout"
-import { InlineMarkdown } from "./markdown.tsx"
+import { MarkdownText } from "@spy4x/preact-ui/markdown-text"
 
 /** Classes documented by {@link CatalogInstructions}, grouped by what they are for. */
 export const documentedClasses: Record<string, string[]> = {
@@ -47,6 +47,7 @@ export const documentedClasses: Record<string, string[]> = {
     "bg-selected-hover",
     "bg-selected-soft-hover",
     "bg-hover",
+    "text-danger-on-hover",
     "bg-track",
     "bg-foreground",
     "text-canvas",
@@ -56,6 +57,9 @@ export const documentedClasses: Record<string, string[]> = {
     "text-info",
     "border-info",
     "text-info-foreground",
+    "bg-primary-fill",
+    "bg-primary-fill-hover",
+    "text-primary-fill-foreground",
     "bg-danger-fill",
     "bg-danger-fill-hover",
     "text-danger-foreground",
@@ -283,27 +287,28 @@ export function CatalogInstructions() {
           <Stack gap="sm" class="max-w-prose">
             <p>
               Every class below is a Tailwind 4 utility emitted by{" "}
-              <InlineMarkdown text="`preset.css`. Import `tokens.css`" />{" "}
+              <MarkdownText inline text="`preset.css`. Import `tokens.css`" />{" "}
               before it to get the palette these utilities read; the presets fall back to the
               library's own values if you skip it.
             </p>
             <p>
-              Put <ClassChip name="theme-base" /> on <InlineMarkdown text="`<body>`" />{" "}
+              Put <ClassChip name="theme-base" /> on <MarkdownText inline text="`<body>`" />{" "}
               to opt into the document-level font, colour and canvas — nothing is applied to the
               host page by importing the preset. Lay a page out with{" "}
-              <InlineMarkdown text="`Page`, `Section`, `Stack` and `Grid` from `@spy4x/preact-ui/layout`" />;
-              {" "}
-              <ClassChip name="page-layout" />{" "}
+              <MarkdownText
+                inline
+                text="`Page`, `Section`, `Stack` and `Grid` from `@spy4x/preact-ui/layout`"
+              />; <ClassChip name="page-layout" />{" "}
               still gives the standard page width, and is deprecated in their favour.
             </p>
             <p>
-              Put <ClassChip name="dark" /> on <InlineMarkdown text="`<html>`" />{" "}
+              Put <ClassChip name="dark" /> on <MarkdownText inline text="`<html>`" />{" "}
               for the dark palette. On an element it repaints the tokens for that subtree only, so
               the subtree stays dark in both themes, as{" "}
-              <InlineMarkdown text="`WindowFrame`" />'s terminal does.
+              <MarkdownText inline text="`WindowFrame`" />'s terminal does.
             </p>
             <p>
-              The <InlineMarkdown text="`ui/`" />{" "}
+              The <MarkdownText inline text="`ui/`" />{" "}
               primitives in this catalogue deliberately do not use these classes: they inline their
               own utilities so they render without the token layer. Reach for a component first and
               a class second.
@@ -329,7 +334,7 @@ export function CatalogInstructions() {
             <ul class="list-disc pl-6">
               {Object.entries(removedClasses).map(([name, replacement]) => (
                 <li key={name}>
-                  <ClassChip name={name} /> — <InlineMarkdown text={replacement} />
+                  <ClassChip name={name} /> — <MarkdownText inline text={replacement} />
                 </li>
               ))}
             </ul>

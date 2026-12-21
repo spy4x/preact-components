@@ -18,6 +18,7 @@ function quickAdd(page: Page) {
     notice: card.locator(`[data-e2e="quick-add"] p[id$="-notice"]:not([aria-hidden])`),
     added: part("-added"),
     busy: part("-busy"),
+    refuse: part("-refuse"),
   }
 }
 
@@ -197,6 +198,28 @@ function quickAddSpecs(): Spec[] {
         await textIs(added, "added 0: ")
         await input.press("Enter")
         await added.filter({ hasText: `added 1: {"title":"Second"` }).waitFor()
+      },
+    },
+    {
+      name:
+        "QuickAdd: an add whose onAdd promise rejects keeps the typed line and moves focus back to the field; once accepted, the same line is added",
+      pageId: "ui",
+      run: async (page) => {
+        const { input, submit, added, refuse } = quickAdd(page)
+        await refuse.click()
+        await refuse.filter({ hasText: /^Accept adds$/ }).waitFor()
+        await input.fill("Call Anna #work")
+        // The button takes the focus from the field, so focus back in it means the promise settled.
+        await submit.click()
+        await input.and(page.locator(":focus:not([readonly])")).waitFor()
+        if (await input.inputValue() !== "Call Anna #work") {
+          throw new Error(`the field holds "${await input.inputValue()}" after a refused add`)
+        }
+        await textIs(added, "added 0: ")
+        await refuse.click()
+        await input.press("Enter")
+        await added.filter({ hasText: `added 1: {"title":"Call Anna","tags":["work"]` }).waitFor()
+        await input.and(page.locator(":focus:placeholder-shown")).waitFor()
       },
     },
     {

@@ -7,6 +7,9 @@ import { addTags, splitTagText, TagInput, tagInputKeyAction, tagSuggestions } fr
 /** A key press with no modifier held. */
 const key = (name: string) => ({ key: name, altKey: false, ctrlKey: false, metaKey: false })
 
+/** The `class` of the bordered field that holds the chips and the text input. */
+const fieldClass = (html: string) => html.match(/class="([^"]*rounded-primary border[^"]*)"/)?.[1]
+
 const closed = { activeIndex: -1, isOpen: false }
 
 describe("addTags", () => {
@@ -215,7 +218,15 @@ describe("TagInput", () => {
     expect(html).toMatch(/<input[^>]*id="task-tags"/)
     expect(html).toContain('aria-describedby="task-tags-error task-tags-hint"')
     expect(html).toContain('aria-invalid="true"')
-    expect(html).toContain("border-danger")
+    // The field joins its classes without merging, so the calm border must not ride along.
+    expect(fieldClass(html)).toContain("border-danger")
+    expect(fieldClass(html)).not.toContain("border-control")
+  })
+
+  it("draws the calm border on a valid field", () => {
+    const html = render(<TagInput ariaLabel="Tags" value={[]} onChange={() => {}} />)
+    expect(fieldClass(html)).toContain("border-control")
+    expect(fieldClass(html)).not.toContain("border-danger")
   })
 
   it("shows its own error, described and invalid, outside Field", () => {

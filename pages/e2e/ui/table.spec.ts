@@ -1,6 +1,6 @@
 import type { Locator, Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
-import { axePasses } from "./shared.ts"
+import { axeCleanIn } from "../axe-clean.ts"
 
 /** The stacked demo's body rows: one per transaction in the `Table` card's data. */
 const ROWS = 3
@@ -125,7 +125,7 @@ function stackedTableSpecs(): Spec[] {
       run: async (page) => {
         await stackedDemo(page, 390)
         await page.addStyleTag({ content: `[data-card-part="demo"] { background-image: none; }` })
-        return await axePasses(page, ["#demo-Table"])
+        return await axeCleanIn(page, ["#demo-Table"])
       },
     })),
     {
@@ -157,6 +157,44 @@ function stackedTableSpecs(): Spec[] {
   ]
 }
 
+/**
+ * A short `Table` ends right under its last row, with no fixed minimum height leaving an empty
+ * band below the table (#1799).
+ */
+function shortTableHeightSpec(): Spec {
+  return {
+    name: "Table with a few rows has no empty band below its rows",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1440, height: 800 })
+      const table = page.locator(`#demo-Table table:has([data-e2e="ui-guide-row"])`)
+      const frame = page.locator(`#demo-Table div:has(> table [data-e2e="ui-guide-row"])`)
+      await table.waitFor()
+      const { tableHeight, frameHeight } = await frame.evaluate((node) => {
+        const inner = node.querySelector("table")!
+        return {
+          tableHeight: inner.getBoundingClientRect().height,
+          frameHeight: node.getBoundingClientRect().height,
+        }
+      })
+      if (tableHeight >= 290) {
+        throw new Error(
+          `the demo table is ${tableHeight.toFixed(1)}px tall, too tall to expose a 300px minimum`,
+        )
+      }
+      const gap = frameHeight - tableHeight
+      if (gap > 2) {
+        throw new Error(
+          `the frame is ${frameHeight.toFixed(1)}px tall for a ${tableHeight.toFixed(1)}px table ` +
+            `(${gap.toFixed(1)}px empty band below its rows)`,
+        )
+      }
+      return `frame ${frameHeight.toFixed(1)}px around ${tableHeight.toFixed(1)}px table`
+    },
+  }
+}
+
 export const specs: readonly Spec[] = [
   ...stackedTableSpecs(),
+  shortTableHeightSpec(),
 ]

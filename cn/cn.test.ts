@@ -1,5 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { PRESET_CSS } from "../theme/preset-css.ts"
 import { cn } from "./cn.ts"
 
 describe("cn", () => {
@@ -63,9 +64,8 @@ describe("cn", () => {
     expect(cn("shadow-raised", "shadow-black/20")).toBe("shadow-raised shadow-black/20")
   })
 
-  it("lets every shadow, radius and padding utility in the theme preset be overridden", async () => {
-    const css = await Deno.readTextFile(new URL("../theme/preset.css", import.meta.url))
-    const names = [...css.matchAll(/@utility ((shadow|rounded|p[xytrbse]?)-[\w-]+)/g)]
+  it("lets every shadow, radius and padding utility in the theme preset be overridden", () => {
+    const names = [...PRESET_CSS.matchAll(/@utility ((shadow|rounded|p[xytrbse]?)-[\w-]+)/g)]
     // The Tailwind class that must replace each theme utility, by its prefix.
     const overrides: Record<string, string> = {
       shadow: "shadow-none",

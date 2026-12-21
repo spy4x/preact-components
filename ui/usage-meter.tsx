@@ -211,14 +211,14 @@ export function UsageMeter({
         </span>
         <span
           aria-hidden="true"
-          class="pc-num ms-auto min-w-0 break-words text-end text-xs font-semibold"
+          class="pc-num ms-auto min-w-0 break-words text-balance text-end text-xs font-semibold"
         >
           {value}
         </span>
       </div>
       <div
         aria-hidden="true"
-        class="relative h-2 w-full overflow-hidden rounded-full bg-track dark:bg-hover"
+        class="relative h-2 w-full overflow-hidden rounded-full bg-track dark:bg-hover [[data-theme=ink]_&]:bg-track"
       >
         {reading.fill > 0 && (
           <div

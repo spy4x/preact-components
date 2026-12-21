@@ -65,6 +65,8 @@ export default {
   "InstallPrompt.dismiss": "Agora não",
   "InstallPrompt.failed": "Não deu certo. Tente de novo.",
   "InstallPrompt.install": "Instalar",
+  "InstallPrompt.installGone":
+    "A instalação não abriu. Você pode instalar o app depois pelo menu do navegador.",
   "InstallPrompt.iosAfter": "e depois em Adicionar à Tela de Início.",
   "InstallPrompt.iosBefore": "Toque em",
   "InstallPrompt.iosInApp":
@@ -82,8 +84,14 @@ export default {
   "MailedCodeStep.invalid": "Esse não parece ser o código que enviamos. Confira e tente de novo.",
   "MailedCodeStep.resend": "peça um código novo",
   "MailedCodeStep.resent": "Um código novo está a caminho.",
+  "MailedCodeStep.spam": "Não chegou? Confira a pasta de spam.",
   "MailedCodeStep.submit": "Continuar",
   "MailedCodeStep.title": "Confira seu e-mail",
+  "MailedCodeStep.waiting": {
+    "one": "Você poderá enviar de novo em {count} segundo.",
+    "many": "Você poderá enviar de novo em {count} segundos.",
+    "other": "Você poderá enviar de novo em {count} segundos.",
+  },
   "MailedCodeStep.wrongEmail": "E-mail errado?",
   "PushSettings.blocked":
     "As notificações estão bloqueadas para este app. Para permitir, abra as configurações do navegador para este site (ou as configurações de notificação do dispositivo), mude Notificações para Permitir e volte aqui.",
@@ -105,6 +113,7 @@ export default {
   "PushSettings.unavailable": "As notificações ainda não foram configuradas neste app.",
   "PushSettings.unsupported": "Este navegador não consegue mostrar notificações.",
   "Rail.close": "Fechar",
+  "Rail.countedName": "{label}, {counter}",
   "Rail.more": "Mais",
   "Rail.nav": "Navegação principal",
   "Rail.sidebar": "Barra lateral",

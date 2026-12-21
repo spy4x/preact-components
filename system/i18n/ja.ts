@@ -58,6 +58,8 @@ export default {
   "InstallPrompt.dismiss": "今はしない",
   "InstallPrompt.failed": "うまくいきませんでした。もう一度お試しください。",
   "InstallPrompt.install": "インストール",
+  "InstallPrompt.installGone":
+    "インストール画面が開きませんでした。あとでブラウザのメニューからアプリをインストールできます。",
   "InstallPrompt.iosAfter": "をタップし、「ホーム画面に追加」を選んでください。",
   "InstallPrompt.iosBefore": "共有ボタン",
   "InstallPrompt.iosInApp":
@@ -73,8 +75,12 @@ export default {
   "MailedCodeStep.invalid": "送信したコードと形式が違うようです。確認してもう一度お試しください。",
   "MailedCodeStep.resend": "新しいコードを送信する",
   "MailedCodeStep.resent": "新しいコードを送信しました。",
+  "MailedCodeStep.spam": "届いていませんか？迷惑メールフォルダを確認してください。",
   "MailedCodeStep.submit": "続ける",
   "MailedCodeStep.title": "受信トレイを確認してください",
+  "MailedCodeStep.waiting": {
+    "other": "{count}秒後にもう一度送信できます。",
+  },
   "MailedCodeStep.wrongEmail": "メールアドレスが違いますか？",
   "PushSettings.blocked":
     "このアプリの通知はブロックされています。許可するには、ブラウザのこのサイトの設定（またはデバイスの通知設定）を開き、通知を「許可」にしてから、この画面に戻ってください。",
@@ -96,6 +102,7 @@ export default {
   "PushSettings.unavailable": "このアプリではまだ通知が設定されていません。",
   "PushSettings.unsupported": "このブラウザは通知に対応していません。",
   "Rail.close": "閉じる",
+  "Rail.countedName": "{label}、{counter}",
   "Rail.more": "その他",
   "Rail.nav": "メインナビゲーション",
   "Rail.sidebar": "サイドバー",

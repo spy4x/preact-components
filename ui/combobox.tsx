@@ -35,6 +35,9 @@ import { useLabels } from "./i18n.tsx"
  * `Modal`, so the first press closes the list and the second closes the dialog. A closed combobox
  * lets `Escape` bubble, so the dialog around it still closes on one press.
  *
+ * Focus alone never opens the list, whether Tab, `autofocus` or code moved it; a click on the
+ * input, typing or an opening key below does.
+ *
  * | Key                   | Closed                                    | Open                                    |
  * | --------------------- | ----------------------------------------- | --------------------------------------- |
  * | `ArrowDown`           | opens, activates the first option         | activates the next option, wrapping     |
@@ -45,6 +48,9 @@ import { useLabels } from "./i18n.tsx"
  * | `Enter`               | consumed, no-op                           | selects the active option, closes       |
  * | `Escape`              | consumed, no-op, reaches a dialog         | closes, drops the query, stops there    |
  * | `Tab`                 | not consumed anywhere                     | list closes when focus leaves the input |
+ *
+ * "Option" in the table means an enabled one: the keys skip a disabled option, and `Enter` on one
+ * changes nothing.
  */
 export type ComboboxKey =
   | "ArrowDown"
@@ -214,15 +220,20 @@ export function comboboxSections<T>(
  *
  * The component's key handler takes the same path, so what these tests pin is what the browser runs.
  *
+ * Arrows, `Home` and `End` step over a disabled option, and over every one, which leaves nothing
+ * active. `Enter` on a disabled option changes nothing.
+ *
  * @param state State before the press.
  * @param key The pressed key, from the table above.
  * @param count Length of the *filtered* list — the list on screen, not the `items` prop.
+ * @param isDisabled Whether the option at an index may not be highlighted or chosen. Default: none.
  * @returns The next state, plus `handled: false` for a key the combobox does not act on.
  */
 export function nextComboboxState(
   state: ComboboxState,
   key: ComboboxKey,
   count: number,
+  isDisabled: (index: number) => boolean = () => false,
 ): ComboboxKeyResult {
   const { activeIndex, isOpen } = state
   const empty = count === 0
@@ -234,24 +245,38 @@ export function nextComboboxState(
     isOpen: open,
     handled: true,
   })
+  /** The first enabled index from `start` on, stepping by `step` and wrapping; `-1` for none. */
+  const enabled = (start: number, step: 1 | -1) => {
+    for (let i = 0; i < count; i++) {
+      const index = (start + step * i + count) % count
+      if (!isDisabled(index)) return index
+    }
+    return -1
+  }
 
   switch (key) {
     case "ArrowDown":
       if (empty) return next(activeIndex, true)
-      return next(activeIndex >= last ? first : activeIndex < first ? first : activeIndex + 1, true)
+      return next(
+        enabled(activeIndex >= last ? first : activeIndex < first ? first : activeIndex + 1, 1),
+        true,
+      )
     case "ArrowUp":
       if (empty) return next(activeIndex, true)
-      return next(activeIndex <= first ? last : activeIndex > last ? last : activeIndex - 1, true)
+      return next(
+        enabled(activeIndex <= first ? last : activeIndex > last ? last : activeIndex - 1, -1),
+        true,
+      )
     case "Alt+ArrowDown":
       return next(-1, true)
     case "Alt+ArrowUp":
       return next(-1, false)
     case "Home":
-      return isOpen && !empty ? next(first, true) : keep()
+      return isOpen && !empty ? next(enabled(first, 1), true) : keep()
     case "End":
-      return isOpen && !empty ? next(last, true) : keep()
+      return isOpen && !empty ? next(enabled(last, -1), true) : keep()
     case "Enter":
-      return isOpen ? next(-1, false) : keep()
+      return isOpen && !(activeIndex >= 0 && isDisabled(activeIndex)) ? next(-1, false) : keep()
     case "Escape":
       return isOpen ? next(-1, false) : keep()
     default:
@@ -276,7 +301,8 @@ export interface ComboboxKeyAction {
 
 /**
  * The whole key decision table of the combobox: state, `preventDefault` and selection, decided
- * purely from the key, the current state and the length of the filtered list.
+ * purely from the key, the current state, the length of the filtered list and which of its options
+ * are disabled.
  *
  * A superset of {@link nextComboboxState}, which owns the highlight arithmetic. This function adds
  * the two things the DOM handler needs beyond it: whether the key belongs to the browser after all,
@@ -290,20 +316,24 @@ export interface ComboboxKeyAction {
  * @param key Key from the table above.
  * @param state State before the press.
  * @param count Length of the filtered list.
+ * @param isDisabled Whether the option at an index may not be highlighted or chosen. Default: none.
  */
 export function comboboxKeyAction(
   key: ComboboxKey,
   state: ComboboxState,
   count: number,
+  isDisabled: (index: number) => boolean = () => false,
 ): ComboboxKeyAction {
-  const target = nextComboboxState(state, key, count)
+  const target = nextComboboxState(state, key, count, isDisabled)
   const next: ComboboxState = { activeIndex: target.activeIndex, isOpen: target.isOpen }
   const caret = key === "Home" || key === "End"
   if (key === "Escape") {
     return { state: next, preventDefault: true, stopPropagation: state.isOpen, select: -1 }
   }
   if (key === "Enter") {
-    const chosen = state.isOpen && state.activeIndex >= 0 ? state.activeIndex : -1
+    const chosen = state.isOpen && state.activeIndex >= 0 && !isDisabled(state.activeIndex)
+      ? state.activeIndex
+      : -1
     return { state: next, preventDefault: true, stopPropagation: false, select: chosen }
   }
   return { state: next, preventDefault: !caret || state.isOpen, stopPropagation: false, select: -1 }
@@ -485,14 +515,16 @@ export interface ComboboxProps<T> extends ComboboxNamingProps {
   createErrorMessage?: (query: string) => string
   /** Custom option markup. Keep it inside the `role="option"` element the component renders. */
   renderOption?: (item: T, state: ComboboxOptionState) => ComponentChildren
-  /** Marks an item unselectable: rendered `aria-disabled`, and a click on it does nothing. */
+  /**
+   * Marks an item unselectable: rendered `aria-disabled`, the arrow keys, `Home` and `End` skip it,
+   * and neither a click nor `Enter` selects it.
+   */
   isItemDisabled?: (item: T) => boolean
   /** Shown in the input while nothing is selected. English default, `"Choose…"`; override at will. */
   placeholder?: string
   /**
-   * Renders `autofocus` on the input, so a `Modal` focuses it on open. That first focus leaves the
-   * list closed, so it does not cover the dialog; typing, an arrow key or a click opens it, and
-   * every later focus opens it as usual.
+   * Renders `autofocus` on the input, so a `Modal` focuses it on open. Like any focus, it leaves
+   * the list closed; typing, an arrow key or a click opens it.
    */
   autoFocus?: boolean
   /**
@@ -753,10 +785,6 @@ export function Combobox<T>({
   const rootRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
-  /** `true` while the clear button moves focus back to the input, which then opens nothing. */
-  const quietFocus = useRef(false)
-  /** `true` until the first focus of an `autoFocus` input, the one `autofocus` gives it. */
-  const autofocusPending = useRef(autoFocus === true)
   /** Whether the last render had nothing to show, so the next one can tell arrival from a change. */
   const wasEmpty = useRef(true)
   /** Whether the open list has already shown a highlight, so the next one is a move, not an open. */
@@ -970,6 +998,15 @@ export function Combobox<T>({
   }
 
   const close = () => apply({ isOpen: false, activeIndex: -1 })
+  // Runs once, after hydration. Preact does not overwrite an input's `value` while hydrating, so
+  // text typed before the bundle ran is still in the field and unknown to `draft`. Take it as a
+  // keystroke. Unfocused, it stays as the draft, but only while no selection hides it.
+  useEffect(() => {
+    const text = inputRef.current?.value ?? ""
+    if (controlledQuery !== undefined || text === inputValue) return
+    if (document.activeElement === inputRef.current) onTyped(text)
+    else if (!hasSelection) setQuery(text)
+  }, [])
   useDismiss(rootRef, isOpen.value, close)
 
   /**
@@ -1048,10 +1085,15 @@ export function Combobox<T>({
     if (replacesLabel(event)) event.currentTarget.select()
     const key = comboboxKey(event)
     if (key === undefined) return
-    const action = comboboxKeyAction(key, {
-      activeIndex: active,
-      isOpen: isOpen.value,
-    }, rowCount)
+    const action = comboboxKeyAction(
+      key,
+      {
+        activeIndex: active,
+        isOpen: isOpen.value,
+      },
+      rowCount,
+      (index) => index < rows.length && isDisabled(rows[index]),
+    )
     if (action.preventDefault) event.preventDefault()
     if (action.stopPropagation) event.stopPropagation()
     if (action.select >= 0) {
@@ -1060,7 +1102,7 @@ export function Combobox<T>({
         return
       }
       const item = rows[action.select]
-      if (item !== undefined) select(item)
+      if (item !== undefined && !isDisabled(item)) select(item)
       return
     }
     apply(action.state)
@@ -1169,6 +1211,9 @@ export function Combobox<T>({
           })}
           aria-autocomplete="list"
           autocomplete="off"
+          // The input holds an option's label or a search query, never prose: a spell-check
+          // underline there only marks codes and names as typos.
+          spellcheck={false}
           onInput={(event) => {
             const text = event.currentTarget.value
             if (!isComposingInput(event)) return onTyped(text)
@@ -1178,22 +1223,11 @@ export function Combobox<T>({
             setQuery(text)
             isOpen.value = true
           }}
-          onFocus={() => {
-            // Focus opens the list with the same starting highlight, which is what makes a click on
-            // the input behave like the ARIA combobox pattern expects. The focus `autofocus` gives
-            // on mount, or when a `Modal` opens, is no request for the list: opened there, it
-            // covered the dialog's buttons. A click still opens it, through `onClick`.
-            if (autofocusPending.current) {
-              autofocusPending.current = false
-              return
-            }
-            if (!quietFocus.current) openList()
-          }}
-          onClick={() => {
-            // A second click while the input already has focus fires no `onFocus`, so reopening has
-            // to hang off the click as well.
-            openList()
-          }}
+          // Focus alone opens nothing, whatever moved it: Tab, `autofocus`, or a form's code that
+          // focuses an invalid field after a refused save, where an open list covered the error
+          // and emptied the field. A click, typing or an arrow key is the request, as in the ARIA
+          // editable combobox examples and a native select.
+          onClick={openList}
           onKeyDown={handleKeyDown}
           // Only one thing counts as "still here": focus staying on the input. A `Tab` from the input
           // can land on a descendant, the clear button, and that is a leave, not a stay.
@@ -1206,7 +1240,7 @@ export function Combobox<T>({
           {showClearButton && (hasSelection || hasText) && (
             <button
               type="button"
-              class="btn-input-icon size-7 text-placeholder hover:text-muted"
+              class="btn-input-icon size-7 text-placeholder hover:text-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus"
               aria-label={clearLabel}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => {
@@ -1215,10 +1249,8 @@ export function Combobox<T>({
                 setQuery("")
                 if (isOpen.value) close()
                 // The button goes with the selection, so focus would fall to the page. It returns
-                // to the input, without opening the list: this render still holds the old choice.
-                quietFocus.current = true
+                // to the input, where focus opens nothing.
                 inputRef.current?.focus()
-                quietFocus.current = false
               }}
             >
               <IconXMark class="size-4" />

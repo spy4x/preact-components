@@ -68,8 +68,8 @@ describe("OnboardingChecklist", () => {
     const secondary = footerOf(
       render(<OnboardingChecklist steps={steps} actionVariant="secondary" />),
     )
-    expect(primary).toContain("bg-accent-900")
-    expect(secondary).not.toContain("bg-accent-900")
+    expect(primary).toContain("bg-primary-fill")
+    expect(secondary).not.toContain("bg-primary-fill")
     expect(secondary).toContain("bg-hover")
     const linkSteps: OnboardingStep[] = [{
       id: "budget",
@@ -78,13 +78,13 @@ describe("OnboardingChecklist", () => {
       action: { label: "Set a budget", href: "/budget" },
     }]
     const link = render(<OnboardingChecklist steps={linkSteps} actionVariant="secondary" />)
-    expect(footerOf(link)).not.toContain("bg-accent-900")
+    expect(footerOf(link)).not.toContain("bg-primary-fill")
     const done = steps.map((step) => ({ ...step, done: true }))
     const finish = render(
       <OnboardingChecklist steps={done} onDismiss={noop} actionVariant="secondary" />,
     )
     expect(footerOf(finish)).toContain(">Finish</button>")
-    expect(footerOf(finish)).not.toContain("bg-accent-900")
+    expect(footerOf(finish)).not.toContain("bg-primary-fill")
   })
 
   it("renders a step's link action as a real link", () => {
@@ -123,6 +123,11 @@ describe("OnboardingChecklist", () => {
     expect(footerOf(html)).toMatch(/<button [^>]*>Finish<\/button>/)
     expect(html).toMatch(/<p role="status"[^>]*>All done. You're set up.<\/p>/)
     expect(html).not.toContain(`aria-current="step"`)
+  })
+
+  it("renders nothing for an empty list, so a list still loading never says All done", () => {
+    const html = render(<OnboardingChecklist steps={[]} onDismiss={noop} />)
+    expect(html).toBe("")
   })
 
   it("keeps the status region empty while steps remain, so its message is announced on arrival", () => {

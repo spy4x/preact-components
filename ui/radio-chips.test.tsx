@@ -243,4 +243,25 @@ describe("RadioChips", () => {
       expect.arrayContaining(["has-[:focus-visible]:ring-2", "has-[:focus-visible]:ring-focus"]),
     )
   })
+
+  it("dims a chip whose radio is disabled and lets no pointer reach it", () => {
+    const chip = classesOf(
+      render(<RadioChips legend="Mode" name="mode" options={options} />),
+      "label",
+    )
+
+    expect(chip).toEqual(
+      expect.arrayContaining(["has-[:disabled]:pointer-events-none", "has-[:disabled]:opacity-50"]),
+    )
+  })
+
+  it("keeps the checked fill under the pointer, so hover does not repaint it in the surface's hover", () => {
+    const chip = classesOf(
+      render(<RadioChips legend="Mode" name="mode" options={options} />),
+      "label",
+    )
+
+    expect(chip).toContain("hover:bg-hover")
+    expect(chip).toContain("has-[:checked]:hover:bg-selected")
+  })
 })

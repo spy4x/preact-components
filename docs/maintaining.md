@@ -12,7 +12,8 @@ released together from a `v*` tag by Woodpecker (#150) — see
 [`docs/publishing.md`](./publishing.md).
 
 No published file may name a private application; the known mentions left are tracked in
-[#859](https://github.com/spy4x/preact-components/issues/859). `deno task private-names
+[#1607](https://github.com/spy4x/preact-components/issues/1607) and
+[#1928](https://github.com/spy4x/preact-components/issues/1928). `deno task private-names
 <names-file>` checks every package's dry-run file list before each release tag is pushed — see
 [`docs/pre-publish-checks.md`](./pre-publish-checks.md).
 
@@ -64,7 +65,22 @@ Decisions already taken with the test in `AGENTS.md` ("What belongs in this libr
   `Cluster` and `Grid` and their named gaps: [`docs/spacing.md`](./spacing.md).
 - **The icon gallery is the self-documenting piece** — a new icon appears in the catalogue with no
   maintenance.
+- **Regenerate the class lists after a class change.** Every Tailwind class a package renders is
+  listed in `theme/classes/<package>.ts`, one generated file per package, and
+  `theme/component-classes.ts` joins them into `COMPONENT_CLASSES`. After adding or removing a class
+  in any package, run `deno task --cwd theme generate`; `theme/component-classes.test.ts` names the
+  package whose list is stale.
 - **MIT.**
+
+## Generated llms files
+
+`deno task llms` (`infra/scripts/llms-txt.ts`) writes one committed file per published package,
+`llms/<package>.txt`: one tab-separated line per export (name, kind, import specifier, summary).
+One file per package lets two PRs in different packages merge without a conflict. The site build
+(`pages/build.ts`) joins them with `readLlms` in `infra/scripts/llms-join.ts`: a header and every
+package's lines become `<site>/llms.txt`, a header and every package README become
+`<site>/llms-full.txt`. Neither joined file is committed. `infra/scripts/llms-txt.test.ts` fails
+on a stale, missing or extra file in `llms/`.
 
 ## Relationship to other repos
 
