@@ -97,9 +97,9 @@
  * previous button sits on the right, both swap: Left and a rightward swipe go to the next image. It
  * counts only a single finger that travels at least {@link SWIPE_MIN_PX} sideways and more sideways
  * than up or down, so a pinch or a vertical drag does nothing. At full size a swipe pans the image
- * and never pages; Left and Right still do. Touch events rather than pointer
- * events: the browser cancels a pointer the moment it starts a pan of its own, and a touch still
- * ends.
+ * and never pages. Left and Right pan when the full-size image area has focus and page from
+ * the other controls. Touch events still end when the browser starts its own pan and cancels
+ * pointer events.
  */
 
 import { join } from "@spy4x/preact-cn/join"
