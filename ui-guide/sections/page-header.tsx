@@ -118,6 +118,7 @@ function PageHeaderDemo() {
       <PageHeader
         title="Notes"
         headingLevel={4}
+        subtitle="Everything you wrote down this week"
         action={
           <PageAction
             label="New note"

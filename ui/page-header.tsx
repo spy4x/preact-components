@@ -121,9 +121,10 @@ export function PageHeader(
         {
           /* On a phone this column asks for the width of its words, at most 160 px, so the actions
             wrap before a long title gets less and a short one keeps them beside it. `min-w-full`
-            counts as 0 for that request, then beats `max-w-40` and fills the column. */
+            counts as 0 for that request, then beats `max-w-40` and fills the column. The subtitle's `w-0` keeps it out of
+            the request the same way. */
         }
-        <div class="flex min-w-full max-w-40 flex-col gap-1 [text-align:left] [text-align-last:left] [&:dir(rtl)]:[text-align:right] [&:dir(rtl)]:[text-align-last:right]">
+        <div class="flex min-w-full max-w-40 sm:max-w-none flex-col gap-1 [text-align:left] [text-align-last:left] [&:dir(rtl)]:[text-align:right] [&:dir(rtl)]:[text-align-last:right]">
           {
             /* The plain title is cut short in its own span: clipping on the heading would clip the
               focus ring of whatever the heading slot puts there. `dir="auto"` gives the span the
@@ -153,7 +154,11 @@ export function PageHeader(
             {heading ?? <span dir="auto" class={OWN_DIRECTION}>{title}</span>}
           </Heading>
           {subtitle && (
-            <p dir="auto" class={`${WRAPS_IN_FULL} text-sm text-muted`} data-e2e={subtitleDataE2E}>
+            <p
+              dir="auto"
+              class={`${WRAPS_IN_FULL} w-0 min-w-full text-sm text-muted sm:w-auto`}
+              data-e2e={subtitleDataE2E}
+            >
               {subtitle}
             </p>
           )}

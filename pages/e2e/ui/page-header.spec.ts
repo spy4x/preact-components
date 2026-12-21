@@ -381,7 +381,7 @@ export const specs: readonly Spec[] = [
   {
     name:
       "PageHeader at 390 and 360 px: a long title or heading slot keeps at least 160 px beside " +
-      "or above a long action and a menu, and a short title shares its row with a short action, " +
+      "or above a long action and a menu, and a short title with a subtitle shares its row with a short action, " +
       "in LTR and RTL",
     pageId: "ui",
     run: async (page) => {
@@ -426,6 +426,33 @@ export const specs: readonly Spec[] = [
         }
       }
       return `title columns ${seen.join(", ")} px`
+    },
+  },
+  {
+    name:
+      "PageHeader at 1440 px in a parent as wide as its content: the phone's 160 px cap is gone, " +
+      "so a title and a subtitle that fit take one line each",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      const card = page.locator("#demo-PageHeader")
+      const seen = await card.evaluate((element) => {
+        const find = (dataE2E: string) =>
+          element.querySelector<HTMLElement>(`[data-e2e="${dataE2E}"]`)!
+        const short = find("page-header-short")
+        const header = short.closest("header")!
+        header.style.width = "max-content"
+        const subtitle = header.querySelector("p")!
+        const subtitleLines = Math.round(
+          subtitle.clientHeight / parseFloat(getComputedStyle(subtitle).lineHeight),
+        )
+        subtitle.remove()
+        const title = short.querySelector("span")!
+        title.textContent = "Groceries for the long weekend"
+        return { subtitleLines, titleCut: title.scrollWidth > title.clientWidth }
+      })
+      expectThat("nothing wraps or is cut", seen.subtitleLines === 1 && !seen.titleCut, seen)
+      return JSON.stringify(seen)
     },
   },
   {
