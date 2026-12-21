@@ -137,9 +137,15 @@ const EARLY_OPENERS: readonly {
   },
 ]
 
-/** Throws with every violation axe finds inside `selector`. */
+/**
+ * Throws with every violation axe finds inside `selector`, with `label-content-name-mismatch` on:
+ * it is off by default as experimental, and a full-page scan with it on reported the trigger and
+ * the rows (#2019).
+ */
 async function scan(page: Page, selector: string): Promise<void> {
-  const { violations } = await new AxeBuilder({ page }).include(selector).analyze()
+  const { violations } = await new AxeBuilder({ page })
+    .options({ rules: { "label-content-name-mismatch": { enabled: true } } })
+    .include(selector).analyze()
   if (violations.length > 0) {
     throw new Error(
       violations.map(({ id, nodes }) =>
@@ -243,6 +249,24 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    // #2019: focus went to the header trigger, and the reader lost their place in the page.
+    name: "SiteSearch: Escape after a button elsewhere on the page opened it with openSiteSearch " +
+      "gives focus back to that button, not to the trigger",
+    pageId: "ui",
+    run: async (page) => {
+      const search = siteSearch(page)
+      const button = page.locator(`[data-e2e="site-search-pricing"]`)
+      await button.scrollIntoViewIfNeeded()
+      await search.trigger.waitFor()
+      await button.focus()
+      await page.keyboard.press("Enter")
+      await search.field.and(page.locator(":focus")).waitFor()
+      await page.keyboard.press("Escape")
+      await search.dialog.waitFor({ state: "hidden" })
+      await button.and(page.locator(":focus")).waitFor()
+    },
+  },
+  {
     name: "SiteSearch: openSiteSearch while an opening waits with keys typed replaces them with " +
       "its query",
     pageId: "ui",
@@ -306,6 +330,24 @@ export const specs: readonly Spec[] = [
       await trigger.focus()
       await page.keyboard.press("p")
       await page.waitForURL(/\/search\?q=p$/, { waitUntil: "commit" })
+    },
+  },
+  {
+    name: "SiteSearch: after its palette failed to load, a click on a trigger given its own " +
+      "searchPage goes to that page",
+    pageId: "ui",
+    run: async (page) => {
+      await page.route(PALETTE_CHUNK, (route) => route.abort())
+      const trigger = page.locator(`button[data-e2e="site-search-icon-open"]`)
+      await trigger.scrollIntoViewIfNeeded()
+      const failed = page.waitForEvent(
+        "requestfailed",
+        (request) => request.url().includes("/site-search-palette-"),
+      )
+      await trigger.hover()
+      await failed
+      await trigger.click()
+      await page.waitForURL(/\/de\/search\?q=$/, { waitUntil: "commit" })
     },
   },
   {
@@ -629,7 +671,8 @@ export const specs: readonly Spec[] = [
     },
   },
   {
-    name: "SiteSearch: with JavaScript off, the trigger is a link to /search?q=",
+    name: "SiteSearch: with JavaScript off, the trigger is a link to /search?q=, or to the " +
+      "searchPage it is given",
     pageId: "ui",
     run: async (page) => {
       const browser = page.context().browser()
@@ -642,6 +685,9 @@ export const specs: readonly Spec[] = [
         const href = await link.getAttribute("href")
         if (href !== "/search?q=") throw new Error(`the trigger links to ${href}`)
         await link.getByText("Search the guide…").waitFor()
+        const icon = await bare.locator(`#demo-SiteSearch a[data-e2e="site-search-icon-open"]`)
+          .getAttribute("href")
+        if (icon !== "/de/search?q=") throw new Error(`the icon trigger links to ${icon}`)
       } finally {
         await context.close()
       }
@@ -700,7 +746,7 @@ export const specs: readonly Spec[] = [
   },
   ...(["light", "dark"] as const).map((colorScheme): Spec => ({
     name: `SiteSearch in the ${colorScheme} palette: axe finds no violation on either trigger or ` +
-      "in the dialog with results, colour contrast included",
+      "in the dialog with results, colour contrast and label-content-name-mismatch included",
     pageId: "ui",
     colorScheme,
     run: async (page) => {

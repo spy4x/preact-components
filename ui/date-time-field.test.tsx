@@ -40,9 +40,9 @@ describe("DateTimeField", () => {
       />,
     )
     expect(summer).toContain(
-      '<span id="at-zone" class="text-sm text-muted">Time zone: <bdi translate="no">Berlin, Europe · GMT+2</bdi></span>',
+      '<span id="at-zone" class="text-sm text-muted">Time zone: <bdi translate="no">Berlin, Europe\u00a0· GMT+2</bdi></span>',
     )
-    expect(winter).toContain('Time zone: <bdi translate="no">Berlin, Europe · GMT+1</bdi>')
+    expect(winter).toContain('Time zone: <bdi translate="no">Berlin, Europe\u00a0· GMT+1</bdi>')
   })
 
   it("describes the input by its zone line, then the field's messages", () => {

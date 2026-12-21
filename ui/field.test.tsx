@@ -159,28 +159,42 @@ describe("Field", () => {
     expect(html).toContain('data-error="email-error"')
   })
 
-  it("renders no error paragraph and no wiring for an empty error", () => {
+  // #2039: a live region that arrives already holding its text is commonly not announced.
+  it("keeps an empty live region with no id and no description while there is no error", () => {
+    const html = render(
+      <Field id="email" label="Email">
+        <input id="email" />
+      </Field>,
+    )
+
+    expect(html).toContain('<p aria-live="polite" aria-atomic="true"></p>')
+    expect(html).not.toContain("email-error")
+    expect(html).not.toContain("aria-describedby")
+  })
+
+  it("keeps the error region empty and unwired for an empty error", () => {
     const html = render(
       <Field id="email" label="Email" error="">
         <input id="email" />
       </Field>,
     )
 
+    expect(html).toContain('<p aria-live="polite" aria-atomic="true"></p>')
     expect(html).not.toContain("email-error")
     expect(html).not.toContain("aria-describedby")
   })
 
-  it("renders the error with a live region pointing at the control's id", () => {
+  it("puts the error in the live region and describes the control by it", () => {
     const html = render(
       <Field id="email" label="Email" error="Enter an address">
         <input id="email" />
       </Field>,
     )
 
-    expect(html).toContain('id="email-error"')
-    expect(html).toContain('aria-live="polite"')
-    expect(html).toContain("Enter an address")
-    expect(html).toContain('class="mt-2 text-sm text-danger"')
+    expect(html).toContain(
+      '<p id="email-error" class="mt-2 text-sm text-danger" aria-live="polite" aria-atomic="true">Enter an address</p>',
+    )
+    expect(html).toContain('aria-describedby="email-error"')
   })
 
   it("renders the hint under the control", () => {
@@ -297,26 +311,28 @@ describe("Field", () => {
   })
 
   for (const hint of [true, false]) {
-    it(`renders no paragraph and no aria-describedby for a hint of ${hint}`, () => {
+    it(`renders no hint paragraph and no aria-describedby for a hint of ${hint}`, () => {
       const html = render(
         <Field id="email" label="Email" hint={hint}>
           <input />
         </Field>,
       )
 
-      expect(html).not.toContain("<p")
+      expect(html).not.toContain("email-hint")
+      expect(html).not.toContain("text-muted")
       expect(html).not.toContain("aria-describedby")
     })
   }
 
-  it("renders no paragraph and no aria-describedby for an empty hint", () => {
+  it("renders no hint paragraph and no aria-describedby for an empty hint", () => {
     const html = render(
       <Field id="email" label="Email" hint="">
         <input type="email" />
       </Field>,
     )
 
-    expect(html).not.toContain("<p")
+    expect(html).not.toContain("email-hint")
+    expect(html).not.toContain("text-muted")
     expect(html).not.toContain("aria-describedby")
   })
 
@@ -509,7 +525,7 @@ describe("Field around a self-labelling control", () => {
     // that claims nothing.
     expect(labelAssociations(html, "archive")).toEqual([0, 1])
     expect(html).toContain(
-      '<label class="pc-label py-3 sm:py-2 gap-2 items-center"><input id="archive"',
+      '<label class="pc-label py-3 sm:py-2 gap-2 items-start"><span class="flex h-lh shrink-0 items-center"><input id="archive"',
     )
     expect(html).toContain('aria-describedby="archive-hint"')
   })

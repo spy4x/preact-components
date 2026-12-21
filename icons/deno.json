@@ -1,15 +1,15 @@
 {
   "name": "@spy4x/preact-icons",
-  "version": "18.2.0",
+  "version": "19.0.0",
   "exports": {
     ".": "./+index.tsx",
     "./registry": "./registry.tsx"
   },
   "tasks": {
-    // Compares every glyph against five npm icon packs (#111, #112, #233). The packs are pinned
+    // Compares every glyph against five npm icon packs. The packs are pinned
     // inside `provenance.ts`, not in an `imports` block here: the task runner installs a member's
     // mapped npm packages before any task in it, so an `imports` entry made every `deno task check`
-    // download all five (#467). Excluded from `deno task check` because it is a one-off audit, not a
+    // download all five. Excluded from `deno task check` because it is a one-off audit, not a
     // regression gate — `provenance.test.ts` covers the normalisation logic there instead, without
     // touching the network. `--lock` keeps the packs' integrity hashes in `provenance.lock`: written
     // to the root `deno.lock`, they would put the packs back on the task runner's install list.

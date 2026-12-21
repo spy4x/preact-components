@@ -17,6 +17,7 @@ import {
   platformCloseHandler,
   restoreFocus,
   shouldRetargetFocus,
+  shouldRetryFocusReturn,
   supportsClosedBy,
   tabWrapTarget,
 } from "./modal-internals.ts"
@@ -359,24 +360,34 @@ describe("isBackdropClick", () => {
 
 describe("isDismissKey", () => {
   it("accepts Escape while the dialog is open", () => {
-    expect(isDismissKey({ key: "Escape" }, true)).toBe(true)
+    expect(isDismissKey({ key: "Escape" }, true, true)).toBe(true)
   })
 
   it("accepts the key it names", () => {
     expect(DISMISS_KEY).toBe("Escape")
-    expect(isDismissKey({ key: DISMISS_KEY }, true)).toBe(true)
+    expect(isDismissKey({ key: DISMISS_KEY }, true, true)).toBe(true)
   })
 
   it("refuses every other key", () => {
     for (const key of ["Esc", "Enter", "Tab", " ", "e", "Escape "]) {
-      expect(isDismissKey({ key }, true), key).toBe(false)
+      expect(isDismissKey({ key }, true, true), key).toBe(false)
     }
   })
 
   it("refuses Escape once the dialog is no longer open", () => {
     // The handler can fire for a dialog that is already closing down another path; a second request
     // would call the caller's close port twice for one dismissal.
-    expect(isDismissKey({ key: "Escape" }, false)).toBe(false)
+    expect(isDismissKey({ key: "Escape" }, false, true)).toBe(false)
+  })
+
+  it("refuses an Escape pressed in a dialog nested inside this one", () => {
+    // https://github.com/spy4x/preact-components/issues/1337: the Escape that closes a
+    // `ConfirmDialog` inside an edit `Modal` bubbles on to the `Modal`, which must stay open.
+    expect(isDismissKey({ key: "Escape", isComposing: false }, true, false)).toBe(false)
+  })
+
+  it("refuses an Escape an input method uses to cancel a word", () => {
+    expect(isDismissKey({ key: "Escape", isComposing: true }, true, true)).toBe(false)
   })
 })
 
@@ -859,6 +870,28 @@ describe("restoreFocus", () => {
 
   it("reports nothing to restore when there is no target", () => {
     expect(restoreFocus(null)).toBe(false)
+  })
+})
+
+// https://github.com/spy4x/preact-components/issues/2114: a nested dialog still open at the restore
+// leaves focus where the teardown drops it, so the restore tries once more after the commit.
+describe("shouldRetryFocusReturn", () => {
+  const body = { name: "body" }
+
+  it("retries when focus fell to the body", () => {
+    expect(shouldRetryFocusReturn(true, body, body)).toBe(true)
+  })
+
+  it("retries when nothing holds focus", () => {
+    expect(shouldRetryFocusReturn(true, null, body)).toBe(true)
+  })
+
+  it("leaves focus that another element holds", () => {
+    expect(shouldRetryFocusReturn(true, { name: "button" }, body)).toBe(false)
+  })
+
+  it("does not focus a trigger that left the page", () => {
+    expect(shouldRetryFocusReturn(false, body, body)).toBe(false)
   })
 })
 

@@ -110,8 +110,9 @@ import {
   IconLens,
   IconXMark,
 } from "@spy4x/preact-icons"
+import { useSignal } from "@preact/signals"
 import type { JSX } from "preact"
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks"
+import { useEffect, useLayoutEffect, useRef } from "preact/hooks"
 import {
   type FocusableElement,
   keepTabInside,
@@ -212,7 +213,10 @@ export interface LightboxProps {
   index: number
   /** Whether the dialog is open. */
   open: boolean
-  /** Close-request port: a real Escape press, a backdrop click, or the close control. */
+  /**
+   * Close-request port: a real Escape press, a backdrop click, or the close control. Not called
+   * when the caller closes the dialog itself, by setting `open` to `false` or unmounting it.
+   */
   onClose: () => void
   /** Called with the new position when Left/Right or the previous/next buttons are used. */
   onIndexChange: (index: number) => void
@@ -317,8 +321,6 @@ interface LatestState {
   index: number
   total: number
   onIndexChange: (index: number) => void
-  /** Whether the image shows at full size, where a swipe pans instead of paging. */
-  fullSize: boolean
 }
 
 /** The English words of `Lightbox`, each one a prop of its own. */
@@ -382,33 +384,22 @@ export function Lightbox(
   const dialogRef = useRef<HTMLDialogElement>(null)
   const imageRef = useRef<HTMLImageElement>(null)
   const restoreTarget = useRef<FocusableElement | null>(null)
-  // Whether the image shows at its natural size, and whether fitting it scaled it down: only then
-  // is there a full size to show. See the module doc's "Full size" paragraph. `useState`, not
-  // `useSignal`: importing `@preact/signals` here put the image-gallery island, which renders a
-  // lightbox, over its size ceiling (`ui/island-bundle.test.ts`), as `ui/image-gallery.tsx` notes.
-  const [fullSize, setFullSize] = useState(false)
-  const [scaledDown, setScaledDown] = useState(false)
-  const latest = useRef<LatestState>({
-    open,
-    index: clampedIndex,
-    total,
-    onIndexChange,
-    fullSize: fullSize,
-  })
-  latest.current = { open, index: clampedIndex, total, onIndexChange, fullSize: fullSize }
+  const fullSize = useSignal(false)
+  const scaledDown = useSignal(false)
+  const latest = useRef<LatestState>({ open, index: clampedIndex, total, onIndexChange })
+  latest.current = { open, index: clampedIndex, total, onIndexChange }
 
   // Measured in the fit layout only: at full size the image is its natural size by definition.
   const measure = () => {
     const image = imageRef.current
-    if (!image || latest.current.fullSize || !image.complete || image.naturalWidth === 0) return
-    setScaledDown(
-      image.naturalWidth > image.clientWidth || image.naturalHeight > image.clientHeight,
-    )
+    if (!image || fullSize.value || !image.complete || image.naturalWidth === 0) return
+    scaledDown.value = image.naturalWidth > image.clientWidth ||
+      image.naturalHeight > image.clientHeight
   }
   const toggleFullSize = () => {
-    setFullSize(!fullSize)
+    fullSize.value = !fullSize.value
   }
-  const canToggle = scaledDown || fullSize
+  const canToggle = scaledDown.value || fullSize.value
 
   // Open/close lifecycle. `showModal()`/`close()` only, never the `open` attribute — a dialog
   // carrying it is non-modal and `showModal()` on it throws, the same measured fact `ui/modal.tsx`
@@ -423,27 +414,34 @@ export function Lightbox(
   //
   // A layout effect, so the dialog is open as soon as the render the click started has run: a
   // caller that reads `dialog[open]` right after its click must not wait for the next paint.
+  //
+  // The caller closes it through the cleanup, which runs when `canOpen` turns false and on unmount
+  // alike: removing an open dialog fires no `close` event, so the unmount closes it first, and
+  // `handleClose` restores focus. That close is the caller's own, not a request, so
+  // `closedByCaller` keeps `onClose` out of it.
   const canOpen = open && total > 0
+  const closedByCaller = useRef(false)
   useLayoutEffect(() => {
     const dialog = dialogRef.current
-    if (!dialog) return
-    if (canOpen) {
-      if (!dialog.open) {
-        restoreTarget.current = document.activeElement as FocusableElement | null
-        dialog.showModal()
-      }
-    } else if (dialog.open) {
+    if (!dialog || !canOpen) return
+    if (!dialog.open) {
+      restoreTarget.current = document.activeElement as FocusableElement | null
+      dialog.showModal()
+    }
+    return () => {
+      if (!dialog.open) return
+      closedByCaller.current = true
       dialog.close()
     }
   }, [canOpen])
 
   // Every image, and every opening, starts fitted.
   useLayoutEffect(() => {
-    setFullSize(false)
-    setScaledDown(false)
-  }, [clampedIndex, canOpen])
+    fullSize.value = false
+    scaledDown.value = false
+  }, [clampedIndex, current?.src, current?.webpSrc, canOpen])
   // A cached image may be complete before `load` could be heard; any other one measures on `load`.
-  useLayoutEffect(measure, [clampedIndex, canOpen, fullSize])
+  useLayoutEffect(measure, [clampedIndex, current?.src, current?.webpSrc, canOpen, fullSize.value])
 
   // Left/Right, attached once on mount rather than only while open, and reading `latest.current`
   // at press time rather than closing over this render's values — see the module doc's "Escape
@@ -459,7 +457,7 @@ export function Lightbox(
       // Alt, Ctrl or Meta with an arrow is the browser's (Back, Forward) or the system's, not ours.
       if (event.altKey || event.ctrlKey || event.metaKey) return
       // Inside the full-size box, Left and Right scroll the image sideways instead of paging.
-      if (state.fullSize && (event.target as Element).closest?.("[data-lightbox-stage]")) return
+      if (fullSize.value && (event.target as Element).closest?.("[data-lightbox-stage]")) return
       const step = inlineStep(event.key, isRightToLeft(dialog))
       if (step === 0) return
       event.preventDefault()
@@ -485,7 +483,7 @@ export function Lightbox(
       )
       start = null
       // At full size one finger pans the image, so it never pages.
-      if (!state.open || state.total <= 1 || state.fullSize || step === 0) return
+      if (!state.open || state.total <= 1 || fullSize.value || step === 0) return
       state.onIndexChange(wrapIndex(state.index, state.total, step))
     }
     const onTouchCancel = () => {
@@ -513,8 +511,11 @@ export function Lightbox(
   // below and re-running `imageGalleryChecks` left its focus-return check green — Chromium restored
   // focus on its own. The call stays anyway, for an engine that does not, and costs nothing beyond a
   // `focus()` on an element that already has it.
+  // Every `close` event: a close request (Escape, the backdrop, the close control) goes to
+  // `onClose`; the caller's own close, through `open` or an unmount, does not.
   const handleClose = () => {
-    onClose()
+    if (closedByCaller.current) closedByCaller.current = false
+    else onClose()
     if (shouldRetargetFocus(restoreTarget.current)) restoreFocus(restoreTarget.current)
     restoreTarget.current = null
   }
@@ -532,10 +533,10 @@ export function Lightbox(
       <button
         type="button"
         onClick={toggleFullSize}
-        aria-label={fullSize ? fitLabel : fullSizeLabel}
+        aria-label={fullSize.value ? fitLabel : fullSizeLabel}
         class={className}
       >
-        {fullSize ? <IconArrowsPointingOut class="size-8" /> : <IconLens class="size-8" />}
+        {fullSize.value ? <IconArrowsPointingOut class="size-8" /> : <IconLens class="size-8" />}
       </button>
     )
 
@@ -599,17 +600,17 @@ export function Lightbox(
               /* At full size the stage scrolls, so it is a named Tab stop a keyboard can scroll. */
             }
             <div
-              class={fullSize ? fullStageClass : stageClass}
+              class={fullSize.value ? fullStageClass : stageClass}
               data-lightbox-stage
-              role={fullSize ? "region" : undefined}
-              aria-label={fullSize ? current.alt : undefined}
-              tabindex={fullSize ? 0 : undefined}
+              role={fullSize.value ? "region" : undefined}
+              aria-label={fullSize.value ? current.alt : undefined}
+              tabindex={fullSize.value ? 0 : undefined}
             >
               {picture(
                 current,
-                fullSize ? fullImageClass : join(
+                fullSize.value ? fullImageClass : join(
                   controls === "below" ? stageImageClass : overlayImageClass,
-                  scaledDown && "cursor-zoom-in",
+                  scaledDown.value && "cursor-zoom-in",
                 ),
                 {
                   ref: imageRef,

@@ -191,9 +191,16 @@ describe("SiteSearch", () => {
       <SiteSearch fetch={noFetch} labels={{ placeholder: "Search posts, projects…" }} />,
     )
     expect(html).toContain(`<a href="/search?q="`)
-    expect(html).toContain(`aria-label="Search posts, projects…"`)
+    // Named by its words, which it shows, not by an aria-label that leaves out the hotkey hint
+    // beside them (#2019).
+    expect(html).not.toContain("aria-label=")
     expect(html).toContain(">Search posts, projects…</span>")
     expect(html).not.toContain("aria-haspopup")
+  })
+
+  it("links, before hydration, to the search page the site passes", () => {
+    const html = render(<SiteSearch fetch={noFetch} searchPage="/de/search?q=" />)
+    expect(html).toContain(`<a href="/de/search?q="`)
   })
 
   it("renders the icon trigger as a named link with no visible words", () => {
