@@ -1,4 +1,4 @@
-import { check, type Devtools, poll, pressKey } from "../harness.ts"
+import { check, type Devtools, poll, pressKey, scaleTimeout } from "../harness.ts"
 import { clickAtPoint, elementCenter, waitForNavigation } from "./shared-forms.ts"
 import { restoreHydratedPage } from "./shared-links.ts"
 
@@ -144,7 +144,7 @@ export async function dropdownNoScriptChecks(devtools: Devtools): Promise<void> 
     })
     const paused = devtools.once<{ requestId: string; request: { method: string; url: string } }>(
       "Fetch.requestPaused",
-      10_000,
+      scaleTimeout(10_000),
     ).catch(() => null)
     if (item.ok) await clickAtPoint(devtools, item)
     const request = item.ok ? await paused : null
@@ -201,7 +201,10 @@ export async function dropdownHydrationUpgradeChecks(devtools: Devtools): Promis
       await devtools.send("Fetch.enable", {
         patterns: [{ urlPattern: islandUrl, requestStage: "Request" }],
       })
-      const paused = devtools.once<{ requestId: string }>("Fetch.requestPaused", 20_000)
+      const paused = devtools.once<{ requestId: string }>(
+        "Fetch.requestPaused",
+        scaleTimeout(20_000),
+      )
       await devtools.send("Page.reload", { ignoreCache: true })
       requestId = (await paused.catch(() => null))?.requestId
       if (!requestId) return { held: false, acted: false, hydrated: false }

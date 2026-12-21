@@ -15,10 +15,13 @@ import {
   matchOptions,
 } from "./command-palette.tsx"
 import { useLabels } from "./i18n.tsx"
+import { bestMatch } from "./palette-pins.ts"
 import {
   fetchSiteIndex,
+  hashTarget,
   orderGroups,
   reportedQuery,
+  resultIds,
   searchSite,
   type SiteIndex,
   withFallback,
@@ -41,7 +44,7 @@ interface SiteSearchOption extends CommandPaletteOption {
 export interface SiteSearchPaletteProps extends SiteSearchProps {
   /** The hotkeys `SiteSearch` resolved, which the palette now listens to. */
   hotkeys: readonly string[]
-  /** `SiteSearch`'s trigger, which focus goes back to when the palette closes. */
+  /** `SiteSearch`'s trigger, which focus goes back to when nothing else had it as the palette opened. */
   button: RefObject<HTMLButtonElement>
   /** Called on every render with the palette's `open` and with what fetches the index. */
   bind: (api: CommandPaletteTrigger, warm: () => void) => void
@@ -59,6 +62,29 @@ interface Session {
 }
 
 /**
+ * The 1-based place of `chosen` in the list the palette draws: the Best match for `query` pinned
+ * first, then the other rows by group. `undefined` when nothing was chosen or `chosen` is not in
+ * `rows`.
+ *
+ * @param rows The rows listed, in the order the search ranked them.
+ * @param query What the reader typed.
+ * @param chosen The row picked.
+ */
+export function chosenPosition(
+  rows: readonly SiteSearchOption[],
+  query: string,
+  chosen: SiteSearchOption | undefined,
+): number | undefined {
+  const best = bestMatch(rows, query)
+  const order = [
+    ...best === undefined ? [] : [best],
+    ...groupOptions(rows.filter((row) => row !== best)).flatMap((group) => group.options),
+  ]
+  const index = chosen === undefined ? -1 : order.indexOf(chosen)
+  return index < 0 ? undefined : index + 1
+}
+
+/**
  * Opens a result: a heading on this page by its hash, focused so its `:target` tint shows and a
  * keyboard reader goes on from there; any other address in this tab, or in a new one when the
  * reader asked for that.
@@ -73,7 +99,7 @@ function openHref(href: string, newTab: boolean): void {
     url.search === location.search
   if (!here || url.hash === "") return location.assign(url.href)
   location.hash = url.hash
-  const target = document.getElementById(decodeURIComponent(url.hash.slice(1)))
+  const target = document.getElementById(hashTarget(url.hash))
   if (target === null) return
   if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1")
   target.focus()
@@ -114,13 +140,10 @@ export function SiteSearchPalette(props: SiteSearchPaletteProps): JSX.Element {
     const now = session.current
     if (now.reported) return
     now.reported = true
-    const position = now.chosen === undefined
-      ? 0
-      : groupOptions(now.rows).flatMap((group) => group.options).indexOf(now.chosen) + 1
     latest.current.onSearched?.({
       query: reportedQuery(now.query),
       results: now.fellBack ? 0 : now.rows.length,
-      chosenPosition: position > 0 ? position : undefined,
+      chosenPosition: chosenPosition(now.rows, now.query, now.chosen),
       chosenKind: now.chosen === undefined ? undefined : now.chosen.run ? "command" : "result",
       correction: now.correction,
     })
@@ -157,9 +180,10 @@ export function SiteSearchPalette(props: SiteSearchPaletteProps): JSX.Element {
     } else if (!commandsOnly) {
       const hits = searchSite(await load(), text, RESULT_ROWS, location.href)
       correction = hits.correction
+      const ids = resultIds(hits.entries)
       rows = [
         ...hits.entries.map((entry, index) => ({
-          id: entry.id ?? entry.href,
+          id: ids[index],
           label: entry.label,
           detail: entry.detail ?? hits.snippets[index],
           hint: hits.aliases[index],

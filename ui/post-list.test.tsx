@@ -129,7 +129,7 @@ describe("PostList", () => {
   it("makes the whole row the link's target with a stretched link", () => {
     const html = renderList(<PostList posts={POSTS} />)
     expect(html).toContain('<li class="relative')
-    expect(html).toContain("after:absolute after:inset-0")
+    expect(html).toContain("after:absolute after:inset-y-0 after:-inset-x-2")
   })
 
   it("takes its heading level, list name and reading-time words", () => {

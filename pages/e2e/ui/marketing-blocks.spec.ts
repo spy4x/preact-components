@@ -1,7 +1,8 @@
 import { AxeBuilder } from "@axe-core/playwright"
 import type { Spec } from "../runner.ts"
 import { scrollRegionSpec } from "../scroll-region.ts"
-import { axePasses, expectScrollShade } from "./shared.ts"
+import { axeCleanIn } from "../axe-clean.ts"
+import { luminance, paintedRgb } from "./shared.ts"
 
 /**
  * `BrandMark`, `PageHero`, `FaqList`, `FeatureCard`, `Steps` and `WindowFrame`: the blocks of a
@@ -39,37 +40,12 @@ function marketingBlockSpecs(): Spec[] {
       run: async (page) => {
         const terminal = page.locator(`#demo-WindowFrame figure:has([role="group"]) > div`).first()
         await terminal.waitFor()
-        const luminance = await terminal.evaluate((node) => {
-          const canvas = document.createElement("canvas")
-          canvas.width = canvas.height = 1
-          const context = canvas.getContext("2d")!
-          context.fillStyle = getComputedStyle(node).backgroundColor
-          context.fillRect(0, 0, 1, 1)
-          const [r, g, b] = context.getImageData(0, 0, 1, 1).data
-          const channel = (value: number) => {
-            const c = value / 255
-            return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
-          }
-          return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
-        })
-        if (luminance > 0.05) throw new Error(`terminal background luminance ${luminance}`)
+        const fill = await terminal.evaluate((node) => getComputedStyle(node).backgroundColor)
+        const [rgb] = await paintedRgb(page, [[fill]])
+        const dark = luminance(rgb)
+        if (dark > 0.05) throw new Error(`terminal background luminance ${dark}`)
       },
     },
-    ...(["light", "dark"] as const).map((palette): Spec => ({
-      name: `WindowFrame at 390 px, ${palette}: a terminal line wider than the frame shades the ` +
-        "side with hidden text, under covers in the terminal's own colour, and axe finds no " +
-        "violation",
-      pageId: "ui",
-      colorScheme: palette,
-      run: async (page) => {
-        await page.setViewportSize({ width: 390, height: 844 })
-        const output = page.locator(`#demo-WindowFrame div[role="group"][tabindex="0"]`)
-          .and(page.getByRole("group", { name: "Install", exact: true }))
-        await output.waitFor()
-        const seen = await expectScrollShade(output)
-        return `${seen}; ${await axePasses(page, [`#demo-WindowFrame`])}`
-      },
-    })),
     scrollRegionSpec({
       what: "WindowFrame terminal",
       pageId: "ui",
@@ -77,6 +53,43 @@ function marketingBlockSpecs(): Spec[] {
       name: "Install",
       key: "ArrowRight",
     }),
+    {
+      name:
+        "WindowFrame terminal at 390 px: fades only the side that overflows, and drops the fade when content fits",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 390, height: 800 })
+        const scroller = page.locator(`#demo-WindowFrame div[role="group"][tabindex="0"]`).first()
+        await scroller.waitFor()
+        const waitForFade = async (fade: string) => {
+          await scroller.and(page.locator(`[data-fade="${fade}"]`)).waitFor({ timeout: 5000 })
+          const mask = await scroller.evaluate((node) => getComputedStyle(node).maskImage)
+          if (!mask.includes("gradient")) {
+            throw new Error(`data-fade="${fade}" drew no mask gradient: "${mask}"`)
+          }
+        }
+        await waitForFade("right")
+        await scroller.evaluate((node) => {
+          node.scrollLeft = Math.round((node.scrollWidth - node.clientWidth) / 2)
+        })
+        await waitForFade("both")
+        await scroller.evaluate((node) => {
+          node.scrollLeft = node.scrollWidth - node.clientWidth
+        })
+        await waitForFade("left")
+        // Shorten the text so it fits without scrolling; the edge fade must disappear.
+        await scroller.evaluate((node) => {
+          node.textContent = "$ ls"
+          node.scrollLeft = 0
+        })
+        await scroller.and(page.locator(`:not([data-fade])`)).waitFor({ timeout: 5000 })
+        const maskAfter = await scroller.evaluate((node) => getComputedStyle(node).maskImage)
+        if (maskAfter !== "none") {
+          throw new Error(`expected no mask when content fits, got "${maskAfter}"`)
+        }
+        return "right → both → left → none"
+      },
+    },
     ...(["light", "dark", "ink"] as const).map((palette): Spec => ({
       name: `BrandMark, PageHero, FaqList, FeatureCard, Steps and WindowFrame: axe finds no ` +
         `violation, their text's contrast included, ${palette}`,
@@ -97,7 +110,7 @@ function marketingBlockSpecs(): Spec[] {
         if (mark.passes.length === 0 && mark.violations.length === 0) {
           throw new Error("axe did not measure the BrandMark's contrast")
         }
-        return await axePasses(page, cards)
+        return await axeCleanIn(page, cards)
       },
     })),
   ]

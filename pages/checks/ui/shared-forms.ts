@@ -1,4 +1,4 @@
-import { centreInView, type Devtools, poll } from "../harness.ts"
+import { centreInView, type Devtools, poll, scaleTimeout } from "../harness.ts"
 
 /**
  * `EnhancedForm`, and the sign-up and contact forms its card builds from it:
@@ -180,7 +180,9 @@ export async function elementCenter(devtools: Devtools, selector: string): Promi
   const found = await devtools.evaluate<boolean>(`document.querySelector('${selector}') !== null`)
   if (!found) return { ok: false, x: -1, y: -1, reason: "no such element" }
 
-  await centreInView(devtools, `document.querySelector('${selector}')`)
+  if (!await centreInView(devtools, `document.querySelector('${selector}')`)) {
+    return { ok: false, x: -1, y: -1, reason: "the element never came to rest in view" }
+  }
 
   return await devtools.evaluate<ElementCenter>(`(() => {
     const el = document.querySelector('${selector}')
@@ -253,7 +255,7 @@ export async function fillContact(devtools: Devtools, card: string): Promise<voi
 /** Wait for the next full navigation, without throwing — see `system/`'s own copy for why. */
 export async function waitForNavigation(devtools: Devtools, timeoutMs = 20_000): Promise<boolean> {
   try {
-    await devtools.next("Page.loadEventFired", timeoutMs)
+    await devtools.next("Page.loadEventFired", scaleTimeout(timeoutMs))
     return true
   } catch {
     return false
@@ -285,7 +287,7 @@ export async function waitForRequest(
   urlIncludes: string,
   timeoutMs: number,
 ): Promise<CapturedRequest | null> {
-  const deadline = Date.now() + timeoutMs
+  const deadline = Date.now() + scaleTimeout(timeoutMs)
   while (Date.now() < deadline) {
     try {
       const event = await devtools.once<

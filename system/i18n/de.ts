@@ -57,11 +57,13 @@ export default {
   "ConflictChooser.resolved": "Alle Konflikte gelöst",
   "ConflictChooser.useTheirs.gone": "Meine verwerfen",
   "ConflictChooser.useTheirs.rejected": "Meine verwerfen",
-  "ConflictChooser.useTheirs.version": "Andere Version nehmen",
+  "ConflictChooser.useTheirs.version": "Andere Version übernehmen",
   "InstallPrompt.body": "Öffne sie direkt vom Home-Bildschirm und nutze sie auch offline.",
   "InstallPrompt.dismiss": "Nicht jetzt",
   "InstallPrompt.failed": "Das hat nicht geklappt. Versuche es noch einmal.",
   "InstallPrompt.install": "Installieren",
+  "InstallPrompt.installGone":
+    "Die Installation hat sich nicht geöffnet. Du kannst die App später über das Menü deines Browsers installieren.",
   "InstallPrompt.iosAfter": "und dann auf „Zum Home-Bildschirm“.",
   "InstallPrompt.iosBefore": "Tippe auf",
   "InstallPrompt.iosInApp":
@@ -79,8 +81,13 @@ export default {
     "Das sieht nicht nach dem Code aus, den wir geschickt haben. Prüf ihn und versuch es noch mal.",
   "MailedCodeStep.resend": "neuen Code senden",
   "MailedCodeStep.resent": "Ein neuer Code ist unterwegs.",
+  "MailedCodeStep.spam": "Nicht angekommen? Schau im Spam-Ordner nach.",
   "MailedCodeStep.submit": "Weiter",
   "MailedCodeStep.title": "Schau in dein Postfach",
+  "MailedCodeStep.waiting": {
+    "one": "Erneut senden kannst du in {count} Sekunde.",
+    "other": "Erneut senden kannst du in {count} Sekunden.",
+  },
   "MailedCodeStep.wrongEmail": "Falsche E-Mail-Adresse?",
   "PushSettings.blocked":
     "Benachrichtigungen sind für diese App blockiert. Um sie zu erlauben, öffne die Einstellungen deines Browsers für diese Website (oder die Mitteilungseinstellungen deines Geräts), stelle Benachrichtigungen auf „Erlauben“ und komm dann hierher zurück.",
@@ -105,6 +112,7 @@ export default {
   "PushSettings.unavailable": "Benachrichtigungen sind für diese App noch nicht eingerichtet.",
   "PushSettings.unsupported": "Dieser Browser kann keine Benachrichtigungen anzeigen.",
   "Rail.close": "Schließen",
+  "Rail.countedName": "{label}, {counter}",
   "Rail.more": "Mehr",
   "Rail.nav": "Hauptnavigation",
   "Rail.sidebar": "Seitenleiste",

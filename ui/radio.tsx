@@ -18,7 +18,9 @@ export interface RadioOption {
  * A real `<input type="radio">` inside its `<label>`, so the box and the text are one hit area and
  * the accessible name needs no `for`/`id` pair. The label's padding makes a one-line row 44 px tall
  * on a phone and 36 px from `sm`, so the whole row is the tap target, and a wrapped label keeps the
- * same space above and below. Give it an `id` only when something outside the label has to
+ * same space above and below. The radio sits centred on the label's first line, so a long label
+ * or one with a description under it (pass both in one element) starts beside the radio. Give it
+ * an `id` only when something outside the label has to
  * reference it.
  */
 export interface RadioProps
@@ -37,8 +39,13 @@ export interface RadioGroupProps
   /** Shared `name` of every radio in the group, and the key the browser groups them by. */
   name: string
   options: RadioOption[]
-  /** Currently checked value, compared as a string. `null` or `undefined` checks nothing. */
+  /**
+   * Currently checked value, compared as a string; `null` checks nothing. Leaving it out makes the
+   * group uncontrolled: `defaultValue` picks first, and the browser keeps the visitor's pick.
+   */
   value?: number | string | null
+  /** The initial pick when `value` is left out; the browser then keeps the visitor's pick. */
+  defaultValue?: number | string | null
   /**
    * Called with the picked option's value as a string, plus the input's native event.
    *
@@ -76,8 +83,11 @@ export const Radio: (
   ref,
 ) {
   return (
-    <label class={cn("pc-label", "py-3 sm:py-2 gap-2 items-center", labelClass)}>
-      <input {...rest} ref={ref} type="radio" class={cn("pc-radio", className)} />
+    <label class={cn("pc-label", "py-3 sm:py-2 gap-2 items-start", labelClass)}>
+      {/* One line tall, so the radio sits centred on the label's first line however it wraps. */}
+      <span class="flex h-lh shrink-0 items-center">
+        <input {...rest} ref={ref} type="radio" class={cn("pc-radio", className)} />
+      </span>
       {children}
     </label>
   )
@@ -102,13 +112,17 @@ export function RadioGroup(
     name,
     options,
     value,
+    defaultValue,
     onChange,
     required,
     class: className,
     ...rest
   }: RadioGroupProps,
 ): JSX.Element {
-  const current = value === null || value === undefined ? undefined : String(value)
+  // A `checked={false}` on every render would overwrite the visitor's pick in an uncontrolled group.
+  const controlled = value !== undefined
+  const picked = controlled ? value : defaultValue
+  const current = picked === null || picked === undefined ? undefined : String(picked)
   const id = rest.id === undefined ? undefined : String(rest.id)
 
   return (
@@ -122,7 +136,9 @@ export function RadioGroup(
             id={radioId(id, index)}
             name={name}
             value={String(option.value)}
-            checked={current !== undefined && current === String(option.value)}
+            {...(controlled
+              ? { checked: current === String(option.value) }
+              : { defaultChecked: current === String(option.value) })}
             disabled={option.disabled}
             required={required}
             onChange={onChange === undefined

@@ -67,6 +67,76 @@ describe("ListField", () => {
     expect(html.match(/aria-invalid="true"/g)?.length).toBe(2)
   })
 
+  it("shows the error and ties it to the group when there are no lines", () => {
+    const html = render(
+      <ListField id="p" label="Points" value={[]} onChange={noop} error="Add one point." />,
+    )
+    expect(html).not.toContain("<input")
+    expect(html).toMatch(/<fieldset[^>]* aria-describedby="p-error"/)
+    expect(html).toContain(
+      '<p id="p-error" class="mt-2 text-sm text-danger" aria-live="polite" aria-atomic="true">Add one point.</p>',
+    )
+  })
+
+  // #2039: a live region that arrives already holding its text is commonly not announced.
+  it("keeps an empty live region with no id and no description while there is no error", () => {
+    for (const error of [undefined, ""]) {
+      const html = render(
+        <ListField id="p" label="Points" value={["a"]} onChange={noop} error={error} />,
+      )
+      expect(html).toContain('<p aria-live="polite" aria-atomic="true"></p>')
+      expect(html).not.toContain("p-error")
+      expect(html).not.toContain("aria-describedby")
+    }
+  })
+
+  it("draws each line as the same input as before multiline existed when multiline is off", () => {
+    const html = render(
+      <ListField
+        id="p"
+        label="Points"
+        value={["One"]}
+        onChange={noop}
+        name="tldr"
+        maxLength={160}
+        placeholder="One sentence"
+        error="Too long."
+      />,
+    )
+    expect(html).not.toContain("<textarea")
+    expect(html).toContain(
+      '<li class="flex items-center gap-2"><input id="p" name="tldr" value="One" placeholder="One sentence" maxlength="160" aria-label="Item 1" aria-invalid="true" aria-describedby="p-error" class="pc-input min-w-0 flex-1"/>',
+    )
+  })
+
+  it("draws each line as a one-row growing textarea with the input's names and wiring when multiline", () => {
+    const html = render(
+      <ListField
+        id="p"
+        label="Points"
+        value={["One", "Two"]}
+        onChange={noop}
+        name="tldr"
+        maxLength={160}
+        placeholder="One sentence"
+        error="Too long."
+        hint="Short."
+        multiline
+      />,
+    )
+    expect(html).not.toContain("<input")
+    expect(html.match(/<textarea /g)?.length).toBe(2)
+    for (const [index, id] of ["p", "p-1"].entries()) {
+      expect(html).toContain(
+        `<textarea id="${id}" name="tldr" placeholder="One sentence" maxlength="160" aria-label="Item ${
+          index + 1
+        }" aria-invalid="true" aria-describedby="p-error p-hint" rows="1" class="pc-textarea min-w-0 flex-1 min-h-12 px-3 field-sizing-content resize-none">${
+          index === 0 ? "One" : "Two"
+        }</textarea>`,
+      )
+    }
+  })
+
   it("takes its words from labels", () => {
     const html = render(
       <ListField

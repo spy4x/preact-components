@@ -1,5 +1,6 @@
 import type { Page } from "playwright-core"
 import { AxeBuilder } from "@axe-core/playwright"
+import { hold } from "../../checks/harness.ts"
 import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 
@@ -13,11 +14,14 @@ function parts(page: Page) {
   }
 }
 
-/** Waits until the panel is open (`open`) or closed, by the platform's own `:popover-open`. */
-async function waitOpen(page: Page, open: boolean) {
+/**
+ * Waits until the panel `id` (the card's by default) is open (`open`) or closed, by the platform's
+ * own `:popover-open`.
+ */
+async function waitOpen(page: Page, open: boolean, id = "guide-help-popover") {
   await page.waitForFunction(
-    (want) => document.querySelector(`#guide-help-popover`)?.matches(":popover-open") === want,
-    open,
+    ([want, panel]) => document.getElementById(panel)?.matches(":popover-open") === want,
+    [open, id] as const,
   )
 }
 
@@ -120,7 +124,7 @@ const BODY = `#guide-help-popover [role="region"]`
 
 /** Throws unless the panel is still open a moment after the last key, when a hide would land. */
 async function staysOpen(page: Page, after: string) {
-  await page.waitForTimeout(100)
+  await hold(100)
   if (!await page.locator(`#guide-help-popover`).evaluate((el) => el.matches(":popover-open"))) {
     throw new Error(`the panel closed after ${after}`)
   }
@@ -158,7 +162,7 @@ async function tabStaysInside(page: Page): Promise<string> {
   await waitOpen(page, false)
   await waitFocus(page, `button[data-e2e="help-popover-demo"]`, "the trigger")
   await page.keyboard.press("Tab")
-  await page.waitForTimeout(100)
+  await hold(100)
   if (
     await page.evaluate(() =>
       document.querySelector("#guide-help-popover")?.matches(":focus-within")
@@ -207,7 +211,7 @@ async function mouseKeepsToggling(page: Page): Promise<string> {
   if (!box) throw new Error("the open panel has no box")
   // The header's padding: plain, unfocusable surface, so focus leaves for the document body.
   await page.mouse.click(box.x + 6, box.y + 6)
-  await page.waitForTimeout(100)
+  await hold(100)
   if (!await panel.evaluate((el) => el.matches(":popover-open"))) {
     throw new Error("a click inside the panel closed it")
   }
@@ -221,9 +225,9 @@ async function mouseKeepsToggling(page: Page): Promise<string> {
   // click, which a click in one step would let land first and so hide a reopened panel.
   await trigger.hover()
   await page.mouse.down()
-  await page.waitForTimeout(150)
+  await hold(150)
   await page.mouse.up()
-  await page.waitForTimeout(100)
+  await hold(100)
   await waitOpen(page, false)
   return "click inside stays open, trigger click closes"
 }
@@ -253,6 +257,33 @@ async function longBodyIsReachable(page: Page): Promise<string> {
     throw new Error(violations.map((v) => `${v.id}: ${v.nodes.length} node(s)`).join("; "))
   }
   return "the scrolling body is reachable by keyboard"
+}
+
+/**
+ * Inside the Modal card's form dialog, the first Escape closes only the open help panel and puts
+ * focus back on its trigger, with the dialog still open; the second Escape closes the dialog.
+ */
+async function escapeInsideModal(page: Page): Promise<string> {
+  await page.locator(`#demo-Modal [data-e2e="modal-form-open"]`).click()
+  const dialog = page.locator(`dialog[data-e2e="guide-modal-form"]`)
+  await dialog.and(page.locator(":modal")).waitFor()
+  await dialog.locator(`button[data-e2e="guide-modal-form-help"]`).click()
+  await waitOpen(page, true, "guide-modal-form-help")
+  await waitFocus(page, "#guide-modal-form-help-title", "the help panel's heading")
+
+  await page.keyboard.press("Escape")
+  // Read off the page two frames on, so a close the press set off has had its render.
+  const open = await page.evaluate(async () => {
+    for (let k = 0; k < 2; k++) await new Promise((resolve) => requestAnimationFrame(resolve))
+    return document.querySelector(`dialog[data-e2e="guide-modal-form"]`)?.matches(":modal")
+  })
+  if (!open) throw new Error("the Escape that closed the help panel closed the dialog too")
+  await waitOpen(page, false, "guide-modal-form-help")
+  await waitFocus(page, `button[data-e2e="guide-modal-form-help"]`, "the help trigger")
+
+  await page.keyboard.press("Escape")
+  await dialog.waitFor({ state: "detached" })
+  return "first Escape closes the panel, second the dialog"
 }
 
 /** One axe spec per palette: the card with the panel closed, then the open panel. */
@@ -319,6 +350,12 @@ export const specs: readonly Spec[] = [
       "HelpPopover: at 390 px a body longer than the screen scrolls and is reachable by keyboard",
     pageId: "ui",
     run: longBodyIsReachable,
+  },
+  {
+    name: "HelpPopover inside a Modal: the first Escape closes only the panel, the second closes " +
+      "the dialog",
+    pageId: "ui",
+    run: escapeInsideModal,
   },
   ...axeSpecs(),
 ]

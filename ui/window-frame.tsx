@@ -25,11 +25,11 @@ export interface WindowFrameProps {
 /**
  * Draws a plain frame, a browser window, a terminal or a phone around a screenshot or a snippet, for
  * a marketing page. The plain frame suits most product media; the browser's bar is for when the URL
- * itself matters. A terminal's long line scrolls inside the frame, with a shade on the side that
- * has hidden text.
+ * itself matters.
  *
  * The chrome (the window buttons, the address bar, the speaker) is decorative and hidden from
- * assistive tech. Server-rendered with no hooks and no JavaScript.
+ * assistive tech. Renders cleanly on the server without JavaScript; when hydrated, the terminal
+ * fades whichever edge hides scrolled content.
  *
  * @param props The variant, content and caption, see {@link WindowFrameProps}.
  * @returns A `<figure>`, with the caption as its `<figcaption>`.

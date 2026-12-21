@@ -95,10 +95,21 @@ describe("Tooltip", () => {
   it("reveals on keyboard focus, not only hover", () => {
     const html = render(<Tooltip ariaLabel="Retry" content="Retries">x</Tooltip>)
 
-    expect(html).toContain("group-focus-within:opacity-100")
-    expect(html).toContain("group-hover:opacity-100")
+    expect(html).toContain("group-focus-within/tooltip:opacity-100")
+    expect(html).toContain("group-hover/tooltip:opacity-100")
     // A `<button>` is a tab stop of its own, so the wrapper needs no `tabindex` to be reachable.
     expect(html).toContain('<button type="button"')
+  })
+
+  it("reveals only for its own trigger, never for a caller's group around it", () => {
+    for (const focusable of [true, false]) {
+      const html = render(
+        <Tooltip ariaLabel="Retry" content="Retries" focusable={focusable}>x</Tooltip>,
+      )
+      // A named group: an unnamed `group-hover:` matches a hover on any ancestor `.group`.
+      expect(html).toContain("group/tooltip")
+      expect(html).not.toMatch(/\bgroup-(hover|focus-within):/)
+    }
   })
 
   it("starts with the surface hidden, and marks no hint as dismissed", () => {
@@ -230,6 +241,13 @@ describe("Tooltip", () => {
 
     expect(html).toContain("ml-2")
     expect(html).toContain("max-w-sm")
+  })
+
+  it("drops a default class that a caller's class conflicts with", () => {
+    const html = render(<Tooltip ariaLabel="a" content="c" contentClass="max-w-sm">x</Tooltip>)
+
+    expect(html).toContain("max-w-sm")
+    expect(html).not.toContain("max-w-xs")
   })
 })
 

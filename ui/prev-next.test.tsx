@@ -15,12 +15,20 @@ describe("PrevNext", () => {
     const html = render(<PrevNext previous={PREVIOUS} next={NEXT} />)
     expect(html).toMatch(/^<nav aria-label="Previous and next"/)
     expect(html).toMatch(
-      /<a href="\/docs\/apps" rel="prev"[^>]*>.*Previous<\/span><span[^>]*>The three apps<\/span><\/a>/,
+      /<a href="\/docs\/apps" rel="prev"[^>]*>.*Previous.*<\/span><span[^>]*>The three apps<\/span><\/a>/,
     )
     expect(html).toMatch(
-      /<a href="\/docs\/guests" rel="next"[^>]*>.*Next<svg.*<\/span><span[^>]*>Guest accounts<\/span><\/a>/,
+      /<a href="\/docs\/guests" rel="next"[^>]*>.*Next.*<svg.*<\/span><span[^>]*>Guest accounts<\/span><\/a>/,
     )
     expect(html.indexOf("/docs/apps")).toBeLessThan(html.indexOf("/docs/guests"))
+  })
+
+  it("gives screen readers the label with a colon, so a link's name reads Previous: and Next:", () => {
+    const html = render(<PrevNext previous={PREVIOUS} next={NEXT} />)
+    const label = (word: string) =>
+      `<span class="sr-only">${word}: </span><span aria-hidden="true">${word}</span>`
+    expect(html).toMatch(new RegExp(`rel="prev"[^>]*>.*${label("Previous")}</span>`))
+    expect(html).toMatch(new RegExp(`rel="next"[^>]*>.*${label("Next")}<svg`))
   })
 
   it("keeps the next card on the end side even when it is alone", () => {
@@ -39,6 +47,6 @@ describe("PrevNext", () => {
       <PrevNext previous={PREVIOUS} labels={{ label: "More guides", previous: "Back" }} />,
     )
     expect(html).toMatch(/^<nav aria-label="More guides"/)
-    expect(html).toContain("Back</span>")
+    expect(html).toMatch(/>Back</)
   })
 })

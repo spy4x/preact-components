@@ -5,7 +5,14 @@ import { render } from "preact-render-to-string"
 import type { ValidationModel } from "@spy4x/validation/model"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import type { CrudEditorStore } from "./store.ts"
-import { CrudEditor, editorState, submitEditor, toggleArchiveState } from "./crud-editor.tsx"
+import {
+  CrudEditor,
+  type CrudSaveRouteInput,
+  editorState,
+  routeSaveOutcome,
+  submitEditor,
+  toggleArchiveState,
+} from "./crud-editor.tsx"
 import type { CrudRow, DeletionDependency } from "./types.ts"
 import type { JSX } from "preact"
 
@@ -160,6 +167,75 @@ describe("submitEditor", () => {
 
     expect(added).toEqual({ created: null, updated: false, error: { message: "network is down" } })
     expect(edited).toEqual({ created: null, updated: false, error: { message: "network is down" } })
+  })
+})
+
+describe("routeSaveOutcome", () => {
+  const sent = region({ name: "South" })
+  const refused = { message: "the server refused the row" }
+  const failed = { created: null, updated: false, error: refused }
+  const route = (patch: Partial<CrudSaveRouteInput<Region>>) =>
+    routeSaveOutcome<Region>({
+      savedKey: "edit:number:3",
+      currentKey: "edit:number:3",
+      savedId: 3,
+      sent,
+      mounted: true,
+      formUnchanged: true,
+      outcome: failed,
+      ...patch,
+    })
+
+  it("shows a failure in the form while its row is still on screen", () => {
+    expect(route({})).toEqual({ kind: "show-error", error: refused })
+  })
+
+  it("hands a failure that answers after editId changed to onSaveError, with the row and values sent", () => {
+    expect(route({ currentKey: "edit:number:4" })).toEqual({
+      kind: "report-error",
+      failure: { editId: 3, values: sent, error: refused },
+    })
+  })
+
+  it("hands a failed add that answers after the editor switched to edit to onSaveError, with no id", () => {
+    expect(route({ savedKey: "add", savedId: undefined, currentKey: "edit:number:1" })).toEqual({
+      kind: "report-error",
+      failure: { editId: undefined, values: sent, error: refused },
+    })
+  })
+
+  it("hands a failure that answers after the editor unmounted to onSaveError", () => {
+    expect(route({ mounted: false })).toEqual({
+      kind: "report-error",
+      failure: { editId: 3, values: sent, error: refused },
+    })
+  })
+
+  it("does not call onCreated for a create that answers after the editor left add mode", () => {
+    const outcome = { created: region({ id: 9 }), updated: false, error: null }
+    expect(route({ savedKey: "add", currentKey: "edit:number:1", outcome })).toEqual({
+      kind: "none",
+    })
+  })
+
+  it("calls onCreated for a create answered while add mode is still on screen", () => {
+    const row = region({ id: 9 })
+    const outcome = { created: row, updated: false, error: null }
+    expect(route({ savedKey: "add", currentKey: "add", outcome })).toEqual({
+      kind: "created",
+      row,
+    })
+  })
+
+  it("reloads an updated row whose form is unchanged since Save", () => {
+    const outcome = { created: null, updated: true, error: null }
+    expect(route({ outcome })).toEqual({ kind: "reload" })
+    expect(route({ outcome, formUnchanged: false })).toEqual({ kind: "none" })
+  })
+
+  it("does nothing for an update that answers after editId changed", () => {
+    const outcome = { created: null, updated: true, error: null }
+    expect(route({ currentKey: "edit:number:4", outcome })).toEqual({ kind: "none" })
   })
 })
 
@@ -318,5 +394,99 @@ describe("CrudEditor header", () => {
     expect(editor(<em>Region for site ABC</em>)).toMatch(
       /<h1[^>]*title="Add region"><em>Region for site ABC<\/em><\/h1>/,
     )
+  })
+
+  it("shows notFoundLabel on a settled empty store, and stays waiting while op.list is still loading", () => {
+    const withList = (list: { inProgress: boolean; result: Region[] | null; error: null }) =>
+      render(
+        <CrudEditor
+          store={{
+            ...fakeStore().store,
+            op: { ...fakeStore().store.op, list: signal(list) },
+          }}
+          mode="edit"
+          editId={99}
+          blank={region()}
+          entity="Region"
+          cancelHref="/regions"
+        >
+          {() => null}
+        </CrudEditor>,
+      )
+
+    const settled = withList({ inProgress: false, result: [], error: null })
+    expect(settled).toContain("Couldn't find this Region")
+    expect(settled).not.toContain("<form")
+
+    const loading = withList({ inProgress: true, result: null, error: null })
+    expect(loading).not.toContain("Couldn't find this Region")
+    expect(loading).toContain(`aria-busy="true"`)
+  })
+})
+
+describe("CrudEditor while saving", () => {
+  const editor = (
+    { saving = false, canChange, mode = "add" }: {
+      saving?: boolean
+      canChange?: () => boolean
+      mode?: "add" | "edit"
+    },
+  ) => {
+    const fake = fakeStore().store
+    const store = {
+      ...fake,
+      op: { ...fake.op, create: signal({ inProgress: saving, result: null, error: null }) },
+    }
+    return render(
+      mode === "add"
+        ? (
+          <CrudEditor
+            store={store}
+            mode="add"
+            blank={region()}
+            entity="Region"
+            cancelHref="/x"
+            {...{ canChange }}
+          >
+            {() => <input name="name" />}
+          </CrudEditor>
+        )
+        : (
+          <CrudEditor
+            store={store}
+            mode="edit"
+            editId={3}
+            blank={region()}
+            entity="Region"
+            cancelHref="/x"
+          >
+            {() => <input name="name" />}
+          </CrudEditor>
+        ),
+    )
+  }
+  const save = (html: string) => html.match(/<button type="submit"[^>]*>/)?.[0] ?? ""
+
+  it("keeps Save focusable but busy and the fields enabled while the save is in flight", () => {
+    const html = editor({ saving: true })
+
+    expect(save(html)).toContain(`aria-busy="true"`)
+    expect(save(html)).toContain(`aria-disabled="true"`)
+    expect(save(html)).not.toMatch(/\sdisabled/)
+    expect(html).toMatch(/<form[^>]*aria-busy="true"/)
+    expect(html).toContain("<fieldset>")
+  })
+
+  it("leaves an idle Save without busy attributes, and the form not busy", () => {
+    const html = editor({})
+
+    expect(save(html)).not.toContain("aria-busy")
+    expect(save(html)).not.toContain("aria-disabled")
+    expect(html).not.toMatch(/<form[^>]*aria-busy/)
+  })
+
+  it("disables the fields for a viewer who may not change the row, and for a rowless edit", () => {
+    expect(editor({ canChange: () => false })).toContain("<fieldset disabled")
+    expect(editor({ mode: "edit" })).toContain("<fieldset disabled")
   })
 })

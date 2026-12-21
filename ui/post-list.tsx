@@ -11,7 +11,10 @@ export interface PostListItem {
   title: string
   /** One or two sentences, cut to two lines. Left out, the row has no description. */
   description?: string
-  /** The day the post went live, as an ISO 8601 instant or date. Shown in UTC, so every reader sees one day. */
+  /**
+   * The day the post went live, as an ISO 8601 instant or date. Shown in UTC, so every reader sees
+   * one day.
+   */
   publishedAt: string
   /** The reading time in whole minutes. Left out, the row shows the date alone. */
   readMinutes?: number
@@ -34,7 +37,10 @@ export interface PostListItem {
    * direction otherwise.
    */
   dir?: "ltr" | "rtl" | "auto"
-  /** The post's cover, beside the text from 640 px and above it on a phone. Left out, the row is text only. */
+  /**
+   * The post's cover, beside the text from 640 px and above it on a phone. Left out, the row is
+   * text only.
+   */
   image?: PostListImage
 }
 
@@ -51,7 +57,10 @@ export interface PostListImage {
   height: number
   /** Other sizes of the image, as an `<img srcset>`. */
   srcset?: string
-  /** The `<img sizes>` that goes with `srcset`, such as `"(min-width: 640px) 224px, calc(100vw - 32px)"`. */
+  /**
+   * The `<img sizes>` that goes with `srcset`, such as
+   * `"(min-width: 640px) 224px, calc(100vw - 32px)"`.
+   */
   sizes?: string
 }
 
@@ -68,7 +77,10 @@ export const POST_LIST_LABELS: PostListLabels = {
 
 /** Props of {@link PostList}. */
 export interface PostListProps {
-  /** The posts, newest first. An empty list renders nothing, so the caller draws its own empty state. */
+  /**
+   * The posts, newest first. An empty list renders nothing, so the caller draws its own empty
+   * state.
+   */
   posts: readonly PostListItem[]
   /** Level of each title's heading, `<h2>` to `<h4>`. Defaults to `2`. */
   headingLevel?: 2 | 3 | 4
@@ -85,11 +97,15 @@ export interface PostListProps {
   class?: string
 }
 
-/** The title link: the whole row is its target, through a stretched `::after`. */
+/**
+ * The title link: the whole row is its target, through a stretched `::after`. The row has no side
+ * padding, so the `::after` reaches 8 px past each side to keep the focus ring off the text. The
+ * list needs 10 px of room on each side, or a box with `overflow: hidden` clips the ring.
+ */
 const LINK =
   "rounded-sm text-foreground underline-offset-4 hover:underline focus-visible:outline-hidden " +
-  "after:absolute after:inset-0 after:rounded-primary focus-visible:after:ring-2 " +
-  "focus-visible:after:ring-focus"
+  "after:absolute after:inset-y-0 after:-inset-x-2 after:rounded-primary " +
+  "focus-visible:after:ring-2 focus-visible:after:ring-focus"
 
 /** A row with a cover: the cover on top on a phone, beside the text from 640 px. */
 const ROW_WITH_IMAGE =
@@ -111,7 +127,8 @@ const IMAGE = "order-first h-auto w-full rounded-card border border-subtle bg-su
  * Plain markup and CSS, so it works on a server-rendered page with no JavaScript. The whole row
  * takes the click, while a screen reader hears one link per post, named by its title. The date is
  * a `<time datetime>` in the formatter of the nearest `FormatContext`, read in UTC. The muted line
- * breaks only between its entries, each kept whole with the dot before it, so no line ends on a dot.
+ * breaks only between its entries, each kept whole with the dot before it, so no line ends on a
+ * dot.
  *
  * @param props The posts and options, see {@link PostListProps}.
  */
