@@ -687,6 +687,40 @@ describe('ImageGallery with layout="strip", snap and slideWidth', () => {
       expect(slide).not.toContain("w-11/20")
     }
   })
+
+  describe("in a strip mixing orientations", () => {
+    const [tall, wide] = [portrait[0], landscape[1]]
+    const unsized = IMAGES[2]
+    const square = { ...IMAGES[1], width: 800, height: 800 }
+    /** Whether each slide got the narrow portrait width. */
+    const narrow = (images: ImageGalleryImage[], slideWidth?: "wide" | "orientation") =>
+      slideClasses(render(<ImageGallery images={images} layout="strip" slideWidth={slideWidth} />))
+        .map((slide) => slide.includes("w-11/20"))
+
+    it("keeps a later portrait image's slide wide by default", () => {
+      expect(narrow([wide, tall])).toEqual([false, false])
+    })
+
+    it('narrows a portrait image\'s slide after a landscape first image, with slideWidth="orientation"', () => {
+      expect(narrow([wide, tall], "orientation")).toEqual([false, true])
+    })
+
+    it('keeps a landscape image\'s slide wide after a portrait first image, with slideWidth="orientation"', () => {
+      expect(narrow([tall, wide], "orientation")).toEqual([true, false])
+    })
+
+    it("gives an image without sizes the first image's portrait width", () => {
+      expect(narrow([tall, unsized], "orientation")).toEqual([true, true])
+    })
+
+    it("keeps the slides wide when no image has sizes", () => {
+      expect(narrow([unsized, IMAGES[0]], "orientation")).toEqual([false, false])
+    })
+
+    it("keeps a square image's slide wide after a portrait first image", () => {
+      expect(narrow([tall, square], "orientation")).toEqual([true, false])
+    })
+  })
 })
 
 describe("ImageGalleryProps", () => {

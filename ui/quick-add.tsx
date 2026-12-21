@@ -10,7 +10,7 @@ import { useEffect, useId, useRef } from "preact/hooks"
 import { Badge } from "./badge.tsx"
 import { Button } from "./button.tsx"
 import { Input } from "./input.tsx"
-import { quickAddDueLabel, quickAddParts } from "./quick-add-internals.ts"
+import { quickAddDueLabel, quickAddParts, quickAddSucceeded } from "./quick-add-internals.ts"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { ENGLISH, translate, type UiKey, useLabels, useT } from "./i18n.tsx"
 
@@ -74,8 +74,13 @@ export interface QuickAddProps {
   /**
    * Called with what the line says when the form is sent: the title without its tokens, tags,
    * contexts, due and priority. Never called while `busy` or when the line leaves no title.
+   *
+   * A returned promise keeps the line, and the form busy, until it settles: resolved, the field
+   * empties; rejected, the line stays for another try and focus returns to the field. The
+   * rejection is caught, so the app shows its own message and no unhandled rejection is raised.
+   * Any other return value counts as added, and the field empties at once.
    */
-  onAdd: (parsed: QuickAddResult) => void
+  onAdd: (parsed: QuickAddResult) => unknown
   /**
    * The viewer's IANA time zone: "tomorrow" and "3pm" are read in it. Defaults to the zone of
    * the device the component runs on.
@@ -110,7 +115,8 @@ export interface QuickAddProps {
 
 /**
  * One field that adds an item to a list: type, press Enter. The field empties and keeps the focus,
- * so several items go in one after another.
+ * so several items go in one after another. When `onAdd` returns a promise that rejects, the line
+ * stays in the field instead.
  *
  * The line may carry `#tag`, `@context`, a date, a time and `!high`, as `parseQuickAdd` reads
  * them. Each recognised part shows as a badge under the field while typing, and a polite live
@@ -160,6 +166,9 @@ export function QuickAdd(
   // "Tag work" once and not "Tag w", "Tag wo", "Tag wor".
   const announced = useSignal("")
   const notice = useSignal("")
+  // An `onAdd` promise not yet settled: the form acts as if `busy`, so a second send adds nothing.
+  const pending = useSignal(false)
+  const held = busy || pending.value
   const spoken = parts.join(", ")
   // The message first: it is why nothing was added, and the hint is only where it would have gone.
   const describedBy = [notice.value ? noticeId : undefined, hintId].filter(Boolean).join(" ") ||
@@ -173,10 +182,18 @@ export function QuickAdd(
     return () => clearTimeout(timer)
   }, [spoken])
 
+  /** Empties the field after an add and keeps the focus in it for the next one. */
+  const empty = (input: HTMLInputElement) => {
+    input.value = ""
+    line.value = ""
+    notice.value = ""
+    input.focus()
+  }
+
   const submit = (event: JSX.TargetedEvent<HTMLFormElement, SubmitEvent>) => {
     event.preventDefault()
     const input = field.current
-    if (busy || !input) return
+    if (busy || pending.value || !input) return
     const result = parseQuickAdd(input.value, { now: now(), timeZone: zone })
     if (result.title === "") {
       if (input.value.trim() !== "") {
@@ -187,11 +204,14 @@ export function QuickAdd(
       input.focus()
       return
     }
-    onAdd(result)
-    input.value = ""
-    line.value = ""
-    notice.value = ""
-    input.focus()
+    const succeeded = quickAddSucceeded(onAdd(result))
+    if (succeeded === true) return empty(input)
+    pending.value = true
+    succeeded.then((added) => {
+      pending.value = false
+      if (added) empty(input)
+      else input.focus()
+    })
   }
 
   return (
@@ -207,7 +227,7 @@ export function QuickAdd(
           placeholder={placeholder}
           autocomplete="off"
           enterKeyHint="done"
-          readOnly={busy}
+          readOnly={held}
           onInput={(event) => {
             line.value = event.currentTarget.value
             notice.value = ""
@@ -219,7 +239,7 @@ export function QuickAdd(
           type="submit"
           variant="primary"
           size="none"
-          disabled={busy}
+          disabled={held}
           class="min-h-11 min-w-11 shrink-0 justify-center px-3"
           data-e2e={`${dataE2E}-submit`}
         >

@@ -164,6 +164,7 @@ export default {
   "DocsNav.label": "ドキュメント",
   "DocsNav.summary": "ガイド：{title}",
   "DocsNav.summaryNone": "ガイド",
+  "DropdownItem.newTab": "（新しいタブで開きます）",
   "EnhancedForm.done": "送信しました。",
   "EnhancedForm.failed": "問題が発生しました。もう一度お試しください。",
   "EnhancedForm.requiredCheckbox": "続けるには、チェックを入れてください。",
