@@ -35,27 +35,9 @@ const sizes: Record<ButtonSize, string> = {
   lg: "lg",
 }
 
-/** The variants that draw `aria-pressed="true"` as a tint; the filled ones swap variant instead. */
-const pressableVariants = ["secondary", "outline", "ghost", "icon"] as const
-
-/** A toggle in one neutral variant, pressed until clicked, so its pressed look sits beside the rest. */
-function PressedToggle({ variant }: { variant: (typeof pressableVariants)[number] }) {
-  const pressed = useSignal(true)
-  return (
-    <Button
-      variant={variant}
-      size="md"
-      title={`${variant} pressed`}
-      aria-pressed={pressed.value}
-      onClick={() => pressed.value = !pressed.value}
-    >
-      {variant === "icon" ? <IconPlus class="size-4" /> : variants[variant]}
-    </Button>
-  )
-}
-
 /** One row per size, every variant in it, with the size named in a fixed-width first column. */
 function ButtonMatrix() {
+  const pressed = useSignal(true)
   return (
     <Stack gap="sm">
       {entries(sizes).map(([size, sizeLabel]) => (
@@ -71,10 +53,15 @@ function ButtonMatrix() {
         </Cluster>
       ))}
       <Cluster align="baseline" class="flex-nowrap">
-        <span class="w-16 shrink-0 text-xs text-muted">pressed</span>
-        <Cluster>
-          {pressableVariants.map((variant) => <PressedToggle key={variant} variant={variant} />)}
-        </Cluster>
+        <span class="w-16 shrink-0 text-xs text-muted">toggle</span>
+        <Button
+          variant="outline"
+          title="outline toggle"
+          aria-pressed={pressed.value}
+          onClick={() => pressed.value = !pressed.value}
+        >
+          Bold
+        </Button>
       </Cluster>
       <Cluster align="baseline" class="flex-nowrap">
         <span class="w-16 shrink-0 text-xs text-muted">disabled</span>
@@ -492,7 +479,7 @@ export const buttonDemos = {
         type: "ButtonVariant",
         default: `"primary"`,
         description:
-          'One of the seven looks in the rows above. `"danger-ghost"` is the quiet destructive action in a dialog footer or a menu, guarded by a confirmation. With `aria-pressed`, secondary, outline, ghost and icon show a pressed toggle in the selection tint.',
+          'One of the seven looks in the rows above. `"danger-ghost"` is the quiet destructive action in a dialog footer or a menu, guarded by a confirmation. An outline button shows the selection tint and border when `aria-pressed="true"`.',
       },
       {
         name: "size",

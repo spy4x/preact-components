@@ -21,9 +21,8 @@ const baseLayout = "inline-flex items-center justify-center"
 const baseLook =
   "rounded-md font-medium transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50"
 
-const pressedTint =
-  "aria-pressed:bg-selected-soft aria-pressed:hover:bg-selected-soft-hover aria-pressed:text-selected"
-const pressedEdge = "aria-pressed:border-selected"
+const edge = "border border-button"
+const neutral = "text-foreground hover:bg-hover"
 
 /**
  * The primary fill reads `--color-primary-fill`, its hover `--color-primary-fill-hover` and its
@@ -33,15 +32,7 @@ const pressedEdge = "aria-pressed:border-selected"
  *
  * The secondary fill is the hover step, which in light is the canvas itself, so its edge is a
  * `--color-border-button` border that stands 3:1 off the page and a card in every palette. The
- * outline variant draws the same edge.
- *
- * A toggle shows its state with `aria-pressed="true"`. The neutral variants (secondary,
- * outline, ghost and icon) then take the `--color-selected-soft` tint, its hover step under the
- * pointer, and the `--color-selected-text` label (`text-selected`); secondary and outline draw
- * their edge in that colour too (`border-selected`), so the pressed state reads by more than a
- * faint tint. The label holds 4.5:1 on the tint and the edge 3:1 off the page and a card in both
- * palettes. The filled and the danger variants keep their look: swap the variant to show a filled
- * one pressed, as `OnOffButtons` does.
+ * outline variant draws the same edge. When pressed, it takes the selection tint and border.
  *
  * The quiet danger text is `--color-danger`, and its hover the `--color-danger-soft` tint: in
  * light red-700 reads 5.8:1 or better on the canvas, a card and the tint; in dark red-400 reads
@@ -49,12 +40,11 @@ const pressedEdge = "aria-pressed:border-selected"
  */
 const variantClasses: Record<ButtonVariant, string> = {
   primary: "bg-primary-fill text-primary-fill-foreground hover:bg-primary-fill-hover",
-  secondary:
-    `border border-button bg-hover text-foreground hover:bg-track ${pressedTint} ${pressedEdge}`,
+  secondary: `${edge} bg-hover text-foreground hover:bg-track`,
   outline:
-    `border border-button bg-surface text-foreground hover:bg-hover ${pressedTint} ${pressedEdge}`,
-  ghost: `bg-transparent text-foreground hover:bg-hover ${pressedTint}`,
-  icon: `bg-transparent text-muted hover:bg-hover hover:text-foreground ${pressedTint}`,
+    `${edge} bg-surface ${neutral} aria-pressed:bg-selected-soft aria-pressed:border-selected`,
+  ghost: `bg-transparent ${neutral}`,
+  icon: "bg-transparent text-muted hover:bg-hover hover:text-foreground",
   danger: "bg-danger-fill text-danger-fill-foreground hover:bg-danger-fill-hover",
   "danger-ghost": "bg-transparent text-danger hover:bg-danger-soft",
 }
