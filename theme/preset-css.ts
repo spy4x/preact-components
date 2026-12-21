@@ -633,6 +633,13 @@ export const PRESET_CSS: string = `/*
   & :where(a:hover) {
     @apply decoration-2;
   }
+  /* Give the ring one box around the block image instead of two empty inline fragments. */
+  & :where(a:has(> img:only-child:not([class~="inline"], [class~="inline-block"]))) {
+    @apply block w-fit max-w-full rounded-primary;
+    &:hover > :where(img) {
+      @apply opacity-90;
+    }
+  }
   & :where(a:focus-visible) {
     @apply outline-hidden ring-2 ring-focus ring-offset-2 ring-offset-focus;
   }
