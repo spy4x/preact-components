@@ -175,6 +175,7 @@ export default {
   "DocsNav.label": "Documentation",
   "DocsNav.summary": "Guides : {title}",
   "DocsNav.summaryNone": "Guides",
+  "DropdownItem.newTab": "(s’ouvre dans un nouvel onglet)",
   "EnhancedForm.done": "Envoyé.",
   "EnhancedForm.failed": "Un problème est survenu. Réessayez.",
   "EnhancedForm.requiredCheckbox": "Cochez cette case pour continuer.",

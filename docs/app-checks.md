@@ -208,7 +208,9 @@ control only by the part of it that nothing covers, so its `target-size` rule re
 button the dock half covers as too small, wherever the page happens to be scrolled, although a
 person scrolls it into view. The 24 px fade band at the top of the dock keeps most of these
 passing. One case still fails: a control that peeks out under the bar's last pixels, past the foot
-of the window, on a device that reports no bottom inset.
+of the window, on a device that reports no bottom inset. A `Rail` with a `footer` draws no band,
+since the footer ends the page right above the bar, so there a control the dock half covers fails
+too.
 
 So before an axe run on a phone page longer than one screen, make the window taller than the page.
 Its dock then sits below the content and covers nothing:

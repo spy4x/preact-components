@@ -1,5 +1,5 @@
 import { cn } from "@spy4x/preact-cn"
-import { IconCheck, IconSpinner } from "@spy4x/preact-icons"
+import { IconCheck, IconExternalLink, IconSpinner } from "@spy4x/preact-icons"
 import { useSignal } from "@preact/signals"
 import { type ComponentChildren, createContext, type JSX, type RefObject } from "preact"
 import { useContext, useEffect, useLayoutEffect, useRef } from "preact/hooks"
@@ -13,6 +13,7 @@ import {
   useApplePlatform,
   useHotkeys,
 } from "./hotkeys.ts"
+import { useLabels } from "./i18n.tsx"
 import { followLinkClick } from "./link.tsx"
 import { useDismiss } from "./use-dismiss.ts"
 
@@ -79,13 +80,17 @@ export interface DropdownBaseProps {
   /**
    * Which way the menu opens. `"auto"`, the default, prefers down: it flips up only when the menu
    * does not fit below the trigger but fits above it; otherwise a menu that runs past the bottom of
-   * the viewport scrolls the page to show itself (see {@link dropdownOpensUp}).
+   * the viewport scrolls the page to show itself (see {@link dropdownOpensUp}). An upward panel
+   * carries `data-opens-up`, so `panelClasses` that place the panel themselves can follow the flip.
    */
   vertical?: "auto" | "up" | "down"
   /**
    * Which edge of the trigger the menu lines up with: `"end"`, the default, or `"start"`, the ends
    * of a line in the page's reading direction, so the menu mirrors in a right-to-left page.
    * `"left"` and `"right"` are the old names of `"start"` and `"end"`, and mirror the same way.
+   * A menu that would run past a side of the screen moves back onto it once hydrated (see
+   * {@link dropdownShiftX}); without JavaScript it cannot move, and is only capped at the screen's
+   * width less 32 px.
    */
   horizontal?: DropdownAlign
   /** Accessible name for the menu, applied as `aria-label` on the panel. */
@@ -166,6 +171,30 @@ export function dropdownOpensUp(
   return needed <= trigger.top
 }
 
+/** The space a shifted panel keeps from the viewport's edges, in pixels. */
+const PANEL_GUTTER = 16
+
+/**
+ * How far an open panel moves sideways to stay on screen, in pixels; negative moves it left. A
+ * panel that lies within the viewport stays where it is. One that runs past an edge moves back to
+ * 16 px inside it; one wider than the viewport less both gutters keeps its left edge 16 px in.
+ *
+ * Pure and exported so the decision is unit-testable without a layout: the component measures,
+ * this decides. Physical coordinates, so a right-to-left page needs nothing of its own.
+ *
+ * @param panel The open panel's `left` and `right`, in viewport pixels, before any shift.
+ * @param viewportWidth The viewport's width, in pixels.
+ * @returns The horizontal shift to apply, `0` when the panel fits.
+ */
+export function dropdownShiftX(
+  panel: { left: number; right: number },
+  viewportWidth: number,
+): number {
+  if (panel.left >= 0 && panel.right <= viewportWidth) return 0
+  const dx = panel.right > viewportWidth ? viewportWidth - PANEL_GUTTER - panel.right : 0
+  return panel.left + dx < PANEL_GUTTER ? PANEL_GUTTER - panel.left : dx
+}
+
 /**
  * Scrolls a downward menu's nearest scroller, or the page, just enough to show the menu's bottom
  * edge. Unlike `scrollIntoView`, it never scrolls a box that clips its content
@@ -213,9 +242,12 @@ const DropdownTrigger = createContext<RefObject<HTMLButtonElement> | null>(null)
  * without it, the absolute panel shrinks to the trigger's narrow wrapper and short labels wrap.
  *
  * A row is 44 px tall on a phone, a touch target a finger hits, and 36 px from `sm` up.
+ *
+ * Keyboard focus draws the house ring inside the row, rounded like the menu, so a link item and a
+ * button item look alike and the ring stays inside the menu's edges and corners.
  */
 const itemClasses =
-  "flex min-h-11 w-full items-center gap-2 whitespace-normal px-4 py-2 text-start text-sm sm:min-h-9 text-foreground hover:bg-hover focus:bg-hover disabled:pointer-events-none disabled:opacity-50"
+  "flex min-h-11 w-full items-center gap-2 whitespace-normal px-4 py-2 text-start text-sm sm:min-h-9 text-foreground hover:bg-hover focus:bg-hover focus-visible:rounded-md focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--color-ring) disabled:pointer-events-none disabled:opacity-50"
 /** The key hint keeps its width and stays on one line, so a wrapping label never squeezes it. */
 const hintClasses = "ms-auto shrink-0 whitespace-nowrap ps-4"
 /**
@@ -228,6 +260,14 @@ const hintClasses = "ms-auto shrink-0 whitespace-nowrap ps-4"
  * the theme's `--color-danger-on-hover` (red-300 in the dark palette, 5.4:1).
  */
 const dangerClasses = "text-danger hover:text-danger-on-hover focus:text-danger-on-hover"
+
+/** The words of a {@link DropdownItem}, each with an English default. */
+export interface DropdownItemLabels {
+  /** Heard after the label of a `newTab` item, `"(opens in a new tab)"`. */
+  newTab?: string
+}
+
+const DROPDOWN_ITEM_LABELS: Required<DropdownItemLabels> = { newTab: "(opens in a new tab)" }
 
 export interface DropdownItemProps extends HotkeyProps {
   /** Target of the item. It is a link when this is set and a `<button>` otherwise. */
@@ -242,6 +282,14 @@ export interface DropdownItemProps extends HotkeyProps {
    * middle click stays the browser's, as on `Link` and a `Button` link. Ignored without `href`.
    */
   navigate?: (href: string) => void
+  /**
+   * Opens `href` in a new tab (`target="_blank"`, `rel="noopener"`), draws an external-link icon
+   * after the text and adds words a screen reader hears after the label. `navigate` never sees its
+   * clicks. Ignored without `href`.
+   */
+  newTab?: boolean
+  /** The words the item shows or announces, each overriding its English default. */
+  labels?: DropdownItemLabels
   /** Runs on every click, before `navigate`. */
   onClick?: () => void
   /**
@@ -328,7 +376,8 @@ export interface DropdownItemProps extends HotkeyProps {
  * because Tab is the only way a keyboard reaches it.
  *
  * A link item given `navigate` hands a plain click to the app's router instead of loading the page,
- * by the rule `Link` runs (`followLinkClick`).
+ * by the rule `Link` runs (`followLinkClick`). With `newTab` it opens the link in a new tab, marked
+ * by an icon and for screen readers, and the router never sees the click.
  *
  * Its `hotkey` works while the menu is closed too, because a menu that shows a key next to an item
  * teaches the reader to press it instead of opening the menu. A closed menu's items are not
@@ -350,6 +399,8 @@ export function DropdownItem(
     hreflang,
     lang,
     navigate,
+    newTab,
+    labels,
     onClick,
     type = "button",
     disabled,
@@ -367,6 +418,7 @@ export function DropdownItem(
     children,
   }: DropdownItemProps,
 ): JSX.Element {
+  const text = useLabels("DropdownItem", DROPDOWN_ITEM_LABELS, labels)
   const item = useRef<HTMLElement>(null)
   const trigger = useContext(DropdownTrigger)
   const apple = useApplePlatform()
@@ -422,6 +474,8 @@ export function DropdownItem(
         href={href}
         hreflang={hreflang}
         lang={lang}
+        target={newTab ? "_blank" : undefined}
+        rel={newTab ? "noopener" : undefined}
         class={classes}
         role={role}
         tabindex={tabindex}
@@ -436,11 +490,17 @@ export function DropdownItem(
         onClick={(event) => {
           if (busy) return event.preventDefault()
           onClick?.()
-          followLinkClick(event, { href, navigate })
+          followLinkClick(event, { href, navigate, target: newTab ? "_blank" : undefined })
         }}
       >
         {mark}
         {children}
+        {newTab && (
+          <>
+            <IconExternalLink class="size-4 shrink-0" aria-hidden="true" />
+            <span class="sr-only">{` ${text.newTab}`}</span>
+          </>
+        )}
         {hint}
       </a>
     )
@@ -557,7 +617,9 @@ function menuItems(panel: HTMLElement | null): HTMLElement[] {
  *
  * **One menu open at a time.** The fallback joins the {@link MENU_GROUP} `<details>` group, so the
  * browser closes any other member, another fallback or `SiteHeader`'s mobile menu, as it opens. A
- * hydrated menu closes the group's open members as it opens, and a press outside closes it.
+ * hydrated menu closes the group's open members as it opens, and a press outside closes it. A menu
+ * nested inside another's items leaves its parent open: its fallback joins no group. A hydrated
+ * menu also leaves open any member around it, such as that mobile menu; its fallback does not.
  *
  * @param props See {@link DropdownProps}.
  */
@@ -602,6 +664,9 @@ export function Dropdown(props: DropdownProps): JSX.Element {
   // Reads the render's value, not the signal: the effect above sets the signal during the same
   // flush, before the render that swaps the summary for the button.
   const isEnhanced = enhanced.value
+  // The items' context is `false` only inside a fallback's panel. A fallback nested there joins no
+  // group, since the browser's group would close the parent `<details>` too.
+  const insideFallback = !useContext(DropdownEnhanced)
   useLayoutEffect(() => {
     if (!isEnhanced || !focusTriggerOnUpgrade.current) return
     focusTriggerOnUpgrade.current = false
@@ -622,7 +687,27 @@ export function Dropdown(props: DropdownProps): JSX.Element {
       panel.offsetHeight,
       document.documentElement.clientHeight,
     )
+    // Marked now, not by the render this write sets off: Preact runs the focus effect below before
+    // that render, and focus would scroll the page to a panel still placed where it opened last.
+    panel.toggleAttribute("data-opens-up", autoOpensUp.value)
   }, [open, vertical])
+
+  // A menu that would run off the side of a narrow screen moves back onto it before paint. It
+  // shifts with `translate` rather than swapping `start-0` for `end-0`: some callers place the
+  // panel themselves (a rail's `start-[calc(100%+1.25rem)]`, a phone sheet's `inset-x-0`), and a
+  // swapped edge class would stretch or misplace those. Cleared first, and on close, so a reopen
+  // somewhere roomier measures and draws the panel where its classes put it.
+  useLayoutEffect(() => {
+    const panel = panelRef.current
+    if (!panel) return
+    panel.style.translate = ""
+    if (!open) return
+    const dx = dropdownShiftX(
+      panel.getBoundingClientRect(),
+      document.documentElement.clientWidth,
+    )
+    if (dx !== 0) panel.style.translate = `${dx}px 0`
+  }, [open])
 
   // A downward menu that runs past the bottom of the viewport scrolls just enough to show it: the
   // shift `dropdownOpensUp` chose over flipping off the top of the window. Runs once the panel
@@ -662,11 +747,13 @@ export function Dropdown(props: DropdownProps): JSX.Element {
   }, [open])
 
   // A hydrated menu is no `<details>`, so the browser's exclusive group no longer closes the
-  // others for it: an open `<details>` menu, such as `SiteHeader`'s, is closed here.
+  // others for it: an open `<details>` menu, such as `SiteHeader`'s, is closed here, unless it
+  // holds this menu.
   useEffect(() => {
     if (!open) return
+    const root = rootRef.current
     for (const other of document.querySelectorAll<HTMLDetailsElement>(GROUP_OPEN)) {
-      if (!rootRef.current?.contains(other)) other.open = false
+      if (!root?.contains(other) && !other.contains(root)) other.open = false
     }
   }, [open])
 
@@ -799,7 +886,7 @@ export function Dropdown(props: DropdownProps): JSX.Element {
     <div
       ref={panelRef}
       class={cn(
-        "absolute z-10 w-max whitespace-nowrap rounded-md bg-surface shadow-popover ring-1 ring-subtle focus:outline-hidden",
+        "absolute z-10 w-max max-w-[calc(100vw-2rem)] whitespace-nowrap rounded-md bg-surface shadow-popover ring-1 ring-subtle focus:outline-hidden",
         horizontalClass,
         verticalClass,
         originClass,
@@ -807,6 +894,7 @@ export function Dropdown(props: DropdownProps): JSX.Element {
         open || !isEnhanced ? "" : "hidden",
         panelClasses,
       )}
+      data-opens-up={opensUp || undefined}
       {...(withHeader ? {} : menuAttributes)}
       onClick={handlePanelClick}
     >
@@ -823,7 +911,7 @@ export function Dropdown(props: DropdownProps): JSX.Element {
 
   if (!isEnhanced) {
     return (
-      <details class={rootClasses} name={MENU_GROUP}>
+      <details class={rootClasses} name={insideFallback ? undefined : MENU_GROUP}>
         <summary
           // `cursor-default` first: a `<summary>` shows a text cursor where a `<button>` shows the
           // arrow, and a cursor the caller's classes set still wins the merge.

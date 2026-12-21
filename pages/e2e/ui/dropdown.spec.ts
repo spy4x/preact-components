@@ -2,6 +2,7 @@ import { AxeBuilder } from "@axe-core/playwright"
 import type { Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
 import { axeCleanIn } from "../axe-clean.ts"
+import { hold } from "../../checks/harness.ts"
 import { beforeAndAfterHydration, filterBarCard, holdTimer } from "./shared.ts"
 
 /**
@@ -32,6 +33,73 @@ function dangerItemContrastSpecs(): Spec[] {
       await item.focus()
       await item.and(page.locator(":focus")).waitFor()
       await contrast("focused")
+    },
+  }))
+}
+
+/**
+ * A `DropdownItem` focused with the keyboard draws the house ring, 2 px of `--color-ring` inside
+ * its row, whether it is a link or a button, in each palette. The ring's box stays inside the menu,
+ * and its corners take the menu's own radius, so a row at the menu's rounded corner keeps its ring
+ * inside that curve.
+ */
+function itemFocusRingSpecs(): Spec[] {
+  return (["light", "dark"] as const).map((colorScheme) => ({
+    name: `DropdownItem focused with the keyboard in the ${colorScheme} palette: a link item and ` +
+      "a button item draw the same 2 px --color-ring ring inside the menu",
+    pageId: "ui",
+    colorScheme,
+    run: async (page: Page) => {
+      const card = page.locator("#demo-Dropdown")
+      await card.getByRole("button", { name: "Row actions", exact: true }).first().focus()
+      await page.keyboard.press("Enter")
+      const menu = card.getByRole("menu", { name: "Row actions", exact: true })
+      const ring = async (name: string) => {
+        const item = menu.getByRole("menuitem", { name, exact: true })
+        await item.and(page.locator(":focus-visible")).waitFor()
+        return await item.evaluate((element) => {
+          const panel = element.closest('[role="menu"]')!
+          const probe = panel.appendChild(document.createElement("span"))
+          probe.style.color = "var(--color-ring)"
+          const expectedColor = getComputedStyle(probe).color
+          probe.remove()
+          const style = getComputedStyle(element)
+          const reach = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset)
+          const row = element.getBoundingClientRect()
+          const box = panel.getBoundingClientRect()
+          return {
+            tag: element.tagName.toLowerCase(),
+            ring: {
+              style: style.outlineStyle,
+              width: style.outlineWidth,
+              offset: style.outlineOffset,
+              color: style.outlineColor,
+              radius: style.borderRadius,
+            },
+            expectedColor,
+            panelRadius: getComputedStyle(panel).borderRadius,
+            inside: row.left - reach >= box.left && row.right + reach <= box.right &&
+              row.top - reach >= box.top && row.bottom + reach <= box.bottom,
+          }
+        })
+      }
+      const link = await ring("View profile")
+      await page.keyboard.press("ArrowDown")
+      await page.keyboard.press("ArrowDown")
+      const button = await ring("Delete")
+      const seen = JSON.stringify({ link, button })
+      for (const item of [link, button]) {
+        const { style, width, offset, color, radius } = item.ring
+        if (
+          style !== "solid" || width !== "2px" || offset !== "-2px" ||
+          color !== item.expectedColor || radius !== item.panelRadius || !item.inside
+        ) throw new Error(`the ${item.tag} item's ring: ${seen}`)
+      }
+      if (link.tag !== "a" || button.tag !== "button") throw new Error(`item kinds: ${seen}`)
+      if (JSON.stringify(link.ring) !== JSON.stringify(button.ring)) {
+        throw new Error(`the two items draw different rings: ${seen}`)
+      }
+      return `both items: ${JSON.stringify(link.ring)}`
     },
   }))
 }
@@ -138,6 +206,66 @@ const opensDownSpec: Spec = {
         `the menu runs past the window: ${JSON.stringify(await bar.tagsMenu.boundingBox())}`,
       )
     })
+  },
+}
+
+/**
+ * Dropdown on a phone (#1146): a start-aligned menu whose trigger ends its row would open past the
+ * right edge of a 320 px screen. Once hydrated it moves back onto the screen; reopened where it
+ * fits, it lines up with its trigger again, with no shift left over from the last open.
+ */
+const fitsPhoneSpec: Spec = {
+  name: "Dropdown at 320 by 640 px, a start-aligned menu whose trigger ends its row: the menu is " +
+    "capped at the screen less 32 px, opens fully on screen, and reopened where it fits lines up " +
+    "with its trigger with no shift left over",
+  pageId: "ui",
+  run: async (page) => {
+    await page.setViewportSize({ width: 320, height: 640 })
+    const card = page.locator("#demo-Dropdown")
+    const trigger = card.getByRole("button", { name: "Start-anchored actions", exact: true })
+    const menu = card.locator(`[role="menu"][aria-label="Start-anchored actions"]`)
+    const boxes = () =>
+      menu.evaluate((panel) => {
+        const m = panel.getBoundingClientRect()
+        const t = panel.parentElement?.querySelector("button")?.getBoundingClientRect()
+        return {
+          left: m.left,
+          right: m.right,
+          screen: document.documentElement.clientWidth,
+          triggerLeft: t?.left,
+          translate: panel.style.translate,
+        }
+      })
+
+    await trigger.scrollIntoViewIfNeeded()
+    await trigger.click()
+    await menu.waitFor()
+    const shifted = await boxes()
+    if (shifted.left < 0 || shifted.right > shifted.screen) {
+      throw new Error(`the menu runs off the screen: ${JSON.stringify(shifted)}`)
+    }
+
+    await page.keyboard.press("Escape")
+    await menu.waitFor({ state: "hidden" })
+    // The trigger moves to the start of its row, where the menu fits as it is.
+    await trigger.evaluate((button) => {
+      const row = button.parentElement?.parentElement
+      if (!row) throw new Error("the trigger has no row")
+      row.style.flexDirection = "row-reverse"
+    })
+    await trigger.click()
+    await menu.waitFor()
+    const reopened = await boxes()
+    if (
+      reopened.translate !== "" || reopened.triggerLeft === undefined ||
+      Math.abs(reopened.left - reopened.triggerLeft) > 1
+    ) {
+      throw new Error(`the reopened menu kept a shift: ${JSON.stringify(reopened)}`)
+    }
+    // The cap is what holds the width without JavaScript, where nothing can move the menu.
+    const maxWidth = await menu.evaluate((panel) => getComputedStyle(panel).maxWidth)
+    if (maxWidth !== "288px") throw new Error(`the menu's max-width is ${maxWidth}, not 288px`)
+    return `shifted ${JSON.stringify(shifted)}, reopened ${JSON.stringify(reopened)}`
   },
 }
 
@@ -565,7 +693,60 @@ function busySpecs(): Spec[] {
   ]
 }
 
+/**
+ * Once hydrated, opening a menu closes an unrelated open `MENU_GROUP` member but not one that holds
+ * it, such as `SiteHeader`'s mobile menu; the spec builds both members around the guide's
+ * start-anchored menu. The fallback's side, no group name when nested, is a server-render test.
+ */
+const nestedSpecs: Spec[] = [
+  {
+    name:
+      "Dropdown once hydrated: opening it closes an unrelated open pc-menu details but leaves " +
+      "an open pc-menu details around it open",
+    pageId: "ui",
+    run: async (page) => {
+      const card = page.locator("#demo-Dropdown")
+      const trigger = card.getByRole("button", { name: "Start-anchored actions", exact: true })
+      const menu = card.getByRole("menu", { name: "Start-anchored actions", exact: true })
+      await page.evaluate(() => {
+        const other = document.createElement("details")
+        other.name = "pc-menu"
+        other.dataset.e2e = "unrelated-member"
+        other.innerHTML = "<summary>Other menu</summary>"
+        document.body.append(other)
+        other.open = true
+      })
+      await trigger.click()
+      await menu.waitFor()
+      await page.locator(`[data-e2e="unrelated-member"]:not([open])`).waitFor({ state: "attached" })
+      await page.keyboard.press("Escape")
+      await menu.waitFor({ state: "hidden" })
+
+      await trigger.evaluate((button) => {
+        const root = button.parentElement
+        if (!root) throw new Error("the trigger has no dropdown root")
+        const host = document.createElement("details")
+        host.name = "pc-menu"
+        host.dataset.e2e = "ancestor-member"
+        host.innerHTML = "<summary>Host menu</summary>"
+        root.before(host)
+        host.append(root)
+        host.open = true
+      })
+      await trigger.click()
+      await menu.waitFor()
+      await hold(300)
+      const hostOpen = await page.locator(`[data-e2e="ancestor-member"]`).evaluate((host) =>
+        (host as HTMLDetailsElement).open
+      )
+      if (!hostOpen) throw new Error("opening the menu closed the details around it")
+      return "unrelated member closed, ancestor stayed open"
+    },
+  },
+]
+
 export const specs: readonly Spec[] = [
+  ...nestedSpecs,
   ...dropdownSheetSpecs(),
   earlyEscapeSpec,
   ...openFocusSpecs(),
@@ -573,7 +754,32 @@ export const specs: readonly Spec[] = [
   rowHeightSpec,
   opensDownSpec,
   flipsUpSpec,
+  fitsPhoneSpec,
   ...dangerItemContrastSpecs(),
+  ...itemFocusRingSpecs(),
+  {
+    name: "DropdownItem newTab: the link is a menu item that opens in a new tab, is announced " +
+      "as doing so, and the menu passes axe",
+    pageId: "ui",
+    run: async (page) => {
+      const menu = page.locator(`#demo-DropdownItem [role="menu"][aria-label="Item shapes"]`)
+      const item = menu.getByRole("menuitem", { name: /opens in a new tab/ })
+      await item.waitFor()
+      const seen = await item.evaluate((element) => ({
+        e2e: element.getAttribute("data-e2e"),
+        target: element.getAttribute("target"),
+        rel: element.getAttribute("rel"),
+      }))
+      if (
+        seen.e2e !== "dropdown-item-new-tab" || seen.target !== "_blank" ||
+        !seen.rel?.includes("noopener")
+      ) {
+        throw new Error(`the new-tab item: ${JSON.stringify(seen)}`)
+      }
+      await axeCleanIn(page, `#demo-DropdownItem [role="menu"][aria-label="Item shapes"]`)
+      return JSON.stringify(seen)
+    },
+  },
   {
     name:
       "DropdownItem: in a menu capped at 240 px a 30-character label wraps onto a second line " +

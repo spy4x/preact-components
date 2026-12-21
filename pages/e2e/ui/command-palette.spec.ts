@@ -548,6 +548,12 @@ function remotePaletteSpecs(): Spec[] {
         const palette = await openRemotePalette(page)
         // Every change to the dialog, timed, from the keystroke to the answer.
         const log = await palette.dialog.evaluateHandle((dialog) => {
+          // The keystroke's own time: the palette arms its 300 ms timer from the input that
+          // follows it, so no later record can be earlier than that timer's start.
+          const typed = { at: Infinity }
+          dialog.addEventListener("keydown", () => {
+            typed.at = Math.min(typed.at, performance.now())
+          }, { capture: true })
           const entries: {
             at: number
             busy: boolean
@@ -583,12 +589,12 @@ function remotePaletteSpecs(): Spec[] {
             attributes: true,
             characterData: true,
           })
-          return entries
+          return { entries, typed }
         })
         await page.keyboard.type("a")
         await palette.status.filter({ hasText: "Searching…" }).waitFor({ state: "attached" })
         await palette.idle.waitFor({ state: "attached" })
-        const entries = await log.jsonValue()
+        const { entries, typed } = await log.jsonValue()
         const busy = entries.findIndex((entry) => entry.busy)
         const slow = entries.findIndex((entry) => entry.status === "Searching…")
         const answered = entries.findIndex((entry, index) => index > busy && !entry.busy)
@@ -602,9 +608,11 @@ function remotePaletteSpecs(): Spec[] {
               `shown ${first.searching}`,
           )
         }
-        const waited = entries[slow].at - first.at
-        // A timer never fires early; the 10 ms are rendering's slack between the two records.
-        if (waited < 290) throw new Error(`Searching… came ${Math.round(waited)} ms in`)
+        // From the keystroke, not from the busy record: under load that record comes late and
+        // would shorten the wait. The timer starts after the keystroke and never fires early; 1 ms
+        // is the clock's rounding.
+        const waited = entries[slow].at - typed.at
+        if (waited < 299) throw new Error(`Searching… came ${Math.round(waited)} ms in`)
         if (entries[slow].rows !== 7 || !entries[slow].searching) {
           throw new Error(
             `with Searching… announced: ${entries[slow].rows} rows, shown beside the field ` +
@@ -826,9 +834,13 @@ function remotePaletteSpecs(): Spec[] {
         "for a search, and its answer's first row is picked with the highlight never moved",
       pageId: "ui",
       run: async (page) => {
+        await page.clock.install()
         const palette = await openRemotePalette(page)
         const picked = page.locator(`[data-e2e="palette-remote-picked"]`)
         const highlight = () => palette.field.getAttribute("aria-activedescendant")
+        // A paused clock: the answer for "b" (debounce, then 900 ms) comes only when the spec
+        // moves the time on, however slowly the keys below land.
+        await page.clock.pauseAt(Date.now() + 60_000)
         await page.keyboard.type("b")
         await page.keyboard.press("Enter")
         const before = await highlight()
@@ -836,7 +848,6 @@ function remotePaletteSpecs(): Spec[] {
         await page.keyboard.press("End")
         await page.keyboard.press("PageDown")
         const after = await highlight()
-        // "b" answers 1.1 s after the keystroke: the keys above land while the Enter waits.
         const midLoad = await page.evaluate(() => ({
           open: document.querySelector<HTMLDialogElement>(`[data-e2e="palette-remote"]`)?.open,
           picked: document.querySelector(`[data-e2e="palette-remote-picked"]`)?.textContent,
@@ -847,6 +858,7 @@ function remotePaletteSpecs(): Spec[] {
         if (before === null || after !== before) {
           throw new Error(`while the Enter waited the highlight moved from ${before} to ${after}`)
         }
+        await page.clock.runFor(2_000)
         await picked.filter({ hasText: /^Banana$/ }).waitFor()
         await palette.dialog.waitFor({ state: "hidden" })
       },
@@ -1442,8 +1454,9 @@ function paletteKeySpecs(): Spec[] {
     {
       name: "CommandPalette keys: Tab on a text row puts its label before the empty field and " +
         "lists that row alone with the typed text, with a placeholder; Enter with nothing typed " +
-        "says to type first, which typing clears along with the row's hint; Backspace in the " +
-        "empty field goes back, and Enter passes the text; axe finds no violation in the text mode",
+        "shows and says to type first, again on each Enter, which typing clears along with the " +
+        "row's hint; Backspace in the empty field goes back, and Enter passes the text; axe finds " +
+        "no violation in the text mode",
       pageId: "ui",
       run: async (page) => {
         const palette = await openCommandsPalette(page, 1440)
@@ -1459,12 +1472,14 @@ function paletteKeySpecs(): Spec[] {
         const hint = palette.row("Add a task").getByText("Type its name", { exact: true })
         await hint.waitFor()
         await page.keyboard.press("Enter")
-        await palette.status.filter({ hasText: /^Type the text first\.$/ }).waitFor({
-          state: "attached",
-        })
+        await palette.status.filter({ hasText: /^Type the text first\.$/ }).waitFor()
+        // The status line is always in the page; "drawn" means more than the 1px of `sr-only`.
+        const drawn = async () => ((await palette.status.boundingBox())?.width ?? 0) > 1
+        if (!await drawn()) throw new Error("Enter with nothing typed drew no notice")
         await page.keyboard.type("buy milk")
         await palette.row("Add a task: “buy milk”").waitFor()
         await hint.waitFor({ state: "detached" })
+        if (await drawn()) throw new Error("typing left the notice line drawn")
         const said = await palette.status.textContent()
         if (said?.includes("Type the text first.")) throw new Error(`typing left "${said}"`)
         const rows = await palette.dialog.getByRole("option").count()
@@ -1476,6 +1491,25 @@ function paletteKeySpecs(): Spec[] {
         for (let typed = 0; typed < "buy milk".length; typed++) {
           await page.keyboard.press("Backspace")
         }
+        // The field is empty again but still in the text mode: Enter shows the line again, and a
+        // second Enter changes the live region again so a screen reader repeats it. The browser
+        // tells a screen reader only what it lays out, so a laid-out frame must hold the empty
+        // line, still drawn: a resize of the line while it is empty and wider than 1px.
+        await page.keyboard.press("Enter")
+        await palette.status.filter({ hasText: /^Type the text first\.$/ }).waitFor()
+        await palette.status.evaluate((line) => {
+          new ResizeObserver(([entry]) => {
+            if (line.textContent === "" && entry.contentRect.width > 1) {
+              line.dataset.emptyLaidOut = "yes"
+            }
+          }).observe(line)
+        })
+        await page.keyboard.press("Enter")
+        const emptied = palette.status.and(page.locator(`[data-empty-laid-out="yes"]`))
+        await emptied.waitFor({ state: "attached", timeout: 3000 }).catch(() => {
+          throw new Error("a second empty Enter laid out no empty line, so it is not said again")
+        })
+        await palette.status.filter({ hasText: /^Type the text first\.$/ }).waitFor()
         await page.keyboard.press("Backspace")
         await path.waitFor({ state: "detached" })
         const query = await palette.field.inputValue()
@@ -1973,27 +2007,34 @@ function pinnedRowSpecs(): Spec[] {
       },
     },
     ...(["light", "dark"] as const).flatMap((colorScheme) =>
-      [390, 1440].map((width): Spec => ({
-        name: `CommandPalette pinned rows at ${width} px in the ${colorScheme} palette: axe ` +
-          "finds no violation with the Recent group, the Best match row and the key hints, " +
-          "colour contrast included",
-        pageId: "ui",
-        colorScheme,
-        run: async (page) => {
-          await pickRecent(page, "sign")
-          let palette = await openPinnedPalette(page, "palette-recent", width)
-          await palette.firstGroupIs("Recent", ["Sign out"])
-          if (width === 1440) await palette.keys.waitFor()
-          const recent = await noViolationsIn(page, "palette-recent")
-          await page.keyboard.press("Escape")
-          palette = await openPinnedPalette(page, "palette-commands", width)
-          await page.keyboard.type("dark")
-          await palette.firstGroupIs("Best match", ["Theme"])
-          await palette.count.filter({ hasText: /results?$/ }).waitFor({ state: "attached" })
-          const best = await noViolationsIn(page, "palette-commands")
-          return `${recent} and ${best} rules pass`
+      [390, 1440].flatMap((width): Spec[] => [
+        {
+          name: `CommandPalette pinned rows at ${width} px in the ${colorScheme} palette: axe ` +
+            "finds no violation with the Recent group, colour contrast included",
+          pageId: "ui",
+          colorScheme,
+          run: async (page) => {
+            await pickRecent(page, "sign")
+            const palette = await openPinnedPalette(page, "palette-recent", width)
+            await palette.firstGroupIs("Recent", ["Sign out"])
+            if (width === 1440) await palette.keys.waitFor()
+            return `${await noViolationsIn(page, "palette-recent")} rules pass`
+          },
         },
-      }))
+        {
+          name: `CommandPalette pinned rows at ${width} px in the ${colorScheme} palette: axe ` +
+            "finds no violation with the Best match row, colour contrast included",
+          pageId: "ui",
+          colorScheme,
+          run: async (page) => {
+            const palette = await openPinnedPalette(page, "palette-commands", width)
+            await page.keyboard.type("dark")
+            await palette.firstGroupIs("Best match", ["Theme"])
+            await palette.count.filter({ hasText: /results?$/ }).waitFor({ state: "attached" })
+            return `${await noViolationsIn(page, "palette-commands")} rules pass`
+          },
+        },
+      ])
     ),
   ]
 }
