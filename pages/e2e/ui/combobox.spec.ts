@@ -66,7 +66,7 @@ function comboboxAndFormGapSpecs(): Spec[] {
         ) {
           throw new Error("Disabling left a search or active option in the field")
         }
-        const report = await axeCleanIn(page, "div:has(> div > #guide-combobox-disabled)")
+        const report = await axeCleanIn(page, "div:has(> div > div > #guide-combobox-disabled)")
         await toggle.press("Space")
         await field.and(page.locator(':enabled[aria-expanded="false"]')).waitFor()
         return report
