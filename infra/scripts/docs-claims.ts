@@ -135,6 +135,25 @@ export function siblingProblems(
 }
 
 /**
+ * A workspace package's version in a doc, `@spy4x/preact-<pkg>@<range>` or
+ * `spy4x__preact-<pkg>@<range>`: group 1 runs up to the version, `^` or `~` included, group 2 is
+ * the directory and group 3 the major. The match ends after the version's last digit.
+ */
+const DOC_VERSION = /((?:@spy4x\/preact-|spy4x__preact-)([a-z-]+)@[\^~]?)(\d+)\.(?:\d+(?:\.\d+)?)?/g
+
+/** The workspace's version of a package when a doc's major is older than it, else `undefined`. */
+function newerVersion(
+  pkg: string,
+  major: string,
+  versions: Map<string, string>,
+): string | undefined {
+  const current = versions.get(pkg)
+  return current !== undefined && Number(major) < Number(current.split(".")[0])
+    ? current
+    : undefined
+}
+
+/**
  * Every `@spy4x/preact-<pkg>@<range>` or `spy4x__preact-<pkg>@<range>` in a doc whose major is
  * lower than the workspace's version of that package. Names outside the workspace are ignored.
  *
@@ -150,17 +169,28 @@ export function staleVersionProblems(
   const problems: string[] = []
   const lines = text.split("\n")
   for (const [index, line] of lines.entries()) {
-    for (
-      const match of line.matchAll(/(?:@spy4x\/preact-|spy4x__preact-)([a-z-]+)@[\^~]?(\d+)\./g)
-    ) {
-      const current = versions.get(match[1])
-      if (current === undefined) continue
-      if (Number(match[2]) < Number(current.split(".")[0])) {
-        problems.push(`${file}:${index + 1} names ${match[0]}, older than ${current}`)
-      }
+    for (const match of line.matchAll(DOC_VERSION)) {
+      const current = newerVersion(match[2], match[3], versions)
+      if (current) problems.push(`${file}:${index + 1} names ${match[0]}, older than ${current}`)
     }
   }
   return problems
+}
+
+/**
+ * Sets the workspace's version in every match {@link staleVersionProblems} reports, keeping the
+ * `^` or `~`, so a major release leaves no doc for it to fail on. Newer majors and older minors
+ * stay as they are.
+ *
+ * @param text The doc's text.
+ * @param versions Each workspace package's directory and its version, `"18.1.4"`.
+ * @returns The new text.
+ */
+export function rewriteStaleVersions(text: string, versions: Map<string, string>): string {
+  return text.replace(DOC_VERSION, (found, start: string, pkg: string, major: string) => {
+    const current = newerVersion(pkg, major, versions)
+    return current ? `${start}${current}` : found
+  })
 }
 
 /**
