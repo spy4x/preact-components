@@ -654,6 +654,10 @@ black or white from `readableTextColor` in `@spy4x/platform/universal/color`, wh
 
 ## Combobox
 
+`disabled` locks the field, closes the list and ignores pending Create results. To disable only
+some options, use `isItemDisabled`. Pass a decorative icon as `start` to show it beside the
+selection. It disappears when the field is empty or searching.
+
 Every string it shows is a prop with an English default: `placeholder` (`"Choose…"`), `emptyMessage`
 (`"No matches"`), `countMessage` (`"1 match"` / `"12 matches"`), `loadingMessage` (`"Loading…"`) and
 `clearLabel` (`"Clear selection"`).

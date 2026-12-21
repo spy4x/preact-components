@@ -3,7 +3,7 @@ import { IconPlus, IconSpinner, IconXMark } from "@spy4x/preact-icons"
 import { fold, matchEntry, searchEntries } from "@spy4x/platform/universal/text"
 import { useSignal } from "@preact/signals"
 import type { ComponentChildren, JSX } from "preact"
-import { useEffect, useId, useRef } from "preact/hooks"
+import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks"
 import {
   comboboxKey,
   leavesCombobox,
@@ -520,6 +520,10 @@ export interface ComboboxProps<T> extends ComboboxNamingProps {
    * and neither a click nor `Enter` selects it.
    */
   isItemDisabled?: (item: T) => boolean
+  /** Locks the whole field, closes the list and ignores any pending Create result. */
+  disabled?: boolean
+  /** Decorative icon before the selected label. Hidden while searching or empty. */
+  start?: ComponentChildren
   /** Shown in the input while nothing is selected. English default, `"Choose…"`; override at will. */
   placeholder?: string
   /**
@@ -736,6 +740,8 @@ export function Combobox<T>({
   createErrorMessage: createErrorMessageProp,
   renderOption,
   isItemDisabled,
+  disabled = false,
+  start,
   placeholder: placeholderProp,
   autoFocus,
   emptyMessage: emptyMessageProp,
@@ -792,14 +798,15 @@ export function Combobox<T>({
   const draftQuery = useSignal("")
   const isOpen = useSignal(false)
   const activeIndex = useSignal(-1)
-  /** `true` while a promise `onCreate` returned is pending. */
-  const creating = useSignal(false)
+  /** Identity of the current Create attempt, invalidated when the field is disabled. */
+  const pendingCreate = useSignal<symbol | null>(null)
+  const creating = pendingCreate.value !== null
   /** The failed create's message, shown under the field until the next keystroke. */
   const createError = useSignal<string | null>(null)
   const getText = getLabel ?? defaultGetLabel
   const isDisabled = (item: T) => isItemDisabled?.(item) === true
 
-  const draft = controlledQuery ?? draftQuery.value
+  const draft = disabled ? "" : controlledQuery ?? draftQuery.value
   /** The list for any query, through the caller's `filter` when given: what the input handler needs. */
   const visibleItems = (text: string) =>
     (filter ?? ((all: readonly T[], query: string) => filterItems(all, query, getText, aliasesOf)))(
@@ -828,7 +835,7 @@ export function Combobox<T>({
   const rows = sections.flatMap((section) =>
     section.lead === undefined ? section.items : [section.lead, ...section.items]
   )
-  const creates = !loading && offersCreate(query)
+  const creates = !disabled && !loading && offersCreate(query)
   /** Index of the Create row: after every option. */
   const createIndex = rows.length
   const rowCount = rows.length + (creates ? 1 : 0)
@@ -967,6 +974,7 @@ export function Combobox<T>({
    * item the new query still leaves. Without this, Enter right after typing would select nothing.
    */
   const onTyped = (text: string) => {
+    if (disabled) return
     setQuery(text)
     createError.value = null
     const remaining = visibleItems(text)
@@ -998,12 +1006,21 @@ export function Combobox<T>({
   }
 
   const close = () => apply({ isOpen: false, activeIndex: -1 })
+  // Disabling cancels the interaction without asking a search caller to fetch again.
+  useLayoutEffect(() => {
+    if (!disabled) return
+    isOpen.value = false
+    activeIndex.value = -1
+    draftQuery.value = ""
+    createError.value = null
+    pendingCreate.value = null
+  }, [disabled])
   // Runs once, after hydration. Preact does not overwrite an input's `value` while hydrating, so
   // text typed before the bundle ran is still in the field and unknown to `draft`. Take it as a
   // keystroke. Unfocused, it stays as the draft, but only while no selection hides it.
   useEffect(() => {
     const text = inputRef.current?.value ?? ""
-    if (controlledQuery !== undefined || text === inputValue) return
+    if (disabled || controlledQuery !== undefined || text === inputValue) return
     if (document.activeElement === inputRef.current) onTyped(text)
     else if (!hasSelection) setQuery(text)
   }, [])
@@ -1044,7 +1061,7 @@ export function Combobox<T>({
    * clears the error.
    */
   const create = async () => {
-    if (!onCreate || creating.value) return
+    if (!onCreate || pendingCreate.peek()) return
     const wanted = trimmedQuery
     const fail = () => {
       createError.value = text.createError(wanted)
@@ -1058,14 +1075,19 @@ export function Combobox<T>({
       return fail()
     }
     if (result instanceof Promise) {
-      creating.value = true
+      const attempt = Symbol()
+      pendingCreate.value = attempt
       try {
         result = await result
       } catch {
-        return fail()
-      } finally {
-        creating.value = false
+        if (pendingCreate.peek() === attempt) {
+          pendingCreate.value = null
+          fail()
+        }
+        return
       }
+      if (pendingCreate.peek() !== attempt) return
+      pendingCreate.value = null
     }
     createError.value = null
     if (result !== undefined) onChange(result as T)
@@ -1162,19 +1184,31 @@ export function Combobox<T>({
     messageInPanel && listboxPanelClasses,
   )
 
-  const inputValue = isOpen.value || createError.value !== null
-    ? draft
-    : hasSelection
-    ? closedText(items[selectedIndex])
-    : draft
+  const searching = isOpen.value || createError.value !== null
+  const showStart = Boolean(start) && hasSelection && !searching
+  const inputValue = searching ? draft : hasSelection ? closedText(items[selectedIndex]) : draft
 
   return (
     <div class={join("relative", className)} ref={rootRef}>
-      <div class="relative flex items-center">
+      <div class={join("relative flex items-center", disabled && "opacity-50")}>
+        {showStart && (
+          <span
+            class="pointer-events-none absolute start-3 size-4 text-muted"
+            inert
+            aria-hidden="true"
+          >
+            {start}
+          </span>
+        )}
         <input
           ref={inputRef}
           id={id}
-          class={join("pc-input font-normal tracking-normal pe-16", inputClass)}
+          class={join(
+            "pc-input font-normal tracking-normal pe-16 disabled:cursor-not-allowed",
+            showStart && "ps-8",
+            inputClass,
+          )}
+          disabled={disabled}
           type="text"
           role="combobox"
           value={inputValue}
@@ -1232,12 +1266,13 @@ export function Combobox<T>({
           // Only one thing counts as "still here": focus staying on the input. A `Tab` from the input
           // can land on a descendant, the clear button, and that is a leave, not a stay.
           onBlur={(event) => {
+            if (event.currentTarget.disabled) return
             if (!leavesCombobox(event.currentTarget, event.relatedTarget as Node | null)) return
             close()
           }}
         />
         <div class="absolute inset-y-0 end-3 flex items-center gap-1">
-          {showClearButton && (hasSelection || hasText) && (
+          {!disabled && showClearButton && (hasSelection || hasText) && (
             <button
               type="button"
               class="btn-input-icon size-7 text-placeholder hover:text-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus"
@@ -1313,21 +1348,21 @@ export function Combobox<T>({
             id={comboboxOptionId(id, createIndex)}
             role="option"
             aria-selected={false}
-            aria-disabled={creating.value || undefined}
-            aria-busy={creating.value || undefined}
+            aria-disabled={creating || undefined}
+            aria-busy={creating || undefined}
             data-active={active === createIndex || undefined}
             class={join(
               listboxOptionClass({
                 active: active === createIndex,
                 selected: false,
-                disabled: creating.value,
+                disabled: creating,
               }),
               rows.length > 0 ? "border-t border-subtle" : undefined,
             )}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => void create()}
           >
-            {creating.value
+            {creating
               ? <IconSpinner class="size-4 shrink-0 text-muted" />
               : <IconPlus class="size-4 shrink-0 text-muted" />}
             <span class="min-w-0">{text.create(trimmedQuery)}</span>
