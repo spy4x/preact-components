@@ -55,7 +55,10 @@ steps changes the recipe in the same pull request. By hand, the steps are:
 1. In one pull request, set the new version in every published package's `deno.json` and merge
    it. The task writes it into each package in `PUBLISHED_PACKAGES`
    (`infra/scripts/private-names.ts`), and refuses a version that is not a plain `X.Y.Z` or not
-   greater than the current one. `pages/` has no `name` and is never published. The second command
+   greater than the current one. On a major release it also sets the new version in every doc
+   example that names an older major of a published package, the ones `docs-claims.test.ts`
+   checks; prose such as "every later `18.x`" stays yours to update. `pages/` has no `name` and is
+   never published. The second command
    lists the versions the packages declare, and must print exactly one line:
 
    ```bash
