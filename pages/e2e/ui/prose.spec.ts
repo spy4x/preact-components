@@ -137,9 +137,6 @@ export const specs: readonly Spec[] = [
       await regions.locator("tr").evaluateAll((rows) => {
         for (const row of rows) row.style.visibility = "hidden"
       })
-      if (await fit.evaluate((box) => box.scrollWidth > box.clientWidth)) {
-        throw new Error("the Files table does not fit")
-      }
       for (const dir of ["ltr", "rtl"]) {
         const rtl = dir === "rtl"
         const end = await wide.evaluate((box, dir) => {
@@ -151,6 +148,10 @@ export const specs: readonly Spec[] = [
         await checkEdges(wide, rtl, !rtl)
         await wide.evaluate((box, end) => box.scrollLeft = end / 2, end)
         await checkEdges(wide, true, true)
+        await fit.evaluate((box, dir) => box.setAttribute("dir", dir), dir)
+        if (await fit.evaluate((box) => box.scrollWidth > box.clientWidth)) {
+          throw new Error(`the Files table does not fit in ${dir}`)
+        }
         await checkEdges(fit, false, false)
         await wide.evaluate((box, end) => box.scrollLeft = end, end)
         await checkEdges(wide, !rtl, rtl)
@@ -159,7 +160,10 @@ export const specs: readonly Spec[] = [
         box.style.minHeight = "32px"
         box.replaceChildren()
       })
-      await checkEdges(wide, false, false)
+      for (const dir of ["ltr", "rtl"]) {
+        await wide.evaluate((box, dir) => box.setAttribute("dir", dir), dir)
+        await checkEdges(wide, false, false)
+      }
     },
   })),
   ...(["light", "dark"] as const).map((palette): Spec => ({
