@@ -144,10 +144,15 @@ async function expectLinedUp(page: Page, width: number): Promise<string> {
 /**
  * The `PageHeader` card's long title and subtitle at `width` (#579, #1260, #1274): the title is
  * cut short with an ellipsis after `lines` lines, the subtitle is drawn in full on more lines than
- * that, and the primary action with the More actions menu stay on the title's row, right of it,
- * inside the window.
+ * that, and the primary action with the More actions menu sit inside the window: right of the title
+ * on its row, or below it when `actionsBelow` is set.
  */
-async function measure(page: Page, width: number, lines: number): Promise<PageHeaderLayout> {
+async function measure(
+  page: Page,
+  width: number,
+  lines: number,
+  actionsBelow: boolean,
+): Promise<PageHeaderLayout> {
   await page.setViewportSize({ width, height: 900 })
   await page.locator(`#demo-PageHeader`).scrollIntoViewIfNeeded()
   const layout = await pageHeaderLayout(page)
@@ -163,8 +168,11 @@ async function measure(page: Page, width: number, lines: number): Promise<PageHe
     layout.subtitle,
   )
   expectThat(
-    "the actions stay on the title's row, right of it, inside the window",
-    layout.actionsOnTitleRow && layout.actionsRightOfTitle && layout.pastViewport <= 0,
+    `at ${width} px the actions sit ${
+      actionsBelow ? "below" : "right of"
+    } the title, in the window`,
+    layout.actionsOnTitleRow === !actionsBelow &&
+      (actionsBelow || layout.actionsRightOfTitle) && layout.pastViewport <= 0,
     layout,
   )
   return layout
@@ -357,17 +365,67 @@ export const specs: readonly Spec[] = [
   },
   {
     name: "PageHeader at 390 and 375 px: a long title takes two lines, cut short, a long " +
-      "subtitle shows in full, the named action and menu stay beside the title, and the " +
+      "subtitle shows in full, the named action and menu sit below the title, and the " +
       "card passes axe",
     pageId: "ui",
     run: async (page) => {
-      await measure(page, 390, 2)
-      const layout = await measure(page, 375, 2)
+      await measure(page, 390, 2, true)
+      const layout = await measure(page, 375, 2, true)
       expectThat("every control is a 44 px touch target", layout.smallestTarget >= 44, layout)
       const { violations } = await new AxeBuilder({ page }).include("#demo-PageHeader").analyze()
       expectThat("the card passes axe", violations.length === 0, violations.map((v) => v.id))
       return `title ${layout.title.lines} lines, subtitle ${layout.subtitle.lines} lines, ` +
         `smallest target ${Math.round(layout.smallestTarget)} px`
+    },
+  },
+  {
+    name:
+      "PageHeader at 390 and 360 px: a long title or heading slot keeps at least 160 px beside " +
+      "or above a long action and a menu, and a short title shares its row with a short action, " +
+      "in LTR and RTL",
+    pageId: "ui",
+    run: async (page) => {
+      const card = page.locator("#demo-PageHeader")
+      await card.evaluate((element) => {
+        const actionOf = (dataE2E: string) =>
+          element.querySelector(`[data-e2e="${dataE2E}"]`)!.closest("header")!.lastElementChild!
+        const long = actionOf("page-header-long-title")
+        long.querySelector("button:not([aria-haspopup]) span")!.textContent = "Open pull request"
+        actionOf("page-header-slot").prepend(long.firstElementChild!.cloneNode(true))
+        const slot = element.querySelector(`[data-e2e="page-header-slot"]`)!
+        slot.innerHTML = `<span class="block truncate">${"Two-factor sign-in ".repeat(5)}</span>`
+      })
+      const seen: string[] = []
+      for (const width of [390, 360]) {
+        await page.setViewportSize({ width, height: 900 })
+        for (const dir of ["ltr", "rtl"]) {
+          await card.evaluate((element, dir) => element.setAttribute("dir", dir), dir)
+          const boxes = await card.evaluate((element) =>
+            ["page-header-long-title", "page-header-slot", "page-header-short"].map((dataE2E) => {
+              const heading = element.querySelector(`[data-e2e="${dataE2E}"]`)!
+              const header = heading.closest("header")!
+              const title = heading.parentElement!.getBoundingClientRect()
+              const actions = header.lastElementChild!.getBoundingClientRect()
+              const back = header.querySelector(`[data-e2e="page-back"]`)?.getBoundingClientRect()
+              return {
+                title: Math.round(title.width),
+                sharesRow: actions.top < title.bottom && actions.bottom > title.top,
+                besideBack: !back || back.bottom > title.top,
+                overflows: header.scrollWidth > header.clientWidth,
+              }
+            })
+          )
+          const [long, slot, short] = boxes
+          expectThat(
+            `at ${width} px ${dir} the titles keep 160 px beside the back arrow, the short one its row`,
+            long.title >= 160 && slot.title >= 160 && short.sharesRow &&
+              boxes.every((box) => box.besideBack && !box.overflows),
+            boxes,
+          )
+          seen.push(`${width} ${dir}: ${boxes.map((box) => box.title).join("/")}`)
+        }
+      }
+      return `title columns ${seen.join(", ")} px`
     },
   },
   {
@@ -407,7 +465,7 @@ export const specs: readonly Spec[] = [
       "shows in full, with the action's label beside its icon",
     pageId: "ui",
     run: async (page) => {
-      const layout = await measure(page, 1440, 1)
+      const layout = await measure(page, 1440, 1, false)
       return `title ${layout.title.lines} line, subtitle ${layout.subtitle.lines} lines, ` +
         `label ${Math.round(layout.labelWidth)} px wide`
     },

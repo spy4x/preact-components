@@ -115,6 +115,18 @@ function PageHeaderDemo() {
         mark={<ListDot />}
         titleDataE2E="page-header-plain"
       />
+      <PageHeader
+        title="Notes"
+        headingLevel={4}
+        action={
+          <PageAction
+            label="New note"
+            Icon={IconPlus}
+            onClick={() => last.value = "New note"}
+          />
+        }
+        titleDataE2E="page-header-short"
+      />
       <DemoNote e2e="page-header-last">Last pressed: {last.value}.</DemoNote>
     </Stack>
   )
@@ -216,7 +228,8 @@ export const pageHeaderDemos = {
       {
         name: "action",
         type: "ComponentChildren",
-        description: "The primary action moves with the menu to a new row when space is tight.",
+        description:
+          "The primary action. It moves with the menu to a new row when a long title would get under 160 px on a phone.",
       },
       {
         name: "menu",
