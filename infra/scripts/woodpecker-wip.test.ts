@@ -73,6 +73,15 @@ describe("the [WIP] pull request workflows", () => {
   })
 })
 
+Deno.test("publish-dry waits for check and reuses its Deno cache", () => {
+  const environment = { DENO_DIR: "/woodpecker/deno-dir" }
+  expect(full.steps, "In woodpecker.yml, share DENO_DIR and run publish-dry after check")
+    .toMatchObject({
+      check: { environment },
+      "publish-dry": { depends_on: ["check"], environment },
+    })
+})
+
 Deno.test("browser steps skip server code, and only DevTools steps skip spec-only edits", () => {
   for (const [name, step] of Object.entries(full.steps)) {
     if (name !== "pages-build" && !name.startsWith("verify-")) continue
