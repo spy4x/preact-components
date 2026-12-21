@@ -137,7 +137,7 @@ export function siblingProblems(
 /**
  * A workspace package's version in a doc, `@spy4x/preact-<pkg>@<range>` or
  * `spy4x__preact-<pkg>@<range>`: group 1 runs up to the version, `^` or `~` included, group 2 is
- * the directory and group 3 the major. Include wildcards and prerelease identifiers in the match.
+ * the directory and group 3 the major. Match `N.x` or a numeric version with any prerelease suffix.
  */
 const DOC_VERSION =
   /((?:@spy4x\/preact-|spy4x__preact-)([a-z-]+)@[\^~]?)(\d+)\.(?:x|\d+(?:\.\d+(?:-[\w-]+(?:\.[\w-]+)*)?)?)/g

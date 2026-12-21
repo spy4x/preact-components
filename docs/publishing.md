@@ -57,7 +57,7 @@ steps changes the recipe in the same pull request. By hand, the steps are:
    (`infra/scripts/private-names.ts`), and refuses a version that is not a plain `X.Y.Z` or not
    greater than the current one. On a major release it also sets the new version in every doc
    example that names an older major of a published package, the ones `docs-claims.test.ts`
-   checks. This includes wildcard and prerelease versions in package examples. Review the root
+   checks. This includes `N.x` and `X.Y.Z-rc.1` style prereleases in package examples. Review the root
    README's publication status, version mentions in prose and links by hand. The task leaves
    those alone unless they contain a package specifier. `pages/` has no `name` and is
    never published. The second command
