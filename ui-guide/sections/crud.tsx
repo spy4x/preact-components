@@ -46,7 +46,6 @@ import { RemoteEvent } from "@spy4x/preact-signals/types"
 import type { ComponentChildren, JSX } from "preact"
 import { useMemo } from "preact/hooks"
 import type { DemoFragment, DemoProp } from "../registry.ts"
-import { ArabicSwitch } from "./arabic-demo.tsx"
 
 /** The row every editor in this section edits. */
 interface Team extends CrudRow {
@@ -371,13 +370,15 @@ function FieldIssueDemo() {
 
 /**
  * One editor in `mode="add"`, with its slot functions, and the write it performed printed below.
- * A held create and a switch to editing team #1 show that a late answer does not call `onCreated`.
+ * A held create and a switch to editing team #1 show that a late answer does not call `onCreated`,
+ * and that a late refusal reaches `onSaveError` rather than team #1's form.
  */
 function CrudEditorDemo() {
   // `useMemo` rather than a bare call: a save writes the `created` signal this component reads, so a
   // save re-renders the card, and a fresh `makeTeamStore()` on that render would reset the log.
   const { store, writes, rows } = useMemo(() => makeTeamStore(), [])
   const created = useSignal("nothing created yet")
+  const lateFailure = useSignal("nothing yet")
   // The same store with a `create` the button below can make fail, the way a server would.
   const refusing = useSignal(false)
   // Holds the store's answer to a create until released, so the editor can leave add mode mid-save.
@@ -390,12 +391,15 @@ function CrudEditorDemo() {
   const editing = useSignal(false)
   const demoStore = useMemo<CrudEditorStore<Team>>(() => ({
     ...store,
-    create: (data) =>
-      refusing.value
-        ? Promise.resolve({ error: { message: "the server refused the row" }, result: null })
-        : holdingCreate.value
-        ? new Promise((resolve) => heldCreates.push(() => resolve(store.create(data))))
-        : store.create(data),
+    create: (data) => {
+      const answer = () =>
+        refusing.value
+          ? Promise.resolve({ error: { message: "the server refused the row" }, result: null })
+          : store.create(data)
+      return holdingCreate.value
+        ? new Promise((resolve) => heldCreates.push(() => resolve(answer())))
+        : answer()
+    },
   }), [])
 
   return (
@@ -442,6 +446,8 @@ function CrudEditorDemo() {
         canChange={() => true}
         saveErrorLabel="The team was not saved"
         onCreated={(row) => created.value = `#${row.id} "${row.name}"`}
+        onSaveError={({ values, error }) =>
+          lateFailure.value = `"${values.name}" — ${error.message}`}
         notice={() => (
           // `notice` renders straight after the component's field grid, which leaves the gap to it.
           <p class="mt-4 text-xs text-muted">
@@ -472,6 +478,7 @@ function CrudEditorDemo() {
       </CrudEditor>
       <Stack gap="xs" class="text-xs text-muted" data-e2e="model">
         <p>onCreated received: {created.value}</p>
+        <p>onSaveError received: {lateFailure.value}</p>
         <p>
           the create port logged:{" "}
           {writes.value.length === 0 ? "nothing yet" : writes.value.join(", ")}
@@ -1166,7 +1173,7 @@ export const crudDemos = {
         type: "number",
         default: "300",
         description:
-          "Milliseconds the search waits after the last key; Enter and the Search button search at once.",
+          "Milliseconds to wait after typing, including text entered before hydration. Enter and the Search button search at once.",
       },
       {
         name: "status",
@@ -1234,6 +1241,13 @@ export const crudDemos = {
         description:
           "Shown in place of the table when the search leaves no row; `noMatchDescription` adds a second line.",
       },
+      {
+        name: "resultCountLabel",
+        type: "(count: number) => string",
+        default: `"1 result" / "N results"`,
+        description:
+          "What a screen reader hears after a search or a status change: every matching row, not one page's.",
+      },
     ],
     snippet: `<CrudList
   title="Teams"
@@ -1257,11 +1271,7 @@ export const crudDemos = {
     </Dropdown>
   )}
 />`,
-    render: () => (
-      <ArabicSwitch name="crud-list">
-        <CrudListDemo />
-      </ArabicSwitch>
-    ),
+    render: () => <CrudListDemo />,
   },
   CrudEditor: {
     summary:
@@ -1301,6 +1311,13 @@ export const crudDemos = {
         type: "string",
         default: `"Couldn't save"`,
         description: "What a failed save is introduced with, before the store's own message.",
+      },
+      {
+        name: "onSaveError",
+        type: "(failure: CrudSaveFailure<M>) => void",
+        default: "none",
+        description:
+          "Called with `{ editId, values, error }` when a save fails after its row left the screen (another `editId`, the other mode, or unmounted); a failure on screen shows in the form instead.",
       },
       {
         name: "saveLabel",
@@ -1366,13 +1383,11 @@ export const crudDemos = {
   {({ vm, vl }) => <TextField vm={vm} vl={vl} name="name" label="Name" />}
 </CrudEditor>`,
     render: () => (
-      <ArabicSwitch name="crud-editor">
-        <Stack gap="lg">
-          <CrudEditorDemo />
-          <CrudEditorArchiveDemo />
-          <CrudUuidDemo />
-        </Stack>
-      </ArabicSwitch>
+      <Stack gap="lg">
+        <CrudEditorDemo />
+        <CrudEditorArchiveDemo />
+        <CrudUuidDemo />
+      </Stack>
     ),
   },
   AssociationEditor: {
@@ -1508,11 +1523,7 @@ export const crudDemos = {
 >
   {({ vm, vl }) => <SelectField vm={vm} vl={vl} name="supplierId" label="Supplier" options={…} />}
 </AssociationEditor>`,
-    render: () => (
-      <ArabicSwitch name="association-editor">
-        <AssociationEditorDemo />
-      </ArabicSwitch>
-    ),
+    render: () => <AssociationEditorDemo />,
   },
   TextField: {
     summary:
@@ -1629,10 +1640,6 @@ export const crudDemos = {
   label="This team is still used by:"
   headingLevel={4}
 />`,
-    render: () => (
-      <ArabicSwitch name="deletion-validation">
-        <DeletionValidationDemo />
-      </ArabicSwitch>
-    ),
+    render: () => <DeletionValidationDemo />,
   },
 } satisfies DemoFragment

@@ -8,9 +8,8 @@
 [![JSR](https://jsr.io/badges/@spy4x/preact-ui)](https://jsr.io/@spy4x/preact-ui)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-**Status: beta.** Breaking changes still ship often (1.0.0 to 3.0.0 took three days), and each
-one bumps the major version. No screen reader has been run against the components yet
-([#210](https://github.com/spy4x/preact-components/issues/210)).
+**Status: beta,** published at 18.x; every breaking change bumps the major version. No screen
+reader has been run against the components yet ([#210](https://github.com/spy4x/preact-components/issues/210)).
 
 ```bash
 deno add jsr:@spy4x/preact-ui
@@ -18,7 +17,7 @@ deno add jsr:@spy4x/preact-ui
 
 [**Live guide →**](https://spy4x.github.io/preact-components) ·
 [Install and use](docs/usage.md) ·
-[llms.txt](llms.txt) for language models · [Credits](CREDITS.md)
+[llms.txt](https://spy4x.github.io/preact-components/llms.txt) for language models · [Credits](CREDITS.md)
 
 The design system and the original markup are by [Eirene](https://github.com/Eirene)
 ([isorokina.com](https://isorokina.com/)) — see [Credits](#credits).
@@ -42,14 +41,18 @@ one. Every package is published on JSR under `@spy4x/preact-*`, all at one versi
 
 ## Where it runs
 
-Every package is a standard ES module built on web standards, with no Deno-only API in anything
-published: a component renders to HTML on a server and hydrates in the browser, where it uses the
-browser's own APIs, such as the History API, `localStorage`, `IntersectionObserver` and
-`ResizeObserver`. The packages are published on JSR, so a Deno app installs them with `deno add`,
-and an app that builds with Vite uses them through `@deno/vite-plugin`, with the theme's Vite
-plugins ([`theme/README.md`](theme/README.md)). The tests and the build run under Deno 2; running
-the packages under Node or Bun has not been tried. [docs/usage.md](docs/usage.md#where-it-runs)
-has the details.
+Every package is a standard ES module built on web standards: a component renders to HTML on a
+server and hydrates in the browser, where it uses the browser's own APIs, such as the History API,
+`localStorage`, `IntersectionObserver` and `ResizeObserver`. Three published entry points are
+Deno-only test helpers: `@spy4x/preact-system/boundary` runs a lint plugin through
+`Deno.lint.runPlugin`, and `@spy4x/preact-system/boundary-runner` and
+`@spy4x/preact-theme/spacing-runner` read files through Deno's file system unless given another. The
+build plugins (`@spy4x/preact-server/vite`, the theme's `serviceWorker`) hash files with Web Crypto,
+and `buildModelStore` sends requests with `fetch`. The packages are published on JSR, so a Deno app
+installs them with `deno add`, and an app that builds with Vite uses them through
+`@deno/vite-plugin`, with the theme's Vite plugins ([`theme/README.md`](theme/README.md)). The tests
+and the build run under Deno 2; running the packages under Node or Bun has not been tried.
+[docs/usage.md](docs/usage.md#where-it-runs) has the details.
 
 ## Why preact-components
 
@@ -61,9 +64,9 @@ has the details.
   `var()`, so an app restyles everything by setting variables instead of forking CSS.
 - **Server-renderable.** Components touch `window` or `document` only in effects and event
   handlers, so they render to HTML on a server and hydrate in the browser.
-- **Web standards.** Standard ES modules and the browser's own APIs; nothing a package publishes
-  calls a Deno-only API, data arrives through props, and every request goes to an address the app
-  supplies.
+- **Web standards.** Standard ES modules and the browser's own APIs; only three test helpers call a
+  Deno-only API ([where it runs](#where-it-runs)), data arrives through props, and every request
+  goes to an address the app supplies.
 - **One spacing scale.** Layout goes through `Page`, `Section`, `Stack`, `Cluster` and `Grid`, and
   no component carries an outer margin: [spacing](docs/spacing.md).
 

@@ -586,11 +586,12 @@ export const PRESET_CSS: string = `/*
 
 /*
  * The type of an article (\`Prose\` from \`@spy4x/preact-ui\`): rendered Markdown, which carries no
- * classes, set from the tokens at a measure of about 65 characters. Every rule reads an element
- * inside the wrapper through \`:where()\`, so each weighs one class and a class on the element wins.
- * A code block keeps its lines: a wide one scrolls inside the block, which \`Prose\` makes a Tab
- * stop, so a copied command stays one line. With \`copyCode\`, the block's copy button sits in its
- * top corner, over the code, on the block's own background. On a phone inline code may break
+ * classes, set from the tokens at most \`max-w-2xl\` wide (about 88 characters; a \`max-w-lg\` column
+ * around it gives about 65). Every rule reads an element inside the wrapper through \`:where()\`, so
+ * each weighs one class and a class on the element wins. A code block keeps its lines: a wide one
+ * scrolls inside the block, which \`Prose\` makes a Tab stop, so a copied command stays one line.
+ * With \`copyCode\`, the block's copy button sits in its top corner, over the code, on the block's
+ * own background. On a phone inline code may break
  * anywhere, so a long path in a table cell wraps instead of taking the whole width from the
  * columns beside it; from \`sm\` it breaks only when it is longer than its line, so a file name that
  * fits stays whole. A table cell holding code keeps room for a short name on a phone too. A table
@@ -777,8 +778,14 @@ export const PRESET_CSS: string = `/*
   & :where([data-prose-heading]) + :where(*) {
     @apply mt-3;
   }
+  /*
+   * A 44 px touch target under a coarse pointer, as \`SectionHeading\`'s anchor; the negative block
+   * margin takes back what the box adds to the 28 px line, so the anchor adds no height to it. Its
+   * wider box can still wrap a heading that only just fits one line.
+   */
   & [data-prose-anchor] {
-    @apply rounded-sm px-1 font-normal text-muted no-underline opacity-0;
+    @apply inline-flex items-center justify-center rounded-sm px-1 font-normal text-muted
+      no-underline opacity-0 pointer-coarse:-my-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11;
   }
   & [data-prose-heading]:hover [data-prose-anchor],
   & [data-prose-anchor]:focus-visible {

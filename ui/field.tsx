@@ -7,7 +7,8 @@ import {
   type JSX,
   type VNode,
 } from "preact"
-import { fieldErrorClass, fieldHintClass } from "./field-internals.ts"
+import { FieldError } from "./field-error.tsx"
+import { fieldHintClass, FieldLabelTarget } from "./field-internals.ts"
 
 /**
  * The DOM attributes of one {@link Field}, handed to the control.
@@ -150,6 +151,10 @@ export interface FieldProps {
  * a `mt-2` block, then the error and the hint. `suffix` flips the first two, which is the "label
  * under the input" pattern of the source guide.
  *
+ * The error line is a polite live region on the page from the first render, empty while there is
+ * no error, so a screen reader announces an error when it arrives; a region added together with
+ * its text is commonly not announced.
+ *
  * A single child element is cloned with the {@link FieldWiring} applied, so the short form works for
  * any control that forwards its props:
  *
@@ -291,11 +296,13 @@ export function Field(
   return (
     <div class={className}>
       {!suffix && labelElement}
-      <div class="mt-2">{control}</div>
+      <div class="mt-2">
+        <FieldLabelTarget.Provider value={labelElement ? labelTarget(labelFor, id) : undefined}>
+          {control}
+        </FieldLabelTarget.Provider>
+      </div>
       {suffix && labelElement}
-      {message !== undefined && (
-        <p id={errorId} class={fieldErrorClass} aria-live="polite">{message}</p>
-      )}
+      <FieldError id={errorId} message={message} />
       {countShown
         ? (
           <div class="mt-2 flex items-start gap-2 text-sm">

@@ -12,15 +12,16 @@ demo site and the browser checks, and is not published.
 ## Commands
 
 ```bash
-deno task check   # check:all (fmt:check, lint, ts:check, test) in a heavy.sh slot; all must pass
+deno task check   # check:all (fmt:check, lint, ts:check, test:run) in a heavy.sh slot; all must pass
+deno task guards  # the repo-wide guards (sleeps, generated files, issue numbers), ~10 s; before review
 deno task fix     # lint --fix, then fmt
 deno test --no-prompt --allow-read --allow-env ui/button.test.tsx   # one test file
-deno task llms    # rewrite llms.txt and llms-full.txt after an export, JSDoc or README change
+deno task llms    # rewrite llms/<package>.txt after an export, JSDoc or README change
 deno task --cwd pages build && deno task --cwd pages verify --only=ui   # one package's browser checks
 deno task --cwd pages verify --component=<name>   # one ui component's browser checks and specs
 ```
 
-A few test files need more permissions; the `test` task in `deno.jsonc` lists them.
+A few test files need more permissions; the `test:run` task in `deno.jsonc` lists them.
 
 **Mutations.** Prove each `Mutation:` line with the narrowest run that guards it. A unit-tested
 decision: the one-file command above, no build (about 2 s). A browser-checked one: one `build` per
@@ -81,9 +82,10 @@ one `needs-decision` issue, so they do not hold back the rest of their area.
 
 ## Checks
 
-- `llms.txt` and `llms-full.txt` are generated from exports, first JSDoc sentences and package
-  READMEs; never hand-edit them. Every export needs a JSDoc summary sentence. A test fails when they
-  are stale.
+- `llms/<package>.txt` is generated from exports, first JSDoc sentences and README tables; never
+  hand-edit it. Every export needs a JSDoc summary sentence. A test fails when a file is stale,
+  missing or extra. The site build joins them, with the READMEs, into `llms.txt` and
+  `llms-full.txt` (`docs/maintaining.md`, "Generated llms files").
 - `publish:dry` refuses a dirty tree, so it is not in `check`; CI runs it after `check`.
 - Heavy tasks (`check`, `pages` `verify` and `screenshots`, `demo-video`) go through
   `infra/scripts/heavy.sh`: they wait for a slot of the machine-wide limiter when the machine has
@@ -102,7 +104,8 @@ one `needs-decision` issue, so they do not hold back the rest of their area.
 - CI (`.woodpecker/woodpecker.yml`): Woodpecker runs `check` and `publish:dry` on every PR and
   every push to `main`. The build and the browser checks (`verify-ui`, `e2e` in eight shards and
   `verify-rest`) run only on a ready PR and on the nightly cron, never on a push to `main`, and a
-  PR that changes only Markdown skips them. A PR whose title starts with `[WIP]` runs only `check`
+  PR limited to Markdown and top-level server TypeScript skips them. See the browser test path in
+  `pages/README.md` for narrower spec-only runs. A `[WIP]` title prefix runs only `check`
   (`.woodpecker/wip.yml`). GitHub Actions only deploys `main` to Pages.
 
 ## Releases

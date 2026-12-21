@@ -1,6 +1,7 @@
-// Package-internal: the rows `CommandPalette` pins above the rest, Recent and Best match, and the
-// storage of the recent picks. Only `addCommandPaletteRecent` and `clearCommandPaletteRecent` are
-// public, re-exported by `command-palette.tsx`.
+// Package-internal: the rows `CommandPalette` pins above the rest, Recent and Best match, the
+// storage of the recent picks, and the two decisions around them: which picks join Recent and what
+// the count region says. Only `addCommandPaletteRecent` and `clearCommandPaletteRecent` are public,
+// re-exported by `command-palette.tsx`.
 
 import type { KeyValueStore } from "@spy4x/platform/universal/key-value-store"
 import { fold } from "./combobox.tsx"
@@ -68,10 +69,16 @@ export function recentOptions<T extends { id: string }>(
   return found
 }
 
+/** Whether `query` holds no letter or digit, such as `""` or `"?"`, so it counts as empty. */
+export function isBlank(query: string): boolean {
+  return !/[\p{L}\p{N}]/u.test(query)
+}
+
 /**
  * The first enabled command (an option with `run` and no `disabledReason`) whose label or one of
- * whose `aliases` starts with `query`, folding case and accents, or `undefined` for none or an
- * empty query. A disabled command is skipped, so Enter on the pinned row always runs something.
+ * whose `aliases` starts with `query`, folding case and accents, or `undefined` for none or a
+ * query with no letter or digit. A disabled command is skipped, so Enter on the pinned row always
+ * runs something.
  *
  * @param options The options listed, best first.
  * @param query What the reader typed.
@@ -79,12 +86,39 @@ export function recentOptions<T extends { id: string }>(
 export function bestMatch<
   T extends { label: string; aliases?: readonly string[]; run?: unknown; disabledReason?: string },
 >(options: readonly T[], query: string): T | undefined {
+  if (isBlank(query)) return undefined
   const needle = fold(query.trim())
-  if (needle === "") return undefined
   return options.find((option) =>
     option.run !== undefined && option.disabledReason === undefined &&
     [option.label, ...option.aliases ?? []].some((name) => fold(name).startsWith(needle))
   )
+}
+
+/**
+ * Whether a pick joins Recent: one made at the top level, or a text row picked at its own level
+ * (it is the one entered level). A child of an entered level never does.
+ *
+ * @param levels The rows entered so far, outermost first.
+ * @param option The row picked.
+ */
+export function isRecentPick<T>(levels: readonly T[], option: T): boolean {
+  return levels.length === 0 || (levels.length === 1 && option === levels[0])
+}
+
+/**
+ * What the count region says: the number of results through `results`, only when no status line
+ * shows (`status` is empty) and the count was taken and is above zero; otherwise nothing.
+ *
+ * @param status The status line, empty when the list shows rows.
+ * @param counted The rows counted after the typing pause, or `null` before it.
+ * @param results The label that words a count, such as `labels.results`.
+ */
+export function paletteCount(
+  status: string,
+  counted: number | null,
+  results: (count: number) => string,
+): string {
+  return status === "" && counted !== null && counted > 0 ? results(counted) : ""
 }
 
 /**

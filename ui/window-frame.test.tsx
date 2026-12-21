@@ -41,6 +41,15 @@ describe("WindowFrame", () => {
     )
   })
 
+  it("carries the scroll-fade mask classes on the terminal output with no fade set on the server", () => {
+    const html = render(<WindowFrame variant="terminal" title="Install">$ echo hi</WindowFrame>)
+    const scroller = html.match(/<div role="group"[^>]*class="([^"]*)"/)?.[1] ?? ""
+    expect(scroller).toContain("data-[fade=left]:[mask-image:")
+    expect(scroller).toContain("data-[fade=right]:[mask-image:")
+    expect(scroller).toContain("data-[fade=both]:[mask-image:")
+    expect(html).not.toContain("data-fade=")
+  })
+
   it("hides the phone's speaker from assistive tech and keeps a fixed aspect", () => {
     const html = render(<WindowFrame variant="phone">x</WindowFrame>)
     expect(html).toContain("aspect-[9/19]")

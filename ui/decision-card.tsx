@@ -91,8 +91,12 @@ export interface DecisionCardProps {
   onSend?: (text: string) => void
   /** Adds "Mark done", pressed with `e`, and is called with the note's trimmed text. */
   onDone?: (note: string) => void
-  /** A quiet line at the bottom, such as where an answer goes. */
-  notice?: ComponentChildren
+  /**
+   * A quiet line at the bottom, such as where an answer goes. A function gets the note's trimmed
+   * text (the answer's on a card without options), reruns as the person types, and draws no line
+   * when it returns a falsy value. The line is not a live region: typing announces nothing.
+   */
+  notice?: ComponentChildren | ((note: string) => ComponentChildren)
   /** Disables every action while the caller saves an answer. */
   pending?: boolean
   /** The question's heading level. Defaults to `2`; pass `1` when the card is the page. */
@@ -208,6 +212,7 @@ export function DecisionCard(
   const folded = useSignal(true)
   const overflowing = useSignal((context ?? "").split("\n").length > FOLDED_LINES)
   const trimmed = text.value.trim()
+  const noticeLine = typeof notice === "function" ? notice(trimmed) || undefined : notice
 
   useEffect(() => {
     if (autoFocus) heading.current?.focus()
@@ -400,7 +405,7 @@ export function DecisionCard(
         )}
       </div>
 
-      {notice !== undefined && <p class="text-xs text-muted">{notice}</p>}
+      {noticeLine !== undefined && <p class="text-xs text-muted">{noticeLine}</p>}
     </section>
   )
 }

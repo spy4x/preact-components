@@ -37,7 +37,7 @@
   },
   "workspace": {
     "dependencies": [
-      "jsr:@spy4x/platform@^1.126.0",
+      "jsr:@spy4x/platform@^1.140.0",
       "jsr:@spy4x/search@^1.126.0",
       "jsr:@spy4x/time@^1.139.0",
       "jsr:@spy4x/validation@^1.126.0",

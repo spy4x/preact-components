@@ -333,6 +333,24 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "SiteSearch: after its palette failed to load, a click on a trigger given its own " +
+      "searchPage goes to that page",
+    pageId: "ui",
+    run: async (page) => {
+      await page.route(PALETTE_CHUNK, (route) => route.abort())
+      const trigger = page.locator(`button[data-e2e="site-search-icon-open"]`)
+      await trigger.scrollIntoViewIfNeeded()
+      const failed = page.waitForEvent(
+        "requestfailed",
+        (request) => request.url().includes("/site-search-palette-"),
+      )
+      await trigger.hover()
+      await failed
+      await trigger.click()
+      await page.waitForURL(/\/de\/search\?q=$/, { waitUntil: "commit" })
+    },
+  },
+  {
     name: "SiteSearch: when its palette fails to load after its hotkey, the keys typed on the " +
       "page meanwhile go to the search page as the query",
     pageId: "ui",
@@ -653,7 +671,8 @@ export const specs: readonly Spec[] = [
     },
   },
   {
-    name: "SiteSearch: with JavaScript off, the trigger is a link to /search?q=",
+    name: "SiteSearch: with JavaScript off, the trigger is a link to /search?q=, or to the " +
+      "searchPage it is given",
     pageId: "ui",
     run: async (page) => {
       const browser = page.context().browser()
@@ -666,6 +685,9 @@ export const specs: readonly Spec[] = [
         const href = await link.getAttribute("href")
         if (href !== "/search?q=") throw new Error(`the trigger links to ${href}`)
         await link.getByText("Search the guide…").waitFor()
+        const icon = await bare.locator(`#demo-SiteSearch a[data-e2e="site-search-icon-open"]`)
+          .getAttribute("href")
+        if (icon !== "/de/search?q=") throw new Error(`the icon trigger links to ${icon}`)
       } finally {
         await context.close()
       }

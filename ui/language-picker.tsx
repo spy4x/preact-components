@@ -48,6 +48,22 @@ export function languageName(tag: string): string {
   }
 }
 
+/**
+ * A language's name for a reader of `inLanguage`, first letter capitalised the way `inLanguage`
+ * does it: `languageNameIn("ru", "en")` is `"Russian"`, `languageNameIn("de", "fr")`
+ * `"Allemand"`. A Chinese region tag is named by its script: `languageNameIn("zh-CN", "en")` is
+ * `"Simplified Chinese"`. `null` when `Intl` cannot read the tag or `inLanguage`.
+ */
+export function languageNameIn(tag: string, inLanguage: string): string | null {
+  try {
+    const named = SCRIPT_OF_REGION[tag.toLowerCase()] ?? tag
+    const name = new Intl.DisplayNames([inLanguage], { type: "language" }).of(named) ?? tag
+    return name.slice(0, 1).toLocaleUpperCase(inLanguage) + name.slice(1)
+  } catch {
+    return null
+  }
+}
+
 /** Every string {@link LanguagePicker} shows that is not a language's own name. */
 export interface LanguagePickerLabels {
   /** The group's accessible name when nothing labels it. Defaults to `"Language"`. */
@@ -366,11 +382,12 @@ const MENU_HINT =
 const MENU_ROOT = "max-sm:static max-sm:block"
 
 /**
- * The panel: below the globe at its own spot on a phone, whichever way `Dropdown` would open it,
- * and 16 px in from both sides of that ancestor; lined up with the globe's end from `sm` up.
+ * The panel: 8 px below the globe at its own spot on a phone, or, when `Dropdown` opens it upward
+ * (`data-opens-up`), lifted by its own height, the 44 px globe and 8 px to sit 8 px above it; 16 px
+ * in from both sides of that ancestor. Lined up with the globe's end from `sm` up.
  */
 const MENU_PANEL =
-  "min-w-56 py-1 max-sm:w-auto max-sm:min-w-0 max-sm:inset-x-4 max-sm:top-auto max-sm:bottom-auto max-sm:mt-2 max-sm:mb-0"
+  "min-w-56 py-1 max-sm:w-auto max-sm:min-w-0 max-sm:inset-x-4 max-sm:top-auto max-sm:bottom-auto max-sm:mt-2 max-sm:mb-0 max-sm:data-opens-up:mt-0 max-sm:data-opens-up:-translate-y-[calc(100%+2.75rem+0.5rem)]"
 
 /** `"menu"` mode of {@link LanguagePicker}: a globe `Dropdown` of links, one per language. */
 function LanguageMenu(
