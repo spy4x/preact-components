@@ -95,6 +95,8 @@ const noGrowthSpecs: Spec[] = [
 
 /** Sample the paint behind the cells, comparing each edge with the plain centre of the same row. */
 async function checkEdges(region: Locator, left: boolean, right: boolean) {
+  // Returning from the next table can leave the sampled row behind the guide's sticky header.
+  await region.evaluate((box) => box.scrollIntoView({ block: "center", behavior: "instant" }))
   const png = (await region.screenshot({ animations: "disabled" })).toString("base64")
   const differences = await region.page().evaluate(async (png) => {
     const image = new Image()
