@@ -202,6 +202,22 @@ describe("versions in the docs", () => {
     expect(staleVersionProblems("doc.md", rewritten, next)).toEqual([])
   })
 
+  it("replaces whole wildcard and prerelease versions, preserving paths and punctuation", () => {
+    const next = new Map([["theme", "19.2.0"]])
+    const text = "jsr:@spy4x/preact-theme@~18.x/lint, npm:@jsr/spy4x__preact-theme@18.0.0-rc.1."
+    expect(rewriteStaleVersions(text, next)).toBe(
+      "jsr:@spy4x/preact-theme@~19.2.0/lint, npm:@jsr/spy4x__preact-theme@19.2.0.",
+    )
+  })
+
+  it("leaves current and newer majors, unknown packages, prose and links alone", () => {
+    const text = [
+      "@spy4x/preact-theme@18.x and @spy4x/preact-theme@19.0.0-rc.1",
+      "@spy4x/preact-other@17.x, every later 17.x, https://example.org/v17.0.0-rc.1",
+    ].join("\n")
+    expect(rewriteStaleVersions(text, versions)).toBe(text)
+  })
+
   it("names no older major of a workspace package in any doc", async () => {
     const versions = await readVersions()
     const problems = [...await readDocs()].flatMap(([file, text]) =>
