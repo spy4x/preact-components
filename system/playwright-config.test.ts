@@ -187,6 +187,8 @@ describe("Playwright downloads", () => {
     for (
       const first of [
         () => Promise.reject(new TypeError("error sending request for url")),
+        () => new Response(null, { status: 408 }),
+        () => new Response(null, { status: 429 }),
         () => new Response(null, { status: 503 }),
         () =>
           new Response(
