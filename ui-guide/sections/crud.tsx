@@ -46,7 +46,6 @@ import { RemoteEvent } from "@spy4x/preact-signals/types"
 import type { ComponentChildren, JSX } from "preact"
 import { useMemo } from "preact/hooks"
 import type { DemoFragment, DemoProp } from "../registry.ts"
-import { ArabicSwitch } from "./arabic-demo.tsx"
 
 /** The row every editor in this section edits. */
 interface Team extends CrudRow {
@@ -278,6 +277,11 @@ const teamCrossFieldSchema = type({
   row.name !== row.notes || ctx.reject({ message: "Name must differ from Notes" })
 )
 
+/** A stricter schema a demo swaps in, to show that a new `schema` re-validates the form at once. */
+const bigTeamSchema = teamCrossFieldSchema.and({
+  members: type("number > 10").configure({ message: "A team needs more than 10 members" }),
+})
+
 /** One editor's own model and validation signals. Local to a demo, never module-level. */
 function useTeamForm(initial: Team = blankTeam()) {
   const vm = useSignal<Team>(initial)
@@ -366,13 +370,15 @@ function FieldIssueDemo() {
 
 /**
  * One editor in `mode="add"`, with its slot functions, and the write it performed printed below.
- * A held create and a switch to editing team #1 show that a late answer does not call `onCreated`.
+ * A held create and a switch to editing team #1 show that a late answer does not call `onCreated`,
+ * and that a late refusal reaches `onSaveError` rather than team #1's form.
  */
 function CrudEditorDemo() {
   // `useMemo` rather than a bare call: a save writes the `created` signal this component reads, so a
   // save re-renders the card, and a fresh `makeTeamStore()` on that render would reset the log.
   const { store, writes, rows } = useMemo(() => makeTeamStore(), [])
   const created = useSignal("nothing created yet")
+  const lateFailure = useSignal("nothing yet")
   // The same store with a `create` the button below can make fail, the way a server would.
   const refusing = useSignal(false)
   // Holds the store's answer to a create until released, so the editor can leave add mode mid-save.
@@ -385,12 +391,15 @@ function CrudEditorDemo() {
   const editing = useSignal(false)
   const demoStore = useMemo<CrudEditorStore<Team>>(() => ({
     ...store,
-    create: (data) =>
-      refusing.value
-        ? Promise.resolve({ error: { message: "the server refused the row" }, result: null })
-        : holdingCreate.value
-        ? new Promise((resolve) => heldCreates.push(() => resolve(store.create(data))))
-        : store.create(data),
+    create: (data) => {
+      const answer = () =>
+        refusing.value
+          ? Promise.resolve({ error: { message: "the server refused the row" }, result: null })
+          : store.create(data)
+      return holdingCreate.value
+        ? new Promise((resolve) => heldCreates.push(() => resolve(answer())))
+        : answer()
+    },
   }), [])
 
   return (
@@ -437,6 +446,8 @@ function CrudEditorDemo() {
         canChange={() => true}
         saveErrorLabel="The team was not saved"
         onCreated={(row) => created.value = `#${row.id} "${row.name}"`}
+        onSaveError={({ values, error }) =>
+          lateFailure.value = `"${values.name}" — ${error.message}`}
         notice={() => (
           // `notice` renders straight after the component's field grid, which leaves the gap to it.
           <p class="mt-4 text-xs text-muted">
@@ -467,6 +478,7 @@ function CrudEditorDemo() {
       </CrudEditor>
       <Stack gap="xs" class="text-xs text-muted" data-e2e="model">
         <p>onCreated received: {created.value}</p>
+        <p>onSaveError received: {lateFailure.value}</p>
         <p>
           the create port logged:{" "}
           {writes.value.length === 0 ? "nothing yet" : writes.value.join(", ")}
@@ -599,6 +611,7 @@ function CrudEditorArchiveDemo() {
   const worded = useSignal(false)
   const missing = useSignal(false)
   const other = useSignal(false)
+  const strict = useSignal(false)
   // Keeps the list loading, the way a cold edit link meets a store that has not answered yet.
   const loading = useSignal(false)
   // Holds the store's answer to an update until released, so a row can be switched mid-save.
@@ -608,17 +621,29 @@ function CrudEditorArchiveDemo() {
     holdingSave.value = next
     if (!next) heldSaves.splice(0).forEach((release) => release())
   }
+  // The row whose held update is in flight, reported through `op.update` as a real store does.
+  const savingId = useSignal<string | number | null>(null)
   const demoStore = useMemo<CrudEditorStore<Team>>(() => ({
     ...store,
-    update: (id, data) =>
-      holdingSave.value
-        ? new Promise((resolve) => heldSaves.push(() => resolve(store.update(id, data))))
-        : store.update(id, data),
+    update: (id, data) => {
+      if (!holdingSave.value) return store.update(id, data)
+      savingId.value = id
+      return new Promise((resolve) =>
+        heldSaves.push(() => {
+          savingId.value = null
+          resolve(store.update(id, data))
+        })
+      )
+    },
     one: {
       byId: (id) => computed(() => loading.value ? undefined : store.one.byId(id).value),
     },
     op: {
       ...store.op,
+      update: (id) =>
+        computed(() =>
+          savingId.value === id ? { inProgress: true, result: null, error: null } : undefined
+        ),
       list: computed(() =>
         loading.value ? { inProgress: true, result: null, error: null } : store.op.list.value
       ),
@@ -684,6 +709,15 @@ function CrudEditorArchiveDemo() {
         >
           View as someone who may not change the team
         </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          aria-pressed={strict.value}
+          data-e2e="strict-schema"
+          onClick={() => strict.value = !strict.value}
+        >
+          Require more than 10 members
+        </Button>
       </Cluster>
       {
         // Above the editor, so the editor stays the demo's last child: nothing may sit under its form.
@@ -704,7 +738,7 @@ function CrudEditorArchiveDemo() {
         mode="edit"
         editId={editId}
         blank={blankTeam()}
-        schema={teamCrossFieldSchema}
+        schema={strict.value ? bigTeamSchema : teamCrossFieldSchema}
         entity="Team"
         title="Edit a team"
         headingLevel={4}
@@ -1039,7 +1073,7 @@ function TextareaFieldDemo() {
   )
 }
 
-/** The props every field row takes; the TextField card lists them once for all five rows. */
+/** The props every field row takes, shown on each of the five field cards. */
 const fieldRowProps: DemoProp[] = [
   { name: "vm", type: "Signal<M>", description: "The model the row reads and writes." },
   {
@@ -1056,6 +1090,19 @@ const fieldRowProps: DemoProp[] = [
     default: `"sm:col-span-3"`,
     description: "The row's cell in the editor's six-column grid.",
   },
+  {
+    name: "inputClass",
+    type: "string",
+    default: "none",
+    description: "Extra utilities merged onto the control's own class.",
+  },
+  {
+    name: "renderIssue",
+    type: "(issue: FieldIssue, type: string) => ComponentChildren",
+    default: "a red paragraph",
+    description:
+      "Renders one issue under the control, such as a message with a link to the row it collides with.",
+  },
 ]
 
 export const crudDemos = {
@@ -1066,10 +1113,29 @@ export const crudDemos = {
     props: [
       { name: "title", type: "string", description: "The list's heading." },
       {
+        name: "titleSlot",
+        type: "ComponentChildren",
+        default: "the title",
+        description:
+          "Drawn in the heading in place of the title, such as the parent row's name; `title` stays its tooltip.",
+      },
+      {
+        name: "badge",
+        type: "ComponentChildren | false",
+        default: "the row count",
+        description: "The badge after the title; `false` hides it.",
+      },
+      {
         name: "store",
         type: "CrudListStore<M>",
         description:
           "The active and archived rows and their load state; pass `rows`, a plain signal, instead for a list with no archive.",
+      },
+      {
+        name: "rows / error",
+        type: "ReadonlySignal<M[]> / ReadonlySignal<StoreErrorLike | null>",
+        description:
+          "Instead of `store`: the rows of a list with no archive, which turns the status filter off, and the failure to show above the table.",
       },
       {
         name: "match",
@@ -1091,11 +1157,30 @@ export const crudDemos = {
         description: "Where the add link leads; `canAdd` decides whether it shows.",
       },
       {
+        name: "canAdd",
+        type: "() => boolean",
+        default: "may add",
+        description: "Whether the viewer may add a row; returning `false` hides the add link.",
+      },
+      {
+        name: "searchPlaceholder",
+        type: "string",
+        default: `"Search"`,
+        description: "The search box's placeholder, and its name when `searchFieldLabel` is unset.",
+      },
+      {
         name: "searchDelay",
         type: "number",
         default: "300",
         description:
-          "Milliseconds the search waits after the last key; Enter and the Search button search at once.",
+          "Milliseconds to wait after typing, including text entered before hydration. Enter and the Search button search at once.",
+      },
+      {
+        name: "status",
+        type: "Signal<CrudStatus>",
+        default: "a signal of the list's own",
+        description:
+          "The Active or Archived filter, so the address can own it, as `query` does for the search.",
       },
       {
         name: "searchLabel",
@@ -1144,11 +1229,24 @@ export const crudDemos = {
           "Shown in place of the table when the list has no row; `emptyDescription` adds a second line.",
       },
       {
+        name: "emptyDescription",
+        type: "string",
+        default: "none",
+        description: "The second line under `emptyTitle`, usually what to do about it.",
+      },
+      {
         name: "noMatchTitle",
         type: "string",
         default: `"Nothing matches your search"`,
         description:
           "Shown in place of the table when the search leaves no row; `noMatchDescription` adds a second line.",
+      },
+      {
+        name: "resultCountLabel",
+        type: "(count: number) => string",
+        default: `"1 result" / "N results"`,
+        description:
+          "What a screen reader hears after a search or a status change: every matching row, not one page's.",
       },
     ],
     snippet: `<CrudList
@@ -1173,11 +1271,7 @@ export const crudDemos = {
     </Dropdown>
   )}
 />`,
-    render: () => (
-      <ArabicSwitch name="crud-list">
-        <CrudListDemo />
-      </ArabicSwitch>
-    ),
+    render: () => <CrudListDemo />,
   },
   CrudEditor: {
     summary:
@@ -1217,6 +1311,13 @@ export const crudDemos = {
         type: "string",
         default: `"Couldn't save"`,
         description: "What a failed save is introduced with, before the store's own message.",
+      },
+      {
+        name: "onSaveError",
+        type: "(failure: CrudSaveFailure<M>) => void",
+        default: "none",
+        description:
+          "Called with `{ editId, values, error }` when a save fails after its row left the screen (another `editId`, the other mode, or unmounted); a failure on screen shows in the form instead.",
       },
       {
         name: "saveLabel",
@@ -1260,6 +1361,13 @@ export const crudDemos = {
         type: "({ vm, vl }) => ComponentChildren",
         description: "The field rows, given the model and validation signals.",
       },
+      {
+        name: "notice / footerSlot",
+        type: "(slot) => ComponentChildren",
+        default: "none",
+        description:
+          "Extra content, given the same context as `children`: `notice` between the fields and the footer (a conflict warning), `footerSlot` at the footer's start, before Cancel and Save, only while the form is editable.",
+      },
     ],
     snippet: `<CrudEditor
   store={teamStore}
@@ -1275,13 +1383,11 @@ export const crudDemos = {
   {({ vm, vl }) => <TextField vm={vm} vl={vl} name="name" label="Name" />}
 </CrudEditor>`,
     render: () => (
-      <ArabicSwitch name="crud-editor">
-        <Stack gap="lg">
-          <CrudEditorDemo />
-          <CrudEditorArchiveDemo />
-          <CrudUuidDemo />
-        </Stack>
-      </ArabicSwitch>
+      <Stack gap="lg">
+        <CrudEditorDemo />
+        <CrudEditorArchiveDemo />
+        <CrudUuidDemo />
+      </Stack>
     ),
   },
   AssociationEditor: {
@@ -1313,6 +1419,31 @@ export const crudDemos = {
         description: "The field rows, given the model and validation signals.",
       },
       {
+        name: "canChange",
+        type: "() => boolean",
+        default: "may change",
+        description:
+          "Whether the viewer may change the association; returning `false` renders it read-only, as on `CrudEditor`.",
+      },
+      {
+        name: "onCreated",
+        type: "(row: M) => void",
+        default: "none",
+        description: "Called with the created row after a successful add; navigate from here.",
+      },
+      {
+        name: "schema",
+        type: "Type",
+        default: "none",
+        description: "An arktype schema for the row's own rules; an association rarely has any.",
+      },
+      {
+        name: "headingLevel",
+        type: "1 | 2 | 3 | 4 | 5 | 6",
+        default: "1",
+        description: "The level of the title's heading; pick another when the page has its `<h1>`.",
+      },
+      {
         name: "conflict",
         type: "(row: M, rows: M[]) => M | undefined",
         description: "The existing row the new one would duplicate, if any.",
@@ -1329,17 +1460,18 @@ export const crudDemos = {
         description: "What to say when the duplicate was removed and can be restored.",
       },
       {
-        name: "confirmDelete",
+        name: "confirmDelete / confirmRestore",
         type: "string",
         default: "an English sentence",
         description:
-          "The question the dialog asks before Delete removes the row; `confirmRestore` is its twin.",
+          "What the dialog asks before Delete removes the row, and before Restore brings a removed one back.",
       },
       {
-        name: "confirmDeleteTitle",
+        name: "confirmDeleteTitle / confirmRestoreTitle",
         type: "string",
-        default: "Delete <entity>?",
-        description: "The dialog's heading; `confirmRestoreTitle` is its twin.",
+        default: "Delete <entity>? / Restore <entity>?",
+        description:
+          "The heading of the dialog that confirms a removal, and of the one that confirms a restore.",
       },
       {
         name: "confirmCancelLabel",
@@ -1391,11 +1523,7 @@ export const crudDemos = {
 >
   {({ vm, vl }) => <SelectField vm={vm} vl={vl} name="supplierId" label="Supplier" options={…} />}
 </AssociationEditor>`,
-    render: () => (
-      <ArabicSwitch name="association-editor">
-        <AssociationEditorDemo />
-      </ArabicSwitch>
-    ),
+    render: () => <AssociationEditorDemo />,
   },
   TextField: {
     summary:
@@ -1410,6 +1538,7 @@ export const crudDemos = {
     summary:
       "The numeric field row, which writes `0` for an empty or half-typed box instead of `NaN`.",
     wide: false,
+    props: fieldRowProps,
     snippet:
       `<NumberField vm={vm} vl={vl} name="members" label="Members" hint="Commits 0 for an empty box" />`,
     render: () => <NumberFieldDemo />,
@@ -1418,6 +1547,21 @@ export const crudDemos = {
     summary:
       "A labelled select whose options are data, so a numeric id stays a number in the model.",
     wide: false,
+    props: [
+      ...fieldRowProps,
+      {
+        name: "options",
+        type: "SelectOption[]",
+        description: "The choices, each a `value` and a `label`; a numeric value stays a number.",
+      },
+      {
+        name: "placeholder",
+        type: "string",
+        default: "no empty option",
+        description:
+          "The label of the empty option; omit it for a select that must always hold a value.",
+      },
+    ],
     snippet: `<SelectField
   vm={vm}
   vl={vl}
@@ -1431,12 +1575,17 @@ export const crudDemos = {
   CheckboxField: {
     summary: "A labelled checkbox bound to one boolean field of the model.",
     wide: false,
+    props: fieldRowProps,
     snippet: `<CheckboxField vm={vm} vl={vl} name="hiring" label="Hiring" />`,
     render: () => <CheckboxFieldDemo />,
   },
   TextareaField: {
     summary: "The multi-line field row, which writes when it loses focus, like `TextField`.",
     wide: false,
+    props: [
+      ...fieldRowProps,
+      { name: "rows", type: "number", default: "4", description: "The box's height in lines." },
+    ],
     snippet: `<TextareaField vm={vm} vl={vl} name="notes" label="Notes" rows={3} />`,
     render: () => <TextareaFieldDemo />,
   },
@@ -1491,10 +1640,6 @@ export const crudDemos = {
   label="This team is still used by:"
   headingLevel={4}
 />`,
-    render: () => (
-      <ArabicSwitch name="deletion-validation">
-        <DeletionValidationDemo />
-      </ArabicSwitch>
-    ),
+    render: () => <DeletionValidationDemo />,
   },
 } satisfies DemoFragment

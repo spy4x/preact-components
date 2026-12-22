@@ -2,18 +2,19 @@ import type { Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
 import { contrast, paintedRgb, RING_PALETTES } from "./shared.ts"
 
-/** A secondary `Button`'s edge and fill, and the two grounds it has to stand off. */
+/** A `Button`'s edge, fill and label, and the two grounds it has to stand off. */
 interface DrawnEdge {
   border: string
   borderWidth: string
   fill: string
+  label: string
   behind: string
   surface: string
 }
 
 /**
- * Read a button's edge and fill, what is behind it, and `--color-surface`. A zero-width border
- * counts as no border: `transparent`.
+ * Read a button's edge, fill and label, what is behind it, and `--color-surface`. A zero-width
+ * border counts as no border: `transparent`.
  */
 function drawnEdge(element: Element): DrawnEdge {
   let behind = "rgb(255, 255, 255)"
@@ -31,7 +32,14 @@ function drawnEdge(element: Element): DrawnEdge {
   probe.remove()
   const style = getComputedStyle(element)
   const border = parseFloat(style.borderTopWidth) > 0 ? style.borderTopColor : "transparent"
-  return { border, borderWidth: style.borderTopWidth, fill: style.backgroundColor, behind, surface }
+  return {
+    border,
+    borderWidth: style.borderTopWidth,
+    fill: style.backgroundColor,
+    label: style.color,
+    behind,
+    surface,
+  }
 }
 
 /**
@@ -95,6 +103,55 @@ function edgeSpec(
       return evidence
     },
   }
+}
+
+/** Check the outline toggle's fill, edge and label at rest and under the pointer (#1747). */
+function pressedSpecs(): Spec[] {
+  return RING_PALETTES.map((palette) => ({
+    name: `Button pressed: an outline toggle shows its state at rest and on hover, ${palette}`,
+    pageId: "ui",
+    colorScheme: palette === "light" ? "light" : "dark",
+    run: async (page) => {
+      if (palette === "ink") {
+        await page.evaluate(() => document.documentElement.setAttribute("data-theme", "ink"))
+        await page.locator(`html.dark[data-theme="ink"]`).waitFor({ state: "attached" })
+      }
+      const toggle = page.locator('#demo-Button button[title="outline toggle"]')
+      await toggle.and(page.locator('[aria-pressed="true"]')).waitFor()
+      await toggle.evaluate((button) => button.style.transition = "none")
+      await page.mouse.move(0, 0)
+      const rest = await toggle.evaluate(drawnEdge)
+      await toggle.hover()
+      const hover = await toggle.evaluate(drawnEdge)
+      await toggle.click()
+      await toggle.and(page.locator('[aria-pressed="false"]')).waitFor()
+      const offHover = await toggle.evaluate(drawnEdge)
+      await page.mouse.move(0, 0)
+      const offRest = await toggle.evaluate(drawnEdge)
+      const evidence = []
+      for (
+        const [state, on, off] of [["rest", rest, offRest], ["hover", hover, offHover]] as const
+      ) {
+        // The tint is translucent in dark. Measure it over both the stage and a card.
+        const [onStage, onSurface, text, border, behind, surface] = await paintedRgb(page, [
+          [on.behind, on.fill],
+          [on.surface, on.fill],
+          [on.label],
+          [on.border],
+          [on.behind],
+          [on.surface],
+        ])
+        const label = Math.min(contrast(text, onStage), contrast(text, onSurface))
+        const edge = Math.min(contrast(border, behind), contrast(border, surface))
+        const facts = `${state}: label ${label.toFixed(2)}:1, edge ${edge.toFixed(2)}:1`
+        if (on.fill === off.fill) throw new Error(`${facts}; the fill does not change`)
+        if (on.border === off.border) throw new Error(`${facts}; the edge does not change`)
+        if (label < 4.5 || edge < 3) throw new Error(`${facts}; wanted 4.5:1 and 3:1`)
+        evidence.push(facts)
+      }
+      return evidence.join("; ")
+    },
+  }))
 }
 
 /** The text variants, bordered or not, that must share one height at each size (#825). */
@@ -171,7 +228,45 @@ function heightSpecs(): Spec[] {
   ]
 }
 
+/**
+ * Specs proving the guide's primary `Button` fill stands 3:1 or more off the page and a card, and
+ * its label stands 4.5:1 or more off the fill, in the light, dark and ink palettes (#1797).
+ *
+ * @returns One spec per palette.
+ */
+function primaryFillSpecs(): Spec[] {
+  return RING_PALETTES.map((palette) => ({
+    name: `Button primary: its fill stands 3:1 or more off the page and a card, ${palette}`,
+    pageId: "ui",
+    colorScheme: palette === "light" ? "light" : "dark",
+    run: async (page) => {
+      if (palette === "ink") {
+        await page.evaluate(() => document.documentElement.setAttribute("data-theme", "ink"))
+        await page.locator(`html.dark[data-theme="ink"]`).waitFor({ state: "attached" })
+      }
+      const button = page.locator(`#demo-Button button[title="primary md"]`)
+      const drawn = await button.evaluate(drawnEdge)
+      const [fill, label, behind, surface] = await paintedRgb(
+        page,
+        [drawn.fill, drawn.label, drawn.behind, drawn.surface].map((colour) => [colour]),
+      )
+      const onStage = contrast(fill, behind)
+      const onSurface = contrast(fill, surface)
+      const labelRatio = contrast(label, fill)
+      const evidence = `fill ${drawn.fill} (label ${drawn.label} ${labelRatio.toFixed(2)}:1): ` +
+        `${onStage.toFixed(2)}:1 on ${drawn.behind}, ` +
+        `${onSurface.toFixed(2)}:1 on ${drawn.surface}`
+      if (onStage < 3 || onSurface < 3 || labelRatio < 4.5) {
+        throw new Error(`${evidence}; wanted fill >= 3:1 and label >= 4.5:1`)
+      }
+      return evidence
+    },
+  }))
+}
+
 export const specs: readonly Spec[] = [
   ...edgeSpecs(),
+  ...pressedSpecs(),
+  ...primaryFillSpecs(),
   ...heightSpecs(),
 ]

@@ -1,0 +1,106 @@
+import { AxeBuilder } from "@axe-core/playwright"
+import type { Page } from "playwright-core"
+import { axeCleanIn } from "../axe-clean.ts"
+import type { Spec } from "../runner.ts"
+
+const DEMO = "#demo-PricingTable"
+const SWITCH = `${DEMO} fieldset:has([data-pricing-interval])`
+const FAILED = "Something went wrong. Try again."
+
+/** Plan A and plan B of the demo: two monthly plans, both on screen by default. */
+const A = "pro-month"
+const B = "business-month"
+
+/** One plan's live region showing the failure, or `shown: false` for one that does not. */
+function failure(page: Page, plan: string, shown: boolean) {
+  const region = page.locator(`${DEMO} li[data-plan="${plan}"] [role="status"]`)
+  return shown ? region.filter({ hasText: FAILED }) : region.filter({ hasNotText: FAILED })
+}
+
+/** Presses one plan's "Choose", with the demo's `onChoose` set to fail or not. */
+async function choose(page: Page, plan: string, fails: boolean): Promise<void> {
+  await page.locator(`${DEMO} [data-e2e="pricing-fail-toggle"]`).setChecked(fails)
+  await page.locator(`${DEMO} li[data-plan="${plan}"] button[type="submit"]`).click()
+  // A choice that resolves marks the table pending; "Clear pending" stands in for that work ending.
+  // Waiting for it to be disabled again waits for the render that ends `pending`.
+  if (fails) return
+  const clear = page.locator(`${DEMO} [data-e2e="pricing-clear-pending"]`)
+  await clear.click()
+  await clear.and(page.locator(":disabled")).waitFor()
+}
+
+/** Waits for plan A's and plan B's forms to show the failure or not, naming the step on a miss. */
+async function expectFailures(page: Page, step: string, a: boolean, b: boolean): Promise<void> {
+  for (const [plan, shown] of [[A, a], [B, b]] as const) {
+    await failure(page, plan, shown).waitFor().catch(() => {
+      throw new Error(`${step}: plan ${plan}'s form should ${shown ? "" : "not "}show "${FAILED}"`)
+    })
+  }
+}
+
+/** Specs proving `PricingTable`'s billing switch radius (#1800) and where a failure shows (#1338). */
+export const specs: readonly Spec[] = [
+  {
+    name: "PricingTable: a failure shows only under the plan whose Choose was pressed last, " +
+      "and the table passes axe",
+    pageId: "ui",
+    run: async (page) => {
+      await page.locator(DEMO).scrollIntoViewIfNeeded()
+      await choose(page, A, true)
+      await expectFailures(page, "A rejected", true, false)
+      await choose(page, B, false)
+      await expectFailures(page, "A failed, then B resolved", false, false)
+      await choose(page, A, true)
+      await expectFailures(page, "A rejected again", true, false)
+      await choose(page, B, true)
+      await expectFailures(page, "A failed, then B rejected", false, true)
+      await axeCleanIn(page, `${DEMO} ul`)
+      await choose(page, A, true)
+      await expectFailures(page, "A rejected once more", true, false)
+      await choose(page, A, false)
+      await expectFailures(page, "A failed, then A resolved", false, false)
+      return "A rejected, then B resolved, B rejected and A resolved each show the failure " +
+        "under the last choice only"
+    },
+  },
+  {
+    name: "PricingTable: the billing switch's outer radius equals its inner option radius plus " +
+      "padding, and it passes axe",
+    pageId: "ui",
+    run: async (page) => {
+      const fieldset = page.locator(SWITCH)
+      await fieldset.scrollIntoViewIfNeeded()
+      const geometry = await fieldset.evaluate((element) => {
+        const frame = element.querySelector<HTMLElement>(":scope > div")
+        const labels = [...element.querySelectorAll<HTMLElement>("label")]
+        if (!frame || labels.length < 2) {
+          throw new Error("the PricingTable billing switch is missing its frame or options")
+        }
+        const frameStyle = getComputedStyle(frame)
+        const outerRadius = parseFloat(frameStyle.borderTopLeftRadius)
+        const padding = parseFloat(frameStyle.paddingTop)
+        const innerRadii = labels.map((label) =>
+          parseFloat(getComputedStyle(label).borderTopLeftRadius)
+        )
+        return { outerRadius, padding, innerRadii }
+      })
+      const evidence = `outer ${geometry.outerRadius} px, padding ${geometry.padding} px, ` +
+        `inner [${geometry.innerRadii.join(", ")}] px`
+      if (geometry.innerRadii.some((radius) => radius <= 0)) {
+        throw new Error(`inner options must be rounded: ${evidence}`)
+      }
+      if (
+        geometry.innerRadii.some(
+          (radius) => Math.abs(geometry.outerRadius - (radius + geometry.padding)) > 0.5,
+        )
+      ) {
+        throw new Error(`outer radius does not equal inner radius + padding: ${evidence}`)
+      }
+      const { violations } = await new AxeBuilder({ page }).include(SWITCH).analyze()
+      if (violations.length > 0) {
+        throw new Error(violations.map((v) => `${v.id}: ${v.help}`).join("; "))
+      }
+      return evidence
+    },
+  },
+]

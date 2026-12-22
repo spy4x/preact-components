@@ -1,6 +1,25 @@
 /** Playwright specs for `crud/` components, on the guide's CRUD page. */
 import type { Locator, Page } from "playwright-core"
+import { axeCleanIn } from "./axe-clean.ts"
 import type { Spec } from "./runner.ts"
+import { beforeAndAfterHydration, showArabic } from "./ui/shared.ts"
+
+/** The list's visually hidden live region that says what a search or a status change left. */
+function resultRegion(card: Locator): Locator {
+  return card.locator(`p.sr-only[role="status"][aria-live="polite"]`)
+}
+
+/** The body rows of the demo list's own table, not of the other tables on its card. */
+function teamRows(card: Locator): Locator {
+  return card.locator("table")
+    .filter({ has: card.page().getByRole("columnheader", { name: "Members", exact: true }) })
+    .locator("tbody tr")
+}
+
+/** The whole of the region's English text for `count` rows, so "3 results" never matches "13". */
+function resultsText(count: number): RegExp {
+  return new RegExp(`^${count} ${count === 1 ? "result" : "results"}$`)
+}
 
 /** Wait until an input shows `value`: Preact sets the property, so no attribute selector sees it. */
 async function waitForValue(page: Page, input: Locator, value: string): Promise<void> {
@@ -13,6 +32,35 @@ async function waitForValue(page: Page, input: Locator, value: string): Promise<
 }
 
 export const specs: readonly Spec[] = [
+  {
+    name: "CrudList: text typed before hydration filters the rows without another keystroke",
+    pageId: "crud",
+    run: async (page) => {
+      const card = page.locator("#demo-CrudList")
+      const field = card.getByPlaceholder("Search")
+      const rows = teamRows(card)
+      let typed = false
+      await beforeAndAfterHydration(page, async () => {
+        if (typed) return
+        typed = true
+        await field.fill("Supp ")
+        await field.evaluate((input: HTMLInputElement) => input.setSelectionRange(2, 2))
+      })
+      await rows.filter({ hasText: "Design" }).waitFor({ state: "detached" }).catch(() => {
+        throw new Error("Design still appears after typing Supp before hydration")
+      })
+      if (await rows.count() !== 1 || !await rows.filter({ hasText: "Support" }).count()) {
+        throw new Error("the early search should leave only Support")
+      }
+      if (await field.inputValue() !== "Supp ") throw new Error("the early draft changed")
+      const keptCaret = await field.evaluate((input: HTMLInputElement) =>
+        input === document.activeElement && input.selectionStart === 2 && input.selectionEnd === 2
+      )
+      if (!keptCaret) throw new Error("the early search lost focus or moved the caret")
+      await resultRegion(card).filter({ hasText: resultsText(1) }).waitFor()
+      return await axeCleanIn(page, "#demo-CrudList")
+    },
+  },
   {
     name: "CrudList: the Search button searches at once, without waiting for the typing pause",
     pageId: "crud",
@@ -91,6 +139,38 @@ export const specs: readonly Spec[] = [
       }
       await waitForValue(page, name, "Design")
       return said
+    },
+  },
+  {
+    name:
+      "CrudEditor: a create refused after the editor left add mode reaches onSaveError, not the form",
+    pageId: "crud",
+    run: async (page) => {
+      const card = page.locator("#demo-CrudEditor")
+      const form = card.locator("form").first()
+      const name = form.getByLabel("Name", { exact: true })
+      const model = card.locator(`[data-e2e="model"]`)
+      const hold = card.locator(`[data-e2e="hold-create"]`)
+      const refuse = card.locator(`[data-e2e="refuse-saves"]`)
+
+      await hold.click()
+      await hold.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await refuse.click()
+      await refuse.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await name.fill("Night shift")
+      await page.keyboard.press("Tab")
+      await form.getByRole("button", { name: "Save" }).click()
+      await card.locator(`[data-e2e="edit-instead"]`).click()
+      await waitForValue(page, name, "Design")
+
+      // The refusal arrives while team #1 is on screen.
+      await hold.click()
+      await model.filter({ hasText: `onSaveError received: "Night shift"` }).waitFor()
+      // The port and the form's error are written in the same task, so the alert would be there now.
+      const alerts = await form.getByRole("alert").count()
+      if (alerts !== 0) throw new Error(`team #1's form shows ${alerts} error alert(s)`)
+      await waitForValue(page, name, "Design")
+      return (await model.locator("p").nth(1).textContent())?.trim()
     },
   },
   {
@@ -293,7 +373,9 @@ export const specs: readonly Spec[] = [
     pageId: "crud",
     run: async (page) => {
       const card = page.locator("#demo-CrudList")
+      // The empty state is the status with a heading; the result region says the same title too.
       const empty = card.getByRole("status").filter({ hasText: "No team has that name" })
+        .filter({ has: page.getByRole("heading") })
 
       await card.locator("table.min-w-full").waitFor()
       await card.getByPlaceholder("Search").fill("zzz")
@@ -308,6 +390,74 @@ export const specs: readonly Spec[] = [
       await card.getByRole("button", { name: "Search teams", exact: true }).click()
       await card.locator("tbody tr").filter({ hasText: "Design" }).waitFor()
       await empty.waitFor({ state: "detached" })
+    },
+  },
+  {
+    name:
+      "CrudList: the result region says nothing on load, then how many rows a search or a search cleared from outside leaves",
+    pageId: "crud",
+    run: async (page) => {
+      const card = page.locator("#demo-CrudList")
+      const rows = teamRows(card)
+      const region = resultRegion(card)
+
+      await rows.filter({ hasText: "Platform" }).waitFor()
+      await region.and(page.locator(":empty")).waitFor()
+
+      await card.getByPlaceholder("Search").fill("Supp")
+      await card.getByRole("button", { name: "Search teams", exact: true }).click()
+      await rows.filter({ hasText: "Design" }).waitFor({ state: "detached" })
+      await region.filter({ hasText: resultsText(await rows.count()) }).waitFor()
+
+      await card.locator(`[data-e2e="clear-search"]`).click()
+      await rows.filter({ hasText: "Design" }).waitFor()
+      await region.filter({ hasText: resultsText(await rows.count()) }).waitFor()
+      return await axeCleanIn(page, "#demo-CrudList")
+    },
+  },
+  {
+    name:
+      "CrudList: a search that matches nothing puts the no-match title into the result region, which outlives the table's swap for the empty state",
+    pageId: "crud",
+    run: async (page) => {
+      const card = page.locator("#demo-CrudList")
+      const region = resultRegion(card)
+
+      await card.locator("table.min-w-full").waitFor()
+      const before = await region.elementHandle()
+      await card.getByPlaceholder("Search").fill("zzz")
+      await card.getByRole("button", { name: "Search teams", exact: true }).click()
+      await region.filter({ hasText: /^No team has that name$/ }).waitFor()
+      // The same element, not a new one: a region created together with its text says nothing.
+      if (!await before?.evaluate((element) => element.isConnected)) {
+        throw new Error(`the table's swap for the empty state replaced the result region`)
+      }
+    },
+  },
+  {
+    name:
+      "CrudList: switching Active and Archived puts the count of every matching row into the result region, not the rows of one page",
+    pageId: "crud",
+    run: async (page) => {
+      const card = page.locator("#demo-CrudList")
+      const rows = teamRows(card)
+      const region = resultRegion(card)
+      const status = card.getByLabel("Status")
+
+      // Two rows a page, so the three active teams fill two pages.
+      await card.locator(`[data-e2e="page-rows"]`).click()
+      await card.getByRole("navigation", { name: "Pages of teams" }).waitFor()
+      await region.and(page.locator(":empty")).waitFor()
+
+      await status.selectOption("archived")
+      await rows.filter({ hasText: "Research" }).waitFor()
+      await region.filter({ hasText: resultsText(1) }).waitFor()
+
+      await status.selectOption("active")
+      await rows.filter({ hasText: "Design" }).waitFor()
+      const onPage = await rows.count()
+      if (onPage !== 2) throw new Error(`page 1 shows ${onPage} rows, not 2`)
+      await region.filter({ hasText: resultsText(3) }).waitFor()
     },
   },
   {
@@ -637,6 +787,7 @@ export const specs: readonly Spec[] = [
         await rows.filter({ hasText: "Sales" }).waitFor()
         await rows.filter({ hasText: "Marketing" }).waitFor()
         await pager.locator(`[aria-current="page"]`).filter({ hasText: "2" }).waitFor()
+        if (await field.inputValue() !== "a") throw new Error(`${step}: the field should show "a"`)
         const now = await search()
         if (now !== "?q=a&page=2") throw new Error(`${step}: the address became "${now}"`)
       }
@@ -854,6 +1005,106 @@ export const specs: readonly Spec[] = [
       await waitForValue(page, name, "Design v2")
     },
   },
+  ...(["Enter", "Space"] as const).map((key): Spec => ({
+    name:
+      `CrudEditor: ${key} on Save keeps focus on the busy Save until the store answers, and a second press saves nothing more`,
+    pageId: "crud",
+    run: async (page) => {
+      const demo = page.locator(`#demo-CrudEditor [data-e2e="archive-demo"]`)
+      const stored = demo.locator(`[data-e2e="stored"]`)
+      const hold = demo.locator(`[data-e2e="hold-save"]`)
+      const save = demo.getByRole("button", { name: "Save the team" })
+      const focused = page.locator(":focus")
+
+      await waitForValue(page, demo.getByLabel("Name", { exact: true }), "Design")
+      await hold.click()
+      await hold.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await save.focus()
+      await save.and(focused).waitFor()
+      await page.keyboard.press(key)
+      await save.and(page.locator(`[aria-busy="true"][aria-disabled="true"]`)).waitFor()
+      await save.and(focused).waitFor()
+      await page.keyboard.press(key)
+
+      // Released by a dispatched click, which moves no focus, unlike a pointer click on the toggle.
+      await hold.dispatchEvent("click")
+      await stored.filter({ hasText: `update #1 ("Design" → "Design")` }).waitFor()
+      await save.and(page.locator(":not([aria-busy])")).waitFor()
+      await save.and(focused).waitFor()
+      const updates = (await stored.textContent() ?? "").split("update #").length - 1
+      if (updates !== 1) throw new Error(`the store logged ${updates} updates for one save`)
+    },
+  })),
+  {
+    name: "CrudEditor: Enter in a field keeps focus in that field while the save is in flight",
+    pageId: "crud",
+    run: async (page) => {
+      const demo = page.locator(`#demo-CrudEditor [data-e2e="archive-demo"]`)
+      const form = demo.locator("form").first()
+      const name = demo.getByLabel("Name", { exact: true })
+      const stored = demo.locator(`[data-e2e="stored"]`)
+      const hold = demo.locator(`[data-e2e="hold-save"]`)
+
+      await waitForValue(page, name, "Design")
+      await hold.click()
+      await hold.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await name.fill("Design v2")
+      await name.press("Enter")
+      await form.and(page.locator(`[aria-busy="true"]`)).waitFor()
+      await name.and(page.locator(":focus")).waitFor()
+
+      await hold.dispatchEvent("click")
+      await stored.filter({ hasText: `update #1 ("Design" → "Design v2")` }).waitFor()
+      await name.and(page.locator(":focus")).waitFor()
+    },
+  },
+  {
+    name: "CrudEditor: text typed while a save is in flight stays in the form after the save",
+    pageId: "crud",
+    run: async (page) => {
+      const demo = page.locator(`#demo-CrudEditor [data-e2e="archive-demo"]`)
+      const form = demo.locator("form").first()
+      const name = demo.getByLabel("Name", { exact: true })
+      const stored = demo.locator(`[data-e2e="stored"]`)
+      const hold = demo.locator(`[data-e2e="hold-save"]`)
+
+      await waitForValue(page, name, "Design")
+      await hold.click()
+      await hold.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await name.fill("Design v2")
+      await name.press("Enter")
+      await form.and(page.locator(`[aria-busy="true"]`)).waitFor()
+      await name.fill("Design v3")
+
+      await hold.dispatchEvent("click")
+      await stored.filter({ hasText: `update #1 ("Design" → "Design v2")` }).waitFor()
+      await form.and(page.locator(`:not([aria-busy])`)).waitFor()
+      await waitForValue(page, name, "Design v3")
+
+      await name.press("Enter")
+      await stored.filter({ hasText: `team #1 in the store: "Design v3"` }).waitFor()
+    },
+  },
+  {
+    name: "CrudEditor: a new schema re-validates the form at once, without a change to a field",
+    pageId: "crud",
+    run: async (page) => {
+      const demo = page.locator(`#demo-CrudEditor [data-e2e="archive-demo"]`)
+      const strict = demo.locator(`[data-e2e="strict-schema"]`)
+      const save = demo.getByRole("button", { name: "Save the team" })
+      const issue = demo.getByText("A team needs more than 10 members")
+
+      await waitForValue(page, demo.getByLabel("Name", { exact: true }), "Design")
+      await save.and(page.locator(":enabled")).waitFor()
+      await strict.click()
+      await issue.waitFor()
+      await save.and(page.locator(":disabled")).waitFor()
+
+      await strict.click()
+      await issue.waitFor({ state: "detached" })
+      await save.and(page.locator(":enabled")).waitFor()
+    },
+  },
   {
     name: "CrudEditor: in add mode Save is enabled while the last field still has focus",
     pageId: "crud",
@@ -897,8 +1148,7 @@ export const specs: readonly Spec[] = [
       "its padding",
     pageId: "crud",
     run: async (page) => {
-      await page.locator(`[data-e2e="crud-list-arabic"]`).check()
-      const card = page.locator(`[data-e2e="crud-list-direction"][dir="rtl"]`)
+      const card = await showArabic(page, "#demo-CrudList")
       const form = card.locator(`form:has(button[type="submit"] svg)`).first()
       const input = form.locator(`input.pc-input`)
       const button = form.locator(`button[type="submit"]`)

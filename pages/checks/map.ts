@@ -305,7 +305,10 @@ async function mapCardChecks(devtools: Devtools): Promise<void> {
   // Scrolled into view before anything else reads a position: `attributionVisible`'s
   // `document.elementFromPoint` check is viewport-relative, and earlier package blocks leave the
   // page scrolled wherever their own last check aimed it.
-  await centreInView(devtools, `document.querySelector('${CARD}')`)
+  if (!await centreInView(devtools, `document.querySelector('${CARD}')`)) {
+    check("the Map demo card came to rest in view", false, "the Map demo card never settled")
+    return
+  }
 
   const initial = await readState(devtools)
   check("the Map demo card is on the page", initial.ok, initial.ok ? "found" : "not found")

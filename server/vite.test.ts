@@ -35,9 +35,9 @@ const FILES: Record<string, string> = {
   "my file.txt": "spaced",
 }
 
-/** Readers over {@link FILES}, as `Deno.readDir` and `Deno.readFile` would read them. */
-function options(extra: Partial<WebsiteOptions> = {}): WebsiteOptions {
-  const files = new Map(Object.entries(FILES).map(([path, text]) => [join(CLIENT, path), text]))
+/** Readers over `disk`, as `Deno.readDir` and `Deno.readFile` would read them. */
+function options(extra: Partial<WebsiteOptions> = {}, disk = FILES): WebsiteOptions {
+  const files = new Map(Object.entries(disk).map(([path, text]) => [join(CLIENT, path), text]))
   return {
     async *readDir(dir) {
       const names = new Map<string, boolean>()
@@ -114,6 +114,12 @@ describe("website() build", () => {
     const first = (await transformed("build"))!.buildId
     expect(first).toMatch(/^[0-9a-f]{64}$/)
     expect((await transformed("build"))!.buildId).toBe(first)
+  })
+
+  it("keeps a file name with $' and $& as it is in the server entry", async () => {
+    const name = "it$'s $& more.txt"
+    const build = (await transformed("build", options({}, { ...FILES, [name]: "dollar" })))!
+    expect(build.files[`/${encodeURIComponent(name)}`].filePath).toBe(`client/${name}`)
   })
 
   it("writes null into the server entry under the dev server", async () => {

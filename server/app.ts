@@ -1,12 +1,12 @@
 /**
  * A website's server: routes, middleware and page rendering with Fresh 2's API shape (`define`,
- * `ctx.render`, `ctx.next`, `routes/` conventions), on web standards only, so it runs on Deno,
- * Node and Bun.
+ * `ctx.render`, `ctx.next`, `routes/` conventions), written on web standards for Deno, Node and
+ * Bun, and tested under Deno only.
  *
  * @module
  */
-import { type ComponentType, h, type VNode } from "preact"
-import { renderPage } from "./render.tsx"
+import type { ComponentType, VNode } from "preact"
+import { renderPage, resolveComponent } from "./render.tsx"
 
 /** An error with an HTTP status, as Fresh's `HttpError`. */
 export class HttpError extends Error {
@@ -88,10 +88,13 @@ export type HandlerByMethod<S, D = unknown> = Partial<Record<string, HandlerFn<S
 /** One handler for every method, or one per method. */
 export type RouteHandler<S, D = unknown> = HandlerFn<S, D> | HandlerByMethod<S, D>
 
-/** A page, a layout or the app wrapper. */
-export type PageComponent<S, D = unknown> = (
-  props: PageProps<S, D>,
-) => VNode | null | Response | Promise<VNode | null | Response>
+/**
+ * A page, a layout or the app wrapper. One that awaits, or answers with a `Response`, is declared
+ * `async`; any other renders as a component and may use hooks.
+ */
+export type PageComponent<S, D = unknown> =
+  | ((props: PageProps<S, D>) => VNode | null)
+  | ((props: PageProps<S, D>) => Promise<VNode | null | Response>)
 
 /** A route file's exports; `component` is the page's name in `app.route()`, as in Fresh. */
 export interface RouteModule<S> {
@@ -412,12 +415,7 @@ export async function runRoute<S>(ctx: Context<S>, module: RouteModule<S>): Prom
   if (result instanceof Response) return result
   const Page = module.default ?? module.component
   if (!Page) throw new HttpError(404)
-  const props = ctx.pageProps(result.data, () => null)
-  // An async page is called for its vnode, as in Fresh; any other renders as a component, so its
-  // hooks work.
-  const rendered = Page.constructor.name === "AsyncFunction"
-    ? await Page(props)
-    : h(Page as ComponentType<PageProps<S>>, props)
+  const rendered = await resolveComponent(Page, ctx.pageProps(result.data, () => null))
   if (rendered instanceof Response) return rendered
-  return ctx.render(rendered as VNode | null, { status: result.status, headers: result.headers })
+  return ctx.render(rendered, { status: result.status, headers: result.headers })
 }

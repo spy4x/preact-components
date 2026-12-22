@@ -150,6 +150,40 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "ImportMapper at 390 px: with a preview wider than the screen, each problem note under " +
+      "its row fits the visible part of the preview",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 900 })
+      const note = page.locator(`${CARD} td > ul`).first()
+      await note.scrollIntoViewIfNeeded()
+      const faults = await page.locator(CARD).evaluate((card) => {
+        const found: string[] = []
+        const notes = [...card.querySelectorAll("td > ul")]
+        const region = notes[0]?.closest("table")?.parentElement
+        if (!region) return ["no problem note drawn"]
+        // The note is sized to the preview's width, not the table's; a table that fits its
+        // region cannot tell the two apart.
+        if (region.scrollWidth <= region.clientWidth) {
+          found.push(`the preview does not scroll sideways (${region.scrollWidth}px wide)`)
+        }
+        const visible = region.getBoundingClientRect()
+        for (const ul of notes) {
+          const box = ul.getBoundingClientRect()
+          if (box.left < visible.left - 1 || box.right > visible.right + 1) {
+            found.push(
+              `a note spans ${Math.round(box.left)}..${Math.round(box.right)}px, the preview ` +
+                `shows ${Math.round(visible.left)}..${Math.round(visible.right)}px`,
+            )
+          }
+        }
+        return found
+      })
+      if (faults.length) throw new Error(faults.join(", "))
+      return "every problem note fits the visible part of the preview"
+    },
+  },
+  {
     name: "ImportMapper at 390×844: with the separator on Comma and the preview scrolled to its " +
       "top, the separator's hint is in view, and its button moves focus to the separator",
     pageId: "ui",
@@ -212,33 +246,71 @@ export const specs: readonly Spec[] = [
       await page.locator("#guide-import-credit").selectOption("9")
       await clean.waitFor()
       // Two changes that end where they started: a re-read that finds the same file.
-      const early = await page.evaluate(async () => {
-        const select = document.querySelector<HTMLSelectElement>(
-          "#guide-import-setting-decimal",
-        )!
-        const started = performance.now()
-        for (const value of [".", ","]) {
-          select.value = value
-          select.dispatchEvent(new Event("change", { bubbles: true }))
-        }
+      // One observer sees every committed state, so a slow host cannot skip one between two reads.
+      const states = await page.evaluate(() => {
         const card = document.querySelector("#demo-ImportMapper")!
-        while (!card.querySelector('[aria-busy="true"]') && performance.now() - started < 2000) {
-          await new Promise(requestAnimationFrame)
+        const seen: { at: number; busy: boolean; skeleton: boolean; clean: boolean }[] = []
+        const snap = () => {
+          seen.push({
+            at: performance.now(),
+            busy: !!card.querySelector('[aria-busy="true"]'),
+            skeleton: !!card.querySelector("tbody .animate-pulse"),
+            clean: [...card.querySelectorAll("p")]
+              .some((p) => p.textContent === "No problems in these 6 rows."),
+          })
         }
-        const shown = [...card.querySelectorAll("p")]
-          .some((p) => p.textContent === "No problems in these 6 rows.")
-        return { shown, after: Math.round(performance.now() - started) }
+        return new Promise<typeof seen>((resolve, reject) => {
+          const done = () => {
+            const last = seen[seen.length - 1]
+            return seen.some((s) => s.skeleton) && !last.busy && last.clean
+          }
+          const observer = new MutationObserver(() => {
+            snap()
+            if (done()) finish(resolve)
+          })
+          const finish = (settle: (value: typeof seen) => void) => {
+            observer.disconnect()
+            clearTimeout(timer)
+            settle(seen)
+          }
+          const timer = setTimeout(() => {
+            finish(() => reject(new Error(`no re-read ended: ${JSON.stringify(seen)}`)))
+          }, 10_000)
+          observer.observe(card, {
+            subtree: true,
+            childList: true,
+            attributes: true,
+            characterData: true,
+          })
+          const select = document.querySelector<HTMLSelectElement>(
+            "#guide-import-setting-decimal",
+          )!
+          for (const value of [".", ","]) {
+            select.value = value
+            select.dispatchEvent(new Event("change", { bubbles: true }))
+          }
+          snap()
+        })
       })
-      // Read past 300 ms, the line may have gone for a good reason: the check says so, loudly.
-      if (early.after >= 300) {
-        throw new Error(`the busy preview was seen only after ${early.after}ms`)
+      const firstSkeleton = states.findIndex((s) => s.skeleton)
+      if (firstSkeleton < 0) throw new Error("the placeholders never showed")
+      const before = states.slice(0, firstSkeleton).filter((s) => s.busy)
+      if (!before.length || before.some((s) => !s.clean)) {
+        throw new Error(`No problems was gone before the placeholders: ${JSON.stringify(states)}`)
       }
-      if (!early.shown) throw new Error(`No problems was gone ${early.after}ms into the re-read`)
-      await page.locator(`${CARD} tbody .animate-pulse`).first().waitFor()
-      if (await clean.count()) throw new Error("No problems shows beside the placeholders")
-      await page.locator(`${CARD} [aria-busy="true"]`).waitFor({ state: "detached" })
-      await clean.waitFor()
-      return `shown ${early.after}ms into the re-read, hidden under placeholders, back after`
+      if (states.some((s) => s.skeleton && s.clean)) {
+        throw new Error("No problems shows beside the placeholders")
+      }
+      const last = states[states.length - 1]
+      if (last.busy || !last.clean) {
+        throw new Error("No problems did not come back after the re-read")
+      }
+      // 290, not 300: a timer never fires early, but the clock rounds and the timer starts in an effect.
+      const gap = states[firstSkeleton].at - states.find((s) => s.busy)!.at
+      if (gap < 290) throw new Error(`placeholders came ${Math.round(gap)} ms after busy, not 300`)
+      return `${states.length} states: ${before.length} busy with No problems for ${
+        Math.round(gap)
+      } ms, then placeholders, then back`
     },
   },
   {

@@ -610,7 +610,15 @@ async function toastrActionKeyboardCheck(devtools: Devtools): Promise<void> {
  */
 async function toastrActionPointerCheck(devtools: Devtools): Promise<void> {
   await pointerAway(devtools)
-  await centreInView(devtools, `globalThis.__verifyToastr?.region ?? null`)
+  if (!await centreInView(devtools, `globalThis.__verifyToastr?.region ?? null`)) {
+    check(
+      "the pointer on a toast's action holds the timer without changing the toast's text, and " +
+        "leaving resumes it",
+      false,
+      "the Toastr live area never came to rest in view",
+    )
+    return
+  }
   const pushed = await devtools.evaluate<UndoPushed>(PUSH_UNDO)
   const spot = await devtools.evaluate<{ x: number; y: number; onAction: boolean; tag: string }>(
     `(() => {

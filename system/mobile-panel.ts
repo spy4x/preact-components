@@ -1,7 +1,6 @@
 /**
  * The open/close behaviour a `<details>`-based mobile panel needs, shared by every component that
- * collapses its navigation into a disclosure on small screens (`SiteHeader` today, the app shell's
- * side navigation next — see #135).
+ * collapses its navigation into a disclosure on small screens (`SiteHeader` and `Shell`).
  *
  * `<details>`/`<summary>` is the disclosure itself: a click on `<summary>` opens and closes it with
  * no JavaScript at all, which is what keeps a caller's links reachable before hydration or with

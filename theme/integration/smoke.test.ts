@@ -6,7 +6,7 @@ import { AUTO_DARK_ATTRIBUTE } from "../auto-dark.ts"
 import { stylesheetLoader } from "./load-stylesheet.ts"
 
 /** Must stay in step with the `tailwindcss` pin in the repo root `deno.jsonc`. */
-const TAILWIND_VERSION = "4.1.12"
+const TAILWIND_VERSION = "4.1.18"
 
 const THEME_DIRECTORY = fileURLToPath(new URL("../", import.meta.url))
 
@@ -1515,7 +1515,7 @@ describe("theme preset", () => {
     )
     expect(declarationsOf(css, ".text-primary")).toContain("var(--color-primary-muted, ")
     expect(declarationsOf(css, ".pc-card")).toContain("var(--color-surface, oklch(1 0 0))")
-    expect(declarationsOf(css, ".pc-input")).toContain("var(--color-border-control, ")
+    expect(declarationsOf(css, ".pc-input")).toContain("var(--color-border-strong, ")
   })
 
   it("composes select from the input atom", async () => {
@@ -1597,6 +1597,17 @@ describe("theme preset", () => {
     expect(btn).toContain("&:focus-visible")
     expect(btn).toContain("outline-width: 2px")
   })
+
+  it(
+    'drops the outline on a focused heading with tabindex="-1" under .theme-base in the base layer',
+    async () => {
+      const css = await preset()
+      const selector = ':where(.theme-base) :where(h1, h2, h3, h4, h5, h6)[tabindex="-1"]:focus'
+      const baseLayer = cssBlocks(css).find((entry) => entry.header === "@layer base")
+      const rule = baseLayer?.children.find((entry) => entry.header === selector)
+      expect(rule?.body).toContain("outline: none")
+    },
+  )
 
   it("rings a keyboard-focused square checkbox and hides the forms plugin's focus shadow", async () => {
     const css = await preset()

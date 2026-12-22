@@ -1,6 +1,7 @@
 /**
- * The wording behind `QuickAdd`'s badges, apart from the component so it can be tested without a
- * browser. Not an entry point of the package: an app imports `./quick-add.tsx` alone.
+ * The wording behind `QuickAdd`'s badges and the outcome of its `onAdd`, apart from the component
+ * so they can be tested without a browser. Not an entry point of the package: an app imports
+ * `./quick-add.tsx` alone.
  *
  * @module
  */
@@ -53,4 +54,15 @@ export function quickAddParts(parsed: QuickAddResult, options: QuickAddPartsOpti
   }
   if (parsed.priority !== undefined) parts.push(labels.priority(parsed.priority))
   return parts
+}
+
+/**
+ * Whether `onAdd` added its item, so `QuickAdd` knows to empty the field: `true` at once for a
+ * plain return, and for a promise `true` once it resolves and `false` once it rejects. The
+ * rejection is caught here, since the app shows its own message.
+ *
+ * @param returned What `onAdd` returned.
+ */
+export function quickAddSucceeded(returned: unknown): true | Promise<boolean> {
+  return returned instanceof Promise ? returned.then(() => true, () => false) : true
 }

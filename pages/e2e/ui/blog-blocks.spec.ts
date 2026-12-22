@@ -19,6 +19,72 @@ function blogBlockSpecs(): Spec[] {
   const line = (page: Page, n: number) =>
     page.locator("#demo-ListField").getByRole("textbox", { name: `Key point ${n}`, exact: true })
   const value = (page: Page) => page.locator(`[data-e2e="list-field-value"]`)
+  const postList = (page: Page) => page.locator(`#demo-PostList ul[data-e2e="post-list"]`)
+  /**
+   * The demo list's width, where its 1000×420 cover sits against that row's title, the cover's
+   * shape, and how many lines each title of the list takes.
+   */
+  const postListLayout = async (page: Page) => {
+    await postList(page).locator(`img[width="1000"][height="420"]`).scrollIntoViewIfNeeded()
+    return postList(page).evaluate(async (list) => {
+      const img = list.querySelector<HTMLImageElement>(`img[width="1000"][height="420"]`)
+      const title = img?.closest("li")?.querySelector("h2, h3, h4, h5, h6")
+      if (!img || !title) throw new Error("the demo list has no 1000×420 cover with a title")
+      await img.decode()
+      const box = (element: Element) => {
+        const { top, left, right, width, height } = element.getBoundingClientRect()
+        return { top, left, right, width, height }
+      }
+      return {
+        list: list.getBoundingClientRect().width,
+        cover: box(img),
+        title: box(title),
+        natural: img.naturalWidth / img.naturalHeight,
+        fit: getComputedStyle(img).objectFit,
+        titleLines: [...list.querySelectorAll("h2, h3, h4, h5, h6")].map((heading) =>
+          Math.round(
+            heading.getBoundingClientRect().height /
+              parseFloat(getComputedStyle(heading).lineHeight),
+          )
+        ),
+      }
+    })
+  }
+  type PostListLayout = Awaited<ReturnType<typeof postListLayout>>
+  const describe = (shown: PostListLayout) =>
+    `list ${shown.list} px wide; cover ${shown.cover.width}×${shown.cover.height} at ` +
+    `(${shown.cover.left}, ${shown.cover.top}), object-fit ${shown.fit}; title at ` +
+    `(${shown.title.left}, ${shown.title.top}) to ${shown.title.right}; title lines ` +
+    shown.titleLines.join(", ")
+  /** Fails unless the list is under 576 px and the cover spans it, wholly above the title. */
+  const expectStacked = (shown: PostListLayout, width: string) => {
+    const said = describe(shown)
+    if (shown.list >= 576) throw new Error(`the list is not ${width} wide: ${said}`)
+    if (Math.abs(shown.cover.width - shown.list) > 1) {
+      throw new Error(`the cover is not the list's full width: ${said}`)
+    }
+    // The cover's bottom, not its top: a full-width cover in a row also starts above the title.
+    if (shown.cover.top + shown.cover.height > shown.title.top + 1) {
+      throw new Error(`the cover does not end above the title: ${said}`)
+    }
+  }
+  /** Fails unless the list is at least 576 px and the cover is 224 px wide, after the title. */
+  const expectBeside = (shown: PostListLayout) => {
+    const said = describe(shown)
+    if (shown.list < 576) throw new Error(`the list is under 576 px: nothing to prove; ${said}`)
+    if (Math.abs(shown.cover.width - 224) > 1) {
+      throw new Error(`the cover is not 224 px wide: ${said}`)
+    }
+    if (shown.cover.left < shown.title.right - 1) {
+      throw new Error(`the cover is not beside the title, after it: ${said}`)
+    }
+  }
+  const summaryLine = (page: Page, n: number) =>
+    page.locator("#demo-ListField").getByRole("textbox", {
+      name: `Summary line ${n}`,
+      exact: true,
+    })
+  const summaryValue = (page: Page) => page.locator(`[data-e2e="list-field-multiline-value"]`)
   return [
     {
       name:
@@ -93,6 +159,74 @@ function blogBlockSpecs(): Spec[] {
     },
     {
       name:
+        "ListField multiline: Enter adds a line after the focused one, holds no newline, and moves there",
+      pageId: "ui",
+      run: async (page) => {
+        await summaryLine(page, 1).click()
+        await page.keyboard.press("Enter")
+        await page.keyboard.type("Typed in the new line.")
+        await summaryLine(page, 2).and(page.locator(":focus")).waitFor()
+        if (await summaryLine(page, 2).evaluate((box) => box.tagName) !== "TEXTAREA") {
+          throw new Error("the new line is not a textarea")
+        }
+        await summaryValue(page).filter({ hasText: `","Typed in the new line."]` }).waitFor()
+        const lines = JSON.parse(await summaryValue(page).innerText()) as string[]
+        if (lines.length !== 2 || lines.some((line) => /[\r\n]/.test(line))) {
+          throw new Error(`the lines are ${JSON.stringify(lines)}`)
+        }
+      },
+    },
+    {
+      name:
+        "ListField multiline: Backspace in an empty line removes it and returns to the end of the line before",
+      pageId: "ui",
+      run: async (page) => {
+        await summaryLine(page, 1).click()
+        await page.keyboard.press("Enter")
+        await summaryLine(page, 2).and(page.locator(":focus")).waitFor()
+        await page.keyboard.press("Backspace")
+        await summaryLine(page, 2).waitFor({ state: "detached" })
+        await summaryLine(page, 1).and(page.locator(":focus")).waitFor()
+        const caret = await summaryLine(page, 1).evaluate((box: HTMLTextAreaElement) =>
+          box.selectionStart === box.value.length
+        )
+        if (!caret) throw new Error("the caret is not at the end of the line before")
+      },
+    },
+    {
+      name: "ListField multiline: a pasted newline becomes a space",
+      pageId: "ui",
+      run: async (page) => {
+        await summaryLine(page, 1).fill("First half\nsecond half")
+        await summaryValue(page).filter({ hasText: `["First half second half"]` }).waitFor()
+      },
+    },
+    {
+      name:
+        "ListField multiline: a short line is as tall as a single-line one, and a 200-character line grows to show in full at 390 px",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 390, height: 900 })
+        const box = summaryLine(page, 1)
+        await box.fill("Short.")
+        const input = await line(page, 1).evaluate((field: HTMLInputElement) => field.offsetHeight)
+        const short = await box.evaluate((field: HTMLTextAreaElement) => field.offsetHeight)
+        if (short !== input) throw new Error(`a short line is ${short} px tall, the input ${input}`)
+        await box.fill("A long key point. ".repeat(12).slice(0, 200))
+        const long = await box.evaluate((field: HTMLTextAreaElement) => ({
+          height: field.offsetHeight,
+          scroll: field.scrollHeight,
+          client: field.clientHeight,
+        }))
+        const said =
+          `${long.height} px tall, scrollHeight ${long.scroll}, clientHeight ${long.client}`
+        if (long.scroll > long.client) throw new Error(`the line is cut off: ${said}`)
+        if (long.height <= short) throw new Error(`the line did not grow: ${said}`)
+        return said
+      },
+    },
+    {
+      name:
         "DateTimeField: a change from the keyboard is stored as the instant the Berlin wall clock names",
       pageId: "ui",
       run: async (page) => {
@@ -116,24 +250,13 @@ function blogBlockSpecs(): Spec[] {
     },
     ...([390, 1280] as const).map((width): Spec => ({
       name: `PostList: a 1000×420 cover shows whole in its own shape, uncropped, at ${width} px` +
-        (width >= 640 ? ", 224 px wide beside the text" : ", full width above the text"),
+        (width === 390 ? ", full width above the text" : ", 224 px wide beside the text"),
       pageId: "ui",
       run: async (page) => {
         await page.setViewportSize({ width, height: 900 })
-        const cover = page.locator(`#demo-PostList img[width="1000"][height="420"]`)
-        await cover.scrollIntoViewIfNeeded()
-        const shown = await cover.evaluate(async (img: HTMLImageElement) => {
-          await img.decode()
-          const box = img.getBoundingClientRect()
-          return {
-            width: box.width,
-            height: box.height,
-            natural: img.naturalWidth / img.naturalHeight,
-            fit: getComputedStyle(img).objectFit,
-          }
-        })
-        const ratio = shown.width / shown.height
-        const said = `${shown.width}×${shown.height}, object-fit ${shown.fit}`
+        const shown = await postListLayout(page)
+        const ratio = shown.cover.width / shown.cover.height
+        const said = describe(shown)
         if (shown.fit === "cover") throw new Error(`the cover is cropped: ${said}`)
         if (Math.abs(ratio / (1000 / 420) - 1) > 0.02) {
           throw new Error(`the cover's box is not 1000:420: ${said}`)
@@ -141,12 +264,39 @@ function blogBlockSpecs(): Spec[] {
         if (Math.abs(ratio / shown.natural - 1) > 0.02) {
           throw new Error(`the cover's box does not match the image's own shape: ${said}`)
         }
-        if (width >= 640 && Math.abs(shown.width - 224) > 1) {
-          throw new Error(`the cover is not 224 px wide beside the text: ${said}`)
-        }
+        // The layout follows the list's width, so the spec checks that the width it names is on
+        // the side of 576 px it expects before it checks the layout.
+        if (width === 390) expectStacked(shown, "below 576 px")
+        else expectBeside(shown)
         return said
       },
     })),
+    {
+      name:
+        "PostList: in a 32rem list on a 1440 px screen, the cover is full width above the text and each title takes at most two lines",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 1440, height: 900 })
+        await postList(page).evaluate((list) => (list.style.width = "32rem"))
+        const shown = await postListLayout(page)
+        expectStacked(shown, "512 px")
+        if (shown.titleLines.some((lines) => lines > 2)) {
+          throw new Error(`a title takes more than two lines: ${describe(shown)}`)
+        }
+        return describe(shown)
+      },
+    },
+    {
+      name:
+        "PostList: in the guide's card on a 1440 px screen, the cover is 224 px wide beside the text",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 1440, height: 900 })
+        const shown = await postListLayout(page)
+        expectBeside(shown)
+        return describe(shown)
+      },
+    },
     ...([360, 390] as const).flatMap((width) =>
       (["ltr", "rtl"] as const).map((dir): Spec => ({
         name: `PostList: at ${width} px, ${dir === "rtl" ? "right-to-left" : "left-to-right"}, ` +
@@ -190,6 +340,85 @@ function blogBlockSpecs(): Spec[] {
         },
       }))
     ),
+    ...([390, 1280] as const).flatMap((width) =>
+      (["ltr", "rtl"] as const).map((dir): Spec => ({
+        name: `PostList: at ${width} px, ${dir === "rtl" ? "right-to-left" : "left-to-right"}, ` +
+          `a title's focus ring clears its row's text on both sides, with or without a cover, ` +
+          `and neither the page nor its card scrolls sideways`,
+        pageId: "ui",
+        run: async (page) => {
+          await page.setViewportSize({ width, height: 900 })
+          const card = page.locator("#demo-PostList")
+          if (dir === "rtl") await card.evaluate((element) => element.setAttribute("dir", "rtl"))
+          const links = card.locator("li h4 a")
+          const count = await links.count()
+          const said: string[] = []
+          let covers = 0
+          for (let n = 0; n < count; n++) {
+            const link = links.nth(n)
+            await link.focus()
+            await page.keyboard.press("Shift+Tab")
+            await page.keyboard.press("Tab")
+            await link.and(page.locator(":focus-visible")).waitFor()
+            const shown = await link.evaluate((a) => {
+              const row = a.closest("li")!.getBoundingClientRect()
+              const ring = getComputedStyle(a, "::after")
+              const demo = a.closest(`[data-card-part="demo"]`)!
+              return {
+                cover: a.closest("li")!.querySelector("img") !== null,
+                shadow: ring.boxShadow,
+                // `left` and `right` of the stretched `::after`, against the row it fills.
+                left: row.left + parseFloat(ring.left),
+                right: row.right - parseFloat(ring.right),
+                rowLeft: row.left,
+                rowRight: row.right,
+                scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+                // The guide's demo area scrolls sideways, so a ring past it would be cut off.
+                demo: demo.scrollWidth - demo.clientWidth,
+              }
+            })
+            if (shown.cover) covers++
+            const row = `row ${n + 1} (${shown.cover ? "cover" : "no cover"})`
+            if (shown.shadow === "none") throw new Error(`${row}: the focused title has no ring`)
+            const gaps = [shown.rowLeft - shown.left, shown.right - shown.rowRight]
+            said.push(`${row}: ring ${gaps.map((gap) => `${gap} px`).join(" and ")} out`)
+            if (gaps.some((gap) => gap < 4)) {
+              throw new Error(`the ring touches the row's text: ${said.join("; ")}`)
+            }
+            if (shown.scroll > 0) throw new Error(`the page scrolls sideways by ${shown.scroll} px`)
+            if (shown.demo > 0) throw new Error(`the demo scrolls sideways by ${shown.demo} px`)
+          }
+          // Both branches must be measured, or the spec proves less than its name says.
+          if (covers === 0 || covers === count) {
+            throw new Error(`the demo needs rows with and without a cover: ${said.join("; ")}`)
+          }
+          return said.join("; ")
+        },
+      }))
+    ),
+    {
+      name:
+        "FactList: in a 360 px card at a desktop viewport, “Waiting to retry” stays on one line",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 1280, height: 900 })
+        const card = page.locator("#demo-FactList")
+        await card.evaluate((element: HTMLElement) => element.style.width = "360px")
+        const label = card.locator("dt").filter({ hasText: "Waiting to retry" })
+        await label.scrollIntoViewIfNeeded()
+        const shown = await label.evaluate((dt) => ({
+          card: dt.closest("#demo-FactList")!.getBoundingClientRect().width,
+          lines: Math.round(
+            dt.getBoundingClientRect().height / parseFloat(getComputedStyle(dt).lineHeight),
+          ),
+          width: dt.getBoundingClientRect().width,
+        }))
+        const said = `card ${shown.card} px, label ${shown.width} px wide on ${shown.lines} line(s)`
+        if (shown.card > 360) throw new Error(`the card is not narrowed to 360 px: ${said}`)
+        if (shown.lines !== 1) throw new Error(`“Waiting to retry” wraps: ${said}`)
+        return said
+      },
+    },
     ...(["light", "dark"] as const).map((palette): Spec => ({
       name: `Prose, TldrBox, PostList, FactList, ListField and DateTimeField: axe finds no ` +
         `violation, their text's contrast included, ${palette}`,

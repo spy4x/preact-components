@@ -62,6 +62,19 @@ function planClass(html: string, id: string): string {
   return item.match(/class="([^"]*)"/)?.[1] ?? ""
 }
 
+/** The error rendering `node` throws; fails when the render does not throw. */
+function renderError(node: ComponentChildren): Error {
+  try {
+    render(<>{node}</>)
+  } catch (error) {
+    return error as Error
+  }
+  throw new Error("the render did not throw")
+}
+
+/** Amounts that are not a whole number of the smallest unit. */
+const BAD_AMOUNTS = [12.5, NaN, Infinity]
+
 describe("PricingTable", () => {
   it("posts each plan's ID in its own form, so a choice works with no script", () => {
     const html = render(<PricingTable plans={[free, proMonth]} />)
@@ -85,12 +98,32 @@ describe("PricingTable", () => {
   it("formats each price from its smallest unit and names its interval", () => {
     const html = render(<PricingTable plans={[free, proMonth, proYear]} />)
 
-    expect(planItem(html, "pro-month")).toContain("€12.00")
+    expect(planItem(html, "pro-month")).toContain("€12<")
     expect(planItem(html, "pro-month")).toContain("per month")
-    expect(planItem(html, "pro-year")).toContain("€120.00")
+    expect(planItem(html, "pro-year")).toContain("€120<")
     expect(planItem(html, "pro-year")).toContain("per year")
-    expect(planItem(html, "free")).toContain("€0.00")
+    expect(planItem(html, "free")).toContain("€0<")
     expect(planItem(html, "free")).not.toContain("per ")
+  })
+
+  it("prints a whole price without cents", () => {
+    const html = render(<PricingTable plans={[{ ...proMonth, amount: 900 }]} locale="en" />)
+
+    expect(html).toContain(">€9</span>")
+    expect(html).not.toContain("€9.00")
+  })
+
+  it("keeps the cents of a fractional price", () => {
+    const html = render(<PricingTable plans={[{ ...proMonth, amount: 999 }]} locale="en" />)
+
+    expect(html).toContain(">€9.99</span>")
+  })
+
+  it("prints a free plan as €0, without cents", () => {
+    const html = render(<PricingTable plans={[free]} locale="en" />)
+
+    expect(html).toContain(">€0</span>")
+    expect(html).not.toContain("€0.00")
   })
 
   it("names each plan's button after the plan", () => {
@@ -121,6 +154,14 @@ describe("PricingTable", () => {
 
     expect(html.match(/hidden size-4 group-has-\[:checked\]\/option:block/g)?.length).toBe(2)
     expect(html.match(/has-\[:checked\]:font-semibold/g)?.length).toBe(2)
+  })
+
+  it("nests the billing switch's inner option radius inside its padded outer radius (#1800)", () => {
+    const html = render(<PricingTable plans={[proMonth, proYear]} />)
+    const fieldset = html.match(/<fieldset[\s\S]*?<\/fieldset>/)?.[0] ?? ""
+
+    expect(fieldset).toMatch(/<div class="[^"]*\brounded-lg\b[^"]*\bp-1\b[^"]*">/)
+    expect(fieldset.match(/<label class="[^"]*\brounded-sm\b[^"]*">/g)?.length).toBe(2)
   })
 
   it("draws no interval toggle when the plans have one interval", () => {
@@ -197,7 +238,7 @@ describe("PricingTable", () => {
       expect(html).toContain(word)
     }
     expect(html).toContain('aria-label="Pro wählen"')
-    expect(html).toContain("12,00")
+    expect(html).toContain(">12 €</span>")
     expect(html).not.toContain("Most popular")
   })
 
@@ -238,7 +279,7 @@ describe("PricingTable", () => {
     )
 
     expect(planItem(html, "pro-month")).toContain(
-      '€12.00</span><span class="text-sm text-muted">per member / month</span>',
+      '€12</span><span class="text-sm text-muted">per member / month</span>',
     )
     expect(planItem(html, "pro-year")).toContain(">per member / year</span>")
   })
@@ -311,6 +352,16 @@ describe("PricingTable", () => {
     expect(buttons[0]).not.toContain("data-umami-event")
     expect(buttons[1]).toContain(`data-umami-event="choose-pro"`)
   })
+
+  it("throws an error naming the plan and its amount when the amount is not a safe integer", () => {
+    for (const amount of BAD_AMOUNTS) {
+      const error = renderError(<PricingTable plans={[free, { ...proMonth, amount }]} />)
+
+      expect(error.message).toContain(`"pro-month" (Pro)`)
+      expect(error.message).toContain(`amount ${amount}`)
+      expect(error.cause).toBeInstanceOf(Error)
+    }
+  })
 })
 
 describe("PricingTable under a translator", () => {
@@ -321,12 +372,12 @@ describe("PricingTable under a translator", () => {
   it("formats prices in the translator's language when no locale is given", () => {
     const html = inRussian(<PricingTable plans={[proMonth]} />)
     expect(html).toContain("Выбрать")
-    expect(html).toContain("12,00\u00a0€")
-    expect(html).not.toContain("€12.00")
+    expect(html).toContain("12\u00a0€")
+    expect(html).not.toContain("€12")
   })
 
   it("formats prices in the caller's locale over the translator's language", () => {
-    expect(inRussian(<PricingTable plans={[proMonth]} locale="en" />)).toContain("€12.00")
+    expect(inRussian(<PricingTable plans={[proMonth]} locale="en" />)).toContain(">€12</span>")
   })
 })
 
@@ -497,8 +548,37 @@ describe("PlanCard", () => {
       />,
     )
 
-    expect(html).toContain("€120.00")
+    expect(html).toContain(">€120</span>")
     expect(html).toContain("per year")
+  })
+
+  it("prints a whole price without cents", () => {
+    const html = render(<PlanCard {...base} price={{ amount: 900, currency: "EUR" }} locale="en" />)
+
+    expect(html).toContain(">€9</span>")
+    expect(html).not.toContain("€9.00")
+  })
+
+  it("keeps the cents of a fractional price", () => {
+    const html = render(<PlanCard {...base} price={{ amount: 999, currency: "EUR" }} locale="en" />)
+
+    expect(html).toContain(">€9.99</span>")
+  })
+
+  it("shows a string price as given", () => {
+    const html = render(<PlanCard {...base} price="Custom" locale="en" />)
+
+    expect(html).toContain(">Custom</span>")
+  })
+
+  it("throws an error naming the plan and its amount when the amount is not a safe integer", () => {
+    for (const amount of BAD_AMOUNTS) {
+      const error = renderError(<PlanCard {...base} price={{ amount, currency: "EUR" }} />)
+
+      expect(error.message).toContain(`"Pro"`)
+      expect(error.message).toContain(`amount ${amount}`)
+      expect(error.cause).toBeInstanceOf(Error)
+    }
   })
 
   it("shows no date line without a period end", () => {
@@ -592,7 +672,7 @@ describe("PlanCard on offer", () => {
       <PlanCard planName="Pro" status={SubscriptionStatus.Active} price={price} />,
     )
 
-    expect(current).toMatch(/class="font-semibold text-xl">€12\.00</)
+    expect(current).toMatch(/class="font-semibold text-xl">€12</)
     expect(current).toContain("per month")
   })
 
@@ -755,14 +835,14 @@ describe("PlanCard under a translator", () => {
 
   it("formats the price and the date in the translator's language when no locale is given", () => {
     const html = card()
-    expect(html).toContain("12,00 €")
+    expect(html).toContain("12 €")
     expect(html).toContain("31 октября 2026 г.")
     expect(html).not.toContain("October")
   })
 
   it("formats the price and the date in the caller's locale over the translator's language", () => {
     const html = card("en")
-    expect(html).toContain("€12.00")
+    expect(html).toContain(">€12</span>")
     expect(html).toContain("October 31, 2026")
   })
 })

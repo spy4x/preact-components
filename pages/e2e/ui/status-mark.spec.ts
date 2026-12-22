@@ -1,6 +1,6 @@
 import type { Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
-import { axePasses } from "./shared.ts"
+import { axeCleanIn } from "../axe-clean.ts"
 
 /** The job set's words, in the order the `StatusMark` card draws them. */
 const JOB_WORDS = [
@@ -55,7 +55,7 @@ async function proveJobMarks(page: Page): Promise<string> {
   if (still.length > 0) {
     throw new Error(`under reduced motion ${still.map((mark) => mark.word)} still animate`)
   }
-  return await axePasses(page, [JOBS])
+  return await axeCleanIn(page, [JOBS])
 }
 
 export const specs: readonly Spec[] = (["light", "dark"] as const).map((colorScheme) => ({
