@@ -462,8 +462,8 @@ export function DependencyGraph({
           dir="ltr"
           class="pointer-events-none col-start-1 row-start-1 flex justify-between [clip-path:inset(0_--spacing(3))]"
         >
-          <div class="sticky left-0 w-3 bg-linear-to-r from-current/24 to-transparent" />
-          <div class="sticky right-0 w-3 bg-linear-to-l from-current/24 to-transparent" />
+          <div class="sticky start-0 w-3 bg-linear-to-r from-current/24 to-transparent" />
+          <div class="sticky end-0 w-3 bg-linear-to-l from-current/24 to-transparent" />
         </div>
         {chain && <style dangerouslySetInnerHTML={{ __html: highlightCss(layout.nodes.length) }} />}
         {/* Mirrored right to left: the first step sits where the frame's scroll starts. */}
