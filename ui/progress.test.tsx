@@ -145,15 +145,20 @@ describe("Progress", () => {
     const html = render(<Progress ariaLabel="Saved" value={140} />)
 
     expect(html).toContain('aria-valuenow="100"')
+    expect(html).toContain('data-fill="100%"')
     expect(html).not.toContain('aria-valuenow="140"')
   })
 
   it("clamps a negative reading to zero", () => {
-    expect(render(<Progress ariaLabel="Saved" value={-5} />)).toContain('aria-valuenow="0"')
+    const html = render(<Progress ariaLabel="Saved" value={-5} />)
+    expect(html).toContain('aria-valuenow="0"')
+    expect(html).toContain('data-fill="0%"')
   })
 
-  it("renders the fill width in the server-rendered markup", () => {
-    expect(render(<Progress ariaLabel="Saved" value={42} />)).toContain("width:42%")
+  it("renders the fill width without an inline style blocked by strict CSP", () => {
+    const html = render(<Progress ariaLabel="Saved" value={42} />)
+    expect(html).not.toContain("style=")
+    expect(html).toContain('data-fill="42%"')
   })
 
   it("drops the fill's width animation under reduced motion", () => {
@@ -162,30 +167,40 @@ describe("Progress", () => {
     )
   })
 
+  it("updates each fill's CSS width independently when typed attr() is unavailable", () => {
+    const first = { style: { width: "" } }
+    const second = { style: { width: "" } }
+    const update = (element: typeof first, value: number) => {
+      const bar = Progress({ ariaLabel: "Saved", value, max: 3 })
+      const track = bar.props.children[1]
+      track.props.children.ref(element)
+    }
+    update(first, 1)
+    update(second, 3)
+    expect(first.style.width).toBe("33.3%")
+    update(first, 0)
+    expect(first.style.width).toBe("0%")
+    expect(second.style.width).toBe("100%")
+  })
+
   it("renders a full-width fill at max", () => {
-    expect(render(<Progress ariaLabel="Saved" value={100} />)).toContain("width:100%")
+    expect(render(<Progress ariaLabel="Saved" value={100} />)).toContain('data-fill="100%"')
   })
 
-  it("omits aria-valuenow when the reading is unknown", () => {
-    const html = render(<Progress ariaLabel="Saved" value={Number.NaN} />)
-
-    expect(html).toContain('role="progressbar"')
-    expect(html).not.toContain("aria-valuenow")
-    expect(html).not.toContain("width:")
-  })
-
-  it("omits aria-valuenow when the reading is missing", () => {
-    const html = render(<Progress ariaLabel="Saved" />)
-
-    expect(html).not.toContain("aria-valuenow")
-    expect(html).not.toContain("width:")
+  it("omits aria-valuenow and the fill when the reading is unknown or missing", () => {
+    for (const value of [undefined, null, Number.NaN]) {
+      const html = render(<Progress ariaLabel="Saved" value={value} />)
+      expect(html).toContain('role="progressbar"')
+      expect(html).not.toContain("aria-valuenow")
+      expect(html).not.toContain("data-fill")
+    }
   })
 
   it("omits aria-valuenow and the fill when max is unmeasurable", () => {
     const html = render(<Progress ariaLabel="Saved" value={5} max={0} />)
 
     expect(html).not.toContain("aria-valuenow")
-    expect(html).not.toContain("width:")
+    expect(html).not.toContain("data-fill")
   })
 
   it("falls back to ARIA's implicit range when max is unmeasurable", () => {
@@ -328,7 +343,7 @@ describe("Progress", () => {
     const html = render(<Progress ariaLabel="Saved" value={999} max={1000} />)
 
     expect(html).toContain('aria-valuenow="999"')
-    expect(html).toContain("width:99.9%")
+    expect(html).toContain('data-fill="99.9%"')
     expect(html).toContain("99%")
     expect(html).not.toContain("100%")
   })
@@ -336,7 +351,8 @@ describe("Progress", () => {
   it("renders a paint-ready width instead of a float artefact", () => {
     const html = render(<Progress ariaLabel="Saved" value={1} max={3} />)
 
-    expect(html).toContain("width:33.3%")
+    expect(html).toContain('data-fill="33.3%"')
+    expect(html).toContain(">33%<")
     expect(html).not.toContain("33.300000000000004")
   })
 
@@ -346,6 +362,12 @@ describe("Progress", () => {
 
   it("darkens the track to the hover fill so the dark fill keeps its contrast", () => {
     expect(render(<Progress ariaLabel="Saved" value={50} />)).toContain("dark:bg-hover")
+  })
+
+  it("switches the track back to bg-track under ink so it stands off a card (#1800)", () => {
+    expect(render(<Progress ariaLabel="Saved" value={50} />)).toContain(
+      "[[data-theme=ink]_&amp;]:bg-track",
+    )
   })
 
   it("appends a caller class", () => {

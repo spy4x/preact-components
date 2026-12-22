@@ -9,7 +9,7 @@ import { Stack } from "@spy4x/preact-ui/layout"
 import { Table } from "@spy4x/preact-ui/table"
 import { batch, effect, type ReadonlySignal, type Signal, useSignal } from "@preact/signals"
 import type { ComponentChildren, JSX } from "preact"
-import { useEffect, useId } from "preact/hooks"
+import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks"
 import { filterRows } from "@spy4x/platform/universal/text"
 import { useLabels } from "@spy4x/preact-ui/i18n"
 import { listSettled } from "./list-settled.ts"
@@ -74,10 +74,7 @@ export interface CrudListBaseProps<M extends CrudModel> {
   actionsLabel?: string
   /** Where the add action points: the page header's primary action. Omit to hide it. */
   addHref?: string
-  /**
-   * Label of the add action. Defaults to `"Add new"`. Shown from `sm` up and always its
-   * accessible name; a phone shows the plus icon alone.
-   */
+  /** Visible and accessible name of the add action. Defaults to `"Add new"`. */
   addLabel?: string
   /** Whether the current user may add. Defaults to `true`. */
   canAdd?: () => boolean
@@ -131,6 +128,11 @@ export interface CrudListBaseProps<M extends CrudModel> {
   noMatchTitle?: string
   /** Second line under `noMatchTitle`. Defaults to none. */
   noMatchDescription?: string
+  /**
+   * What a screen reader hears after a search or a status change leaves `count` rows, counting
+   * every matching row rather than the page shown. Defaults to `"1 result"` and `"N results"`.
+   */
+  resultCountLabel?: (count: number) => string
   class?: string
 }
 
@@ -150,6 +152,7 @@ const CRUD_LIST_LABELS = {
   addLabel: "Add new",
   emptyTitle: "Nothing here yet",
   noMatchTitle: "Nothing matches your search",
+  resultCount: (count: number) => count === 1 ? "1 result" : `${count} results`,
   searchPlaceholder: "Search",
   searchLabel: "Search",
   statusLabel: "Status",
@@ -210,6 +213,24 @@ export function pageOf<M>(rows: M[], page: number, pageSize: number): ListPage<M
 }
 
 /**
+ * What a list's result region says once a search or a status change has happened.
+ *
+ * The count of every row that matches, not of the page shown; with none, the title the empty state
+ * shows (`noMatchTitle` while searching, else `emptyTitle`). Nothing while the rows are not known
+ * (`ready` false: still loading, or the load failed), where a count or "nothing here" would be false.
+ */
+export function resultAnnouncement(
+  matches: number,
+  searching: boolean,
+  ready: boolean,
+  words: { resultCount: (count: number) => string; noMatchTitle: string; emptyTitle: string },
+): string {
+  if (!ready) return ""
+  if (matches > 0) return words.resultCount(matches)
+  return searching ? words.noMatchTitle : words.emptyTitle
+}
+
+/**
  * Whether a store's collection has loaded: its load settled with a result ({@link listSettled}), or
  * it already holds a row.
  *
@@ -234,6 +255,9 @@ function hasLoaded<M extends CrudModel>(store: CrudListStore<M>): boolean {
  * has loaded ({@link hasLoaded}, or the signal source's `loading`) and when the load failed, where
  * "nothing here" would be false. With `pageSize` the
  * rows are paged by the library's `Pagination`.
+ *
+ * A visually hidden live region, empty on the first render, tells a screen reader what a change of
+ * the search term or the status left ({@link resultAnnouncement}).
  */
 export function CrudList<M extends CrudModel>(props: CrudListProps<M>): JSX.Element {
   // Both hooks run on every render, whether or not the caller supplied a signal, so the hook order
@@ -250,15 +274,29 @@ export function CrudList<M extends CrudModel>(props: CrudListProps<M>): JSX.Elem
     addLabel: props.addLabel,
     emptyTitle: props.emptyTitle,
     noMatchTitle: props.noMatchTitle,
+    resultCount: props.resultCountLabel,
     searchPlaceholder: props.searchPlaceholder,
     searchLabel: props.searchLabel,
     statusLabel: statusWording.label,
     statusActive: statusWording.active,
     statusArchived: statusWording.archived,
-  })
+  }, { resultCount: ["count"] })
 
   const showStatus = props.statusFilter !== false && "store" in props
   const effectiveStatus: CrudStatus = showStatus ? status.value : "active"
+
+  // Whether the search term or the status has changed since the first render, so the result region
+  // speaks. Set in an effect, so a change from outside the list (the address, Back) counts too, and
+  // skipped on the first run, so a page load or a hydration says nothing.
+  const changed = useSignal(false)
+  const mounted = useRef(false)
+  useEffect(() => {
+    if (!mounted.current) {
+      mounted.current = true
+      return
+    }
+    changed.value = true
+  }, [query.value, effectiveStatus])
 
   const rows = "store" in props
     ? listRows(props.store, effectiveStatus, query.value, props.match)
@@ -367,6 +405,20 @@ export function CrudList<M extends CrudModel>(props: CrudListProps<M>): JSX.Elem
           />
         )}
 
+      {
+        /*
+          The result region, rendered on every render, outside the swap between the table and the
+          empty state, and empty until a search or a status change: assistive technology announces
+          a change to a region it is already watching, so a region created together with its text
+          (the empty state's own `role="status"`) is usually not announced.
+        */
+      }
+      <p class="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {changed.value
+          ? resultAnnouncement(rows.length, searching, error === null && loaded, words)
+          : ""}
+      </p>
+
       {shown.pageCount > 1 && (
         <Pagination
           {...props.paginationLabels}
@@ -417,20 +469,29 @@ function SearchBox(
     })
   }
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const timer = setTimeout(commit, delay ?? defaultSearchDelay)
     return () => clearTimeout(timer)
-  }, [draft.value])
+  }, [draft.value, value])
 
   // A signal effect, so the draft follows in the same task as the write. A render effect waits for
   // the next paint, and what happened in between was lost: the late effect put the old term back
   // into a field the person had just typed in, or the typing pause committed the old draft over a
   // term set from outside. Keyed on the signal, so a caller that hands over another one is followed.
-  useEffect(() =>
+  useLayoutEffect(() =>
     effect(() => {
       const settled = value.value
       if (settled !== draft.peek().trim()) draft.value = settled
     }), [value])
+
+  // Subscribe first so the initial signal read cannot undo typing before hydration. An untouched
+  // server field follows the address, which may already name a different search on the client.
+  const field = useRef<HTMLInputElement>(null)
+  useLayoutEffect(() => {
+    const input = field.current!
+    if (input.value !== input.defaultValue) draft.value = input.value
+    else if (input.value !== draft.peek()) input.value = draft.peek()
+  }, [])
 
   return (
     <form
@@ -441,6 +502,7 @@ function SearchBox(
       }}
     >
       <input
+        ref={field}
         type="text"
         placeholder={placeholder}
         aria-label={fieldLabel ?? placeholder}

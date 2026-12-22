@@ -3,6 +3,7 @@ import {
   check,
   CONTRAST_HELPERS,
   type Devtools,
+  hold,
   pointerToCorner,
   poll,
   pressKey,
@@ -58,7 +59,14 @@ const BUSY_STATE = `(() => {
 export async function busyButtonChecks(devtools: Devtools): Promise<void> {
   const confirm = `document.querySelector('#demo-Button [data-e2e="busy-confirm"]')`
   const finish = `document.querySelector('#demo-Button [data-e2e="busy-finish"]')`
-  await centreInView(devtools, confirm)
+  if (!await centreInView(devtools, confirm)) {
+    check(
+      "a real Enter press makes the busy Button busy: spinner, aria-busy, busy label, focus kept",
+      false,
+      "the busy Button confirm trigger never came to rest in view",
+    )
+    return
+  }
 
   const before = await devtools.evaluate<BusyState>(BUSY_STATE)
   await devtools.evaluate<null>(`(${confirm}.focus(), null)`)
@@ -79,9 +87,9 @@ export async function busyButtonChecks(devtools: Devtools): Promise<void> {
 
   await pressKey(devtools, "Enter")
   await pressKey(devtools, "Space")
-  // A fixed wait, not a poll: it proves a press does nothing, and an absence has no state to poll
+  // A hold, not a poll: it proves a press does nothing, and an absence has no state to poll
   // for. A press that got through would re-render the counter at once; give it time to show up.
-  await new Promise((done) => setTimeout(done, 200))
+  await hold(200)
   const pressed = await devtools.evaluate<BusyState>(BUSY_STATE)
   check(
     "a busy Button ignores Enter and Space: its onClick does not run again",
@@ -134,7 +142,14 @@ export async function busySubmitChecks(devtools: Devtools): Promise<void> {
   const field = `document.querySelector('#demo-Button [data-e2e="busy-form-field"]')`
   const submit = `document.querySelector('#demo-Button [data-e2e="busy-form-submit"]')`
   const finish = `document.querySelector('#demo-Button [data-e2e="busy-form-finish"]')`
-  await centreInView(devtools, field)
+  if (!await centreInView(devtools, field)) {
+    check(
+      "Enter in a form's field submits it once and makes its submit Button busy",
+      false,
+      "the busy form field never came to rest in view",
+    )
+    return
+  }
 
   const before = await devtools.evaluate<BusySubmitState>(BUSY_SUBMIT_STATE)
   await devtools.evaluate<null>(`(${field}.focus(), null)`)
@@ -150,9 +165,9 @@ export async function busySubmitChecks(devtools: Devtools): Promise<void> {
   await pressKey(devtools, "Enter")
   await devtools.evaluate<null>(`(${submit}.focus(), null)`)
   await pressKey(devtools, "Enter")
-  // A fixed wait, not a poll: it proves a submission does not happen, and an absence has no state
+  // A hold, not a poll: it proves a submission does not happen, and an absence has no state
   // to poll for. One that got through would re-render the counter at once; give it time to show up.
-  await new Promise((done) => setTimeout(done, 200))
+  await hold(200)
   const again = await devtools.evaluate<BusySubmitState>(BUSY_SUBMIT_STATE)
   check(
     "a busy submit Button keeps its form from being sent again, from the field or from itself",
@@ -205,11 +220,10 @@ const PRIMARY_HELPERS = `
 `
 
 /**
- * In the dark palette a primary Button at rest stands 3:1 off the gray-900 canvas and the gray-800
- * card and keeps its label at 4.5:1 (#397, #1559), and in the light palette it is still accent
- * step 900. Then a real pointer rests on it in dark: the hovered fill must differ from the resting
- * one and keep the label at 4.5:1. The hovered fill's ratio on the canvas is printed, not
- * asserted: it shows only under the pointer.
+ * In the dark palette a primary Button at rest stands 3:1 off both the gray-900 canvas and the
+ * gray-800 surface and keeps its label at 4.5:1 (#397, #1797), and in the light palette it is
+ * still accent step 900. Then a real pointer rests on it in dark: the hovered fill must differ
+ * from the resting one and keep the label at 4.5:1.
  *
  * @param devtools The connected session, on a hydrated page.
  */
@@ -250,7 +264,7 @@ export async function primaryButtonFillCheck(devtools: Devtools): Promise<void> 
   )
   const { found, light, dark } = reading
   check(
-    "in the dark palette a primary Button stands 3:1 off the canvas and the card with its label " +
+    "in the dark palette a primary Button stands 3:1 off the canvas and surface with its label " +
       "at 4.5:1, and its light fill is unchanged",
     found && !reading.hovered && dark.onCanvas >= 3 && dark.onSurface >= 3 && dark.label >= 4.5 &&
       light.isStep900 && light.label >= 4.5,
@@ -271,42 +285,50 @@ export async function primaryButtonFillCheck(devtools: Devtools): Promise<void> 
     return was
   })()`)
   try {
-    await centreInView(devtools, PRIMARY_BUTTON)
-    const aim = await devtools.evaluate<{ x: number; y: number; onTarget: boolean }>(`(() => {
-      const button = ${PRIMARY_BUTTON}
-      const box = button.getBoundingClientRect()
-      const x = Math.round(box.left + box.width / 2)
-      const y = Math.round(box.top + box.height / 2)
-      const hit = document.elementFromPoint(x, y)
-      return { x, y, onTarget: hit !== null && button.contains(hit) }
-    })()`)
-    await devtools.send("Input.dispatchMouseEvent", {
-      type: "mouseMoved",
-      x: aim.x,
-      y: aim.y,
-      button: "none",
-      buttons: 0,
-    })
-    await poll(() => devtools.evaluate<boolean>(`${PRIMARY_BUTTON}.matches(":hover")`), 2_000)
-    const hover = await devtools.evaluate<PrimaryHover>(`(async () => {
-      ${CONTRAST_HELPERS}
-      ${PRIMARY_HELPERS}
-      const button = ${PRIMARY_BUTTON}
-      await settle(button)
-      const fill = getComputedStyle(button).backgroundColor
-      const painted = paint(fill)
-      return {
-        hovered: button.matches(":hover"),
-        fill,
-        onCanvas: ratio(painted, paint(token("--color-canvas"))),
-        label: seenRatio(button),
-      }
-    })()`)
+    const centred = await centreInView(devtools, PRIMARY_BUTTON)
+    const aim = centred
+      ? await devtools.evaluate<{ x: number; y: number; onTarget: boolean }>(`(() => {
+        const button = ${PRIMARY_BUTTON}
+        const box = button.getBoundingClientRect()
+        const x = Math.round(box.left + box.width / 2)
+        const y = Math.round(box.top + box.height / 2)
+        const hit = document.elementFromPoint(x, y)
+        return { x, y, onTarget: hit !== null && button.contains(hit) }
+      })()`)
+      : { x: -1, y: -1, onTarget: false }
+    if (aim.onTarget) {
+      await devtools.send("Input.dispatchMouseEvent", {
+        type: "mouseMoved",
+        x: aim.x,
+        y: aim.y,
+        button: "none",
+        buttons: 0,
+      })
+      await poll(() => devtools.evaluate<boolean>(`${PRIMARY_BUTTON}.matches(":hover")`), 2_000)
+    }
+    const hover = aim.onTarget
+      ? await devtools.evaluate<PrimaryHover>(`(async () => {
+        ${CONTRAST_HELPERS}
+        ${PRIMARY_HELPERS}
+        const button = ${PRIMARY_BUTTON}
+        await settle(button)
+        const fill = getComputedStyle(button).backgroundColor
+        const painted = paint(fill)
+        return {
+          hovered: button.matches(":hover"),
+          fill,
+          onCanvas: ratio(painted, paint(token("--color-canvas"))),
+          label: seenRatio(button),
+        }
+      })()`)
+      : { hovered: false, fill: "", onCanvas: 0, label: 0 }
     check(
       "under a real pointer in the dark palette a primary Button changes its fill and keeps its " +
         "label at 4.5:1",
-      aim.onTarget && hover.hovered && hover.fill !== dark.fill && hover.label >= 4.5,
-      !aim.onTarget
+      centred && aim.onTarget && hover.hovered && hover.fill !== dark.fill && hover.label >= 4.5,
+      !centred
+        ? "the primary Button never came to rest in view"
+        : !aim.onTarget
         ? `the point (${aim.x}, ${aim.y}) is not on the button, so the pointer cannot hover it`
         : !hover.hovered
         ? "the pointer reached the button but the browser never put it into :hover"
@@ -471,10 +493,17 @@ export async function hotkeyPropChecks(devtools: Devtools): Promise<void> {
   )
   check("the Button card's hotkey demo is on the page, with its field and checkbox", present)
   if (!present) return
-  await centreInView(devtools, button)
+  if (!await centreInView(devtools, button)) {
+    check(
+      'Button hotkey="n" announces aria-keyshortcuts="N"',
+      false,
+      "the hotkey Button never came to rest in view",
+    )
+    return
+  }
   const read = () => devtools.evaluate<HotkeyButtonState>(HOTKEY_BUTTON_STATE)
-  // A fixed wait for the checks that prove a press did nothing: an absence has nothing to poll.
-  const settle = () => new Promise((done) => setTimeout(done, 200))
+  // A hold for the checks that prove a press did nothing: an absence has nothing to poll.
+  const settle = () => hold(200)
   const blur = () => devtools.evaluate<null>(`(document.activeElement?.blur(), null)`)
   const n = plainKey("n")
 
@@ -571,7 +600,14 @@ async function tabsHotkeyCheck(devtools: Devtools): Promise<void> {
   const present = await devtools.evaluate<boolean>(`${first} !== null`)
   check("the Tabs card is on the page", present)
   if (!present) return
-  await centreInView(devtools, first)
+  if (!await centreInView(devtools, first)) {
+    check(
+      "a Tabs hotkey selects its tab, and the hotkey of a disabled tab selects nothing",
+      false,
+      "the first Tabs tab never came to rest in view",
+    )
+    return
+  }
   await devtools.evaluate<null>(`(document.activeElement?.blur(), null)`)
   const shortcuts = await devtools.evaluate<string | null>(
     `${first}.getAttribute("aria-keyshortcuts")`,
@@ -581,7 +617,7 @@ async function tabsHotkeyCheck(devtools: Devtools): Promise<void> {
   await poll(() => devtools.evaluate<boolean>(`${selected} === "guide-tab-detail-tab"`), 3_000)
   const two = await devtools.evaluate<string>(selected)
   await pressChord(devtools, plainKey("3"))
-  await new Promise((done) => setTimeout(done, 200))
+  await hold(200)
   const three = await devtools.evaluate<string>(selected)
   await pressChord(devtools, plainKey("1"))
   await poll(() => devtools.evaluate<boolean>(`${selected} === "guide-tab-overview-tab"`), 3_000)
@@ -607,7 +643,14 @@ async function themeToggleHotkeyCheck(devtools: Devtools): Promise<void> {
   const present = await devtools.evaluate<boolean>(`${toggle} !== null && ${readout} !== null`)
   check("the ThemeToggle card is on the page, with its readout", present)
   if (!present) return
-  await centreInView(devtools, toggle)
+  if (!await centreInView(devtools, toggle)) {
+    check(
+      "pressing T steps a ThemeToggle with hotkey t, and three presses come back round",
+      false,
+      "the ThemeToggle button never came to rest in view",
+    )
+    return
+  }
   await devtools.evaluate<null>(`(document.activeElement?.blur(), null)`)
   const text = () => devtools.evaluate<string>(`${readout}.textContent`)
   const attributes = await devtools.evaluate<{ shortcuts: string | null; hint: boolean }>(
@@ -642,7 +685,14 @@ async function copyButtonHotkeyCheck(devtools: Devtools): Promise<void> {
   const present = await devtools.evaluate<boolean>(`(${button}) !== undefined`)
   check("the CopyButton card has a button with hotkey c", present)
   if (!present) return
-  await centreInView(devtools, `(${button})`)
+  if (!await centreInView(devtools, `(${button})`)) {
+    check(
+      "pressing C copies through a CopyButton with hotkey c",
+      false,
+      "the CopyButton hotkey trigger never came to rest in view",
+    )
+    return
+  }
   // A confirmation an earlier check left up has to clear first, or it would read as this one.
   await poll(
     () => devtools.evaluate<boolean>(`(${button}).nextElementSibling.textContent === ""`),
@@ -660,6 +710,14 @@ async function copyButtonHotkeyCheck(devtools: Devtools): Promise<void> {
     copied,
     `region ${copied ? "said Copied" : "stayed silent"}, button text ${JSON.stringify(label)}`,
   )
+  // Wait for the 1.5s confirmation to clear so the card returns to its resting height before the
+  // next check scrolls below it (clearing mid-scroll shifts scrollY via scroll anchoring).
+  if (copied) {
+    await poll(
+      () => devtools.evaluate<boolean>(`(${button}).nextElementSibling.textContent === ""`),
+      3_000,
+    )
+  }
 }
 
 /**
@@ -674,7 +732,14 @@ async function pageActionHotkeyCheck(devtools: Devtools): Promise<void> {
   const present = await devtools.evaluate<boolean>(`${action} !== null`)
   check("the PageAction card has an action with hotkey p", present)
   if (!present) return
-  await centreInView(devtools, action)
+  if (!await centreInView(devtools, action)) {
+    check(
+      "pressing P presses a PageAction with hotkey p",
+      false,
+      "the PageAction hotkey trigger never came to rest in view",
+    )
+    return
+  }
   await devtools.evaluate<null>(`(document.activeElement?.blur(), null)`)
   const before = await devtools.evaluate<number>(presses)
   const shortcuts = await devtools.evaluate<string | null>(
@@ -744,9 +809,16 @@ async function dropdownItemHotkeyChecks(devtools: Devtools): Promise<void> {
   const present = await devtools.evaluate<boolean>(`${trigger} !== null`)
   check("the DropdownItem card's hotkey menu is on the page", present)
   if (!present) return
-  await centreInView(devtools, trigger)
+  if (!await centreInView(devtools, trigger)) {
+    check(
+      "each DropdownItem with a hotkey announces it in aria-keyshortcuts",
+      false,
+      "the DropdownItem hotkey menu trigger never came to rest in view",
+    )
+    return
+  }
   const read = () => devtools.evaluate<DropdownHotkeyState>(DROPDOWN_HOTKEY_STATE)
-  const settle = () => new Promise((done) => setTimeout(done, 200))
+  const settle = () => hold(200)
   const blur = () => devtools.evaluate<null>(`(document.activeElement?.blur(), null)`)
 
   const start = await read()

@@ -62,11 +62,13 @@ export default {
   "ConflictChooser.resolved": "Все конфликты решены",
   "ConflictChooser.useTheirs.gone": "Отказаться от моего",
   "ConflictChooser.useTheirs.rejected": "Отказаться от моего",
-  "ConflictChooser.useTheirs.version": "Взять другую версию",
+  "ConflictChooser.useTheirs.version": "Взять их версию",
   "InstallPrompt.body": "Открывайте его прямо с экрана «Домой» и пользуйтесь даже без сети.",
   "InstallPrompt.dismiss": "Не сейчас",
   "InstallPrompt.failed": "Не получилось. Попробуйте ещё раз.",
   "InstallPrompt.install": "Установить",
+  "InstallPrompt.installGone":
+    "Окно установки не открылось. Установить приложение можно позже через меню браузера.",
   "InstallPrompt.iosAfter": "а затем «На экран „Домой“».",
   "InstallPrompt.iosBefore": "Нажмите",
   "InstallPrompt.iosInApp":
@@ -85,8 +87,15 @@ export default {
   "MailedCodeStep.invalid": "Это не похоже на код из письма. Проверьте и попробуйте ещё раз.",
   "MailedCodeStep.resend": "пришлите новый код",
   "MailedCodeStep.resent": "Новый код уже в пути.",
+  "MailedCodeStep.spam": "Не пришло? Загляните в «Спам».",
   "MailedCodeStep.submit": "Продолжить",
   "MailedCodeStep.title": "Проверьте почту",
+  "MailedCodeStep.waiting": {
+    "one": "Отправить ещё раз можно через {count} секунду.",
+    "few": "Отправить ещё раз можно через {count} секунды.",
+    "many": "Отправить ещё раз можно через {count} секунд.",
+    "other": "Отправить ещё раз можно через {count} секунды.",
+  },
   "MailedCodeStep.wrongEmail": "Не тот адрес?",
   "PushSettings.blocked":
     "Уведомления для этого приложения запрещены. Чтобы их разрешить, откройте настройки браузера для этого сайта (или настройки уведомлений на устройстве), выберите «Разрешить» и вернитесь сюда.",
@@ -108,6 +117,7 @@ export default {
   "PushSettings.unavailable": "В этом приложении уведомления пока не настроены.",
   "PushSettings.unsupported": "Этот браузер не умеет показывать уведомления.",
   "Rail.close": "Закрыть",
+  "Rail.countedName": "{label}, {counter}",
   "Rail.more": "Ещё",
   "Rail.nav": "Главное меню",
   "Rail.sidebar": "Боковая панель",

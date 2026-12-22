@@ -70,7 +70,7 @@ export interface DemoProp {
   type: string
   /** Its default, as code, when it has one. */
   default?: string
-  /** One plain sentence on what it does, in inline Markdown (`markdown.tsx`). */
+  /** One plain sentence on what it does, in inline Markdown (`MarkdownText`). */
   description: string
 }
 
@@ -293,7 +293,7 @@ const catalogue = {
     package: "ui",
     title: "Enhanced forms",
     blurb:
-      "Whole forms built on the `Fields` primitives above, that post on their own before a script has run and stay on the page once one has: `EnhancedForm` is the building block, shown with a sign-up form and a contact form built from it, and `SubscribeForm` is the email sign-up for a public page.",
+      "Whole forms built on the `Fields` primitives above, that post on their own before a script has run and stay on the page once one has: `EnhancedForm` is the building block, shown with a sign-up form and a contact form built from it, and `SubscribeForm` is the email sign-up for a public page. `Turnstile` adds Cloudflare's bot check to such a form.",
     demos: enhancedFormDemos,
   },
   billing: {

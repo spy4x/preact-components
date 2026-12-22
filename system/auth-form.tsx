@@ -43,7 +43,10 @@
  * button, which drops the focus of a reader who pressed it to the page body. So when `busy` turns
  * off while focus is on the body or still on that button, it moves to the error the answer
  * brought: the named field for a field error, the message itself for a form-level one, and back to
- * the submit button when there is no error. Focus the reader put anywhere else stays there.
+ * the submit button when there is no error. Focus the reader put anywhere else stays there. An
+ * app that clears `busy` first and sets the error in a later render gets the same hand-off: when
+ * focus went back to the submit button, the next change of the error moves it on from there or
+ * the body, and that next change, or `busy` turning on, ends the wait.
  *
  * **The error live region is in the page before there is anything to announce**, the same pattern
  * `SWUpdater` and `Combobox` use and `system/README.md`'s "A live region is always present and
@@ -70,7 +73,9 @@
  * this component passes it straight through. A login with leading whitespace or a password that is
  * meaningfully whitespace-sensitive both survive; normalising either is a decision an app's own
  * auth code is better placed to make, with the rules of the account store behind it, than a
- * component that has never seen that store.
+ * component that has never seen that store. For the same reason the login field turns off a
+ * phone keyboard's capitalisation, autocorrect and spellcheck, so `anna@example.com` is not sent
+ * as `Anna@example.com`.
  *
  * **Every field passes `required` to both `Field` and its control.** `Field` draws the `*` and
  * hands `required` to an element child, but a function child, such as the password's, sets it on
@@ -78,9 +83,9 @@
  * password manager and a browser's own "please fill this in" rely on, however the child is passed.
  *
  * **The show/hide control is a real, named button, not a click zone on an icon.** It never submits
- * — `type="button"` — and it reports whether the password is showing through `aria-pressed` rather
- * than through its own changing label alone, and it moves the focus to itself on activation so a
- * keyboard user does not have to find it again after the toggle re-renders. The field is
+ * — `type="button"` — and its name says what a press does ("Show password", then "Hide password"),
+ * with no `aria-pressed` that would read as the opposite, and it moves the focus to itself on
+ * activation so a keyboard user does not have to find it again after the toggle re-renders. The field is
  * `PasswordInput` from `@spy4x/preact-ui`, so an app's other password fields behave the same.
  *
  * **Every control carries a fixed `data-e2e`** (`auth-form-login`, `auth-form-password`, …), the
@@ -279,6 +284,19 @@ export interface AuthFormProps {
    * form, and it must not hold a form of its own.
    */
   footer?: ComponentChildren
+  /**
+   * Caller content drawn on the credentials step after the password field and before the submit
+   * button, so the button stays the form's last control: a bot-check widget the submit needs, for
+   * instance. Wrapped in an element carrying `data-e2e="auth-form-before-submit"`; nothing is
+   * rendered for it when this is absent, nor on the one-time-code step.
+   */
+  beforeSubmit?: ComponentChildren
+  /**
+   * The `<form>`'s accessible name, on every step. Defaults to the name of the mode or step
+   * ("Sign in", "Sign up", "Verify code"); give one when two forms on a page would share a name,
+   * such as a sign-in form in the page and another in a dialog. An empty string keeps the default.
+   */
+  ariaLabel?: string
   /** Utilities for the `<form>` itself. */
   class?: string
 }
@@ -316,6 +334,8 @@ export function AuthForm(
     onLoginInput,
     submitVariant = "primary",
     footer,
+    beforeSubmit,
+    ariaLabel,
     class: className,
   }: AuthFormProps,
 ): JSX.Element {
@@ -335,6 +355,7 @@ export function AuthForm(
   const formRef = useRef<HTMLFormElement>(null)
   const messageRef = useRef<HTMLParagraphElement>(null)
   const wasBusy = useRef(busy)
+  const lateHandOff = useRef(false)
 
   // The one focus move this component makes on its own initiative, and only on this one
   // transition — see the module doc for why that mirrors `Calendar`'s own rule.
@@ -342,19 +363,23 @@ export function AuthForm(
     if (step === "one-time-code") codeRef.current?.focus()
   }, [step])
 
-  // Hands on the focus a disabled submit button dropped; see the module doc.
+  // Hands on the focus a disabled submit button dropped, also to an error that comes one change
+  // after `busy` ended; see the module doc. Every run spends a hand-off still due.
   useEffect(() => {
     const ended = wasBusy.current && !busy
     wasBusy.current = busy
+    const late = lateHandOff.current && problem !== null
+    lateHandOff.current = false
     const form = formRef.current
-    if (!ended || !form) return
+    if (!(ended || late) || !form) return
     const submit = form.querySelector<HTMLButtonElement>(`button[type="submit"]`)
     const active = document.activeElement
     if (active !== null && active !== document.body && active !== submit) return
     const field = problem?.field && form.elements.namedItem(fieldNames[problem.field])
     const target = field instanceof HTMLElement ? field : problem ? messageRef.current : submit
+    lateHandOff.current = target === submit
     target?.focus()
-  }, [busy])
+  }, [busy, problem?.message, problem?.field])
 
   const handleSubmit = (event: JSX.TargetedEvent<HTMLFormElement, SubmitEvent>) => {
     // Checked before anything else, and before either branch below picks a callback: a busy
@@ -401,7 +426,7 @@ export function AuthForm(
       action={action}
       method="post"
       onSubmit={handleSubmit}
-      aria-label={formLabel}
+      aria-label={ariaLabel || formLabel}
       class={cn("space-y-4", className)}
       data-e2e="auth-form"
     >
@@ -436,6 +461,9 @@ export function AuthForm(
                 autocomplete={passkeyAutofill && mode === "sign-in"
                   ? "username webauthn"
                   : "username"}
+                autocapitalize="none"
+                autocorrect="off"
+                spellcheck={false}
                 defaultValue={defaultLogin}
                 onInput={onLoginInput &&
                   ((event) => onLoginInput(event.currentTarget.value))}
@@ -463,6 +491,9 @@ export function AuthForm(
                 />
               )}
             </Field>
+            {beforeSubmit !== undefined && beforeSubmit !== null && beforeSubmit !== false
+              ? <div data-e2e="auth-form-before-submit">{beforeSubmit}</div>
+              : null}
             <div class="flex flex-wrap items-center gap-3">
               <Button
                 type="submit"

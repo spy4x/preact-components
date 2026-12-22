@@ -35,6 +35,8 @@ Need → component → where to see it used. `ui/` is `@spy4x/preact-ui`, `syste
 - A form → `EnhancedForm` (`ui/enhanced-form.tsx`). Example: `ui-guide/sections/enhanced-forms.tsx`.
 - An email sign-up on a public page → `SubscribeForm` (`ui/subscribe-form.tsx`). Example:
   `ui-guide/sections/enhanced-forms.tsx`.
+- A bot check on a public form that mails a typed address → `Turnstile`, or `turnstileField` on a
+  server-rendered page (`ui/turnstile.tsx`). Example: `ui-guide/sections/enhanced-forms.tsx`.
 - A labelled control with hint and error → `Field` (`ui/field.tsx`) around `Input`, `Textarea`
   or `Select` (`ui/input.tsx`). Example: `ui-guide/sections/fields.tsx`.
 - A password, with a button that shows it → `PasswordInput` (`ui/password-input.tsx`) inside a
@@ -89,5 +91,7 @@ Need → component → where to see it used. `ui/` is `@spy4x/preact-ui`, `syste
   (`ui/error-state.tsx`). Example: `ui-guide/sections/feedback.tsx`.
 - One item of a queue to answer (a decision, a question, a to-do) → `DecisionCard`
   (`ui/decision-card.tsx`). Example: `ui-guide/sections/decision-card.tsx`.
+- Many rows to work through, each with a next step → the "work queue" pattern, built from
+  `Dropdown`, `Field` and `Toastr`: [design language](./design-language.md#component-patterns).
 - A record's details → `FactList` (`ui/fact-list.tsx`). Example:
   `ui-guide/sections/content-blocks.tsx`.

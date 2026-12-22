@@ -14,9 +14,11 @@ describe("ToggleSwitch", () => {
     expect(off).toContain('aria-checked="false"')
   })
 
-  it("colours the track by state", () => {
+  it("uses the strong border colour for the off track and the selected fill for on", () => {
     expect(render(<ToggleSwitch value onChange={() => {}} />)).toMatch(/[" ]bg-selected[" ]/)
-    expect(render(<ToggleSwitch value={false} onChange={() => {}} />)).toContain("bg-track")
+    expect(render(<ToggleSwitch value={false} onChange={() => {}} />)).toContain(
+      "bg-[var(--color-border-strong,oklch(0.64_0.025_264.364))]",
+    )
   })
 
   it("slides the knob by state", () => {
@@ -42,11 +44,21 @@ describe("ToggleSwitch", () => {
     const off = knobClass(render(<ToggleSwitch value={false} onChange={() => {}} />))
 
     expect(on).toContain("bg-surface")
-    expect(on).toContain("dark:bg-(--color-selected-foreground)")
+    expect(on).toContain(
+      "dark:bg-[var(--color-selected-foreground,var(--color-accent-foreground))]",
+    )
     expect(on).not.toContain("dark:bg-foreground")
     expect(off).toContain("bg-surface")
     expect(off).toContain("dark:bg-foreground")
     expect(off).not.toContain("selected-foreground")
+  })
+
+  it("widens the tap area to 44 px on a phone and 36 px from sm without growing the track", () => {
+    const html = render(<ToggleSwitch value onChange={() => {}} />)
+
+    expect(html).toContain("h-6")
+    expect(html).toMatch(/[" ]before:-inset-y-3[" ]/)
+    expect(html).toMatch(/[" ]sm:before:-inset-y-2[" ]/)
   })
 
   it("hides the knob from assistive tech", () => {

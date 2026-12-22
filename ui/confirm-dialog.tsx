@@ -113,7 +113,8 @@ export interface ConfirmDialogSecondaryAction {
 }
 
 /**
- * Confirmation panel: a title, one question, and two labelled actions, or three with
+ * Confirm dialog that opens as a modal as soon as it is mounted (render it to open, unmount it to
+ * close): a title, one question, and two labelled actions, or three with
  * {@link ConfirmDialogProps.secondaryAction}.
  *
  * A thin composition of {@link Modal} — every behaviour (top layer, focus containment, Escape,

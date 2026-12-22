@@ -110,7 +110,7 @@ import { defineConfig } from "vite"
 export default defineConfig({
   plugins: [
     denoModuleIds(),
-    npmSpecifiers({ readTextFile: Deno.readTextFile }),
+    npmSpecifiers(),
     deno(),
     preact(),
     preactThemeCss(),
@@ -144,23 +144,27 @@ and its `src/app.css` keeps the `@import` lines of the recipe above:
   `NpmVersionMismatchError` when the app's copy is not the version the library asks for: a
   specifier with one exact version (`@2.5.1`) needs that version, and one with a range (`@^2.5.1`)
   needs a version inside it, and the error names the range. It reads the
-  resolved package's `package.json` through the `readTextFile` it is given — `Deno.readTextFile`,
-  or Node's `(path) => readFile(path, "utf8")` — so the module itself calls no Deno-only API. List
-  it before `deno()`.
+  resolved package's `package.json` through `fs`, a `FileSystemPort` from
+  `@spy4x/platform/server/ports`; without one it uses `runtimeFileSystem`, which reads the disk on
+  Deno, Node and Bun. A test passes `memoryFileSystem()` from `@spy4x/platform/server/testing`.
+  The old `readTextFile` option is deprecated; given, it wins over `fs`. List it before `deno()`.
 - `denoModuleIds()` gives each module `@deno/vite-plugin` loads one id: its resolved URL, such
-  as `https://jsr.io/@spy4x/preact-ui/6.1.1/format.tsx`. `@deno/vite-plugin` 2.0.4 names a module
-  after the specifier that reached it, so one module imported as `jsr:@spy4x/preact-ui@^6.1.1/format`
-  by the app and as `jsr:/@spy4x/preact-ui@6.1.1/format` or by its URL inside the library ran once
+  as `https://jsr.io/@spy4x/preact-ui/19.0.0/format.tsx`. `@deno/vite-plugin` 2.0.4 names a module
+  after the specifier that reached it, so one module imported as `jsr:@spy4x/preact-ui@^19.0.0/format`
+  by the app and as `jsr:/@spy4x/preact-ui@19.0.0/format` or by its URL inside the library ran once
   per name. A context then split in two: the app's provider filled one copy and a screen read the
   other. List it first, before `npmSpecifiers()` and `deno()`, so it sees every id the Deno plugin
   gives; it needs no options.
-- `serviceWorker({ entry, build, plugins, readDir, readFile })` builds a service worker after the
+- `serviceWorker({ entry, build, plugins, fs })` builds a service worker after the
   app build, because a browser cannot load a worker that imports a `jsr:` or `npm:` specifier. It
   writes `sw.js` (`fileName` changes it) into the output folder as one classic script, with
   `__BUILD_ID__` (`buildIdName` renames it) defined as a hash of every other built file. Name the
   worker's cache after it and a deploy changes both the worker's bytes, so browsers see an update,
-  and the cache name, so the old cache is dropped. Pass Vite's `build`, `[deno()]` as `plugins`,
-  and `Deno.readDir` and `Deno.readFile`. `buildIdOf(files)` is the hash, exported for a test.
+  and the cache name, so the old cache is dropped. Pass Vite's `build` and `[deno()]` as
+  `plugins`. It lists and reads the output folder through `fs` (`readDir` and `readBytes`),
+  `runtimeFileSystem` when none is given; an `fs` without `readBytes` throws at once, and a file
+  gone before it is read fails the build. The old `readDir` and `readFile` options are deprecated;
+  given, each wins over `fs`. `buildIdOf(files)` is the hash, exported for a test.
   It runs in `writeBundle`, after every other plugin's `writeBundle`, so the manifest
   `webManifest` writes is in the hash whatever the plugin order. A failed app build, the CSS
   guard's included, builds no worker, so its own error is the one Vite reports. The dev server
@@ -170,7 +174,7 @@ and its `src/app.css` keeps the `@import` lines of the recipe above:
   on the next fetch, and a broken worker answers 500 with the build error. `dev: false` turns this
   off. In an app with a client and a server build (Fresh), run it on the client build only:
   `{ ...serviceWorker(options), applyToEnvironment: (env) => env.name === "client" }`.
-- `webManifest({ manifest, writeTextFile })` writes `manifest.webmanifest` (`fileName` changes
+- `webManifest({ manifest, fs })` writes `manifest.webmanifest` (`fileName` changes
   it) into the output folder after the build, and serves the same file from the dev server. The
   manifest is a typed object: `name` and `icons` are yours, and what an installable app needs
   defaults: `display: "standalone"`, `start_url`, `scope` and `id` at Vite's `base`, `short_name`
@@ -178,7 +182,9 @@ and its `src/app.css` keeps the `@import` lines of the recipe above:
   `theme_color`, `lang`, `orientation`) are left out of the file when unset. `icons` must hold a
   192x192 icon, a 512x512 one and one with `purpose: "maskable"`, or the config fails to resolve,
   naming each one missing: without them a browser does not offer to install the app, or Android crops the icon.
-  Pass `Deno.writeTextFile`, and link the file from the page's `<head>`:
+  It writes through `fs` (`writeText`), `runtimeFileSystem` when none is given; the old
+  `writeTextFile` option is deprecated and, given, wins over `fs`. Link the file from the page's
+  `<head>`:
   `<link rel="manifest" href="/manifest.webmanifest">`, or `href="./manifest.webmanifest"` with a
   relative `base: "./"`, which the dev server answers at its root. `buildWebManifest(input, base)`
   is the same object with its defaults filled in, for a test or a server that writes the file
@@ -192,11 +198,12 @@ Scanning the installed library does not work for a Deno app. JSR packages are no
 those cached files works on a glibc system but emits nothing inside the `denoland/deno:alpine-*`
 images: there, Deno is a glibc program, while Tailwind's scanner loads the build it made for musl,
 because it reads `/usr/bin/ldd` to decide. That build scans none of the named files, and the CSS
-ships without the components' classes while the build still exits 0 (#323).
+ships without the components' classes while the build still exits 0.
 
 `COMPONENT_CLASSES` is generated from every published package's sources and lists only names that
-compile to CSS against `tailwindcss` and this preset; `component-classes.test.ts` fails when it
-falls out of date. It carries every package's classes, used or not, so an app that renders only
+compile to CSS against `tailwindcss` and this preset. Each package's list is its own file,
+`theme/classes/<package>.ts`, and `component-classes.ts` joins them; `component-classes.test.ts`
+fails when one falls out of date and names the package. It carries every package's classes, used or not, so an app that renders only
 some of the components still gets CSS for all of them.
 
 `@tailwindcss/forms` is optional: the preset's own form rules render without it,
@@ -289,7 +296,7 @@ under "Install" instead.
 | ------------------- | -------------------------------------------------------------------------- |
 | `tokens.css`        | every design token as a custom property: light in `:root`, dark in `.dark` |
 | `preset.css`        | base type, colour atoms, buttons, forms, surfaces, data display, map atoms |
-| `ink.css`           | additional, opt-in dark palette (#257): `.dark[data-theme="ink"]`          |
+| `ink.css`           | additional, opt-in dark palette: `.dark[data-theme="ink"]`                 |
 | `theme-preview.css` | opt-in: both palettes declared on a `ThemePreview` frame alone             |
 
 ### Classes
@@ -317,7 +324,9 @@ classes keep their names: no app writes them as ordinary words.
 - **Colour atoms** — `text-primary`, `bg-primary`, `bg-primary-muted` (the accent as a fill,
   which stays visible in dark where `bg-primary` is near-black chrome), `border-primary`,
   `rounded-primary`, `text-muted`, `bg-canvas`, `bg-surface`, `border-subtle`,
-  `border-control`, `border-frame` (`WindowFrame`'s edge: `--color-border-frame`, none in light
+  `border-strong` (the edge of a field, a radio and a checkbox, at 3:1 on the page and a card),
+  `border-control` (a lighter hairline for chrome that is not a control: a table, a code block),
+  `border-frame` (`WindowFrame`'s edge: `--color-border-frame`, none in light
   and the subtle border in dark, or the subtle border in every theme for an app that never sets
   the token), `bg-danger`, `bg-warning`, `bg-success` and the `text-*` status tones.
 - **Type** — `pc-h1`–`pc-h5`, `pc-link`, `page-layout` (deprecated: use `Page` from
@@ -470,7 +479,7 @@ the import map, so the version is written out here:
 ```json
 {
   "lint": {
-    "plugins": ["jsr:@spy4x/preact-theme@^10.11.0/lint"]
+    "plugins": ["jsr:@spy4x/preact-theme@^19.0.0/lint"]
   }
 }
 ```
@@ -483,6 +492,11 @@ untranslated files can only shrink.
 The plugin runs on `deno lint` with no flag; this repository checks it on Deno 2.9.7. This
 repository does not turn it on for itself: the guide's demos and the tests spell out their sample
 text in English on purpose.
+
+`DenoLintPlugin`, `DenoLintRuleContext` and `DenoLintNode` type the slice of Deno's lint API shared
+by this plugin and `@spy4x/preact-system/boundary` (Deno declares the full API only in its unstable
+library, which a published module may not reference). The older names `UiTextLintPlugin`,
+`UiTextRuleContext` and `UiTextLintNode` stay exported as deprecated aliases.
 
 ## Theming
 
@@ -502,7 +516,7 @@ properties. No CSS fork, no `!important`:
 ```
 
 `tokens.css` puts every token in the cascade layer `theme.preact-tokens`, a sublayer of Tailwind's
-`theme` layer (#470). A layer's own rules outrank its sublayers, and `theme` is the lowest layer of
+`theme` layer. A layer's own rules outrank its sublayers, and `theme` is the lowest layer of
 all, so an app's own value always wins: in its `@theme` block as above, or in a plain `:root` rule,
 before or after the imports. The same holds against `tokens.css`'s `.dark` rule, so a value an app
 sets on `:root` applies to both palettes. The one token that ranks the other way is a name
@@ -514,8 +528,7 @@ actually resolves them: the entry string a build script hands to `compile()`, ma
 
 `--color-primary` is purple (`purple-900`) because that is what the components
 were designed against in the source applications they were extracted from; dark
-mode swaps it for near-black chrome, and draws `.btn-primary` in `--color-primary-fill` instead
-(below, "Accent"). The full list is in `tokens.css`, each with
+mode swaps it for near-black chrome. The full list is in `tokens.css`, each with
 the Tailwind palette value it came from.
 
 ### Accent
@@ -543,8 +556,8 @@ accent `Kpi` and the components' focus rings — from an accent scale, not from 
     - 400 and 500 are capped at 0.80 and 0.76. That keeps the scale in order for an accent about
       as dark as purple-900. For an accent lighter than about 0.5, capped steps come out of order;
       for example, step 700 is no longer lighter than step 900.
-    - 600, 700 and 800 carry the primary Button's label, as its dark fill, dark hover and light
-      hover. Under a white label they are capped at 0.545, 0.50 and 0.545, where white text clears
+    - 600, 700 and 800 carry `--color-accent-foreground` (the light primary Button's hover is step
+      800). Under a white label they are capped at 0.545, 0.50 and 0.545, where white text clears
       4.5:1 at every hue; step 600 gets 0.013 more near purple, so purple-600 stays exact. Under
       the dark label (below) they are the accent itself (700) or 0.05 lighter (600 and 800)
       instead, because a lighter fill only raises a dark label's contrast.
@@ -561,14 +574,12 @@ accent `Kpi` and the components' focus rings — from an accent scale, not from 
   sets nothing renders the same colours as before. With any other accent, every step renders
   within 0.02 OKLab of the colour it names. The one exception is an accent within about 11° of
   purple: the allowance that keeps purple itself exact lets step 500 overshoot by up to about 0.025
-  OKLab. A warm accent's dark fill (step 500) can sit fairly close to the danger button's red;
-  its label's contrast comes first. `pages/checks/theme.ts` measures, in a browser, the purple
-  steps, the gamut, and the primary `Button`'s label contrast for four accents.
+  OKLab. `pages/checks/theme.ts` measures, in a browser, the purple steps, the gamut, and the
+  primary Button's label contrast for four accents.
 - **A light accent fills the `Button` from one token.** `--color-accent-foreground`, the label on
   an accent fill, is white or a near-black (`oklch(0.1 0 0)`), whichever reads better on the
   accent: an accent whose relative luminance is above 0.18 takes the near-black one. With that
-  label in light, and `--color-primary-fill-foreground` (the near-black) on step 500 and its step
-  400 hover in dark, every fill and hover the primary `Button` draws holds 4.5:1. So an app
+  label every fill and hover the primary `Button` draws, in both palettes, holds 4.5:1. So an app
   with a bright brand colour sets that one token and nothing else, and deletes any steps it copied
   by hand:
 
@@ -579,7 +590,7 @@ accent `Kpi` and the components' focus rings — from an accent scale, not from 
   ```
 
   `pages/checks/theme.ts` reads that exact accent's label against all four fills, and sweeps
-  accents of seven hues and eight lightnesses through steps 400–900. An app that wants its own
+  accents of seven hues and eight lightnesses through steps 600–900. An app that wants its own
   label colour (a warm ink rather than the neutral near-black) still sets
   `--color-accent-foreground`, and so does one that supports a browser which skips the scale's
   `@supports` block (below): there the label stays white.
@@ -591,7 +602,7 @@ accent `Kpi` and the components' focus rings — from an accent scale, not from 
   and keeps the accent `Badge` for dark accents. For an accent lighter than about 0.5, the tints and
   steps 400 and 500 also come out of order.
 - **Links and form-field borders follow the accent too.** `--color-primary-muted`, the link tone and
-  the border of a focused form field, is derived from the accent in every palette (#752). In dark it
+  the border of a focused form field, is derived from the accent in every palette. In dark it
   is step 400, as the components' rings are. In light it is step 600 at the lightness a white label
   takes, whatever label the accent takes, so it reads at 4.5:1 or better on white even for a light
   accent such as yellow, where step 600 itself is the accent or lighter. With no token set it is
@@ -605,15 +616,8 @@ accent `Kpi` and the components' focus rings — from an accent scale, not from 
   `--color-accent` as well — on `:root` or in its `@theme`, which covers both palettes, or in its
   own `.dark` rule. An app that sets `--color-primary` on `:root` or in its `@theme` also
   overrides `.dark`'s near-black `--color-primary`, because `tokens.css`'s layer ranks below the
-  app's rule whatever the selectors. Neither the preset's `.btn-primary` nor the `Button`
-  component draws `--color-primary` in the dark palette: `.dark` sets `--color-primary-fill` to
-  accent step 500 and `--color-primary-fill-foreground` to the scale's near-black, and both read
-  them (`Button` through `dark:bg-primary-fill dark:text-primary-fill-foreground`), so they match
-  a checked control (3.57:1 on the dark surface, 4.31:1 on the dark canvas, the label 5.0:1). The
-  near-black chrome read 1.21:1 on the surface. `Button`'s dark hover is step 400, the label
-  7.38:1 on it; `.btn-primary` hovers at `opacity-90`, as every `.btn` does. An app that wants
-  another dark fill sets those two tokens in its own `.dark` rule; the light palette sets neither
-  and keeps `--color-primary` for `.btn-primary` and step 900 for `Button`.
+  app's rule whatever the selectors. So in the dark palette the preset's `.btn-primary` takes the
+  brand colour, while the components follow `--color-accent`.
 - The scale is worked out once, on `:root`, and inherited as colours: set the tokens on `:root`,
   not on a subtree. The scale's `@supports` block tests the maths it uses (`calc()`, `min()`,
   `max()`, `cos()` and `sin()` on channel keywords). A browser that cannot evaluate them skips
@@ -643,8 +647,9 @@ does not (4.4:1).
 Focus rings follow the accent. A focused `.pc-input`, `.pc-select` or `.pc-textarea` turns its
 border `--color-primary-muted` and draws the components' ring around it, a 2px outline in
 `--color-ring` with a 2px gap, as `Button` does. A focused `.btn` under `.dark` draws its outline in
-`--color-primary-muted`; in the light palette a `.btn` keeps the browser's own ring. To give focus rings a colour of their own, set `--color-focus-ring`:
-every one of those rules reads it first. The tone buttons (`.btn-danger`, `.btn-warning`,
+`--color-primary-muted`; in the light palette a `.btn` draws `--color-ring`, the colour of a plain
+link's ring under `.theme-base`, whose corners are rounded as `.pc-link`'s. To give the form fields' rings and the dark
+`.btn` ring a colour of their own, set `--color-focus-ring`: every one of those rules reads it first. The tone buttons (`.btn-danger`, `.btn-warning`,
 `.btn-success` and their `-outline` forms) draw their own tone's ring and read neither token.
 A `.pc-checkbox` reached with the keyboard draws the components' ring instead, a 2px outline in
 `--color-ring` with a 2px gap, as the round `Checkbox` does.
@@ -656,7 +661,7 @@ A `.pc-checkbox` reached with the keyboard draws the components' ring instead, a
 `.theme-base`'s body font already resolve to a system stack with no declaration from this package.
 Tailwind's theme outranks `tokens.css`'s layer, so a font this file declared would never apply.
 Until 2.0.0 it declared `--font-sans` as `"Poppins", ui-sans-serif, system-ui, sans-serif`, which
-won over an app's own `@theme --font-sans` (#470). An app that wants that font sets it itself:
+won over an app's own `@theme --font-sans`. An app that wants that font sets it itself:
 
 ```css
 @theme {
@@ -670,6 +675,10 @@ body 1.75rem, and keeps `em`, `i` and `italic` upright. The face is the app's to
 Geist: [`docs/design-language.md`](../docs/design-language.md) → "Type" has the `@font-face` with
 its `unicode-range`, so a page without an Arabic letter never downloads it. The guide does the same
 in `pages/styles.css`, and `pages/e2e/theme.spec.ts` checks it on `pages/src/type-page.ts`'s pages.
+
+**Japanese.** Under `:lang(ja)`, inside `.theme-base`, the preset sets `word-break: auto-phrase`, so
+a heading wraps between phrases, never inside a word. Chromium supports it; other browsers
+ignore it and break between any two characters, as before.
 
 ### Headings, weights, shapes and shadows
 
@@ -685,16 +694,31 @@ in `pages/styles.css`, and `pages/e2e/theme.spec.ts` checks it on `pages/src/typ
   in `:root`, after the preset, so no weight is faked. No token of this package is needed.
 - **Radius.** `--radius-primary` (`rounded-primary`, 0.5rem) is the shape of a button and most
   controls; `--radius-control` (`rounded-control`, 0.375rem) is a small field or chip and
-  `--radius-card` (`rounded-card`, 0.75rem) a card, `Card` and `.pc-card` included. An app whose controls use `rounded-lg` sets
-  `--radius-control: 0.5rem`. Pills stay `rounded-full`.
+  `--radius-card` (`rounded-card`, 0.75rem) a card, `Card`, `.pc-card` and `.pc-kpi` included. An
+  app whose controls use `rounded-lg` sets `--radius-control: 0.5rem`. Pills stay `rounded-full`.
 - **Shadows.** `--shadow-raised` (`shadow-raised`) is a card's and `--shadow-popover`
   (`shadow-popover`) a menu's, dialog's or tooltip's. `none` gives flat chrome with hairline
   borders, or a popover-only shadow: set `--shadow-raised: none`.
 
 ### Selection and focus
 
-The accent is a colour of the primary `Button`. What is chosen or current reads its own tokens,
-which follow the accent until an app points them elsewhere:
+The primary `Button` reads its own fill tokens, which follow the accent too:
+
+| Token                             | Class                          | Light                            | Dark                      |
+| --------------------------------- | ------------------------------ | -------------------------------- | ------------------------- |
+| `--color-primary-fill`            | `bg-primary-fill`              | `var(--color-accent-900)`        | `var(--color-accent-500)` |
+| `--color-primary-fill-hover`      | `bg-primary-fill-hover`        | `var(--color-accent-800)`        | `var(--color-accent-400)` |
+| `--color-primary-fill-foreground` | `text-primary-fill-foreground` | `var(--color-accent-foreground)` | `oklch(0.1 0 0)`          |
+
+In the dark palette `--color-primary-fill` is accent step 500, so a primary `Button` stands off a
+card (`--color-surface`) as well as the page: with the default purple it reads 3.57:1 on the dark
+surface and 4.31:1 on the dark canvas, where step 600 read only 2.65:1 on the surface. Its label
+is the scale's near-black (`oklch(0.1 0 0)`), 5.00:1 on that fill, and its hover is step 400
+(7.38:1). An accent under about OKLCH lightness 0.35 takes step 500 too dark for that near-black
+label; such an app sets `--color-primary-fill-foreground` to white (`oklch(1 0 0)`) in `.dark`.
+
+What is chosen or current reads its own tokens, which follow the accent until an app points them
+elsewhere:
 
 | Token                         | Class                              | For                                        |
 | ----------------------------- | ---------------------------------- | ------------------------------------------ |
@@ -716,6 +740,11 @@ so the dark `--color-selected-foreground` is the scale's near-black (`oklch(0.1 
 the fill, and `--color-selected-hover` is the lighter step 400, which only raises the label's
 contrast. In the light palette the hover stays step 800.
 
+That near-black label is fixed, so a dark accent takes it below 4.5:1: step 500 follows the
+accent's lightness, and an accent under about OKLCH lightness 0.35 (0.33 to 0.36, by hue and
+chroma) makes step 500 too dark for it. Such an app sets `--color-selected-foreground` to white
+(`oklch(1 0 0)`) in `.dark`, which reaches 4.5:1 on step 500 from about the same lightness down.
+
 Focus: `ring-2 ring-focus ring-offset-2 ring-offset-focus` draws a 2px ring in `--color-ring` (the
 accent, which is what the primary `Button` draws today; step 400 in the dark palette, 6.36:1 on the
 dark canvas) with a 2px gap in `--color-focus-offset` (the canvas). A container drawn in the
@@ -724,9 +753,9 @@ colour around it: `.pc-card` does this itself, and `pc-focus-offset-surface` doe
 surface (the library's `Modal`, `DateRangePicker` panel, `EmptyState` and `Table` body carry it).
 An app that paints its own surface adds `pc-focus-offset-surface` beside its `bg-surface`; it sets
 `--color-focus-offset` on that element, so a value an app sets on `:root` no longer reaches the
-controls inside. `--color-focus-ring` is the
-other token: it moves the preset's own `.pc-input`, `.pc-select`, `.pc-textarea` and dark `.btn` rings, and
-ink sets it, so ink does not touch the components' ring.
+controls inside. `--color-focus-ring` is the other token: it moves the preset's own `.pc-input`,
+`.pc-select`, `.pc-textarea` and dark `.btn` rings, and ink sets it, so ink does not touch the
+components' ring.
 
 ### Text on a fill
 
@@ -745,7 +774,7 @@ browser without it keeps the previous rules (the literal purple steps and
 
 `.btn-danger` and the `Button`'s danger variant read `--color-danger-fill` (red-600 in light,
 red-700 in dark), `--color-danger-fill-hover` (red-700 and red-600) and
-`--color-danger-fill-foreground` (white, 4.77:1 in light and 6.42:1 in dark). `--color-danger`,
+`--color-danger-fill-foreground` (white, 4.76:1 in light and 6.42:1 in dark). `--color-danger`,
 `--color-warning` and `--color-success` are text colours, each at 4.5:1 or better on the surface
 and the canvas in both palettes, so `text-danger`, `text-warning` and `text-success` need no
 `dark:` override: red-700, orange-700 and green-800 in light, red-400, orange-400 and green-400 in
@@ -758,7 +787,11 @@ repainted `--color-danger` also wants a matching `--color-danger-soft`, the back
 draws its message on.
 `bg-danger`, `border-danger` and the unknown map marker read the danger text colour itself. A label
 on `bg-danger` takes `--color-danger-foreground`: red-50 in light (5.88:1 on red-700) and red-950 in
-dark (5.58:1 on red-400). `border-warning` and `border-success` read the warning and success text
+dark (5.58:1 on red-400). Danger text on a hovered or focused row (a menu's delete item, a
+table's row action) takes `text-danger-on-hover`, `--color-danger-on-hover`: red-700 in light
+(5.8:1 on the gray-100 of `--color-hover`) and red-300 in dark (5.4:1 on its gray-700, where
+red-400 reads 3.56:1). An app that repaints `--color-danger` or `--color-hover` sets it too.
+`border-warning` and `border-success` read the warning and success text
 colours, `--color-warning` and `--color-success`, for a box's outline. `--color-danger-soft`,
 `--color-info-soft`, `--color-warning-soft` and `--color-success-soft` are the tinted backgrounds of an error or a
 `Notice`: the 50 step of each hue in light, the text hue at 25–30% over the page in dark. A
@@ -789,7 +822,7 @@ below flips with `.dark` on its own, so a light/dark pair collapses to one class
 | `text-white` on `bg-red-*`                                                                                                                                                                                                                                     | `text-danger-fill-foreground` on `bg-danger-fill`                                                                 |
 | `text-white` on a chosen day or checked control                                                                                                                                                                                                                | `text-selected-foreground` on `bg-selected`                                                                       |
 | `border-gray-100`, `-200`, `dark:border-gray-700` (chrome)                                                                                                                                                                                                     | `border-subtle`                                                                                                   |
-| `border-gray-300`, `dark:border-gray-600` (control border)                                                                                                                                                                                                     | `border-control`                                                                                                  |
+| `border-gray-300`, `dark:border-gray-600` (a hairline on a table or a code block)                                                                                                                                                                              | `border-control`                                                                                                  |
 | `divide-gray-*`                                                                                                                                                                                                                                                | `divide-subtle`                                                                                                   |
 | `ring-gray-200`, `-300`, `dark:ring-gray-*`                                                                                                                                                                                                                    | `ring-subtle`, `ring-control`                                                                                     |
 | `shadow-sm`, `shadow-xs`, `shadow-md`                                                                                                                                                                                                                          | `shadow-raised`                                                                                                   |
@@ -805,7 +838,7 @@ below flips with `.dark` on its own, so a light/dark pair collapses to one class
 | `border-white/10`                                                                                                                                                                                                                                              | `border-on-scrim`                                                                                                 |
 | `text-white/70`, `text-white/80`                                                                                                                                                                                                                               | `text-on-scrim-muted`                                                                                             |
 | `text-white/90`, `text-white` on a scrim                                                                                                                                                                                                                       | `text-scrim-foreground`                                                                                           |
-| `border-gray-400`, `border-gray-500` (checkbox, strong hairline)                                                                                                                                                                                               | `border-strong`                                                                                                   |
+| `border-gray-300`, `-400`, `-500` on a field, a radio or a checkbox; a strong hairline                                                                                                                                                                         | `border-strong`                                                                                                   |
 | `decoration-gray-300`, `decoration-gray-500`, `decoration-gray-600`                                                                                                                                                                                            | `decoration-control`                                                                                              |
 | `ring-black/5`, `ring-gray-900/5` (popover hairline)                                                                                                                                                                                                           | `ring-1 ring-subtle`                                                                                              |
 | `ring-white`, `dark:ring-gray-800` (cutout ring)                                                                                                                                                                                                               | `ring-surface`                                                                                                    |
@@ -843,7 +876,7 @@ Where the token's dark value is a different shade from what a component used (fo
 
 ### Ink
 
-`INK_CSS` is a second, additional palette (#257) — dark-only, opt-in, and it changes nothing about
+`INK_CSS` is a second, additional palette — dark-only, opt-in, and it changes nothing about
 the default Eirene palette above. Importing it is the one extra line past the "Install" recipe:
 
 ```ts
@@ -880,12 +913,10 @@ Ink applies to an element carrying **both** `.dark` and `data-theme="ink"` — t
 
 Ink paints no brand colour of its own: it leaves `--color-primary`, `--color-primary-foreground` and
 `--color-accent` to the app's `:root` (or, when the app sets none, to the default dark palette), so
-ink follows the app's accent. It sets no accent token at all. `--color-primary-muted`, the link
-and heading tone, is the default dark palette's: step 400 of the app's accent, derived from the
-accent as in every palette (#752). The primary button's fill is the default dark palette's too:
-`.btn-primary` and `Button` draw `--color-primary-fill`, step 500 of the app's accent, under the
-near-black `--color-primary-fill-foreground` (see "Accent"), not `--color-primary`. So under ink a
-link and a primary button render in the same hue.
+an app on ink keeps its brand hue in dark mode: ink follows the app's accent. It sets no accent
+token at all. `--color-primary-muted`, the link and heading tone, is the default dark palette's:
+step 400 of the app's accent, derived from the accent as in every palette. So under ink a
+link and a `.btn-primary` render in the same hue.
 
 Beyond repainting `--color-surface`, `--color-canvas` and the rest of the neutral tokens above, ink
 adds a handful its own: a four-step surface scale for a navigation rail
@@ -907,10 +938,10 @@ text reads 4.73:1 (on `--color-border-subtle`, the default dark fill, it read 4.
 Each falls back to the accent where the token is not set, which is everywhere but ink: the fields'
 outline to `--color-ring`, the components' ring, and the rest to `--color-primary-muted`. So a
 focused field draws the ring `Button` draws, and a focused `.btn` in default dark draws the accent's
-step 400 (purple-400 by default) instead of the browser's near-black ring (#297). The default palette's `--color-primary` stays
+step 400 (purple-400 by default) instead of the browser's near-black ring. The default palette's `--color-primary` stays
 documented as covering buttons, links, focus rings and active nav all at once — ink is the one
 palette that splits focus rings and a rail's active indicator off it, onto their own tokens. Everything else that reads
-`--color-primary`, `--color-primary-muted` or `--color-primary-fill` in `preset.css` still carries the accent under ink:
+`--color-primary` or `--color-primary-muted` in `preset.css` still carries the accent under ink:
 `.btn-primary`'s fill, links (`.btn-link`, `.text-primary`, `.border-primary`), `bg-primary`,
 checkboxes, radios, `.btn-primary-outline` and `.pc-bar`. That is narrower than #257 asked (the accent
 on the primary action alone); moving those is left for a later change.
@@ -999,8 +1030,12 @@ in a second process with `--allow-ffi` added, because it runs Tailwind's class
 scanner, a native addon; no other test gets that grant.
 
 `component-classes.test.ts` holds `COMPONENT_CLASSES` to the packages' sources: it fails when a
-component gains or loses a class and `component-classes.ts` was not regenerated. The same
-`deno task --cwd theme generate` below rewrites it.
+component gains or loses a class and its package's list in `theme/classes/<package>.ts` was not
+regenerated, and names that package. It also fails on a list left behind for a removed package.
+The same `deno task --cwd theme generate` below rewrites the lists, deletes a removed package's
+list and rewrites `component-classes.ts`, which joins them and changes only when a package joins
+or leaves. A class change in one package touches that package's list alone, so two pull requests
+that change classes in different packages do not conflict.
 
 `infra/scripts/fixed-colours.test.ts` (with `fixed-colours.ts`, its checker) fails on a fixed gray,
 slate, zinc, neutral, stone, white or black colour class in a component's source, except in the

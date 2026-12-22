@@ -1,10 +1,12 @@
 import { join } from "@spy4x/preact-cn/join"
 import { IconPlus, IconXMark } from "@spy4x/preact-icons"
 import type { ComponentChildren, JSX } from "preact"
-import { useEffect, useRef } from "preact/hooks"
+import { useLayoutEffect, useRef } from "preact/hooks"
 import { Button } from "./button.tsx"
+import { FieldError } from "./field-error.tsx"
 import { isImeKeyPress } from "./ime.ts"
-import { Input } from "./input.tsx"
+import { Input, Textarea } from "./input.tsx"
+import { type FocusTarget, focusTarget, type PendingFocus } from "./list-field-focus.ts"
 import { TOUCH_TARGET } from "./touch-target.ts"
 import { useLabels } from "./i18n.tsx"
 
@@ -12,7 +14,10 @@ import { useLabels } from "./i18n.tsx"
 export interface ListFieldLabels {
   /** One line's accessible name, by its 1-based position. Default: `"Item 2"`. */
   item: (position: number) => string
-  /** The remove button's accessible name, by the line's 1-based position. Default: `"Remove item 2"`. */
+  /**
+   * The remove button's accessible name, by the line's 1-based position. Default:
+   * `"Remove item 2"`.
+   */
   remove: (position: number) => string
   /** The add button's text. Default: `"Add item"`. */
   add: string
@@ -30,7 +35,10 @@ export const LIST_FIELD_LABELS: ListFieldLabels = {
 
 /** Props of {@link ListField}. */
 export interface ListFieldProps {
-  /** `id` of the first line's input; the other lines get `{id}-{index}`, the messages `{id}-error` and `{id}-hint`. */
+  /**
+   * `id` of the first line's input; the other lines get `{id}-{index}`, the messages `{id}-error`
+   * and `{id}-hint`.
+   */
   id: string
   /** The group's name, rendered as its `<legend>`. */
   label: ComponentChildren
@@ -52,14 +60,16 @@ export interface ListFieldProps {
   error?: string | null
   /** Disables the whole group. */
   disabled?: boolean
+  /**
+   * Draws each line as a one-row `<textarea>` that grows with its text, so a long line wraps and
+   * shows in full; a pasted newline becomes a space. Default: `false`, a single-line `<input>`.
+   */
+  multiline?: boolean
   /** The words shown; see {@link LIST_FIELD_LABELS}. */
   labels?: Partial<ListFieldLabels>
   /** Utilities on the group. */
   class?: string
 }
-
-/** Where focus goes once the next list has rendered. */
-type FocusTarget = { index: number; atEnd: boolean } | "add" | null
 
 /**
  * An ordered list of short lines, such as an article's key points: one input per line, a remove
@@ -69,6 +79,9 @@ type FocusTarget = { index: number; atEnd: boolean } | "add" | null
  * submit the form), and Backspace in an empty line other than the first removes it and returns to
  * the end of the line before. Removing a line with its button moves focus to the line that took its
  * place, else the one before, else the add button, so focus never falls to the page.
+ *
+ * With `multiline`, each line is a textarea that wraps a long line and grows with it, at rest as
+ * tall as the input, with the same keys: a line never holds a newline.
  *
  * A `<fieldset>` named by its `<legend>`; each input is named by its position, and the error
  * and the hint are tied to the group and to each input with `aria-describedby`. Controlled: it
@@ -89,6 +102,7 @@ export function ListField(
     hint,
     error,
     disabled,
+    multiline,
     labels,
     class: className,
   }: ListFieldProps,
@@ -100,7 +114,7 @@ export function ListField(
   })
   const list = useRef<HTMLOListElement>(null)
   const addButton = useRef<HTMLButtonElement>(null)
-  const focusNext = useRef<FocusTarget>(null)
+  const focusNext = useRef<PendingFocus | null>(null)
   const full = max !== undefined && value.length >= max
   const message = typeof error === "string" && error.length > 0 ? error : undefined
   const errorId = message === undefined ? undefined : `${id}-error`
@@ -109,15 +123,19 @@ export function ListField(
     : `${id}-hint`
   const describedBy = [errorId, hintId].filter(Boolean).join(" ") || undefined
 
-  useEffect(() => {
-    const target = focusNext.current
+  // A layout effect focuses before the browser paints and takes the next key, so a key typed at
+  // once after Enter lands in the new line rather than in the one before.
+  useLayoutEffect(() => {
+    const target = focusTarget(focusNext.current, value.length)
     focusNext.current = null
     if (target === null) return
     if (target === "add") {
       addButton.current?.focus()
       return
     }
-    const input = list.current?.querySelectorAll("input")[target.index]
+    const input = list.current?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+      "input, textarea",
+    )[target.index]
     if (!input) {
       addButton.current?.focus()
       return
@@ -126,23 +144,36 @@ export function ListField(
     if (target.atEnd) input.setSelectionRange(input.value.length, input.value.length)
   }, [value])
 
+  /** Asks the parent for `next`, and to focus `target` once it renders that many lines. */
+  const change = (next: string[], target: FocusTarget) => {
+    focusNext.current = { target, length: next.length }
+    onChange(next)
+  }
+
   const insertAfter = (index: number) => {
     if (full) return
-    focusNext.current = { index: index + 1, atEnd: false }
-    onChange([...value.slice(0, index + 1), "", ...value.slice(index + 1)])
+    change([...value.slice(0, index + 1), "", ...value.slice(index + 1)], {
+      index: index + 1,
+      atEnd: false,
+    })
   }
 
   const remove = (index: number, backTo: "next" | "previous") => {
     const rest = value.filter((_, at) => at !== index)
-    focusNext.current = rest.length === 0
-      ? "add"
-      : backTo === "previous" || index >= rest.length
-      ? { index: Math.max(0, index - 1), atEnd: true }
-      : { index, atEnd: false }
-    onChange(rest)
+    change(
+      rest,
+      rest.length === 0
+        ? "add"
+        : backTo === "previous" || index >= rest.length
+        ? { index: Math.max(0, index - 1), atEnd: true }
+        : { index, atEnd: false },
+    )
   }
 
-  const onKeyDown = (index: number) => (event: JSX.TargetedKeyboardEvent<HTMLInputElement>) => {
+  const onKeyDown = (index: number) =>
+  (
+    event: JSX.TargetedKeyboardEvent<HTMLInputElement | HTMLTextAreaElement>,
+  ) => {
     if (isImeKeyPress(event)) return
     if (event.key === "Enter") {
       event.preventDefault()
@@ -158,37 +189,57 @@ export function ListField(
       <legend class={join("pc-label", disabled && "opacity-50")}>{label}</legend>
       {value.length > 0 && (
         <ol ref={list} class="mt-2 flex flex-col gap-2" data-e2e="list-field-lines">
-          {value.map((line, index) => (
-            <li key={index} class="flex items-center gap-2">
-              <Input
-                id={index === 0 ? id : `${id}-${index}`}
-                name={name}
-                value={line}
-                placeholder={placeholder}
-                maxLength={maxLength}
-                aria-label={words.item(index + 1)}
-                aria-invalid={message !== undefined ? true : undefined}
-                aria-describedby={describedBy}
-                class="min-w-0 flex-1"
-                onInput={(event) => {
-                  const next = [...value]
-                  next[index] = event.currentTarget.value
-                  onChange(next)
-                }}
-                onKeyDown={onKeyDown(index)}
-              />
-              <Button
-                type="button"
-                variant="icon"
-                size="sm"
-                class={`shrink-0 ${TOUCH_TARGET}`}
-                aria-label={words.remove(index + 1)}
-                onClick={() => remove(index, "next")}
-              >
-                <IconXMark class="size-5" aria-hidden="true" />
-              </Button>
-            </li>
-          ))}
+          {value.map((line, index) => {
+            const field = {
+              id: index === 0 ? id : `${id}-${index}`,
+              name,
+              value: line,
+              placeholder,
+              maxLength,
+              "aria-label": words.item(index + 1),
+              "aria-invalid": message !== undefined ? true : undefined,
+              "aria-describedby": describedBy,
+              onKeyDown: onKeyDown(index),
+            }
+            const write = (text: string) => {
+              const next = [...value]
+              next[index] = text
+              onChange(next)
+            }
+            return (
+              <li key={index} class="flex items-center gap-2">
+                {multiline
+                  ? (
+                    // At rest as tall as the input (`min-h-12` wins over `.pc-textarea`'s
+                    // `min-h-24` by its later place in the stylesheet), growing as the text wraps.
+                    <Textarea
+                      {...field}
+                      rows={1}
+                      class="min-w-0 flex-1 min-h-12 px-3 field-sizing-content resize-none"
+                      onInput={(event) => write(event.currentTarget.value.replace(/\r?\n/g, " "))}
+                    />
+                  )
+                  : (
+                    <Input
+                      {...field}
+                      class="min-w-0 flex-1"
+                      onInput={(event) => write(event.currentTarget.value)}
+                    />
+                  )}
+                <Button
+                  type="button"
+                  variant="icon"
+                  size="sm"
+                  class={`shrink-0 ${TOUCH_TARGET}`}
+                  aria-label={words.remove(index + 1)}
+                  onClick={() =>
+                    remove(index, "next")}
+                >
+                  <IconXMark class="size-5" aria-hidden="true" />
+                </Button>
+              </li>
+            )
+          })}
         </ol>
       )}
       <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
@@ -199,10 +250,7 @@ export function ListField(
             variant="ghost"
             size="sm"
             class="min-h-11 sm:min-h-9"
-            onClick={() => {
-              focusNext.current = { index: value.length, atEnd: false }
-              onChange([...value, ""])
-            }}
+            onClick={() => change([...value, ""], { index: value.length, atEnd: false })}
           >
             <IconPlus class="size-4" aria-hidden="true" />
             {words.add}
@@ -214,9 +262,7 @@ export function ListField(
           </span>
         )}
       </div>
-      {message !== undefined && (
-        <p id={errorId} class="mt-2 text-sm text-danger" aria-live="polite">{message}</p>
-      )}
+      <FieldError id={errorId} message={message} />
       {hintId !== undefined && <p id={hintId} class="mt-2 text-sm text-muted">{hint}</p>}
     </fieldset>
   )

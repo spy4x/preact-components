@@ -61,8 +61,9 @@ export interface LeaveGuardInternals {
 const internals = new WeakMap<LeaveGuard, LeaveGuardInternals>()
 
 /**
- * Creates a {@link LeaveGuard}. Create one for the app, outside any component, so the code that
- * navigates and the `UnsavedGuard` that asks share it.
+ * Creates a {@link LeaveGuard}: the "leave with unsaved changes?" question for navigation an app
+ * starts from code, such as a sidebar button or a redirect. Create one for the app, outside any
+ * component, so the code that navigates and the `UnsavedGuard` that asks share it.
  *
  * It knows no router and touches no global: the app passes its own navigation to `navigate` each
  * time.

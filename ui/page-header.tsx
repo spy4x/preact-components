@@ -59,13 +59,14 @@ const PAGE_HEADER_LABELS: Required<Pick<PageHeaderProps, "menuLabel">> = {
 }
 
 /**
- * The header a page starts with: an optional back arrow, the title (and a subtitle) on the left,
- * the primary action and an optional "More actions" menu on the right.
+ * The header a page starts with: an optional back arrow, the title (and a subtitle) at the start,
+ * the primary action and an optional "More actions" menu at the end.
  *
- * On a phone the title wraps to at most two lines and the actions stay beside it, so a long title
- * never pushes them under it; from `sm` up it keeps to one line. A cut title ends in an ellipsis.
+ * The title takes up to two lines on a phone and one from `sm` up, ending in an ellipsis if cut.
+ * The actions move together to the end of a new row when they would leave a long title less than
+ * 160 px on a phone, or any title less than 64 px from `sm` up.
  * The subtitle is never cut: it wraps in full under the title at every width, and the back arrow,
- * the mark and the actions stay centred on the title's first line however many lines it takes.
+ * the mark and any actions beside the title stay centred on its first line.
  * With the `heading` slot set, the row centres its items on the whole column instead, as before.
  * The root carries no margin: the space under it is the parent's gap.
  *
@@ -99,7 +100,7 @@ export function PageHeader(
   const lineUp = !slot && (back || action || menu) ? LINE_UP_WITH_CONTROLS : ""
   return (
     <header
-      class={`flex min-w-0 ${slot ? "items-center" : "items-start"} gap-3 ${TITLE_LINE}`}
+      class={`flex min-w-0 flex-wrap ${slot ? "items-center" : "items-start"} gap-3 ${TITLE_LINE}`}
       data-e2e="page-header"
     >
       {back && (
@@ -116,42 +117,55 @@ export function PageHeader(
         </Button>
       )}
       {mark && <div class={`flex h-(--title-line) shrink-0 items-center ${lineUp}`}>{mark}</div>}
-      <div
-        class={`flex min-w-0 flex-1 flex-col gap-1 [text-align:left] [text-align-last:left] [&:dir(rtl)]:[text-align:right] [&:dir(rtl)]:[text-align-last:right] ${lineUp}`}
-      >
+      <div class={`min-w-0 grow sm:basis-16 ${lineUp}`}>
         {
-          /* The plain title is cut short in its own span: clipping on the heading would clip the
-            focus ring of whatever the heading slot puts there. `dir="auto"` gives the span the
-            direction of its own words and `text-start` lines its lines up with their start, so a
-            long Latin title in an Arabic page keeps its start and loses its end to the ellipsis.
-            Chromium draws the two-line clamp's ellipsis just past the last line's end: a line
-            pushed against its end edge, as aligning it to the page's start does when the words
-            run the other way, leaves no room there and the ellipsis is clipped away. This column's
-            `text-align-last` sets the last line, so a short title's only one, at the page's start,
-            left or right; the clamp's last visible line is not the text's last, so it keeps its
-            own start. The subtitle is never cut, so it has no ellipsis to keep in view: the
-            column's `text-align`, a side rather than a start, sets every one of its lines at the
-            page's start, as `text-align-last` sets its last. (`match-parent` would say the same,
-            but Chromium ignores it unprefixed.) The header lines its items up at the top, so a
-            long subtitle never pushes the controls down; with controls, the column and the mark
-            move down until the title's first line is centred on them. A `heading` slot is a
-            control's height itself: that row centres its items and takes no margin. */
+          /* On a phone this column asks for the width of its words, at most 160 px, so the actions
+            wrap before a long title gets less and a short one keeps them beside it. `min-w-full`
+            counts as 0 for that request, then beats `max-w-40` and fills the column. The subtitle's `w-0` keeps it out of
+            the request the same way. */
         }
-        <Heading
-          class="min-w-0 text-xl font-semibold text-foreground sm:text-2xl"
-          title={title}
-          data-e2e={titleDataE2E}
-        >
-          {heading ?? <span dir="auto" class={OWN_DIRECTION}>{title}</span>}
-        </Heading>
-        {subtitle && (
-          <p dir="auto" class={`${WRAPS_IN_FULL} text-sm text-muted`} data-e2e={subtitleDataE2E}>
-            {subtitle}
-          </p>
-        )}
+        <div class="flex min-w-full max-w-40 sm:max-w-none flex-col gap-1 [text-align:left] [text-align-last:left] [&:dir(rtl)]:[text-align:right] [&:dir(rtl)]:[text-align-last:right]">
+          {
+            /* The plain title is cut short in its own span: clipping on the heading would clip the
+              focus ring of whatever the heading slot puts there. `dir="auto"` gives the span the
+              direction of its own words and `text-start` lines its lines up with their start, so a
+              long Latin title in an Arabic page keeps its start and loses its end to the ellipsis.
+              Chromium draws the two-line clamp's ellipsis just past the last line's end: a line
+              pushed against its end edge, as aligning it to the page's start does when the words
+              run the other way, leaves no room there and the ellipsis is clipped away. A page change
+              focuses the heading, so it is only as wide as what it holds, title or slot, and its
+              focus ring hugs the words: `self-start` sets it at the page's start, left or right, and
+              `max-w-full` caps it at the column, so a long title still fills the column and is cut.
+              This column's `text-align-last` sets the last line of a title that wraps uncut at the
+              page's start; the clamp's last visible line is not the text's last, so it keeps its
+              own start. The subtitle is never cut, so it has no ellipsis to keep in view: the
+              column's `text-align`, a side rather than a start, sets every one of its lines at the
+              page's start, as `text-align-last` sets its last. (`match-parent` would say the same,
+              but Chromium ignores it unprefixed.) The header lines its items up at the top, so a
+              long subtitle never pushes the controls down; with controls, the column and the mark
+              move down until the title's first line is centred on them. A `heading` slot is a
+              control's height itself: that row centres its items and takes no margin. */
+          }
+          <Heading
+            class="min-w-0 max-w-full self-start text-xl font-medium text-foreground sm:text-2xl"
+            title={title}
+            data-e2e={titleDataE2E}
+          >
+            {heading ?? <span dir="auto" class={OWN_DIRECTION}>{title}</span>}
+          </Heading>
+          {subtitle && (
+            <p
+              dir="auto"
+              class={`${WRAPS_IN_FULL} w-0 min-w-full text-sm text-muted sm:w-auto`}
+              data-e2e={subtitleDataE2E}
+            >
+              {subtitle}
+            </p>
+          )}
+        </div>
       </div>
       {(action || menu) && (
-        <div class="flex shrink-0 items-center gap-2">
+        <div class="flex shrink-0 ms-auto max-w-full items-center gap-2">
           {action}
           {menu && <MoreMenu label={menuLabel} dataE2E={menuDataE2E}>{menu}</MoreMenu>}
         </div>
@@ -177,9 +191,9 @@ export interface MoreMenuProps {
  * The title's text in its own direction, set from its own start and cut short at its own end with
  * an ellipsis: at most two lines on a phone, where a long word breaks rather than overflows, and
  * one line from `sm` up, where `white-space: nowrap` leaves the clamp nothing to clamp. Its last
- * line follows the header column's `text-align-last`, the page's start: a short title lines up
- * with the page, and so does the second line of one that runs against the page's direction and
- * fits in two lines uncut.
+ * line follows the header column's `text-align-last`, the page's start: the second line of a title
+ * that runs against the page's direction and fits in two lines uncut lines up with the page, as a
+ * short title's heading does by sitting at the column's start.
  */
 const OWN_DIRECTION = "line-clamp-2 break-words text-start sm:block sm:truncate"
 
@@ -228,9 +242,9 @@ export function MoreMenu({ label, dataE2E, children }: MoreMenuProps): JSX.Eleme
 
 /** What {@link PageAction} takes: `href` makes it a link, otherwise it is a button. */
 export interface PageActionProps extends HotkeyProps {
-  /** Visible from `sm` up, and always the accessible name. */
+  /** Visible at every width and used as the accessible name. */
   label: string
-  /** Shown on every screen; on a phone it is all a person sees of the action. */
+  /** Decorative icon beside the label. */
   Icon: ComponentType<IconProps>
   /** Makes the action a link to this address. */
   href?: string
@@ -248,9 +262,9 @@ export interface PageActionProps extends HotkeyProps {
 }
 
 /**
- * A page header's primary action: icon and label from `sm` up, the icon alone on a phone.
+ * A page header's primary action, with an icon and a visible label at every width.
  *
- * The label stays in the markup for screen readers, so the action keeps its name at every width.
+ * Long labels wrap inside the button or link.
  *
  * @param props See {@link PageActionProps}.
  */
@@ -273,8 +287,8 @@ export function PageAction(
   const keys = { hotkey, hotkeyHint, kbdLabels, keyshortcuts }
   const content = (
     <>
-      <Icon class="size-5" aria-hidden="true" />
-      <span class="sr-only sm:not-sr-only">{label}</span>
+      <Icon class="size-5 shrink-0" aria-hidden="true" />
+      <span class="wrap-anywhere">{label}</span>
     </>
   )
   return href !== undefined

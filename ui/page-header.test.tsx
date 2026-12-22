@@ -69,6 +69,13 @@ describe("PageHeader", () => {
     expect(html).toContain(">Personal</p>")
   })
 
+  it("sets the title at the app heading weight, 500, as the type scale asks", () => {
+    const html = render(<PageHeader title="Notes" />)
+    const heading = html.match(/<h1 class="([^"]*)"/)?.[1].split(" ")
+    expect(heading).toContain("font-medium")
+    expect(heading).not.toContain("font-semibold")
+  })
+
   it("cuts the title at two lines on a phone and at one line from sm up", () => {
     // `pages/e2e/ui/page-header.spec.ts` measures the lines and the cut in a browser.
     const html = render(<PageHeader title="Notes" subtitle="Personal" />)
@@ -96,6 +103,20 @@ describe("PageHeader", () => {
     const heading = html.slice(html.indexOf("<h1"), html.indexOf("</h1>"))
     expect(heading).not.toContain("line-clamp")
     expect(heading).not.toContain("truncate")
+  })
+
+  it("fits the heading to its text at the page's start, with or without a slot", () => {
+    // A route change focuses the h1, so its focus ring must hug the words, not span the header.
+    // `pages/e2e/ui/page-header.spec.ts` measures the width in a browser.
+    for (
+      const html of [
+        render(<PageHeader title="Notes" />),
+        render(<PageHeader title="Trip" heading={<button type="button">Trip</button>} />),
+      ]
+    ) {
+      const heading = html.match(/<h1 class="([^"]*)"/)?.[1].split(" ")
+      expect(heading).toEqual(expect.arrayContaining(["self-start", "max-w-full", "min-w-0"]))
+    }
   })
 
   it("sets the title and the subtitle in the direction of their own words", () => {
@@ -197,7 +218,7 @@ describe("PageHeader", () => {
     const html = render(
       <PageHeader title="Trip" action={<PageAction label="New" Icon={IconPlus} />} />,
     )
-    expect(html).toMatch(/<div class="flex min-w-0 flex-1 [^"]*"><h1/)
+    expect(html).toMatch(/<div class="min-w-0 grow sm:basis-16[^"]*"><div class="[^"]*"><h1/)
     expect(html).toMatch(/<div class="flex shrink-0 [^"]*"><button/)
   })
 })
@@ -218,11 +239,13 @@ describe("MoreMenu", () => {
 describe("PageAction", () => {
   onAppPage()
 
-  it("keeps its label as the accessible name while a phone shows only the icon", () => {
+  it("shows the label beside a decorative icon at every width", () => {
     const html = render(
       <PageAction label="New note" Icon={IconPlus} onClick={() => {}} dataE2E="note-new" />,
     )
-    expect(html).toContain(`<span class="sr-only sm:not-sr-only">New note</span>`)
+    expect(html).toContain("New note</span>")
+    expect(html).not.toContain("sr-only")
+    expect(html).toMatch(/<svg [^>]*aria-hidden="true"/)
     const button = html.match(/<button [^>]*>/)?.[0] ?? ""
     expect(button).toContain(`data-e2e="note-new"`)
     expect(button).toContain(`type="button"`)
@@ -249,12 +272,17 @@ describe("PageAction", () => {
     const link = render(<PageAction label="New" Icon={IconPlus} href="/new" disabled />)
     expect(link).toContain(`aria-disabled="true"`)
     expect(link).not.toContain("href=")
+    for (const html of [button, link]) {
+      expect(html).toContain("New</span>")
+      expect(html).not.toContain("sr-only")
+    }
   })
 
   it("is a link when given `href`", () => {
     const html = render(<PageAction label="New note" Icon={IconPlus} href="/notes/new" />)
     expect(html).toMatch(/^<a [^>]*href="\/notes\/new"/)
     expect(html).not.toContain("<button")
+    expect(html).not.toContain("sr-only")
   })
 })
 

@@ -166,7 +166,15 @@ interface ComparisonKeyboard {
  * @param devtools The connected session, on the ui page at 375 px.
  */
 async function comparisonTableKeyboardCheck(devtools: Devtools): Promise<void> {
-  await centreInView(devtools, COMPARISON_SCROLLER)
+  if (!await centreInView(devtools, COMPARISON_SCROLLER)) {
+    check(
+      "at 375px Tab reaches the ComparisonTable's scrolling box, which shows a focus ring, is named " +
+        "by the table's title, and scrolls with ArrowRight",
+      false,
+      "the ComparisonTable scrolling box never came to rest in view",
+    )
+    return
+  }
   const start = await devtools.evaluate<{ found: boolean; resting: string }>(`(() => {
     const scroller = ${COMPARISON_SCROLLER}
     if (!scroller) return { found: false, resting: "" }
@@ -284,7 +292,15 @@ export async function comparisonTableChecks(devtools: Devtools): Promise<void> {
     })
     const frame = `new Promise((done) => requestAnimationFrame(done))`
     await devtools.evaluate<null>(`${frame}.then(() => ${frame}).then(() => null)`)
-    await centreInView(devtools, COMPARISON_SCROLLER)
+    if (!await centreInView(devtools, COMPARISON_SCROLLER)) {
+      check(
+        "at 375px the page does not scroll sideways and the ComparisonTable stays inside the window, " +
+          "while the table's own container does scroll",
+        false,
+        "the ComparisonTable scrolling box never came to rest in view",
+      )
+      return
+    }
     const scroll = await comparisonTableScroll(devtools)
     const detail = scroll.found
       ? `page overflow ${scroll.pageOverflow}px, past the window ${scroll.pastViewport}px, container overflow ${scroll.scrollerOverflow}px, ` +

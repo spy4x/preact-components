@@ -23,6 +23,9 @@ export default {
   "CrudList.addLabel": "新規追加",
   "CrudList.emptyTitle": "まだ何もありません",
   "CrudList.noMatchTitle": "検索に一致する項目はありません",
+  "CrudList.resultCount": {
+    "other": "{count}件の結果",
+  },
   "CrudList.searchLabel": "検索",
   "CrudList.searchPlaceholder": "検索",
   "CrudList.statusActive": "有効",

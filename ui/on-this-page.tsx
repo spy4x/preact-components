@@ -36,9 +36,10 @@ const LINK =
   "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus"
 
 /**
- * The anchors of a long page. From `openFrom` it is an open list in a side column, sticky under
- * the site's header; below that it folds into a `<details>`, so it works without JavaScript either
- * way. A named `<nav>` landmark; on a phone every row is 44 px tall, so a thumb hits one.
+ * On-this-page table of contents: the links to the sections of a long page, such as an article or
+ * a doc. From `openFrom` it is an open list in a side column, sticky under the site's header; below
+ * that it folds into a `<details>`, so it works without JavaScript either way. A named `<nav>`
+ * landmark; on a phone every row is 44 px tall, so a thumb hits one.
  *
  * @param props The links and options, see {@link OnThisPageProps}.
  */

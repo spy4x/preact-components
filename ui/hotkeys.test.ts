@@ -1,7 +1,8 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import { h } from "preact"
+import { type ComponentChild, h, render as mount } from "preact"
 import { render } from "preact-render-to-string"
+import { act } from "preact/test-utils"
 import {
   activeShortcuts,
   ariaKeyShortcutList,
@@ -15,6 +16,7 @@ import {
   type HotkeyPress,
   isSingleKey,
   pickHotkey,
+  useHotkeyClick,
   useHotkeys,
 } from "./hotkeys.ts"
 
@@ -249,6 +251,28 @@ describe("createHotkeyListener", () => {
   it("leaves a press another handler cancelled alone", () => {
     const { ran, send } = listen([binding("n")])
     send({ key: "n", defaultPrevented: true })
+    expect(ran).toEqual([])
+  })
+
+  it("drops a waiting first key on a press another handler cancelled", () => {
+    const { ran, send } = listen([binding("g i")])
+    send({ key: "g", timeStamp: 0 })
+    send({ key: "x", timeStamp: 50, defaultPrevented: true })
+    send({ key: "i", timeStamp: 100 })
+    expect(ran).toEqual([])
+  })
+
+  it("starts no sequence on a first key another handler cancelled", () => {
+    const { ran, send } = listen([binding("g i")])
+    send({ key: "g", timeStamp: 0, defaultPrevented: true })
+    send({ key: "i", timeStamp: 100 })
+    expect(ran).toEqual([])
+  })
+
+  it("completes no sequence on a last key another handler cancelled", () => {
+    const { ran, send } = listen([binding("g i")])
+    send({ key: "g", timeStamp: 0 })
+    send({ key: "i", timeStamp: 100, defaultPrevented: true })
     expect(ran).toEqual([])
   })
 
@@ -687,5 +711,270 @@ describe("hotkeyActionBinding", () => {
     const event = keyEvent(null, true)
     bound.handler(event)
     expect([runs.count, event.prevented]).toEqual([0, true])
+  })
+})
+
+/** A stand-in element in a tree of them. */
+interface FakeNode {
+  tagName: string
+  parent: FakeNode | null
+  attributes: Record<string, string>
+  closest(selector: string): FakeNode | null
+  contains(other: unknown): boolean
+}
+
+/** One part of a compound selector: `[name]`, `[name='value']` or `:not(tag)`. */
+const SELECTOR_PART = /\[([\w-]+)(?:='([^']*)')?\]|:not\((\w+)\)/g
+
+/**
+ * Whether `node` matches one compound selector such as `dialog[open]` or
+ * `[role='dialog']:not(dialog)`. Throws on any other syntax, so a selector this fake cannot read
+ * fails the test instead of matching nothing.
+ */
+function matchesCompound(node: FakeNode, selector: string): boolean {
+  const [, tag, rest] = /^(\w*)(.*)$/.exec(selector) ?? []
+  const parts = [...rest.matchAll(SELECTOR_PART)]
+  if (parts.map((part) => part[0]).join("") !== rest) {
+    throw new Error(`The fake DOM cannot read the selector ${selector}`)
+  }
+  if (tag !== "" && node.tagName !== tag.toUpperCase()) return false
+  return parts.every(([, name, value, notTag]) =>
+    notTag !== undefined
+      ? node.tagName !== notTag.toUpperCase()
+      : name in node.attributes && (value === undefined || node.attributes[name] === value)
+  )
+}
+
+/**
+ * Makes `node` an element named `tag` with `attributes`, inside `parent`. Its `closest` applies the
+ * selector as a browser would, so a change to the selectors in hotkeys.ts is exercised.
+ */
+function element<T extends object>(
+  node: T,
+  tag: string,
+  attributes: Record<string, string> = {},
+  parent: FakeNode | null = null,
+): T & FakeNode {
+  const self: T & FakeNode = Object.assign(node, {
+    tagName: tag.toUpperCase(),
+    parent,
+    attributes,
+    closest: (selector: string) => {
+      for (let at: FakeNode | null = self; at !== null; at = at.parent) {
+        const here = at
+        if (selector.split(",").some((one) => matchesCompound(here, one.trim()))) return here
+      }
+      return null
+    },
+    contains: (other: unknown) => {
+      for (let at = other as FakeNode | null; at; at = at.parent) if (at === self) return true
+      return false
+    },
+  })
+  return self
+}
+
+/** Runs `run` while `document` reports `modal` as the open modal dialog. */
+function withModal(modal: unknown, run: () => void): void {
+  const saved = Object.getOwnPropertyDescriptor(globalThis, "document")
+  Object.defineProperty(globalThis, "document", {
+    configurable: true,
+    value: { querySelector: (selector: string) => selector === "dialog:modal" ? modal : null },
+  })
+  try {
+    run()
+  } finally {
+    if (saved === undefined) delete (globalThis as { document?: unknown }).document
+    else Object.defineProperty(globalThis, "document", saved)
+  }
+}
+
+describe("a press inside a closed dialog", () => {
+  /** A button rendered as a child of `parent`. */
+  const buttonIn = (parent: FakeNode) => {
+    const button = fakeButton()
+    element(button.element, "button", {}, parent)
+    return button
+  }
+  /** A focusable element inside `parent`, where the key press lands. */
+  const focusIn = (parent: FakeNode) => element({}, "a", {}, parent)
+
+  it("clicks a button on the page, since focus left behind by Escape belongs to the page", () => {
+    const body = element({}, "body")
+    const button = buttonIn(body)
+    const closed = element({}, "dialog", {}, body)
+    const closedAlert = element({}, "dialog", { role: "alertdialog" }, body)
+    expect(clickByHotkey(button.element, keyEvent(focusIn(closed)))).toBe(true)
+    expect(clickByHotkey(button.element, keyEvent(focusIn(closedAlert)))).toBe(true)
+    expect(button.clicks).toBe(2)
+  })
+
+  it("still clicks nothing outside an open dialog the press landed in", () => {
+    const body = element({}, "body")
+    const button = buttonIn(body)
+    const open = element({}, "dialog", { open: "" }, body)
+    expect(clickByHotkey(button.element, keyEvent(focusIn(open)))).toBe(false)
+    expect(button.clicks).toBe(0)
+  })
+
+  it("answers to the open dialog around it: clicks a button inside that one, nothing outside", () => {
+    const body = element({}, "body")
+    const outer = element({}, "dialog", { open: "" }, body)
+    const inner = element({}, "dialog", {}, outer)
+    const inOuter = buttonIn(outer)
+    const onPage = buttonIn(body)
+    expect(clickByHotkey(inOuter.element, keyEvent(focusIn(inner)))).toBe(true)
+    expect(clickByHotkey(onPage.element, keyEvent(focusIn(inner)))).toBe(false)
+    expect([inOuter.clicks, onPage.clicks]).toEqual([1, 0])
+  })
+
+  it("clicks nothing outside the modal dialog open elsewhere", () => {
+    const body = element({}, "body")
+    const button = buttonIn(body)
+    const closed = element({}, "dialog", {}, body)
+    const modal = element({}, "dialog", { open: "" }, body)
+    withModal(modal, () => {
+      expect(clickByHotkey(button.element, keyEvent(focusIn(closed)))).toBe(false)
+    })
+    expect(button.clicks).toBe(0)
+  })
+
+  it("runs a binding without inDialogs, which an open dialog still holds back", () => {
+    const body = element({}, "body")
+    const { ran, send } = listen([binding("n")])
+    send({ key: "n", target: focusIn(element({}, "dialog", {}, body)) })
+    expect(ran).toEqual(["n"])
+    send({ key: "n", target: focusIn(element({}, "dialog", { open: "" }, body)) })
+    expect(ran).toEqual(["n"])
+  })
+
+  it("counts an element with a dialog role as a dialog without any open attribute", () => {
+    const body = element({}, "body")
+    const button = buttonIn(body)
+    const { ran, send } = listen([binding("n")])
+    for (const role of ["dialog", "alertdialog"]) {
+      const target = focusIn(element({}, "div", { role }, body))
+      expect(clickByHotkey(button.element, keyEvent(target))).toBe(false)
+      send({ key: "n", target })
+    }
+    expect([button.clicks, ran]).toEqual([0, []])
+  })
+})
+
+/** A page the hooks run on: a stand-in `document` that keeps its `keydown` listeners. */
+interface FakePage {
+  /** The `keydown` listeners attached to the document now. */
+  listeners: Set<(event: KeyboardEvent) => void>
+  /** How many times the document was asked for an open modal dialog. */
+  modalQueries: number
+  /** Renders `node` into the page, running its effects; `null` unmounts what was there. */
+  show(node: ComponentChild): void
+  /** Sends a press of `key`, outside any field or dialog, to every listener. */
+  press(key: string): void
+}
+
+/**
+ * Runs `run` with `document` set to a {@link FakePage}'s stand-in, so a hook's effects attach their
+ * listeners to it, then unmounts what `run` rendered and restores `document`, even when the
+ * unmount throws.
+ */
+function onFakePage(run: (page: FakePage) => void): void {
+  const saved = Object.getOwnPropertyDescriptor(globalThis, "document")
+  const container = { childNodes: [], firstChild: null } as unknown as Element
+  const page: FakePage = {
+    listeners: new Set(),
+    modalQueries: 0,
+    show: (node) => act(() => mount(node, container)),
+    press: (key) => {
+      const event = {
+        key,
+        code: "",
+        ctrlKey: false,
+        metaKey: false,
+        altKey: false,
+        shiftKey: false,
+        isComposing: false,
+        keyCode: 0,
+        repeat: false,
+        target: null,
+        timeStamp: 0,
+        defaultPrevented: false,
+        preventDefault: () => void (event.defaultPrevented = true),
+      }
+      for (const listener of [...page.listeners]) listener(event as unknown as KeyboardEvent)
+    },
+  }
+  Object.defineProperty(globalThis, "document", {
+    configurable: true,
+    value: {
+      addEventListener: (_: string, listener: (event: KeyboardEvent) => void) =>
+        void page.listeners.add(listener),
+      removeEventListener: (_: string, listener: (event: KeyboardEvent) => void) =>
+        void page.listeners.delete(listener),
+      querySelector: (selector: string) => {
+        if (selector === "dialog:modal") page.modalQueries++
+        return null
+      },
+    },
+  })
+  try {
+    run(page)
+  } finally {
+    try {
+      page.show(null)
+    } finally {
+      if (saved === undefined) delete (globalThis as { document?: unknown }).document
+      else Object.defineProperty(globalThis, "document", saved)
+    }
+  }
+}
+
+describe("useHotkeys on a page", () => {
+  it("stops listening when its shortcuts turn off and when its component unmounts", () => {
+    onFakePage((page) => {
+      const ran: string[] = []
+      const Bound = ({ enabled }: { enabled: boolean }) => {
+        useHotkeys([binding("n", { handler: () => void ran.push("n") })], { enabled, apple: false })
+        return null
+      }
+      page.show(h(Bound, { enabled: true }))
+      page.press("n")
+      page.show(h(Bound, { enabled: false }))
+      page.press("n")
+      page.show(h(Bound, { enabled: true }))
+      page.press("n")
+      page.show(null)
+      page.press("n")
+      expect([ran, page.listeners.size]).toEqual([["n", "n"], 0])
+    })
+  })
+
+  it("asks for an open modal dialog once per press, however many bindings ask", () => {
+    onFakePage((page) => {
+      const Bound = () => {
+        useHotkeys([binding("a"), binding("b")], { apple: false })
+        return null
+      }
+      page.show(h(Bound, null))
+      page.press("x")
+      expect(page.modalQueries).toBe(1)
+    })
+  })
+})
+
+describe("useHotkeyClick on a page", () => {
+  it("asks for an open modal dialog only to click, for a press of its own key", () => {
+    onFakePage((page) => {
+      const button = fakeButton()
+      const Clicked = () => {
+        useHotkeyClick<HTMLElement>("n", { apple: false }).current = button.element
+        return null
+      }
+      page.show(h(Clicked, null))
+      page.press("x")
+      const missed = page.modalQueries
+      page.press("n")
+      expect([missed, page.modalQueries, button.clicks]).toEqual([0, 1, 1])
+    })
   })
 })

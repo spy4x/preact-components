@@ -1,45 +1,22 @@
 import type { Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
-import { RING_PALETTES } from "./shared.ts"
+import { contrast, paintedRgb, RING_PALETTES } from "./shared.ts"
 
-/** A secondary `Button`'s edge and fill, and how far the stronger one stands off two grounds. */
+/** A `Button`'s edge, fill and label, and the two grounds it has to stand off. */
 interface DrawnEdge {
   border: string
   borderWidth: string
   fill: string
+  label: string
   behind: string
   surface: string
-  /** The better of the border and the fill against the stage the button sits on. */
-  onStage: number
-  /** The same against `--color-surface`, the card a button often sits on in an app. */
-  onSurface: number
 }
 
 /**
- * Read a button's edge and fill and measure the stronger of the two against what is behind it and
- * against `--color-surface`. A transparent or zero-width border counts as no border. Colours go
- * through a one-pixel canvas, so an `oklch()` token is measured in sRGB as it is shown.
+ * Read a button's edge, fill and label, what is behind it, and `--color-surface`. A zero-width
+ * border counts as no border: `transparent`.
  */
 function drawnEdge(element: Element): DrawnEdge {
-  const luminance = (color: string) => {
-    const canvas = document.createElement("canvas")
-    canvas.width = canvas.height = 1
-    const context = canvas.getContext("2d")!
-    context.fillStyle = color
-    context.fillRect(0, 0, 1, 1)
-    const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data
-    if (a === 0) return Number.NaN
-    const channel = (value: number) => {
-      const c = value / 255
-      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
-    }
-    return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
-  }
-  const contrast = (a: string, b: string) => {
-    const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x)
-    const value = (light + 0.05) / (dark + 0.05)
-    return Number.isNaN(value) ? 1 : value
-  }
   let behind = "rgb(255, 255, 255)"
   for (let node = element.parentElement; node; node = node.parentElement) {
     const color = getComputedStyle(node).backgroundColor
@@ -55,17 +32,31 @@ function drawnEdge(element: Element): DrawnEdge {
   probe.remove()
   const style = getComputedStyle(element)
   const border = parseFloat(style.borderTopWidth) > 0 ? style.borderTopColor : "transparent"
-  const fill = style.backgroundColor
-  const best = (ground: string) => Math.max(contrast(border, ground), contrast(fill, ground))
   return {
     border,
     borderWidth: style.borderTopWidth,
-    fill,
+    fill: style.backgroundColor,
+    label: style.color,
     behind,
     surface,
-    onStage: best(behind),
-    onSurface: best(surface),
   }
+}
+
+/**
+ * How far the stronger of a button's border and fill stands off the stage behind it and off
+ * `--color-surface`, the card a button often sits on in an app. Colours go through a one-pixel
+ * canvas, so an `oklch()` token is measured in sRGB as it is shown; a transparent border counts 1.
+ */
+async function edgeContrast(
+  page: Page,
+  drawn: DrawnEdge,
+): Promise<{ onStage: number; onSurface: number }> {
+  const [border, fill, behind, surface] = await paintedRgb(
+    page,
+    [drawn.border, drawn.fill, drawn.behind, drawn.surface].map((colour) => [colour]),
+  )
+  const best = (ground: number[]) => Math.max(contrast(border, ground), contrast(fill, ground))
+  return { onStage: best(behind), onSurface: best(surface) }
 }
 
 /**
@@ -104,13 +95,63 @@ function edgeSpec(
       }
       const button = page.locator(`#demo-Button button[title="${variant} md"]`)
       const drawn = await button.evaluate(drawnEdge)
+      const { onStage, onSurface } = await edgeContrast(page, drawn)
       const evidence = `border ${drawn.borderWidth} ${drawn.border}, fill ${drawn.fill}: ` +
-        `${drawn.onStage.toFixed(2)}:1 on ${drawn.behind}, ` +
-        `${drawn.onSurface.toFixed(2)}:1 on ${drawn.surface}`
-      if (drawn.onStage < 3 || drawn.onSurface < 3) throw new Error(`${evidence}; wanted 3:1`)
+        `${onStage.toFixed(2)}:1 on ${drawn.behind}, ` +
+        `${onSurface.toFixed(2)}:1 on ${drawn.surface}`
+      if (onStage < 3 || onSurface < 3) throw new Error(`${evidence}; wanted 3:1`)
       return evidence
     },
   }
+}
+
+/** Check the outline toggle's fill, edge and label at rest and under the pointer (#1747). */
+function pressedSpecs(): Spec[] {
+  return RING_PALETTES.map((palette) => ({
+    name: `Button pressed: an outline toggle shows its state at rest and on hover, ${palette}`,
+    pageId: "ui",
+    colorScheme: palette === "light" ? "light" : "dark",
+    run: async (page) => {
+      if (palette === "ink") {
+        await page.evaluate(() => document.documentElement.setAttribute("data-theme", "ink"))
+        await page.locator(`html.dark[data-theme="ink"]`).waitFor({ state: "attached" })
+      }
+      const toggle = page.locator('#demo-Button button[title="outline toggle"]')
+      await toggle.and(page.locator('[aria-pressed="true"]')).waitFor()
+      await toggle.evaluate((button) => button.style.transition = "none")
+      await page.mouse.move(0, 0)
+      const rest = await toggle.evaluate(drawnEdge)
+      await toggle.hover()
+      const hover = await toggle.evaluate(drawnEdge)
+      await toggle.click()
+      await toggle.and(page.locator('[aria-pressed="false"]')).waitFor()
+      const offHover = await toggle.evaluate(drawnEdge)
+      await page.mouse.move(0, 0)
+      const offRest = await toggle.evaluate(drawnEdge)
+      const evidence = []
+      for (
+        const [state, on, off] of [["rest", rest, offRest], ["hover", hover, offHover]] as const
+      ) {
+        // The tint is translucent in dark. Measure it over both the stage and a card.
+        const [onStage, onSurface, text, border, behind, surface] = await paintedRgb(page, [
+          [on.behind, on.fill],
+          [on.surface, on.fill],
+          [on.label],
+          [on.border],
+          [on.behind],
+          [on.surface],
+        ])
+        const label = Math.min(contrast(text, onStage), contrast(text, onSurface))
+        const edge = Math.min(contrast(border, behind), contrast(border, surface))
+        const facts = `${state}: label ${label.toFixed(2)}:1, edge ${edge.toFixed(2)}:1`
+        if (on.fill === off.fill) throw new Error(`${facts}; the fill does not change`)
+        if (on.border === off.border) throw new Error(`${facts}; the edge does not change`)
+        if (label < 4.5 || edge < 3) throw new Error(`${facts}; wanted 4.5:1 and 3:1`)
+        evidence.push(facts)
+      }
+      return evidence.join("; ")
+    },
+  }))
 }
 
 /** The text variants, bordered or not, that must share one height at each size (#825). */
@@ -187,7 +228,45 @@ function heightSpecs(): Spec[] {
   ]
 }
 
+/**
+ * Specs proving the guide's primary `Button` fill stands 3:1 or more off the page and a card, and
+ * its label stands 4.5:1 or more off the fill, in the light, dark and ink palettes (#1797).
+ *
+ * @returns One spec per palette.
+ */
+function primaryFillSpecs(): Spec[] {
+  return RING_PALETTES.map((palette) => ({
+    name: `Button primary: its fill stands 3:1 or more off the page and a card, ${palette}`,
+    pageId: "ui",
+    colorScheme: palette === "light" ? "light" : "dark",
+    run: async (page) => {
+      if (palette === "ink") {
+        await page.evaluate(() => document.documentElement.setAttribute("data-theme", "ink"))
+        await page.locator(`html.dark[data-theme="ink"]`).waitFor({ state: "attached" })
+      }
+      const button = page.locator(`#demo-Button button[title="primary md"]`)
+      const drawn = await button.evaluate(drawnEdge)
+      const [fill, label, behind, surface] = await paintedRgb(
+        page,
+        [drawn.fill, drawn.label, drawn.behind, drawn.surface].map((colour) => [colour]),
+      )
+      const onStage = contrast(fill, behind)
+      const onSurface = contrast(fill, surface)
+      const labelRatio = contrast(label, fill)
+      const evidence = `fill ${drawn.fill} (label ${drawn.label} ${labelRatio.toFixed(2)}:1): ` +
+        `${onStage.toFixed(2)}:1 on ${drawn.behind}, ` +
+        `${onSurface.toFixed(2)}:1 on ${drawn.surface}`
+      if (onStage < 3 || onSurface < 3 || labelRatio < 4.5) {
+        throw new Error(`${evidence}; wanted fill >= 3:1 and label >= 4.5:1`)
+      }
+      return evidence
+    },
+  }))
+}
+
 export const specs: readonly Spec[] = [
   ...edgeSpecs(),
+  ...pressedSpecs(),
+  ...primaryFillSpecs(),
   ...heightSpecs(),
 ]

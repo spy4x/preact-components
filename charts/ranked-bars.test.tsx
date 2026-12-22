@@ -60,6 +60,20 @@ describe("RankedBars", () => {
     }
   })
 
+  it("pads the label column's start and the last visible number column's end, in every row", () => {
+    const html = render(<RankedBars data={sources} columns={columns} />)
+    const header = html.match(/<thead[^>]*>(.*?)<\/thead>/)?.[1] ?? ""
+
+    for (const row of [header, ...bodyRows(html)]) {
+      const cells = row.match(/<t[hd] (?:scope|class)[^>]*>/g) ?? []
+      const [label, bar, ...extra] = cells
+      expect(label).toMatch(/\bps-2\b/)
+      // Below sm the extra columns hide, so the bar's own number is the last one shown there.
+      expect(bar).toMatch(/\bmax-sm:pe-2\b/)
+      expect(extra.at(-1)).toMatch(/\blast:pe-2\b/)
+    }
+  })
+
   it("moves the extra numbers to a muted second line on a phone, each after its header", () => {
     const html = render(<RankedBars data={sources} columns={columns} />)
     const [zalo] = bodyRows(html)
@@ -89,6 +103,24 @@ describe("RankedBars", () => {
       expect(row).toMatch(/^<tr [^>]*class="[^"]*\brelative\b/)
       expect(row).toMatch(/focus-visible:after:ring-2/)
     }
+  })
+
+  it("draws no link for an unsafe href, falling back to onSelect when the row has one", () => {
+    const html = render(
+      <RankedBars
+        data={[
+          { label: "Plain", value: 90, values: [2, 2.2], href: "javascript:alert(1)" },
+          { label: "Chosen", value: 80, values: [1, 1], href: "javascript:x", onSelect: () => {} },
+        ]}
+        columns={columns}
+      />,
+    )
+    const [plain, chosen] = bodyRows(html)
+
+    expect(html).not.toContain("<a ")
+    expect(html).not.toContain("javascript:")
+    expect(plain).not.toMatch(/^<tr [^>]*class="[^"]*\brelative\b/)
+    expect(chosen).toMatch(/<button type="button" class="[^"]*">Chosen<\/button>/)
   })
 
   it("routes a plain click on a row link through navigate, as Link does", () => {

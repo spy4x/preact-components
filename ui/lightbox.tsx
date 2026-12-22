@@ -143,7 +143,8 @@ export function wrapIndex(index: number, total: number, delta: number): number {
 }
 
 /**
- * The counter text, e.g. `"3 of 8"` — what the issue this component implements asks for by name.
+ * The English text of an image counter in a `Lightbox`'s wording, such as `"3 of 8"`: the 1-based
+ * position, then the total.
  *
  * @param position `1`-based position in the sequence.
  * @param total Length of the sequence.
@@ -180,7 +181,10 @@ export interface LightboxProps {
   index: number
   /** Whether the dialog is open. */
   open: boolean
-  /** Close-request port: a real Escape press, a backdrop click, or the close control. */
+  /**
+   * Close-request port: a real Escape press, a backdrop click, or the close control. Not called
+   * when the caller closes the dialog itself, by setting `open` to `false` or unmounting it.
+   */
   onClose: () => void
   /** Called with the new position when Left/Right or the previous/next buttons are used. */
   onIndexChange: (index: number) => void
@@ -199,7 +203,7 @@ export interface LightboxProps {
    * How the counter reads, both in its own visible chip and as the tail of the live-region
    * announcement — the label policy in `AGENTS.md` (every user-visible string has an English
    * default and an override prop) applied to the "3 of 8" the issue asks for by name. Defaults to
-   * {@link counterText}: `` (position, total) => `${position} of ${total}` ``.
+   * the `Lightbox.counterLabel` catalog entry, `"3 of 8"` in English.
    */
   counterLabel?: (position: number, total: number) => string
   /**
@@ -336,16 +340,23 @@ export function Lightbox(
   //
   // A layout effect, so the dialog is open as soon as the render the click started has run: a
   // caller that reads `dialog[open]` right after its click must not wait for the next paint.
+  //
+  // The caller closes it through the cleanup, which runs when `canOpen` turns false and on unmount
+  // alike: removing an open dialog fires no `close` event, so the unmount closes it first, and
+  // `handleClose` restores focus. That close is the caller's own, not a request, so
+  // `closedByCaller` keeps `onClose` out of it.
   const canOpen = open && total > 0
+  const closedByCaller = useRef(false)
   useLayoutEffect(() => {
     const dialog = dialogRef.current
-    if (!dialog) return
-    if (canOpen) {
-      if (!dialog.open) {
-        restoreTarget.current = document.activeElement as FocusableElement | null
-        dialog.showModal()
-      }
-    } else if (dialog.open) {
+    if (!dialog || !canOpen) return
+    if (!dialog.open) {
+      restoreTarget.current = document.activeElement as FocusableElement | null
+      dialog.showModal()
+    }
+    return () => {
+      if (!dialog.open) return
+      closedByCaller.current = true
       dialog.close()
     }
   }, [canOpen])
@@ -360,6 +371,8 @@ export function Lightbox(
     const onKeyDown = (event: KeyboardEvent) => {
       const state = latest.current
       if (!state.open || state.total <= 1) return
+      // Alt, Ctrl or Meta with an arrow is the browser's (Back, Forward) or the system's, not ours.
+      if (event.altKey || event.ctrlKey || event.metaKey) return
       const step = inlineStep(event.key, isRightToLeft(dialog))
       if (step === 0) return
       event.preventDefault()
@@ -404,13 +417,16 @@ export function Lightbox(
   }, [])
 
   // The restore itself is measured, not merely hoped for, and the measurement is the same one
-  // `ui/modal.tsx`'s own `#148` paragraph records: the browser `pages/checks/ui.ts` drives hands
+  // `ui/modal.tsx`'s own focus-restore paragraph records: the browser `pages/checks/ui.ts` drives hands
   // focus back to the pre-`showModal()` element by itself, so deleting the `restoreFocus` call
   // below and re-running `imageGalleryChecks` left its focus-return check green — Chromium restored
   // focus on its own. The call stays anyway, for an engine that does not, and costs nothing beyond a
   // `focus()` on an element that already has it.
+  // Every `close` event: a close request (Escape, the backdrop, the close control) goes to
+  // `onClose`; the caller's own close, through `open` or an unmount, does not.
   const handleClose = () => {
-    onClose()
+    if (closedByCaller.current) closedByCaller.current = false
+    else onClose()
     if (shouldRetargetFocus(restoreTarget.current)) restoreFocus(restoreTarget.current)
     restoreTarget.current = null
   }

@@ -37,6 +37,7 @@ const sizes: Record<ButtonSize, string> = {
 
 /** One row per size, every variant in it, with the size named in a fixed-width first column. */
 function ButtonMatrix() {
+  const pressed = useSignal(true)
   return (
     <Stack gap="sm">
       {entries(sizes).map(([size, sizeLabel]) => (
@@ -51,6 +52,17 @@ function ButtonMatrix() {
           </Cluster>
         </Cluster>
       ))}
+      <Cluster align="baseline" class="flex-nowrap">
+        <span class="w-16 shrink-0 text-xs text-muted">toggle</span>
+        <Button
+          variant="outline"
+          title="outline toggle"
+          aria-pressed={pressed.value}
+          onClick={() => pressed.value = !pressed.value}
+        >
+          Bold
+        </Button>
+      </Cluster>
       <Cluster align="baseline" class="flex-nowrap">
         <span class="w-16 shrink-0 text-xs text-muted">disabled</span>
         <Cluster>
@@ -467,7 +479,7 @@ export const buttonDemos = {
         type: "ButtonVariant",
         default: `"primary"`,
         description:
-          'One of the seven looks in the rows above. `"danger-ghost"` is the quiet destructive action in a dialog footer or a menu, guarded by a confirmation.',
+          'One of the seven looks in the rows above. `"danger-ghost"` is the quiet destructive action in a dialog footer or a menu, guarded by a confirmation. An outline button shows the selection tint and border when `aria-pressed="true"`.',
       },
       {
         name: "size",
@@ -551,6 +563,7 @@ export const buttonDemos = {
     ],
     snippet: `<Button variant="primary" size="md" onClick={save}>Save</Button>
 <Button variant="danger" disabled>Delete</Button>
+<Button variant="outline" aria-pressed={bold.value} onClick={toggleBold}>Bold</Button> // tinted while pressed
 <Button type="submit" busy={saving.value} busyLabel="Confirming…">Confirm</Button>
 <Button href="/reports" navigate={router.navigate}>Reports</Button>
 <Button href="/book" size="none" class="px-6 py-3">Book a call</Button>
@@ -635,6 +648,17 @@ useSucceeded(saving.value, error.value, closeDialog) // once a save ends well`,
         type: "button attributes",
         description: "Passed to the button, for analytics among other things.",
       },
+      {
+        name: "hotkeyHint",
+        type: "boolean",
+        description:
+          "Whether a `Kbd` hint shows the `hotkey`. Defaults to `true` with `text` and `false` on an icon-only button.",
+      },
+      {
+        name: "onClick",
+        type: "(event) => void",
+        description: "Runs first on every click, before the copy starts, for analytics, say.",
+      },
     ],
     snippet: `<CopyButton textToCopy={invoice.id} />
 <CopyButton textToCopy={invoice.id} text="Copy id" copy={app.clipboard.copy} />
@@ -703,6 +727,13 @@ useSucceeded(saving.value, error.value, closeDialog) // once a save ends well`,
         type: "string",
         description:
           "A key that steps the theme, as `Button`'s does. An icon button shows no hint unless `hotkeyHint` asks.",
+      },
+      {
+        name: "hotkeyHint",
+        type: "boolean",
+        default: "false",
+        description:
+          "Shows a `Kbd` hint with the `hotkey`; the icon-only toggle has none unless asked.",
       },
     ],
     snippet: `const theme = createThemeStore()

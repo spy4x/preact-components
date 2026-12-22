@@ -39,6 +39,14 @@ async function openCurrencyDialog(
 const listOpens = (page: Page, field: Locator) =>
   field.and(page.locator(`[aria-expanded="true"]`)).waitFor()
 
+/** Focus on the field opened nothing, read after two frames so a pending render has shown. */
+async function staysClosed(page: Page, field: Locator) {
+  await field.and(page.locator(":focus")).waitFor()
+  await twoFrames(page)
+  const expanded = await field.getAttribute("aria-expanded")
+  if (expanded !== "false") throw new Error(`focus opened the list (aria-expanded ${expanded})`)
+}
+
 /** Scroll positions of the dialog, the page and the field's popup, with the popup's active row. */
 function scrolls(page: Page) {
   return page.evaluate((selector) => {
@@ -132,14 +140,14 @@ function dialogSpecs(): Spec[] {
     },
     {
       name: "CurrencyField with autoFocus in a Modal: Tab back into the field after leaving it " +
-        "opens the list, since only the first focus is quiet",
+        "leaves the list closed, like every focus",
       pageId: "ui",
       run: async (page) => {
         const { dialog, field } = await openCurrencyDialog(page)
         await field.press("Shift+Tab")
         await dialog.getByRole("button", { name: "Close" }).and(page.locator(":focus")).waitFor()
         await page.keyboard.press("Tab")
-        await listOpens(page, field)
+        await staysClosed(page, field)
       },
     },
     {
@@ -210,18 +218,19 @@ function dialogSpecs(): Spec[] {
  * palettes, on a phone and on a desktop.
  */
 function currencySpecs(): Spec[] {
-  const pick = (query: string): Spec => ({
-    name: `CurrencyField: typing "${query}" finds the euro and Enter picks it`,
+  const pick = (query: string, name = "Euro", code = "EUR"): Spec => ({
+    name: `CurrencyField: typing "${query}" finds ${name} and Enter picks it`,
     pageId: "ui",
     run: async (page) => {
       const card = page.locator("#demo-CurrencyField")
       const field = card.getByRole("combobox", { name: "Account currency" })
       await field.fill(query)
-      await card.getByRole("option").first().filter({ hasText: "Euro" }).waitFor()
+      await card.getByRole("option").first().filter({ hasText: name }).waitFor()
       await field.press("Enter")
-      await card.getByText("code: EUR", { exact: true }).waitFor()
+      await card.getByText(`code: ${code}`, { exact: true }).waitFor()
       const shown = await field.inputValue()
-      if (shown !== "Euro (EUR)") throw new Error(`the field reads "${shown}", not "Euro (EUR)"`)
+      const expected = `${name} (${code})`
+      if (shown !== expected) throw new Error(`the field reads "${shown}", not "${expected}"`)
     },
   })
   const contrast = (colorScheme: "light" | "dark", width: number): Spec => ({
@@ -239,9 +248,52 @@ function currencySpecs(): Spec[] {
     },
   })
   return [
+    {
+      name: "CurrencyField on a right-to-left page at 390 px: the AUD row paints A$ and the BRL " +
+        "row R$, letter first, not $A and $R",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 390, height: 844 })
+        // What `?dir=rtl` does on load (`pages/src/+main.tsx`), on a page that is already hydrated.
+        await page.evaluate(() => document.documentElement.dir = "rtl")
+        const card = page.locator("#demo-CurrencyField")
+        const field = card.getByRole("combobox", { name: "Account currency" })
+        const painted: string[] = []
+        for (const [query, code, symbol] of [["aud", "AUD", "A$"], ["brl", "BRL", "R$"]]) {
+          await field.fill(query)
+          const row = card.getByRole("option").first().filter({ hasText: code })
+          await row.waitFor()
+          // The symbol's characters, ordered by where they are painted from left to right.
+          const shown = await row.locator(`[aria-hidden="true"]`).last().evaluate((element) => {
+            const text = element.firstChild!
+            const range = document.createRange()
+            return [...text.textContent!].map((character, index) => {
+              range.setStart(text, index)
+              range.setEnd(text, index + 1)
+              return { character, left: range.getBoundingClientRect().left }
+            }).sort((a, b) => a.left - b.left).map(({ character }) => character).join("")
+          })
+          if (shown !== symbol) throw new Error(`${code} paints "${shown}", not "${symbol}"`)
+          painted.push(`${code} ${shown}`)
+        }
+        return painted.join(", ")
+      },
+    },
     pick("euro"),
     pick("eur"),
     pick("€"),
+    pick("R$", "Brazilian Real", "BRL"),
+    {
+      name: "CurrencyField in a Field: the input is named by the Field's label, with no aria-label",
+      pageId: "ui",
+      run: async (page) => {
+        const card = page.locator("#demo-CurrencyField")
+        const field = card.getByRole("combobox", { name: "Account currency", exact: true })
+        await field.waitFor()
+        const own = await field.getAttribute("aria-label")
+        if (own !== null) throw new Error(`the input carries aria-label="${own}"`)
+      },
+    },
     {
       name: "CurrencyField: with nothing typed, the recent codes come first in their order",
       pageId: "ui",
@@ -273,7 +325,7 @@ function currencySpecs(): Spec[] {
       },
     },
     {
-      name: "CurrencyField without autoFocus: Tab into the field opens its list, as before",
+      name: "CurrencyField without autoFocus: Tab into the field leaves its list closed",
       pageId: "ui",
       run: async (page) => {
         const card = page.locator("#demo-CurrencyField")
@@ -282,7 +334,7 @@ function currencySpecs(): Spec[] {
         await card.locator(`[data-e2e="currency-dialog-open"]`).focus()
         await page.keyboard.press("Shift+Tab")
         await field.and(page.locator(":focus")).waitFor()
-        await listOpens(page, field)
+        await staysClosed(page, field)
       },
     },
     {

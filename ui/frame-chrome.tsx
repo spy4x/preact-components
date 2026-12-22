@@ -9,6 +9,7 @@
 
 import type { ComponentChildren, JSX } from "preact"
 import { translate, useT } from "./i18n.tsx"
+import { SCROLL_FADE, useScrollFade } from "./scroll-fade.ts"
 
 /**
  * Which frame a `WindowFrame` or a `ScreenTour` draws around its content. `plain` is the rounded
@@ -66,34 +67,47 @@ const phoneFrame = "relative mx-auto aspect-[9/19] w-full max-w-xs rounded-2xl b
   "border-frame bg-scrim-strong p-1 pt-4 shadow-2xl"
 
 /**
+ * The terminal variant of {@link FrameChrome}: dark in every theme, with a named, focusable
+ * sideways scroller whose overflowing edges fade out once hydrated (`useScrollFade`). The focus
+ * ring sits on a wrapper outside the scroll mask so an active edge fade never erases it.
+ */
+function TerminalChrome(
+  { title, children }: { title?: string; children?: ComponentChildren },
+): JSX.Element {
+  const translator = useT()
+  const fadeRef = useScrollFade()
+  return (
+    <div class={terminalFrame}>
+      <div aria-hidden="true" class="flex items-center gap-4 border-b border-subtle px-4 py-3">
+        <Dots />
+        <span class="min-w-0 flex-1 truncate text-center text-xs text-muted">{title}</span>
+      </div>
+      <div class="rounded-b-xl has-[>[role=group]:focus-visible]:ring-2 has-[>[role=group]:focus-visible]:ring-inset has-[>[role=group]:focus-visible]:ring-focus">
+        {/* It may overflow sideways, so it is focusable and named for keyboard scrolling. */}
+        <div
+          ref={fadeRef}
+          role="group"
+          aria-label={title ?? translate(translator, "FrameChrome.terminal", "Terminal")}
+          tabIndex={0}
+          class={`overflow-x-auto p-4 font-mono text-sm whitespace-pre focus-visible:outline-hidden ${SCROLL_FADE}`}
+        >
+          {children}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/**
  * Draws the device around `children`. The chrome (the window buttons, the address bar, the speaker)
  * is decorative and hidden from assistive tech; the terminal's output is a named, focusable group
- * because it may scroll sideways.
+ * because it may scroll sideways, fading whichever edge hides content once hydrated.
  *
  * @param props The variant, the title and the content, see {@link FrameChromeProps}.
  * @returns The device's outer `<div>`.
  */
 export function FrameChrome({ variant, title, children }: FrameChromeProps): JSX.Element {
-  const translator = useT()
-  if (variant === "terminal") {
-    return (
-      <div class={terminalFrame}>
-        <div aria-hidden="true" class="flex items-center gap-4 border-b border-subtle px-4 py-3">
-          <Dots />
-          <span class="min-w-0 flex-1 truncate text-center text-xs text-muted">{title}</span>
-        </div>
-        {/* It may overflow sideways, so it is focusable and named for keyboard scrolling. */}
-        <div
-          role="group"
-          aria-label={title ?? translate(translator, "FrameChrome.terminal", "Terminal")}
-          tabIndex={0}
-          class="overflow-x-auto p-4 font-mono text-sm whitespace-pre focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
-        >
-          {children}
-        </div>
-      </div>
-    )
-  }
+  if (variant === "terminal") return <TerminalChrome title={title}>{children}</TerminalChrome>
   if (variant === "phone") {
     return (
       <div class={phoneFrame}>

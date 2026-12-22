@@ -7,8 +7,8 @@ The owner decided this on 2026-09-25
 ## Why one version for every package
 
 `deno publish` writes a sibling import as a caret range: `system` imports `@spy4x/preact-cn`,
-and the published `system` asks for `jsr:@spy4x/preact-cn@^1.0.0`. A caret accepts every later
-`1.x`. If the packages were published at different versions, a consumer's lockfile
+and the published `system` asks for `jsr:@spy4x/preact-cn@^19.0.0`. A caret accepts every later
+`19.x`. If the packages were published at different versions, a consumer's lockfile
 could combine a `ui` with a `cn` that nobody tested together.
 
 Publishing every package at one version, every time, removes that gap: a caret range on the current
@@ -55,7 +55,12 @@ steps changes the recipe in the same pull request. By hand, the steps are:
 1. In one pull request, set the new version in every published package's `deno.json` and merge
    it. The task writes it into each package in `PUBLISHED_PACKAGES`
    (`infra/scripts/private-names.ts`), and refuses a version that is not a plain `X.Y.Z` or not
-   greater than the current one. `pages/` has no `name` and is never published. The second command
+   greater than the current one. On a major release it also sets the new version in every doc
+   example that names an older major of a published package, the ones `docs-claims.test.ts`
+   checks. This includes `N.x` and `X.Y.Z-rc.1` style prereleases in package examples. Review the root
+   README's publication status, version mentions in prose and links by hand. The task leaves
+   those alone unless they contain a package specifier. `pages/` has no `name` and is
+   never published. The second command
    lists the versions the packages declare, and must print exactly one line:
 
    ```bash

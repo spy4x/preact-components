@@ -12,7 +12,7 @@ export const INK_CSS: string = `/*
  * consumer that never applies \`data-theme="ink"\` renders exactly as before. The focus rings read
  * \`var(--color-focus-ring, <accent>)\`: \`.btn\`'s under any \`.dark\`, because the browser's own ring
  * is near-invisible on a dark page, and the form fields' everywhere. Only ink sets the token, so
- * the default palettes draw the accent (#297), and ink draws the light neutral below.
+ * the default palettes draw the accent, and ink draws the light neutral below.
  *
  * Ink also ships a handful of tokens no default rule reads today — the surface scale, hairline and
  * text-tone tokens below. They exist for a consuming site's own bespoke markup (a navigation rail,
@@ -22,10 +22,8 @@ export const INK_CSS: string = `/*
  * Ink paints no brand colour of its own. \`--color-primary\`, \`--color-primary-foreground\` and
  * \`--color-accent\` are the app's (from its \`:root\`) or the default dark palette's, so an app on ink
  * shows one accent, its own (spy4x/template#444). \`--color-primary-muted\`, the link and heading
- * tone, is the default dark palette's too: step 400 of the app's accent (#752). So is
- * \`--color-primary-fill\`, the primary button's fill (\`.btn-primary\` and \`Button\`): step 500 of the
- * app's accent, under the near-black \`--color-primary-fill-foreground\`. Ink sets no accent token;
- * everything it sets is unlayered and outranks \`:root\`.
+ * tone, is the default dark palette's too: step 400 of the app's accent. Ink sets no accent
+ * token; everything it sets is unlayered and outranks \`:root\`.
  *
  * Ink takes the accent off the preset's own focus rings and the rail's current-item indicator; the
  * components' rings (\`ring-focus\`, \`--color-ring\`) keep the accent, as in the default dark palette.
@@ -35,10 +33,10 @@ export const INK_CSS: string = `/*
  * instead (a foreground/indicator colour — the surface a rail paints behind
  * its current item is \`--color-surface-active\` above, a separate token), and the focus rings of
  * \`.btn\`, \`.pc-input\`, \`.pc-select\` and \`.pc-textarea\` read \`--color-focus-ring\`. Both are the same light
- * neutral, not the accent. The accent still colours, under ink: \`.btn-primary\`'s fill (through
- * \`--color-primary-fill\`), links (\`.btn-link\`, \`.text-primary\`, \`.border-primary\`), \`bg-primary\`,
- * checkboxes and radios, \`.btn-primary-outline\` and \`.pc-bar\`, because they read
- * \`--color-primary\`, \`--color-primary-muted\` or \`--color-primary-fill\` directly. That is narrower than #257 asked ("the accent on the primary action alone"): moving
+ * neutral, not the accent. The accent still colours, under ink: \`.btn-primary\`'s fill, links
+ * (\`.btn-link\`, \`.text-primary\`, \`.border-primary\`), \`bg-primary\`, checkboxes and radios,
+ * \`.btn-primary-outline\` and \`.pc-bar\`, because they read \`--color-primary\`/\`--color-primary-muted\`
+ * directly. That is narrower than #257 asked ("the accent on the primary action alone"): moving
  * those is left for a later change.
  *
  * Not an importable specifier once installed, for the same reason as \`tokens.css\`/\`preset.css\` —

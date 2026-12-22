@@ -114,7 +114,8 @@ export interface ClusterProps extends LayoutProps {
 }
 
 /**
- * Children in a row that wraps, a named `gap` apart: a toolbar, a row of buttons, a list of tags.
+ * Children in a row that wraps, a named `gap` apart: a toolbar, a list of tags.
+ * A dialog's buttons go in `DialogActions` instead.
  *
  * @param props See {@link ClusterProps}.
  */

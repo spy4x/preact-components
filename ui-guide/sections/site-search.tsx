@@ -6,7 +6,8 @@
 
 import { useSignal } from "@preact/signals"
 import { Stack } from "@spy4x/preact-ui/layout"
-import { SiteSearch, type SiteSearchEvent } from "@spy4x/preact-ui/site-search"
+import { Button } from "@spy4x/preact-ui/button"
+import { openSiteSearch, SiteSearch, type SiteSearchEvent } from "@spy4x/preact-ui/site-search"
 import type { DemoFragment } from "../registry.ts"
 import { DemoNote } from "./demo-note.tsx"
 import { SITE_SEARCH_DEMO_SRC } from "./site-search-entries.ts"
@@ -14,7 +15,8 @@ import { SITE_SEARCH_DEMO_SRC } from "./site-search-entries.ts"
 /**
  * Two `SiteSearch` triggers over the same pretend site: the field and the icon. The field opens on
  * Ctrl+Shift+F (⌘⇧F on a Mac), since the page's header search owns `/` and Ctrl+K; the icon has no
- * hotkey. The note shows how many sessions
+ * hotkey. The button below them calls `openSiteSearch("pricing")`, which opens the first of the
+ * two, the field. The note shows how many sessions
  * `onSearched` heard of and the last one.
  */
 function SiteSearchDemo() {
@@ -56,8 +58,16 @@ function SiteSearchDemo() {
         trigger="icon"
         hotkeys={[]}
         dataE2E="site-search-icon"
+        searchPage="/de/search?q="
         onSearched={onSearched}
       />
+      <Button
+        variant="secondary"
+        onClick={() => openSiteSearch("pricing")}
+        data-e2e="site-search-pricing"
+      >
+        Search for “pricing”
+      </Button>
       <DemoNote e2e="site-search-note">
         Sessions <span data-e2e="site-search-sessions">{sessions.value}</span>; last{" "}
         <span data-e2e="site-search-last">
@@ -118,7 +128,14 @@ export const siteSearchDemos = {
         type: `"field" | "icon"`,
         default: `"field"`,
         description:
-          "The field-shaped button with the placeholder and hotkey hint, or a magnifier whose tooltip shows both. A link to `/search?q=` until hydration, which the site serves with `searchPage(index, query)`; a 404 page lists `notFoundMatches(index, pathname)`.",
+          "The field-shaped button with the placeholder and hotkey hint, or a magnifier whose tooltip shows both. A link to the `searchPage` prop's address until hydration, which the site serves with `searchPage(index, query)`; a 404 page lists `notFoundMatches(index, pathname)`.",
+      },
+      {
+        name: "searchPage",
+        type: "string",
+        default: `"/search?q="`,
+        description:
+          "The search page's address up to and including `q=`, such as `/de/search?q=` on a site per language: the link before hydration, and where an opening goes with what was typed when the palette fails to load.",
       },
       {
         name: "hotkeys",
@@ -143,7 +160,10 @@ export const siteSearchDemos = {
   onSearched={(event) => analytics.track("search", event)}
 />
 
-<SiteSearch fetch={fetch} trigger="icon" />
+<SiteSearch fetch={fetch} trigger="icon" searchPage="/de/search?q=" />
+
+// From another island, such as a 404 page's button: opens the palette with the query.
+<Button onClick={() => openSiteSearch("pricing")}>Search for “pricing”</Button>
 
 // On the server: the no-JavaScript results page and a 404's guesses.
 searchPage(index, url.searchParams.get("q") ?? "", { suggestions: [{ label: "All posts", href: "/blog" }] })

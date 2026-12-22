@@ -1,7 +1,9 @@
 import type { Page } from "playwright-core"
+import { hold, poll } from "../../checks/harness.ts"
 import type { Spec } from "../runner.ts"
 import { axeCleanIn } from "../axe-clean.ts"
 import { axePasses } from "./shared.ts"
+import { observeTimelineEnd } from "./timeline-end.ts"
 import { TIMELINE_ANNOUNCE_MS } from "../../../ui/timeline.tsx"
 import {
   LIVE_TIMELINE_KEEP,
@@ -22,7 +24,8 @@ type Probe = typeof globalThis & {
 
 /**
  * The live timeline of the `Timeline` card, its run started with the demo's button after checking
- * that no step timer was set before the press. The demo's step timer is held back from the first
+ * that no step timer was set and the toolbar said "Paused" before the press, and "Following" after
+ * it. The demo's step timer is held back from the first
  * script on, so a step arrives only when the spec calls `step()`, and the page's clock is paused,
  * so the batching timer fires only when the spec moves it.
  *
@@ -53,31 +56,31 @@ async function livePage(page: Page, { short = false }: { short?: boolean } = {})
   }, LIVE_TIMELINE_TICK_MS)
   await page.reload()
   await page.locator(`html[data-hydrated="true"]`).waitFor()
-  const run = page.locator(`#demo-Timeline [data-e2e="timeline-live-run"]`)
-  await run.scrollIntoViewIfNeeded()
-  same("step timers before the run starts", await heldSteps(page), 0)
-  await run.click()
-  await run.filter({ hasText: "Stop the run" }).waitFor()
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000))
   const card = page.locator("#demo-Timeline")
   const box = card.locator(`[data-e2e="timeline-live-box"]`)
   const live = card.locator(`[data-e2e="timeline-live"]`)
+  /** Throws unless the state reads `word`. */
+  const stateIs = (word: "Following" | "Paused") =>
+    live.locator(`[data-timeline-state="${word.toLowerCase()}"]`, { hasText: word }).waitFor()
+  const run = page.locator(`#demo-Timeline [data-e2e="timeline-live-run"]`)
+  await run.scrollIntoViewIfNeeded()
+  same("step timers before the run starts", await heldSteps(page), 0)
+  // Idle, the toolbar must not claim to follow steps that are not coming.
+  await stateIs("Paused")
+  same("live dots before the run starts", await live.locator(LIVE_DOT).count(), 0)
+  await run.click()
+  await run.filter({ hasText: "Stop the run" }).waitFor()
+  await stateIs("Following")
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000))
   const announcer = live.locator("[data-timeline-announcer]")
   await box.scrollIntoViewIfNeeded()
   // The timeline sets its observer up in an effect, which may wait for the paused clock's next
   // frame; then the end, on screen at load, must be reported in view before the first step.
   await page.clock.runFor(100)
-  await box.evaluate((element) =>
-    new Promise<void>((resolve) => {
-      const end = element.querySelector("[data-timeline-end]")
-      if (!end) throw new Error("the live timeline has no end marker")
-      new IntersectionObserver(([entry], observer) => {
-        if (!entry.isIntersecting) return
-        observer.disconnect()
-        resolve()
-      }).observe(end)
-    })
-  )
+  await box.evaluate(observeTimelineEnd)
+  const endIs = (state: "in" | "out") =>
+    box.and(page.locator(`[data-e2e-end="${state}"]`)).waitFor()
+  await endIs("in")
   /** The demo adds one step; the clock moves a frame or two, so the timeline's effects run. */
   const step = async () => {
     const held = await page.evaluate(() => {
@@ -93,10 +96,8 @@ async function livePage(page: Page, { short = false }: { short?: boolean } = {})
     // The batching timer of these steps fires before the probes start listening.
     await page.clock.runFor(TIMELINE_ANNOUNCE_MS)
     // Following scrolled the box smoothly: let that scroll land, so it cannot undo the spec's.
-    const deadline = Date.now() + 5_000
-    while (!await box.evaluate(ENDS_IN_BOX)) {
-      if (Date.now() > deadline) throw new Error("the filled demo never showed its end")
-      await new Promise((resolve) => setTimeout(resolve, 50))
+    if (!await poll(() => box.evaluate(ENDS_IN_BOX), 5_000)) {
+      throw new Error("the filled demo never showed its end")
     }
     if (await box.evaluate((element) => element.scrollHeight <= element.clientHeight)) {
       throw new Error(`${FILLED} entries fit the box without scrolling`)
@@ -134,12 +135,6 @@ async function livePage(page: Page, { short = false }: { short?: boolean } = {})
       if (id !== undefined) timers.delete(id)
       realClear(id)
     }) as typeof globalThis.clearTimeout
-    // Whether the end of the list is on screen, as the timeline's own observer sees it.
-    const end = document.querySelector(`#demo-Timeline [data-timeline-end]`)
-    if (!end) throw new Error("the live timeline has no end marker")
-    new IntersectionObserver(([entry]) => {
-      document.body.dataset.e2eEnd = entry.isIntersecting ? "in" : "out"
-    }).observe(end)
     const region = document.querySelector(`#demo-Timeline [data-timeline-announcer]`)
     if (!region) throw new Error("the live timeline has no live region")
     probe.e2eSpoken = []
@@ -147,7 +142,6 @@ async function livePage(page: Page, { short = false }: { short?: boolean } = {})
       if (region.textContent) probe.e2eSpoken?.push(region.textContent)
     }).observe(region, { childList: true, characterData: true, subtree: true })
   }, TIMELINE_ANNOUNCE_MS)
-  const endIs = (state: "in" | "out") => page.locator(`body[data-e2e-end="${state}"]`).waitFor()
   const scrolls = () => page.evaluate(() => [...((globalThis as Probe).e2eScrolls ?? [])])
   return {
     run,
@@ -171,11 +165,12 @@ async function livePage(page: Page, { short = false }: { short?: boolean } = {})
       }, to)
       await endIs(to === "end" ? "in" : "out")
     },
-    /** Throws unless the state reads `word`. */
-    stateIs: (word: "Following" | "Paused") =>
-      live.locator(`[data-timeline-state="${word.toLowerCase()}"]`, { hasText: word }).waitFor(),
+    stateIs,
   }
 }
+
+/** The toolbar's pulsing dot, drawn only while following. */
+const LIVE_DOT = `[data-timeline-state] > span[aria-hidden="true"]`
 
 /** The entries `livePage` fills the demo to: more than its box shows at once. */
 const FILLED = 4
@@ -328,7 +323,7 @@ export const specs: readonly Spec[] = [
       await tl.step()
       await page.waitForFunction(ENDS_IN_BOX, await tl.box.elementHandle())
       // A real pause, so a smooth scroll of the page would have moved it by now.
-      await new Promise((resolve) => setTimeout(resolve, 500))
+      await hold(500)
       same("the scrolls after the step", await tl.scrolls(), ["smooth"])
       same("the page's scroll position after the step", await page.evaluate(() => scrollY), before)
       return `the box followed; the page stayed at ${before} px`
@@ -344,8 +339,8 @@ export const specs: readonly Spec[] = [
       await tl.endIs("in")
       await tl.toolbar.filter({ hasText: "Pause" }).click()
       await tl.stateIs("Paused")
-      // A real pause after each step, so the observer has reported where the end is.
-      const settle = () => new Promise((resolve) => setTimeout(resolve, 500))
+      // A real pause after each step, long enough for a wrong jump button to have appeared.
+      const settle = () => hold(500)
 
       await tl.step()
       await tl.list.locator("li").nth(LIVE_TIMELINE_START).waitFor()
@@ -464,7 +459,7 @@ export const specs: readonly Spec[] = [
       await page.emulateMedia({ reducedMotion: "reduce" })
       const tl = await livePage(page)
       await tl.scrollBox("end")
-      const dot = tl.live.locator(`[data-timeline-state] > span[aria-hidden="true"]`)
+      const dot = tl.live.locator(LIVE_DOT)
       same(
         "the dot's animation",
         await dot.evaluate((element) => getComputedStyle(element).animationName),
@@ -484,7 +479,7 @@ export const specs: readonly Spec[] = [
     pageId: "ui",
     run: async (page) => {
       const tl = await livePage(page)
-      const dot = tl.live.locator(`[data-timeline-state] > span[aria-hidden="true"]`)
+      const dot = tl.live.locator(LIVE_DOT)
       same(
         "the dot's animation",
         await dot.evaluate((element) => getComputedStyle(element).animationName),
@@ -519,6 +514,44 @@ export const specs: readonly Spec[] = [
       await tl.live.waitFor({ state: "detached" })
       same("step timers after leaving", await heldSteps(page), 0)
       return "0 before Start; 1, 0 after Stop, 1 again, 0 after leaving"
+    },
+  },
+  {
+    name: "Timeline live: the demo's toolbar says Paused until the run starts and after Stop, " +
+      "Pause and Follow leave the run going, and Follow on a stopped run starts it",
+    pageId: "ui",
+    run: async (page) => {
+      // livePage checks Paused with no dot before Start, and Following after it.
+      const tl = await livePage(page, { short: true })
+      const press = (name: "Pause" | "Follow") =>
+        tl.live.getByRole("button", { name, exact: true }).click()
+      // Timer effects and their cleanups wait for the paused clock's next frame, as in livePage.
+      const timers = async () => {
+        await page.clock.runFor(100)
+        return heldSteps(page)
+      }
+
+      await press("Pause")
+      await tl.stateIs("Paused")
+      same("step timers after Pause", await timers(), 1)
+      await tl.run.filter({ hasText: "Stop the run" }).waitFor()
+
+      await press("Follow")
+      await tl.stateIs("Following")
+      same("step timers after Follow", await timers(), 1)
+
+      await tl.run.click()
+      await tl.run.filter({ hasText: "Start the run" }).waitFor()
+      await tl.stateIs("Paused")
+      same("step timers after Stop", await timers(), 0)
+      same("live dots after Stop", await tl.live.locator(LIVE_DOT).count(), 0)
+
+      await press("Follow")
+      await tl.run.filter({ hasText: "Stop the run" }).waitFor()
+      await tl.stateIs("Following")
+      same("step timers after Follow on a stopped run", await timers(), 1)
+      return "Paused idle; Following on Start; Pause and Follow keep 1 timer; Stop pauses; " +
+        "Follow starts the run"
     },
   },
   {

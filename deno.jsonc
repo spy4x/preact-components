@@ -21,28 +21,40 @@
   // Our own @spy4x/* releases resolve at once; everything else waits a day (supply-chain guard).
   "minimumDependencyAge": { "age": "1440", "exclude": ["jsr:@spy4x/*"] },
   "tasks": {
-    // `infra/scripts/heavy.sh` waits for a slot of the machine-wide limiter when the machine has
-    // one, so parallel sessions cannot overload it; elsewhere (CI) it runs `check:all` plainly.
+    // `infra/scripts/pinned-deno.sh` runs `check`, `fmt` and `fmt:check` on the Deno version CI
+    // pins, downloaded once into `~/.cache/deno-pinned/<version>/`, because another `deno fmt`
+    // version formats some files differently; on CI it runs them plainly. `infra/scripts/heavy.sh`
+    // waits for a slot of the machine-wide limiter when the machine has one, so parallel sessions
+    // cannot overload it; elsewhere (CI) it runs `check:all` plainly.
     "check": {
-      "command": "bash infra/scripts/heavy.sh deno task check:all",
-      "description": "Runs check:all, in a heavy.sh slot when the machine has one"
+      "command": "bash infra/scripts/pinned-deno.sh bash infra/scripts/heavy.sh deno task check:all",
+      "description": "Runs check:all on CI's pinned Deno, in a heavy.sh slot when the machine has one"
     },
     "check:all": {
       "command": "echo 'Checks passed!'",
       "description": "Runs all checks: lint, format, types and unit tests",
-      "dependencies": ["fmt:check", "lint", "ts:check", "test"]
+      "dependencies": ["fmt:check", "lint", "test"]
     },
-    // Rewrites `llms.txt` and `llms-full.txt` from the packages' exports and READMEs
+    // Rewrites `llms/<package>.txt` from the packages' exports and JSDoc
     // (`infra/scripts/llms-txt.ts`). Run after changing an export, a JSDoc summary or a README.
     "llms": "deno run --allow-read --allow-write --allow-run=deno infra/scripts/llms-txt.ts",
     // Writes `<package>/i18n/<language>.lock` for every translated catalog
     // (`infra/scripts/i18n-stamp.ts`). Run once the translations match the English: TRANSLATING.md.
     "i18n:stamp": "deno run --allow-read --allow-write infra/scripts/i18n-stamp.ts",
-    "fmt": "deno fmt",
-    "fmt:check": "deno fmt --check",
+    // `fmt` formats every file in place; `fmt:check` only reports the files it would change.
+    "fmt": "bash infra/scripts/pinned-deno.sh deno fmt",
+    "fmt:check": "bash infra/scripts/pinned-deno.sh deno fmt --check",
+    // `lint` reports lint errors; `lint:fix` applies the fixes Deno's linter knows.
     "lint": "deno lint",
     "lint:fix": "deno lint --fix",
+    // Type-checks every source, test files included (`infra/scripts/type-check.ts`).
     "ts:check": "deno run --allow-read --allow-run=deno infra/scripts/type-check.ts",
+    // `ts:check` already covers every test source, so each `test:run` group passes `--no-check`
+    // and neither `check:all` nor a standalone `test` type-checks those files twice.
+    "test": {
+      "description": "Type-checks every source once while running every unit test (ts:check, test:run)",
+      "dependencies": ["ts:check", "test:run"]
+    },
     // Every test in the workspace reads its own sources; the theme package's
     // compile suites additionally read the Deno npm cache to run the real
     // Tailwind compiler (resolved via `import.meta.resolve`, so `HOME` is no
@@ -58,18 +70,29 @@
     // `vite build` into a temp folder: Rollup's native addon needs `--allow-ffi`, esbuild's binary
     // `--allow-run`, Vite's WSL probe `--allow-sys=osRelease`, the build `--allow-write`.
     // `infra/scripts/llms-txt.test.ts` also runs on its own, with
-    // `--allow-run=deno` added: it runs `deno doc` to prove `llms.txt` is fresh. So does
+    // `--allow-run=deno` added: it runs `deno doc` to prove `llms/` is fresh. So does
     // `ui/island-bundle.test.ts`: it runs `deno bundle` to prove which islands carry
     // `tailwind-merge` (#471). So does
     // `ui-guide/registry-props.test.ts`: it runs `deno doc` to read each component's props and
-    // holds the guide's snippets and props tables to them. No other test gets that grant,
-    // except `system/playwright-config.test.ts`, which runs last with `--allow-write` too: it writes
-    // the setup from `docs/app-checks.md` into a new folder and lists a spec there through Playwright.
+    // holds the guide's snippets and props tables to them. `pages/build-fingerprint.test.ts` runs
+    // `deno info` to hold the build's module graph to the fingerprint, and `pages/e2e/shard.test.ts`
+    // runs `pages/verify.ts` to prove its `--e2e-shard` refusals. Two tests also get `--allow-write`
+    // and `--allow-net=jsr.io`. `system/playwright-config.test.ts` checks the published version
+    // and lists a Playwright spec in a temporary project following `docs/app-checks.md`.
+    // `infra/scripts/release-bump-cli.test.ts` runs a real release bump in a temporary workspace.
     // `infra/scripts/heavy.test.ts` runs on its own too, with `--allow-write --allow-run=bash`: it
-    // writes fake limiters to a temp folder and runs `heavy.sh` against them.
+    // writes fake limiters to a temp folder and runs `heavy.sh` against them. So does
+    // `infra/scripts/pinned-deno.test.ts`: it writes a fake `deno` and pipeline file to a temp
+    // folder and runs `pinned-deno.sh` against them.
+    // `pages/serve.test.ts` runs on its own with `--allow-write --allow-net=127.0.0.1`: it writes
+    // temp `dist/` and sibling `dist-other/` fixtures and binds the preview server on loopback.
     // Each run goes through `infra/scripts/quiet.ts`: a passing run prints only its summary line, a
     // failing one prints everything. `CHECK_VERBOSE=1 deno task check` prints every test as it runs.
-    "test": "deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-prompt --allow-read --allow-env --ignore=theme/component-classes.test.ts,theme/service-worker-build.test.ts,infra/scripts/llms-txt.test.ts,ui/island-bundle.test.ts,ui/site-search-graph.test.ts,ui-guide/registry-props.test.ts,system/playwright-config.test.ts,pages/build-fingerprint.test.ts,infra/scripts/heavy.test.ts &&deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-prompt --allow-read --allow-env --allow-ffi theme/component-classes.test.ts && deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-prompt --allow-read --allow-env --allow-write --allow-run --allow-ffi --allow-sys=osRelease theme/service-worker-build.test.ts &&deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-prompt --allow-read --allow-env --allow-run=deno infra/scripts/llms-txt.test.ts ui/island-bundle.test.ts ui/site-search-graph.test.ts ui-guide/registry-props.test.ts pages/build-fingerprint.test.ts &&deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-prompt --allow-read --allow-env --allow-write --allow-run=deno system/playwright-config.test.ts && deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-prompt --allow-read --allow-env --allow-write --allow-run=bash infra/scripts/heavy.test.ts",
+    "test:run": "deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-check --no-prompt --allow-read --allow-env --ignore=theme/component-classes.test.ts,theme/service-worker-build.test.ts,infra/scripts/llms-txt.test.ts,ui/island-bundle.test.ts,ui/site-search-graph.test.ts,ui-guide/registry-props.test.ts,system/playwright-config.test.ts,infra/scripts/release-bump-cli.test.ts,pages/build-fingerprint.test.ts,pages/e2e/shard.test.ts,pages/serve.test.ts,infra/scripts/heavy.test.ts,infra/scripts/pinned-deno.test.ts &&deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-check --no-prompt --allow-read --allow-env --allow-ffi theme/component-classes.test.ts && deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-check --no-prompt --allow-read --allow-env --allow-write --allow-run --allow-ffi --allow-sys=osRelease theme/service-worker-build.test.ts &&deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-check --no-prompt --allow-read --allow-env --allow-run=deno infra/scripts/llms-txt.test.ts ui/island-bundle.test.ts ui/site-search-graph.test.ts ui-guide/registry-props.test.ts pages/build-fingerprint.test.ts pages/e2e/shard.test.ts &&deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-check --no-prompt --allow-read --allow-env --allow-write --allow-run=deno --allow-net=jsr.io system/playwright-config.test.ts infra/scripts/release-bump-cli.test.ts && deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-check --no-prompt --allow-read --allow-env --allow-write --allow-net=127.0.0.1 pages/serve.test.ts && deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-check --no-prompt --allow-read --allow-env --allow-write --allow-run=bash infra/scripts/heavy.test.ts infra/scripts/pinned-deno.test.ts",
+    // The repo-wide guards `test` runs, alone, in seconds: what a test of the changed files misses
+    // (a sleep in a page spec, a theme file not regenerated, `llms/` not rewritten, an issue
+    // number in published source). Run before review; `test` still runs them all.
+    "guards": "deno test --no-prompt --allow-read --allow-env pages/no-sleeps.test.ts system/boundary.test.ts theme/css-text.test.ts theme/contrast.test.ts theme/accent-scale.test.ts theme/auto-dark.test.ts theme/theme-preview.test.ts infra/scripts/issue-refs.test.ts infra/scripts/docs-claims.test.ts infra/scripts/export-lists.test.ts infra/scripts/english-defaults.test.ts infra/scripts/fixed-colours.test.ts infra/scripts/barrel-constants.test.ts infra/scripts/workspace.test.ts infra/scripts/spacing-scale.test.ts && deno test --no-prompt --allow-read --allow-env --allow-ffi theme/component-classes.test.ts && deno test --no-prompt --allow-read --allow-env --allow-run=deno infra/scripts/llms-txt.test.ts",
     // Dry-runs the publish for every named workspace member (`pages/` has no `name`, so `deno
     // publish` skips it on its own — nothing here excludes it by hand). Named `publish:dry`
     // rather than `publish`: this only ever simulates; the real `deno publish` runs in Woodpecker
@@ -135,7 +158,7 @@
     // needs no preact-components release before the app can bump. The trailing-slash entries map
     // every subpath (`@spy4x/platform/universal/csv`) to the same range; only a package that
     // imports one of these gains it as a dependency.
-    "@spy4x/platform/": "jsr:/@spy4x/platform@^1.126.0/",
+    "@spy4x/platform/": "jsr:/@spy4x/platform@^1.140.0/",
     "@spy4x/time/": "jsr:/@spy4x/time@^1.139.0/",
     "@spy4x/validation": "jsr:@spy4x/validation@^1.126.0",
     "@spy4x/validation/": "jsr:/@spy4x/validation@^1.126.0/",
@@ -151,9 +174,9 @@
     // Class name helper — see `cn/` for the small function built on it
     "tailwind-merge": "npm:tailwind-merge@3.7.0",
 
-    // Tailwind, pinned to the version spy4x/seed builds with
-    "tailwindcss": "npm:tailwindcss@4.1.12",
-    "tailwindcss/": "npm:/tailwindcss@4.1.12/"
+    // Tailwind, 4.1.15 or later: an older `@tailwindcss/oxide` pulls in `tar` and its advisories
+    "tailwindcss": "npm:tailwindcss@4.1.18",
+    "tailwindcss/": "npm:/tailwindcss@4.1.18/"
   },
   "compilerOptions": {
     // An explicit "lib" replaces Deno's default lib set, so "deno.ns" has to be

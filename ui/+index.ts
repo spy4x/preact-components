@@ -150,6 +150,7 @@ export {
   type DataTableServerProps,
   rowKeyAttribute,
 } from "./data-table.tsx"
+export { dataAttributes } from "./data-attributes.ts"
 export {
   type AnyDateRangePickerProps,
   DateRangePicker,
@@ -171,6 +172,7 @@ export {
   type DemoVideoPoster,
   type DemoVideoProps,
   type DemoVideoSource,
+  type DemoVideoTrack,
 } from "./demo-video.tsx"
 export { LoopVideo, type LoopVideoProps } from "./loop-video.tsx"
 export { YouTubeVideo, type YouTubeVideoProps } from "./youtube-video.tsx"
@@ -249,7 +251,7 @@ export {
   type WhenProps,
 } from "./format.tsx"
 export { HelpPopover, type HelpPopoverProps } from "./help-popover.tsx"
-export { honeypotField } from "./honeypot.tsx"
+export { honeypotField, honeypotInput } from "./honeypot.tsx"
 export {
   ImageGallery,
   type ImageGalleryBaseProps,
@@ -335,6 +337,7 @@ export {
   type LanguageDialogLabels,
   type LanguageDialogProps,
   languageName,
+  languageNameIn,
   LanguagePicker,
   type LanguagePickerLabels,
   type LanguagePickerProps,
@@ -398,6 +401,7 @@ export {
 } from "./password-input.tsx"
 export {
   PeriodStepper,
+  type PeriodStepperAlign,
   type PeriodStepperLabels,
   periodStepperLabels,
   type PeriodStepperProps,
@@ -476,7 +480,7 @@ export {
   type TimelineProps,
   type TimelineTone,
 } from "./timeline.tsx"
-export { Table, type TableProps } from "./table.tsx"
+export { Table, TableCellLabel, type TableProps } from "./table.tsx"
 export { nextTabIndex, type TabItem, Tabs, type TabsProps } from "./tabs.tsx"
 export {
   addTags,
@@ -505,6 +509,19 @@ export { ToggleField, type ToggleFieldProps } from "./toggle-field.tsx"
 export { type ToggleChangeProps, ToggleSwitch, type ToggleSwitchProps } from "./toggle-switch.tsx"
 export { Tooltip, type TooltipPlacement, type TooltipProps } from "./tooltip.tsx"
 export { Tour, type TourCloseReason, type TourProps, type TourStep } from "./tour.tsx"
+export {
+  Turnstile,
+  turnstileField,
+  type TurnstileFieldOptions,
+  type TurnstileProps,
+  type TurnstileTheme,
+} from "./turnstile.tsx"
+export {
+  VirtualList,
+  type VirtualListHandle,
+  type VirtualListItem,
+  type VirtualListProps,
+} from "./virtual-list.tsx"
 export {
   type ImageElementLike,
   resolveImage,
@@ -619,6 +636,7 @@ export {
   type ToggleChipsSingleProps,
 } from "./toggle-chips.tsx"
 export { type LinkChipOption, LinkChips, type LinkChipsProps } from "./link-chips.tsx"
+export { enhanceLinkChips, LinkChipsScroll } from "./link-chips-scroll.tsx"
 export {
   defaultKanbanLabels,
   KanbanBoard,
@@ -674,6 +692,7 @@ export {
 export { type FaqItem, FaqList, type FaqListProps } from "./faq-list.tsx"
 export { FeatureCard, type FeatureCardProps } from "./feature-card.tsx"
 export { Prose, PROSE_LABELS, type ProseLabels, type ProseProps } from "./prose.tsx"
+export { MarkdownText, type MarkdownTextProps } from "./markdown-text.tsx"
 export { enhanceCodeCopy, ProseCodeCopy, type ProseCodeCopyProps } from "./prose-copy.tsx"
 export {
   type ChecklistControl,
@@ -772,6 +791,7 @@ export {
   activeFilterChips,
   FilterBar,
   type FilterBarChip,
+  type FilterBarDateRange,
   type FilterBarMenu,
   type FilterBarMultipleMenu,
   type FilterBarOption,

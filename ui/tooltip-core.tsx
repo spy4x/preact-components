@@ -2,11 +2,16 @@ import { type Signal, useSignal } from "@preact/signals"
 import type { JSX } from "preact"
 import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks"
 import { hintBubbleClasses, shiftIntoView } from "./hint-bubble.ts"
-import { isImeKeyPress } from "./ime.ts"
+import { isPlainEscape } from "./ime.ts"
 import type { TooltipPlacement, TooltipProps } from "./tooltip.tsx"
 
+/**
+ * The trigger wrapper. A named group, `group/tooltip`, which the surface's `group-hover/tooltip:`
+ * and `group-focus-within/tooltip:` answer to: an unnamed `group-hover:` matches a hover on any
+ * ancestor `.group`, so a caller's hoverable card would show every hint inside it.
+ */
 const triggerBase =
-  "relative inline-flex cursor-help rounded-sm group focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus focus-visible:outline-hidden"
+  "relative inline-flex cursor-help rounded-sm group/tooltip focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus focus-visible:outline-hidden"
 
 /**
  * The anchored surface: where the hint sits, when it is revealed, and the bridge that reaches it.
@@ -22,7 +27,7 @@ const triggerBase =
  * keeps the wrapper's `:hover` and the hint stays up long enough to be read.
  */
 const surfaceBase =
-  "invisible absolute z-50 w-max max-w-xs opacity-0 transition-opacity duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100"
+  "invisible absolute z-50 w-max max-w-xs opacity-0 transition-opacity duration-150 group-hover/tooltip:visible group-hover/tooltip:opacity-100 group-focus-within/tooltip:visible group-focus-within/tooltip:opacity-100"
 
 /**
  * The visible bubble, inside the surface.
@@ -69,7 +74,7 @@ export function hidesHint(
   event: Pick<KeyboardEvent, "key" | "isComposing" | "keyCode">,
   visible: boolean,
 ): boolean {
-  return visible && event.key === "Escape" && !isImeKeyPress(event)
+  return visible && isPlainEscape(event)
 }
 
 /**
@@ -90,8 +95,19 @@ export function TooltipCore(
     focusable = true,
     class: className,
     contentClass,
-  }: TooltipProps & { merge: (...classes: (string | undefined)[]) => string },
+  }: Omit<TooltipProps, "ariaLabel" | "label"> & {
+    /**
+     * The wrapper's name; see `Tooltip`'s. Optional here, for a `focusable={false}` hint that only
+     * repeats what its control already says: left out, the group has no name and the control no
+     * description, so a screen reader says the name once.
+     */
+    ariaLabel?: string
+    /** Deprecated alias of `ariaLabel`. */
+    label?: string
+    merge: (...classes: (string | undefined)[]) => string
+  },
 ): JSX.Element {
+  const name = ariaLabel ?? label
   const tooltipId = useId()
   const hovered = useSignal(false)
   const focused = useSignal(false)
@@ -160,7 +176,7 @@ export function TooltipCore(
   // With `focusable={false}` the description goes on the caller's control, not on the group. It is
   // added to the ids the control already has and taken off again when the hint is dismissed.
   useEffect(() => {
-    if (focusable || hidden) return
+    if (focusable || hidden || name === undefined) return
     const control = wrapperRef.current?.querySelector(controlSelector)
     if (!control) return
     const own = control.getAttribute("aria-describedby")
@@ -169,7 +185,7 @@ export function TooltipCore(
       if (own === null) control.removeAttribute("aria-describedby")
       else control.setAttribute("aria-describedby", own)
     }
-  }, [focusable, hidden, tooltipId])
+  }, [focusable, hidden, name, tooltipId])
 
   const surface = (
     <span
@@ -184,7 +200,7 @@ export function TooltipCore(
   )
   const wrapper = {
     class: merge(triggerBase, className),
-    "aria-label": ariaLabel ?? label,
+    "aria-label": name,
     onPointerEnter: () => engage(hovered),
     onPointerLeave: () => hovered.value = false,
     onFocusIn: () => engage(focused),

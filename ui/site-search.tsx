@@ -49,6 +49,28 @@ export const defaultSiteSearchLabels: Readonly<Pick<SiteSearchLabels, "empty" | 
   error: "Search couldn't load. Check your connection and type again.",
 }
 
+/**
+ * The type of the cancelable `CustomEvent` {@link openSiteSearch} dispatches on `document`, its
+ * `detail` the query. The first mounted {@link SiteSearch} cancels it and opens.
+ */
+export const SITE_SEARCH_OPEN_EVENT = "site-search:open"
+
+/**
+ * Opens the page's {@link SiteSearch} palette with `query` in its field, from anywhere on the page,
+ * such as a 404 page's "Search the site" button in another island. With several mounted, the first
+ * opens. It opens the way a click does: once the palette has loaded, or at the search page
+ * (`searchPage`, default `/search?q=`) when it cannot load. Already open, it stays as it is.
+ * Closing it gives focus back to the element that had it, such as that button.
+ *
+ * @param query The field's text, replacing anything typed while the palette loads; `""` by default.
+ * @returns Whether a mounted `SiteSearch` took it: `false` with none, and on the server.
+ */
+export function openSiteSearch(query = ""): boolean {
+  if (typeof document === "undefined") return false
+  const event = new CustomEvent(SITE_SEARCH_OPEN_EVENT, { cancelable: true, detail: query })
+  return !document.dispatchEvent(event)
+}
+
 /** What {@link SiteSearch} tells `onSearched` once per palette session. */
 export interface SiteSearchEvent {
   /** The last query, trimmed and cut to 64 characters; `""` when nothing was typed. */
@@ -94,6 +116,13 @@ export interface SiteSearchProps {
    */
   trigger?: "field" | "icon"
   /**
+   * The search page's address up to and including `q=`, such as `/de/search?q=` on a site that
+   * serves it per language: where the trigger links before hydration, and where an opening goes,
+   * with what was typed, when the palette fails to load. Defaults to `SITE_SEARCH_PAGE`,
+   * `/search?q=`.
+   */
+  searchPage?: string
+  /**
    * What opens the palette; see `CommandPalette`'s `hotkeys`. Defaults to `["mod+k", "/"]`:
    * Ctrl/⌘+K first, so the trigger's hint shows it, then `/`.
    */
@@ -113,16 +142,17 @@ export interface SiteSearchProps {
  * loads with `import()` when the pointer reaches the trigger, when it takes focus or when the reader
  * opens it, and the click, hotkey or key that asked for it opens it once it has loaded, with every
  * key typed on the page meanwhile in its field. When the
- * code fails to load, an opening goes to `/search?q=` with what was typed, as the link does before
- * hydration, and a failed early load is forgotten. The index is fetched as the palette loads,
- * then kept; a failed fetch shows the error and the next keystroke tries again. Entries that would
+ * code fails to load, an opening goes to the search page (`searchPage`, default `/search?q=`) with
+ * what was typed, as the link does before hydration, and a failed early load is forgotten. The
+ * index is fetched as the palette loads, then kept; a failed fetch shows the error, and the next
+ * keystroke, or the pointer or focus reaching the trigger again, tries again. Entries that would
  * link off the site, or to `javascript:`, are never listed. Until the page hydrates the trigger is
- * a link to `/search?q=`, which the site serves.
+ * a link to the search page (`searchPage`, default `/search?q=`), which the site serves.
  *
  * @param props See {@link SiteSearchProps}.
  */
 export function SiteSearch(props: SiteSearchProps): JSX.Element {
-  const { trigger = "field" } = props
+  const { trigger = "field", searchPage = SITE_SEARCH_PAGE } = props
   const hotkeys = props.hotkeys ?? SITE_SEARCH_HOTKEYS
   const { placeholder } = useLabels<Pick<CommandPaletteLabels, "placeholder">>(
     "CommandPalette",
@@ -186,10 +216,25 @@ export function SiteSearch(props: SiteSearchProps): JSX.Element {
         // Chromium keeps a failed module fetch for the page's life: the next `import()` fails at
         // once, without a request. An opening goes where the link went before hydration instead.
         if (asked !== null) {
-          location.assign(SITE_SEARCH_PAGE + encodeURIComponent(asked.query ?? ""))
+          location.assign(searchPage + encodeURIComponent(asked.query ?? ""))
         }
       },
     )
+  }
+
+  /**
+   * {@link reach}, when the pointer or focus comes onto the trigger's button from elsewhere: never
+   * for one moving inside the open palette, or a failing index would be fetched on every row it
+   * crosses. Kept here, so the palette's island carries no handler for it.
+   */
+  const reachTrigger = (event: PointerEvent | FocusEvent) => {
+    const trigger = button.current
+    const from = event.relatedTarget
+    if (
+      trigger?.contains(event.target as Node) && !(from instanceof Node && trigger.contains(from))
+    ) {
+      reach()
+    }
   }
 
   /**
@@ -210,6 +255,23 @@ export function SiteSearch(props: SiteSearchProps): JSX.Element {
     pending.current = null
     bound.current.api.open(query)
   }
+  /** The latest {@link open}, for the page-wide listener added once below. */
+  const latestOpen = useRef(open)
+  latestOpen.current = open
+
+  // `openSiteSearch` from anywhere on the page: the first mounted trigger takes it, with exactly
+  // its query, so keys kept while the palette loads give way to it.
+  useEffect(() => {
+    const take = (event: Event) => {
+      if (event.defaultPrevented) return
+      event.preventDefault()
+      const { detail } = event as CustomEvent<unknown>
+      pending.current = null
+      latestOpen.current(typeof detail === "string" ? detail : "")
+    }
+    document.addEventListener(SITE_SEARCH_OPEN_EVENT, take)
+    return () => document.removeEventListener(SITE_SEARCH_OPEN_EVENT, take)
+  }, [])
 
   // The palette has mounted and bound its `open`: the opening that loaded it happens now.
   useEffect(() => {
@@ -228,7 +290,7 @@ export function SiteSearch(props: SiteSearchProps): JSX.Element {
 
   const Palette = palette.value?.Palette
   return (
-    <div class="contents" onPointerOver={reach} onFocusIn={reach}>
+    <div class="contents" onPointerOver={reachTrigger} onFocusIn={reachTrigger}>
       <PaletteTrigger
         shape={trigger}
         placeholder={placeholder}
@@ -240,7 +302,7 @@ export function SiteSearch(props: SiteSearchProps): JSX.Element {
         kbdLabels={props.kbdLabels}
         dataE2E={props.dataE2E}
         class={props.class}
-        href={SITE_SEARCH_PAGE}
+        href={searchPage}
         button={button}
         onClick={() => open()}
         onKeyDown={(event) => {

@@ -2,7 +2,7 @@
  * `SiteHeader` — a public-site top bar: a brand slot, a handful of links, an optional call-to-action
  * slot, and a menu button that collapses the links into a `<details>` disclosure on small screens.
  *
- * It is the public-site sibling of the app shell's side navigation (#135): that one is a signed-in
+ * It is the public-site sibling of the app shell's side navigation: that one is a signed-in
  * app's frame, this one is a landing page's top bar, and both share the mobile-panel open/close
  * behaviour in `mobile-panel.ts` rather than each writing their own.
  *
@@ -17,12 +17,16 @@ import { IconBars3, IconExternalLink, type IconProps, IconXMark } from "@spy4x/p
 import type { ComponentChildren, ComponentType, JSX } from "preact"
 import { useId } from "preact/hooks"
 import { barFocusOffset, useMobilePanel } from "./mobile-panel.ts"
+import { dataAttributes } from "@spy4x/preact-ui/data-attributes"
 import { MENU_GROUP } from "@spy4x/preact-ui/dropdown"
+import { isPlainClick } from "@spy4x/preact-ui/link"
 import { useT } from "@spy4x/preact-ui/i18n"
 import { translate } from "./i18n.ts"
 
 /** One entry of {@link SiteHeaderProps.links}. */
 export interface SiteHeaderLink {
+  /** Any `data-*` attribute, such as an analytics event name, put on both copies of the link. */
+  [dataAttribute: `data-${string}`]: string | undefined
   /** Visible text and the link's accessible name. */
   label: string
   href: string
@@ -56,6 +60,8 @@ export interface SiteHeaderLabels {
 }
 
 export interface SiteHeaderProps {
+  /** Any `data-*` attribute, such as an analytics event name, put on the root `<header>`. */
+  [dataAttribute: `data-${string}`]: string | undefined
   /**
    * The links, in display order. Rendered once inline for large screens and once in the panel.
    * Empty or left out, the bar draws no `<nav>` and no menu button: just `brand` and `actions`, the
@@ -98,10 +104,10 @@ function SiteHeaderNavLink(
     link: SiteHeaderLink
     currentPath: string | undefined
     /**
-     * Given only to the instance inside the mobile panel: a navigation closes the panel first, and
+     * Given only to the instance inside the mobile panel: a plain click closes the panel first, and
      * the link grows to a 44 px touch target.
      */
-    onClick?: () => void
+    onClick?: (event: MouseEvent) => void
   },
 ): JSX.Element {
   const { label, href, Icon, external, externalHint } = link
@@ -109,6 +115,7 @@ function SiteHeaderNavLink(
 
   return (
     <a
+      {...dataAttributes(link)}
       href={href}
       aria-current={current ? "page" : undefined}
       class={cn(linkClasses, onClick && "min-h-11", current && activeLinkClasses)}
@@ -131,7 +138,8 @@ function SiteHeaderNavLink(
  * click with no script running at all, so every link is reachable before hydration and with scripts
  * off — `pages/checks/system.ts` proves it by disabling script execution and pressing the button.
  * What JavaScript adds, through `useMobilePanel`, is Escape closing the panel and returning focus to
- * the button, the panel closing itself when a link inside it navigates, and an `aria-expanded` kept
+ * the button, the panel closing itself on a plain click on a link inside it (a click with Ctrl,
+ * Cmd, Shift or Alt leaves it open), and an `aria-expanded` kept
  * in step with the disclosure's own state; none of that is needed to open the panel or reach a link
  * inside it, and Chromium already exposes the disclosure's open/closed state natively regardless.
  *
@@ -175,6 +183,7 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
 
   return (
     <header
+      {...dataAttributes(props)}
       class={cn(
         "relative border-b border-subtle bg-surface dark:bg-canvas print:hidden",
         barFocusOffset,
@@ -229,7 +238,9 @@ export function SiteHeader(props: SiteHeaderProps): JSX.Element {
                       key={`${index}-${link.href}`}
                       link={link}
                       currentPath={currentPath}
-                      onClick={() => close(false)}
+                      onClick={(event) => {
+                        if (isPlainClick(event)) close(false)
+                      }}
                     />
                   ))}
                 </nav>

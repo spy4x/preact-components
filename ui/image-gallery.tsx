@@ -25,9 +25,9 @@
  * than `disabled`, so a keyboard press that reaches the end does not drop focus to the page.
  *
  * **An image with no description is dropped from the strip.** {@link describedImages} is applied to
- * `images` before anything else, and the same filtered list is what `Lightbox` receives — so an
- * index computed against the strip's own thumbnails always lands on the same image inside the
- * dialog, without this component and `Lightbox` running the filter twice and risking disagreement.
+ * `images` before anything else, and the same filtered list is what `Lightbox` receives. `Lightbox`
+ * applies the same filter again; on a list with no empty description it keeps every image, so an
+ * index computed against the strip's own thumbnails always lands on the same image in the dialog.
  */
 
 import { join } from "@spy4x/preact-cn/join"
@@ -72,8 +72,8 @@ export interface ImageGalleryBaseProps {
   /** Accessible name of the lightbox's next control. Defaults to `"Next image"`. */
   nextLabel?: string
   /**
-   * How the lightbox's visible and announced counter reads. Defaults to
-   * `` (position, total) => `${position} of ${total}` ``.
+   * How the lightbox's visible and announced counter reads. Defaults to the
+   * `Lightbox.counterLabel` catalog entry, `"3 of 8"` in English.
    */
   counterLabel?: (position: number, total: number) => string
   /**
@@ -170,9 +170,9 @@ export interface ImageGalleryStripProps extends ImageGalleryBaseProps {
   snap?: "start" | "center"
   /**
    * Strip only: how wide a slide is. `"wide"` (the default) gives each slide most of the row, so
-   * the next one peeks in. `"orientation"` does the same when the first image is landscape, and
-   * gives narrower slides when its `width` and `height` say it is portrait, so a phone screenshot
-   * does not fill the column.
+   * the next one peeks in. `"orientation"` sizes each slide by its own image: wide when the image
+   * is landscape, and narrower when its `width` and `height` say it is portrait, so a phone
+   * screenshot does not fill the column. An image without both takes the first image's width.
    */
   slideWidth?: "wide" | "orientation"
 }
@@ -197,7 +197,7 @@ const thumbImageClass = "size-20 object-cover sm:size-24"
 const stripListClass = "flex snap-x snap-mandatory scroll-px-1 gap-4 overflow-x-auto p-1"
 /** One image of the strip: most of the row's width, so the next image peeks in at the edge. */
 const stripItemClass = "w-5/6 shrink-0 snap-start sm:w-2/3"
-/** A slide's width with `slideWidth="orientation"` and a portrait first image: about a third. */
+/** A slide's width with `slideWidth="orientation"` and a portrait image: about a third. */
 const portraitWidthClass = "w-11/20 sm:w-7/20 lg:w-2/7"
 
 /**
@@ -497,10 +497,15 @@ export function ImageGallery(
   // default here: the function's own default is the strip's, and its test pins it.
   const navButtonClasses = stripNavigationClasses(navigationVariant)
 
-  const first = shown[0]
-  const portrait = slideWidth === "orientation" && first?.width !== undefined &&
-    first.height !== undefined && first.height > first.width
-  const slideClass = stripSlideClass(snap, portrait)
+  /** Whether `image` is portrait, or `undefined` when it lacks a `width` or a `height`. */
+  const isPortrait = (image: ImageGalleryImage | undefined) =>
+    image?.width === undefined || image.height === undefined
+      ? undefined
+      : image.height > image.width
+  const firstPortrait = isPortrait(shown[0]) ?? false
+  /** A slide's classes: an image without its own sizes takes the first image's orientation. */
+  const slideClass = (image: ImageGalleryImage) =>
+    stripSlideClass(snap, slideWidth === "orientation" && (isPortrait(image) ?? firstPortrait))
 
   /** Read the row back into the counter and whether the buttons show. */
   const measure = () => {
@@ -587,7 +592,7 @@ export function ImageGallery(
           </button>
         )
         return (
-          <li key={thumbnailKey(shown, index)} class={slideClass}>
+          <li key={thumbnailKey(shown, index)} class={slideClass(image)}>
             {captions
               ? (
                 <figure class={figureClass}>

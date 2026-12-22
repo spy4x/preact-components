@@ -13,14 +13,14 @@ export type CheckboxShape = "square" | "round"
  * `::after`, a rotated corner of two borders; while indeterminate it is a flat bar instead. The
  * tick's own direction is fixed left to right, so its inline-end border stays on the right and a
  * check mark never mirrors in a right-to-left page. The empty ring is drawn in
- * `--color-border-strong`, the token for a checkbox's edge: gray-400 in the light palette, the
- * square box's colour, and gray-500 in the dark ones, where it clears 3:1. The tick is drawn in the
+ * `--color-border-strong`, the token for a checkbox's edge and the square box's colour too, which
+ * clears 3:1 against the surface and the canvas in every palette. The tick is drawn in the
  * surface colour, which clears 3:1 against the accent fill in every palette. Every class is written
  * out whole, so Tailwind's scanner finds it.
  */
 const roundBox = [
   "grid size-5 shrink-0 cursor-pointer appearance-none place-content-center rounded-full border-2",
-  "border-[color:var(--color-border-strong,oklch(0.707_0.022_261.325))] bg-[var(--color-surface,oklch(1_0_0))]",
+  "border-[color:var(--color-border-strong,oklch(0.64_0.025_264.364))] bg-[var(--color-surface,oklch(1_0_0))]",
   "checked:border-[color:var(--color-primary-muted,oklch(0.558_0.288_302.321))] checked:bg-[var(--color-primary-muted,oklch(0.558_0.288_302.321))]",
   "indeterminate:border-[color:var(--color-primary-muted,oklch(0.558_0.288_302.321))] indeterminate:bg-[var(--color-primary-muted,oklch(0.558_0.288_302.321))]",
   "after:hidden after:h-2.5 after:w-1.5 after:-translate-y-px after:rotate-45 after:border-e-2 after:[direction:ltr] after:border-b-2 after:content-['']",
@@ -41,7 +41,9 @@ const roundBox = [
  * no click handler reimplementing what the platform already does. Give it an `id` anyway when a
  * {@link Field} or a form describes it. With label text, the label's padding makes a one-line row
  * 44 px tall on a phone and 36 px from `sm`, so the whole row is the tap target; a bare box, as in
- * a table cell, gets no padding. `labelClass="py-0 sm:py-0"` removes it.
+ * a table cell, gets no padding. `labelClass="py-0 sm:py-0"` removes it. The box sits centred on
+ * the label's first line, so a long label or one with a description under it (pass both in one
+ * element) starts beside the box.
  *
  * Controlled, natively: `checked` in, and the new state read off `event.currentTarget.checked` in
  * `onChange`. There is no draft state inside.
@@ -59,7 +61,8 @@ export interface CheckboxProps
 }
 
 /**
- * Render the box and its label.
+ * Checkbox with its label: a native checkbox input wrapped in its `<label>`, for one yes-or-no
+ * choice in a form.
  *
  * The label comes *after* the box in the source guide's markup for a plain checkbox, and wraps it so
  * the accessible name and the hit area both come from the browser.
@@ -80,9 +83,12 @@ export const Checkbox: (
   const box = shape === "round" ? roundBox : "pc-checkbox"
   return (
     <label
-      class={cn("pc-label", children != null && "py-3 sm:py-2", "gap-2 items-center", labelClass)}
+      class={cn("pc-label", children != null && "py-3 sm:py-2", "gap-2 items-start", labelClass)}
     >
-      <input {...rest} ref={ref} type="checkbox" class={cn(box, className)} />
+      {/* One line tall, so the box sits centred on the label's first line however it wraps. */}
+      <span class="flex h-lh shrink-0 items-center">
+        <input {...rest} ref={ref} type="checkbox" class={cn(box, className)} />
+      </span>
       {children}
     </label>
   )

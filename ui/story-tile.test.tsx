@@ -2,6 +2,8 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { options, type VNode } from "preact"
 import { render } from "preact-render-to-string"
+import { createFormatters } from "@spy4x/time/format"
+import { FormatContext } from "./format.tsx"
 import type { LinkClickEvent } from "./link.tsx"
 import { LookGrid } from "./look-grid.tsx"
 import { StoryTile, type StoryTileProps } from "./story-tile.tsx"
@@ -65,7 +67,10 @@ describe("StoryTile", () => {
     const html = render(<StoryTile {...POST} />)
     expect(html.match(/<a /g)?.length).toBe(1)
     expect(html).toMatch(/<h2[^>]*><a href="\/blog\/linen"[^>]*>How to wash linen<\/a><\/h2>/)
-    expect(html).toContain('<p class="font-mono text-sm font-medium text-primary">Fabrics</p>')
+    expect(html).toContain('<p class="text-sm font-medium text-muted">Fabrics</p>')
+    // The accent is kept for ordering, so the topic is a quiet label in the body font.
+    expect(html).not.toContain("font-mono")
+    expect(html).not.toContain("text-primary")
     expect(html.indexOf(">Fabrics<")).toBeLessThan(html.indexOf("How to wash linen"))
     expect(html).toContain('<time datetime="2026-10-28T23:30:00Z">')
     expect(html.indexOf("How to wash linen")).toBeLessThan(html.indexOf("<time"))
@@ -82,14 +87,24 @@ describe("StoryTile", () => {
   })
 
   it("shows the date of the UTC day, whatever the reader's zone", () => {
-    const html = render(<StoryTile {...POST} />)
+    const tokyo = createFormatters({ locale: "en-GB", timeZone: "Asia/Tokyo" })
+    const html = render(
+      <FormatContext.Provider value={tokyo}>
+        <StoryTile {...POST} />
+      </FormatContext.Provider>,
+    )
     expect(html).toMatch(/<time[^>]*>[^<]*28[^<]*<\/time>/)
   })
 
   it("leaves out the topic and the reading time it is not given", () => {
     const html = render(<StoryTile {...POST} topic={undefined} readMinutes={undefined} />)
-    expect(html).not.toContain("font-mono")
+    expect(html).not.toContain(">Fabrics<")
     expect(html).not.toContain("·")
+  })
+
+  it("draws a topic of 0 inside its line, as text", () => {
+    const html = render(<StoryTile {...POST} topic={0} />)
+    expect(html).toContain('<p class="text-sm font-medium text-muted">0</p>')
   })
 
   it("draws the cover 3:4 with no border, lazy, from a srcset per type sized for the grid", () => {
