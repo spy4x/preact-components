@@ -1120,6 +1120,7 @@ export const CLASSES: readonly string[] = [
   "w-5/6",
   "w-6",
   "w-80",
+  "w-[attr(data-fill_type(<percentage>))]",
   "w-[calc(100%-2rem)]",
   "w-[min(32rem,calc(100%-2rem))]",
   "w-[min(36rem,calc(100vw-2rem))]",
