@@ -17,7 +17,7 @@ export const pageNavigationDemos = {
         name: "items",
         type: "{ label, href? }[]",
         description:
-          'The trail from the root. The last step without `href` is the current page, marked `aria-current="page"`. An empty trail renders nothing.',
+          'Steps with `href` are links. Without `href`, earlier steps are muted and the final step marks the current page with `aria-current="page"`. An empty trail renders nothing.',
       },
       {
         name: "label",
@@ -29,7 +29,7 @@ export const pageNavigationDemos = {
     snippet: `<Breadcrumbs
   items={[
     { label: "Seed", href: "/" },
-    { label: "Features", href: "/features" },
+    { label: "Features" },
     { label: "Sign-in" },
   ]}
 />`,

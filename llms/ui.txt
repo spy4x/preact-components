@@ -281,7 +281,7 @@ POST_LIST_LABELS	constant	@spy4x/preact-ui	The English words `PostList` shows wh
 PREV_NEXT_LABELS	constant	@spy4x/preact-ui	The English words `PrevNext` shows when the caller passes none.
 PROSE_LABELS	constant	@spy4x/preact-ui	The English words `Prose` adds when the caller passes none.
 Page	component	@spy4x/preact-ui	The content column of a page: a readable maximum width, centred, with the page gutter (16 px on a phone, 24 px from `sm`, 32 px from `lg`) and the `xl` gap (32 px) between its sections.
-PageAction	component	@spy4x/preact-ui	A page header's primary action: icon and label from `sm` up, the icon alone on a phone.
+PageAction	component	@spy4x/preact-ui	A page header's primary action, with an icon and a visible label at every width.
 PageHeader	component	@spy4x/preact-ui	The header a page starts with: an optional back arrow, the title (and a subtitle) at the start, the primary action and an optional "More actions" menu at the end.
 PageHero	component	@spy4x/preact-ui	The top band of an inner page on a public site: an eyebrow, the page's `<h1>`, a lead and its buttons, in the marketing column (`max-w-6xl`) with a hairline under it.
 PageHeroAuthor	type	@spy4x/preact-ui	The person who wrote a page, named in `PageHero`'s meta line.
@@ -297,7 +297,7 @@ PeriodStepperLabels	type	@spy4x/preact-ui	Every word `PeriodStepper` shows or an
 PlanCard	component	@spy4x/preact-ui	A plan: the current one, with its status, price and the date it renews or ends, and a "Manage billing" form that posts to the app's billing-portal route; or, with no `status`, a plan on offer, with its price, a second price line, what it includes, a link action and footnotes.
 PlanCardLabels	type	@spy4x/preact-ui	Words `PlanCard` shows.
 PlanPrice	type	@spy4x/preact-ui	A price: an amount in the currency's smallest unit, and how often it is charged.
-PostList	component	@spy4x/preact-ui	A list of articles, as a blog's index or its "Read next": per row the day it went live, its reading time and any extra entries in one muted line, the title as a link, a description cut to two lines, and an optional cover in its own shape, uncropped: full width above the text on a phone, 224 px wide beside it from 640 px.
+PostList	component	@spy4x/preact-ui	A list of articles, as a blog's index or its "Read next": per row the day it went live, its reading time and any extra entries in one muted line, the title as a link, a description cut to two lines, and an optional cover in its own shape, uncropped: full width above the text in a narrow list, 224 px wide beside it once the list is at least 576 px wide.
 PostListImage	type	@spy4x/preact-ui	The cover of a `PostListItem`.
 PostListItem	type	@spy4x/preact-ui	One post of a `PostList`.
 PostListLabels	type	@spy4x/preact-ui	The words a `PostList` shows.
@@ -437,6 +437,9 @@ UsageMeter	component	@spy4x/preact-ui	How much of a limit is used: a budget's sp
 UsageMeterLabels	type	@spy4x/preact-ui	Every word `UsageMeter` renders or announces.
 UsageMeterState	type	@spy4x/preact-ui	Where a reading stands against its limit.
 UsageReading	type	@spy4x/preact-ui	The numbers `UsageMeter` draws, worked out from a reading and its limit.
+VirtualList	component	@spy4x/preact-ui	Render the visible portion of a variable-height list, keeping its headings and keyboard focus.
+VirtualListHandle	type	@spy4x/preact-ui	Page navigation for a mounted VirtualList.
+VirtualListItem	type	@spy4x/preact-ui	A heading or row with a stable key unique across the entire list.
 WHEN_LABELS	constant	@spy4x/preact-ui	The English words of `When` and `OnDay`.
 WallClockOccurrence	type	@spy4x/preact-ui	Which of the two instants a repeated wall-clock time names: before or after the clocks go back.
 When	component	@spy4x/preact-ui	A moment as its distance from now, `3 days ago`, in a `<time datetime>` whose hover text is the exact instant in the person's format (`FormatContext`).

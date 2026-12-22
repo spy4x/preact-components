@@ -4,5 +4,6 @@
 
 /** Every Tailwind class the `signals` package's published sources render, sorted. */
 export const CLASSES: readonly string[] = [
+  "filter",
   "visible",
 ]

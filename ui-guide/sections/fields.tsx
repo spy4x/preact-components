@@ -768,7 +768,6 @@ function CurrencyFieldDemo() {
     <Stack gap="sm" class="max-w-xs">
       <Field id="guide-currency" label="Account currency">
         <CurrencyField
-          ariaLabel="Account currency"
           value={code.value}
           onChange={(next) => code.value = next}
           options={currencyChoices}
@@ -818,7 +817,6 @@ function CurrencyFieldDialogDemo() {
         >
           <Field id="guide-currency-dialog-field" label="Default currency">
             <CurrencyField
-              ariaLabel="Default currency"
               value={code.value}
               onChange={(next) => code.value = next}
               options={currencyChoices}
@@ -1215,9 +1213,15 @@ function ToggleChipsDemo() {
   )
 }
 
-/** Key points of a post: up to five lines, in a form whose submits the note counts. */
+/**
+ * Key points of a post: up to five lines, in a form whose submits the note counts; then a summary
+ * whose long lines wrap, with `multiline`.
+ */
 function ListFieldDemo() {
   const points = useSignal(["Jobs are written down first.", "A failed run retries on its own."])
+  const summary = useSignal([
+    "Every job is written to the database before it runs, so a crash or a restart never loses one, and a job that fails is retried on its own with a growing pause, up to five times, then flagged.",
+  ])
   const submits = useSignal(0)
   return (
     <form
@@ -1248,6 +1252,22 @@ function ListFieldDemo() {
         <DemoNote e2e="list-field-value">
           {JSON.stringify(points.value)}; submitted {submits.value} times
         </DemoNote>
+        <ListField
+          id="guide-summary"
+          label="Summary"
+          value={summary.value}
+          onChange={(next) => summary.value = next}
+          max={3}
+          maxLength={200}
+          multiline
+          hint="A long line wraps and shows in full. Enter adds a line."
+          labels={{
+            item: (n) => `Summary line ${n}`,
+            remove: (n) => `Remove summary line ${n}`,
+            add: "Add summary line",
+          }}
+        />
+        <DemoNote e2e="list-field-multiline-value">{JSON.stringify(summary.value)}</DemoNote>
       </Stack>
     </form>
   )
@@ -2032,6 +2052,12 @@ export const fieldDemos = {
         name: "hint / error / disabled / name / placeholder",
         type: "ComponentChildren / string / boolean / string / string",
         description: "Messages tied to the group and to every line, and attributes on every line.",
+      },
+      {
+        name: "multiline",
+        type: "boolean",
+        description:
+          "Each line a textarea that grows as a long line wraps, so it shows in full. Default `false`.",
       },
       {
         name: "labels",

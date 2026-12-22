@@ -1,6 +1,6 @@
 {
   "name": "@spy4x/preact-ui",
-  "version": "18.2.0",
+  "version": "19.0.0",
   "exports": {
     ".": "./+index.ts",
     "./attachment-list": "./attachment-list.tsx",
@@ -108,6 +108,7 @@
     "./tour": "./tour.tsx",
     "./touch-target": "./touch-target.ts",
     "./turnstile": "./turnstile.tsx",
+    "./virtual-list": "./virtual-list.tsx",
     "./youtube-video": "./youtube-video.tsx",
     "./zoomable-images": "./zoomable-images.tsx",
     "./hotkeys": "./hotkeys.ts",

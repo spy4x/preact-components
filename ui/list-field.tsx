@@ -3,8 +3,9 @@ import { IconPlus, IconXMark } from "@spy4x/preact-icons"
 import type { ComponentChildren, JSX } from "preact"
 import { useLayoutEffect, useRef } from "preact/hooks"
 import { Button } from "./button.tsx"
+import { FieldError } from "./field-error.tsx"
 import { isImeKeyPress } from "./ime.ts"
-import { Input } from "./input.tsx"
+import { Input, Textarea } from "./input.tsx"
 import { type FocusTarget, focusTarget, type PendingFocus } from "./list-field-focus.ts"
 import { TOUCH_TARGET } from "./touch-target.ts"
 import { useLabels } from "./i18n.tsx"
@@ -59,6 +60,11 @@ export interface ListFieldProps {
   error?: string | null
   /** Disables the whole group. */
   disabled?: boolean
+  /**
+   * Draws each line as a one-row `<textarea>` that grows with its text, so a long line wraps and
+   * shows in full; a pasted newline becomes a space. Default: `false`, a single-line `<input>`.
+   */
+  multiline?: boolean
   /** The words shown; see {@link LIST_FIELD_LABELS}. */
   labels?: Partial<ListFieldLabels>
   /** Utilities on the group. */
@@ -73,6 +79,9 @@ export interface ListFieldProps {
  * submit the form), and Backspace in an empty line other than the first removes it and returns to
  * the end of the line before. Removing a line with its button moves focus to the line that took its
  * place, else the one before, else the add button, so focus never falls to the page.
+ *
+ * With `multiline`, each line is a textarea that wraps a long line and grows with it, at rest as
+ * tall as the input, with the same keys: a line never holds a newline.
  *
  * A `<fieldset>` named by its `<legend>`; each input is named by its position, and the error
  * and the hint are tied to the group and to each input with `aria-describedby`. Controlled: it
@@ -93,6 +102,7 @@ export function ListField(
     hint,
     error,
     disabled,
+    multiline,
     labels,
     class: className,
   }: ListFieldProps,
@@ -123,7 +133,9 @@ export function ListField(
       addButton.current?.focus()
       return
     }
-    const input = list.current?.querySelectorAll("input")[target.index]
+    const input = list.current?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+      "input, textarea",
+    )[target.index]
     if (!input) {
       addButton.current?.focus()
       return
@@ -158,7 +170,10 @@ export function ListField(
     )
   }
 
-  const onKeyDown = (index: number) => (event: JSX.TargetedKeyboardEvent<HTMLInputElement>) => {
+  const onKeyDown = (index: number) =>
+  (
+    event: JSX.TargetedKeyboardEvent<HTMLInputElement | HTMLTextAreaElement>,
+  ) => {
     if (isImeKeyPress(event)) return
     if (event.key === "Enter") {
       event.preventDefault()
@@ -174,37 +189,57 @@ export function ListField(
       <legend class={join("pc-label", disabled && "opacity-50")}>{label}</legend>
       {value.length > 0 && (
         <ol ref={list} class="mt-2 flex flex-col gap-2" data-e2e="list-field-lines">
-          {value.map((line, index) => (
-            <li key={index} class="flex items-center gap-2">
-              <Input
-                id={index === 0 ? id : `${id}-${index}`}
-                name={name}
-                value={line}
-                placeholder={placeholder}
-                maxLength={maxLength}
-                aria-label={words.item(index + 1)}
-                aria-invalid={message !== undefined ? true : undefined}
-                aria-describedby={describedBy}
-                class="min-w-0 flex-1"
-                onInput={(event) => {
-                  const next = [...value]
-                  next[index] = event.currentTarget.value
-                  onChange(next)
-                }}
-                onKeyDown={onKeyDown(index)}
-              />
-              <Button
-                type="button"
-                variant="icon"
-                size="sm"
-                class={`shrink-0 ${TOUCH_TARGET}`}
-                aria-label={words.remove(index + 1)}
-                onClick={() => remove(index, "next")}
-              >
-                <IconXMark class="size-5" aria-hidden="true" />
-              </Button>
-            </li>
-          ))}
+          {value.map((line, index) => {
+            const field = {
+              id: index === 0 ? id : `${id}-${index}`,
+              name,
+              value: line,
+              placeholder,
+              maxLength,
+              "aria-label": words.item(index + 1),
+              "aria-invalid": message !== undefined ? true : undefined,
+              "aria-describedby": describedBy,
+              onKeyDown: onKeyDown(index),
+            }
+            const write = (text: string) => {
+              const next = [...value]
+              next[index] = text
+              onChange(next)
+            }
+            return (
+              <li key={index} class="flex items-center gap-2">
+                {multiline
+                  ? (
+                    // At rest as tall as the input (`min-h-12` wins over `.pc-textarea`'s
+                    // `min-h-24` by its later place in the stylesheet), growing as the text wraps.
+                    <Textarea
+                      {...field}
+                      rows={1}
+                      class="min-w-0 flex-1 min-h-12 px-3 field-sizing-content resize-none"
+                      onInput={(event) => write(event.currentTarget.value.replace(/\r?\n/g, " "))}
+                    />
+                  )
+                  : (
+                    <Input
+                      {...field}
+                      class="min-w-0 flex-1"
+                      onInput={(event) => write(event.currentTarget.value)}
+                    />
+                  )}
+                <Button
+                  type="button"
+                  variant="icon"
+                  size="sm"
+                  class={`shrink-0 ${TOUCH_TARGET}`}
+                  aria-label={words.remove(index + 1)}
+                  onClick={() =>
+                    remove(index, "next")}
+                >
+                  <IconXMark class="size-5" aria-hidden="true" />
+                </Button>
+              </li>
+            )
+          })}
         </ol>
       )}
       <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
@@ -227,9 +262,7 @@ export function ListField(
           </span>
         )}
       </div>
-      {message !== undefined && (
-        <p id={errorId} class="mt-2 text-sm text-danger" aria-live="polite">{message}</p>
-      )}
+      <FieldError id={errorId} message={message} />
       {hintId !== undefined && <p id={hintId} class="mt-2 text-sm text-muted">{hint}</p>}
     </fieldset>
   )

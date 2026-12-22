@@ -89,7 +89,7 @@
     --color-surface: oklch(1 0 0); /* white */
     --color-canvas: oklch(0.967 0.003 264.542); /* gray-100, a step below white: cards stand off it */
 
-    /* Interaction fills — a hovered row or ghost button, the unfilled track of a switch or bar, and
+    /* Interaction fills — a hovered row or ghost button, the unfilled track of a progress bar, and
        the dim layer behind a dialog or lightbox with the text drawn on it. */
     --color-hover: oklch(0.967 0.003 264.542); /* gray-100 */
     --color-track: oklch(0.928 0.006 264.531); /* gray-200 */

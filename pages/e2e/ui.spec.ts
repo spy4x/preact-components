@@ -23,6 +23,7 @@ import { specs as resendButton } from "./ui/resend-button.spec.ts"
 import { specs as errorSummary } from "./ui/error-summary.spec.ts"
 import { specs as notice } from "./ui/notice.spec.ts"
 import { specs as toggleField } from "./ui/toggle-field.spec.ts"
+import { specs as virtualList } from "./ui/virtual-list.spec.ts"
 import { specs as toggleSwitch } from "./ui/toggle-switch.spec.ts"
 import { specs as copyBlock } from "./ui/copy-block.spec.ts"
 import { specs as prose } from "./ui/prose.spec.ts"
@@ -60,6 +61,7 @@ import { specs as marketingBlocks } from "./ui/marketing-blocks.spec.ts"
 import { specs as pageHero } from "./ui/page-hero.spec.ts"
 import { specs as blogBlocks } from "./ui/blog-blocks.spec.ts"
 import { specs as docsBlocks } from "./ui/docs-blocks.spec.ts"
+import { specs as breadcrumbs } from "./ui/breadcrumbs.spec.ts"
 import { specs as storefront } from "./ui/storefront.spec.ts"
 import { specs as file } from "./ui/file.spec.ts"
 import { specs as statusMark } from "./ui/status-mark.spec.ts"
@@ -120,6 +122,7 @@ export const specsByFile: Readonly<Record<string, readonly Spec[]>> = {
   "error-summary": errorSummary,
   notice,
   "toggle-field": toggleField,
+  "virtual-list": virtualList,
   "toggle-switch": toggleSwitch,
   "copy-block": copyBlock,
   prose,
@@ -157,6 +160,7 @@ export const specsByFile: Readonly<Record<string, readonly Spec[]>> = {
   "page-hero": pageHero,
   "blog-blocks": blogBlocks,
   "docs-blocks": docsBlocks,
+  breadcrumbs,
   storefront,
   file,
   "screen-tour": screenTour,

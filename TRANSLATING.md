@@ -41,9 +41,9 @@ like a machine made it, so:
 5. A translation is done by an agent or person whose only task is that language, never as a side
    task of a code change. A change that adds or edits English leaves the other languages to that
    pass, in the same pull request, so the catalog test still passes.
-6. A second reader checks every new translation: the owner for Russian, and for the other
-   languages a separate agent that translates it back to English and compares the meaning with
-   the source.
+6. A separate agent checks every new translation, including Russian, by translating it back
+   to English and comparing the meaning with the source. Never ask the owner to translate
+   or review Russian.
 
 ## Glossary
 
