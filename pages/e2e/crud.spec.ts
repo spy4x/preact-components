@@ -888,6 +888,9 @@ export const specs: readonly Spec[] = [
     name:
       "AssociationEditor: a store that throws on Delete leaves the dialog open with what went wrong, and the row as it was",
     pageId: "crud",
+    expectedConsoleError: (message) =>
+      message.args().length === 2 &&
+      /^Delete failed Error: the connection dropped(?:\n\s+at |$)/.test(message.text()),
     run: async (page) => {
       const card = page.locator("#demo-AssociationEditor")
       const rows = card.locator(`[data-e2e="association-rows"]`)

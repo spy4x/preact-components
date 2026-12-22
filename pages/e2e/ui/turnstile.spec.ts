@@ -1,7 +1,7 @@
 import { AxeBuilder } from "@axe-core/playwright"
 import type { Page } from "playwright-core"
 import { holdsFor } from "../../checks/ui/shared.ts"
-import type { Spec } from "../runner.ts"
+import { abortedResource, type Spec } from "../runner.ts"
 
 /** Every URL Cloudflare's script is loaded from; the specs answer it and never reach the network. */
 const SCRIPT = /^https:\/\/challenges\.cloudflare\.com\/turnstile\/v0\/api\.js/
@@ -346,6 +346,7 @@ export const specs: readonly Spec[] = [
   },
   {
     name: "Turnstile: a script that does not load shows the load error as an alert in each group",
+    expectedConsoleError: (message) => abortedResource(message, SCRIPT),
     pageId: "ui",
     run: async (page) => {
       await stubScript(page, true)
@@ -376,6 +377,7 @@ export const specs: readonly Spec[] = [
   {
     name: "turnstileField: a blocked script shows the load error over the empty box after the " +
       "delay, with no submit and no change in height, and axe passes",
+    expectedConsoleError: (message) => abortedResource(message, SCRIPT),
     pageId: "ui",
     run: async (page) => {
       await page.route(SCRIPT, (route) => route.abort())
