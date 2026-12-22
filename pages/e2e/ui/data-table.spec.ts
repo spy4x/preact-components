@@ -111,7 +111,9 @@ export const specs: readonly Spec[] = [
       const first = panel.locator('td[data-row-key="1"] a')
       await first.focus()
       await first.evaluate((link) => {
-        link.after(document.createElement("button"))
+        const button = document.createElement("button")
+        button.textContent = "Edit"
+        link.after(button)
         const panel = link.closest('[role="region"]')!
         panel.scrollTop = panel.scrollHeight
       })
