@@ -1943,7 +1943,7 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
         name: "onCancel",
         type: "() => boolean | void",
         description:
-          "Called on cancel; unmount the dialog to close it. Return `false` to keep Escape or the cross from closing it.",
+          "Cancel calls `onCancel` and leaves the dialog open until you unmount it, while Escape, the close button and enabled backdrop clicks call it and close the dialog unless it returns `false`.",
       },
       {
         name: "confirmLabel",
