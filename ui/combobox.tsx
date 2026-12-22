@@ -239,12 +239,12 @@ export function nextComboboxState(
   const empty = count === 0
   const first = 0
   const last = count - 1
-  const keep = (): ComboboxKeyResult => ({ activeIndex, isOpen, handled: true })
   const next = (active: number, open: boolean): ComboboxKeyResult => ({
     activeIndex: active,
     isOpen: open,
     handled: true,
   })
+  const keep = () => next(activeIndex, isOpen)
   /** The first enabled index from `start` on, stepping by `step` and wrapping; `-1` for none. */
   const enabled = (start: number, step: 1 | -1) => {
     for (let i = 0; i < count; i++) {

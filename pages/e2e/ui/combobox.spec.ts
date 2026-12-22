@@ -42,6 +42,8 @@ function comboboxAndFormGapSpecs(): Spec[] {
         const card = page.locator("#demo-Combobox")
         const toggle = card.getByRole("checkbox", { name: "Disable the field" })
         const field = card.getByRole("combobox", { name: "Settlement coin" })
+        const example = "div:has(> div > div > #guide-combobox-disabled)"
+        const note = card.locator(`${example} [data-e2e="controlled-value"]`)
         const icon = field.locator("xpath=..").locator(":scope > span[aria-hidden=true]")
         await field.and(page.locator(":disabled")).waitFor()
         await icon.waitFor()
@@ -57,6 +59,7 @@ function comboboxAndFormGapSpecs(): Spec[] {
         if (await field.inputValue() !== "ETH") throw new Error("ArrowDown did not pick ETH")
         await field.fill("EUR")
         await field.and(page.locator('[aria-expanded="true"]')).waitFor()
+        await note.filter({ hasText: /^selected ETH · query "EUR"$/ }).waitFor()
         // A pointer press would dismiss the list before the disabled prop changes.
         await toggle.evaluate((box) => (box as HTMLInputElement).click())
         await field.and(page.locator(':disabled[aria-expanded="false"]')).waitFor()
@@ -66,9 +69,15 @@ function comboboxAndFormGapSpecs(): Spec[] {
         ) {
           throw new Error("Disabling left a search or active option in the field")
         }
-        const report = await axeCleanIn(page, "div:has(> div > div > #guide-combobox-disabled)")
+        const locked = await note.textContent()
+        if (locked !== "selected ETH") throw new Error(`Disabled coin note read "${locked}"`)
+        const report = await axeCleanIn(page, example)
         await toggle.press("Space")
         await field.and(page.locator(':enabled[aria-expanded="false"]')).waitFor()
+        const unlocked = await note.textContent()
+        if (unlocked !== "selected ETH") throw new Error(`Re-enabled coin note read "${unlocked}"`)
+        await field.fill("SOL")
+        await note.filter({ hasText: /^selected ETH · query "SOL"$/ }).waitFor()
         return report
       },
     },
