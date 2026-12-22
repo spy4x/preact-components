@@ -7,7 +7,7 @@ export { join } from "./join.ts"
  * Tailwind's: without them `shadow-raised` is read as a shadow colour and `rounded-card` and
  * `pb-safe` as unknown, so `class="shadow-none"` cannot replace them. A hand-kept copy, because
  * importing the preset's text into every bundle that carries `cn` costs far more than it saves;
- * `cn.test.ts` reads `theme/preset.css` and fails when one is missing here.
+ * `cn.test.ts` reads the preset as it ships (`PRESET_CSS`) and fails when one is missing here.
  */
 const config = {
   extend: {

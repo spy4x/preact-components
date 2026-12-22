@@ -6,6 +6,16 @@
  * @module
  */
 
+import { createContext } from "preact"
+
+/**
+ * The id `Field`'s visible label points at through `for`,
+ * or `undefined` when it has no label or points it nowhere. A control that names itself by default,
+ * such as `CurrencyField`, reads it and drops its own `aria-label` when the id is its own, because
+ * an `aria-label` would win over the label a sighted person reads.
+ */
+export const FieldLabelTarget = createContext<string | undefined>(undefined)
+
 /** The error line under a field: `mt-2 text-sm text-danger`. */
 export const fieldErrorClass = "mt-2 text-sm text-danger"
 

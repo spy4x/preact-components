@@ -35,8 +35,10 @@ export interface PasswordInputProps extends Omit<InputProps, "type"> {
  * A password field with an eye button that shows and hides what was typed.
  *
  * The button sits beside the input, not in it, has `type="button"` so it never submits the form,
- * and reports its state with `aria-pressed` and a name that follows it. The box and its button stay
- * left to right on a right-to-left page, because a password is typed left to right either way.
+ * and is named for what a press does: "Show password", then "Hide password". It carries no
+ * `aria-pressed`, which together with "Hide password" would read as "hiding is on" while the
+ * password shows. The box and its button stay left to right on a right-to-left page, because a
+ * password is typed left to right either way.
  *
  * @param props See {@link PasswordInputProps}.
  */
@@ -62,7 +64,6 @@ export function PasswordInput(
         type="button"
         variant="icon"
         size="md"
-        aria-pressed={shown.value}
         aria-label={shown.value ? text.hide : text.show}
         class="absolute top-1/2 end-px -translate-y-1/2 sm:end-1"
         data-e2e={toggleDataE2E}

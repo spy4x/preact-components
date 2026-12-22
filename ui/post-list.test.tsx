@@ -129,7 +129,7 @@ describe("PostList", () => {
   it("makes the whole row the link's target with a stretched link", () => {
     const html = renderList(<PostList posts={POSTS} />)
     expect(html).toContain('<li class="relative')
-    expect(html).toContain("after:absolute after:inset-0")
+    expect(html).toContain("after:absolute after:inset-y-0 after:-inset-x-2")
   })
 
   it("takes its heading level, list name and reading-time words", () => {
@@ -160,9 +160,13 @@ describe("PostList", () => {
     expect(img).toContain('decoding="async"')
     expect(img).not.toContain("fetchpriority")
     expect(img).toContain("order-first h-auto w-full")
-    expect(img).toContain("sm:order-none sm:w-56")
+    // The cover goes beside the text by the list's own width, not the screen's.
+    expect(img).toContain("@xl:order-none @xl:w-56")
+    expect(img).not.toContain("sm:")
     expect(img).toContain("rounded-card border border-subtle bg-surface")
     expect(html).toContain('<li class="relative flex flex-col gap-4')
+    expect(html).toContain("@xl:flex-row @xl:items-start @xl:gap-6")
+    expect(html).toMatch(/<ul [^>]*class="@container /)
     expect(html.match(/<img /g)?.length).toBe(1)
   })
 

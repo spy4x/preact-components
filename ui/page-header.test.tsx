@@ -218,7 +218,7 @@ describe("PageHeader", () => {
     const html = render(
       <PageHeader title="Trip" action={<PageAction label="New" Icon={IconPlus} />} />,
     )
-    expect(html).toMatch(/<div class="flex min-w-0 flex-1 [^"]*"><h1/)
+    expect(html).toMatch(/<div class="min-w-0 grow sm:basis-16[^"]*"><div class="[^"]*"><h1/)
     expect(html).toMatch(/<div class="flex shrink-0 [^"]*"><button/)
   })
 })
@@ -239,11 +239,13 @@ describe("MoreMenu", () => {
 describe("PageAction", () => {
   onAppPage()
 
-  it("keeps its label as the accessible name while a phone shows only the icon", () => {
+  it("shows the label beside a decorative icon at every width", () => {
     const html = render(
       <PageAction label="New note" Icon={IconPlus} onClick={() => {}} dataE2E="note-new" />,
     )
-    expect(html).toContain(`<span class="sr-only sm:not-sr-only">New note</span>`)
+    expect(html).toContain("New note</span>")
+    expect(html).not.toContain("sr-only")
+    expect(html).toMatch(/<svg [^>]*aria-hidden="true"/)
     const button = html.match(/<button [^>]*>/)?.[0] ?? ""
     expect(button).toContain(`data-e2e="note-new"`)
     expect(button).toContain(`type="button"`)
@@ -270,12 +272,17 @@ describe("PageAction", () => {
     const link = render(<PageAction label="New" Icon={IconPlus} href="/new" disabled />)
     expect(link).toContain(`aria-disabled="true"`)
     expect(link).not.toContain("href=")
+    for (const html of [button, link]) {
+      expect(html).toContain("New</span>")
+      expect(html).not.toContain("sr-only")
+    }
   })
 
   it("is a link when given `href`", () => {
     const html = render(<PageAction label="New note" Icon={IconPlus} href="/notes/new" />)
     expect(html).toMatch(/^<a [^>]*href="\/notes\/new"/)
     expect(html).not.toContain("<button")
+    expect(html).not.toContain("sr-only")
   })
 })
 

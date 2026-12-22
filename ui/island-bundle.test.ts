@@ -87,8 +87,10 @@ const ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   "island-prose-code-copy.tsx": 16_000,
   // Below the default: a server-rendered blog index's tiny island, Preact hooks alone.
   "island-link-chips-scroll.tsx": 16_000,
-  // Tabs, the frame chrome, a lightbox and signals, after `buttonClassesJoined`: 36.3 KB (#1477).
-  "island-screen-tour.tsx": 38_000,
+  // Lightbox focus wrap and full-size controls bring signals to ImageGallery (37,375 bytes, #1138).
+  // ScreenTour already carries signals and reaches 40,035 bytes with the same controls (#1138).
+  "island-image-gallery.tsx": 38_000,
+  "island-screen-tour.tsx": 41_000,
   // Chips, a listbox of suggestions and the combobox behaviour they share, after `join`: 36.1 KB.
   // `matchEntry` from `@spy4x/platform` 1.140 returning label runs and a corrected query: 37.6 KB
   // (#1970, #1237).
@@ -128,7 +130,9 @@ const JOINED_BUTTON_ISLANDS = [
  * #1542's focus move to the shown slot takes it to 68.1 KB, past the old 68 KB ceiling.
  */
 const MERGING_ISLAND_CEILINGS: Readonly<Record<string, number>> = {
-  "island-button.tsx": 56_000,
+  // `Button`'s hotkey hint bundles `Kbd`'s key names: 55.9 KB, and 56.0 KB once `Kbd` named the
+  // page and menu keys (#2121).
+  "island-button.tsx": 57_000,
   "island-field.tsx": 45_000,
   "island-enhanced-form.tsx": 47_000,
   "island-pricing-table.tsx": 69_000,
@@ -150,7 +154,8 @@ const ARKTYPE_MARKER = "arkKind"
  * KB (199 KB). Both carry `tailwind-merge`.
  */
 const ARKTYPE_FREE_ISLAND_CEILINGS: Readonly<Record<string, number>> = {
-  "island-color-field.tsx": 61_000,
+  // 61.0 KB once `Field` passed its label target to the control through context (#2034).
+  "island-color-field.tsx": 62_000,
   "island-toggle-chips.tsx": 48_000,
 }
 
