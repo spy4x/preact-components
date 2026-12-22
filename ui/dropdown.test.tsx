@@ -1,7 +1,16 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { type JSX, options } from "preact"
 import { render } from "preact-render-to-string"
-import { Dropdown, DropdownItem, dropdownOpensUp, nextMenuIndex } from "./dropdown.tsx"
+import type { LinkClickEvent } from "./link.tsx"
+import { onAppPage } from "./testdata/page-at.ts"
+import {
+  Dropdown,
+  DropdownItem,
+  dropdownOpensUp,
+  dropdownShiftX,
+  nextMenuIndex,
+} from "./dropdown.tsx"
 
 /** The value of `name` on the first tag in `html` that matches `tag`, unescaped, or `undefined`. */
 function attrOf(html: string, tag: RegExp, name: string): string | undefined {
@@ -22,6 +31,21 @@ describe("Dropdown", () => {
     )
     expect(html).toContain("First")
     expect(html.endsWith("</div></details>")).toBe(true)
+  })
+
+  it("server-renders a dropdown inside another's panel out of the pc-menu group, so opening it leaves its parent open", () => {
+    const html = render(
+      <Dropdown trigger="Outer" triggerNamedByContent>
+        <Dropdown trigger="Inner" triggerNamedByContent>
+          <DropdownItem href="/a">First</DropdownItem>
+        </Dropdown>
+      </Dropdown>,
+    )
+    const details = html.match(/<details[^>]*>/g) ?? []
+
+    expect(details).toHaveLength(2)
+    expect(details[0]).toContain(`name="pc-menu"`)
+    expect(details[1]).not.toContain("name=")
   })
 
   it("leaves the fallback's panel to the details, not to a hidden class", () => {
@@ -620,5 +644,181 @@ describe("dropdownOpensUp", () => {
   it("flips up only once the panel and its gap fit above", () => {
     expect(dropdownOpensUp({ top: 337, bottom: 369 }, 330, 400)).toBe(false)
     expect(dropdownOpensUp({ top: 338, bottom: 370 }, 330, 400)).toBe(true)
+  })
+})
+
+describe("dropdownShiftX", () => {
+  const rows: {
+    case: string
+    panel: { left: number; right: number }
+    width: number
+    dx: number
+  }[] = [
+    {
+      case: "leaves a panel that fits where it is",
+      panel: { left: 100, right: 200 },
+      width: 320,
+      dx: 0,
+    },
+    {
+      case: "leaves a panel touching both edges, as a phone sheet",
+      panel: { left: 0, right: 390 },
+      width: 390,
+      dx: 0,
+    },
+    {
+      case: "leaves a panel touching the right edge",
+      panel: { left: 220, right: 320 },
+      width: 320,
+      dx: 0,
+    },
+    {
+      case: "moves a panel past the right edge left, to 16 px from it",
+      panel: { left: 250, right: 400 },
+      width: 320,
+      dx: -96,
+    },
+    {
+      case: "moves a panel past the left edge right, to 16 px from it",
+      panel: { left: -50, right: 100 },
+      width: 320,
+      dx: 66,
+    },
+    {
+      case: "keeps the left edge 16 px in when a right-overflowing panel is too wide",
+      panel: { left: 100, right: 400 },
+      width: 320,
+      dx: -84,
+    },
+    {
+      case: "keeps the left edge 16 px in when the panel overflows both edges",
+      panel: { left: -10, right: 400 },
+      width: 320,
+      dx: 26,
+    },
+    {
+      case: "keeps the left edge 16 px in on a window narrower than both gutters",
+      panel: { left: 0, right: 40 },
+      width: 20,
+      dx: 16,
+    },
+  ]
+  for (const row of rows) {
+    it(row.case, () => {
+      expect(dropdownShiftX(row.panel, row.width)).toBe(row.dx)
+    })
+  }
+})
+
+/** Render `item` to a string and return the click handler Preact gave its `<a>`. */
+function anchorClick(item: JSX.Element): (event: LinkClickEvent) => void {
+  let onClick: ((event: LinkClickEvent) => void) | undefined
+  const previous = options.vnode
+  options.vnode = (vnode) => {
+    if (vnode.type === "a") onClick = (vnode.props as JSX.AnchorHTMLAttributes).onClick as never
+    previous?.(vnode)
+  }
+  try {
+    render(item)
+  } finally {
+    options.vnode = previous
+  }
+  if (!onClick) throw new Error("the item rendered no <a> with an onClick")
+  return onClick
+}
+
+/** A plain click, with a `preventDefault` that records itself. */
+function plainClick(): LinkClickEvent & { cancelled: boolean } {
+  const event = {
+    button: 0,
+    ctrlKey: false,
+    metaKey: false,
+    shiftKey: false,
+    altKey: false,
+    defaultPrevented: false,
+    cancelled: false,
+    preventDefault() {
+      event.cancelled = true
+      event.defaultPrevented = true
+    },
+  }
+  return event
+}
+
+describe("DropdownItem newTab", () => {
+  onAppPage()
+
+  it("opens a link in a new tab without handing the opener over, and says so to a screen reader", () => {
+    const html = render(<DropdownItem href="https://jsr.io/x" newTab>Docs</DropdownItem>)
+
+    expect(html).toContain('target="_blank"')
+    expect(html).toContain('rel="noopener"')
+    expect(html).toContain('<span class="sr-only"> (opens in a new tab)</span>')
+    expect(html).toMatch(/<svg[^>]*aria-hidden="true"/)
+  })
+
+  it("draws the icon and the hidden words after the text", () => {
+    const html = render(<DropdownItem href="/a" newTab>Docs</DropdownItem>)
+
+    expect(html.indexOf("Docs")).toBeLessThan(html.indexOf("<svg"))
+    expect(html.indexOf("<svg")).toBeLessThan(html.indexOf("sr-only"))
+  })
+
+  it("leaves a link that is not newTab in its own tab", () => {
+    const html = render(<DropdownItem href="/a">Docs</DropdownItem>)
+
+    expect(html).not.toContain("target=")
+    expect(html).not.toContain("rel=")
+    expect(html).not.toContain("sr-only")
+    expect(html).not.toContain("<svg")
+  })
+
+  it("ignores newTab on a button", () => {
+    const html = render(<DropdownItem newTab>Docs</DropdownItem>)
+
+    expect(html).toContain("<button")
+    expect(html).not.toContain("target=")
+    expect(html).not.toContain("sr-only")
+  })
+
+  it("takes the words a screen reader hears from labels.newTab", () => {
+    const html = render(
+      <DropdownItem href="/a" newTab labels={{ newTab: "(ouvre un nouvel onglet)" }}>
+        Docs
+      </DropdownItem>,
+    )
+
+    expect(html).toContain("(ouvre un nouvel onglet)")
+    expect(html).not.toContain("(opens in a new tab)")
+  })
+
+  it("never routes a plain click through navigate, and leaves the click to the browser", () => {
+    const calls: string[] = []
+    const event = plainClick()
+
+    anchorClick(
+      <DropdownItem href="/a" newTab navigate={(href) => calls.push(href)}>Docs</DropdownItem>,
+    )(event)
+
+    expect(calls).toEqual([])
+    expect(event.cancelled).toBe(false)
+  })
+
+  it("still routes a plain click on a same-tab link through navigate", () => {
+    const calls: string[] = []
+
+    anchorClick(
+      <DropdownItem href="/a" navigate={(href) => calls.push(href)}>Docs</DropdownItem>,
+    )(plainClick())
+
+    expect(calls).toEqual(["/a"])
+  })
+
+  it("cancels a click on a busy newTab link, so no tab opens", () => {
+    const event = plainClick()
+
+    anchorClick(<DropdownItem href="/a" newTab busy>Docs</DropdownItem>)(event)
+
+    expect(event.cancelled).toBe(true)
   })
 })

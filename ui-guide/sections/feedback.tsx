@@ -1633,7 +1633,11 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
       },
       { name: "title", type: "string", description: "The first line, in a heavier weight." },
       { name: "children", type: "ComponentChildren", description: "The body under the title." },
-      { name: "action", type: "ComponentChildren", description: "A button or link beside it." },
+      {
+        name: "action",
+        type: "ComponentChildren",
+        description: "A button or link: under the text on a phone, beside it from `sm`.",
+      },
       {
         name: "urgent",
         type: "boolean",
@@ -1678,6 +1682,11 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
   Your card was declined, so the plan renews on the free tier.
 </Notice>
 
+// A one-line body is centred on its action; a longer one keeps its first line at the top:
+<Notice action={<Button size="sm" variant="outline">Review</Button>}>
+  Two invoices are waiting for your approval.
+</Notice>
+
 // Standing instructions that arrive after a fetch, found while reading:
 <Notice live={false} title="Public demo">
   Anyone can sign in with this account.
@@ -1709,6 +1718,21 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
             {body}
           </Notice>
         ))}
+        <Notice
+          data-e2e="notice-one-line"
+          action={<Button size="sm" variant="outline">Review</Button>}
+        >
+          Two invoices are waiting for your approval.
+        </Notice>
+        <Notice
+          data-e2e="notice-long"
+          action={<Button size="sm" variant="outline">Review</Button>}
+        >
+          The sync of your workspace paused overnight while the server was updated, and the changes
+          you made offline were kept in this browser. They are sent the next time you open the app,
+          in the order you made them, and anyone who opens the same record meanwhile sees the older
+          copy until then, with a note that newer changes wait.
+        </Notice>
         <DismissibleNoticeDemo />
       </Stack>
     ),

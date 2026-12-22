@@ -130,8 +130,9 @@ const HOLD_TOLERANCE = 8
  * browser that had no touch screen when the page loaded.
  *
  * Release drops, and Escape or a pointer the browser cancels puts back. The click a release fires
- * after a drag is swallowed, so a drag never also opens what it dragged; that holds too when the
- * component calls `end` mid-drag, as a live update under the drag does. Unmounting mid-drag
+ * after a drag is swallowed, and so is the one a release fires after Escape, so a drag never also
+ * opens what it dragged; that holds too when the component calls `end` mid-drag, as a live update
+ * under the drag does. Unmounting mid-drag
  * leaves no listener, timer or frame loop behind.
  *
  * @param steps What the component does at each step; the latest render's are used.
@@ -177,12 +178,15 @@ export function usePointerDrag(
     latest.current.move(current.lastX, current.lastY)
   }
 
-  /** End a drag through `step`; after a release, swallow its click. */
-  const finish = (step: "drop" | "cancel", released: boolean) => {
+  /**
+   * End a drag through `step`. `clickFollows`: a click can still come, after a release or after
+   * Escape while the button is held; swallow it.
+   */
+  const finish = (step: "drop" | "cancel", clickFollows: boolean) => {
     const current = press.current
     end()
     if (current === null || !current.dragging) return
-    if (released) swallowNextClick()
+    if (clickFollows) swallowNextClick()
     latest.current[step](current.id)
   }
 
@@ -234,7 +238,7 @@ export function usePointerDrag(
       // Escape stays with the drag, so a dialog around it does not close too.
       e.preventDefault()
       e.stopPropagation()
-      finish("cancel", false)
+      finish("cancel", true)
     }, { signal: stop.signal, capture: true })
   }
 

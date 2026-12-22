@@ -281,7 +281,7 @@ POST_LIST_LABELS	constant	@spy4x/preact-ui	The English words `PostList` shows wh
 PREV_NEXT_LABELS	constant	@spy4x/preact-ui	The English words `PrevNext` shows when the caller passes none.
 PROSE_LABELS	constant	@spy4x/preact-ui	The English words `Prose` adds when the caller passes none.
 Page	component	@spy4x/preact-ui	The content column of a page: a readable maximum width, centred, with the page gutter (16 px on a phone, 24 px from `sm`, 32 px from `lg`) and the `xl` gap (32 px) between its sections.
-PageAction	component	@spy4x/preact-ui	A page header's primary action: icon and label from `sm` up, the icon alone on a phone.
+PageAction	component	@spy4x/preact-ui	A page header's primary action, with an icon and a visible label at every width.
 PageHeader	component	@spy4x/preact-ui	The header a page starts with: an optional back arrow, the title (and a subtitle) at the start, the primary action and an optional "More actions" menu at the end.
 PageHero	component	@spy4x/preact-ui	The top band of an inner page on a public site: an eyebrow, the page's `<h1>`, a lead and its buttons, in the marketing column (`max-w-6xl`) with a hairline under it.
 PageHeroAuthor	type	@spy4x/preact-ui	The person who wrote a page, named in `PageHero`'s meta line.
@@ -333,7 +333,7 @@ RunStepState	type	@spy4x/preact-ui	Where a step of a run stands.
 RunSteps	component	@spy4x/preact-ui	A fixed list of the steps of a run, such as a benchmark or an import, each with its state, a hint, and once done its value and a verdict.
 RunStepsLabels	type	@spy4x/preact-ui	The word each state shows in the value's place, until a done step has its value.
 SECTION_HEADING_LABELS	constant	@spy4x/preact-ui	The English words `SectionHeading` shows when the caller passes none.
-SITE_SEARCH_PAGE	constant	@spy4x/preact-ui	Where `SiteSearch`'s trigger leads until the page hydrates: the site's search page at `/search`, with the query in `q`.
+SITE_SEARCH_PAGE	constant	@spy4x/preact-ui	Where `SiteSearch`'s trigger leads until the page hydrates, unless its `searchPage` prop says otherwise: the site's search page at `/search`, with the query in `q`.
 SUBSCRIBE_FORM_LABELS	constant	@spy4x/preact-ui	The English defaults of `SubscribeFormLabels`.
 SWIPE_MIN_PX	constant	@spy4x/preact-ui	How far, in CSS pixels, one finger must travel sideways for a swipe to change the image.
 ScreenTour	component	@spy4x/preact-ui	A product walkthrough: named steps as tabs, beside one plain, browser or phone frame whose screenshot swaps when a step is picked, with the step's caption and line of text under it.
@@ -437,6 +437,9 @@ UsageMeter	component	@spy4x/preact-ui	How much of a limit is used: a budget's sp
 UsageMeterLabels	type	@spy4x/preact-ui	Every word `UsageMeter` renders or announces.
 UsageMeterState	type	@spy4x/preact-ui	Where a reading stands against its limit.
 UsageReading	type	@spy4x/preact-ui	The numbers `UsageMeter` draws, worked out from a reading and its limit.
+VirtualList	component	@spy4x/preact-ui	Render the visible portion of a variable-height list, keeping its headings and keyboard focus.
+VirtualListHandle	type	@spy4x/preact-ui	Page navigation for a mounted VirtualList.
+VirtualListItem	type	@spy4x/preact-ui	A heading or row with a stable key unique across the entire list.
 WHEN_LABELS	constant	@spy4x/preact-ui	The English words of `When` and `OnDay`.
 WallClockOccurrence	type	@spy4x/preact-ui	Which of the two instants a repeated wall-clock time names: before or after the clocks go back.
 When	component	@spy4x/preact-ui	A moment as its distance from now, `3 days ago`, in a `<time datetime>` whose hover text is the exact instant in the person's format (`FormatContext`).
@@ -604,8 +607,10 @@ SubscriptionStatusValue	type	@spy4x/preact-ui/billing	A subscription status: thi
 ConfirmDialogSecondaryAction	type	@spy4x/preact-ui/confirm-dialog	The optional third answer of a `ConfirmDialog`, between cancel and confirm.
 CommandPaletteSelectDetails	type	@spy4x/preact-ui/command-palette	What a pick tells `onSelect` and `run` besides the option.
 CommandPaletteTrigger	type	@spy4x/preact-ui/command-palette	What a `CommandPalette`'s `trigger` function gets to draw a trigger of its own, such as an app shell's search button.
+DropdownItemLabels	type	@spy4x/preact-ui/dropdown	The words of a `DropdownItem`, each with an English default.
 MENU_GROUP	constant	@spy4x/preact-ui/dropdown	The `name` of the exclusive `<details>` group that every library menu drawn as a `<details>` joins: a `Dropdown` before it hydrates, and `SiteHeader`'s mobile menu.
 dropdownOpensUp	helper	@spy4x/preact-ui/dropdown	Whether a `vertical="auto"` menu opens upward.
+dropdownShiftX	helper	@spy4x/preact-ui/dropdown	How far an open panel moves sideways to stay on screen, in pixels; negative moves it left.
 enhancedFormMessage	helper	@spy4x/preact-ui/enhanced-form	The live region's text for one status, so a test can assert every message directly.
 FieldCount	type	@spy4x/preact-ui/field	The character count of a `Field` whose text has a limit: "1,850 / 2,000" at the hint row's inline end, shown only near the limit so a short text stays quiet.
 FieldLabelFor	type	@spy4x/preact-ui/field	What `Field`'s own label points at through `for`.

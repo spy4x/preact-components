@@ -3,6 +3,7 @@ import { describe, it } from "@std/testing/bdd"
 import { render } from "preact-render-to-string"
 import { type CurrencyOption, currencyOptions } from "@spy4x/platform/universal/money-core"
 import { CurrencyField, filterCurrencies } from "./currency-field.tsx"
+import { Field } from "./field.tsx"
 
 const OPTIONS = currencyOptions("en")
 const codes = (query: string, recent?: string[]) =>
@@ -97,6 +98,46 @@ describe("CurrencyField", () => {
     expect(html).not.toContain('aria-label="Currency"')
   })
 
+  describe("inside a Field", () => {
+    const field = (props: Record<string, unknown>, own: Record<string, unknown> = {}) =>
+      render(
+        <Field id="cur" {...props}>
+          <CurrencyField value={null} onChange={() => {}} options={OPTIONS} {...own} />
+        </Field>,
+      )
+    const input = (html: string) => /<input[^>]*>/.exec(html)?.[0] ?? ""
+
+    it("leaves the name to the Field's label, which points at its input", () => {
+      const html = field({ label: "Billing currency" })
+      expect(html).toContain('for="cur"')
+      expect(input(html)).toContain('id="cur"')
+      expect(input(html)).not.toContain("aria-label=")
+    })
+
+    it("drops its own ariaLabel too while the Field's label names it", () => {
+      const html = field({ label: "Billing currency" }, { ariaLabel: "Billing currency" })
+      expect(input(html)).not.toContain("aria-label=")
+    })
+
+    it("keeps the name Currency when the Field has no label", () => {
+      expect(input(field({}))).toContain('aria-label="Currency"')
+    })
+
+    it("keeps the name Currency when the Field's label points elsewhere or nowhere", () => {
+      expect(input(field({ label: "Billing currency", labelFor: false })))
+        .toContain('aria-label="Currency"')
+      expect(input(field({ label: "Billing currency", labelFor: "other" })))
+        .toContain('aria-label="Currency"')
+    })
+
+    it("keeps the name Currency for an id no Field's label points at", () => {
+      const html = render(
+        <CurrencyField id="cur" value={null} onChange={() => {}} options={OPTIONS} />,
+      )
+      expect(input(html)).toContain('aria-label="Currency"')
+    })
+  })
+
   describe("optionNote", () => {
     const BTC = { code: "BTC", name: "Bitcoin", symbol: "₿", decimals: 8, aliases: ["BTC", "₿"] }
     const WITH_COIN = [...OPTIONS, BTC]
@@ -165,8 +206,14 @@ describe("CurrencyField", () => {
         new RegExp(`<li[^>]*role="option"[^>]*>(?:(?!</li>).)*?>${code}<.*?</li>`),
       )?.[0]
       expect(row).toBeDefined()
-      return row!.match(/<span class="text-muted" aria-hidden="true">([^<]*)<\/span>/)?.[1] ?? null
+      return row!.match(/<bdi class="text-muted" aria-hidden="true">([^<]*)<\/bdi>/)?.[1] ?? null
     }
+
+    it("isolates the symbol in a bdi, so A$ keeps its order on a right-to-left page", () => {
+      const html = render(<CurrencyField value={null} onChange={() => {}} options={OPTIONS} />)
+
+      expect(html).toContain('<bdi class="text-muted" aria-hidden="true">A$</bdi>')
+    })
 
     it("shows the narrow symbol when the symbol is only the code", () => {
       expect(symbolOf(OPTIONS, "THB")).toBe("฿")

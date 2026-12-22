@@ -10,6 +10,8 @@ InstallPromptNavigator	type	@spy4x/preact-signals	The slice of `navigator` this 
 InstallPromptPorts	type	@spy4x/preact-signals	Everything the store needs from the outside.
 InstallPromptStore	type	@spy4x/preact-signals	The install state, and the wiring that keeps it current.
 InstallPromptTarget	type	@spy4x/preact-signals	Event port.
+ListState	type	@spy4x/preact-signals	A filtered list read from the server, and what the page shows while it loads or fails.
+ListStore	type	@spy4x/preact-signals	The state of a filtered list and the action that reloads it.
 Model	type	@spy4x/preact-signals	The minimum a row must have for the store to manage it.
 ModelSchemas	type	@spy4x/preact-signals	Payload and row schemas for a model.
 ModelStore	type	@spy4x/preact-signals	A built store: the common base, plus whatever `extraOps` and `selectors` added.
@@ -40,6 +42,7 @@ PushSubscriptionData	type	@spy4x/preact-signals	A push subscription as `PushSubs
 PushSubscriptionLike	type	@spy4x/preact-signals	The slice of `PushSubscription` this store uses.
 PushSubscriptionStore	type	@spy4x/preact-signals	The push state of this device, and the actions that change it.
 PushVisibility	type	@spy4x/preact-signals	Page-visibility port.
+ReadGuard	type	@spy4x/preact-signals	Hands out reads in order; only the newest one started is current.
 RemoteEvent	enum	@spy4x/preact-signals	Event kinds a remote (websocket) feed can announce.
 SettingsSaveOutcome	type	@spy4x/preact-signals	Outcome of `SettingsSignals.save`.
 SettingsSaveRequest	type	@spy4x/preact-signals	A save request as the server's `saveSettings` reads it: the version it is based on, the value.
@@ -67,10 +70,12 @@ ToastVariant	type	@spy4x/preact-signals	Kind of a toast, selecting its colour an
 UrlFilters	type	@spy4x/preact-signals	Result of `useUrlFilters`.
 buildModelStore	helper	@spy4x/preact-signals	Build a CRUD store for one collection.
 createInstallPrompt	helper	@spy4x/preact-signals	Create an install prompt store.
+createListState	helper	@spy4x/preact-signals	Create a `ListStore` that reads with `load` and applies only the newest read's outcome.
 createNow	helper	@spy4x/preact-signals	Create a store holding the current time.
 createOnboardingState	helper	@spy4x/preact-signals	Create an onboarding store over the app's step facts and a port for the dismissed flag.
 createOnlineStatus	helper	@spy4x/preact-signals	Create an online status store.
 createPushSubscription	helper	@spy4x/preact-signals	Create the push store of this device.
+createReadGuard	helper	@spy4x/preact-signals	Create a `ReadGuard`, independent of every other guard.
 createSettingsStore	helper	@spy4x/preact-signals	Create a synced settings store for one app's settings definition.
 createStoredInstallPrompt	helper	@spy4x/preact-signals	Create an install prompt store that remembers "not now" in the browser's storage.
 createThemeStore	helper	@spy4x/preact-signals	Create a theme store.
