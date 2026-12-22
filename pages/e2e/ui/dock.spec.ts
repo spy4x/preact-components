@@ -46,8 +46,8 @@ function near(actual: number, expected: number, what: string): void {
 }
 
 /**
- * Puts focus on the dock's toggle and waits until the item's keys listen: the item draws its `1`
- * hint in the render focus causes, and Preact attaches the key listener after the next frame.
+ * Focusing the toggle enables the item's shortcuts. Preact attaches the key listener after the
+ * next frame following the aria-keyshortcuts update.
  */
 async function focusInside(page: Page, toggle: Locator): Promise<void> {
   await toggle.focus()
@@ -66,8 +66,8 @@ export const specs: readonly Spec[] = [
   {
     name:
       "Dock: collapsed it is one toggle named Decisions: 3, expanded a region named Decisions; " +
-      "Escape on a button or in an empty field collapses it and focuses the toggle, Escape in a " +
-      "field with text does not; axe passes both ways",
+      "Escape dismisses the shortcut hint before collapsing the dock and focusing the toggle; " +
+      "Escape in a note collapses the dock only if empty; axe passes both ways",
     pageId: "ui",
     run: async (page) => {
       const { dock, toggle, region, expanded, focusIsOn } = await showDock(page)
@@ -95,7 +95,15 @@ export const specs: readonly Spec[] = [
 
       await toggle.click()
       await expanded(true)
-      await dock.getByRole("button", { name: /Release today/ }).focus()
+      await page.mouse.move(0, 0)
+      const choice = dock.getByRole("button", { name: /Release today/ })
+      const hint = dock.getByRole("tooltip")
+      await choice.focus()
+      await hint.filter({ hasText: /^1$/ }).waitFor()
+      await page.keyboard.press("Escape")
+      await hint.waitFor({ state: "hidden" })
+      await focusIsOn(choice)
+      await expanded(true)
       await page.keyboard.press("Escape")
       await expanded(false)
       await focusIsOn(toggle)
