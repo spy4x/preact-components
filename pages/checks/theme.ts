@@ -1978,7 +1978,7 @@ async function accentChecks(devtools: Devtools): Promise<void> {
       // The primary Button's label sits on --color-primary-fill and --color-primary-fill-hover:
       // step 900/800 with the accent label in light, step 500/400 with near-black in dark. The
       // resting fills and label are read off the Button card itself; the hover fills are read as
-      // token colours, since no pointer rests on the button here. primaryButtonFillCheck in ui.ts
+      // token colours, since no pointer rests on the button here. The Button Playwright spec
       // hovers the real button for the default accent.
       const button = document.querySelector("#demo-Button button")
       const lowContrast = []
