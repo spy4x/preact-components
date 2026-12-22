@@ -9,7 +9,7 @@ import { Stack } from "@spy4x/preact-ui/layout"
 import { Table } from "@spy4x/preact-ui/table"
 import { batch, effect, type ReadonlySignal, type Signal, useSignal } from "@preact/signals"
 import type { ComponentChildren, JSX } from "preact"
-import { useEffect, useId, useRef } from "preact/hooks"
+import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks"
 import { filterRows } from "@spy4x/platform/universal/text"
 import { useLabels } from "@spy4x/preact-ui/i18n"
 import { listSettled } from "./list-settled.ts"
@@ -74,10 +74,7 @@ export interface CrudListBaseProps<M extends CrudModel> {
   actionsLabel?: string
   /** Where the add action points: the page header's primary action. Omit to hide it. */
   addHref?: string
-  /**
-   * Label of the add action. Defaults to `"Add new"`. Shown from `sm` up and always its
-   * accessible name; a phone shows the plus icon alone.
-   */
+  /** Visible and accessible name of the add action. Defaults to `"Add new"`. */
   addLabel?: string
   /** Whether the current user may add. Defaults to `true`. */
   canAdd?: () => boolean
@@ -351,10 +348,11 @@ export function CrudList<M extends CrudModel>(props: CrudListProps<M>): JSX.Elem
       <ErrorState message={error?.message ?? null} class="mx-0 max-w-none text-start" />
 
       {
-        // Wraps on a narrow screen rather than squeezing the Status select to one letter. The row
-        // gap clears the select's label, which `-mt-6` lifts above its own line.
+        // Wraps on a narrow screen rather than squeezing the Status select to one letter. The
+        // select's label stays in the flow, so the list's gap spaces it from the header, and
+        // `items-end` lines the search box up with the select under it.
       }
-      <div class="flex flex-wrap gap-x-2 gap-y-8 items-center">
+      <div class="flex flex-wrap gap-x-2 gap-y-4 items-end">
         <SearchBox
           value={query}
           placeholder={words.searchPlaceholder}
@@ -471,20 +469,29 @@ function SearchBox(
     })
   }
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const timer = setTimeout(commit, delay ?? defaultSearchDelay)
     return () => clearTimeout(timer)
-  }, [draft.value])
+  }, [draft.value, value])
 
   // A signal effect, so the draft follows in the same task as the write. A render effect waits for
   // the next paint, and what happened in between was lost: the late effect put the old term back
   // into a field the person had just typed in, or the typing pause committed the old draft over a
   // term set from outside. Keyed on the signal, so a caller that hands over another one is followed.
-  useEffect(() =>
+  useLayoutEffect(() =>
     effect(() => {
       const settled = value.value
       if (settled !== draft.peek().trim()) draft.value = settled
     }), [value])
+
+  // Subscribe first so the initial signal read cannot undo typing before hydration. An untouched
+  // server field follows the address, which may already name a different search on the client.
+  const field = useRef<HTMLInputElement>(null)
+  useLayoutEffect(() => {
+    const input = field.current!
+    if (input.value !== input.defaultValue) draft.value = input.value
+    else if (input.value !== draft.peek()) input.value = draft.peek()
+  }, [])
 
   return (
     <form
@@ -495,6 +502,7 @@ function SearchBox(
       }}
     >
       <input
+        ref={field}
         type="text"
         placeholder={placeholder}
         aria-label={fieldLabel ?? placeholder}
@@ -526,7 +534,8 @@ function StatusSelect(
 ) {
   const id = useId()
   return (
-    <div class="-mt-6 shrink-0">
+    // A flex column, so the inline-flex label sits in no line box, whose strut put 3 px above it.
+    <div class="flex shrink-0 flex-col">
       <label class="pc-label" for={id}>{label}</label>
       <div>
         <select

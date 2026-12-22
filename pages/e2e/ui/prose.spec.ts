@@ -1,5 +1,6 @@
 import type { Locator, Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
+import { checkEdges } from "../scroll-region.ts"
 import { axeCleanIn } from "../axe-clean.ts"
 import { beforeAndAfterHydration, withoutScripts } from "./shared.ts"
 
@@ -95,6 +96,88 @@ const noGrowthSpecs: Spec[] = [
 
 export const specs: readonly Spec[] = [
   ...noGrowthSpecs,
+  ...(["light", "dark"] as const).map((colorScheme): Spec => ({
+    name:
+      `Prose tables at 390 px, ${colorScheme}: only edges hiding columns are shaded in LTR and RTL`,
+    pageId: "ui",
+    colorScheme,
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      const regions = page.locator("#demo-Prose [data-prose-table]")
+      const wide = regions.and(page.getByRole("region", { name: "Limits", exact: true }))
+      const fit = regions.and(page.getByRole("region", { name: "Files", exact: true }))
+      await wide.getByText("https://hooks.example.com/jobs/failed").waitFor()
+      await page.evaluate(() => document.fonts.ready)
+      // Keep the real widths, but remove text, rules and chips from the pixel samples.
+      await regions.locator("tr").evaluateAll((rows) => {
+        for (const row of rows) row.style.visibility = "hidden"
+      })
+      if (await fit.evaluate((box) => box.scrollWidth > box.clientWidth)) {
+        throw new Error("the Files table does not fit")
+      }
+      for (const dir of ["ltr", "rtl"]) {
+        const rtl = dir === "rtl"
+        const end = await wide.evaluate((box, dir) => {
+          box.setAttribute("dir", dir)
+          box.scrollLeft = 0
+          return (box.scrollWidth - box.clientWidth) * (dir === "rtl" ? -1 : 1)
+        }, dir)
+        if (Math.abs(end) < 64) throw new Error(`only ${end}px to scroll in ${dir}`)
+        await checkEdges(wide, rtl, !rtl)
+        await wide.evaluate((box, end) => box.scrollLeft = end / 2, end)
+        await checkEdges(wide, true, true)
+        await checkEdges(fit, false, false)
+        await wide.evaluate((box, end) => box.scrollLeft = end, end)
+        await checkEdges(wide, !rtl, rtl)
+      }
+      await wide.evaluate((box) => {
+        box.style.minHeight = "32px"
+        box.replaceChildren()
+      })
+      await checkEdges(wide, false, false)
+    },
+  })),
+  ...(["light", "dark"] as const).map((palette): Spec => ({
+    name: `Prose on a phone, ${palette}: inline code wraps at underscores without changing the ` +
+      "selection or pushing a heading link off screen",
+    pageId: "ui",
+    colorScheme: palette,
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      const article = page.locator("#demo-Prose .pc-prose").first()
+      await page.evaluate(() => document.fonts.ready)
+      const code = article.locator("td code").filter({ hasText: "JOB_KEEP_DAYS" })
+      const lines = await code.evaluate((node) => {
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        const selection = document.getSelection()!
+        selection.removeAllRanges()
+        selection.addRange(range)
+        const copied = selection.toString()
+        selection.removeAllRanges()
+        if (copied !== "JOB_KEEP_DAYS") throw new Error(`selected "${copied}"`)
+        const rows = new Map<number, string>()
+        for (const text of node.childNodes) {
+          if (!(text instanceof Text)) continue
+          for (let i = 0; i < text.length; i++) {
+            range.setStart(text, i)
+            range.setEnd(text, i + 1)
+            const top = range.getBoundingClientRect().top
+            rows.set(top, (rows.get(top) ?? "") + text.data[i])
+          }
+        }
+        return [...rows.values()]
+      })
+      if (lines.join("|") !== "JOB_KEEP_|DAYS") throw new Error(`code lines: ${lines}`)
+
+      await page.setViewportSize({ width: 360, height: 844 })
+      const link = article.locator('a[href="#guide-prose-alerts"]')
+      await link.focus()
+      const box = await link.boundingBox()
+      if (!box || box.x < 0 || box.x + box.width > 360) throw new Error("heading link off screen")
+      await axeCleanIn(page, "#guide-prose-alerts, a[href='#guide-prose-alerts']")
+    },
+  })),
   ...(["light", "dark"] as const).map((palette): Spec => ({
     name: `Prose on a 390 px phone, ${palette}: a long code line keeps its words whole and ` +
       "scrolls inside the block, inline code and the block stand off the canvas, and axe finds " +

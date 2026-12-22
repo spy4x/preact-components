@@ -2,7 +2,7 @@
 import type { Locator, Page } from "playwright-core"
 import { axeCleanIn } from "./axe-clean.ts"
 import type { Spec } from "./runner.ts"
-import { showArabic } from "./ui/shared.ts"
+import { beforeAndAfterHydration, contrast, paintedRgb, showArabic } from "./ui/shared.ts"
 
 /** The list's visually hidden live region that says what a search or a status change left. */
 function resultRegion(card: Locator): Locator {
@@ -32,6 +32,35 @@ async function waitForValue(page: Page, input: Locator, value: string): Promise<
 }
 
 export const specs: readonly Spec[] = [
+  {
+    name: "CrudList: text typed before hydration filters the rows without another keystroke",
+    pageId: "crud",
+    run: async (page) => {
+      const card = page.locator("#demo-CrudList")
+      const field = card.getByPlaceholder("Search")
+      const rows = teamRows(card)
+      let typed = false
+      await beforeAndAfterHydration(page, async () => {
+        if (typed) return
+        typed = true
+        await field.fill("Supp ")
+        await field.evaluate((input: HTMLInputElement) => input.setSelectionRange(2, 2))
+      })
+      await rows.filter({ hasText: "Design" }).waitFor({ state: "detached" }).catch(() => {
+        throw new Error("Design still appears after typing Supp before hydration")
+      })
+      if (await rows.count() !== 1 || !await rows.filter({ hasText: "Support" }).count()) {
+        throw new Error("the early search should leave only Support")
+      }
+      if (await field.inputValue() !== "Supp ") throw new Error("the early draft changed")
+      const keptCaret = await field.evaluate((input: HTMLInputElement) =>
+        input === document.activeElement && input.selectionStart === 2 && input.selectionEnd === 2
+      )
+      if (!keptCaret) throw new Error("the early search lost focus or moved the caret")
+      await resultRegion(card).filter({ hasText: resultsText(1) }).waitFor()
+      return await axeCleanIn(page, "#demo-CrudList")
+    },
+  },
   {
     name: "CrudList: the Search button searches at once, without waiting for the typing pause",
     pageId: "crud",
@@ -758,6 +787,7 @@ export const specs: readonly Spec[] = [
         await rows.filter({ hasText: "Sales" }).waitFor()
         await rows.filter({ hasText: "Marketing" }).waitFor()
         await pager.locator(`[aria-current="page"]`).filter({ hasText: "2" }).waitFor()
+        if (await field.inputValue() !== "a") throw new Error(`${step}: the field should show "a"`)
         const now = await search()
         if (now !== "?q=a&page=2") throw new Error(`${step}: the address became "${now}"`)
       }
@@ -858,6 +888,9 @@ export const specs: readonly Spec[] = [
     name:
       "AssociationEditor: a store that throws on Delete leaves the dialog open with what went wrong, and the row as it was",
     pageId: "crud",
+    expectedConsoleError: (message) =>
+      message.args().length === 2 &&
+      /^Delete failed Error: the connection dropped(?:\n\s+at |$)/.test(message.text()),
     run: async (page) => {
       const card = page.locator("#demo-AssociationEditor")
       const rows = card.locator(`[data-e2e="association-rows"]`)
@@ -1137,6 +1170,135 @@ export const specs: readonly Spec[] = [
         )
       }
       return `button at ${buttonBox.x}–${buttonEnd}, inside ${padding} px of left padding`
+    },
+  },
+  {
+    name: "CrudList: the Status label sits the list's gap below the header, as other blocks do",
+    pageId: "crud",
+    run: async (page) => {
+      const card = page.locator("#demo-CrudList")
+      const header = card.locator("header").filter({
+        // The heading's name ends in the row count badge.
+        has: page.getByRole("heading", { name: /^Teams\s*\d*$/ }),
+      })
+      const label = card.locator("label").filter({ hasText: /^Status$/ })
+      const search = card.getByRole("textbox", { name: "Team name", exact: true })
+      const select = card.getByLabel("Status", { exact: true })
+      await label.scrollIntoViewIfNeeded()
+      const [headerBox, labelBox, searchBox, selectBox, gap] = await Promise.all([
+        header.boundingBox(),
+        label.boundingBox(),
+        search.boundingBox(),
+        select.boundingBox(),
+        // The list's Stack, whose gap spaces the header from the next block.
+        header.evaluate((element) => parseFloat(getComputedStyle(element.parentElement!).rowGap)),
+      ])
+      if (!headerBox || !labelBox || !searchBox || !selectBox) {
+        throw new Error("the header, the Status label or the toolbar is not drawn")
+      }
+      const labelGap = labelBox.y - (headerBox.y + headerBox.height)
+      if (Math.abs(labelGap - gap) > 1) {
+        throw new Error(`the Status label is ${labelGap} px below the header; the gap is ${gap} px`)
+      }
+      // The search box and the select still line up on one row.
+      const offset = searchBox.y + searchBox.height - (selectBox.y + selectBox.height)
+      if (Math.abs(offset) > 1) {
+        throw new Error(`the search box's bottom is ${offset} px off the select's`)
+      }
+      await page.setViewportSize({ width: 320, height: 800 })
+      const [field, status] = await Promise.all([search.boundingBox(), label.boundingBox()])
+      if (!field || !status || status.y <= field.y + field.height) {
+        throw new Error("at 320 px the Status label needs space below the search box")
+      }
+      return `the label is ${labelGap} px below the header, the gap ${gap} px`
+    },
+  },
+  ...(["dark", "light"] as const).map((colorScheme): Spec => ({
+    name: `CrudEditor: Save contrasts with the card and its label in ${colorScheme} mode`,
+    pageId: "crud",
+    colorScheme,
+    run: async (page) => {
+      const selector = `#demo-CrudEditor [data-e2e="archive-demo"] button[type="submit"]:enabled`
+      const save = page.locator(selector)
+      await save.scrollIntoViewIfNeeded()
+      const [card, fill, label] = await save.evaluate((button) => [
+        getComputedStyle(button.closest("form")!).backgroundColor,
+        getComputedStyle(button).backgroundColor,
+        getComputedStyle(button).color,
+      ])
+      const [surface, background, text] = await paintedRgb(page, [
+        [card],
+        [card, fill],
+        [card, fill, label],
+      ])
+      const edge = contrast(background, surface)
+      const ink = contrast(text, background)
+      const evidence = `Save on card ${edge.toFixed(2)}:1, label on Save ${ink.toFixed(2)}:1`
+      if (edge < 3 || ink < 4.5) throw new Error(evidence)
+      await axeCleanIn(page, selector)
+      return evidence
+    },
+  })),
+  {
+    name: "CrudEditor footer: at 375 px Cancel sits above a full-width Save on the last row, " +
+      "each at least 44 px tall; from sm up they share one row",
+    pageId: "crud",
+    run: async (page) => {
+      const demo = page.locator(`#demo-CrudEditor [data-e2e="archive-demo"]`)
+      const save = demo.getByRole("button", { name: "Save" })
+      const cancel = demo.getByRole("link", { name: "Cancel" })
+      const archive = demo.locator("label").filter({ has: page.getByRole("checkbox") })
+      const footer = save.locator("xpath=..")
+
+      /** The boxes of the footer's parts, and the footer's content box. */
+      const measure = async () => {
+        await save.scrollIntoViewIfNeeded()
+        const [saveBox, cancelBox, archiveBox, content] = await Promise.all([
+          save.boundingBox(),
+          cancel.boundingBox(),
+          archive.boundingBox(),
+          footer.evaluate((element) => {
+            const box = element.getBoundingClientRect()
+            const style = getComputedStyle(element)
+            return {
+              left: box.left + parseFloat(style.paddingLeft),
+              right: box.right - parseFloat(style.paddingRight),
+            }
+          }),
+        ])
+        if (!saveBox || !cancelBox || !archiveBox) throw new Error("the footer is not drawn")
+        return { save: saveBox, cancel: cancelBox, archive: archiveBox, content }
+      }
+
+      await page.setViewportSize({ width: 375, height: 800 })
+      await save.waitFor()
+      const phone = await measure()
+      const problems: string[] = []
+      if (phone.archive.y + phone.archive.height > phone.cancel.y + 1) {
+        problems.push("the archive checkbox is not on a row above Cancel")
+      }
+      if (phone.cancel.y + phone.cancel.height > phone.save.y + 1) {
+        problems.push("Cancel is not on a row above Save")
+      }
+      const saveWidth = phone.content.right - phone.content.left
+      if (Math.abs(phone.save.width - saveWidth) > 1) {
+        problems.push(`Save is ${phone.save.width} px wide in a ${saveWidth} px footer`)
+      }
+      for (const [name, box] of Object.entries(phone).filter(([name]) => name !== "content")) {
+        const height = (box as { height: number }).height
+        if (height < 44) problems.push(`${name} is ${height} px tall at 375 px`)
+      }
+
+      await page.setViewportSize({ width: 1280, height: 800 })
+      const desktop = await measure()
+      if (Math.abs(desktop.save.y - desktop.cancel.y) > 1 || desktop.save.x < desktop.cancel.x) {
+        problems.push("from sm up, Save does not follow Cancel on one row")
+      }
+      if (Math.abs(desktop.save.x + desktop.save.width - desktop.content.right) > 1) {
+        problems.push("from sm up, Save is not at the footer's end")
+      }
+      if (problems.length > 0) throw new Error(problems.join("; "))
+      return `at 375 px Save is ${phone.save.width} px wide, ${phone.save.height} px tall`
     },
   },
 ]

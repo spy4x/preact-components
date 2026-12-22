@@ -105,6 +105,55 @@ function edgeSpec(
   }
 }
 
+/** Check the outline toggle's fill, edge and label at rest and under the pointer (#1747). */
+function pressedSpecs(): Spec[] {
+  return RING_PALETTES.map((palette) => ({
+    name: `Button pressed: an outline toggle shows its state at rest and on hover, ${palette}`,
+    pageId: "ui",
+    colorScheme: palette === "light" ? "light" : "dark",
+    run: async (page) => {
+      if (palette === "ink") {
+        await page.evaluate(() => document.documentElement.setAttribute("data-theme", "ink"))
+        await page.locator(`html.dark[data-theme="ink"]`).waitFor({ state: "attached" })
+      }
+      const toggle = page.locator('#demo-Button button[title="outline toggle"]')
+      await toggle.and(page.locator('[aria-pressed="true"]')).waitFor()
+      await toggle.evaluate((button) => button.style.transition = "none")
+      await page.mouse.move(0, 0)
+      const rest = await toggle.evaluate(drawnEdge)
+      await toggle.hover()
+      const hover = await toggle.evaluate(drawnEdge)
+      await toggle.click()
+      await toggle.and(page.locator('[aria-pressed="false"]')).waitFor()
+      const offHover = await toggle.evaluate(drawnEdge)
+      await page.mouse.move(0, 0)
+      const offRest = await toggle.evaluate(drawnEdge)
+      const evidence = []
+      for (
+        const [state, on, off] of [["rest", rest, offRest], ["hover", hover, offHover]] as const
+      ) {
+        // The tint is translucent in dark. Measure it over both the stage and a card.
+        const [onStage, onSurface, text, border, behind, surface] = await paintedRgb(page, [
+          [on.behind, on.fill],
+          [on.surface, on.fill],
+          [on.label],
+          [on.border],
+          [on.behind],
+          [on.surface],
+        ])
+        const label = Math.min(contrast(text, onStage), contrast(text, onSurface))
+        const edge = Math.min(contrast(border, behind), contrast(border, surface))
+        const facts = `${state}: label ${label.toFixed(2)}:1, edge ${edge.toFixed(2)}:1`
+        if (on.fill === off.fill) throw new Error(`${facts}; the fill does not change`)
+        if (on.border === off.border) throw new Error(`${facts}; the edge does not change`)
+        if (label < 4.5 || edge < 3) throw new Error(`${facts}; wanted 4.5:1 and 3:1`)
+        evidence.push(facts)
+      }
+      return evidence.join("; ")
+    },
+  }))
+}
+
 /** The text variants, bordered or not, that must share one height at each size (#825). */
 const TEXT_VARIANTS = ["primary", "secondary", "outline", "ghost", "danger", "danger-ghost"]
 
@@ -217,6 +266,7 @@ function primaryFillSpecs(): Spec[] {
 
 export const specs: readonly Spec[] = [
   ...edgeSpecs(),
+  ...pressedSpecs(),
   ...primaryFillSpecs(),
   ...heightSpecs(),
 ]

@@ -1,7 +1,7 @@
 import type { Locator, Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
 import { axeCleanIn } from "../axe-clean.ts"
-import { beforeAndAfterHydration } from "./shared.ts"
+import { beforeAndAfterHydration, holdTimer } from "./shared.ts"
 
 /**
  * A controlled `Combobox` keeps its query when it closes (#874), and every `EnhancedForm` demo keeps
@@ -9,6 +9,78 @@ import { beforeAndAfterHydration } from "./shared.ts"
  */
 function comboboxAndFormGapSpecs(): Spec[] {
   return [
+    {
+      name: "Combobox: disabling during Create ignores a late success or failure",
+      pageId: "ui",
+      run: async (page) => {
+        const card = page.locator("#demo-Combobox")
+        const field = card.locator("#guide-combobox-category")
+        const toggle = card.getByRole("checkbox", { name: "Disable category" })
+        const fail = card.getByRole("checkbox", { name: "Make the next create fail" })
+        const selected = await field.inputValue()
+        for (const name of ["Gym", "Travel"]) {
+          if (name === "Travel") await fail.check()
+          await field.fill(name)
+          const finish = await holdTimer(page, 800)
+          await field.press("Enter")
+          await card.locator('[role="option"][aria-busy="true"]').waitFor()
+          await toggle.check()
+          await field.and(page.locator(":disabled")).waitFor()
+          await toggle.uncheck()
+          await field.and(page.locator(":enabled")).waitFor()
+          await finish()
+          if (await field.inputValue() !== selected || await field.getAttribute("aria-invalid")) {
+            throw new Error(`The canceled Create for ${name} changed the field`)
+          }
+        }
+      },
+    },
+    {
+      name: "Combobox: Tab skips a disabled field and disabling a search restores the selection",
+      pageId: "ui",
+      run: async (page) => {
+        const card = page.locator("#demo-Combobox")
+        const toggle = card.getByRole("checkbox", { name: "Disable the field" })
+        const field = card.getByRole("combobox", { name: "Settlement coin" })
+        const example = "div:has(> div > div > #guide-combobox-disabled)"
+        const note = card.locator(`${example} [data-e2e="controlled-value"]`)
+        const icon = field.locator("xpath=..").locator(":scope > span[aria-hidden=true]")
+        await field.and(page.locator(":disabled")).waitFor()
+        await icon.waitFor()
+        const clear = card.locator("#guide-combobox-coin").locator("xpath=..").getByRole("button")
+        await clear.press("Tab")
+        await toggle.and(page.locator(":focus")).waitFor()
+        await toggle.press("Space")
+        await field.click({ position: { x: 16, y: 16 } })
+        await icon.waitFor({ state: "detached" })
+        await field.press("ArrowDown")
+        await field.press("Enter")
+        await icon.waitFor()
+        if (await field.inputValue() !== "ETH") throw new Error("ArrowDown did not pick ETH")
+        await field.fill("EUR")
+        await field.and(page.locator('[aria-expanded="true"]')).waitFor()
+        await note.filter({ hasText: /^selected ETH · query "EUR"$/ }).waitFor()
+        // A pointer press would dismiss the list before the disabled prop changes.
+        await toggle.evaluate((box) => (box as HTMLInputElement).click())
+        await field.and(page.locator(':disabled[aria-expanded="false"]')).waitFor()
+        await icon.waitFor()
+        if (
+          await field.inputValue() !== "ETH" || await field.getAttribute("aria-activedescendant")
+        ) {
+          throw new Error("Disabling left a search or active option in the field")
+        }
+        const locked = await note.textContent()
+        if (locked !== "selected ETH") throw new Error(`Disabled coin note read "${locked}"`)
+        const report = await axeCleanIn(page, example)
+        await toggle.press("Space")
+        await field.and(page.locator(':enabled[aria-expanded="false"]')).waitFor()
+        const unlocked = await note.textContent()
+        if (unlocked !== "selected ETH") throw new Error(`Re-enabled coin note read "${unlocked}"`)
+        await field.fill("SOL")
+        await note.filter({ hasText: /^selected ETH · query "SOL"$/ }).waitFor()
+        return report
+      },
+    },
     {
       name:
         "Combobox: blurring a controlled search field leaves its query alone and fetches nothing",

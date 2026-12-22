@@ -1633,7 +1633,11 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
       },
       { name: "title", type: "string", description: "The first line, in a heavier weight." },
       { name: "children", type: "ComponentChildren", description: "The body under the title." },
-      { name: "action", type: "ComponentChildren", description: "A button or link beside it." },
+      {
+        name: "action",
+        type: "ComponentChildren",
+        description: "A button or link: under the text on a phone, beside it from `sm`.",
+      },
       {
         name: "urgent",
         type: "boolean",
@@ -1939,7 +1943,7 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
         name: "onCancel",
         type: "() => boolean | void",
         description:
-          "Called on cancel; unmount the dialog to close it. Return `false` to keep Escape or the cross from closing it.",
+          "Cancel calls `onCancel` and leaves the dialog open until you unmount it, while Escape, the close button and enabled backdrop clicks call it and close the dialog unless it returns `false`.",
       },
       {
         name: "confirmLabel",
