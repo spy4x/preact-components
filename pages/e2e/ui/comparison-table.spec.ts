@@ -1,10 +1,140 @@
 import type { Locator, Page } from "playwright-core"
+import { poll } from "../../checks/harness.ts"
 import type { Spec } from "../runner.ts"
 import { axeCleanIn } from "../axe-clean.ts"
 
 /** The scrolling box of the guide's `ComparisonTable` card: 0 compares four products, 1 two. */
 function comparisonScroller(page: Page, index: 0 | 1): Locator {
   return page.locator(`#demo-ComparisonTable [data-e2e="comparison-scroller"]`).nth(index)
+}
+
+/** At 375px the first column covers the moving values without pushing the page sideways. */
+const comparisonScrollSpec: Spec = {
+  name: "ComparisonTable: at 375px only the table scrolls, its title fits and its first column " +
+    "stays opaque over the moving cells",
+  pageId: "ui",
+  run: async (page) => {
+    await page.setViewportSize({ width: 375, height: 900 })
+    const box = comparisonScroller(page, 0)
+    await box.scrollIntoViewIfNeeded()
+    const measure = () =>
+      box.evaluate((node) => {
+        const root = document.documentElement
+        const parent = node.parentElement
+        const title = parent?.querySelector('[data-e2e="comparison-title"]')
+        const table = node.querySelector("table")
+        const second = table?.querySelector("thead tr > :nth-child(2)")
+        if (!parent || !title || !table || !second) {
+          throw new Error("missing ComparisonTable container, title, table or second header")
+        }
+        const { left, right } = title.getBoundingClientRect()
+        const clipped = title.scrollWidth - title.clientWidth
+        if (left < 0 || right > root.clientWidth || clipped > 0 || !title.checkVisibility()) {
+          throw new Error(
+            `at scrollLeft ${node.scrollLeft}px the title spans ${left}–${right}px, clipped ${clipped}px`,
+          )
+        }
+        return {
+          pageOverflow: root.scrollWidth - root.clientWidth,
+          pastViewport: parent.getBoundingClientRect().right - root.clientWidth,
+          overflow: node.scrollWidth - node.clientWidth,
+          left: node.scrollLeft,
+          first: [...table.querySelectorAll("tr > :first-child")].map((cell) =>
+            cell.getBoundingClientRect().left
+          ),
+          second: second.getBoundingClientRect().left,
+        }
+      })
+    await box.evaluate((node) => node.scrollTo({ left: 0, behavior: "instant" }))
+    const before = await measure()
+    await box.evaluate((node) => node.scrollTo({ left: 120, behavior: "instant" }))
+    // Playwright waits for stable geometry after the resize, even if content above shifted.
+    await box.scrollIntoViewIfNeeded()
+    const after = await measure()
+    const moved = after.left - before.left
+    const second = before.second - after.second
+    const detail =
+      `page overflow ${after.pageOverflow}px, parent past viewport ${after.pastViewport}px, ` +
+      `box overflow ${after.overflow}px, scrolled ${moved}px, second column moved ${second}px`
+    if (after.pageOverflow > 0 || after.pastViewport > 0 || after.overflow <= 0 || moved <= 0) {
+      throw new Error(detail)
+    }
+    if (
+      before.first.length < 2 || before.first.length !== after.first.length ||
+      before.first.some((left, i) => Math.abs(left - after.first[i]) >= 0.5) ||
+      Math.abs(second - moved) >= 0.5
+    ) {
+      throw new Error(`${detail}, first column from ${before.first} to ${after.first}`)
+    }
+    await box.evaluate((node, count) => {
+      const cells = node.querySelectorAll("table tr > :first-child")
+      if (cells.length !== count) throw new Error("the first column changed before hit testing")
+      const canvas = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true })
+      if (!canvas) throw new Error("cannot sample cell background opacity")
+      for (const cell of cells) {
+        const rect = cell.getBoundingClientRect()
+        const x = rect.left + rect.width / 2
+        const y = rect.top + rect.height / 2
+        const label = cell.textContent.trim().slice(0, 30)
+        if (x < 0 || x >= innerWidth || y < 0 || y >= innerHeight) {
+          throw new Error(`"${label}" centre (${x}, ${y}) is outside the viewport`)
+        }
+        const onTop = cell.contains(document.elementFromPoint(x, y))
+        const under = [...cell.parentElement!.children].slice(1).some((other) => {
+          const at = other.getBoundingClientRect()
+          return at.left <= x && x <= at.right && at.top <= y && y <= at.bottom
+        })
+        canvas.clearRect(0, 0, 1, 1)
+        canvas.fillStyle = getComputedStyle(cell).backgroundColor
+        canvas.fillRect(0, 0, 1, 1)
+        const alpha = canvas.getImageData(0, 0, 1, 1).data[3]
+        if (!onTop || !under || alpha !== 255) {
+          throw new Error(`"${label}": on top ${onTop}, cell underneath ${under}, alpha ${alpha}`)
+        }
+      }
+    }, after.first.length)
+    return detail
+  },
+}
+
+/** Tab from the preceding control must reach the named box and let the keyboard scroll it. */
+const comparisonKeyboardSpec: Spec = {
+  name: "ComparisonTable: at 375px Tab shows a focus ring on the box named by the title, " +
+    "ArrowRight scrolls it and axe passes",
+  pageId: "ui",
+  run: async (page) => {
+    await page.setViewportSize({ width: 375, height: 900 })
+    const box = comparisonScroller(page, 0)
+    await box.scrollIntoViewIfNeeded()
+    const axe = await axeCleanIn(page, "#demo-ComparisonTable")
+    const { resting, title } = await box.evaluate((node) => {
+      const title = node.parentElement?.querySelector('[data-e2e="comparison-title"]')
+      if (!title?.checkVisibility() || !title.textContent.trim()) {
+        throw new Error("no visible ComparisonTable title")
+      }
+      const controls = [...document.querySelectorAll<HTMLElement>(
+        'a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])',
+      )].filter((element) => element.checkVisibility())
+      const previous = controls[controls.indexOf(node as HTMLElement) - 1]
+      if (!previous) throw new Error("no control before the scrolling box")
+      const resting = getComputedStyle(node).boxShadow
+      previous.focus({ preventScroll: true })
+      if (document.activeElement !== previous) throw new Error("preceding control did not focus")
+      return { resting, title: title.textContent.trim() }
+    })
+    await page.keyboard.press("Tab")
+    await box.and(page.locator(":focus-visible")).waitFor()
+    await box.and(page.getByRole("region", { name: title, exact: true })).waitFor()
+    if (await box.evaluate((node) => getComputedStyle(node).boxShadow) === resting) {
+      throw new Error("Tab reached the scrolling box without changing its focus ring")
+    }
+    await box.evaluate((node) => node.scrollTo({ left: 0, behavior: "instant" }))
+    for (let press = 0; press < 4; press++) await page.keyboard.press("ArrowRight")
+    if (!await poll(() => box.evaluate((node) => node.scrollLeft > 0), 2_000)) {
+      throw new Error("the box did not scroll after four ArrowRight presses")
+    }
+    return `axe ${axe}`
+  },
 }
 
 /**
@@ -288,6 +418,8 @@ const comparisonTableDenseSpec: Spec = {
 }
 
 export const specs: readonly Spec[] = [
+  comparisonScrollSpec,
+  comparisonKeyboardSpec,
   ...comparisonTablePhoneSpecs(),
   comparisonTableDesktopSpec,
   comparisonTableDenseSpec,
