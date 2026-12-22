@@ -11,8 +11,8 @@
     "jsr:@spy4x/platform@^1.140.0": "1.147.1",
     "jsr:@spy4x/platform@^1.147.1": "1.147.1",
     "jsr:@spy4x/search@^1.126.0": "1.147.1",
-    "jsr:@spy4x/time@^1.139.0": "1.147.1",
-    "jsr:@spy4x/time@^1.147.1": "1.147.1",
+    "jsr:@spy4x/time@^1.147.1": "1.153.1",
+    "jsr:@spy4x/time@^1.153.1": "1.153.1",
     "jsr:@spy4x/validation@^1.126.0": "1.147.1",
     "jsr:@spy4x/validation@^1.147.1": "1.147.1",
     "jsr:@std/assert@1.0.19": "1.0.19",
@@ -157,8 +157,8 @@
         "npm:minisearch"
       ]
     },
-    "@spy4x/time@1.147.1": {
-      "integrity": "77488ee23bf8f9f35c89624614bfbe9ff99b29d1910e18268b7956a1c9eb8822"
+    "@spy4x/time@1.153.1": {
+      "integrity": "27eb905642e1a7d4f1e32c54721169d93a2e851bf89083ec425c36c5740b1025"
     },
     "@spy4x/validation@1.147.1": {
       "integrity": "3392829bb188f81dfefb280a8ce1118e4180ff23bb2736b0f5c63ddc150aca25",
@@ -1184,7 +1184,7 @@
     "dependencies": [
       "jsr:@spy4x/platform@^1.140.0",
       "jsr:@spy4x/search@^1.126.0",
-      "jsr:@spy4x/time@^1.139.0",
+      "jsr:@spy4x/time@^1.153.1",
       "jsr:@spy4x/validation@^1.126.0",
       "jsr:@std/assert@1.0.19",
       "jsr:@std/encoding@1.0.11",
