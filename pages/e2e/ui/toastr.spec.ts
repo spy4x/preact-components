@@ -169,13 +169,13 @@ function toastrSpecs(): Spec[] {
         if (Math.abs(long.x - 16) > 0.5 || Math.abs(right - 16) > 0.5) {
           throw new Error(`long toast: ${long.x}px to the left and ${right}px to the right`)
         }
-        await axeCleanIn(page, '[data-e2e="guide-toastr"]')
         // A short toast shrinks only if right-auto actually releases the far edge.
         await body.evaluate((node) => node.textContent = "Saved")
         const short = await boxOf(toast, "short toast")
         if (Math.abs(short.x - 16) > 0.5 || short.width >= long.width) {
           throw new Error(`short toast: ${short.x}px to the left and ${short.width}px wide`)
         }
+        await axeCleanIn(page, '[data-e2e="guide-toastr"]')
       },
     },
     {
