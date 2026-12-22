@@ -22,7 +22,11 @@ export interface PaginationProps {
   pageCount: number
   /** Called with the page the user asked for. The component never changes `page` itself. */
   onChange: (page: number) => void
-  /** Accessible name of the `nav` landmark. Defaults to `"Pagination"`. */
+  /**
+   * Accessible name of the `nav` landmark. Defaults to `"Pagination"`.
+   * If a page has multiple pagers, give each a distinct label that names its list,
+   * such as "Orders" or "Invoices".
+   */
   label?: string
   /** Text of the previous control. Defaults to `"Previous"`. */
   previousLabel?: string

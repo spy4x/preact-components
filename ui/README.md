@@ -930,7 +930,7 @@ The five strings have English defaults and are overridden through `labels`: `rep
 radio pair's legend), `earlierOccurrence`, `laterOccurrence`, `skippedTime`, a function handed the
 `YYYY-MM-DDTHH:mm` value the skipped time is read as, and `outOfOrder`.
 
-The maths is in `date-range.ts`, on top of `resolveWallClock` from `@spy4x/time/tz`:
+The calculations live in `@spy4x/time/date-range` and use `resolveWallClock` from `@spy4x/time/tz`:
 
 - `resolveDateTime(value, timeZone)` says whether a wall-clock value happens once, never or twice
   (`WallClockKind` from `@spy4x/time/tz`), with its instant, the later instant of a repeated time,
@@ -974,7 +974,7 @@ injected `now` and `timeZone`, the same convention `rangeForPreset` and `presetF
 subtract a fixed number of _real_ milliseconds from `now` before reading the wall clock, and
 `rangeForTimePreset` returns the instants with the strings. Read as strings alone, a preset on the
 day a zone falls back still converts wrong the way it always did — `rangeForTimePreset`'s own doc
-lists the 0-, 2-, 23- and 25-hour cases, and `date-range.test.ts` pins each beside the exact
+lists the 0-, 2-, 23- and 25-hour cases, and the tests in `@spy4x/time` pin each beside the exact
 duration its instants give.
 
 `to` is inclusive at the minute named, the same convention `DateRange`'s is at the day, and this
@@ -1730,15 +1730,16 @@ An email sign-up for a public page, built from `EnhancedForm`, `Field`, `Input`,
 `honeypotInput`. It posts to `action` without JavaScript. The handler validates, checks
 `honeypotFilled`, and renders the same page back with `status`, `error` and `email`: on `invalid`
 or `failed` it answers 422 or 503 without a redirect, because the typed address must survive and
-must never go into a URL; on `sent` or `already` it may redirect (303) back to the page. With
-`onSubmit`, the result shows in place: `invalid` puts its message under the field and focus on
-the input, `failed` shows under the form keeping the address, and `sent` and `already` replace the
-form with a message and a "Use a different email" link that brings the form back with the address
-in it. A filled honeypot resolves as `sent` without calling `onSubmit`. While sending, only the
-button says "Subscribing…" on screen; the status line says it to a screen reader. A keyboard user
-who submitted lands on the shown message after `sent` or `already`, and the next Tab reaches "Use
-a different email", at least 44 px tall on a phone. The one field
-carries no required asterisk, since nothing in the form is optional.
+must never go into a URL; on `sent` or `already` it may redirect (303) back to the page. A
+`failed` the server renders shows above the form and takes focus. With `onSubmit`, the result
+shows in place: `invalid` puts its message under the field and focus on the input, `failed` shows
+under the form keeping the address, and `sent` and `already` replace the form with a message and
+a "Use a different email" link that brings the form back with the address in it. A filled
+honeypot resolves as `sent` without calling `onSubmit`. While sending, only the button says
+"Subscribing…" on screen; the status line says it to a screen reader. A keyboard user who
+submitted lands on the shown message after `sent` or `already`, and the next Tab reaches "Use a
+different email", at least 44 px tall on a phone. The one field carries no required asterisk,
+since nothing in the form is optional.
 
 Answer `sent` for an address that is already subscribed unless the person has proved they own it
 (signed in): `already` would tell a stranger who subscribes. The caller owns the endpoint, the rate
@@ -3458,6 +3459,10 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
   `FeatureCard`, `PricingTable`, `SiteHeader` and `SiteFooter` use it.
 
 ### DateRangePicker (`./date-range`)
+
+Import the date and time range helpers and types from `@spy4x/time/date-range`.
+Their re-exports from `@spy4x/preact-ui` and `@spy4x/preact-ui/date-range` are deprecated
+and will be removed in the next major release.
 
 - `dateRangePresets` lists every date preset in its presentation order: the single days and rolling
   day counts (`"today"` to `"last-90-days"`), then `"last-12-months"`, then the calendar periods

@@ -2485,7 +2485,7 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         name: "paging",
         type: "{ page, pageSize, onChange }",
         description:
-          "Pages the rows when given; left out, every row shows. In server mode it also takes `total`.",
+          "Set `pageSize` to a positive integer. In server mode, also pass `total`. Omit `paging` to show every row.",
       },
       {
         name: "mode",
@@ -2817,7 +2817,8 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         name: "label",
         type: "string",
         default: `"Pagination"`,
-        description: "The navigation's accessible name.",
+        description:
+          "The navigation's accessible name. If a page has multiple pagers, give each a distinct label that names its list, such as “Orders” or “Invoices”.",
       },
       {
         name: "previousName",

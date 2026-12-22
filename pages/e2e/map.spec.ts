@@ -3,7 +3,7 @@ import { AxeBuilder } from "@axe-core/playwright"
 import mapDe from "@spy4x/preact-map/i18n/de"
 import type { Page } from "playwright-core"
 import { MAP_PAGE_MARKERS } from "../src/map-page/page.tsx"
-import type { Spec } from "./runner.ts"
+import { abortedResource, type Spec } from "./runner.ts"
 
 const TILE = /map-demo\/tile\.png/
 const ATTRIBUTION = `#demo-LeafletMap [data-e2e="map-attribution"]`
@@ -15,6 +15,7 @@ export const specs: readonly Spec[] = [
       "has loaded",
     pageId: "map",
     colorScheme: "dark",
+    expectedConsoleError: (message) => abortedResource(message, TILE),
     run: async (page) => {
       // The runner's page already drew its tiles; load it again with every tile request refused,
       // which is also what a reader sees when the tile server is down.
