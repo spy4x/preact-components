@@ -3,6 +3,7 @@ import { AxeBuilder } from "@axe-core/playwright"
 import mapDe from "@spy4x/preact-map/i18n/de"
 import type { Page } from "playwright-core"
 import { MAP_PAGE_MARKERS } from "../src/map-page/page.tsx"
+import { axeCleanIn } from "./axe-clean.ts"
 import { abortedResource, type Spec } from "./runner.ts"
 
 const TILE = /map-demo\/tile\.png/
@@ -33,8 +34,7 @@ export const specs: readonly Spec[] = [
         return true
       })
 
-      const { passes, violations, incomplete } = await new AxeBuilder({ page })
-        .include(ATTRIBUTION).withRules(["color-contrast"]).analyze()
+      const axe = await axeCleanIn(page, ATTRIBUTION)
 
       const state = await page.evaluate(() => ({
         dark: document.documentElement.classList.contains("dark"),
@@ -42,18 +42,7 @@ export const specs: readonly Spec[] = [
       }))
       if (!state.dark) throw new Error("the page is drawn light, not dark")
       if (state.loaded > 0) throw new Error(`${state.loaded} tiles loaded; none should have`)
-
-      const said = (results: typeof passes) =>
-        results.flatMap(({ nodes }) => nodes).map((node) =>
-          [...node.any, ...node.all, ...node.none].map((check) => check.message).join(" ")
-        ).join(" ")
-      // Neither a failure nor "cannot tell": axe has to measure the pair and pass it.
-      if (violations.length > 0) throw new Error(said(violations))
-      if (incomplete.length > 0) throw new Error(`axe could not decide: ${said(incomplete)}`)
-      if (passes.length !== 1 || passes[0].nodes.length !== 1) {
-        throw new Error("axe did not check the attribution")
-      }
-      return said(passes)
+      return axe
     },
   },
   // #855: the status in words, and pins that survive a marker update.
@@ -158,6 +147,8 @@ export const specs: readonly Spec[] = [
       ) {
         throw new Error(`zoom button titles read ${JSON.stringify(titles)}`)
       }
+      // Direct, not `axeCleanIn`: axe cannot decide the contrast of the zoom-out span, whose only
+      // content is the minus sign ("only non-text characters", messageKey nonBmp), #2116.
       const { violations, passes } = await new AxeBuilder({ page })
         .include(".leaflet-control-zoom").analyze()
       if (violations.length > 0) {
