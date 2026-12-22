@@ -930,7 +930,7 @@ The five strings have English defaults and are overridden through `labels`: `rep
 radio pair's legend), `earlierOccurrence`, `laterOccurrence`, `skippedTime`, a function handed the
 `YYYY-MM-DDTHH:mm` value the skipped time is read as, and `outOfOrder`.
 
-The maths is in `date-range.ts`, on top of `resolveWallClock` from `@spy4x/time/tz`:
+The calculations live in `@spy4x/time/date-range` and use `resolveWallClock` from `@spy4x/time/tz`:
 
 - `resolveDateTime(value, timeZone)` says whether a wall-clock value happens once, never or twice
   (`WallClockKind` from `@spy4x/time/tz`), with its instant, the later instant of a repeated time,
@@ -974,7 +974,7 @@ injected `now` and `timeZone`, the same convention `rangeForPreset` and `presetF
 subtract a fixed number of _real_ milliseconds from `now` before reading the wall clock, and
 `rangeForTimePreset` returns the instants with the strings. Read as strings alone, a preset on the
 day a zone falls back still converts wrong the way it always did — `rangeForTimePreset`'s own doc
-lists the 0-, 2-, 23- and 25-hour cases, and `date-range.test.ts` pins each beside the exact
+lists the 0-, 2-, 23- and 25-hour cases, and the tests in `@spy4x/time` pin each beside the exact
 duration its instants give.
 
 `to` is inclusive at the minute named, the same convention `DateRange`'s is at the day, and this
@@ -3449,6 +3449,10 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
   `FeatureCard`, `PricingTable`, `SiteHeader` and `SiteFooter` use it.
 
 ### DateRangePicker (`./date-range`)
+
+Import the date and time range helpers and types from `@spy4x/time/date-range`.
+Their re-exports from `@spy4x/preact-ui` and `@spy4x/preact-ui/date-range` are deprecated
+and will be removed in the next major release.
 
 - `dateRangePresets` lists every date preset in its presentation order: the single days and rolling
   day counts (`"today"` to `"last-90-days"`), then `"last-12-months"`, then the calendar periods
