@@ -1,7 +1,7 @@
 import type { Locator, Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
 import { axeCleanIn } from "../axe-clean.ts"
-import { beforeAndAfterHydration } from "./shared.ts"
+import { beforeAndAfterHydration, holdTimer } from "./shared.ts"
 
 /**
  * A controlled `Combobox` keeps its query when it closes (#874), and every `EnhancedForm` demo keeps
@@ -9,6 +9,69 @@ import { beforeAndAfterHydration } from "./shared.ts"
  */
 function comboboxAndFormGapSpecs(): Spec[] {
   return [
+    {
+      name: "Combobox: disabling during Create ignores a late success or failure",
+      pageId: "ui",
+      run: async (page) => {
+        const card = page.locator("#demo-Combobox")
+        const field = card.locator("#guide-combobox-category")
+        const toggle = card.getByRole("checkbox", { name: "Disable category" })
+        const fail = card.getByRole("checkbox", { name: "Make the next create fail" })
+        const selected = await field.inputValue()
+        for (const name of ["Gym", "Travel"]) {
+          if (name === "Travel") await fail.check()
+          await field.fill(name)
+          const finish = await holdTimer(page, 800)
+          await field.press("Enter")
+          await card.locator('[role="option"][aria-busy="true"]').waitFor()
+          await toggle.check()
+          await field.and(page.locator(":disabled")).waitFor()
+          await toggle.uncheck()
+          await field.and(page.locator(":enabled")).waitFor()
+          await finish()
+          if (await field.inputValue() !== selected || await field.getAttribute("aria-invalid")) {
+            throw new Error(`The canceled Create for ${name} changed the field`)
+          }
+        }
+      },
+    },
+    {
+      name: "Combobox: Tab skips a disabled field and disabling a search restores the selection",
+      pageId: "ui",
+      run: async (page) => {
+        const card = page.locator("#demo-Combobox")
+        const toggle = card.getByRole("checkbox", { name: "Disable the field" })
+        const field = card.getByRole("combobox", { name: "Settlement coin" })
+        const icon = field.locator("xpath=..").locator(":scope > span[aria-hidden=true]")
+        await field.and(page.locator(":disabled")).waitFor()
+        await icon.waitFor()
+        const clear = card.locator("#guide-combobox-coin").locator("xpath=..").getByRole("button")
+        await clear.press("Tab")
+        await toggle.and(page.locator(":focus")).waitFor()
+        await toggle.press("Space")
+        await field.click({ position: { x: 16, y: 16 } })
+        await icon.waitFor({ state: "detached" })
+        await field.press("ArrowDown")
+        await field.press("Enter")
+        await icon.waitFor()
+        if (await field.inputValue() !== "ETH") throw new Error("ArrowDown did not pick ETH")
+        await field.fill("EUR")
+        await field.and(page.locator('[aria-expanded="true"]')).waitFor()
+        // A pointer press would dismiss the list before the disabled prop changes.
+        await toggle.evaluate((box) => (box as HTMLInputElement).click())
+        await field.and(page.locator(':disabled[aria-expanded="false"]')).waitFor()
+        await icon.waitFor()
+        if (
+          await field.inputValue() !== "ETH" || await field.getAttribute("aria-activedescendant")
+        ) {
+          throw new Error("Disabling left a search or active option in the field")
+        }
+        const report = await axeCleanIn(page, "div:has(> div > div > #guide-combobox-disabled)")
+        await toggle.press("Space")
+        await field.and(page.locator(':enabled[aria-expanded="false"]')).waitFor()
+        return report
+      },
+    },
     {
       name:
         "Combobox: blurring a controlled search field leaves its query alone and fetches nothing",
@@ -376,4 +439,25 @@ export const specs: readonly Spec[] = [
   ...comboboxAndFormGapSpecs(),
   ...disabledOptionSpecs(),
   ...prehydrationTextSpecs(),
+  {
+    name: "Combobox: the clear button reached by Tab shows the house focus ring, not an outline",
+    pageId: "ui",
+    colorScheme: "dark",
+    run: async (page) => {
+      const field = page.locator("#guide-combobox-coin")
+      const clear = field.locator("xpath=..").getByRole("button", { name: "Clear selection" })
+      await field.click()
+      await field.press("Tab")
+      await clear.and(page.locator(":focus-visible")).waitFor()
+      const look = await clear.evaluate((element) => {
+        const style = getComputedStyle(element)
+        return { ring: style.boxShadow, outline: style.outlineStyle }
+      })
+      if (look.ring === "none") throw new Error(`the focused clear button shows no ring`)
+      if (look.outline !== "none") {
+        throw new Error(`the clear button shows a ${look.outline} outline`)
+      }
+      return look.ring
+    },
+  },
 ]

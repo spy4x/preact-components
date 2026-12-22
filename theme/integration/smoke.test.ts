@@ -6,7 +6,7 @@ import { AUTO_DARK_ATTRIBUTE } from "../auto-dark.ts"
 import { stylesheetLoader } from "./load-stylesheet.ts"
 
 /** Must stay in step with the `tailwindcss` pin in the repo root `deno.jsonc`. */
-const TAILWIND_VERSION = "4.1.12"
+const TAILWIND_VERSION = "4.1.18"
 
 const THEME_DIRECTORY = fileURLToPath(new URL("../", import.meta.url))
 

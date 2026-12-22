@@ -22,23 +22,6 @@ function periodAndUsageSpecs(): Spec[] {
       next: example.getByRole("button", { name: "Next month" }),
     }
   }
-  const axeSpec = (colorScheme: "light" | "dark"): Spec => ({
-    name: `PeriodStepper and UsageMeter: axe finds no violation at 390 and 1440 px in the ` +
-      `${colorScheme} palette`,
-    pageId: "ui",
-    colorScheme,
-    run: async (page) => {
-      const said: string[] = []
-      for (const width of [1440, 390]) {
-        await page.setViewportSize({ width, height: 900 })
-        for (const card of ["#demo-PeriodStepper", "#demo-UsageMeter"]) {
-          await page.locator(card).scrollIntoViewIfNeeded()
-          said.push(`${card} at ${width} px: ${await axeCleanIn(page, card)}`)
-        }
-      }
-      return said.join("; ")
-    },
-  })
 
   return [
     {
@@ -380,8 +363,21 @@ function periodAndUsageSpecs(): Spec[] {
         return said.join("; ")
       },
     },
-    axeSpec("light"),
-    axeSpec("dark"),
+    ...(["light", "dark"] as const).flatMap((colorScheme) =>
+      [1440, 390].flatMap((width) =>
+        ["PeriodStepper", "UsageMeter"].map((component): Spec => ({
+          name: `${component}: axe finds no violation at ${width} px in the ${colorScheme} palette`,
+          pageId: "ui",
+          colorScheme,
+          run: async (page) => {
+            const card = `#demo-${component}`
+            await page.setViewportSize({ width, height: 900 })
+            await page.locator(card).scrollIntoViewIfNeeded()
+            return await axeCleanIn(page, card)
+          },
+        }))
+      )
+    ),
   ]
 }
 

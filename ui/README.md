@@ -122,7 +122,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `LayoutCustomiser` (`layout-customiser`): `open`, `onClose`, `title`, `items` (`{ id, title, hidden }[]`), `onChange(layout)`, `onReset?`, `error?`, `labels?` (`close` names the header's ✕), `sortableListLabels?` (the inner `SortableList`'s words: handle names, instructions, announcements)
 - `Lightbox` (`lightbox`): `images`, `index`, `open`, `onClose`, `onIndexChange`, `label?`, `closeLabel?`, `previousLabel?`, `nextLabel?`, `counterLabel?`, `controls?`, `caption?`
 - `Link` (`link`): `href`, `navigate?` (router port), `class`, native anchor attrs — a real `<a>`; a plain click goes through `navigate`
-- `ListField` (`list-field`): `id`, `label` (the `<legend>`), `value` (`string[]`), `onChange`, `max?`, `maxLength?`, `name?`, `placeholder?`, `hint?`, `error?`, `disabled?`, `labels?` — Enter adds a line, Backspace in an empty one removes it
+- `ListField` (`list-field`): `id`, `label` (the `<legend>`), `value` (`string[]`), `onChange`, `max?`, `maxLength?`, `name?`, `placeholder?`, `hint?`, `error?`, `disabled?`, `multiline?` (each line a textarea that grows as it wraps), `labels?` — Enter adds a line, Backspace in an empty one removes it
 - `LanguageButton` (`language-picker`): The `LanguageDialog` props without `open` and `onClose`, plus `buttonDataE2E?` — a ghost button with `IconGlobe` and the language in use named in itself, opening the dialog; focus returns to it on close
 - `LanguageDialog` (`language-picker`): `open`, `onClose`, `languages`, `current`, `onSelect`, `pending?`, `unavailable?`, `failed?`, `automatic?`, `labels?`, `pickerLabels?` — a `Modal` holding the list; a choice applies at once and the dialog stays open
 - `LanguagePicker` (`language-picker`): `languages` (tags), `current` (`null` = automatic), `mode?` (`"list"` listbox, `"links"` or `"menu"` globe dropdown), `href?` (links, menu), `onSelect?` (list), `pending?`, `unavailable?`, `failed?`, `automatic?`, `labels?` — each language by its own name; links work without JavaScript
@@ -144,7 +144,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `OnThisPage` (`on-this-page`): `links` (`{ label, href }` plus any anchor attribute, such as `data-*`), `label?` ("On this page"), `openFrom?` (`lg` default, `xl`) — a named `<nav>`: a sticky list in a side column from `openFrom`, a `<details>` below it; nothing for an empty list
 - `OrderBar` (`order-bar`): `message`, `actions` (one or two `{ label, shortLabel?, icon?, href?, name?, value?, attributes? }`), `secondary?`, `status?`, `note?`, `form?`, `labels?` — sticky bar on a phone, sticky panel from `lg`; links or submit buttons
 - `Page` (`layout`): `as?`, `class?` — the content column: max width, page gutter, `xl` between sections
-- `PageAction` (`page-header`): `label` (always its name), `Icon`, `href?` (a link) or `onClick?`, `navigate?`, `variant?`, `disabled?`, `dataE2E?`; the icon alone on a phone; `hotkey?`, `keyshortcuts?` (shown and announced, never bound)
+- `PageAction` (`page-header`): `label` (always its name), `Icon`, `href?` (a link) or `onClick?`, `navigate?`, `variant?`, `disabled?`, `dataE2E?`; icon and label at every width; `hotkey?`, `keyshortcuts?` (shown and announced, never bound)
 - `PageHeader` (`page-header`): `title` (two lines on a phone, one from `sm`, then an ellipsis), `headingLevel?` (1–6), `heading?` (in place of the title; truncates itself), `subtitle?` (wraps in full, never cut), `mark?`, `back?` + `navigate?`, `action?`, `menu?` + `menuLabel?`, `menuDataE2E?`, `titleDataE2E?`, `subtitleDataE2E?`
 - `PageHero` (`page-hero`): `title` (the page's `<h1>`), `eyebrow?`, `lead?`, `children?` (buttons), `author?` (`name`, `href?`), `updated?` (`YYYY-MM-DD`, a `<time datetime>` counted in UTC), `note?` (a caveat under the byline), `labels?` (`by`, `updated`), `size?` (`"page"` or `"home"`, the marketing hero `h1`), `media?` (product media after the text), `mediaPlacement?` (`"below"` or `"side"` from `lg`), `class?` (the band's background) — the top band of a public page, with a quiet byline under the buttons, or a home page hero with the product's media, no JavaScript
 - `PageTitle` (`page-title`): deprecated, use `PageHeader`; removed in the next major. `children`, `headingLevel?` (default 1), `class`
@@ -204,6 +204,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `UpgradePrompt` (`billing`): `href`, `navigate?` (router port), `labels?` (`title`, `message`, `action`) — draws no box, so it sits inside a card
 - `UnsavedGuard` (`unsaved-guard`): `when`, `navigate` (router port), `owns(url)` (which addresses the router handles), `onDiscard?`, `labels?`, `leaveGuard?` (guards navigation started from code) — asks before leaving with unsaved changes, by a link, from code, by Back or Forward, or by closing the tab
 - `UsageMeter` (`usage-meter`): `used`, `limit`, `format`, `label`, `warnAt?` (80), `labels?`, `locale?` — the figures, a bar and a line saying what is left or how far over; `role="meter"`
+- `VirtualList` (`virtual-list`): `items`, `estimates`, `renderItem`, `listRef?` — a page-scrolling list with variable row heights
 - `When` (`format`): `at`, `now?` (epoch milliseconds; default the time of the render, so an app that renders on the server passes the same `now` to the server and the browser render, or the two can disagree by a minute), `labels?` (`relative`, `missing`, `title`), `class?` — `3 days ago` in a `<time datetime>` titled with the exact instant
 - `WidgetCard` (`widget-card`): `title`, `status` (`loading`/`error`/`empty`/`ready`), `size?`, `loadingLabel`, `caption?`, `menu?`, `href?`, `errorMessage?`, `onRetry?`, `emptyLabel?`, `skeletonDelay?`
 - `WidgetStat` (`widget-card`): `value`, `valueLabel?`, `lines?`
@@ -522,7 +523,8 @@ the URL with `useUrlFilters` from `@spy4x/preact-signals`.
   back to the field. `hotkeyHint` shows a key the app already binds (such as `/`) while the field
   is empty, and announces it in `aria-keyshortcuts`; the bar binds no key itself. For a list the
   server searches, `delay` (such as `300` ms) calls `onChange` once the typing pauses, and at once
-  on Enter or the clear button; the field keeps what was typed meanwhile.
+  on Enter or the clear button. Delayed search keeps edits made before hydration. While composing
+  a word, Enter belongs to the input method. Only the finished text starts a search.
 - Each menu is a `Dropdown` with a chip trigger that shows its `label`. While something is
   chosen the trigger adds a count badge ("Tags 2") and the chips' soft tint with an outline, so it
   keeps its width and never takes the accent fill of the page's primary button; its accessible
@@ -651,6 +653,10 @@ black or white from `readableTextColor` in `@spy4x/platform/universal/color`, wh
 `isHexColor` check and the arktype `hexColor` a server validator uses.
 
 ## Combobox
+
+`disabled` locks the field, closes the list and ignores pending Create results. To disable only
+some options, use `isItemDisabled`. Pass a decorative icon as `start` to show it beside the
+selection. It disappears when the field is empty or searching.
 
 Every string it shows is a prop with an English default: `placeholder` (`"Choose…"`), `emptyMessage`
 (`"No matches"`), `countMessage` (`"1 match"` / `"12 matches"`), `loadingMessage` (`"Loading…"`) and
@@ -1315,6 +1321,29 @@ named zone: the person types the wall clock of `timeZone`, the field shows that 
 beside the input, and `onChange` receives `toISOString()`. A time a clock change skips moves
 forward by the gap; a repeated one is the earlier of the two.
 
+## VirtualList
+
+Give each item a unique, stable string `key` and a `kind` of `"heading"` or `"row"`. Replace
+the array when filtering or reordering. Supply positive estimated heights in pixels. The list
+measures rendered items and keeps the section heading and focused row mounted. Render semantic
+headings and a keyboard stop in each interactive row so native Tab can move between rows.
+
+```tsx
+const list = useRef<VirtualListHandle>(null)
+return (
+  <VirtualList
+    items={items}
+    estimates={{ heading: 36, row: 64 }}
+    listRef={list}
+    renderItem={(item) =>
+      item.kind === "heading" ? <h2>{item.title}</h2> : <a href={item.href}>{item.title}</a>}
+  />
+)
+```
+
+Call `list.current?.scrollToKey(key)` after mount to bring an item into view. Missing keys do
+nothing. To move focus too, focus the control in its ref callback when it mounts.
+
 ## Timeline
 
 `Timeline` lists events as an ordered list with an accessible name (`label`, `"Timeline"` by
@@ -1905,9 +1934,10 @@ that sets none renders exactly what it did before they existed.
   row or a slide changes size. At the first and the last slide a button stays focusable and is
   marked `aria-disabled`, so focus is not lost.
 - `snap="center"` snaps each slide to the row's centre instead of its start.
-- `slideWidth="orientation"` gives narrower slides, about a third of a wide row, when the first
-  image's `width` and `height` say it is portrait, so a row of phone screenshots does not fill the
-  column. A landscape first image keeps the wide slides.
+- `slideWidth="orientation"` sizes each slide by its own image: about a third of a wide row when the
+  image's `width` and `height` say it is portrait, so a phone screenshot does not fill the column,
+  and the wide slide for a landscape or square one. An image without both takes the first image's
+  width, so a strip that gives only its first image sizes keeps one width throughout.
 
 With `navigation`, the row carries `data-gallery-strip` and the counter `data-gallery-counter`,
 stable hooks for an app's own tests and styles. `stripPreviousLabel` and `stripNextLabel` name the
@@ -3687,7 +3717,7 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
 ### Textarea lines (`./textarea-line`)
 
 - `selectTextareaLine(textarea, line)` focuses a textarea, selects its 1-based line and scrolls the
-  textarea so the line sits in its middle, soft wraps counted. Use it from an `ErrorSummary` row
+  line to the middle using the textarea's own wrapping rules. Use it from an `ErrorSummary` row
   or a "next problem" key to take the reader to a problem on a line.
 - `textLineRange(text, line)` is the `[start, end]` offsets of a 1-based line, its line break left
   out; a line out of range is the nearest one.
@@ -3821,10 +3851,12 @@ useFocusAfterRemoval(list, members.map((member) => member.id), removingId, {
 
 - `useRowCursor({ count, onOpen, enabled? })` is a keyboard cursor over a list of rows: `j`
   highlights the next row and `k` the one before, scrolling it into view, and Enter calls
-  `onOpen(index)`. It returns `{ index, rowProps }`; spread `rowProps(index)` on each row for its
-  `aria-current`, its highlight and a ref. Nothing is highlighted before the first `j` or `k`, both
-  start on the first row, the cursor stops at either end, and an empty list ignores the keys. The
-  keys match the physical key too, so they work on a Cyrillic layout, and do nothing with a
+  `onOpen(index)`. It returns `{ index, moveTo, rowProps }`. Spread `rowProps(index)` on each row for
+  its `aria-current`, highlight and ref. `moveTo(index)` highlights and scrolls to a row without
+  opening it or moving focus, even with keys disabled. It ignores non-integer and out-of-range
+  indexes. From no highlight, both keys start on the first row. The cursor stops at either end,
+  and an empty list ignores the keys. The keys match the physical key too, so they work on a
+  Cyrillic layout, and do nothing with a
   modifier, in a text field or inside a dialog; Enter on a link or a button stays with it. Only
   one list on a page should listen: give the others `enabled: false`. `DataTable`'s `cursor` uses
   it.

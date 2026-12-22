@@ -133,7 +133,7 @@ export function filterBarCard(page: Page) {
   const state = card.locator(`[data-e2e="filter-bar-state"]`)
   return {
     card,
-    search: card.locator(`[data-e2e="filter-search"]`),
+    search: card.getByRole("searchbox", { name: "Search notes" }),
     tags: card.locator(`[data-e2e="filter-tags"]`),
     author: card.locator(`[data-e2e="filter-author"]`),
     sort: card.locator(`[data-e2e="filter-sort"]`),

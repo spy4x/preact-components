@@ -875,7 +875,8 @@ interface FakePage {
 
 /**
  * Runs `run` with `document` set to a {@link FakePage}'s stand-in, so a hook's effects attach their
- * listeners to it, then unmounts what `run` rendered and restores `document`.
+ * listeners to it, then unmounts what `run` rendered and restores `document`, even when the
+ * unmount throws.
  */
 function onFakePage(run: (page: FakePage) => void): void {
   const saved = Object.getOwnPropertyDescriptor(globalThis, "document")
@@ -919,9 +920,12 @@ function onFakePage(run: (page: FakePage) => void): void {
   try {
     run(page)
   } finally {
-    page.show(null)
-    if (saved === undefined) delete (globalThis as { document?: unknown }).document
-    else Object.defineProperty(globalThis, "document", saved)
+    try {
+      page.show(null)
+    } finally {
+      if (saved === undefined) delete (globalThis as { document?: unknown }).document
+      else Object.defineProperty(globalThis, "document", saved)
+    }
   }
 }
 
@@ -942,6 +946,18 @@ describe("useHotkeys on a page", () => {
       page.show(null)
       page.press("n")
       expect([ran, page.listeners.size]).toEqual([["n", "n"], 0])
+    })
+  })
+
+  it("asks for an open modal dialog once per press, however many bindings ask", () => {
+    onFakePage((page) => {
+      const Bound = () => {
+        useHotkeys([binding("a"), binding("b")], { apple: false })
+        return null
+      }
+      page.show(h(Bound, null))
+      page.press("x")
+      expect(page.modalQueries).toBe(1)
     })
   })
 })

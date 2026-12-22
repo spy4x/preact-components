@@ -157,6 +157,11 @@ const pageHead: PageHead = {
   twitterSite: "@acme",
   twitterCreator: "@jane",
   locale: "en_GB",
+  alternates: [{
+    lang: "ru",
+    url: "https://example.com/ru/products/widgets/12",
+    ogLocale: "ru_RU",
+  }],
   jsonLd: [{ "@type": "Organization", name: "Acme" }],
   crumbs: [
     { name: "Home", href: "/" },
@@ -1434,8 +1439,8 @@ function MailedCodeStepDemo() {
  * width) to open it, or see `pages/checks/system.ts` for the same thing driven at phone width. The
  * panel overlays the page instead of pushing the bar down, so the card below has no `overflow-hidden`
  * of its own to clip it. The "Get started" button stays exactly where it is at every width. `Docs`
- * carries an icon and `Pricing` is marked as `currentPath`, so both of the optional pieces
- * `SiteHeader` renders are on screen at once.
+ * carries an icon, `GitHub` is `external` with an `externalHint`, and `Pricing` is marked as
+ * `currentPath`, so every optional piece `SiteHeader` renders on a link is on screen at once.
  */
 function SiteHeaderDemo() {
   return (
@@ -1454,6 +1459,12 @@ function SiteHeaderDemo() {
           { label: "Product", href: "/product" },
           { label: "Pricing", href: "/pricing" },
           { label: "Docs", href: "/docs", Icon: IconBookOpen },
+          {
+            label: "GitHub",
+            href: "https://github.com/acme",
+            external: true,
+            externalHint: "(opens github.com)",
+          },
         ]}
         actions={
           <Button size="sm" data-e2e="site-header-cta">
@@ -3694,6 +3705,12 @@ useEffect(() => {
     { label: "Product", href: "/product" },
     { label: "Pricing", href: "/pricing" },
     { label: "Docs", href: "/docs", Icon: IconBookOpen },
+    {
+      label: "GitHub",
+      href: "https://github.com/acme",
+      external: true,
+      externalHint: "(opens github.com)",
+    },
   ]}
   actions={<Button size="sm" onClick={() => navigate("/get-started")}>Get started</Button>}
   data-section="header"
@@ -3964,7 +3981,8 @@ useEffect(() => {
       {
         name: "onSelectMonth",
         type: "(monthAnchor: string) => void",
-        description: "Asked for another month; the owner decides whether to show it.",
+        description:
+          "Asked for another month; the owner decides whether to show it. Month arrows are 44 px square below `sm` and 36 px square from `sm` up.",
       },
       {
         name: "today",
@@ -4115,9 +4133,9 @@ const state = readStateInit<{ userId: string; features: string[] }>()`,
       },
       {
         name: "alternates",
-        type: "{ lang: string; url: string }[]",
+        type: "{ lang: string; url: string; ogLocale?: string }[]",
         description:
-          'The page in other languages: one `<link rel="alternate" hreflang>` each and, with `locale` set, an `og:locale:alternate` for each other language. The shape is ts-libs\' `SitemapEntry.alternates`, so one list serves the head and the sitemap.',
+          "Each link keeps `lang` as its `hreflang`. With `locale` set, each distinct other locale gets an `og:locale:alternate` tag. Set `ogLocale` to supply its value or omit it to derive it from `lang` (`pt-br` becomes `pt_BR`). Links to this page and `x-default` get no Open Graph tag.",
       },
     ],
     snippet: `<SEOHead
@@ -4130,6 +4148,8 @@ const state = readStateInit<{ userId: string; features: string[] }>()`,
   imageHeight={630}
   siteName="Acme"
   twitterCreator="@jane"
+  locale="en_GB"
+  alternates={[{ lang: "ru", url: "https://example.com/ru/products/widgets/12", ogLocale: "ru_RU" }]}
   jsonLd={[{ "@type": "Organization", name: "Acme" }]}
   crumbs={[
     { name: "Home", href: "/" },
@@ -4436,6 +4456,7 @@ const tags = seoHeadTags(head)`,
     ],
     snippet: `// data-e2e: mailed-code-step, mailed-code-step-code, mailed-code-step-submit,
 // mailed-code-step-change-email, plus ResendButton's resend-button-*.
+// The code field hints “Not there? Check your spam folder.” Set labels.spam to "" to hide it.
 <MailedCodeStep
   sentence={<>We sent a code to <strong>{email}</strong>.</>}
   minutes={15}

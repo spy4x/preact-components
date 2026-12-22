@@ -294,11 +294,11 @@ function useKeydown(
  * Key presses in a text field, a select or `contenteditable` content are left alone, and so are
  * presses inside a dialog or a menu and while a modal dialog is open, unless a binding opts in with
  * `inFields` or `inDialogs`. A press that types a character inside a hotkey scope, such as a
- * `Dock`, is left alone the same way. A sequence such as `"g i"` fires on its last key, and never in those
- * places. A press another handler already cancelled, and a press that composes text through an
- * input method, run nothing and drop the waiting first key of a sequence. A matched press has its
- * default action cancelled unless the binding says `preventDefault: false`. The listener itself is
- * {@link createHotkeyListener}.
+ * `Dock`, is left alone the same way. A sequence such as `"g i"` fires on its last key, and never
+ * in those places. A press another handler already cancelled, and a press that composes text
+ * through an input method, run nothing and drop the waiting first key of a sequence. A matched
+ * press has its default action cancelled unless the binding says `preventDefault: false`. The
+ * listener itself is {@link createHotkeyListener}.
  *
  * The bindings are read when a key is pressed, so an inline array with inline handlers is fine:
  * the listener is attached once and always runs the handlers of the latest render. Every

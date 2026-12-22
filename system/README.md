@@ -98,9 +98,12 @@ once.
 `x-default` included, as `{ lang, url }` entries: the shape of ts-libs' `SitemapEntry.alternates`,
 so a site hands the same list to its head and its sitemap. Each entry becomes one
 `<link rel="alternate" hreflang="…" href="…">` right after the canonical link, its address cleaned
-like the canonical one below. When `locale` is set, every other language also becomes an
-`og:locale:alternate`, written with `_` (`pt-BR` → `pt_BR`); the entry pointing at this page,
-`x-default` and the page's own `locale` are left out. Those meta tags share their attributes and
+like the canonical one below and its `lang` unchanged. When `locale` is set, each distinct other
+locale gets one `og:locale:alternate`. Set an entry's optional `ogLocale` to supply that value
+verbatim, for example `ru_RU` while `hreflang` stays `ru`. If omitted, the value comes from
+`lang` in canonical form with underscores (`pt-br` → `pt_BR`), skipping tags rejected by
+`Intl.getCanonicalLocales`. Entries pointing at this page, the page's own locale, `x-default`
+and empty overrides keep only their links. Those meta tags share their attributes and
 differ only in `content`, so each carries a `key` named after its value, which keeps Fresh's
 `<Head>` from merging them and cannot equal another block's index key.
 
@@ -603,6 +606,9 @@ is given, a code field with Continue as the one primary action and a `ResendButt
 is. A code, unlike a mailed link, works in whichever browser the person types it
 into. `DEFAULT_MAILED_CODE_STEP_LABELS` holds its English words.
 
+- **The spam reminder now appears under the code field** throughout the resend countdown and
+  when the button is ready. A screen reader reads it after any error. Change it with
+  `labels.spam`, or pass an empty string to hide it. `labels.waiting` formats the countdown.
 - **The code leaves without whitespace, and nothing else is removed.** A code copied from a mail
   carries spaces or a line break; a `-` or `_` may be part of it, so the app's check decides.
 - **`pattern` is the code's shape**, tested after whitespace is removed. A code it refuses shows

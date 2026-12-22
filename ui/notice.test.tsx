@@ -27,7 +27,7 @@ describe("Notice", () => {
     expect(render(<Notice action={[]} />)).toBe("")
     expect(render(<Notice action={[null, false]} />)).toBe("")
     expect(render(<Notice title="Trial ends soon" action={[]} />)).not.toContain(
-      '<div class="shrink-0">',
+      '<div class="shrink-0',
     )
   })
 
@@ -140,19 +140,38 @@ describe("Notice", () => {
       <Notice title="Plan ends" action={<a href="/billing">Renew</a>}>On 12 October.</Notice>,
     )
 
-    expect(html).toContain('<div class="shrink-0"><a href="/billing">Renew</a></div>')
+    expect(html).toContain('<div class="shrink-0 ps-8 sm:ps-0"><a href="/billing">Renew</a></div>')
     expect(html.indexOf("On 12 October.")).toBeLessThan(html.indexOf("Renew"))
   })
 
-  it("centres the glyph and the text as one group on the row, beside a top-aligned action", () => {
+  it("stacks the action under the text on a phone, its start on the text's, beside it from sm", () => {
     const html = render(
       <Notice title="Plan ends" action={<a href="/billing">Renew</a>}>On 12 October.</Notice>,
     )
 
-    expect(rootTag(html)).toMatch(/class="[^"]*\bitems-start\b/)
-    expect(html).toMatch(
-      /^<div [^>]*><div class="flex min-w-8 flex-1 items-start gap-3 self-center"><svg /,
+    expect(rootTag(html)).toMatch(/class="flex flex-col gap-3 [^"]*\bsm:flex-row\b/)
+    expect(html).toContain(
+      '</div></div><div class="shrink-0 ps-8 sm:ps-0"><a href="/billing">Renew</a></div></div>',
     )
+  })
+
+  it("centres the glyph and the text as one group from sm, beside a top-aligned action", () => {
+    const html = render(
+      <Notice title="Plan ends" action={<a href="/billing">Renew</a>}>On 12 October.</Notice>,
+    )
+
+    expect(rootTag(html)).toMatch(/class="[^"]*\bsm:items-start\b/)
+    expect(html).toMatch(
+      /^<div [^>]*><div class="flex min-w-0 flex-1 items-start gap-3 sm:self-center"><svg /,
+    )
+  })
+
+  it("keeps the text beside the glyph on one unwrapped row without an action", () => {
+    const html = render(<Notice title="Plan ends">On 12 October.</Notice>)
+
+    expect(rootTag(html)).not.toContain("flex-wrap")
+    expect(html).toMatch(/^<div [^>]*><div class="flex [^"]*\bitems-start gap-3\b[^"]*"><svg /)
+    expect(html).not.toContain('<div class="shrink-0')
   })
 
   it("renders with an action alone", () => {

@@ -65,6 +65,7 @@ const SPEC_TIMEOUT_MS = 120_000
  * does not export a `specs` list with at least one spec is an error rather than an empty file,
  * because it would otherwise look covered and run nothing.
  *
+ * @param shards Total shard count. Omit it to run every spec.
  * @returns All specs, narrowed only for sharded spec-only pull requests.
  * @throws When a spec file exports no `specs` list, or an empty one.
  */
