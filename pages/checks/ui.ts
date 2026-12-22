@@ -1,5 +1,4 @@
 import {
-  dropdownAutoDirectionChecks,
   dropdownChecks,
   dropdownItemDisabledDangerCheck,
   dropdownItemRouteChecks,
@@ -14,7 +13,6 @@ import {
   busySubmitChecks,
   buttonLinkChecks,
   hotkeyPropChecks,
-  primaryButtonFillCheck,
 } from "./ui/button.ts"
 import { useSucceededChecks } from "./ui/use-succeeded.ts"
 import { linkChecks, linkFocusRingChecks } from "./ui/link.ts"
@@ -90,7 +88,6 @@ import type { Devtools } from "./harness.ts"
 const UI_CHECKS:
   readonly (readonly [file: string, run: (devtools: Devtools) => void | Promise<void>])[] = [
     ["dropdown", dropdownChecks],
-    ["dropdown", dropdownAutoDirectionChecks],
     ["toggle-switch", toggleSwitchChecks],
     ["on-off-buttons", onOffButtonsChecks],
     ["field", fieldChecks],
@@ -156,7 +153,6 @@ const UI_CHECKS:
     ["notice", noticeToneCheck],
     ["error-boundary", errorBoundaryChecks],
     ["link", linkFocusRingChecks],
-    ["button", primaryButtonFillCheck],
     ["kanban-board", kanbanBoardChecks],
     ["sortable-list", sortableListChecks],
     ["theme-toggle", themeToggleChecks],

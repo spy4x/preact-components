@@ -730,7 +730,6 @@ export const CLASSES: readonly string[] = [
   "noscript:opacity-50",
   "object-contain",
   "object-cover",
-  "object-top",
   "opacity-0",
   "opacity-100",
   "opacity-50",

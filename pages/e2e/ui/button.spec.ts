@@ -323,5 +323,73 @@ export const specs: readonly Spec[] = [
   ...edgeSpecs(),
   ...pressedSpecs(),
   ...primaryFillSpecs(),
+  {
+    name: "Button primary changes fill on dark hover and returns to accent 900 in light",
+    pageId: "ui",
+    colorScheme: "dark",
+    run: async (page) => {
+      const selector = '#demo-Button button[title="primary sm"]'
+      const button = page.locator(selector)
+      await page.locator("html.dark").waitFor({ state: "attached" })
+      // Measure the end colours, never an intermediate frame of a theme or hover transition.
+      await page.addStyleTag({ content: `${selector} { transition: none !important; }` })
+      await page.mouse.move(0, 0)
+      const measure = async (state: string, hovered: boolean) => {
+        const drawn = await button.evaluate((element) => {
+          const probe = document.createElement("span")
+          element.after(probe)
+          const token = (name: string) => {
+            probe.style.backgroundColor = `var(--color-${name})`
+            return getComputedStyle(probe).backgroundColor
+          }
+          const canvas = token("canvas")
+          const surface = token("surface")
+          const accent = token("accent-900")
+          probe.remove()
+          const style = getComputedStyle(element)
+          return {
+            canvas,
+            surface,
+            accent,
+            fill: style.backgroundColor,
+            label: style.color,
+            hovered: element.matches(":hover"),
+          }
+        })
+        if (drawn.hovered !== hovered) throw new Error(`${state}: :hover was ${drawn.hovered}`)
+        const [fill, label, canvas, surface] = await paintedRgb(page, [
+          [drawn.fill],
+          [drawn.fill, drawn.label],
+          [drawn.canvas],
+          [drawn.surface],
+        ])
+        const ratio = contrast(label, fill)
+        if (ratio < 4.5) {
+          throw new Error(`${state}: label ${ratio}:1 on ${drawn.fill}, wanted 4.5:1`)
+        }
+        return { ...drawn, onCanvas: contrast(fill, canvas), onSurface: contrast(fill, surface) }
+      }
+      const rest = await measure("dark", false)
+      if (rest.onCanvas < 3 || rest.onSurface < 3) {
+        throw new Error(
+          `dark: ${rest.onCanvas}:1 on canvas, ${rest.onSurface}:1 on surface, wanted 3:1`,
+        )
+      }
+      await axeCleanIn(page, selector)
+      await button.hover()
+      const hover = await measure("dark hover", true)
+      if (hover.fill === rest.fill) throw new Error(`dark hover kept the resting fill ${rest.fill}`)
+      await axeCleanIn(page, selector)
+      await page.mouse.move(0, 0)
+      await page.emulateMedia({ colorScheme: "light" })
+      await page.locator("html:not(.dark)").waitFor({ state: "attached" })
+      const light = await measure("light", false)
+      if (light.fill !== light.accent) {
+        throw new Error(`light: fill ${light.fill}, wanted accent 900 ${light.accent}`)
+      }
+      await axeCleanIn(page, selector)
+      return `dark ${rest.fill}, hover ${hover.fill}, light ${light.fill}`
+    },
+  },
   ...heightSpecs(),
 ]
