@@ -66,7 +66,7 @@ export const specs: readonly Spec[] = [
   {
     name:
       "Dock: collapsed it is one toggle named Decisions: 3, expanded a region named Decisions; " +
-      "Escape dismisses the shortcut hint before collapsing the dock and focusing the toggle; " +
+      "direct focus on a choice survives Escape before a second Escape collapses the dock; " +
       "Escape in a note collapses the dock only if empty; axe passes both ways",
     pageId: "ui",
     run: async (page) => {
@@ -98,7 +98,13 @@ export const specs: readonly Spec[] = [
       await page.mouse.move(0, 0)
       const choice = dock.getByRole("button", { name: /Release today/ })
       const hint = dock.getByRole("tooltip")
+      await blur(page)
+      await dock.locator("[aria-keyshortcuts='1']").waitFor({ state: "detached" })
       await choice.focus()
+      if (!await choice.evaluate((button) => button.matches(":focus"))) {
+        throw new Error("Enabling shortcuts moved focus off Release today")
+      }
+      await dock.locator("[aria-keyshortcuts='1']").waitFor()
       await hint.filter({ hasText: /^1$/ }).waitFor()
       await page.keyboard.press("Escape")
       await hint.waitFor({ state: "hidden" })
@@ -108,6 +114,19 @@ export const specs: readonly Spec[] = [
       await expanded(false)
       await focusIsOn(toggle)
       return `expanded: ${open}; collapsed: ${closed}`
+    },
+  },
+  {
+    name: "Dock: clicking a choice from outside the dock answers on the first click",
+    pageId: "ui",
+    run: async (page) => {
+      const { dock, last } = await showDock(page)
+      await blur(page)
+      await dock.getByRole("button", { name: /Release today/ }).click()
+      const answer = await last.textContent()
+      if (answer !== "Last answer: Release today") {
+        throw new Error(`Expected Last answer: Release today after one click, got ${answer}`)
+      }
     },
   },
   {

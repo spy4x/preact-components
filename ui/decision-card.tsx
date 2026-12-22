@@ -139,9 +139,8 @@ function DecisionButton(
   const apple = useApplePlatform()
   const labels = useLabels("Kbd", KBD_LABELS)
   const keys = props.hotkey ?? props.keyshortcuts?.[0]
-  const button = <Button {...props} hotkeyHint={false} />
-  if (!keys) return button
-  const hint = keyFaces(keys, apple, labels).map((face) => face.text).join(apple ? "" : "+")
+  // Focus can turn on shortcuts between pointerdown and click. Keep the same button mounted.
+  const hint = keys && keyFaces(keys, apple, labels).map((face) => face.text).join(apple ? "" : "+")
   return (
     <TooltipCore
       merge={join}
@@ -150,7 +149,7 @@ function DecisionButton(
       class={props.variant === "ghost" ? "self-start" : undefined}
       content={hint}
     >
-      {button}
+      <Button {...props} hotkeyHint={false} />
     </TooltipCore>
   )
 }

@@ -117,7 +117,7 @@ export function TooltipCore(
   const dismissed = useSignal(false)
   const wrapperRef = useRef<HTMLElement>(null)
   const surfaceRef = useRef<HTMLSpanElement>(null)
-  const bubbleRef = useRef<HTMLSpanElement>(null)
+  const enabled = !dismissals || content !== undefined
   // Counts engagements from nothing; each one measures the bubble again, after the render that may
   // have just un-hidden a dismissed surface.
   const engagements = useSignal(0)
@@ -132,7 +132,7 @@ export function TooltipCore(
   // See `Tooltip`'s "Dismissible" bullet.
   useEffect(() => {
     const dismiss = (event: KeyboardEvent) => {
-      const visible = (hovered.value || focused.value) && !dismissed.value
+      const visible = !!surfaceRef.current && (hovered.value || focused.value) && !dismissed.value
       if (!hidesHint(event, visible)) return
       dismissed.value = true
       hidingPresses.add(event)
@@ -166,13 +166,13 @@ export function TooltipCore(
   const engagement = engagements.value
   useLayoutEffect(() => {
     const surface = surfaceRef.current
-    const bubble = bubbleRef.current
+    const bubble = surface?.firstElementChild
     if (engagement === 0 || !surface || !bubble) return
     surface.style.transform = ""
     const box = bubble.getBoundingClientRect()
     const shift = shiftIntoView(box.left, box.right, document.documentElement.clientWidth)
     if (shift !== 0) surface.style.transform = `translateX(${shift}px)`
-  }, [engagement])
+  }, [engagement, enabled])
 
   const hidden = dismissed.value
 
@@ -190,7 +190,7 @@ export function TooltipCore(
     }
   }, [focusable, hidden, name, tooltipId])
 
-  const surface = (
+  const surface = enabled && (
     <span
       ref={surfaceRef}
       id={tooltipId}
@@ -198,7 +198,7 @@ export function TooltipCore(
       hidden={hidden}
       class={merge(surfaceBase, placementClasses[placement], contentClass)}
     >
-      <span ref={bubbleRef} class={bubbleBase}>{content}</span>
+      <span class={bubbleBase}>{content}</span>
     </span>
   )
   const wrapper = {
