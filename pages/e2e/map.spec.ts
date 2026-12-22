@@ -1,10 +1,10 @@
 /** Playwright specs for `map/`, on the guide's map page. */
-import { AxeBuilder } from "@axe-core/playwright"
 import mapDe from "@spy4x/preact-map/i18n/de"
 import type { Page } from "playwright-core"
 import { MAP_PAGE_MARKERS } from "../src/map-page/page.tsx"
 import { axeCleanIn } from "./axe-clean.ts"
 import { abortedResource, type Spec } from "./runner.ts"
+import { contrast, paintedRgb } from "./ui/shared.ts"
 
 const TILE = /map-demo\/tile\.png/
 const ATTRIBUTION = `#demo-LeafletMap [data-e2e="map-attribution"]`
@@ -147,16 +147,36 @@ export const specs: readonly Spec[] = [
       ) {
         throw new Error(`zoom button titles read ${JSON.stringify(titles)}`)
       }
-      // Direct, not `axeCleanIn`: axe cannot decide the contrast of the zoom-out span, whose only
-      // content is the minus sign ("only non-text characters", messageKey nonBmp), #2116.
-      const { violations, passes } = await new AxeBuilder({ page })
-        .include(".leaflet-control-zoom").analyze()
-      if (violations.length > 0) {
+      // Axe treats the minus as non-text. Measure the original icon before giving axe a plus
+      // in its place, so both buttons still go through the full scan.
+      const minus = zoomOut.locator(':scope > span[aria-hidden="true"]')
+      await minus.waitFor()
+      const [ink, surface] = await minus.evaluate((span) => {
+        const button = span.parentElement
+        if (!button || span.textContent !== "−") throw new Error("expected a zoom-out minus")
+        const icon = getComputedStyle(span)
+        const control = getComputedStyle(button)
+        if (
+          icon.opacity !== "1" || control.opacity !== "1" ||
+          icon.backgroundColor !== "rgba(0, 0, 0, 0)" ||
+          icon.backgroundImage !== "none" || control.backgroundImage !== "none"
+        ) throw new Error("cannot isolate the zoom-out minus against its button")
+        return [icon.color, control.backgroundColor]
+      })
+      const [foreground, background] = await paintedRgb(page, [[ink], [surface]])
+      const ratio = contrast(foreground, background)
+      if (foreground[3] !== 255 || background[3] !== 255 || !(ratio >= 3)) {
         throw new Error(
-          violations.map((rule) => `${rule.id}: ${rule.help} (${rule.nodes.length})`).join("; "),
+          `zoom-out minus needs opaque colours and 3:1 contrast, got ${ink} on ${surface} (${ratio}:1)`,
         )
       }
-      return `${titles.join(" / ")}; axe ${passes.length} rules`
+      await minus.evaluate((span) => span.textContent = "+")
+      try {
+        const axe = await axeCleanIn(page, ".leaflet-control-zoom")
+        return `${titles.join(" / ")}; axe ${axe}`
+      } finally {
+        await minus.evaluate((span) => span.textContent = "−")
+      }
     },
   },
 ]
