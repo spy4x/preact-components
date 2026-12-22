@@ -28,6 +28,8 @@ export interface Spec {
   colorScheme?: "light" | "dark"
   /** Recognise only the console errors this spec deliberately triggers. */
   expectedConsoleError?: (message: ConsoleMessage) => boolean
+  /** Exact message of an exception this spec deliberately triggers. */
+  expectedPageError?: string
   /**
    * Drives the page and throws when the behaviour does not hold.
    *
@@ -168,7 +170,9 @@ export function runSpec(browser: Browser, target: E2eTarget, spec: Spec): Promis
       operation("opening the page")
       const page = await context.newPage()
       const errors = new Set<string>()
-      page.on("pageerror", (error) => errors.add(`exception: ${error.message}`))
+      page.on("pageerror", (error) => {
+        if (error.message !== spec.expectedPageError) errors.add(`exception: ${error.message}`)
+      })
       page.on("console", (message) => {
         if (message.type() === "error" && !spec.expectedConsoleError?.(message)) {
           errors.add(`console: ${message.text()}`)
