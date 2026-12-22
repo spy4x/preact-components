@@ -347,7 +347,27 @@ const lightboxImages: LightboxImage[] = [
   },
 ]
 
-/** The one image {@link LightboxDemo}'s fourth button tries to open — undescribed, on purpose. */
+/**
+ * A wide placeholder screenshot, 1280×800, whose 16 px text reads only at full size on a phone:
+ * the image the "Open a wide screenshot" button shows, alone, so it opens fitted with a "Show full
+ * size" button.
+ */
+const wideScreenshot: LightboxImage = {
+  src: `data:image/svg+xml,${
+    encodeURIComponent(
+      `<svg xmlns='http://www.w3.org/2000/svg' width='1280' height='800'>` +
+        `<rect width='1280' height='800' fill='#e0e7ff'/><rect width='1280' height='56' ` +
+        `fill='#6366f1'/><rect x='24' y='88' width='256' height='680' fill='#c7d2fe'/>` +
+        `<rect x='312' y='88' width='944' height='300' fill='#a5b4fc'/>` +
+        `<text x='336' y='432' font-family='sans-serif' font-size='16' fill='#1e1b4b'>` +
+        `Body text at 16 px: shrunk to fit a phone it is too small to read; at full size it ` +
+        `reads, and the reader scrolls sideways.</text></svg>`,
+    )
+  }`,
+  alt: "A wide screenshot, 1280 by 800",
+}
+
+/** The one image {@link LightboxDemo}'s fifth button tries to open — undescribed, on purpose. */
 const undescribedLightboxImage: LightboxImage = { src: placeholder("6b7280"), alt: "  " }
 
 /**
@@ -365,15 +385,17 @@ const belowLightboxImages: LightboxImage[] = [
  * `Lightbox` on its own, outside `ImageGallery`. The first three buttons stand in for whatever
  * trigger a caller already has, each opening the dialog on a different position, so `index` and
  * `open` are visibly the caller's own state; the third opens the tall screenshot with a two-line
- * caption. The fourth button tries to open a second, separate `Lightbox` fed one undescribed
- * image, which refuses to open, and the fifth opens a third one with its controls below. The last
- * two open a preview the caller ends itself after three seconds: one by setting `open` to `false`,
- * the other by unmounting it. Neither is a close request, so the count of `onClose` calls under
- * the buttons, which the first four buttons' lightbox and the previews add to, stays where it was.
+ * caption. The fourth opens a wide screenshot alone in its own `Lightbox`, which a phone shows
+ * scaled down with a "Show full size" button. The fifth button tries to open another `Lightbox`
+ * fed one undescribed image, which refuses to open, and the sixth opens one with its controls
+ * below. The last two open a preview the caller ends after three seconds by setting `open` to
+ * `false` or unmounting it. Neither requests a close, so the count of `onClose` calls from the
+ * first three buttons' lightbox and the previews stays where it was.
  */
 function LightboxDemo() {
   const openIndex = useSignal<number | null>(null)
   const emptyOpen = useSignal(false)
+  const wideOpen = useSignal(false)
   const belowIndex = useSignal<number | null>(null)
   const preview = useSignal<"close" | "unmount" | null>(null)
   const previewTimer = useRef<ReturnType<typeof setTimeout>>()
@@ -406,6 +428,9 @@ function LightboxDemo() {
         {/* Position 2: `index` counts described images, and the blank third one is dropped. */}
         <Button variant="outline" size="sm" onClick={() => openIndex.value = 2}>
           Open a tall screenshot
+        </Button>
+        <Button variant="outline" size="sm" onClick={() => wideOpen.value = true}>
+          Open a wide screenshot
         </Button>
         <Button
           variant="outline"
@@ -452,7 +477,7 @@ function LightboxDemo() {
       />
       {
         /*
-          `data-requested` records whether the fourth button was pressed, so the browser check can
+          `data-requested` records whether the fifth button was pressed, so the browser check can
           tell "the lightbox refused to open" from "the button did nothing"; both leave the dialog
           closed. `pages/checks/ui.ts` finds this dialog by the wrapper's `data-e2e`.
         */
@@ -463,6 +488,15 @@ function LightboxDemo() {
           index={0}
           open={emptyOpen.value}
           onClose={() => emptyOpen.value = false}
+          onIndexChange={() => {}}
+        />
+      </div>
+      <div data-e2e="lightbox-wide">
+        <Lightbox
+          images={[wideScreenshot]}
+          index={0}
+          open={wideOpen.value}
+          onClose={() => wideOpen.value = false}
           onIndexChange={() => {}}
         />
       </div>
@@ -2986,6 +3020,18 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         type: "boolean",
         default: "true",
         description: "Whether the image's `alt` shows as a visible caption, under the image.",
+      },
+      {
+        name: "fullSizeLabel",
+        type: "string",
+        default: `"Show full size"`,
+        description: "Names the button a scaled-down image shows to open it at its natural size.",
+      },
+      {
+        name: "fitLabel",
+        type: "string",
+        default: `"Fit to screen"`,
+        description: "The same button's name while the image is at full size.",
       },
       {
         name: "images[].webpSrc",
