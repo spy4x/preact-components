@@ -454,15 +454,24 @@ export function DependencyGraph({
         aria-label={label}
         tabIndex={0}
         data-graph=""
-        class="max-w-full overflow-x-auto rounded-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus"
+        class="grid max-w-full overflow-x-auto rounded-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus"
       >
+        {/* Clip the sticky shades where the drawing ends, leaving the SVG untouched. */}
+        <div
+          aria-hidden="true"
+          dir="ltr"
+          class="pointer-events-none col-start-1 row-start-1 flex justify-between [clip-path:inset(0_--spacing(3))]"
+        >
+          <div class="sticky left-0 w-3 bg-linear-to-r from-current/24 to-transparent" />
+          <div class="sticky right-0 w-3 bg-linear-to-l from-current/24 to-transparent" />
+        </div>
         {chain && <style dangerouslySetInnerHTML={{ __html: highlightCss(layout.nodes.length) }} />}
         {/* Mirrored right to left: the first step sits where the frame's scroll starts. */}
         <svg
           width={width}
           height={height}
           viewBox={`0 0 ${width} ${height}`}
-          class="max-w-none [&:dir(rtl)]:-scale-x-100"
+          class="relative col-start-1 row-start-1 max-w-none [&:dir(rtl)]:-scale-x-100"
         >
           <defs aria-hidden="true">
             {TONES.map((tone) => (
