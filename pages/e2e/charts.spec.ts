@@ -122,7 +122,7 @@ function hiddenTableSpec(): Spec {
 /** `RankedBars` and `Kpi`'s change line, both drawn for spy4x/seed#485. */
 function statsPieceSpecs(): Spec[] {
   const axeSpec = (colorScheme: "light" | "dark"): Spec => ({
-    name: "RankedBars and Kpi's change line: axe finds no violation at 390 and 1440 px " +
+    name: "Bars, RankedBars and Kpi's change line: axe finds no violation at 390 and 1440 px " +
       `in the ${colorScheme} palette`,
     pageId: "charts",
     colorScheme,
@@ -130,7 +130,9 @@ function statsPieceSpecs(): Spec[] {
       const said: string[] = []
       for (const width of [1440, 390]) {
         await page.setViewportSize({ width, height: 900 })
-        for (const selector of [`[data-e2e="bars-ranked"]`, `[data-e2e="kpi-change"]`]) {
+        for (
+          const selector of ["#demo-Bars", `[data-e2e="bars-ranked"]`, `[data-e2e="kpi-change"]`]
+        ) {
           await page.locator(selector).scrollIntoViewIfNeeded()
           said.push(`${width} px ${selector}: ${await axeCleanIn(page, selector)}`)
         }
@@ -958,7 +960,168 @@ function barsReferenceSpecs(): Spec[] {
   }))
 }
 
+/** Compare painted bars in the server document and the interactive guide, with and without CSP. */
+async function barPolicy(page: Page) {
+  const browser = page.context().browser()
+  if (!browser) throw new Error("the page has no browser")
+  for (const javaScriptEnabled of [false, true]) {
+    let baseline = ""
+    for (const strict of [false, true]) {
+      const context = await browser.newContext({ javaScriptEnabled })
+      try {
+        const demo = await context.newPage()
+        if (strict) {
+          await demo.addInitScript(() => {
+            document.addEventListener("securitypolicyviolation", ({ target }) => {
+              if (
+                target instanceof Element &&
+                target.closest("#demo-Bars, #demo-RankedBars, #explorable-fee table")
+              ) {
+                document.documentElement.dataset.blockedBar = "true"
+              }
+            })
+          })
+          await demo.route(page.url().split("#")[0], async (route) => {
+            const response = await route.fetch()
+            await route.fulfill({
+              response,
+              headers: { ...response.headers(), "content-security-policy": "style-src 'self'" },
+            })
+          })
+        }
+        const response = await demo.goto(page.url())
+        if (strict && response?.headers()["content-security-policy"] !== "style-src 'self'") {
+          throw new Error("missing style policy")
+        }
+        if (javaScriptEnabled) {
+          await demo.locator('html[data-shown-page="charts"]').waitFor({ state: "attached" })
+        }
+        const result = await demo.evaluate(async () => {
+          await document.fonts.ready
+          const bars = document.querySelectorAll("#demo-Bars table")
+          const ranked = document.querySelector("#demo-RankedBars table")!
+          const ratios = (root: Element, selector: string) =>
+            [...root.querySelectorAll(selector)].map((fill) => {
+              const track = fill.parentElement!
+              return 100 * fill.getBoundingClientRect().width / track.getBoundingClientRect().width
+            })
+          const widths = [
+            ratios(bars[0], "svg[width]"),
+            ratios(bars[1], "[data-fill]"),
+            ratios(bars[1], "[data-series]"),
+            ratios(ranked, "svg[width]"),
+          ]
+          const expected = [
+            [100, 65.85, 29.27, 14.63],
+            [96.67, 99.33, 100],
+            [62.07, 28.97, 8.97, 60.4, 25.5, 14.09, 60, 34, 6],
+            [100, 64.58, 18.75, 1.67, 75],
+          ]
+          for (const [index, row] of widths.entries()) {
+            const want = expected[index]
+            if (
+              row.length !== want.length ||
+              row.some((width, i) => !Number.isFinite(width) || Math.abs(width - want[i]) > 0.1)
+            ) {
+              throw new Error(`expected ${want} percent, saw ${row}`)
+            }
+          }
+          const paint = (node: Element) => getComputedStyle(node).backgroundColor
+          const fills = [...bars[0].querySelectorAll("svg[width]")].map(paint)
+          const legend = [...document.querySelectorAll("#demo-Bars [data-bars-legend] svg")].map(
+            paint,
+          )
+          const segments = [...bars[1].querySelectorAll("[data-series]")].map(paint)
+          if (new Set(fills).size !== 4 || segments.some((color, i) => color !== legend[i % 3])) {
+            throw new Error("missing palette or inconsistent segment and legend colours")
+          }
+          const line = bars[1].querySelector("[data-bars-reference]")!
+          const label = bars[1].querySelector("th")!
+          const muted = ranked.querySelector("thead tr")!
+          if (
+            getComputedStyle(line).borderInlineStartStyle !== "dashed" ||
+            getComputedStyle(muted).color !==
+              getComputedStyle(ranked.querySelector("[data-low-sample]")!).color
+          ) {
+            throw new Error("missing reference dash or muted row colour")
+          }
+          return {
+            fills,
+            legend,
+            label: label.getBoundingClientRect().width,
+            track: paint(bars[0].querySelector("svg:last-child")!),
+            text: getComputedStyle(muted).color,
+          }
+        })
+        if (!strict) baseline = JSON.stringify(result)
+        else if (JSON.stringify(result) !== baseline) {
+          throw new Error(`CSP changed bars: ${baseline} vs ${JSON.stringify(result)}`)
+        }
+        if (javaScriptEnabled && strict) {
+          const ranked = demo.locator("#demo-RankedBars")
+          const fill = ranked.locator("table svg[width]").first()
+          const before = await fill.evaluate((node) => getComputedStyle(node).backgroundColor)
+          await ranked.getByRole("button", { name: "Zalo group A" }).press("Enter")
+          await ranked.getByText("Chart shows: Zalo group A").waitFor()
+          if (await fill.evaluate((node) => getComputedStyle(node).backgroundColor) === before) {
+            throw new Error("selection did not recolour the bar")
+          }
+          await demo.goto(page.url().split("#")[0] + "#/ui")
+          const savings = demo.locator('#explorable-fee[data-live="true"]')
+          await savings.waitFor()
+          const widths = () =>
+            savings.locator("table svg[width]").evaluateAll((fills) =>
+              fills.map((bar) => bar.getBoundingClientRect().width)
+            )
+          const [full, reduced] = await widths()
+          await savings.getByRole("slider", { name: "Yearly fee" }).press("Home")
+          await savings.getByText("0.0% fee", { exact: true }).waitFor()
+          const [first, second] = await widths()
+          if (!(full > reduced && first > 0 && first === second)) {
+            throw new Error("zero fee did not bring both savings bars to full width")
+          }
+        }
+        if (await demo.locator("html[data-blocked-bar]").count()) {
+          throw new Error("blocked bar style")
+        }
+      } finally {
+        await context.close()
+      }
+    }
+  }
+}
+
 export const specs: readonly Spec[] = [
+  {
+    name:
+      "Bars and RankedBars retain widths and colours under style-src 'self' with and without JavaScript",
+    pageId: "charts",
+    run: barPolicy,
+  },
+  {
+    name: "Bars: every dark palette fill reaches 3:1 against its track",
+    pageId: "charts",
+    colorScheme: "dark",
+    run: async (page) => {
+      const chart = page.locator("#demo-Bars table").first()
+      await chart.scrollIntoViewIfNeeded()
+      const pairs = await chart.locator("svg[width]").evaluateAll((bars) =>
+        bars.map((bar) => [
+          getComputedStyle(bar.nextElementSibling!).backgroundColor,
+          getComputedStyle(bar).backgroundColor,
+        ])
+      )
+      const colors = await paintedRgb(
+        page,
+        pairs.flatMap(([track, fill]) => [[track], [track, fill]]),
+      )
+      if (
+        pairs.length !== 4 || pairs.some((_, i) => contrast(colors[2 * i], colors[2 * i + 1]) < 3)
+      ) {
+        throw new Error(`low contrast or missing bars: ${JSON.stringify(pairs)}`)
+      }
+    },
+  },
   ...wrappedLabelSpecs(),
   labelsApartSpec(320),
   labelsApartSpec(1280),

@@ -31,8 +31,9 @@ the axis and data helpers behind them.
   is the app's.
 - **Colours are props, with theme tokens as the default.** The defaults are CSS custom properties
   with an inline fallback, so a chart picks up `theme/` when it is loaded and still renders
-  standalone. They are applied through `style`, because `var()` does not resolve inside SVG
-  presentation attributes such as `fill="…"`.
+  standalone. `Bars` and `RankedBars` use SVG colours and typed CSS `attr()` under
+  `style-src 'self'`. Without JavaScript, use a literal CSS colour for `textColor` and a length or
+  percentage for `labelWidth`. For theme-aware text, set `--color-muted-foreground` on the chart.
 - **A series palette for both themes.** `DEFAULT_CHART_PALETTE` is eight colours — blue, orange,
   green, violet, magenta, amber, teal, olive — with a light and a dark step each. A chart's root sets
   them as `--chart-1` … `--chart-8`, switching to the dark steps under a `.dark` ancestor. Every

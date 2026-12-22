@@ -2,7 +2,7 @@ import type { JSX } from "preact"
 import { join } from "@spy4x/preact-cn/join"
 import { useLabels } from "@spy4x/preact-ui/i18n"
 import { Link } from "@spy4x/preact-ui/link"
-import { barTop, barTotal, barTrack } from "./bar-parts.tsx"
+import { barText, barTextProps, barTop, barTotal, barTrack } from "./bar-parts.tsx"
 import type { BarDatum } from "./bars.tsx"
 import { isSafeHref } from "./safe-href.ts"
 import { CHART_PALETTE_CLASS, DEFAULT_TEXT_COLOR, DEFAULT_TRACK_COLOR } from "./colors.ts"
@@ -157,7 +157,7 @@ export function RankedBars({
     return (
       <div class={join("flex flex-col gap-2", className)}>
         {heading}
-        <p class="text-sm" style={{ color: textColor }}>{emptyLabel}</p>
+        <p class={join("text-sm", barText)} {...barTextProps(textColor)}>{emptyLabel}</p>
       </div>
     )
   }
@@ -169,7 +169,7 @@ export function RankedBars({
       {heading}
       <table class="w-full bg-transparent text-sm" aria-label={ariaLabel ?? title}>
         <thead class="bg-transparent">
-          <tr class="text-xs" style={{ color: textColor }}>
+          <tr class={join("text-xs", barText)} {...barTextProps(textColor)}>
             <th scope="col" class={join("pb-1 text-start align-bottom font-medium", labelStart)}>
               {columns.label}
             </th>
@@ -193,9 +193,9 @@ export function RankedBars({
                 class={join(
                   "border-t border-subtle",
                   interactive && "relative hover:bg-hover",
-                  !row.lowSample && "text-foreground",
+                  row.lowSample ? barText : "text-foreground",
                 )}
-                style={row.lowSample ? { color: textColor } : undefined}
+                {...barTextProps(row.lowSample ? textColor : undefined)}
               >
                 <th
                   scope="row"
@@ -230,8 +230,8 @@ export function RankedBars({
                           : row.label}
                       </span>
                       <span
-                        class={join("text-xs", row.note === undefined && "sm:hidden")}
-                        style={{ color: textColor }}
+                        class={join("text-xs", barText, row.note === undefined && "sm:hidden")}
+                        {...barTextProps(textColor)}
                       >
                         <span class="sm:hidden">
                           {columns.extra.map((column, at) => `${column.label} ${values[at]}`)

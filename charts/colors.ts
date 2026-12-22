@@ -2,9 +2,7 @@
  * Colour defaults shared by every chart.
  *
  * The values are CSS custom-property references with an inline fallback, so a chart picks up the
- * host app's tokens when they exist and still renders standalone when they do not. Because of that
- * they are applied through `style` rather than SVG presentation attributes: `var()` does not resolve
- * inside `fill="…"`, only inside a style declaration.
+ * host app's tokens when they exist and still renders standalone when they do not.
  *
  * Callers may pass their own array or string for any of these — nothing here is required.
  */

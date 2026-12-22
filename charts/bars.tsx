@@ -8,7 +8,15 @@ import {
   seriesColor,
 } from "./colors.ts"
 import { isSafeHref } from "./safe-href.ts"
-import { barPercent, barTop, barTotal, barTrack, isStacked } from "./bar-parts.tsx"
+import {
+  barPercent,
+  barText,
+  barTextProps,
+  barTop,
+  barTotal,
+  barTrack,
+  isStacked,
+} from "./bar-parts.tsx"
 
 export { barPercent, barTotal } from "./bar-parts.tsx"
 
@@ -135,7 +143,7 @@ export function Bars({
     return (
       <div class={join("flex flex-col gap-2", className)}>
         {heading}
-        <p class="text-sm" style={{ color: textColor }}>{emptyLabel}</p>
+        <p class={join("text-sm", barText)} {...barTextProps(textColor)}>{emptyLabel}</p>
       </div>
     )
   }
@@ -146,6 +154,7 @@ export function Bars({
       data.flatMap((datum) => isStacked(datum) ? datum.segments.map((s) => s.series) : []),
     ),
   ]
+  const at = reference && `${barPercent(reference.value, top)}%`
   const colorOf = (name: string) => seriesColor(series.indexOf(name), colors)
 
   return (
@@ -164,12 +173,19 @@ export function Bars({
               >
                 <th
                   scope="row"
-                  class="py-1 pe-3 text-start font-normal"
-                  style={{ width: labelWidth }}
+                  class="py-1 pe-3 text-start font-normal w-[attr(data-width_type(<length-percentage>),8rem)]"
+                  data-width={labelWidth}
+                  ref={(element) => {
+                    if (element) element.style.width = labelWidth
+                  }}
                 >
                   {isSafeHref(datum.href)
                     ? (
-                      <a href={datum.href} class="hover:underline" style={{ color: textColor }}>
+                      <a
+                        href={datum.href}
+                        class={join("hover:underline", barText)}
+                        {...barTextProps(textColor)}
+                      >
                         {datum.label}
                       </a>
                     )
@@ -177,25 +193,26 @@ export function Bars({
                 </th>
                 <td class="w-full py-1">
                   <div class="flex items-center justify-end gap-2">
-                    {reference
+                    {at
                       ? (
                         <span class="relative flex flex-1 items-center self-stretch">
                           {bar}
                           <span
                             aria-hidden="true"
                             data-bars-reference
-                            class="absolute -inset-y-1 border-s-2 border-dashed"
-                            style={{
-                              insetInlineStart: `${barPercent(reference.value, top)}%`,
-                              borderColor: textColor,
-                            }}
+                            class={join(
+                              "absolute -inset-y-1 border-s-2 border-dashed border-current",
+                              "[inset-inline-start:attr(data-at_type(<percentage>))]",
+                              barText,
+                            )}
+                            {...barTextProps(textColor, at)}
                           />
                         </span>
                       )
                       : bar}
                     <span
-                      class="min-w-[4.5rem] text-end tabular-nums"
-                      style={{ color: textColor }}
+                      class={join("min-w-[4.5rem] text-end tabular-nums", barText)}
+                      {...barTextProps(textColor)}
                     >
                       {format(total)}
                       {stacked && (
@@ -218,16 +235,16 @@ export function Bars({
       {(series.length > 0 || reference) && (
         <ul
           role="list"
-          class="flex flex-wrap gap-x-4 gap-y-1 text-xs"
-          style={{ color: textColor }}
+          class={join("flex flex-wrap gap-x-4 gap-y-1 text-xs", barText)}
+          {...barTextProps(textColor)}
           data-bars-legend
         >
           {series.map((name) => (
             <li key={name} class="flex items-center gap-2">
-              <span
+              <svg
                 aria-hidden="true"
-                class="size-3 rounded-sm"
-                style={{ background: colorOf(name) }}
+                class="size-3 rounded-sm bg-current"
+                {...{ color: colorOf(name) }}
               />
               {name}
             </li>
@@ -236,8 +253,7 @@ export function Bars({
             <li class="flex items-center gap-2">
               <span
                 aria-hidden="true"
-                class="h-4 border-s-2 border-dashed"
-                style={{ borderColor: textColor }}
+                class="h-4 border-s-2 border-dashed border-current"
               />
               {`${reference.label}: ${format(reference.value)}`}
             </li>
