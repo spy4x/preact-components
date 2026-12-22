@@ -101,7 +101,7 @@ function printed(value: number | null | undefined, format: (value: number) => st
  * `relative`, and draws the focus ring around it.
  */
 const rowControl =
-  "cursor-pointer text-start outline-hidden after:absolute after:inset-0 after:rounded-sm hover:underline focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-focus"
+  "cursor-pointer text-start outline-hidden after:absolute after:inset-0 after:z-10 after:rounded-sm hover:underline focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-focus"
 
 /** A number cell: right-aligned in tabular figures, level with the label's first line. */
 const numberCell = "py-2 ps-3 text-end align-top tabular-nums whitespace-nowrap"

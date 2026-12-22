@@ -120,6 +120,7 @@ describe("RankedBars", () => {
     for (const row of [link, button]) {
       expect(row).toMatch(/^<tr [^>]*class="[^"]*\brelative\b/)
       expect(row).toMatch(/focus-visible:after:ring-2/)
+      expect(row).toContain("after:z-10")
     }
   })
 

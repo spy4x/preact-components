@@ -27,6 +27,7 @@ export const CLASSES: readonly string[] = [
   "after:absolute",
   "after:inset-0",
   "after:rounded-sm",
+  "after:z-10",
   "align-bottom",
   "align-top",
   "bg-[var(--color-border-strong,oklch(0.64_0.025_264.364))]",

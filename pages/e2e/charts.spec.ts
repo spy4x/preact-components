@@ -231,6 +231,12 @@ function statsPieceSpecs(): Spec[] {
         if (!box) throw new Error("Instagram's last cell has no box")
         await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
         await shows("Instagram")
+        const bar = ranked.locator("table svg[width]").first()
+        await bar.scrollIntoViewIfNeeded()
+        const fill = await bar.boundingBox()
+        if (!fill) throw new Error("Zalo's bar has no box")
+        await page.mouse.click(fill.x + fill.width / 2, fill.y + fill.height / 2)
+        await shows("Zalo group A")
         return `ring ${ring}`
       },
     },
