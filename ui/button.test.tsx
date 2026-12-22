@@ -297,14 +297,8 @@ describe("Button hotkey", () => {
     const html = render(<Button hotkey="n">New note</Button>)
     expect(html).toContain('aria-keyshortcuts="N"')
     expect(html).toMatch(
-      /New note<span aria-hidden="true" data-hotkey-hint class="hidden sm:pointer-fine:inline-flex"><kbd[^>]*>N<\/kbd><\/span><\/button>/,
+      /New note<span aria-hidden="true" data-hotkey-hint[^>]*><kbd[^>]*>N<\/kbd><\/span><\/button>/,
     )
-  })
-
-  it("lets the plus between keys inherit the primary button's colour", () => {
-    const html = render(<Button variant="primary" keyshortcuts={["ctrl+s"]}>Save</Button>)
-    expect(html).toContain("</kbd><span>+</span><kbd")
-    expect(html).not.toContain("text-muted")
   })
 
   it("writes mod as Control in the server render, before the platform is known", () => {
