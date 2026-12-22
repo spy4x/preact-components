@@ -2783,7 +2783,8 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         name: "label",
         type: "string",
         default: `"Pagination"`,
-        description: "The navigation's accessible name.",
+        description:
+          "The navigation's accessible name. If a page has multiple pagers, give each a distinct label that names its list, such as “Orders” or “Invoices”.",
       },
       {
         name: "previousName",
