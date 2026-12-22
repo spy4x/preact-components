@@ -69,7 +69,7 @@ function decisionCard(page: Page) {
 export const specs: readonly Spec[] = [
   {
     name: "DecisionCard at 390 px: hover and Tab reveal shortcuts, Escape hides the hint " +
-      "without leaving the button or closing the dialog, and axe passes",
+      "without moving focus, a second Escape closes the dialog, and axe passes",
     pageId: "ui",
     run: async (page) => {
       await page.setViewportSize({ width: 390, height: 844 })
@@ -83,9 +83,15 @@ export const specs: readonly Spec[] = [
       const hint = dialog.getByRole("tooltip")
       await first.hover()
       await hint.filter({ hasText: /^1$/ }).waitFor()
-      await page.mouse.move(0, 0)
+      await page.keyboard.press("Escape")
       await hint.waitFor({ state: "hidden" })
+      await focusedHeading("Release the billing fix today?").waitFor()
+      await page.keyboard.press("Escape")
+      await dialog.waitFor({ state: "detached" })
+      await page.mouse.move(0, 0)
 
+      await open.click()
+      await focusedHeading("Release the billing fix today?").waitFor()
       await dialog.getByRole("button", { name: "More", exact: true }).focus()
       await page.keyboard.press("Tab")
       await first.and(page.locator(":focus")).waitFor()

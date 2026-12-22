@@ -1,6 +1,6 @@
 import { type Signal, useSignal } from "@preact/signals"
 import type { JSX } from "preact"
-import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks"
+import { useEffect, useId, useLayoutEffect, useMemo, useRef } from "preact/hooks"
 import { hintBubbleClasses, shiftIntoView } from "./hint-bubble.ts"
 import { isPlainEscape } from "./ime.ts"
 import type { TooltipPlacement, TooltipProps } from "./tooltip.tsx"
@@ -87,6 +87,7 @@ export function hidesHint(
 export function TooltipCore(
   {
     merge,
+    dismissals,
     children,
     content,
     ariaLabel,
@@ -105,6 +106,8 @@ export function TooltipCore(
     /** Deprecated alias of `ariaLabel`. */
     label?: string
     merge: (...classes: (string | undefined)[]) => string
+    /** A containing card can claim Escape when focus is outside the hovered trigger. */
+    dismissals?: WeakSet<KeyboardEvent>
   },
 ): JSX.Element {
   const name = ariaLabel ?? label
@@ -119,10 +122,10 @@ export function TooltipCore(
   // have just un-hidden a dismissed surface.
   const engagements = useSignal(0)
 
-  // The Escape press that hid this hint, so the wrapper can claim that press and no other.
-  const hidingPress = useRef<KeyboardEvent | null>(null)
+  // A press outside the wrapper never bubbles through it. Do not retain its target.
+  const hidingPresses = useMemo(() => dismissals ?? new WeakSet<KeyboardEvent>(), [dismissals])
 
-  // Empty dependency array, deliberately: this attaches once on mount rather than reacting to
+  // The set is stable, so this attaches once on mount rather than reacting to
   // whether the trigger is engaged, and reads the signals straight off at press time instead of
   // closing over a render's value of that condition. The capture phase runs before any control
   // inside the trigger can stop the press, so a Combobox closing its list still hides the hint.
@@ -132,12 +135,12 @@ export function TooltipCore(
       const visible = (hovered.value || focused.value) && !dismissed.value
       if (!hidesHint(event, visible)) return
       dismissed.value = true
-      hidingPress.current = event
+      hidingPresses.add(event)
     }
     document.addEventListener("keydown", dismiss, true)
 
     return () => document.removeEventListener("keydown", dismiss, true)
-  }, [])
+  }, [hidingPresses])
 
   /**
    * Mark one channel — the pointer or focus — engaged.
@@ -207,8 +210,7 @@ export function TooltipCore(
     onFocusOut: () => focused.value = false,
     // Bubble phase, so it runs before a `Modal` or `Drawer` around the trigger hears the press.
     onKeyDown: (event: KeyboardEvent) => {
-      if (event !== hidingPress.current) return
-      hidingPress.current = null
+      if (!hidingPresses.delete(event)) return
       event.preventDefault()
       event.stopPropagation()
     },
