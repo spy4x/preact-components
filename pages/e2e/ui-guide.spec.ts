@@ -24,7 +24,7 @@ import {
 } from "./page-parts.ts"
 import { CONTRAST_HELPERS } from "../checks/harness.ts"
 import { CONTRAST, CONTRAST_PARTS, GLYPH, OBSCURED, OVERLAPPED, SHORT } from "./ui-guide-parts.ts"
-import type { Spec } from "./runner.ts"
+import { abortedResource, type Spec } from "./runner.ts"
 import { axeCleanIn } from "./axe-clean.ts"
 import { scrollRegionSpec } from "./scroll-region.ts"
 
@@ -672,12 +672,17 @@ function arabicDemoOnRtlPageSpec(): Spec {
  * refused here once.
  */
 function lazyRetrySpec(): Spec {
+  const chunk = /\/assets\/\+index-[A-Z0-9]+\.js$/
   return {
     name:
       "Guide lazy slot: a card whose module failed to load says so without the raw error, and Try again loads it",
     pageId: "map",
+    // Chromium reports the abort and lazyModule logs the rejected import.
+    expectedConsoleError: (message) =>
+      abortedResource(message, chunk) ||
+      (message.text().includes("Failed to fetch dynamically imported module: ") &&
+        chunk.test(message.text())),
     run: async (page) => {
-      const chunk = /\/assets\/\+index-[A-Z0-9]+\.js$/
       await page.route(chunk, (route) => route.abort())
       await page.reload()
       await page.locator(`html[data-hydrated="true"]`).waitFor()

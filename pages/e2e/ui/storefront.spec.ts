@@ -22,6 +22,12 @@ function storefrontSpecs(): Spec[] {
       name:
         "LookTile: under a Content Security Policy of style-src 'self', each colour dot still shows its colour",
       pageId: "ui",
+      expectedConsoleError: (message) =>
+        message.args().length === 0 &&
+        message.text().startsWith(
+          "Applying inline style violates the following Content Security Policy directive " +
+            "'style-src 'self''.",
+        ),
       run: async (page, operation) => {
         operation("installing the CSP route")
         let served = 0

@@ -1180,7 +1180,7 @@ export const crudDemos = {
         type: "Signal<CrudStatus>",
         default: "a signal of the list's own",
         description:
-          "The Active or Archived filter, so the address can own it, as `query` does for the search.",
+          "The Active or Archived filter sits beside search and wraps below it on narrow screens. Pass a signal to keep the filter in the address, as `query` does for search.",
       },
       {
         name: "searchLabel",
@@ -1275,7 +1275,7 @@ export const crudDemos = {
   },
   CrudEditor: {
     summary:
-      "The add and edit form for one row: it loads the row, validates every change, and puts your fields above Cancel and Save.",
+      "The add and edit form loads one row and validates every change. On phones, Cancel sits above a full-width Save button.",
     wide: true,
     props: [
       {
