@@ -142,10 +142,12 @@ const autoDirectionSpec: Spec = {
   name: "Dropdown opens up near the bottom and reopens down near the top with Enter",
   pageId: "ui",
   run: async (page) => {
+    await page.setViewportSize({ width: 1280, height: 493 })
     const selector = `#demo-Dropdown [role="menu"][aria-label="Bulk actions"]`
     const menu = page.locator(selector)
     const trigger = menu.locator("..").locator("button[aria-haspopup]")
     await page.evaluate(async () => {
+      // Let the menu's own revealBelow finish synchronously if focus scrolls the page.
       document.documentElement.style.scrollBehavior = "auto"
       await document.fonts.ready
     })
@@ -189,7 +191,10 @@ const autoDirectionSpec: Spec = {
         }
       })
       const needed = after.height + 8
-      const room = up ? before.below < needed && before.above >= needed : before.below >= needed
+      const below = after.viewport - after.triggerBottom
+      const room = up
+        ? before.below < needed && before.above >= needed && below < needed
+        : before.below >= needed && below >= needed
       const placed = up ? after.bottom <= after.triggerTop : after.top >= after.triggerBottom
       if (
         !room || !placed || after.expanded !== "true" || after.height <= 0 ||
