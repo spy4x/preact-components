@@ -1260,7 +1260,13 @@ function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
         >
           Add 10 and focus
         </Button>
-        <Button variant="ghost" onClick={() => count.value = count.value === 3 ? 1000 : 3}>
+        <Button
+          variant="ghost"
+          onClick={() => {
+            focusKey.value = undefined
+            count.value = count.value === 3 ? 1000 : 3
+          }}
+        >
           {count.value === 3 ? "Load 1,000 invoices" : "Keep first 3"}
         </Button>
       </Cluster>

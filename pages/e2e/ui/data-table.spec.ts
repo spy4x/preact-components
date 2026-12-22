@@ -254,6 +254,10 @@ export const specs: readonly Spec[] = [
         throw new Error("Restoring invoices repeated an old focus request")
       }
       await demo.getByRole("button", { name: "Keep first 3" }).click()
+      await demo.getByRole("button", { name: "Load 1,000 invoices" }).click()
+      await demo.getByRole("button", { name: "Add 10 and focus" }).click()
+      await firstNew.waitFor()
+      await demo.getByRole("button", { name: "Keep first 3" }).click()
       await panel.getByRole("button", { name: /Invoice/ }).click()
       await panel.getByRole("button", { name: /Invoice/ }).click()
       await rows.first().locator('td[data-row-key="3"]').waitFor()
