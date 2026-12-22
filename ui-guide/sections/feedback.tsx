@@ -1190,7 +1190,7 @@ function RemovalDemo() {
             key={name}
             name={name}
             lead={lead === "unseen" && name !== people.at(-1) ? "none" : lead}
-            pending={removingId === name && !atOnce}
+            pending={removingId === name}
             closeOnConfirm={held}
             error={refusal?.id === name ? refusal.message : null}
             onRemove={remove}
@@ -1294,6 +1294,7 @@ function RemovalRow(
       <Button
         variant="outline"
         size="sm"
+        busy={pending}
         onClick={() => {
           opened()
           attempts.current = 0
