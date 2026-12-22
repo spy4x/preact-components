@@ -93,8 +93,75 @@ const noGrowthSpecs: Spec[] = [
   },
 ]
 
+/** Sample the paint behind the cells, comparing each edge with the plain centre of the same row. */
+async function checkEdges(region: Locator, left: boolean, right: boolean) {
+  // Returning from the next table can leave the sampled row behind the guide's sticky header.
+  await region.evaluate((box) => box.scrollIntoView({ block: "center", behavior: "instant" }))
+  const png = (await region.screenshot({ animations: "disabled" })).toString("base64")
+  const differences = await region.page().evaluate(async (png) => {
+    const image = new Image()
+    image.src = "data:image/png;base64," + png
+    await image.decode()
+    const canvas = document.createElement("canvas")
+    canvas.width = image.width
+    canvas.height = 1
+    const ctx = canvas.getContext("2d")
+    if (!ctx) throw new Error("no canvas for the table edges")
+    ctx.drawImage(image, 0, -10)
+    const row = ctx.getImageData(0, 0, image.width, 1).data
+    const centre = Math.floor(image.width / 2) * 4
+    return [2, image.width - 3].map((x) =>
+      Math.max(...[0, 1, 2].map((c) => Math.abs(row[x * 4 + c] - row[centre + c])))
+    )
+  }, png)
+  if ((differences[0] > 5) !== left || (differences[1] > 5) !== right) {
+    throw new Error(`expected shade left=${left}, right=${right}, RGB differences ${differences}`)
+  }
+}
+
 export const specs: readonly Spec[] = [
   ...noGrowthSpecs,
+  ...(["light", "dark"] as const).map((colorScheme): Spec => ({
+    name:
+      `Prose tables at 390 px, ${colorScheme}: only edges hiding columns are shaded in LTR and RTL`,
+    pageId: "ui",
+    colorScheme,
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      const regions = page.locator("#demo-Prose [data-prose-table]")
+      const wide = regions.and(page.getByRole("region", { name: "Limits", exact: true }))
+      const fit = regions.and(page.getByRole("region", { name: "Files", exact: true }))
+      await wide.getByText("https://hooks.example.com/jobs/failed").waitFor()
+      await page.evaluate(() => document.fonts.ready)
+      // Keep the real widths, but remove text, rules and chips from the pixel samples.
+      await regions.locator("tr").evaluateAll((rows) => {
+        for (const row of rows) row.style.visibility = "hidden"
+      })
+      if (await fit.evaluate((box) => box.scrollWidth > box.clientWidth)) {
+        throw new Error("the Files table does not fit")
+      }
+      for (const dir of ["ltr", "rtl"]) {
+        const rtl = dir === "rtl"
+        const end = await wide.evaluate((box, dir) => {
+          box.setAttribute("dir", dir)
+          box.scrollLeft = 0
+          return (box.scrollWidth - box.clientWidth) * (dir === "rtl" ? -1 : 1)
+        }, dir)
+        if (Math.abs(end) < 64) throw new Error(`only ${end}px to scroll in ${dir}`)
+        await checkEdges(wide, rtl, !rtl)
+        await wide.evaluate((box, end) => box.scrollLeft = end / 2, end)
+        await checkEdges(wide, true, true)
+        await checkEdges(fit, false, false)
+        await wide.evaluate((box, end) => box.scrollLeft = end, end)
+        await checkEdges(wide, !rtl, rtl)
+      }
+      await wide.evaluate((box) => {
+        box.style.minHeight = "32px"
+        box.replaceChildren()
+      })
+      await checkEdges(wide, false, false)
+    },
+  })),
   ...(["light", "dark"] as const).map((palette): Spec => ({
     name: `Prose on a phone, ${palette}: inline code wraps at underscores without changing the ` +
       "selection or pushing a heading link off screen",

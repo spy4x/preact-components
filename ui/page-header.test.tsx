@@ -218,7 +218,7 @@ describe("PageHeader", () => {
     const html = render(
       <PageHeader title="Trip" action={<PageAction label="New" Icon={IconPlus} />} />,
     )
-    expect(html).toMatch(/<div class="flex min-w-0 basis-16 grow [^"]*"><h1/)
+    expect(html).toMatch(/<div class="min-w-0 grow sm:basis-16[^"]*"><div class="[^"]*"><h1/)
     expect(html).toMatch(/<div class="flex shrink-0 [^"]*"><button/)
   })
 })

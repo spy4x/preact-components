@@ -451,8 +451,10 @@ describe("stripNavigationClasses", () => {
   it("keeps the outline buttons' classes as they were before the variant existed", () => {
     // Rendered from the component at 3.4.0, before `navigationVariant`: the strip's buttons were
     // `<Button variant="outline" size="none">` with this class list, its edge since moved to the
-    // button border token (#825).
+    // button border token (#825), and the classes of a pressed toggle added, which these buttons
+    // never are (#1747).
     const before = `${base} border border-button bg-surface text-foreground hover:bg-hover ` +
+      "aria-pressed:bg-selected-soft aria-pressed:border-selected " +
       "size-10 aria-disabled:pointer-events-none aria-disabled:opacity-50"
 
     expect(stripNavigationClasses()).toBe(before)
