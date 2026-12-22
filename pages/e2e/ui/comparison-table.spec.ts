@@ -29,9 +29,10 @@ const comparisonScrollSpec: Spec = {
         }
         const { left, right } = title.getBoundingClientRect()
         const clipped = title.scrollWidth - title.clientWidth
-        if (left < 0 || right > root.clientWidth || clipped > 0 || !title.checkVisibility()) {
+        const visible = title.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+        if (left < 0 || right > root.clientWidth || clipped > 0 || !visible) {
           throw new Error(
-            `at scrollLeft ${node.scrollLeft}px the title spans ${left}–${right}px, clipped ${clipped}px`,
+            `at scrollLeft ${node.scrollLeft}px the title spans ${left}–${right}px, clipped ${clipped}px, visible ${visible}`,
           )
         }
         return {
@@ -109,7 +110,10 @@ const comparisonKeyboardSpec: Spec = {
     const axe = await axeCleanIn(page, "#demo-ComparisonTable")
     const { resting, title } = await box.evaluate((node) => {
       const title = node.parentElement?.querySelector('[data-e2e="comparison-title"]')
-      if (!title?.checkVisibility() || !title.textContent.trim()) {
+      if (
+        !title?.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ||
+        !title.textContent.trim()
+      ) {
         throw new Error("no visible ComparisonTable title")
       }
       const controls = [...document.querySelectorAll<HTMLElement>(
