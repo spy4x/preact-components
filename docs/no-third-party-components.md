@@ -196,16 +196,10 @@ holds.
 
 ### Nothing in CI checks the allowlist
 
-Woodpecker (`.woodpecker/woodpecker.yml`) runs `deno task check`, which runs `check:all`: exactly `fmt:check`,
-`lint`, `ts:check` and `test`, then `deno task publish:dry`, `deno task --cwd pages build` and
-`deno task --cwd pages verify` as their own steps, on every ready pull request into `main` and on
-the nightly cron run; a push to `main` runs only `check` and `publish:dry`. The GitHub workflow
-(`.github/workflows/pages.yml`) only builds and deploys the demo once that push build is green. Not one of those looks at a dependency: `publish:dry` simulates a JSR
-publish and fails on a malformed package, not a disallowed one, and `verify` drives the built demo
-in a browser and asserts what the page does, never what it was built from. There is no
-dependency-allowlist test, no audit script, no a11y gate and no git hook anywhere in this
-repository: `infra/scripts/` contains `type-check.ts` alone, there is no `.githooks` directory, and
-`.github/workflows/` holds only `pages.yml`.
+Woodpecker (`.woodpecker/woodpecker.yml`) runs `deno audit` only on the nightly cron. A high or
+critical security advisory fails the run and triggers the nightly notification. Registry errors
+alone do not fail the audit. Neither the audit nor the pull request checks enforce the dependency
+allowlist.
 
 The consequence, stated plainly: **a PR could add `@radix-ui/react-dialog` to the root import map at
 an exact pin, and every check in CI would pass.** The policy would be broken and the build would be
