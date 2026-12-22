@@ -267,24 +267,25 @@ function primaryFillSpecs(): Spec[] {
 
 /** The shortcut stays announced even when there is no room or no fine pointer for keycaps. */
 function shortcutSpecs(): Spec[] {
-  return (["light", "dark"] as const).map((colorScheme) => ({
-    name: `Button: Ctrl + S in English and Arabic from sm on fine pointers, ${colorScheme}`,
-    pageId: "ui",
-    colorScheme,
-    run: async (page) => {
-      const selectors = [
-        '#demo-Button [data-e2e="shown-key-save"]',
-        '#demo-Button [data-e2e="shown-key-save-ar"]',
-      ]
-      const session = await page.context().newCDPSession(page)
-      for (const pointer of ["fine", "coarse"]) {
-        if (pointer === "coarse") {
-          await session.send("Emulation.setTouchEmulationEnabled", { enabled: true })
-        }
-        if (!await page.evaluate((type) => matchMedia(`(pointer: ${type})`).matches, pointer)) {
-          throw new Error(`expected a ${pointer} pointer`)
-        }
-        for (const width of [360, 390, 640, 1440]) {
+  return (["light", "dark"] as const).flatMap((colorScheme) =>
+    ["fine", "coarse"].flatMap((pointer) =>
+      [360, 390, 640, 1440].map<Spec>((width) => ({
+        name:
+          `Button: Ctrl + S in English and Arabic, ${colorScheme}, ${pointer} pointer, ${width}px`,
+        pageId: "ui",
+        colorScheme,
+        run: async (page) => {
+          const selectors = [
+            '#demo-Button [data-e2e="shown-key-save"]',
+            '#demo-Button [data-e2e="shown-key-save-ar"]',
+          ]
+          if (pointer === "coarse") {
+            const session = await page.context().newCDPSession(page)
+            await session.send("Emulation.setTouchEmulationEnabled", { enabled: true })
+          }
+          if (!await page.evaluate((type) => matchMedia(`(pointer: ${type})`).matches, pointer)) {
+            throw new Error(`expected a ${pointer} pointer`)
+          }
           await page.setViewportSize({ width, height: 900 })
           const visible = pointer === "fine" && width >= 640
           for (const selector of selectors) {
@@ -311,11 +312,13 @@ function shortcutSpecs(): Spec[] {
             }
           }
           await axeCleanIn(page, selectors)
-        }
-      }
-      return "Ctrl + S matches the label and stays announced with hidden keycaps"
-    },
-  }))
+          return visible
+            ? "Ctrl + S matches the label and reads left to right"
+            : "Ctrl + S stays announced with hidden keycaps"
+        },
+      }))
+    )
+  )
 }
 
 export const specs: readonly Spec[] = [
