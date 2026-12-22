@@ -1,6 +1,7 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { render } from "preact-render-to-string"
+import { type ComponentChildren, isValidElement, toChildArray, type VNode } from "preact"
 import {
   clampProgress,
   formatProgressPercent,
@@ -167,20 +168,40 @@ describe("Progress", () => {
     )
   })
 
-  it("updates each fill's CSS width independently when typed attr() is unavailable", () => {
+  it("updates each fill's fallback CSS width independently through its ref", () => {
+    function* elements(tree: ComponentChildren): Generator<VNode> {
+      for (const node of toChildArray(tree)) {
+        if (!isValidElement(node)) continue
+        yield node
+        yield* elements(node.props.children)
+      }
+    }
+
     const first = { style: { width: "" } }
     const second = { style: { width: "" } }
+    /** Run the named bar's fill ref against a stand-in for its DOM element. */
     const update = (element: typeof first, value: number) => {
       const bar = Progress({ ariaLabel: "Saved", value, max: 3 })
-      const track = bar.props.children[1]
-      track.props.children.ref(element)
+      const track = elements(bar).find(({ props }) =>
+        "role" in props && props.role === "progressbar" &&
+        "aria-label" in props && props["aria-label"] === "Saved"
+      )
+      if (!track) throw new Error("Missing Saved progressbar")
+      const fill = elements(track.props.children).find(({ props }) => "data-fill" in props)
+      if (!fill) throw new Error("Missing progress fill")
+      if (typeof fill.ref !== "function") throw new Error("Missing fill ref")
+      fill.ref(element)
     }
     update(first, 1)
     update(second, 3)
     expect(first.style.width).toBe("33.3%")
+    expect(second.style.width).toBe("100%")
     update(first, 0)
     expect(first.style.width).toBe("0%")
     expect(second.style.width).toBe("100%")
+    update(second, 2)
+    expect(first.style.width).toBe("0%")
+    expect(second.style.width).toBe("66.7%")
   })
 
   it("renders a full-width fill at max", () => {
