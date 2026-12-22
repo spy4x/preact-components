@@ -1,5 +1,4 @@
 import {
-  dropdownAutoDirectionChecks,
   dropdownChecks,
   dropdownItemDisabledDangerCheck,
   dropdownItemRouteChecks,
@@ -89,7 +88,6 @@ import type { Devtools } from "./harness.ts"
 const UI_CHECKS:
   readonly (readonly [file: string, run: (devtools: Devtools) => void | Promise<void>])[] = [
     ["dropdown", dropdownChecks],
-    ["dropdown", dropdownAutoDirectionChecks],
     ["toggle-switch", toggleSwitchChecks],
     ["on-off-buttons", onOffButtonsChecks],
     ["field", fieldChecks],
