@@ -497,10 +497,12 @@ function demoVideoSpecs(): Spec[] {
         "after the press",
       pageId: "ui",
       colorScheme,
-      run: async (page) => {
+      run: async (page, operation) => {
+        operation("preparing the DemoVideo card")
         const { link, video } = await demoVideoCard(page)
         await page.addStyleTag({ content: `[data-card-part="demo"] { background-image: none; }` })
         const scan = async (state: string) => {
+          operation(`axe ${state}`)
           const { violations } = await new AxeBuilder({ page }).include("#demo-DemoVideo")
             .analyze()
           if (violations.length > 0) {
@@ -508,7 +510,9 @@ function demoVideoSpecs(): Spec[] {
           }
         }
         await scan("before the press")
+        operation("pressing the video link")
         await link.click()
+        operation("waiting for the video")
         await video.waitFor()
         await scan("after the press")
       },
