@@ -78,7 +78,7 @@ import uiEn from "@spy4x/preact-ui/i18n/en"
 import { createTranslator, type Translator } from "@spy4x/platform/universal/i18n"
 import { createFormatters } from "@spy4x/time/format"
 import { serializeSort, type SortRule } from "@spy4x/platform/universal/sort"
-import { useSignal } from "@preact/signals"
+import { type Signal, useSignal } from "@preact/signals"
 import { type ComponentChildren, Fragment } from "preact"
 import { useEffect, useId, useRef } from "preact/hooks"
 import {
@@ -1176,6 +1176,7 @@ type DataTableSortKey = "date" | "merchant" | "amount"
  * each row by `rowKey`. `pages/checks/ui.ts` ticks one, sorts, and reads where the tick went.
  */
 function DataTableDemo() {
+  const shortcuts = useSignal<"plain" | "windowed">()
   const sort = useSignal<SortRule<DataTableSortKey>[]>([])
   const page = useSignal(1)
 
@@ -1215,25 +1216,36 @@ function DataTableDemo() {
         />
       </Stack>
       <DataTableServerDemo />
-      <DataTableCursorDemo />
-      <WindowedInvoices />
+      <DataTableCursorDemo shortcuts={shortcuts} />
+      <WindowedInvoices shortcuts={shortcuts} />
       <DataTableEmptyDemo />
     </Stack>
   )
 }
 
+interface InvoiceShortcuts {
+  shortcuts: Signal<"plain" | "windowed" | undefined>
+}
+
 /** Compare appending in place with moving focus to the first new invoice. */
-function WindowedInvoices() {
+function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
   const count = useSignal(1000)
   const focusKey = useSignal<number>()
-  const enabled = useSignal(false)
+  const enabled = shortcuts.value === "windowed"
+  const filter = useSignal("")
+  const input = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    filter.value = input.current!.value
+  }, [])
+  const rows = Array.from({ length: count.value }, (_, i) => ({ id: i + 1 }))
+    .filter((row) => String(row.id).includes(filter.value))
   const opened = useSignal<number>()
   const sort = useSignal<SortRule<"id">[]>([])
   return (
     <Stack gap="sm" data-e2e="windowed-invoices">
       <Checkbox
-        checked={enabled.value}
-        onChange={(event) => enabled.value = event.currentTarget.checked}
+        checked={enabled}
+        onChange={(event) => shortcuts.value = event.currentTarget.checked ? "windowed" : undefined}
       >
         Use j, k and Enter for this table
       </Checkbox>
@@ -1249,14 +1261,20 @@ function WindowedInvoices() {
         </Button>
         <Button variant="ghost" onClick={() => count.value = 3}>Keep first 3</Button>
       </Cluster>
+      <Input
+        ref={input}
+        aria-label="Filter by invoice number"
+        placeholder="Filter by invoice number"
+        onInput={(event) => filter.value = event.currentTarget.value}
+      />
       <DemoNote e2e="invoice-count">
-        {count.value} invoices · Opened: {opened.value ?? "none"}
+        {rows.length} invoices · Opened: {opened.value ?? "none"}
       </DemoNote>
       <div class="h-72 overflow-y-auto" role="region" aria-label="Invoice history" tabIndex={0}>
         <DataTable
           caption="Invoice history"
           captionHidden
-          rows={Array.from({ length: count.value }, (_, i) => ({ id: i + 1 }))}
+          rows={rows}
           rowKey={(row) => row.id}
           columns={[
             {
@@ -1291,7 +1309,7 @@ function WindowedInvoices() {
           ]}
           sort={sort.value}
           onSortChange={(next) => sort.value = next}
-          cursor={{ enabled: enabled.value, onOpen: (row) => opened.value = row.id }}
+          cursor={{ enabled, onOpen: (row) => opened.value = row.id }}
           windowing={{ rowHeight: 64, focusKey: focusKey.value }}
         />
       </div>
@@ -1336,15 +1354,15 @@ function DataTableEmptyDemo() {
  * merchant to the readout. The keys start off, because the `Elapsed` card's job list listens to the
  * same keys. `pages/e2e/ui/row-cursor.spec.ts` drives it.
  */
-function DataTableCursorDemo() {
-  const keys = useSignal(false)
+function DataTableCursorDemo({ shortcuts }: InvoiceShortcuts) {
+  const enabled = shortcuts.value === "plain"
   const opened = useSignal("none")
   return (
     <Stack gap="sm" data-e2e="data-table-cursor">
       <Checkbox
         data-e2e="data-table-cursor-keys"
-        checked={keys.value}
-        onChange={(event) => keys.value = event.currentTarget.checked}
+        checked={enabled}
+        onChange={(event) => shortcuts.value = event.currentTarget.checked ? "plain" : undefined}
       >
         Keys j, k and Enter
       </Checkbox>
@@ -1364,7 +1382,7 @@ function DataTableCursorDemo() {
         rowKey={(row) => row.id}
         sort={[]}
         onSortChange={() => {}}
-        cursor={{ onOpen: (row) => opened.value = row.merchant, enabled: keys.value }}
+        cursor={{ onOpen: (row) => opened.value = row.merchant, enabled }}
       />
       <DemoNote e2e="data-table-opened">Opened: {opened.value}</DemoNote>
     </Stack>

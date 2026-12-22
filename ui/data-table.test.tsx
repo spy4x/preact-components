@@ -135,13 +135,15 @@ function pressHeader(tree: ComponentChild, label: string): void {
   onClick()
 }
 
-/**
- * Call a function component directly rather than through JSX, so its render actually runs.
- * `<DataTable {...props} />` alone only builds the vnode that *names* `DataTable`; nothing walks
- * inside it until a renderer calls it, and the tests here read the tree without one.
- */
+/** Capture the component's vnode tree with Preact's hook context active. */
 function evaluate<P>(component: (props: P) => ComponentChild, props: P): ComponentChild {
-  return component(props)
+  let tree: ComponentChild
+  function Capture() {
+    tree = component(props)
+    return null
+  }
+  render(<Capture />)
+  return tree
 }
 
 describe("DataTable", () => {

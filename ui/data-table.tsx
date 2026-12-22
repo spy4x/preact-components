@@ -6,6 +6,7 @@ import {
   toggleSort,
 } from "@spy4x/platform/universal/sort"
 import type { ComponentChildren, JSX } from "preact"
+import { useLayoutEffect, useRef } from "preact/hooks"
 import { EmptyState } from "./empty-state.tsx"
 import { Stack } from "./layout.tsx"
 import { Pagination } from "./pagination.tsx"
@@ -463,6 +464,12 @@ export function DataTable<T, K extends Extract<keyof T, string>>(
   }
 
   const hasRows = visible.length > 0
+  // The empty state unmounts WindowedTable. Refilling must not replay a handled request.
+  const focusKey = props.windowing?.focusKey
+  const previousFocus = useRef<string | number>()
+  useLayoutEffect(() => {
+    previousFocus.current = focusKey
+  }, [focusKey])
   let content: JSX.Element
   if (hasRows) {
     const headerSlot = (
@@ -490,6 +497,7 @@ export function DataTable<T, K extends Extract<keyof T, string>>(
           cursor={cursor}
           renderRow={renderRow}
           {...props.windowing}
+          previousFocus={previousFocus}
         />
       )
     } else {

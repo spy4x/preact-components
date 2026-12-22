@@ -101,6 +101,62 @@ function emptyStateSpecs(): Spec[] {
 
 export const specs: readonly Spec[] = [
   ...emptyStateSpecs(),
+  {
+    name: "DataTable keeps Tab destinations mounted within and beyond an offscreen row",
+    pageId: "ui",
+    run: async (page) => {
+      const panel = page.locator('[data-e2e="windowed-invoices"] [aria-label="Invoice history"]')
+      const first = panel.locator('td[data-row-key="1"] a')
+      await first.focus()
+      await first.evaluate((link) => {
+        link.after(document.createElement("button"))
+        const panel = link.closest('[role="region"]')!
+        panel.scrollTop = panel.scrollHeight
+      })
+      await panel.locator('td[data-row-key="1000"]').waitFor()
+      await page.keyboard.press("Tab")
+      await panel.locator('td[data-row-key="1"] button:focus').waitFor()
+      await panel.evaluate((node) => node.scrollTop = node.scrollHeight)
+      await panel.locator('td[data-row-key="1000"]').waitFor()
+      await page.keyboard.press("Tab")
+      await panel.locator('td[data-row-key="2"] a:focus').waitFor()
+      return "Tab stayed in the table"
+    },
+  },
+  ...["html { overflow-y: scroll }", "body { overflow-x: hidden }"].map((css): Spec => ({
+    name: `DataTable follows page scrolling with ${css}`,
+    pageId: "ui",
+    run: async (page) => {
+      const demo = page.locator('[data-e2e="windowed-invoices"]')
+      const filter = demo.getByRole("textbox")
+      await filter.fill("missing")
+      await demo.locator('[aria-label="Invoice history"]').getByRole("status").waitFor()
+      await page.addStyleTag({ content: css })
+      const panel = demo.locator('[aria-label="Invoice history"]')
+      await panel.evaluate((node) => {
+        node.style.height = "auto"
+        node.style.overflow = "visible"
+      })
+      await filter.fill("")
+      const body = panel.locator("tbody")
+      for (const fraction of [0, 0.5, 1]) {
+        await body.evaluate((node, f) => {
+          const box = node.getBoundingClientRect()
+          scrollBy({ top: box.top + f * (box.height - innerHeight), behavior: "instant" })
+        }, fraction)
+        await page.waitForFunction((f) => {
+          const rows = document.querySelectorAll('[data-e2e="windowed-invoices"] tr[aria-rowindex]')
+          return rows.length <= 30 && Array.from(rows).some((row) => {
+            const rect = row.getBoundingClientRect()
+            const index = Number(row.getAttribute("aria-rowindex"))
+            return rect.top <= innerHeight / 2 && rect.bottom >= innerHeight / 2 &&
+              (f === 0 ? index < 30 : f === 1 ? index > 970 : index > 450 && index < 550)
+          })
+        }, fraction)
+      }
+      return "Only nearby rows mounted"
+    },
+  })),
   ...[390, 1280].map((width): Spec => ({
     name:
       `DataTable at ${width}px windows variable heights, reveals the cursor and focuses only on request`,
@@ -138,7 +194,15 @@ export const specs: readonly Spec[] = [
               : index > 450 && index < 550)
         }, { selector, fraction })
       }
+      const other = page.locator('[data-e2e="data-table-cursor-keys"]')
+      await other.check()
       await demo.getByRole("checkbox").check()
+      if (await other.isChecked()) throw new Error("Both invoice tables have shortcuts")
+      await page.evaluate(() =>
+        new Promise<void>((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => done()))
+        )
+      )
       for (const [key, id] of [["j", 1], ["k", 1], ["j", 15], ["k", 2]] as const) {
         const current = Number(
           await panel.locator("tr[aria-current] td[data-row-key]").evaluateAll((nodes) =>
@@ -161,12 +225,27 @@ export const specs: readonly Spec[] = [
         await readout.getByText(`1000 invoices · Opened: ${id}`, { exact: true }).waitFor()
       }
       await demo.getByRole("button", { name: "Add 10 and focus" }).click()
-      await panel.locator('td[data-row-key="1001"] a:focus').waitFor()
+      const firstNew = panel.locator('td[data-row-key="1001"] a:focus')
+      await firstNew.waitFor()
+      const visible = await firstNew.evaluate((link) => {
+        const rect = link.getBoundingClientRect()
+        const box = link.closest('[role="region"]')!.getBoundingClientRect()
+        return rect.top >= Math.max(0, box.top) && rect.bottom <= Math.min(innerHeight, box.bottom)
+      })
+      if (!visible) throw new Error("The first appended invoice is outside the viewport")
       const append = demo.getByRole("button", { name: "Add 10", exact: true })
       await append.click()
       await readout.getByText(/1020 invoices/).waitFor()
       if (!await append.evaluate((node) => node === document.activeElement)) {
         throw new Error("append took focus")
+      }
+      const filter = demo.getByRole("textbox")
+      await filter.fill("missing")
+      await panel.getByRole("status").waitFor()
+      await filter.fill("")
+      await rows.first().waitFor()
+      if (!await filter.evaluate((node) => node === document.activeElement)) {
+        throw new Error("Restoring invoices repeated an old focus request")
       }
       await demo.getByRole("button", { name: "Keep first 3" }).click()
       await panel.getByRole("button", { name: /Invoice/ }).click()

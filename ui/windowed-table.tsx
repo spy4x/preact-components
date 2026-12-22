@@ -13,6 +13,7 @@ interface WindowedTableProps<T> extends Omit<TableProps, "bodySlots" | "bodyKeys
   cursor?: DataTableCursor<T>
   rowHeight: number
   focusKey?: string | number
+  previousFocus: { current: string | number | undefined }
 }
 
 /** Keep the full ordered page outside the scroll path. Only construct cells for mounted rows. */
@@ -23,6 +24,7 @@ export function WindowedTable<T>({
   cursor,
   rowHeight,
   focusKey,
+  previousFocus,
   ...table
 }: WindowedTableProps<T>): JSX.Element {
   if (!(rowHeight > 0 && Number.isFinite(rowHeight))) {
@@ -48,20 +50,16 @@ export function WindowedTable<T>({
   const visible = layout.window(viewport.value.top, viewport.value.height, focused.value)
 
   // Include a requested destination in this commit even when it is far outside the viewport.
-  const previous = useRef<{ index: number; focusKey?: string | number }>({ index: -1 })
-  const request = focusKey !== undefined && focusKey !== previous.current.focusKey
-  const destination = request
-    ? bodyKeys.indexOf(focusKey)
-    : index !== previous.current.index
-    ? index
-    : -1
+  const previous = useRef(-1)
+  const request = focusKey !== undefined && focusKey !== previousFocus.current
+  const destination = request ? bodyKeys.indexOf(focusKey) : index !== previous.current ? index : -1
   if (destination >= 0 && !visible.includes(destination)) {
     visible.push(destination)
     visible.sort((a, b) => a - b)
   }
 
   useLayoutEffect(() => {
-    previous.current = { index, focusKey }
+    previous.current = index
     if (destination < 0) return
     const row = body.current!.querySelector<HTMLElement>(`tr[aria-rowindex="${destination + 2}"]`)!
     row.scrollIntoView({ block: "nearest", behavior: "instant" })
@@ -72,7 +70,12 @@ export function WindowedTable<T>({
     const node = body.current!
     // Skip Table's horizontal scroll frame, which grows with the body.
     let panel = node.closest("table")!.parentElement!.parentElement
-    while (panel && !/auto|scroll/.test(getComputedStyle(panel).overflowY)) {
+    while (panel) {
+      if (panel === document.body || panel === document.documentElement) {
+        panel = null
+        break
+      }
+      if (/auto|scroll/.test(getComputedStyle(panel).overflowY)) break
       panel = panel.parentElement
     }
     function update() {
@@ -135,7 +138,12 @@ export function WindowedTable<T>({
           "data-key": key,
           tabIndex: -1,
           onFocusIn: () => focused.value = key,
-          onFocusOut: () => focused.value = undefined,
+          onFocusOut: (event: FocusEvent) => {
+            // Keep the next Tab stop mounted until focusin takes over.
+            if (!body.current?.contains(event.relatedTarget as Node | null)) {
+              focused.value = undefined
+            }
+          },
         }
       }}
     />
