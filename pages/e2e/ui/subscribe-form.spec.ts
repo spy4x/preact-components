@@ -1,6 +1,9 @@
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
 import ar from "@spy4x/preact-ui/i18n/ar"
+import { SubscribeForm } from "@spy4x/preact-ui/subscribe-form"
 import type { Locator, Page } from "playwright-core"
+import { h } from "preact"
+import { render } from "preact-render-to-string"
 import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 import { focusTrail, holdTimer, showArabic } from "./shared.ts"
@@ -114,6 +117,39 @@ export const specs: Spec[] = [
       }
     },
   },
+  ...([["invalid", "email field"], ["failed", "failure message"]] as const).map(
+    ([status, target]): Spec => ({
+      name:
+        `SubscribeForm without JavaScript: the ${status} response focuses the ${target} on load`,
+      pageId: "ui",
+      run: async (page) => {
+        const browser = page.context().browser()
+        if (browser === null) throw new Error("the page has no browser")
+        const context = await browser.newContext({ javaScriptEnabled: false })
+        try {
+          const bare = await context.newPage()
+          const form = render(h(SubscribeForm, { id: "email", action: "/subscribe", status }))
+          const url = new URL("/subscribe", page.url()).href
+          await bare.route(
+            url,
+            (route) => route.fulfill({ contentType: "text/html", body: `<!doctype html>${form}` }),
+          )
+          await bare.goto(url)
+          const focused = status === "invalid"
+            ? bare.locator('input[type="email"]:focus')
+            : bare.locator("p:focus").filter({ hasText: FAILED })
+          try {
+            await focused.waitFor()
+          } catch (cause) {
+            const actual = await bare.evaluate(() => document.activeElement?.tagName)
+            throw new Error(`Expected focus on the ${target}, got ${actual}`, { cause })
+          }
+        } finally {
+          await context.close()
+        }
+      },
+    }),
+  ),
   {
     name:
       "SubscribeForm rendered invalid by the server: the error is tied to the input, which is marked, autofocused and keeps the address",
