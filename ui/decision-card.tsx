@@ -6,7 +6,13 @@ import { useEffect, useId, useMemo, useRef } from "preact/hooks"
 import { Badge } from "./badge.tsx"
 import { Button, type ButtonProps } from "./button.tsx"
 import { Field } from "./field.tsx"
-import { hotkeyActionBinding, useApplePlatform, useHotkeys } from "./hotkeys.ts"
+import {
+  ariaKeyShortcuts,
+  hotkeyActionBinding,
+  useApplePlatform,
+  useHotkeyClick,
+  useHotkeys,
+} from "./hotkeys.ts"
 import { useLabels } from "./i18n.tsx"
 import { Textarea } from "./input.tsx"
 import { KBD_LABELS, keyFaces } from "./kbd-keys.tsx"
@@ -134,12 +140,15 @@ const TOGGLE_CLASS = "-ms-3 self-start max-sm:min-h-11"
 
 /** The button announces the shortcut itself, so its tooltip needs no second description. */
 function DecisionButton(
-  { dismissals, ...props }: ButtonProps & { dismissals: WeakSet<KeyboardEvent> },
+  { dismissals, hotkey, keyshortcuts, ...props }: ButtonProps & {
+    dismissals: WeakSet<KeyboardEvent>
+  },
 ): JSX.Element {
   const apple = useApplePlatform()
   const labels = useLabels("Kbd", KBD_LABELS)
-  const keys = props.hotkey ?? props.keyshortcuts?.[0]
-  // Focus can turn on shortcuts between pointerdown and click. Keep the same button mounted.
+  const keys = hotkey ?? keyshortcuts?.[0]
+  // Button remounts when its hotkey appears. Bind here so focus cannot cancel a pending click.
+  const ref = useHotkeyClick<HTMLButtonElement>(hotkey, { enabled: props.disabled !== true })
   const hint = keys && keyFaces(keys, apple, labels).map((face) => face.text).join(apple ? "" : "+")
   return (
     <TooltipCore
@@ -149,7 +158,7 @@ function DecisionButton(
       class={props.variant === "ghost" ? "self-start" : undefined}
       content={hint}
     >
-      <Button {...props} hotkeyHint={false} />
+      <Button {...props} ref={ref} aria-keyshortcuts={keys && ariaKeyShortcuts(keys, apple)} />
     </TooltipCore>
   )
 }
