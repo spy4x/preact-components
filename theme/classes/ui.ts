@@ -90,7 +90,7 @@ export const CLASSES: readonly string[] = [
   "[--title-line:calc(var(--text-xl)*var(--text-xl--line-height))]",
   "[--toastr-far:1rem]",
   "[--toastr-gap:1rem]",
-  "[--toastr-max:none]",
+  "[--toastr-max:calc(100%-2rem)]",
   "[--toastr-width:auto]",
   "[@media(hover:none)]:opacity-100",
   "[@media(scripting:enabled)]:absolute",
