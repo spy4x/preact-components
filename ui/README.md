@@ -83,7 +83,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `CopyButton` (`copy-button`): `textToCopy` (string, or function read on click), `text?` (visible text; without it, the icon alone; deprecated `title`), `copy?` (port; `false` or a throw is a failure), `variant?` (`"outline"` or `"primary"`, for a button with `text`), `copiedLabel?`, `failedLabel?`, `data-*`, `hotkey?`
 - `CurrencyField` (`currency-field`): `value` (code or `null`), `onChange`, `options` (ts-libs `currencyOptions`), `recent?`, `id?`, `ariaLabel?` or `aria-labelledby?` (inside a `Field` its label names the input, and `ariaLabel` is left off), `required?`, `placeholder?`, `autoFocus?` (focuses with the list closed), `optionLabel?`, `optionNote?` (a muted second line under an option's name, ignored by search), `emptyMessage?`, `countMessage?`, `clearLabel?`, `requiredMessage?`, `class?`
 - `DashboardGrid` (`widget-card`): `items` (`{ id, size: "stat" | "full", content }[]`), `label`, `minStatWidth?` — consecutive stats share a row
-- `DataTable` (`data-table`): `columns`, `rows`, `rowKey`, `sort`, `onSortChange`, `caption`, `captionHidden?`, `empty?`, `paging?`, `mode?` (`"client"` default, or `"server"` with `paging.total`), `rowDataE2E?`, `cursor?` (`{ onOpen(row), enabled? }`: `j`/`k` highlight a row, Enter opens it, through `useRowCursor`), `class?`
+- `DataTable` (`data-table`): `columns`, `rows`, `rowKey`, `sort`, `onSortChange`, `caption`, `captionHidden?`, `empty?`, `paging?`, `mode?` (`"client"` default, or `"server"` with `paging.total`), `rowDataE2E?`, `windowing?` (`{ rowHeight, focusKey? }`), `cursor?` (`{ onOpen(row), enabled? }`: `j`/`k` highlight a row, Enter opens it, through `useRowCursor`), `class?`
 - `DateRangePicker` (`date-range-picker`): `range`, `onChange`, `timeZone`, `presets` or `withTime`, `labels?` (every key optional), `keyshortcuts?` (keys the app binds itself: shown on the trigger and announced, never bound), `kbdLabels?`, `triggerClass?` (utilities for the trigger button, merged after its defaults; `class` goes on the root), `panelClass?` (utilities for the panel, merged after its defaults, such as a sheet at the bottom on a phone), `scrimClass?` (utilities for a scrim behind the open panel; a tap on it closes the panel without reaching the page)
 - `DateTimeField` (`date-time-field`): `id`, `label`, `value` (ISO instant or `null`), `onChange`, `timeZone` (IANA; the zone and its offset show beside the input), `min?`, `max?`, `hint?`, `error?`, `required?`, `disabled?`, `labels?` — a `datetime-local` read and written as an instant
 - `DecisionCard` (`decision-card`): `title`, `kind?`, `position?`, `meta?`, `context?` (plain text, folded past 6 lines), `options?` (`{ id, label, description?, recommended? }[]`; recommended first, none preselected, `1`–`9`) with `onChoose(option, note)`, `onSend?(text)`, `onDone?(note)` (`e`), `notice?` (or `(note) => notice`, redrawn as the note is typed), `pending?`, `headingLevel?` (`2` default), `autoFocus?`, `hotkeys?` (`true` default), `labels?` — one item of a queue to answer; `n` opens the note
@@ -1581,6 +1581,17 @@ in its old place. `pages/checks/ui.ts` proves it on the catalogue card's Flag co
 checkboxes are deliberately uncontrolled. Keys must be distinct across `rows`. The same key is
 stamped as `data-row-key` on each row's first cell, exported as `rowKeyAttribute`, so a page or a
 browser check can point at a specific row without depending on its rendered text.
+
+**Windowing long pages.** Pass `windowing={{ rowHeight: 64, focusKey: firstNewId.value }}` to
+build cells only near the viewport, with two extra rows on either side. The table measures rows
+as they appear, using `rowHeight` (a positive pixel estimate) for unseen rows. It follows the
+nearest vertical scroll area or the page. The cursor still covers the whole ordered page.
+The focused row and its neighbours stay mounted. Keep edits in caller state because other rows
+can unmount. Omit `windowing` to render the entire page.
+
+For an explicit append, change `focusKey` to the first new row's key with the rows update.
+The table reveals that row and focuses its first link, or the row itself if it has no link.
+An unknown key does nothing. Leave the key unchanged for automatic updates to preserve focus.
 
 **Paging is optional and minimal**: `page`, `pageSize` and `onChange` — plus `total` in server
 mode — mirroring `Pagination`'s own prop names because most of them pass straight through to it. In

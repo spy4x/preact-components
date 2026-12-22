@@ -11,6 +11,7 @@ import { Stack } from "./layout.tsx"
 import { Pagination } from "./pagination.tsx"
 import { useRowCursor } from "./row-cursor.ts"
 import { Table, type TableProps } from "./table.tsx"
+import { WindowedTable } from "./windowed-table.tsx"
 import { translate, useT } from "./i18n.tsx"
 
 /** Horizontal alignment of one column's header and cells. Defaults to `"left"`. */
@@ -195,6 +196,12 @@ export interface DataTableBaseProps<T, K extends Extract<keyof T, string>> {
    * key listens. `enabled: false` turns the keys off, for a page with another list that listens.
    */
   cursor?: DataTableCursor<T>
+  /**
+   * Render the viewport and a small buffer within the current page. Estimate rowHeight in
+   * pixels until rows are measured. Change focusKey to reveal a row and focus its first link
+   * (or the row itself). A missing key does nothing.
+   */
+  windowing?: { rowHeight: number; focusKey?: string | number }
   class?: string
 }
 
@@ -464,22 +471,33 @@ export function DataTable<T, K extends Extract<keyof T, string>>(
       </>
     )
     const bodyKeys = visible.map(rowKey)
-    const bodySlots = visible.map((row, rowIndex) =>
+    const renderRow = (rowIndex: number) =>
       columns.map((column, index) =>
-        bodyCell(column, row, index === 0 ? String(bodyKeys[rowIndex]) : undefined)
+        bodyCell(column, visible[rowIndex], index === 0 ? String(bodyKeys[rowIndex]) : undefined)
       )
-    )
-    const table: TableProps = {
+    const table = {
       caption,
       captionClass: captionHidden ? "sr-only" : undefined,
       headerSlot,
-      bodySlots,
       bodyKeys,
       rowDataE2E,
     }
-    content = cursor
-      ? <CursorTable {...table} rows={visible} cursor={cursor} />
-      : <Table {...table} />
+    if (props.windowing) {
+      content = (
+        <WindowedTable
+          {...table}
+          rows={visible}
+          cursor={cursor}
+          renderRow={renderRow}
+          {...props.windowing}
+        />
+      )
+    } else {
+      const bodySlots = visible.map((_, index) => renderRow(index))
+      content = cursor
+        ? <CursorTable {...table} bodySlots={bodySlots} rows={visible} cursor={cursor} />
+        : <Table {...table} bodySlots={bodySlots} />
+    }
   } else {
     content = (
       <>

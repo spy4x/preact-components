@@ -101,4 +101,79 @@ function emptyStateSpecs(): Spec[] {
 
 export const specs: readonly Spec[] = [
   ...emptyStateSpecs(),
+  ...[390, 1280].map((width): Spec => ({
+    name:
+      `DataTable at ${width}px windows variable heights, reveals the cursor and focuses only on request`,
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width, height: 800 })
+      const selector = '[data-e2e="windowed-invoices"]'
+      const demo = page.locator(selector)
+      const panel = demo.locator('[aria-label="Invoice history"]')
+      const rows = panel.locator("tr[aria-rowindex]")
+      const readout = demo.locator('[data-e2e="invoice-count"]')
+      await panel.scrollIntoViewIfNeeded()
+      await panel.focus()
+      await page.keyboard.press("j")
+      if (await panel.locator("tr[aria-current]").count()) throw new Error("disabled cursor moved")
+
+      for (const fraction of [0, 0.5, 1]) {
+        await panel.evaluate((node, f) => node.scrollTop = f * node.scrollHeight, fraction)
+        await page.waitForFunction(({ selector, fraction }) => {
+          const panel = document.querySelector(selector)!.querySelector(
+            '[aria-label="Invoice history"]',
+          )!
+          const mounted = Array.from(panel.querySelectorAll("tr[aria-rowindex]"))
+          const box = panel.getBoundingClientRect()
+          const middle = mounted.some((row) => {
+            const rect = row.getBoundingClientRect()
+            return rect.top <= box.top + box.height / 2 && rect.bottom >= box.top + box.height / 2
+          })
+          const index = Number(mounted[0]?.getAttribute("aria-rowindex"))
+          return middle && mounted.length <= 12 &&
+            (fraction === 0
+              ? index === 2
+              : fraction === 1
+              ? mounted.at(-1)?.getAttribute("aria-rowindex") === "1001"
+              : index > 450 && index < 550)
+        }, { selector, fraction })
+      }
+      await demo.getByRole("checkbox").check()
+      for (const [key, id] of [["j", 1], ["k", 1], ["j", 15], ["k", 2]] as const) {
+        const current = Number(
+          await panel.locator("tr[aria-current] td[data-row-key]").evaluateAll((nodes) =>
+            nodes[0]?.getAttribute("data-row-key") ?? 0
+          ),
+        )
+        for (let i = 0; i < Math.max(1, Math.abs(id - current)); i++) await page.keyboard.press(key)
+        await page.waitForFunction(({ selector, id }) => {
+          const panel = document.querySelector(selector)!.querySelector(
+            '[aria-label="Invoice history"]',
+          )!
+          const row = panel.querySelector(`tr[aria-current] td[data-row-key="${id}"]`)?.closest(
+            "tr",
+          )
+          const box = panel.getBoundingClientRect()
+          const rect = row?.getBoundingClientRect()
+          return rect && rect.top >= box.top - 1 && rect.bottom <= box.bottom + 1
+        }, { selector, id })
+        await page.keyboard.press("Enter")
+        await readout.getByText(`1000 invoices · Opened: ${id}`, { exact: true }).waitFor()
+      }
+      await demo.getByRole("button", { name: "Add 10 and focus" }).click()
+      await panel.locator('td[data-row-key="1001"] a:focus').waitFor()
+      const append = demo.getByRole("button", { name: "Add 10", exact: true })
+      await append.click()
+      await readout.getByText(/1020 invoices/).waitFor()
+      if (!await append.evaluate((node) => node === document.activeElement)) {
+        throw new Error("append took focus")
+      }
+      await demo.getByRole("button", { name: "Keep first 3" }).click()
+      await panel.getByRole("button", { name: /Invoice/ }).click()
+      await panel.getByRole("button", { name: /Invoice/ }).click()
+      await rows.first().locator('td[data-row-key="3"]').waitFor()
+      await page.addStyleTag({ content: '[data-card-part="demo"] { background-image: none; }' })
+      return await axeCleanIn(page, [selector])
+    },
+  })),
 ]

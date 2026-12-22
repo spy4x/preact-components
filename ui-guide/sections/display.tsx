@@ -1216,7 +1216,85 @@ function DataTableDemo() {
       </Stack>
       <DataTableServerDemo />
       <DataTableCursorDemo />
+      <WindowedInvoices />
       <DataTableEmptyDemo />
+    </Stack>
+  )
+}
+
+/** Compare appending in place with moving focus to the first new invoice. */
+function WindowedInvoices() {
+  const count = useSignal(1000)
+  const focusKey = useSignal<number>()
+  const enabled = useSignal(false)
+  const opened = useSignal<number>()
+  const sort = useSignal<SortRule<"id">[]>([])
+  return (
+    <Stack gap="sm" data-e2e="windowed-invoices">
+      <Checkbox
+        checked={enabled.value}
+        onChange={(event) => enabled.value = event.currentTarget.checked}
+      >
+        Use j, k and Enter for this table
+      </Checkbox>
+      <Cluster>
+        <Button variant="outline" onClick={() => count.value += 10}>Add 10</Button>
+        <Button
+          onClick={() => {
+            focusKey.value = count.value + 1
+            count.value += 10
+          }}
+        >
+          Add 10 and focus
+        </Button>
+        <Button variant="ghost" onClick={() => count.value = 3}>Keep first 3</Button>
+      </Cluster>
+      <DemoNote e2e="invoice-count">
+        {count.value} invoices · Opened: {opened.value ?? "none"}
+      </DemoNote>
+      <div class="h-72 overflow-y-auto" role="region" aria-label="Invoice history" tabIndex={0}>
+        <DataTable
+          caption="Invoice history"
+          captionHidden
+          rows={Array.from({ length: count.value }, (_, i) => ({ id: i + 1 }))}
+          rowKey={(row) => row.id}
+          columns={[
+            {
+              key: "id",
+              header: "Invoice",
+              sortable: true,
+              render: (row) => (
+                <a
+                  class="underline"
+                  href="#demo-DataTable"
+                  onClick={(event) => {
+                    event.preventDefault()
+                    opened.value = row.id
+                  }}
+                >
+                  #{row.id}
+                </a>
+              ),
+            },
+            {
+              id: "details",
+              header: "Details",
+              render: (row) =>
+                row.id % 2
+                  ? (
+                    <>
+                      Delivery<br />and setup
+                    </>
+                  )
+                  : "Delivery",
+            },
+          ]}
+          sort={sort.value}
+          onSortChange={(next) => sort.value = next}
+          cursor={{ enabled: enabled.value, onOpen: (row) => opened.value = row.id }}
+          windowing={{ rowHeight: 64, focusKey: focusKey.value }}
+        />
+      </div>
     </Stack>
   )
 }
@@ -2473,6 +2551,12 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
           "Turns on `j` and `k` to highlight the next and the previous row, and Enter to open the highlighted one.",
       },
       {
+        name: "windowing",
+        type: "{ rowHeight, focusKey? }",
+        description:
+          "Estimate row height in pixels to render only nearby rows. Change focusKey to focus a row by its key.",
+      },
+      {
         name: "captionHidden",
         type: "boolean",
         default: "false",
@@ -2513,6 +2597,7 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
 
 // j and k highlight a row, Enter opens it.
 <DataTable caption="Invoices" columns={columns} rows={invoices} rowKey={(row) => row.id}
+  windowing={{ rowHeight: 64, focusKey: firstNewInvoiceId.value }}
   sort={sort.value} onSortChange={(next) => sort.value = next}
   cursor={{ onOpen: (row) => navigate(\`/invoices/\${row.id}\`) }} />`,
     render: () => <DataTableDemo />,
