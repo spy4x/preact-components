@@ -15,6 +15,23 @@ export async function axeCleanIn(
   selector: string | readonly string[],
   extraRules: readonly string[] = [],
 ): Promise<string> {
+  const passes = await axeCleanPassesIn(page, selector, extraRules)
+  const unmeasured = extraRules.filter((rule) => !passes.some((pass) => pass.id === rule))
+  if (unmeasured.length > 0) {
+    throw new Error(`axe did not pass ${unmeasured.join(", ")} in ${[selector].flat().join(", ")}`)
+  }
+  return `${passes.length} rules`
+}
+
+/**
+ * Checks violations and contrast and returns the passes for per-node assertions.
+ * Enabled rules run even when experimental. Only axeCleanIn requires each to have a pass.
+ */
+export async function axeCleanPassesIn(
+  page: Page,
+  selector: string | readonly string[],
+  enabledRules: readonly string[] = [],
+) {
   const selectors = typeof selector === `string` ? [selector] : selector
   if (selectors.length === 0) throw new Error(`axeCleanIn needs at least one selector`)
   const name = selectors.join(`, `)
@@ -25,14 +42,19 @@ export async function axeCleanIn(
       `{ background-image: none !important; }`,
   })
   let builder = new AxeBuilder({ page }).options({
-    rules: Object.fromEntries(extraRules.map((rule) => [rule, { enabled: true }])),
+    rules: Object.fromEntries(enabledRules.map((rule) => [rule, { enabled: true }])),
   })
   for (const one of selectors) builder = builder.include(one)
   const { violations, passes, incomplete } = await builder.analyze()
   if (violations.length > 0) {
     throw new Error(
       `${name}: ` +
-        violations.map((rule) => `${rule.id}: ${rule.help} (${rule.nodes.length})`).join("; "),
+        violations.map(({ id, help, nodes }) =>
+          `${id}: ${help} (${nodes.length}): ` +
+          nodes.map(({ target, any }) =>
+            `${target.join(" ")} ${any[0]?.data?.contrastRatio ?? ""}`.trim()
+          ).join(", ")
+        ).join("; "),
     )
   }
   const unsure = incomplete.filter((rule) => rule.id === "color-contrast")
@@ -45,7 +67,5 @@ export async function axeCleanIn(
   if (!passes.some((rule) => rule.id === "color-contrast")) {
     throw new Error(`axe did not measure colour contrast in ${name}`)
   }
-  const unmeasured = extraRules.filter((rule) => !passes.some((pass) => pass.id === rule))
-  if (unmeasured.length > 0) throw new Error(`axe did not pass ${unmeasured.join(`, `)} in ${name}`)
-  return `${passes.length} rules`
+  return passes
 }

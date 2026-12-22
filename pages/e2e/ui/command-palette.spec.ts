@@ -1,4 +1,4 @@
-import { AxeBuilder } from "@axe-core/playwright"
+import { axeCleanIn, axeCleanPassesIn } from "../axe-clean.ts"
 import type { Locator, Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
 import { hold } from "../../checks/harness.ts"
@@ -182,23 +182,13 @@ function forgivingPaletteSpecs(): Spec[] {
           await page.setViewportSize({ width, height: 800 })
           const palette = forgivingPalette(page)
           await palette.trigger.scrollIntoViewIfNeeded()
-          const scan = async (selector: string) => {
-            const { violations } = await new AxeBuilder({ page }).include(selector).analyze()
-            if (violations.length > 0) {
-              throw new Error(
-                violations.map(({ id, nodes }) =>
-                  `${id}: ${nodes.map((node) => node.target.join(" ")).join(", ")}`
-                ).join(" | "),
-              )
-            }
-          }
-          await scan(`[data-e2e="palette-forgiving-open"]`)
+          await axeCleanIn(page, `[data-e2e="palette-forgiving-open"]`)
           await palette.trigger.click()
           // The highlighted row and a plain one both carry match words: "c" starts Combobox's name
           // and Date picker's alias "calendar".
           await palette.field.fill("c")
           await palette.dialog.getByRole("option").nth(1).waitFor()
-          await scan(`dialog[data-e2e="palette-forgiving"]`)
+          await axeCleanIn(page, `dialog[data-e2e="palette-forgiving"]`)
         },
       }))
     ),
@@ -489,7 +479,7 @@ function earlyAnswerSpecs(): Spec[] {
         await palette.dialog.locator(`[data-e2e="palette-early-status"]`)
           .filter({ hasText: "Couldn't search. Try again." }).waitFor({ state: "attached" })
         await palette.rowsAre(commands)
-        await noViolationsIn(page, "palette-early")
+        await axeCleanIn(page, `dialog[data-e2e="palette-early"]`)
       },
     },
     {
@@ -661,19 +651,9 @@ function remotePaletteSpecs(): Spec[] {
           )
           if (width >= 640 && !scrolls) throw new Error("the results list does not scroll")
           // Every rule runs, colour contrast included.
-          const { violations, passes } = await new AxeBuilder({ page })
-            .include(`[data-e2e="palette-remote"]`)
-            .analyze()
-          if (violations.length > 0) {
-            throw new Error(
-              violations.map(({ id, nodes }) =>
-                `${id}: ${nodes.map((node) => node.target.join(" ")).join(", ")}`
-              ).join(" | "),
-            )
-          }
-          const result = `${passes.length} rules pass`
+          const result = await axeCleanIn(page, `[data-e2e="palette-remote"]`)
           await palette.dialog.locator(`[data-e2e="palette-remote-searching"]`).waitFor()
-          return result
+          return `${result} pass`
         },
       }))
     ),
@@ -1207,15 +1187,7 @@ function iconTriggerSpecs(): Spec[] {
       await tip.waitFor()
       const words = (await tip.textContent())?.replace(/\s+/g, "")
       if (words !== "Jumpto…Ctrl+Shift+K") throw new Error(`the tooltip says "${words}"`)
-      const { violations } = await new AxeBuilder({ page })
-        .include(group).analyze()
-      if (violations.length > 0) {
-        throw new Error(
-          violations.map(({ id, nodes }) =>
-            `${id}: ${nodes.map((node) => node.target.join(" ")).join(", ")}`
-          ).join(" | "),
-        )
-      }
+      await axeCleanIn(page, group)
       await page.mouse.move(0, 0)
       await tip.waitFor({ state: "hidden" })
       await trigger.focus()
@@ -1322,17 +1294,7 @@ function commandPaletteSpecs(): Spec[] {
         run: async (page) => {
           const palette = await openCommandsPalette(page, width)
           await palette.row("Sign out").waitFor()
-          const { violations, passes } = await new AxeBuilder({ page })
-            .include(`dialog[data-e2e="palette-commands"]`)
-            .analyze()
-          if (violations.length > 0) {
-            throw new Error(
-              violations.map(({ id, nodes }) =>
-                `${id}: ${nodes.map((node) => node.target.join(" ")).join(", ")}`
-              ).join(" | "),
-            )
-          }
-          return `${passes.length} rules pass`
+          return await axeCleanIn(page, `dialog[data-e2e="palette-commands"]`)
         },
       }))
     ),
@@ -1363,54 +1325,23 @@ function commandPaletteSpecs(): Spec[] {
             if (value === undefined) root.removeProperty("--color-accent")
             else root.setProperty("--color-accent", value)
           }, accent)
-          const { violations, passes } = await new AxeBuilder({ page })
-            .include(`dialog[data-e2e="palette-commands"]`)
-            .analyze()
-          // Each failing element carries its ratio, so a red run says by how much it fell short.
-          if (violations.length > 0) {
-            throw new Error(
-              `with the ${accent ?? "default"} accent: ` +
-                violations.map(({ id, nodes }) =>
-                  `${id}: ${
-                    nodes.map(({ target, any }) =>
-                      `${target.join(" ")} ${any[0]?.data?.contrastRatio ?? ""}`
-                    ).join(", ")
-                  }`
-                ).join(" | "),
+          const passes = await axeCleanPassesIn(page, `dialog[data-e2e="palette-commands"]`)
+          const nodes = passes.find(({ id }) => id === "color-contrast")?.nodes
+          const measured = ["label", "detail"].map((part) => {
+            const matches = nodes?.filter(({ target }) =>
+              target.join(" ").endsWith(`result-billing-${part}`)
             )
-          }
-          const measured = passes.find(({ id }) => id === "color-contrast")?.nodes
-            .filter(({ target }) => /result-billing-(label|detail)$/.test(target.join(" ")))
-            .map(({ target, any }) =>
-              `${target.join(" ").replace(/.*-/, "")} ${any[0]?.data?.contrastRatio}`
-            )
-          if (measured?.length !== 2) {
-            throw new Error(`axe measured ${measured?.length ?? 0} of Billing's label and detail`)
-          }
+            if (matches?.length !== 1) {
+              throw new Error(`axe measured ${matches?.length ?? 0} Billing ${part} nodes`)
+            }
+            return `${part} ${matches[0].any[0]?.data?.contrastRatio}`
+          })
           ratios.push(`${accent ?? "default"}: ${measured.join(", ")}`)
         }
         return ratios.join("; ")
       },
     })),
   ]
-}
-
-/**
- * Throws when axe finds a violation in the commands palette's dialog, as it stands now.
- *
- * @param page The guide's UI page.
- */
-async function noViolations(page: Page): Promise<void> {
-  const { violations } = await new AxeBuilder({ page })
-    .include(`dialog[data-e2e="palette-commands"]`)
-    .analyze()
-  if (violations.length > 0) {
-    throw new Error(
-      violations.map(({ id, nodes }) =>
-        `${id}: ${nodes.map((node) => node.target.join(" ")).join(", ")}`
-      ).join(" | "),
-    )
-  }
 }
 
 /** Specs for the palette's keys: the alternative pick, groups, submenus, text rows and ">". */
@@ -1497,7 +1428,7 @@ function paletteKeySpecs(): Spec[] {
         if (!await palette.dialog.isVisible()) throw new Error("Enter with no text closed it")
         const ran = await palette.ran.textContent()
         if (ran !== "nothing yet") throw new Error(`Enter with no text picked: ${ran}`)
-        await noViolations(page)
+        await axeCleanIn(page, `dialog[data-e2e="palette-commands"]`)
         for (let typed = 0; typed < "buy milk".length; typed++) {
           await page.keyboard.press("Backspace")
         }
@@ -1568,7 +1499,7 @@ function paletteKeySpecs(): Spec[] {
         if (children !== "Profile|Billing|Security") throw new Error(`children: ${children}`)
         const plain = await description(palette.row("Profile"))
         if (plain !== null) throw new Error(`Profile is described by "${plain}"`)
-        await noViolations(page)
+        await axeCleanIn(page, `dialog[data-e2e="palette-commands"]`)
         await page.keyboard.type("sec")
         await palette.activeIs("Security")
         await page.keyboard.press("Enter")
@@ -1676,7 +1607,7 @@ function paletteKeySpecs(): Spec[] {
             `">" ends at ${layout.kbdRight}, after the words start at ${layout.wordsLeft}`,
           )
         }
-        await noViolations(page)
+        await axeCleanIn(page, `dialog[data-e2e="palette-commands"]`)
       },
     },
     {
@@ -1768,21 +1699,6 @@ async function pickRecent(page: Page, query: string) {
 async function reload(page: Page) {
   await page.reload()
   await page.locator(`html[data-hydrated="true"]`).waitFor()
-}
-
-/** Throws when axe finds a violation in the open palette `which`, contrast included. */
-async function noViolationsIn(page: Page, which: string): Promise<number> {
-  const { violations, passes } = await new AxeBuilder({ page })
-    .include(`dialog[data-e2e="${which}"]`)
-    .analyze()
-  if (violations.length > 0) {
-    throw new Error(
-      violations.map(({ id, nodes }) =>
-        `${id}: ${nodes.map((node) => node.target.join(" ")).join(", ")}`
-      ).join(" | "),
-    )
-  }
-  return passes.length
 }
 
 /** Specs for the Recent picks, the Best match row, the result count and the key hints (#1235). */
@@ -2028,7 +1944,7 @@ function pinnedRowSpecs(): Spec[] {
             const palette = await openPinnedPalette(page, "palette-recent", width)
             await palette.firstGroupIs("Recent", ["Sign out"])
             if (width === 1440) await palette.keys.waitFor()
-            return `${await noViolationsIn(page, "palette-recent")} rules pass`
+            return await axeCleanIn(page, `dialog[data-e2e="palette-recent"]`)
           },
         },
         {
@@ -2041,7 +1957,7 @@ function pinnedRowSpecs(): Spec[] {
             await page.keyboard.type("dark")
             await palette.firstGroupIs("Best match", ["Theme"])
             await palette.count.filter({ hasText: /results?$/ }).waitFor({ state: "attached" })
-            return `${await noViolationsIn(page, "palette-commands")} rules pass`
+            return await axeCleanIn(page, `dialog[data-e2e="palette-commands"]`)
           },
         },
       ])
@@ -2049,21 +1965,11 @@ function pinnedRowSpecs(): Spec[] {
   ]
 }
 
-/** Throws when axe finds a violation in any of `selectors`, contrast included. */
-async function noViolationsAt(page: Page, ...selectors: string[]): Promise<void> {
+/** Also check visible labels when the selected state has applicable controls. */
+async function scanLabels(page: Page, ...selectors: string[]): Promise<void> {
   // Off by default as experimental: a name that leaves out visible text, such as a hotkey hint or a
   // row's detail, is what a full-page scan with it on reports (#2019).
-  const builder = new AxeBuilder({ page })
-    .options({ rules: { "label-content-name-mismatch": { enabled: true } } })
-  for (const selector of selectors) builder.include(selector)
-  const { violations } = await builder.analyze()
-  if (violations.length > 0) {
-    throw new Error(
-      violations.map(({ id, nodes }) =>
-        `${id}: ${nodes.map((node) => node.target.join(" ")).join(", ")}`
-      ).join(" | "),
-    )
-  }
+  await axeCleanPassesIn(page, selectors, ["label-content-name-mismatch"])
 }
 
 /**
@@ -2200,7 +2106,7 @@ function customTriggerSpecs(): Spec[] {
         colorScheme,
         run: async (page) => {
           const palette = await customTrigger(page, width)
-          await noViolationsAt(
+          await scanLabels(
             page,
             `#demo-CommandPalette [data-e2e$="-open"]`,
             `[data-e2e="palette-commands-only"]`,
@@ -2209,7 +2115,7 @@ function customTriggerSpecs(): Spec[] {
           await palette.only.click()
           await palette.opened()
           await palette.dialog.getByRole("option").first().waitFor()
-          await noViolationsAt(page, `dialog[data-e2e="palette-commands"]`)
+          await scanLabels(page, `dialog[data-e2e="palette-commands"]`)
         },
       }))
     ),
@@ -2243,10 +2149,10 @@ function matchHighlightSpecs(): Spec[] {
           await line.waitFor({ state: "detached" })
           const marked = await marks(palette)
           if (marked.join("|") !== "Date|pi") throw new Error(`"date pi" marks ${marked.join("|")}`)
-          await noViolationsAt(page, `dialog[data-e2e="palette-forgiving"]`)
+          await scanLabels(page, `dialog[data-e2e="palette-forgiving"]`)
           await palette.field.fill("combobx")
           await line.waitFor()
-          await noViolationsAt(page, `dialog[data-e2e="palette-forgiving"]`)
+          await scanLabels(page, `dialog[data-e2e="palette-forgiving"]`)
         },
       }))
     ),
