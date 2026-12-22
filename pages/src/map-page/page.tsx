@@ -18,6 +18,7 @@ import type { MapMarker } from "@spy4x/preact-map"
 import { useEffect } from "preact/hooks"
 import type { JSX } from "preact"
 import { renderToString } from "preact-render-to-string"
+import { FAVICON } from "../site.ts"
 
 /** The places the page shows; `pages/checks/map.ts` counts its pins against this list. */
 export const MAP_PAGE_MARKERS: MapMarker[] = [
@@ -74,6 +75,7 @@ export function renderMapPage({ cssHref, islandSrc }: MapPageOptions): string {
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex">
     <title>Map, rendered on the server</title>
+    <link rel="icon" href="${FAVICON}">
     <link rel="stylesheet" href="${cssHref}">
   </head>
   <body class="theme-base">

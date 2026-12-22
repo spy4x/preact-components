@@ -1,6 +1,9 @@
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
 import ar from "@spy4x/preact-ui/i18n/ar"
+import { SubscribeForm } from "@spy4x/preact-ui/subscribe-form"
 import type { Locator, Page } from "playwright-core"
+import { h } from "preact"
+import { render } from "preact-render-to-string"
 import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 import { focusTrail, holdTimer, showArabic } from "./shared.ts"
@@ -114,6 +117,39 @@ export const specs: Spec[] = [
       }
     },
   },
+  ...([["invalid", "email field"], ["failed", "failure message"]] as const).map(
+    ([status, target]): Spec => ({
+      name:
+        `SubscribeForm without JavaScript: the ${status} response focuses the ${target} on load`,
+      pageId: "ui",
+      run: async (page) => {
+        const browser = page.context().browser()
+        if (browser === null) throw new Error("the page has no browser")
+        const context = await browser.newContext({ javaScriptEnabled: false })
+        try {
+          const bare = await context.newPage()
+          const form = render(h(SubscribeForm, { id: "email", action: "/subscribe", status }))
+          const url = new URL("/subscribe", page.url()).href
+          await bare.route(
+            url,
+            (route) => route.fulfill({ contentType: "text/html", body: `<!doctype html>${form}` }),
+          )
+          await bare.goto(url)
+          const focused = status === "invalid"
+            ? bare.locator('input[type="email"]:focus')
+            : bare.locator("p:focus").filter({ hasText: FAILED })
+          try {
+            await focused.waitFor()
+          } catch (cause) {
+            const actual = await bare.evaluate(() => document.activeElement?.tagName)
+            throw new Error(`Expected focus on the ${target}, got ${actual}`, { cause })
+          }
+        } finally {
+          await context.close()
+        }
+      },
+    }),
+  ),
   {
     name:
       "SubscribeForm rendered invalid by the server: the error is tied to the input, which is marked, autofocused and keeps the address",
@@ -223,6 +259,28 @@ export const specs: Spec[] = [
           throw new Error("the failure is not under the form")
         }
       }
+    },
+  },
+  {
+    name:
+      "SubscribeForm rendered failed by the server: the message sits above the form, autofocused, and a later failed submit shows it under the form only",
+    pageId: "ui",
+    run: async (page) => {
+      const form = demo(page)
+      await form.show("Failed")
+      // The guide remounts on a chip click, and a browser autofocuses only while loading.
+      const top = form.form.locator(`p[tabindex="-1"][autofocus]`).filter({ hasText: FAILED })
+      await top.waitFor()
+      const above = await box(top, "the top message")
+      const input = await box(form.email, "the input")
+      if (above.y + above.height > input.y) throw new Error("the failure is not above the field")
+      const text = await form.region.textContent()
+      if (text) throw new Error(`the region under the form holds "${text}"`)
+      await form.email.fill("fail@example.com")
+      await form.button.click()
+      await form.region.filter({ hasText: FAILED }).waitFor()
+      const shown = await form.form.getByText(FAILED).count()
+      if (shown !== 1) throw new Error(`the form shows the failure ${shown} times`)
     },
   },
   {

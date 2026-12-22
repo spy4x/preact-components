@@ -1,5 +1,5 @@
 import { AxeBuilder } from "@axe-core/playwright"
-import type { Locator, Page } from "playwright-core"
+import type { ConsoleMessage, Locator, Page } from "playwright-core"
 import { hold } from "../../checks/harness.ts"
 import type { Spec } from "../runner.ts"
 import { axeCleanIn } from "../axe-clean.ts"
@@ -112,6 +112,14 @@ async function demoVideoCard(page: Page) {
  * motion stops the loop; and with JavaScript off the link opens the clip file.
  */
 function demoVideoSpecs(): Spec[] {
+  function missingClip404(message: ConsoleMessage): boolean {
+    const page = message.page()
+    return page !== null && message.args().length === 0 &&
+      message.text() ===
+        "Failed to load resource: the server responded with a status of 404 (Not Found)" &&
+      message.location().url === new URL("video-demo/missing.webm", page.url()).href
+  }
+
   return [
     {
       name: "DemoVideo: no video element and no request for the clip before the press; a click " +
@@ -299,6 +307,7 @@ function demoVideoSpecs(): Spec[] {
       name: "DemoVideo: a clip whose file is missing shows the error and a link to the file in " +
         "the poster's box, with focus moved to the link",
       pageId: "ui",
+      expectedConsoleError: missingClip404,
       run: async (page) => {
         const card = page.locator("#demo-DemoVideo")
         const link = card.getByRole("link", { name: "Play video: A missing clip", exact: true })
@@ -331,6 +340,7 @@ function demoVideoSpecs(): Spec[] {
       name: `DemoVideo: holding ${label} on a missing clip's play link until the error shows ` +
         "moves focus to the link to the file",
       pageId: "ui",
+      expectedConsoleError: missingClip404,
       run: async (page) => {
         const card = page.locator("#demo-DemoVideo")
         const link = card.getByRole("link", { name: "Play video: A missing clip", exact: true })
@@ -497,10 +507,12 @@ function demoVideoSpecs(): Spec[] {
         "after the press",
       pageId: "ui",
       colorScheme,
-      run: async (page) => {
+      run: async (page, operation) => {
+        operation("preparing the DemoVideo card")
         const { link, video } = await demoVideoCard(page)
         await page.addStyleTag({ content: `[data-card-part="demo"] { background-image: none; }` })
         const scan = async (state: string) => {
+          operation(`axe ${state}`)
           const { violations } = await new AxeBuilder({ page }).include("#demo-DemoVideo")
             .analyze()
           if (violations.length > 0) {
@@ -508,7 +520,9 @@ function demoVideoSpecs(): Spec[] {
           }
         }
         await scan("before the press")
+        operation("pressing the video link")
         await link.click()
+        operation("waiting for the video")
         await video.waitFor()
         await scan("after the press")
       },

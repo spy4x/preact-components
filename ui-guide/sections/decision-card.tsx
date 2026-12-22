@@ -227,7 +227,7 @@ export const decisionCardDemos: DemoFragment = {
         type: "boolean",
         default: "true",
         description:
-          "Turns `1` to `9`, `n`, `e` and `mod+enter` off, such as for a reader who switched single keys off.",
+          "Hover over a button or focus it to see its shortcut. Set to false to turn off the shortcuts and their hints.",
       },
       {
         name: "labels",

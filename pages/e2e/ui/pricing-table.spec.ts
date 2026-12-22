@@ -44,6 +44,7 @@ export const specs: readonly Spec[] = [
     name: "PricingTable: a failure shows only under the plan whose Choose was pressed last, " +
       "and the table passes axe",
     pageId: "ui",
+    expectedPageError: "The demo's onChoose failed on purpose",
     run: async (page) => {
       await page.locator(DEMO).scrollIntoViewIfNeeded()
       await choose(page, A, true)

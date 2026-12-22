@@ -1,3 +1,4 @@
+import { assertThrows } from "@std/assert"
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import type { SortRule } from "@spy4x/platform/universal/sort"
@@ -552,6 +553,28 @@ describe("DataTable", () => {
     expect(html).not.toContain("No rows to show")
     expect(html).not.toContain("<table")
   })
+
+  for (const pageSize of [0, -1, 1.5, NaN, Infinity]) {
+    for (const mode of ["client", "server"] as const) {
+      it(`rejects pageSize ${pageSize} in ${mode} mode even with no rows`, () => {
+        const paging = { page: 1, pageSize, onChange: noop }
+        for (const invoices of [rows, []]) {
+          const props = {
+            columns,
+            rows: invoices,
+            rowKey: (row: Invoice) => row.id,
+            sort: [],
+            onSortChange: noop,
+            caption: "Invoices",
+          }
+          const table = mode === "server"
+            ? <DataTable {...props} mode="server" paging={{ ...paging, total: invoices.length }} />
+            : <DataTable {...props} paging={paging} />
+          assertThrows(() => render(table), TypeError, "pageSize")
+        }
+      })
+    }
+  }
 
   it("renders no pager at all when paging is omitted", () => {
     const html = render(

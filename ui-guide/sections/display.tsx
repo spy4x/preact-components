@@ -2237,7 +2237,8 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
       {
         name: "value",
         type: "number | null",
-        description: "The reading; kept between 0 and `max`, and none draws a bare track.",
+        description:
+          "The reading, kept between 0 and `max`. A missing reading draws a bare track. Browsers with typed CSS `attr()` show the fill before JavaScript runs even under `style-src 'self'`. Other browsers draw it on mount.",
       },
       { name: "max", type: "number", default: "100", description: "The value of a full bar." },
       {
@@ -2450,7 +2451,7 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         name: "paging",
         type: "{ page, pageSize, onChange }",
         description:
-          "Pages the rows when given; left out, every row shows. In server mode it also takes `total`.",
+          "Set `pageSize` to a positive integer. In server mode, also pass `total`. Omit `paging` to show every row.",
       },
       {
         name: "mode",

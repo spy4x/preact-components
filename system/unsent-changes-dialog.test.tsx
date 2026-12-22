@@ -27,7 +27,7 @@ function tagOf(markup: string, e2e: string): string {
 function statusText(markup: string): string {
   const region = markup.match(/<div[^>]*role="status"[^>]*>(.*?)<\/div><\/div><\/div>/)?.[1] ??
     markup.match(/<div[^>]*role="status"[^>]*>(.*?)<\/div>/)?.[1] ?? ""
-  return region.replace(/<[^>]+>/g, "")
+  return region.replace(/<(?:[^">]|"[^"]*")+>/g, "")
 }
 
 /** The visible label of each footer button, in DOM order. */

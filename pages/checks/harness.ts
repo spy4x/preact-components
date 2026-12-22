@@ -1517,6 +1517,19 @@ export async function frameOverviewHydrates(devtools: Devtools, frame: string): 
   return true
 }
 
+/** Navigate to the startup page and wait for the island to hydrate. */
+export async function navigateAndHydrate(devtools: Devtools, url: string): Promise<boolean> {
+  // Chrome can fire the load event before answering Page.navigate.
+  await Promise.all([
+    devtools.next("Page.loadEventFired"),
+    devtools.send("Page.navigate", { url }),
+  ])
+  return await poll(
+    () => devtools.evaluate<boolean>("document.documentElement.dataset.hydrated === 'true'"),
+    10_000,
+  )
+}
+
 /**
  * Reload the shared page and wait until the island has hydrated it again.
  *

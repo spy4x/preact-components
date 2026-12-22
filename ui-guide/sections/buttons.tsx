@@ -37,6 +37,7 @@ const sizes: Record<ButtonSize, string> = {
 
 /** One row per size, every variant in it, with the size named in a fixed-width first column. */
 function ButtonMatrix() {
+  const pressed = useSignal(true)
   return (
     <Stack gap="sm">
       {entries(sizes).map(([size, sizeLabel]) => (
@@ -51,6 +52,17 @@ function ButtonMatrix() {
           </Cluster>
         </Cluster>
       ))}
+      <Cluster align="baseline" class="flex-nowrap">
+        <span class="w-16 shrink-0 text-xs text-muted">toggle</span>
+        <Button
+          variant="outline"
+          title="outline toggle"
+          aria-pressed={pressed.value}
+          onClick={() => pressed.value = !pressed.value}
+        >
+          Bold
+        </Button>
+      </Cluster>
       <Cluster align="baseline" class="flex-nowrap">
         <span class="w-16 shrink-0 text-xs text-muted">disabled</span>
         <Cluster>
@@ -467,7 +479,7 @@ export const buttonDemos = {
         type: "ButtonVariant",
         default: `"primary"`,
         description:
-          'One of the seven looks in the rows above. `"danger-ghost"` is the quiet destructive action in a dialog footer or a menu, guarded by a confirmation.',
+          'One of the seven looks in the rows above. `"danger-ghost"` is the quiet destructive action in a dialog footer or a menu, guarded by a confirmation. An outline button shows the selection tint and border when `aria-pressed="true"`.',
       },
       {
         name: "size",
@@ -551,6 +563,7 @@ export const buttonDemos = {
     ],
     snippet: `<Button variant="primary" size="md" onClick={save}>Save</Button>
 <Button variant="danger" disabled>Delete</Button>
+<Button variant="outline" aria-pressed={bold.value} onClick={toggleBold}>Bold</Button> // tinted while pressed
 <Button type="submit" busy={saving.value} busyLabel="Confirming…">Confirm</Button>
 <Button href="/reports" navigate={router.navigate}>Reports</Button>
 <Button href="/book" size="none" class="px-6 py-3">Book a call</Button>
