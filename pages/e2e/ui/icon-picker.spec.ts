@@ -197,22 +197,33 @@ function iconPickerSpecs(): Spec[] {
         ])
       },
     },
-    ...(["light", "dark"] as const).map((colorScheme): Spec => ({
-      name:
-        `IconPicker: axe finds no violation with a tile's name showing, at 390 and 1440 px, ${colorScheme}`,
-      pageId: "ui",
-      colorScheme,
-      run: async (page) => {
-        const results: string[] = []
-        for (const width of [390, 1440]) {
+    ...(["light", "dark"] as const).flatMap((colorScheme) =>
+      [390, 1440].map((width): Spec => ({
+        name:
+          `IconPicker: axe finds no violation with a tile's name showing at ${width} px, ${colorScheme}`,
+        pageId: "ui",
+        colorScheme,
+        run: async (page) => {
+          const start = performance.now()
+          const trace = (step: string) => {
+            const ms = Math.round(performance.now() - start)
+            console.info(`IconPicker: axe ${width}px ${colorScheme} +${ms}ms ${step}`)
+          }
+          trace("set viewport")
           await page.setViewportSize({ width, height: 900 })
+          trace("focus search")
           await search(page).focus()
+          trace("press ArrowDown")
           await search(page).press("ArrowDown")
-          results.push(`${width}: ${await axeCleanIn(page, ["#demo-IconPicker"])}`)
-        }
-        return results.join("; ")
-      },
-    })),
+          trace("wait for the focused tile's name")
+          await card(page).locator("input:focus ~ [data-icon-hint]").waitFor()
+          trace("run axe")
+          const result = await axeCleanIn(page, ["#demo-IconPicker"])
+          trace("finished")
+          return result
+        },
+      }))
+    ),
   ]
 }
 
