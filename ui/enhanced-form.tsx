@@ -1,6 +1,7 @@
 import { cn } from "@spy4x/preact-cn"
 import type { ComponentChildren, JSX } from "preact"
-import { useEffect, useRef, useState } from "preact/hooks"
+import { useCallback, useEffect, useRef, useState } from "preact/hooks"
+import { enhancedFormFocusMove } from "./enhanced-form-internals.ts"
 import { useLabels } from "./i18n.tsx"
 
 /**
@@ -88,38 +89,6 @@ export function enhancedFormMessage(
   }
 }
 
-/** What {@link enhancedFormFocusMove} reads once a submit's status changes. */
-export interface EnhancedFormFocus {
-  /** Focus was inside the form when the visitor submitted, and no recovery has used that yet. */
-  inFormAtSubmit: boolean
-  /** Focus is on `<body>` now: the browser dropped it, or nothing holds it. */
-  onBody: boolean
-  /** Focus is on the form's own status line now. */
-  onRegion: boolean
-  /** A `sending`, `done` or `failed` slot is on screen for the current status. */
-  slotShown: boolean
-  /** The status line takes up room on screen: neither `sr-only` nor hidden by a caller's class. */
-  regionVisible: boolean
-}
-
-/**
- * Where {@link EnhancedForm} moves focus once a submit's status changes, so a test can walk every
- * case without a browser.
- *
- * @param focus What the form reads off the page at that moment.
- * @returns `"slot"` for the shown slot's wrapper, `"region"` for the visible status line, `"wait"`
- * when only a hidden line could take it (the next status tries again), or `"none"`.
- */
-export function enhancedFormFocusMove(
-  focus: EnhancedFormFocus,
-): "slot" | "region" | "wait" | "none" {
-  // The line holds focus the form gave it, and a slot now hides it: keep that focus on screen.
-  if (focus.onRegion && focus.slotShown) return "slot"
-  if (!focus.inFormAtSubmit || !focus.onBody) return "none"
-  if (focus.slotShown) return "slot"
-  return focus.regionVisible ? "region" : "wait"
-}
-
 export interface EnhancedFormProps {
   /**
    * Where the plain `<form>` posts. Optional the same way {@link EnhancedFormProps.onSubmit} is:
@@ -139,7 +108,8 @@ export interface EnhancedFormProps {
    * Submits the form's data in the background once hydrated, instead of letting the browser post
    * natively. Omit it to always let the native post to `action` proceed, hydrated or not — the same
    * fallback {@link https://github.com/spy4x/preact-components/blob/main/system/auth-form.tsx AuthForm}
-   * uses for a callback-less step.
+   * uses for a callback-less step. `data` includes the pressed submit button's `name` and `value`,
+   * as a native post does.
    *
    * A rejected promise, and a synchronous throw, both resolve to `"failed"` — the sending state
    * always ends, whichever way this callback fails. The error is not swallowed: it goes to the
@@ -273,7 +243,7 @@ export interface EnhancedFormProps {
  * and moved on to reading something else from being pulled back to this form a second time, once
  * the same submit later reaches `done` or `failed`: without that, the effect would see the flag
  * still set on that later run too, "recovering" focus a visitor had already, deliberately, put
- * somewhere else. {@link enhancedFormFocusMove} holds the whole choice.
+ * somewhere else. `enhancedFormFocusMove` holds the whole choice.
  *
  * **A caller that already tracks the submit passes `status`, and the form follows it.** Every rule
  * above holds in that controlled mode, read off the caller's value instead of the form's own: the
@@ -326,13 +296,15 @@ export function EnhancedForm(
   // still tell whether it holds focus. Removing it drops that focus to <body>, as disabling the
   // pressed button does, so the next status recovers it: a failed submit after a `sending` slot
   // puts focus on the visible failure, not on <body>.
-  const slotNode = (node: HTMLDivElement | null) => {
+  // It must stay the same function: Preact calls a changed ref's old function with `null` on a
+  // re-render, which would look like the slot leaving.
+  const slotNode = useCallback((node: HTMLDivElement | null) => {
     const leaving = slotRef.current
     if (node === null && leaving?.contains(globalThis.document?.activeElement ?? null)) {
       focusInFormAtSubmitRef.current = true
     }
     slotRef.current = node
-  }
+  }, [])
   // Identifies one submit's own promise chain, so a settlement that arrives after a newer submit
   // started — or after a `pageshow` reset gave up on it — can tell it is stale and do nothing. See
   // this component's own doc for why a `.then`/`.catch` needs this at all.
@@ -419,7 +391,7 @@ export function EnhancedForm(
       globalThis.document?.activeElement ?? null,
     )
 
-    const data = new FormData(event.currentTarget)
+    const data = new FormData(event.currentTarget, event.submitter)
     busyRef.current = true
     setStatus("sending")
     const id = ++submitIdRef.current

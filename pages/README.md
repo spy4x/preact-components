@@ -35,7 +35,7 @@ loads, so every demo can be checked mirrored, the way an Arabic page lays it out
 | `verify.ts`               | Asserts the artefact's shape, then drives the built page in headless Chromium                             |
 | `checks/`                 | One browser-check file per workspace package, plus the shared `Devtools`/`check` harness                  |
 | `e2e/`                    | Playwright specs, one `<package>.spec.ts` per package that has one, and `runner.ts`; new checks go here   |
-| `screenshots.ts`          | Writes the README's screenshots and the social preview to `docs/screenshots/` from the built site         |
+| `screenshots.ts`          | Writes the guide pictures in `docs/maintaining.md` and the social preview to `docs/screenshots/`          |
 | `serve.ts`                | Static server that mounts `dist/` at the deployed base (`deno task preview`)                              |
 | `src/app.tsx`             | The host page — the app shell this library deliberately does not ship                                     |
 | `src/accent-switch.tsx`   | The header's accent switch: writes `--color-primary`/`--color-accent` on `:root`, as an app would (#380)  |
@@ -256,13 +256,20 @@ A text that matches no spec, or `--grep` with `--only` or `--except`, is a faile
 
 This is also the repository's browser test path, and CI runs it. `.woodpecker/woodpecker.yml` runs
 `deno task check` and `deno task publish:dry` on every ready pull request into `main` and on every
-push to `main`. The build and `verify` run on ready pull requests (unless every changed file is
-Markdown) and on the nightly cron run, which pushes to ntfy when a step fails; a push to `main`
-skips them, because its pull request already ran them. They run in Playwright's image, which ships
-Chromium. `verify` runs there as ten steps: `ui`, eight shards of `e2e` and the other nine blocks
+push to `main`. The build and `verify` run on ready pull requests (unless every change is Markdown
+or a top-level TypeScript file under `server/`) and on the nightly cron run. A failed nightly step
+sends an ntfy alert. A push to `main` skips the browser checks because its pull request already ran
+them. They run in Playwright's image, which ships Chromium.
+`verify` runs there as ten steps: `ui`, eight shards of `e2e` and the other nine blocks
 (see "Running a full run in parts"). The Pages deploy waits for the push build, so a red check or a
 red publish dry-run blocks the publish; a red part of `verify` blocks the pull request's merge
 instead.
+
+PRs confined to top-level Playwright spec files skip both DevTools steps. Changes to the runner
+run both because `verify.ts` imports it. If every changed path names a discovered spec file,
+the eight shards run those files, adding unchanged specs only to fill empty shards.
+An unknown path, a deleted spec or a runner
+edit keeps the complete Playwright suite. Nightly runs always cover everything.
 
 ### How long a run may take
 

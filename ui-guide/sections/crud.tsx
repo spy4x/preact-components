@@ -46,7 +46,6 @@ import { RemoteEvent } from "@spy4x/preact-signals/types"
 import type { ComponentChildren, JSX } from "preact"
 import { useMemo } from "preact/hooks"
 import type { DemoFragment, DemoProp } from "../registry.ts"
-import { ArabicSwitch } from "./arabic-demo.tsx"
 
 /** The row every editor in this section edits. */
 interface Team extends CrudRow {
@@ -1174,7 +1173,7 @@ export const crudDemos = {
         type: "number",
         default: "300",
         description:
-          "Milliseconds the search waits after the last key; Enter and the Search button search at once.",
+          "Milliseconds to wait after typing, including text entered before hydration. Enter and the Search button search at once.",
       },
       {
         name: "status",
@@ -1272,11 +1271,7 @@ export const crudDemos = {
     </Dropdown>
   )}
 />`,
-    render: () => (
-      <ArabicSwitch name="crud-list">
-        <CrudListDemo />
-      </ArabicSwitch>
-    ),
+    render: () => <CrudListDemo />,
   },
   CrudEditor: {
     summary:
@@ -1388,13 +1383,11 @@ export const crudDemos = {
   {({ vm, vl }) => <TextField vm={vm} vl={vl} name="name" label="Name" />}
 </CrudEditor>`,
     render: () => (
-      <ArabicSwitch name="crud-editor">
-        <Stack gap="lg">
-          <CrudEditorDemo />
-          <CrudEditorArchiveDemo />
-          <CrudUuidDemo />
-        </Stack>
-      </ArabicSwitch>
+      <Stack gap="lg">
+        <CrudEditorDemo />
+        <CrudEditorArchiveDemo />
+        <CrudUuidDemo />
+      </Stack>
     ),
   },
   AssociationEditor: {
@@ -1530,11 +1523,7 @@ export const crudDemos = {
 >
   {({ vm, vl }) => <SelectField vm={vm} vl={vl} name="supplierId" label="Supplier" options={…} />}
 </AssociationEditor>`,
-    render: () => (
-      <ArabicSwitch name="association-editor">
-        <AssociationEditorDemo />
-      </ArabicSwitch>
-    ),
+    render: () => <AssociationEditorDemo />,
   },
   TextField: {
     summary:
@@ -1651,10 +1640,6 @@ export const crudDemos = {
   label="This team is still used by:"
   headingLevel={4}
 />`,
-    render: () => (
-      <ArabicSwitch name="deletion-validation">
-        <DeletionValidationDemo />
-      </ArabicSwitch>
-    ),
+    render: () => <DeletionValidationDemo />,
   },
 } satisfies DemoFragment

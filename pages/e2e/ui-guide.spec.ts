@@ -11,6 +11,8 @@
  */
 import { AxeBuilder } from "@axe-core/playwright"
 import type { Page } from "playwright-core"
+import ar from "@spy4x/preact-ui/i18n/ar"
+import en from "@spy4x/preact-ui/i18n/en"
 import { type GuidePageId, guidePageIds } from "@spy4x/preact-ui-guide/registry"
 import {
   type KnownCount,
@@ -20,6 +22,7 @@ import {
   restExcludes,
   restKnown,
 } from "./page-parts.ts"
+import { CONTRAST_HELPERS } from "../checks/harness.ts"
 import { CONTRAST, CONTRAST_PARTS, GLYPH, OBSCURED, OVERLAPPED, SHORT } from "./ui-guide-parts.ts"
 import type { Spec } from "./runner.ts"
 import { axeCleanIn } from "./axe-clean.ts"
@@ -48,15 +51,14 @@ const KNOWN_VIOLATIONS: Record<GuidePageId, Readonly<Record<string, KnownCount>>
   // All three come from the page showing whole-page components several times inside one page,
   // which an app does not do. `Shell`, `RailShell`, `Rail` and `AppShell` each own the page's
   // `<main>`, correct on an app's page, and their cards put four more inside the guide's own: all
-  // nested, and five in all. `AuthForm` names its `<form>` after its mode, and its card mounts it
-  // several times in the same two modes. The components are right, and a card cannot take a
-  // landmark off what it mounts, so these stay until the owner decides whether the shells may
-  // render a `div` in place of `<main>` and `AuthForm` may take a form name of its own.
+  // nested, and five in all. The components are right, and a card cannot take a landmark off what
+  // it mounts, so these stay until the owner decides whether the shells may render a `div` in
+  // place of `<main>`.
   system: {
     "landmark-main-is-top-level": [4, 4],
     "landmark-no-duplicate-main": [1, 1],
-    // The unnamed `<main>` regions as one group, and the forms named "Sign in" and "Sign up".
-    "landmark-unique": [3, 3],
+    // The unnamed `<main>` regions as one group.
+    "landmark-unique": [1, 1],
   },
   crud: {},
 }
@@ -82,8 +84,8 @@ const KNOWN_INCOMPLETE: Record<GuidePageId, Readonly<Record<string, KnownCount>>
     // The header's version pill, the install command in its scroll region, three captions of a
     // scroll-snap row, and the last column of the `Prose` demo's wide table in its scroll region.
     [OBSCURED]: [9, 9],
-    // Key symbols in `Kbd` (Command, Shift, Option, the arrows) and five disclosure chevrons.
-    [GLYPH]: [11, 11],
+    // Key symbols in `Kbd` (Command, Shift, Option, the arrows).
+    [GLYPH]: [6, 6],
     // A one-character `Kbd` key that axe leaves undecided for its short text, with no ratio
     // measured (#776). Its colours read 18.3:1 in light, 17.0:1 in dark and 16.0:1 in ink.
     [SHORT]: [1, 1],
@@ -379,10 +381,7 @@ function axeSpec(pageId: GuidePageId, palette: Palette, share: RuleShare): Spec 
  */
 const KNOWN_HOVER_INCOMPLETE: Partial<
   Record<GuidePageId, Readonly<Record<string, readonly [light: number, dark: number, ink: number]>>>
-> = {
-  // The five disclosure chevrons, as on the page scan.
-  ui: { nonBmp: [5, 5, 5] },
-}
+> = {}
 
 /** What a pointer can rest on: an element with a hover background, and every table body row. */
 const HOVERED = `[class*="hover:bg-"], tbody tr`
@@ -505,14 +504,59 @@ export const specs: readonly Spec[] = [
   ...(["light", "dark", "ink"] as const).flatMap((palette) =>
     guidePageIds.map((pageId) => hoverSpec(pageId, palette))
   ),
+  // The darker canvas can leave grey guide text below AA (#358). Demos have their own checks.
+  ...guidePageIds.map((pageId): Spec => ({
+    name: `${pageId}: canvas contrast reaches 4.5:1 for the guide's own text in the light palette`,
+    pageId,
+    run: async (page) => {
+      // Include the grey labels in both side columns, hidden on narrower screens.
+      await page.setViewportSize({ width: 1440, height: 900 })
+      const { lines, failures } = await page.evaluate<{ lines: number; failures: string[] }>(
+        `(async () => {
+          ${CONTRAST_HELPERS}
+          // A spinner or a skeleton pulse runs forever; only a finite transition can be waited out.
+          const finite = document.getAnimations()
+            .filter((animation) => animation.effect?.getTiming().iterations !== Infinity)
+          await Promise.all(finite.map((animation) => animation.finished.catch(() => {})))
+          if (document.documentElement.classList.contains("dark")) {
+            throw new Error("${pageId}: expected light palette, found dark")
+          }
+          const failures = []
+          let lines = 0
+          for (const element of document.querySelectorAll(".ui-guide *")) {
+            const own = [...element.childNodes].some((node) => node.nodeType === 3 && node.textContent.trim())
+            if (!own || !element.checkVisibility()) continue
+            if (element.closest('[data-card-part="demo"], pre, .sr-only')) continue
+            lines++
+            // Every translucent layer (a scrim, an overlay), a translucent text colour and any opacity
+            // are laid over what is behind them before the text is measured.
+            const shown = seenRatio(element)
+            if (shown < 4.5 && failures.length < 12) {
+              failures.push('"' + element.textContent.trim().slice(0, 30) + '" ' + shown.toFixed(2) + ":1")
+            }
+          }
+          return { lines, failures }
+        })()`,
+      )
+      if (!lines) throw new Error(`${pageId}: no visible guide text measured`)
+      if (failures.length) throw new Error(`${pageId}: ${failures.join(", ")}`)
+      return `${lines} lines checked`
+    },
+  })),
   ...guidePageIds.map((pageId) => scrollableAt390Spec(pageId)),
   drawerNavigationFocusSpec(),
+  searchPickOtherPageSpec(),
+  searchPickSamePageSpec(),
+  searchPickSameRouteSpec(),
+  searchPickPageSpec(),
+  routeWithoutPickSpec(),
   codeToggleFocusSpec(),
   cardRowHeightsSpec(),
   headerNameSpec(),
   headerTapTargetsSpec(),
   lazyRetrySpec(),
   englishProseOnRtlPageSpec(),
+  arabicDemoOnRtlPageSpec(),
   scrollRegionSpec({
     what: "A card's code at 390 px",
     pageId: "ui",
@@ -578,6 +622,45 @@ function englishProseOnRtlPageSpec(): Spec {
         throw new Error(wrong.map(([part, direction]) => `${part} is ${direction}`).join(", "))
       }
       return directions.map(([part, direction]) => `${part} ${direction}`).join(", ")
+    },
+  }
+}
+
+/**
+ * On a right-to-left guide (`?dir=rtl`) every demo's component text is Arabic, not only the demos
+ * that once had a switch: Pagination's Next button reads from the `ui` catalog. The card's title
+ * and `<html lang>` stay English, and a left-to-right guide has no Arabic stage.
+ */
+function arabicDemoOnRtlPageSpec(): Spec {
+  return {
+    name: "Guide text: on a right-to-left page a demo's component text is Arabic while the card " +
+      "title and the page's language stay English, and a left-to-right page has no Arabic stage",
+    pageId: "ui",
+    run: async (page) => {
+      const card = "#demo-Pagination"
+      const next = (label: string) =>
+        page.locator(`${card} [data-card-part="demo"]`).getByText(label, { exact: true }).first()
+      const guide = new URL("#/display/pagination", page.url())
+      await page.goto(guide.href)
+      await page.locator(`html[data-hydrated="true"]`).waitFor()
+      await next(en["Pagination.nextLabel"]).waitFor()
+      const stages = await page.locator(`[data-card-part="demo"][lang="ar"]`).count()
+      if (stages !== 0) throw new Error(`${stages} stage(s) are Arabic on a left-to-right page`)
+
+      guide.searchParams.set("dir", "rtl")
+      await page.goto(guide.href)
+      await page.locator(`html[dir="rtl"][data-hydrated="true"]`).waitFor()
+      await page.locator(`${card} [data-card-part="demo"][lang="ar"]`).waitFor()
+      await next(ar["Pagination.nextLabel"]).waitFor()
+      const english = await page.locator(`${card} [data-card-part="demo"]`)
+        .getByText(en["Pagination.nextLabel"], { exact: true }).count()
+      const title = (await page.locator(`${card} [data-card-part="header"] > :first-child`)
+        .textContent())?.trim()
+      const lang = await page.evaluate(() => document.documentElement.lang)
+      if (english !== 0 || title !== "Pagination" || lang !== "en") {
+        throw new Error(`English Next ${english}, card title "${title}", html lang "${lang}"`)
+      }
+      return await axeCleanIn(page, card)
     },
   }
 }
@@ -744,6 +827,248 @@ function drawerNavigationFocusSpec(): Spec {
           document.activeElement?.outerHTML.slice(0, 120) ?? "nothing"
         )
         throw new Error(`after the drawer closed, focus is on ${focused}`)
+      }
+    },
+  }
+}
+
+/**
+ * Open the header's search, type `query` and press Enter on the first result once it reads
+ * `label`. `beforeEnter` runs just before the key press.
+ */
+async function pickSearchResult(
+  page: Page,
+  query: string,
+  label: string,
+  beforeEnter?: () => Promise<void>,
+): Promise<void> {
+  await page.locator(`[data-e2e="ui-guide-search-open"]`).click()
+  const field = page.locator(`[data-e2e="ui-guide-search"] [role="combobox"]`)
+  await field.and(page.locator(":focus")).waitFor()
+  await page.keyboard.type(query)
+  await page.locator(`[data-e2e="ui-guide-search"] [role="option"]`).first()
+    .filter({ hasText: label }).waitFor()
+  await beforeEnter?.()
+  await page.keyboard.press("Enter")
+}
+
+/** What focus is on, for a failure message. */
+const focusedElement = (page: Page) =>
+  page.evaluate(() => document.activeElement?.outerHTML.slice(0, 120) ?? "nothing")
+
+/** Wait until focus is on or inside `selector`, or throw naming what has it. */
+async function focusWithin(page: Page, selector: string, after: string): Promise<void> {
+  try {
+    await page.locator(`${selector}:focus-within`).waitFor({ timeout: 5_000 })
+  } catch {
+    throw new Error(`${after}, focus is on ${await focusedElement(page)}`)
+  }
+}
+
+/** One animation frame of a pick: the page showing, and where the picked card is drawn. */
+interface PickFrame {
+  page: string | null
+  scrollY: number
+  top: number
+  bottom: number
+  height: number
+}
+
+/**
+ * Record, on every animation frame from now, which page shows and where the card `cardId` is,
+ * until the page is `pageId` and the scroll has stood still for 30 frames (or 1,200 frames pass).
+ * Read the frames with {@link pickFrames}.
+ */
+function recordPickFrames(page: Page, cardId: string, pageId: GuidePageId): Promise<void> {
+  return page.evaluate(([cardId, pageId, header]) => {
+    const frames: PickFrame[] = []
+    const store = globalThis as { pickFrames?: Promise<PickFrame[]> }
+    store.pickFrames = new Promise((resolve) => {
+      let still = 0
+      const tick = () => {
+        const rect = document.getElementById(cardId)?.getBoundingClientRect()
+        const frame = {
+          page: document.querySelector("[data-guide-page]")?.getAttribute("data-guide-page") ??
+            null,
+          scrollY: Math.round(scrollY),
+          top: Math.round(rect?.top ?? Number.NaN),
+          bottom: Math.round(rect?.bottom ?? Number.NaN),
+          height: innerHeight,
+        }
+        const last = frames.at(-1)
+        const inView = frame.top < innerHeight && frame.bottom > header
+        still = frame.page === pageId && inView && last?.scrollY === frame.scrollY ? still + 1 : 0
+        frames.push(frame)
+        if (still >= 30 || frames.length >= 1_200) resolve(frames)
+        else requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+    })
+  }, [cardId, pageId, HEADER] as const)
+}
+
+/** The frames {@link recordPickFrames} recorded, once it has stopped. */
+const pickFrames = (page: Page) =>
+  page.evaluate(() => (globalThis as { pickFrames?: Promise<PickFrame[]> }).pickFrames ?? [])
+
+/** The header's height: a card under it is not in view. */
+const HEADER = 56
+
+/**
+ * A card picked in the header's search on another page shows at once, with no other part of that
+ * page drawn first, and takes focus, so the next Tab goes on from the card rather than from the
+ * header (#1431). Every frame that draws the new page draws the picked card inside the viewport.
+ */
+function searchPickOtherPageSpec(): Spec {
+  return {
+    name: "Guide search: a card picked on another page shows at once, with no other section " +
+      "first, and takes focus",
+    pageId: "overview",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1280, height: 800 })
+      await pickSearchResult(
+        page,
+        "RankedBars",
+        "RankedBars",
+        () => recordPickFrames(page, "demo-RankedBars", "charts"),
+      )
+      await page.locator(`[data-guide-page="charts"]`).waitFor()
+      const frames = await pickFrames(page)
+      const shown = frames.filter((frame) => frame.page === "charts")
+      const elsewhere = shown.filter((frame) =>
+        !(frame.top < frame.height && frame.bottom > HEADER)
+      )
+      if (shown.length === 0 || elsewhere.length > 0) {
+        throw new Error(
+          `${elsewhere.length} of ${shown.length} frames of the charts page drew RankedBars out ` +
+            `of view: ${JSON.stringify(elsewhere.slice(0, 5))}`,
+        )
+      }
+      await focusWithin(page, "#demo-RankedBars", "after the pick")
+      // The card fills the content column, which clips anything drawn outside it, so its focus ring
+      // is an outline inside its edge: one outside showed only as a line along the top, and an
+      // inset box-shadow was hidden under the preview's background.
+      const ring = await page.locator("#demo-RankedBars").evaluate((card) => {
+        const style = getComputedStyle(card)
+        const ringColour = getComputedStyle(document.documentElement)
+          .getPropertyValue("--color-ring").trim()
+        return {
+          style: style.outlineStyle,
+          offset: style.outlineOffset,
+          colour: style.outlineColor,
+          // The token resolved the way the outline's colour is, for comparison.
+          expected: (() => {
+            const probe = document.createElement("span")
+            probe.style.color = ringColour
+            document.body.append(probe)
+            const colour = getComputedStyle(probe).color
+            probe.remove()
+            return colour
+          })(),
+        }
+      })
+      if (ring.style !== "solid" || ring.offset !== "-2px" || ring.colour !== ring.expected) {
+        throw new Error(
+          `the focused card's ring is not the inner focus outline: ` +
+            JSON.stringify(ring),
+        )
+      }
+      const scan = await new AxeBuilder({ page }).include("#demo-RankedBars").analyze()
+      if (scan.violations.length > 0) {
+        throw new Error(`axe on the focused card: ${scan.violations.map((v) => v.id).join(", ")}`)
+      }
+      return `${shown.length} frames of the charts page, the card in view in each`
+    },
+  }
+}
+
+/** A card picked in the search on the page already showing is scrolled to and takes focus. */
+function searchPickSamePageSpec(): Spec {
+  return {
+    name: "Guide search: a card picked on the page showing is scrolled into view and takes focus",
+    pageId: "charts",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1280, height: 800 })
+      await pickSearchResult(
+        page,
+        "RankedBars",
+        "RankedBars",
+        () => recordPickFrames(page, "demo-RankedBars", "charts"),
+      )
+      await focusWithin(page, "#demo-RankedBars", "after the pick")
+      const last = (await pickFrames(page)).at(-1)
+      if (!last || !(last.top < last.height && last.bottom > HEADER)) {
+        throw new Error(`the scroll ended with the card out of view: ${JSON.stringify(last)}`)
+      }
+    },
+  }
+}
+
+/**
+ * A card picked while the address already names it changes no address, so no route runs; the pick
+ * still takes focus to the card.
+ */
+function searchPickSameRouteSpec(): Spec {
+  return {
+    name: "Guide search: a card picked while the address already names it takes focus",
+    pageId: "charts",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1280, height: 800 })
+      await page.evaluate(() => {
+        location.hash = "#/charts/ranked-bars"
+      })
+      await page.locator("#demo-RankedBars[data-deep-link]").waitFor()
+      await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }))
+      await pickSearchResult(page, "RankedBars", "RankedBars")
+      await focusWithin(page, "#demo-RankedBars", "after the pick")
+    },
+  }
+}
+
+/** A page picked in the search opens at its top with focus on the content column, as the drawer. */
+function searchPickPageSpec(): Spec {
+  return {
+    name: "Guide search: a page picked opens at its top with focus on the content column",
+    pageId: "charts",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1280, height: 800 })
+      const contentId = (await page.locator(`[data-e2e="ui-guide-skip"]`).getAttribute("href"))
+        ?.slice(1)
+      if (!contentId) throw new Error("the skip link names no content column")
+      await page.locator("#demo-RankedBars").evaluate((card) => card.scrollIntoView())
+      await pickSearchResult(page, "Icons", "Icons")
+      await page.locator(`[data-guide-page="icons"]`).waitFor()
+      await focusWithin(page, `[id="${contentId}"]`, "after the pick")
+      const y = await page.evaluate(() => scrollY)
+      if (y !== 0) throw new Error(`the icons page opened at scrollY ${y}, not its top`)
+    },
+  }
+}
+
+/**
+ * Only a search pick moves focus: a route reached any other way, by a changed address or a link
+ * in the side navigation, leaves focus where it was.
+ */
+function routeWithoutPickSpec(): Spec {
+  return {
+    name: "Guide search: a route reached without a pick, by its address or a navigation link, " +
+      "leaves focus where it was",
+    pageId: "overview",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1280, height: 800 })
+      await page.evaluate(() => {
+        location.hash = "#/charts/ranked-bars"
+      })
+      await page.locator("#demo-RankedBars[data-deep-link]").waitFor()
+      const onAddress = await focusedElement(page)
+      if (!onAddress.startsWith("<body")) {
+        throw new Error(`after the address changed, focus is on ${onAddress}`)
+      }
+      const link = page.locator(`aside a[href="#/icons"]`).first()
+      await link.click()
+      await page.locator(`[data-guide-page="icons"]`).waitFor()
+      if (!(await link.evaluate((element) => element === document.activeElement))) {
+        throw new Error(`after the link, focus is on ${await focusedElement(page)}`)
       }
     },
   }

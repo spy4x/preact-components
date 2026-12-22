@@ -309,6 +309,74 @@ describe("the hreflang alternates seoHeadTags publishes", () => {
     expect(locales).toEqual(["de", "pt_BR"])
   })
 
+  it("uses ogLocale verbatim without changing hreflang or repeating excluded locales", () => {
+    const alternates = [
+      { lang: "en", url: "https://acme.example/en", ogLocale: "en_US" },
+      { ...ALTERNATES[1], ogLocale: "en_US" },
+      ALTERNATES[2],
+      { ...ALTERNATES[0], ogLocale: "en_GB" },
+      { ...ALTERNATES[1], lang: "x-default", ogLocale: "fr_CA" },
+      { ...ALTERNATES[1], lang: "fr", ogLocale: "fr_FR" },
+      { ...ALTERNATES[1], lang: "it", ogLocale: "" },
+    ]
+    const tags = seoHeadTags({ ...PAGE, locale: "fr_FR", alternates })
+
+    expect(tags.find((tag) => tag.attrs.rel === "alternate")?.attrs.hreflang).toBe("en")
+    const locales = tags.filter((tag) => tag.attrs.property === "og:locale:alternate")
+    expect(locales.map((tag) => tag.attrs.content)).toEqual(["en_US", "pt_BR"])
+  })
+
+  it("writes pt-br as pt_BR only in Open Graph", () => {
+    const tags = seoHeadTags({ ...PAGE, alternates: [{ ...ALTERNATES[2], lang: "pt-br" }] })
+
+    expect(tags.find((tag) => tag.attrs.rel === "alternate")?.attrs.hreflang).toBe("pt-br")
+    expect(tags.find((tag) => tag.attrs.property === "og:locale:alternate")?.attrs.content)
+      .toBe("pt_BR")
+  })
+
+  for (const lang of ["bad_tag", ""]) {
+    it(`keeps hreflang="${lang}" but skips its invalid Open Graph locale`, () => {
+      const tags = seoHeadTags({ ...PAGE, alternates: [{ ...ALTERNATES[2], lang }, ALTERNATES[1]] })
+
+      const links = tags.filter((tag) => tag.attrs.rel === "alternate")
+      const locales = tags.filter((tag) => tag.attrs.property === "og:locale:alternate")
+      expect(links.map((tag) => tag.attrs.hreflang)).toEqual([lang, "de"])
+      expect(locales.map((tag) => tag.attrs.content)).toEqual(["de"])
+    })
+  }
+
+  it("names equivalent language tags only once in Open Graph", () => {
+    const tags = seoHeadTags({
+      ...PAGE,
+      alternates: [
+        { lang: "iw", url: "https://acme.example/iw" },
+        { lang: "he", url: "https://acme.example/he" },
+      ],
+    })
+    const locales = tags.filter((tag) => tag.attrs.property === "og:locale:alternate")
+
+    expect(locales.map((tag) => tag.attrs.content)).toEqual(["he"])
+  })
+
+  it("excludes an alias of the page locale without rewriting og:locale", () => {
+    const tags = seoHeadTags({
+      ...PAGE,
+      locale: "iw_IL",
+      alternates: [{ lang: "he-IL", url: "https://acme.example/he" }],
+    })
+
+    expect(tags.find((tag) => tag.attrs.property === "og:locale")?.attrs.content).toBe("iw_IL")
+    expect(tags.some((tag) => tag.attrs.property === "og:locale:alternate")).toBe(false)
+  })
+
+  it("still publishes valid alternates when the page locale is invalid", () => {
+    const tags = seoHeadTags({ ...PAGE, locale: "!", alternates: [ALTERNATES[1]] })
+
+    expect(tags.find((tag) => tag.attrs.property === "og:locale")?.attrs.content).toBe("!")
+    expect(tags.find((tag) => tag.attrs.property === "og:locale:alternate")?.attrs.content)
+      .toBe("de")
+  })
+
   it("never names the page's own og:locale, nor one language twice", () => {
     const locales = seoHeadTags({
       ...PAGE,
@@ -317,6 +385,20 @@ describe("the hreflang alternates seoHeadTags publishes", () => {
         { lang: "en-US", url: "https://acme.example/us/products/widgets" },
         { lang: "de", url: "https://acme.example/de/products/widgets" },
         { lang: "de", url: "https://acme.example/de/products/widgets" },
+      ],
+    })
+      .filter((tag) => tag.attrs.property === "og:locale:alternate")
+      .map((tag) => tag.attrs.content)
+
+    expect(locales).toEqual(["de"])
+  })
+
+  it("never names x-default in og:locale:alternate, even when it points at another page", () => {
+    const locales = seoHeadTags({
+      ...PAGE,
+      alternates: [
+        { lang: "de", url: "https://acme.example/de/products/widgets" },
+        { lang: "X-Default", url: "https://acme.example/choose-language" },
       ],
     })
       .filter((tag) => tag.attrs.property === "og:locale:alternate")
@@ -337,10 +419,11 @@ describe("the hreflang alternates seoHeadTags publishes", () => {
   })
 
   it("emits no og:locale:alternate for a page with no og:locale", () => {
-    const tags = seoHeadTags({ ...PAGE, locale: undefined, alternates: ALTERNATES })
+    const alternates = [...ALTERNATES, { ...ALTERNATES[1], ogLocale: "de_AT" }]
+    const tags = seoHeadTags({ ...PAGE, locale: undefined, alternates })
 
     expect(tags.some((tag) => tag.attrs.property === "og:locale:alternate")).toBe(false)
-    expect(tags.filter((tag) => tag.attrs.rel === "alternate")).toHaveLength(4)
+    expect(tags.filter((tag) => tag.attrs.rel === "alternate")).toHaveLength(alternates.length)
   })
 
   it("leaves the tag set of a page with no alternates as it was, with no keys", () => {

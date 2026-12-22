@@ -1,6 +1,7 @@
 import type { Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
-import { axePasses } from "./shared.ts"
+import { axeCleanIn } from "../axe-clean.ts"
+import { firstLineSpec } from "./shared.ts"
 
 /** Each width the rows are measured at, with the least height a row must reach there. */
 const ROW_HEIGHTS = [
@@ -38,7 +39,9 @@ function readLayout(page: Page, least: number): Promise<Layout> {
       )
     ) {
       const control = label.querySelector("input.pc-checkbox, input.pc-radio")
-      if (!control || !label.lastChild) continue
+      // A wrapped label centres its control on its first line, not on all its lines:
+      // `firstLineSpec` measures it.
+      if (!control || !label.lastChild || control.matches("[data-e2e=wrapped-label]")) continue
       const range = document.createRange()
       range.setStartAfter(control)
       range.setEndAfter(label.lastChild)
@@ -67,7 +70,10 @@ function readLayout(page: Page, least: number): Promise<Layout> {
       heights.length !== 3 || heights.some((height) => height < least)
     ) bad.push(group)
     const checkboxHeights = [...document.querySelectorAll("#demo-Checkbox label")]
-      .filter((label) => label.querySelector("input[type=checkbox]") && label.textContent?.trim())
+      .filter((label) =>
+        label.querySelector("input[type=checkbox]:not([data-e2e=wrapped-label])") &&
+        label.textContent?.trim()
+      )
       .map((label) => label.getBoundingClientRect().height)
     // Exactly `least`: each demo label is one line, and a phone's 44 px padding kept past `sm`
     // would still pass an "at least 36 px" test.
@@ -154,7 +160,7 @@ function radioSpecs(): Spec[] {
       colorScheme,
       run: async (page) => {
         await card(page).getByRole("radio", { name: "Email", checked: true }).waitFor()
-        return await axePasses(page, ["#demo-RadioGroup"])
+        return await axeCleanIn(page, ["#demo-RadioGroup"])
       },
     })),
   ]
@@ -162,4 +168,7 @@ function radioSpecs(): Spec[] {
 
 export const specs: readonly Spec[] = [
   ...radioSpecs(),
+  // The Checkbox card is measured here too, as `readLayout` does: it shares the label layout.
+  firstLineSpec("Radio"),
+  firstLineSpec("Checkbox"),
 ]

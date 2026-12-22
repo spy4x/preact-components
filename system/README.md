@@ -30,7 +30,7 @@ Extracted from earlier source applications.
 | `AccountMenu`         | `account-menu`          | `user`, `items?`, `language?`, `theme?`, `onThemeChange?`, `signOut?`, `display?`, `tag?`, `header?`, `headerHref?`, `headerKeyshortcuts?`, `vertical?`, `horizontal?`, `navigate?`, `triggerClasses?`, `panelClasses?`, `dataE2E?`, `labels?` |
 | `AccountTag`          | `account-menu`          | `tag` — the neutral role badge `AccountMenu` and `AppShell` draw for `tag`                                                                                                                                                                     |
 | `AppShell`            | `app-shell`             | `items`, `account`, `currentKey?`, `currentPath?`, `navigate?`, `switcher?`, `notifications?`, `connection?`, `banner?`, `width?`, `children`, `labels?`, `class?`                                                                             |
-| `AuthForm`            | `auth-form`             | `mode`, `step`, `onModeChange?`, `modeHrefs?`, `onSignIn?`, `onSignUp?`, `onOneTimeCode?`, `busy?`, `error?`, `labels?`, `names?`, `action?`, `passkeyAutofill?`, `footer?`, `beforeSubmit?`                                                   |
+| `AuthForm`            | `auth-form`             | `mode`, `step`, `onModeChange?`, `modeHrefs?`, `onSignIn?`, `onSignUp?`, `onOneTimeCode?`, `busy?`, `error?`, `labels?`, `names?`, `action?`, `passkeyAutofill?`, `footer?`, `beforeSubmit?`, `ariaLabel?`                                     |
 | `MailedCodeStep`      | `mailed-code-step`      | `sentence`, `minutes?`, `onSubmit`, `onResend`, `onChangeEmail`, `busy?`, `error?`, `pattern?`, `readyAt?`, `resending?`, `headingLevel?`, `labels?`, `class?`                                                                                 |
 | `SEOHead`             | `seo-head`              | `title`, `description`, `canonical`, `alternates?`, `crumbs?`, `ogImage?`, `imageAlt?`, `imageWidth?`, `imageHeight?`, `jsonLd?`, `noindex?`, `twitterCard?`, `twitterCreator?`                                                                |
 | `SWUpdater`           | `sw-updater`            | `scriptUrl?`, `container?`, `labels?`, `updateMessage?`, `reload?`, `onUpdate?`                                                                                                                                                                |
@@ -98,9 +98,12 @@ once.
 `x-default` included, as `{ lang, url }` entries: the shape of ts-libs' `SitemapEntry.alternates`,
 so a site hands the same list to its head and its sitemap. Each entry becomes one
 `<link rel="alternate" hreflang="…" href="…">` right after the canonical link, its address cleaned
-like the canonical one below. When `locale` is set, every other language also becomes an
-`og:locale:alternate`, written with `_` (`pt-BR` → `pt_BR`); the entry pointing at this page,
-`x-default` and the page's own `locale` are left out. Those meta tags share their attributes and
+like the canonical one below and its `lang` unchanged. When `locale` is set, each distinct other
+locale gets one `og:locale:alternate`. Set an entry's optional `ogLocale` to supply that value
+verbatim, for example `ru_RU` while `hreflang` stays `ru`. If omitted, the value comes from
+`lang` in canonical form with underscores (`pt-br` → `pt_BR`), skipping tags rejected by
+`Intl.getCanonicalLocales`. Entries pointing at this page, the page's own locale, `x-default`
+and empty overrides keep only their links. Those meta tags share their attributes and
 differ only in `content`, so each carries a `key` named after its value, which keeps Fresh's
 `<Head>` from merging them and cannot equal another block's index key.
 
@@ -473,6 +476,9 @@ a code submit or a mode switch leaves through `onSignIn`, `onSignUp`, `onOneTime
 the same card as the form. Because it is inside the form, a `<button>` there needs `type="button"`
 or it submits, and it cannot hold a form of its own.
 
+The `<form>` is named after its mode or step ("Sign in", "Sign up", "Verify code"). Two forms on
+one page would share a name, so `ariaLabel` gives one of them a name of its own on every step.
+
 **The submitted values are read from `FormData`, not from controlled state.** A controlled
 `Input` needs the password sitting in a signal or a `useState` on every keystroke; reading
 `new FormData(form)` inside the submit handler takes it from the input's own `value` at the one
@@ -568,10 +574,11 @@ manager and a browser's own "please fill this in" rely on, however the child is 
 **The show/hide password control is a real, named button.** It is an eye icon, not a word: a
 square, 44 px on a phone and 36 px from `sm`, sits inside the field's on-scale `pe-12`, while a
 "Show password" label was 105 px wide and ran over a shown password. Its accessible name is
-`labels.showPassword` or `labels.hidePassword` (English defaults), `type="button"` keeps it from
-submitting the form, `aria-pressed` reports whether the password is showing, and it moves the focus
-to itself on activation rather than leaving a click's default focus behaviour to decide — that
-behaviour is not the same in every engine.
+`labels.showPassword` or `labels.hidePassword` (English defaults), the one that says what a press
+does, with no `aria-pressed`, which would read "Hide password, pressed" as hiding being on.
+`type="button"` keeps it from submitting the form, and it moves the focus to itself on activation
+rather than leaving a click's default focus behaviour to decide — that behaviour is not the same in
+every engine.
 
 **`mode` and `step` are string unions**, the same shape every other prop union in this library uses
 (`ButtonVariant`, `CalendarDayReason`) rather than a TypeScript `enum`. An `enum` earns its place in
@@ -599,6 +606,9 @@ is given, a code field with Continue as the one primary action and a `ResendButt
 is. A code, unlike a mailed link, works in whichever browser the person types it
 into. `DEFAULT_MAILED_CODE_STEP_LABELS` holds its English words.
 
+- **The spam reminder now appears under the code field** throughout the resend countdown and
+  when the button is ready. A screen reader reads it after any error. Change it with
+  `labels.spam`, or pass an empty string to hide it. `labels.waiting` formats the countdown.
 - **The code leaves without whitespace, and nothing else is removed.** A code copied from a mail
   carries spaces or a line break; a `-` or `_` may be part of it, so the app's check decides.
 - **`pattern` is the code's shape**, tested after whitespace is removed. A code it refuses shows
@@ -927,6 +937,13 @@ link to another origin are left to the browser. Form posts and buttons never cal
 does a link item with `reload: true`, whose click always loads the page: the flag is for a route
 the client router does not know, such as a server-only sign-out or export. `AppShell`'s
 sheet passes its account items through the same rule.
+
+**`busy` shows work an item started,** such as a sign-out that first checks for unsent changes.
+An item given `busy`, `true` or `false`, keeps the menu open when pressed, and `AppShell`'s phone
+sheet too, so the press that starts the work does not close it. While `true` the item shows a
+spinner before its label, carries `aria-busy` and `aria-disabled`, and ignores presses: no
+`onClick`, no navigation, and a form item does not post. It stays focusable with its label
+unchanged; in the menu it is `DropdownItem`'s `busy`.
 
 **Two triggers.** `display="full"`, the default, is one wide button with the avatar, the name and
 the e-mail, named by that text (the avatar is `alt=""`, since the name is printed beside it); its
@@ -1528,7 +1545,8 @@ them. `moreTab` sets the last slot's `icon` and `counter`; its words are `labels
 it natively too where the browser honours `closedby="any"` (Chrome and Edge 134+, Firefox 141+; no
 shipping Safari, the support floor `Modal` documents), and through a click handler elsewhere. The
 close button, choosing an entry, a plain click on any link inside it and a click on an element
-marked `data-rail-close` close it too. Every way of closing ends in the `close` event, which
+marked `data-rail-close` close it too, except a link inside an element marked `data-keep-open`.
+Every way of closing ends in the `close` event, which
 returns focus to the last slot. With no JavaScript every entry that has an `href` is a link, and the
 last slot and the close button carry `command`/`commandfor`, so a browser that supports invoker
 commands still opens and closes the sheet.
@@ -1550,9 +1568,10 @@ root element the tab bar's scroll padding (`pc-scroll-pb-tab-bar`, setting `scro
 to `--pc-tab-bar-room`), so a control tabbed to near the bottom scrolls into view above it. Because
 that selector targets `:root:has(...)`, it overrides any `scroll-padding-bottom` the app set on
 `html` below `md`; an app that needs extra scroll room on `:root` there adds it onto
-`--pc-tab-bar-room` with a more specific rule or on its own scroll container. A 24 px band above
-the bar, the bar's own surface faded in, takes taps for neither the page nor a tab, so a page link
-half under the dock's top edge is never a tap away from a tab, as axe's `target-size` rule asks. One case stays open: a link peeking out under the bar's last pixels,
+`--pc-tab-bar-room` with a more specific rule or on its own scroll container. Without a `footer`,
+a 24 px band above the bar, the bar's own surface faded in, takes taps for neither the page nor a tab, so a page link
+half under the dock's top edge is never a tap away from a tab, as axe's `target-size` rule asks.
+With a `footer`, which ends the page right above the bar, there is no band. One case stays open: a link peeking out under the bar's last pixels,
 past the window's foot, still fails that rule where the device reports no bottom inset.
 `tabBarNotice` is drawn right above the bar, such as an offline strip. Inside a bounded, scrolling
 container, pass `class="min-h-full"` in place of the default `min-h-dvh`, and that container becomes

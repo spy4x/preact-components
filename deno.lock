@@ -8,7 +8,7 @@
     "jsr:@hono/hono@4.13.8": "4.13.8",
     "jsr:@spy4x/email@^1.147.1": "1.147.1",
     "jsr:@spy4x/net@^1.147.1": "1.147.1",
-    "jsr:@spy4x/platform@^1.139.0": "1.147.1",
+    "jsr:@spy4x/platform@^1.140.0": "1.147.1",
     "jsr:@spy4x/platform@^1.147.1": "1.147.1",
     "jsr:@spy4x/search@^1.126.0": "1.147.1",
     "jsr:@spy4x/time@^1.139.0": "1.147.1",
@@ -1222,7 +1222,7 @@
   },
   "workspace": {
     "dependencies": [
-      "jsr:@spy4x/platform@^1.139.0",
+      "jsr:@spy4x/platform@^1.140.0",
       "jsr:@spy4x/search@^1.126.0",
       "jsr:@spy4x/time@^1.139.0",
       "jsr:@spy4x/validation@^1.126.0",

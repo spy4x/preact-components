@@ -81,8 +81,13 @@ export default {
     "Das sieht nicht nach dem Code aus, den wir geschickt haben. Prüf ihn und versuch es noch mal.",
   "MailedCodeStep.resend": "neuen Code senden",
   "MailedCodeStep.resent": "Ein neuer Code ist unterwegs.",
+  "MailedCodeStep.spam": "Nicht angekommen? Schau im Spam-Ordner nach.",
   "MailedCodeStep.submit": "Weiter",
   "MailedCodeStep.title": "Schau in dein Postfach",
+  "MailedCodeStep.waiting": {
+    "one": "Erneut senden kannst du in {count} Sekunde.",
+    "other": "Erneut senden kannst du in {count} Sekunden.",
+  },
   "MailedCodeStep.wrongEmail": "Falsche E-Mail-Adresse?",
   "PushSettings.blocked":
     "Benachrichtigungen sind für diese App blockiert. Um sie zu erlauben, öffne die Einstellungen deines Browsers für diese Website (oder die Mitteilungseinstellungen deines Geräts), stelle Benachrichtigungen auf „Erlauben“ und komm dann hierher zurück.",

@@ -355,10 +355,13 @@ const TIPS_HIDDEN = "data-tips-hidden"
 /**
  * A tab's `<li>`, More's included. Tabs share the bar equally while every label fits; with no
  * `min-w-0`, a tab is never narrower than its label's word, so a long word such as "Transactions"
- * widens its tab and takes the room from its neighbours. `max-w-1/2` caps that minimum, so a
- * longer label takes at most half the bar and truncates. A bar's only tab keeps the whole bar.
+ * widens its tab and takes the room from its neighbours. `max-w-2/5` caps that minimum, so a
+ * longer label takes at most 2/5 of the bar and truncates; the other tabs of a five-slot bar on a
+ * 320 px phone keep 44 px each. A tab of a two-slot bar may take half the bar (the first of two,
+ * or the second and last), and a bar's only tab keeps the whole bar.
  */
-const tabSlot = "flex-1 max-w-1/2 only:max-w-none px-px py-1 first:ps-1 last:pe-1"
+const tabSlot =
+  "flex-1 max-w-2/5 first:nth-last-2:max-w-1/2 last:nth-2:max-w-1/2 only:max-w-none px-px py-1 first:ps-1 last:pe-1"
 
 /**
  * The frame: a skip link, the desktop column from `md` up, the page in `<main>`, the phone tab bar
@@ -387,20 +390,21 @@ const tabSlot = "flex-1 max-w-1/2 only:max-w-none px-px py-1 first:ps-1 last:pe-
  * bottom inset, and below `md` gives the root element the preset's `pc-scroll-pb-tab-bar`
  * (`scroll-padding-bottom: var(--pc-tab-bar-room)`), so a control a person tabs to near the bottom
  * scrolls into view above it. That `:root:has(...)` rule overrides any `scroll-padding-bottom` the
- * app set on `html` below `md`. A 24 px band above it, where
+ * app set on `html` below `md`. Without a `footer`, a 24 px band above it, where
  * the page fades into the bar, takes taps for neither, so a link the dock half covers is never a
- * tap away from a tab.
+ * tap away from a tab. With a `footer`, which ends the page right above the bar, there is no band.
  *
  * **The sheet is a modal `<dialog>`** holding `top`, the items that did not fit and the
  * `sheetOnly` ones, and `bottom`, with a hairline between them. The last slot opens it with
  * `showModal()`; Escape closes it natively, and a backdrop click closes it natively too where the
  * browser honours `closedby="any"` (Chrome and Edge 134+, Firefox 141+, no shipping Safari) and
  * here otherwise. Choosing an entry, the close button, a plain click on any link inside it, or a
- * click on any element marked `data-rail-close` closes it as well. Every way of closing ends in the
+ * click on any element marked `data-rail-close` closes it as well; a link inside an element marked
+ * `data-keep-open` leaves it open. Every way of closing ends in the
  * `close` event, which returns focus to the last slot. With no JavaScript, the last slot and the
  * close button still work in a browser that supports `command`/`commandfor` invokers, and every
- * entry with an `href` is a link. The last slot is marked current while one of the sheet's items
- * is.
+ * entry with an `href` is a link. The last slot is marked current, filled and with
+ * `aria-current="true"`, while one of the sheet's items is.
  *
  * **A slot that renders nothing draws nothing:** no empty zone in the column and no empty section
  * in the sheet. **`footer`** is drawn after `<main>`, under the page in the content column.
@@ -552,10 +556,15 @@ export function Rail(props: RailProps): JSX.Element {
               {railTop}
             </div>
           )}
+          {
+            // The list's 4 px padding keeps the first and last cells' focus rings inside its scroll
+            // box; `-mt-1` takes it back out of the column's spacing, so the first cell sits 12 px
+            // from the column's top, or 16 px under the top zone.
+          }
           <nav
             aria-label={navLabel}
             class={cn(
-              "flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto py-1 [scrollbar-width:thin]",
+              "-mt-1 flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto py-1 [scrollbar-width:thin]",
               zonePad,
             )}
             // A shown tooltip follows its cell when the list scrolls, as it does when focus moves
@@ -613,14 +622,18 @@ export function Rail(props: RailProps): JSX.Element {
         {
           // A 24 px band where a tap reaches neither the page nor a tab, so a page link partly
           // under the dock is never a tap away from a tab, which axe's `target-size` asks for. The
-          // page fades into the bar through it, showing that the dock covers what lies behind.
+          // page fades into the bar through it, showing that the dock covers what lies behind. A
+          // footer ends the page right above the bar, so with one the band would only draw a
+          // stripe of the page's colour between them.
         }
-        <div
-          // The bar's own surface class, faded in by a mask, so the band and the bar share a source.
-          class={cn("h-6 [mask-image:linear-gradient(transparent,#000)]", surface)}
-          aria-hidden="true"
-          data-e2e="rail-shell-dock-fade"
-        />
+        {isEmptySlot(footer) && (
+          <div
+            // The bar's own surface class, faded in by a mask: the band and the bar share a source.
+            class={cn("h-6 [mask-image:linear-gradient(transparent,#000)]", surface)}
+            aria-hidden="true"
+            data-e2e="rail-shell-dock-fade"
+          />
+        )}
         {tabBarNotice}
         <nav
           aria-label={navLabel}
@@ -650,6 +663,8 @@ export function Rail(props: RailProps): JSX.Element {
                   aria-haspopup="dialog"
                   aria-controls={dialogId}
                   aria-label={countedName(moreLabel, moreTab?.counter, counterWords, translator)}
+                  // The page sits behind this slot: said in words, not by the fill alone.
+                  aria-current={moreHoldsCurrent ? "true" : undefined}
                   command="show-modal"
                   commandfor={dialogId}
                   class={cn(
@@ -701,8 +716,10 @@ export function Rail(props: RailProps): JSX.Element {
             if (event.target === dialogRef.current) return close()
             const target = event.target as Element
             // A link leaves this page as an entry does, so the sheet closes; a modified click opens
-            // elsewhere and leaves it open. A caller's own control asks with `data-rail-close`.
+            // elsewhere and leaves it open. A caller's own control asks with `data-rail-close`, and
+            // one whose press starts work it shows, such as a busy sign-out, with `data-keep-open`.
             if (target.closest?.("[data-rail-close]")) return close()
+            if (target.closest?.("[data-keep-open]")) return
             const link = target.closest?.("a[href]")
             if (link && isPlainClick(event)) close()
           }}

@@ -1,5 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright"
 import type { Locator, Page } from "playwright-core"
+import type { Spec } from "../runner.ts"
 
 /** The parts of the `UnsavedGuard` card a spec drives, with a change already typed in its field. */
 export async function unsavedGuardWithAChange(page: Page) {
@@ -105,7 +106,10 @@ export async function withoutScripts<T>(page: Page, use: (bare: Page) => Promise
   }
 }
 
-/** Throws with each violation's rule and targets when axe finds any in the given areas. */
+/**
+ * Throws with each violation's rule and targets when axe finds any in the given areas. Ignores
+ * contrast axe could not decide; new specs call `axeCleanIn` (#2017 removes this).
+ */
 export async function axePasses(page: Page, selectors: readonly string[]): Promise<string> {
   let builder = new AxeBuilder({ page })
   for (const selector of selectors) builder = builder.include(selector)
@@ -129,7 +133,7 @@ export function filterBarCard(page: Page) {
   const state = card.locator(`[data-e2e="filter-bar-state"]`)
   return {
     card,
-    search: card.locator(`[data-e2e="filter-search"]`),
+    search: card.getByRole("searchbox", { name: "Search notes" }),
     tags: card.locator(`[data-e2e="filter-tags"]`),
     author: card.locator(`[data-e2e="filter-author"]`),
     sort: card.locator(`[data-e2e="filter-sort"]`),
@@ -142,7 +146,8 @@ export function filterBarCard(page: Page) {
 }
 
 /**
- * Throws when axe finds a violation inside the selected elements.
+ * Throws when axe finds a violation inside the selected elements. Ignores contrast axe could not
+ * decide; new specs call `axeCleanIn` (#2017 removes this).
  *
  * @param page The page.
  * @param selector What to scan.
@@ -199,10 +204,16 @@ export async function kanbanDemo(page: Page) {
     movedTo: (move: string) =>
       card.getByText(`Last move through onMove: ${move}`, { exact: true }).waitFor(),
     /**
-     * Changes the demo's columns (by id, in order) or removes an item, as a live update would,
-     * without moving focus.
+     * Changes the demo's columns (by id, in order), removes an item or moves one to another
+     * column, as a live update would, without moving focus.
      */
-    change: (detail: { columns?: string[]; removeItem?: string }) =>
+    change: (
+      detail: {
+        columns?: string[]
+        removeItem?: string
+        moveItem?: { id: string; column: string }
+      },
+    ) =>
       card.evaluate((root, detail) => {
         root.dispatchEvent(new CustomEvent("kanban-demo-change", { detail, bubbles: true }))
       }, detail),
@@ -227,6 +238,60 @@ export async function kanbanDemo(page: Page) {
           pageScroll: document.scrollingElement?.scrollTop ?? -1,
         }
       }),
+  }
+}
+
+/**
+ * A spec that the wrapped label on the `card` guide card (the one whose input carries
+ * `data-e2e="wrapped-label"`) runs to two lines or more and keeps its control centred on the first
+ * of them, at 390 and 360 px, left to right and right to left, and that axe passes on the card.
+ */
+export function firstLineSpec(card: "Checkbox" | "Radio"): Spec {
+  return {
+    name:
+      `${card}: a wrapped label keeps the control centred on its first line at 390 and 360 px, left to right and right to left, and axe finds no violation on the card`,
+    pageId: "ui",
+    run: async (page) => {
+      const root = page.locator(`#demo-${card}`)
+      const label = root.locator("label").filter({
+        has: page.locator("input[data-e2e=wrapped-label]"),
+      })
+      await label.waitFor()
+      const seen: string[] = []
+      for (const width of [390, 360]) {
+        for (const dir of ["ltr", "rtl"]) {
+          await page.setViewportSize({ width, height: 900 })
+          await root.evaluate((element, dir) => element.setAttribute("dir", dir), dir)
+          const { offset, lines } = await label.evaluate((element) => {
+            const control = element.querySelector("input")
+            // One rect per line of each text node, so their distinct tops count the lines.
+            const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+            const lineRects: DOMRect[] = []
+            for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+              if (!node.textContent?.trim()) continue
+              const range = document.createRange()
+              range.selectNodeContents(node)
+              lineRects.push(...range.getClientRects())
+            }
+            const line = lineRects[0]
+            if (!control || !line) throw new Error("the label has no input or no text")
+            const tops = new Set(lineRects.map((rect) => Math.round(rect.top)))
+            const box = control.getBoundingClientRect()
+            return {
+              offset: (box.top + box.height / 2) - (line.top + line.height / 2),
+              lines: tops.size,
+            }
+          })
+          const result = `${width} px ${dir}: ${lines} lines, the control's centre ${
+            offset.toFixed(1)
+          } px off the first line's`
+          if (lines < 2 || Math.abs(offset) > 1) throw new Error(result)
+          seen.push(result)
+        }
+      }
+      await root.evaluate((element) => element.removeAttribute("dir"))
+      return `${seen.join("; ")}; ${await axePasses(page, [`#demo-${card}`])}`
+    },
   }
 }
 
@@ -305,4 +370,18 @@ export function contrast(a: readonly number[], b: readonly number[]): number {
   if (a[3] === 0 || b[3] === 0) return 1
   const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x)
   return (light + 0.05) / (dark + 0.05)
+}
+
+/**
+ * Reloads the current guide page with `?dir=rtl` and waits for the card's demo stage to switch to
+ * Arabic, which it does after hydration (`ui-guide/arabic-stage.tsx`). Returns that stage.
+ */
+export async function showArabic(page: Page, card: string): Promise<Locator> {
+  const url = new URL(page.url())
+  url.searchParams.set("dir", "rtl")
+  await page.goto(url.href)
+  await page.locator(`html[dir="rtl"][data-hydrated="true"]`).waitFor()
+  const stage = page.locator(`${card} [data-card-part="demo"][lang="ar"]`)
+  await stage.waitFor()
+  return stage
 }

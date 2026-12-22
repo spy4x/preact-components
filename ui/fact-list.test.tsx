@@ -29,14 +29,15 @@ describe("FactList", () => {
     )
     expect(html).toContain('data-e2e="error"')
     expect(html).toMatch(
-      />TimeoutError<\/dd><dd class="[^"]*sm:col-start-2">The error type only\.<\/dd>/,
+      />TimeoutError<\/dd><dd class="[^"]*@md:col-start-2">The error type only\.<\/dd>/,
     )
   })
 
-  it("stacks each value under its label on a phone, in two columns from sm, wrapping long values", () => {
+  it("stacks each value under its label in a narrow list, in two columns from a 28rem list, wrapping long values", () => {
     const html = render(<FactList facts={[{ label: "Job", value: "auth.password-reset-mail" }]} />)
-    expect(html).toContain('class="grid gap-x-4 gap-y-1 py-3 sm:grid-cols-3"')
-    expect(html).toContain("wrap-anywhere sm:col-span-2")
+    expect(html).toContain('<dl class="@container ')
+    expect(html).toContain('class="grid gap-x-4 gap-y-1 py-3 @md:grid-cols-3"')
+    expect(html).toContain("wrap-anywhere @md:col-span-2")
   })
 
   it("renders nothing for no facts", () => {

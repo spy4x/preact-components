@@ -121,6 +121,28 @@ const focusSpecs: Spec[] = [
       if (focused !== "BODY") throw new Error(`the result moved focus to ${focused}`)
     },
   },
+  {
+    name:
+      "EnhancedForm controlled by its caller: moving from done to failed does not pull back focus the visitor moved to the page",
+    pageId: "ui",
+    run: async (page) => {
+      const { form, submit, slot } = formParts(page, "status-form")
+      // A script click changes the caller's status without moving focus.
+      const pick = (status: string) =>
+        page.locator(`[data-e2e="status-form"] input[type="radio"][value="${status}"]`).evaluate((
+          node,
+        ) => (node as HTMLInputElement).click())
+      await submit.click()
+      await slot.filter({ hasText: "Saving" }).and(page.locator(":focus")).waitFor()
+      await pick("done")
+      await slot.filter({ hasText: "Saved." }).waitFor()
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+      await pick("failed")
+      await form.getByText("Not saved.").waitFor()
+      const focused = await page.evaluate(() => document.activeElement?.tagName)
+      if (focused !== "BODY") throw new Error(`the failed status moved focus to ${focused}`)
+    },
+  },
 ]
 
 /** An empty required control says what it needs in the app's words, not the browser's (#1256). */
@@ -142,6 +164,23 @@ export const specs: Spec[] = [
       await says(form.tags, "the empty TagInput", "Add at least one tag")
       await submitted(form.submits, 0)
       await axeCleanIn(page, DEMO)
+    },
+  },
+  {
+    name:
+      "EnhancedForm: onSubmit's data holds the pressed submit button, and Enter takes the first",
+    pageId: "ui",
+    run: async (page) => {
+      const demo = page.locator(`[data-e2e="submitter-form"]`)
+      const last = demo.locator(`[data-e2e="submitter-form-last"]`)
+      await demo.getByRole("button", { name: "Publish", exact: true }).click()
+      await last.getByText("last: publish", { exact: true }).waitFor()
+      await demo.getByRole("button", { name: "Save draft", exact: true }).click()
+      await last.getByText("last: draft", { exact: true }).waitFor()
+      await demo.getByRole("button", { name: "Publish", exact: true }).click()
+      await last.getByText("last: publish", { exact: true }).waitFor()
+      await demo.getByRole("textbox", { name: "Title" }).press("Enter")
+      await last.getByText("last: draft", { exact: true }).waitFor()
     },
   },
   {
