@@ -9,7 +9,7 @@
  *
  * @module
  */
-import { type Browser, chromium, type Page } from "playwright-core"
+import type { Browser, ConsoleMessage, Page } from "playwright-core"
 import { type GuidePageId } from "@spy4x/preact-ui-guide/registry"
 import { pageHref } from "@spy4x/preact-ui-guide/routes"
 import { check, describeError } from "../checks/harness.ts"
@@ -26,12 +26,25 @@ export interface Spec {
   pageId: GuidePageId
   /** The palette the page is drawn in; light when left out. */
   colorScheme?: "light" | "dark"
+  /** Recognise only the console errors this spec deliberately triggers. */
+  expectedConsoleError?: (message: ConsoleMessage) => boolean
+  /** Exact message of an exception this spec deliberately triggers. */
+  expectedPageError?: string
   /**
    * Drives the page and throws when the behaviour does not hold.
    *
+   * Call operation before a step to name it in errors and deadline failures.
+   *
    * @returns Evidence printed next to the check's name, if any.
    */
-  run: (page: Page) => Promise<string | void>
+  run: (page: Page, operation: (name: string) => void) => Promise<string | void>
+}
+
+/** Chromium reports a route the spec aborted with no console arguments. */
+export function abortedResource(message: ConsoleMessage, url: RegExp): boolean {
+  return message.args().length === 0 &&
+    message.text() === "Failed to load resource: net::ERR_FAILED" &&
+    url.test(message.location().url)
 }
 
 /** Where the specs run: the browser and the preview server `verify` started. */
@@ -116,6 +129,8 @@ const CONTEXTS = 4
  * @throws When Playwright cannot attach to the browser; `verify` reports the block as stopped.
  */
 export async function runSpecs(target: E2eTarget, specs: readonly Spec[]): Promise<void> {
+  // Importing Playwright needs system access the unit tests of runSpec don't have.
+  const { chromium } = await import("playwright-core")
   const browser = await chromium.connectOverCDP(`http://127.0.0.1:${target.port}`, {
     timeout: ACTION_TIMEOUT_MS,
   })
@@ -140,7 +155,7 @@ export async function runSpecs(target: E2eTarget, specs: readonly Spec[]): Promi
  *
  * @returns The spec's check; never rejects.
  */
-function runSpec(browser: Browser, target: E2eTarget, spec: Spec): Promise<SpecResult> {
+export function runSpec(browser: Browser, target: E2eTarget, spec: Spec): Promise<SpecResult> {
   return runWithDeadlines({
     open: async () => {
       const context = await browser.newContext({ colorScheme: spec.colorScheme ?? "light" })
@@ -148,30 +163,50 @@ function runSpec(browser: Browser, target: E2eTarget, spec: Spec): Promise<SpecR
       context.setDefaultNavigationTimeout(NAVIGATION_TIMEOUT_MS * target.cpuThrottle)
       return context
     },
-    run: async (context) => {
+    run: async (context, operation) => {
+      operation("configuring local map tiles")
       // The same switch `verify` sets for its own page: the Map card draws a local tile.
       await context.addInitScript(`globalThis.${LOCAL_MAP_TILES_FLAG} = true`)
+      operation("opening the page")
       const page = await context.newPage()
+      const errors = new Set<string>()
+      page.on("pageerror", (error) => {
+        if (error.message !== spec.expectedPageError) errors.add(`exception: ${error.message}`)
+      })
+      page.on("console", (message) => {
+        if (message.type() === "error" && !spec.expectedConsoleError?.(message)) {
+          errors.add(`console: ${message.text()}`)
+        }
+      })
       if (target.cpuThrottle > 1) {
+        operation("configuring CPU throttling")
         const session = await context.newCDPSession(page)
         await session.send("Emulation.setCPUThrottlingRate", { rate: target.cpuThrottle })
       }
       // Hydrate the real catalogue, but skip layout of the thousands of nodes the first
       // route immediately removes. Only the initial navigation belongs to the runner:
       // specs that reload to measure the prerendered guide must see it normally.
+      operation("installing the guide setup script")
       const setup = await page.addInitScript(() => {
         if (globalThis.self !== globalThis.top) return
         const sheet = new CSSStyleSheet()
         sheet.replaceSync('[data-guide-page="all"] { display: none !important }')
         document.adoptedStyleSheets.push(sheet)
       })
+      operation("navigating to the guide")
       await page.goto(target.url + pageHref(spec.pageId))
+      operation("removing the guide setup script")
       await setup.dispose()
+      operation("waiting for hydration")
       await page.locator(`html[data-hydrated="true"]`).waitFor()
       // Not the page's own `data-guide-page`: it is drawn before the effects of the cards on it
       // run, and a key pressed in between reaches no listener (#1544).
+      operation("waiting for the guide page effects")
       await page.locator(`html[data-shown-page="${spec.pageId}"]`).waitFor({ state: "attached" })
-      return await spec.run(page)
+      operation("")
+      const detail = await spec.run(page, operation)
+      if (errors.size) throw new Error([...errors].join("; "))
+      return detail
     },
     close: (context) => context.close(),
     closeFailed: (error) =>
