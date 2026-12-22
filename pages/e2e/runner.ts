@@ -31,9 +31,11 @@ export interface Spec {
   /**
    * Drives the page and throws when the behaviour does not hold.
    *
+   * Call operation before a step to name it in errors and deadline failures.
+   *
    * @returns Evidence printed next to the check's name, if any.
    */
-  run: (page: Page) => Promise<string | void>
+  run: (page: Page, operation: (name: string) => void) => Promise<string | void>
 }
 
 /** Chromium reports a route the spec aborted with no console arguments. */
@@ -159,9 +161,11 @@ export function runSpec(browser: Browser, target: E2eTarget, spec: Spec): Promis
       context.setDefaultNavigationTimeout(NAVIGATION_TIMEOUT_MS * target.cpuThrottle)
       return context
     },
-    run: async (context) => {
+    run: async (context, operation) => {
+      operation("configuring local map tiles")
       // The same switch `verify` sets for its own page: the Map card draws a local tile.
       await context.addInitScript(`globalThis.${LOCAL_MAP_TILES_FLAG} = true`)
+      operation("opening the page")
       const page = await context.newPage()
       const errors = new Set<string>()
       page.on("pageerror", (error) => errors.add(`exception: ${error.message}`))
@@ -171,25 +175,32 @@ export function runSpec(browser: Browser, target: E2eTarget, spec: Spec): Promis
         }
       })
       if (target.cpuThrottle > 1) {
+        operation("configuring CPU throttling")
         const session = await context.newCDPSession(page)
         await session.send("Emulation.setCPUThrottlingRate", { rate: target.cpuThrottle })
       }
       // Hydrate the real catalogue, but skip layout of the thousands of nodes the first
       // route immediately removes. Only the initial navigation belongs to the runner:
       // specs that reload to measure the prerendered guide must see it normally.
+      operation("installing the guide setup script")
       const setup = await page.addInitScript(() => {
         if (globalThis.self !== globalThis.top) return
         const sheet = new CSSStyleSheet()
         sheet.replaceSync('[data-guide-page="all"] { display: none !important }')
         document.adoptedStyleSheets.push(sheet)
       })
+      operation("navigating to the guide")
       await page.goto(target.url + pageHref(spec.pageId))
+      operation("removing the guide setup script")
       await setup.dispose()
+      operation("waiting for hydration")
       await page.locator(`html[data-hydrated="true"]`).waitFor()
       // Not the page's own `data-guide-page`: it is drawn before the effects of the cards on it
       // run, and a key pressed in between reaches no listener (#1544).
+      operation("waiting for the guide page effects")
       await page.locator(`html[data-shown-page="${spec.pageId}"]`).waitFor({ state: "attached" })
-      const detail = await spec.run(page)
+      operation("")
+      const detail = await spec.run(page, operation)
       if (errors.size) throw new Error([...errors].join("; "))
       return detail
     },

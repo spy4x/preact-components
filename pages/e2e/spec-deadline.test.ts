@@ -58,6 +58,36 @@ Deno.test("fails with no result when the spec itself stalls", async () => {
   assertEquals(calls.close, 1)
 })
 
+Deno.test("a stalled spec names its own latest operation even with another spec running", async () => {
+  const runs = ["English", "Arabic"].map((language) => {
+    const { all } = steps({
+      run: (_, operation) => {
+        operation("opening the menu")
+        operation(`axe in ${language}`)
+        return never<void>()
+      },
+    })
+    return runWithDeadlines(all, LIMITS)
+  })
+  assertEquals(await Promise.all(runs), [
+    { ok: false, detail: "axe in English: no result after 5ms" },
+    { ok: false, detail: "axe in Arabic: no result after 5ms" },
+  ])
+})
+
+Deno.test("names the operation and keeps the browser error and call log", async () => {
+  const { all } = steps({
+    run: (_, operation) => {
+      operation("loading the CSP page")
+      return Promise.reject(new Error("page.goto: Timeout\n  waiting for load"))
+    },
+  })
+  assertEquals(await runWithDeadlines(all, LIMITS), {
+    ok: false,
+    detail: "loading the CSP page: page.goto: Timeout waiting for load",
+  })
+})
+
 Deno.test("fails naming the close step when closing the context stalls", async () => {
   const { all } = steps({ close: never })
   assertEquals(await runWithDeadlines(all, LIMITS), {
