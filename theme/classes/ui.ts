@@ -129,6 +129,8 @@ export const CLASSES: readonly string[] = [
   "appearance-none",
   "aria-disabled:opacity-50",
   "aria-disabled:pointer-events-none",
+  "aria-pressed:bg-selected-soft",
+  "aria-pressed:border-selected",
   "aspect-3/4",
   "aspect-[9/19]",
   "backdrop:backdrop-blur-sm",
