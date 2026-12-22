@@ -2,7 +2,7 @@
 import type { Locator, Page } from "playwright-core"
 import { axeCleanIn } from "./axe-clean.ts"
 import type { Spec } from "./runner.ts"
-import { beforeAndAfterHydration, showArabic } from "./ui/shared.ts"
+import { beforeAndAfterHydration, contrast, paintedRgb, showArabic } from "./ui/shared.ts"
 
 /** The list's visually hidden live region that says what a search or a status change left. */
 function resultRegion(card: Locator): Locator {
@@ -1202,9 +1202,40 @@ export const specs: readonly Spec[] = [
       if (Math.abs(offset) > 1) {
         throw new Error(`the search box's bottom is ${offset} px off the select's`)
       }
+      await page.setViewportSize({ width: 320, height: 800 })
+      const [field, status] = await Promise.all([search.boundingBox(), label.boundingBox()])
+      if (!field || !status || status.y <= field.y + field.height) {
+        throw new Error("at 320 px the Status label needs space below the search box")
+      }
       return `the label is ${labelGap} px below the header, the gap ${gap} px`
     },
   },
+  ...(["dark", "light"] as const).map((colorScheme): Spec => ({
+    name: `CrudEditor: Save contrasts with the card and its label in ${colorScheme} mode`,
+    pageId: "crud",
+    colorScheme,
+    run: async (page) => {
+      const selector = `#demo-CrudEditor [data-e2e="archive-demo"] button[type="submit"]:enabled`
+      const save = page.locator(selector)
+      await save.scrollIntoViewIfNeeded()
+      const [card, fill, label] = await save.evaluate((button) => [
+        getComputedStyle(button.closest("form")!).backgroundColor,
+        getComputedStyle(button).backgroundColor,
+        getComputedStyle(button).color,
+      ])
+      const [surface, background, text] = await paintedRgb(page, [
+        [card],
+        [card, fill],
+        [card, fill, label],
+      ])
+      const edge = contrast(background, surface)
+      const ink = contrast(text, background)
+      const evidence = `Save on card ${edge.toFixed(2)}:1, label on Save ${ink.toFixed(2)}:1`
+      if (edge < 3 || ink < 4.5) throw new Error(evidence)
+      await axeCleanIn(page, selector)
+      return evidence
+    },
+  })),
   {
     name: "CrudEditor footer: at 375 px Cancel sits above a full-width Save on the last row, " +
       "each at least 44 px tall; from sm up they share one row",

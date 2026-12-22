@@ -780,22 +780,17 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
                   </Checkbox>
                 )}
 
-                {
-                  /*
-                  Below `sm` Cancel and Save each take a full row, Save last, so the footer stacks
-                  on purpose instead of wrapping wherever the words run out; from `sm` up they share
-                  the row, pushed to its end.
-                */
-                }
-                <a href={cancelHref} class="btn btn-link ms-auto w-full sm:w-auto">
+                <a
+                  href={cancelHref}
+                  class={cn("btn btn-link ms-auto", editable && "w-full sm:w-auto")}
+                >
                   {words.cancelLabel}
                 </a>
                 {editable && (
-                  // Busy the way `Button` is (`aria-busy`, `aria-disabled`, a press ignored), so it
-                  // stays focusable; `Button` itself would change the `btn btn-primary` look.
+                  // Keep focus on Save while busy and ignore repeated presses.
                   <button
                     type="submit"
-                    class="btn btn-primary w-full sm:w-auto"
+                    class="btn btn-primary w-full sm:w-auto dark:bg-primary-fill dark:text-primary-fill-foreground dark:hover:bg-primary-fill-hover"
                     aria-describedby={formIssueId}
                     aria-busy={saving || undefined}
                     aria-disabled={saving || undefined}
