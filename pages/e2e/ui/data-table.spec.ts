@@ -105,7 +105,9 @@ export const specs: readonly Spec[] = [
     name: "DataTable keeps Tab destinations mounted within and beyond an offscreen row",
     pageId: "ui",
     run: async (page) => {
-      const panel = page.locator('[data-e2e="windowed-invoices"] [aria-label="Invoice history"]')
+      const demo = page.locator('[data-e2e="windowed-invoices"]')
+      await demo.getByRole("button", { name: "Load 1,000 invoices" }).click()
+      const panel = demo.locator('[aria-label="Invoice history"]')
       const first = panel.locator('td[data-row-key="1"] a')
       await first.focus()
       await first.evaluate((link) => {
@@ -128,6 +130,7 @@ export const specs: readonly Spec[] = [
     pageId: "ui",
     run: async (page) => {
       const demo = page.locator('[data-e2e="windowed-invoices"]')
+      await demo.getByRole("button", { name: "Load 1,000 invoices" }).click()
       const filter = demo.getByRole("textbox")
       await filter.fill("missing")
       await demo.locator('[aria-label="Invoice history"]').getByRole("status").waitFor()
@@ -168,6 +171,9 @@ export const specs: readonly Spec[] = [
       const panel = demo.locator('[aria-label="Invoice history"]')
       const rows = panel.locator("tr[aria-rowindex]")
       const readout = demo.locator('[data-e2e="invoice-count"]')
+      await readout.getByText("3 invoices · Opened: none", { exact: true }).waitFor()
+      await demo.getByRole("button", { name: "Load 1,000 invoices" }).click()
+      await readout.getByText("1000 invoices · Opened: none", { exact: true }).waitFor()
       await panel.scrollIntoViewIfNeeded()
       await panel.focus()
       await page.keyboard.press("j")

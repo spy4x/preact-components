@@ -1229,7 +1229,8 @@ interface InvoiceShortcuts {
 
 /** Compare appending in place with moving focus to the first new invoice. */
 function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
-  const count = useSignal(1000)
+  // Keep the same rows visible before and after the browser measures the panel.
+  const count = useSignal(3)
   const focusKey = useSignal<number>()
   const enabled = shortcuts.value === "windowed"
   const filter = useSignal("")
@@ -1259,7 +1260,9 @@ function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
         >
           Add 10 and focus
         </Button>
-        <Button variant="ghost" onClick={() => count.value = 3}>Keep first 3</Button>
+        <Button variant="ghost" onClick={() => count.value = count.value === 3 ? 1000 : 3}>
+          {count.value === 3 ? "Load 1,000 invoices" : "Keep first 3"}
+        </Button>
       </Cluster>
       <Input
         ref={input}
