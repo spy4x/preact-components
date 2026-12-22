@@ -343,7 +343,8 @@ function languagePickerSpecs(): Spec[] {
       name:
         `LanguagePicker menu on a ${width} px phone (#2156): opens 8 px above the globe near the bottom of the viewport, in Arabic too, and 8 px below it near the top, before and after, never scrolling the page; inside the viewport, 16 px in from each side of its ancestor`,
       pageId: "ui",
-      run: async (page) => {
+      run: async (page, operation) => {
+        operation("preparing the phone viewport and language picker")
         await page.setViewportSize({ width, height: 900 })
         const card = page.locator("#demo-LanguagePicker")
         const menu = card.getByRole("menu")
@@ -392,6 +393,7 @@ function languagePickerSpecs(): Spec[] {
           }
         }
         const close = async () => {
+          operation("closing the English menu")
           await page.keyboard.press("Escape")
           await menu.waitFor({ state: "hidden" })
         }
@@ -399,17 +401,24 @@ function languagePickerSpecs(): Spec[] {
         const english = card.getByRole("button", { name: "Language: English", exact: true })
         // The globe's bottom 16 px above the viewport's: the menu fits only above it.
         const nearBottom = 900 - 44 - 16
+        operation("opening the English menu near the top")
         await openAt(english, 200, false)
         await close()
+        operation("opening the English menu near the bottom")
         await openAt(english, nearBottom, true)
+        operation("axe on the English menu")
         const axe = await axePasses(page, [root])
         await close()
+        operation("reopening the English menu near the top")
         await openAt(english, 200, false)
         await close()
 
+        operation("switching to Arabic")
         await card.getByRole("option", { name: "العربية" }).click()
         const arabic = card.getByRole("button", { name: "اللغة: العربية", exact: true })
+        operation("opening the Arabic menu near the bottom")
         await openAt(arabic, nearBottom, true)
+        operation("axe on the Arabic menu")
         await axePasses(page, [root])
         return `down, up, down again, up in Arabic; ${axe} with the menu open upward`
       },
