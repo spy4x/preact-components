@@ -108,7 +108,7 @@ export type DataTableMode = "client" | "server"
 export interface DataTablePagingBase {
   /** Current page, `1`-based. Clamped into `1…pageCount` the same way `Pagination` clamps its own. */
   page: number
-  /** Rows per page. */
+  /** Rows per page. Must be a positive integer or `DataTable` throws a `TypeError`. */
   pageSize: number
   /** Called with the page the caller asked for; `DataTable` never changes `page` itself. */
   onChange: (page: number) => void
@@ -441,6 +441,9 @@ export function DataTable<T, K extends Extract<keyof T, string>>(
   let pageCount: number | undefined
   let pagerShown = false
   if (paging) {
+    if (!Number.isInteger(paging.pageSize) || paging.pageSize < 1) {
+      throw new TypeError("DataTable: paging.pageSize must be a positive integer.")
+    }
     const total = props.mode === "server" && props.paging ? props.paging.total : ordered.length
     pageCount = Math.ceil(total / paging.pageSize)
     currentPage = Math.max(1, Math.min(Math.max(pageCount, 1), Math.round(paging.page)))

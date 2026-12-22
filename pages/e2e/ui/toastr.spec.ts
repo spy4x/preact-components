@@ -285,6 +285,59 @@ function toastrSpecs(): Spec[] {
     },
     {
       name:
+        "Toastr: hovering Undo holds the toast without changing its text or children, and leaving resumes the timer",
+      pageId: "ui",
+      run: async (page) => {
+        const { stack } = await toastrCard(page, 1440)
+        await page.clock.install()
+        await page.clock.pauseAt(Date.now() + 60_000)
+        const push = page.locator('#demo-Toastr [data-e2e="toast-undo"]')
+        const duration = Number(await push.getAttribute("data-duration"))
+        const label = await push.getAttribute("data-label")
+        if (!Number.isFinite(duration) || duration <= 0 || !label?.trim()) {
+          throw new Error("the Undo button needs a positive duration and an action label")
+        }
+        await push.click()
+        await page.clock.runFor(100)
+        const toast = stack.locator('[data-e2e="guide-toast-undo"]:only-child')
+        const original = await toast.evaluateHandle((element) => {
+          const state = { element, changes: 0 }
+          new MutationObserver((records) => state.changes += records.length)
+            .observe(element, { childList: true, characterData: true, subtree: true })
+          return state
+        })
+        // Mid-slide the action can move out from under the pointer (#1833).
+        await toast.evaluate((element) =>
+          Promise.all(element.getAnimations().map((animation) => animation.finished))
+        )
+        const action = toast.getByRole("button", { name: label, exact: true })
+        await action.hover()
+        await action.and(page.locator(":hover")).waitFor()
+        if (await stack.evaluate((element) => element.contains(document.activeElement))) {
+          throw new Error("focus inside the stack would pause the timer on its own")
+        }
+        await heldFor(page, toast, Math.round(duration * 1.5), "with the pointer on Undo")
+        // Let axe run its timers while the pointer still holds the toast.
+        await page.clock.resume()
+        await axeCleanIn(page, '[data-e2e="guide-toastr"]')
+        await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 60_000)
+        if (!await toast.evaluate((element, state) => element === state.element, original)) {
+          throw new Error("the original Undo toast left the stack")
+        }
+        const changes = await original.evaluate((state) => state.changes)
+        if (changes) {
+          throw new Error(`the hovered toast's text or children changed ${changes} times`)
+        }
+        await push.hover()
+        await stack.and(page.locator(":not(:hover)")).waitFor()
+        await page.clock.runFor(duration * 3)
+        if (await original.evaluate((state) => state.element.isConnected)) {
+          throw new Error(`the Undo toast remained ${duration * 3}ms after the pointer left`)
+        }
+      },
+    },
+    {
+      name:
         "Toastr: with focus inside the stack, the pointer passing over and leaving does not resume the timer; focus leaving does",
       pageId: "ui",
       run: async (page) => {
