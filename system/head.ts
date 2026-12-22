@@ -88,11 +88,13 @@ export interface PageHead {
    * The page in every language it is published in, `x-default` allowed, the page itself included.
    *
    * Each entry becomes one `<link rel="alternate" hreflang="…" href="…">`, its `url` normalised
-   * like `canonical`. With `locale` set, each entry that is not this page also becomes an
-   * `og:locale:alternate`, its `lang` written with `_` (`pt-BR` → `pt_BR`). The shape is ts-libs'
-   * `SitemapEntry.alternates`, so a site hands one list to its head and its sitemap.
+   * like `canonical` and its `lang` unchanged. With `locale` set, each distinct other locale gets
+   * an `og:locale:alternate`. Set `ogLocale` to supply it verbatim (e.g. `ru_RU` for `ru`).
+   * Otherwise it comes from `lang` (`pt-br` → `pt_BR`), skipping invalid language tags.
+   * Entries for this page, `x-default` and empty overrides keep only their links.
+   * A site can reuse ts-libs' `SitemapEntry.alternates` for its head and sitemap.
    */
-  alternates?: readonly { lang: string; url: string }[]
+  alternates?: readonly { lang: string; url: string; ogLocale?: string }[]
   /** Extra JSON-LD entities appended to the `@graph`, ahead of the breadcrumb node. */
   jsonLd?: readonly unknown[]
   /**

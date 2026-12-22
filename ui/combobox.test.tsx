@@ -659,6 +659,30 @@ describe("Combobox markup", () => {
   /** Two items one letter starts, so a count has a plural to say. */
   const twoBs = ["BTC", "BCH", "USD"]
 
+  it("disables the input, keeps the selection and suppresses Clear and search feedback", () => {
+    const html = render(
+      <Combobox items={items} value="BTC" query="zzz" disabled onChange={() => {}} />,
+    )
+    expect(html).toMatch(/<input[^>]* disabled[ >]/)
+    expect(html).toContain('value="BTC"')
+    expect(html).not.toContain("Clear selection")
+    expect(html).not.toContain("No matches")
+  })
+
+  it("reserves space for a decorative start icon only beside a selection", () => {
+    const props = { items, onChange: () => {}, start: <svg data-coin /> }
+    for (const disabled of [true, false]) {
+      const html = render(<Combobox {...props} value="BTC" disabled={disabled} />)
+      expect(html).toMatch(/<span[^>]*aria-hidden="true"[^>]*><svg data-coin/)
+      expect(html).toMatch(/<input[^>]*ps-8/)
+      const empty = render(<Combobox {...props} disabled={disabled} />)
+      expect(empty).not.toContain("data-coin")
+      expect(empty).not.toContain("ps-8")
+    }
+    expect(render(<Combobox items={items} value="BTC" onChange={() => {}} />))
+      .not.toContain("ps-8")
+  })
+
   it("starts closed and announces itself as a collapsed combobox", () => {
     const html = render(<Combobox items={items} onChange={() => {}} />)
 

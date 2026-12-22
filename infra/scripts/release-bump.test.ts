@@ -1,10 +1,11 @@
 import { expect } from "@std/expect"
 import { parse } from "@std/jsonc"
 import { describe, it } from "@std/testing/bdd"
+import { readDocs, staleVersionProblems } from "./docs-claims.ts"
 import { PUBLISHED_PACKAGES } from "./private-names.ts"
-import { plannedBumps, setVersion } from "./release-bump.ts"
+import { plannedBumps, plannedDocBumps, setVersion } from "./release-bump.ts"
 import { checkReleaseTag } from "./release-tag.ts"
-import { memberConfig } from "./workspace.ts"
+import { memberConfig, ROOT } from "./workspace.ts"
 
 const CONFIG = `{
   "name": "@spy4x/preact-cn",
@@ -36,6 +37,20 @@ describe("setVersion", () => {
   it("refuses a config with two version lines", () => {
     const twice = CONFIG.replace(`"exports"`, `"version": "16.6.1",\n  "exports"`)
     expect(() => setVersion(twice, "16.7.0")).toThrow("found 2")
+  })
+})
+
+describe("plannedDocBumps", () => {
+  it("leaves no doc naming an older major after a major bump (#2153)", async () => {
+    const planned = new Map(
+      [...await plannedDocBumps("999.0.0")].map(([url, text]) => [url.href, text]),
+    )
+    expect(planned.size).toBeGreaterThan(0)
+    const versions = new Map(PUBLISHED_PACKAGES.map((pkg) => [pkg, "999.0.0"]))
+    const problems = [...await readDocs()].flatMap(([file, text]) =>
+      staleVersionProblems(file, planned.get(new URL(file, ROOT).href) ?? text, versions)
+    )
+    expect(problems).toEqual([])
   })
 })
 

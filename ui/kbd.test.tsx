@@ -41,7 +41,7 @@ describe("keyFaces", () => {
         { text: "Space" },
         { text: "Enter" },
         { text: "F2" },
-        { text: "Pagedown" },
+        { text: "Page Down" },
         { text: "?" },
       ])
   })
@@ -69,6 +69,22 @@ describe("keyFaces", () => {
     // A full set of labels written before the plus label existed still draws the key.
     const { plus: _, ...older } = KBD_LABELS
     expect(keyFaces("mod+plus", false, older)[1]).toEqual({ text: "Plus" })
+  })
+
+  it("writes Page Up, Page Down and Menu in full, from the labels when they name them", () => {
+    const keys = ["pageup", "pagedown", "contextmenu"]
+    expect(keys.map((key) => keyFaces(key, false)[0].text)).toEqual([
+      "Page Up",
+      "Page Down",
+      "Menu",
+    ])
+    const labels = { ...KBD_LABELS, pageUp: "Bild auf", pageDown: "Bild ab", contextMenu: "Menü" }
+    expect(keys.map((key) => keyFaces(key, true, labels)[0].text))
+      .toEqual(["Bild auf", "Bild ab", "Menü"])
+    // A full set of labels written before these labels existed still draws the English words.
+    const { pageUp: _up, pageDown: _down, contextMenu: _menu, ...older } = KBD_LABELS
+    expect(keys.map((key) => keyFaces(key, false, older)[0].text))
+      .toEqual(["Page Up", "Page Down", "Menu"])
   })
 })
 
@@ -172,5 +188,6 @@ describe("Kbd", () => {
   it("passes its labels through to the keys", () => {
     expect(render(<Kbd keys="mod+k" apple labels={{ command: "Befehl" }} />))
       .toContain('<span class="sr-only">Befehl</span>')
+    expect(render(<Kbd keys="pageup" labels={{ pageUp: "Bild auf" }} />)).toContain(">Bild auf<")
   })
 })

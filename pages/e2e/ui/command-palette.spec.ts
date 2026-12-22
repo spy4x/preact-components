@@ -268,33 +268,39 @@ async function openEarlyPalette(page: Page) {
   }
 }
 
-/** One moment the early palette showed "Searching…": the rows listed and the field's description. */
-interface EarlySearching {
-  rows: string
-  describedBy: string | null
+/** The first nonempty list and every list shown while "Searching…" was visible. */
+interface EarlyRecording {
+  first?: { rows: string; answered: string | null }
+  searching: { rows: string; describedBy: string | null }[]
 }
 
 /** Where {@link recordEarlySearching} keeps its moments in the page. */
 const EARLY_SEARCHING_KEY = "e2eEarlySearching"
 
 /**
- * Records, from inside the page, every render in which the early palette's open dialog shows
- * "Searching…", with its rows and the field's `aria-describedby` then. The label shows only
+ * Records the answer count with the first rows, before a round trip can miss them, and the
+ * rows and field description whenever the palette shows "Searching…". The label shows only
  * between the palette's 300 ms slow mark and the notes' answer 1.5 s in, a window the steps of a
  * spec on a loaded host can outlast, so a locator waiting for it could miss it. Call it before
  * opening the palette; read the moments with {@link earlySearchingSeen}.
  */
 async function recordEarlySearching(page: Page): Promise<void> {
   await page.evaluate((key) => {
-    const seen: EarlySearching[] = []
+    const seen: EarlyRecording = { searching: [] }
     const observer = new MutationObserver(() => {
       const dialog = document.querySelector(`dialog[data-e2e="palette-early"]`)
-      const searching = dialog?.querySelector(`[data-e2e="palette-early-searching"]`)
-      if (!dialog || !searching?.checkVisibility()) return
-      seen.push({
-        rows: [...dialog.querySelectorAll(`[role="option"]`)]
-          .map((option) => option.querySelector("span span")?.textContent ?? "")
-          .join("|"),
+      if (!dialog) return
+      const searching = dialog.querySelector(`[data-e2e="palette-early-searching"]`)
+      const options = [...dialog.querySelectorAll(`[role="option"]`)]
+      const rows = options.map((option) => option.querySelector("span span")?.textContent ?? "")
+        .join("|")
+      if (!seen.first && options.length) {
+        const counter = document.querySelector(`[data-e2e="palette-early-answered"]`)
+        seen.first = { rows, answered: counter?.textContent ?? null }
+      }
+      if (!searching?.checkVisibility()) return
+      seen.searching.push({
+        rows,
         describedBy: dialog.querySelector(`[role="combobox"]`)?.getAttribute("aria-describedby") ??
           null,
       })
@@ -310,11 +316,11 @@ async function recordEarlySearching(page: Page): Promise<void> {
 }
 
 /** Stops {@link recordEarlySearching} and returns the moments it recorded, in order. */
-function earlySearchingSeen(page: Page): Promise<EarlySearching[]> {
+function earlySearchingSeen(page: Page): Promise<EarlyRecording> {
   return page.evaluate((key) => {
     const record = (globalThis as unknown as Record<
       string,
-      { seen: EarlySearching[]; observer: MutationObserver }
+      { seen: EarlyRecording; observer: MutationObserver }
     >)[key]
     record.observer.disconnect()
     return record.seen
@@ -332,17 +338,21 @@ function earlyAnswerSpecs(): Spec[] {
         "command, shows no hint",
       pageId: "ui",
       run: async (page) => {
-        const before = Number(
-          await page.locator(`[data-e2e="palette-early-answered"]`).textContent(),
-        )
+        const before = await page.locator(`[data-e2e="palette-early-answered"]`).textContent()
         await recordEarlySearching(page)
         const palette = await openEarlyPalette(page)
-        await palette.rowsAre(commands)
-        const early = await palette.answered()
-        if (early !== before) throw new Error(`the commands waited for ${early - before} answers`)
         await palette.rowsAre([...notes, ...commands])
+        const { first, searching } = await earlySearchingSeen(page)
+        if (first?.rows !== commands.join("|")) {
+          throw new Error(`the first rows were ${first?.rows}`)
+        }
+        if (!first.answered) throw new Error("missing answer count with the first commands")
+        if (first.answered !== before) {
+          throw new Error(
+            `the commands waited for ${Number(first.answered) - Number(before)} answers`,
+          )
+        }
         // "Searching…" takes the hint's place while the notes load, then the hint comes back.
-        const searching = await earlySearchingSeen(page)
         if (searching.length === 0) throw new Error(`"Searching…" never showed`)
         if (searching[0].rows !== commands.join("|")) {
           throw new Error(`"Searching…" first showed over the rows ${searching[0].rows}`)

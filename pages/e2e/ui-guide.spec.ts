@@ -22,8 +22,9 @@ import {
   restExcludes,
   restKnown,
 } from "./page-parts.ts"
+import { CONTRAST_HELPERS } from "../checks/harness.ts"
 import { CONTRAST, CONTRAST_PARTS, GLYPH, OBSCURED, OVERLAPPED, SHORT } from "./ui-guide-parts.ts"
-import type { Spec } from "./runner.ts"
+import { abortedResource, type Spec } from "./runner.ts"
 import { axeCleanIn } from "./axe-clean.ts"
 import { scrollRegionSpec } from "./scroll-region.ts"
 
@@ -503,6 +504,45 @@ export const specs: readonly Spec[] = [
   ...(["light", "dark", "ink"] as const).flatMap((palette) =>
     guidePageIds.map((pageId) => hoverSpec(pageId, palette))
   ),
+  // The darker canvas can leave grey guide text below AA (#358). Demos have their own checks.
+  ...guidePageIds.map((pageId): Spec => ({
+    name: `${pageId}: canvas contrast reaches 4.5:1 for the guide's own text in the light palette`,
+    pageId,
+    run: async (page) => {
+      // Include the grey labels in both side columns, hidden on narrower screens.
+      await page.setViewportSize({ width: 1440, height: 900 })
+      const { lines, failures } = await page.evaluate<{ lines: number; failures: string[] }>(
+        `(async () => {
+          ${CONTRAST_HELPERS}
+          // A spinner or a skeleton pulse runs forever; only a finite transition can be waited out.
+          const finite = document.getAnimations()
+            .filter((animation) => animation.effect?.getTiming().iterations !== Infinity)
+          await Promise.all(finite.map((animation) => animation.finished.catch(() => {})))
+          if (document.documentElement.classList.contains("dark")) {
+            throw new Error("${pageId}: expected light palette, found dark")
+          }
+          const failures = []
+          let lines = 0
+          for (const element of document.querySelectorAll(".ui-guide *")) {
+            const own = [...element.childNodes].some((node) => node.nodeType === 3 && node.textContent.trim())
+            if (!own || !element.checkVisibility()) continue
+            if (element.closest('[data-card-part="demo"], pre, .sr-only')) continue
+            lines++
+            // Every translucent layer (a scrim, an overlay), a translucent text colour and any opacity
+            // are laid over what is behind them before the text is measured.
+            const shown = seenRatio(element)
+            if (shown < 4.5 && failures.length < 12) {
+              failures.push('"' + element.textContent.trim().slice(0, 30) + '" ' + shown.toFixed(2) + ":1")
+            }
+          }
+          return { lines, failures }
+        })()`,
+      )
+      if (!lines) throw new Error(`${pageId}: no visible guide text measured`)
+      if (failures.length) throw new Error(`${pageId}: ${failures.join(", ")}`)
+      return `${lines} lines checked`
+    },
+  })),
   ...guidePageIds.map((pageId) => scrollableAt390Spec(pageId)),
   drawerNavigationFocusSpec(),
   searchPickOtherPageSpec(),
@@ -632,12 +672,17 @@ function arabicDemoOnRtlPageSpec(): Spec {
  * refused here once.
  */
 function lazyRetrySpec(): Spec {
+  const chunk = /\/assets\/\+index-[A-Z0-9]+\.js$/
   return {
     name:
       "Guide lazy slot: a card whose module failed to load says so without the raw error, and Try again loads it",
     pageId: "map",
+    // Chromium reports the abort and lazyModule logs the rejected import.
+    expectedConsoleError: (message) =>
+      abortedResource(message, chunk) ||
+      (message.text().includes("Failed to fetch dynamically imported module: ") &&
+        chunk.test(message.text())),
     run: async (page) => {
-      const chunk = /\/assets\/\+index-[A-Z0-9]+\.js$/
       await page.route(chunk, (route) => route.abort())
       await page.reload()
       await page.locator(`html[data-hydrated="true"]`).waitFor()

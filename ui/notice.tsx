@@ -24,7 +24,7 @@ export interface NoticeProps
   title?: string
   /** The body under the title: a sentence, or richer markup such as a paragraph with a link. */
   children?: ComponentChildren
-  /** A caller-owned control (`Button`, link, form) beside the text, or under it on a narrow row. */
+  /** A caller-owned control (`Button`, link, form): under the text on a phone, beside it from `sm`. */
   action?: ComponentChildren
   /**
    * Renders `role="alert"` instead of the default `role="status"`. Screen readers announce an alert
@@ -142,32 +142,36 @@ export function Notice(
       {...rest}
       role={urgent ? "alert" : live ? "status" : undefined}
       class={cn(
-        "flex flex-wrap items-start gap-3 rounded-lg border p-4 text-sm text-foreground",
+        "flex flex-col gap-3 rounded-lg border p-4 text-sm text-foreground sm:flex-row sm:items-start",
         toneClasses[tone],
         onDismiss && "relative pe-12",
         className,
       )}
     >
       {
-        // The glyph and the text travel together, centred on the row: a one-line body lines up
-        // with the middle of a taller action, while a body taller than the action sets the row's
-        // height, so the action stays at the top. `min-w-8` is the glyph plus the gap, so the
-        // action wraps under the text at the same width as when the glyph stood alone.
+        // The glyph and the text travel together. Below `sm` the root is a column, so the action
+        // sits under them; from `sm` up it is a row with the action at its end, and the group is
+        // centred on it: a one-line body lines up with the middle of a taller action, while a
+        // body taller than the action sets the row's height, so the action stays at the top.
       }
-      <div class="flex min-w-8 flex-1 items-start gap-3 self-center">
+      <div class="flex min-w-0 flex-1 items-start gap-3 sm:self-center">
         <Glyph tone={tone} />
         <div class="min-w-0 flex-1">
           {title && <p class="font-medium">{title}</p>}
           {hasBody && <div class={title ? "mt-1" : undefined}>{children}</div>}
         </div>
       </div>
-      {hasAction && <div class="shrink-0">{action}</div>}
       {
-        // Pinned to the top-right corner rather than placed in the row, so it stays on the first
-        // line when a narrow row wraps the action under the text. `TOUCH_TARGET` makes it 44 px on
+        // `ps-8` is the 20 px glyph plus the 12 px gap, so on a phone the action's start edge
+        // meets the text's.
+      }
+      {hasAction && <div class="shrink-0 ps-8 sm:ps-0">{action}</div>}
+      {
+        // Pinned to the top end corner rather than placed in the row, so it stays on the first
+        // line when a phone stacks the action under the text. `TOUCH_TARGET` makes it 44 px on
         // a phone and 36 px from `sm` up; either way the 16 px cross is centred on the row's first
-        // 20 px line, and the root's `pe-12` keeps the text clear of it. A one-line body centred
-        // on a taller action sits lower than that line, by half the height difference.
+        // 20 px line, and the root's `pe-12` keeps the text clear of it. From `sm` up, a one-line
+        // body centred on a taller action sits lower than that line, by half the height difference.
       }
       {onDismiss && (
         <button

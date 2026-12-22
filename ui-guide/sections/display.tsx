@@ -103,6 +103,7 @@ import { pageNavigationDemos } from "./page-navigation.tsx"
 import { storefrontDemos } from "./storefront.tsx"
 import { attachmentDemos } from "./attachments.tsx"
 import { LiveTimelineDemo } from "./timeline-live.tsx"
+import { VirtualListDemo } from "./virtual-list.tsx"
 import { ZoomableImages } from "@spy4x/preact-ui/zoomable-images"
 import {
   KanbanBoard,
@@ -2236,7 +2237,8 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
       {
         name: "value",
         type: "number | null",
-        description: "The reading; kept between 0 and `max`, and none draws a bare track.",
+        description:
+          "The reading, kept between 0 and `max`. A missing reading draws a bare track. Browsers with typed CSS `attr()` show the fill before JavaScript runs even under `style-src 'self'`. Other browsers draw it on mount.",
       },
       { name: "max", type: "number", default: "100", description: "The value of a full bar." },
       {
@@ -2449,7 +2451,7 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         name: "paging",
         type: "{ page, pageSize, onChange }",
         description:
-          "Pages the rows when given; left out, every row shows. In server mode it also takes `total`.",
+          "Set `pageSize` to a positive integer. In server mode, also pass `total`. Omit `paging` to show every row.",
       },
       {
         name: "mode",
@@ -2781,7 +2783,8 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         name: "label",
         type: "string",
         default: `"Pagination"`,
-        description: "The navigation's accessible name.",
+        description:
+          "The navigation's accessible name. If a page has multiple pagers, give each a distinct label that names its list, such as “Orders” or “Invoices”.",
       },
       {
         name: "previousName",
@@ -3041,6 +3044,40 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
   data-lightbox-src="full.png" data-lightbox-webp="full.webp"
   data-lightbox-alt="The whole sign-in screen" />`,
     render: () => <ZoomableImagesDemo />,
+  },
+  VirtualList: {
+    summary:
+      "Jump to row 750 in a list of 10,000 items, then press Tab to enter the next section or Escape to close the demo.",
+    wide: false,
+    props: [
+      {
+        name: "items",
+        type: "readonly VirtualListItem[]",
+        description: "Headings and rows in reading order, each with a unique stable key.",
+      },
+      {
+        name: "estimates",
+        type: "{ heading: number, row: number }",
+        description: "Estimated heights in pixels before measurement.",
+      },
+      {
+        name: "renderItem",
+        type: "(item: T) => ComponentChildren",
+        description: "The heading or row to display.",
+      },
+      {
+        name: "listRef",
+        type: "Ref<VirtualListHandle>",
+        description: "Call scrollToKey(key) to bring an item into view.",
+      },
+    ],
+    snippet: `<VirtualList
+  items={items}
+  estimates={{ heading: 36, row: 68 }}
+  listRef={list}
+  renderItem={(item) => item.kind === "heading" ? <h4>{item.key}</h4> : <Button>{item.key}</Button>}
+/>`,
+    render: () => <VirtualListDemo />,
   },
   Timeline: {
     summary:

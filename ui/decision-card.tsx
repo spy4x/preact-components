@@ -2,14 +2,21 @@ import { useSignal } from "@preact/signals"
 import { join } from "@spy4x/preact-cn/join"
 import { IconChevronDown } from "@spy4x/preact-icons"
 import type { ComponentChildren, JSX } from "preact"
-import { useEffect, useId, useRef } from "preact/hooks"
+import { useEffect, useId, useMemo, useRef } from "preact/hooks"
 import { Badge } from "./badge.tsx"
-import { Button } from "./button.tsx"
+import { Button, type ButtonProps } from "./button.tsx"
 import { Field } from "./field.tsx"
-import { HotkeyHint } from "./hotkey-hint.tsx"
-import { ariaKeyShortcuts, hotkeyActionBinding, useApplePlatform, useHotkeys } from "./hotkeys.ts"
+import {
+  ariaKeyShortcuts,
+  hotkeyActionBinding,
+  useApplePlatform,
+  useHotkeyClick,
+  useHotkeys,
+} from "./hotkeys.ts"
 import { useLabels } from "./i18n.tsx"
 import { Textarea } from "./input.tsx"
+import { KBD_LABELS, keyFaces } from "./kbd-keys.tsx"
+import { TooltipCore } from "./tooltip-core.tsx"
 
 /** One answer a {@link DecisionCard} offers. */
 export interface DecisionCardOption {
@@ -131,6 +138,31 @@ const OPTION_CLASS = "w-full min-h-11 justify-start! text-start"
  */
 const TOGGLE_CLASS = "-ms-3 self-start max-sm:min-h-11"
 
+/** The button announces the shortcut itself, so its tooltip needs no second description. */
+function DecisionButton(
+  { dismissals, hotkey, keyshortcuts, ...props }: ButtonProps & {
+    dismissals: WeakSet<KeyboardEvent>
+  },
+): JSX.Element {
+  const apple = useApplePlatform()
+  const labels = useLabels("Kbd", KBD_LABELS)
+  const keys = hotkey ?? keyshortcuts?.[0]
+  // Button remounts when its hotkey appears. Bind here so focus cannot cancel a pending click.
+  const ref = useHotkeyClick<HTMLButtonElement>(hotkey, { enabled: props.disabled !== true })
+  const hint = keys && keyFaces(keys, apple, labels).map((face) => face.text).join(apple ? "" : "+")
+  return (
+    <TooltipCore
+      merge={join}
+      dismissals={dismissals}
+      focusable={false}
+      class={props.variant === "ghost" ? "self-start" : undefined}
+      content={hint}
+    >
+      <Button {...props} ref={ref} aria-keyshortcuts={keys && ariaKeyShortcuts(keys, apple)} />
+    </TooltipCore>
+  )
+}
+
 /** The toggles' chevron, turned over while what it opens is open. */
 function Chevron({ open }: { open: boolean }): JSX.Element {
   return (
@@ -199,11 +231,11 @@ export function DecisionCard(
   const contextId = `${id}-context`
   const noteId = `${id}-note`
   const root = useRef<HTMLElement>(null)
+  const dismissals = useMemo(() => new WeakSet<KeyboardEvent>(), [])
   const heading = useRef<HTMLHeadingElement>(null)
   const noteField = useRef<HTMLTextAreaElement>(null)
   const focusNote = useRef(false)
   const contextBox = useRef<HTMLParagraphElement>(null)
-  const apple = useApplePlatform()
 
   // Without options and with `onSend`, the answer field is the card's main action, so it is open.
   const answering = !choosing && onSend !== undefined
@@ -264,6 +296,11 @@ export function DecisionCard(
   return (
     <section
       ref={root}
+      onKeyDown={(event) => {
+        if (!dismissals.delete(event)) return
+        event.preventDefault()
+        event.stopPropagation()
+      }}
       aria-labelledby={headingId}
       class={join("flex flex-col gap-6", className)}
     >
@@ -318,7 +355,8 @@ export function DecisionCard(
       {choosing && (
         <div role="group" aria-labelledby={headingId} class="flex flex-col gap-2">
           {orderDecisionOptions(options).map((option, index) => (
-            <Button
+            <DecisionButton
+              dismissals={dismissals}
               key={option.id}
               variant="outline"
               class={OPTION_CLASS}
@@ -343,19 +381,20 @@ export function DecisionCard(
                   </>
                 )}
               </span>
-            </Button>
+            </DecisionButton>
           ))}
         </div>
       )}
 
       <div class="flex flex-col gap-3">
         {!answering && (
-          <Button
+          <DecisionButton
+            dismissals={dismissals}
             variant="ghost"
             class={TOGGLE_CLASS}
             aria-expanded={noteOpen.value}
             aria-controls={noteOpen.value ? noteId : undefined}
-            aria-keyshortcuts={hotkeys ? ariaKeyShortcuts("n", apple) : undefined}
+            keyshortcuts={hotkeys ? ["n"] : undefined}
             onClick={() => {
               focusNote.current = !noteOpen.value
               noteOpen.value = !noteOpen.value
@@ -363,8 +402,7 @@ export function DecisionCard(
           >
             {onSend !== undefined && choosing ? words.addNoteOrAnswer : words.addNote}
             <Chevron open={noteOpen.value} />
-            {hotkeys && <HotkeyHint keys="n" apple={apple} />}
-          </Button>
+          </DecisionButton>
         )}
         {noteOpen.value && (
           <Field id={noteId} label={noteLabel}>
@@ -380,7 +418,8 @@ export function DecisionCard(
           onDone !== undefined) && (
           <div class="flex flex-wrap gap-2">
             {onSend !== undefined && (answering || noteOpen.value) && (
-              <Button
+              <DecisionButton
+                dismissals={dismissals}
                 variant={answering ? "primary" : "secondary"}
                 class="max-sm:min-h-11"
                 disabled={pending || trimmed === ""}
@@ -388,10 +427,11 @@ export function DecisionCard(
                 onClick={() => onSend(trimmed)}
               >
                 {answering ? words.sendAnswer : words.sendOwnAnswer}
-              </Button>
+              </DecisionButton>
             )}
             {onDone !== undefined && (
-              <Button
+              <DecisionButton
+                dismissals={dismissals}
                 variant={choosing || onSend !== undefined ? "secondary" : "primary"}
                 class="max-sm:min-h-11"
                 disabled={pending}
@@ -399,7 +439,7 @@ export function DecisionCard(
                 onClick={() => onDone(trimmed)}
               >
                 {words.markDone}
-              </Button>
+              </DecisionButton>
             )}
           </div>
         )}

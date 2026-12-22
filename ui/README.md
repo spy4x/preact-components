@@ -122,7 +122,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `LayoutCustomiser` (`layout-customiser`): `open`, `onClose`, `title`, `items` (`{ id, title, hidden }[]`), `onChange(layout)`, `onReset?`, `error?`, `labels?` (`close` names the header's ✕), `sortableListLabels?` (the inner `SortableList`'s words: handle names, instructions, announcements)
 - `Lightbox` (`lightbox`): `images`, `index`, `open`, `onClose`, `onIndexChange`, `label?`, `closeLabel?`, `previousLabel?`, `nextLabel?`, `counterLabel?`, `controls?`, `caption?`
 - `Link` (`link`): `href`, `navigate?` (router port), `class`, native anchor attrs — a real `<a>`; a plain click goes through `navigate`
-- `ListField` (`list-field`): `id`, `label` (the `<legend>`), `value` (`string[]`), `onChange`, `max?`, `maxLength?`, `name?`, `placeholder?`, `hint?`, `error?`, `disabled?`, `labels?` — Enter adds a line, Backspace in an empty one removes it
+- `ListField` (`list-field`): `id`, `label` (the `<legend>`), `value` (`string[]`), `onChange`, `max?`, `maxLength?`, `name?`, `placeholder?`, `hint?`, `error?`, `disabled?`, `multiline?` (each line a textarea that grows as it wraps), `labels?` — Enter adds a line, Backspace in an empty one removes it
 - `LanguageButton` (`language-picker`): The `LanguageDialog` props without `open` and `onClose`, plus `buttonDataE2E?` — a ghost button with `IconGlobe` and the language in use named in itself, opening the dialog; focus returns to it on close
 - `LanguageDialog` (`language-picker`): `open`, `onClose`, `languages`, `current`, `onSelect`, `pending?`, `unavailable?`, `failed?`, `automatic?`, `labels?`, `pickerLabels?` — a `Modal` holding the list; a choice applies at once and the dialog stays open
 - `LanguagePicker` (`language-picker`): `languages` (tags), `current` (`null` = automatic), `mode?` (`"list"` listbox, `"links"` or `"menu"` globe dropdown), `href?` (links, menu), `onSelect?` (list), `pending?`, `unavailable?`, `failed?`, `automatic?`, `labels?` — each language by its own name; links work without JavaScript
@@ -152,7 +152,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `PasswordInput` (`password-input`): native input attrs except `type`, `labels?` (`show`, `hide`; English in `defaultPasswordInputLabels`), `toggleDataE2E?` — an `Input` with an eye button that shows and hides the password; the button is `type="button"`, named "Show password" or "Hide password" for what a press does, and never submits
 - `PeriodStepper` (`period-stepper`): `period`, `onChange`, `now`, `timeZone`, `options?` (first weekday), `labels?`, `locale?`, `currentHotkey?`, `singleKeys?`, `align?` (`"start"` or `"end"`, the side it is aligned to) — steps through weeks or months with `[`, `]` and `t`; the period maths is `@spy4x/time/period`
 - `PlanCard` (`billing`): `planName`, `status` (`SubscriptionStatusValue`), `price?`, `periodEnd?`, `cancelAtPeriodEnd?`, `manageAction` (a form posts there), `onSubmit?`, `pending?`, `locale?`, `timeZone?` (default `"UTC"`), `labels?`
-- `PostList` (`post-list`): `posts` (`{ href, title, description?, publishedAt, readMinutes?, meta?, lang?, dir?, image? }[]`; `meta` adds plain-text entries to the muted line; `lang` sets the title's and description's language, `dir="auto"` unless `dir` is given; `image` is a decorative `{ src, width, height, srcset?, sizes? }` cover, uncropped in its own shape, above the text on a phone and 224 px wide beside it from 640 px), `headingLevel?` (`2` default), `label?`, `labels?`, `eagerFirst?` (the first cover loads eagerly) — the whole row is the link's target; dates in UTC; no JavaScript
+- `PostList` (`post-list`): `posts` (`{ href, title, description?, publishedAt, readMinutes?, meta?, lang?, dir?, image? }[]`; `meta` adds plain-text entries to the muted line; `lang` sets the title's and description's language, `dir="auto"` unless `dir` is given; `image` is a decorative `{ src, width, height, srcset?, sizes? }` cover, uncropped in its own shape, above the text in a narrow list and 224 px wide beside it once the list itself is at least 576 px (36 rem) wide), `headingLevel?` (`2` default), `label?`, `labels?`, `eagerFirst?` (the first cover loads eagerly) — the whole row is the link's target; dates in UTC; no JavaScript
 - `PrevNext` (`prev-next`): `previous?`, `next?` (`{ href, title }`), `labels?` — two whole-card links at a guide's end, next on the end side; no JavaScript
 - `PricingTable` (`billing`): `plans` (`PricingPlan[]`, smallest-unit amounts, `unit?`, `chooseAttributes?` for that plan's "Choose" button's `data-*`), `onChoose?`, `pending?`, `action?`, `fieldName?` (default `"planId"`), `defaultInterval?`, `locale?`, `labels?`, `data-*?` (on the root) — one posting form per plan
 - `Progress` (`progress`): `value`, `max`, and a name: `label` with `id` (a caption), or `ariaLabel` (no caption)
@@ -204,6 +204,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `UpgradePrompt` (`billing`): `href`, `navigate?` (router port), `labels?` (`title`, `message`, `action`) — draws no box, so it sits inside a card
 - `UnsavedGuard` (`unsaved-guard`): `when`, `navigate` (router port), `owns(url)` (which addresses the router handles), `onDiscard?`, `labels?`, `leaveGuard?` (guards navigation started from code) — asks before leaving with unsaved changes, by a link, from code, by Back or Forward, or by closing the tab
 - `UsageMeter` (`usage-meter`): `used`, `limit`, `format`, `label`, `warnAt?` (80), `labels?`, `locale?` — the figures, a bar and a line saying what is left or how far over; `role="meter"`
+- `VirtualList` (`virtual-list`): `items`, `estimates`, `renderItem`, `listRef?` — a page-scrolling list with variable row heights
 - `When` (`format`): `at`, `now?` (epoch milliseconds; default the time of the render, so an app that renders on the server passes the same `now` to the server and the browser render, or the two can disagree by a minute), `labels?` (`relative`, `missing`, `title`), `class?` — `3 days ago` in a `<time datetime>` titled with the exact instant
 - `WidgetCard` (`widget-card`): `title`, `status` (`loading`/`error`/`empty`/`ready`), `size?`, `loadingLabel`, `caption?`, `menu?`, `href?`, `errorMessage?`, `onRetry?`, `emptyLabel?`, `skeletonDelay?`
 - `WidgetStat` (`widget-card`): `value`, `valueLabel?`, `lines?`
@@ -653,6 +654,10 @@ black or white from `readableTextColor` in `@spy4x/platform/universal/color`, wh
 
 ## Combobox
 
+`disabled` locks the field, closes the list and ignores pending Create results. To disable only
+some options, use `isItemDisabled`. Pass a decorative icon as `start` to show it beside the
+selection. It disappears when the field is empty or searching.
+
 Every string it shows is a prop with an English default: `placeholder` (`"Choose…"`), `emptyMessage`
 (`"No matches"`), `countMessage` (`"1 match"` / `"12 matches"`), `loadingMessage` (`"Loading…"`) and
 `clearLabel` (`"Clear selection"`).
@@ -925,7 +930,7 @@ The five strings have English defaults and are overridden through `labels`: `rep
 radio pair's legend), `earlierOccurrence`, `laterOccurrence`, `skippedTime`, a function handed the
 `YYYY-MM-DDTHH:mm` value the skipped time is read as, and `outOfOrder`.
 
-The maths is in `date-range.ts`, on top of `resolveWallClock` from `@spy4x/time/tz`:
+The calculations live in `@spy4x/time/date-range` and use `resolveWallClock` from `@spy4x/time/tz`:
 
 - `resolveDateTime(value, timeZone)` says whether a wall-clock value happens once, never or twice
   (`WallClockKind` from `@spy4x/time/tz`), with its instant, the later instant of a repeated time,
@@ -969,7 +974,7 @@ injected `now` and `timeZone`, the same convention `rangeForPreset` and `presetF
 subtract a fixed number of _real_ milliseconds from `now` before reading the wall clock, and
 `rangeForTimePreset` returns the instants with the strings. Read as strings alone, a preset on the
 day a zone falls back still converts wrong the way it always did — `rangeForTimePreset`'s own doc
-lists the 0-, 2-, 23- and 25-hour cases, and `date-range.test.ts` pins each beside the exact
+lists the 0-, 2-, 23- and 25-hour cases, and the tests in `@spy4x/time` pin each beside the exact
 duration its instants give.
 
 `to` is inclusive at the minute named, the same convention `DateRange`'s is at the day, and this
@@ -1206,7 +1211,9 @@ A post's `meta` adds plain-text entries to its muted line after the reading time
 founders" or "With video"; pass them in the page's language, as the date is.
 
 A post with an `image` gets a cover, shown whole in the shape its `width` and `height` give: full
-width above its text on a phone, 224 px wide beside it from 640 px. It is decorative (`alt=""`), since the title already names the row, and every cover loads lazily
+width above its text in a narrow list, 224 px wide beside it once the list itself is at least
+576 px (36 rem) wide, whatever the screen's width, so a "Read next" list in a narrow column stacks.
+`sizes` reads the screen, not the list, so pick it for where your list sits. It is decorative (`alt=""`), since the title already names the row, and every cover loads lazily
 unless the list is on the first screen and passes `eagerFirst`, which loads the first one at once.
 
 A docs site adds `anchors` to `Prose`, so every `h2` and `h3` gets a "Link to this section" link,
@@ -1315,6 +1322,29 @@ removed line hands focus to the line that took its place. `DateTimeField` edits 
 named zone: the person types the wall clock of `timeZone`, the field shows that zone and its offset
 beside the input, and `onChange` receives `toISOString()`. A time a clock change skips moves
 forward by the gap; a repeated one is the earlier of the two.
+
+## VirtualList
+
+Give each item a unique, stable string `key` and a `kind` of `"heading"` or `"row"`. Replace
+the array when filtering or reordering. Supply positive estimated heights in pixels. The list
+measures rendered items and keeps the section heading and focused row mounted. Render semantic
+headings and a keyboard stop in each interactive row so native Tab can move between rows.
+
+```tsx
+const list = useRef<VirtualListHandle>(null)
+return (
+  <VirtualList
+    items={items}
+    estimates={{ heading: 36, row: 64 }}
+    listRef={list}
+    renderItem={(item) =>
+      item.kind === "heading" ? <h2>{item.title}</h2> : <a href={item.href}>{item.title}</a>}
+  />
+)
+```
+
+Call `list.current?.scrollToKey(key)` after mount to bring an item into view. Missing keys do
+nothing. To move focus too, focus the control in its ref callback when it mounts.
 
 ## Timeline
 
@@ -1700,15 +1730,16 @@ An email sign-up for a public page, built from `EnhancedForm`, `Field`, `Input`,
 `honeypotInput`. It posts to `action` without JavaScript. The handler validates, checks
 `honeypotFilled`, and renders the same page back with `status`, `error` and `email`: on `invalid`
 or `failed` it answers 422 or 503 without a redirect, because the typed address must survive and
-must never go into a URL; on `sent` or `already` it may redirect (303) back to the page. With
-`onSubmit`, the result shows in place: `invalid` puts its message under the field and focus on
-the input, `failed` shows under the form keeping the address, and `sent` and `already` replace the
-form with a message and a "Use a different email" link that brings the form back with the address
-in it. A filled honeypot resolves as `sent` without calling `onSubmit`. While sending, only the
-button says "Subscribing…" on screen; the status line says it to a screen reader. A keyboard user
-who submitted lands on the shown message after `sent` or `already`, and the next Tab reaches "Use
-a different email", at least 44 px tall on a phone. The one field
-carries no required asterisk, since nothing in the form is optional.
+must never go into a URL; on `sent` or `already` it may redirect (303) back to the page. A
+`failed` the server renders shows above the form and takes focus. With `onSubmit`, the result
+shows in place: `invalid` puts its message under the field and focus on the input, `failed` shows
+under the form keeping the address, and `sent` and `already` replace the form with a message and
+a "Use a different email" link that brings the form back with the address in it. A filled
+honeypot resolves as `sent` without calling `onSubmit`. While sending, only the button says
+"Subscribing…" on screen; the status line says it to a screen reader. A keyboard user who
+submitted lands on the shown message after `sent` or `already`, and the next Tab reaches "Use a
+different email", at least 44 px tall on a phone. The one field carries no required asterisk,
+since nothing in the form is optional.
 
 Answer `sent` for an address that is already subscribed unless the person has proved they own it
 (signed in): `already` would tell a stranger who subscribes. The caller owns the endpoint, the rate
@@ -3418,6 +3449,10 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
 
 ### DateRangePicker (`./date-range`)
 
+Import the date and time range helpers and types from `@spy4x/time/date-range`.
+Their re-exports from `@spy4x/preact-ui` and `@spy4x/preact-ui/date-range` are deprecated
+and will be removed in the next major release.
+
 - `dateRangePresets` lists every date preset in its presentation order: the single days and rolling
   day counts (`"today"` to `"last-90-days"`), then `"last-12-months"`, then the calendar periods
   (`"this-week"` to `"last-year"`), then `"custom"`. `timeRangePresets` lists the two time presets,
@@ -3689,7 +3724,7 @@ landmark there would be a nested banner or contentinfo (axe's `landmark-banner-i
 ### Textarea lines (`./textarea-line`)
 
 - `selectTextareaLine(textarea, line)` focuses a textarea, selects its 1-based line and scrolls the
-  textarea so the line sits in its middle, soft wraps counted. Use it from an `ErrorSummary` row
+  line to the middle using the textarea's own wrapping rules. Use it from an `ErrorSummary` row
   or a "next problem" key to take the reader to a problem on a line.
 - `textLineRange(text, line)` is the `[start, end]` offsets of a 1-based line, its line break left
   out; a line out of range is the nearest one.

@@ -1,4 +1,5 @@
 import type { Page } from "playwright-core"
+import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 import { contrast, paintedRgb, RING_PALETTES } from "./shared.ts"
 
@@ -103,6 +104,55 @@ function edgeSpec(
       return evidence
     },
   }
+}
+
+/** Check the outline toggle's fill, edge and label at rest and under the pointer (#1747). */
+function pressedSpecs(): Spec[] {
+  return RING_PALETTES.map((palette) => ({
+    name: `Button pressed: an outline toggle shows its state at rest and on hover, ${palette}`,
+    pageId: "ui",
+    colorScheme: palette === "light" ? "light" : "dark",
+    run: async (page) => {
+      if (palette === "ink") {
+        await page.evaluate(() => document.documentElement.setAttribute("data-theme", "ink"))
+        await page.locator(`html.dark[data-theme="ink"]`).waitFor({ state: "attached" })
+      }
+      const toggle = page.locator('#demo-Button button[title="outline toggle"]')
+      await toggle.and(page.locator('[aria-pressed="true"]')).waitFor()
+      await toggle.evaluate((button) => button.style.transition = "none")
+      await page.mouse.move(0, 0)
+      const rest = await toggle.evaluate(drawnEdge)
+      await toggle.hover()
+      const hover = await toggle.evaluate(drawnEdge)
+      await toggle.click()
+      await toggle.and(page.locator('[aria-pressed="false"]')).waitFor()
+      const offHover = await toggle.evaluate(drawnEdge)
+      await page.mouse.move(0, 0)
+      const offRest = await toggle.evaluate(drawnEdge)
+      const evidence = []
+      for (
+        const [state, on, off] of [["rest", rest, offRest], ["hover", hover, offHover]] as const
+      ) {
+        // The tint is translucent in dark. Measure it over both the stage and a card.
+        const [onStage, onSurface, text, border, behind, surface] = await paintedRgb(page, [
+          [on.behind, on.fill],
+          [on.surface, on.fill],
+          [on.label],
+          [on.border],
+          [on.behind],
+          [on.surface],
+        ])
+        const label = Math.min(contrast(text, onStage), contrast(text, onSurface))
+        const edge = Math.min(contrast(border, behind), contrast(border, surface))
+        const facts = `${state}: label ${label.toFixed(2)}:1, edge ${edge.toFixed(2)}:1`
+        if (on.fill === off.fill) throw new Error(`${facts}; the fill does not change`)
+        if (on.border === off.border) throw new Error(`${facts}; the edge does not change`)
+        if (label < 4.5 || edge < 3) throw new Error(`${facts}; wanted 4.5:1 and 3:1`)
+        evidence.push(facts)
+      }
+      return evidence.join("; ")
+    },
+  }))
 }
 
 /** The text variants, bordered or not, that must share one height at each size (#825). */
@@ -217,6 +267,75 @@ function primaryFillSpecs(): Spec[] {
 
 export const specs: readonly Spec[] = [
   ...edgeSpecs(),
+  ...pressedSpecs(),
   ...primaryFillSpecs(),
+  {
+    name: "Button primary changes fill on dark hover and returns to accent 900 in light",
+    pageId: "ui",
+    colorScheme: "dark",
+    run: async (page) => {
+      const selector = '#demo-Button button[title="primary sm"]'
+      const button = page.locator(selector)
+      await page.locator("html.dark").waitFor({ state: "attached" })
+      // Measure the end colours, never an intermediate frame of a theme or hover transition.
+      await page.addStyleTag({ content: `${selector} { transition: none !important; }` })
+      await page.mouse.move(0, 0)
+      const measure = async (state: string, hovered: boolean) => {
+        const drawn = await button.evaluate((element) => {
+          const probe = document.createElement("span")
+          element.after(probe)
+          const token = (name: string) => {
+            probe.style.backgroundColor = `var(--color-${name})`
+            return getComputedStyle(probe).backgroundColor
+          }
+          const canvas = token("canvas")
+          const surface = token("surface")
+          const accent = token("accent-900")
+          probe.remove()
+          const style = getComputedStyle(element)
+          return {
+            canvas,
+            surface,
+            accent,
+            fill: style.backgroundColor,
+            label: style.color,
+            hovered: element.matches(":hover"),
+          }
+        })
+        if (drawn.hovered !== hovered) throw new Error(`${state}: :hover was ${drawn.hovered}`)
+        const [fill, label, canvas, surface] = await paintedRgb(page, [
+          [drawn.fill],
+          [drawn.fill, drawn.label],
+          [drawn.canvas],
+          [drawn.surface],
+        ])
+        const ratio = contrast(label, fill)
+        if (ratio < 4.5) {
+          throw new Error(`${state}: label ${ratio}:1 on ${drawn.fill}, wanted 4.5:1`)
+        }
+        return { ...drawn, onCanvas: contrast(fill, canvas), onSurface: contrast(fill, surface) }
+      }
+      const rest = await measure("dark", false)
+      if (rest.onCanvas < 3 || rest.onSurface < 3) {
+        throw new Error(
+          `dark: ${rest.onCanvas}:1 on canvas, ${rest.onSurface}:1 on surface, wanted 3:1`,
+        )
+      }
+      await axeCleanIn(page, selector)
+      await button.hover()
+      const hover = await measure("dark hover", true)
+      if (hover.fill === rest.fill) throw new Error(`dark hover kept the resting fill ${rest.fill}`)
+      await axeCleanIn(page, selector)
+      await page.mouse.move(0, 0)
+      await page.emulateMedia({ colorScheme: "light" })
+      await page.locator("html:not(.dark)").waitFor({ state: "attached" })
+      const light = await measure("light", false)
+      if (light.fill !== light.accent) {
+        throw new Error(`light: fill ${light.fill}, wanted accent 900 ${light.accent}`)
+      }
+      await axeCleanIn(page, selector)
+      return `dark ${rest.fill}, hover ${hover.fill}, light ${light.fill}`
+    },
+  },
   ...heightSpecs(),
 ]
