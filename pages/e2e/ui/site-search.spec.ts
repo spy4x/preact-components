@@ -2,6 +2,7 @@ import { AxeBuilder } from "@axe-core/playwright"
 import { createIndex } from "@spy4x/search"
 import type { ConsoleMessage, Page } from "playwright-core"
 import { hold, poll } from "../../checks/harness.ts"
+import { FAVICON } from "../../src/site.ts"
 import { abortedResource, type Spec } from "../runner.ts"
 import { siteSearchDemoEntries } from "../../../ui-guide/sections/site-search-entries.ts"
 import { SITE_SEARCH_OPEN_EVENT } from "../../../ui/site-search.tsx"
@@ -50,6 +51,18 @@ const PALETTE_CHUNK = "**/assets/site-search-palette-*.js"
 
 function paletteFailure(message: ConsoleMessage): boolean {
   return abortedResource(message, /\/assets\/site-search-palette-[^/]+\.js$/)
+}
+
+/** The guide has no search results page. Serve only the exact destination under test. */
+async function serveSearchPage(page: Page, path: string) {
+  const destination = new URL(path, page.url()).href
+  const matches = (url: URL) => url.href === destination
+  const body = `<!doctype html><link rel="icon" href="${FAVICON}"><title>Search</title>`
+  await page.route(
+    matches,
+    (route) => route.fulfill({ status: 200, contentType: "text/html", body }),
+  )
+  return matches
 }
 
 /**
@@ -338,8 +351,9 @@ export const specs: readonly Spec[] = [
       await trigger.hover()
       await failed
       await trigger.focus()
+      const destination = await serveSearchPage(page, "/search?q=p")
       await page.keyboard.press("p")
-      await page.waitForURL(/\/search\?q=p$/, { waitUntil: "commit" })
+      await page.waitForURL(destination, { waitUntil: "commit" })
     },
   },
   {
@@ -357,8 +371,9 @@ export const specs: readonly Spec[] = [
       )
       await trigger.hover()
       await failed
+      const destination = await serveSearchPage(page, "/de/search?q=")
       await trigger.click()
-      await page.waitForURL(/\/de\/search\?q=$/, { waitUntil: "commit" })
+      await page.waitForURL(destination, { waitUntil: "commit" })
     },
   },
   {
@@ -373,8 +388,9 @@ export const specs: readonly Spec[] = [
       await page.keyboard.press(CARD_HOTKEY)
       await held.requested
       await page.keyboard.type("pa")
+      const destination = await serveSearchPage(page, "/search?q=pa")
       held.release(true)
-      await page.waitForURL(/\/search\?q=pa$/, { waitUntil: "commit" })
+      await page.waitForURL(destination, { waitUntil: "commit" })
     },
   },
   {
