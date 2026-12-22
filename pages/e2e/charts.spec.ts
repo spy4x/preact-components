@@ -4,7 +4,7 @@ import chartsEn from "@spy4x/preact-charts/i18n/en"
 import type { Page } from "playwright-core"
 import { axeCleanIn } from "./axe-clean.ts"
 import type { Spec } from "./runner.ts"
-import { scrollRegionSpec } from "./scroll-region.ts"
+import { checkEdges, scrollRegionSpec } from "./scroll-region.ts"
 import { contrast, paintedRgb, showArabic } from "./ui/shared.ts"
 
 /** The left and right edge of one X label, in pixels, with its text. */
@@ -599,6 +599,34 @@ function dependencyGraphSpecs(): Spec[] {
       },
     })),
     ...(["light", "dark", "ink"] as const).map(dimmedContrastSpec),
+    ...(["light", "dark", "ink"] as const).map((palette): Spec => ({
+      name: `DependencyGraph: only edges hiding columns are shaded in LTR and RTL, ${palette}`,
+      pageId: "charts",
+      colorScheme: palette === "light" ? "light" : "dark",
+      run: async (page) => {
+        if (palette === "ink") {
+          await page.evaluate(() => document.documentElement.setAttribute("data-theme", "ink"))
+        }
+        const frame = page.locator(`${GRAPH} [data-graph]`)
+        await page.setViewportSize({ width: 390, height: 844 })
+        for (const dir of DIRS) {
+          const rtl = dir === "rtl"
+          if (rtl) await rightToLeft(page)
+          const end = await frame.evaluate((box) => box.scrollWidth - box.clientWidth) *
+            (rtl ? -1 : 1)
+          if (Math.abs(end) < 64) throw new Error(`only ${end}px to scroll in ${dir}`)
+          await checkEdges(frame, rtl, !rtl)
+          await frame.evaluate((box, end) => box.scrollLeft = end / 2, end)
+          await checkEdges(frame, true, true)
+          await frame.evaluate((box, end) => box.scrollLeft = end, end)
+          await checkEdges(frame, !rtl, rtl)
+          await page.setViewportSize({ width: 1440, height: 844 })
+          await checkEdges(frame, false, false)
+          await page.setViewportSize({ width: 390, height: 844 })
+          await checkEdges(frame, rtl, !rtl)
+        }
+      },
+    })),
     {
       name: "DependencyGraph: at 1440 px the guide's graph fits its frame",
       pageId: "charts",

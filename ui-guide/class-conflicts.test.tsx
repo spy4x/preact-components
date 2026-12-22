@@ -1,13 +1,9 @@
 /**
- * The library's components join their classes instead of merging them (#471): `join` from
- * `@spy4x/preact-cn/join` keeps every class it is given, so `tailwind-merge` stays out of every
- * browser bundle that renders them. The price is that two utilities of one group — `px-3` and
- * `px-6`, `text-muted` and `text-foreground` — can both reach an element, and then the stylesheet's
- * order decides between them, not the order they were written in.
+ * `join` keeps every class it receives, so an element can end up with both `px-3` and `px-6`.
+ * The order of the rules in the stylesheet decides which one wins.
  *
- * So no element the guide renders may carry two such utilities: every card's demo, and the guide's
- * own pages, are rendered, and each `class` attribute is passed through `tailwind-merge`, which
- * knows Tailwind's groups. Anything it would drop is a conflict. A demo that replaces one of a
+ * This test checks each `class` attribute in the server-rendered guide and card demos. It reports
+ * utilities that `twMerge` removes entirely and ignores repeats. A demo that replaces one of a
  * component's own utilities marks the replacement important (`max-w-2xl!`), which is what the
  * library tells an app to do; `tailwind-merge` keeps an important utility beside a plain one.
  *
