@@ -165,7 +165,7 @@ export function Bars({
           {data.map((datum, index) => {
             const stacked = isStacked(datum)
             const total = barTotal(datum)
-            const bar = barTrack(datum, index, { top, colors, trackColor, colorOf })
+            const bar = barTrack(datum, index, top, trackColor, colors, colorOf)
             return (
               <tr
                 key={`${datum.label}-${index}`}

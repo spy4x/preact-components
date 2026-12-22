@@ -241,7 +241,7 @@ export function RankedBars({
                         {row.note}
                       </span>
                       <span class={join("flex", row.lowSample && "opacity-50")}>
-                        {barTrack(row, index, { top, colors, trackColor })}
+                        {barTrack(row, index, top, trackColor, colors)}
                       </span>
                     </div>
                   </div>
