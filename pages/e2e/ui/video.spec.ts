@@ -299,6 +299,13 @@ function demoVideoSpecs(): Spec[] {
       name: "DemoVideo: a clip whose file is missing shows the error and a link to the file in " +
         "the poster's box, with focus moved to the link",
       pageId: "ui",
+      expectedConsoleError: (message) => {
+        const page = message.page()
+        return page !== null && message.args().length === 0 &&
+          message.text() ===
+            "Failed to load resource: the server responded with a status of 404 (Not Found)" &&
+          message.location().url === new URL("video-demo/missing.webm", page.url()).href
+      },
       run: async (page) => {
         const card = page.locator("#demo-DemoVideo")
         const link = card.getByRole("link", { name: "Play video: A missing clip", exact: true })
