@@ -1,13 +1,18 @@
 import { AxeBuilder } from "@axe-core/playwright"
 import { createIndex } from "@spy4x/search"
-import type { Page } from "playwright-core"
+import type { ConsoleMessage, Page } from "playwright-core"
 import { hold, poll } from "../../checks/harness.ts"
-import type { Spec } from "../runner.ts"
+import { abortedResource, type Spec } from "../runner.ts"
 import { siteSearchDemoEntries } from "../../../ui-guide/sections/site-search-entries.ts"
 import { SITE_SEARCH_OPEN_EVENT } from "../../../ui/site-search.tsx"
 
 /** The pretend site's index, as `pages/build.ts` writes it. */
 const INDEX = "**/site-search-demo/search.json"
+
+function indexFailure(message: ConsoleMessage): boolean {
+  return message.args().length === 0 && message.location().url.endsWith(INDEX.slice(2)) &&
+    message.text().startsWith("Failed to load resource: the server responded with a status of 500")
+}
 
 /**
  * A `SiteSearch` on its card: its trigger, its dialog, and the note that shows what `onSearched`
@@ -42,6 +47,10 @@ function siteSearch(page: Page, e2e = "site-search") {
 
 /** The chunk `deno bundle` splits `SiteSearch`'s palette into: it loads on the first interaction. */
 const PALETTE_CHUNK = "**/assets/site-search-palette-*.js"
+
+function paletteFailure(message: ConsoleMessage): boolean {
+  return abortedResource(message, /\/assets\/site-search-palette-[^/]+\.js$/)
+}
 
 /**
  * Holds every request for the palette's chunk until `release` is called, so a spec acts while the
@@ -316,6 +325,7 @@ export const specs: readonly Spec[] = [
     name:
       "SiteSearch: after its palette failed to load on hover, a key typed on the trigger goes " +
       "to the search page with that key as the query",
+    expectedConsoleError: paletteFailure,
     pageId: "ui",
     run: async (page) => {
       await page.route(PALETTE_CHUNK, (route) => route.abort())
@@ -335,6 +345,7 @@ export const specs: readonly Spec[] = [
   {
     name: "SiteSearch: after its palette failed to load, a click on a trigger given its own " +
       "searchPage goes to that page",
+    expectedConsoleError: paletteFailure,
     pageId: "ui",
     run: async (page) => {
       await page.route(PALETTE_CHUNK, (route) => route.abort())
@@ -353,6 +364,7 @@ export const specs: readonly Spec[] = [
   {
     name: "SiteSearch: when its palette fails to load after its hotkey, the keys typed on the " +
       "page meanwhile go to the search page as the query",
+    expectedConsoleError: paletteFailure,
     pageId: "ui",
     run: async (page) => {
       const held = await holdPalette(page)
@@ -418,6 +430,7 @@ export const specs: readonly Spec[] = [
   {
     name: "SiteSearch: a 500 from the index shows the error, and the next keystroke fetches it " +
       "again and lists results",
+    expectedConsoleError: indexFailure,
     pageId: "ui",
     run: async (page) => {
       let failing = true
@@ -448,6 +461,7 @@ export const specs: readonly Spec[] = [
     name:
       "SiteSearch: while the index fails, moving the pointer or focus inside the open palette " +
       "fetches it no more, and the next keystroke does",
+    expectedConsoleError: indexFailure,
     pageId: "ui",
     run: async (page) => {
       let requests = 0

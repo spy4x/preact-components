@@ -9,7 +9,7 @@
  *
  * @module
  */
-import { type Browser, chromium, type Page } from "playwright-core"
+import type { Browser, ConsoleMessage, Page } from "playwright-core"
 import { type GuidePageId } from "@spy4x/preact-ui-guide/registry"
 import { pageHref } from "@spy4x/preact-ui-guide/routes"
 import { check, describeError } from "../checks/harness.ts"
@@ -26,12 +26,21 @@ export interface Spec {
   pageId: GuidePageId
   /** The palette the page is drawn in; light when left out. */
   colorScheme?: "light" | "dark"
+  /** Recognise only the console errors this spec deliberately triggers. */
+  expectedConsoleError?: (message: ConsoleMessage) => boolean
   /**
    * Drives the page and throws when the behaviour does not hold.
    *
    * @returns Evidence printed next to the check's name, if any.
    */
   run: (page: Page) => Promise<string | void>
+}
+
+/** Chromium reports a route the spec aborted with no console arguments. */
+export function abortedResource(message: ConsoleMessage, url: RegExp): boolean {
+  return message.args().length === 0 &&
+    message.text() === "Failed to load resource: net::ERR_FAILED" &&
+    url.test(message.location().url)
 }
 
 /** Where the specs run: the browser and the preview server `verify` started. */
@@ -116,6 +125,8 @@ const CONTEXTS = 4
  * @throws When Playwright cannot attach to the browser; `verify` reports the block as stopped.
  */
 export async function runSpecs(target: E2eTarget, specs: readonly Spec[]): Promise<void> {
+  // Importing Playwright needs system access the unit tests of runSpec don't have.
+  const { chromium } = await import("playwright-core")
   const browser = await chromium.connectOverCDP(`http://127.0.0.1:${target.port}`, {
     timeout: ACTION_TIMEOUT_MS,
   })
@@ -140,7 +151,7 @@ export async function runSpecs(target: E2eTarget, specs: readonly Spec[]): Promi
  *
  * @returns The spec's check; never rejects.
  */
-function runSpec(browser: Browser, target: E2eTarget, spec: Spec): Promise<SpecResult> {
+export function runSpec(browser: Browser, target: E2eTarget, spec: Spec): Promise<SpecResult> {
   return runWithDeadlines({
     open: async () => {
       const context = await browser.newContext({ colorScheme: spec.colorScheme ?? "light" })
@@ -152,6 +163,13 @@ function runSpec(browser: Browser, target: E2eTarget, spec: Spec): Promise<SpecR
       // The same switch `verify` sets for its own page: the Map card draws a local tile.
       await context.addInitScript(`globalThis.${LOCAL_MAP_TILES_FLAG} = true`)
       const page = await context.newPage()
+      const errors = new Set<string>()
+      page.on("pageerror", (error) => errors.add(`exception: ${error.message}`))
+      page.on("console", (message) => {
+        if (message.type() === "error" && !spec.expectedConsoleError?.(message)) {
+          errors.add(`console: ${message.text()}`)
+        }
+      })
       if (target.cpuThrottle > 1) {
         const session = await context.newCDPSession(page)
         await session.send("Emulation.setCPUThrottlingRate", { rate: target.cpuThrottle })
@@ -171,7 +189,9 @@ function runSpec(browser: Browser, target: E2eTarget, spec: Spec): Promise<SpecR
       // Not the page's own `data-guide-page`: it is drawn before the effects of the cards on it
       // run, and a key pressed in between reaches no listener (#1544).
       await page.locator(`html[data-shown-page="${spec.pageId}"]`).waitFor({ state: "attached" })
-      return await spec.run(page)
+      const detail = await spec.run(page)
+      if (errors.size) throw new Error([...errors].join("; "))
+      return detail
     },
     close: (context) => context.close(),
     closeFailed: (error) =>
