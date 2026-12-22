@@ -1962,7 +1962,7 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
         type: "string",
         default: `"Close"`,
         description:
-          "The name of the cross in the corner, which cancels too. Left out when a footer button has the same name.",
+          "The cross cancels the dialog. It is hidden when its name matches a footer button, ignoring case and surrounding spaces.",
       },
       {
         name: "tone",
