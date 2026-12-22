@@ -212,17 +212,17 @@ interface AccountMenuWidths {
   hint: boolean
 }
 
-/**
- * Open the `AppShell` card's account menu, print `name` ({@link LONG_NAME} unless given) in its
- * header and measure it.
- * The admin's "Admin" badge is hidden first, as it would take room the product's name has.
- */
-async function measureAccountMenu(page: Page, name = LONG_NAME): Promise<AccountMenuWidths> {
+async function openAccountMenu(page: Page): Promise<Locator> {
   const trigger = inCard(page, APP, "account-menu-button")
   await trigger.scrollIntoViewIfNeeded()
   await trigger.click()
   const header = inCard(page, APP, "account-menu-header")
   await header.waitFor({ state: "visible" })
+  return header
+}
+
+/** Measure the given name without the admin badge so only the key hint competes for space. */
+async function measureAccountMenu(header: Locator, name = LONG_NAME): Promise<AccountMenuWidths> {
   return await header.evaluate((row, name) => {
     const panel = row.closest(`[role="menu"]`)
     const label = row.querySelector<HTMLElement>("span.truncate")
@@ -2627,13 +2627,18 @@ export const specs: readonly Spec[] = [
           await inCard(page, APP, "account-menu-button").and(page.locator(":focus")).waitFor()
           await page.locator(`${APP} [lang="ar"][dir="rtl"] [data-e2e="app-shell-demo"]`).waitFor()
         }
-        const keys = await measureAccountMenu(page)
+        const header = await openAccountMenu(page)
+        // Scan the demo name before the layout test replaces it with clipped text.
         const axe = await axeCleanIn(page, `${APP} [role="menu"]`)
+        const keys = await measureAccountMenu(header)
         await closeAccountMenu(page)
         await inCard(page, APP, "app-shell-demo-admin").check()
-        const plain = await measureAccountMenu(page)
+        const plain = await measureAccountMenu(await openAccountMenu(page))
         await closeAccountMenu(page)
-        const short = await measureAccountMenu(page, "Maximiliana Konstantinopolskay")
+        const short = await measureAccountMenu(
+          await openAccountMenu(page),
+          "Maximiliana Konstantinopolskay",
+        )
         await closeAccountMenu(page)
         const seen = `${language}: panel ${keys.panel} px and name ${keys.name} px with keys, ` +
           `panel ${plain.panel} px and name ${plain.name} px without; ` +
