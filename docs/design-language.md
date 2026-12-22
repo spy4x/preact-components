@@ -106,8 +106,8 @@ language fixes both: the apps feel related, and the work of making one look good
   The phone tab bar label stays at `text-xs` on purpose, since it sits under its icon in a fifth of
   the width. Five equal tabs at 360 px leave each label about 69 px: "Transactions" needs about
   80 px at `text-sm`, while at `text-xs` it needs about 69 px. Tabs share the bar equally while
-  every label fits; a longer word widens its tab and narrows the others, up to half the bar, and
-  only past that truncates.
+  every label fits; a longer word widens its tab and narrows the others, up to 2/5 of the bar (half
+  of a bar of two tabs), and only past that truncates.
 
 - **Measure.** Paragraphs at most `max-w-lg` (512 px, about 65 characters of Geist at 16 px;
   `max-w-2xl` gives about 88). Headings use `text-balance`, paragraphs `text-pretty`.
@@ -185,7 +185,8 @@ Tailwind's `duration-150` and `ease-out` express all of this; there are no motio
   with a fixed `gray-*`, `white` or `black` (the theme README, "Replacing fixed colours", lists the
   swaps).
 - **Status colours** are the library's danger, warning, success and info tokens in every app. They
-  are never the brand hue, and the brand hue is never one of them.
+  are never the brand hue, and the brand hue is never one of them, except info blue (see "Clear of
+  the status hues" under the hue rules).
 - **The accent is for the one primary action and for "current".** One accent-filled button per
   view. Links, headings, icons and borders are not accent-coloured by default; a link is
   foreground text with an underline on hover.
@@ -221,8 +222,8 @@ Pick the shell by the kind of app; all of them are library components.
 
 **Every signed-in page starts with `PageHeader`:** the title on the left; the one primary action
 and, if needed, one "More actions" menu on the right. On a phone the title wraps to at most two
-lines and the actions, beside it, become icon buttons with accessible names. Nothing else draws a
-page title.
+lines. The primary action keeps its icon and label. If space is tight, it moves with the menu to
+the end of the next row. Nothing else draws a page title.
 
 **A settings page with sub-pages is `SettingsLayout`:** a 200 px sticky nav beside one section
 in a `max-w-2xl` column from `md` up, the current item in the accent tint, a danger item such as
@@ -256,7 +257,8 @@ An app chooses only its brand hue, its destinations and its content.
   `RailCell`'s included. On touch-only screens, where tooltips cannot appear, the icons variant
   shows its labels too, in 64 px cells inside its 72 px column. A link a site draws in a zone,
   such as its portrait, is a `RailEntry`, so it is drawn exactly as the rail's own entries; a site
-  writes no rail CSS. Its current entry adds a 3 px bar in `--color-nav-active` on its inner edge
+  writes no rail CSS. The portrait is 32 px (`Avatar size="sm"` as the entry's `Icon`), the size of
+  the account avatar, not the switcher's 40 px tile. Its current entry adds a 3 px bar in `--color-nav-active` on its inner edge
   (the left edge of a cell, the top edge of a tab, "More" included) to the fill and, in the column
   and the sheet, the semibold label, because a site's dark palette can leave the fill too faint to
   find the page by; the icons variant keeps its fill-only current style. A tab's label stays medium
@@ -265,9 +267,10 @@ An app chooses only its brand hue, its destinations and its content.
   tables. Screens never set a width.
 - **Phone.** Below `md`, a 64 px tab bar of at most four destinations plus the account slot, which
   opens a sheet with the switcher, the rest, notifications and the account menu. Tabs are equal
-  while every label fits; a longer word widens its tab, up to half the bar. Offline shows as a
+  while every label fits; a longer word widens its tab, up to 2/5 of the bar. Offline shows as a
   strip on top of the tab bar. The page fades into the bar through a 24 px band that takes no taps,
-  so no page link sits a tap away from a tab.
+  so no page link sits a tap away from a tab. A page with a footer has no band: the footer ends the
+  page right above the bar.
 - **Counts** sit on the icon's top-right corner and read "99+" above 99.
 
 ### Component patterns
@@ -313,9 +316,9 @@ An app chooses only its brand hue, its destinations and its content.
 | A guide in a set of docs                        | The article layout above, with `Prose`'s `anchors` on, `DocsNav` (grouped, the guide on screen marked by a bar on the inner edge, a `<details>` below `lg`) in the left column and "On this page" in the right from 1280 px. The guide ends with its last-updated line and `PrevNext`, never an accent button.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | A changelog                                     | `ChangeList`: one `h2` per month with an anchor and a muted count, what is new listed open under "New", the fixes folded under "Fixed" in a `<details>` that counts them, each change one plain sentence and its muted pull-request number. No `Timeline`, no "New" badges.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | A heading a reader may link to                  | `Prose`'s `anchors`, `ChangeList`'s own, or `SectionHeading` for a heading written as elements: a "Link to this section" link beside the heading, outside it so the heading's name stays its text, shown on hover and on focus and always on a touch screen. The heading the URL names as its `:target` gets a brief `selected-soft` tint that fades out; under reduced motion the tint stays still, with no fade; every heading carries `scroll-margin-top` equal to the sticky header's height (`scroll-mt-16` under a 64 px header), so a followed link never hides it.                                                                                                                                                                                                                                                                                             |
-| A wide table in an article                      | `Prose` puts it in its own scroll region, focusable and named by its caption, else the nearest heading or `<details>` summary before it, with a number when an earlier region has the same name, so the table scrolls sideways from the keyboard too and the page never does. Every table region is a tab stop, even one that fits, because Safari does not let a keyboard reach a scrolling box without one. On a phone, inline code in an article, such as a long file path in a cell, breaks anywhere, so it wraps and leaves the column beside it room to read, while a cell holding code keeps room for a name of about 12 characters; from `sm` a name that fits stays whole.                                                                                                                                                                                    |
+| A wide table in an article                      | `Prose` puts it in its own scroll region, focusable and named by its caption, else the nearest heading or `<details>` summary before it, with a number when an earlier region has the same name, so the table scrolls sideways from the keyboard too and the page never does. Every table region is a tab stop, even one that fits, because Safari does not let a keyboard reach a scrolling box without one. In `html`, plain inline code can wrap after `_`, `/` or `.` without changing the copied text. On phones, longer segments can still break anywhere and cells keep room for about 12 characters. From `sm` a name that fits stays whole.                                                                                                                                                                                                                   |
 | A list of articles                              | `PostList`: per row the day, the reading time and any extra plain-text entries (`meta`, such as "For founders · With video") in one muted line, the title as the link (the whole row takes the click), two lines of description, no excerpts beyond two lines. A post's cover (`image`) keeps the shape its `width` and `height` give and is never cropped: on top of the row on a phone, full width, and after the text from 640 px, 224 px wide, in the card frame (radius, subtle border, surface behind it), with `alt=""` because the title names the row; a post without one stays text only, and the first-screen list loads its first cover eagerly (`eagerFirst`). Topic filters above it are link chips (`LinkChips`) with a count and the current one marked, each leading to a topic's own page or a `?topic=` URL, so the index works without JavaScript. |
-| A record's details                              | `FactList`: label and value rows, the value under its label on a phone and in a second column from `sm`. A value that needs explaining gets a `hint` under it, never a tooltip. Times inside it are `When` or `OnDay`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| A record's details                              | `FactList`: label and value rows, the value under its label in a narrow box and in a second column once the list itself is 28rem wide, so a narrow card stacks on a wide screen too. A value that needs explaining gets a `hint` under it, never a tooltip. Times inside it are `When` or `OnDay`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | Where a reader is on a long page                | `Breadcrumbs` above the `h1` (the site, the section, the page; no eyebrow beside it), and `OnThisPage` for the page's `h2`s: a sticky list in the side column from 1280 px (`openFrom="xl"`) on an article, from 1024 px on a page with its own side column, a `<details>` below that. A section the page does not draw has no entry.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | A run of measured steps                         | `RunSteps`: one fixed row per step from start to end, so the layout never shifts; each row fills in with its value and a "Within budget"-style `Badge` word. Every state has its own mark and word (not started, running, done, failed, not available, stopped). The running row may carry a `Progress` under its label. The page owns one polite live region for step changes and a summary line once the run ends.                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | A text with a limit                             | `Field` with `count`: "1,850 / 2,000" at the hint row's inline end from 90 % of the limit (`from`), in tabular figures, danger at the limit, tied to the control with `aria-describedby` so it is read on focus, never announced on each key. The control's `maxLength` enforces the limit; the hint shrinks and wraps, the count never does.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -440,7 +443,10 @@ Rules for picking it:
   so the hex value and the OKLCH value name the same colour.
 - **At least 30° of hue from every other app's hue**, so two apps never look alike in a tab bar.
 - **Clear of the status hues**: red (about 25°), orange and amber (about 50 to 75°) and green (about
-  140 to 155°). A brand that reads as "error" or "done" weakens both.
+  140 to 155°). A brand that reads as "error" or "done" weakens both. Info blue (about 255 to
+  265°) is the one status hue a brand may share, as pursekin does at 262°: info is neutral news,
+  never a warning or a success, and it always comes with a glyph and a word (`Notice`'s info icon,
+  `StatusMark`'s shape and label), so it never relies on colour alone.
 - **Everything with a colour uses it:** the primary button, the brand mark, the favicon, the PWA
   icon, the selected state. No second accent hides in a dashboard or a logo.
 
@@ -586,5 +592,5 @@ Smallest change first, and whether it is needed now.
    aligns,** in one release, because it changes every app's headings.
 
 No motion tokens, radius options or per-app font options are needed. `CopyBlock` keeps `cn` rather
-than the lighter `join`: its copy button is a `Button`, which calls `cn`, so an island with a
-`CopyBlock` carries `tailwind-merge` either way, and a caller's `class` must replace its own frame.
+than the lighter `join`: a caller's `class` must replace its own frame, so an island with a
+`CopyBlock` carries `tailwind-merge`, while its `CopyButton` joins its classes (#1490).

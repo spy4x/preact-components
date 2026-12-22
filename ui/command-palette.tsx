@@ -683,6 +683,8 @@ export function CommandPalette<T extends CommandPaletteOption>(
   // What the status region says after Enter on a disabled row, or after a kept-open command changed
   // its state. The next keystroke or opening clears it.
   const notice = useSignal("")
+  // True while a repeated empty Enter in a text mode holds the notice empty, keeping its line drawn.
+  const repeating = useSignal(false)
   // The kept-open command that ran last and the state it had then, until a render shows a new one.
   const ranKeptOpen = useRef<{ id: string; state: string | undefined } | null>(null)
   // The recent picks, newest first, as storage had them when the palette last opened.
@@ -927,8 +929,9 @@ export function CommandPalette<T extends CommandPaletteOption>(
 
   /**
    * Picks `option`: a disabled one only says why, one with `children` or `takesText` is entered, a
-   * text mode's row with nothing typed asks for the text, a kept-open command runs with the palette
-   * still open, and any other closes the palette, then runs its `run` or hands it to `onSelect`.
+   * text mode's row with nothing typed shows and says to type the text (again on each Enter), a
+   * kept-open command runs with the palette still open, and any other closes the palette, then runs
+   * its `run` or hands it to `onSelect`.
    */
   const choose = (option: T | undefined, alternative = false) => {
     if (!option) return
@@ -941,7 +944,21 @@ export function CommandPalette<T extends CommandPaletteOption>(
     }
     const text = query.value.trim()
     if (option.takesText && text === "") {
-      notice.value = labels.textNeeded
+      // A second Enter empties the line for a moment first, so the live region changes and is read
+      // again. It stays empty for 100 ms and then two frames, so a busy page that drew no frame in
+      // those 100 ms still lays out, and tells a screen reader, the empty line. The line stays
+      // drawn meanwhile, so the row below it does not jump.
+      const again = notice.value === labels.textNeeded
+      notice.value = again ? "" : labels.textNeeded
+      if (again) {
+        repeating.value = true
+        const restore = () => {
+          repeating.value = false
+          const still = dialog.current?.open && path.value.at(-1)?.option === option
+          if (still && query.value.trim() === "") notice.value = labels.textNeeded
+        }
+        setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(restore)), 100)
+      }
       return
     }
     const details: CommandPaletteSelectDetails = option.takesText
@@ -1452,6 +1469,9 @@ export function CommandPalette<T extends CommandPaletteOption>(
               ? `m-2 px-3 py-6 text-center text-sm ${
                 status === labels.error ? "text-danger" : "text-muted"
               }`
+              : textMode && (notice.value !== "" || repeating.value)
+              // The text mode lists only its own row, so the notice sits under the field.
+              ? "mx-2 px-3 pt-3 text-xs text-muted"
               : "sr-only"}
           >
             {status}

@@ -73,7 +73,7 @@ export const specs: readonly Spec[] = [
   {
     name: "useRowCursor on card rows: off, the keys do nothing; on, j and k highlight one row " +
       "and stop at both ends, the Cyrillic о moves like j, a modifier or a press in a field does " +
-      "nothing, Enter on a control stays with it, Enter opens the row, and axe passes",
+      "nothing, Start highlights its job without taking focus, Enter opens the row, and axe passes",
     pageId: "ui",
     run: async (page) => {
       const card = page.locator("#demo-Elapsed")
@@ -118,10 +118,19 @@ export const specs: readonly Spec[] = [
       await highlightIs(rows, 1)
 
       // Enter on a button stays with the button; on the checkbox, which ignores Enter, it opens.
-      await card.locator(`[data-e2e="elapsed-step"]`).focus()
+      const step = card.locator(`[data-e2e="elapsed-step"]`)
+      await step.focus()
       await page.keyboard.press("Enter")
+      await highlightIs(rows, 0)
+      if (!await step.evaluate((button) => button === document.activeElement)) {
+        throw new Error("moving the cursor took focus from the button")
+      }
       await nothingOpened(opened)
       await keys.focus()
+      await page.keyboard.press("Enter")
+      await opened.getByText("Opened: Import invoices", { exact: true }).waitFor()
+      await page.keyboard.press("j")
+      await highlightIs(rows, 1)
       await page.keyboard.press("Enter")
       await opened.getByText("Opened: Nightly backup", { exact: true }).waitFor()
       return await axeCleanIn(page, ["#demo-Elapsed"])

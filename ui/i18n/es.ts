@@ -175,6 +175,7 @@ export default {
   "DocsNav.label": "Documentación",
   "DocsNav.summary": "Guías: {title}",
   "DocsNav.summaryNone": "Guías",
+  "DropdownItem.newTab": "(se abre en una pestaña nueva)",
   "EnhancedForm.done": "Enviado.",
   "EnhancedForm.failed": "Algo salió mal. Inténtalo de nuevo.",
   "EnhancedForm.requiredCheckbox": "Marca esta casilla para continuar.",
@@ -201,8 +202,10 @@ export default {
   "FilterBar.chipsLabel": "Filtros activos",
   "FilterBar.clearLabel": "Borrar filtros",
   "FilterBar.clearSearch": "Borrar búsqueda",
+  "FilterBar.dates": "Fechas",
   "FilterBar.doneLabel": "Listo",
   "FilterBar.label": "Búsqueda y filtros",
+  "FilterBar.noMatches": "Sin coincidencias",
   "FilterBar.order": "Orden",
   "FilterBar.remove": "Quitar el filtro {value}",
   "FilterBar.search": "Buscar",
@@ -627,7 +630,7 @@ export default {
   "Tour.skipLabel": "Saltar el recorrido",
   "Tour.stepLabel": "Paso {step} de {total}",
   "Turnstile.expired":
-    "La verificación antibots caducó. Vuelve a marcar la casilla antes de enviar el formulario.",
+    "La verificación antibots caducó. Espera a que termine una nueva verificación antes de enviar el formulario.",
   "Turnstile.failed": "La verificación antibots falló. Inténtalo de nuevo o recarga la página.",
   "Turnstile.label": "Verificación antibots",
   "Turnstile.loadError":

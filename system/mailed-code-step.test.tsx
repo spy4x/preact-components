@@ -48,12 +48,50 @@ describe("MailedCodeStep", () => {
     expect(html({ minutes: 1 })).toContain("The code works for 1 minute.")
   })
 
-  it("ties a refused code's message to the field and marks it invalid", () => {
+  const spam = "Not there? Check your spam folder."
+  for (
+    const [name, props, hint] of [
+      ["by default", {}, spam],
+      ["with partial labels", { labels: { title: "Look" } }, spam],
+      ["with an override", { labels: { spam: "Check junk mail." } }, "Check junk mail."],
+    ] as const
+  ) {
+    it(`describes the code field with the spam hint ${name}`, () => {
+      const markup = html(props)
+      const id = codeInput(markup).match(/aria-describedby="([^"]+)"/)?.[1]
+      expect(markup).toMatch(new RegExp(`id="${id}"[^>]*>${RegExp.escape(hint)}<`))
+      expect(markup.split(spam).length).toBe(hint === spam ? 2 : 1)
+    })
+  }
+
+  it("omits the hint when spam is empty", () => {
+    const markup = html({ labels: { spam: "" } })
+    expect(codeInput(markup)).not.toContain("aria-describedby")
+    expect(markup).not.toContain(spam)
+  })
+
+  it("shows the hint only once while counting down to a resend", () => {
+    const markup = html({ readyAt: Date.now() + 60_000 })
+    expect(markup.split(spam)).toHaveLength(2)
+    expect(markup).toMatch(/>You can send it again in \d+ seconds\.</)
+  })
+
+  it("uses the caller's countdown while the spam hint is hidden", () => {
+    const markup = html({
+      readyAt: Date.now() + 60_000,
+      labels: { spam: "", waiting: (seconds) => `Wait ${seconds}s.` },
+    })
+    expect(markup).toMatch(/>Wait \d+s\.</)
+    expect(markup).not.toContain(spam)
+  })
+
+  it("describes a refused code with the error and hint and marks it invalid", () => {
     const markup = html({ error: "That code is wrong." })
     const input = codeInput(markup)
     expect(input).toContain('aria-invalid="true"')
-    const described = input.match(/aria-describedby="([^"]+)"/)?.[1] ?? ""
-    expect(markup).toMatch(new RegExp(`id="${described}"[^>]*>That code is wrong\\.<`))
+    const ids = input.match(/aria-describedby="([^"]+)"/)?.[1].split(" ")
+    expect(ids?.map((id) => markup.match(new RegExp(`id="${id}"[^>]*>([^<]*)<`))?.[1]))
+      .toEqual(["That code is wrong.", spam])
   })
 
   it("orders the controls code, Continue, Send a new code, Use a different one", () => {

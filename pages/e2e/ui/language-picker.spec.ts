@@ -320,7 +320,8 @@ function languagePickerSpecs(): Spec[] {
         // shrinking to its text.
         const span = await menu.evaluate((panel) => ({
           panel: panel.getBoundingClientRect().width,
-          ancestor: (panel as HTMLElement).offsetParent?.getBoundingClientRect().width ?? 0,
+          // `clientWidth`: an absolute panel's `inset-x-4` is measured from the padding box.
+          ancestor: (panel as HTMLElement).offsetParent?.clientWidth ?? 0,
         }))
         if (Math.abs(span.panel - (span.ancestor - 32)) > 1) {
           throw new Error(`panel is ${span.panel} px wide in a ${span.ancestor} px ancestor`)
@@ -336,6 +337,126 @@ function languagePickerSpecs(): Spec[] {
         await menu.waitFor({ state: "hidden" })
         return `Escape back to the globe, outside press closed it, rows ${row.height} px, ` +
           `menu ${span.panel} px in ${span.ancestor} px`
+      },
+    },
+    ...([390, 360] as const).map((width): Spec => ({
+      name:
+        `LanguagePicker menu on a ${width} px phone (#2156): opens 8 px above the globe near the bottom of the viewport, in Arabic too, and 8 px below it near the top, before and after, never scrolling the page; inside the viewport, 16 px in from each side of its ancestor`,
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width, height: 900 })
+        const card = page.locator("#demo-LanguagePicker")
+        const menu = card.getByRole("menu")
+        const root = `#demo-LanguagePicker div:has(> [data-e2e="language-menu"])`
+        await card.scrollIntoViewIfNeeded()
+
+        /**
+         * Scrolls at once so the globe's top sits `top` px below the viewport's top, opens the menu
+         * and throws unless the page held still and the menu sits on the side `up` names.
+         */
+        const openAt = async (globe: Locator, top: number, up: boolean) => {
+          const placed = await globe.evaluate((element, top) => {
+            document.documentElement.style.scrollBehavior = "auto"
+            scrollBy(0, element.getBoundingClientRect().top - top)
+            return element.getBoundingClientRect().top
+          }, top)
+          if (Math.abs(placed - top) > 1) throw new Error(`globe at ${placed} px, not ${top}`)
+          await globe.click()
+          await menu.waitFor()
+          const at = await menu.evaluate((element) => {
+            const panel = element as HTMLElement
+            const box = panel.getBoundingClientRect()
+            const trigger = panel.previousElementSibling!.getBoundingClientRect()
+            const ancestor = panel.offsetParent!.getBoundingClientRect()
+            return {
+              globe: trigger.top,
+              marked: panel.hasAttribute("data-opens-up"),
+              gap: box.top >= trigger.bottom ? box.top - trigger.bottom : trigger.top - box.bottom,
+              below: box.top >= trigger.bottom,
+              top: box.top,
+              bottom: box.bottom,
+              viewport: document.documentElement.clientHeight,
+              start: box.left - ancestor.left,
+              end: ancestor.right - box.right,
+              translate: panel.style.translate,
+            }
+          })
+          const where = JSON.stringify(at)
+          if (Math.abs(at.globe - top) > 1) throw new Error(`opening scrolled the page: ${where}`)
+          if (at.below === up || at.marked !== up || Math.abs(at.gap - 8) > 1) {
+            throw new Error(`expected the menu 8 px ${up ? "above" : "below"} the globe: ${where}`)
+          }
+          if (at.top < 0 || at.bottom > at.viewport) throw new Error(`menu off screen: ${where}`)
+          if (Math.abs(at.start - 16) > 1 || Math.abs(at.end - 16) > 1 || at.translate !== "") {
+            throw new Error(`menu not 16 px in from each side, unshifted: ${where}`)
+          }
+        }
+        const close = async () => {
+          await page.keyboard.press("Escape")
+          await menu.waitFor({ state: "hidden" })
+        }
+
+        const english = card.getByRole("button", { name: "Language: English", exact: true })
+        // The globe's bottom 16 px above the viewport's: the menu fits only above it.
+        const nearBottom = 900 - 44 - 16
+        await openAt(english, 200, false)
+        await close()
+        await openAt(english, nearBottom, true)
+        const axe = await axePasses(page, [root])
+        await close()
+        await openAt(english, 200, false)
+        await close()
+
+        await card.getByRole("option", { name: "العربية" }).click()
+        const arabic = card.getByRole("button", { name: "اللغة: العربية", exact: true })
+        await openAt(arabic, nearBottom, true)
+        await axePasses(page, [root])
+        return `down, up, down again, up in Arabic; ${axe} with the menu open upward`
+      },
+    })),
+    {
+      name:
+        "LanguagePicker menu: at 320 px the open panel sits under its globe, inside the header bar around it",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 320, height: 900 })
+        const card = page.locator("#demo-LanguagePicker")
+        const globe = card.getByRole("button", { name: "Language: English", exact: true })
+        const menu = card.getByRole("menu", { name: "Language" })
+        await globe.scrollIntoViewIfNeeded()
+        await globe.click()
+        await menu.waitFor()
+        const found = await menu.evaluate((panel, trigger) => {
+          const box = (element: Element | null) => element?.getBoundingClientRect()
+          const bar = box((panel as HTMLElement).offsetParent)
+          const barIsMarked = (panel as HTMLElement).offsetParent?.matches(
+            `[data-e2e="language-menu-bar"]`,
+          )
+          const globeBox = box(document.querySelector(trigger))
+          const p = box(panel)
+          const parent = (panel as HTMLElement).offsetParent
+          return {
+            barIsMarked,
+            parent: parent &&
+              `${parent.tagName} id=${parent.id} e2e=${parent.getAttribute("data-e2e")}`,
+            bar,
+            globe: globeBox,
+            panel: p,
+          }
+        }, `#demo-LanguagePicker [data-e2e="language-menu"]`)
+        const { bar, globe: g, panel } = found
+        if (!found.barIsMarked || !bar || !g || !panel) {
+          throw new Error(`the panel's offsetParent is ${found.parent}, not the language-menu-bar`)
+        }
+        if (panel.top < g.bottom - 1) {
+          throw new Error(`panel top ${panel.top} is above globe bottom ${g.bottom}`)
+        }
+        if (panel.left < bar.left - 1 || panel.right > bar.right + 1) {
+          throw new Error(
+            `panel ${panel.left}..${panel.right} is outside the bar ${bar.left}..${bar.right}`,
+          )
+        }
+        return `panel ${panel.left}..${panel.right} px in bar ${bar.left}..${bar.right}, top ${panel.top} under globe bottom ${g.bottom}`
       },
     },
     ...(["light", "dark"] as const).map((colorScheme): Spec => ({

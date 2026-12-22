@@ -174,6 +174,7 @@ export default {
   "DocsNav.label": "Documentação",
   "DocsNav.summary": "Guias: {title}",
   "DocsNav.summaryNone": "Guias",
+  "DropdownItem.newTab": "(abre em uma nova guia)",
   "EnhancedForm.done": "Enviado.",
   "EnhancedForm.failed": "Algo deu errado. Tente de novo.",
   "EnhancedForm.requiredCheckbox": "Marque esta caixa para continuar.",
@@ -200,8 +201,10 @@ export default {
   "FilterBar.chipsLabel": "Filtros ativos",
   "FilterBar.clearLabel": "Limpar filtros",
   "FilterBar.clearSearch": "Limpar busca",
+  "FilterBar.dates": "Datas",
   "FilterBar.doneLabel": "Pronto",
   "FilterBar.label": "Busca e filtros",
+  "FilterBar.noMatches": "Nenhum resultado",
   "FilterBar.order": "Ordem",
   "FilterBar.remove": "Remover o filtro {value}",
   "FilterBar.search": "Buscar",
@@ -625,7 +628,7 @@ export default {
   "Tour.skipLabel": "Pular o tour",
   "Tour.stepLabel": "Passo {step} de {total}",
   "Turnstile.expired":
-    "A verificação anti-robô expirou. Marque a caixa de novo antes de enviar o formulário.",
+    "A verificação anti-robô expirou. Aguarde a conclusão de uma nova verificação antes de enviar o formulário.",
   "Turnstile.failed": "A verificação anti-robô falhou. Tente de novo ou recarregue a página.",
   "Turnstile.label": "Verificação anti-robô",
   "Turnstile.loadError":

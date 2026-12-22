@@ -120,7 +120,8 @@ const focusedHints: readonly FocusedHint[] = [
   {
     name: "A Tooltip around a Combobox with its list closed",
     trigger: (dialog) => dialog.getByRole("group", { name: "City" }),
-    // Focus opens the list, so a pick closes it again and leaves focus, and the hint, on the field.
+    // ArrowDown opens the list and Enter picks, which closes it and leaves focus, and the hint, on
+    // the field.
     focus: async (dialog) => {
       const control = dialog.getByRole("combobox", { name: "City" })
       await control.focus()
@@ -258,6 +259,34 @@ const nestedDialogSpec: Spec = {
   },
 }
 
+/**
+ * https://github.com/spy4x/preact-components/issues/2114: confirming a `ConfirmDialog` that closes
+ * the `Modal` around it unmounts both in one render, and focus goes back to the button that opened
+ * the `Modal`, not to the page.
+ */
+const nestedConfirmFocusSpec: Spec = {
+  name: "A ConfirmDialog that closes its Modal: focus returns to the Modal's opener",
+  pageId: "ui",
+  run: async (page: Page) => {
+    const dialog = await openFormDialog(page)
+    await dialog.getByRole("button", { name: "Discard trip", exact: true }).click()
+    const confirm = page.locator(`dialog[data-e2e="guide-modal-form-discard"]`)
+    await page.locator(`dialog[data-e2e="guide-modal-form-discard"]:focus-within`).waitFor()
+
+    await confirm.getByRole("button", { name: "Discard trip", exact: true }).press("Enter")
+    await confirm.waitFor({ state: "detached" })
+    await dialog.waitFor({ state: "detached" })
+    const focused = await page.evaluate(() => {
+      const active = document.activeElement
+      if (active?.matches(`#demo-Modal [data-e2e="modal-form-open"]`)) return null
+      return active?.getAttribute("data-e2e") ?? active?.tagName ?? "nothing"
+    })
+    if (focused !== null) {
+      throw new Error(`focus went to ${focused}, not to the button that opened the Modal`)
+    }
+  },
+}
+
 export const specs: readonly Spec[] = [
   ...escapeInsideModalSpecs(),
   ...focusedHintSpecs(),
@@ -265,4 +294,5 @@ export const specs: readonly Spec[] = [
   phoneLayoutSpec,
   desktopCloseSpec,
   nestedDialogSpec,
+  nestedConfirmFocusSpec,
 ]

@@ -7,6 +7,7 @@
  */
 
 import { DropdownItem, FilterBar, type SortDirection } from "@spy4x/preact-ui"
+import type { DateRange } from "@spy4x/time/date"
 import { useSignal } from "@preact/signals"
 import { useState } from "preact/hooks"
 import { DemoNote } from "./demo-note.tsx"
@@ -92,6 +93,7 @@ function visibleNotes(
 /** A notes list under a bar with every part: search, two menus, a toggle, a sort and a count. */
 function FilterBarDemo() {
   const query = useSignal("")
+  const searches = useSignal(0)
   const match = useSignal("any")
   // One object set from each render's closure: the shape the default Clear filters must handle.
   const [filters, setFilters] = useState({
@@ -124,12 +126,15 @@ function FilterBarDemo() {
       .length
 
   return (
-    <div class="flex flex-col gap-4">
+    <div class="flex flex-col gap-4" data-searches={searches.value}>
       <FilterBar
         search={{
           value: query.value,
           // Trimmed, as an app that keeps the query in the address does.
-          onChange: (next) => query.value = next.trim(),
+          onChange: (next) => {
+            searches.value++
+            query.value = next.trim()
+          },
           label: "Search notes",
           hotkeyHint: "/",
           // As a list the server searches would: the readout changes once the typing pauses.
@@ -223,6 +228,101 @@ function FilterBarDemo() {
   )
 }
 
+/** Enough kinds that the event menu is worth searching, one with accents. */
+const EVENTS = [
+  { value: "sign-in", label: "Signed in" },
+  { value: "sign-out", label: "Signed out" },
+  { value: "password", label: "Password changed" },
+  { value: "two-step", label: "Two-step sign-in turned on" },
+  { value: "invite-sent", label: "Invite sent" },
+  { value: "invite-accepted", label: "Invite accepted" },
+  { value: "role", label: "Role changed" },
+  { value: "member-removed", label: "Member removed" },
+  { value: "export", label: "Export downloaded" },
+  { value: "resume", label: "Résumé uploaded" },
+]
+
+/** Enough projects that a multiple menu is worth searching. */
+const PROJECTS = [
+  { value: "atlas", label: "Atlas" },
+  { value: "beacon", label: "Beacon" },
+  { value: "cafe", label: "Café relaunch" },
+  { value: "harbor", label: "Harbor" },
+  { value: "orbit", label: "Orbit" },
+  { value: "summit", label: "Summit" },
+]
+
+/** The day presets the activity bar offers. */
+const DAY_PRESETS = [
+  { preset: "last-7-days", label: "Last 7 days" },
+  { preset: "last-30-days", label: "Last 30 days" },
+  { preset: "custom", label: "Custom" },
+] as const
+
+/** Instant search above two searchable activity menus and a date range. */
+function ActivityBarDemo() {
+  const query = useSignal("")
+  const searches = useSignal(0)
+  const event = useSignal<string | null>(null)
+  const projects = useSignal<string[]>([])
+  const range = useSignal<DateRange | null>(null)
+
+  return (
+    <div class="flex flex-col gap-4 border-t border-subtle pt-4" data-searches={searches.value}>
+      <FilterBar
+        label="Activity search"
+        search={{
+          label: "Search activity",
+          value: query.value,
+          onChange: (next) => {
+            searches.value++
+            query.value = next
+          },
+        }}
+      />
+      <FilterBar
+        label="Activity filters"
+        filters={[
+          {
+            id: "event",
+            label: "Event",
+            anyLabel: "Every event",
+            options: EVENTS,
+            value: event.value,
+            onChange: (next) =>
+              event.value = next,
+            searchable: true,
+            searchLabel: "Search events",
+          },
+          {
+            id: "project",
+            label: "Project",
+            multiple: true,
+            options: PROJECTS,
+            value: projects.value,
+            onChange: (next) =>
+              projects.value = next,
+            searchable: true,
+          },
+        ]}
+        dateRange={{
+          id: "dates",
+          range: range.value,
+          onChange: (next) => range.value = next,
+          onClear: () => range.value = null,
+          timeZone: "UTC",
+          presets: DAY_PRESETS,
+        }}
+      />
+      <DemoNote e2e="activity-bar-state">
+        q: {query.value || "(empty)"} · event: {event.value ?? "(every)"} · projects:{" "}
+        {projects.value.join(", ") || "(all)"} · dates:{" "}
+        {range.value ? `${range.value.from}–${range.value.to}` : "(any day)"}
+      </DemoNote>
+    </div>
+  )
+}
+
 export const filterBarDemos = {
   FilterBar: {
     summary:
@@ -234,13 +334,19 @@ export const filterBarDemos = {
         type:
           "{ value, onChange, label?, placeholder?, hotkeyHint?, clearLabel?, delay?, maxLength? }",
         description:
-          "A search field with a clear button; `hotkeyHint` shows a key the app already binds, such as `/`; `delay` (ms) calls `onChange` once the typing pauses, for a list the server searches, and at once on Enter; `maxLength` caps how many characters it takes.",
+          "A search field with a clear button. `hotkeyHint` shows a key the app already binds, such as `/`. `delay` (ms) waits for a pause in typing or Enter and keeps edits made before hydration. While composing a word, Enter confirms the candidate. Only the finished word starts a search. `maxLength` caps the text length.",
       },
       {
         name: "filters",
         type: "FilterBarMenu[]",
         description:
-          "One menu each: `{ id, label, options, value, onChange }`, with `multiple: true` for boxes that keep the menu open (with a Done item on a phone), `chipLabel`, `anyLabel`, `activeLabel` (an active trigger's accessible name; on screen it shows `label` and a count), and a `header` slot with an optional `headerLabel`.",
+          "One menu each: `{ id, label, options, value, onChange }`, with `multiple: true` for boxes that keep the menu open (with a Done item on a phone), `chipLabel`, `anyLabel`, `activeLabel` (an active trigger's accessible name; on screen it shows `label` and a count), and a `header` slot with an optional `headerLabel`. `searchable: true` adds a field at the top that narrows the options by name, ignoring case and accents, with `searchLabel` and `noMatchesLabel` for its words.",
+      },
+      {
+        name: "dateRange",
+        type: "FilterBarDateRange",
+        description:
+          "A `DateRangePicker` after the menus: `{ id, range, onChange, onClear, timeZone, presets }`, with `label` (default Dates) and `chipLabel`. A set range tints its trigger and adds a chip whose remove calls `onClear`.",
       },
       {
         name: "toggles",
@@ -277,6 +383,7 @@ const { filters: f } = useUrlFilters({
   mine: { signal: useSignal(""), urlParam: "mine", initialValue: "" },
   sort: { signal: useSignal("updated"), urlParam: "sort", initialValue: "updated" },
 })
+const written = useSignal<DateRange | null>(null)
 
 <FilterBar
   search={{ value: f.q.value, onChange: (q) => f.q.value = q, label: "Search notes", hotkeyHint: "/" }}
@@ -288,7 +395,18 @@ const { filters: f } = useUrlFilters({
     options: [{ value: "design", label: "Design", count: 12 }, { value: "plans", label: "Plans", count: 5 }],
     value: f.tags.value === "" ? [] : f.tags.value.split(","),
     onChange: (next) => f.tags.value = next.join(","),
+    // A field at the top of the menu narrows a long list by name.
+    searchable: true,
   }]}
+  dateRange={{
+    id: "written",
+    label: "Written",
+    range: written.value,
+    onChange: (range) => written.value = range,
+    onClear: () => written.value = null,
+    timeZone: "Europe/Paris",
+    presets: [{ preset: "last-7-days", label: "Last 7 days" }, { preset: "custom", label: "Custom" }],
+  }}
   toggles={[{
     id: "mine",
     label: "Created by me",
@@ -302,6 +420,11 @@ const { filters: f } = useUrlFilters({
   }}
   count={\`\${shown.length} notes\`}
 />`,
-    render: () => <FilterBarDemo />,
+    render: () => (
+      <div class="flex flex-col gap-6">
+        <FilterBarDemo />
+        <ActivityBarDemo />
+      </div>
+    ),
   },
 } satisfies DemoFragment

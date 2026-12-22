@@ -54,6 +54,7 @@ import {
   entryKeyShortcuts,
   focusRing,
   iconsCell,
+  iconsCellLabel,
   RailCell,
   sectionRule,
 } from "./rail-parts.tsx"
@@ -452,7 +453,7 @@ export function AppShell(props: AppShellProps): JSX.Element {
             )}
           >
             <IconAlertTriangle class="size-6 shrink-0" />
-            <span class="sr-only [@media(hover:none)]:not-sr-only">{connectionWord}</span>
+            <span class={iconsCellLabel}>{connectionWord}</span>
           </span>
         </RailCell>
       )}

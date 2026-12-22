@@ -20,13 +20,23 @@ interface Outline {
  *
  * @param what The control, as the spec's name says it.
  * @param selector The control on the theme page; the first match is the one tabbed to.
+ * @param colorScheme The palette to open and verify.
  */
-function focusRingSpec(what: string, selector: string): Spec {
+function focusRingSpec(
+  what: string,
+  selector: string,
+  colorScheme: "light" | "dark" = "light",
+): Spec {
   return {
     name: `${what} reached with Tab draws the components' focus ring, and no outline before`,
     pageId: "theme",
+    colorScheme,
     run: async (page) => {
       const box = page.locator(selector).first()
+      const scheme = await page.evaluate(() =>
+        getComputedStyle(document.documentElement).colorScheme
+      )
+      if (scheme !== colorScheme) throw new Error(`expected ${colorScheme}, got ${scheme}`)
       const outline = () =>
         box.evaluate((element): Outline => {
           const probe = document.createElement("span")
@@ -354,6 +364,7 @@ export const specs: readonly Spec[] = [
   focusRingSpec("a square `.pc-checkbox`", "#demo-class-checkbox input.pc-checkbox"),
   focusRingSpec("a `.pc-radio`", "#demo-class-radio input.pc-radio"),
   focusRingSpec("a `.pc-input`", "#demo-class-input input.pc-input"),
+  focusRingSpec("a `.pc-input` in dark mode", "#demo-class-input input.pc-input", "dark"),
   focusRingSpec("a `.pc-select`", "#demo-class-select select.pc-select"),
   focusRingSpec("a plain link under `.theme-base`", `[data-e2e="plain-link"]`),
   {

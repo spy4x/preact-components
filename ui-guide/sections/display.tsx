@@ -103,6 +103,7 @@ import { pageNavigationDemos } from "./page-navigation.tsx"
 import { storefrontDemos } from "./storefront.tsx"
 import { attachmentDemos } from "./attachments.tsx"
 import { LiveTimelineDemo } from "./timeline-live.tsx"
+import { VirtualListDemo } from "./virtual-list.tsx"
 import { ZoomableImages } from "@spy4x/preact-ui/zoomable-images"
 import {
   KanbanBoard,
@@ -252,6 +253,21 @@ function ImageGalleryDemo() {
           further to scroll.
         </DemoNote>
       </Stack>
+      <Stack gap="sm" data-e2e="gallery-strip-mixed">
+        <ImageGallery
+          images={stripMixedImages}
+          layout="strip"
+          navigation
+          slideWidth="orientation"
+          lazy
+        />
+        <DemoNote>
+          Landscape and portrait images in one strip: with slideWidth="orientation" each slide is
+          narrow or wide by its own image's orientation, so a wide screenshot stays readable beside
+          narrow phone screens. Next and Previous land on each slide's start until the row reaches
+          its end.
+        </DemoNote>
+      </Stack>
     </Stack>
   )
 }
@@ -289,7 +305,7 @@ const stripNavImages: ImageGalleryImage[] = [
   { src: placeholder("0891b2", 640, 400), alt: "The billing page", width: 640, height: 400 },
 ]
 
-/** Three phone-shaped images, for the strip whose slides follow the first image's orientation. */
+/** Three phone-shaped images, for the strip whose slides follow each image's orientation. */
 const stripPortraitImages: ImageGalleryImage[] = [
   { src: placeholder("9333ea", 360, 780), alt: "A tall purple screen", width: 360, height: 780 },
   { src: placeholder("2563eb", 360, 780), alt: "A tall blue screen", width: 360, height: 780 },
@@ -304,6 +320,18 @@ const stripSixPortraitImages: ImageGalleryImage[] = [
   { src: placeholder("ea580c", 360, 780), alt: "Phone screen four", width: 360, height: 780 },
   { src: placeholder("0891b2", 360, 780), alt: "Phone screen five", width: 360, height: 780 },
   { src: placeholder("db2777", 360, 780), alt: "Phone screen six", width: 360, height: 780 },
+]
+
+/**
+ * Landscape and portrait images mixed, ending on two portrait ones, so the row overflows and its
+ * last two slides share the row's end.
+ */
+const stripMixedImages: ImageGalleryImage[] = [
+  { src: placeholder("9333ea", 640, 360), alt: "A wide desktop screen", width: 640, height: 360 },
+  { src: placeholder("2563eb", 360, 780), alt: "A tall phone screen", width: 360, height: 780 },
+  { src: placeholder("16a34a", 640, 360), alt: "A wide settings screen", width: 640, height: 360 },
+  { src: placeholder("ea580c", 360, 780), alt: "A tall sign-in screen", width: 360, height: 780 },
+  { src: placeholder("0891b2", 360, 780), alt: "A tall checkout screen", width: 360, height: 780 },
 ]
 
 /**
@@ -840,6 +868,7 @@ function ElapsedDemo() {
     enabled: keys.value,
   })
   const step = () => {
+    cursor.moveTo(0)
     if (started.value === null) started.value = Date.now()
     else if (ended.value === null) ended.value = Date.now()
     else started.value = ended.value = null
@@ -2867,7 +2896,7 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         name: "slideWidth",
         type: `"wide" | "orientation"`,
         default: `"wide"`,
-        description: "Strip only: narrower slides when the first image is portrait.",
+        description: "Strip only: narrower slides for portrait images, each slide by its own.",
       },
       {
         name: "stripPreviousLabel / stripNextLabel",
@@ -3013,6 +3042,40 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
   data-lightbox-src="full.png" data-lightbox-webp="full.webp"
   data-lightbox-alt="The whole sign-in screen" />`,
     render: () => <ZoomableImagesDemo />,
+  },
+  VirtualList: {
+    summary:
+      "Jump to row 750 in a list of 10,000 items, then press Tab to enter the next section or Escape to close the demo.",
+    wide: false,
+    props: [
+      {
+        name: "items",
+        type: "readonly VirtualListItem[]",
+        description: "Headings and rows in reading order, each with a unique stable key.",
+      },
+      {
+        name: "estimates",
+        type: "{ heading: number, row: number }",
+        description: "Estimated heights in pixels before measurement.",
+      },
+      {
+        name: "renderItem",
+        type: "(item: T) => ComponentChildren",
+        description: "The heading or row to display.",
+      },
+      {
+        name: "listRef",
+        type: "Ref<VirtualListHandle>",
+        description: "Call scrollToKey(key) to bring an item into view.",
+      },
+    ],
+    snippet: `<VirtualList
+  items={items}
+  estimates={{ heading: 36, row: 68 }}
+  listRef={list}
+  renderItem={(item) => item.kind === "heading" ? <h4>{item.key}</h4> : <Button>{item.key}</Button>}
+/>`,
+    render: () => <VirtualListDemo />,
   },
   Timeline: {
     summary:
@@ -3418,7 +3481,7 @@ const rows = [
         name: "labels",
         type: "Partial<CommandPaletteLabels>",
         description:
-          "The field's name, placeholder, close button, the empty, loading and error words, `stateChanged(label, state)`, the “> for commands” hint, `withText(label, text)`, the back button's name, the “Recent” and “Best match” headings, `results(count)`, the key hints' words (`keysMove`, `keysOpen`, `keysAlternative`) and the optional `showingResultsFor(query)` line, `hasChildren` (a submenu row's description), `textNeeded` (said on an empty Enter in a text mode) and `textPlaceholder` (the text mode's placeholder).",
+          "The field's name, placeholder, close button, the empty, loading and error words, `stateChanged(label, state)`, the “> for commands” hint, `withText(label, text)`, the back button's name, the “Recent” and “Best match” headings, `results(count)`, the key hints' words (`keysMove`, `keysOpen`, `keysAlternative`) and the optional `showingResultsFor(query)` line, `hasChildren` (a submenu row's description), `textNeeded` (shown and said on an empty Enter in a text mode) and `textPlaceholder` (the text mode's placeholder).",
       },
       {
         name: "filter",
@@ -3510,10 +3573,13 @@ function KanbanBoardDemo() {
   const refuse = useSignal(false)
 
   // A browser spec changes the board's data while a card is held, as a live update would, without
-  // moving focus: an event with `{ columns?: column ids, removeItem?: item id }`.
+  // moving focus: an event with `{ columns?: column ids, removeItem?: item id, moveItem?: { id,
+  // column } }`. `moveItem` changes only the item's column and keeps its place in the items.
   useEffect(() => {
     const change = (event: Event) => {
-      const { detail } = event as CustomEvent<{ columns?: string[]; removeItem?: string }>
+      const { detail } = event as CustomEvent<
+        { columns?: string[]; removeItem?: string; moveItem?: { id: string; column: string } }
+      >
       if (detail.columns !== undefined) {
         columns.value = detail.columns.flatMap((id) =>
           kanbanColumns.filter((column) => column.id === id)
@@ -3521,6 +3587,12 @@ function KanbanBoardDemo() {
       }
       if (detail.removeItem !== undefined) {
         tasks.value = tasks.value.filter((task) => task.id !== detail.removeItem)
+      }
+      const move = detail.moveItem
+      if (move !== undefined) {
+        tasks.value = tasks.value.map((task) =>
+          task.id === move.id ? { ...task, column: move.column } : task
+        )
       }
     }
     document.addEventListener("kanban-demo-change", change)

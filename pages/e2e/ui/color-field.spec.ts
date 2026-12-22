@@ -226,6 +226,24 @@ function colorFieldSpecs(): Spec[] {
         await group(page).getByRole("textbox", { name: "Hex code" }).waitFor({ state: "detached" })
       },
     },
+    {
+      name: "ColorField: a focused swatch is described by the hint, not only its group",
+      pageId: "ui",
+      run: async (page) => {
+        const swatch = radio(page, "Sky")
+        await swatch.focus()
+        const hint = "Text on the tag turns black or white, whichever reads better."
+        const described = await swatch.evaluate((element) =>
+          (element.getAttribute("aria-describedby") ?? "").split(" ")
+            .map((id) => document.getElementById(id)?.textContent ?? "").join(" ")
+        )
+        if (!described.includes(hint)) {
+          throw new Error(
+            `expected the focused swatch to be described by the hint, got "${described}"`,
+          )
+        }
+      },
+    },
     ...(["light", "dark"] as const).map((colorScheme): Spec => ({
       name:
         `ColorField: axe finds no violation on the swatches, the hex field and the None swatch, ${colorScheme}`,

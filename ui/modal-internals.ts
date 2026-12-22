@@ -333,6 +333,28 @@ export function restoreFocus(target: FocusableElement | null): boolean {
 }
 
 /**
+ * Decide whether a focus return that did not take should be tried once more, after the render.
+ *
+ * A `Modal` that unmounts in the same render as a dialog nested in it (a "Discard changes?" whose
+ * confirm closes the form) restores first, while the nested dialog is still modal, so the trigger
+ * cannot take focus; the teardown then drops it to the body. The retry runs only when focus was
+ * lost and the trigger is still on the page: focus on any other element is someone's deliberate
+ * move (a caller's `onClose`, a dialog still open), and it stays.
+ *
+ * @param connected Whether the trigger is still in the document.
+ * @param activeElement `document.activeElement` at the retry.
+ * @param body `document.body`.
+ * @returns `true` when focus should be moved back to the trigger.
+ */
+export function shouldRetryFocusReturn(
+  connected: boolean,
+  activeElement: unknown,
+  body: unknown,
+): boolean {
+  return connected && (activeElement === null || activeElement === body)
+}
+
+/**
  * Build the id of a dialog's title element.
  *
  * Exported rather than inlined so the `aria-labelledby` ↔ `id` correspondence is assertable without

@@ -517,6 +517,12 @@ export {
   type TurnstileTheme,
 } from "./turnstile.tsx"
 export {
+  VirtualList,
+  type VirtualListHandle,
+  type VirtualListItem,
+  type VirtualListProps,
+} from "./virtual-list.tsx"
+export {
   type ImageElementLike,
   resolveImage,
   ZoomableImages,
@@ -785,6 +791,7 @@ export {
   activeFilterChips,
   FilterBar,
   type FilterBarChip,
+  type FilterBarDateRange,
   type FilterBarMenu,
   type FilterBarMultipleMenu,
   type FilterBarOption,
