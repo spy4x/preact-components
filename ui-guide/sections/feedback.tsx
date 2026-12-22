@@ -209,7 +209,7 @@ const toastPlacements: Record<ToastCorner | "card" | "custom", string> = {
   "top-right": "Top right",
   "bottom-left": "Bottom left",
   "bottom-right": "Bottom right",
-  custom: "Left with automatic width",
+  custom: "Start with automatic width",
 }
 
 /**
@@ -386,7 +386,7 @@ function ToastrDemo() {
         {...(placement.value === "card"
           ? { class: "static! max-w-sm!" }
           : placement.value === "custom"
-          ? { class: "left-4 right-auto" }
+          ? { class: "start-4! end-auto!" }
           : { corner: placement.value })}
       />
     </Stack>

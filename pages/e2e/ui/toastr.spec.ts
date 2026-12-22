@@ -153,14 +153,14 @@ function toastrSpecs(): Spec[] {
       },
     })),
     {
-      name: "Toastr: left-4 right-auto keeps both 16 px gutters at 320 px even with long text",
+      name: "Toastr: start-4! end-auto! keeps both 16 px gutters at 320 px even with long text",
       pageId: "ui",
       run: async (page) => {
         const { stack, toast, push, innerWidth } = await toastrCard(page, 320)
         await push()
         await page.locator('input[name="guide-toastr-corner"][value="custom"]')
           .dispatchEvent("click")
-        await stack.and(page.locator(".left-4.right-auto")).waitFor()
+        await stack.and(page.locator('[class~="start-4!"][class~="end-auto!"]')).waitFor()
         const body = toast.locator("p").last()
         const inner = await innerWidth()
         await body.evaluate((node) => node.textContent = "A long notification. ".repeat(8))
@@ -169,7 +169,7 @@ function toastrSpecs(): Spec[] {
         if (Math.abs(long.x - 16) > 0.5 || Math.abs(right - 16) > 0.5) {
           throw new Error(`long toast: ${long.x}px to the left and ${right}px to the right`)
         }
-        // A short toast shrinks only if right-auto actually releases the far edge.
+        // A short toast shrinks only if end-auto! actually releases the far edge.
         await body.evaluate((node) => node.textContent = "Saved")
         const short = await boxOf(toast, "short toast")
         if (Math.abs(short.x - 16) > 0.5 || short.width >= long.width) {
