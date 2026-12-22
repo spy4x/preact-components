@@ -145,6 +145,37 @@ async function startedTour(page: Page, width = 1280, height = 900) {
 /** `Coachmark` and `Tour`: where the step is drawn while the page, its target or its text change. */
 function coachmarkSpecs(): Spec[] {
   return [
+    ...(["light", "dark"] as const).map((palette): Spec => ({
+      name:
+        `Coachmark (${palette}): start and end follow the target's inherited direction while open`,
+      pageId: "ui",
+      colorScheme: palette,
+      run: async (page) => {
+        const { target, surface, pin, open, close, closed } = await coachmarkCard(page, 1440, 900)
+        await pin("top: 400px; left: 50%; transform: translateX(-50%)")
+        for (const side of ["start", "end"]) {
+          await open(side)
+          for (const dir of ["ltr", "rtl"]) {
+            await target.evaluate((node, dir) => node.parentElement!.dir = dir, dir)
+            await page.waitForFunction(({ right, gap }) => {
+              const card = document.querySelector("#demo-Coachmark")!
+              const box = card.querySelector("[data-coachmark-mode]")!.getBoundingClientRect()
+              const on = card.querySelector('[data-e2e="coachmark-target"]')!
+                .getBoundingClientRect()
+              return Math.abs((right ? box.left - on.right : on.left - box.right) - gap) <= 1
+            }, { right: dir === "ltr" ? side === "end" : side === "start", gap: COACHMARK_MARGIN })
+              .catch(async () => {
+                throw new Error(`${side} in ${dir}: ${await describeBoxes(surface, target)}`)
+              })
+          }
+          if (side === "start") {
+            await close.press("Enter")
+            await closed()
+          }
+        }
+        return await axePasses(page, ["#demo-Coachmark [data-coachmark-mode]"])
+      },
+    })),
     coachmarkInViewportSpec(1280, 900, [
       { name: "top left", style: "top: 12px; left: 12px" },
       { name: "top right", style: "top: 12px; right: 12px" },

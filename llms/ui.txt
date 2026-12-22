@@ -52,7 +52,7 @@ ClusterAlign	type	@spy4x/preact-ui	How a `Cluster`'s children line up across the
 ClusterJustify	type	@spy4x/preact-ui	Where a `Cluster`'s children sit along the row.
 Coachmark	component	@spy4x/preact-ui	One hint anchored to one element of the page, shown while the app says `open`.
 CoachmarkCloseReason	type	@spy4x/preact-ui	Why a coachmark asked to close: Escape anywhere on the page, its own × button, or its Go to button, which has just clicked the target.
-CoachmarkPlacement	type	@spy4x/preact-ui	Side of the target a coachmark sits on.
+CoachmarkPlacement	type	@spy4x/preact-ui	A physical side or the start or end of the target's text direction.
 CoachmarkTarget	type	@spy4x/preact-ui	The element a coachmark points at: a CSS selector, which names its first visible match, or a ref the app holds.
 ColorField	component	@spy4x/preact-ui	A colour picker: preset swatches, an optional "None", and a "Custom" swatch that opens a native colour input and a hex text field.
 ColorFieldLabels	type	@spy4x/preact-ui	The words of a `ColorField`, each with an English default.
