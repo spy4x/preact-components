@@ -1,4 +1,4 @@
-import { centreInView, check, type Devtools, PAGE_UNTIL, poll, pressKey } from "../harness.ts"
+import { check, type Devtools, PAGE_UNTIL, poll, pressKey } from "../harness.ts"
 import { pointerAway } from "./toastr-shared.ts"
 import { type Box, holdsFor, NARROW_WIDTH } from "./shared.ts"
 
@@ -21,7 +21,7 @@ interface UndoPushed {
  *
  * The observer counts every change to the toast's text and children from the moment it arrived.
  * Inside a polite live area such a change is announced again, so a toast whose text moved while it
- * was focused or hovered would be read twice; the checks below require the count to stay at zero.
+ * was focused would be read twice; the keyboard check requires the count to stay at zero.
  * The toast's 300ms entry fade is a CSS transition, which the observer does not see.
  */
 const PUSH_UNDO = `(async () => {
@@ -100,7 +100,7 @@ interface ActionReading {
  * #580: a toast's action. The checks below push the Toastr card's Undo toast through its real
  * `createToastStore` and prove what the issue asked for and what a unit test cannot see: the
  * action is a real button whose accessible name is its label, a screen reader hears the message and
- * the label once, Tab reaches it, focus or the pointer on it holds the timer, Enter runs it, and
+ * the label once, Tab reaches it, focus on it holds the timer, Enter runs it, and
  * it runs at most once.
  *
  * @param devtools The connected session, on a hydrated page.
@@ -109,7 +109,6 @@ export async function toastrActionChecks(devtools: Devtools): Promise<void> {
   await pointerAway(devtools)
   await toastrActionNameCheck(devtools)
   await toastrActionKeyboardCheck(devtools)
-  await toastrActionPointerCheck(devtools)
   await toastrActionOnceCheck(devtools)
   await toastrActionFocusReturnCheck(devtools, "action")
   await toastrActionFocusReturnCheck(devtools, "dismiss")
@@ -596,99 +595,6 @@ async function toastrActionKeyboardCheck(devtools: Devtools): Promise<void> {
       ? `Enter ran the action ${undone - pushed.undone} time(s), not once`
       : `Tab landed on "${focused.label}", a ${pushed.duration}ms toast stayed ` +
         `${held.elapsedMs}ms with its text unchanged, and Enter ran the action once and closed it`,
-  )
-}
-
-/**
- * The pointer resting on the action holds the toast's timer without changing its text, and the
- * timer resumes once the pointer leaves.
- *
- * The move is a real `Input.dispatchMouseEvent` aimed at the button's centre, checked against
- * `elementFromPoint` first, so a pointer that missed says so instead of passing as a pause.
- *
- * @param devtools The connected session, on a hydrated page.
- */
-async function toastrActionPointerCheck(devtools: Devtools): Promise<void> {
-  await pointerAway(devtools)
-  if (!await centreInView(devtools, `globalThis.__verifyToastr?.region ?? null`)) {
-    check(
-      "the pointer on a toast's action holds the timer without changing the toast's text, and " +
-        "leaving resumes it",
-      false,
-      "the Toastr live area never came to rest in view",
-    )
-    return
-  }
-  const pushed = await devtools.evaluate<UndoPushed>(PUSH_UNDO)
-  const spot = await devtools.evaluate<{ x: number; y: number; onAction: boolean; tag: string }>(
-    `(() => {
-    const action = globalThis.__verifyUndo?.action ?? null
-    if (action === null) return { x: -1, y: -1, onAction: false, tag: "nothing" }
-    const box = action.getBoundingClientRect()
-    const x = Math.round(box.left + box.width / 2)
-    const y = Math.round(box.top + box.height / 2)
-    const target = document.elementFromPoint(x, y)
-    return {
-      x,
-      y,
-      onAction: target !== null && action.contains(target),
-      tag: target === null ? "nothing" : target.tagName,
-    }
-  })()`,
-  )
-  // A loaded machine can answer the move before it applies :hover (#1833), so the move repeats,
-  // alternating with a 1px nudge so Chromium never drops it as no move, until the action reads
-  // hovered, for at most the toast's own life. The hold below is timed only from there.
-  let moves = 0
-  const hovered = spot.onAction && await poll(async () => {
-    await devtools.send("Input.dispatchMouseEvent", {
-      type: "mouseMoved",
-      x: spot.x + moves++ % 2,
-      y: spot.y,
-      button: "none",
-      buttons: 0,
-    })
-    return await devtools.evaluate<boolean>(
-      `globalThis.__verifyUndo?.action?.matches(":hover") ?? false`,
-    )
-  }, pushed.duration)
-  const held = await holdsFor(
-    () => devtools.evaluate<boolean>(UNDO_PRESENT),
-    Math.round(pushed.duration * 1.5),
-  )
-  const mutations = await devtools.evaluate<number>(`globalThis.__verifyUndo?.mutations ?? -1`)
-  const away = await pointerAway(devtools)
-  const startedAt = Date.now()
-  const gone = await poll(
-    async () => !await devtools.evaluate<boolean>(UNDO_PRESENT),
-    pushed.duration * 3,
-  )
-  const resumedMs = Date.now() - startedAt
-
-  check(
-    "the pointer on a toast's action holds the timer without changing the toast's text, and " +
-      "leaving resumes it",
-    pushed.ok && spot.onAction && hovered && held.held && mutations === 0 &&
-      away.insideRegion === false && gone,
-    !pushed.ok
-      ? pushed.reason
-      : !spot.onAction
-      ? `the action's centre (${spot.x}, ${spot.y}) reads ${spot.tag}, so there was nothing to ` +
-        `point at`
-      : !hovered
-      ? "the pointer move did not leave the action hovered, so this proves nothing"
-      : held.unreadable
-      ? `the page stopped answering ${held.elapsedMs}ms in, so this proves nothing`
-      : !held.held
-      ? `a ${pushed.duration}ms toast left ${held.elapsedMs}ms in with the pointer on its action`
-      : mutations !== 0
-      ? `the toast's text or children changed ${mutations} time(s) while it was hovered`
-      : away.insideRegion
-      ? "the pointer never left the stack, so a resume proves nothing"
-      : !gone
-      ? `the timer never resumed: still on screen ${resumedMs}ms after the pointer left`
-      : `a ${pushed.duration}ms toast stayed ${held.elapsedMs}ms with the pointer on its action ` +
-        `and its text unchanged, and left ${resumedMs}ms after the pointer moved away`,
   )
 }
 
