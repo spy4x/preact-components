@@ -100,6 +100,59 @@ function feedbackComponentSpecs(): Spec[] {
       },
     },
     {
+      name: "Progress: style-src 'self' allows the fill widths before and after hydration",
+      pageId: "ui",
+      run: async (page) => {
+        const browser = page.context().browser()
+        if (!browser) throw new Error("the page has no browser")
+        for (const javaScriptEnabled of [false, true]) {
+          const context = await browser.newContext({ javaScriptEnabled })
+          try {
+            const demo = await context.newPage()
+            await demo.addInitScript(() => {
+              document.addEventListener("securitypolicyviolation", ({ target }) => {
+                if (
+                  target instanceof Element && target.closest("#demo-Progress [role=progressbar]")
+                ) {
+                  document.documentElement.dataset.blockedProgress = "true"
+                }
+              })
+            })
+            await demo.route(page.url().split("#")[0], async (route) => {
+              const response = await route.fetch()
+              await route.fulfill({
+                response,
+                headers: { ...response.headers(), "content-security-policy": "style-src 'self'" },
+              })
+            })
+            const response = await demo.goto(page.url())
+            if (response?.headers()["content-security-policy"] !== "style-src 'self'") {
+              throw new Error("missing style policy on the guide")
+            }
+            if (javaScriptEnabled) await demo.locator('html[data-hydrated="true"]').waitFor()
+            const tracks = demo.locator("#demo-Progress [role=progressbar][aria-valuenow]")
+            const widths = await tracks.evaluateAll((bars) =>
+              bars.map((bar) => {
+                const fill = bar.firstElementChild
+                if (!fill) throw new Error("missing determinate fill")
+                return Math.round(
+                  100 * fill.getBoundingClientRect().width / bar.getBoundingClientRect().width,
+                )
+              })
+            )
+            if (widths.join() !== "68,68,68,68,100,30") {
+              throw new Error(`Progress widths with scripts ${javaScriptEnabled}: ${widths}`)
+            }
+            if (await demo.locator("html[data-blocked-progress]").count()) {
+              throw new Error("a Progress style violated the policy")
+            }
+          } finally {
+            await context.close()
+          }
+        }
+      },
+    },
+    {
       name: "Progress: a bar with ariaLabel and no caption passes axe's aria-progressbar-name",
       pageId: "ui",
       run: async (page) => {
