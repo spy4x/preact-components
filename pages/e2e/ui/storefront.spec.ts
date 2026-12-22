@@ -22,7 +22,8 @@ function storefrontSpecs(): Spec[] {
       name:
         "LookTile: under a Content Security Policy of style-src 'self', each colour dot still shows its colour",
       pageId: "ui",
-      run: async (page) => {
+      run: async (page, operation) => {
+        operation("installing the CSP route")
         let served = 0
         await page.route("**/*", async (route) => {
           if (route.request().resourceType() !== "document") return await route.continue()
@@ -36,7 +37,9 @@ function storefrontSpecs(): Spec[] {
         // The guide routes by hash, so only a new query makes the browser load the page again.
         const url = new URL(page.url())
         url.search = "?csp"
+        operation("navigating to the CSP page")
         await page.goto(url.href)
+        operation("verifying CSP enforcement")
         if (served === 0) throw new Error("the page loaded without the policy header")
         const enforced = await page.evaluate(() => {
           const probe = document.createElement("div")
@@ -47,6 +50,7 @@ function storefrontSpecs(): Spec[] {
           return width !== 7
         })
         if (!enforced) throw new Error("the page let an inline style through: no policy in force")
+        operation("checking the colour dots under CSP")
         const dots = page.locator(`#demo-LookTile [data-e2e="look-tile"] ul[aria-label] circle`)
         await dots.first().waitFor({ state: "attached" })
         const fills = await dots.evaluateAll((all) => all.map((dot) => getComputedStyle(dot).fill))

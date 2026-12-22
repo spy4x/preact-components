@@ -2237,7 +2237,8 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
       {
         name: "value",
         type: "number | null",
-        description: "The reading; kept between 0 and `max`, and none draws a bare track.",
+        description:
+          "The reading, kept between 0 and `max`. A missing reading draws a bare track. Browsers with typed CSS `attr()` show the fill before JavaScript runs even under `style-src 'self'`. Other browsers draw it on mount.",
       },
       { name: "max", type: "number", default: "100", description: "The value of a full bar." },
       {

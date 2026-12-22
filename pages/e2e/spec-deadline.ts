@@ -19,7 +19,7 @@ export interface SpecSteps<C> {
   /** Opens the spec's browser context. */
   open: () => Promise<C>
   /** Runs the spec in the context; throws when its behaviour does not hold. */
-  run: (context: C) => Promise<string | void>
+  run: (context: C, operation: (name: string) => void) => Promise<string | void>
   /** Closes the context. */
   close: (context: C) => Promise<void>
   /** Told when `close` rejects; the spec's result stays as it was. */
@@ -52,11 +52,18 @@ export async function runWithDeadlines<C>(
   let context: C | undefined
   let deadline: ReturnType<typeof setTimeout> | undefined
   let over = false
+  let operation = ""
   let result: SpecResult
   try {
     const detail = await Promise.race([
       // A context that arrives after the deadline runs nothing; it is closed below.
-      opening.then((opened) => over ? undefined : steps.run(context = opened)),
+      opening.then((opened) => {
+        if (over) return
+        context = opened
+        return steps.run(opened, (name) => {
+          operation = name
+        })
+      }),
       new Promise<never>((_, reject) => {
         deadline = setTimeout(() => {
           const step = context === undefined ? "opening the context stalled" : "no result"
@@ -67,7 +74,8 @@ export async function runWithDeadlines<C>(
     result = { ok: true, detail: detail ?? "" }
   } catch (error) {
     // Playwright's message carries its call log on further lines; the report is one line each.
-    result = { ok: false, detail: describeError(error).replace(/\s+/g, " ").trim() }
+    const detail = describeError(error).replace(/\s+/g, " ").trim()
+    result = { ok: false, detail: operation ? `${operation}: ${detail}` : detail }
   } finally {
     over = true
     clearTimeout(deadline)
