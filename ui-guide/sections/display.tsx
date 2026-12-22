@@ -2499,6 +2499,13 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         type: "(index: number) => RowCursorRowProps",
         description: "Props for body row `index`, such as the `rowProps` of `useRowCursor`.",
       },
+      {
+        name: "bodyWindow",
+        type:
+          "{ count: number, body: (node: HTMLTableSectionElement | null) => void, gap: (index: number) => number }",
+        description:
+          "DataTable uses the row count, body ref and gaps in pixels to position visible rows. For long lists, set `windowing` on `DataTable`.",
+      },
     ],
     snippet: `<Table
   caption="February transactions"
