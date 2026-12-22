@@ -112,7 +112,7 @@ language fixes both: the apps feel related, and the work of making one look good
 - **Measure.** Paragraphs at most `max-w-lg` (512 px, about 65 characters of Geist at 16 px;
   `max-w-2xl` gives about 88). Headings use `text-balance`, paragraphs `text-pretty`.
 - **Case.** Sentence case for every heading, button, label and menu item. Uppercase only for the
-  tiny labels the library already draws that way (a `Kpi` label, a table group), with
+  tiny labels the library already draws that way (a table group), with
   `tracking-wide`.
 
 ### Spacing and width
