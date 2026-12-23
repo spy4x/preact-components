@@ -106,9 +106,9 @@ describe("Kbd", () => {
   })
 
   it("asks for the text form of every other named glyph, so axe can judge its contrast", () => {
-    const html = render(<Kbd keys="ctrl+alt+shift+left right" apple />)
+    const html = render(<Kbd keys="ctrl+alt+shift+left right up down" apple />)
     const glyphs = [...html.matchAll(/<span aria-hidden="true">([^<]*)<\/span>/g)].map((m) => m[1])
-    expect(glyphs).toEqual(["⌃", "⌥", "⇧", "←", "→"].map((glyph) => glyph + "\uFE0E"))
+    expect(glyphs).toEqual(["⌃", "⌥", "⇧", "←", "→", "↑", "↓"].map((glyph) => glyph + "\uFE0E"))
   })
 
   it("draws Ctrl on the server when the platform is left to the browser, even on a Mac", () => {

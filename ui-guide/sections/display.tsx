@@ -1958,7 +1958,7 @@ function ZoomableImagesDemo() {
 }
 
 /** Combinations `Kbd` draws, each on both platforms; the last is a sequence of two presses. */
-const kbdCombos = ["mod+k", "mod+shift+p", "alt+up", "ctrl+left", "ctrl+right", "?", "esc", "g t"]
+const kbdCombos = ["mod+k", "mod+shift+p", "alt+up", "ctrl+left", "shift+right", "?", "esc", "g t"]
 
 /** One file name in an English sentence and in an Arabic one, right to left. */
 function IsolatedDemo() {
