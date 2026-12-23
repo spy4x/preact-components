@@ -1,12 +1,16 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { render as mountRender } from "preact"
 import { render } from "preact-render-to-string"
+import { act } from "preact/test-utils"
 import {
   counterText,
   describedImages,
+  isInVideoScrubBar,
   Lightbox,
   type LightboxImage,
   swipeStep,
+  VIDEO_SCRUB_BAR_PX,
   wrapIndex,
 } from "./lightbox.tsx"
 
@@ -369,5 +373,469 @@ describe("Lightbox", () => {
     expect(html).toMatch(/<button type="button" aria-label="Previous image" class="absolute /)
     expect(html).toMatch(/<button type="button" aria-label="Next image" class="absolute /)
     expect(html.indexOf('aria-label="Next image"')).toBeLessThan(html.indexOf("<img"))
+  })
+})
+
+/** Minimal DOM node for mounted Preact tests of Lightbox lifecycle, touch and keyboard guards. */
+class StubNode extends EventTarget {
+  nodeType: number
+  tagName: string
+  localName: string
+  childNodes: StubNode[] = []
+  parentNode: StubNode | null = null
+  attrs = new Map<string, string>()
+  style: Record<string, string> = {}
+  data = ""
+  nodeValue = ""
+  open = false
+  pauseCalls = 0
+  rect = { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 }
+  onclose = null
+  onerror = null
+  onclick = null
+  onkeydown = null
+  ontouchstart = null
+  ontouchend = null
+  ontouchcancel = null
+
+  constructor(private doc: StubDocument, tag: string, nodeType = 1) {
+    super()
+    this.nodeType = nodeType
+    this.localName = tag.toLowerCase()
+    this.tagName = tag.toUpperCase()
+  }
+
+  get firstChild(): StubNode | null {
+    return this.childNodes[0] ?? null
+  }
+  get lastChild(): StubNode | null {
+    return this.childNodes[this.childNodes.length - 1] ?? null
+  }
+  get nextSibling(): StubNode | null {
+    if (!this.parentNode) return null
+    const idx = this.parentNode.childNodes.indexOf(this)
+    return idx >= 0 ? this.parentNode.childNodes[idx + 1] ?? null : null
+  }
+  get textContent(): string {
+    if (this.nodeType === 3) return this.data
+    return this.childNodes.map((child) => child.textContent).join("")
+  }
+  set textContent(value: string) {
+    this.childNodes = value ? [new StubNode(this.doc, "#text", 3)] : []
+    if (this.childNodes[0]) this.childNodes[0].data = value
+  }
+  get className(): string {
+    return this.attrs.get("class") ?? ""
+  }
+  set className(value: string) {
+    this.attrs.set("class", value)
+  }
+
+  setAttribute(name: string, value: string) {
+    this.attrs.set(name, String(value))
+  }
+  removeAttribute(name: string) {
+    this.attrs.delete(name)
+  }
+  getAttribute(name: string): string | null {
+    return this.attrs.get(name) ?? null
+  }
+  contains(node: StubNode | null): boolean {
+    if (node === this) return true
+    return this.childNodes.some((child) => child.contains(node))
+  }
+  insertBefore(child: StubNode, before: StubNode | null): StubNode {
+    if (child.parentNode) child.parentNode.removeChild(child)
+    child.parentNode = this
+    const at = before ? this.childNodes.indexOf(before) : -1
+    if (at >= 0) this.childNodes.splice(at, 0, child)
+    else this.childNodes.push(child)
+    return child
+  }
+  appendChild(child: StubNode): StubNode {
+    return this.insertBefore(child, null)
+  }
+  removeChild(child: StubNode): StubNode {
+    const at = this.childNodes.indexOf(child)
+    if (at >= 0) this.childNodes.splice(at, 1)
+    child.parentNode = null
+    return child
+  }
+  find(tag: string): StubNode | null {
+    const target = tag.toLowerCase()
+    for (const child of this.childNodes) {
+      if (child.localName === target) return child
+      const nested = child.find(target)
+      if (nested) return nested
+    }
+    return null
+  }
+  findByAttr(name: string, value: string): StubNode | null {
+    for (const child of this.childNodes) {
+      if (child.getAttribute(name) === value) return child
+      const nested = child.findByAttr(name, value)
+      if (nested) return nested
+    }
+    return null
+  }
+  showModal() {
+    this.open = true
+  }
+  close() {
+    if (!this.open) return
+    this.open = false
+    this.dispatchEvent(new Event("close"))
+  }
+  pause() {
+    this.pauseCalls++
+  }
+  focus() {
+    this.doc.activeElement = this
+  }
+  getBoundingClientRect() {
+    return this.rect
+  }
+  getRootNode() {
+    return this.doc
+  }
+}
+
+class StubDocument {
+  body: StubNode
+  activeElement: StubNode | null = null
+  constructor() {
+    this.body = new StubNode(this, "body")
+  }
+  createElement(tag: string): StubNode {
+    return new StubNode(this, tag)
+  }
+  createElementNS(_ns: string, tag: string): StubNode {
+    return new StubNode(this, tag)
+  }
+  createTextNode(text: string): StubNode {
+    const node = new StubNode(this, "#text", 3)
+    node.data = text
+    node.nodeValue = text
+    return node
+  }
+}
+
+function withMountedLightbox(
+  run: (ctx: {
+    doc: StubDocument
+    host: StubNode
+    draw: (props: {
+      images: readonly LightboxImage[]
+      index: number
+      open: boolean
+      onClose?: () => void
+      onIndexChange?: (index: number) => void
+      renderHeaderActions?: (item: LightboxImage, index: number) => unknown
+    }) => void
+  }) => void,
+) {
+  const prevDocument = (globalThis as { document?: unknown }).document
+  const prevGetComputedStyle = (globalThis as { getComputedStyle?: unknown }).getComputedStyle
+  const doc = new StubDocument()
+  const host = doc.createElement("div")
+  doc.body.appendChild(host)
+  Object.assign(globalThis, {
+    document: doc,
+    getComputedStyle: () => ({ direction: "ltr" }),
+  })
+  const draw = (
+    props: Parameters<Parameters<typeof withMountedLightbox>[0]>[0]["draw"] extends (
+      p: infer P,
+    ) => void ? P
+      : never,
+  ) => {
+    act(() => {
+      mountRender(
+        <Lightbox
+          images={props.images}
+          index={props.index}
+          open={props.open}
+          onClose={props.onClose ?? (() => {})}
+          onIndexChange={props.onIndexChange ?? (() => {})}
+          renderHeaderActions={props.renderHeaderActions as never}
+        />,
+        host as unknown as Element,
+      )
+    })
+  }
+  try {
+    run({ doc, host, draw })
+  } finally {
+    act(() => mountRender(null, host as unknown as Element))
+    if (prevDocument === undefined) delete (globalThis as { document?: unknown }).document
+    else (globalThis as { document?: unknown }).document = prevDocument
+    if (prevGetComputedStyle === undefined) {
+      delete (globalThis as { getComputedStyle?: unknown }).getComputedStyle
+    } else (globalThis as { getComputedStyle?: unknown }).getComputedStyle = prevGetComputedStyle
+  }
+}
+
+const VIDEOS: LightboxImage[] = [
+  {
+    src: "https://acme.example/video/a.mp4",
+    alt: "First clip",
+    kind: "video",
+    poster: "https://acme.example/video/a.jpg",
+    mimeType: "video/mp4",
+  },
+  {
+    src: "https://acme.example/video/b.webm",
+    alt: "Second clip",
+    kind: "video",
+  },
+  IMAGES[0],
+]
+
+describe("isInVideoScrubBar", () => {
+  const rect = { top: 100, bottom: 400, left: 50, right: 450 }
+
+  it("returns true inside the bottom 56px of the video rect", () => {
+    expect(VIDEO_SCRUB_BAR_PX).toBe(56)
+    expect(isInVideoScrubBar(rect, 200, 400 - 56)).toBe(true)
+    expect(isInVideoScrubBar(rect, 200, 399)).toBe(true)
+    expect(isInVideoScrubBar(rect, 200, 400)).toBe(true)
+  })
+
+  it("returns false above the bottom 56px or outside the video rect", () => {
+    expect(isInVideoScrubBar(rect, 200, 400 - 57)).toBe(false)
+    expect(isInVideoScrubBar(rect, 49, 380)).toBe(false)
+    expect(isInVideoScrubBar(rect, 451, 380)).toBe(false)
+    expect(isInVideoScrubBar(rect, 200, 401)).toBe(false)
+    expect(isInVideoScrubBar({ top: 0, bottom: 0, left: 0, right: 0 }, 0, 0)).toBe(false)
+  })
+})
+
+describe("Lightbox video items", () => {
+  it("renders a video with controls, playsinline, metadata preload, poster, aria-label and source when mimeType is given", () => {
+    const html = render(
+      <Lightbox images={VIDEOS} index={0} open onClose={() => {}} onIndexChange={() => {}} />,
+    )
+
+    expect(html).toContain("<video")
+    expect(html).not.toContain("<img")
+    expect(html).toMatch(/<video [^>]*controls/)
+    expect(html).toMatch(/<video [^>]*playsinline/)
+    expect(html).toMatch(/<video [^>]*preload="metadata"/)
+    expect(html).toMatch(/<video [^>]*poster="https:\/\/acme\.example\/video\/a\.jpg"/)
+    expect(html).toMatch(/<video [^>]*aria-label="First clip"/)
+    expect(html).toMatch(/<video [^>]*class="[^"]*max-h-full max-w-full object-contain/)
+    expect(html).toMatch(
+      /<source src="https:\/\/acme\.example\/video\/a\.mp4" type="video\/mp4"/,
+    )
+    expect(html).not.toMatch(/<video [^>]*\bsrc=/)
+  })
+
+  it("puts src directly on the video element when mimeType is omitted", () => {
+    const html = render(
+      <Lightbox images={VIDEOS} index={1} open onClose={() => {}} onIndexChange={() => {}} />,
+    )
+
+    expect(html).toMatch(/<video [^>]*src="https:\/\/acme\.example\/video\/b\.webm"/)
+    expect(html).not.toContain("<source")
+  })
+
+  it("shows a fallback message and Open file link when the video fails to load, and resets on src or index change", () => {
+    withMountedLightbox(({ host, draw }) => {
+      draw({ images: VIDEOS, index: 0, open: true })
+      const source = host.find("source")!
+      expect(source).not.toBeNull()
+
+      act(() => {
+        source.dispatchEvent(new Event("error"))
+      })
+
+      expect(host.textContent).toContain("Could not play this video")
+      const link = host.find("a")!
+      expect(link).not.toBeNull()
+      expect(link.getAttribute("href")).toBe("https://acme.example/video/a.mp4")
+      expect(link.getAttribute("target")).toBe("_blank")
+      expect(link.getAttribute("rel")).toBe("noopener noreferrer")
+      expect(link.textContent).toBe("Open file")
+
+      // Changing index clears the error state so the next item renders its video.
+      draw({ images: VIDEOS, index: 1, open: true })
+      expect(host.textContent).not.toContain("Could not play this video")
+      const video2 = host.find("video")!
+      expect(video2).not.toBeNull()
+
+      // Failing on <video> directly also triggers the fallback, and changing src resets it.
+      act(() => {
+        video2.dispatchEvent(new Event("error"))
+      })
+      expect(host.textContent).toContain("Could not play this video")
+      draw({
+        images: [VIDEOS[0], { ...VIDEOS[1], src: "https://acme.example/video/b2.webm" }],
+        index: 1,
+        open: true,
+      })
+      expect(host.textContent).not.toContain("Could not play this video")
+      expect(host.find("video")).not.toBeNull()
+    })
+  })
+
+  it("supports custom videoErrorLabel and openFileLabel", () => {
+    withMountedLightbox(({ host }) => {
+      act(() => {
+        mountRender(
+          <Lightbox
+            images={[VIDEOS[1]]}
+            index={0}
+            open
+            onClose={() => {}}
+            onIndexChange={() => {}}
+            videoErrorLabel="Playback failed"
+            openFileLabel="Download clip"
+          />,
+          host as unknown as Element,
+        )
+      })
+      act(() => {
+        host.find("video")!.dispatchEvent(new Event("error"))
+      })
+      expect(host.textContent).toContain("Playback failed")
+      expect(host.find("a")!.textContent).toBe("Download clip")
+    })
+  })
+
+  it("pauses the video when index changes, when open becomes false, and on dialog close", () => {
+    withMountedLightbox(({ host, draw }) => {
+      draw({ images: VIDEOS, index: 0, open: true })
+      const video0 = host.find("video")!
+      expect(video0.pauseCalls).toBe(0)
+
+      // Index change pauses the active video.
+      draw({ images: VIDEOS, index: 1, open: true })
+      expect(video0.pauseCalls).toBeGreaterThanOrEqual(1)
+
+      // open -> false pauses the active video.
+      const video1 = host.find("video")!
+      draw({ images: VIDEOS, index: 1, open: false })
+      expect(video1.pauseCalls).toBeGreaterThanOrEqual(1)
+
+      // Reopen and close via native dialog.close() (Escape / Close button / backdrop click).
+      draw({ images: VIDEOS, index: 1, open: true })
+      const videoReopened = host.find("video")!
+      const dialog = host.find("dialog")!
+      act(() => dialog.close())
+      expect(videoReopened.pauseCalls).toBeGreaterThanOrEqual(1)
+    })
+  })
+
+  it("ignores touch swipes starting in the bottom 56px of the video, while swipes above still page", () => {
+    withMountedLightbox(({ host, draw }) => {
+      const steps: number[] = []
+      draw({ images: VIDEOS, index: 0, open: true, onIndexChange: (next) => steps.push(next) })
+      const dialog = host.find("dialog")!
+      const video = host.find("video")!
+      video.rect = { top: 100, bottom: 400, left: 40, right: 440, width: 400, height: 300 }
+
+      const touchEvent = (type: string, x: number, y: number, active: boolean) => {
+        const event = new Event(type) as unknown as {
+          touches: { clientX: number; clientY: number }[]
+          changedTouches: { clientX: number; clientY: number }[]
+        }
+        event.touches = active ? [{ clientX: x, clientY: y }] : []
+        event.changedTouches = [{ clientX: x, clientY: y }]
+        dialog.dispatchEvent(event as unknown as Event)
+      }
+
+      // Swipe starting in the bottom 56px (y = 370 >= 400 - 56 = 344): ignored.
+      touchEvent("touchstart", 300, 370, true)
+      touchEvent("touchend", 150, 370, false)
+      expect(steps).toEqual([])
+
+      // Swipe starting above the bottom 56px (y = 250 < 344): steps forward.
+      touchEvent("touchstart", 300, 250, true)
+      touchEvent("touchend", 150, 250, false)
+      expect(steps).toEqual([1])
+    })
+  })
+
+  it("lets ArrowLeft and ArrowRight pass through when focus is on the video, and steps slides when elsewhere", () => {
+    withMountedLightbox(({ doc, host, draw }) => {
+      const steps: number[] = []
+      draw({ images: VIDEOS, index: 0, open: true, onIndexChange: (next) => steps.push(next) })
+      const dialog = host.find("dialog")!
+      const video = host.find("video")!
+
+      // Focus on <video>: ArrowRight / ArrowLeft pass through for native seeking.
+      video.focus()
+      const onVideoRight = Object.assign(new Event("keydown", { cancelable: true }), {
+        key: "ArrowRight",
+      })
+      dialog.dispatchEvent(onVideoRight)
+      const onVideoLeft = Object.assign(new Event("keydown", { cancelable: true }), {
+        key: "ArrowLeft",
+      })
+      dialog.dispatchEvent(onVideoLeft)
+      expect(steps).toEqual([])
+      expect(onVideoRight.defaultPrevented).toBe(false)
+      expect(onVideoLeft.defaultPrevented).toBe(false)
+
+      // Focus elsewhere in dialog (e.g. Close button): ArrowRight steps slides.
+      doc.activeElement = host.findByAttr("aria-label", "Close")
+      const onCloseRight = Object.assign(new Event("keydown", { cancelable: true }), {
+        key: "ArrowRight",
+      })
+      dialog.dispatchEvent(onCloseRight)
+      expect(steps).toEqual([1])
+      expect(onCloseRight.defaultPrevented).toBe(true)
+    })
+  })
+})
+
+describe("Lightbox renderHeaderActions", () => {
+  it("renders header actions in the top-start safe-area bar opposite Close and passes filtered index", () => {
+    const seen: Array<{ src: string; index: number }> = []
+    const images = [{ src: "https://acme.example/img/x.png", alt: "" }, ...VIDEOS]
+    const html = render(
+      <Lightbox
+        images={images}
+        index={0}
+        open
+        onClose={() => {}}
+        onIndexChange={() => {}}
+        renderHeaderActions={(item, index) => {
+          seen.push({ src: item.src, index })
+          return <button type="button" data-e2e="custom-action">Star</button>
+        }}
+      />,
+    )
+
+    expect(seen).toEqual([{ src: "https://acme.example/video/a.mp4", index: 0 }])
+    expect(html).toContain('data-e2e="custom-action"')
+    expect(html).toMatch(
+      /class="pointer-events-auto absolute z-10 flex items-center gap-2 top-\[max\(--spacing\(4\),env\(safe-area-inset-top,0px\)\)\] start-\[max\(--spacing\(4\),env\(safe-area-inset-left,0px\),env\(safe-area-inset-right,0px\)\)\]/,
+    )
+  })
+
+  it("keeps Escape close and focus restore working when header actions are rendered", () => {
+    withMountedLightbox(({ doc, host, draw }) => {
+      const trigger = doc.createElement("button")
+      doc.body.appendChild(trigger)
+      trigger.focus()
+
+      let closed = 0
+      draw({
+        images: VIDEOS,
+        index: 0,
+        open: true,
+        onClose: () => {
+          closed++
+        },
+        renderHeaderActions: () => <button type="button">Star</button>,
+      })
+
+      const dialog = host.find("dialog")!
+      expect(dialog.open).toBe(true)
+      act(() => dialog.close())
+      expect(closed).toBe(1)
+      expect(doc.activeElement).toBe(trigger)
+    })
   })
 })

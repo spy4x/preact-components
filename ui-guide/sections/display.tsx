@@ -362,6 +362,27 @@ const belowLightboxImages: LightboxImage[] = [
 ]
 
 /**
+ * The images and clips {@link LightboxDemo}'s "video & header actions" button opens: the shared
+ * test clip, an image, and a missing video URL whose load failure shows the fallback link.
+ */
+const videoLightboxImages: LightboxImage[] = [
+  {
+    src: "video-demo/clip.mp4",
+    alt: "A four-second test clip",
+    kind: "video",
+    poster: "video-demo/poster.webp",
+    mimeType: "video/mp4",
+  },
+  { src: placeholder("2563eb"), alt: "A blue rectangle" },
+  {
+    src: "data:video/mp4,invalid",
+    alt: "An unplayable video clip",
+    kind: "video",
+    mimeType: "video/mp4",
+  },
+]
+
+/**
  * `Lightbox` on its own, outside `ImageGallery`. The first three buttons stand in for whatever
  * trigger a caller already has, each opening the dialog on a different position, so `index` and
  * `open` are visibly the caller's own state; the third opens the tall screenshot with a two-line
@@ -375,6 +396,8 @@ function LightboxDemo() {
   const openIndex = useSignal<number | null>(null)
   const emptyOpen = useSignal(false)
   const belowIndex = useSignal<number | null>(null)
+  const videoIndex = useSignal<number | null>(null)
+  const starred = useSignal(false)
   const preview = useSignal<"close" | "unmount" | null>(null)
   const previewTimer = useRef<ReturnType<typeof setTimeout>>()
   const closeRequests = useSignal(0)
@@ -422,6 +445,14 @@ function LightboxDemo() {
           onClick={() => belowIndex.value = 0}
         >
           Open with controls below
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          data-e2e="lightbox-video-open"
+          onClick={() => videoIndex.value = 0}
+        >
+          Open video & actions
         </Button>
         <Button
           variant="outline"
@@ -474,6 +505,29 @@ function LightboxDemo() {
           onClose={() => belowIndex.value = null}
           onIndexChange={(next) => belowIndex.value = next}
           controls="below"
+        />
+      </div>
+      <div data-e2e="lightbox-video">
+        <Lightbox
+          images={videoLightboxImages}
+          index={videoIndex.value ?? 0}
+          open={videoIndex.value !== null}
+          onClose={() => {
+            closeRequests.value++
+            videoIndex.value = null
+          }}
+          onIndexChange={(next) => videoIndex.value = next}
+          renderHeaderActions={(_item, idx) => (
+            <button
+              type="button"
+              data-e2e="lightbox-header-star"
+              aria-pressed={starred.value}
+              onClick={() => starred.value = !starred.value}
+              class="cursor-pointer rounded-full bg-scrim px-3 py-2 text-xs font-medium text-scrim-foreground ring-1 ring-(--color-scrim-foreground)/40 hover:ring-(--color-scrim-foreground) focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-(--color-scrim-foreground)"
+            >
+              {starred.value ? `Starred #${idx + 1}` : `Star #${idx + 1}`}
+            </button>
+          )}
         />
       </div>
       <div data-e2e="lightbox-preview">
@@ -3110,6 +3164,27 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         name: "images[].webpSrc",
         type: "string",
         description: "The image as WebP, offered first in a `<picture>` with `src` as fallback.",
+      },
+      {
+        name: "images[].kind",
+        type: `"image" | "video"`,
+        default: `"image"`,
+        description: "Whether the item renders as an image or a `<video>`.",
+      },
+      {
+        name: "images[].poster",
+        type: "string",
+        description: "Poster image URL shown before a video item plays.",
+      },
+      {
+        name: "images[].mimeType",
+        type: "string",
+        description: "Optional MIME type for a video item, rendered through `<source>`.",
+      },
+      {
+        name: "renderHeaderActions",
+        type: "(item: LightboxImage, index: number) => ComponentChildren",
+        description: "Optional controls rendered in the top-start corner opposite Close.",
       },
     ],
     snippet: `<Lightbox

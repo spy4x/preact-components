@@ -120,7 +120,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `InlineEdit` (`inline-edit`): `value`, `onSave` (may return a promise), `editLabel?`, `inputLabel?`, `savingLabel?`, `errorMessage?`, `disabled?`, `textId?` (names a heading around it), `dataE2E?`
 - `KanbanBoard` (`kanban-board`): `columns`, `items`, `renderItem`, `itemLabel`, `onMove`, `onOpen?`, `labels?`, `headingLevel?` — controlled; touch or mouse drag, and keyboard moves
 - `LayoutCustomiser` (`layout-customiser`): `open`, `onClose`, `title`, `items` (`{ id, title, hidden }[]`), `onChange(layout)`, `onReset?`, `error?`, `labels?` (`close` names the header's ✕), `sortableListLabels?` (the inner `SortableList`'s words: handle names, instructions, announcements)
-- `Lightbox` (`lightbox`): `images`, `index`, `open`, `onClose`, `onIndexChange`, `label?`, `closeLabel?`, `previousLabel?`, `nextLabel?`, `counterLabel?`, `controls?`, `caption?`
+- `Lightbox` (`lightbox`): `images`, `index`, `open`, `onClose`, `onIndexChange`, `label?`, `closeLabel?`, `previousLabel?`, `nextLabel?`, `videoErrorLabel?`, `openFileLabel?`, `counterLabel?`, `controls?`, `caption?`, `renderHeaderActions?`
 - `Link` (`link`): `href`, `navigate?` (router port), `class`, native anchor attrs — a real `<a>`; a plain click goes through `navigate`
 - `ListField` (`list-field`): `id`, `label` (the `<legend>`), `value` (`string[]`), `onChange`, `max?`, `maxLength?`, `name?`, `placeholder?`, `hint?`, `error?`, `disabled?`, `multiline?` (each line a textarea that grows as it wraps), `labels?` — Enter adds a line, Backspace in an empty one removes it
 - `LanguageButton` (`language-picker`): The `LanguageDialog` props without `open` and `onClose`, plus `buttonDataE2E?` — a ghost button with `IconGlobe` and the language in use named in itself, opening the dialog; focus returns to it on close
@@ -1821,6 +1821,14 @@ against and a 780×1688 image fits a 1440×900 window, `<picture>` or not.
 
 **An image with `webpSrc` renders inside a `<picture>`**, with that as its `image/webp` source and
 `src` as the fallback.
+
+**An item with `kind: "video"` renders a `<video controls playsinline preload="metadata">`** (with a
+`<source>` when `mimeType` is set, or `src` directly), optional `poster`, and pauses whenever the
+index changes or the dialog closes. If loading fails, it shows `videoErrorLabel` and a direct
+`openFileLabel` link, resetting when `src` or `index` changes. Swipes starting in the bottom 56 px
+scrub bar (`VIDEO_SCRUB_BAR_PX`, checked by `isInVideoScrubBar`) are ignored, and `ArrowLeft`/
+`ArrowRight` pass through when focus is on `<video>`. **`renderHeaderActions`** places optional
+controls at the top-start edge opposite Close.
 
 **`label` can name the dialog after the image it shows.** A string (default `"Image viewer"`) names
 every image the same; a function, `(image, position, total) => string`, is called for the open
@@ -3629,6 +3637,8 @@ and will be removed in the next major release.
   end; a `total` of `0` or less answers `0`.
 - `counterText(position, total)` is the counter's English wording, `"3 of 8"`. The counter itself
   defaults to the `Lightbox.counterLabel` catalog entry, and the `counterLabel` prop replaces it.
+- `isInVideoScrubBar(rect, clientX, clientY)` checks whether a touch point sits in the bottom
+  `VIDEO_SCRUB_BAR_PX` (`56`) pixels of a `<video>` element's box.
 
 ### CurrencyField (`./currency-field`)
 
