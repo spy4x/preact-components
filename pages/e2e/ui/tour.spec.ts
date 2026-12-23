@@ -89,6 +89,9 @@ export const specs: Spec[] = [
       "Next moves focus to the next heading beside its target, handing the first target back",
     pageId: "ui",
     run: async (page) => {
+      // Tab out of the step scrolls smoothly to the next control, and that scroll can win over the
+      // one that brings step 2's target into view.
+      await page.emulateMedia({ reducedMotion: "reduce" })
       const { step, next, newProject } = await startedTour(page)
       await onStep(step, "Search everything")
 
