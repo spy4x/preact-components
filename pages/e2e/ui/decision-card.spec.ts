@@ -192,23 +192,31 @@ export const specs: readonly Spec[] = [
       await card.scrollIntoViewIfNeeded()
       const empty = panel.getByText("Answers stay in this demo; nothing is sent.", { exact: true })
       const typed = panel.getByText("Your note stays in this demo too.", { exact: true })
+      async function checkNotice(line: Locator, action: string) {
+        await line.waitFor()
+        const id = await line.getAttribute("id")
+        const button = panel.getByRole("button", { name: action, exact: true })
+        if (!id || await button.getAttribute("aria-describedby") !== id) {
+          throw new Error(`${action} must refer to the current notice`)
+        }
+      }
       await empty.waitFor()
       await panel.getByRole("button", { name: "Add a note or your own answer" }).click()
       const note = panel.getByRole("textbox", { name: "Note or your own answer", exact: true })
       await note.fill("   ")
       await empty.waitFor()
       await note.fill("  remark  ")
-      await typed.waitFor()
+      await checkNotice(typed, "Send own answer")
       await note.fill("")
-      await empty.waitFor()
+      await checkNotice(empty, "Send own answer")
 
       await panel.getByRole("button", { name: /^Wait a week/ }).click()
       const answer = panel.getByRole("textbox", { name: "Your answer", exact: true })
       await empty.waitFor()
       await answer.fill("Falkenstein")
-      await typed.waitFor()
+      await checkNotice(typed, "Send answer")
       await answer.fill("")
-      await empty.waitFor()
+      await checkNotice(empty, "Send answer")
     },
   },
   {

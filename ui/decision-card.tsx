@@ -245,6 +245,7 @@ export function DecisionCard(
   const overflowing = useSignal((context ?? "").split("\n").length > FOLDED_LINES)
   const trimmed = text.value.trim()
   const noticeLine = typeof notice === "function" ? notice(trimmed) || undefined : notice
+  const noticeId = noticeLine || noticeLine === 0 ? `${id}-notice` : undefined
 
   useEffect(() => {
     if (autoFocus) heading.current?.focus()
@@ -358,6 +359,7 @@ export function DecisionCard(
             <DecisionButton
               dismissals={dismissals}
               key={option.id}
+              aria-describedby={noticeId}
               variant="outline"
               class={OPTION_CLASS}
               disabled={pending}
@@ -424,6 +426,7 @@ export function DecisionCard(
                 class="max-sm:min-h-11"
                 disabled={pending || trimmed === ""}
                 hotkey={sendKey}
+                aria-describedby={noticeId}
                 onClick={() => onSend(trimmed)}
               >
                 {answering ? words.sendAnswer : words.sendOwnAnswer}
@@ -436,6 +439,7 @@ export function DecisionCard(
                 class="max-sm:min-h-11"
                 disabled={pending}
                 hotkey={hotkeys ? "e" : undefined}
+                aria-describedby={noticeId}
                 onClick={() => onDone(trimmed)}
               >
                 {words.markDone}
@@ -445,7 +449,7 @@ export function DecisionCard(
         )}
       </div>
 
-      {noticeLine !== undefined && <p class="text-xs text-muted">{noticeLine}</p>}
+      {noticeId && <p id={noticeId} class="text-xs text-muted">{noticeLine}</p>}
     </section>
   )
 }
