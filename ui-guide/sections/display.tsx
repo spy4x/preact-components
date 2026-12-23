@@ -1981,7 +1981,7 @@ function IsolatedDemo() {
 function KbdDemo() {
   return (
     <Stack>
-      <div class="grid grid-cols-2 items-center gap-2 text-sm">
+      <div class="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 text-sm">
         <span class={`col-span-2 ${demoNote}`}>keys</span>
         <span class={demoNote}>{"apple={false}"}</span>
         <span class={demoNote}>apple</span>

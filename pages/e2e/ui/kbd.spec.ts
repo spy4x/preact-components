@@ -65,7 +65,7 @@ function comparisonSpec(palette: "light" | "dark" | "ink"): Spec {
       }
       const grid = page.locator(COMPARISON)
       const faults: string[] = []
-      for (const width of [360, 390, 1440]) {
+      for (const width of [320, 360, 390, 1440]) {
         await page.setViewportSize({ width, height: 900 })
         const measured = await grid.evaluate(measure)
         if (measured.rows !== ROWS) {
@@ -79,7 +79,7 @@ function comparisonSpec(palette: "light" | "dark" | "ink"): Spec {
         page,
         ["span:nth-child(-n+3)", "code", "code + span"].map((part) => `${COMPARISON} > ${part}`),
       )
-      return `${ROWS} combinations apart at 360, 390 and 1440px; axe ${axe}`
+      return `${ROWS} combinations apart at 320, 360, 390 and 1440px; axe ${axe}`
     },
   }
 }
