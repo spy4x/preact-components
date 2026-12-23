@@ -732,7 +732,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
     at?.takesText ? "" : !at && !remoteMode && text.startsWith(">") ? text.slice(1).trim() : text
   /**
    * The options listed at `at` (the top level when `undefined`) for `text`, ungrouped; and,
-   * when a built-in filter listed them in a local palette, how many matched, which may be more.
+   * when a built-in filter listed them, how many matched, which may be more.
    */
   const listFor = (at: T | undefined, text: string): [readonly T[], number?] => {
     const current = latest.current
@@ -746,10 +746,8 @@ export function CommandPalette<T extends CommandPaletteOption>(
       : current.options!
     const needle = needleFor(at, text)
     const filter = (!remoteMode && current.filter) || matchOptions
-    // A `search` palette's submenu and a caller's own filter are listed as they come.
-    if (remoteMode || (filter !== matchOptions && filter !== rankOptions)) {
-      return [filter(options, needle)]
-    }
+    // A caller's own filter is listed as it comes.
+    if (filter !== matchOptions && filter !== rankOptions) return [filter(options, needle)]
     // Asked for every match at once, so the ones past the cut are counted.
     const all = (filter as typeof matchOptions<T>)(options, needle, Infinity)
     return [all.slice(0, LIST_LIMIT), all.length]
@@ -1371,7 +1369,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
               <button
                 type="button"
                 aria-label={labels.back}
-                data-e2e={dataE2E === undefined ? undefined : `${dataE2E}-back`}
+                data-e2e={dataE2E && `${dataE2E}-back`}
                 // Focus stays in the field, as on a row.
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={back}
@@ -1385,7 +1383,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
               }
               <span
                 id={crumbId}
-                data-e2e={dataE2E === undefined ? undefined : `${dataE2E}-path`}
+                data-e2e={dataE2E && `${dataE2E}-path`}
                 class="max-w-[50%] shrink-0 truncate rounded-md bg-selected-soft px-2 py-1 text-sm font-medium text-selected"
               >
                 {levels.map((option) => option.label).join(" › ")}
@@ -1436,7 +1434,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
           {remote.value.status === Status.SLOW && flat.length > 0 && (
             <span
               aria-hidden="true"
-              data-e2e={dataE2E === undefined ? undefined : `${dataE2E}-searching`}
+              data-e2e={dataE2E && `${dataE2E}-searching`}
               class={join(SIDE_LABEL, "text-muted")}
             >
               {labels.loading}
@@ -1448,7 +1446,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
           {remote.value.status === Status.ERROR && flat.length > 0 && (
             <span
               aria-hidden="true"
-              data-e2e={dataE2E === undefined ? undefined : `${dataE2E}-failed`}
+              data-e2e={dataE2E && `${dataE2E}-failed`}
               class={join(SIDE_LABEL, "text-danger")}
             >
               {labels.error}
@@ -1472,7 +1470,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
           <button
             type="button"
             aria-label={labels.close}
-            data-e2e={dataE2E === undefined ? undefined : `${dataE2E}-close`}
+            data-e2e={dataE2E && `${dataE2E}-close`}
             onClick={close}
             class="-me-2 flex size-11 shrink-0 sm:size-9 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-foreground"
           >
@@ -1492,7 +1490,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
           }
           <p
             role="status"
-            data-e2e={dataE2E === undefined ? undefined : `${dataE2E}-status`}
+            data-e2e={dataE2E && `${dataE2E}-status`}
             class={flat.length === 0
               // A failed search in the danger colour, so it does not read as "nothing matched".
               ? `m-2 px-3 py-6 text-center text-sm ${
@@ -1507,7 +1505,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
           </p>
           <p
             role="status"
-            data-e2e={dataE2E === undefined ? undefined : `${dataE2E}-count`}
+            data-e2e={dataE2E && `${dataE2E}-count`}
             class="sr-only"
           >
             {countText}
@@ -1518,7 +1516,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
           }
           {corrected !== undefined && (
             <p
-              data-e2e={dataE2E === undefined ? undefined : `${dataE2E}-corrected`}
+              data-e2e={dataE2E && `${dataE2E}-corrected`}
               dir="auto"
               class="mx-2 px-3 pt-3 text-xs text-muted [overflow-wrap:anywhere]"
             >
@@ -1574,7 +1572,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
         {flat.length > 0 && (
           <div
             aria-hidden="true"
-            data-e2e={dataE2E === undefined ? undefined : `${dataE2E}-keys`}
+            data-e2e={dataE2E && `${dataE2E}-keys`}
             class="hidden flex-wrap items-center gap-x-4 gap-y-1 border-t border-subtle px-4 py-2 text-xs text-muted sm:pointer-fine:flex"
           >
             <span class="inline-flex items-center gap-1">
