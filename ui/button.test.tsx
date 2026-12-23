@@ -297,7 +297,7 @@ describe("Button hotkey", () => {
     const html = render(<Button hotkey="n">New note</Button>)
     expect(html).toContain('aria-keyshortcuts="N"')
     expect(html).toMatch(
-      /New note<span aria-hidden="true" data-hotkey-hint class="hidden pointer-fine:inline-flex"><kbd[^>]*>N<\/kbd><\/span><\/button>/,
+      /New note<span aria-hidden="true" data-hotkey-hint[^>]*><kbd[^>]*>N<\/kbd><\/span><\/button>/,
     )
   })
 

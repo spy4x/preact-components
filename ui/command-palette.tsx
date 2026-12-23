@@ -266,7 +266,7 @@ export interface CommandPaletteTrigger {
   open: (query?: string) => void
   /**
    * The ref for the trigger's element, so focus goes back to it when the palette closes and the
-   * element that had focus as it opened is gone or hidden, or none had it, as after a hotkey
+   * element that had focus as it opened cannot take it back, or none had it, as after a hotkey
    * pressed on the page. Without it, focus then leaves the field.
    */
   ref: (element: HTMLElement | null) => void
@@ -283,11 +283,8 @@ export interface CommandPaletteTrigger {
 export interface CommandPaletteBaseProps<T extends CommandPaletteOption> {
   /**
    * Called with the option the reader picked, right after the palette's dialog is told to close:
-   * the browser has already put focus back where it was before the palette opened, but the
-   * palette's own close handling, which focuses that element or the trigger, runs later, as a
-   * separate task. Focus
-   * `onSelect` moves to an element outside the palette other than the trigger and the element
-   * focused before it stays there. An option with `run` runs that instead, and a disabled one
+   * focus moved outside the palette by `onSelect` stays there, including on the trigger.
+   * An option with `run` runs that instead, and a disabled one
    * (`disabledReason`) neither. `details` says whether the pick was the alternative one and carries
    * a `takesText` option's text.
    */
@@ -596,8 +593,8 @@ interface Remote<T> {
  * move through, as `Combobox` does. Home and End jump to either end, Enter picks the highlighted
  * result, and Escape, the close button or a click on the backdrop closes it, with focus back on the
  * element that had it before the palette opened: the trigger after a click, the field or button it
- * was opened from otherwise. When that element is gone or hidden, or none had focus, focus goes to
- * the trigger while it is drawn. `trigger` can be a function that draws a trigger of its own, or
+ * was opened from otherwise. When that element cannot take focus or none had it, focus goes to
+ * the trigger if it can take focus. `trigger` can be a function that draws a trigger of its own, or
  * none, and opens the palette with text already typed. `/` and ⌘K (Ctrl+K off Apple
  * platforms) open it unless `hotkeys` says otherwise, whatever trigger is drawn. The page behind
  * does not scroll while it is open.
@@ -666,7 +663,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
   }, [])
   /** The trigger focus goes back to: the custom one's element, or the palette's own button. */
   const triggerElement = () => typeof triggerShape === "function" ? custom.current : trigger.current
-  // What had focus when the palette opened: where focus goes back to while it is drawn.
+  // What had focus when the palette opened.
   const before = useRef<HTMLElement | null>(null)
   const id = useId()
   const query = useSignal(props.defaultQuery ?? "")
@@ -1312,13 +1309,10 @@ export function CommandPalette<T extends CommandPaletteOption>(
         onClose={() => {
           cancel()
           unlock()
-          // The browser has already put focus back where it was before the palette opened. A pick
-          // that moved it on since, such as a command that opened a dialog or a navigation that
-          // focused the new page, keeps it there.
-          const now = document.activeElement
-          const moved = now !== null && now !== document.body && now !== before.current &&
-            now !== triggerElement() && !dialog.current?.contains(now)
-          if (!moved) focusOnClose(triggerElement(), before.current, input.current)
+          focusOnClose(triggerElement(), before.current, input.current, () => {
+            const now = document.activeElement
+            return now !== null && now !== document.body && !dialog.current?.contains(now)
+          })
           before.current = null
           latest.current.onOpenChange?.(false)
         }}

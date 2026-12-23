@@ -39,6 +39,52 @@ const sevenInvoices: Invoice[] = "ABCDEFG".split("").map((letter) => ({
 
 function noop(): void {}
 
+Deno.test("windowing builds cells only for the initial ordered slice and preserves paging", () => {
+  const data = Array.from({ length: 1000 }, (_, id) => ({ id }))
+  const calls: number[] = []
+  const table = (rows: typeof data, windowing?: { rowHeight: number }, page?: number) => {
+    calls.length = 0
+    return render(
+      <DataTable
+        caption="Invoices"
+        rows={rows}
+        columns={[{
+          key: "id",
+          header: "Id",
+          render: (row) => {
+            calls.push(row.id)
+            return row.id
+          },
+        }]}
+        sort={[{ key: "id", direction: "desc" }]}
+        onSortChange={noop}
+        rowKey={(row) => row.id}
+        paging={page ? { page, pageSize: 3, onChange: noop } : undefined}
+        windowing={windowing}
+      />,
+    )
+  }
+  const windowing = { rowHeight: 64 }
+  table(data)
+  expect(calls.length).toBe(1000)
+  table(data, undefined, 2)
+  expect(calls).toEqual([996, 995, 994])
+  expect(table([], windowing)).toContain("No rows to show")
+  table(data.slice(0, 3), windowing)
+  expect(calls).toEqual([2, 1, 0])
+  const html = table(data, windowing)
+  expect(calls.length).toBe(12)
+  expect(calls).toEqual(Array.from({ length: 12 }, (_, i) => 999 - i))
+  expect(html).toContain('aria-rowcount="1001"')
+  expect(html).toContain('aria-rowindex="13"')
+  expect(html).toContain('data-row-key="988"')
+  table(data, windowing, 2)
+  expect(calls).toEqual([996, 995, 994])
+  for (const rowHeight of [0, -1, Infinity, NaN]) {
+    assertThrows(() => table(data, { rowHeight }), TypeError, "rowHeight")
+  }
+})
+
 /**
  * Every value a vnode carries that might hold more tree: not just `children`, but `DataTable`'s
  * own slot props (`headerSlot`, `bodySlots`, `footerSlot`) that `Table` — itself unevaluated here,
@@ -89,13 +135,15 @@ function pressHeader(tree: ComponentChild, label: string): void {
   onClick()
 }
 
-/**
- * Call a function component directly rather than through JSX, so its render actually runs.
- * `<DataTable {...props} />` alone only builds the vnode that *names* `DataTable`; nothing walks
- * inside it until a renderer calls it, and the tests here read the tree without one.
- */
+/** Capture the component's vnode tree with Preact's hook context active. */
 function evaluate<P>(component: (props: P) => ComponentChild, props: P): ComponentChild {
-  return component(props)
+  let tree: ComponentChild
+  function Capture() {
+    tree = component(props)
+    return null
+  }
+  render(<Capture />)
+  return tree
 }
 
 describe("DataTable", () => {

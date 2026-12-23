@@ -83,7 +83,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `CopyButton` (`copy-button`): `textToCopy` (string, or function read on click), `text?` (visible text; without it, the icon alone; deprecated `title`), `copy?` (port; `false` or a throw is a failure), `variant?` (`"outline"` or `"primary"`, for a button with `text`), `copiedLabel?`, `failedLabel?`, `data-*`, `hotkey?`
 - `CurrencyField` (`currency-field`): `value` (code or `null`), `onChange`, `options` (ts-libs `currencyOptions`), `recent?`, `id?`, `ariaLabel?` or `aria-labelledby?` (inside a `Field` its label names the input, and `ariaLabel` is left off), `required?`, `placeholder?`, `autoFocus?` (focuses with the list closed), `optionLabel?`, `optionNote?` (a muted second line under an option's name, ignored by search), `emptyMessage?`, `countMessage?`, `clearLabel?`, `requiredMessage?`, `class?`
 - `DashboardGrid` (`widget-card`): `items` (`{ id, size: "stat" | "full", content }[]`), `label`, `minStatWidth?` — consecutive stats share a row
-- `DataTable` (`data-table`): `columns`, `rows`, `rowKey`, `sort`, `onSortChange`, `caption`, `captionHidden?`, `empty?`, `paging?`, `mode?` (`"client"` default, or `"server"` with `paging.total`), `rowDataE2E?`, `cursor?` (`{ onOpen(row), enabled? }`: `j`/`k` highlight a row, Enter opens it, through `useRowCursor`), `class?`
+- `DataTable` (`data-table`): `columns`, `rows`, `rowKey`, `sort`, `onSortChange`, `caption`, `captionHidden?`, `empty?`, `paging?`, `mode?` (`"client"` default, or `"server"` with `paging.total`), `rowDataE2E?`, `windowing?` (`{ rowHeight, focusKey? }`), `cursor?` (`{ onOpen(row), enabled? }`: `j`/`k` highlight a row, Enter opens it, through `useRowCursor`), `class?`
 - `DateRangePicker` (`date-range-picker`): `range`, `onChange`, `timeZone`, `presets` or `withTime`, `labels?` (every key optional), `keyshortcuts?` (keys the app binds itself: shown on the trigger and announced, never bound), `kbdLabels?`, `triggerClass?` (utilities for the trigger button, merged after its defaults; `class` goes on the root), `panelClass?` (utilities for the panel, merged after its defaults, such as a sheet at the bottom on a phone), `scrimClass?` (utilities for a scrim behind the open panel; a tap on it closes the panel without reaching the page)
 - `DateTimeField` (`date-time-field`): `id`, `label`, `value` (ISO instant or `null`), `onChange`, `timeZone` (IANA; the zone and its offset show beside the input), `min?`, `max?`, `hint?`, `error?`, `required?`, `disabled?`, `labels?` — a `datetime-local` read and written as an instant
 - `DecisionCard` (`decision-card`): `title`, `kind?`, `position?`, `meta?`, `context?` (plain text, folded past 6 lines), `options?` (`{ id, label, description?, recommended? }[]`; recommended first, none preselected, `1`–`9`) with `onChoose(option, note)`, `onSend?(text)`, `onDone?(note)` (`e`), `notice?` (or `(note) => notice`, redrawn as the note is typed), `pending?`, `headingLevel?` (`2` default), `autoFocus?`, `hotkeys?` (`true` default), `labels?` — one item of a queue to answer; `n` opens the note
@@ -281,15 +281,17 @@ invents no title: a hand-built toast without one renders none, and neither does 
 a heading. Until [#207](https://github.com/spy4x/preact-components/issues/207) the store wrote it
 and this component dropped it.
 
-`corner` puts the stack in one of the window's four corners, 2rem from both edges: `"top-left"`,
-`"top-right"` (the default), `"bottom-left"` or `"bottom-right"`. In a window narrower than `sm`
+By default the stack sits at the bottom on phones, above the tab bar and dock, and at the top end
+from `sm` up (top right in English, top left in Arabic). Set `corner` to keep one placement at every
+width. The corners are `"top-left"`, `"top-right"`, `"bottom-left"` and `"bottom-right"`, with
+2rem gutters. In a window narrower than `sm`
 (640 px) a corner only picks the top or the bottom: the stack spans the width, 1rem from the left,
 the right and that edge, so a toast is centred and never leaves a narrow phone's screen. The dismiss
 button is a `TOUCH_TARGET`, 44 px each way on a phone and 36 px from `sm` up, around its 16 px
-cross. The stack's offsets and width are unprefixed classes whose values change at the breakpoints, so
-a caller's own unprefixed `top-*`, `right-*`, `bottom-*`, `left-*`, `w-*` or `max-w-*` in `class`
-replaces them at every window width: `class="top-20"` puts the stack under a header on a phone and
-on a desktop alike. The toasts keep the order of
+cross. Below `sm` the stack keeps its width cap even with `class="left-4 right-auto"`, so long
+messages still leave room for both gutters. To override an offset or width at every breakpoint,
+mark the utility important. For example, `class="top-20!"` puts the stack under a header on a phone
+and on a desktop alike. The toasts keep the order of
 `toasts` in every corner, and each one slides in from its corner's side unless the reader prefers
 reduced motion.
 
@@ -1582,6 +1584,17 @@ checkboxes are deliberately uncontrolled. Keys must be distinct across `rows`. T
 stamped as `data-row-key` on each row's first cell, exported as `rowKeyAttribute`, so a page or a
 browser check can point at a specific row without depending on its rendered text.
 
+**Windowing long pages.** Pass `windowing={{ rowHeight: 64, focusKey: firstNewId.value }}` to
+build cells only near the viewport, with two extra rows on either side. The table measures rows
+as they appear, using `rowHeight` (a positive pixel estimate) for unseen rows. It follows the
+nearest vertical scroll area or the page. The cursor still covers the whole ordered page.
+The focused row and its neighbours stay mounted. Keep edits in caller state because other rows
+can unmount. Omit `windowing` to render the entire page.
+
+For an explicit append, change `focusKey` to the first new row's key with the rows update.
+The table reveals that row and focuses its first link, or the row itself if it has no link.
+An unknown key does nothing. Leave the key unchanged for automatic updates to preserve focus.
+
 **Paging is optional and minimal**: `page`, `pageSize` and `onChange` — plus `total` in server
 mode — mirroring `Pagination`'s own prop names because most of them pass straight through to it. In
 client mode `DataTable` computes `pageCount` from the full, sorted row count and slices the visible
@@ -2375,7 +2388,8 @@ open modal dialog. Holding a key down clicks once: its repeats are cancelled and
 two buttons share a key, the one whose listener was registered first (usually the one mounted first)
 clicks and the other does nothing; a disabled button passes the key on, so the next button with that
 key clicks. The button gets `aria-keyshortcuts`, and a `Kbd` hint inside it shows the key where the
-main pointer is fine (a mouse or a trackpad, never a phone). The hint is hidden from screen readers,
+main pointer is fine (a mouse or a trackpad). `Button` also hides the hint below `sm` without
+turning off the shortcut. The hint is hidden from screen readers,
 which read `aria-keyshortcuts` instead; `hotkeyHint={false}` turns it off, an icon-only button has
 none unless `hotkeyHint` asks, and `kbdLabels` changes its words.
 
@@ -2433,8 +2447,8 @@ in spy4x/ts-libs, which also documents the keyboard-layout and AltGr rules.
 The arrow keys move through the results, Home and End jump to either end, Enter picks the
 highlighted one, and Escape, the close button or a click on the backdrop closes the dialog with
 focus back on the element that had it before the palette opened: the button after a click, the
-field or control it was opened from with a hotkey or `open`. When that element is gone or hidden,
-or nothing had focus, focus goes to the button while it is drawn, or else leaves the field. The
+field or control it was opened from with a hotkey or `open`. If that element cannot take focus
+or nothing had focus, the palette tries the button, then gives up focus to the page. The
 button's words, which a phone hides but still reads, are its accessible name; the `"icon"` shape,
 which shows none, has an `aria-label`. `/` and `mod+k` (⌘K on Apple platforms, Ctrl+K elsewhere) open it
 directly (`hotkeyActionBinding`), whatever trigger is drawn: a custom one, none, or the button
@@ -2466,7 +2480,7 @@ with the caret after it, so the reader refines it.
 shell's search button or a "Search for this" button on a 404 page, or returns `null` to draw none.
 `open()` opens the palette with `defaultQuery` and `open("x")` with "x" typed, the caret after
 either. Focus goes back on close to the element that had it before; put `ref` on the
-element so focus comes to it when that one is gone or hidden, or none had focus. Give the element `aria-haspopup="dialog"` and
+element so focus comes to it when the opener cannot take focus or none had it. Give the element `aria-haspopup="dialog"` and
 `aria-keyshortcuts={shortcuts}`, and show `hotkey` with `Kbd` if you want a hint.
 
 ```tsx
@@ -3795,7 +3809,9 @@ The `Button` card's "Save" demo uses it.
   Take the row out of `ids` in the same update that clears `removingId`, or earlier, while the
   removal still runs; never later. When `removingId` clears first and the list is loaded again a
   render afterwards, the hook has stopped waiting and focus falls to the body. A row that leaves
-  early moves focus once, when it leaves, and the end of its request moves nothing more.
+  early moves focus once, when it leaves, and the end of its request moves nothing more. Focus the
+  person moved to another control meanwhile is left where it is: the hook moves it only when it is
+  lost, on the body or on an element that left the page.
 - `useFocusFallback(container, fallback)` keeps focus on the page when the focused control inside
   `container` leaves it, or the whole container leaves: when focus was inside before a render and
   is on the body after it, it focuses `fallback()`, in a layout effect so focus never rests on the

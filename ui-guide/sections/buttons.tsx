@@ -251,7 +251,7 @@ function SucceededDemo() {
  * `hotkey`: N clicks "New note", which counts its presses, unless the checkbox has disabled it or
  * focus is in the text field, where N is typed instead. Control+Enter (Command+Enter on a Mac)
  * clicks "Send" even from inside the field, because a combination holding a modifier types no text.
- * Each button shows its key in a `Kbd` hint and announces it with `aria-keyshortcuts`.
+ * Each button announces its key even when the hint is hidden.
  * `pages/checks/ui.ts` drives all of it with real key presses.
  */
 function HotkeyButtonDemo() {
@@ -302,6 +302,22 @@ function ShownKeyButtonDemo() {
   const presses = useSignal(0)
   return (
     <Cluster>
+      <Button
+        keyshortcuts={["ctrl+s"]}
+        data-e2e="shown-key-save"
+        onClick={() => presses.value += 1}
+      >
+        Save
+      </Button>
+      <Button
+        lang="ar"
+        dir="rtl"
+        keyshortcuts={["ctrl+s"]}
+        data-e2e="shown-key-save-ar"
+        onClick={() => presses.value += 1}
+      >
+        حفظ
+      </Button>
       <Button
         keyshortcuts={["b"]}
         variant="secondary"
@@ -541,7 +557,7 @@ export const buttonDemos = {
         type: "boolean",
         default: "true, false on an icon button",
         description:
-          "Shows the key in a `Kbd` hint inside the button. Never shown where the main pointer is coarse, such as a phone.",
+          "Shows the key from `sm` up with a fine pointer (mouse or trackpad). The shortcut still works when hidden.",
       },
       {
         name: "kbdLabels",
