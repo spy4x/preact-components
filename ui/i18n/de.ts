@@ -100,6 +100,7 @@ export default {
   },
   "CommandPalette.search": "Suche",
   "CommandPalette.showingResultsFor": "Ergebnisse für „{query}“",
+  "CommandPalette.showingSome": "{shown} von {total} angezeigt. Tippe, um die Liste einzugrenzen.",
   "CommandPalette.stateChanged": "{label}: {state}",
   "CommandPalette.textNeeded": "Gib zuerst einen Text ein.",
   "CommandPalette.textPlaceholder": "Hier eingeben …",

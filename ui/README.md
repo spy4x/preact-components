@@ -2527,7 +2527,11 @@ It takes its results one of two ways, never both:
   the other alphabet (Cyrillic and Latin) is read too: "combobx" finds Combobox, "ещфые" finds
   Toast. Options whose `detail` alone holds the query come last. Pass `filter` to rank
   differently; `rankOptions(options, query, limit)` is the plain substring ranking the palette used
-  before.
+  before. Both return 50 options unless `limit` says otherwise. With no `filter`, or with one of
+  these two passed itself, the palette lists the first 50 matches, submenus included, and when there
+  are more a line under the list says so, `showingSome(shown, total)`: "Showing 50 of 120. Type to
+  narrow." Any other `filter`, a wrapper around these two included, lists what it returns with no
+  such line, since the palette cannot know what it left out. A `search` answer has no line either.
 - `search(query, signal)`: the palette calls it with the empty query when it opens and then after
   each pause in typing (`debounce`, 200 ms by default). A newer query or a close aborts `signal`,
   and the stale answer is ignored even when the function does not listen to it. While a call runs
@@ -2609,7 +2613,8 @@ record opened from a list: the next open lists it first under "Recent" once an o
 is in the answer, an earlier copy of it moved to the front and ten kept.
 
 Once typing pauses for 250 ms, a polite live region says how many results are listed,
-`results(count)` ("5 results", "1 result"); no result is said by `empty`, as before. From `sm`, for
+`results(count)` ("5 results", "1 result"), or for a cut list the `showingSome` sentence shown under
+it; no result is said by `empty`, as before. From `sm`, for
 a fine pointer, a line under the list shows the keys: ↑ ↓ move, Enter open, and Ctrl+Enter (⌘Enter on
 a Mac) the alternative pick, in the words of `keysMove`, `keysOpen` and `keysAlternative`. It is
 hidden from screen readers, which know a listbox's keys, and left out when nothing is listed.
