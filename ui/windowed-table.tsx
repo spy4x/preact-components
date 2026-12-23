@@ -127,7 +127,8 @@ export function WindowedTable<T>({
     <Table
       {...table}
       bodyWindow={bodyWindow}
-      bodyKeys={visible.map((i) => bodyKeys[i])}
+      // The prefix keeps a row key apart from the keys Table gives the gaps.
+      bodyKeys={visible.map((i) => `row:${bodyKeys[i]}`)}
       bodySlots={visible.map(renderRow)}
       rowProps={(i) => {
         const at = visible[i]
@@ -139,8 +140,12 @@ export function WindowedTable<T>({
           tabIndex: -1,
           onFocusIn: () => focused.value = key,
           onFocusOut: (event: FocusEvent) => {
-            // Keep the next Tab stop mounted until focusin takes over.
-            if (!body.current?.contains(event.relatedTarget as Node | null)) {
+            // Keep the next Tab stop mounted until focusin takes over, and this row while the
+            // window is in the background: the row is still the active element then.
+            if (
+              event.target !== document.activeElement &&
+              !body.current?.contains(event.relatedTarget as Node | null)
+            ) {
               focused.value = undefined
             }
           },
