@@ -196,6 +196,8 @@ const markerSpecs: readonly Spec[] = [
           tick: background(tick),
           gap: getComputedStyle(tick).borderInlineStartColor,
           gapEnd: getComputedStyle(tick).borderInlineEndColor,
+          gapWidths: getComputedStyle(tick).borderInlineStartWidth + " " +
+            getComputedStyle(tick).borderInlineEndWidth,
         }
       })
       const [card, track, fill, tick, gap, gapEnd] = await paintedRgb(page, [
@@ -203,8 +205,9 @@ const markerSpecs: readonly Spec[] = [
         [drawn.card, drawn.track],
         [drawn.card, drawn.track, drawn.fill],
         [drawn.tick],
-        [drawn.card, drawn.gap],
-        [drawn.card, drawn.gapEnd],
+        // The gap over the fill, so a see-through gap shows the fill it fails to separate from.
+        [drawn.card, drawn.track, drawn.fill, drawn.gap],
+        [drawn.card, drawn.track, drawn.fill, drawn.gapEnd],
       ])
       const ratios = {
         "tick on its gap": contrast(tick, gap),
@@ -217,6 +220,9 @@ const markerSpecs: readonly Spec[] = [
         `, tick on fill without the gap ${contrast(tick, fill).toFixed(2)}:1`
       if (Object.values(ratios).some((ratio) => ratio < 3)) {
         throw new Error(`${evidence}; wanted >= 3:1`)
+      }
+      if (drawn.gapWidths !== "2px 2px") {
+        throw new Error(`the gap is not 2 px on each side: ${drawn.gapWidths}`)
       }
       if (gap.join() !== card.join()) {
         throw new Error(`the gap is not the card's colour: ${evidence}`)
