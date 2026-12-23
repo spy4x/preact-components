@@ -74,17 +74,13 @@ function comparisonSpec(palette: "light" | "dark" | "ink"): Spec {
         faults.push(...measured.faults.map((fault) => `${width}px: ${fault}`))
       }
       if (faults.length > 0) throw new Error(faults.join("; "))
-      // Not the Apple column: axe cannot decide the colour contrast of glyphs such as ⌘ and ⇧.
-      const axe = await axeCleanIn(
-        page,
-        ["span:nth-child(-n+3)", "code", "code + span"].map((part) => `${COMPARISON} > ${part}`),
-      )
+      const axe = await axeCleanIn(page, COMPARISON)
       return `${count} combinations apart at 320, 360, 390 and 1440px; axe ${axe}`
     },
   }
 }
 
-/** Check each glyph alone so a passing neighbour cannot stand in for an unmeasured arrow. */
+/** Check each glyph apart from other glyphs, so a passing one cannot stand in for an unmeasured one. */
 export const specs: readonly Spec[] = [
   {
     name: "Kbd: axe measures both arrow hints in the desktop command palette",
@@ -98,6 +94,36 @@ export const specs: readonly Spec[] = [
         await page.locator(selector).filter({ hasText: glyph }).waitFor()
         await axeCleanIn(page, selector)
       }
+    },
+  },
+  {
+    name: "Kbd: axe measures every modifier and sideways arrow glyph, each named and in order",
+    pageId: "ui",
+    run: async (page) => {
+      const glyphs = [
+        ["Command", "⌘"],
+        ["Shift", "⇧"],
+        ["Option", "⌥"],
+        ["Control", "⌃"],
+        ["Left arrow", "←"],
+        ["Right arrow", "→"],
+      ]
+      for (const [name, glyph] of glyphs) {
+        // Every cap of this one key inside a combination on the card: axe fails the scan if it
+        // cannot judge any of them.
+        const selector = `#demo-Kbd kbd > [title="${name}"] [aria-hidden="true"]`
+        const cap = page.locator(selector).filter({ hasText: glyph }).first()
+        await cap.waitFor()
+        const spoken = await cap.locator("xpath=following-sibling::*").textContent()
+        if (spoken !== name) throw new Error(`${glyph} is named "${spoken}", not "${name}"`)
+        await axeCleanIn(page, selector)
+      }
+      const read = await page.locator(
+        '#demo-Kbd kbd:has(> kbd[title="Shift"]):has(> kbd[title="Command"])',
+      ).evaluate((group) =>
+        [...group.children].map((key) => (key.querySelector(".sr-only") ?? key).textContent)
+      )
+      if (read.join() !== "Shift,Command,P") throw new Error(`mod+shift+p reads ${read.join()}`)
     },
   },
   ...(["light", "dark", "ink"] as const).map(comparisonSpec),

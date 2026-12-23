@@ -2035,7 +2035,7 @@ function ZoomableImagesDemo() {
 }
 
 /** Combinations `Kbd` draws, each on both platforms; the last is a sequence of two presses. */
-const kbdCombos = ["mod+k", "mod+shift+p", "alt+up", "?", "esc", "g t"]
+const kbdCombos = ["mod+k", "mod+shift+p", "alt+up", "ctrl+left", "shift+right", "?", "esc", "g t"]
 
 /** One file name in an English sentence and in an Arabic one, right to left. */
 function IsolatedDemo() {
@@ -3425,6 +3425,7 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
     snippet: `<Kbd keys="mod+k" />
 <Kbd keys="mod+shift+p" apple />
 <Kbd keys="alt+up" />
+<Kbd keys="ctrl+left" />
 <Kbd keys="g t" />
 <Kbd>Tab</Kbd>`,
     render: () => <KbdDemo />,

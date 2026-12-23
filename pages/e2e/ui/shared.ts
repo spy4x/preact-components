@@ -385,3 +385,33 @@ export async function showArabic(page: Page, card: string): Promise<Locator> {
   await stage.waitFor()
   return stage
 }
+
+/**
+ * The `Tour` card's parts, in a 1280x900 window unless told otherwise, with the tour started by
+ * Enter on Start.
+ */
+export async function startedTour(page: Page, width = 1280, height = 900) {
+  await page.setViewportSize({ width, height })
+  const card = page.locator("#demo-Tour")
+  const step = card.locator("[data-coachmark-mode]")
+  const start = card.locator(`[data-e2e="tour-start"]`)
+  const search = card.locator(`[data-e2e="tour-search"]`)
+  // Let Playwright scroll to the stable target before Enter can start a competing focus scroll.
+  await search.click({ trial: true })
+  const target = await search.boundingBox()
+  if (!target || target.y < 0 || target.y + target.height > height) {
+    throw new Error(`Search is outside the viewport before Start: ${JSON.stringify(target)}`)
+  }
+  await start.press("Enter")
+  await step.and(page.locator(":popover-open")).getByRole("heading", { name: "Search everything" })
+    .waitFor()
+  return {
+    step,
+    search,
+    newProject: card.locator(`[data-e2e="tour-new"]`),
+    help: card.locator(`[data-e2e="tour-help"]`),
+    helpCompact: card.locator(`[data-e2e="tour-help-compact"]`),
+    next: step.getByRole("button", { name: "Next", exact: true }),
+    skip: step.getByRole("button", { name: "Skip tour", exact: true }),
+  }
+}
