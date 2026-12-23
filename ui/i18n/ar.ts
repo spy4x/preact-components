@@ -116,6 +116,7 @@ export default {
   },
   "CommandPalette.search": "بحث",
   "CommandPalette.showingResultsFor": "عرض نتائج «{query}»",
+  "CommandPalette.showingSome": "المعروض {shown} من أصل {total}. اكتب لتضييق النتائج.",
   "CommandPalette.stateChanged": "{label}: {state}",
   "CommandPalette.textNeeded": "اكتب النص أولاً.",
   "CommandPalette.textPlaceholder": "اكتب هنا…",

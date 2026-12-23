@@ -100,6 +100,7 @@ export default {
   },
   "CommandPalette.search": "Search",
   "CommandPalette.showingResultsFor": "Showing results for “{query}”",
+  "CommandPalette.showingSome": "Showing {shown} of {total}. Type to narrow.",
   "CommandPalette.stateChanged": "{label}: {state}",
   "CommandPalette.textNeeded": "Type the text first.",
   "CommandPalette.textPlaceholder": "Type here…",

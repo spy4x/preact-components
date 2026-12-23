@@ -104,6 +104,7 @@ export default {
   },
   "CommandPalette.search": "Buscar",
   "CommandPalette.showingResultsFor": "Mostrando resultados para “{query}”",
+  "CommandPalette.showingSome": "Mostrando {shown} de {total}. Digite para refinar.",
   "CommandPalette.stateChanged": "{label}: {state}",
   "CommandPalette.textNeeded": "Digite o texto primeiro.",
   "CommandPalette.textPlaceholder": "Digite aqui…",

@@ -108,6 +108,7 @@ export default {
   },
   "CommandPalette.search": "Поиск",
   "CommandPalette.showingResultsFor": "Показаны результаты по запросу «{query}»",
+  "CommandPalette.showingSome": "Показано {shown} из {total}. Введите текст, чтобы сузить список.",
   "CommandPalette.stateChanged": "{label}: {state}",
   "CommandPalette.textNeeded": "Сначала введите текст.",
   "CommandPalette.textPlaceholder": "Введите здесь…",
