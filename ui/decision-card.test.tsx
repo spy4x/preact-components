@@ -199,6 +199,14 @@ describe("DecisionCard", () => {
     expect(notes).toEqual(["", ""])
   })
 
+  it("describes a static zero but hides a zero returned by the notice function", () => {
+    const html = decision({ notice: 0 })
+    const id = html.match(/<p[^>]* id="([^"]+)"[^>]*>0<\/p>/)?.[1]
+    expect(id).toBeDefined()
+    expect(optionTags(html)[0]).toContain(`aria-describedby="${id}"`)
+    expect(decision({ notice: () => 0 })).not.toContain("aria-describedby")
+  })
+
   it("omits the notice and its references when missing or empty", () => {
     for (const empty of [undefined, null, false, ""]) {
       for (const notice of [empty, () => empty]) {
