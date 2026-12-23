@@ -2288,14 +2288,31 @@ function cutLineSpecs(): Spec[] {
           await dialog.getByRole("option", { name: "Invoice 1050" })
             .and(page.locator(`[aria-selected="true"]`)).waitFor()
           await page.waitForFunction(() => {
-            const dialog = document.querySelector(`dialog[data-e2e="palette-long"]`)!
-            const rows = dialog.querySelectorAll(`[role="option"]`)
-            const last = rows[rows.length - 1].getBoundingClientRect()
-            const line = dialog.querySelector(`[data-e2e="palette-long-cut"]`)!
-              .getBoundingClientRect()
-            return line.height > 0 && line.top >= 0 && line.bottom <= innerHeight &&
-              line.left >= 0 && line.right <= innerWidth && last.bottom <= line.top + 0.5
+            const list = document.querySelector(`dialog[data-e2e="palette-long"] [role="listbox"]`)!
+            const rows = list.querySelectorAll(`[role="option"]`)
+            return rows[rows.length - 1].getBoundingClientRect().bottom <=
+              list.getBoundingClientRect().bottom + 0.5
           })
+          const at = await dialog.evaluate((element) => {
+            const rows = element.querySelectorAll(`[role="option"]`)
+            const line = element.querySelector(`[data-e2e="palette-long-cut"]`)!
+              .getBoundingClientRect()
+            return {
+              rowEnds: rows[rows.length - 1].getBoundingClientRect().bottom,
+              top: line.top,
+              bottom: line.bottom,
+              left: line.left,
+              right: line.right,
+              height: innerHeight,
+              width: innerWidth,
+            }
+          })
+          if (at.bottom > at.height || at.left < 0 || at.right > at.width) {
+            throw new Error(`the line leaves the window: ${JSON.stringify(at)}`)
+          }
+          if (at.rowEnds > at.top + 0.5) {
+            throw new Error(`the line covers the last row: ${JSON.stringify(at)}`)
+          }
         },
       }))
     ),
@@ -2309,8 +2326,11 @@ function cutLineSpecs(): Spec[] {
         await dialog.getByRole("option", { name: "Invoice 1120" }).waitFor()
         await line.waitFor({ state: "detached" })
         await field.fill("invoice")
-        await dialog.locator(`[data-e2e="palette-long-count"]`)
-          .filter({ hasText: says(120) }).waitFor({ state: "attached" })
+        // "50" is in the sentence and in "50 results", and not in the "1 result" said before.
+        const count = dialog.locator(`[data-e2e="palette-long-count"]`)
+        await count.filter({ hasText: "50" }).waitFor({ state: "attached" })
+        const heard = await count.textContent()
+        if (!says(120).test(heard ?? "")) throw new Error(`the count region says "${heard}"`)
         await field.fill("")
         await dialog.getByRole("option", { name: "Invoice 1001" }).waitFor()
         await page.keyboard.press("Tab")
