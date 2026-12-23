@@ -83,9 +83,13 @@ async function previewEndsQuietly(page: Page, end: "close" | "unmount"): Promise
   await page.setViewportSize({ width: 1440, height: 900 })
   const before = await closeRequests(page)
   const button = `#demo-Lightbox [data-e2e="lightbox-preview-${end}"]`
+  // Under load the demo's three-second timer can expire before Playwright sees the modal.
+  await page.clock.install()
+  await page.clock.pauseAt(Date.now() + 60_000)
   await page.locator(button).click()
   const open = page.locator(`#demo-Lightbox [data-e2e="lightbox-preview"] dialog:modal`)
   await open.waitFor()
+  await page.clock.resume()
   await open.waitFor({ state: "detached", timeout: 10_000 })
   await waitFocus(page, button, `the "${end}" preview's button`)
   // A dialog's `close` event comes a task after `close()`, and `onClose` a render after that.
