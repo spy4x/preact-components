@@ -684,8 +684,9 @@ export const specs: readonly Spec[] = [
         }, andClose)
       const sessions = async (count: number) => {
         await search.sessionsAre(count).catch(async () => {
-          const heard = JSON.stringify(await search.last())
-          throw new Error(`onSearched did not reach ${count} calls; the last was ${heard}`)
+          // Before the first call the note reads "none", which is not JSON.
+          const heard = await search.last().then(JSON.stringify).catch(() => "none")
+          throw new Error(`onSearched's call count never read ${count}; the last call was ${heard}`)
         })
         // Two frames, in which a late `close` event runs, and no further call may follow.
         await page.evaluate(() =>

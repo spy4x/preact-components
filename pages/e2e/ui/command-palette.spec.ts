@@ -1171,7 +1171,9 @@ function remotePaletteSpecs(): Spec[] {
         await page.locator(`[data-e2e="palette-remote-open"]:focus`).waitFor()
         await page.waitForFunction(() =>
           getComputedStyle(document.scrollingElement!).overflowY !== "hidden"
-        )
+        ).catch(() => {
+          throw new Error("the page stayed locked after the reopened palette closed")
+        })
       },
     },
   ]
