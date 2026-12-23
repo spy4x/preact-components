@@ -1133,8 +1133,10 @@ function DismissibleNoticeDemo() {
  * row hands focus to its neighbour, or to "Bring everyone back", the hook's fallback).
  *
  * The rest sits in a collapsed "Test controls" disclosure, for `pages/e2e/ui/removal.spec.ts`,
- * which drives every one: a removal that takes the row at once and ends by hand, a person who
- * leaves with no removal running, and rows that start with something other than their button. The
+ * which drives every one: a removal that takes the row at once and ends by hand, a removal whose
+ * dialog closes while the request is held until "End the request" takes the row off the list (the
+ * person has moved on to that button meanwhile), a person who leaves with no removal running, and
+ * rows that start with something other than their button. The
  * status line there is written from an effect that runs after the hook's, so a check that reads it
  * knows the hook has finished with that state. The disclosure is a `group/code`, the name the
  * card's own Code disclosure uses, so its chevron needs no class outside the theme's class list;
@@ -1147,6 +1149,7 @@ function RemovalDemo() {
   const [refuse, setRefuse] = useState(false)
   const [skipEarlier, setSkipEarlier] = useState(false)
   const [atOnce, setAtOnce] = useState(false)
+  const [held, setHeld] = useState(false)
   const [lead, setLead] = useState<RemovalLead>("none")
   const list = useRef<HTMLUListElement>(null)
   const reset = useRef<HTMLButtonElement>(null)
@@ -1162,6 +1165,7 @@ function RemovalDemo() {
   const remove = (id: string, attempt: number) => {
     setRemovingId(id)
     if (atOnce) return leave(id)
+    if (held) return
     setTimeout(() => {
       if (refuse) {
         const message = attempt === 1
@@ -1189,7 +1193,8 @@ function RemovalDemo() {
             key={name}
             name={name}
             lead={lead === "unseen" && name !== people.at(-1) ? "none" : lead}
-            pending={removingId === name && !atOnce}
+            pending={removingId === name}
+            closeOnConfirm={held}
             error={refusal?.id === name ? refusal.message : null}
             onRemove={remove}
           />
@@ -1224,6 +1229,12 @@ function RemovalDemo() {
             >
               Take the row at once, and end the request by hand
             </Checkbox>
+            <Checkbox
+              checked={held}
+              onChange={(event) => setHeld(event.currentTarget.checked)}
+            >
+              Close the dialog and hold the request
+            </Checkbox>
           </Cluster>
           <RadioGroup
             legend="Each row starts with"
@@ -1236,7 +1247,14 @@ function RemovalDemo() {
             <Button variant="outline" data-e2e="removal-leave" onClick={() => leave("Grace")}>
               Grace leaves by herself
             </Button>
-            <Button variant="outline" data-e2e="removal-end" onClick={() => setRemovingId(null)}>
+            <Button
+              variant="outline"
+              data-e2e="removal-end"
+              onClick={() => {
+                if (held && removingId) leave(removingId)
+                setRemovingId(null)
+              }}
+            >
               End the request
             </Button>
           </Cluster>
@@ -1253,10 +1271,11 @@ function RemovalDemo() {
  * second refusal differently.
  */
 function RemovalRow(
-  { name, lead, pending, error, onRemove }: {
+  { name, lead, pending, closeOnConfirm, error, onRemove }: {
     name: string
     lead: RemovalLead
     pending: boolean
+    closeOnConfirm: boolean
     error: string | null
     onRemove: (id: string, attempt: number) => void
   },
@@ -1278,6 +1297,7 @@ function RemovalRow(
       <Button
         variant="outline"
         size="sm"
+        busy={pending}
         onClick={() => {
           opened()
           attempts.current = 0
@@ -1295,7 +1315,10 @@ function RemovalRow(
           busy={pending}
           busyLabel="Removing…"
           dataE2E="removal-dialog"
-          onConfirm={() => onRemove(name, ++attempts.current)}
+          onConfirm={() => {
+            onRemove(name, ++attempts.current)
+            if (closeOnConfirm) setAsking(false)
+          }}
           onCancel={() => setAsking(false)}
         >
           <Stack>
