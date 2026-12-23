@@ -1,9 +1,12 @@
 /** Playwright specs for the `theme/` classes, on the guide's theme page. */
 import { THEME_AUTO_ATTRIBUTE } from "@spy4x/preact-signals/theme"
 import type { Page } from "playwright-core"
+import { linearChannel, pixelContrast } from "../checks/harness.ts"
+import { ACCENTS } from "../src/accent-switch.tsx"
 import { axeCleanIn } from "./axe-clean.ts"
 import type { Spec } from "./runner.ts"
 import { scrollRegionSpec } from "./scroll-region.ts"
+import { paintedRgb } from "./ui/shared.ts"
 
 /** The outline a form control draws, and the colour `--color-ring` resolves to beside it. */
 interface Outline {
@@ -759,6 +762,10 @@ export const specs: readonly Spec[] = [
     },
   },
   ...primaryMutedSpecs(),
+  accentGamutSpec("orange800", "oklch(0.47 0.157 37.304)"),
+  accentGamutSpec("rose", ACCENTS.rose.color),
+  accentGamutSpec("blue", ACCENTS.blue.color),
+  accentGamutSpec("green", ACCENTS.green.color),
 ]
 
 /** How a spec draws the root: the light palette, `.dark`, ink, or the auto-dark marker. */
@@ -833,12 +840,9 @@ function contrastOnWhite([r, g, b]: number[]): number {
   return 1.05 / (0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b) + 0.05)
 }
 
-/** The OKLCH hue, in degrees, of sRGB bytes (Björn Ottosson's OKLab matrices). */
-function hueOf([r, g, b]: number[]): number {
-  const linear = [r, g, b].map((byte) => {
-    const v = byte / 255
-    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
-  })
+/** sRGB bytes in OKLab, using Björn Ottosson's matrices. */
+function oklabOf(pixel: number[]): number[] {
+  const linear = pixel.map(linearChannel)
   const [l, m, s] = [
     [0.4122214708, 0.5363325363, 0.0514459929],
     [0.2119034982, 0.6806995451, 0.1073969566],
@@ -846,7 +850,87 @@ function hueOf([r, g, b]: number[]): number {
   ].map((row) => Math.cbrt(row[0] * linear[0] + row[1] * linear[1] + row[2] * linear[2]))
   const a = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s
   const bb = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, a, bb]
+}
+
+/** The OKLCH hue, in degrees, of sRGB bytes. */
+function hueOf(pixel: number[]): number {
+  const [, a, bb] = oklabOf(pixel)
   return (Math.atan2(bb, a) * 180 / Math.PI + 360) % 360
+}
+
+/** Compare each computed step with its sRGB pixel and the Button label with both fills. */
+function accentGamutSpec(name: string, colour: string | undefined): Spec {
+  return {
+    name:
+      `accent gamut: ${name} renders every step and keeps 4.5:1 Button contrast in light and dark`,
+    pageId: "ui",
+    run: async (page) => {
+      if (!colour) throw new Error(`missing ${name} accent colour`)
+      await page.addStyleTag({
+        content: brandOnRoot(colour) + "#demo-Button button { transition: none !important; }",
+      })
+      const { steps, fills } = await page.locator("#demo-Button button").first().evaluate(
+        (button) => {
+          const probe = document.createElement("span")
+          document.body.append(probe)
+          const resolve = (token: string) => {
+            probe.style.color = `var(--color-${token})`
+            return getComputedStyle(probe).color
+          }
+          const steps = [50, 100, 200, 300, 400, 500, 600, 700, 800, 950].map((step) => ({
+            step,
+            specified: resolve(`accent-${step}`),
+          }))
+          // Read the resting Button itself and the hover token, without moving the pointer.
+          const fills = ["light", "dark"].flatMap((mode) => {
+            document.documentElement.classList.toggle("dark", mode === "dark")
+            const { color: text, backgroundColor } = getComputedStyle(button)
+            return [
+              { where: `${mode} fill`, text, fill: backgroundColor },
+              {
+                where: `${mode} hover step ${mode === "dark" ? 400 : 800}`,
+                text,
+                fill: resolve("primary-fill-hover"),
+              },
+            ]
+          })
+          probe.remove()
+          return { steps, fills }
+        },
+      )
+
+      const pixels = await paintedRgb(page, steps.map(({ specified }) => [specified]))
+      const failures: string[] = []
+      let worst = { distance: -Infinity, label: "" }
+      for (const [i, { step, specified }] of steps.entries()) {
+        if (!specified.startsWith("oklch(")) {
+          throw new Error(`${name} ${step}: expected oklch(), got ${specified}`)
+        }
+        const [l, c, h] = (specified.match(/-?[0-9.]+(?:e-?[0-9]+)?/g) ?? []).map(Number)
+        const angle = h * Math.PI / 180
+        const [lightness, a, b] = oklabOf(pixels[i])
+        const distance = Math.hypot(l - lightness, c * Math.cos(angle) - a, c * Math.sin(angle) - b)
+        const label = `${name} ${step} ${specified} → ${distance.toFixed(3)} OKLab`
+        if (distance > worst.distance) worst = { distance, label }
+        if (!(distance < 0.02)) failures.push(`clipped (expected < 0.02): ${label}`)
+      }
+
+      const pairs = await paintedRgb(
+        page,
+        fills.flatMap(({ text, fill }) => [["white", text], ["white", fill]]),
+      )
+      let lowest = { ratio: Infinity, label: "" }
+      for (const [i, { where, fill }] of fills.entries()) {
+        const ratio = pixelContrast(pairs[2 * i], pairs[2 * i + 1])
+        const label = `${name} ${where} ${fill} → ${ratio.toFixed(2)}:1`
+        if (ratio < lowest.ratio) lowest = { ratio, label }
+        if (!(ratio >= 4.5)) failures.push(`below 4.5:1: ${label}`)
+      }
+      if (failures.length) throw new Error(failures.join("; "))
+      return `worst step ${worst.label}, lowest ${lowest.label} (drawn and read back)`
+    },
+  }
 }
 
 /** How far apart two hues are, in degrees, the short way round. */
