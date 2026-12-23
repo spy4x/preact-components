@@ -58,9 +58,35 @@ export function WindowedTable<T>({
     visible.sort((a, b) => a - b)
   }
 
+  // A row mounted above takes its real height while the gap gives up only the estimate, which moves
+  // every row below. Read a row on screen before this commit changes the DOM, to hold it there.
+  // The browser's scroll anchoring usually has, and then nothing is left to scroll.
+  const scrollArea = useRef<HTMLElement | null>(null)
+  const committed = useRef(bodyKeys)
+  let held: { row: Element; top: number } | undefined
+  const area = scrollArea.current?.getBoundingClientRect()
+  for (const row of body.current?.querySelectorAll("tr[data-key]") ?? []) {
+    const { top, bottom } = row.getBoundingClientRect()
+    if (bottom > (area?.top ?? 0) && top < (area?.bottom ?? innerHeight)) {
+      held = { row, top }
+      break
+    }
+  }
+
   useLayoutEffect(() => {
     previous.current = index
-    if (destination < 0) return
+    // A sorted, filtered or appended list is not followed.
+    const same = committed.current.length === bodyKeys.length &&
+      committed.current.every((key, i) => key === bodyKeys[i])
+    committed.current = bodyKeys
+    if (destination < 0) {
+      if (!same || !held?.row.isConnected) return
+      const moved = held.row.getBoundingClientRect().top - held.top
+      if (Math.abs(moved) > 0.5) {
+        ;(scrollArea.current ?? globalThis).scrollBy({ top: moved, behavior: "instant" })
+      }
+      return
+    }
     const row = body.current!.querySelector<HTMLElement>(`tr[aria-rowindex="${destination + 2}"]`)!
     row.scrollIntoView({ block: "nearest", behavior: "instant" })
     if (request) (row.querySelector<HTMLElement>("a[href]") ?? row).focus({ preventScroll: true })
@@ -78,6 +104,7 @@ export function WindowedTable<T>({
       if (/auto|scroll/.test(getComputedStyle(panel).overflowY)) break
       panel = panel.parentElement
     }
+    scrollArea.current = panel
     function update() {
       const top = (panel?.getBoundingClientRect().top ?? 0) - node.getBoundingClientRect().top
       const height = panel?.clientHeight ?? innerHeight

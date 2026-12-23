@@ -1587,7 +1587,8 @@ browser check can point at a specific row without depending on its rendered text
 **Windowing long pages.** Pass `windowing={{ rowHeight: 64, focusKey: firstNewId.value }}` to
 build cells only near the viewport, with two extra rows on either side. The table measures rows
 as they appear, using `rowHeight` (a positive pixel estimate) for unseen rows. It follows the
-nearest vertical scroll area or the page. The cursor still covers the whole ordered page.
+nearest vertical scroll area or the page. Rows on screen stay in place while rows above them are
+measured. The cursor still covers the whole ordered page.
 The focused row and its neighbours stay mounted. Keep edits in caller state because other rows
 can unmount. Omit `windowing` to render the entire page.
 
