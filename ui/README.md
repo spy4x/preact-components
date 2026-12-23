@@ -3806,7 +3806,9 @@ The `Button` card's "Save" demo uses it.
   Take the row out of `ids` in the same update that clears `removingId`, or earlier, while the
   removal still runs; never later. When `removingId` clears first and the list is loaded again a
   render afterwards, the hook has stopped waiting and focus falls to the body. A row that leaves
-  early moves focus once, when it leaves, and the end of its request moves nothing more.
+  early moves focus once, when it leaves, and the end of its request moves nothing more. Focus the
+  person moved to another control meanwhile is left where it is: the hook moves it only when it is
+  lost, on the body or on an element that left the page.
 - `useFocusFallback(container, fallback)` keeps focus on the page when the focused control inside
   `container` leaves it, or the whole container leaves: when focus was inside before a render and
   is on the body after it, it focuses `fallback()`, in a layout effect so focus never rests on the
