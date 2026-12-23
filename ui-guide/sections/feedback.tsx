@@ -211,7 +211,7 @@ const toastPlacements: Record<ToastCorner | "card" | "default" | "custom", strin
   "top-right": "Top right",
   "bottom-left": "Bottom left",
   "bottom-right": "Bottom right",
-  custom: "Start with automatic width",
+  custom: "Start (automatic width on phones)",
 }
 
 /**
