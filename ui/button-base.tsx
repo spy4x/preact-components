@@ -207,15 +207,17 @@ function HotkeyButton(
 ): VNode {
   const { hotkey, hotkeyHint, kbdLabels, keyshortcuts = [], variant } = props
   const link = isLinkProps(props)
-  // A disabled or busy button binds nothing. A `disabled` given as a signal still binds, and
-  // `clickByHotkey` refuses the press then, as it does for a disabled `<fieldset>` around it.
-  const idle = props.disabled !== true && (link || (props as ButtonProps).busy !== true)
+  // A disabled or busy button binds and announces nothing. A disabled `<fieldset>` around it is not
+  // known here: `clickByHotkey` refuses the press then. Reading a signal's value subscribes to it.
+  const { disabled } = props
+  const off = typeof disabled === "object" ? disabled?.value : disabled
+  const idle = off !== true && (link || (props as ButtonProps).busy !== true)
   const own = useHotkeyClick<HTMLButtonElement | HTMLAnchorElement>(hotkey, { enabled: idle })
   const apple = useApplePlatform()
   const ref = useMergedRef(own, forwardedRef)
   const announced = hotkey === undefined ? keyshortcuts : [hotkey, ...keyshortcuts]
   const parts: HotkeyParts = {
-    shortcuts: ariaKeyShortcutList(announced, apple),
+    shortcuts: idle ? ariaKeyShortcutList(announced, apple) : undefined,
     hint: announced.length > 0 && (hotkeyHint ?? variant !== "icon")
       ? <HotkeyHint keys={announced[0]} apple={apple} labels={kbdLabels} button />
       : null,

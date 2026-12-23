@@ -361,7 +361,7 @@ export interface HotkeyProps {
    * in a text field does nothing, but a combination holding Control, Command or `mod` fires there
    * too, because it types no text. The field keeps its own editing chords (`mod+a`, `mod+c`,
    * `mod+v`, `mod+x`, `mod+z`, `mod+y`). A press outside a dialog that holds the button does
-   * nothing. It also sets `aria-keyshortcuts`.
+   * nothing. It also sets `aria-keyshortcuts`, on a `Button` only while enabled and not busy.
    */
   hotkey?: string
   /**
