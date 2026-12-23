@@ -402,6 +402,41 @@ function coachmarkSpecs(): Spec[] {
       },
     },
     {
+      name: "Tour: Start scrolls an offscreen first target into view and opens the step beside it",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 1280, height: 900 })
+        const card = page.locator("#demo-Tour")
+        const start = card.locator(`[data-e2e="tour-start"]`)
+        const search = card.locator(`[data-e2e="tour-search"]`)
+        const step = card.locator("[data-coachmark-mode]")
+        // Start sits flush with the bottom edge, which leaves Search, in the row below, outside.
+        await start.evaluate((element) => {
+          element.focus({ preventScroll: true })
+          element.scrollIntoView({ block: "end", behavior: "instant" })
+        })
+        const from = await start.boundingBox()
+        const before = await search.boundingBox()
+        // 901: the scroll position is rounded, so Start can end a fraction of a pixel past 900.
+        if (!from || !before || from.y < 0 || from.y + from.height > 901 || before.y < 900) {
+          throw new Error(
+            `Search is not offscreen under a visible Start: ${JSON.stringify({ from, before })}`,
+          )
+        }
+        // Not `start.press`, which may scroll on its own.
+        await page.keyboard.press("Enter")
+        await step.and(page.locator(":popover-open"))
+          .getByRole("heading", { name: "Search everything" }).waitFor()
+        const after = await search.boundingBox()
+        if (!after || after.y < 0 || after.y + after.height > 900) {
+          throw new Error(`Search is not in view after Start: ${JSON.stringify({ before, after })}`)
+        }
+        await step.and(page.locator(`[data-coachmark-mode="measured"]`)).waitFor()
+        await step.getByRole("button", { name: "Skip tour", exact: true }).click()
+        return `Search before ${JSON.stringify(before)}, after ${JSON.stringify(after)}`
+      },
+    },
+    {
       name: "Tour: the step's target gets an outline and the step's text as a description " +
         "after the app's own, and keeps the app's anchor-name as it is",
       pageId: "ui",
