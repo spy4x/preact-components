@@ -215,7 +215,7 @@ describe("DecisionCard", () => {
           render(<DecisionCard title="Which region?" onSend={() => {}} notice={notice} />),
         ]
         for (const html of cards) {
-          expect(html).not.toContain("text-xs text-muted")
+          expect(html).not.toContain("</p></section>")
           expect(html).not.toContain("aria-describedby")
         }
       }
