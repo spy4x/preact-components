@@ -128,12 +128,19 @@ async function startedTour(page: Page, width = 1280, height = 900) {
   const card = page.locator("#demo-Tour")
   const step = card.locator("[data-coachmark-mode]")
   const start = card.locator(`[data-e2e="tour-start"]`)
+  const search = card.locator(`[data-e2e="tour-search"]`)
+  // Let Playwright scroll to the stable target before Enter can start a competing focus scroll.
+  await search.click({ trial: true })
+  const target = await search.boundingBox()
+  if (!target || target.y < 0 || target.y + target.height > height) {
+    throw new Error(`Search is outside the viewport before Start: ${JSON.stringify(target)}`)
+  }
   await start.press("Enter")
   await step.and(page.locator(":popover-open")).getByRole("heading", { name: "Search everything" })
     .waitFor()
   return {
     step,
-    search: card.locator(`[data-e2e="tour-search"]`),
+    search,
     newProject: card.locator(`[data-e2e="tour-new"]`),
     help: card.locator(`[data-e2e="tour-help"]`),
     helpCompact: card.locator(`[data-e2e="tour-help-compact"]`),
@@ -406,8 +413,8 @@ function coachmarkSpecs(): Spec[] {
       pageId: "ui",
       run: async (page) => {
         const { step, search, skip } = await startedTour(page)
-        await step.and(page.locator(`:not([data-coachmark-mode="sheet"])`)).waitFor()
-        await step.getByRole("heading", { name: "Search everything" }).and(page.locator(":focus"))
+        await step.and(page.locator(`:popover-open[data-coachmark-mode="measured"]`))
+          .getByRole("heading", { name: "Search everything" }).and(page.locator(":focus"))
           .waitFor()
         await step.getByText("Step 1 of 4", { exact: true }).waitFor()
         await page.waitForFunction((gap) => {
