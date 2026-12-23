@@ -4269,8 +4269,8 @@ function CommandPaletteDemo() {
         lists only commands, Tab enters Account or Add a task, Backspace goes back, PageDown jumps a
         group, and Ctrl+Enter picks the alternative way. “dark” pins Theme as the best match. The
         “Recent picks” palette remembers its picks across reloads and lists them on the empty query.
-        “Long list” holds 120 invoices, so a line under its list says how many of them it shows; Tab
-        on Invoice 1001 enters its 60 lines.
+        “Long list” holds 120 invoices, so a line under its list says how many it shows; Tab on
+        Invoice 1001 enters its 60 lines.
       </DemoNote>
       <DemoNote e2e="palette-early-picked">
         The notes palette picked <span data-e2e="palette-early-picked">{pickedEarly.value}</span>
