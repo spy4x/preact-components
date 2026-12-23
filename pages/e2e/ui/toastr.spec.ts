@@ -68,14 +68,17 @@ async function toastrCard(page: Page, width: number) {
  * page's clock is paused, so no timer time passes while the host is slow: `settle` moves it on a
  * little, enough to run Preact's effects, which wait for a frame. The pointer is left on the push
  * button, outside the stack.
+ *
+ * The stack is pinned to the window's top right: in the card's page flow, a scroll or a layout
+ * shift moves it under a still pointer, and the hover that should hold the toast is lost.
  */
 async function pushAutoToastFocused(page: Page) {
-  await page.setViewportSize({ width: 1440, height: 800 })
+  const { stack, moveTo } = await toastrCard(page, 1440)
+  await moveTo("top-right")
   await page.clock.install()
   await page.clock.pauseAt(Date.now() + 60_000)
   const settle = () => page.clock.runFor(100)
   const card = page.locator("#demo-Toastr")
-  const stack = page.locator(`[data-e2e="guide-toastr"]`)
   const pushButton = card.locator(`[data-e2e="toast-auto"]`)
   const duration = Number(await pushButton.getAttribute("data-duration"))
   if (!(duration > 0)) throw new Error(`the auto-dismiss button names no duration`)
@@ -83,17 +86,27 @@ async function pushAutoToastFocused(page: Page) {
   await settle()
   const toast = stack.locator(`[role="status"]`)
   const dismiss = toast.getByRole("button", { name: "Dismiss" })
+  // Mid-slide the toast can move out from under the pointer (#1833).
+  await toast.evaluate((element) =>
+    Promise.all(element.getAnimations().map((animation) => animation.finished))
+  )
   await dismiss.focus()
   await settle()
   const hovered = () => stack.evaluate((element) => element.matches(":hover"))
   const focused = () => stack.evaluate((element) => element.contains(document.activeElement))
-  return { toast, dismiss, pushButton, duration, hovered, focused, settle }
+  return { stack, toast, dismiss, pushButton, duration, hovered, focused, settle }
 }
 
 /** Throws unless the toast is still in the document once the page's clock ran `ms`: it held. */
 async function heldFor(page: Page, toast: Locator, ms: number, why: string) {
   await page.clock.runFor(ms)
   if (await toast.count() === 0) throw new Error(`the toast left within ${ms}ms ${why}`)
+}
+
+/** Throws if the toast is still in the document once the page's clock ran `ms`: it never resumed. */
+async function goneAfter(page: Page, toast: Locator, ms: number, why: string) {
+  await page.clock.runFor(ms)
+  if (await toast.count() !== 0) throw new Error(`the toast stayed ${ms}ms ${why}`)
 }
 
 /** A locator's box, or an error naming what had none. */
@@ -427,13 +440,14 @@ function toastrSpecs(): Spec[] {
         "Toastr: with focus inside the stack, the pointer passing over and leaving does not resume the timer; focus leaving does",
       pageId: "ui",
       run: async (page) => {
-        const { toast, pushButton, duration, hovered, focused, settle } =
-          await pushAutoToastFocused(page)
+        const { stack, toast, pushButton, duration, focused, settle } = await pushAutoToastFocused(
+          page,
+        )
         await toast.hover()
-        if (!await hovered()) throw new Error(`the pointer never rested on the stack`)
+        await stack.and(page.locator(":hover")).waitFor()
         await settle()
         await pushButton.hover()
-        if (await hovered()) throw new Error(`the pointer did not leave the stack`)
+        await stack.and(page.locator(":not(:hover)")).waitFor()
         if (!await focused()) throw new Error(`focus is not inside the stack`)
         const hold = Math.round(duration * 2.5)
         await settle()
@@ -444,8 +458,7 @@ function toastrSpecs(): Spec[] {
           `of the pointer leaving, with focus still inside the stack`,
         )
         await pushButton.focus()
-        await page.clock.runFor(duration * 2)
-        await toast.waitFor({ state: "detached", timeout: duration * 4 })
+        await goneAfter(page, toast, duration * 2, `of focus leaving, with the pointer gone`)
         return `a ${duration}ms toast held ${hold}ms after the pointer left, and went once focus did`
       },
     },
@@ -454,9 +467,10 @@ function toastrSpecs(): Spec[] {
         "Toastr: with the pointer over the stack, focus entering and leaving does not resume the timer; the pointer leaving does",
       pageId: "ui",
       run: async (page) => {
-        const { toast, pushButton, duration, hovered, focused, settle } =
+        const { stack, toast, pushButton, duration, hovered, focused, settle } =
           await pushAutoToastFocused(page)
         await toast.hover()
+        await stack.and(page.locator(":hover")).waitFor()
         await settle()
         await pushButton.focus()
         await settle()
@@ -465,8 +479,8 @@ function toastrSpecs(): Spec[] {
         const hold = Math.round(duration * 2.5)
         await heldFor(page, toast, hold, `of focus leaving, with the pointer still over the stack`)
         await pushButton.hover()
-        await page.clock.runFor(duration * 2)
-        await toast.waitFor({ state: "detached", timeout: duration * 4 })
+        await stack.and(page.locator(":not(:hover)")).waitFor()
+        await goneAfter(page, toast, duration * 2, `of the pointer leaving, with focus gone`)
         return `a ${duration}ms toast held ${hold}ms after focus left, and went once the pointer did`
       },
     },
