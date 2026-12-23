@@ -49,7 +49,7 @@ import {
   controlledFormBusyGuardCheck,
   controlledFormFailureFocusCheck,
 } from "./ui/controlled-form.ts"
-import { dropdownHydrationUpgradeChecks, dropdownNoScriptChecks } from "./ui/dropdown-no-script.ts"
+import { dropdownNoScriptChecks } from "./ui/dropdown-no-script.ts"
 import {
   imageGalleryChecks,
   imageGalleryStripChecks,
@@ -127,7 +127,6 @@ const UI_CHECKS:
     ["controlled-form", controlledFormFailureFocusCheck],
     ["enhanced-form", enhancedFormsNoScriptChecks],
     ["dropdown-no-script", dropdownNoScriptChecks],
-    ["dropdown-no-script", dropdownHydrationUpgradeChecks],
     ["image-gallery", imageGalleryChecks],
     ["image-gallery", imageGalleryStripChecks],
     ["image-gallery", imageGalleryStripSizeChecks],

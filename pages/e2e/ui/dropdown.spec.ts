@@ -832,6 +832,53 @@ export const specs: readonly Spec[] = [
   fitsPhoneSpec,
   ...dangerItemContrastSpecs(),
   ...itemFocusRingSpecs(),
+  ...[true, false].map((open): Spec => ({
+    name: open
+      ? "Dropdown opened before hydration focuses its first item until Escape returns focus to " +
+        "the trigger and leaves a named vertical menu with its items out of the tab order"
+      : "Dropdown trigger focused before hydration keeps focus as a menu button",
+    pageId: "ui",
+    run: async (page) => {
+      const card = page.locator("#demo-Dropdown")
+      const summary = 'summary[aria-label="Row actions"]'
+      let acted = false
+      await beforeAndAfterHydration(page, async () => {
+        if (acted) return
+        acted = true
+        if (open) {
+          await card.locator(summary).click()
+          await card.locator(`details[open] > ${summary} + div`).waitFor()
+        } else {
+          await card.locator(summary).focus()
+          await card.locator(`${summary}:focus`).waitFor()
+        }
+      })
+
+      const trigger = 'button[aria-haspopup="menu"][aria-label="Row actions"]'
+      const collapsed = card.locator(`${trigger}[aria-expanded="false"]:focus`)
+      if (!open) return await collapsed.waitFor()
+
+      const panel = `#demo-Dropdown ${trigger} + div[role="menu"][aria-label="Row actions"]`
+      await card.locator(`${trigger}[aria-expanded="true"]`).waitFor()
+      await page.locator(panel).locator("a, button").first().and(
+        page.locator('[role="menuitem"]:focus'),
+      ).waitFor()
+      await axeCleanIn(page, panel)
+      await page.keyboard.press("Escape")
+      await collapsed.waitFor()
+      const menu = page.locator(`${panel}[aria-orientation="vertical"]`)
+      await menu.waitFor({ state: "attached" })
+      await menu.waitFor({ state: "hidden" })
+      const items = menu.locator("a, button")
+      const total = await items.count()
+      const correct = await items.and(page.locator('[role="menuitem"][tabindex="-1"]')).count()
+      if (total !== 3 || correct !== total) {
+        throw new Error(
+          `${correct} of ${total} items are menuitems out of the tab order, expected 3`,
+        )
+      }
+    },
+  })),
   {
     name: "DropdownItem newTab: the link is a menu item that opens in a new tab, is announced " +
       "as doing so, and the menu passes axe",
