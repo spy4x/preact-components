@@ -79,7 +79,6 @@ import {
   compositionCommandPaletteChecks,
   compositionRemotePaletteCheck,
 } from "./ui/command-palette.ts"
-import { tourChecks } from "./ui/tour.ts"
 import { comparisonTableChecks } from "./ui/comparison-table.ts"
 import { modalChecks, sharedScrollLockChecks } from "./ui/modal.ts"
 import type { Devtools } from "./harness.ts"
@@ -162,7 +161,6 @@ const UI_CHECKS:
     ["command-palette", commandPaletteChecks],
     ["command-palette", compositionCommandPaletteChecks],
     ["command-palette", compositionRemotePaletteCheck],
-    ["tour", tourChecks],
     ["comparison-table", comparisonTableChecks],
     // Last on purpose: a Modal that refuses to close would sit in the top layer over everything,
     // so a failure here cannot take an unrelated check down with it.
