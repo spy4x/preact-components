@@ -2444,8 +2444,8 @@ in spy4x/ts-libs, which also documents the keyboard-layout and AltGr rules.
 The arrow keys move through the results, Home and End jump to either end, Enter picks the
 highlighted one, and Escape, the close button or a click on the backdrop closes the dialog with
 focus back on the element that had it before the palette opened: the button after a click, the
-field or control it was opened from with a hotkey or `open`. When that element is gone or hidden,
-or nothing had focus, focus goes to the button while it is drawn, or else leaves the field. The
+field or control it was opened from with a hotkey or `open`. If that element cannot take focus
+or nothing had focus, the palette tries the button, then gives up focus to the page. The
 button's words, which a phone hides but still reads, are its accessible name; the `"icon"` shape,
 which shows none, has an `aria-label`. `/` and `mod+k` (⌘K on Apple platforms, Ctrl+K elsewhere) open it
 directly (`hotkeyActionBinding`), whatever trigger is drawn: a custom one, none, or the button
@@ -2477,7 +2477,7 @@ with the caret after it, so the reader refines it.
 shell's search button or a "Search for this" button on a 404 page, or returns `null` to draw none.
 `open()` opens the palette with `defaultQuery` and `open("x")` with "x" typed, the caret after
 either. Focus goes back on close to the element that had it before; put `ref` on the
-element so focus comes to it when that one is gone or hidden, or none had focus. Give the element `aria-haspopup="dialog"` and
+element so focus comes to it when the opener cannot take focus or none had it. Give the element `aria-haspopup="dialog"` and
 `aria-keyshortcuts={shortcuts}`, and show `hotkey` with `Kbd` if you want a hint.
 
 ```tsx

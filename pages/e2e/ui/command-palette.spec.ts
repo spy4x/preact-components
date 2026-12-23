@@ -2097,6 +2097,41 @@ async function customTrigger(page: Page, width: number) {
 /** Specs for a trigger drawn by the `trigger` function, for none, and for `open(query)` (#1236). */
 function customTriggerSpecs(): Spec[] {
   return [
+    ...(["command chose the trigger", "opener became disabled"] as const).map((reason): Spec => ({
+      name: `CommandPalette selection: Enter reaches the trigger when the ${reason}`,
+      pageId: "ui",
+      run: async (page) => {
+        const palette = await customTrigger(page, 390)
+        await palette.only.click()
+        await palette.opened()
+        if (reason === "command chose the trigger") {
+          // Forward the Jump command's focus to the trigger, distinct from Commands only.
+          await palette.open.evaluate((trigger) => {
+            document.querySelector('[data-e2e="palette-commands-ran"]')!.addEventListener(
+              "focus",
+              () => (trigger as HTMLElement).focus(),
+              { once: true },
+            )
+          })
+          await palette.field.fill("jump")
+        } else {
+          await palette.only.evaluate((button) => button.setAttribute("disabled", ""))
+          await palette.field.fill("new note")
+        }
+        await palette.dialog.evaluate((dialog) =>
+          dialog.addEventListener("close", () => dialog.setAttribute("data-closed", ""), {
+            once: true,
+          })
+        )
+        await page.keyboard.press("Enter")
+        await palette.dialog.and(page.locator("[data-closed]")).waitFor({ state: "attached" })
+        const active = await page.evaluate(() => document.activeElement?.getAttribute("data-e2e"))
+        if (active !== "palette-commands-open") throw new Error(`focus after selection: ${active}`)
+        await page.keyboard.press("Enter")
+        await palette.opened()
+        if (await palette.field.inputValue() !== "") throw new Error("opened Commands only")
+      },
+    })),
     {
       name: "CommandPalette custom trigger: its hotkey opens the palette from the page, and " +
         "Escape gives focus back to the custom trigger through its ref",

@@ -13,10 +13,45 @@ function element(name: string, log: string[], drawn = true, connected = true): F
 }
 
 describe("focusOnClose", () => {
+  it("leaves focus outside the closed palette alone", () => {
+    const log: string[] = []
+    focusOnClose(element("trigger", log), element("before", log), element("field", log), () => true)
+    expect(log).toEqual([])
+  })
+
+  it("tries the trigger if a drawn opener ignores focus", () => {
+    const log: string[] = []
+    focusOnClose(
+      element("trigger", log),
+      element("disabled", log),
+      element("field", log),
+      () => log.includes("focus trigger"),
+    )
+    expect(log).toEqual(["focus disabled", "focus trigger"])
+  })
+
+  it("releases the field if the trigger ignores focus, without trying the same button twice", () => {
+    const log: string[] = []
+    const trigger = element("inert", log)
+    focusOnClose(trigger, trigger, element("field", log), () => false)
+    expect(log).toEqual(["focus inert", "blur field"])
+  })
+
+  it("skips a disconnected trigger even if it reports a box", () => {
+    const log: string[] = []
+    focusOnClose(element("gone", log, true, false), null, element("field", log), () => false)
+    expect(log).toEqual(["blur field"])
+  })
+
   // #2019: a palette opened from a button elsewhere on the page sent focus to its trigger.
   it("gives focus back to what had it before the palette opened, even over a drawn trigger", () => {
     const log: string[] = []
-    focusOnClose(element("trigger", log), element("before", log), element("field", log))
+    focusOnClose(
+      element("trigger", log),
+      element("before", log),
+      element("field", log),
+      () => log.includes("focus before"),
+    )
     expect(log).toEqual(["focus before"])
   })
 
@@ -24,23 +59,28 @@ describe("focusOnClose", () => {
     for (const drawn of [true, false]) {
       for (const before of [null, element("gone", [], drawn, false)]) {
         const log: string[] = []
-        focusOnClose(element("trigger", log), before, element("field", log))
+        focusOnClose(element("trigger", log), before, element("field", log), () => log.length > 0)
         expect(log).toEqual(["focus trigger"])
       }
     }
     const log: string[] = []
-    focusOnClose(element("trigger", log), element("hidden", log, false), element("field", log))
+    focusOnClose(
+      element("trigger", log),
+      element("hidden", log, false),
+      element("field", log),
+      () => log.length > 0,
+    )
     expect(log).toEqual(["focus trigger"])
   })
 
   it("takes focus off the field when neither the trigger nor what had focus is drawn", () => {
     for (const before of [null, element("gone", [], true, false), element("hidden", [], false)]) {
       const log: string[] = []
-      focusOnClose(element("trigger", log, false), before, element("field", log))
+      focusOnClose(element("trigger", log, false), before, element("field", log), () => false)
       expect(log).toEqual(["blur field"])
     }
     const log: string[] = []
-    focusOnClose(null, null, element("field", log))
+    focusOnClose(null, null, element("field", log), () => false)
     expect(log).toEqual(["blur field"])
   })
 })
