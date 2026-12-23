@@ -212,7 +212,9 @@ export const specs: readonly Spec[] = [
         await panel.locator(`td[data-row-key="${id}"] a:focus`).waitFor()
       }
       await scrollHistory(page, { top: 0 })
-      await panel.locator('td[data-row-key="1021"] a:focus').waitFor()
+      if (!await panel.locator('td[data-row-key="1021"] a:focus').count()) {
+        throw new Error("Row 1021 lost focus after scrolling to the top")
+      }
       await add.evaluate((button) => (button as HTMLButtonElement).click())
       await panel.locator('td[data-row-key="1031"] a:focus').waitFor()
       return "Focus followed each request"
