@@ -101,7 +101,7 @@ export function WindowedTable<T>({
   useLayoutEffect(() => {
     const observer = new ResizeObserver((entries) => {
       let next: Map<string, number> | undefined
-      for (const { target, contentRect: { height } } of entries) {
+      for (const { target, borderBoxSize: [{ blockSize: height }] } of entries) {
         const key = (target as HTMLElement).dataset.key!
         if (height > 0 && height !== measured.get(key)) {
           next ??= new Map(measured)

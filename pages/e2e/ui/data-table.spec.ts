@@ -127,6 +127,82 @@ export const specs: readonly Spec[] = [
       return "Tab stayed in the table"
     },
   },
+  ...([
+    [1440, "bordered rows", ""],
+    [390, "bordered rows", ""],
+    [1440, "rows without a border", "tr { border-width: 0 }"],
+    // contentRect always leaves out a block's border. For a table row it depends on the browser:
+    // Chromium 153 leaves the border out, Chromium 159 counts it.
+    [1440, "bordered rows drawn as blocks", "tbody, tr { display: block }"],
+  ] as const).map(([width, rows, css]): Spec => ({
+    name: `DataTable at ${width}px keeps ${rows} in place while others leave and return`,
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width, height: 800 })
+      const demo = page.locator('[data-e2e="windowed-invoices"]')
+      const panel = demo.locator('[aria-label="Invoice history"]')
+      await page.addStyleTag({ content: `[aria-label="Invoice history"] { ${css} }` })
+      const add = demo.getByRole("button", { name: "Add 10", exact: true })
+      await add.click()
+      await add.click()
+      await demo.getByText("23 invoices", { exact: false }).waitFor()
+      return await panel.evaluate(async (panel) => {
+        const body = panel.querySelector("tbody")!
+        const places = new Map<string, number>()
+        const heights = new Set<number>()
+        let left = 0
+        // One frame delivers the scroll and the new heights, the next has them drawn.
+        async function settle() {
+          for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame)
+        }
+        // Every row counts from its first sight: the steps are shorter than a row, so all rows
+        // above it are measured by then, and no estimate is left to correct.
+        async function check(when: string) {
+          await settle()
+          const mounted = body.querySelectorAll<HTMLElement>("tr[data-key]")
+          left = Math.max(left, places.size - mounted.length)
+          for (const row of mounted) {
+            const key = row.dataset.key!
+            const box = row.getBoundingClientRect()
+            const place = box.top - body.getBoundingClientRect().top
+            const first = places.get(key) ?? place
+            places.set(key, first)
+            heights.add(Math.round(box.height))
+            if (Math.abs(place - first) > 0.5) {
+              throw new Error(`Row ${key} moved from ${first} to ${place} px ${when}`)
+            }
+          }
+        }
+
+        await settle()
+        // Row 3 grows after it was measured.
+        const style = document.createElement("style")
+        style.textContent = '[aria-label="Invoice history"] td[data-row-key="3"] { height: 120px }'
+        document.head.append(style)
+        await check("before scrolling")
+        while (panel.scrollTop + panel.clientHeight < panel.scrollHeight - 1) {
+          panel.scrollTop += 45
+          await check(`scrolling down at ${panel.scrollTop}`)
+        }
+        const end = panel.scrollTop
+        // A hidden table reports every height as 0.
+        panel.style.display = "none"
+        await settle()
+        panel.style.display = ""
+        await settle()
+        panel.scrollTop = end
+        await check("after the table was hidden")
+        while (panel.scrollTop > 0) {
+          panel.scrollTop -= 45
+          await check(`scrolling up at ${panel.scrollTop}`)
+        }
+        if (places.size !== 23 || left < 10 || heights.size < 3) {
+          throw new Error(`${places.size} rows seen, ${left} left, ${heights.size} heights`)
+        }
+        return `23 rows kept their place, with up to ${left} of them unmounted`
+      })
+    },
+  })),
   ...["html { overflow-y: scroll }", "body { overflow-x: hidden }"].map((css): Spec => ({
     name: `DataTable follows page scrolling with ${css}`,
     pageId: "ui",
