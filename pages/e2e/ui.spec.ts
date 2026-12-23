@@ -70,6 +70,7 @@ import { specs as timeline } from "./ui/timeline.spec.ts"
 import { specs as rowCursor } from "./ui/row-cursor.spec.ts"
 import { specs as screenTour } from "./ui/screen-tour.spec.ts"
 import { specs as avatar } from "./ui/avatar.spec.ts"
+import { specs as kbd } from "./ui/kbd.spec.ts"
 import { specs as commandPalette } from "./ui/command-palette.spec.ts"
 import { specs as siteSearch } from "./ui/site-search.spec.ts"
 import { specs as tabsAndTable } from "./ui/tabs-and-table.spec.ts"
@@ -165,6 +166,7 @@ export const specsByFile: Readonly<Record<string, readonly Spec[]>> = {
   file,
   "screen-tour": screenTour,
   avatar,
+  kbd,
   "command-palette": commandPalette,
   "site-search": siteSearch,
   "tabs-and-table": tabsAndTable,
