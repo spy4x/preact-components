@@ -281,8 +281,10 @@ invents no title: a hand-built toast without one renders none, and neither does 
 a heading. Until [#207](https://github.com/spy4x/preact-components/issues/207) the store wrote it
 and this component dropped it.
 
-`corner` puts the stack in one of the window's four corners, 2rem from both edges: `"top-left"`,
-`"top-right"` (the default), `"bottom-left"` or `"bottom-right"`. In a window narrower than `sm`
+By default the stack sits at the bottom on phones, above the tab bar and dock, and at the top end
+from `sm` up (top right in English, top left in Arabic). Set `corner` to keep one placement at every
+width. The corners are `"top-left"`, `"top-right"`, `"bottom-left"` and `"bottom-right"`, with
+2rem gutters. In a window narrower than `sm`
 (640 px) a corner only picks the top or the bottom: the stack spans the width, 1rem from the left,
 the right and that edge, so a toast is centred and never leaves a narrow phone's screen. The dismiss
 button is a `TOUCH_TARGET`, 44 px each way on a phone and 36 px from `sm` up, around its 16 px
