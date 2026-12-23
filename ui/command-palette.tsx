@@ -909,8 +909,9 @@ export function CommandPalette<T extends CommandPaletteOption>(
 
   /** Opens the palette with `typed`, or else `defaultQuery`, in the field and the caret after it. */
   const open = (typed?: string) => {
-    if (dialog.current?.open) return
+    // First: its `onOpenChange(false)` may open the palette itself.
     settleClose()
+    if (dialog.current?.open) return
     const text = typed ?? latest.current.defaultQuery ?? ""
     query.value = text
     activeIndex.value = 0
