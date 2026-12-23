@@ -64,6 +64,7 @@ import {
   Tooltip,
   type TooltipPlacement,
   UsageMeter,
+  type UsageMeterProps,
   useFormat,
   useHotkeys,
   useRowCursor,
@@ -610,15 +611,30 @@ const euros = (cents: number) => formatMoney(cents, "EUR", "en-GB")
 /** Indonesian rupiah from sen, whose long numbers make a figure wider than a phone's row. */
 const rupiah = (sen: number) => formatMoney(sen, "IDR", "id-ID")
 
+/** A neutral meter of 100 whose marker says how much of the week has passed. */
+function weeklyQuota(label: string, used: number, week: number) {
+  return {
+    label,
+    used,
+    limit: 100,
+    format: String,
+    marker: { at: week, label: `${week}% of the week has passed` },
+    tone: "neutral" as const,
+  }
+}
+
 /**
  * One budget per state of `UsageMeter`, then a long label, then a limit of nothing, then a figure
- * too long for one line on a phone.
+ * too long for one line on a phone, then weekly quotas marked with how much of the week has passed:
+ * behind it, ahead of it, and a marker at each end.
  */
 const usageMeterBudgets: readonly {
   label: string
   used: number
   limit: number
   format?: (amount: number) => string
+  marker?: UsageMeterProps["marker"]
+  tone?: UsageMeterProps["tone"]
 }[] = [
   { label: "Groceries", used: 21_200, limit: 50_000 },
   { label: "Restaurants", used: 48_200, limit: 50_000 },
@@ -627,13 +643,18 @@ const usageMeterBudgets: readonly {
   { label: "Home improvement, garden supplies and workshop tools", used: 120_000, limit: 50_000 },
   { label: "Gifts, with no budget", used: 4_000, limit: 0 },
   { label: "New car", used: 123_456_789_000, limit: 150_000_000_000, format: rupiah },
+  weeklyQuota("Requests this week", 46, 57),
+  weeklyQuota("Builds this week", 92, 40),
+  weeklyQuota("Week just started", 4, 0),
+  weeklyQuota("Week ending", 88, 100),
 ]
 
 /**
  * `UsageMeter` well under its limit, close to it, at it and past it: the state line and the fill's
  * colour change at each step, and past the limit a tick marks where the limit falls. Then a label
  * too long for the row, a limit of 0, which has no percentage, and a figure too long for one line
- * on a phone, which wraps and stays inside the card.
+ * on a phone, which wraps and stays inside the card. Last, the neutral tone with a marker, a second
+ * tick, which never turns to a warning colour.
  */
 function UsageMeterDemo() {
   return (
@@ -646,6 +667,8 @@ function UsageMeterDemo() {
               used={budget.used}
               limit={budget.limit}
               format={budget.format ?? euros}
+              marker={budget.marker}
+              tone={budget.tone}
             />
           </CardBody>
         </Card>
@@ -2402,12 +2425,32 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         type: "string",
         description: "Locale of the percentage; defaults to the translator's language.",
       },
+      {
+        name: "marker",
+        type: "{ at: number; label: string }",
+        description:
+          "A second point on the same scale, drawn as a tick; its label ends what a screen reader hears.",
+      },
+      {
+        name: "tone",
+        type: '"status" | "neutral"',
+        default: '"status"',
+        description: "Neutral keeps the muted colours and shows no warning icon.",
+      },
     ],
     snippet: `<UsageMeter
   label="Groceries"
   used={41200}
   limit={50000}
   format={(cents) => formatMoney(cents, "EUR", locale)}
+/>
+<UsageMeter
+  label="Requests this week"
+  used={46}
+  limit={100}
+  format={String}
+  marker={{ at: 57, label: "57% of the week has passed" }}
+  tone="neutral"
 />`,
     render: () => <UsageMeterDemo />,
   },
