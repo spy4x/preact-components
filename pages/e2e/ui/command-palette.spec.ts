@@ -1131,6 +1131,51 @@ function remotePaletteSpecs(): Spec[] {
         await palette.resultsAre([...REMOTE_FRUITS, "Mango"])
       },
     },
+    {
+      name: "CommandPalette remote: reopened before its close event has arrived, it lists what " +
+        "is typed and keeps the page locked, and closing it aborts, unlocks and focuses the " +
+        "trigger",
+      pageId: "ui",
+      run: async (page) => {
+        // https://github.com/spy4x/preact-components/issues/2349
+        const palette = await openRemotePalette(page)
+        const closes = await palette.dialog.evaluate((dialog) => {
+          let closes = 0
+          dialog.addEventListener("close", () => closes++)
+          ;(dialog as HTMLDialogElement).close()
+          document.querySelector<HTMLButtonElement>(`[data-e2e="palette-remote-open"]`)?.click()
+          const field = dialog.querySelector("input") as HTMLInputElement
+          field.value = "ap"
+          field.dispatchEvent(new Event("input", { bubbles: true }))
+          return closes
+        })
+        if (closes !== 0) throw new Error("the close event arrived before the palette reopened")
+        await palette.resultsAre(["Apple", "Apricot", "Grape", "Papaya"]).catch(async () => {
+          const listed = await palette.dialog.getByRole("option").allTextContents()
+          throw new Error(`reopened within a frame, "ap" listed ${JSON.stringify(listed)}`)
+        })
+        const overflow = await page.evaluate(async () => {
+          await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+          return getComputedStyle(document.scrollingElement!).overflowY
+        })
+        if (overflow !== "hidden") {
+          throw new Error(`the page behind the reopened palette has overflow ${overflow}`)
+        }
+        // A single close still cleans up. "slow" never answers, so its search is still running.
+        const started = Number(await palette.counter("searches"))
+        await palette.field.fill("slow")
+        await palette.counterIs("searches", String(started + 1))
+        await page.keyboard.press("Escape")
+        await palette.dialog.waitFor({ state: "hidden" })
+        await palette.counterIs("aborted", "“slow”")
+        await page.locator(`[data-e2e="palette-remote-open"]:focus`).waitFor()
+        await page.waitForFunction(() =>
+          getComputedStyle(document.scrollingElement!).overflowY !== "hidden"
+        ).catch(() => {
+          throw new Error("the page stayed locked after the reopened palette closed")
+        })
+      },
+    },
   ]
 }
 

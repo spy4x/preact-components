@@ -870,16 +870,29 @@ export function CommandPalette<T extends CommandPaletteOption>(
     }, delay)
   }
 
-  /** Lets the page scroll again, if the palette locked it. */
-  const unlock = () => {
-    lock.current?.release()
+  /**
+   * Cleans up after one opening, once: the lock is held from `open()` until here. A dialog's
+   * `close` event comes a frame after the dialog closes, so `open()` calls this first, or a
+   * reopening within that frame would be cleaned up in place of the opening that closed.
+   */
+  const settleClose = () => {
+    // Open: a `close` event arriving late, for an earlier opening that `open()` cleaned up.
+    if (!lock.current || dialog.current?.open) return
+    cancel()
+    lock.current.release()
     lock.current = null
+    focusOnClose(triggerElement(), before.current, input.current, () => {
+      const now = document.activeElement
+      return now !== null && now !== document.body && !dialog.current?.contains(now)
+    })
+    latest.current.onOpenChange?.(false)
   }
 
   useEffect(() => {
     return () => {
       cancel()
-      unlock()
+      // Released, not forgotten: a `close` event still on its way has its opening to clean up.
+      lock.current?.release()
     }
   }, [])
 
@@ -896,6 +909,8 @@ export function CommandPalette<T extends CommandPaletteOption>(
 
   /** Opens the palette with `typed`, or else `defaultQuery`, in the field and the caret after it. */
   const open = (typed?: string) => {
+    // First: its `onOpenChange(false)` may open the palette itself.
+    settleClose()
     if (dialog.current?.open) return
     const text = typed ?? latest.current.defaultQuery ?? ""
     query.value = text
@@ -913,7 +928,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
     // lock is the one `Modal` holds too, counted: a page something else has already locked, such as
     // an open `Modal` behind the palette or an app dialog that adds a class, keeps that lock, and a
     // `Modal` the palette's `onSelect` opens keeps the page locked after the palette lets go.
-    lock.current ??= acquireScrollLock()
+    lock.current = acquireScrollLock()
     before.current = focusBefore(document.activeElement as HTMLElement | null, document.body)
     dialog.current?.showModal()
     latest.current.onOpenChange?.(true)
@@ -1339,16 +1354,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
         ref={dialog}
         aria-label={labels.search}
         data-e2e={dataE2E}
-        onClose={() => {
-          cancel()
-          unlock()
-          focusOnClose(triggerElement(), before.current, input.current, () => {
-            const now = document.activeElement
-            return now !== null && now !== document.body && !dialog.current?.contains(now)
-          })
-          before.current = null
-          latest.current.onOpenChange?.(false)
-        }}
+        onClose={settleClose}
         onPointerDown={backdrop.onPointerDown}
         onClick={(event) => {
           if (backdrop.isBackdropClick(event)) close()
