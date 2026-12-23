@@ -377,17 +377,27 @@ function steadyScrollSpecs(): Spec[] {
       pageId: "ui",
       run: async (page) => {
         const { panel } = await jumpToMiddle(page, 1440, MIXED + NO_ANCHORING)
-        return await panel.evaluate(async (panel) => {
+        return await panel.evaluate(async (panel, history) => {
           async function settle() {
             for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame)
           }
-          // Rows above this jump were never measured, and fewer pixels are left than they shrink.
-          panel.scrollTop = 200
+          // The top rows were measured before the jump. Shorter now, each one moves the rows below.
+          const style = document.createElement("style")
+          style.textContent = `${history} td br { display: none }`
+          document.head.append(style)
+          panel.scrollTop = 300
           await settle()
-          for (let i = 0; i < 8; i++) {
-            panel.scrollBy({ top: -40, behavior: "instant" })
+          const scrollBy = panel.scrollBy.bind(panel)
+          let writes = 0
+          panel.scrollBy = (options?: ScrollToOptions | number) => {
+            writes++
+            scrollBy(options as ScrollToOptions)
+          }
+          for (let i = 0; i < 20; i++) {
+            panel.scrollTop -= 20
             await settle()
           }
+          if (!writes) throw new Error("Proves nothing: no row was held on the way to the top")
           let late = 0
           panel.addEventListener("scroll", () => late++)
           for (let i = 0; i < 10; i++) await settle()
@@ -399,8 +409,8 @@ function steadyScrollSpecs(): Spec[] {
                 `${first.top - head.bottom} px below the header`,
             )
           }
-          return "Row 1 sits under the header and nothing scrolls on"
-        })
+          return `Row 1 sits under the header with ${writes} scroll writes on the way`
+        }, HISTORY)
       },
     },
     {
