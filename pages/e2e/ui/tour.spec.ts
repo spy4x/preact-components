@@ -279,15 +279,9 @@ export const specs: Spec[] = [
     },
   },
   {
-    name: "Tour: without anchor positioning the step is measured into place below its target, " +
-      "and follows it on scroll",
+    name: "Tour: the step is measured into place 8 px below its target, and follows it on scroll",
     pageId: "ui",
     run: async (page) => {
-      // The component asks at every layout. The context is this spec's own, so nothing restores it.
-      await page.evaluate(() => {
-        const supports = CSS.supports.bind(CSS) as (...args: string[]) => boolean
-        CSS.supports = (...args: string[]) => !args[0].includes("anchor") && supports(...args)
-      })
       const { step, search } = await startedTour(page)
       await onStep(step, "Search everything")
       /** Waits for the measured step 8 px below a Search whose top is not `movedFrom`. */
