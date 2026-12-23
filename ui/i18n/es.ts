@@ -104,6 +104,7 @@ export default {
   },
   "CommandPalette.search": "Buscar",
   "CommandPalette.showingResultsFor": "Mostrando resultados de «{query}»",
+  "CommandPalette.showingSome": "Mostrando {shown} de {total}. Escribe para acotar la lista.",
   "CommandPalette.stateChanged": "{label}: {state}",
   "CommandPalette.textNeeded": "Escribe primero el texto.",
   "CommandPalette.textPlaceholder": "Escribe aquí…",

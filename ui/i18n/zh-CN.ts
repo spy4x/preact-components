@@ -96,6 +96,7 @@ export default {
   },
   "CommandPalette.search": "搜索",
   "CommandPalette.showingResultsFor": "以下是“{query}”的搜索结果",
+  "CommandPalette.showingSome": "已显示 {shown} 项，共 {total} 项。输入文字可缩小范围。",
   "CommandPalette.stateChanged": "{label}：{state}",
   "CommandPalette.textNeeded": "请先输入文字。",
   "CommandPalette.textPlaceholder": "在此输入…",

@@ -104,6 +104,7 @@ export default {
   },
   "CommandPalette.search": "Rechercher",
   "CommandPalette.showingResultsFor": "Résultats pour « {query} »",
+  "CommandPalette.showingSome": "{shown} sur {total} affichés. Tapez pour affiner.",
   "CommandPalette.stateChanged": "{label} : {state}",
   "CommandPalette.textNeeded": "Saisissez d’abord le texte.",
   "CommandPalette.textPlaceholder": "Saisissez ici…",

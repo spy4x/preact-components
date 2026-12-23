@@ -96,6 +96,7 @@ export default {
   },
   "CommandPalette.search": "検索",
   "CommandPalette.showingResultsFor": "「{query}」の検索結果を表示しています",
+  "CommandPalette.showingSome": "{total}件中{shown}件を表示しています。入力すると絞り込めます。",
   "CommandPalette.stateChanged": "{label}：{state}",
   "CommandPalette.textNeeded": "先にテキストを入力してください。",
   "CommandPalette.textPlaceholder": "ここに入力…",
