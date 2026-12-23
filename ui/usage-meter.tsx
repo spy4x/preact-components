@@ -157,8 +157,9 @@ const STATE_TEXT: Record<UsageMeterState, string> = {
  * state line ("€88 left", "Close to the limit, €18 left", "Limit reached", "€12 over"). Close to
  * and at the limit the bar turns to the warning colour, past it to danger, rescaled so €12 over and
  * €400 over look different, with a tick where the limit falls. A figure too long for the label's
- * line moves under it and wraps there, still ending at the bar's end. A `marker` adds a second
- * tick, and `tone="neutral"` keeps the muted colours and drops the warning icon.
+ * line moves under it and wraps there, still ending at the bar's end. A `marker` adds a tick for a
+ * second point, up to the limit only, and `tone="neutral"` keeps the muted colours and drops the
+ * warning icon.
  *
  * The root is `role="meter"`, named by the label, with `aria-valuetext` the whole sentence; the
  * visible rows are hidden from screen readers, which hear that sentence instead.

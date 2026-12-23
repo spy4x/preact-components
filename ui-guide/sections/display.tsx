@@ -653,8 +653,8 @@ const usageMeterBudgets: readonly {
  * `UsageMeter` well under its limit, close to it, at it and past it: the state line and the fill's
  * colour change at each step, and past the limit a tick marks where the limit falls. Then a label
  * too long for the row, a limit of 0, which has no percentage, and a figure too long for one line
- * on a phone, which wraps and stays inside the card. Last, the neutral tone with a marker, a second
- * tick, which never turns to a warning colour.
+ * on a phone, which wraps and stays inside the card. Last, the neutral tone, which never turns to a
+ * warning colour, with a marker, a tick for a second point.
  */
 function UsageMeterDemo() {
   return (
