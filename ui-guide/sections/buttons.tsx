@@ -157,7 +157,8 @@ function ButtonLinkDemo() {
 /**
  * A press on "Confirm" makes it busy until "Finish" ends the work, standing in for a request.
  * The count proves a busy button ignores presses: it moves once however often Confirm is pressed.
- * `pages/checks/ui.ts` drives both buttons with real key presses.
+ * Confirm also answers to Shift+B, with no hint, to prove a busy button announces no shortcut.
+ * `pages/checks/ui.ts` and `pages/e2e/ui/button.spec.ts` drive both buttons with real key presses.
  */
 function BusyButtonDemo() {
   const busy = useSignal(false)
@@ -167,6 +168,8 @@ function BusyButtonDemo() {
       <Button
         busy={busy.value}
         busyLabel="Confirming…"
+        hotkey="shift+b"
+        hotkeyHint={false}
         data-e2e="busy-confirm"
         onClick={() => {
           busy.value = true
@@ -251,8 +254,9 @@ function SucceededDemo() {
  * `hotkey`: N clicks "New note", which counts its presses, unless the checkbox has disabled it or
  * focus is in the text field, where N is typed instead. Control+Enter (Command+Enter on a Mac)
  * clicks "Send" even from inside the field, because a combination holding a modifier types no text.
- * Each button announces its key even when the hint is hidden.
- * `pages/checks/ui.ts` drives all of it with real key presses.
+ * Each button announces its key even when the hint is hidden, but not while it is disabled.
+ * `pages/checks/ui.ts` drives all of it with real key presses; `pages/e2e/ui/button.spec.ts` checks
+ * the announcement.
  */
 function HotkeyButtonDemo() {
   const notes = useSignal(0)
@@ -544,13 +548,13 @@ export const buttonDemos = {
         name: "hotkey",
         type: "string",
         description:
-          'A key such as `"n"` or `"mod+enter"` that clicks the button while it is shown and enabled. A plain key never fires while you type in a field; a combination holding Control, Command or `mod` does, except the editing chords a field keeps, such as `mod+z`. Sets `aria-keyshortcuts`.',
+          'A key such as `"n"` or `"mod+enter"` that clicks the button while it is shown and enabled. A plain key never fires while you type in a field; a combination holding Control, Command or `mod` does, except the editing chords a field keeps, such as `mod+z`. Sets `aria-keyshortcuts` while enabled and not busy.',
       },
       {
         name: "keyshortcuts",
         type: "readonly string[]",
         description:
-          'Keys the app binds itself. Announced in `aria-keyshortcuts`, the first shown as the hint, none bound by the button. `hotkey` comes first in both. A sequence such as `"g p"` is shown but not announced.',
+          'Keys the app binds itself. Announced in `aria-keyshortcuts` while the button is enabled and not busy, the first shown as the hint, none bound by the button. `hotkey` comes first in both. A sequence such as `"g p"` is shown but not announced.',
       },
       {
         name: "hotkeyHint",
