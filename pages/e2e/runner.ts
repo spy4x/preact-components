@@ -14,7 +14,8 @@ import { type GuidePageId } from "@spy4x/preact-ui-guide/registry"
 import { pageHref } from "@spy4x/preact-ui-guide/routes"
 import { check, describeError } from "../checks/harness.ts"
 import { LOCAL_MAP_TILES_FLAG } from "../src/site.ts"
-import { prSpecs } from "./select.ts"
+import { entryPoints, memberConfig, ROOT, workspaceMembers } from "../../infra/scripts/workspace.ts"
+import { prSpecs, type Repository } from "./select.ts"
 import { runInOrder } from "./ordered-pool.ts"
 import { runWithDeadlines, type SpecResult } from "./spec-deadline.ts"
 
@@ -71,15 +72,43 @@ const NAVIGATION_TIMEOUT_MS = 30_000
  */
 const SPEC_TIMEOUT_MS = 120_000
 
+/** Read every module and package entry the import graph needs. */
+async function readRepository(): Promise<Repository> {
+  const sources = new Map<string, string>()
+  const packages = new Map<string, string>()
+  const read = async (directory: string) => {
+    for await (const { name, isDirectory } of Deno.readDir(new URL(`${directory}/`, ROOT))) {
+      const path = `${directory}/${name}`
+      if (isDirectory) await read(path)
+      else if (/\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name)) {
+        // Of the runner's own files only the specs count: a change to another one runs every spec.
+        if (path.startsWith("pages/e2e/") && !name.endsWith(".spec.ts")) continue
+        sources.set(path, await Deno.readTextFile(new URL(path, ROOT)))
+      }
+    }
+  }
+  for (const member of await workspaceMembers()) {
+    if (member === "pages") continue
+    await read(member)
+    for (const { subpath, href } of await entryPoints(await memberConfig(member))) {
+      packages.set(`@spy4x/preact-${member}${subpath.slice(1)}`, href.slice(ROOT.href.length))
+    }
+  }
+  await read("pages/src")
+  await read("pages/e2e")
+  return { sources, packages }
+}
+
 /**
- * Read every spec out of every `*.spec.ts` file in this directory, in file-name order.
+ * Read every spec out of every `*.spec.ts` file in this directory, in file-name order, and print
+ * how many of them the run keeps and why.
  *
  * The directory is the list: a spec file cannot exist and be left out of a run. A spec file that
  * does not export a `specs` list with at least one spec is an error rather than an empty file,
  * because it would otherwise look covered and run nothing.
  *
  * @param shards Total shard count. Omit it to run every spec.
- * @returns All specs, narrowed only for sharded spec-only pull requests.
+ * @returns All specs, narrowed only for a sharded pull-request run ({@link prSpecs}).
  * @throws When a spec file exports no `specs` list, or an empty one.
  */
 export async function loadSpecs(shards?: number): Promise<Spec[]> {
@@ -88,20 +117,28 @@ export async function loadSpecs(shards?: number): Promise<Spec[]> {
   for await (const entry of Deno.readDir(directory)) {
     if (entry.isFile && entry.name.endsWith(".spec.ts")) files.push(entry.name)
   }
-  const byPath = new Map<string, Spec[]>()
+  const byPath = new Map<string, readonly Spec[]>()
   for (const file of files.sort()) {
-    const module: { specs?: unknown } = await import(new URL(file, directory).href)
+    const module: { specs?: unknown; specsByFile?: Readonly<Record<string, readonly Spec[]>> } =
+      await import(new URL(file, directory).href)
     if (!Array.isArray(module.specs) || module.specs.length === 0) {
       throw new Error(`pages/e2e/${file} exports no \`specs\` list with a spec in it`)
     }
-    byPath.set(`pages/e2e/${file}`, module.specs as Spec[])
+    if (module.specsByFile) {
+      for (const [name, specs] of Object.entries(module.specsByFile)) {
+        byPath.set(`pages/e2e/ui/${name}.spec.ts`, specs)
+      }
+    } else byPath.set(`pages/e2e/${file}`, module.specs as Spec[])
   }
-  return prSpecs(
+  const { specs, reason } = await prSpecs(
     byPath,
     shards,
     Deno.env.get("CI_PIPELINE_EVENT"),
     Deno.env.get("CI_PIPELINE_FILES"),
+    readRepository,
   )
+  console.log(`e2e specs chosen: ${reason}`)
+  return specs
 }
 
 /**

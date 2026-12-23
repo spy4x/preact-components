@@ -56,7 +56,12 @@ when:
 # files Woodpecker does not know runs them. The demo never imports the server package.
 # Only top-level Playwright specs skip the two DevTools steps. Both import the runner via verify.ts.
 # The shards still run after pages-build, even when those two dependencies are absent.
+# On a pull request each shard runs only the specs its changed files can affect, and prints how many
+# and why (`pages/e2e/select.ts`). A pull request that only sets new package versions, as a release
+# does, ends every browser step at `skip_version_only`: a step's commands are one shell script, so
+# its `exit 0` ends the step green.
 variables:
+  - &skip_version_only if [ -e /woodpecker/version-only ]; then echo "Skipped, this pull request only changes package versions"; exit 0; fi
   - &browser_when
     - event: [pull_request, pull_request_metadata]
       path:
@@ -112,6 +117,10 @@ steps:
           chmod +x /woodpecker/bin/deno
       - export PATH="/woodpecker/bin:$${PATH}"
       - deno --version
+      # The marker lives outside the checkout, where every later step of this pipeline sees it.
+      # Any error in the script counts as "no", so the browser steps run.
+      - if deno run --allow-read --allow-env=CI_PIPELINE_EVENT,CI_PIPELINE_FILES --allow-run=git infra/scripts/version-only.ts; then touch /woodpecker/version-only; fi
+      - *skip_version_only
       - deno task --cwd pages build
     depends_on: [check]
 
@@ -133,6 +142,7 @@ steps:
       DENO_DIR: /woodpecker/deno-dir
     commands:
       - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
+      - *skip_version_only
       - deno task --cwd pages verify --only=ui
     depends_on: [pages-build]
 
@@ -143,6 +153,7 @@ steps:
       DENO_DIR: /woodpecker/deno-dir
     commands:
       - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
+      - *skip_version_only
       - deno task --cwd pages verify --only=e2e --e2e-shard=1/8
     depends_on:
       - pages-build
@@ -156,6 +167,7 @@ steps:
       DENO_DIR: /woodpecker/deno-dir
     commands:
       - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
+      - *skip_version_only
       - deno task --cwd pages verify --only=e2e --e2e-shard=2/8
     depends_on:
       - pages-build
@@ -169,6 +181,7 @@ steps:
       DENO_DIR: /woodpecker/deno-dir
     commands:
       - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
+      - *skip_version_only
       - deno task --cwd pages verify --only=e2e --e2e-shard=3/8
     depends_on: [verify-e2e-1, verify-e2e-2]
 
@@ -179,6 +192,7 @@ steps:
       DENO_DIR: /woodpecker/deno-dir
     commands:
       - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
+      - *skip_version_only
       - deno task --cwd pages verify --only=e2e --e2e-shard=4/8
     depends_on: [verify-e2e-1, verify-e2e-2]
 
@@ -189,6 +203,7 @@ steps:
       DENO_DIR: /woodpecker/deno-dir
     commands:
       - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
+      - *skip_version_only
       - deno task --cwd pages verify --only=e2e --e2e-shard=5/8
     depends_on: [verify-e2e-3, verify-e2e-4]
 
@@ -199,6 +214,7 @@ steps:
       DENO_DIR: /woodpecker/deno-dir
     commands:
       - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
+      - *skip_version_only
       - deno task --cwd pages verify --only=e2e --e2e-shard=6/8
     depends_on: [verify-e2e-3, verify-e2e-4]
 
@@ -209,6 +225,7 @@ steps:
       DENO_DIR: /woodpecker/deno-dir
     commands:
       - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
+      - *skip_version_only
       - deno task --cwd pages verify --only=e2e --e2e-shard=7/8
     depends_on: [verify-e2e-5, verify-e2e-6]
 
@@ -219,6 +236,7 @@ steps:
       DENO_DIR: /woodpecker/deno-dir
     commands:
       - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
+      - *skip_version_only
       - deno task --cwd pages verify --only=e2e --e2e-shard=8/8
     depends_on: [verify-e2e-5, verify-e2e-6]
 
@@ -229,6 +247,7 @@ steps:
       DENO_DIR: /woodpecker/deno-dir
     commands:
       - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
+      - *skip_version_only
       - deno task --cwd pages verify --except=ui,e2e
     depends_on: [pages-build]
 

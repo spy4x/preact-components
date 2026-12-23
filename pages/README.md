@@ -266,10 +266,27 @@ red publish dry-run blocks the publish; a red part of `verify` blocks the pull r
 instead.
 
 PRs confined to top-level Playwright spec files skip both DevTools steps. Changes to the runner
-run both because `verify.ts` imports it. If every changed path names a discovered spec file,
-the eight shards run those files, adding unchanged specs only to fill empty shards.
-An unknown path, a deleted spec or a runner
-edit keeps the complete Playwright suite. Nightly runs always cover everything.
+run both because `verify.ts` imports it.
+
+On a pull request the eight shards run only the specs its changed files can affect
+(`pages/e2e/select.ts`). Each shard prints the count and the reason, such as
+`e2e specs chosen: 155 of 1508: ui/windowed-table.tsx and 21 modules that import them, plus the smoke set`:
+
+| Changed file                                               | Specs that run                                                                                                          |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| A spec file                                                | Its own                                                                                                                 |
+| A source file in `ui`, `charts`, `crud`, `map` or `system` | Those named after it or after a module that imports it, those that name one of their components, and `ui-guide.spec.ts` |
+| `ui-guide/sections/*.tsx`                                  | Those named after a component it imports, those that open its cards, `ui-guide.spec.ts` and `theme.spec.ts`             |
+| `*.md`, `llms/`, `*.test.ts(x)`                            | None, but every spec when nothing else changed                                                                          |
+| Anything else, a deleted file, or a source no spec covers  | Every spec                                                                                                              |
+
+The smoke set, `pages.spec.ts` and the first spec of each guide page, always runs with them, and
+unchanged specs fill an otherwise empty shard. Nightly and unsharded runs keep every spec, and
+`verify-ui` and `verify-rest` are never narrowed.
+
+A pull request whose changed files are only Markdown and package `deno.json` files that equal
+main's copy but for the version, as a release's are, builds nothing and starts no browser:
+`infra/scripts/version-only.ts` decides it in `pages-build`, and any error there means a full run.
 
 ### How long a run may take
 
