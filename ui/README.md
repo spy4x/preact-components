@@ -281,8 +281,10 @@ invents no title: a hand-built toast without one renders none, and neither does 
 a heading. Until [#207](https://github.com/spy4x/preact-components/issues/207) the store wrote it
 and this component dropped it.
 
-`corner` puts the stack in one of the window's four corners, 2rem from both edges: `"top-left"`,
-`"top-right"` (the default), `"bottom-left"` or `"bottom-right"`. In a window narrower than `sm`
+By default the stack sits at the bottom on phones, above the tab bar and dock, and at the top end
+from `sm` up (top right in English, top left in Arabic). Set `corner` to keep one placement at every
+width. The corners are `"top-left"`, `"top-right"`, `"bottom-left"` and `"bottom-right"`, with
+2rem gutters. In a window narrower than `sm`
 (640 px) a corner only picks the top or the bottom: the stack spans the width, 1rem from the left,
 the right and that edge, so a toast is centred and never leaves a narrow phone's screen. The dismiss
 button is a `TOUCH_TARGET`, 44 px each way on a phone and 36 px from `sm` up, around its 16 px
@@ -2386,7 +2388,8 @@ open modal dialog. Holding a key down clicks once: its repeats are cancelled and
 two buttons share a key, the one whose listener was registered first (usually the one mounted first)
 clicks and the other does nothing; a disabled button passes the key on, so the next button with that
 key clicks. The button gets `aria-keyshortcuts`, and a `Kbd` hint inside it shows the key where the
-main pointer is fine (a mouse or a trackpad, never a phone). The hint is hidden from screen readers,
+main pointer is fine (a mouse or a trackpad). `Button` also hides the hint below `sm` without
+turning off the shortcut. The hint is hidden from screen readers,
 which read `aria-keyshortcuts` instead; `hotkeyHint={false}` turns it off, an icon-only button has
 none unless `hotkeyHint` asks, and `kbdLabels` changes its words.
 
@@ -2444,8 +2447,8 @@ in spy4x/ts-libs, which also documents the keyboard-layout and AltGr rules.
 The arrow keys move through the results, Home and End jump to either end, Enter picks the
 highlighted one, and Escape, the close button or a click on the backdrop closes the dialog with
 focus back on the element that had it before the palette opened: the button after a click, the
-field or control it was opened from with a hotkey or `open`. When that element is gone or hidden,
-or nothing had focus, focus goes to the button while it is drawn, or else leaves the field. The
+field or control it was opened from with a hotkey or `open`. If that element cannot take focus
+or nothing had focus, the palette tries the button, then gives up focus to the page. The
 button's words, which a phone hides but still reads, are its accessible name; the `"icon"` shape,
 which shows none, has an `aria-label`. `/` and `mod+k` (⌘K on Apple platforms, Ctrl+K elsewhere) open it
 directly (`hotkeyActionBinding`), whatever trigger is drawn: a custom one, none, or the button
@@ -2477,7 +2480,7 @@ with the caret after it, so the reader refines it.
 shell's search button or a "Search for this" button on a 404 page, or returns `null` to draw none.
 `open()` opens the palette with `defaultQuery` and `open("x")` with "x" typed, the caret after
 either. Focus goes back on close to the element that had it before; put `ref` on the
-element so focus comes to it when that one is gone or hidden, or none had focus. Give the element `aria-haspopup="dialog"` and
+element so focus comes to it when the opener cannot take focus or none had it. Give the element `aria-haspopup="dialog"` and
 `aria-keyshortcuts={shortcuts}`, and show `hotkey` with `Kbd` if you want a hint.
 
 ```tsx

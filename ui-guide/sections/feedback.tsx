@@ -203,8 +203,9 @@ const renameLabel = "Rename"
  * Where the card puts its stack: inside the card, or in one of the window's corners. The record is
  * the coverage guard for `ToastCorner` — a corner with no entry does not compile.
  */
-const toastPlacements: Record<ToastCorner | "card" | "custom", string> = {
+const toastPlacements: Record<ToastCorner | "card" | "default" | "custom", string> = {
   card: "In this card",
+  default: "Default (bottom on phones, top end on larger screens)",
   "top-left": "Top left",
   "top-right": "Top right",
   "bottom-left": "Bottom left",
@@ -387,6 +388,8 @@ function ToastrDemo() {
           ? { class: "static! max-w-sm!" }
           : placement.value === "custom"
           ? { class: "start-4! end-auto!" }
+          : placement.value === "default"
+          ? {}
           : { corner: placement.value })}
       />
     </Stack>
@@ -2128,9 +2131,9 @@ export const leaveGuard = createLeaveGuard()
       {
         name: "corner",
         type: `"top-left" | "top-right" | "bottom-left" | "bottom-right"`,
-        default: `"top-right"`,
+        default: "Bottom below 640 px, top end from 640 px",
         description:
-          "The window corner the stack sits in; toasts slide in from that side. Below 640 px it picks the top or the bottom and the stack spans the width.",
+          "Set a corner to keep it at every width. On phones the stack spans the width and slides in from the chosen side.",
       },
       {
         name: "label",
@@ -2153,7 +2156,6 @@ export const leaveGuard = createLeaveGuard()
 <Toastr
   toasts={app.toast.list.value}
   onDismiss={app.toast.remove}
-  corner="bottom-right"
 />`,
     render: () => <ToastrDemo />,
   },
