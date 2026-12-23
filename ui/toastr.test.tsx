@@ -88,27 +88,21 @@ describe("Toastr", () => {
     }
   })
 
-  it("pins the stack to the top-right corner by default", () => {
+  it("defaults above phone controls and moves to the top end from sm up", () => {
     const html = render(<Toastr toasts={[{ id: 1, body: "note" }]} onDismiss={() => {}} />)
 
     expect(stackClasses(html)).toEqual(
       expect.arrayContaining([
         "fixed",
         "z-50",
-        "top-(--toastr-gap)",
+        "bottom-[calc(var(--toastr-gap)+var(--pc-tab-bar-room,0px)+var(--pc-dock-height,0px))]",
+        "sm:bottom-auto",
+        "sm:top-(--toastr-gap)",
         "end-(--toastr-gap)",
         "start-(--toastr-far)",
       ]),
     )
-    expect(stackClasses(html).filter((name) => name.startsWith("bottom-"))).toEqual([])
-  })
-
-  it("renders the same markup with no corner as with top-right", () => {
-    const toasts = [{ id: 1, body: "note" }, { id: 2, body: "later", type: "error" as const }]
-
-    expect(render(<Toastr toasts={toasts} onDismiss={() => {}} />)).toBe(
-      render(<Toastr toasts={toasts} onDismiss={() => {}} corner="top-right" />),
-    )
+    expect(stackClasses(html).filter((name) => name.startsWith("top-"))).toEqual([])
   })
 
   it("puts the stack a gutter from its corner's two edges, a bottom one above the tab bar and dock", () => {
@@ -170,11 +164,11 @@ describe("Toastr", () => {
   })
 
   it("slides a toast in from the right in a right corner and from the left in a left one", () => {
-    const toastClasses = (corner: ToastCorner) =>
+    const toastClasses = (corner?: ToastCorner) =>
       render(<Toastr toasts={[{ id: 1, body: "note" }]} onDismiss={() => {}} corner={corner} />)
         .match(/<div role="status" class="([^"]*)"/)?.[1].split(/\s+/) ?? []
 
-    for (const corner of ["top-right", "bottom-right"] as const) {
+    for (const corner of [undefined, "top-right", "bottom-right"] as const) {
       expect(toastClasses(corner), corner).toContain("motion-safe:starting:translate-x-8")
       expect(toastClasses(corner), corner).not.toContain("motion-safe:starting:-translate-x-8")
     }

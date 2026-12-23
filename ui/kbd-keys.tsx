@@ -227,9 +227,11 @@ export function KbdKeys({ faces, apple, singleClass, groupClass }: KbdKeysProps)
 function KeyCap({ face, class: className }: { face: KeyFace; class: string }): JSX.Element {
   // Left to right whatever the page's direction: a right-to-left page would mirror [ into ].
   if (face.name === undefined) return <kbd class={className} dir="ltr">{face.text}</kbd>
+  // Request text presentation so axe measures the arrows instead of treating them as emoji.
+  const glyph = face.text === "↑" || face.text === "↓" ? face.text + "\uFE0E" : face.text
   return (
     <kbd class={className} dir="ltr" title={face.name}>
-      <span aria-hidden="true">{face.text}</span>
+      <span aria-hidden="true">{glyph}</span>
       <span class="sr-only">{face.name}</span>
     </kbd>
   )
