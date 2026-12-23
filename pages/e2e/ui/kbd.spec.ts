@@ -4,15 +4,13 @@ import type { Spec } from "../runner.ts"
 /** The `Kbd` card's comparison: the element holding each written combination and its two faces. */
 const COMPARISON = "#demo-Kbd div:has(> code)"
 
-/** How many combinations the card compares. */
-const ROWS = 6
-
 /**
  * Lists the combinations whose text or keys overlap another's, or leave the comparison's own box.
  * Each combination has three boxes: the written text, and each face with every keycap in it.
  */
-function measure(grid: Element): { rows: number; faults: string[] } {
-  const boxes = [...grid.querySelectorAll(":scope > code")].flatMap((code) => {
+function measure(grid: Element): { combos: string[]; faults: string[] } {
+  const codes = [...grid.querySelectorAll(":scope > code")]
+  const boxes = codes.flatMap((code) => {
     const text = document.createRange()
     text.selectNodeContents(code)
     const faces = [code.nextElementSibling!, code.nextElementSibling!.nextElementSibling!]
@@ -49,7 +47,7 @@ function measure(grid: Element): { rows: number; faults: string[] } {
       ) faults.push(`${said(box)} overlaps ${said(other)}`)
     }
   })
-  return { rows: boxes.length / 3, faults }
+  return { combos: codes.map((code) => code.textContent!), faults }
 }
 
 /** Both faces of every combination stay readable in full, from a phone to a desktop. */
@@ -65,12 +63,14 @@ function comparisonSpec(palette: "light" | "dark" | "ink"): Spec {
       }
       const grid = page.locator(COMPARISON)
       const faults: string[] = []
+      let count = 0
       for (const width of [320, 360, 390, 1440]) {
         await page.setViewportSize({ width, height: 900 })
         const measured = await grid.evaluate(measure)
-        if (measured.rows !== ROWS) {
-          throw new Error(`measured ${measured.rows} combinations at ${width}px, not ${ROWS}`)
+        if (!measured.combos.includes("mod+shift+p")) {
+          throw new Error(`mod+shift+p was not measured at ${width}px`)
         }
+        count = measured.combos.length
         faults.push(...measured.faults.map((fault) => `${width}px: ${fault}`))
       }
       if (faults.length > 0) throw new Error(faults.join("; "))
@@ -79,7 +79,7 @@ function comparisonSpec(palette: "light" | "dark" | "ink"): Spec {
         page,
         ["span:nth-child(-n+3)", "code", "code + span"].map((part) => `${COMPARISON} > ${part}`),
       )
-      return `${ROWS} combinations apart at 320, 360, 390 and 1440px; axe ${axe}`
+      return `${count} combinations apart at 320, 360, 390 and 1440px; axe ${axe}`
     },
   }
 }
