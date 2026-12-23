@@ -508,6 +508,7 @@ export {
 export { ToggleField, type ToggleFieldProps } from "./toggle-field.tsx"
 export { type ToggleChangeProps, ToggleSwitch, type ToggleSwitchProps } from "./toggle-switch.tsx"
 export { Tooltip, type TooltipPlacement, type TooltipProps } from "./tooltip.tsx"
+export { TOUCH_HEIGHT } from "./touch-target.ts"
 export { Tour, type TourCloseReason, type TourProps, type TourStep } from "./tour.tsx"
 export {
   Turnstile,
