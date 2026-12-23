@@ -649,6 +649,7 @@ export const CLASSES: readonly string[] = [
   "max-w-md",
   "max-w-none",
   "max-w-prose",
+  "max-w-sm",
   "max-w-xs",
   "mb-1",
   "mb-2",

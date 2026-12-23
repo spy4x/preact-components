@@ -1,6 +1,7 @@
 import type { Locator, Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
 import { AxeBuilder } from "@axe-core/playwright"
+import { axeCleanIn } from "../axe-clean.ts"
 import { hold } from "../../checks/harness.ts"
 
 /** The standalone `Lightbox` card's default dialog, while it is open. */
@@ -287,6 +288,114 @@ export const specs: readonly Spec[] = [
       const direction = await chip.evaluate((element) => getComputedStyle(element).direction)
       if (direction !== "ltr") throw new Error(`the counter "1 of 3" lays out ${direction}`)
       return "ltr inside a rtl card"
+    },
+  },
+  {
+    name: "Lightbox: video item pauses on slide change and close, passes arrows when focused, " +
+      "renders header actions opposite Close, and recovers from load errors",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      const card = page.locator("#demo-Lightbox")
+      await card.scrollIntoViewIfNeeded()
+      const trigger = card.locator(`[data-e2e="lightbox-video-open"]`)
+      await trigger.click()
+
+      const dialog = page.locator(DIALOG)
+      const video = dialog.locator("video")
+      await video.waitFor()
+
+      // Header action sits opposite Close at top-start.
+      const starBtn = dialog.locator(`[data-e2e="lightbox-header-star"]`)
+      await starBtn.waitFor()
+      const starBox = await box(starBtn)
+      const closeBox = await box(dialog.getByRole("button", { name: "Close", exact: true }))
+      if (starBox.left >= closeBox.left) {
+        throw new Error(`header action (${starBox.left}) is not left of Close (${closeBox.left})`)
+      }
+
+      // Play video, verify ArrowRight passes through when <video> is focused.
+      await video.evaluate(async (el) => {
+        const v = el as HTMLVideoElement
+        Object.assign(globalThis, { __videoPauseCalls: 0 })
+        const origPause = v.pause.bind(v)
+        v.pause = () => {
+          ;(globalThis as unknown as { __videoPauseCalls: number }).__videoPauseCalls++
+          origPause()
+        }
+        v.muted = true
+        await v.play()
+        v.focus()
+      })
+      await page.keyboard.press("ArrowRight")
+      await dialog.locator("p", { hasText: "1 of 3" }).waitFor()
+
+      // Focus Close button: ArrowRight now steps to slide 2 and pauses the video.
+      await dialog.getByRole("button", { name: "Close", exact: true }).focus()
+      await page.keyboard.press("ArrowRight")
+      await dialog.locator("img[alt='A blue rectangle']").waitFor()
+      await dialog.locator("p", { hasText: "2 of 3" }).waitFor()
+      const pausedOnStep = await page.evaluate(() =>
+        (globalThis as unknown as { __videoPauseCalls: number }).__videoPauseCalls
+      )
+      if (pausedOnStep < 1) throw new Error(`video.pause() was not called on index change`)
+
+      // Step to slide 3 (unplayable video): fallback message and Open file link appear.
+      await page.keyboard.press("ArrowRight")
+      await dialog.locator("p", { hasText: "Could not play this video" }).waitFor()
+      const openLink = dialog.getByRole("link", { name: "Open file", exact: true })
+      await openLink.waitFor()
+
+      // Step back to slide 1: error state resets and video renders again.
+      await page.keyboard.press("ArrowRight")
+      await video.waitFor()
+
+      // Touch swipe inside bottom 56px scrub bar is ignored; swipe above steps slide.
+      const vBox = await box(video)
+      const cdp = await page.context().newCDPSession(page)
+      const swipeAt = async (y: number) => {
+        const x0 = Math.round((vBox.left + vBox.right) / 2) + 80
+        await cdp.send("Input.dispatchTouchEvent", {
+          type: "touchStart",
+          touchPoints: [{ x: x0, y }],
+        })
+        for (const step of [0.25, 0.5, 0.75, 1]) {
+          await cdp.send("Input.dispatchTouchEvent", {
+            type: "touchMove",
+            touchPoints: [{ x: Math.round(x0 - 140 * step), y }],
+          })
+        }
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+      }
+      await swipeAt(vBox.bottom - 20)
+      await hold(150)
+      await dialog.locator("p", { hasText: "1 of 3" }).waitFor()
+      await swipeAt(Math.round((vBox.top + vBox.bottom) / 2))
+      await dialog.locator("p", { hasText: "2 of 3" }).waitFor()
+
+      // Step back to slide 1, arm pause spy, and verify Escape pauses video and restores focus.
+      await page.keyboard.press("ArrowLeft")
+      await video.waitFor()
+      await video.evaluate((el) => {
+        const v = el as HTMLVideoElement
+        Object.assign(globalThis, { __videoClosePauseCalls: 0 })
+        const origPause = v.pause.bind(v)
+        v.pause = () => {
+          ;(globalThis as unknown as { __videoClosePauseCalls: number }).__videoClosePauseCalls++
+          origPause()
+        }
+      })
+
+      // Escape closes and restores focus to trigger; axe is clean before close.
+      await axeCleanIn(page, DIALOG)
+      await page.keyboard.press("Escape")
+      await dialog.waitFor({ state: "detached" })
+      const pausedOnClose = await page.evaluate(() =>
+        (globalThis as unknown as { __videoClosePauseCalls: number }).__videoClosePauseCalls
+      )
+      if (pausedOnClose < 1) throw new Error(`video.pause() was not called on Escape close`)
+      await waitFocus(page, `#demo-Lightbox [data-e2e="lightbox-video-open"]`, "video trigger")
+      return "video lifecycle, focus/touch guards, error fallback, header actions, Escape & focus"
     },
   },
 ]
