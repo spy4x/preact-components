@@ -165,21 +165,52 @@ describe("DecisionCard", () => {
     expect(html).toMatch(/<span[^>]*>Decision<\/span>/)
   })
 
+  it("describes every option and Mark done with the notice and leaves toggles alone", () => {
+    const html = decision({
+      context: "1\n2\n3\n4\n5\n6\n7",
+      notice: "Kept here only.",
+      onDone: () => {},
+    })
+    const id = html.match(/<p[^>]* id="([^"]+)"[^>]*>Kept here only\.<\/p>/)?.[1]
+    expect(id).toBeDefined()
+    const buttons = buttonTags(html)
+    expect(buttons).toHaveLength(6)
+    for (const tag of buttons) {
+      if (tag.includes("aria-expanded")) expect(tag).not.toContain("aria-describedby")
+      else expect(tag).toContain(`aria-describedby="${id}"`)
+    }
+  })
+
   it("calls a notice function with the empty note before anything is typed", () => {
     const notes: string[] = []
     const notice = (note: string) => {
       notes.push(note)
       return note === "" ? "Stays here." : "Files an issue."
     }
-    expect(decision({ notice })).toContain(`<p class="text-xs text-muted">Stays here.</p>`)
-    expect(render(<DecisionCard title="Which region?" onSend={() => {}} notice={notice} />))
-      .toContain(`<p class="text-xs text-muted">Stays here.</p>`)
+    const cards = [
+      decision({ notice }),
+      render(<DecisionCard title="Which region?" onSend={() => {}} notice={notice} />),
+    ]
+    for (const html of cards) {
+      const id = html.match(/<p[^>]* id="([^"]+)"[^>]*>Stays here\.<\/p>/)?.[1]
+      expect(id).toBeDefined()
+      expect(buttonTags(html)[0]).toContain(`aria-describedby="${id}"`)
+    }
     expect(notes).toEqual(["", ""])
   })
 
-  it("draws no notice line when a notice function returns null, false or an empty string", () => {
-    for (const empty of [null, false, ""]) {
-      expect(decision({ notice: () => empty })).not.toContain("text-xs text-muted")
+  it("omits the notice and its references when missing or empty", () => {
+    for (const empty of [undefined, null, false, ""]) {
+      for (const notice of [empty, () => empty]) {
+        const cards = [
+          decision({ notice, onDone: () => {} }),
+          render(<DecisionCard title="Which region?" onSend={() => {}} notice={notice} />),
+        ]
+        for (const html of cards) {
+          expect(html).not.toContain("text-xs text-muted")
+          expect(html).not.toContain("aria-describedby")
+        }
+      }
     }
   })
 
