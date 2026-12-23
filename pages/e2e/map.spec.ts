@@ -124,7 +124,10 @@ export const specs: readonly Spec[] = [
   {
     name: "LeafletMap: the Leaflet zoom buttons take their names from the translator",
     pageId: "map",
+    expectedConsoleError: (message) => abortedResource(message, TILE),
     run: async (page) => {
+      // As for attribution, axe cannot blend Leaflet's plus-lighter tiles behind the opaque buttons.
+      await page.route(TILE, (route) => route.abort())
       await page.goto(new URL("map-demo/?lang=de", page.url()).href)
       await page.locator(`html[data-hydrated="true"]`).waitFor()
       const zoom = page.locator(`[data-e2e="map-box"] .leaflet-control-zoom`)
@@ -147,35 +150,43 @@ export const specs: readonly Spec[] = [
       ) {
         throw new Error(`zoom button titles read ${JSON.stringify(titles)}`)
       }
-      // Axe treats the minus as non-text. Measure the original icon before giving axe a plus
-      // in its place, so both buttons still go through the full scan.
-      const minus = zoomOut.locator(':scope > span[aria-hidden="true"]')
-      await minus.waitFor()
-      const [ink, surface] = await minus.evaluate((span) => {
-        const button = span.parentElement
-        if (!button || span.textContent !== "−") throw new Error("expected a zoom-out minus")
-        const icon = getComputedStyle(span)
-        const control = getComputedStyle(button)
-        if (
-          icon.opacity !== "1" || control.opacity !== "1" ||
-          icon.backgroundColor !== "rgba(0, 0, 0, 0)" ||
-          icon.backgroundImage !== "none" || control.backgroundImage !== "none"
-        ) throw new Error("cannot isolate the zoom-out minus against its button")
-        return [icon.color, control.backgroundColor]
-      })
-      const [foreground, background] = await paintedRgb(page, [[ink], [surface]])
-      const ratio = contrast(foreground, background)
-      if (foreground[3] !== 255 || background[3] !== 255 || !(ratio >= 3)) {
-        throw new Error(
-          `zoom-out minus needs opaque colours and 3:1 contrast, got ${ink} on ${surface} (${ratio}:1)`,
-        )
+      // Axe filters out "+" as punctuation and treats "−" as non-text. Measure both original
+      // glyphs, then give axe a letter in each span so it checks both buttons' contrast too.
+      const icon = ':scope > span[aria-hidden="true"]'
+      const plus = zoomIn.locator(icon)
+      const minus = zoomOut.locator(icon)
+      for (const [glyph, expected] of [[plus, "+"], [minus, "−"]] as const) {
+        await glyph.waitFor()
+        const [ink, surface] = await glyph.evaluate((span, expected) => {
+          const button = span.parentElement
+          if (!button || span.textContent !== expected) throw new Error(`expected zoom ${expected}`)
+          const style = getComputedStyle(span)
+          const control = getComputedStyle(button)
+          if (
+            style.opacity !== "1" || control.opacity !== "1" ||
+            style.backgroundColor !== "rgba(0, 0, 0, 0)" ||
+            style.backgroundImage !== "none" || control.backgroundImage !== "none"
+          ) throw new Error(`cannot isolate zoom ${expected} against its button`)
+          return [style.color, control.backgroundColor]
+        }, expected)
+        const [foreground, background] = await paintedRgb(page, [[ink], [surface]])
+        const ratio = contrast(foreground, background)
+        if (foreground[3] !== 255 || background[3] !== 255 || !(ratio >= 3)) {
+          throw new Error(
+            `zoom ${expected} needs opaque colours and 3:1 contrast, got ${ink} on ${surface} (${ratio}:1)`,
+          )
+        }
       }
-      await minus.evaluate((span) => span.textContent = "+")
       try {
+        await plus.evaluate((span) => span.textContent = "A")
+        await minus.evaluate((span) => span.textContent = "A")
         const axe = await axeCleanIn(page, ".leaflet-control-zoom")
         return `${titles.join(" / ")}; axe ${axe}`
       } finally {
-        await minus.evaluate((span) => span.textContent = "−")
+        await Promise.all([
+          plus.evaluate((span) => span.textContent = "+"),
+          minus.evaluate((span) => span.textContent = "−"),
+        ])
       }
     },
   },
