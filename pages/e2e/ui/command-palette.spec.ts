@@ -2278,8 +2278,8 @@ function cutLineSpecs(): Spec[] {
         colorScheme,
         run: async (page) => {
           const { dialog } = await open(page, width)
-          // From `sm` the key hints' one-character arrows leave axe unable to decide their
-          // contrast, so the whole dialog is scanned on the phone, where they are hidden.
+          // At 1440 px axe cannot decide the contrast of some rows near the list's scroll edge, so
+          // the whole dialog is scanned on the phone only.
           await axeCleanIn(
             page,
             width < 640 ? `dialog[data-e2e="palette-long"]` : `[data-e2e="palette-long-cut"]`,
