@@ -197,9 +197,255 @@ function scrollFocusSpecs(): Spec[] {
   }))
 }
 
+const UNIFORM = `${HISTORY} td br { display: none }`
+const MIXED = `${HISTORY} td[data-row-key$="5"] { height: 97px }`
+const NO_ANCHORING = "* { overflow-anchor: none !important }"
+
+/** Show 103 invoices, styled by `css`, and jump to the middle of the list or of the page's table. */
+async function jumpToMiddle(page: Page, width: number, css: string, pageScroll = false) {
+  await page.setViewportSize({ width, height: 900 })
+  const demo = page.locator('[data-e2e="windowed-invoices"]')
+  const panel = page.locator(HISTORY)
+  for (let i = 0; i < 10; i++) {
+    await demo.getByRole("button", { name: "Add 10", exact: true }).click()
+  }
+  await demo.getByText("103 invoices", { exact: false }).waitFor()
+  // An empty list unmounts the table, so it returns with these styles and nothing measured.
+  const filter = demo.getByRole("textbox")
+  await filter.fill("missing")
+  await panel.getByRole("status").waitFor()
+  await page.addStyleTag({
+    content: css +
+      (pageScroll ? `${HISTORY} { height: auto !important; overflow: visible !important }` : ""),
+  })
+  await filter.fill("")
+  await panel.locator("tr[data-key]").first().waitFor()
+  await panel.evaluate(async (panel, pageScroll) => {
+    if (pageScroll) {
+      const box = panel.getBoundingClientRect()
+      scrollBy({ top: box.top + box.height / 2, behavior: "instant" })
+    } else {
+      panel.scrollIntoView({ block: "center", behavior: "instant" })
+      panel.scrollTop = panel.scrollHeight / 2
+    }
+    for (let i = 0; i < 6; i++) await new Promise(requestAnimationFrame)
+  }, pageScroll)
+  return { demo, panel }
+}
+
+/**
+ * Scroll up in 40 px steps and fail when, in any painted frame, a row that stays on screen moves by
+ * another distance than the scroll.
+ */
+async function scrollUpSteadily(page: Page, steps: number, pageScroll = false) {
+  return await page.locator(HISTORY).evaluate(async (panel, { steps, pageScroll }) => {
+    const scroller = pageScroll ? document.scrollingElement! : panel
+    const seen = new Set<string>()
+    const heights = new Set<number>()
+    // A task queued from a frame callback runs once that frame is painted.
+    const painted = () =>
+      new Promise<void>((done) =>
+        requestAnimationFrame(() => {
+          const channel = new MessageChannel()
+          channel.port1.onmessage = () => done()
+          channel.port2.postMessage(0)
+        })
+      )
+    function onScreen() {
+      const box = panel.getBoundingClientRect()
+      const [top, bottom] = pageScroll ? [0, innerHeight] : [box.top, box.bottom]
+      const places = new Map<string, number>()
+      for (const row of panel.querySelectorAll<HTMLElement>("tr[data-key]")) {
+        const rect = row.getBoundingClientRect()
+        seen.add(row.dataset.key!)
+        heights.add(Math.round(rect.height))
+        if (rect.bottom > top && rect.top < bottom) places.set(row.dataset.key!, rect.top)
+      }
+      return places
+    }
+
+    onScreen()
+    const start = seen.size
+    for (let step = 1; step <= steps; step++) {
+      const before = onScreen()
+      scroller.scrollBy({ top: -40, behavior: "instant" })
+      for (let frame = 1; frame <= 4; frame++) {
+        await painted()
+        const after = onScreen()
+        let compared = 0
+        for (const [key, was] of before) {
+          const now = after.get(key)
+          if (now === undefined) continue
+          compared++
+          if (Math.abs(now - was - 40) > 1) {
+            throw new Error(
+              `Step ${step}, frame ${frame}: row ${key} moved ${(now - was).toFixed(1)} px ` +
+                `for a 40 px scroll`,
+            )
+          }
+        }
+        if (!compared) throw new Error(`Step ${step}, frame ${frame}: no row stayed on screen`)
+      }
+    }
+    let late = 0
+    const count = () => late++
+    const target = pageScroll ? globalThis : panel
+    target.addEventListener("scroll", count)
+    for (let i = 0; i < 10; i++) await painted()
+    target.removeEventListener("scroll", count)
+    if (late) throw new Error(`${late} scroll events after the last step`)
+
+    // Going back down, past where it started, no row mounts above one on screen.
+    const area = pageScroll ? globalThis : panel
+    const { scrollBy } = area
+    let writes = 0
+    area.scrollBy = () => void writes++
+    for (let step = 0; step < steps + 10; step++) {
+      scroller.scrollTop += 40
+      for (let frame = 0; frame < 3; frame++) await painted()
+    }
+    area.scrollBy = scrollBy
+    if (writes) throw new Error(`${writes} scroll writes while scrolling down`)
+
+    const mounted = seen.size - start
+    if (mounted < 25 || seen.has("1") || !heights.values().some((height) => height !== 64)) {
+      throw new Error(
+        `Proves nothing: ${mounted} rows newly mounted, row 1 seen ${seen.has("1")}, ` +
+          `heights ${[...heights]}`,
+      )
+    }
+    return `${mounted} rows mounted above without a jerk, heights ${[...heights]}`
+  }, { steps, pageScroll })
+}
+
+/** Rows on screen stay where the reader left them while rows above are measured (#2360). */
+function steadyScrollSpecs(): Spec[] {
+  return [
+    ...([
+      [1440, "uniform rows", UNIFORM + NO_ANCHORING, false],
+      [1440, "mixed rows", MIXED + NO_ANCHORING, false],
+      [390, "mixed rows", MIXED + NO_ANCHORING, false],
+      [1440, "mixed rows the browser anchors", MIXED, false],
+      [1440, "mixed rows on a scrolling page", MIXED + NO_ANCHORING, true],
+    ] as const).map(([width, rows, css, pageScroll]): Spec => ({
+      name: `DataTable at ${width}px holds ${rows} steady while scrolling up`,
+      pageId: "ui",
+      run: async (page) => {
+        await jumpToMiddle(page, width, css, pageScroll)
+        return await scrollUpSteadily(page, 50, pageScroll)
+      },
+    })),
+    {
+      name: "DataTable keeps focus and reveals the cursor row after holding rows steady",
+      pageId: "ui",
+      run: async (page) => {
+        const { demo, panel } = await jumpToMiddle(page, 1440, MIXED + NO_ANCHORING)
+        const id = await panel.evaluate((panel) => {
+          const box = panel.getBoundingClientRect()
+          const row = Array.from(panel.querySelectorAll<HTMLElement>("tr[data-key]"))
+            .find((row) => row.getBoundingClientRect().top >= box.top)!
+          row.querySelector("a")!.focus({ preventScroll: true })
+          // The focused row stays mounted far above, where it must not be the one held steady.
+          panel.scrollTop += 1500
+          return row.dataset.key!
+        })
+        await panel.locator(`td[data-row-key="${Number(id) + 25}"]`).waitFor()
+        await scrollUpSteadily(page, 60)
+        await panel.locator(`td[data-row-key="${id}"] a:focus`).waitFor()
+        await demo.getByRole("checkbox").check()
+        for (const [key, row] of [["j", 1], ["j", 2], ["k", 1]] as const) {
+          await page.keyboard.press(key)
+          await panel.locator(`tr[aria-current] td[data-row-key="${row}"]`).waitFor()
+          const place = await panel.evaluate(async (panel) => {
+            for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame)
+            const box = panel.getBoundingClientRect()
+            const rect = panel.querySelector("tr[aria-current]")!.getBoundingClientRect()
+            return { above: box.top - rect.top, below: rect.bottom - box.bottom }
+          })
+          if (place.above > 1 || place.below > 1) {
+            throw new Error(
+              `After ${key}, row ${row} is ${place.above} px above and ${place.below} px below ` +
+                `the list`,
+            )
+          }
+        }
+        return `Row ${id} kept focus, and j and k revealed their rows`
+      },
+    },
+    {
+      name: "DataTable settles at the top when rows are measured there",
+      pageId: "ui",
+      run: async (page) => {
+        const { panel } = await jumpToMiddle(page, 1440, MIXED + NO_ANCHORING)
+        return await panel.evaluate(async (panel) => {
+          async function settle() {
+            for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame)
+          }
+          // Rows above this jump were never measured, and fewer pixels are left than they shrink.
+          panel.scrollTop = 200
+          await settle()
+          for (let i = 0; i < 8; i++) {
+            panel.scrollBy({ top: -40, behavior: "instant" })
+            await settle()
+          }
+          let late = 0
+          panel.addEventListener("scroll", () => late++)
+          for (let i = 0; i < 10; i++) await settle()
+          const first = panel.querySelector('tr[aria-rowindex="2"]')!.getBoundingClientRect()
+          const head = panel.querySelector("thead")!.getBoundingClientRect()
+          if (panel.scrollTop !== 0 || late || Math.abs(first.top - head.bottom) > 2) {
+            throw new Error(
+              `At the top: scrollTop ${panel.scrollTop}, ${late} late scroll events, row 1 ` +
+                `${first.top - head.bottom} px below the header`,
+            )
+          }
+          return "Row 1 sits under the header and nothing scrolls on"
+        })
+      },
+    },
+    {
+      name: "DataTable does not chase a row when a sort reorders a scrolled list",
+      pageId: "ui",
+      run: async (page) => {
+        const { panel } = await jumpToMiddle(page, 1440, UNIFORM + NO_ANCHORING)
+        return await panel.evaluate(async (panel) => {
+          async function settle() {
+            for (let i = 0; i < 6; i++) await new Promise(requestAnimationFrame)
+          }
+          const first = () => {
+            const top = panel.getBoundingClientRect().top
+            return Array.from(panel.querySelectorAll<HTMLElement>("tr[data-key]"))
+              .find((row) => row.getBoundingClientRect().bottom > top)!.dataset.key!
+          }
+          const rowHeight = panel.querySelector("tr[data-key]")!.getBoundingClientRect().height
+          // Row 50 on top: reversing 103 rows moves it four places, so it stays mounted.
+          for (let i = 0; i < 20 && first() !== "50"; i++) {
+            panel.scrollTop += (50 - Number(first())) * rowHeight
+            await settle()
+          }
+          if (first() !== "50") throw new Error(`Row ${first()} is on top, not row 50`)
+          const scrolled = panel.scrollTop
+          const sort = Array.from(panel.querySelectorAll<HTMLElement>("th button"))
+            .find((button) => button.textContent!.includes("Invoice"))!
+          for (let i = 0; i < 2; i++) {
+            sort.click()
+            await settle()
+          }
+          if (first() === "50") throw new Error("The sort did not reorder the rows")
+          if (Math.abs(panel.scrollTop - scrolled) > 1) {
+            throw new Error(`Sorting scrolled the list from ${scrolled} to ${panel.scrollTop}`)
+          }
+          return `The list stayed at ${scrolled} px`
+        })
+      },
+    },
+  ]
+}
+
 export const specs: readonly Spec[] = [
   ...emptyStateSpecs(),
   ...scrollFocusSpecs(),
+  ...steadyScrollSpecs(),
   {
     name: "DataTable moves focus to a new focusKey while another row has focus",
     pageId: "ui",
