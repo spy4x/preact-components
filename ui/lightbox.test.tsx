@@ -678,6 +678,32 @@ describe("Lightbox video items", () => {
     })
   })
 
+  it("tries a failed video again after another slide and after a reopen", () => {
+    withMountedLightbox(({ host, draw }) => {
+      const fail = () => {
+        act(() => {
+          host.find("source")!.dispatchEvent(new Event("error"))
+        })
+        expect(host.textContent).toContain("Could not play this video")
+      }
+      const expectRetried = () => {
+        expect(host.textContent).not.toContain("Could not play this video")
+        expect(host.find("video")).not.toBeNull()
+      }
+
+      draw({ images: VIDEOS, index: 0, open: true })
+      fail()
+      draw({ images: VIDEOS, index: 1, open: true })
+      draw({ images: VIDEOS, index: 0, open: true })
+      expectRetried()
+
+      fail()
+      draw({ images: VIDEOS, index: 0, open: false })
+      draw({ images: VIDEOS, index: 0, open: true })
+      expectRetried()
+    })
+  })
+
   it("supports custom videoErrorLabel and openFileLabel", () => {
     withMountedLightbox(({ host }) => {
       act(() => {
