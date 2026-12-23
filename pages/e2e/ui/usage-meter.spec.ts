@@ -1,6 +1,7 @@
 import type { Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
-import { contrast, paintedRgb } from "./shared.ts"
+import { axeCleanIn } from "../axe-clean.ts"
+import { contrast, paintedRgb, RING_PALETTES } from "./shared.ts"
 
 /** How the long label of the guide's `UsageMeter` card lays out. */
 interface LabelBox {
@@ -79,6 +80,168 @@ async function measureFigure(
   return { box, evidence }
 }
 
+/** Where the marker tick of a guide meter sits against its bar, all measured from the bar's start. */
+interface TickBox {
+  bar: { width: number; height: number }
+  fill: number
+  tick: { start: number; end: number; above: number; below: number }
+  /** The point just above the bar, over the tick, hits the tick: nothing clips it. */
+  standsOut: boolean
+}
+
+/** Measures the marker tick of the guide card's meter named `label`, in `dir`. */
+async function measureTick(page: Page, dir: "ltr" | "rtl", label: string): Promise<TickBox> {
+  const card = page.locator(`[data-e2e="guide-usage-meter"]`)
+  await card.evaluate((element, dir) => element.setAttribute("dir", dir), dir)
+  const meter = card.locator(`[role="meter"]`).filter({
+    has: page.locator("span[id]", { hasText: new RegExp(`^${label}$`) }),
+  })
+  await meter.scrollIntoViewIfNeeded()
+  return await meter.evaluate((element, rtl): TickBox => {
+    const tick = element.querySelector("[data-marker-tick]")
+    const track = tick?.previousElementSibling
+    if (!tick || !track) throw new Error("the meter has no marker tick beside its track")
+    const t = tick.getBoundingClientRect()
+    const b = track.getBoundingClientRect()
+    const fill = track.firstElementChild?.getBoundingClientRect().width ?? 0
+    const round = (n: number) => Math.round(n * 10) / 10
+    const start = rtl ? b.right - t.right : t.left - b.left
+    return {
+      bar: { width: round(b.width), height: round(b.height) },
+      fill: round(fill),
+      tick: {
+        start: round(start),
+        end: round(start + t.width),
+        above: round(b.top - t.top),
+        below: round(t.bottom - b.bottom),
+      },
+      standsOut: document.elementFromPoint(t.left + t.width / 2, t.top + 0.5) === tick,
+    }
+  }, dir === "rtl")
+}
+
+/** The marker tick's specs: where it sits, that it is whole and clear, and what it stands on. */
+const markerSpecs: readonly Spec[] = [
+  ...(["ltr", "rtl"] as const).map((dir): Spec => ({
+    name:
+      `UsageMeter marker: ${dir}, the tick sits on the empty part or on the fill, from the start`,
+    pageId: "ui",
+    run: async (page) => {
+      const said: string[] = []
+      for (
+        const [label, share, onFill] of [
+          ["Requests this week", 0.57, false],
+          ["Builds this week", 0.4, true],
+        ] as const
+      ) {
+        const box = await measureTick(page, dir, label)
+        const centre = (box.tick.start + box.tick.end) / 2
+        const evidence = `${label}: ${JSON.stringify(box)}`
+        if (Math.abs(centre - box.bar.width * share) > 1) {
+          throw new Error(`the tick is not at ${share * 100}% from the start: ${evidence}`)
+        }
+        if (onFill ? box.tick.end >= box.fill : box.tick.start <= box.fill) {
+          throw new Error(`the tick is not on the ${onFill ? "fill" : "empty part"}: ${evidence}`)
+        }
+        if (box.tick.above !== 2 || box.tick.below !== 2 || box.bar.height !== 8) {
+          throw new Error(`the tick does not stand 2 px above and below an 8 px bar: ${evidence}`)
+        }
+        if (!box.standsOut) throw new Error(`the tick is clipped above the bar: ${evidence}`)
+        said.push(evidence)
+      }
+      return said.join("; ")
+    },
+  })),
+  ...(["ltr", "rtl"] as const).map((dir): Spec => ({
+    name:
+      `UsageMeter marker: ${dir}, the tick is whole inside the bar's ends at 0 and at the limit`,
+    pageId: "ui",
+    run: async (page) => {
+      const first = await measureTick(page, dir, "Week just started")
+      const last = await measureTick(page, dir, "Week ending")
+      const evidence = `at 0 ${first.tick.start}..${first.tick.end}, at the limit ` +
+        `${last.tick.start}..${last.tick.end} of ${last.bar.width}`
+      if (Math.abs(first.tick.start) > 0.5 || Math.abs(last.tick.end - last.bar.width) > 0.5) {
+        throw new Error(`a tick does not sit flush inside the bar's end: ${evidence}`)
+      }
+      if (first.tick.end - first.tick.start !== 6 || last.tick.end - last.tick.start !== 6) {
+        throw new Error(`a tick is not 6 px wide with its gaps: ${evidence}`)
+      }
+      return evidence
+    },
+  })),
+  ...RING_PALETTES.map((palette): Spec => ({
+    name: `UsageMeter marker: in ${palette} the tick and its gap stand 3:1 off the track and fill`,
+    pageId: "ui",
+    colorScheme: palette === "light" ? "light" : "dark",
+    run: async (page) => {
+      if (palette === "ink") {
+        await page.evaluate(() => document.documentElement.setAttribute("data-theme", "ink"))
+        await page.locator(`html.dark[data-theme="ink"]`).waitFor({ state: "attached" })
+      }
+      const meter = page.locator(`#demo-UsageMeter [role="meter"]`).filter({
+        has: page.locator("span[id]", { hasText: /^Builds this week$/ }),
+      })
+      await meter.scrollIntoViewIfNeeded()
+      const drawn = await meter.evaluate((element) => {
+        const tick = element.querySelector("[data-marker-tick]")
+        const track = tick?.previousElementSibling
+        const card = element.closest(".pc-card")
+        if (!tick || !track?.firstElementChild || !card) throw new Error("the demo meter is gone")
+        const background = (node: Element) => getComputedStyle(node).backgroundColor
+        return {
+          card: background(card),
+          track: background(track),
+          fill: background(track.firstElementChild),
+          tick: background(tick),
+          gap: getComputedStyle(tick).borderInlineStartColor,
+          gapEnd: getComputedStyle(tick).borderInlineEndColor,
+        }
+      })
+      const [card, track, fill, tick, gap, gapEnd] = await paintedRgb(page, [
+        [drawn.card],
+        [drawn.card, drawn.track],
+        [drawn.card, drawn.track, drawn.fill],
+        [drawn.tick],
+        [drawn.card, drawn.gap],
+        [drawn.card, drawn.gapEnd],
+      ])
+      const ratios = {
+        "tick on its gap": contrast(tick, gap),
+        "tick on its end gap": contrast(tick, gapEnd),
+        "tick on the track": contrast(tick, track),
+        "gap on the fill": contrast(gap, fill),
+        "end gap on the fill": contrast(gapEnd, fill),
+      }
+      const evidence = Object.entries(ratios).map(([k, v]) => `${k} ${v.toFixed(2)}:1`).join(", ") +
+        `, tick on fill without the gap ${contrast(tick, fill).toFixed(2)}:1`
+      if (Object.values(ratios).some((ratio) => ratio < 3)) {
+        throw new Error(`${evidence}; wanted >= 3:1`)
+      }
+      if (gap.join() !== card.join()) {
+        throw new Error(`the gap is not the card's colour: ${evidence}`)
+      }
+      return `${evidence}; axe ${await axeCleanIn(page, "#demo-UsageMeter")}`
+    },
+  })),
+  {
+    name: "UsageMeter marker: at 390 px the card does not scroll sideways",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 900 })
+      const card = page.locator("#demo-UsageMeter")
+      await card.scrollIntoViewIfNeeded()
+      const sizes = await card.evaluate((element) => ({
+        card: element.scrollWidth - element.clientWidth,
+        page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      }))
+      const evidence = `card overflows by ${sizes.card} px, the page by ${sizes.page} px`
+      if (sizes.card > 0 || sizes.page > 0) throw new Error(evidence)
+      return evidence
+    },
+  },
+]
+
 /**
  * Specs proving a long `UsageMeter` label wraps to two lines on a phone instead of being cut to
  * one, as the house list rule asks of titles, and that the figure stays inside the meter's box: a
@@ -86,6 +249,7 @@ async function measureFigure(
  * one keeps the label's line.
  */
 export const specs: readonly Spec[] = [
+  ...markerSpecs,
   ...(["ltr", "rtl"] as const).map((dir): Spec => ({
     name: `UsageMeter: at 360 px, ${dir === "rtl" ? "right-to-left" : "left-to-right"}, a ` +
       `figure wider than the row wraps, ends inside the meter, and its last line ends at the ` +
