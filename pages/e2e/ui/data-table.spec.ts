@@ -431,10 +431,10 @@ function steadyScrollSpecs(): Spec[] {
             sort.click()
             await settle()
           }
-          if (first() === "50") throw new Error("The sort did not reorder the rows")
           if (Math.abs(panel.scrollTop - scrolled) > 1) {
-            throw new Error(`Sorting scrolled the list from ${scrolled} to ${panel.scrollTop}`)
+            throw new Error(`Sorting scrolled the list from ${scrolled} to ${panel.scrollTop} px`)
           }
+          if (first() === "50") throw new Error("The sort did not reorder the rows")
           return `The list stayed at ${scrolled} px`
         })
       },
