@@ -3602,14 +3602,14 @@ const rows = [
         name: "labels",
         type: "Partial<CommandPaletteLabels>",
         description:
-          "The field's name, placeholder, close button, the empty, loading and error words, `stateChanged(label, state)`, the “> for commands” hint, `withText(label, text)`, the back button's name, the “Recent” and “Best match” headings, `results(count)`, the key hints' words (`keysMove`, `keysOpen`, `keysAlternative`) and the optional `showingResultsFor(query)` line, `hasChildren` (a submenu row's description), `textNeeded` (shown and said on an empty Enter in a text mode) and `textPlaceholder` (the text mode's placeholder).",
+          "The field's name, placeholder, close button, the empty, loading and error words, `stateChanged(label, state)`, the “> for commands” hint, `withText(label, text)`, the back button's name, the “Recent” and “Best match” headings, `results(count)`, the optional `showingSome(shown, total)` line under a cut list, the key hints' words (`keysMove`, `keysOpen`, `keysAlternative`) and the optional `showingResultsFor(query)` line, `hasChildren` (a submenu row's description), `textNeeded` (shown and said on an empty Enter in a text mode) and `textPlaceholder` (the text mode's placeholder).",
       },
       {
         name: "filter",
         type: "(options, query) => options",
         default: "matchOptions",
         description:
-          "With `options`, the ones a query shows, in order. The default forgives typos, word order and the other keyboard layout; `rankOptions` is a plain substring ranking.",
+          "With `options`, the ones a query shows, in order. The default forgives typos, word order and the other keyboard layout; `rankOptions` is a plain substring ranking. Given the default or either of these itself, the palette lists 50 and says under the list how many matched; another function, a wrapper included, lists what it returns.",
       },
     ],
     snippet: `const options = [
@@ -3817,6 +3817,16 @@ function SortableListDemo() {
     </Stack>
   )
 }
+
+/** The long-list `CommandPalette` demo's options: 120 invoices, the first with 60 lines. */
+const paletteInvoices: readonly CommandPaletteOption[] = Array.from({ length: 120 }, (_, at) => ({
+  id: `invoice-${1001 + at}`,
+  label: `Invoice ${1001 + at}`,
+  children: at > 0 ? undefined : Array.from({ length: 60 }, (_, line) => ({
+    id: `line-${line + 1}`,
+    label: `Line ${line + 1}`,
+  })),
+}))
 
 /** The local `CommandPalette` demo's options: two groups, and an accented name to fold. */
 const paletteOptions: readonly CommandPaletteOption[] = [
@@ -4223,6 +4233,15 @@ function CommandPaletteDemo() {
             onSelect={(option) => pickedEarly.value = option.label}
           />
         </Labelled>
+        <Labelled caption="Long list">
+          <CommandPalette
+            options={paletteInvoices}
+            hotkeys={[]}
+            dataE2E="palette-long"
+            labels={{ placeholder: "Find an invoice…" }}
+            onSelect={(option) => picked.value = option.label}
+          />
+        </Labelled>
         <Button
           variant="outline"
           size="sm"
@@ -4249,7 +4268,9 @@ function CommandPaletteDemo() {
         commands, Ctrl+Shift+P opens them, “Commands only” opens them with “{">"}” typed, which
         lists only commands, Tab enters Account or Add a task, Backspace goes back, PageDown jumps a
         group, and Ctrl+Enter picks the alternative way. “dark” pins Theme as the best match. The
-        last palette remembers its picks across reloads and lists them on the empty query.
+        “Recent picks” palette remembers its picks across reloads and lists them on the empty query.
+        “Long list” holds 120 invoices, so a line under its list says how many of them it shows; Tab
+        on Invoice 1001 enters its 60 lines.
       </DemoNote>
       <DemoNote e2e="palette-early-picked">
         The notes palette picked <span data-e2e="palette-early-picked">{pickedEarly.value}</span>
