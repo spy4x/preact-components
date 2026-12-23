@@ -37,7 +37,7 @@
   },
   "workspace": {
     "dependencies": [
-      "jsr:@spy4x/platform@^1.126.0",
+      "jsr:@spy4x/platform@^1.140.0",
       "jsr:@spy4x/search@^1.126.0",
       "jsr:@spy4x/time@^1.139.0",
       "jsr:@spy4x/validation@^1.126.0",
@@ -56,7 +56,7 @@
       "npm:preact-render-to-string@6.7.0",
       "npm:preact@^10.29.8",
       "npm:tailwind-merge@3.7.0",
-      "npm:tailwindcss@4.1.12",
+      "npm:tailwindcss@4.1.18",
       "npm:wouter-preact@3.9.0"
     ],
     "members": {
@@ -69,7 +69,7 @@
       "pages": {
         "dependencies": [
           "npm:@axe-core/playwright@4.13.0",
-          "npm:@tailwindcss/oxide@4.1.12",
+          "npm:@tailwindcss/oxide@4.1.18",
           "npm:playwright-core@1.64.0"
         ]
       },
@@ -80,8 +80,8 @@
       },
       "theme": {
         "dependencies": [
-          "npm:@tailwindcss/oxide@4.1.12",
-          "npm:vite@7.3.6"
+          "npm:@tailwindcss/oxide@4.1.18",
+          "npm:vite@7.3.8"
         ]
       }
     }

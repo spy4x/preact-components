@@ -338,6 +338,7 @@ export {
   type LanguageDialogLabels,
   type LanguageDialogProps,
   languageName,
+  languageNameIn,
   LanguagePicker,
   type LanguagePickerLabels,
   type LanguagePickerProps,
@@ -516,6 +517,12 @@ export {
   type TurnstileProps,
   type TurnstileTheme,
 } from "./turnstile.tsx"
+export {
+  VirtualList,
+  type VirtualListHandle,
+  type VirtualListItem,
+  type VirtualListProps,
+} from "./virtual-list.tsx"
 export {
   type ImageElementLike,
   resolveImage,
@@ -785,6 +792,7 @@ export {
   activeFilterChips,
   FilterBar,
   type FilterBarChip,
+  type FilterBarDateRange,
   type FilterBarMenu,
   type FilterBarMultipleMenu,
   type FilterBarOption,

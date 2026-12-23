@@ -1,5 +1,6 @@
 import type { Locator, Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
+import { axePasses, startedTour } from "./shared.ts"
 
 /** Where a coachmark spec pins the demo's target: CSS insets from the viewport's edges. */
 interface CoachmarkCorner {
@@ -116,29 +117,6 @@ interface ScrollTrace {
   sheet: number
   /** Frames with the coachmark outside the window, or over its target while a side had room. */
   wrong: string[]
-}
-
-/**
- * The `Tour` card's parts, in a 1280x900 window unless told otherwise, with the tour started by
- * Enter on Start.
- */
-async function startedTour(page: Page, width = 1280, height = 900) {
-  await page.setViewportSize({ width, height })
-  const card = page.locator("#demo-Tour")
-  const step = card.locator("[data-coachmark-mode]")
-  const start = card.locator(`[data-e2e="tour-start"]`)
-  await start.press("Enter")
-  await step.and(page.locator(":popover-open")).getByRole("heading", { name: "Search everything" })
-    .waitFor()
-  return {
-    step,
-    search: card.locator(`[data-e2e="tour-search"]`),
-    newProject: card.locator(`[data-e2e="tour-new"]`),
-    help: card.locator(`[data-e2e="tour-help"]`),
-    helpCompact: card.locator(`[data-e2e="tour-help-compact"]`),
-    next: step.getByRole("button", { name: "Next", exact: true }),
-    skip: step.getByRole("button", { name: "Skip tour", exact: true }),
-  }
 }
 
 /** `Coachmark` and `Tour`: where the step is drawn while the page, its target or its text change. */
@@ -301,7 +279,7 @@ function coachmarkSpecs(): Spec[] {
     },
     ...[
       { where: "on a page control outside it", stays: true },
-      { where: "on its target after Go to", stays: false },
+      { where: "on its target", stays: false },
       { where: "nowhere", stays: false },
     ].map(({ where, stays }): Spec => ({
       name: `Coachmark: closed by Escape with focus ${where}, focus ${
@@ -315,8 +293,14 @@ function coachmarkSpecs(): Spec[] {
         await surface.and(page.locator(":popover-open")).waitFor()
         if (where.startsWith("on a page")) await side.focus()
         else if (where.startsWith("on its target")) {
-          await surface.getByRole("button", { name: /^Go to/ }).press("Enter")
-          await page.locator(`#demo-Coachmark [data-e2e="coachmark-target"]:focus`).waitFor()
+          // The demo's target cannot take focus, and Go to now closes the coachmark, so the
+          // spec makes it focusable itself, as a page whose target is a control would be.
+          const target = page.locator(`#demo-Coachmark [data-e2e="coachmark-target"]`)
+          await target.evaluate((element: HTMLElement) => {
+            element.tabIndex = -1
+            element.focus()
+          })
+          await target.and(page.locator(":focus")).waitFor()
         } else await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
         await page.keyboard.press("Escape")
         await closed()
@@ -332,13 +316,75 @@ function coachmarkSpecs(): Spec[] {
       },
     })),
     {
+      name: "Coachmark: Go to on a target that cannot take focus clicks it once, asks to close " +
+        "with goto, keeps focus on it instead of the opener, and takes its tabindex away after",
+      pageId: "ui",
+      run: async (page) => {
+        const { target, surface, toggle, closed } = await coachmarkCard(page, 1280, 800)
+        await target.evaluate((element) => {
+          element.addEventListener("click", () => {
+            element.dataset.clicks = `${Number(element.dataset.clicks ?? 0) + 1}`
+          })
+        })
+        await toggle.press("Enter")
+        await surface.and(page.locator(":popover-open")).waitFor()
+        await surface.getByRole("button", { name: /^Go to/ }).press("Enter")
+        await closed()
+        const read = () =>
+          target.evaluate((element) => ({
+            clicks: element.dataset.clicks ?? "0",
+            focused: document.activeElement === element,
+            active: document.activeElement?.getAttribute("data-e2e") ??
+              document.activeElement?.tagName,
+            tabIndex: element.getAttribute("tabindex"),
+          }))
+        const said = page.locator(`#demo-Coachmark [data-e2e="coachmark-closed"]`)
+        await said.getByText("onClose last said: goto.").waitFor({ timeout: 3000 }).catch(
+          async () => {
+            throw new Error(`the demo says "${await said.textContent()}"`)
+          },
+        )
+        const wentTo = await read()
+        if (wentTo.clicks !== "1" || !wentTo.focused) throw new Error(JSON.stringify(wentTo))
+        await target.blur()
+        const after = await read()
+        if (after.tabIndex !== null) throw new Error(`after blur: ${JSON.stringify(after)}`)
+        return `${JSON.stringify(wentTo)}; after blur ${JSON.stringify(after)}`
+      },
+    },
+    {
+      name: "Tour: Go to on a step whose target is a button clicks it once, so its dialog opens, " +
+        "and the tour asks to close with goto",
+      pageId: "ui",
+      run: async (page) => {
+        const { step, newProject, next } = await startedTour(page)
+        await newProject.evaluate((element) => {
+          element.addEventListener("click", () => {
+            element.dataset.clicks = `${Number(element.dataset.clicks ?? 0) + 1}`
+          })
+        })
+        await next.click()
+        await step.getByRole("heading", { name: "Start a project" }).waitFor()
+        await step.getByRole("button", { name: "Go to New project", exact: true }).click()
+        await page.locator(`[data-e2e="tour-modal"]`).and(page.locator(":modal")).waitFor()
+        await step.and(page.locator(":popover-open")).waitFor({ state: "detached" })
+        const clicks = await newProject.getAttribute("data-clicks")
+        const said = await page.locator(`[data-e2e="tour-closed"]`).textContent()
+        if (clicks !== "1" || !said?.includes("said: goto.")) {
+          throw new Error(`clicks ${clicks}, the demo says "${said}"`)
+        }
+        await page.keyboard.press("Escape")
+        return `clicks ${clicks}, the demo says "${said}"`
+      },
+    },
+    {
       name: "Tour: Start opens the first step below its target, centred on it, with focus on " +
         "its heading",
       pageId: "ui",
       run: async (page) => {
         const { step, search, skip } = await startedTour(page)
-        await step.and(page.locator(`:not([data-coachmark-mode="sheet"])`)).waitFor()
-        await step.getByRole("heading", { name: "Search everything" }).and(page.locator(":focus"))
+        await step.and(page.locator(`:popover-open[data-coachmark-mode="measured"]`))
+          .getByRole("heading", { name: "Search everything" }).and(page.locator(":focus"))
           .waitFor()
         await step.getByText("Step 1 of 4", { exact: true }).waitFor()
         await page.waitForFunction((gap) => {
@@ -353,6 +399,41 @@ function coachmarkSpecs(): Spec[] {
         const where = await describeBoxes(step, search)
         await skip.click()
         return where
+      },
+    },
+    {
+      name: "Tour: Start scrolls an offscreen first target into view and opens the step beside it",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 1280, height: 900 })
+        const card = page.locator("#demo-Tour")
+        const start = card.locator(`[data-e2e="tour-start"]`)
+        const search = card.locator(`[data-e2e="tour-search"]`)
+        const step = card.locator("[data-coachmark-mode]")
+        // Start sits flush with the bottom edge, which leaves Search, in the row below, outside.
+        await start.evaluate((element) => {
+          element.focus({ preventScroll: true })
+          element.scrollIntoView({ block: "end", behavior: "instant" })
+        })
+        const from = await start.boundingBox()
+        const before = await search.boundingBox()
+        // 901: the scroll position is rounded, so Start can end a fraction of a pixel past 900.
+        if (!from || !before || from.y < 0 || from.y + from.height > 901 || before.y < 900) {
+          throw new Error(
+            `Search is not offscreen under a visible Start: ${JSON.stringify({ from, before })}`,
+          )
+        }
+        // Not `start.press`, which may scroll on its own.
+        await page.keyboard.press("Enter")
+        await step.and(page.locator(":popover-open"))
+          .getByRole("heading", { name: "Search everything" }).waitFor()
+        const after = await search.boundingBox()
+        if (!after || after.y < 0 || after.y + after.height > 900) {
+          throw new Error(`Search is not in view after Start: ${JSON.stringify({ before, after })}`)
+        }
+        await step.and(page.locator(`[data-coachmark-mode="measured"]`)).waitFor()
+        await step.getByRole("button", { name: "Skip tour", exact: true }).click()
+        return `Search before ${JSON.stringify(before)}, after ${JSON.stringify(after)}`
       },
     },
     {
@@ -414,10 +495,11 @@ function coachmarkSpecs(): Spec[] {
     },
     ...[390, 700].map((width): Spec => ({
       name: `Tour: in a ${width} px wide window, a step whose selector matches a hidden and a ` +
-        "visible control outlines the visible one and describes it",
+        "visible link in a nav outlines the visible one and describes it, and Go to follows " +
+        "that link, closes the tour with goto and leaves focus on it",
       pageId: "ui",
       run: async (page) => {
-        const { step, help, helpCompact, next, skip } = await startedTour(page, width, 800)
+        const { step, help, helpCompact, next } = await startedTour(page, width, 800)
         for (const title of ["Start a project", "A step with no target", "Ask for help"]) {
           await next.click()
           await step.getByRole("heading", { name: title }).waitFor()
@@ -441,10 +523,26 @@ function coachmarkSpecs(): Spec[] {
         if (width >= 640) {
           await step.and(page.locator(`:not([data-coachmark-mode="sheet"])`)).waitFor()
         }
+        const before = page.url()
         await step.getByRole("button", { name: "Go to Help", exact: true }).click()
-        await helpCompact.and(page.locator(":focus")).waitFor()
-        await skip.click()
-        return `the step is drawn as ${mode}`
+        await page.waitForURL((url) => url.hash === "#tour-demo-help", { timeout: 3000 }).catch(
+          () => {
+            throw new Error(`the address stayed ${before}`)
+          },
+        )
+        await step.and(page.locator(":popover-open")).waitFor({ state: "detached" })
+        await helpCompact.and(page.locator(`nav a:focus`)).waitFor({ timeout: 3000 }).catch(
+          async () => {
+            throw new Error(
+              `focus is on ${await page.evaluate(() =>
+                document.activeElement?.getAttribute("data-e2e") ?? document.activeElement?.tagName
+              )}`,
+            )
+          },
+        )
+        const said = await page.locator(`[data-e2e="tour-closed"]`).textContent()
+        if (!said?.includes("said: goto.")) throw new Error(`the demo says "${said}"`)
+        return `the step is drawn as ${mode}; ${new URL(page.url()).hash}; ${said}`
       },
     })),
     {
@@ -470,6 +568,30 @@ function coachmarkSpecs(): Spec[] {
         return found
       },
     },
+    ...(["light", "dark"] as const).map((palette): Spec => ({
+      name: `Tour at 1440 px (${palette}): Go to has a clear bordered button style and axe passes`,
+      pageId: "ui",
+      colorScheme: palette,
+      run: async (page) => {
+        const { step, skip } = await startedTour(page, 1440, 900)
+        const goTo = step.getByRole("button", { name: "Go to Search", exact: true })
+        await goTo.waitFor()
+        const box = await goTo.evaluate((node) => {
+          const style = getComputedStyle(node)
+          return {
+            borderStyle: style.borderTopStyle,
+            borderWidth: parseFloat(style.borderTopWidth) || 0,
+            borderColor: style.borderTopColor,
+          }
+        })
+        if (box.borderStyle === "none" || box.borderWidth < 1) {
+          throw new Error(`Go to reads as borderless text: ${JSON.stringify(box)}`)
+        }
+        const axe = await axePasses(page, ["#demo-Tour [data-coachmark-mode]"])
+        await skip.click()
+        return `border ${box.borderWidth}px ${box.borderStyle} ${box.borderColor}; ${axe}`
+      },
+    })),
   ]
 }
 

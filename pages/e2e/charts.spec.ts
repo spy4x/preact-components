@@ -4,8 +4,8 @@ import chartsEn from "@spy4x/preact-charts/i18n/en"
 import type { Page } from "playwright-core"
 import { axeCleanIn } from "./axe-clean.ts"
 import type { Spec } from "./runner.ts"
-import { scrollRegionSpec } from "./scroll-region.ts"
-import { contrast, paintedRgb } from "./ui/shared.ts"
+import { checkEdges, scrollRegionSpec } from "./scroll-region.ts"
+import { contrast, paintedRgb, showArabic } from "./ui/shared.ts"
 
 /** The left and right edge of one X label, in pixels, with its text. */
 interface LabelBox {
@@ -139,7 +139,66 @@ function statsPieceSpecs(): Spec[] {
     },
   })
 
+  /** spy4x/preact-components#1082: the inset ring sat on the label's first letter. */
+  const ringClearanceSpec = (colorScheme: "light" | "dark"): Spec => ({
+    name: "RankedBars: a focused row's ring clears its label and its last number by 2 px, " +
+      `and the row keeps its box, at 390 and 1440 px in the ${colorScheme} palette`,
+    pageId: "charts",
+    colorScheme,
+    run: async (page) => {
+      const said: string[] = []
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: 900 })
+        const ranked = page.locator(`[data-e2e="bars-ranked"]`)
+        await ranked.scrollIntoViewIfNeeded()
+        for (const label of ["Zalo group A", "Linen shirt, sand"]) {
+          const row = ranked.getByRole("row").filter({ hasText: label })
+          // The row's box on the page, not the viewport: focus may scroll it into view.
+          const box = () =>
+            row.evaluate((tr) => {
+              const { left, top, width, height } = tr.getBoundingClientRect()
+              return [left + scrollX, top + scrollY, width, height].join(" ")
+            })
+          const before = await box()
+          await row.locator("a, button").first().focus()
+          const after = await box()
+          const where = `${width} px ${label}`
+          if (before !== after) {
+            throw new Error(`${where}: focus moved the row ${before} → ${after}`)
+          }
+          const read = await row.evaluate((tr: HTMLTableRowElement) => {
+            const edges = (node: Node) => {
+              const range = document.createRange()
+              range.selectNodeContents(node)
+              return range.getBoundingClientRect()
+            }
+            const shown = [...tr.cells].filter((cell) => cell.getClientRects().length > 0)
+            const { left, right } = tr.getBoundingClientRect()
+            return {
+              left,
+              right,
+              // The label cell's content: the photo, else the label's own text.
+              start: edges(tr.cells[0].firstElementChild!).left,
+              end: edges(shown.at(-1)!).right,
+              focused: tr.querySelector(":focus-visible") !== null,
+            }
+          })
+          if (!read.focused) throw new Error(`${where}: the row's control is not focus-visible`)
+          // The ring is `ring-2`, drawn inside the row's edges.
+          const startGap = read.start - read.left - 2
+          const endGap = read.right - 2 - read.end
+          if (startGap < 2) throw new Error(`${where}: the label is ${startGap} px from the ring`)
+          if (endGap < 2) throw new Error(`${where}: the last number is ${endGap} px from the ring`)
+          said.push(`${where}: ${startGap} px / ${endGap} px`)
+        }
+      }
+      return said.join("; ")
+    },
+  })
+
   return [
+    ringClearanceSpec("light"),
+    ringClearanceSpec("dark"),
     {
       name: "RankedBars: a row's button sets the filter by Enter and by a click anywhere " +
         "on its row, and its focus ring is drawn",
@@ -532,6 +591,34 @@ function dependencyGraphSpecs(): Spec[] {
       },
     })),
     ...(["light", "dark", "ink"] as const).map(dimmedContrastSpec),
+    ...(["light", "dark", "ink"] as const).map((palette): Spec => ({
+      name: `DependencyGraph: only edges hiding columns are shaded in LTR and RTL, ${palette}`,
+      pageId: "charts",
+      colorScheme: palette === "light" ? "light" : "dark",
+      run: async (page) => {
+        if (palette === "ink") {
+          await page.evaluate(() => document.documentElement.setAttribute("data-theme", "ink"))
+        }
+        const frame = page.locator(`${GRAPH} [data-graph]`)
+        await page.setViewportSize({ width: 390, height: 844 })
+        for (const dir of DIRS) {
+          const rtl = dir === "rtl"
+          if (rtl) await rightToLeft(page)
+          const end = await frame.evaluate((box) => box.scrollWidth - box.clientWidth) *
+            (rtl ? -1 : 1)
+          if (Math.abs(end) < 64) throw new Error(`only ${end}px to scroll in ${dir}`)
+          await checkEdges(frame, rtl, !rtl)
+          await frame.evaluate((box, end) => box.scrollLeft = end / 2, end)
+          await checkEdges(frame, true, true)
+          await frame.evaluate((box, end) => box.scrollLeft = end, end)
+          await checkEdges(frame, !rtl, rtl)
+          await page.setViewportSize({ width: 1440, height: 844 })
+          await checkEdges(frame, false, false)
+          await page.setViewportSize({ width: 390, height: 844 })
+          await checkEdges(frame, rtl, !rtl)
+        }
+      },
+    })),
     {
       name: "DependencyGraph: at 1440 px the guide's graph fits its frame",
       pageId: "charts",
@@ -721,9 +808,8 @@ function lineChartTranslatorSpec(): Spec {
       if (!before.endsWith(chartsEn["LineChart.keyboardHint"])) {
         throw new Error(`English plot aria-label is ${JSON.stringify(before)}`)
       }
-      await card.locator(`[data-e2e="line-chart-arabic"]`).check()
-      const arabic = `#demo-LineChart [data-e2e="line-chart-direction"][dir="rtl"]`
-      const arabicPlot = page.locator(`${arabic} [data-chart-plot][tabindex]`).first()
+      const stage = await showArabic(page, "#demo-LineChart")
+      const arabicPlot = stage.locator(`[data-chart-plot][tabindex]`).first()
       await arabicPlot.waitFor()
       const after = await arabicPlot.getAttribute("aria-label") ?? ""
       if (!after.endsWith(chartsAr["LineChart.keyboardHint"])) {
@@ -735,7 +821,10 @@ function lineChartTranslatorSpec(): Spec {
         )
       }
       // Scan the 30-day chart (no reference line overlapping the plot) under the Arabic provider.
-      const axe = await axeCleanIn(page, `${arabic} [data-e2e="chart-30-days"]`)
+      const axe = await axeCleanIn(
+        page,
+        `#demo-LineChart [data-card-part="demo"][lang="ar"] [data-e2e="chart-30-days"]`,
+      )
       return `aria-label "${after}"; ${axe}`
     },
   }

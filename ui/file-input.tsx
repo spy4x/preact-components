@@ -9,6 +9,7 @@ import { translate, useT } from "./i18n.tsx"
 import { TOUCH_TARGET } from "./touch-target.ts"
 import { isolate } from "./bdi.tsx"
 import { classifyFiles, matchesAccept, resolveLabels } from "./file-input-internals.ts"
+import { FieldError } from "./field-error.tsx"
 import { fieldErrorClass, fieldHintClass } from "./field-internals.ts"
 import { useFocusAfterRemoval } from "./use-focus-after-removal.ts"
 
@@ -67,8 +68,8 @@ export interface FileInputProps {
    * to `onFiles` (the accepted files of that choice, only when there are any) and `onReject`, and
    * the input is emptied so the same file can be chosen again. The button's text is `label`, else
    * `labels.browse`. Inside a `Field`, `id` is the button's, so `Field`'s label names the button
-   * and the button still shows its own text. `hint`, `error`, `required` and `previews` do nothing
-   * in this mode, and it shows no refusal text: the caller words refusals from `onReject`.
+   * and the button still shows its own text. `name`, `hint`, `error`, `required` and `previews` do
+   * nothing in this mode, and it shows no refusal text: the caller words refusals from `onReject`.
    */
   appearance?: "zone" | "button"
   /** The button's variant with `appearance="button"`. Defaults to `"secondary"`. */
@@ -77,7 +78,10 @@ export interface FileInputProps {
   busy?: boolean
   /** With `appearance="button"`, the button's text while `busy`, such as `"Uploading…"`. */
   busyLabel?: ComponentChildren
-  /** `name` of the native input, so a plain form post carries the chosen files under this key. */
+  /**
+   * `name` of the native input, so a plain form post carries the chosen files under this key. Only
+   * with `appearance="zone"`: button mode empties its input after each choice, so it posts no file.
+   */
   name?: string
   /**
    * What the browser's own file chooser offers, and what a drop or a programmatic selection is
@@ -455,7 +459,6 @@ export function FileInput(
           ref={inputRef}
           type="file"
           id={`${id}-input`}
-          name={name}
           accept={accept}
           multiple={multiple}
           disabled={disabled}
@@ -550,9 +553,7 @@ export function FileInput(
       <p id={rejectionId} role="status" aria-live="polite" class={fieldErrorClass}>
         {rejectionMessage}
       </p>
-      {message !== undefined && (
-        <p id={errorId} class={fieldErrorClass} aria-live="polite">{message}</p>
-      )}
+      <FieldError id={errorId} message={message} />
       {hintId !== undefined && <p id={hintId} class={fieldHintClass}>{hint}</p>}
     </div>
   )

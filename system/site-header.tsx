@@ -2,7 +2,7 @@
  * `SiteHeader` — a public-site top bar: a brand slot, a handful of links, an optional call-to-action
  * slot, and a menu button that collapses the links into a `<details>` disclosure on small screens.
  *
- * It is the public-site sibling of the app shell's side navigation (#135): that one is a signed-in
+ * It is the public-site sibling of the app shell's side navigation: that one is a signed-in
  * app's frame, this one is a landing page's top bar, and both share the mobile-panel open/close
  * behaviour in `mobile-panel.ts` rather than each writing their own.
  *

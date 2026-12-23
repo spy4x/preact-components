@@ -296,6 +296,12 @@ export const pushSettingsDemos = {
         type: "Partial<PushSettingsLabels>",
         description: "Every sentence and button name, each with an English default.",
       },
+      {
+        name: "sent",
+        type: "boolean",
+        description:
+          "`true` once a test notification was sent: shows and announces `labels.testSent`.",
+      },
     ],
     snippet: `const push = usePushSubscription({
   publicKey, // the server's VAPID public key; null when it has none

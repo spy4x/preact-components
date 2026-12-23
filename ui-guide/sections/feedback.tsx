@@ -204,12 +204,14 @@ const renameLabel = "Rename"
  * Where the card puts its stack: inside the card, or in one of the window's corners. The record is
  * the coverage guard for `ToastCorner` — a corner with no entry does not compile.
  */
-const toastPlacements: Record<ToastCorner | "card", string> = {
+const toastPlacements: Record<ToastCorner | "card" | "default" | "custom", string> = {
   card: "In this card",
+  default: "Default (bottom on phones, top end on larger screens)",
   "top-left": "Top left",
   "top-right": "Top right",
   "bottom-left": "Bottom left",
   "bottom-right": "Bottom right",
+  custom: "Start with automatic width",
 }
 
 /**
@@ -230,7 +232,7 @@ function ToastrDemo() {
   // tear down and nothing a re-render could restart.
   const store = useMemo(() => createToastStore(), [])
   const toasts = store.list.value
-  const placement = useSignal<ToastCorner | "card">("card")
+  const placement = useSignal<keyof typeof toastPlacements>("card")
   const undone = useSignal(0)
   const renameField = useRef<HTMLInputElement>(null)
 
@@ -244,7 +246,7 @@ function ToastrDemo() {
         name="guide-toastr-corner"
         options={entries(toastPlacements).map(([value, label]) => ({ value, label }))}
         value={placement.value}
-        onChange={(value) => placement.value = value as ToastCorner | "card"}
+        onChange={(value) => placement.value = value as keyof typeof toastPlacements}
         data-e2e="toast-corner"
       />
       <Cluster>
@@ -385,6 +387,10 @@ function ToastrDemo() {
         dataE2E="guide-toastr"
         {...(placement.value === "card"
           ? { class: "static! max-w-sm!" }
+          : placement.value === "custom"
+          ? { class: "start-4! end-auto!" }
+          : placement.value === "default"
+          ? {}
           : { corner: placement.value })}
       />
     </Stack>
@@ -597,12 +603,14 @@ function HelpPopoverDemo() {
  * list, a `DateRangePicker` panel and a `HelpPopover`. Escape with one of them open closes only
  * that popup, so the form's draft survives; the next Escape closes the dialog. The City and Tags
  * fields and an info button carry a `Tooltip`, whose shown hint takes one Escape of its own before
- * the dialog's.
+ * the dialog's. Discard asks first in a `ConfirmDialog` nested inside this one: Escape there closes
+ * only the question.
  */
 function ModalFormDialog({ onClose }: { onClose: () => void }) {
   const city = useSignal<string | null>(null)
   const tags = useSignal<string[]>([])
   const range = useSignal<DateRange | null>(null)
+  const discarding = useSignal(false)
 
   return (
     <Modal
@@ -611,7 +619,14 @@ function ModalFormDialog({ onClose }: { onClose: () => void }) {
       title="Plan a trip"
       cancelLabel="Close"
       dataE2E="guide-modal-form"
-      footer={<Button onClick={onClose}>Save</Button>}
+      footer={
+        <>
+          <Button variant="danger-ghost" onClick={() => discarding.value = true}>
+            Discard trip
+          </Button>
+          <Button onClick={onClose}>Save</Button>
+        </>
+      }
     >
       <Stack gap="sm">
         <div class="flex items-start gap-2">
@@ -673,6 +688,20 @@ function ModalFormDialog({ onClose }: { onClose: () => void }) {
           <p>The trip starts on the first day and ends on the last, both in Paris time.</p>
         </HelpPopover>
       </Stack>
+      {discarding.value && (
+        <ConfirmDialog
+          title="Discard changes?"
+          message="Your trip plan will be lost."
+          confirmLabel="Discard trip"
+          cancelLabel="Keep editing"
+          tone="danger"
+          dataE2E="guide-modal-form-discard"
+          onConfirm={onClose}
+          onCancel={() => {
+            discarding.value = false
+          }}
+        />
+      )}
     </Modal>
   )
 }
@@ -1108,8 +1137,10 @@ function DismissibleNoticeDemo() {
  * row hands focus to its neighbour, or to "Bring everyone back", the hook's fallback).
  *
  * The rest sits in a collapsed "Test controls" disclosure, for `pages/e2e/ui/removal.spec.ts`,
- * which drives every one: a removal that takes the row at once and ends by hand, a person who
- * leaves with no removal running, and rows that start with something other than their button. The
+ * which drives every one: a removal that takes the row at once and ends by hand, a removal whose
+ * dialog closes while the request is held until "End the request" takes the row off the list (the
+ * person has moved on to that button meanwhile), a person who leaves with no removal running, and
+ * rows that start with something other than their button. The
  * status line there is written from an effect that runs after the hook's, so a check that reads it
  * knows the hook has finished with that state. The disclosure is a `group/code`, the name the
  * card's own Code disclosure uses, so its chevron needs no class outside the theme's class list;
@@ -1122,6 +1153,7 @@ function RemovalDemo() {
   const [refuse, setRefuse] = useState(false)
   const [skipEarlier, setSkipEarlier] = useState(false)
   const [atOnce, setAtOnce] = useState(false)
+  const [held, setHeld] = useState(false)
   const [lead, setLead] = useState<RemovalLead>("none")
   const list = useRef<HTMLUListElement>(null)
   const reset = useRef<HTMLButtonElement>(null)
@@ -1137,6 +1169,7 @@ function RemovalDemo() {
   const remove = (id: string, attempt: number) => {
     setRemovingId(id)
     if (atOnce) return leave(id)
+    if (held) return
     setTimeout(() => {
       if (refuse) {
         const message = attempt === 1
@@ -1164,7 +1197,8 @@ function RemovalDemo() {
             key={name}
             name={name}
             lead={lead === "unseen" && name !== people.at(-1) ? "none" : lead}
-            pending={removingId === name && !atOnce}
+            pending={removingId === name}
+            closeOnConfirm={held}
             error={refusal?.id === name ? refusal.message : null}
             onRemove={remove}
           />
@@ -1199,6 +1233,12 @@ function RemovalDemo() {
             >
               Take the row at once, and end the request by hand
             </Checkbox>
+            <Checkbox
+              checked={held}
+              onChange={(event) => setHeld(event.currentTarget.checked)}
+            >
+              Close the dialog and hold the request
+            </Checkbox>
           </Cluster>
           <RadioGroup
             legend="Each row starts with"
@@ -1211,7 +1251,14 @@ function RemovalDemo() {
             <Button variant="outline" data-e2e="removal-leave" onClick={() => leave("Grace")}>
               Grace leaves by herself
             </Button>
-            <Button variant="outline" data-e2e="removal-end" onClick={() => setRemovingId(null)}>
+            <Button
+              variant="outline"
+              data-e2e="removal-end"
+              onClick={() => {
+                if (held && removingId) leave(removingId)
+                setRemovingId(null)
+              }}
+            >
               End the request
             </Button>
           </Cluster>
@@ -1228,10 +1275,11 @@ function RemovalDemo() {
  * second refusal differently.
  */
 function RemovalRow(
-  { name, lead, pending, error, onRemove }: {
+  { name, lead, pending, closeOnConfirm, error, onRemove }: {
     name: string
     lead: RemovalLead
     pending: boolean
+    closeOnConfirm: boolean
     error: string | null
     onRemove: (id: string, attempt: number) => void
   },
@@ -1253,6 +1301,7 @@ function RemovalRow(
       <Button
         variant="outline"
         size="sm"
+        busy={pending}
         onClick={() => {
           opened()
           attempts.current = 0
@@ -1270,7 +1319,10 @@ function RemovalRow(
           busy={pending}
           busyLabel="Removing…"
           dataE2E="removal-dialog"
-          onConfirm={() => onRemove(name, ++attempts.current)}
+          onConfirm={() => {
+            onRemove(name, ++attempts.current)
+            if (closeOnConfirm) setAsking(false)
+          }}
           onCancel={() => setAsking(false)}
         >
           <Stack>
@@ -1611,7 +1663,11 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
       },
       { name: "title", type: "string", description: "The first line, in a heavier weight." },
       { name: "children", type: "ComponentChildren", description: "The body under the title." },
-      { name: "action", type: "ComponentChildren", description: "A button or link beside it." },
+      {
+        name: "action",
+        type: "ComponentChildren",
+        description: "A button or link: under the text on a phone, beside it from `sm`.",
+      },
       {
         name: "urgent",
         type: "boolean",
@@ -1656,6 +1712,11 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
   Your card was declined, so the plan renews on the free tier.
 </Notice>
 
+// A one-line body is centred on its action; a longer one keeps its first line at the top:
+<Notice action={<Button size="sm" variant="outline">Review</Button>}>
+  Two invoices are waiting for your approval.
+</Notice>
+
 // Standing instructions that arrive after a fetch, found while reading:
 <Notice live={false} title="Public demo">
   Anyone can sign in with this account.
@@ -1687,6 +1748,21 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
             {body}
           </Notice>
         ))}
+        <Notice
+          data-e2e="notice-one-line"
+          action={<Button size="sm" variant="outline">Review</Button>}
+        >
+          Two invoices are waiting for your approval.
+        </Notice>
+        <Notice
+          data-e2e="notice-long"
+          action={<Button size="sm" variant="outline">Review</Button>}
+        >
+          The sync of your workspace paused overnight while the server was updated, and the changes
+          you made offline were kept in this browser. They are sent the next time you open the app,
+          in the order you made them, and anyone who opens the same record meanwhile sees the older
+          copy until then, with a note that newer changes wait.
+        </Notice>
         <DismissibleNoticeDemo />
       </Stack>
     ),
@@ -1898,7 +1974,7 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
         name: "onCancel",
         type: "() => boolean | void",
         description:
-          "Called on cancel; unmount the dialog to close it. Return `false` to keep Escape or the cross from closing it.",
+          "Cancel calls `onCancel` and leaves the dialog open until you unmount it, while Escape, the close button and enabled backdrop clicks call it and close the dialog unless it returns `false`.",
       },
       {
         name: "confirmLabel",
@@ -1917,7 +1993,7 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
         type: "string",
         default: `"Close"`,
         description:
-          "The name of the cross in the corner, which cancels too. Left out when a footer button has the same name.",
+          "The cross cancels the dialog. It is hidden when its name matches a footer button, ignoring case and surrounding spaces.",
       },
       {
         name: "tone",
@@ -1950,6 +2026,18 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
         type: "string",
         default: `"confirm-dialog-confirm" / "confirm-dialog-cancel"`,
         description: "The buttons' `data-e2e` hooks.",
+      },
+      {
+        name: "closeOnBackdrop",
+        type: "boolean",
+        default: "false",
+        description:
+          "Whether a click on the backdrop cancels. Off, so a stray click never decides; use `Modal` for a panel with no stakes.",
+      },
+      {
+        name: "titleId",
+        type: "string",
+        description: "Replaces the id the dialog generates for its title.",
       },
     ],
     snippet: `// Mounted to open, unmounted to close.
@@ -2045,9 +2133,9 @@ export const leaveGuard = createLeaveGuard()
       {
         name: "corner",
         type: `"top-left" | "top-right" | "bottom-left" | "bottom-right"`,
-        default: `"top-right"`,
+        default: "Bottom below 640 px, top end from 640 px",
         description:
-          "The window corner the stack sits in; toasts slide in from that side. Below 640 px it picks the top or the bottom and the stack spans the width.",
+          "Set a corner to keep it at every width. On phones the stack spans the width and slides in from the chosen side.",
       },
       {
         name: "label",
@@ -2065,12 +2153,11 @@ export const leaveGuard = createLeaveGuard()
     snippet: `app.toast.info({
   body: "Draft deleted",
   action: { label: "Undo", onAction: () => restore(draft) },
-}) // no duration: stays 10 s, paused while hovered or focused
+}) // no duration: stays 10 s, paused while hovered or focused; Alt+T focuses its Undo
 
 <Toastr
   toasts={app.toast.list.value}
   onDismiss={app.toast.remove}
-  corner="bottom-right"
 />`,
     render: () => <ToastrDemo />,
   },

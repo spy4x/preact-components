@@ -1517,6 +1517,19 @@ export async function frameOverviewHydrates(devtools: Devtools, frame: string): 
   return true
 }
 
+/** Navigate to the startup page and wait for the island to hydrate. */
+export async function navigateAndHydrate(devtools: Devtools, url: string): Promise<boolean> {
+  // Chrome can fire the load event before answering Page.navigate.
+  await Promise.all([
+    devtools.next("Page.loadEventFired"),
+    devtools.send("Page.navigate", { url }),
+  ])
+  return await poll(
+    () => devtools.evaluate<boolean>("document.documentElement.dataset.hydrated === 'true'"),
+    10_000,
+  )
+}
+
 /**
  * Reload the shared page and wait until the island has hydrated it again.
  *
@@ -1687,7 +1700,7 @@ interface ProtocolEvent {
 export class Devtools {
   /**
    * How long a single `send` waits for its reply before rejecting, unless the caller asks for a
-   * different budget. `verify.ts`'s browser phase has a watchdog (#466) that stops it after 90
+   * different budget. `verify.ts`'s browser phase has a watchdog (#466) that stops it after 150
    * seconds with no finished check and after 30 minutes in all, but the watchdog can only stop the
    * run, not end a call: a single request the browser never answers (the process died mid-call, or
    * wedged) would otherwise leave its `await` pending until the watchdog fired, and the report

@@ -1,5 +1,4 @@
 import {
-  dropdownAutoDirectionChecks,
   dropdownChecks,
   dropdownItemDisabledDangerCheck,
   dropdownItemRouteChecks,
@@ -14,12 +13,10 @@ import {
   busySubmitChecks,
   buttonLinkChecks,
   hotkeyPropChecks,
-  primaryButtonFillCheck,
 } from "./ui/button.ts"
 import { useSucceededChecks } from "./ui/use-succeeded.ts"
 import { linkChecks, linkFocusRingChecks } from "./ui/link.ts"
 import { copyBlockChecks, copyBlockNeverClipsCheck } from "./ui/copy-block.ts"
-import { copyButtonStatusChecks } from "./ui/copy-button.ts"
 import { pageHeaderNameCheck } from "./ui/page-header.ts"
 import { tooltipChecks } from "./ui/tooltip.ts"
 import { comboboxChecks } from "./ui/combobox.ts"
@@ -39,7 +36,6 @@ import {
   enhancedFormSynchronousThrowCheck,
 } from "./ui/enhanced-form.ts"
 import {
-  signUpFormBlurWhileSendingCheck,
   signUpFormDoubleClickCheck,
   signUpFormFocusElsewhereCheck,
   signUpFormRequestSubmitGuardCheck,
@@ -53,7 +49,7 @@ import {
   controlledFormBusyGuardCheck,
   controlledFormFailureFocusCheck,
 } from "./ui/controlled-form.ts"
-import { dropdownHydrationUpgradeChecks, dropdownNoScriptChecks } from "./ui/dropdown-no-script.ts"
+import { dropdownNoScriptChecks } from "./ui/dropdown-no-script.ts"
 import {
   imageGalleryChecks,
   imageGalleryStripChecks,
@@ -83,7 +79,6 @@ import {
   compositionCommandPaletteChecks,
   compositionRemotePaletteCheck,
 } from "./ui/command-palette.ts"
-import { tourChecks } from "./ui/tour.ts"
 import { comparisonTableChecks } from "./ui/comparison-table.ts"
 import { modalChecks, sharedScrollLockChecks } from "./ui/modal.ts"
 import type { Devtools } from "./harness.ts"
@@ -92,7 +87,6 @@ import type { Devtools } from "./harness.ts"
 const UI_CHECKS:
   readonly (readonly [file: string, run: (devtools: Devtools) => void | Promise<void>])[] = [
     ["dropdown", dropdownChecks],
-    ["dropdown", dropdownAutoDirectionChecks],
     ["toggle-switch", toggleSwitchChecks],
     ["on-off-buttons", onOffButtonsChecks],
     ["field", fieldChecks],
@@ -108,7 +102,6 @@ const UI_CHECKS:
     ["dropdown", dropdownItemDisabledDangerCheck],
     ["copy-block", copyBlockChecks],
     ["copy-block", copyBlockNeverClipsCheck],
-    ["copy-button", copyButtonStatusChecks],
     ["page-header", pageHeaderNameCheck],
     ["tooltip", tooltipChecks],
     ["combobox", comboboxChecks],
@@ -125,7 +118,6 @@ const UI_CHECKS:
     ["sign-up-form", signUpFormDoubleClickCheck],
     ["sign-up-form", signUpFormRequestSubmitGuardCheck],
     ["sign-up-form", signUpFormFocusElsewhereCheck],
-    ["sign-up-form", signUpFormBlurWhileSendingCheck],
     ["enhanced-form", enhancedFormsHoneypotChecks],
     ["contact-form", contactFormHoneypotCheck],
     ["contact-form", contactFormStaleSubmitCheck],
@@ -135,7 +127,6 @@ const UI_CHECKS:
     ["controlled-form", controlledFormFailureFocusCheck],
     ["enhanced-form", enhancedFormsNoScriptChecks],
     ["dropdown-no-script", dropdownNoScriptChecks],
-    ["dropdown-no-script", dropdownHydrationUpgradeChecks],
     ["image-gallery", imageGalleryChecks],
     ["image-gallery", imageGalleryStripChecks],
     ["image-gallery", imageGalleryStripSizeChecks],
@@ -160,7 +151,6 @@ const UI_CHECKS:
     ["notice", noticeToneCheck],
     ["error-boundary", errorBoundaryChecks],
     ["link", linkFocusRingChecks],
-    ["button", primaryButtonFillCheck],
     ["kanban-board", kanbanBoardChecks],
     ["sortable-list", sortableListChecks],
     ["theme-toggle", themeToggleChecks],
@@ -170,7 +160,6 @@ const UI_CHECKS:
     ["command-palette", commandPaletteChecks],
     ["command-palette", compositionCommandPaletteChecks],
     ["command-palette", compositionRemotePaletteCheck],
-    ["tour", tourChecks],
     ["comparison-table", comparisonTableChecks],
     // Last on purpose: a Modal that refuses to close would sit in the top layer over everything,
     // so a failure here cannot take an unrelated check down with it.

@@ -84,27 +84,34 @@
 
 import { join } from "@spy4x/preact-cn/join"
 import { IconChevronLeft, IconChevronRight, IconXMark } from "@spy4x/preact-icons"
-import type { JSX } from "preact"
+import { useSignal } from "@preact/signals"
+import type { ComponentChildren, JSX } from "preact"
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks"
 import { type FocusableElement, restoreFocus, shouldRetargetFocus } from "./modal-internals.ts"
 import { translate, useLabels, useT } from "./i18n.tsx"
 import { inlineStep, isRightToLeft } from "./direction.ts"
 
-/** One image a {@link Lightbox} can show. */
+/** One image or video a {@link Lightbox} can show. */
 export interface LightboxImage {
-  /** Where the browser loads the full image from. */
+  /** Where the browser loads the full image or video from. */
   src: string
   /**
-   * The image's description, shown as the caption and announced with the counter. Required: an
-   * image whose `alt`, trimmed, is empty is dropped by {@link describedImages} before it reaches
+   * The item's description, shown as the caption and announced with the counter. Required: an
+   * item whose `alt`, trimmed, is empty is dropped by {@link describedImages} before it reaches
    * this component's rendered sequence at all.
    */
   alt: string
   /**
-   * The same image as WebP. When set, the image renders inside a `<picture>` with this as its
+   * The same image as WebP. When set on an image, it renders inside a `<picture>` with this as its
    * `image/webp` source and `src` as the fallback for a browser without WebP.
    */
   webpSrc?: string
+  /** Whether the item is an image (the default) or a video. */
+  kind?: "image" | "video"
+  /** Still frame URL shown before a video starts playing. */
+  poster?: string
+  /** Optional media type for a video item (for example `"video/mp4"`), rendered via `<source>`. */
+  mimeType?: string
 }
 
 /**
@@ -156,6 +163,28 @@ export function counterText(position: number, total: number): string {
 /** How far, in CSS pixels, one finger must travel sideways for a swipe to change the image. */
 export const SWIPE_MIN_PX = 50
 
+/** Height, in CSS pixels, at the bottom of a `<video>` reserved for its native scrub bar. */
+export const VIDEO_SCRUB_BAR_PX = 56
+
+/**
+ * Whether a touch at `(clientX, clientY)` landed inside the bottom {@link VIDEO_SCRUB_BAR_PX}
+ * strip of a `<video>` element's bounding box, where native timeline scrubbing happens.
+ *
+ * @param rect The `<video>` element's bounding client rectangle.
+ * @param clientX Touch X coordinate in viewport pixels.
+ * @param clientY Touch Y coordinate in viewport pixels.
+ */
+export function isInVideoScrubBar(
+  rect: { top: number; bottom: number; left: number; right: number },
+  clientX: number,
+  clientY: number,
+): boolean {
+  if (rect.right <= rect.left || rect.bottom <= rect.top) return false
+  const scrubTop = Math.max(rect.top, rect.bottom - VIDEO_SCRUB_BAR_PX)
+  return clientX >= rect.left && clientX <= rect.right &&
+    clientY >= scrubTop && clientY <= rect.bottom
+}
+
 /**
  * The step a finished touch asks for: `1` for a leftward swipe (next image), `-1` for a rightward
  * one (previous image), `0` for anything that is not a swipe. In a right-to-left page the two swap.
@@ -199,6 +228,15 @@ export interface LightboxProps {
   previousLabel?: string
   /** Accessible name of the next control. Defaults to `"Next image"`. */
   nextLabel?: string
+  /** Fallback message shown when a video fails to load or decode. Defaults to `"Could not play this video"`. */
+  videoErrorLabel?: string
+  /** Label for the direct link shown when a video fails to load. Defaults to `"Open file"`. */
+  openFileLabel?: string
+  /**
+   * Contextual actions rendered in the top bar (start side opposite Close, respecting safe-area
+   * insets) for the current item.
+   */
+  renderHeaderActions?: (item: LightboxImage, index: number) => ComponentChildren
   /**
    * How the counter reads, both in its own visible chip and as the tail of the live-region
    * announcement — the label policy in `AGENTS.md` (every user-visible string has an English
@@ -266,6 +304,15 @@ const overlayImageClass =
   "pointer-events-auto absolute inset-0 m-auto max-h-full max-w-[90vw] object-contain"
 const captionClass = "max-w-prose text-center text-sm text-on-scrim-muted"
 const rowClass = "pointer-events-auto flex items-center gap-3"
+const headerActionsClass = join(
+  "pointer-events-auto absolute z-10 flex items-center gap-2",
+  safeTop,
+  safeStart,
+)
+const videoErrorClass =
+  "pointer-events-auto absolute inset-0 m-auto flex h-fit max-h-full max-w-sm flex-col items-center justify-center gap-3 rounded-lg bg-scrim p-6 text-center text-sm text-scrim-foreground"
+const videoErrorLinkClass =
+  "rounded-sm font-medium text-scrim-foreground underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-(--color-scrim-foreground)"
 
 /** What the mount-time keydown listener reads at press time, kept current every render. */
 interface LatestState {
@@ -276,12 +323,18 @@ interface LatestState {
 }
 
 /** The English words of `Lightbox`, each one a prop of its own. */
-const LIGHTBOX_LABELS: Required<Pick<LightboxProps, "closeLabel" | "previousLabel" | "nextLabel">> =
-  {
-    closeLabel: "Close",
-    previousLabel: "Previous image",
-    nextLabel: "Next image",
-  }
+const LIGHTBOX_LABELS: Required<
+  Pick<
+    LightboxProps,
+    "closeLabel" | "previousLabel" | "nextLabel" | "videoErrorLabel" | "openFileLabel"
+  >
+> = {
+  closeLabel: "Close",
+  previousLabel: "Previous image",
+  nextLabel: "Next image",
+  videoErrorLabel: "Could not play this video",
+  openFileLabel: "Open file",
+}
 
 /**
  * The shared image dialog — see the module doc for what it is built on and why.
@@ -297,9 +350,12 @@ export function Lightbox(
     closeLabel: closeLabelProp,
     previousLabel: previousLabelProp,
     nextLabel: nextLabelProp,
+    videoErrorLabel: videoErrorLabelProp,
+    openFileLabel: openFileLabelProp,
     counterLabel: counterLabelProp,
     controls = "overlay",
     caption = true,
+    renderHeaderActions,
     class: className,
   }: LightboxProps,
 ): JSX.Element {
@@ -312,10 +368,16 @@ export function Lightbox(
         position,
         total,
       }))
-  const { closeLabel, previousLabel, nextLabel } = useLabels(
+  const { closeLabel, previousLabel, nextLabel, videoErrorLabel, openFileLabel } = useLabels(
     "Lightbox",
     LIGHTBOX_LABELS,
-    { closeLabel: closeLabelProp, previousLabel: previousLabelProp, nextLabel: nextLabelProp },
+    {
+      closeLabel: closeLabelProp,
+      previousLabel: previousLabelProp,
+      nextLabel: nextLabelProp,
+      videoErrorLabel: videoErrorLabelProp,
+      openFileLabel: openFileLabelProp,
+    },
   )
   const shown = describedImages(images)
   const total = shown.length
@@ -323,9 +385,25 @@ export function Lightbox(
   const current = total > 0 ? shown[clampedIndex] : null
 
   const dialogRef = useRef<HTMLDialogElement>(null)
+  const videoRef = useRef<HTMLVideoElement>(null)
   const restoreTarget = useRef<FocusableElement | null>(null)
+  const failedKey = useSignal<string | null>(null)
+  const currentKey = current ? `${clampedIndex}:${current.src}` : null
+  const videoFailed = currentKey !== null && failedKey.value === currentKey
   const latest = useRef<LatestState>({ open, index: clampedIndex, total, onIndexChange })
   latest.current = { open, index: clampedIndex, total, onIndexChange }
+
+  useEffect(() => {
+    failedKey.value = null
+  }, [currentKey, open])
+
+  useEffect(() => {
+    if (!open || current?.kind !== "video") return
+    const video = videoRef.current
+    return () => {
+      video?.pause()
+    }
+  }, [open, clampedIndex, current?.src, current?.kind])
 
   // Open/close lifecycle. `showModal()`/`close()` only, never the `open` attribute — a dialog
   // carrying it is non-modal and `showModal()` on it throws, the same measured fact `ui/modal.tsx`
@@ -373,6 +451,8 @@ export function Lightbox(
       if (!state.open || state.total <= 1) return
       // Alt, Ctrl or Meta with an arrow is the browser's (Back, Forward) or the system's, not ours.
       if (event.altKey || event.ctrlKey || event.metaKey) return
+      // When focus sits on the <video> element itself, let arrow keys seek inside the clip.
+      if (videoRef.current && document.activeElement === videoRef.current) return
       const step = inlineStep(event.key, isRightToLeft(dialog))
       if (step === 0) return
       event.preventDefault()
@@ -380,12 +460,21 @@ export function Lightbox(
     }
 
     // A swipe, tracked from the first finger down to the last one up. A second finger at any point
-    // makes it a pinch, which never pages.
+    // makes it a pinch, which never pages. Touches starting in the video's bottom scrub strip are
+    // ignored so scrubbing never pages slides.
     let start: { x: number; y: number } | null = null
     const onTouchStart = (event: TouchEvent) => {
-      start = event.touches.length === 1
-        ? { x: event.touches[0].clientX, y: event.touches[0].clientY }
-        : null
+      if (event.touches.length !== 1) {
+        start = null
+        return
+      }
+      const touch = event.touches[0]
+      const video = videoRef.current
+      if (video && isInVideoScrubBar(video.getBoundingClientRect(), touch.clientX, touch.clientY)) {
+        start = null
+        return
+      }
+      start = { x: touch.clientX, y: touch.clientY }
     }
     const onTouchEnd = (event: TouchEvent) => {
       const state = latest.current
@@ -425,6 +514,7 @@ export function Lightbox(
   // Every `close` event: a close request (Escape, the backdrop, the close control) goes to
   // `onClose`; the caller's own close, through `open` or an unmount, does not.
   const handleClose = () => {
+    videoRef.current?.pause()
     if (closedByCaller.current) closedByCaller.current = false
     else onClose()
     if (shouldRetargetFocus(restoreTarget.current)) restoreFocus(restoreTarget.current)
@@ -436,6 +526,10 @@ export function Lightbox(
   // buttons are gated on the same `total > 1`, so the two appear and disappear together.
   const counter = total > 1 ? counterLabel(clampedIndex + 1, total) : ""
   const announced = open && current ? `${current.alt}${counter ? ` — ${counter}` : ""}` : ""
+  const headerActions = open && current ? renderHeaderActions?.(current, clampedIndex) : null
+  const onVideoError = () => {
+    if (currentKey !== null) failedKey.value = currentKey
+  }
 
   return (
     <dialog
@@ -457,6 +551,11 @@ export function Lightbox(
       </div>
       {open && current && (
         <>
+          {headerActions != null && headerActions !== false && (
+            <div class={headerActionsClass}>
+              {headerActions}
+            </div>
+          )}
           <button
             type="button"
             onClick={() => dialogRef.current?.close()}
@@ -488,7 +587,44 @@ export function Lightbox(
           )}
           <div class={columnClass}>
             <div class={stageClass}>
-              {picture(current, controls === "below" ? stageImageClass : overlayImageClass)}
+              {current.kind === "video"
+                ? videoFailed
+                  ? (
+                    <div role="status" class={videoErrorClass}>
+                      <p>{videoErrorLabel}</p>
+                      <a
+                        href={current.src}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class={videoErrorLinkClass}
+                      >
+                        {openFileLabel}
+                      </a>
+                    </div>
+                  )
+                  : (
+                    <video
+                      key={currentKey}
+                      ref={videoRef}
+                      controls
+                      playsInline
+                      preload="metadata"
+                      poster={current.poster}
+                      aria-label={current.alt}
+                      class={stageImageClass}
+                      src={current.mimeType ? undefined : current.src}
+                      onError={onVideoError}
+                    >
+                      {current.mimeType && (
+                        <source
+                          src={current.src}
+                          type={current.mimeType}
+                          onError={onVideoError}
+                        />
+                      )}
+                    </video>
+                  )
+                : picture(current, controls === "below" ? stageImageClass : overlayImageClass)}
             </div>
             {caption && <p class={captionClass}>{current.alt}</p>}
             {controls === "below" && total > 1 && (

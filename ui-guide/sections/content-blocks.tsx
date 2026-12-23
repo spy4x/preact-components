@@ -38,6 +38,8 @@ and the <code>enqueueJob</code> call.</p>
 <h3 id="guide-prose-how">Queue it in the same transaction</h3>
 <pre><code>await enqueueJob(tx, "blog.publish", post.id, { at: post.publishAt })</code></pre>
 <blockquote><p>A job that sends email may send it twice if it partly ran before.</p></blockquote>
+<h3 id="guide-prose-alerts">Set <code>JOB_FAILURE_WEBHOOK_URL</code></h3>
+<p>Choose where to send an alert when a job runs out of retries.</p>
 <h4 id="guide-prose-limits">Limits</h4>
 <table><thead><tr><th>Setting</th><th>Default</th><th>Where it is set</th><th>What it changes</th></tr></thead>
 <tbody><tr><td>Attempts</td><td>20</td><td><code>JOB_ATTEMPTS</code></td><td>How often a failed run is tried again</td></tr><tr><td>Kept after it finished</td><td>7 days</td><td><code>JOB_KEEP_DAYS</code></td><td>When a finished run leaves the Jobs page</td></tr><tr><td>Alert sent to</td><td><code>https://hooks.example.com/jobs/failed</code></td><td><code>JOB_FAILURE_WEBHOOK_URL</code></td><td>Where a run that failed for good is reported</td></tr></tbody></table>
@@ -113,6 +115,14 @@ const POSTS = [
     lang: "en",
     image: WIDE_COVER,
   },
+  {
+    href: "#demo-PostList",
+    title: "Retries that wait longer each time",
+    description: "A failed job waits a little longer before every new attempt.",
+    publishedAt: "2026-09-18T09:00:00.000Z",
+    readMinutes: 3,
+    lang: "en",
+  },
 ]
 
 /** A typical model answer: a heading line, strong text, nested lists, inline code and a block. */
@@ -152,14 +162,14 @@ const INLINE = "Inline: **3 files** changed in `src/`\nsecond line"
 export const contentBlockDemos: DemoFragment = {
   Prose: {
     summary:
-      "The type of an article: rendered Markdown set from the design tokens at about 65 characters a line, with no JavaScript, its code on the surface colour inside a control's border so it stands off the page.",
+      "The type of an article: rendered Markdown set from the design tokens at most about 88 characters a line (about 65 in a 512 px column), with no JavaScript, its code on the surface colour inside a control's border so it stands off the page.",
     wide: true,
     props: [
       {
         name: "html",
         type: "string",
         description:
-          "Rendered article HTML, set as `innerHTML`. It must already be safe: `Prose` styles it and cleans nothing.",
+          "Rendered article HTML, set as `innerHTML`. It must already be safe. Plain inline code can wrap after underscores, slashes and dots without changing the copied text.",
       },
       {
         name: "children",
@@ -177,7 +187,7 @@ export const contentBlockDemos: DemoFragment = {
         type: "boolean",
         default: "false",
         description:
-          "A “Link to this section” link beside every `h2` and `h3` with an `id`, shown on hover and on focus. Tables always scroll in their own focusable region, named by their caption, else the nearest heading or `<details>` summary before them, numbered when a name repeats.",
+          "A “Link to this section” link beside every `h2` and `h3` with an `id`, shown on hover and on focus. Tables always scroll in their own focusable region, named by their caption, else the nearest heading or `<details>` summary before them, numbered when a name repeats. A shaded edge shows where more columns are out of view.",
       },
       {
         name: "copyCode",
@@ -318,7 +328,7 @@ import CodeCopy from "../islands/code-copy.tsx"
         type:
           "{ href, title, description?, publishedAt, readMinutes?, meta?, lang?, dir?, image? }[]",
         description:
-          'The posts, newest first. `publishedAt` is shown as its UTC day. An empty list renders nothing. `meta` (`string[]`) adds plain-text entries to the muted line after the reading time, in the page\'s language, such as "For founders". `lang` marks the title and description, such as an English post on an Arabic page, with `dir="auto"` unless `dir` is given. `image` (`{ src, width, height, srcset?, sizes? }`) is a decorative cover shown whole in the shape its `width` and `height` give, never cropped: full width above the text on a phone, 224 px wide beside it from 640 px; a post without one stays text only.',
+          'The posts, newest first. `publishedAt` is shown as its UTC day. An empty list renders nothing. `meta` (`string[]`) adds plain-text entries to the muted line after the reading time, in the page\'s language, such as "For founders". `lang` marks the title and description, such as an English post on an Arabic page, with `dir="auto"` unless `dir` is given. `image` (`{ src, width, height, srcset?, sizes? }`) is a decorative cover shown whole in the shape its `width` and `height` give, never cropped: full width above the text in a narrow list, 224 px wide beside it once the list itself is at least 576 px (36 rem) wide; a post without one stays text only.',
       },
       {
         name: "eagerFirst",
@@ -582,8 +592,8 @@ import LinkChipsScroll from "../islands/link-chips-scroll.tsx"
   },
   FactList: {
     summary:
-      "Labels and their values, such as a record's details, as a description list: stacked on a phone, two columns from `sm`.",
-    wide: false,
+      "Labels and their values, such as a record's details, as a description list: stacked in a narrow box, two columns once the list is 28rem wide.",
+    wide: true,
     props: [
       {
         name: "facts",
@@ -596,6 +606,7 @@ import LinkChipsScroll from "../islands/link-chips-scroll.tsx"
   facts={[
     { label: "Status", value: "Failed" },
     { label: "Attempts", value: "20 of 20" },
+    { label: "Waiting to retry", value: "No" },
     { label: "Last error", value: "TimeoutError", hint: "The error type only." },
   ]}
 />`,
@@ -605,6 +616,7 @@ import LinkChipsScroll from "../islands/link-chips-scroll.tsx"
           { label: "Job", value: "Password reset email" },
           { label: "Status", value: "Failed" },
           { label: "Attempts", value: "20 of 20" },
+          { label: "Waiting to retry", value: "No" },
           {
             label: "Last error",
             value: "TimeoutError",

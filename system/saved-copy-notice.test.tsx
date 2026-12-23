@@ -38,7 +38,7 @@ describe("SavedCopyNotice", () => {
     const html = render(<SavedCopyNotice savedAt={SAVED_AT} />)
 
     expect(html).toMatch(/^<div role="status" aria-live="polite" aria-atomic="true"[^>]*>/)
-    expect(html).toMatch(/<\/p><\/div><\/div>$/)
+    expect(html).toMatch(/<\/p><\/div><\/div><\/div>$/)
   })
 
   it("keeps the live region in the page, empty and out of the layout, while the list is fresh", () => {

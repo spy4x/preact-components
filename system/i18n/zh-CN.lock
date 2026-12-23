@@ -63,8 +63,10 @@ MailedCodeStep.expires	20de5fe5c139ec79
 MailedCodeStep.invalid	a78941c8770f3c34
 MailedCodeStep.resend	9200fc2f31ae11ab
 MailedCodeStep.resent	8f5c29c43ffff22e
+MailedCodeStep.spam	dce7c220bc73f5dc
 MailedCodeStep.submit	31fbef162594de01
 MailedCodeStep.title	4ee2c02184f0fe62
+MailedCodeStep.waiting	431044bf5933912d
 MailedCodeStep.wrongEmail	1692f08a161ebdb0
 PushSettings.blocked	1e3d1ef911346f0d
 PushSettings.checking	cf10577f82e2c5eb

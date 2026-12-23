@@ -1,5 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { options, type VNode } from "preact"
 import { render } from "preact-render-to-string"
 import { IconHome } from "@spy4x/preact-icons"
 import type { IconProps } from "@spy4x/preact-icons"
@@ -150,14 +151,15 @@ describe("Rail", () => {
     expect(html).toContain(`<h2 id="${headingId}"`)
   })
 
-  it("highlights More when the current page is behind it, and only then", () => {
+  it("highlights More and tells screen readers when the current page is behind it, and only then", () => {
     const moreTag = (html: string) =>
       html.match(/<button[^>]*data-e2e="rail-shell-more"[^>]*>/)?.[0] ?? ""
     const behind = render(<Rail items={itemsOf(7)} currentKey="i6">page</Rail>)
     expect(moreTag(behind)).toContain("font-semibold")
-    expect(moreTag(behind)).not.toContain("aria-current")
+    expect(moreTag(behind)).toContain('aria-current="true"')
     const inBar = render(<Rail items={itemsOf(7)} currentKey="i2">page</Rail>)
     expect(moreTag(inBar)).not.toContain("font-semibold")
+    expect(moreTag(inBar)).not.toContain("aria-current")
   })
 
   it("prints English defaults for every label", () => {
@@ -304,6 +306,22 @@ describe("Rail", () => {
     expect(html).toContain('aria-label="Alerts, 120"')
     expect(html).toMatch(/data-e2e="rail-shell-counter">99\+</)
     expect(html).not.toMatch(/data-e2e="rail-shell-counter">120</)
+  })
+
+  it("keeps a tab badge on its icon's corner, the last slot's stopping short of its end by its width", () => {
+    const items = [3, 99, 120].map((counter, index) => ({ ...itemsOf(3)[index], counter }))
+    const tabbar = region(render(<Rail items={items}>page</Rail>), "rail-shell-tabbar", "nav")
+    const badges = [...tabbar.matchAll(/<span class="([^"]*)"[^>]*data-e2e="rail-shell-counter">/g)]
+      .map((match) => match[1].replaceAll("&amp;", "&").split(" "))
+    expect(badges.length).toBe(3)
+    for (const badge of badges) expect(badge).toEqual(expect.arrayContaining(["start-1/2", "ms-2"]))
+    const short = "[li:last-child>*>&]:start-[min(50%,100%_-_1.75rem)]"
+    const wide = "[li:last-child>*>&]:start-[min(50%,100%_-_2.25rem)]"
+    expect(badges.map((badge) => badge.filter((name) => name.startsWith("[li:")))).toEqual([
+      [short],
+      [short],
+      [wide],
+    ])
   })
 
   it("draws the last slot's icon and counter from moreTab, under labels.more", () => {
@@ -476,13 +494,15 @@ describe("Rail", () => {
     expect(labelClass(dialog, "Item 6")).not.toContain("font-medium")
   })
 
-  it("lets a tab grow to its label's word, up to half a bar it shares, More included", () => {
+  it("lets a tab grow to its label's word, up to 2/5 of the bar or half of two slots", () => {
     const tabbar = region(render(<Rail items={itemsOf(7)}>page</Rail>), "rail-shell-tabbar", "nav")
     const slots = [...tabbar.matchAll(/<li class="([^"]*)"/g)].map((match) => match[1].split(" "))
     expect(slots.length).toBe(5)
     for (const slot of slots) {
       expect(slot).toContain("flex-1")
-      expect(slot).toContain("max-w-1/2")
+      expect(slot).toContain("max-w-2/5")
+      expect(slot).toContain("first:nth-last-2:max-w-1/2")
+      expect(slot).toContain("last:nth-2:max-w-1/2")
       expect(slot).not.toContain("min-w-0")
       expect(slot).toContain("only:max-w-none")
     }
@@ -811,7 +831,15 @@ describe("Rail for a site: RailEntry, sheet-only items, footer", () => {
     }
   })
 
-  it("opens the dock with a 24 px fade band above the notice and the tab bar", () => {
+  it("draws no fade band above the tab bar when Rail has a footer, which already ends the page", () => {
+    const html = render(
+      <Rail items={itemsOf(2)} footer={<footer data-e2e="site-footer">foot</footer>}>page</Rail>,
+    )
+    expect(html).toContain('data-e2e="rail-shell-tabbar"')
+    expect(html).not.toContain("rail-shell-dock-fade")
+  })
+
+  it("opens the dock with a 24 px fade band above the notice and the tab bar with no footer", () => {
     const html = render(
       <Rail items={itemsOf(2)} tabBarNotice={<p data-e2e="notice">offline</p>}>page</Rail>,
     )
@@ -1218,5 +1246,48 @@ describe("Rail entry ariaLabel", () => {
     )
     expect(html).toMatch(/data-rail-tip data-e2e="rail-shell-tooltip"><span[^>]*>Anton</)
     expect(html).not.toMatch(/data-rail-tip data-e2e="rail-shell-tooltip"><span[^>]*>Anton Shubin/)
+  })
+})
+
+/**
+ * How many times the sheet closes when a link inside the sheet is plainly clicked, the link
+ * itself inside an element carrying `data-keep-open` or not. A server render has no click and
+ * no dialog, so the dialog's handler is taken from its props as Preact creates it, and its ref
+ * is handed a dialog that counts `close()` calls.
+ */
+function sheetClosesOnLinkClick(insideKeepOpen: boolean): number {
+  let handler: ((event: unknown) => void) | undefined
+  let ref: { current: unknown } | undefined
+  const before = options.vnode
+  options.vnode = (vnode: VNode) => {
+    if (vnode.type === "dialog") {
+      handler = (vnode.props as { onClick?: (event: unknown) => void }).onClick
+      ref = vnode.ref as { current: unknown }
+    }
+    before?.(vnode)
+  }
+  try {
+    render(<Rail items={itemsOf(6)}>page</Rail>)
+  } finally {
+    options.vnode = before
+  }
+  if (!handler || !ref) throw new Error("the rail rendered no sheet dialog with a click handler")
+  let closed = 0
+  ref.current = { close: () => closed++ }
+  const target = {
+    closest: (selector: string) =>
+      selector === "a[href]" || (insideKeepOpen && selector === "[data-keep-open]") ? {} : null,
+  }
+  handler({ ...entryClick(), target })
+  return closed
+}
+
+describe("Rail's sheet", () => {
+  it("closes on a plain click on a link", () => {
+    expect(sheetClosesOnLinkClick(false)).toBe(1)
+  })
+
+  it("stays open on a plain click on a link inside data-keep-open", () => {
+    expect(sheetClosesOnLinkClick(true)).toBe(0)
   })
 })

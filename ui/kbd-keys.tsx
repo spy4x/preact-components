@@ -52,6 +52,21 @@ export interface KbdLabels {
    * existed still type-checks; left out, it is "Plus".
    */
   plus?: string
+  /**
+   * The Page Up key's text. Optional, so a full set written before it existed still type-checks;
+   * left out, it is "Page Up".
+   */
+  pageUp?: string
+  /**
+   * The Page Down key's text. Optional, so a full set written before it existed still type-checks;
+   * left out, it is "Page Down".
+   */
+  pageDown?: string
+  /**
+   * The context menu key's text. Optional, so a full set written before it existed still
+   * type-checks; left out, it is "Menu".
+   */
+  contextMenu?: string
 }
 
 /** English defaults for every {@link KbdLabels} entry. */
@@ -75,6 +90,9 @@ export const KBD_LABELS: Readonly<Required<KbdLabels>> = {
   right: "Right arrow",
   then: "then",
   plus: "Plus",
+  pageUp: "Page Up",
+  pageDown: "Page Down",
+  contextMenu: "Menu",
 }
 
 /** How one key of a combination is drawn: what is on the key, and its name when that is a glyph. */
@@ -86,13 +104,16 @@ export interface KeyFace {
 }
 
 /** Keys named by a word in {@link KbdLabels}, by their lowercased `KeyboardEvent.key`. */
-const WORD_KEYS: Readonly<Record<string, Exclude<keyof KbdLabels, "plus">>> = {
+const WORD_KEYS: Readonly<Record<string, keyof KbdLabels>> = {
   escape: "escape",
   enter: "enter",
   " ": "space",
   tab: "tab",
   backspace: "backspace",
   delete: "delete",
+  pageup: "pageUp",
+  pagedown: "pageDown",
+  contextmenu: "contextMenu",
 }
 
 /** Arrow keys: the glyph on the key and the label that names it. */
@@ -153,7 +174,7 @@ function keyFace(key: string, apple: boolean, labels: KbdLabels): KeyFace {
     return apple ? { text: "+", name: plus } : { text: plus }
   }
   const word = WORD_KEYS[key]
-  if (word !== undefined) return { text: labels[word] }
+  if (word !== undefined) return { text: labels[word] ?? KBD_LABELS[word] }
   const arrow = ARROW_KEYS[key]
   if (arrow !== undefined) return { text: arrow[0], name: labels[arrow[1]] }
   if (key.length === 1 || /^f\d+$/.test(key)) return { text: key.toUpperCase() }
@@ -162,10 +183,13 @@ function keyFace(key: string, apple: boolean, labels: KbdLabels): KeyFace {
 
 /** The classes of one key. */
 export const KEY_CLASS =
-  "inline-flex h-6 min-w-6 items-center justify-center rounded border border-control bg-canvas px-1 font-mono text-xs font-medium text-foreground shadow-raised"
+  "inline-flex h-6 min-w-6 items-center justify-center rounded border border-control bg-canvas px-1 font-mono whitespace-nowrap text-xs font-medium text-foreground shadow-raised"
+
+/** Layout of a combination, before choosing the separator's colour. */
+export const GROUP_LAYOUT = "inline-flex items-center gap-1 text-xs"
 
 /** The classes of the outer `<kbd>` around a combination of several keys. */
-export const GROUP_CLASS = "inline-flex items-center gap-1 text-xs text-muted"
+export const GROUP_CLASS = `${GROUP_LAYOUT} text-muted`
 
 /** The classes of the outer `<kbd>` around a sequence of presses. */
 export const SEQUENCE_CLASS = "text-xs text-muted"
@@ -203,9 +227,11 @@ export function KbdKeys({ faces, apple, singleClass, groupClass }: KbdKeysProps)
 function KeyCap({ face, class: className }: { face: KeyFace; class: string }): JSX.Element {
   // Left to right whatever the page's direction: a right-to-left page would mirror [ into ].
   if (face.name === undefined) return <kbd class={className} dir="ltr">{face.text}</kbd>
+  // Request text presentation: without it axe cannot judge the contrast of ⌘ ⇧ ⌥ ⌃ and arrows.
+  const glyph = face.text === "+" ? face.text : face.text + "\uFE0E"
   return (
     <kbd class={className} dir="ltr" title={face.name}>
-      <span aria-hidden="true">{face.text}</span>
+      <span aria-hidden="true">{glyph}</span>
       <span class="sr-only">{face.name}</span>
     </kbd>
   )

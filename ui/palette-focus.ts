@@ -20,21 +20,26 @@ export function focusBefore<T>(active: T | null, body: T | null): T | null {
 }
 
 /**
- * Where focus goes when the palette closes: the element that had focus before the palette opened,
- * while it is still in the page and drawn, so a reader who opened it from a control or a field
- * goes on from there; otherwise the trigger while it is drawn. With neither, the field gives focus
- * up, so it is not left on a control inside the closed dialog.
+ * Keep focus the browser or a command already placed outside the palette. Otherwise try the
+ * opener, then the trigger. Check after each attempt: even a drawn control can be disabled or
+ * inert, and a focus handler may send focus elsewhere.
  *
  * @param trigger The palette's own button, or the element of a trigger of its caller's.
  * @param before What {@link focusBefore} kept as the palette opened.
  * @param field The palette's search field.
+ * @param hasOutsideFocus Whether something outside the palette other than the body has focus.
  */
 export function focusOnClose(
   trigger: Focusable | null,
   before: Focusable | null,
   field: Focusable | null,
+  hasOutsideFocus: () => boolean,
 ): void {
-  if (before?.isConnected && before.getClientRects().length > 0) return before.focus()
-  if (trigger && trigger.getClientRects().length > 0) return trigger.focus()
+  if (hasOutsideFocus()) return
+  for (const target of new Set([before, trigger])) {
+    if (!target?.isConnected || !target.getClientRects().length) continue
+    target.focus()
+    if (hasOutsideFocus()) return
+  }
   field?.blur()
 }

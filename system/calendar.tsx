@@ -213,9 +213,9 @@ const cellBase =
   "relative flex size-full items-center justify-center rounded-lg text-sm tabular-nums transition-colors select-none"
 const focusRing =
   "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 ring-offset-surface"
-// 44 px below `sm`, the phone tap target; 32 px from `sm` up, where a pointer is precise (#1420).
+// Month arrows meet the touch target minimum of 44 px below `sm` and 36 px from `sm` up.
 const arrowBase =
-  "inline-flex size-11 items-center justify-center rounded-lg sm:size-8 border border-subtle text-muted transition-colors"
+  "inline-flex size-11 items-center justify-center rounded-lg sm:size-9 border border-subtle text-muted transition-colors"
 const arrowEnabled = "hover:bg-hover hover:text-foreground"
 const arrowDisabled = "cursor-not-allowed opacity-30"
 
@@ -358,13 +358,10 @@ export function Calendar(
               role="columnheader"
               aria-colindex={column + 1}
               aria-label={weekday.long}
-              data-narrow={narrow?.[column]}
-              class={cn(
-                "py-1 text-center text-xs font-medium tracking-wide text-placeholder uppercase",
-                narrow && "max-sm:before:content-[attr(data-narrow)]",
-              )}
+              class="py-1 text-center text-xs font-medium tracking-wide text-placeholder uppercase"
             >
               <span class={narrow && "max-sm:hidden"}>{weekday.short}</span>
+              {narrow && <span class="sm:hidden">{narrow[column]}</span>}
             </div>
           ))}
         </div>
@@ -429,7 +426,7 @@ const selectableClass = "text-foreground hover:bg-hover"
 /**
  * The locale's one-letter weekday names for the dates of one week, or `undefined` when two of them
  * read alike. Below the `sm` width a header shows these instead of the abbreviation: Arabic and
- * Persian abbreviate a weekday to its whole name, and seven whole names touch at 390 px (#840).
+ * Persian abbreviate a weekday to its whole name, and seven whole names touch at 390 px.
  * English, whose one-letter forms repeat (T, S), keeps its abbreviations.
  */
 function narrowWeekdays(dates: string[], locale: string): string[] | undefined {

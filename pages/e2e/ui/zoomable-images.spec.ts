@@ -1,6 +1,6 @@
 import type { Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
-import { axePasses } from "./shared.ts"
+import { axeCleanIn } from "../axe-clean.ts"
 
 /**
  * `ZoomableImages` opens the file an image names in `data-lightbox-src`, and an image without the
@@ -370,7 +370,7 @@ const zoomableGainsAltSpec: Spec = {
       .and(page.locator(`[tabindex="0"]`)).waitFor()
     await late.evaluate((image) => image.setAttribute("alt", "A renamed image"))
     await bare.getByRole("button", { name: "Zoom: A renamed image", exact: true }).waitFor()
-    const axe = await axePasses(page, [`#demo-ZoomableImages [data-e2e="lightbox-bare"]`])
+    const axe = await axeCleanIn(page, [`#demo-ZoomableImages [data-e2e="lightbox-bare"]`])
     return `marked once described; renamed on the next change; ${axe}`
   },
 }
