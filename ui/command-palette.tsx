@@ -879,9 +879,27 @@ export function CommandPalette<T extends CommandPaletteOption>(
   useEffect(() => {
     return () => {
       cancel()
-      unlock()
+      // Released, not forgotten: a `close` event still on its way has its opening to clean up.
+      lock.current?.release()
     }
   }, [])
+
+  /**
+   * Cleans up after one opening, once: the lock is held from `open()` until here. A dialog's
+   * `close` event comes a frame after the dialog closes, so `open()` calls this first, or a
+   * reopening within that frame would be cleaned up in place of the opening that closed.
+   */
+  const settleClose = () => {
+    if (lock.current === null) return
+    cancel()
+    unlock()
+    focusOnClose(triggerElement(), before.current, input.current, () => {
+      const now = document.activeElement
+      return now !== null && now !== document.body && !dialog.current?.contains(now)
+    })
+    before.current = null
+    latest.current.onOpenChange?.(false)
+  }
 
   // A new `searchKey` asks the open palette's top-level query again at once. Rows still listed from
   // an earlier query are not its answer, so Enter keeps waiting over them, and an Enter already
@@ -897,6 +915,7 @@ export function CommandPalette<T extends CommandPaletteOption>(
   /** Opens the palette with `typed`, or else `defaultQuery`, in the field and the caret after it. */
   const open = (typed?: string) => {
     if (dialog.current?.open) return
+    settleClose()
     const text = typed ?? latest.current.defaultQuery ?? ""
     query.value = text
     activeIndex.value = 0
@@ -1340,14 +1359,8 @@ export function CommandPalette<T extends CommandPaletteOption>(
         aria-label={labels.search}
         data-e2e={dataE2E}
         onClose={() => {
-          cancel()
-          unlock()
-          focusOnClose(triggerElement(), before.current, input.current, () => {
-            const now = document.activeElement
-            return now !== null && now !== document.body && !dialog.current?.contains(now)
-          })
-          before.current = null
-          latest.current.onOpenChange?.(false)
+          // Open again: this is the late event of an earlier opening, which `open()` cleaned up.
+          if (!dialog.current?.open) settleClose()
         }}
         onPointerDown={backdrop.onPointerDown}
         onClick={(event) => {

@@ -661,6 +661,55 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "SiteSearch: closed and reopened before the close event arrives, onSearched hears each " +
+      "session once",
+    pageId: "ui",
+    run: async (page) => {
+      // https://github.com/spy4x/preact-components/issues/2349
+      const search = siteSearch(page)
+      await search.trigger.click()
+      await search.field.fill("search")
+      await search.options.nth(1).waitFor()
+      // Closes the dialog and clicks the trigger in one task, then closes it again if asked.
+      const reopen = (andClose: boolean) =>
+        search.dialog.evaluate((element, andClose) => {
+          const dialog = element as HTMLDialogElement
+          let closes = 0
+          dialog.addEventListener("close", () => closes++, { once: true })
+          dialog.close()
+          document.querySelector<HTMLButtonElement>(`button[data-e2e="site-search-open"]`)?.click()
+          const reopened = dialog.open && closes === 0
+          if (andClose) dialog.close()
+          return reopened
+        }, andClose)
+      const sessions = async (count: number) => {
+        await search.sessionsAre(count).catch(async () => {
+          const heard = JSON.stringify(await search.last())
+          throw new Error(`onSearched did not reach ${count} calls; the last was ${heard}`)
+        })
+        // Two frames, in which a late `close` event runs, and no further call may follow.
+        await page.evaluate(() =>
+          new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+        )
+        await search.sessionsAre(count)
+      }
+      if (!await reopen(false)) throw new Error("the palette did not reopen within the task")
+      await sessions(1)
+      const first = await search.last()
+      if (first?.query !== "search") {
+        throw new Error(`the first session reported ${JSON.stringify(first)}`)
+      }
+      await page.keyboard.press("Escape")
+      await search.dialog.waitFor({ state: "hidden" })
+      await sessions(2)
+      await search.trigger.click()
+      await search.field.and(page.locator(":focus")).waitFor()
+      // Close, reopen and close again in one task: two sessions, two calls.
+      if (!await reopen(true)) throw new Error("the palette did not reopen within the task")
+      await sessions(4)
+    },
+  },
+  {
     name: "SiteSearch: the > for commands hint shows on the empty query, and a query starting " +
       "with > lists only the commands",
     pageId: "ui",
