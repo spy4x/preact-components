@@ -2972,8 +2972,8 @@ export const specs: readonly Spec[] = [
   // #857: the phone sheet leaves a modified click to the browser, and its theme choice is the
   // desktop menu's radio set.
   {
-    name: "Rail and AppShell below md: a Ctrl-click on a link row in the sheet opens it in a new " +
-      "tab and leaves the sheet open",
+    name: "Rail and AppShell below md: a Ctrl-click on a link row in the sheet is left to the " +
+      "browser and leaves the sheet open",
     pageId: "system",
     run: async (page) => {
       await page.setViewportSize({ width: 390, height: 844 })
@@ -2988,19 +2988,16 @@ export const specs: readonly Spec[] = [
         await tab.scrollIntoViewIfNeeded()
         await tab.click()
         await dialog.waitFor({ state: "visible" })
-        const opened = page.context().waitForEvent("page")
-        await dialog.getByRole("link", { name: rowName, exact: true }).click({
-          modifiers: ["ControlOrMeta"],
-        })
-        const popup = await opened
-        const url = popup.url()
-        await popup.close()
+        const row = dialog.getByRole("link", { name: rowName, exact: true })
+        if (await clickCancelled(row, ["Control"])) {
+          throw new Error(`the ${card} sheet cancelled a Ctrl-click on "${rowName}"`)
+        }
         if (!await dialog.evaluate((element: HTMLDialogElement) => element.open)) {
           throw new Error(`the ${card} sheet closed on a Ctrl-click on "${rowName}"`)
         }
         await inCard(page, card, "rail-shell-close").click()
         await dialog.waitFor({ state: "hidden" })
-        results.push(`${card} "${rowName}": new tab ${url}, sheet still open`)
+        results.push(`${card} "${rowName}": left to the browser, sheet still open`)
       }
       return results.join("; ")
     },
