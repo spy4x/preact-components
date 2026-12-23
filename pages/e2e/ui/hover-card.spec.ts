@@ -245,12 +245,17 @@ async function leavingCloses(page: Page): Promise<string> {
 async function oneAtATime(page: Page): Promise<string> {
   await record(page)
   await centre(page)
-  // The second row's card covers the rows under it, so the pointer moves up to the first row.
   await hoverOpen(page, "app")
+  // The middle row's card can flip above its name. Move to the row on the uncovered side.
+  const app = parts(page, "app")
+  const card = await app.card.boundingBox()
+  const trigger = await app.trigger.boundingBox()
+  if (!card || !trigger) throw new Error("the open app card or its trigger has no box")
+  const next = card.y < trigger.y ? "report" : "website"
   const before = (await log(page)).toggles.length
-  await pointAt(page, "website")
-  await waitOpen(page, parts(page, "website").id, true)
-  await waitOpen(page, parts(page, "app").id, false)
+  await pointAt(page, next)
+  await waitOpen(page, parts(page, next).id, true)
+  await waitOpen(page, app.id, false)
   const recorded = await log(page)
   const opened = recorded.toggles.slice(before).find((t) => t.state === "open")
   if (!opened) throw new Error("the second card did not report opening")
