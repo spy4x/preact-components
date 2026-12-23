@@ -238,7 +238,9 @@ export function Table(
                 class={cn(
                   "text-sm *:px-6 *:py-4 hover:bg-hover",
                   bodyWindow &&
-                    "*:wrap-anywhere *:overflow-auto [&>td>:is(bdi,span).whitespace-nowrap]:whitespace-normal",
+                    "*:wrap-anywhere [&>td>:is(bdi,span).whitespace-nowrap]:whitespace-normal",
+                  // A scroll container clips the menu or hint positioned outside its cell.
+                  bodyWindow && "[&>td:not(:has([role=menu],[role=tooltip]))]:overflow-auto",
                   phone("row"),
                   extra?.class,
                 )}

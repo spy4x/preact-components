@@ -1,4 +1,5 @@
 import type { Page } from "playwright-core"
+import { expectNotCovered } from "@spy4x/preact-playwright"
 import type { Spec } from "../runner.ts"
 import { axeCleanIn } from "../axe-clean.ts"
 
@@ -507,6 +508,54 @@ async function paintedGaps(page: Page) {
 }
 
 export const specs: readonly Spec[] = [
+  {
+    name: "DataTable window size exposes both actions in a row menu",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      const { panel } = await loadInvoices(page)
+      await panel.evaluate((node) => {
+        const menu = document.querySelector('#demo-MoreMenu [aria-haspopup="menu"]')!
+        const row = node.querySelectorAll("tbody tr:has(td)")[1]
+        row.lastElementChild!.replaceChildren(menu.parentElement!)
+      })
+      const trigger = panel.getByRole("button", { name: "Actions for Ada Lovelace" })
+      await expectNotCovered(trigger)
+      await trigger.click()
+      await expectNotCovered(trigger)
+      for (const name of ["Make owner", "Remove"]) {
+        await expectNotCovered(panel.getByRole("menuitem", { name }))
+      }
+      await axeCleanIn(page, [`${HISTORY} [role="menu"]`])
+      await page.keyboard.press("Escape")
+      return await axeCleanIn(page, [HISTORY])
+    },
+  },
+  {
+    name: "DataTable window size keeps a wide child out of the next column",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 800 })
+      const { panel } = await loadInvoices(page)
+      await panel.evaluate((node) => {
+        const cell = node.querySelector("td")!
+        cell.scrollIntoView({ block: "center" })
+        const child = document.createElement("div")
+        child.style.width = "600px"
+        child.textContent = "Delivery and installation"
+        cell.replaceChildren(child)
+        const { right, top, height } = cell.getBoundingClientRect()
+        if (document.elementFromPoint(right + 2, top + height / 2) === child) {
+          throw new Error("Wide child covers the next column")
+        }
+        cell.scrollLeft = cell.scrollWidth
+        if (child.getBoundingClientRect().right > right + 1) {
+          throw new Error("Cannot scroll to the end of the wide child")
+        }
+      })
+      return "Wide content stays readable inside its column"
+    },
+  },
   {
     name: "DataTable window size wraps a long unbroken label inside its column",
     pageId: "ui",

@@ -4,7 +4,6 @@
 
 /** Every Tailwind class the `ui` package's published sources render, sorted. */
 export const CLASSES: readonly string[] = [
-  "*:overflow-auto",
   "*:px-6",
   "*:py-3",
   "*:py-4",
@@ -88,6 +87,7 @@ export const CLASSES: readonly string[] = [
   "[&:dir(rtl)]:translate-x-[calc(50%+var(--shift,0px))]",
   "[&:dir(rtl)]:translate-x-full",
   "[&>[role=status]]:sr-only",
+  "[&>td:not(:has([role=menu],[role=tooltip]))]:overflow-auto",
   "[&>td>:is(bdi,span).whitespace-nowrap]:whitespace-normal",
   "[&_tbody>tr:last-child>*]:border-b-0",
   "[--pc-slider-fill:calc(0.625rem+(100%-1.25rem)*attr(data-fill_type(<number>)))]",
