@@ -2,7 +2,7 @@ import { assertThrows } from "@std/assert"
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import type { SortRule } from "@spy4x/platform/universal/sort"
-import type { ComponentChild, VNode } from "preact"
+import { type ComponentChild, options, type VNode } from "preact"
 import { render } from "preact-render-to-string"
 import {
   DataTable,
@@ -83,6 +83,34 @@ Deno.test("windowing builds cells only for the initial ordered slice and preserv
   for (const rowHeight of [0, -1, Infinity, NaN]) {
     assertThrows(() => table(data, { rowHeight }), TypeError, "rowHeight")
   }
+})
+
+Deno.test("a windowed row's key never matches the key of a gap between rows", () => {
+  const keys: unknown[] = []
+  const previous = options.vnode
+  options.vnode = (vnode) => {
+    previous?.(vnode)
+    const props = vnode.props as Record<string, unknown>
+    if (vnode.type === "tr" && ("data-key" in props || "aria-hidden" in props)) keys.push(vnode.key)
+  }
+  try {
+    render(
+      <DataTable
+        caption="Invoices"
+        rows={["end", "gap:end", ...Array.from({ length: 98 }, (_, i) => i)]}
+        columns={[{ id: "id", header: "Id", render: (row) => row }]}
+        sort={[]}
+        onSortChange={noop}
+        rowKey={(row) => row}
+        windowing={{ rowHeight: 64 }}
+      />,
+    )
+  } finally {
+    options.vnode = previous
+  }
+  expect(keys.length).toBe(13)
+  expect(new Set(keys).size).toBe(13)
+  expect(keys).not.toContain(undefined)
 })
 
 /**

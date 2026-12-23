@@ -245,8 +245,13 @@ export function Table(
             const gap = bodyWindow.gap(index)
             const end = index === bodySlots.length - 1 ? bodyWindow.gap(index + 1) : 0
             const group = [row]
-            if (gap) group.unshift(<tr aria-hidden="true" style={{ height: gap }} />)
-            if (end) group.push(<tr aria-hidden="true" style={{ height: end }} />)
+            // A gap keyed to the row after it never moves a focused row, which would drop its focus.
+            if (gap) {
+              group.unshift(
+                <tr key={`gap:${row.key}`} aria-hidden="true" style={{ height: gap }} />,
+              )
+            }
+            if (end) group.push(<tr key="end" aria-hidden="true" style={{ height: end }} />)
             return group
           })}
         </tbody>
