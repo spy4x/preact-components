@@ -2386,7 +2386,8 @@ open modal dialog. Holding a key down clicks once: its repeats are cancelled and
 two buttons share a key, the one whose listener was registered first (usually the one mounted first)
 clicks and the other does nothing; a disabled button passes the key on, so the next button with that
 key clicks. The button gets `aria-keyshortcuts`, and a `Kbd` hint inside it shows the key where the
-main pointer is fine (a mouse or a trackpad, never a phone). The hint is hidden from screen readers,
+main pointer is fine (a mouse or a trackpad). `Button` also hides the hint below `sm` without
+turning off the shortcut. The hint is hidden from screen readers,
 which read `aria-keyshortcuts` instead; `hotkeyHint={false}` turns it off, an icon-only button has
 none unless `hotkeyHint` asks, and `kbdLabels` changes its words.
 

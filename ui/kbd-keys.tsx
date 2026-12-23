@@ -185,8 +185,11 @@ function keyFace(key: string, apple: boolean, labels: KbdLabels): KeyFace {
 export const KEY_CLASS =
   "inline-flex h-6 min-w-6 items-center justify-center rounded border border-control bg-canvas px-1 font-mono whitespace-nowrap text-xs font-medium text-foreground shadow-raised"
 
+/** Layout of a combination, before choosing the separator's colour. */
+export const GROUP_LAYOUT = "inline-flex items-center gap-1 text-xs"
+
 /** The classes of the outer `<kbd>` around a combination of several keys. */
-export const GROUP_CLASS = "inline-flex items-center gap-1 text-xs text-muted"
+export const GROUP_CLASS = `${GROUP_LAYOUT} text-muted`
 
 /** The classes of the outer `<kbd>` around a sequence of presses. */
 export const SEQUENCE_CLASS = "text-xs text-muted"

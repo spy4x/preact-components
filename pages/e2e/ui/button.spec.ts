@@ -265,7 +265,64 @@ function primaryFillSpecs(): Spec[] {
   }))
 }
 
+/** The shortcut stays announced even when there is no room or no fine pointer for keycaps. */
+function shortcutSpecs(): Spec[] {
+  return (["light", "dark"] as const).flatMap((colorScheme) =>
+    ["fine", "coarse"].flatMap((pointer) =>
+      [360, 390, 640, 1440].map<Spec>((width) => ({
+        name:
+          `Button: Ctrl + S in English and Arabic, ${colorScheme}, ${pointer} pointer, ${width}px`,
+        pageId: "ui",
+        colorScheme,
+        run: async (page) => {
+          const selectors = [
+            '#demo-Button [data-e2e="shown-key-save"]',
+            '#demo-Button [data-e2e="shown-key-save-ar"]',
+          ]
+          if (pointer === "coarse") {
+            const session = await page.context().newCDPSession(page)
+            await session.send("Emulation.setTouchEmulationEnabled", { enabled: true })
+          }
+          if (!await page.evaluate((type) => matchMedia(`(pointer: ${type})`).matches, pointer)) {
+            throw new Error(`expected a ${pointer} pointer`)
+          }
+          await page.setViewportSize({ width, height: 900 })
+          const visible = pointer === "fine" && width >= 640
+          for (const selector of selectors) {
+            const button = page.locator(`${selector}[aria-keyshortcuts="Control+S"]`)
+            await button.scrollIntoViewIfNeeded()
+            const hint = button.locator('[data-hotkey-hint][aria-hidden="true"]')
+            await hint.waitFor({ state: "attached" })
+            if (await hint.isVisible() !== visible) {
+              throw new Error(`${selector}, ${width}px, ${pointer}: expected visible=${visible}`)
+            }
+            if (!visible) continue
+            const keys = await hint.locator("kbd > span").evaluate((plus) => {
+              const group = plus.parentElement!
+              return {
+                text: group.textContent,
+                ordered: group.firstElementChild!.getBoundingClientRect().left <
+                  group.lastElementChild!.getBoundingClientRect().left,
+                color: getComputedStyle(plus).color,
+                label: getComputedStyle(plus.closest("button")!).color,
+              }
+            })
+            if (keys.text !== "Ctrl+S" || !keys.ordered || keys.color !== keys.label) {
+              throw new Error(`${selector}: ${JSON.stringify(keys)}`)
+            }
+          }
+          await axeCleanIn(page, selectors)
+          return visible
+            ? "Ctrl + S matches the label and reads left to right"
+            : "Ctrl + S stays announced with hidden keycaps"
+        },
+      }))
+    )
+  )
+}
+
 export const specs: readonly Spec[] = [
+  ...shortcutSpecs(),
   ...edgeSpecs(),
   ...pressedSpecs(),
   ...primaryFillSpecs(),
