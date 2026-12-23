@@ -203,12 +203,13 @@ const renameLabel = "Rename"
  * Where the card puts its stack: inside the card, or in one of the window's corners. The record is
  * the coverage guard for `ToastCorner` — a corner with no entry does not compile.
  */
-const toastPlacements: Record<ToastCorner | "card", string> = {
+const toastPlacements: Record<ToastCorner | "card" | "custom", string> = {
   card: "In this card",
   "top-left": "Top left",
   "top-right": "Top right",
   "bottom-left": "Bottom left",
   "bottom-right": "Bottom right",
+  custom: "Start with automatic width",
 }
 
 /**
@@ -229,7 +230,7 @@ function ToastrDemo() {
   // tear down and nothing a re-render could restart.
   const store = useMemo(() => createToastStore(), [])
   const toasts = store.list.value
-  const placement = useSignal<ToastCorner | "card">("card")
+  const placement = useSignal<keyof typeof toastPlacements>("card")
   const undone = useSignal(0)
   const renameField = useRef<HTMLInputElement>(null)
 
@@ -243,7 +244,7 @@ function ToastrDemo() {
         name="guide-toastr-corner"
         options={entries(toastPlacements).map(([value, label]) => ({ value, label }))}
         value={placement.value}
-        onChange={(value) => placement.value = value as ToastCorner | "card"}
+        onChange={(value) => placement.value = value as keyof typeof toastPlacements}
         data-e2e="toast-corner"
       />
       <Cluster>
@@ -384,6 +385,8 @@ function ToastrDemo() {
         dataE2E="guide-toastr"
         {...(placement.value === "card"
           ? { class: "static! max-w-sm!" }
+          : placement.value === "custom"
+          ? { class: "start-4! end-auto!" }
           : { corner: placement.value })}
       />
     </Stack>

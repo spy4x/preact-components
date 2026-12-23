@@ -146,15 +146,15 @@ export interface ToastrProps {
   /**
    * Utilities for the stack, appended after its own and not merged into them, so `tailwind-merge`
    * stays out of the bundle. To replace one of the stack's offsets or widths, mark the replacement
-   * important with a trailing `!`, such as `top-20!`.
+   * important with a trailing `!`, such as `top-20!`. The `--toastr-*` properties are internal.
    */
   class?: string
 }
 
 /**
- * The stack's own offsets and width, as custom properties that change at a breakpoint. On a phone,
- * below `sm`, the gutter is 1rem on every side and the stack is as wide as the room between the
- * gutters, so it can never cross an edge. From `sm` up the gutter is 2rem, the far edge is let go
+ * The internal `--toastr-*` properties set the stack's offsets and width. Below `sm` the stack
+ * fills the space between two 1rem gutters. Cap its width at that space even when a caller sets
+ * the far edge to `auto`. From `sm` up the gutter is 2rem, the far edge is let go
  * (`auto`), and the width is capped at 20rem, 24rem from `md`.
  *
  * The values switch, not the classes: every offset and width class below is unprefixed, so a
@@ -162,7 +162,8 @@ export interface ToastrProps {
  * every window width.
  */
 const stackSizing = "[--toastr-gap:1rem] [--toastr-far:1rem] [--toastr-width:auto] " +
-  "[--toastr-max:none] sm:[--toastr-gap:2rem] sm:[--toastr-far:auto] sm:[--toastr-width:100%] " +
+  "[--toastr-max:calc(100%-2rem)] sm:[--toastr-gap:2rem] sm:[--toastr-far:auto] " +
+  "sm:[--toastr-width:100%] " +
   "sm:[--toastr-max:20rem] md:[--toastr-max:24rem] w-(--toastr-width) max-w-(--toastr-max)"
 
 /**

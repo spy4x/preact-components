@@ -153,6 +153,32 @@ function toastrSpecs(): Spec[] {
       },
     })),
     {
+      name: "Toastr: start-4! end-auto! keeps both 16 px gutters at 320 px even with long text",
+      pageId: "ui",
+      run: async (page) => {
+        const { stack, toast, push, innerWidth } = await toastrCard(page, 320)
+        await push()
+        await page.locator('input[name="guide-toastr-corner"][value="custom"]')
+          .dispatchEvent("click")
+        await stack.and(page.locator('[class~="start-4!"][class~="end-auto!"]')).waitFor()
+        const body = toast.locator("p").last()
+        const inner = await innerWidth()
+        await body.evaluate((node) => node.textContent = "A long notification. ".repeat(8))
+        const long = await boxOf(toast, "long toast")
+        const right = inner - long.x - long.width
+        if (Math.abs(long.x - 16) > 0.5 || Math.abs(right - 16) > 0.5) {
+          throw new Error(`long toast: ${long.x}px to the left and ${right}px to the right`)
+        }
+        // A short toast shrinks only if end-auto! actually releases the far edge.
+        await body.evaluate((node) => node.textContent = "Saved")
+        const short = await boxOf(toast, "short toast")
+        if (Math.abs(short.x - 16) > 0.5 || short.width >= long.width) {
+          throw new Error(`short toast: ${short.x}px to the left and ${short.width}px wide`)
+        }
+        await axeCleanIn(page, '[data-e2e="guide-toastr"]')
+      },
+    },
+    {
       name:
         "Toastr: at 320 px wide the dismiss button is at least 44 px each way inside its toast, and Enter on it closes the toast",
       pageId: "ui",

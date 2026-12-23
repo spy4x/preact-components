@@ -144,7 +144,7 @@ describe("Toastr", () => {
       "[--toastr-gap:1rem]",
       "[--toastr-far:1rem]",
       "[--toastr-width:auto]",
-      "[--toastr-max:none]",
+      "[--toastr-max:calc(100%-2rem)]",
       "sm:[--toastr-gap:2rem]",
       "sm:[--toastr-far:auto]",
       "sm:[--toastr-width:100%]",
