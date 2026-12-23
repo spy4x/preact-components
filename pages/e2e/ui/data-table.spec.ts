@@ -1,3 +1,4 @@
+import type { Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
 import { axeCleanIn } from "../axe-clean.ts"
 
@@ -99,8 +100,195 @@ function emptyStateSpecs(): Spec[] {
   ]
 }
 
+const HISTORY = '[data-e2e="windowed-invoices"] [aria-label="Invoice history"]'
+
+/** Load the long list and wait for its rows. */
+async function loadInvoices(page: Page) {
+  const demo = page.locator('[data-e2e="windowed-invoices"]')
+  await demo.getByRole("button", { name: "Load 1,000 invoices" }).click()
+  await demo.getByText("1000 invoices", { exact: false }).waitFor()
+  return { demo, panel: page.locator(HISTORY) }
+}
+
+/** Scroll the list, wait until rows fill its middle, and report what is mounted and focused. */
+async function scrollHistory(page: Page, to: { top: number } | { by: number }) {
+  await page.locator(HISTORY).evaluate((node, to) => {
+    node.scrollTop = "top" in to ? to.top : node.scrollTop + to.by
+  }, to)
+  // The scroll event and the measured heights each draw once more.
+  await page.evaluate(() =>
+    new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))
+  )
+  await page.waitForFunction((selector) => {
+    const panel = document.querySelector(selector)!
+    const box = panel.getBoundingClientRect()
+    const middle = box.top + box.height / 2
+    return Array.from(panel.querySelectorAll("tr[aria-rowindex]")).some((row) => {
+      const rect = row.getBoundingClientRect()
+      return rect.top <= middle && rect.bottom >= middle
+    })
+  }, HISTORY)
+  return await page.evaluate((selector) => ({
+    mounted: document.querySelectorAll(`${selector} tr[aria-rowindex]`).length,
+    kept: document.activeElement?.hasAttribute("data-test-focus") ?? false,
+    active: document.activeElement?.outerHTML.slice(0, 80),
+  }), HISTORY)
+}
+
+/** Focus one element of a middle row, then scroll away and back in jumps and single steps. */
+function scrollFocusSpecs(): Spec[] {
+  return (["link", "half-typed input", "row"] as const).map((target): Spec => ({
+    name: `DataTable keeps a focused ${target} while the list scrolls up and down`,
+    pageId: "ui",
+    run: async (page) => {
+      const { panel } = await loadInvoices(page)
+      await scrollHistory(page, { top: 500 * 64 })
+      const row = panel.locator("tr[aria-rowindex]").nth(4)
+      const id = Number(await row.locator("td[data-row-key]").getAttribute("data-row-key"))
+      await row.evaluate((row, target) => {
+        const link = row.querySelector("a")!
+        const input = document.createElement("input")
+        input.setAttribute("aria-label", "Note")
+        if (target === "half-typed input") link.after(input)
+        const element = target === "link" ? link : target === "row" ? row as HTMLElement : input
+        element.setAttribute("data-test-focus", "")
+        element.focus({ preventScroll: true })
+      }, target)
+      const focused = panel.locator("[data-test-focus]")
+      if (target === "half-typed input") {
+        await page.keyboard.type("hello")
+        await page.keyboard.press("ArrowLeft")
+      }
+
+      const top = await panel.evaluate((node) => node.scrollTop)
+      const steps = [
+        ...Array.from({ length: 8 }, () => ({ by: -70 })),
+        ...Array.from({ length: 16 }, () => ({ by: 70 })),
+        ...Array.from({ length: 8 }, () => ({ by: -70 })),
+        { top: 0 },
+        { by: 70 },
+        { top: 1e6 },
+        { by: -70 },
+        { top: top - 1000 },
+        { top: top + 1000 },
+        { top },
+        { top: 0 },
+      ]
+      for (const [i, step] of steps.entries()) {
+        const { mounted, kept, active } = await scrollHistory(page, step)
+        const where = `after scroll ${i + 1} (${JSON.stringify(step)})`
+        if (!kept) throw new Error(`Row ${id}'s ${target} lost focus ${where}, to ${active}`)
+        if (mounted > 15) throw new Error(`${mounted} rows mounted ${where}`)
+      }
+
+      if (target === "half-typed input") {
+        const typed = await focused.evaluate((node) => {
+          const { value, selectionStart } = node as HTMLInputElement
+          return `${value} ${selectionStart}`
+        })
+        if (typed !== "hello 4") throw new Error(`The input holds "${typed}"`)
+      }
+      if (target === "link") {
+        await page.keyboard.press("Tab")
+        await panel.locator(`td[data-row-key="${id + 1}"] a:focus`).waitFor()
+      }
+      return `row ${id} kept focus through ${steps.length} scrolls`
+    },
+  }))
+}
+
 export const specs: readonly Spec[] = [
   ...emptyStateSpecs(),
+  ...scrollFocusSpecs(),
+  {
+    name: "DataTable moves focus to a new focusKey while another row has focus",
+    pageId: "ui",
+    run: async (page) => {
+      const { demo, panel } = await loadInvoices(page)
+      const add = demo.getByRole("button", { name: "Add 10 and focus" })
+      // A DOM click leaves focus on the row, as an append by a timer or the server would.
+      for (const id of [1001, 1011, 1021]) {
+        await add.evaluate((button) => (button as HTMLButtonElement).click())
+        await panel.locator(`td[data-row-key="${id}"] a:focus`).waitFor()
+      }
+      await scrollHistory(page, { top: 0 })
+      if (!await panel.locator('td[data-row-key="1021"] a:focus').count()) {
+        throw new Error("Row 1021 lost focus after scrolling to the top")
+      }
+      await add.evaluate((button) => (button as HTMLButtonElement).click())
+      await panel.locator('td[data-row-key="1031"] a:focus').waitFor()
+      return "Focus followed each request"
+    },
+  },
+  {
+    name: "DataTable keeps an offscreen focused row while the window is in the background",
+    pageId: "ui",
+    run: async (page) => {
+      const { panel } = await loadInvoices(page)
+      const link = panel.locator('td[data-row-key="1"] a')
+      await link.focus()
+      await scrollHistory(page, { top: 1e6 })
+      // Playwright keeps every page focused. A tab switch sends this event and leaves
+      // activeElement alone.
+      await link.evaluate((node) =>
+        node.dispatchEvent(new FocusEvent("focusout", { bubbles: true }))
+      )
+      await scrollHistory(page, { by: -70 })
+      if (!await link.count()) throw new Error("The focused row left the page")
+      if (!await link.evaluate((node) => node === document.activeElement)) {
+        throw new Error("The link lost focus")
+      }
+      return "The focused row stayed"
+    },
+  },
+  {
+    name: "DataTable unmounts an offscreen row once it is removed, sorted away or left",
+    pageId: "ui",
+    run: async (page) => {
+      const { demo, panel } = await loadInvoices(page)
+      const row = panel.locator('td[data-row-key="1"]')
+      const focusAndLeave = async () => {
+        await scrollHistory(page, { top: 0 })
+        await row.locator("a").focus()
+        await scrollHistory(page, { top: 500 * 64 })
+        if (!await row.count()) throw new Error("The focused row left the page")
+      }
+      const expectGone = async (how: string) => {
+        const { mounted } = await scrollHistory(page, { by: 70 })
+        if (await row.count()) throw new Error(`Row 1 stays mounted after it was ${how}`)
+        if (mounted > 12) throw new Error(`${mounted} rows mounted after row 1 was ${how}`)
+      }
+      /** Change the filter without moving focus. */
+      const filter = (value: string) =>
+        demo.getByRole("textbox").evaluate((node, value) => {
+          ;(node as HTMLInputElement).value = value
+          node.dispatchEvent(new Event("input", { bubbles: true }))
+        }, value)
+
+      await focusAndLeave()
+      await filter("2")
+      await demo.getByText("271 invoices", { exact: false }).waitFor()
+      await filter("")
+      await demo.getByText("1000 invoices", { exact: false }).waitFor()
+      await scrollHistory(page, { top: 500 * 64 })
+      await expectGone("removed")
+
+      await focusAndLeave()
+      const sort = panel.getByRole("button", { name: /Invoice/ })
+      for (let i = 0; i < 2; i++) await sort.evaluate((node) => (node as HTMLElement).click())
+      await scrollHistory(page, { top: 0 })
+      await panel.locator('td[data-row-key="1000"]').waitFor()
+      const active = await row.locator("a:focus").count()
+      if (await row.count() !== active) throw new Error("Row 1 stays mounted without focus")
+      await sort.evaluate((node) => (node as HTMLElement).click())
+      await row.waitFor()
+
+      await focusAndLeave()
+      await demo.locator('[data-e2e="invoice-count"]').click()
+      await expectGone("left")
+      return "Only rows near the viewport stay"
+    },
+  },
   {
     name: "DataTable keeps Tab destinations mounted within and beyond an offscreen row",
     pageId: "ui",
