@@ -78,7 +78,7 @@ import uiEn from "@spy4x/preact-ui/i18n/en"
 import { createTranslator, type Translator } from "@spy4x/platform/universal/i18n"
 import { createFormatters } from "@spy4x/time/format"
 import { serializeSort, type SortRule } from "@spy4x/platform/universal/sort"
-import { useSignal } from "@preact/signals"
+import { type Signal, useSignal } from "@preact/signals"
 import { type ComponentChildren, Fragment } from "preact"
 import { useEffect, useId, useRef } from "preact/hooks"
 import {
@@ -1176,6 +1176,7 @@ type DataTableSortKey = "date" | "merchant" | "amount"
  * each row by `rowKey`. `pages/checks/ui.ts` ticks one, sorts, and reads where the tick went.
  */
 function DataTableDemo() {
+  const shortcuts = useSignal<"plain" | "windowed">()
   const sort = useSignal<SortRule<DataTableSortKey>[]>([])
   const page = useSignal(1)
 
@@ -1215,8 +1216,112 @@ function DataTableDemo() {
         />
       </Stack>
       <DataTableServerDemo />
-      <DataTableCursorDemo />
+      <DataTableCursorDemo shortcuts={shortcuts} />
+      <WindowedInvoices shortcuts={shortcuts} />
       <DataTableEmptyDemo />
+    </Stack>
+  )
+}
+
+interface InvoiceShortcuts {
+  shortcuts: Signal<"plain" | "windowed" | undefined>
+}
+
+/** Compare appending in place with moving focus to the first new invoice. */
+function WindowedInvoices({ shortcuts }: InvoiceShortcuts) {
+  // Keep the same rows visible before and after the browser measures the panel.
+  const count = useSignal(3)
+  const focusKey = useSignal<number>()
+  const enabled = shortcuts.value === "windowed"
+  const filter = useSignal("")
+  const input = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    filter.value = input.current!.value
+  }, [])
+  const rows = Array.from({ length: count.value }, (_, i) => ({ id: i + 1 }))
+    .filter((row) => String(row.id).includes(filter.value))
+  const opened = useSignal<number>()
+  const sort = useSignal<SortRule<"id">[]>([])
+  return (
+    <Stack gap="sm" data-e2e="windowed-invoices">
+      <Checkbox
+        checked={enabled}
+        onChange={(event) => shortcuts.value = event.currentTarget.checked ? "windowed" : undefined}
+      >
+        Use j, k and Enter for this table
+      </Checkbox>
+      <Cluster>
+        <Button variant="outline" onClick={() => count.value += 10}>Add 10</Button>
+        <Button
+          onClick={() => {
+            focusKey.value = count.value + 1
+            count.value += 10
+          }}
+        >
+          Add 10 and focus
+        </Button>
+        <Button
+          variant="ghost"
+          onClick={() => {
+            focusKey.value = undefined
+            count.value = count.value === 3 ? 1000 : 3
+          }}
+        >
+          {count.value === 3 ? "Load 1,000 invoices" : "Keep first 3"}
+        </Button>
+      </Cluster>
+      <Input
+        ref={input}
+        aria-label="Filter by invoice number"
+        placeholder="Filter by invoice number"
+        onInput={(event) => filter.value = event.currentTarget.value}
+      />
+      <DemoNote e2e="invoice-count">
+        {rows.length} invoices · Opened: {opened.value ?? "none"}
+      </DemoNote>
+      <div class="h-72 overflow-y-auto" role="region" aria-label="Invoice history" tabIndex={0}>
+        <DataTable
+          caption="Invoice history"
+          captionHidden
+          rows={rows}
+          rowKey={(row) => row.id}
+          columns={[
+            {
+              key: "id",
+              header: "Invoice",
+              sortable: true,
+              render: (row) => (
+                <a
+                  class="underline"
+                  href="#demo-DataTable"
+                  onClick={(event) => {
+                    event.preventDefault()
+                    opened.value = row.id
+                  }}
+                >
+                  #{row.id}
+                </a>
+              ),
+            },
+            {
+              id: "details",
+              header: "Details",
+              render: (row) =>
+                row.id % 2
+                  ? (
+                    <>
+                      Delivery<br />and setup
+                    </>
+                  )
+                  : "Delivery",
+            },
+          ]}
+          sort={sort.value}
+          onSortChange={(next) => sort.value = next}
+          cursor={{ enabled, onOpen: (row) => opened.value = row.id }}
+          windowing={{ rowHeight: 64, focusKey: focusKey.value }}
+        />
+      </div>
     </Stack>
   )
 }
@@ -1258,15 +1363,15 @@ function DataTableEmptyDemo() {
  * merchant to the readout. The keys start off, because the `Elapsed` card's job list listens to the
  * same keys. `pages/e2e/ui/row-cursor.spec.ts` drives it.
  */
-function DataTableCursorDemo() {
-  const keys = useSignal(false)
+function DataTableCursorDemo({ shortcuts }: InvoiceShortcuts) {
+  const enabled = shortcuts.value === "plain"
   const opened = useSignal("none")
   return (
     <Stack gap="sm" data-e2e="data-table-cursor">
       <Checkbox
         data-e2e="data-table-cursor-keys"
-        checked={keys.value}
-        onChange={(event) => keys.value = event.currentTarget.checked}
+        checked={enabled}
+        onChange={(event) => shortcuts.value = event.currentTarget.checked ? "plain" : undefined}
       >
         Keys j, k and Enter
       </Checkbox>
@@ -1286,7 +1391,7 @@ function DataTableCursorDemo() {
         rowKey={(row) => row.id}
         sort={[]}
         onSortChange={() => {}}
-        cursor={{ onOpen: (row) => opened.value = row.merchant, enabled: keys.value }}
+        cursor={{ onOpen: (row) => opened.value = row.merchant, enabled }}
       />
       <DemoNote e2e="data-table-opened">Opened: {opened.value}</DemoNote>
     </Stack>
@@ -2403,6 +2508,13 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         type: "(index: number) => RowCursorRowProps",
         description: "Props for body row `index`, such as the `rowProps` of `useRowCursor`.",
       },
+      {
+        name: "bodyWindow",
+        type:
+          "{ count: number, body: (node: HTMLTableSectionElement | null) => void, gap: (index: number) => number }",
+        description:
+          "DataTable uses the row count, body ref and gaps in pixels to position visible rows. For long lists, set `windowing` on `DataTable`.",
+      },
     ],
     snippet: `<Table
   caption="February transactions"
@@ -2473,6 +2585,12 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
           "Turns on `j` and `k` to highlight the next and the previous row, and Enter to open the highlighted one.",
       },
       {
+        name: "windowing",
+        type: "{ rowHeight, focusKey? }",
+        description:
+          "Estimate row height in pixels to render only nearby rows. Change focusKey to focus a row by its key.",
+      },
+      {
         name: "captionHidden",
         type: "boolean",
         default: "false",
@@ -2513,6 +2631,7 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
 
 // j and k highlight a row, Enter opens it.
 <DataTable caption="Invoices" columns={columns} rows={invoices} rowKey={(row) => row.id}
+  windowing={{ rowHeight: 64, focusKey: firstNewInvoiceId.value }}
   sort={sort.value} onSortChange={(next) => sort.value = next}
   cursor={{ onOpen: (row) => navigate(\`/invoices/\${row.id}\`) }} />`,
     render: () => <DataTableDemo />,

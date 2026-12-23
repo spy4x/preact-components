@@ -182,9 +182,17 @@ export function Table(
     captionClass,
     rowDataE2E,
     rowProps,
+    bodyWindow,
     stacked = false,
     class: className,
-  }: TableProps,
+  }: TableProps & {
+    /** DataTable's measured body. Gap i precedes row i, the last gap follows the final row. */
+    bodyWindow?: {
+      count: number
+      body: (element: HTMLTableSectionElement | null) => void
+      gap: (index: number) => number
+    }
+  },
 ): JSX.Element {
   if (bodyKeys !== undefined && bodyKeys.length !== bodySlots.length) {
     throw new Error(
@@ -201,7 +209,11 @@ export function Table(
 
   return (
     <ScrollFrame named={named} class={cn(phone("frame"), className)}>
-      <table role={role("table")} class={cn("min-w-full divide-y divide-subtle", phone("table"))}>
+      <table
+        aria-rowcount={bodyWindow?.count}
+        role={role("table")}
+        class={cn("min-w-full divide-y divide-subtle", phone("table"))}
+      >
         {named && <TableCaption class={captionClass}>{caption}</TableCaption>}
         <thead role={role("rowgroup")} class={cn("bg-canvas", phone("head"))}>
           <tr
@@ -212,12 +224,13 @@ export function Table(
           </tr>
         </thead>
         <tbody
+          ref={bodyWindow?.body}
           role={role("rowgroup")}
           class={cn("divide-y divide-subtle bg-surface pc-focus-offset-surface", phone("body"))}
         >
-          {bodySlots.map((bodySlot, index) => {
+          {bodySlots.flatMap((bodySlot, index) => {
             const extra = rowProps?.(index)
-            return (
+            const row = (
               <tr
                 key={bodyKeys === undefined ? index : bodyKeys[index]}
                 role={role("row")}
@@ -228,6 +241,13 @@ export function Table(
                 {bodySlot}
               </tr>
             )
+            if (!bodyWindow) return row
+            const gap = bodyWindow.gap(index)
+            const end = index === bodySlots.length - 1 ? bodyWindow.gap(index + 1) : 0
+            const group = [row]
+            if (gap) group.unshift(<tr aria-hidden="true" style={{ height: gap }} />)
+            if (end) group.push(<tr aria-hidden="true" style={{ height: end }} />)
+            return group
           })}
         </tbody>
         {footerSlot && (
