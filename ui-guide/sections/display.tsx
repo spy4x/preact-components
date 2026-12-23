@@ -3306,6 +3306,7 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
     ],
     snippet: `<Kbd keys="mod+k" />
 <Kbd keys="mod+shift+p" apple />
+<Kbd keys="alt+up" />
 <Kbd keys="g t" />
 <Kbd>Tab</Kbd>`,
     render: () => <KbdDemo />,

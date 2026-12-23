@@ -1,3 +1,4 @@
+import { expectFitsInLanguages, expectNotCovered } from "@spy4x/preact-playwright"
 import type { Locator, Page } from "playwright-core"
 import { hold } from "../../checks/harness.ts"
 import { axeCleanIn } from "../axe-clean.ts"
@@ -50,7 +51,7 @@ async function toastrCard(page: Page, width: number) {
       await toast.waitFor({ state: "detached" })
     },
     /** Puts the stack in a corner. A dispatched click: a toast may lie over the radio by now. */
-    moveTo: async (corner: typeof TOAST_CORNERS[number]) => {
+    moveTo: async (corner: typeof TOAST_CORNERS[number] | "default") => {
       await card.locator(`input[name="guide-toastr-corner"][value="${corner}"]`)
         .dispatchEvent("click")
       // An empty stack has no height, so it is attached and never "visible".
@@ -131,6 +132,65 @@ function toastSlideSpec(width: number): Spec {
  */
 function toastrSpecs(): Spec[] {
   return [
+    {
+      name: "Toastr: the default leaves the phone header usable and moves to the top end from sm",
+      pageId: "ui",
+      run: async (page) => {
+        const { stack, toast, push, moveTo, innerWidth } = await toastrCard(page, 390)
+        await moveTo("default")
+        await push()
+        const card = page.locator("#demo-PageHeader")
+        const action = card.getByRole("button", { name: "New task", exact: true })
+        const title = card.locator('[data-e2e="page-header-long-title"]')
+        for (const width of [390, 360, 640, 1440]) {
+          await expectFitsInLanguages(page, {
+            width,
+            languages: ["en", "ar"],
+            target: () => toast,
+            open: async (language) => {
+              await toast.evaluate((element, lang) => {
+                document.documentElement.lang = lang
+                document.documentElement.dir = lang === "ar" ? "rtl" : "ltr"
+                const [title, body] = element.querySelectorAll("p")
+                title.textContent = lang === "ar" ? "معلومات" : "Info"
+                body.textContent = lang === "ar"
+                  ? "تم حفظ جميع التغييرات في قائمة المهام المشتركة."
+                  : "All changes to the shared task list have been saved."
+              }, language)
+              const box = await boxOf(stack, "default stack")
+              if (width >= 640) {
+                const end = language === "ar" ? box.x : await innerWidth() - box.x - box.width
+                if (Math.abs(box.y - 32) > 1 || Math.abs(end - 32) > 1) {
+                  throw new Error(`${width} ${language}: default gaps top ${box.y}, end ${end}`)
+                }
+                return
+              }
+              await title.evaluate((node) => {
+                // Leave the guide's own fixed toolbar above the page title.
+                node.style.scrollMarginTop = "64px"
+                node.scrollIntoView({ block: "start", behavior: "instant" })
+              })
+              const heading = await boxOf(title, "page title")
+              if (box.y < heading.y + heading.height) {
+                throw new Error(
+                  `${width} ${language}: toast at ${box.y} covers title ending at ${
+                    heading.y + heading.height
+                  }`,
+                )
+              }
+              if (Math.abs(800 - box.y - box.height - 16) > 1) {
+                throw new Error(
+                  `${width} ${language}: unexpected toast bottom ${box.y + box.height}`,
+                )
+              }
+              await expectNotCovered(action)
+              await action.click()
+            },
+          })
+        }
+        await axeCleanIn(page, '[data-e2e="guide-toastr"]')
+      },
+    },
     ...([320, 414] as const).map((width): Spec => ({
       name:
         `Toastr: at ${width} px wide, in each of the four corners, a toast is inside the window, 16 px from the left, the right and the corner's top or bottom edge`,

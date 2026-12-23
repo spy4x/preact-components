@@ -411,7 +411,7 @@ ToastCorner	type	@spy4x/preact-ui	The window corner a `Toastr` stack sits in.
 ToastId	type	@spy4x/preact-ui	What identifies one toast in a stack: the type of `ToastItem.id` and of the id `ToastrProps.onDismiss` is called with.
 ToastItem	type	@spy4x/preact-ui	One toast in a `Toastr` stack: its id, heading, body, kind and optional action.
 ToastVariant	type	@spy4x/preact-ui	Kind of a toast, selecting its colour and glyph.
-Toastr	component	@spy4x/preact-ui	Stack of transient notifications in a corner of the window — top right unless `corner` says otherwise.
+Toastr	component	@spy4x/preact-ui	Stack of transient notifications at the bottom on phones and the top end on larger screens unless `corner` says otherwise.
 ToggleChangeProps	type	@spy4x/preact-ui	The value port of a toggle: `onChange`, or its deprecated alias `onToggle`.
 ToggleChipOption	type	@spy4x/preact-ui	One chip of a `ToggleChips` group.
 ToggleChips	component	@spy4x/preact-ui	A group of pressable chips for filtering a list — the clickable counterpart of `Badge`, which only shows text.
