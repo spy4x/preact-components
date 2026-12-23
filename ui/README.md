@@ -3766,6 +3766,9 @@ and will be removed in the next major release.
   the library's own 36 px from `sm` up. `PageHeader`, `PageAction` and `MoreMenu` use it; add it to
   the `class` of any other small button a thumb has to hit, such as a settings row's Edit.
   `./page-header` re-exports it too.
+- `TOUCH_HEIGHT` is only the height of that target, for a control that keeps its own width and
+  alignment: a text link on its own line, a `<summary>`, a checkbox label. An inline link or label
+  also needs `inline-flex items-center`. Use `TOUCH_TARGET` for a small button with centred content.
 
 ### UnsavedGuard (`./unsaved-guard`)
 
