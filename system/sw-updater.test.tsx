@@ -423,7 +423,7 @@ describe("reloadOnControllerChange", () => {
 })
 
 /** The whole markup of a component with nothing to say: one empty, unstyled live region. */
-const EMPTY_REGION = `<div role="status" aria-live="polite" aria-atomic="true"></div>`
+const EMPTY_REGION = `<div role="status" aria-live="polite" aria-atomic="true" tabindex="-1"></div>`
 
 describe("SWUpdater", () => {
   it("renders an empty live region, and nothing else, before an update exists", () => {

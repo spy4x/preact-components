@@ -21,7 +21,9 @@
 
 import { cn } from "@spy4x/preact-cn"
 import type { JSX } from "preact"
-import { useEffect, useRef, useState } from "preact/hooks"
+import { useEffect, useRef } from "preact/hooks"
+import { useSignal } from "@preact/signals"
+import { useFocusFallback } from "@spy4x/preact-ui/use-focus-after-removal"
 import { useT } from "@spy4x/preact-ui/i18n"
 import { TOUCH_TARGET } from "@spy4x/preact-ui/touch-target"
 import { translate } from "./i18n.ts"
@@ -378,9 +380,15 @@ export function SWUpdater(
     reload: translate(translator, "SWUpdater.reloadLabel", DEFAULT_SW_UPDATER_LABELS.reload),
     dismiss: translate(translator, "SWUpdater.dismissLabel", DEFAULT_SW_UPDATER_LABELS.dismiss),
   })
-  const [available, setAvailable] = useState(false)
-  const [dismissed, setDismissed] = useState(false)
-  const [registration, setRegistration] = useState<RegistrationLike | null>(null)
+  const showBar = useSignal(false)
+  const registration = useRef<RegistrationLike | null>(null)
+  const region = useRef<HTMLDivElement>(null)
+  const previous = useRef<HTMLElement | null>(null)
+  useFocusFallback(region, () => {
+    // A hidden or disabled control can still be connected but refuse focus.
+    previous.current?.focus()
+    return document.activeElement === document.body ? region.current : null
+  })
   const containerRef = useRef<ContainerLike | undefined>(undefined)
   const stopReload = useRef<(() => void) | undefined>(undefined)
   // The registration effect runs once, so it calls the ports through this ref: a caller that
@@ -398,12 +406,9 @@ export function SWUpdater(
     const stop = startUpdates(resolved, {
       scriptUrl,
       scope,
-      onRegistered: setRegistration,
+      onRegistered: (worker) => registration.current = worker,
       onUpdate: () => {
-        setAvailable(true)
-        // A dismissal is about one update, not about the component: clearing it here is what lets a
-        // later version put the message back into the region the visitor emptied.
-        setDismissed(false)
+        showBar.value = true
         ports.current.onUpdate?.()
       },
       // Still ignored when absent: `startUpdates` itself only calls the port it is given.
@@ -428,16 +433,22 @@ export function SWUpdater(
     }
     // Nothing is waiting to take over, so no `controllerchange` is ever coming — the visitor asked
     // for the new version, so fetch it now instead of leaving the button dead.
-    if (!skipWaiting(registration, updateMessage)) reloadPage()
+    if (!skipWaiting(registration.current, updateMessage)) reloadPage()
   }
 
   // The region is unconditional and carries no styling of its own. Everything the visitor can see
   // or press is the conditional part, inside it.
   return (
-    <div role="status" aria-live="polite" aria-atomic="true">
-      {available && !dismissed
+    <div ref={region} role="status" aria-live="polite" aria-atomic="true" tabIndex={-1}>
+      {showBar.value
         ? (
-          <div class={cn(barClass, className)}>
+          <div
+            class={cn(barClass, className)}
+            onFocusIn={({ currentTarget, relatedTarget }) => {
+              if (relatedTarget instanceof Node && currentTarget.contains(relatedTarget)) return
+              previous.current = relatedTarget instanceof HTMLElement ? relatedTarget : null
+            }}
+          >
             <span class="text-sm">{words.message}</span>
             <button type="button" onClick={requestReload} class={reloadButtonClass}>
               {words.reload}
@@ -445,7 +456,7 @@ export function SWUpdater(
             <button
               type="button"
               onClick={() => {
-                setDismissed(true)
+                showBar.value = false
                 onDismiss?.()
               }}
               class={dismissButtonClass}
