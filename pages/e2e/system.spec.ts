@@ -3858,6 +3858,43 @@ export const specs: readonly Spec[] = [
       return `${count} links in ${colorScheme}, with and without .theme-base; ${axe}`
     },
   })),
+  ...[false, true].map((disabled): Spec => ({
+    name: disabled
+      ? "SWUpdater Dismiss focuses the status when the previous button is disabled"
+      : "SWUpdater Dismiss returns focus to the button before the bar (#2110)",
+    pageId: "system",
+    run: async (page) => {
+      const quiet = `#demo-SWUpdater [data-e2e="sw-quiet"]`
+      await page.locator(`${quiet} [data-e2e="sw-quiet-announce"]`).click()
+      const previous = page.locator(`${quiet} [data-e2e="sw-quiet-repeat"]`)
+      const status = page.locator(`${quiet} [role="status"]`)
+      const dismiss = status.getByRole("button", { name: "Dismiss" })
+      await dismiss.waitFor()
+      await previous.press("Tab")
+      await page.keyboard.press("Tab")
+      if (!await dismiss.evaluate((el) => el.matches(":focus"))) {
+        throw new Error("Tab did not reach Dismiss")
+      }
+      if (disabled) await previous.evaluate((el) => el.setAttribute("disabled", ""))
+      await page.keyboard.press("Enter")
+      await dismiss.waitFor({ state: "detached" })
+      if (!await (disabled ? status : previous).evaluate((el) => el.matches(":focus"))) {
+        throw new Error(
+          `Dismiss left focus on ${await page.evaluate(() => document.activeElement?.tagName)}`,
+        )
+      }
+      if (disabled) {
+        const outline = await status.evaluate((el) => {
+          const style = getComputedStyle(el)
+          return [style.outlineStyle, style.outlineWidth, style.outlineOffset].join(" ")
+        })
+        if (outline !== "solid 2px 2px") {
+          throw new Error(`Expected a visible outline around the empty status, got ${outline}`)
+        }
+      }
+      return await axeCleanIn(page, quiet)
+    },
+  })),
   {
     name: "SWUpdater under an Arabic translator: the bar's buttons read the system catalog's " +
       "Arabic words",
