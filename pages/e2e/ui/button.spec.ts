@@ -379,17 +379,19 @@ function unavailableSpecs(): Spec[] {
         const selector = '#demo-Button [data-e2e="busy-confirm"]'
         const finish = '#demo-Button [data-e2e="busy-finish"]'
         const announced = page.locator(`${selector}[aria-keyshortcuts="Shift+B"]`)
-        const once = page.locator("#demo-Button").getByText("confirmed 1 time", { exact: true })
-        await announced.scrollIntoViewIfNeeded()
-        await page.keyboard.press("Shift+B")
+        const demo = page.locator("#demo-Button")
+        const once = demo.getByText("confirmed 1 time", { exact: true })
+        await announced.click()
         await once.waitFor()
         await page.locator(`${selector}[aria-busy="true"]:not([aria-keyshortcuts])`).waitFor()
         await axeCleanIn(page, [selector, finish])
         await page.keyboard.press("Shift+B")
         await hold(200)
         if (!await once.isVisible()) throw new Error("Shift+B on a busy button counted again")
-        await page.locator(finish).click()
+        await turnKeyOn(page, () => page.locator(finish).click())
         await announced.waitFor()
+        await page.keyboard.press("Shift+B")
+        await demo.getByText("confirmed 2 times", { exact: true }).waitFor()
         return "Shift+B is announced and counts only while the button is idle"
       },
     },
