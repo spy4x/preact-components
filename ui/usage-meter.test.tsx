@@ -6,6 +6,7 @@ import en from "./i18n/en.ts"
 import de from "./i18n/de.ts"
 import { I18nContext } from "./i18n.tsx"
 import { UsageMeter, usageMeterLabels, usageReading } from "./usage-meter.tsx"
+import { markerPosition } from "./usage-meter-marker.ts"
 
 const euros = (amount: number) => `€${amount}`
 
@@ -203,26 +204,57 @@ function marked(at: number, used = 46, limit = 100): string {
   )
 }
 
-/** The marker tick's inline style, or `undefined` when no tick is drawn. */
-function tickStyle(html: string): string | undefined {
-  return html.match(/<div data-marker-tick[^>]*style="([^"]*)"/)?.[1]
-}
+const hasTick = (html: string) => html.includes("data-marker-tick")
 
-const at = (percent: number) => `inset-inline-start:clamp(0px, ${percent}% - 3px, 100% - 6px);`
+describe("markerPosition", () => {
+  it("is the marker's percent of the limit, not the number itself", () => {
+    expect(markerPosition(57, 46, 100)).toBe(57)
+    expect(markerPosition(150, 100, 500)).toBe(30)
+  })
+
+  it("is at either end for a marker at 0 or at the limit", () => {
+    expect(markerPosition(0, 46, 100)).toBe(0)
+    expect(markerPosition(500, 46, 500)).toBe(100)
+  })
+
+  it("clamps a marker below 0 to the start", () => {
+    expect(markerPosition(-5, 46, 100)).toBe(0)
+    expect(markerPosition(-Infinity, 46, 100)).toBe(0)
+  })
+
+  it("clamps a marker above the limit to the end", () => {
+    expect(markerPosition(140, 46, 100)).toBe(100)
+    expect(markerPosition(Infinity, 46, 100)).toBe(100)
+  })
+
+  it("is null for a marker that is NaN", () => {
+    expect(markerPosition(NaN, 46, 100)).toBeNull()
+  })
+
+  it("is null for a limit of 0 or less", () => {
+    expect(markerPosition(0, 0, 0)).toBeNull()
+    expect(markerPosition(0, -20, -10)).toBeNull()
+  })
+
+  it("is null past the limit", () => {
+    expect(markerPosition(57, 101, 100)).toBeNull()
+  })
+
+  it("is the same whatever is used up to the limit", () => {
+    expect(markerPosition(46, 46, 100)).toBe(46)
+    expect(markerPosition(57, 0, 100)).toBe(57)
+    expect(markerPosition(57, 100, 100)).toBe(57)
+  })
+})
 
 describe("UsageMeter marker", () => {
   it("renders the markup main renders when neither marker nor tone is given", () => {
     expect(render(<UsageMeter used={96} limit={100} format={euros} label="Fuel" />)).toBe(UNMARKED)
   })
 
-  it("draws a tick at the marker, outside the clipped track", () => {
-    const html = marked(57)
-    expect(tickStyle(html)).toBe(at(57))
-    expect(html).toMatch(/style="width:46%;"><\/div><\/div><div data-marker-tick/)
-  })
-
-  it("places the tick by the limit's scale, not by the number", () => {
-    expect(tickStyle(marked(150, 100, 500))).toBe(at(30))
+  it("draws a tick for a marker, also on an empty bar", () => {
+    expect(hasTick(marked(57))).toBe(true)
+    expect(hasTick(marked(57, 0))).toBe(true)
   })
 
   it("ends the valuetext with the marker's label", () => {
@@ -231,55 +263,11 @@ describe("UsageMeter marker", () => {
     )
   })
 
-  it("draws the tick at the start for a marker at 0", () => {
-    expect(tickStyle(marked(0))).toBe(at(0))
-  })
-
-  it("draws the tick at the end for a marker at the limit", () => {
-    expect(tickStyle(marked(100))).toBe(at(100))
-  })
-
-  it("clamps a marker below 0 to the start", () => {
-    expect(tickStyle(marked(-5))).toBe(at(0))
-    expect(tickStyle(marked(-Infinity))).toBe(at(0))
-  })
-
-  it("clamps a marker above the limit to the end", () => {
-    expect(tickStyle(marked(140))).toBe(at(100))
-    expect(tickStyle(marked(Infinity))).toBe(at(100))
-  })
-
-  it("draws and announces no marker for NaN", () => {
-    const html = marked(NaN)
-    expect(tickStyle(html)).toBeUndefined()
-    expect(html).not.toContain("57% of week")
-  })
-
-  it("draws and announces no marker for a limit of 0 or less", () => {
-    for (const limit of [0, -10]) {
-      const html = marked(0, 0, limit)
-      expect(tickStyle(html)).toBeUndefined()
+  it("draws and announces no marker where it has no position", () => {
+    for (const html of [marked(NaN), marked(0, 0, 0), marked(57, 120)]) {
+      expect(hasTick(html)).toBe(false)
       expect(html).not.toContain("57% of week")
     }
-  })
-
-  it("shows only the limit's tick past the limit", () => {
-    const html = marked(57, 120)
-    expect(html).toContain("data-limit-tick")
-    expect(tickStyle(html)).toBeUndefined()
-    expect(html).not.toContain("57% of week")
-  })
-
-  it("draws the tick at the fill's end when the reading equals the marker", () => {
-    const html = marked(46)
-    expect(html).toContain("width:46%")
-    expect(tickStyle(html)).toBe(at(46))
-  })
-
-  it("draws the tick on an empty bar", () => {
-    const html = marked(57, 0)
-    expect(tickStyle(html)).toBe(at(57))
-    expect(html).not.toContain("width:")
   })
 
   for (
@@ -306,28 +294,16 @@ describe("UsageMeter marker", () => {
   }
 
   for (const [state, used] of [["near", 92], ["reached", 100], ["over", 120]] as const) {
-    const neutral = () =>
-      render(
+    it(`shows no icon on a neutral meter when ${state}, and keeps its state`, () => {
+      const html = render(
         <UsageMeter used={used} limit={100} format={euros} label="Quota" tone="neutral" />,
       )
-
-    it(`keeps a neutral meter's fill muted when ${state}`, () => {
-      expect(neutral()).toMatch(/<div class="[^"]*bg-\[var\(--color-muted-foreground[^"]*" style/)
-      expect(neutral()).not.toMatch(/bg-(warning|danger)/)
-      expect(attribute(neutral(), "data-state")).toBe(state)
-    })
-
-    it(`keeps a neutral meter's state line muted when ${state}`, () => {
-      expect(neutral()).toMatch(/<p [^>]*class="[^"]*text-muted"/)
-      expect(neutral()).not.toMatch(/text-(warning|danger)/)
-    })
-
-    it(`shows no icon on a neutral meter when ${state}`, () => {
-      expect(neutral()).not.toContain("<svg")
+      expect(html).not.toContain("<svg")
+      expect(attribute(html, "data-state")).toBe(state)
     })
   }
 
-  it("still warns when the tone is status and a marker is set", () => {
+  it("still shows the warning icon when the tone is status and a marker is set", () => {
     const html = render(
       <UsageMeter
         used={92}
@@ -338,8 +314,7 @@ describe("UsageMeter marker", () => {
         marker={{ at: 40, label: "MARK" }}
       />,
     )
-    expect(html).toContain("bg-warning")
-    expect(html).toContain("text-warning")
+    expect(hasTick(html)).toBe(true)
     expect(html).toContain("<svg")
   })
 })

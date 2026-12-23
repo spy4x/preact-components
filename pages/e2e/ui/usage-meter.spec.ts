@@ -231,6 +231,43 @@ const markerSpecs: readonly Spec[] = [
     },
   })),
   {
+    name: "UsageMeter: a neutral meter near its limit keeps the under-limit colours",
+    pageId: "ui",
+    run: async (page) => {
+      const colours = async (label: string) => {
+        const meter = page.locator(`#demo-UsageMeter [role="meter"]`).filter({
+          has: page.locator("span[id]", { hasText: new RegExp(`^${label}$`) }),
+        })
+        await meter.scrollIntoViewIfNeeded()
+        return await meter.evaluate((element) => {
+          const track = element.querySelector("[data-marker-tick]")?.previousElementSibling ??
+            element.children[1]
+          const fill = track?.firstElementChild
+          const line = element.querySelector(":scope > p")
+          if (!fill || !line) throw new Error("the meter has no fill or state line")
+          return {
+            fill: getComputedStyle(fill).backgroundColor,
+            line: getComputedStyle(line).color,
+          }
+        })
+      }
+      const near = await colours("Builds this week")
+      const under = await colours("Requests this week")
+      const warning = await colours("Restaurants")
+      const evidence = `neutral near ${near.fill} / ${near.line}, neutral under ` +
+        `${under.fill} / ${under.line}, status near ${warning.fill} / ${warning.line}`
+      if (near.fill !== under.fill || near.line !== under.line) {
+        throw new Error(`a neutral meter near its limit changed colour: ${evidence}`)
+      }
+      if (
+        [near, under].some((meter) => meter.fill === warning.fill || meter.line === warning.line)
+      ) {
+        throw new Error(`a neutral meter has the warning colour: ${evidence}`)
+      }
+      return evidence
+    },
+  },
+  {
     name: "UsageMeter marker: at 390 px the card does not scroll sideways",
     pageId: "ui",
     run: async (page) => {

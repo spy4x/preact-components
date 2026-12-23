@@ -3,6 +3,7 @@ import { IconExclamationCircle } from "@spy4x/preact-icons"
 import type { JSX } from "preact"
 import { useId } from "preact/hooks"
 import { useLabels, useT } from "./i18n.tsx"
+import { markerPosition } from "./usage-meter-marker.ts"
 
 /** Where a reading stands against its limit. */
 export type UsageMeterState = "under" | "near" | "reached" | "over"
@@ -128,7 +129,10 @@ export interface UsageMeterProps {
    * hears. Not drawn or announced past the limit, with no limit, or for an `at` that is NaN.
    */
   marker?: { at: number; label: string }
-  /** `"status"` (the default) warns near, at and past the limit; `"neutral"` never does. */
+  /**
+   * `"status"` (the default) warns near, at and past the limit; `"neutral"` drops the warning
+   * colours and icon and keeps the state words.
+   */
   tone?: "status" | "neutral"
 }
 
@@ -204,14 +208,13 @@ export function UsageMeter({
     ? words.valueTextReached(usedText, limitText)
     : words.valueTextOver(usedText, limitText, overText)
   const max = Math.max(limit, 0)
-  // Past the limit the bar is rescaled to `used`, so only the limit's own tick shows.
-  const shown = marker && !Number.isNaN(marker.at) && limit > 0 && used <= limit ? marker : null
+  const position = marker ? markerPosition(marker.at, used, limit) : null
   // The first separator of three is the language's list comma; two items would get "und" or "y".
   // Arabic has no list without its "and".
-  const spoken = shown
+  const spoken = marker && position !== null
     ? valueText +
       new Intl.ListFormat(language, { style: "narrow" }).formatToParts(["1", "2", "3"])[1].value +
-      shown.label
+      marker.label
     : valueText
   const colors = tone === "neutral" ? "under" : state
 
@@ -261,7 +264,7 @@ export function UsageMeter({
           {value}
         </span>
       </div>
-      {shown
+      {position !== null
         ? (
           // Beside the track, which clips: the tick stands 2 px above and below the bar.
           <div aria-hidden="true" class="relative">
@@ -269,11 +272,7 @@ export function UsageMeter({
             <div
               data-marker-tick=""
               class="absolute -inset-y-0.5 w-1.5 border-x-2 border-surface bg-foreground"
-              style={{
-                insetInlineStart: `clamp(0px, ${
-                  Math.min(Math.max(shown.at, 0), limit) * 100 / limit
-                }% - 3px, 100% - 6px)`,
-              }}
+              style={{ insetInlineStart: `clamp(0px, ${position}% - 3px, 100% - 6px)` }}
             />
           </div>
         )

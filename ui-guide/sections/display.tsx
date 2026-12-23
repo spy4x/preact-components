@@ -2398,7 +2398,7 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
   },
   UsageMeter: {
     summary:
-      "How much of a limit is used, such as a budget's spending: the figures, a bar, and a line that says what is left or how far over it is.",
+      "How much of a limit is used, such as a budget's spending: the figures, a bar, and a line that says what is left or how far over it is. A tick can mark a second point, such as how much of the week has passed.",
     wide: true,
     props: [
       { name: "used", type: "number", description: "The amount used so far." },
