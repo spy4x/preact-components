@@ -335,8 +335,8 @@ const dismissButtonClass =
  * *change* to a region it is already watching, and commonly says nothing about a region that
  * arrives with its text already inside it.
  *
- * What is always there is only the region: no class, no padding, no border, no minimum height, so
- * an empty one paints nothing and is zero pixels tall. It is an ordinary in-flow element, which is
+ * The region has no padding, border or minimum height. Its keyboard focus outline leaves the
+ * empty region zero pixels tall. It is an ordinary in-flow element, which is
  * not quite the same as free — a `flex` or `grid` parent charges a full 16px for a child with no
  * height, whether it spaces its children with `gap-4` or with a `space-y-4` margin, because neither
  * a gap nor a margin between flex or grid items collapses. Block flow costs nothing either way.
@@ -436,10 +436,15 @@ export function SWUpdater(
     if (!skipWaiting(registration.current, updateMessage)) reloadPage()
   }
 
-  // The region is unconditional and carries no styling of its own. Everything the visitor can see
-  // or press is the conditional part, inside it.
   return (
-    <div ref={region} role="status" aria-live="polite" aria-atomic="true" tabIndex={-1}>
+    <div
+      ref={region}
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+      tabIndex={-1}
+      class="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-ring)"
+    >
       {showBar.value
         ? (
           <div

@@ -3883,6 +3883,15 @@ export const specs: readonly Spec[] = [
           `Dismiss left focus on ${await page.evaluate(() => document.activeElement?.tagName)}`,
         )
       }
+      if (disabled) {
+        const outline = await status.evaluate((el) => {
+          const style = getComputedStyle(el)
+          return [style.outlineStyle, style.outlineWidth, style.outlineOffset].join(" ")
+        })
+        if (outline !== "solid 2px 2px") {
+          throw new Error(`Expected a visible outline around the empty status, got ${outline}`)
+        }
+      }
       return await axeCleanIn(page, quiet)
     },
   })),

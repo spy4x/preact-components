@@ -422,8 +422,9 @@ describe("reloadOnControllerChange", () => {
   })
 })
 
-/** The whole markup of a component with nothing to say: one empty, unstyled live region. */
-const EMPTY_REGION = `<div role="status" aria-live="polite" aria-atomic="true" tabindex="-1"></div>`
+/** One empty live region that can receive focus without adding a Tab stop. */
+const EMPTY_REGION =
+  `<div role="status" aria-live="polite" aria-atomic="true" tabindex="-1" class="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-ring)"></div>`
 
 describe("SWUpdater", () => {
   it("renders an empty live region, and nothing else, before an update exists", () => {
