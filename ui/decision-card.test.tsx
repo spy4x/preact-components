@@ -23,7 +23,7 @@ function buttonTags(html: string): string[] {
 
 /** The option buttons: the ones inside the options group, which holds no `<div>` of its own. */
 function optionTags(html: string): string[] {
-  const start = html.indexOf(`role="group"`)
+  const start = html.indexOf(`role="group" aria-labelledby=`)
   return buttonTags(html.slice(start, html.indexOf("</div>", start)))
 }
 
@@ -58,17 +58,29 @@ describe("DecisionCard", () => {
       id: `o${index}`,
       label: `Option ${index}`,
     }))
-    const tags = optionTags(decision({ options: ten }))
+    const html = decision({ options: ten })
+    const tags = optionTags(html)
     expect(tags.length).toBe(10)
     tags.slice(0, 9).forEach((tag, index) => {
       expect(tag).toContain(`aria-keyshortcuts="${index + 1}"`)
     })
     expect(tags[9]).not.toContain("aria-keyshortcuts")
+    expect([...html.matchAll(/role="tooltip"[^>]*><span[^>]*>([^<]+)/g)].map((m) => m[1]))
+      .toEqual(["1", "2", "3", "4", "5", "6", "7", "8", "9", "N"])
+  })
+
+  it("keeps shortcuts on the buttons and draws their hints only in tooltips", () => {
+    const html = decision({ onDone: () => {} })
+    expect(html).not.toContain("data-hotkey-hint")
+    expect(buttonTags(html).map((tag) => tag.match(/aria-keyshortcuts="([^"]+)"/)?.[1]))
+      .toEqual(["1", "2", "3", "N", "E"])
+    expect(html).toMatch(/Mark done<\/button><span[^>]*role="tooltip"[^>]*><span[^>]*>E</)
   })
 
   it("binds no key with hotkeys off", () => {
     const html = decision({ hotkeys: false, onDone: () => {} })
     expect(html).not.toContain("aria-keyshortcuts")
+    expect(html).not.toContain('role="tooltip"')
     expect(html).not.toContain("data-hotkey-hint")
   })
 
@@ -109,7 +121,11 @@ describe("DecisionCard", () => {
     expect(html).toMatch(/<textarea[^>]*id="[^"]+-note"/)
     expect(html).not.toContain("Add a note")
     expect(html).toMatch(/<button[^>]*disabled[^>]*>Send answer/)
-    expect(html).not.toContain(`role="group"`)
+    expect(html).not.toContain(`role="group" aria-labelledby=`)
+    expect(html).toContain('aria-keyshortcuts="Control+Enter"')
+    expect(html).toMatch(
+      /Send answer<\/button><span[^>]*role="tooltip"[^>]*><span[^>]*>Ctrl\+Enter</,
+    )
   })
 
   it("offers Mark done pressed with e, as the main action of a to-do", () => {
@@ -149,21 +165,60 @@ describe("DecisionCard", () => {
     expect(html).toMatch(/<span[^>]*>Decision<\/span>/)
   })
 
+  it("describes every option and Mark done with the notice and leaves toggles alone", () => {
+    const html = decision({
+      context: "1\n2\n3\n4\n5\n6\n7",
+      notice: "Kept here only.",
+      onDone: () => {},
+    })
+    const id = html.match(/<p[^>]* id="([^"]+)"[^>]*>Kept here only\.<\/p>/)?.[1]
+    expect(id).toBeDefined()
+    const buttons = buttonTags(html)
+    expect(buttons).toHaveLength(6)
+    for (const tag of buttons) {
+      if (tag.includes("aria-expanded")) expect(tag).not.toContain("aria-describedby")
+      else expect(tag).toContain(`aria-describedby="${id}"`)
+    }
+  })
+
   it("calls a notice function with the empty note before anything is typed", () => {
     const notes: string[] = []
     const notice = (note: string) => {
       notes.push(note)
       return note === "" ? "Stays here." : "Files an issue."
     }
-    expect(decision({ notice })).toContain(`<p class="text-xs text-muted">Stays here.</p>`)
-    expect(render(<DecisionCard title="Which region?" onSend={() => {}} notice={notice} />))
-      .toContain(`<p class="text-xs text-muted">Stays here.</p>`)
+    const cards = [
+      decision({ notice }),
+      render(<DecisionCard title="Which region?" onSend={() => {}} notice={notice} />),
+    ]
+    for (const html of cards) {
+      const id = html.match(/<p[^>]* id="([^"]+)"[^>]*>Stays here\.<\/p>/)?.[1]
+      expect(id).toBeDefined()
+      expect(buttonTags(html)[0]).toContain(`aria-describedby="${id}"`)
+    }
     expect(notes).toEqual(["", ""])
   })
 
-  it("draws no notice line when a notice function returns null, false or an empty string", () => {
-    for (const empty of [null, false, ""]) {
-      expect(decision({ notice: () => empty })).not.toContain("text-xs text-muted")
+  it("describes a static zero but hides a zero returned by the notice function", () => {
+    const html = decision({ notice: 0 })
+    const id = html.match(/<p[^>]* id="([^"]+)"[^>]*>0<\/p>/)?.[1]
+    expect(id).toBeDefined()
+    expect(optionTags(html)[0]).toContain(`aria-describedby="${id}"`)
+    expect(decision({ notice: () => 0 })).not.toContain("aria-describedby")
+  })
+
+  it("omits the notice and its references when missing or empty", () => {
+    for (const empty of [undefined, null, false, ""]) {
+      for (const notice of [empty, () => empty]) {
+        const cards = [
+          decision({ notice, onDone: () => {} }),
+          render(<DecisionCard title="Which region?" onSend={() => {}} notice={notice} />),
+        ]
+        for (const html of cards) {
+          expect(html).not.toContain("</p></section>")
+          expect(html).not.toContain("aria-describedby")
+        }
+      }
     }
   })
 

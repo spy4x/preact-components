@@ -72,7 +72,8 @@
     // `infra/scripts/llms-txt.test.ts` also runs on its own, with
     // `--allow-run=deno` added: it runs `deno doc` to prove `llms/` is fresh. So does
     // `ui/island-bundle.test.ts`: it runs `deno bundle` to prove which islands carry
-    // `tailwind-merge` (#471). So does
+    // `tailwind-merge` (#471). So does `ui/command-palette-doc.test.ts`: it runs `deno doc` to
+    // prove `matchOptions` and `rankOptions` annotate `limit: number` (#2385). So does
     // `ui-guide/registry-props.test.ts`: it runs `deno doc` to read each component's props and
     // holds the guide's snippets and props tables to them. `pages/build-fingerprint.test.ts` runs
     // `deno info` to hold the build's module graph to the fingerprint, and `pages/e2e/shard.test.ts`
@@ -83,12 +84,13 @@
     // `infra/scripts/heavy.test.ts` runs on its own too, with `--allow-write --allow-run=bash`: it
     // writes fake limiters to a temp folder and runs `heavy.sh` against them. So does
     // `infra/scripts/pinned-deno.test.ts`: it writes a fake `deno` and pipeline file to a temp
-    // folder and runs `pinned-deno.sh` against them.
+    // folder and runs `pinned-deno.sh` against them. `infra/scripts/browser-plan.test.ts` runs in
+    // that last group too: it runs `browser.yml`'s closing script in `bash`.
     // `pages/serve.test.ts` runs on its own with `--allow-write --allow-net=127.0.0.1`: it writes
     // temp `dist/` and sibling `dist-other/` fixtures and binds the preview server on loopback.
     // Each run goes through `infra/scripts/quiet.ts`: a passing run prints only its summary line, a
     // failing one prints everything. `CHECK_VERBOSE=1 deno task check` prints every test as it runs.
-    "test:run": "deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-check --no-prompt --allow-read --allow-env --ignore=theme/component-classes.test.ts,theme/service-worker-build.test.ts,infra/scripts/llms-txt.test.ts,ui/island-bundle.test.ts,ui/site-search-graph.test.ts,ui-guide/registry-props.test.ts,system/playwright-config.test.ts,infra/scripts/release-bump-cli.test.ts,pages/build-fingerprint.test.ts,pages/e2e/shard.test.ts,pages/serve.test.ts,infra/scripts/heavy.test.ts,infra/scripts/pinned-deno.test.ts &&deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-check --no-prompt --allow-read --allow-env --allow-ffi theme/component-classes.test.ts && deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-check --no-prompt --allow-read --allow-env --allow-write --allow-run --allow-ffi --allow-sys=osRelease theme/service-worker-build.test.ts &&deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-check --no-prompt --allow-read --allow-env --allow-run=deno infra/scripts/llms-txt.test.ts ui/island-bundle.test.ts ui/site-search-graph.test.ts ui-guide/registry-props.test.ts pages/build-fingerprint.test.ts pages/e2e/shard.test.ts &&deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-check --no-prompt --allow-read --allow-env --allow-write --allow-run=deno --allow-net=jsr.io system/playwright-config.test.ts infra/scripts/release-bump-cli.test.ts && deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-check --no-prompt --allow-read --allow-env --allow-write --allow-net=127.0.0.1 pages/serve.test.ts && deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-check --no-prompt --allow-read --allow-env --allow-write --allow-run=bash infra/scripts/heavy.test.ts infra/scripts/pinned-deno.test.ts",
+    "test:run": "deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-check --no-prompt --allow-read --allow-env --ignore=theme/component-classes.test.ts,theme/service-worker-build.test.ts,infra/scripts/llms-txt.test.ts,ui/island-bundle.test.ts,ui/site-search-graph.test.ts,ui/command-palette-doc.test.ts,ui-guide/registry-props.test.ts,system/playwright-config.test.ts,infra/scripts/release-bump-cli.test.ts,pages/build-fingerprint.test.ts,pages/e2e/shard.test.ts,pages/serve.test.ts,infra/scripts/heavy.test.ts,infra/scripts/pinned-deno.test.ts,infra/scripts/browser-plan.test.ts &&deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-check --no-prompt --allow-read --allow-env --allow-ffi theme/component-classes.test.ts && deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-check --no-prompt --allow-read --allow-env --allow-write --allow-run --allow-ffi --allow-sys=osRelease theme/service-worker-build.test.ts &&deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-check --no-prompt --allow-read --allow-env --allow-run=deno infra/scripts/llms-txt.test.ts ui/island-bundle.test.ts ui/site-search-graph.test.ts ui/command-palette-doc.test.ts ui-guide/registry-props.test.ts pages/build-fingerprint.test.ts pages/e2e/shard.test.ts &&deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-check --no-prompt --allow-read --allow-env --allow-write --allow-run=deno --allow-net=jsr.io system/playwright-config.test.ts infra/scripts/release-bump-cli.test.ts && deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-check --no-prompt --allow-read --allow-env --allow-write --allow-net=127.0.0.1 pages/serve.test.ts && deno run --allow-run=deno --allow-env=CHECK_VERBOSE infra/scripts/quiet.ts deno test --no-check --no-prompt --allow-read --allow-env --allow-write --allow-run=bash infra/scripts/heavy.test.ts infra/scripts/pinned-deno.test.ts infra/scripts/browser-plan.test.ts",
     // The repo-wide guards `test` runs, alone, in seconds: what a test of the changed files misses
     // (a sleep in a page spec, a theme file not regenerated, `llms/` not rewritten, an issue
     // number in published source). Run before review; `test` still runs them all.
@@ -159,7 +161,7 @@
     // every subpath (`@spy4x/platform/universal/csv`) to the same range; only a package that
     // imports one of these gains it as a dependency.
     "@spy4x/platform/": "jsr:/@spy4x/platform@^1.140.0/",
-    "@spy4x/time/": "jsr:/@spy4x/time@^1.139.0/",
+    "@spy4x/time/": "jsr:/@spy4x/time@^1.153.1/",
     "@spy4x/validation": "jsr:@spy4x/validation@^1.126.0",
     "@spy4x/validation/": "jsr:/@spy4x/validation@^1.126.0/",
     "@spy4x/search": "jsr:@spy4x/search@^1.126.0",

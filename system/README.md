@@ -372,8 +372,8 @@ mounted; `Combobox`'s and `AuthForm`'s are each a child of the component's own r
 lays out one combobox- or form-shaped box whether the region is there or not. See `ui/README.md`
 for the combobox's measurements.
 
-**Where to mount it.** `SWUpdater`'s region carries no class, so it is an ordinary in-flow element
-with no padding, no border and no minimum height: empty, it is zero pixels tall and paints nothing.
+**Where to mount it.** `SWUpdater`'s region is an ordinary in-flow element with no padding, border
+or minimum height. It stays zero pixels tall when empty, even with its keyboard focus outline.
 That is not the same as costing nothing everywhere, because a parent can space a child that has no
 height. Measured in Chromium, against a column of two 24px paragraphs that is 64px tall on its own:
 
@@ -397,9 +397,7 @@ buys a host nothing here.
 direct child of `<body>`, or of a plain block-flow container, spaced or not. Anywhere else it costs
 one gap or one margin: a visible hole in the layout, for an element nobody can see.
 
-The zero cost depends on the region having no border, no padding and no height, and a host cannot
-take that away: the region carries no class of its own and the `class` prop goes to the bar inside
-it, so there is no way to style the region from outside the package. `Toastr`'s stack never faces
+The `class` prop styles only the bar inside the region. `Toastr`'s stack never faces
 this question at all, because it is laid out `fixed` and is out of flow wherever it is mounted.
 
 What an always-present region costs everywhere is one more node in the accessibility tree, which is
@@ -420,13 +418,17 @@ as every other system component takes them; the props `message`, `reloadLabel` a
 are deprecated aliases that win over the matching label until the next major. Four things
 about it are the host's business rather than this package's.
 
-**The live region is always there; the bar is not.** The component renders one unstyled
+**The live region stays mounted.** The component renders one
 `role="status"` element with `aria-live="polite"` and `aria-atomic="true"` on every render, on the
 server included, and that is its entire output until a worker is waiting. The bar, its Reload
 button and its Dismiss control appear inside that element when there is an update and leave it
 again when there is not, so the message is a change to a region rather than a region carrying a
 message. `aria-atomic` is set although `role="status"` already implies it, so a reader announces
 the whole sentence and its two controls rather than the one text node that changed.
+
+Dismiss returns keyboard focus to the control that led into the bar. If it cannot take focus,
+the empty region gets a visible outline without adding a Tab stop. If the app already moved
+focus elsewhere, it stays there.
 
 **The container comes from `navigator`.** `globalThis.navigator.serviceWorker` is where a browser
 keeps it; there is no `globalThis.serviceWorker` in a page. A host that already owns its

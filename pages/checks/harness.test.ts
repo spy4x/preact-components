@@ -32,6 +32,7 @@ import {
   holdMs,
   linearChannel,
   loadFactor,
+  navigateAndHydrate,
   navigateAndLoad,
   openGuidePage,
   PAGE_UNTIL,
@@ -40,6 +41,7 @@ import {
   phaseVerdict,
   pixelContrast,
   poll,
+  readFrameScripts,
   readOr,
   relativeLuminance,
   reloadAndHydrate,
@@ -873,6 +875,54 @@ describe("Devtools", () => {
     })
   })
 
+  for (const order of ["load first", "response first", "missing load", "navigation error"]) {
+    it(`navigateAndHydrate waits for both startup signals: ${order}`, async () => {
+      using time = new FakeTime()
+      const socket = new FakeSocket()
+      await withFakeSocket(socket, async () => {
+        const connecting = Devtools.connect("ws://fake")
+        socket.onopen?.()
+        const devtools = await connecting
+        devtools.callTimeoutMs = 200
+        const url = "http://localhost/"
+        const outcome = navigateAndHydrate(devtools, url).catch((error: Error) => error.message)
+        const { id, method, params } = JSON.parse(socket.sent[0])
+        expect({ method, params }).toEqual({ method: "Page.navigate", params: { url } })
+
+        const load = { method: "Page.loadEventFired", params: {} }
+        const response = order === "navigation error"
+          ? { id, error: { message: "refused" } }
+          : { id, result: {} }
+        const first = order === "load first" ? load : response
+        socket.onmessage?.({ data: JSON.stringify(first) })
+        await time.tickAsync(1)
+        expect(socket.sent).toHaveLength(1)
+
+        if (order === "missing load" || order === "navigation error") {
+          // Let the load waiter expire even when navigation already failed.
+          await time.tickAsync(200)
+          expect(await outcome).toBe(
+            order === "missing load" ? "timed out waiting for Page.loadEventFired" : "refused",
+          )
+          expect(socket.sent).toHaveLength(1)
+          return
+        }
+
+        socket.onmessage?.({ data: JSON.stringify(first === load ? response : load) })
+        socket.onmessage?.({ data: JSON.stringify(load) })
+        await time.tickAsync(1)
+        expect(socket.sent).toHaveLength(2)
+        const read = JSON.parse(socket.sent[1])
+        expect(read.method).toBe("Runtime.evaluate")
+        socket.onmessage?.({
+          data: JSON.stringify({ id: read.id, result: { result: { value: true } } }),
+        })
+        expect(await outcome).toBe(true)
+        expect(socket.sent).toHaveLength(2)
+      })
+    })
+  }
+
   it("reloadAndHydrate sees a load event that arrives before the reload is answered", async () => {
     const socket = new FakeSocket()
     await withFakeSocket(socket, async () => {
@@ -1467,6 +1517,28 @@ async function advance(time: FakeTime, totalMs: number, stepMs = 100): Promise<v
   }
 }
 
+it("reports an unwanted library in a frame's fetched scripts", async () => {
+  const location = new URL("https://example.org/")
+  const frame = {
+    contentWindow: {
+      performance: {
+        getEntriesByType: (type: string) =>
+          type === "resource" ? [{ name: location.href + "chart.js" }] : [],
+      },
+    },
+  }
+  const page: PageReader = {
+    evaluate<T>(expression: string): Promise<T> {
+      const read = new Function("frame", "location", "fetch", `return ${expression}`)
+      return read(frame, location, () => new Response("const point = node.__data__"))
+    },
+  }
+  expect(await readFrameScripts(page, "frame", ["__data__"])).toEqual({
+    scripts: ["/chart.js"],
+    matching: ["/chart.js"],
+  })
+})
+
 describe("timeout scaling for --cpu-throttle (#1873)", () => {
   class ScriptedSocket {
     onopen: (() => void) | null = null
@@ -1676,44 +1748,69 @@ describe("timeout scaling for --cpu-throttle (#1873)", () => {
     }
   })
 
-  it("scales frameOverviewHydrates' poll and post-hydration settle wait with timeoutScale", async () => {
-    const time = new FakeTime()
-    try {
-      await withTimeoutScale(4, async () => {
-        const started = Date.now()
-        await withScriptedDevtools((raw, socket) => {
-          const message = JSON.parse(raw) as { id: number; method: string }
-          if (message.method === "Runtime.evaluate") {
-            const hydrated = Date.now() - started >= 20_000
-            queueMicrotask(() => {
-              socket.onmessage?.({
-                data: JSON.stringify({ id: message.id, result: { result: { value: hydrated } } }),
-              })
-            })
+  for (
+    const scenario of [
+      "late hydration",
+      "missing document",
+      "never navigates",
+      "still loading",
+      "never hydrates",
+      "missing overview",
+    ]
+  ) {
+    it(`bounds fresh frame navigation and hydration separately under throttle: ${scenario}`, async () => {
+      const time = new FakeTime()
+      try {
+        await withTimeoutScale(2, async () => {
+          const started = Date.now()
+          const page: PageReader = {
+            evaluate<T>(expression: string): Promise<T> {
+              const elapsed = Date.now() - started
+              const loaded = scenario !== "never navigates" && elapsed >= 20_000
+              const contentDocument = {
+                URL: loaded ? "https://example.org/#/" : "about:blank",
+                readyState: scenario === "still loading" ? "loading" : "complete",
+                documentElement: {
+                  dataset: {
+                    hydrated: scenario !== "never hydrates" && elapsed >= 40_000
+                      ? "true"
+                      : undefined,
+                  },
+                },
+                querySelector: (selector: string) =>
+                  scenario !== "missing overview" && selector === '[data-guide-page="overview"]'
+                    ? {}
+                    : null,
+              }
+              return Promise.resolve(
+                new Function("frame", `return ${expression}`)({
+                  contentDocument: scenario === "missing document" ? null : contentDocument,
+                }),
+              )
+            },
           }
-        }, async (devtools) => {
           let outcome: boolean | undefined
-          const pending = frameOverviewHydrates(devtools, "frame").then((value) => {
+          const pending = frameOverviewHydrates(page, "frame").then((value) => {
             outcome = value
           })
-
-          // Past the unscaled 15s poll deadline, still waiting inside 60s.
+          await advance(time, 31_000)
+          const loadFailed = ["missing document", "never navigates", "still loading"].includes(
+            scenario,
+          )
+          expect(outcome).toBe(loadFailed ? false : undefined)
+          if (scenario === "late hydration") {
+            await advance(time, 10_500)
+            expect(outcome).toBeUndefined()
+          }
           await advance(time, 20_000)
-          expect(outcome).toBeUndefined()
-
-          // Hydrated at 20s; post-hydration settle wait scales 1_000ms -> 4_000ms.
-          await advance(time, 1_500)
-          expect(outcome).toBeUndefined()
-
-          await advance(time, 3_000)
+          expect(outcome).toBe(scenario === "late hydration")
           await pending
-          expect(outcome).toBe(true)
         })
-      })
-    } finally {
-      time.restore()
-    }
-  })
+      } finally {
+        time.restore()
+      }
+    })
+  }
 
   it("scales reloadAndHydrate and navigateAndLoad deadlines with timeoutScale", async () => {
     const time = new FakeTime()

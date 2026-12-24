@@ -112,7 +112,7 @@ export interface ModalProps {
    *
    * No default, and deliberately not one: this label decides whether the header carries a dismiss
    * control at all, so defaulting it would put a close button on every dialog that never asked for
-   * one. `ConfirmDialog` passes its own cancel label down, which is where the English default lives.
+   * one. `ConfirmDialog` supplies its close label unless a footer button already has that name.
    */
   cancelLabel?: string
   /** Colour register of the dialog. Defaults to `"default"`. */

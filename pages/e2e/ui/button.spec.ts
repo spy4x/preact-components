@@ -1,4 +1,6 @@
 import type { Page } from "playwright-core"
+import { hold } from "../../checks/harness.ts"
+import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 import { contrast, paintedRgb, RING_PALETTES } from "./shared.ts"
 
@@ -264,9 +266,256 @@ function primaryFillSpecs(): Spec[] {
   }))
 }
 
+/** The shortcut stays announced even when there is no room or no fine pointer for keycaps. */
+function shortcutSpecs(): Spec[] {
+  return (["light", "dark"] as const).flatMap((colorScheme) =>
+    ["fine", "coarse"].flatMap((pointer) =>
+      [360, 390, 640, 1440].map<Spec>((width) => ({
+        name:
+          `Button: Ctrl + S in English and Arabic, ${colorScheme}, ${pointer} pointer, ${width}px`,
+        pageId: "ui",
+        colorScheme,
+        run: async (page) => {
+          const selectors = [
+            '#demo-Button [data-e2e="shown-key-save"]',
+            '#demo-Button [data-e2e="shown-key-save-ar"]',
+          ]
+          if (pointer === "coarse") {
+            const session = await page.context().newCDPSession(page)
+            await session.send("Emulation.setTouchEmulationEnabled", { enabled: true })
+          }
+          if (!await page.evaluate((type) => matchMedia(`(pointer: ${type})`).matches, pointer)) {
+            throw new Error(`expected a ${pointer} pointer`)
+          }
+          await page.setViewportSize({ width, height: 900 })
+          const visible = pointer === "fine" && width >= 640
+          for (const selector of selectors) {
+            const button = page.locator(`${selector}[aria-keyshortcuts="Control+S"]`)
+            await button.scrollIntoViewIfNeeded()
+            const hint = button.locator('[data-hotkey-hint][aria-hidden="true"]')
+            await hint.waitFor({ state: "attached" })
+            if (await hint.isVisible() !== visible) {
+              throw new Error(`${selector}, ${width}px, ${pointer}: expected visible=${visible}`)
+            }
+            if (!visible) continue
+            const keys = await hint.locator("kbd > span").evaluate((plus) => {
+              const group = plus.parentElement!
+              return {
+                text: group.textContent,
+                ordered: group.firstElementChild!.getBoundingClientRect().left <
+                  group.lastElementChild!.getBoundingClientRect().left,
+                color: getComputedStyle(plus).color,
+                label: getComputedStyle(plus.closest("button")!).color,
+              }
+            })
+            if (keys.text !== "Ctrl+S" || !keys.ordered || keys.color !== keys.label) {
+              throw new Error(`${selector}: ${JSON.stringify(keys)}`)
+            }
+          }
+          await axeCleanIn(page, selectors)
+          return visible
+            ? "Ctrl + S matches the label and reads left to right"
+            : "Ctrl + S stays announced with hidden keycaps"
+        },
+      }))
+    )
+  )
+}
+
+/**
+ * Runs `enable` and waits until `document` has the `keydown` listener it turns on: the hook adds it
+ * in an effect after the next paint, so on a loaded host a press sent at once is lost.
+ */
+async function turnKeyOn(page: Page, enable: () => Promise<void>): Promise<void> {
+  const listener = await page.evaluateHandle(() => {
+    const state = { added: false }
+    const original = document.addEventListener
+    document.addEventListener = function (this: Document, ...args: Parameters<typeof original>) {
+      original.apply(this, args)
+      if (args[0] !== "keydown") return
+      document.addEventListener = original
+      state.added = true
+    }
+    return state
+  })
+  await enable()
+  await page.waitForFunction((state) => state.added, listener)
+  await listener.dispose()
+}
+
+/** A `Button` drops `aria-keyshortcuts` while its hotkey does nothing: disabled, then busy. */
+function unavailableSpecs(): Spec[] {
+  return [
+    {
+      name:
+        "Button: a disabled button announces no shortcut and N does nothing until it is enabled",
+      pageId: "ui",
+      run: async (page) => {
+        const selector = '#demo-Button [data-e2e="hotkey-button"]'
+        const noteSelector = '#demo-Button [data-e2e="hotkey-count"]'
+        const announced = page.locator(`${selector}[aria-keyshortcuts="N"]`)
+        const note = page.locator(noteSelector)
+        const toggle = page.locator('#demo-Button [data-e2e="hotkey-disable"]')
+        await announced.scrollIntoViewIfNeeded()
+        await toggle.check()
+        await page.locator(`${selector}:disabled:not([aria-keyshortcuts])`).waitFor()
+        await axeCleanIn(page, [selector, noteSelector])
+        const before = await note.innerText()
+        await page.keyboard.press("n")
+        await hold(200)
+        const after = await note.innerText()
+        if (after !== before) throw new Error(`N on a disabled button: "${before}" → "${after}"`)
+        await turnKeyOn(page, () => toggle.uncheck())
+        await announced.waitFor()
+        await page.keyboard.press("n")
+        await note.filter({ hasText: /^1 note,/ }).waitFor()
+        return "N is announced and counts only while the button is enabled"
+      },
+    },
+    {
+      name: "Button: a busy button announces no shortcut and Shift+B does nothing until it is idle",
+      pageId: "ui",
+      run: async (page) => {
+        const selector = '#demo-Button [data-e2e="busy-confirm"]'
+        const finish = '#demo-Button [data-e2e="busy-finish"]'
+        const announced = page.locator(`${selector}[aria-keyshortcuts="Shift+B"]`)
+        const demo = page.locator("#demo-Button")
+        const once = demo.getByText("confirmed 1 time", { exact: true })
+        await announced.click()
+        await once.waitFor()
+        await page.locator(`${selector}[aria-busy="true"]:not([aria-keyshortcuts])`).waitFor()
+        await axeCleanIn(page, [selector, finish])
+        await page.keyboard.press("Shift+B")
+        await hold(200)
+        if (!await once.isVisible()) throw new Error("Shift+B on a busy button counted again")
+        await turnKeyOn(page, () => page.locator(finish).click())
+        await announced.waitFor()
+        await page.keyboard.press("Shift+B")
+        await demo.getByText("confirmed 2 times", { exact: true }).waitFor()
+        return "Shift+B is announced and counts only while the button is idle"
+      },
+    },
+  ]
+}
+
+const PRIMARY_SM = '#demo-Button button[title="primary sm"]'
+
+/**
+ * Wait for the dark guide, disable transitions on the primary `sm` button so only end colours are
+ * measured, and park the pointer off it.
+ */
+async function preparePrimaryButton(page: Page) {
+  await page.locator("html.dark").waitFor({ state: "attached" })
+  // Measure the end colours, never an intermediate frame of a theme or hover transition.
+  await page.addStyleTag({ content: `${PRIMARY_SM} { transition: none !important; }` })
+  await page.mouse.move(0, 0)
+  return page.locator(PRIMARY_SM)
+}
+
+/**
+ * Read the primary `sm` button's fill, label, `:hover` match, and surrounding theme tokens, then
+ * assert its label stands at least 4.5:1 off the fill.
+ */
+async function measurePrimaryButton(page: Page, state: string, hovered: boolean) {
+  const drawn = await page.locator(PRIMARY_SM).evaluate((element) => {
+    const probe = document.createElement("span")
+    element.after(probe)
+    const token = (name: string) => {
+      probe.style.backgroundColor = `var(--color-${name})`
+      return getComputedStyle(probe).backgroundColor
+    }
+    const canvas = token("canvas")
+    const surface = token("surface")
+    const accent = token("accent-900")
+    probe.remove()
+    const style = getComputedStyle(element)
+    return {
+      canvas,
+      surface,
+      accent,
+      fill: style.backgroundColor,
+      label: style.color,
+      hovered: element.matches(":hover"),
+    }
+  })
+  if (drawn.hovered !== hovered) throw new Error(`${state}: :hover was ${drawn.hovered}`)
+  const [fill, label, canvas, surface] = await paintedRgb(page, [
+    [drawn.fill],
+    [drawn.fill, drawn.label],
+    [drawn.canvas],
+    [drawn.surface],
+  ])
+  const ratio = contrast(label, fill)
+  if (ratio < 4.5) {
+    throw new Error(`${state}: label ${ratio}:1 on ${drawn.fill}, wanted 4.5:1`)
+  }
+  return { ...drawn, onCanvas: contrast(fill, canvas), onSurface: contrast(fill, surface) }
+}
+
+/**
+ * Specs proving the primary `sm` button keeps 3:1 fill contrast in dark rest, changes fill on dark
+ * hover, and returns to accent 900 in light. Split into one `axeCleanIn` scan per spec so each
+ * stays within the 120 s spec deadline under CI load (#2383).
+ */
+function primaryHoverContrastSpecs(): Spec[] {
+  return [
+    {
+      name: "Button primary contrast: dark rest stands 3:1 off canvas and surface",
+      pageId: "ui",
+      colorScheme: "dark",
+      run: async (page) => {
+        await preparePrimaryButton(page)
+        const rest = await measurePrimaryButton(page, "dark", false)
+        if (rest.onCanvas < 3 || rest.onSurface < 3) {
+          throw new Error(
+            `dark: ${rest.onCanvas}:1 on canvas, ${rest.onSurface}:1 on surface, wanted 3:1`,
+          )
+        }
+        await axeCleanIn(page, PRIMARY_SM)
+        return `dark ${rest.fill}`
+      },
+    },
+    {
+      name: "Button primary contrast: dark hover changes fill",
+      pageId: "ui",
+      colorScheme: "dark",
+      run: async (page) => {
+        const button = await preparePrimaryButton(page)
+        const rest = await measurePrimaryButton(page, "dark", false)
+        await button.hover()
+        const hover = await measurePrimaryButton(page, "dark hover", true)
+        if (hover.fill === rest.fill) {
+          throw new Error(`dark hover kept the resting fill ${rest.fill}`)
+        }
+        await axeCleanIn(page, PRIMARY_SM)
+        return `dark ${rest.fill}, hover ${hover.fill}`
+      },
+    },
+    {
+      name: "Button primary contrast: returns to accent 900 in light",
+      pageId: "ui",
+      colorScheme: "dark",
+      run: async (page) => {
+        await preparePrimaryButton(page)
+        await page.emulateMedia({ colorScheme: "light" })
+        await page.locator("html:not(.dark)").waitFor({ state: "attached" })
+        const light = await measurePrimaryButton(page, "light", false)
+        if (light.fill !== light.accent) {
+          throw new Error(`light: fill ${light.fill}, wanted accent 900 ${light.accent}`)
+        }
+        await axeCleanIn(page, PRIMARY_SM)
+        return `light ${light.fill}`
+      },
+    },
+  ]
+}
+
 export const specs: readonly Spec[] = [
+  ...shortcutSpecs(),
+  ...unavailableSpecs(),
   ...edgeSpecs(),
   ...pressedSpecs(),
   ...primaryFillSpecs(),
+  ...primaryHoverContrastSpecs(),
   ...heightSpecs(),
 ]

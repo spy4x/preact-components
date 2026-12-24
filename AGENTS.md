@@ -101,12 +101,13 @@ one `needs-decision` issue, so they do not hold back the rest of their area.
   `verify` after any change outside the verify-only files ("Mutations" above); `--static` and
   `--only` are not full runs. On a busy machine run the full run in parts
   (same file, "Running a full run in parts").
-- CI (`.woodpecker/woodpecker.yml`): Woodpecker runs `check` and `publish:dry` on every PR and
-  every push to `main`. The build and the browser checks (`verify-ui`, `e2e` in eight shards and
-  `verify-rest`) run only on a ready PR and on the nightly cron, never on a push to `main`, and a
-  PR limited to Markdown and top-level server TypeScript skips them. See the browser test path in
-  `pages/README.md` for narrower spec-only runs. A `[WIP]` title prefix runs only `check`
-  (`.woodpecker/wip.yml`). GitHub Actions only deploys `main` to Pages.
+- CI: Woodpecker (`.woodpecker/woodpecker.yml`) runs `check` and `publish:dry` on every ready PR
+  and every push to `main`; a `[WIP]` title prefix runs only `check` (`.woodpecker/wip.yml`).
+  GitHub Actions (`.github/workflows/browser.yml`) runs the build and the browser checks
+  (`verify-ui`, `e2e` in eight shards and `verify-rest`) on every PR, `[WIP]` included, and reports
+  them as the one check `browser`; a PR limited to Markdown and top-level server TypeScript skips
+  them. See the browser test path in `pages/README.md` for narrower spec-only runs. Woodpecker
+  repeats them on `main` every night. GitHub Actions also deploys `main` to Pages.
 
 ## Releases
 

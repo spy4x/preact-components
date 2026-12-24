@@ -48,25 +48,18 @@ when:
   - event: cron
     cron: nightly
 
-# The browser steps (`pages-build` and the ten `verify-*`) run on a ready pull request and on the
-# nightly run, never on a push to `main`: the same commit's pull request already ran them, and a red
-# step after the merge stops nothing. The nightly run still catches a break that shows only on
-# `main` within a day. A pull request that changes only Markdown skips them too; `check` and
-# `publish-dry` still run, so the workflow still reports its status. A pull request whose changed
-# files Woodpecker does not know runs them. The demo never imports the server package.
-# Only top-level Playwright specs skip the two DevTools steps. Both import the runner via verify.ts.
-# The shards still run after pages-build, even when those two dependencies are absent.
+# Route `now/<slug>` pull requests to the reserved `!lane=now/` CI lanes; other PRs match
+# general `lane=*` agents, and push/tag/cron events leave CI_COMMIT_SOURCE_BRANCH empty.
+labels:
+  lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}"
+
+# The browser steps (`pages-build` and the ten `verify-*`) run on the nightly cron only. A pull
+# request runs them on GitHub Actions (`.github/workflows/browser.yml`), whose machines are free for
+# a public repository. A push to `main` runs none: the same commit's pull request already did. The
+# nightly run is a second opinion on `main`, on these machines, and catches a break that shows only
+# there within a day.
 variables:
   - &browser_when
-    - event: [pull_request, pull_request_metadata]
-      path:
-        exclude: ["*.md", "**/*.md", "server/*.ts"]
-    - event: cron
-      cron: nightly
-  - &devtools_when
-    - event: [pull_request, pull_request_metadata]
-      path:
-        exclude: ["*.md", "**/*.md", "server/*.ts", "pages/e2e/*.spec.ts"]
     - event: cron
       cron: nightly
 
@@ -137,7 +130,7 @@ steps:
   # the one it reports.
   verify-ui:
     image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
-    when: *devtools_when
+    when: *browser_when
     environment:
       DENO_DIR: /woodpecker/deno-dir
     commands:
@@ -233,7 +226,7 @@ steps:
 
   verify-rest:
     image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
-    when: *devtools_when
+    when: *browser_when
     environment:
       DENO_DIR: /woodpecker/deno-dir
     commands:
