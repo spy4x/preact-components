@@ -7,16 +7,16 @@ import type { Spec } from "../runner.ts"
 const TOAST_CORNERS = ["top-left", "top-right", "bottom-left", "bottom-right"] as const
 const TOAST_STACK_SELECTOR = '[data-e2e="guide-toastr"]'
 const CORNER_SELECTORS: Record<typeof TOAST_CORNERS[number] | "default", string> = {
-  "default":
-    `${TOAST_STACK_SELECTOR}:not([class~="static!"]):not([class~="start-4!"])[class~="sm:bottom-auto"]`,
-  "top-left":
-    `${TOAST_STACK_SELECTOR}:not([class~="static!"])[class~="top-(--toastr-gap)"][class~="start-(--toastr-gap)"]`,
-  "top-right":
-    `${TOAST_STACK_SELECTOR}:not([class~="static!"])[class~="top-(--toastr-gap)"][class~="end-(--toastr-gap)"]`,
-  "bottom-left":
-    `${TOAST_STACK_SELECTOR}:not([class~="static!"]):not([class~="sm:bottom-auto"]):not([class~="top-(--toastr-gap)"])[class~="start-(--toastr-gap)"]`,
-  "bottom-right":
-    `${TOAST_STACK_SELECTOR}:not([class~="static!"]):not([class~="sm:bottom-auto"]):not([class~="top-(--toastr-gap)"])[class~="end-(--toastr-gap)"]`,
+  "default": `${TOAST_STACK_SELECTOR}:not([class~="static!"]):not([class~="start-4!"])` +
+    '[class~="sm:bottom-auto"]',
+  "top-left": `${TOAST_STACK_SELECTOR}:not([class~="static!"])[class~="top-(--toastr-gap)"]` +
+    '[class~="start-(--toastr-gap)"]',
+  "top-right": `${TOAST_STACK_SELECTOR}:not([class~="static!"])[class~="top-(--toastr-gap)"]` +
+    '[class~="end-(--toastr-gap)"]',
+  "bottom-left": `${TOAST_STACK_SELECTOR}:not([class~="static!"]):not([class~="sm:bottom-auto"])` +
+    ':not([class~="top-(--toastr-gap)"])[class~="start-(--toastr-gap)"]',
+  "bottom-right": `${TOAST_STACK_SELECTOR}:not([class~="static!"]):not([class~="sm:bottom-auto"])` +
+    ':not([class~="top-(--toastr-gap)"])[class~="end-(--toastr-gap)"]',
 }
 
 /** The `Toastr` card at a window 800 px tall and as wide as asked, with its stack and its picker. */
