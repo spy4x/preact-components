@@ -23,10 +23,10 @@ interface Fake {
   /** Puts a fake pinned `deno` in the cache before the run. */
   cached?: boolean
   /**
-   * Value written to `deno.sha256` beside the cached binary when `cached` is true.
-   * Defaults to `CHECKSUM`; `null` omits the stamp file.
+   * Checksum subdirectory for the cached binary when `cached` is true.
+   * Defaults to `CHECKSUM`; `null` places an unstamped binary directly under `<version>/`.
    */
-  cachedStamp?: string | null
+  cachedChecksum?: string | null
   /** Makes the cache directory unwritable (`0o555`) before running the script. */
   readOnlyCache?: boolean
   /** Makes the fake `deno upgrade` fail with a single-line network error after writing partial bytes. */
@@ -49,7 +49,8 @@ function fakeDeno(name: string, log: string, extra = "") {
  */
 async function inTree(fake: Fake, ...args: string[]) {
   const root = await Deno.makeTempDir()
-  const cache = `${root}/cache/deno-pinned/${PINNED}`
+  const versionCache = `${root}/cache/deno-pinned/${PINNED}`
+  const cache = `${versionCache}/${CHECKSUM}`
   try {
     const log = `${root}/calls.log`
     await Deno.writeTextFile(log, "")
@@ -61,11 +62,14 @@ async function inTree(fake: Fake, ...args: string[]) {
     }
     const pinned = fakeDeno("pinned", log)
     const upgrade = fake.downloadFails
-      ? `  out="\${@: -1}"\n  printf 'partial' > "$out"\n  echo "network unreachable" >&2\n  exit 1\n`
+      ? '  out="${@: -1}"\n' +
+        "  printf 'partial' > \"$out\"\n" +
+        '  echo "network unreachable" >&2\n' +
+        "  exit 1\n"
       : fake.checksumFails
-      ? `  out="\${@: -1}"\n` +
-        `  if [[ " $* " == *" --checksum "* ]]; then\n` +
-        `    printf 'partial' > "$out"\n` +
+      ? '  out="${@: -1}"\n' +
+        '  if [[ " $* " == *" --checksum "* ]]; then\n' +
+        "    printf 'partial' > \"$out\"\n" +
         "    printf 'error: Checksum verification failed.\\n  Expected: %s\\n  Actual:   %s\\n' " +
         `"${CHECKSUM}" "1111" >&2\n` +
         "    exit 1\n" +
@@ -89,13 +93,11 @@ async function inTree(fake: Fake, ...args: string[]) {
     )
     await Deno.chmod(`${root}/bin/deno`, 0o755)
     if (fake.cached) {
-      await Deno.mkdir(cache, { recursive: true })
-      await Deno.writeTextFile(`${cache}/deno`, fakeDeno("pinned", log))
-      await Deno.chmod(`${cache}/deno`, 0o755)
-      const stamp = fake.cachedStamp === undefined ? CHECKSUM : fake.cachedStamp
-      if (stamp !== null) {
-        await Deno.writeTextFile(`${cache}/deno.sha256`, `${stamp}\n`)
-      }
+      const sub = fake.cachedChecksum === undefined ? CHECKSUM : fake.cachedChecksum
+      const target = sub === null ? versionCache : `${versionCache}/${sub}`
+      await Deno.mkdir(target, { recursive: true })
+      await Deno.writeTextFile(`${target}/deno`, fakeDeno("pinned", log))
+      await Deno.chmod(`${target}/deno`, 0o755)
     }
     if (fake.readOnlyCache) {
       await Deno.mkdir(cache, { recursive: true })
@@ -108,7 +110,6 @@ async function inTree(fake: Fake, ...args: string[]) {
       stderr: "piped",
     }).output()
     const cachedBinary = await Deno.readTextFile(`${cache}/deno`).catch(() => "")
-    const cachedStamp = (await Deno.readTextFile(`${cache}/deno.sha256`).catch(() => "")).trim()
     const cacheEntries: string[] = []
     try {
       for await (const entry of Deno.readDir(cache)) {
@@ -124,7 +125,6 @@ async function inTree(fake: Fake, ...args: string[]) {
       stderr: new TextDecoder().decode(stderr),
       calls,
       cachedBinary,
-      cachedStamp,
       cacheEntries,
     }
   } finally {
@@ -157,38 +157,39 @@ Deno.test("downloads CI's version once into the cache and runs the command on it
   const run = await inTree({ host: HOST, pipeline: PIPELINE }, "deno", "probe")
   expect(run.calls).toHaveLength(3)
   const download =
-    `^host upgrade --quiet --version ${PINNED} --checksum ${CHECKSUM} --output .*/deno-pinned/${PINNED}/deno\\.part\\.[A-Za-z0-9]{6}$`
+    `^host upgrade --quiet --version ${PINNED} --checksum ${CHECKSUM} --output .*/deno-pinned/${PINNED}/${CHECKSUM}/deno\\.part\\.[A-Za-z0-9]{6}$`
   expect(run.calls[1]).toMatch(new RegExp(download))
   expect(run.calls[2]).toBe("pinned probe")
-  expect(run.cachedBinary).toContain(`echo "pinned`)
-  expect(run.cachedStamp).toBe(CHECKSUM)
-  expect(run.cacheEntries).toEqual(["deno", "deno.sha256"])
+  expect(run.cachedBinary).toContain('echo "pinned')
+  expect(run.cacheEntries).toEqual(["deno"])
   expect(run.code).toBe(0)
 })
 
-Deno.test("re-downloads and writes the stamp when a cached binary lacks a checksum stamp", async () => {
+Deno.test("re-downloads into the checksum directory when an unstamped binary exists at the version path", async () => {
   const run = await inTree(
-    { host: HOST, pipeline: PIPELINE, cached: true, cachedStamp: null },
+    { host: HOST, pipeline: PIPELINE, cached: true, cachedChecksum: null },
     "deno",
     "probe",
   )
   expect(run.calls).toHaveLength(3)
   expect(run.calls[1]).toContain(`--checksum ${CHECKSUM}`)
   expect(run.calls[2]).toBe("pinned probe")
-  expect(run.cachedStamp).toBe(CHECKSUM)
+  expect(run.cachedBinary).toContain('echo "pinned')
+  expect(run.cacheEntries).toEqual(["deno"])
   expect(run.code).toBe(0)
 })
 
-Deno.test("re-downloads and updates the stamp when a cached binary's checksum stamp differs", async () => {
+Deno.test("re-downloads into the checksum directory when a cached binary is under another checksum", async () => {
   const run = await inTree(
-    { host: HOST, pipeline: PIPELINE, cached: true, cachedStamp: "0".repeat(64) },
+    { host: HOST, pipeline: PIPELINE, cached: true, cachedChecksum: "0".repeat(64) },
     "deno",
     "probe",
   )
   expect(run.calls).toHaveLength(3)
   expect(run.calls[1]).toContain(`--checksum ${CHECKSUM}`)
   expect(run.calls[2]).toBe("pinned probe")
-  expect(run.cachedStamp).toBe(CHECKSUM)
+  expect(run.cachedBinary).toContain('echo "pinned')
+  expect(run.cacheEntries).toEqual(["deno"])
   expect(run.code).toBe(0)
 })
 
@@ -270,7 +271,8 @@ Deno.test("extracts only the first valid 64-hex checksum on a line or at start o
   )
   const runOne = await inTree({ host: HOST, pipeline: twoOnLine }, "deno", "probe")
   expect(runOne.calls[1]).toContain(`--checksum ${CHECKSUM} --output `)
-  expect(runOne.cachedStamp).toBe(CHECKSUM)
+  expect(runOne.cachedBinary).toContain('echo "pinned')
+  expect(runOne.cacheEntries).toEqual(["deno"])
   expect(runOne.code).toBe(0)
 
   const startOfLine = [
@@ -282,7 +284,8 @@ Deno.test("extracts only the first valid 64-hex checksum on a line or at start o
   ].join("\n")
   const runStart = await inTree({ host: HOST, pipeline: startOfLine }, "deno", "probe")
   expect(runStart.calls[1]).toContain(`--checksum ${CHECKSUM} --output `)
-  expect(runStart.cachedStamp).toBe(CHECKSUM)
+  expect(runStart.cachedBinary).toContain('echo "pinned')
+  expect(runStart.cacheEntries).toEqual(["deno"])
   expect(runStart.code).toBe(0)
 })
 

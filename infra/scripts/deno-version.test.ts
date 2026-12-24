@@ -75,7 +75,7 @@ function readWoodpeckerVersions(
     if (pagesChecksum === undefined) {
       throw new Error(
         `${file} step pages-build: missing a 64-hex SHA-256 checksum for /woodpecker/deno.zip ` +
-          `(infra/scripts/pinned-deno.sh reads it to verify local downloads).`,
+          "(infra/scripts/pinned-deno.sh reads it to verify local downloads).",
       )
     }
     const firstChecksum = ZIP_CHECKSUM.exec(raw)?.[1]
@@ -83,7 +83,7 @@ function readWoodpeckerVersions(
       throw new Error(
         `${file}: first SHA-256 checksum for /woodpecker/deno.zip (${firstChecksum ?? "none"}) ` +
           `does not match step pages-build (${pagesChecksum}); infra/scripts/pinned-deno.sh reads ` +
-          `the first match in the file.`,
+          "the first match in the file.",
       )
     }
   }
