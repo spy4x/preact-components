@@ -1,0 +1,96 @@
+name: Browser
+
+# The browser checks of a pull request: the demo build and the ten parts of `pages` `verify`
+# (`pages/README.md`, "Running a full run in parts"). Everything else runs on Woodpecker, which also
+# repeats these parts on `main` every night. `browser` is the one check that stands for them all.
+# `infra/scripts/browser-plan.ts` picks the parts from the changed files.
+#
+# A newer run of this workflow on the same commit replaces the older one, so only a push may start
+# one: add no `types`, or a title or body edit would start a run too.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browser-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      parts: ${{ steps.plan.outputs.parts }}
+      files: ${{ steps.plan.outputs.files }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.9.7
+      - id: plan
+        run: >-
+          deno run --no-lock --allow-run=git --allow-env=GITHUB_OUTPUT
+          --allow-write="$GITHUB_OUTPUT" infra/scripts/browser-plan.ts
+
+  verify:
+    name: ${{ matrix.part.name }}
+    needs: changes
+    if: needs.changes.outputs.parts != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.changes.outputs.parts) }}
+    env:
+      DENO_DIR: /tmp/deno-dir
+    steps:
+      - name: Install unzip, which setup-deno needs
+        run: |
+          apt-get -o Acquire::Retries=3 update
+          apt-get -o Acquire::Retries=3 install -y --no-install-recommends unzip
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.9.7
+      - uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        with:
+          path: /tmp/deno-dir
+          key: deno-${{ hashFiles('deno.lock') }}
+      # Up to three tries, so a cut-off npm download retries instead of failing the part.
+      - run: deno install --frozen || { sleep 10; deno install --frozen; } || { sleep 30; deno install --frozen; }
+      - run: deno task --cwd pages build
+      - env:
+          ARGS: ${{ matrix.part.args }}
+          # The e2e runner narrows a spec-only pull request to its specs (`pages/e2e/select.ts`).
+          CI_PIPELINE_EVENT: pull_request
+          CI_PIPELINE_FILES: ${{ needs.changes.outputs.files }}
+        run: |
+          export CHROME_PATH="$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
+          deno task --cwd pages verify $ARGS
+
+  browser:
+    needs: [changes, verify]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail unless every part that had to run passed
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          VERIFY: ${{ needs.verify.result }}
+          PARTS: ${{ needs.changes.outputs.parts }}
+        run: |
+          echo "changes: $CHANGES, verify: $VERIFY"
+          [ "$CHANGES" = success ] || exit 1
+          [ "$VERIFY" = success ] || { [ "$VERIFY" = skipped ] && [ "$PARTS" = "[]" ]; }
