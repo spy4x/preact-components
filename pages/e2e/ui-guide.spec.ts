@@ -699,7 +699,7 @@ function lazyRetrySpec(): Spec {
         page,
         () =>
           Promise.all([
-            page.waitForEvent("load"),
+            page.waitForEvent("load", { timeout: 30_000 }),
             failed.locator(`[data-e2e="map-retry"]`).click(),
           ]),
       )

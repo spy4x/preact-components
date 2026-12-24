@@ -55,7 +55,7 @@ export const specs: readonly Spec[] = [
       await page.clock.pauseAt(await page.evaluate(() => Date.now()))
       await trackSecondTimers(page)
       await step.click()
-      await page.clock.runFor(50)
+      await page.clock.runFor(100)
       await first.getByText("Running", { exact: true }).waitFor()
       await first.locator(`time[datetime="PT0S"]`, { hasText: "00:00" }).waitFor()
       await secondTimersAre(page, 1)

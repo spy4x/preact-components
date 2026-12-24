@@ -54,6 +54,8 @@ function progressCspSpec(javaScriptEnabled: boolean): Spec {
         if (javaScriptEnabled) {
           operation("waiting for hydration")
           await demo.locator('html[data-hydrated="true"]').waitFor()
+          operation("waiting for the guide page effects")
+          await demo.locator('html[data-shown-page="ui"]').waitFor({ state: "attached" })
         }
         operation("measuring Progress widths")
         const tracks = demo.locator("#demo-Progress [role=progressbar][aria-valuenow]")
