@@ -16,13 +16,15 @@ export interface Repository {
 }
 
 const SECTION = /^ui-guide\/sections\/[^/]+\.tsx$/
+const RUNNABLE_SPEC = /^pages\/e2e\/(?:ui\/)?[^/]+\.spec\.ts$/
 const UI_GUIDE_SPEC = "pages/e2e/ui-guide.spec.ts"
 const UI_SPEC_INDEX = "pages/e2e/ui.spec.ts"
 const MAX_E2E_SHARDS = 8
 
 /**
- * Whether a changed file can reach no browser: Markdown, top-level server TypeScript, generated
- * `llms/*.txt` files, and unit tests.
+ * Whether a changed file skips browser runs: Markdown, top-level server TypeScript, unit tests,
+ * and generated `llms/*.txt` files (which `llms-txt.test.ts` guards in Woodpecker `check` and
+ * `pages.spec.ts` checks nightly and in the smoke set).
  */
 export function isHarmless(path: string): boolean {
   return path.endsWith(".md") || /^server\/[^/]*\.ts$/.test(path) ||
@@ -42,7 +44,7 @@ function isComponentSource(path: string): boolean {
 /** The runnable spec file paths discovered in `sources` (excluding the `ui.spec.ts` index). */
 export function specFilesFrom(sources: Sources): string[] {
   return [...sources.keys()]
-    .filter((path) => path.endsWith(".spec.ts") && path !== UI_SPEC_INDEX)
+    .filter((path) => RUNNABLE_SPEC.test(path) && path !== UI_SPEC_INDEX)
     .sort()
 }
 
@@ -166,6 +168,9 @@ export function affectedFiles(
       specs.push("pages/e2e/theme.spec.ts")
     } else {
       specs.push(...specFiles.filter((file) => covered.get(file)!.some((m) => reached.has(m))))
+      for (const module of reached) {
+        if (SECTION.test(module)) specs.push(...sectionSpecs(module, specFiles, sources, graph))
+      }
       if (specs.every((file) => file === UI_GUIDE_SPEC)) throw new Error(`no spec covers ${path}`)
     }
     for (const file of specs) files.add(file)

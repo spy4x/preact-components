@@ -35,6 +35,7 @@ Deno.test("an import of everything, or of a name the package does not list, depe
 
 Deno.test("an import address made at run time depends on every module", () => {
   assertEquals(uses("await import(`./${name}.ts`)\n").length, 4)
+  assertEquals(uses(`await import("./" + name + ".tsx")\n`).length, 4)
 })
 
 Deno.test("a type-only import is no dependency", () => {

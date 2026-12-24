@@ -280,14 +280,14 @@ changed files can affect (`infra/scripts/affected-specs.ts`, `pages/e2e/select.t
 prints the count and the reason, such as
 `e2e specs chosen: 155 of 1508: ui/windowed-table.tsx and 21 modules that import them, plus the smoke set`:
 
-| Changed file                                               | Specs that run                                                                                                          |
-| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| A spec file (`pages/e2e/*.spec.ts` or `pages/e2e/ui/*`)    | Its own (no smoke set when only spec files and harmless files changed)                                                  |
-| A source file in `ui`, `charts`, `crud`, `map` or `system` | Those named after it or after a module that imports it, those that name one of their components, and `ui-guide.spec.ts` |
-| `ui-guide/sections/*.tsx`                                  | Those named after a component it imports, those that open its cards, `ui-guide.spec.ts` and `theme.spec.ts`             |
-| `*.md`, `server/*.ts`, `llms/*.txt`, `*.test.ts(x)`        | None (all browser jobs are skipped when nothing else changed)                                                           |
-| Package `deno.json` with only `"version"` changed          | None (all browser jobs are skipped when nothing else changed)                                                           |
-| Anything else, a deleted file, or a source no spec covers  | All ten parts and every spec                                                                                            |
+| Changed file                                               | Specs that run                                                                                                                                                  |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A spec file (`pages/e2e/*.spec.ts` or `pages/e2e/ui/*`)    | Its own (no smoke set when only spec files and harmless files changed)                                                                                          |
+| A source file in `ui`, `charts`, `crud`, `map` or `system` | Those named after it or after a module that imports it, those of guide sections that render it, those that name one of their components, and `ui-guide.spec.ts` |
+| `ui-guide/sections/*.tsx`                                  | Those named after a component it imports, those that open its cards, `ui-guide.spec.ts` and `theme.spec.ts`                                                     |
+| `*.md`, `server/*.ts`, `llms/*.txt`, `*.test.ts(x)`        | None (all browser jobs are skipped when nothing else changed)                                                                                                   |
+| Package `deno.json` with only `"version"` changed          | None (all browser jobs are skipped when nothing else changed)                                                                                                   |
+| Anything else, a deleted file, or a source no spec covers  | All ten parts and every spec                                                                                                                                    |
 
 For narrowed component and section runs, the smoke set (`pages.spec.ts` and the first spec of each
 guide page) always runs with them, and unchanged specs fill an otherwise empty shard. Nightly and

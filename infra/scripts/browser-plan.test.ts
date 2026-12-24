@@ -130,6 +130,23 @@ Deno.test("shared, unknown, deleted, and uncovered files run every part", async 
   }
 })
 
+Deno.test("unsupported spec paths outside the runner's directories run every part", async () => {
+  const extended: Repository = {
+    sources: new Map([
+      ...fixtureSources,
+      ["pages/src/unknown.spec.ts", ""],
+      ["pages/e2e/nested/other.spec.ts", ""],
+    ]),
+    packages: fixturePackages,
+  }
+  const options: PlanOptions = { ...baseOptions, readRepository: () => Promise.resolve(extended) }
+  for (const file of ["pages/src/unknown.spec.ts", "pages/e2e/nested/other.spec.ts"]) {
+    const result = await runPlan([file], options)
+    expect(result.parts.map((part) => part.name), file).toEqual(all)
+    expect(result.files, file).toEqual([])
+  }
+})
+
 Deno.test("an unknown or empty list of changed files runs every part", async () => {
   expect(await names(undefined)).toEqual(all)
   expect(await names([])).toEqual(all)

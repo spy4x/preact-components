@@ -124,6 +124,19 @@ Deno.test("a changed component runs the specs of every module that uses it, in a
   ])
 })
 
+Deno.test("a changed component runs specs of guide sections that render it", async () => {
+  const text = new Map([
+    ...sources,
+    [
+      "ui-guide/sections/display.tsx",
+      `import { Button, Tag } from "@spy4x/preact-ui"\nexport const displayDemos = {\n  Tag: () => [Button, Tag],\n}\n`,
+    ],
+  ])
+  const chosen = (await select(["ui/button.tsx"], { text })).specs.map((spec) => spec.name)
+  assertEquals(chosen.includes("tag 1"), true)
+  assertEquals(chosen.includes("tag 2"), true)
+})
+
 Deno.test("a changed component runs a spec that only names it", async () => {
   assertEquals((await beyondSmoke("ui/button.tsx")).filter((name) => name.startsWith("fixes")), [
     "fixes 1",

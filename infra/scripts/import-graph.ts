@@ -23,7 +23,7 @@ interface Statement {
 
 const STATEMENT =
   /^(?:import|export)\s+(type\s+)?(?:(\*(?:\s+as\s+[\w$]+)?|(?:[\w$]+\s*,\s*)?\{[^}]*\}|[\w$]+)\s+from\s+)?"([^"\n]+)"/gm
-const DYNAMIC = /\bimport\(\s*(?:"([^"\n]+)"|[^"\s)])/g
+const DYNAMIC = /\bimport\(\s*(?:"([^"\n]+)"\s*[,)]|[^)\s])/g
 
 /** The runtime imports and re-exports of one module; type-only ones are erased, so left out. */
 function readStatements(path: string, text: string): Statement[] {
