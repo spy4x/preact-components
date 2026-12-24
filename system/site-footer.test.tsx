@@ -93,7 +93,9 @@ describe("SiteFooter", () => {
   })
 
   it("says no link is the current page, so a renderer that marks links leaves them alone", () => {
-    const links = [...render(<SiteFooter groups={groups} />).matchAll(/<a [^>]*>/g)].map((m) => m[0])
+    const links = [...render(<SiteFooter groups={groups} />).matchAll(/<a [^>]*>/g)].map((m) =>
+      m[0]
+    )
 
     expect(links).toHaveLength(3)
     for (const link of links) expect(link).toContain('aria-current="false"')
