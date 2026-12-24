@@ -42,8 +42,8 @@ Business wording, one app's data model, or a renamed copy of something generic d
 - Removing an export breaks apps: move every app that imports it onto a replacement first.
 - This is a public repository: no private application's code, paths, file lists or vocabulary,
   and never a raw production URL.
-  Known mentions are tracked in [#1607](https://github.com/spy4x/preact-components/issues/1607)
-  and [#1928](https://github.com/spy4x/preact-components/issues/1928); do not remove one in an
+  Known mentions are tracked in [#1928](https://github.com/spy4x/preact-components/issues/1928); do
+  not remove one in an
   unrelated change. A project deleted before its components were extracted is not a source; do not
   name it.
 
