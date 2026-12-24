@@ -1749,7 +1749,14 @@ describe("timeout scaling for --cpu-throttle (#1873)", () => {
   })
 
   for (
-    const scenario of ["late hydration", "never navigates", "never hydrates", "missing overview"]
+    const scenario of [
+      "late hydration",
+      "missing document",
+      "never navigates",
+      "still loading",
+      "never hydrates",
+      "missing overview",
+    ]
   ) {
     it(`bounds fresh frame navigation and hydration separately under throttle: ${scenario}`, async () => {
       const time = new FakeTime()
@@ -1762,7 +1769,7 @@ describe("timeout scaling for --cpu-throttle (#1873)", () => {
               const loaded = scenario !== "never navigates" && elapsed >= 20_000
               const contentDocument = {
                 URL: loaded ? "https://example.org/#/" : "about:blank",
-                readyState: "complete",
+                readyState: scenario === "still loading" ? "loading" : "complete",
                 documentElement: {
                   dataset: {
                     hydrated: scenario !== "never hydrates" && elapsed >= 40_000
@@ -1776,7 +1783,9 @@ describe("timeout scaling for --cpu-throttle (#1873)", () => {
                     : null,
               }
               return Promise.resolve(
-                new Function("frame", `return ${expression}`)({ contentDocument }),
+                new Function("frame", `return ${expression}`)({
+                  contentDocument: scenario === "missing document" ? null : contentDocument,
+                }),
               )
             },
           }
@@ -1785,7 +1794,10 @@ describe("timeout scaling for --cpu-throttle (#1873)", () => {
             outcome = value
           })
           await advance(time, 31_000)
-          expect(outcome).toBe(scenario === "never navigates" ? false : undefined)
+          const loadFailed = ["missing document", "never navigates", "still loading"].includes(
+            scenario,
+          )
+          expect(outcome).toBe(loadFailed ? false : undefined)
           if (scenario === "late hydration") {
             await advance(time, 10_500)
             expect(outcome).toBeUndefined()
