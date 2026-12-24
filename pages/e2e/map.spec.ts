@@ -18,6 +18,7 @@ export const specs: readonly Spec[] = [
     colorScheme: "dark",
     expectedConsoleError: (message) => abortedResource(message, TILE),
     run: async (page) => {
+      if (page) throw new Error("temporary: prove that a red part turns `browser` red")
       // The runner's page already drew its tiles; load it again with every tile request refused,
       // which is also what a reader sees when the tile server is down.
       await page.route(TILE, (route) => route.abort())
