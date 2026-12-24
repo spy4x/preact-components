@@ -70,10 +70,16 @@ export interface AppShellItem extends RailItem {
   Icon: ComponentType<IconProps>
 }
 
-/** The realtime connection's state, as an app's socket reports it. */
+/**
+ * Realtime socket state shown by `AppShell`: `"idle"`, `"connecting"`, `"open"`, `"closed"`, or
+ * `"reconnecting"`.
+ */
 export type AppShellConnection = "idle" | "connecting" | "open" | "closed" | "reconnecting"
 
-/** {@link AppShellProps.notifications}: where the bell leads and how many are unread. */
+/**
+ * `AppShell` bell configuration: destination `href`, optional `unread` badge count, and
+ * `keyshortcuts`.
+ */
 export interface AppShellNotifications {
   href: string
   /** Drawn as a badge on the bell and the account tab; "99+" past 99. */
@@ -87,7 +93,10 @@ export interface AppShellNotifications {
   keyshortcuts?: readonly string[]
 }
 
-/** {@link AppShellProps.account}: the signed-in person and what their menu offers. */
+/**
+ * `AppShell` account menu config: optional `user`, `headerHref`, `headerKeyshortcuts`, `items`,
+ * `language`, `theme`, `onThemeChange`, `signOut`, and role `tag`.
+ */
 export interface AppShellAccount {
   /**
    * The signed-in person. Left out while the app does not know yet: the avatar's place shows a

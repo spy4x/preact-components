@@ -20,10 +20,14 @@ import {
 import { denoFileSystem } from "@spy4x/platform/server/deno-fs"
 import { type BoundaryOptions, checkModule } from "./boundary.ts"
 
-/** The file extensions the boundary guard reads by default: modules only. */
+/** Default file extensions scanned by {@link registerBoundaryTests}: `[".ts", ".tsx"]`. */
 export const DEFAULT_BOUNDARY_EXTENSIONS: readonly string[] = [".ts", ".tsx"]
 
-/** What {@link registerBoundaryTests} needs: where the screens are, and what they must not use. */
+/**
+ * Options for {@link registerBoundaryTests}: `test`, `root`, `directories`, plus optional
+ * `boundary`, `extensions`, `skipDirectories`, `requiredFiles`, `refusedImports`,
+ * `allowedImports`, and `fs`.
+ */
 export interface BoundaryRunnerOptions {
   /** The app's test function, such as `Deno.test`. */
   test: GuardTest
