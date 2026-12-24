@@ -1,3 +1,4 @@
+import type { Page } from "playwright-core"
 import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 
@@ -80,6 +81,23 @@ function comparisonSpec(palette: "light" | "dark" | "ink"): Spec {
   }
 }
 
+/** Checks each glyph apart from other glyphs, so a passing one cannot stand in for an unmeasured one. */
+async function checkGlyphs(
+  page: Page,
+  glyphs: readonly (readonly [name: string, glyph: string])[],
+): Promise<void> {
+  for (const [name, glyph] of glyphs) {
+    // Every cap of this one key inside a combination on the card: axe fails the scan if it
+    // cannot judge any of them.
+    const selector = `#demo-Kbd kbd > [title="${name}"] [aria-hidden="true"]`
+    const cap = page.locator(selector).filter({ hasText: glyph }).first()
+    await cap.waitFor()
+    const spoken = await cap.locator("xpath=following-sibling::*").textContent()
+    if (spoken !== name) throw new Error(`${glyph} is named "${spoken}", not "${name}"`)
+    await axeCleanIn(page, selector)
+  }
+}
+
 /** Check each glyph apart from other glyphs, so a passing one cannot stand in for an unmeasured one. */
 export const specs: readonly Spec[] = [
   {
@@ -97,33 +115,39 @@ export const specs: readonly Spec[] = [
     },
   },
   {
-    name: "Kbd: axe measures every modifier and sideways arrow glyph, each named and in order",
+    name: "Kbd: axe measures Command and Shift glyphs, each named and in order",
     pageId: "ui",
     run: async (page) => {
-      const glyphs = [
+      await checkGlyphs(page, [
         ["Command", "⌘"],
         ["Shift", "⇧"],
-        ["Option", "⌥"],
-        ["Control", "⌃"],
-        ["Left arrow", "←"],
-        ["Right arrow", "→"],
-      ]
-      for (const [name, glyph] of glyphs) {
-        // Every cap of this one key inside a combination on the card: axe fails the scan if it
-        // cannot judge any of them.
-        const selector = `#demo-Kbd kbd > [title="${name}"] [aria-hidden="true"]`
-        const cap = page.locator(selector).filter({ hasText: glyph }).first()
-        await cap.waitFor()
-        const spoken = await cap.locator("xpath=following-sibling::*").textContent()
-        if (spoken !== name) throw new Error(`${glyph} is named "${spoken}", not "${name}"`)
-        await axeCleanIn(page, selector)
-      }
+      ])
       const read = await page.locator(
         '#demo-Kbd kbd:has(> kbd[title="Shift"]):has(> kbd[title="Command"])',
       ).evaluate((group) =>
         [...group.children].map((key) => (key.querySelector(".sr-only") ?? key).textContent)
       )
       if (read.join() !== "Shift,Command,P") throw new Error(`mod+shift+p reads ${read.join()}`)
+    },
+  },
+  {
+    name: "Kbd: axe measures Option and Control glyphs, each named",
+    pageId: "ui",
+    run: async (page) => {
+      await checkGlyphs(page, [
+        ["Option", "⌥"],
+        ["Control", "⌃"],
+      ])
+    },
+  },
+  {
+    name: "Kbd: axe measures both sideways arrow glyphs, each named",
+    pageId: "ui",
+    run: async (page) => {
+      await checkGlyphs(page, [
+        ["Left arrow", "←"],
+        ["Right arrow", "→"],
+      ])
     },
   },
   ...(["light", "dark", "ink"] as const).map(comparisonSpec),
