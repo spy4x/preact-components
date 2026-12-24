@@ -52,7 +52,7 @@ export const specs: readonly Spec[] = [
       await first.getByText("Queued", { exact: true }).waitFor()
 
       await page.clock.install()
-      await page.clock.pauseAt(await page.evaluate(() => Date.now()))
+      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 60_000))
       await trackSecondTimers(page)
       await step.click()
       await page.clock.runFor(100)
