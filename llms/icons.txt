@@ -1,6 +1,6 @@
 IconAdjustmentsHorizontal	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-2); Heroicons v2's "adjustments-horizontal" (2.2.0), added for the "Interactive" line of `Explorable` in `@spy4x/preact-ui`.
 IconAlertTriangle	component	@spy4x/preact-icons	Heroicons v2 outline (stroke-1.5) · from template.
-IconArchive	component	@spy4x/preact-icons	Lucide outline (stroke-2); matches Lucide's "archive" exactly, not Heroicons.
+IconArchive	component	@spy4x/preact-icons	Archive icon (Lucide outline, stroke-2); matches Lucide's "archive" exactly, not Heroicons.
 IconArrowDown	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · from template.
 IconArrowDownTray	component	@spy4x/preact-icons	Deprecated: Use `IconDownload`. Old name of `IconDownload`, kept as the same component: the two drew one idea twice.
 IconArrowLeft	component	@spy4x/preact-icons	Heroicons v1 outline (stroke-2) · from template.
