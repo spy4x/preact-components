@@ -2648,7 +2648,7 @@ it opens. A site supplies only its index and its commands.
 - **The index.** `src` (default `/search.json`) is `JSON.stringify` of an `@spy4x/search` index
   the site builds on the server with `createIndex`; the browser only loads it with `loadIndex`.
   `fetch` is the page's own `fetch`, passed in as a port, since no component of this library talks
-  to the network by itself. The payload is checked with arktype, and an entry whose `href` is neither a `mailto:` address nor
+  to the network by itself. The payload is checked by `@spy4x/search`'s `loadIndex`, and an entry whose `href` is neither a `mailto:` address nor
   on the page's own origin (`javascript:`, `data:`, another site) is never listed.
 - **Loading.** A page loads only the trigger and the hotkey listener up front. The palette's code,
   `CommandPalette` and the index code with it, loads with `import()` when the pointer reaches the
