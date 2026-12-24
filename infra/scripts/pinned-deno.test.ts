@@ -27,7 +27,7 @@ interface Fake {
    * Defaults to `CHECKSUM`; `null` places an unstamped binary directly under `<version>/`.
    */
   cachedChecksum?: string | null
-  /** Makes the cache directory unwritable (`0o555`) before running the script. */
+  /** Places a regular file at `XDG_CACHE_HOME` so `mkdir -p` fails deterministically, even as root. */
   readOnlyCache?: boolean
   /** Makes the fake `deno upgrade` fail with a single-line network error after writing partial bytes. */
   downloadFails?: boolean
@@ -100,8 +100,7 @@ async function inTree(fake: Fake, ...args: string[]) {
       await Deno.chmod(`${target}/deno`, 0o755)
     }
     if (fake.readOnlyCache) {
-      await Deno.mkdir(cache, { recursive: true })
-      await Deno.chmod(cache, 0o555)
+      await Deno.writeTextFile(`${root}/cache`, "")
     }
     const { code, stderr } = await new Deno.Command("bash", {
       args: [`${root}/infra/scripts/pinned-deno.sh`, ...args],
@@ -128,9 +127,6 @@ async function inTree(fake: Fake, ...args: string[]) {
       cacheEntries,
     }
   } finally {
-    if (fake.readOnlyCache) {
-      await Deno.chmod(cache, 0o755).catch(() => {})
-    }
     await Deno.remove(root, { recursive: true })
   }
 }
