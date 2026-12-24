@@ -5,8 +5,7 @@
  * Without `: number`, `limit = LIST_LIMIT` makes JSR fast-check emit `limit?: 50` instead of
  * `limit?: number`, breaking callers that pass a computed count such as `rows.length`.
  *
- * Runs on its own in the root `test:run` task, with `--allow-run=deno`: no other test gets that
- * grant.
+ * Runs in the `--allow-run=deno` group of the root `test:run` task.
  */
 
 import { expect } from "@std/expect"
