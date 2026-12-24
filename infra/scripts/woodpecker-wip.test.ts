@@ -57,14 +57,10 @@ describe("the [WIP] pull request workflows", () => {
     expect(missing).toEqual([])
   })
 
-  it("runs no browser step on a push to main", () => {
-    const browser = Object.entries(full.steps)
-      .filter(([name]) => name === "pages-build" || name.startsWith("verify-"))
+  it("keeps all eleven browser steps for the nightly run", () => {
+    const browser = Object.keys(full.steps)
+      .filter((name) => name === "pages-build" || name.startsWith("verify-"))
     expect(browser.length).toBe(11)
-    const onPush = browser.filter(([, step]) =>
-      !step.when || [step.when].flat().some((w) => !w.event || events(w).includes("push"))
-    ).map(([name]) => name)
-    expect(onPush).toEqual([])
   })
 
   it("keeps wip.yml's check step equal to woodpecker.yml's", () => {
@@ -82,18 +78,11 @@ Deno.test("publish-dry waits for check and reuses its Deno cache", () => {
     })
 })
 
-Deno.test("browser steps skip server code, and only DevTools steps skip spec-only edits", () => {
+Deno.test("the browser steps run on the nightly cron alone: GitHub runs them on pull requests", () => {
   for (const [name, step] of Object.entries(full.steps)) {
     if (name !== "pages-build" && !name.startsWith("verify-")) continue
-    const exclude = ["*.md", "**/*.md", "server/*.ts"]
-    if (name === "verify-ui" || name === "verify-rest") {
-      exclude.push("pages/e2e/*.spec.ts")
-    }
-    expect(step.when, `Restore the ${name} path filters in woodpecker.yml so runner edits run it`)
-      .toEqual([
-        { event: ["pull_request", "pull_request_metadata"], path: { exclude } },
-        { event: "cron", cron: "nightly" },
-      ])
+    expect(step.when, `In woodpecker.yml, give ${name} the nightly-only when (browser.yml has PRs)`)
+      .toEqual([{ event: "cron", cron: "nightly" }])
   }
 })
 

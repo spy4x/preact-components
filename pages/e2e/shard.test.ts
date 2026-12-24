@@ -151,6 +151,21 @@ steps:
   assertStringIncludes(failureProblems.join("\n"), "verify-e2e-1")
 })
 
+Deno.test("auditPipelineShards rejects shards a nightly pipeline never runs at night", () => {
+  const yaml = `
+when:
+  - event: cron
+    cron: nightly
+steps:
+  verify-e2e-1:
+    when:
+      event: pull_request
+    commands:
+      - deno task --cwd pages verify --only=e2e --e2e-shard=1/1
+`
+  assertEquals(auditPipelineShards(yaml), ["e2e shard steps do not run on the nightly cron"])
+})
+
 Deno.test("auditPipelineShards reads all verify command forms and rejects bad shard flags (#1781)", () => {
   const validForms = `
 steps:
