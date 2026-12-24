@@ -884,6 +884,28 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "MailedCodeStep: text typed the moment a refusal appears replaces the refused code",
+    pageId: "system",
+    run: async (page) => {
+      const { demo, field } = await openMailedCodeStep(page)
+      await field.pressSequentially("AAA-BBB")
+      // An observer runs right after the render that draws the error, before any later task or
+      // frame, so this is the earliest a person could type.
+      await demo.evaluate((element) => {
+        const observer = new MutationObserver(() => {
+          if (!element.textContent?.includes("That code is wrong or has expired.")) return
+          observer.disconnect()
+          document.execCommand("insertText", false, "K")
+        })
+        observer.observe(element, { childList: true, characterData: true, subtree: true })
+      })
+      await page.keyboard.press("Enter")
+      await demo.getByText("That code is wrong or has expired.").waitFor()
+      const value = await field.inputValue()
+      if (value !== "K") throw new Error(`the refused code was not replaced: ${value}`)
+    },
+  },
+  {
     name: "MailedCodeStep: a paste that makes a whole code submits by itself, spaces removed; " +
       "one that does not waits, and Enter then shows the pattern error without calling onSubmit",
     pageId: "system",
