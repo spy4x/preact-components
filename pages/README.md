@@ -118,8 +118,8 @@ without anyone listing it. An unknown name, an empty list, a list that names eve
 its own limits (see "How long a run may take"), repeats the static phase and the startup checks,
 and ends with its own `FILTERED:` line. All three green is a full run; one or two are not.
 
-CI runs `ui` and the nine blocks as one step each, and `e2e` as eight shards, two at a time
-(see "Shards of the e2e part" below). On a workstation, use the parts when other browser runs share
+CI runs `ui` and the nine blocks as one part each, and `e2e` as eight shards
+(see "Shards of the e2e part" below): all at once on a pull request, two at a time in the nightly. On a workstation, use the parts when other browser runs share
 the machine: run them one after another, or side by side in three terminals. One command is still
 fine on a quiet machine.
 
@@ -192,7 +192,9 @@ together run every spec exactly once. Each shard is a run of its own: its own br
 limits, the static phase and startup checks again, and a `SHARDED:` line after its `FILTERED:`
 line. A value that is not a shard, a shard passed to a run without the `e2e` block, and a shard
 with no spec are each a failed check. `pages/e2e/shard.test.ts`, part of `deno task check`, fails
-when `.woodpecker/woodpecker.yml` leaves a shard out, lists one twice, or runs `e2e` anywhere unsharded.
+when `.woodpecker/woodpecker.yml` leaves a shard out, lists one twice, or runs `e2e` anywhere
+unsharded, and `infra/scripts/browser-plan.test.ts` fails when the parts GitHub runs
+(`infra/scripts/browser-plan.ts`) differ from the nightly's.
 
 Why: as one step the `e2e` part took 506 to 732 seconds on a quiet agent and ran past its
 900-second ceiling whenever other pipelines shared the agent (pipelines 2696, 2797, 2807, 2819).
@@ -254,16 +256,16 @@ specs that many times, four at once as always, and records each run as its own c
 `--cpu-throttle` to repeat them under load. The last line says the run was filtered and repeated.
 A text that matches no spec, or `--grep` with `--only` or `--except`, is a failed check.
 
-This is also the repository's browser test path, and CI runs it. `.woodpecker/woodpecker.yml` runs
-`deno task check` and `deno task publish:dry` on every ready pull request into `main` and on every
-push to `main`. The build and `verify` run on ready pull requests (unless every change is Markdown
-or a top-level TypeScript file under `server/`) and on the nightly cron run. A failed nightly step
-sends an ntfy alert. A push to `main` skips the browser checks because its pull request already ran
-them. They run in Playwright's image, which ships Chromium.
-`verify` runs there as ten steps: `ui`, eight shards of `e2e` and the other nine blocks
-(see "Running a full run in parts"). The Pages deploy waits for the push build, so a red check or a
-red publish dry-run blocks the publish; a red part of `verify` blocks the pull request's merge
-instead.
+This is also the repository's browser test path, and CI runs it. On a pull request into `main`,
+`.github/workflows/browser.yml` builds the demo and runs `verify` on GitHub Actions as ten jobs:
+`ui`, eight shards of `e2e` and the other nine blocks (see "Running a full run in parts"). It skips
+them when every change is Markdown or a top-level TypeScript file under `server/`, and the one
+check `browser` is green only when every part that had to run passed. Woodpecker
+(`.woodpecker/woodpecker.yml`) runs `deno task check` and `deno task publish:dry` on every ready
+pull request and every push to `main`, and repeats the build and all ten parts on the nightly cron
+run, where a failed step sends an ntfy alert. A push to `main` runs no browser check because its
+pull request already did. Both run them in Playwright's image, which ships Chromium. The Pages
+deploy waits for the push build, so a red check or a red publish dry-run blocks the publish.
 
 PRs confined to top-level Playwright spec files skip both DevTools steps. Changes to the runner
 run both because `verify.ts` imports it. If every changed path names a discovered spec file,
@@ -595,10 +597,9 @@ is the number to trust, not one typed here.
 ## Deploy
 
 `.github/workflows/pages.yml` — a GitHub workflow, because Pages can only be deployed by one. It
-deploys and checks nothing: every check, the build and the parts of `verify` run in
-Woodpecker (`.woodpecker/woodpecker.yml`) on every ready pull request (only `check` while its title
-starts with `[WIP]`) and on the nightly cron run. A push to `main` runs `check` and the publish dry
-run only.
+deploys and checks nothing: a pull request's checks run in Woodpecker
+(`.woodpecker/woodpecker.yml`; only `check` while its title starts with `[WIP]`) and its build and
+`verify` parts in `browser.yml`. A push to `main` runs `check` and the publish dry run only.
 
 The workflow starts on a `status` event. When Woodpecker's push build of `main` ends, Woodpecker
 posts the commit status `ci/woodpecker/push/woodpecker`; only a `success` for a commit on `main`
