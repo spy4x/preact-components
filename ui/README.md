@@ -1727,11 +1727,13 @@ that token with Cloudflare's siteverify before it sends anything.
   - `action` names the form; siteverify returns it, so the server can refuse a token solved on
     another form. A new `theme` draws the widget again, so passing the page's theme follows its
     theme switch.
-- `turnstileField(siteKey, { theme?, language?, action?, error?, label?, loadError? })` is for a
-  server-rendered page: the `cf-turnstile` box, a problem line for `error`, and Cloudflare's script
-  tag, which renders the widget and refreshes an expired token itself. A box still empty after 5
-  seconds, because the script was blocked, shows `loadError` over it, in CSS alone. Each call brings
-  its own script tag, so a page carries at most one. It returns `null` for an empty site key.
+- `turnstileField(siteKey, { theme?, language?, action?, callback?, error?, label?, loadError? })`
+  is for a server-rendered page: the `cf-turnstile` box, a problem line for `error`, and Cloudflare's
+  script tag, which renders the widget and refreshes an expired token itself. `callback` names a
+  global function Cloudflare calls with the token once the check passes (`data-callback`), omitted
+  when empty. A box still empty after 5 seconds, because the script was blocked, shows `loadError`
+  over it, in CSS alone. Each call brings its own script tag, so a page carries at most one. It
+  returns `null` for an empty site key.
 
 Cloudflare's test site keys work on any host: `1x00000000000000000000AA` always passes,
 `2x00000000000000000000AB` always fails and `3x00000000000000000000FF` forces an interactive

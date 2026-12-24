@@ -428,6 +428,38 @@ export const specs: readonly Spec[] = [
       await loadError.waitFor({ state: "hidden" })
     },
   },
+  {
+    name: "turnstileField: sets data-callback on the box and receives the token when Cloudflare " +
+      "calls it",
+    pageId: "ui",
+    run: async (page) => {
+      await page.route(
+        SCRIPT,
+        (route) => route.fulfill({ contentType: "text/javascript", body: FILL }),
+      )
+      const token = card(page).locator(`[data-e2e="turnstile-field-token"]`)
+      await token.filter({ hasText: "field token: none" }).waitFor()
+      const { group } = await drawField(page)
+      await group.getByRole("checkbox").waitFor()
+      const callbackName = await page.evaluate(() => {
+        const box = document.querySelector<HTMLElement>(
+          `[data-e2e="turnstile-field"] .cf-turnstile`,
+        )
+        if (!box) throw new Error("missing .cf-turnstile box")
+        const name = box.dataset.callback
+        if (!name) throw new Error("missing data-callback on .cf-turnstile")
+        const fn = Reflect.get(globalThis, name)
+        if (typeof fn !== "function") throw new Error(`global ${name} is not a function`)
+        fn("field-token")
+        return name
+      })
+      if (callbackName !== "guideTurnstileFieldCallback") {
+        throw new Error(`data-callback was ${callbackName}`)
+      }
+      await token.filter({ hasText: "field token: received" }).waitFor()
+      await axeClean(page)
+    },
+  },
   ...(["light", "dark"] as const).map((colorScheme): Spec => ({
     name: `Turnstile: the card has no axe violation with both widgets drawn (${colorScheme})`,
     pageId: "ui",
