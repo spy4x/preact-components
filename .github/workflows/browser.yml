@@ -36,7 +36,7 @@ jobs:
           deno-version: v2.9.7
       - id: plan
         run: >-
-          deno run --no-lock --allow-run=git --allow-env=GITHUB_OUTPUT
+          deno run --no-lock --allow-read --allow-run=git --allow-env=GITHUB_OUTPUT
           --allow-write="$GITHUB_OUTPUT" infra/scripts/browser-plan.ts
 
   verify:

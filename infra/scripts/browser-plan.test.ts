@@ -2,7 +2,8 @@ import { expect } from "@std/expect"
 import { fromFileUrl } from "@std/path"
 import { parse } from "@std/yaml"
 import { shardGaps } from "../../pages/e2e/shard.ts"
-import { changedFiles, PARTS, plan } from "./browser-plan.ts"
+import type { Repository } from "./affected-specs.ts"
+import { changedFiles, PARTS, plan, type PlanOptions } from "./browser-plan.ts"
 
 interface Step {
   uses?: string
@@ -37,31 +38,149 @@ const woodpecker = parse(await read(".woodpecker/woodpecker.yml")) as {
   steps: Record<string, { image: string; commands: string[] }>
 }
 
-const names = (files?: string[]) => plan(files).parts.map((part) => part.name)
-const all = PARTS.map((part) => part.name)
-const e2e = all.filter((name) => name.startsWith("verify-e2e-"))
+const fixtureSources = new Map([
+  ["ui/+index.ts", `export { Button } from "./button.tsx"\nexport { Tag } from "./tag.tsx"\n`],
+  ["ui/button.tsx", `export function Button() {}\n`],
+  ["ui/menu.tsx", `import { Button } from "./button.tsx"\nexport function Menu() {}\n`],
+  ["ui/tag.tsx", `export function Tag() {}\n`],
+  ["ui/unproven.tsx", `export function Unproven() {}\n`],
+  ["ui/i18n/ar.ts", `export const catalog = {}\n`],
+  ["theme/preset.ts", `export const preset = {}\n`],
+  ["pages/e2e/map.spec.ts", ""],
+  ["pages/e2e/theme.spec.ts", ""],
+  ["pages/e2e/ui-guide.spec.ts", ""],
+  ["pages/e2e/ui.spec.ts", ""],
+  ["pages/e2e/ui/button.spec.ts", ""],
+  ["pages/e2e/ui/menu.spec.ts", ""],
+  ["pages/e2e/ui/tag.spec.ts", ""],
+  ...Array.from(
+    { length: 14 },
+    (_, i): [string, string] => [`pages/e2e/ui/extra-${i}.spec.ts`, ""],
+  ),
+])
+const fixturePackages = new Map([["@spy4x/preact-ui", "ui/+index.ts"]])
+const fixtureRepo: Repository = { sources: fixtureSources, packages: fixturePackages }
 
-Deno.test("Markdown and top-level server TypeScript alone run no browser part", () => {
-  expect(names(["README.md", "ui/docs/a.md", "server/mod.ts"])).toEqual([])
+const config = (version: string, rest = "") =>
+  `{\n  "name": "@spy4x/preact-ui",\n  "version": "${version}"${rest}\n}\n`
+const baseOptions: PlanOptions = {
+  readRepository: () => Promise.resolve(fixtureRepo),
+  ours: () => Promise.resolve(config("2.0.0")),
+  main: () => Promise.resolve(config("1.9.0")),
+}
+
+const runPlan = (files?: string[], options: PlanOptions = baseOptions) => plan(files, options)
+const names = async (files?: string[], options: PlanOptions = baseOptions) =>
+  (await runPlan(files, options)).parts.map((part) => part.name)
+const all = PARTS.map((part) => part.name)
+
+Deno.test("harmless files alone run no browser part", async () => {
+  expect(
+    await names([
+      "README.md",
+      "ui/docs/a.md",
+      "server/mod.ts",
+      "llms/ui.txt",
+      "ui/button.test.tsx",
+      "ui/gone.test.ts",
+    ]),
+  ).toEqual([])
 })
 
-Deno.test("one file outside the skip rules runs every part", () => {
-  for (const file of ["ui/button.tsx", "server/sub/a.ts", "pages/e2e/ui/menu.spec.ts"]) {
-    expect(names(["README.md", file]), file).toEqual(all)
+Deno.test("version-only package configs and docs run no browser part", async () => {
+  const result = await runPlan(["ui/deno.json", "crud/deno.json", "docs/usage.md"])
+  expect(result.parts).toEqual([])
+  expect(result.files).toEqual([])
+})
+
+Deno.test("a package config change beyond version, or an unreadable one, runs every part", async () => {
+  expect(
+    await names(["ui/deno.json"], {
+      ...baseOptions,
+      ours: () => Promise.resolve(config("2.0.0", `,\n  "exports": "./+index.ts"`)),
+    }),
+  ).toEqual(all)
+  expect(
+    await names(["ui/deno.json"], {
+      ...baseOptions,
+      main: () => Promise.reject(new Error("missing in base")),
+    }),
+  ).toEqual(all)
+  expect(await names(["ui/deno.json", "deno.jsonc"])).toEqual(all)
+})
+
+Deno.test("shared, unknown, deleted, and uncovered files run every part", async () => {
+  for (
+    const file of [
+      "server/sub/a.ts",
+      "theme/preset.ts",
+      "ui/i18n/ar.ts",
+      "ui/+index.ts",
+      "ui/gone.tsx",
+      "ui/unproven.tsx",
+      "pages/e2e/ui.spec.ts",
+      "pages/e2e/gone.spec.ts",
+      "pages/e2e/runner.ts",
+      "deno.lock",
+    ]
+  ) {
+    const result = await runPlan(["README.md", file])
+    expect(result.parts.map((part) => part.name), file).toEqual(all)
+    expect(result.files, file).toEqual([])
   }
 })
 
-Deno.test("an unknown or empty list of changed files runs every part", () => {
-  expect(names(undefined)).toEqual(all)
-  expect(names([])).toEqual(all)
+Deno.test("unsupported spec paths outside the runner's directories run every part", async () => {
+  const extended: Repository = {
+    sources: new Map([
+      ...fixtureSources,
+      ["pages/src/unknown.spec.ts", ""],
+      ["pages/e2e/nested/other.spec.ts", ""],
+    ]),
+    packages: fixturePackages,
+  }
+  const options: PlanOptions = { ...baseOptions, readRepository: () => Promise.resolve(extended) }
+  for (const file of ["pages/src/unknown.spec.ts", "pages/e2e/nested/other.spec.ts"]) {
+    const result = await runPlan([file], options)
+    expect(result.parts.map((part) => part.name), file).toEqual(all)
+    expect(result.files, file).toEqual([])
+  }
 })
 
-Deno.test("top-level spec edits run the e2e shards alone and name the specs to the runner", () => {
-  const files = ["pages/e2e/map.spec.ts", "pages/e2e/theme.spec.ts"]
-  expect(plan(files).files).toEqual(files)
-  expect(names(files)).toEqual(e2e)
-  expect(names([...files, "README.md"])).toEqual(e2e)
-  expect(plan([...files, "README.md"]).files).toEqual([])
+Deno.test("an unknown or empty list of changed files runs every part", async () => {
+  expect(await names(undefined)).toEqual(all)
+  expect(await names([])).toEqual(all)
+})
+
+Deno.test("spec edits skip DevTools, include ui specs, strip harmless files, and scale shards", async () => {
+  const files = ["pages/e2e/map.spec.ts", "pages/e2e/ui/menu.spec.ts"]
+  const result = await runPlan([...files, "README.md"])
+  expect(result.files).toEqual(files)
+  expect(result.parts).toEqual([{ name: "verify-e2e-1", args: "--only=e2e --e2e-shard=1/1" }])
+
+  // 10 of 20 discovered spec files -> ceil((10 / 20) * 8) = 4 shards.
+  const many = Array.from({ length: 10 }, (_, i) => `pages/e2e/ui/extra-${i}.spec.ts`)
+  const scaled = await runPlan(many)
+  expect(scaled.parts.map((part) => part.name)).toEqual([
+    "verify-e2e-1",
+    "verify-e2e-2",
+    "verify-e2e-3",
+    "verify-e2e-4",
+  ])
+  expect(scaled.parts.at(-1)?.args).toBe("--only=e2e --e2e-shard=4/4")
+})
+
+Deno.test("a component edit keeps DevTools, scales e2e shards, and passes non-harmless files", async () => {
+  // `ui/tag.tsx` reaches `ui-guide.spec.ts` and `tag.spec.ts` (2 + 1 smoke = 3 of 20 -> 2 shards,
+  // whereas 2 alone would be 1 shard).
+  const result = await runPlan(["ui/tag.tsx", "ui/tag.test.tsx", "README.md"])
+  expect(result.files).toEqual(["ui/tag.tsx"])
+  expect(result.parts).toEqual([
+    { name: "verify-ui", args: "--only=ui", devtools: true },
+    { name: "verify-e2e-1", args: "--only=e2e --e2e-shard=1/2" },
+    { name: "verify-e2e-2", args: "--only=e2e --e2e-shard=2/2" },
+    { name: "verify-rest", args: "--except=ui,e2e", devtools: true },
+  ])
 })
 
 Deno.test("reads git's NUL separated list, and knows nothing when git fails", async () => {
@@ -107,6 +226,7 @@ Deno.test("the matrix comes from the plan and runs each part's arguments", () =>
   expect(verify.steps.map((step) => step.run)).toContain("deno task --cwd pages build")
   const changes = workflow.jobs.changes
   expect(changes.steps[0].with?.["fetch-depth"]).toBe(2)
+  expect(changes.steps.at(-1)!.run).toContain("--allow-read")
   expect(changes.steps.at(-1)!.run).toContain("infra/scripts/browser-plan.ts")
 })
 
@@ -174,6 +294,7 @@ Deno.test("the CLI runs every part on a TypeScript-to-Markdown rename and skips 
           "run",
           "--no-lock",
           "--allow-run=git",
+          "--allow-read",
           "--allow-env=GITHUB_OUTPUT",
           `--allow-write=${out}`,
           script,

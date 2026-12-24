@@ -104,10 +104,11 @@ one `needs-decision` issue, so they do not hold back the rest of their area.
 - CI: Woodpecker (`.woodpecker/woodpecker.yml`) runs `check` and `publish:dry` on every ready PR
   and every push to `main`; a `[WIP]` title prefix runs only `check` (`.woodpecker/wip.yml`).
   GitHub Actions (`.github/workflows/browser.yml`) runs the build and the browser checks
-  (`verify-ui`, `e2e` in eight shards and `verify-rest`) on every PR, `[WIP]` included, and reports
-  them as the one check `browser`; a PR limited to Markdown and top-level server TypeScript skips
-  them. See the browser test path in `pages/README.md` for narrower spec-only runs. Woodpecker
-  repeats them on `main` every night. GitHub Actions also deploys `main` to Pages.
+  (`verify-ui`, `e2e` in up to eight shards and `verify-rest`) on every PR, `[WIP]` included, and
+  reports them as the one check `browser`. A PR limited to Markdown, top-level server TypeScript,
+  `llms/*.txt`, unit tests or package versions skips them; spec-only and component PRs narrow them
+  (`infra/scripts/browser-plan.ts`, `pages/README.md`). Woodpecker repeats all ten parts on `main`
+  every night. GitHub Actions also deploys `main` to Pages.
 
 ## Releases
 

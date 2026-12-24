@@ -257,21 +257,41 @@ specs that many times, four at once as always, and records each run as its own c
 A text that matches no spec, or `--grep` with `--only` or `--except`, is a failed check.
 
 This is also the repository's browser test path, and CI runs it. On a pull request into `main`,
-`.github/workflows/browser.yml` builds the demo and runs `verify` on GitHub Actions as ten jobs:
-`ui`, eight shards of `e2e` and the other nine blocks (see "Running a full run in parts"). It skips
-them when every change is Markdown or a top-level TypeScript file under `server/`, and the one
-check `browser` is green only when every part that had to run passed. Woodpecker
-(`.woodpecker/woodpecker.yml`) runs `deno task check` and `deno task publish:dry` on every ready
-pull request and every push to `main`, and repeats the build and all ten parts on the nightly cron
-run, where a failed step sends an ntfy alert. A push to `main` runs no browser check because its
-pull request already did. Both run them in Playwright's image, which ships Chromium. The Pages
-deploy waits for the push build, so a red check or a red publish dry-run blocks the publish.
+`.github/workflows/browser.yml` asks `infra/scripts/browser-plan.ts` which parts to run and
+reports them as the one check `browser`, which is green only when every part that had to run
+passed. Woodpecker (`.woodpecker/woodpecker.yml`) runs `deno task check` and `deno task publish:dry`
+on every ready pull request and every push to `main`, and repeats the build and all ten parts on the
+nightly cron run, where a failed step sends an ntfy alert. A push to `main` runs no browser check
+because its pull request already did. Both run them in Playwright's image, which ships Chromium. The
+Pages deploy waits for the push build, so a red check or a red publish dry-run blocks the publish.
 
-PRs confined to top-level Playwright spec files skip both DevTools steps. Changes to the runner
-run both because `verify.ts` imports it. If every changed path names a discovered spec file,
-the eight shards run those files, adding unchanged specs only to fill empty shards.
-An unknown path, a deleted spec or a runner
-edit keeps the complete Playwright suite. Nightly runs always cover everything.
+The planner skips every browser job when a pull request only changes Markdown, top-level server
+TypeScript, `llms/*.txt`, unit tests, or package `deno.json` files that equal the base branch's
+copy except for their single `"version"` line (`infra/scripts/version-only.ts`). Any error or extra
+change in a `deno.json` runs all ten parts.
+
+PRs confined to discovered Playwright spec files (top-level or `pages/e2e/ui/*.spec.ts`, plus
+harmless files) skip both DevTools steps and run only those spec files in `1..8` shards sized to
+their share of all spec files. Changes to the runner or `pages/e2e/ui.spec.ts` run all ten parts.
+
+For component and guide-section PRs, both DevTools parts keep running in full and the `e2e` shards
+(`1..8`, sized to the affected spec files plus one slot for the smoke set) run only the specs the
+changed files can affect (`infra/scripts/affected-specs.ts`, `pages/e2e/select.ts`). Each shard
+prints the count and the reason, such as
+`e2e specs chosen: 155 of 1508: ui/windowed-table.tsx and 21 modules that import them, plus the smoke set`:
+
+| Changed file                                               | Specs that run                                                                                                                                                  |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A spec file (`pages/e2e/*.spec.ts` or `pages/e2e/ui/*`)    | Its own (no smoke set when only spec files and harmless files changed)                                                                                          |
+| A source file in `ui`, `charts`, `crud`, `map` or `system` | Those named after it or after a module that imports it, those of guide sections that render it, those that name one of their components, and `ui-guide.spec.ts` |
+| `ui-guide/sections/*.tsx`                                  | Those named after a component it imports, those that open its cards, `ui-guide.spec.ts` and `theme.spec.ts`                                                     |
+| `*.md`, `server/*.ts`, `llms/*.txt`, `*.test.ts(x)`        | None (all browser jobs are skipped when nothing else changed)                                                                                                   |
+| Package `deno.json` with only `"version"` changed          | None (all browser jobs are skipped when nothing else changed)                                                                                                   |
+| Anything else, a deleted file, or a source no spec covers  | All ten parts and every spec                                                                                                                                    |
+
+For narrowed component and section runs, the smoke set (`pages.spec.ts` and the first spec of each
+guide page) always runs with them, and unchanged specs fill an otherwise empty shard. Nightly and
+unsharded runs keep every spec, and `verify-ui` and `verify-rest` are never narrowed.
 
 ### How long a run may take
 
