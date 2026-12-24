@@ -121,32 +121,53 @@ Deno.test("no job or step in browser.yml can ignore a failure or skip unexpected
   }
 })
 
+const FAKE_GIT = [
+  "#!/usr/bin/env bash",
+  'if [ -n "${FAKE_GIT_DEPTH:-}" ]; then exit 2; fi',
+  "export FAKE_GIT_DEPTH=1",
+  'if [ "${1:-}" != "diff" ]; then exit 1; fi',
+  "shift",
+  "has_name_only=0",
+  "has_no_renames=0",
+  "has_nul=0",
+  "revs=()",
+  'for arg in "$@"; do',
+  '  case "$arg" in',
+  "    --name-only) has_name_only=1 ;;",
+  "    --no-renames) has_no_renames=1 ;;",
+  "    -z) has_nul=1 ;;",
+  '    *) revs+=("$arg") ;;',
+  "  esac",
+  "done",
+  'if [ "$has_name_only" -ne 1 ] || [ "$has_nul" -ne 1 ] || [ "${#revs[@]}" -ne 2 ] ||',
+  '  [ "${revs[0]}" != "HEAD^1" ] || [ "${revs[1]}" != "HEAD" ]; then',
+  "  exit 1",
+  "fi",
+  'case "${FAKE_GIT_MODE:-}" in',
+  "  rename)",
+  '    if [ "$has_no_renames" -eq 1 ]; then',
+  "      printf 'docs/a.md\\0ui/a.ts\\0'",
+  "    else",
+  "      printf 'docs/a.md\\0'",
+  "    fi",
+  "    ;;",
+  "  md-only)",
+  "    printf 'docs/a.md\\0'",
+  "    ;;",
+  "  *) exit 1 ;;",
+  "esac",
+  "",
+].join("\n")
+
 Deno.test("the CLI runs every part on a TypeScript-to-Markdown rename and skips Markdown-only edits", async () => {
   const dir = await Deno.makeTempDir()
   try {
-    const git = async (...args: string[]) => {
-      const result = await new Deno.Command("git", {
-        args: [
-          "-c",
-          "user.name=test",
-          "-c",
-          "user.email=test@example.com",
-          "-c",
-          "commit.gpgsign=false",
-          ...args,
-        ],
-        cwd: dir,
-        clearEnv: true,
-        env: { PATH: Deno.env.get("PATH") ?? "", HOME: dir },
-        stdout: "piped",
-        stderr: "piped",
-      }).output()
-      if (!result.success) {
-        throw new Error(`git ${args.join(" ")} failed: ${new TextDecoder().decode(result.stderr)}`)
-      }
-    }
+    await Deno.mkdir(`${dir}/bin`)
+    await Deno.writeTextFile(`${dir}/bin/git`, FAKE_GIT)
+    await Deno.chmod(`${dir}/bin/git`, 0o755)
     const script = fromFileUrl(new URL("./browser-plan.ts", import.meta.url))
-    const runPlan = async (name: string) => {
+    const denoDir = Deno.env.get("DENO_DIR")
+    const runPlan = async (name: string, mode: "rename" | "md-only") => {
       const out = `${dir}/${name}`
       const result = await new Deno.Command(Deno.execPath(), {
         args: [
@@ -158,7 +179,14 @@ Deno.test("the CLI runs every part on a TypeScript-to-Markdown rename and skips 
           script,
         ],
         cwd: dir,
-        env: { GITHUB_OUTPUT: out, PATH: Deno.env.get("PATH") ?? "" },
+        clearEnv: true,
+        env: {
+          GITHUB_OUTPUT: out,
+          PATH: `${dir}/bin:/usr/bin:/bin`,
+          FAKE_GIT_MODE: mode,
+          HOME: dir,
+          ...(denoDir !== undefined ? { DENO_DIR: denoDir } : {}),
+        },
         stdout: "piped",
         stderr: "piped",
       }).output()
@@ -169,28 +197,12 @@ Deno.test("the CLI runs every part on a TypeScript-to-Markdown rename and skips 
       }
     }
 
-    await git("init", "-b", "main")
-    await Deno.mkdir(`${dir}/ui`)
-    await Deno.writeTextFile(`${dir}/ui/a.ts`, "export const x = 1\n")
-    await git("add", "ui/a.ts")
-    await git("commit", "-m", "add ui/a.ts")
-
-    await Deno.mkdir(`${dir}/docs`)
-    await git("mv", "ui/a.ts", "docs/a.md")
-    await git("commit", "-m", "rename ui/a.ts to docs/a.md")
-
-    const rename = await runPlan("rename.out")
-    expect(rename.output).toContain(`parts=${JSON.stringify(PARTS)}\n`)
-    expect(rename.output).toContain("files=[]\n")
+    const rename = await runPlan("rename.out", "rename")
+    expect(rename.output).toBe(`parts=${JSON.stringify(PARTS)}\nfiles=[]\n`)
     expect(rename.stdout).toContain(`Changed: ${JSON.stringify(["docs/a.md", "ui/a.ts"])}\n`)
 
-    await Deno.writeTextFile(`${dir}/docs/a.md`, "export const x = 2\n")
-    await git("add", "docs/a.md")
-    await git("commit", "-m", "edit docs/a.md")
-
-    const edit = await runPlan("edit.out")
-    expect(edit.output).toContain("parts=[]\n")
-    expect(edit.output).toContain("files=[]\n")
+    const edit = await runPlan("edit.out", "md-only")
+    expect(edit.output).toBe("parts=[]\nfiles=[]\n")
     expect(edit.stdout).toContain(`Changed: ${JSON.stringify(["docs/a.md"])}\n`)
   } finally {
     await Deno.remove(dir, { recursive: true })
