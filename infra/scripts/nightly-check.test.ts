@@ -1,0 +1,509 @@
+import { expect } from "@std/expect"
+import { describe, it } from "@std/testing/bdd"
+import { parse } from "@std/yaml"
+import {
+  DEFAULT_MAX_AGE_SECONDS,
+  evaluateNightlyPipelines,
+  parseMaxAgeSeconds,
+  parseWoodpeckerTarget,
+  runNightlyCheck,
+  sendNtfyAlert,
+  type WoodpeckerPipeline,
+} from "./nightly-check.ts"
+
+const BASE_URL = "https://ci.example.test"
+const REPO_ID = "9"
+const NOW = 1_700_200_000
+
+const envFrom = (values: Record<string, string | undefined>) => (name: string) => values[name]
+
+function pipeline(overrides: Partial<WoodpeckerPipeline> = {}): WoodpeckerPipeline {
+  return {
+    number: 100,
+    status: "success",
+    event: "cron",
+    cron: "nightly",
+    created: NOW - 3600,
+    started: NOW - 3500,
+    finished: NOW - 1800,
+    ...overrides,
+  }
+}
+
+describe("parseWoodpeckerTarget", () => {
+  it("extracts origin and repo id from CI_PIPELINE_URL", () => {
+    const target = parseWoodpeckerTarget(envFrom({
+      CI_PIPELINE_URL: "https://ci.example.test/repos/9/pipeline/5500/1",
+    }))
+    expect(target).toEqual({ baseUrl: "https://ci.example.test", repoId: "9" })
+  })
+
+  it("extracts origin and repo id from CI_PIPELINE_URL without a step suffix", () => {
+    const target = parseWoodpeckerTarget(envFrom({
+      CI_PIPELINE_URL: "https://ci.example.test:8443/repos/42/pipeline/17",
+    }))
+    expect(target).toEqual({ baseUrl: "https://ci.example.test:8443", repoId: "42" })
+  })
+
+  it("uses explicit WOODPECKER_URL and WOODPECKER_REPO_ID and trims trailing slashes", () => {
+    const target = parseWoodpeckerTarget(envFrom({
+      WOODPECKER_URL: "https://ci.example.test/woodpecker///",
+      WOODPECKER_REPO_ID: "123",
+      CI_PIPELINE_URL: "https://ignored.example.test/repos/1/pipeline/2",
+    }))
+    expect(target).toEqual({ baseUrl: "https://ci.example.test/woodpecker", repoId: "123" })
+  })
+
+  it("rejects partial explicit overrides", () => {
+    expect(() =>
+      parseWoodpeckerTarget(envFrom({
+        WOODPECKER_URL: "https://ci.example.test",
+        CI_PIPELINE_URL: "https://ci.example.test/repos/9/pipeline/1",
+      }))
+    ).toThrow("WOODPECKER_REPO_ID")
+
+    expect(() =>
+      parseWoodpeckerTarget(envFrom({
+        WOODPECKER_REPO_ID: "9",
+        CI_PIPELINE_URL: "https://ci.example.test/repos/9/pipeline/1",
+      }))
+    ).toThrow("WOODPECKER_URL")
+  })
+
+  it("rejects invalid WOODPECKER_URL protocol or non-numeric WOODPECKER_REPO_ID", () => {
+    expect(() =>
+      parseWoodpeckerTarget(envFrom({
+        WOODPECKER_URL: "ftp://ci.example.test",
+        WOODPECKER_REPO_ID: "9",
+      }))
+    ).toThrow("http or https")
+
+    expect(() =>
+      parseWoodpeckerTarget(envFrom({
+        WOODPECKER_URL: "https://ci.example.test",
+        WOODPECKER_REPO_ID: "9/extra",
+      }))
+    ).toThrow("numeric")
+  })
+
+  it("throws when neither explicit overrides nor CI_PIPELINE_URL is set", () => {
+    expect(() => parseWoodpeckerTarget(envFrom({}))).toThrow("CI_PIPELINE_URL")
+  })
+
+  it("rejects malformed CI_PIPELINE_URL values", () => {
+    expect(() => parseWoodpeckerTarget(envFrom({ CI_PIPELINE_URL: "not-a-url" }))).toThrow(
+      "CI_PIPELINE_URL",
+    )
+    expect(() => parseWoodpeckerTarget(envFrom({ CI_PIPELINE_URL: "file:///repos/9/pipeline/1" })))
+      .toThrow("http or https")
+    expect(() =>
+      parseWoodpeckerTarget(envFrom({ CI_PIPELINE_URL: "https://ci.example.test/other/9" }))
+    ).toThrow("/repos/<id>/")
+  })
+})
+
+describe("parseMaxAgeSeconds", () => {
+  it("defaults to 26 hours when unset or blank", () => {
+    expect(parseMaxAgeSeconds(undefined)).toBe(26 * 3600)
+    expect(parseMaxAgeSeconds("  ")).toBe(DEFAULT_MAX_AGE_SECONDS)
+  })
+
+  it("converts valid positive hours to seconds", () => {
+    expect(parseMaxAgeSeconds("12.5")).toBe(12.5 * 3600)
+  })
+
+  it("rejects zero, negative, NaN, and infinite values", () => {
+    for (const raw of ["0", "-2", "abc", "Infinity"]) {
+      expect(() => parseMaxAgeSeconds(raw)).toThrow("NIGHTLY_MAX_AGE_HOURS")
+    }
+  })
+})
+
+describe("evaluateNightlyPipelines", () => {
+  const options = { baseUrl: BASE_URL, repoId: REPO_ID, nowSeconds: NOW }
+
+  it("accepts a recent successful nightly run", () => {
+    const result = evaluateNightlyPipelines([pipeline()], options)
+    expect(result).toEqual({ ok: true, pipelineNumber: 100, ageSeconds: 1800 })
+  })
+
+  it("accepts a successful nightly run right at the 26-hour boundary", () => {
+    const result = evaluateNightlyPipelines(
+      [pipeline({ finished: NOW - DEFAULT_MAX_AGE_SECONDS })],
+      options,
+    )
+    expect(result).toEqual({
+      ok: true,
+      pipelineNumber: 100,
+      ageSeconds: DEFAULT_MAX_AGE_SECONDS,
+    })
+  })
+
+  it("clamps small negative clock skew to 0 seconds on success", () => {
+    const result = evaluateNightlyPipelines([pipeline({ finished: NOW + 30 })], options)
+    expect(result).toEqual({ ok: true, pipelineNumber: 100, ageSeconds: 0 })
+  })
+
+  it("alerts when the latest successful nightly run is older than 26 hours", () => {
+    const result = evaluateNightlyPipelines(
+      [pipeline({ number: 101, finished: NOW - DEFAULT_MAX_AGE_SECONDS - 1 })],
+      options,
+    )
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.reason).toBe("stale")
+      expect(result.title).toBe("preact-components: nightly CI overdue")
+      expect(result.message).toContain("#101")
+      expect(result.message).toContain("26.0h")
+      expect(result.message).toContain(`${BASE_URL}/repos/${REPO_ID}/pipeline/101`)
+    }
+  })
+
+  it("alerts for killed, declined, failure, running, and pending statuses", () => {
+    for (const status of ["killed", "declined", "failure", "running", "pending"]) {
+      const result = evaluateNightlyPipelines([pipeline({ number: 5362, status })], options)
+      expect(result.ok).toBe(false)
+      if (!result.ok) {
+        expect(result.reason).toBe("status")
+        expect(result.title).toBe(`preact-components: nightly CI ${status}`)
+        expect(result.message).toContain(status)
+        expect(result.message).toContain("#5362")
+        expect(result.message).toContain("0.5h ago")
+        expect(result.message).toContain(`${BASE_URL}/repos/${REPO_ID}/pipeline/5362`)
+      }
+    }
+  })
+
+  it("alerts when no nightly cron pipeline is present", () => {
+    const empty = evaluateNightlyPipelines([], options)
+    expect(empty.ok).toBe(false)
+    if (!empty.ok) {
+      expect(empty.reason).toBe("missing")
+      expect(empty.title).toBe("preact-components: nightly CI missing")
+      expect(empty.message).toContain(`${BASE_URL}/repos/${REPO_ID}/pipelines`)
+    }
+  })
+
+  it("ignores nightly-check cron runs and non-cron events", () => {
+    const result = evaluateNightlyPipelines(
+      [
+        pipeline({ number: 200, cron: "nightly-check", created: NOW - 10 }),
+        pipeline({ number: 201, cron: "nightly", event: "push", created: NOW - 5 }),
+      ],
+      options,
+    )
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.reason).toBe("missing")
+    }
+  })
+
+  it("accepts a matching cron entry when event is omitted", () => {
+    const result = evaluateNightlyPipelines(
+      [pipeline({ number: 105, event: undefined, cron: "nightly" })],
+      options,
+    )
+    expect(result).toEqual({ ok: true, pipelineNumber: 105, ageSeconds: 1800 })
+  })
+
+  it("picks the newest nightly run by created timestamp, breaking ties by number", () => {
+    const result = evaluateNightlyPipelines(
+      [
+        pipeline({ number: 90, created: NOW - 7200, status: "killed" }),
+        pipeline({ number: 95, created: NOW - 3600, status: "failure" }),
+        pipeline({ number: 96, created: NOW - 3600, status: "success" }),
+        pipeline({ number: 200, created: NOW - 60, cron: "nightly-check", status: "failure" }),
+      ],
+      options,
+    )
+    expect(result).toEqual({ ok: true, pipelineNumber: 96, ageSeconds: 1800 })
+  })
+
+  it("falls back to created when finished is 0 or missing", () => {
+    const fresh = evaluateNightlyPipelines(
+      [pipeline({ finished: 0, created: NOW - 600 })],
+      options,
+    )
+    expect(fresh).toEqual({ ok: true, pipelineNumber: 100, ageSeconds: 600 })
+
+    const missing = evaluateNightlyPipelines(
+      [pipeline({ finished: undefined, created: NOW - DEFAULT_MAX_AGE_SECONDS - 10 })],
+      options,
+    )
+    expect(missing.ok).toBe(false)
+    if (!missing.ok) {
+      expect(missing.reason).toBe("stale")
+    }
+  })
+
+  it("alerts as stale when both finished and created are missing or 0", () => {
+    const result = evaluateNightlyPipelines(
+      [pipeline({ number: 77, finished: 0, created: 0 })],
+      options,
+    )
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.reason).toBe("stale")
+      expect(result.message).toContain("no valid completion timestamp")
+      expect(result.message).toContain("#77")
+    }
+  })
+
+  it("supports a custom cronName and maxAgeSeconds", () => {
+    const result = evaluateNightlyPipelines(
+      [pipeline({ number: 12, cron: "nightly-alt", finished: NOW - 4000 })],
+      { ...options, cronName: "nightly-alt", maxAgeSeconds: 3600 },
+    )
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.reason).toBe("stale")
+      expect(result.message).toContain("limit 1.0h")
+    }
+  })
+})
+
+describe("sendNtfyAlert", () => {
+  it("normalizes trailing slashes and sends Title, Bearer auth, and body", async () => {
+    let seenUrl = ""
+    let seenInit: RequestInit | undefined
+    const fakeFetch: typeof fetch = (input, init) => {
+      seenUrl = String(input)
+      seenInit = init
+      return Promise.resolve(new Response("ok", { status: 200 }))
+    }
+
+    await sendNtfyAlert(
+      { url: "https://ntfy.example.test///", topic: "ci-alerts", token: "tk_secret" },
+      "preact-components: nightly CI killed",
+      "body text",
+      fakeFetch,
+    )
+
+    expect(seenUrl).toBe("https://ntfy.example.test/ci-alerts")
+    expect(seenInit?.method).toBe("POST")
+    expect(seenInit?.body).toBe("body text")
+    const headers = new Headers(seenInit?.headers)
+    expect(headers.get("Title")).toBe("preact-components: nightly CI killed")
+    expect(headers.get("Authorization")).toBe("Bearer tk_secret")
+  })
+
+  it("throws without leaking the token when ntfy returns an error status", async () => {
+    const fakeFetch: typeof fetch = () =>
+      Promise.resolve(new Response("forbidden", { status: 403, statusText: "Forbidden" }))
+
+    let message = ""
+    try {
+      await sendNtfyAlert(
+        { url: "https://ntfy.example.test", topic: "ci-alerts", token: "tk_do_not_leak" },
+        "title",
+        "body",
+        fakeFetch,
+      )
+    } catch (error) {
+      message = error instanceof Error ? error.message : String(error)
+    }
+    expect(message).toContain("403 Forbidden")
+    expect(message).not.toContain("tk_do_not_leak")
+  })
+
+  it("throws when url, topic, or token is missing or url has a bad protocol", async () => {
+    await expect(
+      sendNtfyAlert({ url: "", topic: "t", token: "k" }, "title", "body"),
+    ).rejects.toThrow("NTFY_URL")
+    await expect(
+      sendNtfyAlert({ url: "ftp://ntfy.example.test", topic: "t", token: "k" }, "title", "body"),
+    ).rejects.toThrow("http or https")
+    await expect(
+      sendNtfyAlert({ url: "https://ntfy.example.test", topic: " ", token: "k" }, "title", "body"),
+    ).rejects.toThrow("NTFY_TOPIC")
+    await expect(
+      sendNtfyAlert({ url: "https://ntfy.example.test", topic: "t", token: "" }, "title", "body"),
+    ).rejects.toThrow("NTFY_TOKEN")
+  })
+})
+
+describe("runNightlyCheck", () => {
+  const ntfy = { url: "https://ntfy.example.test", topic: "ci-alerts", token: "tk_test" }
+
+  it("returns 0 and sends no alert when the latest nightly pipeline succeeded recently", async () => {
+    const calls: string[] = []
+    const logs: string[] = []
+    const fakeFetch: typeof fetch = (input) => {
+      calls.push(String(input))
+      return Promise.resolve(new Response(JSON.stringify([pipeline()]), { status: 200 }))
+    }
+
+    const code = await runNightlyCheck({
+      baseUrl: BASE_URL,
+      repoId: REPO_ID,
+      ntfy,
+      nowSeconds: NOW,
+      fetchImpl: fakeFetch,
+      log: (line) => logs.push(line),
+    })
+
+    expect(code).toBe(0)
+    expect(calls).toEqual([`${BASE_URL}/api/repos/${REPO_ID}/pipelines?event=cron&perPage=20`])
+    expect(logs[0]).toContain("#100")
+  })
+
+  it("passes Authorization header when woodpeckerToken is set", async () => {
+    let authHeader: string | null = null
+    const fakeFetch: typeof fetch = (_input, init) => {
+      authHeader = new Headers(init?.headers).get("Authorization")
+      return Promise.resolve(new Response(JSON.stringify([pipeline()]), { status: 200 }))
+    }
+
+    const code = await runNightlyCheck({
+      baseUrl: `${BASE_URL}/`,
+      repoId: REPO_ID,
+      woodpeckerToken: "wp_token",
+      ntfy,
+      nowSeconds: NOW,
+      fetchImpl: fakeFetch,
+      log: () => {},
+    })
+
+    expect(code).toBe(0)
+    expect(authHeader).toBe("Bearer wp_token")
+  })
+
+  it("sends an ntfy alert and returns 1 when the latest nightly run was killed", async () => {
+    const calls: { url: string; title: string | null; body: string }[] = []
+    const fakeFetch: typeof fetch = (input, init) => {
+      const url = String(input)
+      if (url.startsWith(BASE_URL)) {
+        return Promise.resolve(
+          new Response(JSON.stringify([pipeline({ number: 5362, status: "killed" })]), {
+            status: 200,
+          }),
+        )
+      }
+      calls.push({
+        url,
+        title: new Headers(init?.headers).get("Title"),
+        body: String(init?.body ?? ""),
+      })
+      return Promise.resolve(new Response("ok", { status: 200 }))
+    }
+
+    const code = await runNightlyCheck({
+      baseUrl: BASE_URL,
+      repoId: REPO_ID,
+      ntfy,
+      nowSeconds: NOW,
+      fetchImpl: fakeFetch,
+      log: () => {},
+    })
+
+    expect(code).toBe(1)
+    expect(calls).toHaveLength(1)
+    expect(calls[0].url).toBe("https://ntfy.example.test/ci-alerts")
+    expect(calls[0].title).toBe("preact-components: nightly CI killed")
+    expect(calls[0].body).toContain("#5362")
+  })
+
+  it("sends an ntfy alert and returns 1 for missing and stale runs", async () => {
+    const scenarios = [
+      { pipelines: [], expectedTitle: "preact-components: nightly CI missing" },
+      {
+        pipelines: [pipeline({ number: 88, finished: NOW - DEFAULT_MAX_AGE_SECONDS - 60 })],
+        expectedTitle: "preact-components: nightly CI overdue",
+      },
+    ]
+
+    for (const scenario of scenarios) {
+      const titles: (string | null)[] = []
+      const fakeFetch: typeof fetch = (input, init) => {
+        if (String(input).startsWith(BASE_URL)) {
+          return Promise.resolve(new Response(JSON.stringify(scenario.pipelines), { status: 200 }))
+        }
+        titles.push(new Headers(init?.headers).get("Title"))
+        return Promise.resolve(new Response("ok", { status: 200 }))
+      }
+
+      const code = await runNightlyCheck({
+        baseUrl: BASE_URL,
+        repoId: REPO_ID,
+        ntfy,
+        nowSeconds: NOW,
+        fetchImpl: fakeFetch,
+        log: () => {},
+      })
+
+      expect(code).toBe(1)
+      expect(titles).toEqual([scenario.expectedTitle])
+    }
+  })
+
+  it("throws without leaking the Woodpecker token when the API fails or returns non-array JSON", async () => {
+    const failingFetch: typeof fetch = () =>
+      Promise.resolve(new Response("nope", { status: 500, statusText: "Internal Server Error" }))
+
+    let errorMessage = ""
+    try {
+      await runNightlyCheck({
+        baseUrl: BASE_URL,
+        repoId: REPO_ID,
+        woodpeckerToken: "wp_secret",
+        ntfy,
+        nowSeconds: NOW,
+        fetchImpl: failingFetch,
+        log: () => {},
+      })
+    } catch (error) {
+      errorMessage = error instanceof Error ? error.message : String(error)
+    }
+    expect(errorMessage).toContain("500 Internal Server Error")
+    expect(errorMessage).not.toContain("wp_secret")
+
+    const objectFetch: typeof fetch = () =>
+      Promise.resolve(new Response(JSON.stringify({ pipelines: [] }), { status: 200 }))
+
+    await expect(
+      runNightlyCheck({
+        baseUrl: BASE_URL,
+        repoId: REPO_ID,
+        ntfy,
+        nowSeconds: NOW,
+        fetchImpl: objectFetch,
+        log: () => {},
+      }),
+    ).rejects.toThrow("JSON array")
+  })
+})
+
+describe(".woodpecker/nightly-check.yml", () => {
+  interface Workflow {
+    when: { event: string; cron: string }[]
+    labels: { lane: string }
+    steps: Record<
+      string,
+      {
+        image: string
+        environment?: Record<string, unknown>
+        commands?: string[]
+      }
+    >
+  }
+
+  it("runs only on the nightly-check cron with lane routing, ntfy secrets, and check command", async () => {
+    const raw = await Deno.readTextFile(
+      new URL("../../.woodpecker/nightly-check.yml", import.meta.url),
+    )
+    const workflow = parse(raw) as Workflow
+    expect(workflow.when).toEqual([{ event: "cron", cron: "nightly-check" }])
+    expect(workflow.labels).toEqual({ lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}" })
+    expect(Object.keys(workflow.steps)).toEqual(["check-nightly"])
+
+    const step = workflow.steps["check-nightly"]
+    expect(step.environment).toMatchObject({
+      NTFY_URL: { from_secret: "ntfy_url" },
+      NTFY_TOPIC: { from_secret: "ntfy_topic" },
+      NTFY_TOKEN: { from_secret: "ntfy_token" },
+    })
+    expect(step.commands).toEqual([
+      "deno run --no-prompt --allow-env=CI_PIPELINE_URL,WOODPECKER_URL,WOODPECKER_REPO_ID,WOODPECKER_TOKEN,NTFY_URL,NTFY_TOPIC,NTFY_TOKEN,NIGHTLY_CRON_NAME,NIGHTLY_MAX_AGE_HOURS --allow-net infra/scripts/nightly-check.ts",
+    ])
+  })
+})

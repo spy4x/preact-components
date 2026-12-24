@@ -4,6 +4,7 @@ import { parse } from "@std/yaml"
 interface CiFiles {
   woodpecker: string
   wip: string
+  nightlyCheck: string
   pages: string
   browser: string
 }
@@ -104,12 +105,17 @@ function readGitHubVersions(file: string, raw: string): VersionEntry[] {
 }
 
 /**
- * Checks that all four CI workflow files pin the same Deno version and image digest, and that
+ * Checks that all five CI workflow files pin the same Deno version and image digest, and that
  * `woodpecker.yml`'s `pages-build` step carries the SHA-256 checksum `pinned-deno.sh` reads.
  */
 function checkCiDenoVersions(files: CiFiles): { version: string; entries: VersionEntry[] } {
   const wp = readWoodpeckerVersions(".woodpecker/woodpecker.yml", files.woodpecker, true)
   const wip = readWoodpeckerVersions(".woodpecker/wip.yml", files.wip, false)
+  const nightlyCheck = readWoodpeckerVersions(
+    ".woodpecker/nightly-check.yml",
+    files.nightlyCheck,
+    false,
+  )
   const pages = readGitHubVersions(".github/workflows/pages.yml", files.pages)
   const browser = readGitHubVersions(".github/workflows/browser.yml", files.browser)
 
@@ -130,6 +136,11 @@ function checkCiDenoVersions(files: CiFiles): { version: string; entries: Versio
       `.woodpecker/wip.yml: expected at least 1 denoland/deno image, found ${wip.length}.`,
     )
   }
+  if (nightlyCheck.length < 1) {
+    throw new Error(
+      `.woodpecker/nightly-check.yml: expected at least 1 denoland/deno image, found ${nightlyCheck.length}.`,
+    )
+  }
   if (pages.length < 1) {
     throw new Error(
       `.github/workflows/pages.yml: expected at least 1 denoland/setup-deno step, found ${pages.length}.`,
@@ -141,12 +152,12 @@ function checkCiDenoVersions(files: CiFiles): { version: string; entries: Versio
     )
   }
 
-  const entries = [...wp, ...wip, ...pages, ...browser]
+  const entries = [...wp, ...wip, ...nightlyCheck, ...pages, ...browser]
   const versions = [...new Set(entries.map((entry) => entry.version))]
   if (versions.length !== 1) {
     const detail = entries.map((entry) => `${entry.source}: ${entry.version}`).join(", ")
     throw new Error(
-      `Deno versions differ across CI files (${versions.join(", ")}); update all four workflow ` +
+      `Deno versions differ across CI files (${versions.join(", ")}); update all five workflow ` +
         `files and the pages-build checksum together. Found: ${detail}.`,
     )
   }
@@ -169,6 +180,7 @@ const read = (path: string) => Deno.readTextFile(new URL(`../../${path}`, import
 const realFiles: CiFiles = {
   woodpecker: await read(".woodpecker/woodpecker.yml"),
   wip: await read(".woodpecker/wip.yml"),
+  nightlyCheck: await read(".woodpecker/nightly-check.yml"),
   pages: await read(".github/workflows/pages.yml"),
   browser: await read(".github/workflows/browser.yml"),
 }
@@ -197,6 +209,7 @@ function syntheticFiles(overrides: Partial<CiFiles> = {}): CiFiles {
       `    image: denoland/deno:2.9.7@${DIGEST}`,
     ].join("\n"),
     wip: `steps:\n  check:\n    image: denoland/deno:2.9.7@${DIGEST}\n`,
+    nightlyCheck: `steps:\n  check-nightly:\n    image: denoland/deno:2.9.7@${DIGEST}\n`,
     pages: [
       "jobs:",
       "  deploy:",
@@ -222,9 +235,9 @@ function syntheticFiles(overrides: Partial<CiFiles> = {}): CiFiles {
   }
 }
 
-Deno.test("holds all ten Deno pins equal across Woodpecker and GitHub workflows", () => {
+Deno.test("holds all eleven Deno pins equal across Woodpecker and GitHub workflows", () => {
   const result = checkCiDenoVersions(realFiles)
-  expect(result.entries).toHaveLength(10)
+  expect(result.entries).toHaveLength(11)
 })
 
 Deno.test("fails when a Woodpecker image version differs", () => {
@@ -250,6 +263,14 @@ Deno.test("fails when wip.yml pins a different Deno version", () => {
   const base = syntheticFiles()
   const wip = base.wip.replace("denoland/deno:2.9.7@", "denoland/deno:2.9.8@")
   expect(() => checkCiDenoVersions({ ...base, wip })).toThrow(
+    "Deno versions differ across CI files",
+  )
+})
+
+Deno.test("fails when nightly-check.yml pins a different Deno version", () => {
+  const base = syntheticFiles()
+  const nightlyCheck = base.nightlyCheck.replace("denoland/deno:2.9.7@", "denoland/deno:2.9.8@")
+  expect(() => checkCiDenoVersions({ ...base, nightlyCheck })).toThrow(
     "Deno versions differ across CI files",
   )
 })
