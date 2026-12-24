@@ -23,6 +23,7 @@ import {
   restKnown,
 } from "./page-parts.ts"
 import { CONTRAST_HELPERS } from "../checks/harness.ts"
+import { skipTransientCatalogue } from "./ui/shared.ts"
 import { CONTRAST, CONTRAST_PARTS, GLYPH, OBSCURED, OVERLAPPED, SHORT } from "./ui-guide-parts.ts"
 import { abortedResource, type Spec } from "./runner.ts"
 import { axeCleanIn } from "./axe-clean.ts"
@@ -684,7 +685,7 @@ function lazyRetrySpec(): Spec {
         chunk.test(message.text())),
     run: async (page) => {
       await page.route(chunk, (route) => route.abort())
-      await page.reload()
+      await skipTransientCatalogue(page, () => page.reload())
       await page.locator(`html[data-hydrated="true"]`).waitFor()
       const failed = page.locator(`#demo-LeafletMap [data-e2e="map-failed"]`)
       await failed.waitFor()
@@ -694,7 +695,15 @@ function lazyRetrySpec(): Spec {
         throw new Error(`the failure line reads "${text}"`)
       }
       await page.unroute(chunk)
-      await failed.locator(`[data-e2e="map-retry"]`).click()
+      await skipTransientCatalogue(
+        page,
+        () =>
+          Promise.all([
+            page.waitForEvent("load"),
+            failed.locator(`[data-e2e="map-retry"]`).click(),
+          ]),
+      )
+      await page.locator(`html[data-hydrated="true"]`).waitFor()
       await page.locator("#demo-LeafletMap .leaflet-container").waitFor()
       await failed.waitFor({ state: "detached" })
     },
