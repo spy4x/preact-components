@@ -10,23 +10,26 @@ import { listenToKeydown } from "./keydown.ts"
 /** The window corner a {@link Toastr} stack sits in. */
 export type ToastCorner = "top-left" | "top-right" | "bottom-left" | "bottom-right"
 
-/** Kind of a toast, selecting its colour and glyph. */
+/**
+ * Kind of a toast, selecting its colour and glyph, matching `ToastVariant` in
+ * `@spy4x/preact-signals`.
+ */
 export type ToastVariant = "success" | "error" | "info" | "warning"
 
 /**
- * What identifies one toast in a stack: the type of {@link ToastItem.id} and of the id
- * {@link ToastrProps.onDismiss} is called with.
+ * What identifies one toast in a stack ({@link ToastItem.id} and {@link ToastrProps.onDismiss}),
+ * matching `ToastId` accepted by `createToastStore().remove` in `@spy4x/preact-signals`.
  *
- * `ToastId` in `@spy4x/preact-signals` is this same union, and `createToastStore().remove` takes
- * it, so the store's `remove` is the dismiss port as it stands: `onDismiss={store.remove}`.
+ * Because both sides share this union, the store's `remove` is the dismiss port as it stands:
+ * `onDismiss={store.remove}`.
  */
 export type ToastId = string | number
 
 /**
- * A button on a toast, such as "Undo" after a delete.
+ * Action button on a toast (such as "Undo" after a delete), matching `ToastAction` in
+ * `@spy4x/preact-signals`.
  *
- * `ToastAction` in `@spy4x/preact-signals` is this same shape, so a store entry's action reaches
- * this component as it stands.
+ * Because both sides share this shape, a store entry's action reaches this component as it stands.
  */
 export interface ToastAction {
   /** The button's visible text, which is also its accessible name. Write it as a verb: "Undo". */
@@ -44,7 +47,10 @@ export interface ToastAction {
   dataE2E?: string
 }
 
-/** One toast in a `Toastr` stack: its id, heading, body, kind and optional action. */
+/**
+ * One toast rendered in a `Toastr` stack (id, heading, body, kind and optional action), satisfied
+ * by `ToastEntry` from `createToastStore` in `@spy4x/preact-signals`.
+ */
 export interface ToastItem {
   id: ToastId
   /**
@@ -273,8 +279,9 @@ const TOASTR_LABELS: Required<Pick<ToastrProps, "label" | "dismissLabel">> = {
 }
 
 /**
- * Stack of transient notifications at the bottom on phones and the top end on larger screens
- * unless `corner` says otherwise.
+ * Renders a stack of transient notifications (bottom on phones, top end on larger screens unless
+ * `corner` says otherwise), wired to `createToastStore` / `ToastStore` in `@spy4x/preact-signals`
+ * via `<Toastr toasts={store.list.value} onDismiss={store.remove} />`.
  *
  * The source component read straight off a global toast store and called its own remove method.
  * Here the stack
