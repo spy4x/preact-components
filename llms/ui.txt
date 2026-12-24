@@ -408,12 +408,12 @@ TimelineItem	type	@spy4x/preact-ui	One entry of a `Timeline`: something that hap
 TimelineLiveLabels	type	@spy4x/preact-ui	The words of a `live` `Timeline`'s toolbar, jump button and announcements.
 TimelineTone	type	@spy4x/preact-ui	The colour of an entry's dot.
 TldrBox	component	@spy4x/preact-ui	The few points a reader takes away from an article, before its body: a hairline box with a heading ("In short") and a bulleted list.
-ToastAction	type	@spy4x/preact-ui	A button on a toast, such as "Undo" after a delete.
+ToastAction	type	@spy4x/preact-ui	Action button on a toast (such as "Undo" after a delete), matching `ToastAction` in `@spy4x/preact-signals`.
 ToastCorner	type	@spy4x/preact-ui	The window corner a `Toastr` stack sits in.
-ToastId	type	@spy4x/preact-ui	What identifies one toast in a stack: the type of `ToastItem.id` and of the id `ToastrProps.onDismiss` is called with.
-ToastItem	type	@spy4x/preact-ui	One toast in a `Toastr` stack: its id, heading, body, kind and optional action.
-ToastVariant	type	@spy4x/preact-ui	Kind of a toast, selecting its colour and glyph.
-Toastr	component	@spy4x/preact-ui	Stack of transient notifications at the bottom on phones and the top end on larger screens unless `corner` says otherwise.
+ToastId	type	@spy4x/preact-ui	What identifies one toast in a stack (`ToastItem.id` and `ToastrProps.onDismiss`), matching `ToastId` accepted by `createToastStore().remove` in `@spy4x/preact-signals`.
+ToastItem	type	@spy4x/preact-ui	One toast rendered in a `Toastr` stack (id, heading, body, kind and optional action), satisfied by `ToastEntry` from `createToastStore` in `@spy4x/preact-signals`.
+ToastVariant	type	@spy4x/preact-ui	Kind of a toast, selecting its colour and glyph, matching `ToastVariant` in `@spy4x/preact-signals`.
+Toastr	component	@spy4x/preact-ui	Renders a stack of transient notifications (bottom on phones, top end on larger screens unless `corner` says otherwise), wired to `createToastStore` / `ToastStore` in `@spy4x/preact-signals` via `<Toastr toasts={store.list.value} onDismiss={store.remove} />`.
 ToggleChangeProps	type	@spy4x/preact-ui	The value port of a toggle: `onChange`, or its deprecated alias `onToggle`.
 ToggleChipOption	type	@spy4x/preact-ui	One chip of a `ToggleChips` group.
 ToggleChips	component	@spy4x/preact-ui	A group of pressable chips for filtering a list — the clickable counterpart of `Badge`, which only shows text.
