@@ -164,7 +164,7 @@
     "@spy4x/time/": "jsr:/@spy4x/time@^1.153.1/",
     "@spy4x/validation": "jsr:@spy4x/validation@^1.126.0",
     "@spy4x/validation/": "jsr:/@spy4x/validation@^1.126.0/",
-    "@spy4x/search": "jsr:@spy4x/search@^1.126.0",
+    "@spy4x/search": "jsr:@spy4x/search@^1.135.0",
 
     // The HTML renderer every package's suite imports. One pin here (#133) replaces six identical
     // per-package copies that all resolved the same version. `server/` renders its pages with it,
