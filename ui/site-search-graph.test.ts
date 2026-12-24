@@ -1,13 +1,12 @@
 /**
- * What a page that renders `SiteSearch` loads before anyone searches (#1361).
+ * What a page that renders `SiteSearch` loads (#1361, #2393).
  *
- * arktype is about 157 KB, and its `new Function` probe trips a strict `script-src 'self'` policy,
- * so it may load only with the index: `fetchSiteIndex` imports the check with `import()`, which a
- * bundler splits into a chunk of its own. This walks the module graph `deno info --json` reports
- * for `site-search.tsx` along static imports alone, the code a bundle's entry carries, and fails
- * when arktype is on it.
+ * arktype is about 157 KB, and its `new Function` probe runs at module load time and trips a
+ * strict `script-src 'self'` policy even inside a dynamic import. `fetchSiteIndex` validates with
+ * `@spy4x/search`'s `loadIndex` instead, so this walks the module graph `deno info --json` reports
+ * for `site-search.tsx` and fails when arktype is reachable statically or dynamically.
  *
- * The palette itself loads the same way since #1403: `SiteSearch` draws its trigger and listens to
+ * The palette itself loads on demand since #1403: `SiteSearch` draws its trigger and listens to
  * its hotkeys, and imports `site-search-palette.tsx`, which holds `CommandPalette` and the index
  * code, with `import()` on the first interaction.
  *
@@ -107,11 +106,13 @@ const PALETTE_MARKERS = ["showModal", " answered "]
 const CLOSED_ISLAND_CEILING_BYTES = 41_000
 
 describe("SiteSearch's module graph", () => {
-  it("reaches arktype only through a dynamic import", async () => {
-    const info = await moduleGraph("./site-search.tsx")
-    // The control: with dynamic imports followed, the walk must find arktype, or a change in
+  it("reaches no arktype, statically or dynamically", async () => {
+    const control = await moduleGraph("./testdata/island-arktype.ts")
+    // The control: the walk must find arktype in a fixture that imports it, or a change in
     // `deno info`'s output would make the real check pass for the wrong reason.
-    expect(arktypeIn(reachable(info, true))).not.toEqual([])
+    expect(arktypeIn(reachable(control, false))).not.toEqual([])
+    const info = await moduleGraph("./site-search.tsx")
+    expect(arktypeIn(reachable(info, true))).toEqual([])
     expect(arktypeIn(reachable(info, false))).toEqual([])
   })
 
