@@ -461,7 +461,7 @@ export interface CommandPaletteGroup<T extends CommandPaletteOption> {
 export function rankOptions<T extends Pick<CommandPaletteOption, "label" | "detail">>(
   options: readonly T[],
   query: string,
-  limit = LIST_LIMIT,
+  limit: number = LIST_LIMIT,
 ): T[] {
   if (isBlank(query)) return options.slice(0, limit)
   const needle = fold(query.trim())
@@ -538,7 +538,7 @@ const MATCH_MARK =
 export function matchOptions<T extends MatchableOption>(
   options: readonly T[],
   query: string,
-  limit = LIST_LIMIT,
+  limit: number = LIST_LIMIT,
 ): T[] {
   if (isBlank(query)) return options.slice(0, limit)
   const needle = fold(query.trim())
