@@ -766,7 +766,8 @@ A link with `external: true` gets an `IconExternalLink`, hidden from assistive t
 Its `externalHint` ("(opens example.com)") follows as screen-reader-only text, since the icon says
 nothing to a screen reader.
 It still opens in the same tab: leaving the page is the visitor's choice. A link's `data-*` keys,
-such as `data-umami-event`, go on its `<a>`.
+such as `data-umami-event`, go on its `<a>`. Every link says `aria-current="false"`, so a renderer
+that marks links to the open page itself, as Fresh does, leaves the mark to the page's navigation.
 
 **Layout.** On a phone the groups sit two to a row and `aside` takes the full width below them;
 from `lg` up each group sizes to its content with a steady `gap-x-12` (48 px) gap in a wrapping row

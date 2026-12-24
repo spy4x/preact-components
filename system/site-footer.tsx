@@ -75,6 +75,9 @@ export interface SiteFooterProps {
  *
  * **Colours come from the theme's tokens** (`bg-surface`, `dark:bg-canvas`, `border-subtle`,
  * `text-muted`), the same as `SiteHeader`'s bar, so it follows the light, dark and ink palettes.
+ *
+ * **No link is ever current.** Each says `aria-current="false"`, so a renderer that marks a link to
+ * the open page itself, as Fresh does, leaves it alone: the page's navigation holds that mark.
  */
 export function SiteFooter(props: SiteFooterProps): JSX.Element {
   const { groups, brand, aside, bottom, class: className } = props
@@ -112,6 +115,7 @@ export function SiteFooter(props: SiteFooterProps): JSX.Element {
                       <a
                         {...dataAttributes(link)}
                         href={link.href}
+                        aria-current="false"
                         class="flex items-center gap-1 rounded-sm py-3 text-sm text-muted wrap-anywhere hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--color-ring,var(--color-accent-900,oklch(0.381_0.176_304.987)))] lg:py-1"
                       >
                         {link.label}
