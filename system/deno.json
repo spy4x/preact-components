@@ -1,6 +1,6 @@
 {
   "name": "@spy4x/preact-system",
-  "version": "19.5.1",
+  "version": "19.5.2",
   "exports": {
     ".": "./+index.ts",
     "./auth-form": "./auth-form.tsx",
