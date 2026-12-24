@@ -70,7 +70,7 @@ export interface ShellNavItemAction {
   dataE2E?: string
 }
 
-/** Where a sidebar slot is being drawn: the desktop sidebar, or the mobile drawer's copy of it. */
+/** Where a `Shell` sidebar slot is drawn: `"sidebar"` (desktop) or `"drawer"` (mobile). */
 export type ShellSidebarPlace = "sidebar" | "drawer"
 
 /**

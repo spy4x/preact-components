@@ -29,7 +29,10 @@ import { TOUCH_TARGET } from "@spy4x/preact-ui/touch-target"
 import { translate } from "./i18n.ts"
 import { swUpdaterWords } from "./sw-updater-internals.ts"
 
-/** The slice of `ServiceWorker` this package uses. */
+/**
+ * Minimal `ServiceWorker` port used by {@link watchForUpdate} and {@link skipWaiting}: `state`,
+ * `postMessage`, and listener methods.
+ */
 export interface WorkerLike {
   state: string
   postMessage(message: unknown): void
@@ -37,7 +40,10 @@ export interface WorkerLike {
   removeEventListener(type: string, listener: () => void): void
 }
 
-/** The slice of `ServiceWorkerRegistration` this package uses. */
+/**
+ * Minimal `ServiceWorkerRegistration` port for {@link SWUpdater}, {@link watchForUpdate}, and
+ * {@link skipWaiting}: `installing`, `waiting`, and listener methods.
+ */
 export interface RegistrationLike {
   installing: WorkerLike | null
   waiting: WorkerLike | null
@@ -45,7 +51,10 @@ export interface RegistrationLike {
   removeEventListener(type: string, listener: () => void): void
 }
 
-/** The slice of `ServiceWorkerContainer` this package uses. */
+/**
+ * Minimal `ServiceWorkerContainer` port for {@link SWUpdater}, {@link startUpdates}, and
+ * {@link reloadOnControllerChange}: `controller`, `register`, and listener methods.
+ */
 export interface ContainerLike {
   controller: unknown
   register(scriptUrl: string, options?: { scope?: string }): Promise<RegistrationLike>
@@ -53,7 +62,10 @@ export interface ContainerLike {
   removeEventListener(type: string, listener: () => void): void
 }
 
-/** Anything that may carry a service-worker container: `navigator`, a test double. */
+/**
+ * Host object read by {@link serviceWorkerContainer}: carries optional
+ * `serviceWorker?: ContainerLike` (e.g. `navigator` or a test double).
+ */
 export interface ServiceWorkerHost {
   serviceWorker?: ContainerLike
 }
@@ -74,7 +86,9 @@ export function serviceWorkerContainer(
   return host?.serviceWorker
 }
 
-/** Tuning for {@link watchForUpdate}. */
+/**
+ * Callbacks for {@link watchForUpdate}: `hasController()` (skips first installs) and `onUpdate()`.
+ */
 export interface UpdateWatcher {
   /**
    * Whether a worker already controls the page.
@@ -147,7 +161,8 @@ export function watchForUpdate(
 }
 
 /**
- * What a waiting worker is told to take over with, when the caller names nothing else.
+ * Default message (`{ action: "skipWaiting" }`) posted by {@link skipWaiting} and
+ * {@link SWUpdater} to tell a waiting service worker to take over.
  *
  * This is a **contract with the service worker**, not an implementation detail. The worker has to
  * recognise the message and call `self.skipWaiting()`; one that speaks a different dialect —
@@ -165,7 +180,8 @@ export function watchForUpdate(
 export const DEFAULT_UPDATE_MESSAGE: unknown = { action: "skipWaiting" }
 
 /**
- * Tell the waiting worker to take over.
+ * Post `message` (default {@link DEFAULT_UPDATE_MESSAGE}) to `registration.waiting` so it takes
+ * over; returns `false` if none waits.
  *
  * @param registration Registration whose waiting worker should take over.
  * @param message What to post; see {@link DEFAULT_UPDATE_MESSAGE} for the contract it carries.
@@ -182,7 +198,8 @@ export function skipWaiting(
 }
 
 /**
- * Reload once a new worker takes control of the page.
+ * Subscribe to `controllerchange` on a {@link ContainerLike} and call `reload`, returning an
+ * unsubscribe function.
  *
  * `controllerchange` is the only signal that the new code is actually serving; reloading before
  * it is what produces the classic "reload to get the update, then reload again" double tap.
@@ -197,7 +214,10 @@ export function reloadOnControllerChange(container: ContainerLike, reload: () =>
   return () => container.removeEventListener("controllerchange", listener)
 }
 
-/** Everything {@link startUpdates} needs beyond the container itself. */
+/**
+ * Options for {@link startUpdates}: `scriptUrl`, `scope`, `onRegistered`, `onUpdate`, and
+ * `onError`.
+ */
 export interface UpdateStart {
   /** Service-worker script URL. Defaults to `"/sw.js"`. */
   scriptUrl?: string
@@ -252,7 +272,10 @@ export function startUpdates(
   }
 }
 
-/** Every word {@link SWUpdater} shows. */
+/**
+ * Copy overrides for {@link SWUpdater}: bar `message`, `reload` button, and `dismiss` button
+ * labels.
+ */
 export interface SWUpdaterLabels {
   /** The bar's sentence. Defaults to `"A new version is ready"`. */
   message: string
