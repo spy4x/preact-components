@@ -330,12 +330,12 @@ export default {
   "ImportMapper.pending": "Lendo o arquivo de novo…",
   "ImportMapper.previewHeading": "Prévia",
   "ImportMapper.previewHelp": {
-    "one": "{count} primeira linha, como será importada.",
+    "one": "{count} linha inicial, como será importada.",
     "many": "As primeiras {count} linhas, como serão importadas.",
     "other": "As primeiras {count} linhas, como serão importadas.",
   },
   "ImportMapper.previewHelpOf": {
-    "one": "{count} primeira de {total} linhas, como será importada.",
+    "one": "{count} linha inicial de {total}, como será importada.",
     "many": "As primeiras {count} de {total} linhas, como serão importadas.",
     "other": "As primeiras {count} de {total} linhas, como serão importadas.",
   },

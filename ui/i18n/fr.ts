@@ -331,12 +331,12 @@ export default {
   "ImportMapper.pending": "Nouvelle lecture du fichier…",
   "ImportMapper.previewHeading": "Aperçu",
   "ImportMapper.previewHelp": {
-    "one": "{count} première ligne, telle qu’elle sera importée.",
+    "one": "{count} ligne du début, telle qu’elle sera importée.",
     "many": "Les {count} premières lignes, telles qu’elles seront importées.",
     "other": "Les {count} premières lignes, telles qu’elles seront importées.",
   },
   "ImportMapper.previewHelpOf": {
-    "one": "{count} première ligne sur {total}, telle qu’elle sera importée.",
+    "one": "{count} ligne du début sur {total}, telle qu’elle sera importée.",
     "many": "Les {count} premières lignes sur {total}, telles qu’elles seront importées.",
     "other": "Les {count} premières lignes sur {total}, telles qu’elles seront importées.",
   },
