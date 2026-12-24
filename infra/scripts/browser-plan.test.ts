@@ -1,4 +1,5 @@
 import { expect } from "@std/expect"
+import { fromFileUrl } from "@std/path"
 import { parse } from "@std/yaml"
 import { shardGaps } from "../../pages/e2e/shard.ts"
 import { changedFiles, PARTS, plan } from "./browser-plan.ts"
@@ -6,6 +7,8 @@ import { changedFiles, PARTS, plan } from "./browser-plan.ts"
 interface Step {
   uses?: string
   run?: string
+  if?: string
+  "continue-on-error"?: unknown
   env?: Record<string, string>
   with?: Record<string, unknown>
 }
@@ -13,6 +16,7 @@ interface Step {
 interface Job {
   needs?: string | string[]
   if?: string
+  "continue-on-error"?: unknown
   permissions?: unknown
   "timeout-minutes": number
   container?: { image: string }
@@ -92,7 +96,9 @@ Deno.test("the matrix comes from the plan and runs each part's arguments", () =>
   expect(verify["timeout-minutes"]).toBe(25)
   expect(verify.if).toBe("needs.changes.outputs.parts != '[]'")
   const last = verify.steps.at(-1)!
-  expect(last.run).toContain("deno task --cwd pages verify $ARGS")
+  expect(last.run?.trim()).toBe(
+    `export CHROME_PATH="$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"\ndeno task --cwd pages verify $ARGS`,
+  )
   expect(last.env).toEqual({
     ARGS: "${{ matrix.part.args }}",
     CI_PIPELINE_EVENT: "pull_request",
@@ -104,7 +110,94 @@ Deno.test("the matrix comes from the plan and runs each part's arguments", () =>
   expect(changes.steps.at(-1)!.run).toContain("infra/scripts/browser-plan.ts")
 })
 
-Deno.test("the workflow runs on pushes to a pull request only, never on an edit", () => {
+Deno.test("no job or step in browser.yml can ignore a failure or skip unexpectedly", () => {
+  expect(workflow.jobs.changes.if).toBeUndefined()
+  for (const [name, job] of Object.entries(workflow.jobs)) {
+    expect(job["continue-on-error"], `${name} continue-on-error`).toBeUndefined()
+    for (const [index, step] of job.steps.entries()) {
+      expect(step["continue-on-error"], `${name} step ${index} continue-on-error`).toBeUndefined()
+      expect(step.if, `${name} step ${index} if`).toBeUndefined()
+    }
+  }
+})
+
+Deno.test("the CLI runs every part on a TypeScript-to-Markdown rename and skips Markdown-only edits", async () => {
+  const dir = await Deno.makeTempDir()
+  try {
+    const git = async (...args: string[]) => {
+      const result = await new Deno.Command("git", {
+        args: [
+          "-c",
+          "user.name=test",
+          "-c",
+          "user.email=test@example.com",
+          "-c",
+          "commit.gpgsign=false",
+          ...args,
+        ],
+        cwd: dir,
+        clearEnv: true,
+        env: { PATH: Deno.env.get("PATH") ?? "", HOME: dir },
+        stdout: "piped",
+        stderr: "piped",
+      }).output()
+      if (!result.success) {
+        throw new Error(`git ${args.join(" ")} failed: ${new TextDecoder().decode(result.stderr)}`)
+      }
+    }
+    const script = fromFileUrl(new URL("./browser-plan.ts", import.meta.url))
+    const runPlan = async (name: string) => {
+      const out = `${dir}/${name}`
+      const result = await new Deno.Command(Deno.execPath(), {
+        args: [
+          "run",
+          "--no-lock",
+          "--allow-run=git",
+          "--allow-env=GITHUB_OUTPUT",
+          `--allow-write=${out}`,
+          script,
+        ],
+        cwd: dir,
+        env: { GITHUB_OUTPUT: out, PATH: Deno.env.get("PATH") ?? "" },
+        stdout: "piped",
+        stderr: "piped",
+      }).output()
+      expect(result.success, new TextDecoder().decode(result.stderr)).toBe(true)
+      return {
+        stdout: new TextDecoder().decode(result.stdout),
+        output: await Deno.readTextFile(out),
+      }
+    }
+
+    await git("init", "-b", "main")
+    await Deno.mkdir(`${dir}/ui`)
+    await Deno.writeTextFile(`${dir}/ui/a.ts`, "export const x = 1\n")
+    await git("add", "ui/a.ts")
+    await git("commit", "-m", "add ui/a.ts")
+
+    await Deno.mkdir(`${dir}/docs`)
+    await git("mv", "ui/a.ts", "docs/a.md")
+    await git("commit", "-m", "rename ui/a.ts to docs/a.md")
+
+    const rename = await runPlan("rename.out")
+    expect(rename.output).toContain(`parts=${JSON.stringify(PARTS)}\n`)
+    expect(rename.output).toContain("files=[]\n")
+    expect(rename.stdout).toContain(`Changed: ${JSON.stringify(["docs/a.md", "ui/a.ts"])}\n`)
+
+    await Deno.writeTextFile(`${dir}/docs/a.md`, "export const x = 2\n")
+    await git("add", "docs/a.md")
+    await git("commit", "-m", "edit docs/a.md")
+
+    const edit = await runPlan("edit.out")
+    expect(edit.output).toContain("parts=[]\n")
+    expect(edit.output).toContain("files=[]\n")
+    expect(edit.stdout).toContain(`Changed: ${JSON.stringify(["docs/a.md"])}\n`)
+  } finally {
+    await Deno.remove(dir, { recursive: true })
+  }
+})
+
+Deno.test("the workflow runs on pull request opens, reopens and pushes only, never on an edit", () => {
   expect(workflow.on, "A newer run replaces the older one, so add no `types` or other trigger")
     .toEqual({ pull_request: { branches: ["main"] } })
   expect(workflow.concurrency).toEqual({
@@ -132,11 +225,18 @@ Deno.test("GitHub and Woodpecker use the same Playwright image and Deno version"
 })
 
 Deno.test("every action is an allowed one pinned by commit", () => {
-  for (const step of Object.values(workflow.jobs).flatMap((job) => job.steps)) {
+  const steps = [...Object.values(workflow.jobs), pages.jobs.deploy].flatMap((job) => job.steps)
+  for (const step of steps) {
     if (step.uses) {
       expect(step.uses).toMatch(/^(actions\/[\w-]+|denoland\/setup-deno)@[0-9a-f]{40}$/)
     }
   }
+  const checkouts = steps
+    .map((step) => step.uses)
+    .filter((uses): uses is string => uses?.startsWith("actions/checkout@") === true)
+  expect(checkouts.length).toBe(3)
+  expect(new Set(checkouts).size).toBe(1)
+  expect(checkouts[0]).not.toBe("actions/checkout@11d5960a326750d5838078e36cf38b85af677262")
 })
 
 Deno.test("the browser check fails unless every part that had to run passed", async () => {

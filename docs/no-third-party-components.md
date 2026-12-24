@@ -205,7 +205,7 @@ into `main`, on every push to `main` and on the nightly cron run. `deno task --c
 publish and fails on a malformed package, not a disallowed one, and `verify` drives the built demo
 in a browser and asserts what the page does, never what it was built from. There is no
 dependency-allowlist test, no audit script, no a11y gate and no git hook anywhere in this
-repository: `infra/scripts/` contains `type-check.ts` alone, there is no `.githooks` directory, and
+repository: `infra/scripts/` holds CI, build and guard scripts (none checking a dependency allowlist), there is no `.githooks` directory, and
 `.github/workflows/` holds only `browser.yml` and `pages.yml`.
 
 The consequence, stated plainly: **a PR could add `@radix-ui/react-dialog` to the root import map at

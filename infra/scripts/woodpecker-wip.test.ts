@@ -86,13 +86,10 @@ Deno.test("the browser steps run on the nightly cron alone: GitHub runs them on 
   }
 })
 
-Deno.test("the first shard pair still waits for the build when other checks are absent", () => {
+Deno.test("the first shard pair waits for verify-ui and verify-rest", () => {
   for (const name of ["verify-e2e-1", "verify-e2e-2"]) {
     expect(full.steps[name]).toMatchObject({
-      depends_on: ["pages-build", { name: "verify-ui", optional: true }, {
-        name: "verify-rest",
-        optional: true,
-      }],
+      depends_on: ["verify-ui", "verify-rest"],
     })
   }
 })
