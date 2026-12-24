@@ -115,14 +115,12 @@ export const specs: readonly Spec[] = [
     },
   },
   {
-    name: "Kbd: axe measures every modifier glyph, each named and in order",
+    name: "Kbd: axe measures Command and Shift glyphs, each named and in order",
     pageId: "ui",
     run: async (page) => {
       await checkGlyphs(page, [
         ["Command", "⌘"],
         ["Shift", "⇧"],
-        ["Option", "⌥"],
-        ["Control", "⌃"],
       ])
       const read = await page.locator(
         '#demo-Kbd kbd:has(> kbd[title="Shift"]):has(> kbd[title="Command"])',
@@ -130,6 +128,16 @@ export const specs: readonly Spec[] = [
         [...group.children].map((key) => (key.querySelector(".sr-only") ?? key).textContent)
       )
       if (read.join() !== "Shift,Command,P") throw new Error(`mod+shift+p reads ${read.join()}`)
+    },
+  },
+  {
+    name: "Kbd: axe measures Option and Control glyphs, each named",
+    pageId: "ui",
+    run: async (page) => {
+      await checkGlyphs(page, [
+        ["Option", "⌥"],
+        ["Control", "⌃"],
+      ])
     },
   },
   {
