@@ -109,6 +109,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `FormatContext` (`format`): Preact context: `<FormatContext.Provider value={createFormatters(settings)}>`; `When`, `OnDay` and `useFormat()` read it; without a provider, this device's format
 - `Grid` (`layout`): `gap?` (default `md`), `minColumnWidth?` (`sm`/`md`/`lg`), `as?`, `class?` — equal columns that fill the row
 - `HelpPopover` (`help-popover`): `label` (the trigger's text), `title`, `children`, `closeLabel?`, `id?`, `class?`, `dataE2E?` — a ghost help button opening a native `popover` panel; Escape, a click outside and the close button close it, with no JavaScript; once hydrated, Tab and Shift+Tab wrap inside the open panel, and the Escape that closes it does not reach a `Modal` around it
+- `HoverCard` (`hover-card`): `trigger` (the caller's link or button), `children` (the card), `label` (the card's name), `class?`, `dataE2E?` — facts and quick actions for a named thing in a list, in a top-layer card that opens after a mouse or pen rests 400 ms on the trigger, or on `i` with the trigger focused; touch and focus alone never open it; Escape, focus leaving and any scroll close it
 - `I18nContext` (`i18n`): Preact context: `<I18nContext.Provider value={createTranslator({ language, catalogs })}>`; every component reads its words from it through `useLabels`, an app's own screens through `useT()`; without a provider, English
 - `IconPicker` (`icon-picker`): `value` (an id from `@spy4x/preact-icons/registry`, or `null`), `onChange`, `icons?` (`CATEGORY_ICONS`), `allowNone?`, `noneLabel?`, `legend?`, `hint?`, `error?`, `name?`, `labels?`, `disabled?` — a search box over a grid of icon tiles on native radios; search finds names and aliases in the reader's language and in English
 - `ImageGallery` (`image-gallery`): `images` (`{ src, alt, thumbSrc?, webpSrc?, width?, height? }[]`), lightbox labels, `controls?`, `layout?`, `hero?`, `lazy?`, `captions?`, `navigation?`, `navigationVariant?`, `snap?`, `slideWidth?`
@@ -1726,11 +1727,13 @@ that token with Cloudflare's siteverify before it sends anything.
   - `action` names the form; siteverify returns it, so the server can refuse a token solved on
     another form. A new `theme` draws the widget again, so passing the page's theme follows its
     theme switch.
-- `turnstileField(siteKey, { theme?, language?, action?, error?, label?, loadError? })` is for a
-  server-rendered page: the `cf-turnstile` box, a problem line for `error`, and Cloudflare's script
-  tag, which renders the widget and refreshes an expired token itself. A box still empty after 5
-  seconds, because the script was blocked, shows `loadError` over it, in CSS alone. Each call brings
-  its own script tag, so a page carries at most one. It returns `null` for an empty site key.
+- `turnstileField(siteKey, { theme?, language?, action?, callback?, error?, label?, loadError? })`
+  is for a server-rendered page: the `cf-turnstile` box, a problem line for `error`, and Cloudflare's
+  script tag, which renders the widget and refreshes an expired token itself. `callback` names a
+  global function Cloudflare calls with the token once the check passes (`data-callback`), omitted
+  when empty. A box still empty after 5 seconds, because the script was blocked, shows `loadError`
+  over it, in CSS alone. Each call brings its own script tag, so a page carries at most one. It
+  returns `null` for an empty site key.
 
 Cloudflare's test site keys work on any host: `1x00000000000000000000AA` always passes,
 `2x00000000000000000000AB` always fails and `3x00000000000000000000FF` forces an interactive
@@ -3765,6 +3768,9 @@ and will be removed in the next major release.
   the library's own 36 px from `sm` up. `PageHeader`, `PageAction` and `MoreMenu` use it; add it to
   the `class` of any other small button a thumb has to hit, such as a settings row's Edit.
   `./page-header` re-exports it too.
+- `TOUCH_HEIGHT` is only the height of that target, for a control that keeps its own width and
+  alignment: a text link on its own line, a `<summary>`, a checkbox label. An inline link or label
+  also needs `inline-flex items-center`. Use `TOUCH_TARGET` for a small button with centred content.
 
 ### UnsavedGuard (`./unsaved-guard`)
 

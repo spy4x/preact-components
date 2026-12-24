@@ -103,14 +103,14 @@ const select = (
 const beyondSmoke = async (...paths: string[]) =>
   (await select(paths)).specs.map((spec) => spec.name).filter((name) => !smoke.includes(name))
 
-Deno.test("a changed spec file runs its own specs and the smoke set, on both pull request events", async () => {
+Deno.test("a changed spec file runs only its own specs without smoke, on both pull request events", async () => {
   for (const event of ["pull_request", "pull_request_metadata"]) {
     const { specs, reason } = await select(["pages/e2e/ui/tag.spec.ts"], { event })
     assertEquals(
-      new Set(specs.map((spec) => spec.name)),
-      new Set([...smoke, "tag 1", "tag 2"]),
+      specs.map((spec) => spec.name),
+      ["tag 1", "tag 2"],
     )
-    assertEquals(reason, "8 of 18: pages/e2e/ui/tag.spec.ts, plus the smoke set")
+    assertEquals(reason, "2 of 18: pages/e2e/ui/tag.spec.ts")
   }
 })
 
@@ -150,8 +150,14 @@ Deno.test("a changed guide section runs a spec that opens one of its cards", asy
   assertEquals(specs.some((spec) => spec.name === "fixes 2"), true)
 })
 
-Deno.test("documentation, llms and unit tests add nothing to another file's specs", async () => {
-  const harmless = ["ui/README.md", "llms/ui.txt", "ui/button.test.tsx", "ui/gone.test.ts"]
+Deno.test("documentation, server, llms and unit tests add nothing to another file's specs", async () => {
+  const harmless = [
+    "ui/README.md",
+    "server/mod.ts",
+    "llms/ui.txt",
+    "ui/button.test.tsx",
+    "ui/gone.test.ts",
+  ]
   assertEquals(
     await beyondSmoke("ui/tag.tsx", ...harmless),
     await beyondSmoke("ui/tag.tsx"),

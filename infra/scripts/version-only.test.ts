@@ -1,5 +1,4 @@
-import { assertEquals, assertRejects } from "@std/assert"
-import { parse } from "@std/yaml"
+import { assertRejects } from "@std/assert"
 import { assertVersionOnly } from "./version-only.ts"
 
 const config = (version: string, rest = "") =>
@@ -36,17 +35,4 @@ Deno.test("refuses when main's copy cannot be read", async () => {
       () => Promise.resolve(config("2.0.0")),
       () => Promise.reject(new Error("git show failed")),
     ), Error)
-})
-
-Deno.test("every browser step can end early on the version-only marker, before its real work", async () => {
-  const text = await Deno.readTextFile(new URL("../../.woodpecker/woodpecker.yml", import.meta.url))
-  const { steps } = parse(text) as { steps: Record<string, { commands: string[] }> }
-  const unguarded = Object.entries(steps)
-    .filter(([name]) => name === "pages-build" || name.startsWith("verify-"))
-    .filter(([, { commands }]) => {
-      const work = commands.findIndex((command) => command.startsWith("deno task --cwd pages"))
-      return !commands[work - 1]?.includes("/woodpecker/version-only ]")
-    })
-    .map(([name]) => name)
-  assertEquals(unguarded, [], "Put `*skip_version_only` before each browser command")
 })

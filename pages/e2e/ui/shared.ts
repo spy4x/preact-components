@@ -58,6 +58,29 @@ export async function holdTimer(page: Page, delay: number): Promise<() => Promis
 }
 
 /**
+ * Hides the prerendered `[data-guide-page="all"]` shell while a JS-enabled guide navigation or
+ * reload runs, matching `runner.ts` so specs do not lay out the full catalogue before hydration
+ * replaces it. Never use this with `javaScriptEnabled: false` or when asserting on the
+ * prerendered all-pages layout.
+ */
+export async function skipTransientCatalogue<T>(
+  page: Page,
+  navigate: () => Promise<T>,
+): Promise<T> {
+  const setup = await page.addInitScript(() => {
+    if (globalThis.self !== globalThis.top) return
+    const sheet = new CSSStyleSheet()
+    sheet.replaceSync('[data-guide-page="all"] { display: none !important }')
+    document.adoptedStyleSheets.push(sheet)
+  })
+  try {
+    return await navigate()
+  } finally {
+    await setup.dispose()
+  }
+}
+
+/**
  * Reloads the page with its scripts held back, runs `measure` on the prerendered markup once its
  * stylesheets and fonts are in, lets the scripts through, waits for hydration, and runs `measure`
  * again. A spec compares the two to prove that hydrating moves nothing.

@@ -48,30 +48,18 @@ when:
   - event: cron
     cron: nightly
 
-# The browser steps (`pages-build` and the ten `verify-*`) run on a ready pull request and on the
-# nightly run, never on a push to `main`: the same commit's pull request already ran them, and a red
-# step after the merge stops nothing. The nightly run still catches a break that shows only on
-# `main` within a day. A pull request that changes only Markdown skips them too; `check` and
-# `publish-dry` still run, so the workflow still reports its status. A pull request whose changed
-# files Woodpecker does not know runs them. The demo never imports the server package.
-# Only top-level Playwright specs skip the two DevTools steps. Both import the runner via verify.ts.
-# The shards still run after pages-build, even when those two dependencies are absent.
-# On a pull request each shard runs only the specs its changed files can affect, and prints how many
-# and why (`pages/e2e/select.ts`). A pull request that only sets new package versions, as a release
-# does, ends every browser step at `skip_version_only`: a step's commands are one shell script, so
-# its `exit 0` ends the step green.
+# Route `now/<slug>` pull requests to the reserved `!lane=now/` CI lanes; other PRs match
+# general `lane=*` agents, and push/tag/cron events leave CI_COMMIT_SOURCE_BRANCH empty.
+labels:
+  lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}"
+
+# The browser steps (`pages-build` and the ten `verify-*`) run on the nightly cron only. A pull
+# request runs them on GitHub Actions (`.github/workflows/browser.yml`), whose machines are free for
+# a public repository. A push to `main` runs none: the same commit's pull request already did. The
+# nightly run is a second opinion on `main`, on these machines, and catches a break that shows only
+# there within a day.
 variables:
-  - &skip_version_only if [ -e /woodpecker/version-only ]; then echo "Skipped, this pull request only changes package versions"; exit 0; fi
   - &browser_when
-    - event: [pull_request, pull_request_metadata]
-      path:
-        exclude: ["*.md", "**/*.md", "server/*.ts"]
-    - event: cron
-      cron: nightly
-  - &devtools_when
-    - event: [pull_request, pull_request_metadata]
-      path:
-        exclude: ["*.md", "**/*.md", "server/*.ts", "pages/e2e/*.spec.ts"]
     - event: cron
       cron: nightly
 
@@ -85,6 +73,15 @@ steps:
       # 5549) retries instead of failing the check, which then runs from the cache.
       - deno install --frozen || { sleep 10; deno install --frozen; } || { sleep 30; deno install --frozen; }
       - deno task check
+
+  audit:
+    image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
+    depends_on: [check]
+    when:
+      event: cron
+      cron: nightly
+    commands:
+      - deno audit --level=high --ignore-registry-errors
 
   # Not part of `deno task check` — see that task's own comment in `deno.jsonc` — so it runs as its
   # own step. The checkout here is clean, so the bare task is enough; a missing return type or a
@@ -117,10 +114,6 @@ steps:
           chmod +x /woodpecker/bin/deno
       - export PATH="/woodpecker/bin:$${PATH}"
       - deno --version
-      # The marker lives outside the checkout, where every later step of this pipeline sees it.
-      # Any error in the script counts as "no", so the browser steps run.
-      - if deno run --allow-read --allow-env=CI_PIPELINE_EVENT,CI_PIPELINE_FILES --allow-run=git infra/scripts/version-only.ts; then touch /woodpecker/version-only; fi
-      - *skip_version_only
       - deno task --cwd pages build
     depends_on: [check]
 
@@ -137,12 +130,11 @@ steps:
   # the one it reports.
   verify-ui:
     image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
-    when: *devtools_when
+    when: *browser_when
     environment:
       DENO_DIR: /woodpecker/deno-dir
     commands:
       - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
-      - *skip_version_only
       - deno task --cwd pages verify --only=ui
     depends_on: [pages-build]
 
@@ -153,7 +145,6 @@ steps:
       DENO_DIR: /woodpecker/deno-dir
     commands:
       - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
-      - *skip_version_only
       - deno task --cwd pages verify --only=e2e --e2e-shard=1/8
     depends_on:
       - pages-build
@@ -167,7 +158,6 @@ steps:
       DENO_DIR: /woodpecker/deno-dir
     commands:
       - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
-      - *skip_version_only
       - deno task --cwd pages verify --only=e2e --e2e-shard=2/8
     depends_on:
       - pages-build
@@ -181,7 +171,6 @@ steps:
       DENO_DIR: /woodpecker/deno-dir
     commands:
       - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
-      - *skip_version_only
       - deno task --cwd pages verify --only=e2e --e2e-shard=3/8
     depends_on: [verify-e2e-1, verify-e2e-2]
 
@@ -192,7 +181,6 @@ steps:
       DENO_DIR: /woodpecker/deno-dir
     commands:
       - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
-      - *skip_version_only
       - deno task --cwd pages verify --only=e2e --e2e-shard=4/8
     depends_on: [verify-e2e-1, verify-e2e-2]
 
@@ -203,7 +191,6 @@ steps:
       DENO_DIR: /woodpecker/deno-dir
     commands:
       - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
-      - *skip_version_only
       - deno task --cwd pages verify --only=e2e --e2e-shard=5/8
     depends_on: [verify-e2e-3, verify-e2e-4]
 
@@ -214,7 +201,6 @@ steps:
       DENO_DIR: /woodpecker/deno-dir
     commands:
       - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
-      - *skip_version_only
       - deno task --cwd pages verify --only=e2e --e2e-shard=6/8
     depends_on: [verify-e2e-3, verify-e2e-4]
 
@@ -225,7 +211,6 @@ steps:
       DENO_DIR: /woodpecker/deno-dir
     commands:
       - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
-      - *skip_version_only
       - deno task --cwd pages verify --only=e2e --e2e-shard=7/8
     depends_on: [verify-e2e-5, verify-e2e-6]
 
@@ -236,18 +221,16 @@ steps:
       DENO_DIR: /woodpecker/deno-dir
     commands:
       - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
-      - *skip_version_only
       - deno task --cwd pages verify --only=e2e --e2e-shard=8/8
     depends_on: [verify-e2e-5, verify-e2e-6]
 
   verify-rest:
     image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
-    when: *devtools_when
+    when: *browser_when
     environment:
       DENO_DIR: /woodpecker/deno-dir
     commands:
       - export PATH="/woodpecker/bin:$${PATH}" CHROME_PATH="$$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"
-      - *skip_version_only
       - deno task --cwd pages verify --except=ui,e2e
     depends_on: [pages-build]
 
@@ -257,7 +240,7 @@ steps:
   # allow the `cron` event. `$$` stops Woodpecker substituting the variables itself.
   notify-nightly:
     image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
-    depends_on: [publish-dry, verify-e2e-7, verify-e2e-8]
+    depends_on: [publish-dry, verify-e2e-7, verify-e2e-8, audit]
     when:
       event: cron
       cron: nightly

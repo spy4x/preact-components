@@ -14,11 +14,12 @@ import { readDocs, rewriteStaleVersions } from "./docs-claims.ts"
 import { PUBLISHED_PACKAGES } from "./private-names.ts"
 import { checkReleaseTag } from "./release-tag.ts"
 import { memberConfig, readConfig, ROOT } from "./workspace.ts"
+import { VERSION_LINE } from "./version-only.ts"
+
+export { VERSION_LINE }
 
 /** A plain `X.Y.Z` version: no prefix, pre-release or build part, no leading zeros. */
 const PLAIN_VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/
-/** A config's `"version"` line, its value captured. */
-export const VERSION_LINE = /^(\s*"version"\s*:\s*")([^"]*)(")/gm
 
 /** Throws unless `version` is a plain `X.Y.Z`. */
 function assertPlainVersion(version: string): void {

@@ -1,21 +1,21 @@
 /**
- * Exits 0 when a pull request only sets new package versions, which no browser check can see, so
- * `.woodpecker/woodpecker.yml` skips the browser steps. Any doubt or error exits 1, and every
- * browser step runs.
+ * Proves that a pull request only changes package `"version"` lines (plus Markdown docs), which no
+ * browser check depends on, so `infra/scripts/browser-plan.ts` can skip every browser job. Any
+ * doubt or error throws, and every browser job runs.
  *
  * @module
  */
-import { pullRequestFiles } from "../../pages/e2e/select.ts"
-import { VERSION_LINE } from "./release-bump.ts"
-import { ROOT } from "./workspace.ts"
+
+/** A config's `"version"` line, its value captured. */
+export const VERSION_LINE = /^(\s*"version"\s*:\s*")([^"]*)(")/gm
 
 /**
  * Proves that each changed file is Markdown, such as a doc's version example, or a package's
- * `deno.json` that equals main's copy but for the value of its one `"version"` line.
+ * `deno.json` that equals the base copy but for the value of its one `"version"` line.
  *
  * @param changed The changed files.
  * @param ours Reads a file of the pull request.
- * @param main Reads main's copy of a file.
+ * @param main Reads the base branch's copy of a file.
  * @throws When a file differs in anything else, or cannot be read; the message names it.
  */
 export async function assertVersionOnly(
@@ -33,35 +33,5 @@ export async function assertVersionOnly(
     if (mine.replace(VERSION_LINE, "$1$3") !== theirs.replace(VERSION_LINE, "$1$3")) {
       throw new Error(`${path} differs from main in more than its version`)
     }
-  }
-}
-
-/** Runs git in the repository and returns what it prints. */
-async function git(...args: string[]): Promise<string> {
-  // The clone step can run as another user, whose checkout git refuses without this setting.
-  const { success, stdout, stderr } = await new Deno.Command("git", {
-    args: ["-c", "safe.directory=*", ...args],
-    cwd: ROOT,
-  }).output()
-  if (!success) throw new Error(`git ${args[0]} failed: ${new TextDecoder().decode(stderr)}`)
-  return new TextDecoder().decode(stdout)
-}
-
-if (import.meta.main) {
-  try {
-    const changed = pullRequestFiles(
-      Deno.env.get("CI_PIPELINE_EVENT"),
-      Deno.env.get("CI_PIPELINE_FILES"),
-    )
-    await git("fetch", "--quiet", "--depth=1", "origin", "main")
-    await assertVersionOnly(
-      changed,
-      (path) => Deno.readTextFile(new URL(path, ROOT)),
-      (path) => git("show", `FETCH_HEAD:${path}`),
-    )
-    console.log(`Only package versions differ from main in: ${changed.join(", ")}`)
-  } catch (error) {
-    console.log(`The browser steps run: ${(error as Error).message}`)
-    Deno.exit(1)
   }
 }

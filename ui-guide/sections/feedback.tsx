@@ -66,6 +66,7 @@ import { entries } from "../record.ts"
 import { decisionCardDemos } from "./decision-card.tsx"
 import { dockDemos } from "./dock.tsx"
 import { DemoNote } from "./demo-note.tsx"
+import { hoverCardDemos } from "./hover-card.tsx"
 import { onboardingDemos } from "./onboarding.tsx"
 import type { DemoFragment } from "../registry.ts"
 
@@ -210,7 +211,7 @@ const toastPlacements: Record<ToastCorner | "card" | "default" | "custom", strin
   "top-right": "Top right",
   "bottom-left": "Bottom left",
   "bottom-right": "Bottom right",
-  custom: "Start with automatic width",
+  custom: "Start (automatic width on phones)",
 }
 
 /**
@@ -1920,6 +1921,7 @@ useFocusAfterRemoval(list, ids, removingId, { fallback: () => addButton.current 
 </HelpPopover>`,
     render: () => <HelpPopoverDemo />,
   },
+  ...hoverCardDemos,
   DialogActions: {
     summary:
       "A dialog's button row: Cancel then the submit, stacked full width on a phone with the submit at the bottom, right-aligned from `sm`.",

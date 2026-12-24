@@ -41,7 +41,7 @@ import { Input } from "@spy4x/preact-ui/input"
 import { ResendButton } from "@spy4x/preact-ui/resend-button"
 import { useSignal } from "@preact/signals"
 import type { ComponentChildren, JSX } from "preact"
-import { useEffect, useId, useRef } from "preact/hooks"
+import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks"
 
 /** Every word {@link MailedCodeStep} shows, each with an English default. */
 export interface MailedCodeStepLabels {
@@ -182,8 +182,9 @@ export function MailedCodeStep(
 
   // After a refused code, once the answer is in: the field, its text selected to be replaced.
   // Keyed on `error` and `busy`, never on what is shown: typing clears `labels.invalid`, which
-  // must not select the text being typed.
-  useEffect(() => {
+  // must not select the text being typed. A layout effect, so the text is selected as the error
+  // appears: a passive one runs after the paint, and would select what was typed in between.
+  useLayoutEffect(() => {
     if (busy || !error) return
     field.current?.focus()
     field.current?.select()

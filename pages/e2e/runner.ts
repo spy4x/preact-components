@@ -14,8 +14,8 @@ import { type GuidePageId } from "@spy4x/preact-ui-guide/registry"
 import { pageHref } from "@spy4x/preact-ui-guide/routes"
 import { check, describeError } from "../checks/harness.ts"
 import { LOCAL_MAP_TILES_FLAG } from "../src/site.ts"
-import { entryPoints, memberConfig, ROOT, workspaceMembers } from "../../infra/scripts/workspace.ts"
-import { prSpecs, type Repository } from "./select.ts"
+import { readRepository } from "../../infra/scripts/affected-specs.ts"
+import { prSpecs } from "./select.ts"
 import { runInOrder } from "./ordered-pool.ts"
 import { runWithDeadlines, type SpecResult } from "./spec-deadline.ts"
 
@@ -71,33 +71,6 @@ const NAVIGATION_TIMEOUT_MS = 30_000
  * locator's 10 failed passing specs on CI agents with a load of 20 to 40 (#979).
  */
 const SPEC_TIMEOUT_MS = 120_000
-
-/** Read every module and package entry the import graph needs. */
-async function readRepository(): Promise<Repository> {
-  const sources = new Map<string, string>()
-  const packages = new Map<string, string>()
-  const read = async (directory: string) => {
-    for await (const { name, isDirectory } of Deno.readDir(new URL(`${directory}/`, ROOT))) {
-      const path = `${directory}/${name}`
-      if (isDirectory) await read(path)
-      else if (/\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name)) {
-        // Of the runner's own files only the specs count: a change to another one runs every spec.
-        if (path.startsWith("pages/e2e/") && !name.endsWith(".spec.ts")) continue
-        sources.set(path, await Deno.readTextFile(new URL(path, ROOT)))
-      }
-    }
-  }
-  for (const member of await workspaceMembers()) {
-    if (member === "pages") continue
-    await read(member)
-    for (const { subpath, href } of await entryPoints(await memberConfig(member))) {
-      packages.set(`@spy4x/preact-${member}${subpath.slice(1)}`, href.slice(ROOT.href.length))
-    }
-  }
-  await read("pages/src")
-  await read("pages/e2e")
-  return { sources, packages }
-}
 
 /**
  * Read every spec out of every `*.spec.ts` file in this directory, in file-name order, and print
