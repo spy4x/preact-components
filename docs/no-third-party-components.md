@@ -198,8 +198,12 @@ holds.
 
 Woodpecker (`.woodpecker/woodpecker.yml`) runs `deno audit` only on the nightly cron. A high or
 critical security advisory fails the run and triggers the nightly notification. Registry errors
-alone do not fail the audit. Neither the audit nor the pull request checks enforce the dependency
-allowlist.
+alone do not fail the audit. A separate cron
+([`.woodpecker/nightly-check.yml`](../.woodpecker/nightly-check.yml), running
+[`infra/scripts/nightly-check.ts`](../infra/scripts/nightly-check.ts)) checks the latest `nightly`
+pipeline through the Woodpecker API and sends an ntfy alert if it is missing, not `success`, or
+older than 26 hours, so a killed or cancelled run cannot silence its own alert. Neither the audit nor
+the pull request checks enforce the dependency allowlist.
 
 The consequence, stated plainly: **a PR could add `@radix-ui/react-dialog` to the root import map at
 an exact pin, and every check in CI would pass.** The policy would be broken and the build would be

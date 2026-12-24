@@ -108,7 +108,9 @@ one `needs-decision` issue, so they do not hold back the rest of their area.
   reports them as the one check `browser`. A PR limited to Markdown, top-level server TypeScript,
   `llms/*.txt`, unit tests or package versions skips them; spec-only and component PRs narrow them
   (`infra/scripts/browser-plan.ts`, `pages/README.md`). Woodpecker repeats all ten parts on `main`
-  every night. GitHub Actions also deploys `main` to Pages.
+  every night. A separate cron (`.woodpecker/nightly-check.yml`, `infra/scripts/nightly-check.ts`)
+  checks the latest `nightly` run from outside the pipeline and alerts on ntfy if it failed, was
+  killed, is missing, or is older than 26 hours. GitHub Actions also deploys `main` to Pages.
 
 ## Releases
 
