@@ -13,7 +13,10 @@ import { dataAttributes } from "@spy4x/preact-ui/data-attributes"
 import type { ComponentChildren, JSX } from "preact"
 import { barFocusOffset } from "./mobile-panel.ts"
 
-/** One link of a {@link SiteFooterGroup}. */
+/**
+ * One link in a {@link SiteFooterGroup}: `label`, `href`, optional `external`, `externalHint`, and
+ * `data-*` attributes.
+ */
 export interface SiteFooterLink {
   /** Any `data-*` attribute, such as an analytics event name, put on the link's `<a>`. */
   [dataAttribute: `data-${string}`]: string | undefined
@@ -32,7 +35,9 @@ export interface SiteFooterLink {
   externalHint?: string
 }
 
-/** One column of the footer: a titled list of links. */
+/**
+ * One `SiteFooter` column: heading `title` (also the `<nav>` label) and `links` array.
+ */
 export interface SiteFooterGroup {
   /** The column's heading, and the accessible name of its `<nav>`. */
   title: string
