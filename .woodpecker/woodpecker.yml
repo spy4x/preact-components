@@ -74,6 +74,15 @@ steps:
       - deno install --frozen || { sleep 10; deno install --frozen; } || { sleep 30; deno install --frozen; }
       - deno task check
 
+  audit:
+    image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
+    depends_on: [check]
+    when:
+      event: cron
+      cron: nightly
+    commands:
+      - deno audit --level=high --ignore-registry-errors
+
   # Not part of `deno task check` — see that task's own comment in `deno.jsonc` — so it runs as its
   # own step. The checkout here is clean, so the bare task is enough; a missing return type or a
   # CSS-module export fails this step the same way a red `check` fails the one above.
@@ -231,7 +240,7 @@ steps:
   # allow the `cron` event. `$$` stops Woodpecker substituting the variables itself.
   notify-nightly:
     image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
-    depends_on: [publish-dry, verify-e2e-7, verify-e2e-8]
+    depends_on: [publish-dry, verify-e2e-7, verify-e2e-8, audit]
     when:
       event: cron
       cron: nightly
