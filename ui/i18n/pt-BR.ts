@@ -319,7 +319,7 @@ export default {
   "ImportMapper.emptyCell": "Vazio",
   "ImportMapper.line": "Linha",
   "ImportMapper.lineAndMore": {
-    "one": "Linha {line} e mais 1",
+    "one": "Linha {line} e mais {count}",
     "many": "Linha {line} e mais {count}",
     "other": "Linha {line} e mais {count}",
   },
@@ -330,12 +330,12 @@ export default {
   "ImportMapper.pending": "Lendo o arquivo de novo…",
   "ImportMapper.previewHeading": "Prévia",
   "ImportMapper.previewHelp": {
-    "one": "A primeira linha, como será importada.",
+    "one": "{count} primeira linha, como será importada.",
     "many": "As primeiras {count} linhas, como serão importadas.",
     "other": "As primeiras {count} linhas, como serão importadas.",
   },
   "ImportMapper.previewHelpOf": {
-    "one": "A primeira de {total} linhas, como será importada.",
+    "one": "{count} primeira de {total} linhas, como será importada.",
     "many": "As primeiras {count} de {total} linhas, como serão importadas.",
     "other": "As primeiras {count} de {total} linhas, como serão importadas.",
   },
@@ -347,7 +347,7 @@ export default {
   "ImportMapper.settingsHelp":
     "Deduzimos isso a partir do arquivo. Mude alguma se a prévia parecer errada.",
   "ImportMapper.summaryClean": {
-    "one": "Nenhum problema nesta linha.",
+    "one": "Nenhum problema em {count} linha.",
     "many": "Nenhum problema nestas {count} linhas.",
     "other": "Nenhum problema nestas {count} linhas.",
   },
