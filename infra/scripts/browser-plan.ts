@@ -151,7 +151,7 @@ if (import.meta.main) {
     }).output()
   )
   const { parts, files, reason } = await plan(changed)
-  console.log(`Changed: ${changed?.join(", ") ?? "unknown"}`)
+  console.log(`Changed: ${changed ? JSON.stringify(changed) : "unknown"}`)
   console.log(`Plan: ${reason}`)
   console.log(`Parts: ${parts.map((part) => part.name).join(", ") || "none"}`)
   await Deno.writeTextFile(

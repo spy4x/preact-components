@@ -1,4 +1,5 @@
 import { expect } from "@std/expect"
+import { fromFileUrl } from "@std/path"
 import { parse } from "@std/yaml"
 import { shardGaps } from "../../pages/e2e/shard.ts"
 import type { Repository } from "./affected-specs.ts"
@@ -7,6 +8,8 @@ import { changedFiles, PARTS, plan, type PlanOptions } from "./browser-plan.ts"
 interface Step {
   uses?: string
   run?: string
+  if?: string
+  "continue-on-error"?: unknown
   env?: Record<string, string>
   with?: Record<string, unknown>
 }
@@ -14,6 +17,7 @@ interface Step {
 interface Job {
   needs?: string | string[]
   if?: string
+  "continue-on-error"?: unknown
   permissions?: unknown
   "timeout-minutes": number
   container?: { image: string }
@@ -194,7 +198,9 @@ Deno.test("the matrix comes from the plan and runs each part's arguments", () =>
   expect(verify["timeout-minutes"]).toBe(25)
   expect(verify.if).toBe("needs.changes.outputs.parts != '[]'")
   const last = verify.steps.at(-1)!
-  expect(last.run).toContain("deno task --cwd pages verify $ARGS")
+  expect(last.run?.trim()).toBe(
+    `export CHROME_PATH="$(echo /ms-playwright/chromium-*/chrome-linux64/chrome)"\ndeno task --cwd pages verify $ARGS`,
+  )
   expect(last.env).toEqual({
     ARGS: "${{ matrix.part.args }}",
     CI_PIPELINE_EVENT: "pull_request",
@@ -207,7 +213,107 @@ Deno.test("the matrix comes from the plan and runs each part's arguments", () =>
   expect(changes.steps.at(-1)!.run).toContain("infra/scripts/browser-plan.ts")
 })
 
-Deno.test("the workflow runs on pushes to a pull request only, never on an edit", () => {
+Deno.test("no job or step in browser.yml can ignore a failure or skip unexpectedly", () => {
+  expect(workflow.jobs.changes.if).toBeUndefined()
+  for (const [name, job] of Object.entries(workflow.jobs)) {
+    expect(job["continue-on-error"], `${name} continue-on-error`).toBeUndefined()
+    for (const [index, step] of job.steps.entries()) {
+      expect(step["continue-on-error"], `${name} step ${index} continue-on-error`).toBeUndefined()
+      expect(step.if, `${name} step ${index} if`).toBeUndefined()
+    }
+  }
+})
+
+const FAKE_GIT = [
+  "#!/usr/bin/env bash",
+  'if [ -n "${FAKE_GIT_DEPTH:-}" ]; then exit 2; fi',
+  "export FAKE_GIT_DEPTH=1",
+  'if [ "${1:-}" != "diff" ]; then exit 1; fi',
+  "shift",
+  "has_name_only=0",
+  "has_no_renames=0",
+  "has_nul=0",
+  "revs=()",
+  'for arg in "$@"; do',
+  '  case "$arg" in',
+  "    --name-only) has_name_only=1 ;;",
+  "    --no-renames) has_no_renames=1 ;;",
+  "    -z) has_nul=1 ;;",
+  '    *) revs+=("$arg") ;;',
+  "  esac",
+  "done",
+  'if [ "$has_name_only" -ne 1 ] || [ "$has_nul" -ne 1 ] || [ "${#revs[@]}" -ne 2 ] ||',
+  '  [ "${revs[0]}" != "HEAD^1" ] || [ "${revs[1]}" != "HEAD" ]; then',
+  "  exit 1",
+  "fi",
+  'case "${FAKE_GIT_MODE:-}" in',
+  "  rename)",
+  '    if [ "$has_no_renames" -eq 1 ]; then',
+  "      printf 'docs/a.md\\0ui/a.ts\\0'",
+  "    else",
+  "      printf 'docs/a.md\\0'",
+  "    fi",
+  "    ;;",
+  "  md-only)",
+  "    printf 'docs/a.md\\0'",
+  "    ;;",
+  "  *) exit 1 ;;",
+  "esac",
+  "",
+].join("\n")
+
+Deno.test("the CLI runs every part on a TypeScript-to-Markdown rename and skips Markdown-only edits", async () => {
+  const dir = await Deno.makeTempDir()
+  try {
+    await Deno.mkdir(`${dir}/bin`)
+    await Deno.writeTextFile(`${dir}/bin/git`, FAKE_GIT)
+    await Deno.chmod(`${dir}/bin/git`, 0o755)
+    const script = fromFileUrl(new URL("./browser-plan.ts", import.meta.url))
+    const denoDir = Deno.env.get("DENO_DIR")
+    const runPlan = async (name: string, mode: "rename" | "md-only") => {
+      const out = `${dir}/${name}`
+      const result = await new Deno.Command(Deno.execPath(), {
+        args: [
+          "run",
+          "--no-lock",
+          "--allow-run=git",
+          "--allow-read",
+          "--allow-env=GITHUB_OUTPUT",
+          `--allow-write=${out}`,
+          script,
+        ],
+        cwd: dir,
+        clearEnv: true,
+        env: {
+          GITHUB_OUTPUT: out,
+          PATH: `${dir}/bin:/usr/bin:/bin`,
+          FAKE_GIT_MODE: mode,
+          HOME: dir,
+          ...(denoDir !== undefined ? { DENO_DIR: denoDir } : {}),
+        },
+        stdout: "piped",
+        stderr: "piped",
+      }).output()
+      expect(result.success, new TextDecoder().decode(result.stderr)).toBe(true)
+      return {
+        stdout: new TextDecoder().decode(result.stdout),
+        output: await Deno.readTextFile(out),
+      }
+    }
+
+    const rename = await runPlan("rename.out", "rename")
+    expect(rename.output).toBe(`parts=${JSON.stringify(PARTS)}\nfiles=[]\n`)
+    expect(rename.stdout).toContain(`Changed: ${JSON.stringify(["docs/a.md", "ui/a.ts"])}\n`)
+
+    const edit = await runPlan("edit.out", "md-only")
+    expect(edit.output).toBe("parts=[]\nfiles=[]\n")
+    expect(edit.stdout).toContain(`Changed: ${JSON.stringify(["docs/a.md"])}\n`)
+  } finally {
+    await Deno.remove(dir, { recursive: true })
+  }
+})
+
+Deno.test("the workflow runs on pull request opens, reopens and pushes only, never on an edit", () => {
   expect(workflow.on, "A newer run replaces the older one, so add no `types` or other trigger")
     .toEqual({ pull_request: { branches: ["main"] } })
   expect(workflow.concurrency).toEqual({
@@ -235,11 +341,18 @@ Deno.test("GitHub and Woodpecker use the same Playwright image and Deno version"
 })
 
 Deno.test("every action is an allowed one pinned by commit", () => {
-  for (const step of Object.values(workflow.jobs).flatMap((job) => job.steps)) {
+  const steps = [...Object.values(workflow.jobs), pages.jobs.deploy].flatMap((job) => job.steps)
+  for (const step of steps) {
     if (step.uses) {
       expect(step.uses).toMatch(/^(actions\/[\w-]+|denoland\/setup-deno)@[0-9a-f]{40}$/)
     }
   }
+  const checkouts = steps
+    .map((step) => step.uses)
+    .filter((uses): uses is string => uses?.startsWith("actions/checkout@") === true)
+  expect(checkouts.length).toBe(3)
+  expect(new Set(checkouts).size).toBe(1)
+  expect(checkouts[0]).not.toBe("actions/checkout@11d5960a326750d5838078e36cf38b85af677262")
 })
 
 Deno.test("the browser check fails unless every part that had to run passed", async () => {
