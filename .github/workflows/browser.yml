@@ -91,6 +91,6 @@ jobs:
           VERIFY: ${{ needs.verify.result }}
           PARTS: ${{ needs.changes.outputs.parts }}
         run: |
-          echo "changes: $CHANGES, parts: $VERIFY"
+          echo "changes: $CHANGES, verify: $VERIFY"
           [ "$CHANGES" = success ] || exit 1
           [ "$VERIFY" = success ] || { [ "$VERIFY" = skipped ] && [ "$PARTS" = "[]" ]; }
