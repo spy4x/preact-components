@@ -58,7 +58,7 @@ import { type Model, RemoteEvent, type ToastPort } from "./types.ts"
  *   is exactly the bug this rule exists to close. See {@link applyRemoteDelete}.
  */
 
-/** Payload and row schemas for a model. */
+/** Arktype `full` row, `create` payload, and `update` payload schemas for a model store. */
 export interface ModelSchemas<F extends Type<Model>, C extends Type, U extends Type> {
   /** Full row: every response body and every remote item is parsed through it. */
   full: F
@@ -78,7 +78,8 @@ export interface ModelSchemas<F extends Type<Model>, C extends Type, U extends T
 export type InputError = ValidationError | RequestError
 
 /**
- * State a model store keeps.
+ * Signal state held by a model store: the row `list`, collection and create operation states, and
+ * per-row update and delete maps.
  *
  * The store owns this shape. An application adds its own signals for its own operations rather than
  * widening this one — widening is what forced the casts the original type needed.
@@ -115,7 +116,8 @@ export type StoreStateOf<F extends Type<Model>> = ModelStoreState<
 >
 
 /**
- * Fetch, parse and normalise one request. Never throws, never returns a partial result.
+ * Request port that fetches, parses with an arktype schema, and returns an `OperationResult`
+ * without throwing.
  *
  * `schema` parses the body, so a response whose shape drifted from the model is reported as a
  * payload error instead of reaching the UI as a mistyped row.
@@ -199,7 +201,7 @@ export interface ModelStoreMessages {
   connectionFailed: (model: string) => string
 }
 
-/** English defaults of {@link ModelStoreMessages}. */
+/** English default toast messages used by {@link buildModelStore} for CRUD outcomes and request errors. */
 export const DEFAULT_MODEL_STORE_MESSAGES: ModelStoreMessages = {
   created: (model) => `${model} was created`,
   updated: (model) => `${model} was updated`,
@@ -339,7 +341,7 @@ export interface BuildModelStoreConfig<
   selectors?: (context: ModelStoreContext<F>) => Selected
 }
 
-/** The part of a model store that is the same for every model. */
+/** Built-in CRUD store surface shared by every model: reactive `list`/`one`/`op` signals, REST actions, `onWs`, `reset`, `init`, and `dispose`. */
 export interface ModelStoreBase<F extends Type<Model>, C extends Type, U extends Type> {
   /** Read-only state, for code that needs more than the signals below. */
   state: ReadonlySignal<StoreStateOf<F>>
@@ -418,7 +420,8 @@ export type ModelStore<
 const silentToast: ToastPort = { success: () => {}, error: () => {} }
 
 /**
- * Build a CRUD store for one collection.
+ * Build a signals-based CRUD store for one REST collection with arktype validation, ordered request
+ * handling, soft deletes, remote event sync, and optional toast reporting.
  *
  * The row type is derived from `schemas.full`, so no type arguments are needed: the schemas are
  * passed as values and inference does the rest.
