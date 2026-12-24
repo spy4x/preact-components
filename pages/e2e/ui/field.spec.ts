@@ -2,6 +2,7 @@ import { AxeBuilder } from "@axe-core/playwright"
 import type { Locator, Page } from "playwright-core"
 import { CONTRAST_HELPERS } from "../../checks/harness.ts"
 import { REPAINTED_DANGER } from "../../checks/ui/shared.ts"
+import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 
 /** One required control of the Field card's order form, and how a spec fills it. */
@@ -191,10 +192,7 @@ export const specs: readonly Spec[] = [
       await edit.locator("input").press("Enter")
       await edit.getByRole("alert").filter({ hasText: /\S/ }).waitFor()
       await page.mouse.move(0, 0)
-      const { violations } = await new AxeBuilder({ page }).include("#demo-Field").analyze()
-      if (violations.length) {
-        throw new Error(violations.map((found) => `${found.id}: ${found.help}`).join("; "))
-      }
+      await axeCleanIn(page, "#demo-Field")
 
       // One style change per browser round trip. The runner closes this isolated context
       // even if a palette fails, so no subsequent check inherits the repaint or invalid email.
