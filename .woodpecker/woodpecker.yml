@@ -48,6 +48,11 @@ when:
   - event: cron
     cron: nightly
 
+# Route `now/<slug>` pull requests to the reserved `!lane=now/` CI lanes; other PRs match
+# general `lane=*` agents, and push/tag/cron events leave CI_COMMIT_SOURCE_BRANCH empty.
+labels:
+  lane: "${CI_COMMIT_SOURCE_BRANCH:0:4}"
+
 # The browser steps (`pages-build` and the ten `verify-*`) run on a ready pull request and on the
 # nightly run, never on a push to `main`: the same commit's pull request already ran them, and a red
 # step after the merge stops nothing. The nightly run still catches a break that shows only on
