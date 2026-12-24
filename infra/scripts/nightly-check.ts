@@ -72,10 +72,10 @@ function parseHttpUrl(raw: string, envName: string): URL {
   try {
     parsed = new URL(raw)
   } catch {
-    throw new Error(`${envName} must be a valid URL, got "${raw}".`)
+    throw new Error(`${envName} must be a valid URL.`)
   }
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    throw new Error(`${envName} must use http or https, got "${parsed.protocol}".`)
+    throw new Error(`${envName} must use http or https.`)
   }
   return parsed
 }
@@ -246,14 +246,19 @@ export async function sendNtfyAlert(
   parseHttpUrl(url, "NTFY_URL")
 
   const endpoint = `${url.replace(/\/+$/, "")}/${topic}`
-  const res = await fetchImpl(endpoint, {
-    method: "POST",
-    headers: {
-      Title: title,
-      Authorization: `Bearer ${token}`,
-    },
-    body,
-  })
+  let res: Response
+  try {
+    res = await fetchImpl(endpoint, {
+      method: "POST",
+      headers: {
+        Title: title,
+        Authorization: `Bearer ${token}`,
+      },
+      body,
+    })
+  } catch {
+    throw new Error("ntfy alert request failed.")
+  }
   if (!res.ok) {
     throw new Error(`ntfy alert failed: ${res.status} ${res.statusText}`)
   }

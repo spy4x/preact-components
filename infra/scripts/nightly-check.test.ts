@@ -320,6 +320,39 @@ describe("sendNtfyAlert", () => {
       sendNtfyAlert({ url: "https://ntfy.example.test", topic: "t", token: "" }, "title", "body"),
     ).rejects.toThrow("NTFY_TOKEN")
   })
+
+  it("omits raw NTFY_URL and NTFY_TOPIC when NTFY_URL is invalid or fetch rejects", async () => {
+    let invalidMsg = ""
+    try {
+      await sendNtfyAlert(
+        { url: "not-a-secret-ntfy-url", topic: "secret-topic", token: "tk_secret" },
+        "title",
+        "body",
+      )
+    } catch (error) {
+      invalidMsg = error instanceof Error ? error.message : String(error)
+    }
+    expect(invalidMsg).toContain("NTFY_URL")
+    expect(invalidMsg).not.toContain("not-a-secret-ntfy-url")
+
+    const failingFetch: typeof fetch = (input) =>
+      Promise.reject(new TypeError(`error sending request for url (${String(input)})`))
+    let networkMsg = ""
+    try {
+      await sendNtfyAlert(
+        { url: "https://ntfy.example.test", topic: "secret-topic", token: "tk_secret" },
+        "title",
+        "body",
+        failingFetch,
+      )
+    } catch (error) {
+      networkMsg = error instanceof Error ? error.message : String(error)
+    }
+    expect(networkMsg).toContain("ntfy alert request failed")
+    expect(networkMsg).not.toContain("ntfy.example.test")
+    expect(networkMsg).not.toContain("secret-topic")
+    expect(networkMsg).not.toContain("tk_secret")
+  })
 })
 
 describe("runNightlyCheck", () => {
