@@ -96,7 +96,7 @@ export const PRESET_CSS: string = `/*
  * Arabic type (#876, docs/design-language.md → "Type"). Arabic letters join, so any tracking pulls
  * a word apart: every \`tracking-*\` step reads 0 here, and so does the inherited letter-spacing.
  * Arabic's marks sit above and below the line, so each \`text-*\` size gets a line about a quarter
- * rem taller, and the body 1.75rem. Arabic has no italic: a slanted Arabic face is a synthetic
+ * rem taller, and the body 1.75. Arabic has no italic: a slanted Arabic face is a synthetic
  * oblique that reads as broken, so \`em\`, \`i\` and the \`italic\` class stay upright. The variables
  * apply because Tailwind's \`tracking-*\` and \`text-*\` read them where they are used.
  */
@@ -126,7 +126,7 @@ export const PRESET_CSS: string = `/*
   }
 
   .theme-base:lang(ar) {
-    line-height: 1.75rem;
+    line-height: 1.75;
   }
 }
 
@@ -1303,6 +1303,65 @@ export const PRESET_CSS: string = `/*
   border-radius: 0.1875rem;
   background-color: var(--color-primary, oklch(0.381 0.176 304.987));
   vertical-align: middle;
+}
+
+@keyframes pc-progress-drift {
+  from {
+    mask-position: 0 0;
+  }
+  to {
+    mask-position: 1rem 0;
+  }
+}
+
+@keyframes pc-progress-drift-rtl {
+  from {
+    mask-position: 0 0;
+  }
+  to {
+    mask-position: -1rem 0;
+  }
+}
+
+/*
+ * Diagonal-striped mask for an indeterminate \`Progress\` bar. The fill stays at full opacity so its
+ * contrast against the track matches the determinate bar; motion runs only when reduced motion is
+ * not requested, and both angle and drift mirror under \`dir="rtl"\`.
+ */
+@utility pc-progress-indeterminate {
+  mask-image: linear-gradient(
+    -45deg,
+    oklch(0 0 0) 25%,
+    transparent 25%,
+    transparent 50%,
+    oklch(0 0 0) 50%,
+    oklch(0 0 0) 75%,
+    transparent 75%,
+    transparent
+  );
+  mask-size: 1rem 1rem;
+  mask-repeat: repeat;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: pc-progress-drift 1s linear infinite;
+  }
+
+  &:dir(rtl) {
+    mask-image: linear-gradient(
+      45deg,
+      oklch(0 0 0) 25%,
+      transparent 25%,
+      transparent 50%,
+      oklch(0 0 0) 50%,
+      oklch(0 0 0) 75%,
+      transparent 75%,
+      transparent
+    );
+
+    @media (prefers-reduced-motion: no-preference) {
+      animation: pc-progress-drift-rtl 1s linear infinite;
+    }
+  }
 }
 
 /* #endregion Data display */

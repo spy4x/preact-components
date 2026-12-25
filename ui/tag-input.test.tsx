@@ -279,12 +279,12 @@ describe("TagInput", () => {
     expect(html).toContain('aria-invalid="true"')
     // The field joins its classes without merging, so the calm border must not ride along.
     expect(fieldClass(html)).toContain("border-danger")
-    expect(fieldClass(html)).not.toContain("border-control")
+    expect(fieldClass(html)).not.toContain("border-strong")
   })
 
-  it("draws the calm border on a valid field", () => {
+  it("draws the strong border on a valid field", () => {
     const html = render(<TagInput ariaLabel="Tags" value={[]} onChange={() => {}} />)
-    expect(fieldClass(html)).toContain("border-control")
+    expect(fieldClass(html)).toContain("border-strong")
     expect(fieldClass(html)).not.toContain("border-danger")
   })
 
@@ -328,5 +328,16 @@ describe("TagInput", () => {
     expect(html).toContain(
       '<div role="status" aria-live="polite" aria-atomic="true" class="sr-only"></div>',
     )
+  })
+
+  it("wraps the field and suggestions together inside relative below the label so flipping up clears only the field", () => {
+    const html = render(
+      <TagInput id="t" label="Tags" value={[]} onChange={() => {}} suggestions={["work"]} />,
+    )
+    const labelEnd = html.indexOf("</label>")
+    const listboxStart = html.indexOf('role="listbox"')
+    expect(labelEnd).toBeGreaterThan(-1)
+    expect(listboxStart).toBeGreaterThan(labelEnd)
+    expect(html.slice(labelEnd)).toMatch(/^<\/label><div class="relative">/)
   })
 })

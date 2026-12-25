@@ -163,6 +163,10 @@ export interface DonutChartProps {
 /** The hole's radius as a share of the ring's: the centre is inset 15% on every side. */
 const HOLE = 0.7
 
+/** Opaque HTML hole background so axe-core reads centre-text contrast instead of hitting `<svg>`. */
+const HOLE_BG_CLASS =
+  "[background-color:attr(data-bg_type(<color>),var(--color-surface,oklch(1_0_0)))]"
+
 /** The chart's English words, each a key `DonutChart.<field>` of the catalog. */
 const DONUT_LABELS = {
   emptyLabel: "No data",
@@ -273,6 +277,11 @@ export function DonutChart({
   }
 
   const label = ariaLabel ?? title ?? chartLabel(data.length)
+  const centerText = [centerValue, centerLabel]
+    .map((part) => part === undefined ? "" : String(part).trim())
+    .filter((part) => part.length > 0)
+    .join(" ")
+  const namedLabel = centerText ? `${label}: ${centerText}` : label
   const activeSegment = active === null ? undefined : geometry.segments[active]
   const rowCls = "flex flex-1 items-center gap-2"
   const onPointer = (event: PointerEvent) => setActive(sliceAt(event.clientX, event.clientY))
@@ -288,7 +297,9 @@ export function DonutChart({
         ref={ringRef}
         class="relative size-40 shrink-0 rounded-full outline-offset-4"
         role="img"
-        aria-label={interactive && slices.length > 0 ? `${label}. ${keyboardHint}` : label}
+        aria-label={interactive && slices.length > 0
+          ? `${namedLabel}. ${keyboardHint}`
+          : namedLabel}
         tabIndex={interactive && slices.length > 0 ? 0 : undefined}
         data-chart-ring=""
         onPointerMove={onPointer}
@@ -322,7 +333,10 @@ export function DonutChart({
             />
           </g>
         </svg>
-        <div class="pointer-events-none absolute inset-[15%] grid place-items-center rounded-full">
+        <div
+          class={`pointer-events-none absolute inset-[15%] grid place-items-center rounded-full ${HOLE_BG_CLASS}`}
+          {...styleProps({ backgroundColor: surfaceColor })}
+        >
           <div class="text-center leading-tight">
             <strong class="block text-lg">{centerValue}</strong>
             <span class={`block text-xs ${barText}`} {...textP}>

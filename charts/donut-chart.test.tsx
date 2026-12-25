@@ -279,6 +279,21 @@ describe("DonutChart", () => {
     expect(anonymous).toContain('aria-label="Donut chart of 2 slices"')
   })
 
+  it("includes the centre text in the ring's accessible name without changing it when empty", () => {
+    expect(render(<DonutChart data={data} title="Spend" centerValue="£42" centerLabel="total" />))
+      .toContain('aria-label="Spend: £42 total"')
+    expect(render(<DonutChart data={data} title="Errors" centerValue={0} />))
+      .toContain('aria-label="Errors: 0"')
+    expect(render(<DonutChart data={data} title="Spend" centerLabel="total" />))
+      .toContain('aria-label="Spend: total"')
+    expect(
+      render(<DonutChart data={data} ariaLabel="Budget" centerValue=" 42 " centerLabel="   " />),
+    )
+      .toContain('aria-label="Budget: 42"')
+    expect(render(<DonutChart data={data} title="Orders" centerValue="" centerLabel="   " />))
+      .toContain('aria-label="Orders"')
+  })
+
   it("takes the slice colours from the colors prop", () => {
     const html = render(
       <DonutChart
@@ -453,9 +468,12 @@ describe("DonutChart", () => {
       })
       const ring = body.findAll((node) => node.getAttribute("data-chart-ring") !== null)[0]
       const centerLabel = ring.findAll((node) => node.tagName === "span")[0]
+      const centerBox = ring.findAll((node) => node.getAttribute("data-bg") !== null)[0]
       const tooltip = body.findAll((node) => node.getAttribute("data-chart-tooltip") !== null)[0]
       const hole = ring.findAll((node) => node.getAttribute("data-chart-hole") !== null)[0]
       expect(centerLabel.style.color).toBe("plum")
+      expect(centerBox.getAttribute("data-bg")).toBe("ivory")
+      expect(centerBox.style.backgroundColor).toBe("ivory")
       expect(hole.getAttribute("color")).toBe("ivory")
       expect(tooltip.childNodes[0].getAttribute("color")).toBe("ivory")
       expect(tooltip.childNodes[1].getAttribute("color")).toBe("navy")
@@ -501,6 +519,7 @@ describe("DonutChart", () => {
         )
       })
       expect(centerLabel.style.color).toBe("var(--ink)")
+      expect(centerBox.style.backgroundColor).toBe("var(--surface)")
       expect(hole.getAttribute("color")).toBe("var(--surface)")
       expect(tooltip.childNodes[0].getAttribute("color")).toBe("var(--surface)")
       expect(tooltip.childNodes[1].getAttribute("color")).toBe("var(--axis)")

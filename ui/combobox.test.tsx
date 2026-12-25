@@ -1,6 +1,8 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { render as mountRender } from "preact"
 import { render } from "preact-render-to-string"
+import { act } from "preact/test-utils"
 import {
   activeDescendant,
   Combobox,
@@ -1225,11 +1227,13 @@ describe("Combobox markup", () => {
   })
 
   it("can turn the clear button off", () => {
-    expect(
-      render(
-        <Combobox items={items} value="ETH" onChange={() => {}} showClearButton={false} />,
-      ),
-    ).not.toContain("aria-label=")
+    const html = render(
+      <Combobox items={items} value="ETH" onChange={() => {}} showClearButton={false} />,
+    )
+    const input = html.match(/<input[^>]*class="([^"]*)"/)?.[1]?.split(" ") ?? []
+    expect(html).not.toContain("aria-label=")
+    expect(input).toContain("pe-8")
+    expect(input).not.toContain("pe-16")
   })
 
   it("names the input and the listbox for assistive tech", () => {
@@ -1674,5 +1678,299 @@ describe("Combobox groups, aliases and Create", () => {
 
   it("offers no Create without onCreate", () => {
     expect(grouped({ query: "Gym" })).not.toContain("Create “")
+  })
+})
+
+class StubNode extends EventTarget {
+  nodeType: number
+  tagName: string
+  localName: string
+  childNodes: StubNode[] = []
+  parentNode: StubNode | null = null
+  attrs = new Map<string, string>()
+  style: Record<string, string> = {}
+  data = ""
+  nodeValue = ""
+  value = ""
+  disabled = false
+  clientTop = 0
+  clientHeight = 0
+  offsetHeight = 0
+  scrollTop = 0
+  oninput = null
+  onkeydown = null
+  onclick = null
+  onmousedown = null
+  onblur = null
+
+  constructor(private doc: StubDocument, tag: string, nodeType = 1) {
+    super()
+    this.nodeType = nodeType
+    this.localName = tag.toLowerCase()
+    this.tagName = tag.toUpperCase()
+  }
+
+  get firstChild(): StubNode | null {
+    return this.childNodes[0] ?? null
+  }
+  get lastChild(): StubNode | null {
+    return this.childNodes[this.childNodes.length - 1] ?? null
+  }
+  get nextSibling(): StubNode | null {
+    if (!this.parentNode) return null
+    const idx = this.parentNode.childNodes.indexOf(this)
+    return idx >= 0 ? this.parentNode.childNodes[idx + 1] ?? null : null
+  }
+  get textContent(): string {
+    if (this.nodeType === 3) return this.data
+    return this.childNodes.map((child) => child.textContent).join("")
+  }
+  set textContent(value: string) {
+    this.childNodes = value ? [new StubNode(this.doc, "#text", 3)] : []
+    if (this.childNodes[0]) this.childNodes[0].data = value
+  }
+  get className(): string {
+    return this.attrs.get("class") ?? ""
+  }
+  set className(value: string) {
+    this.attrs.set("class", value)
+  }
+  setAttribute(name: string, value: string) {
+    this.attrs.set(name, String(value))
+  }
+  removeAttribute(name: string) {
+    this.attrs.delete(name)
+  }
+  toggleAttribute(name: string, force?: boolean): boolean {
+    const next = force ?? !this.attrs.has(name)
+    if (next) this.attrs.set(name, "")
+    else this.attrs.delete(name)
+    return next
+  }
+  getAttribute(name: string): string | null {
+    return this.attrs.get(name) ?? null
+  }
+  contains(node: StubNode | null): boolean {
+    if (node === this) return true
+    return this.childNodes.some((child) => child.contains(node))
+  }
+  insertBefore(child: StubNode, before: StubNode | null): StubNode {
+    if (child.parentNode) child.parentNode.removeChild(child)
+    child.parentNode = this
+    const at = before ? this.childNodes.indexOf(before) : -1
+    if (at >= 0) this.childNodes.splice(at, 0, child)
+    else this.childNodes.push(child)
+    return child
+  }
+  appendChild(child: StubNode): StubNode {
+    return this.insertBefore(child, null)
+  }
+  removeChild(child: StubNode): StubNode {
+    const at = this.childNodes.indexOf(child)
+    if (at >= 0) this.childNodes.splice(at, 1)
+    child.parentNode = null
+    return child
+  }
+  findByAttr(name: string, value: string): StubNode | null {
+    for (const child of this.childNodes) {
+      if (child.getAttribute(name) === value) return child
+      const nested = child.findByAttr(name, value)
+      if (nested) return nested
+    }
+    return null
+  }
+  querySelector(_selector: string): StubNode | null {
+    return null
+  }
+  setCustomValidity(_message: string) {}
+  select() {}
+  focus() {
+    this.doc.activeElement = this
+  }
+  getBoundingClientRect() {
+    return { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 }
+  }
+  getRootNode() {
+    return this.doc
+  }
+}
+
+class StubDocument extends EventTarget {
+  documentElement: StubNode
+  body: StubNode
+  activeElement: StubNode | null = null
+  constructor() {
+    super()
+    this.documentElement = new StubNode(this, "html")
+    this.body = new StubNode(this, "body")
+  }
+  createElement(tag: string): StubNode {
+    return new StubNode(this, tag)
+  }
+  createElementNS(_ns: string, tag: string): StubNode {
+    return new StubNode(this, tag)
+  }
+  createTextNode(text: string): StubNode {
+    const node = new StubNode(this, "#text", 3)
+    node.data = text
+    node.nodeValue = text
+    return node
+  }
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  let reject!: (reason?: unknown) => void
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  return { promise, resolve, reject }
+}
+
+async function withMountedCombobox(
+  run: (ctx: {
+    host: StubNode
+    draw: (props: {
+      onChange: (value: string | null) => void
+      onCreate: (query: string) => Promise<string>
+    }) => void
+    unmount: () => void
+    type: (value: string, isComposing?: boolean) => void
+    pressEnter: () => void
+  }) => Promise<void>,
+) {
+  const prevDocument = (globalThis as { document?: unknown }).document
+  const doc = new StubDocument()
+  const host = doc.createElement("div")
+  doc.body.appendChild(host)
+  Object.assign(globalThis, { document: doc })
+  const draw = (props: {
+    onChange: (value: string | null) => void
+    onCreate: (query: string) => Promise<string>
+  }) => {
+    act(() => {
+      mountRender(
+        <Combobox
+          id="late-create"
+          ariaLabel="Category"
+          items={["Food"]}
+          value={null}
+          onChange={props.onChange}
+          onCreate={props.onCreate}
+        />,
+        host as unknown as Element,
+      )
+    })
+  }
+  const unmount = () => act(() => mountRender(null, host as unknown as Element))
+  const input = () => {
+    const node = host.findByAttr("role", "combobox")
+    if (!node) throw new Error("combobox input not mounted")
+    return node
+  }
+  const type = (value: string, isComposing = false) => {
+    act(() => {
+      const node = input()
+      node.value = value
+      node.dispatchEvent(Object.assign(new Event("input"), { isComposing }))
+    })
+  }
+  const pressEnter = () => {
+    act(() => {
+      input().dispatchEvent(
+        Object.assign(new Event("keydown", { cancelable: true }), {
+          key: "Enter",
+          ctrlKey: false,
+          metaKey: false,
+          altKey: false,
+        }),
+      )
+    })
+  }
+  try {
+    await run({ host, draw, unmount, type, pressEnter })
+  } finally {
+    unmount()
+    if (prevDocument === undefined) delete (globalThis as { document?: unknown }).document
+    else (globalThis as { document?: unknown }).document = prevDocument
+  }
+}
+
+describe("Combobox pending create settlement", () => {
+  it("calls the latest onChange when a pending create resolves after re-render", async () => {
+    const pending = deferred<string>()
+    const firstCalls: Array<string | null> = []
+    const secondCalls: Array<string | null> = []
+    const onCreate = () => pending.promise
+    await withMountedCombobox(async ({ draw, type, pressEnter }) => {
+      draw({ onChange: (value) => firstCalls.push(value), onCreate })
+      type("Gym")
+      pressEnter()
+      draw({ onChange: (value) => secondCalls.push(value), onCreate })
+      await act(async () => {
+        pending.resolve("Gym")
+        await pending.promise
+      })
+      expect(firstCalls).toEqual([])
+      expect(secondCalls).toEqual(["Gym"])
+    })
+  })
+
+  it("ignores a pending create that resolves or rejects after unmount", async () => {
+    for (const shouldReject of [false, true]) {
+      const pending = deferred<string>()
+      const calls: Array<string | null> = []
+      let started = 0
+      await withMountedCombobox(async ({ draw, unmount, type, pressEnter }) => {
+        draw({
+          onChange: (value) => calls.push(value),
+          onCreate: () => {
+            started++
+            return pending.promise
+          },
+        })
+        type("Gym")
+        pressEnter()
+        expect(started).toBe(1)
+        unmount()
+        await act(async () => {
+          if (shouldReject) pending.reject(new Error("boom"))
+          else pending.resolve("Gym")
+          await pending.promise.catch(() => {})
+          await Promise.resolve()
+        })
+        expect(calls).toEqual([])
+      })
+    }
+  })
+
+  it("ignores a pending create that resolves or rejects after IME composition input", async () => {
+    for (const shouldReject of [false, true]) {
+      const pending = deferred<string>()
+      const calls: Array<string | null> = []
+      let started = 0
+      await withMountedCombobox(async ({ host, draw, type, pressEnter }) => {
+        draw({
+          onChange: (value) => calls.push(value),
+          onCreate: () => {
+            started++
+            return pending.promise
+          },
+        })
+        type("Gym")
+        pressEnter()
+        expect(started).toBe(1)
+        type("한", true)
+        await act(async () => {
+          if (shouldReject) pending.reject(new Error("boom"))
+          else pending.resolve("Gym")
+          await pending.promise.catch(() => {})
+          await Promise.resolve()
+        })
+        expect(calls).toEqual([])
+        expect(host.findByAttr("role", "alert")).toBeNull()
+      })
+    }
   })
 })

@@ -8,6 +8,7 @@
 import type { QuickAddResult } from "@spy4x/platform/universal/quick-add"
 import { relativeDayLabel } from "@spy4x/time/locale"
 import { isoDateInTz } from "@spy4x/time/tz"
+import { type ActiveElementLike, focusIsLost } from "./use-focus-after-removal-internals.ts"
 import type { QuickAddDueLabel, QuickAddLabels } from "./quick-add.tsx"
 
 /**
@@ -65,4 +66,19 @@ export function quickAddParts(parsed: QuickAddResult, options: QuickAddPartsOpti
  */
 export function quickAddSucceeded(returned: unknown): true | Promise<boolean> {
   return returned instanceof Promise ? returned.then(() => true, () => false) : true
+}
+
+/**
+ * Whether `QuickAdd` may move focus back to its input after an async `onAdd` settles: yes when
+ * focus was lost to the page body or a removed node, or is still inside this form; no when the
+ * person moved focus to another control outside the form.
+ *
+ * @param active `input.ownerDocument.activeElement`.
+ * @param form `input.form`.
+ */
+export function shouldFocusQuickAdd(
+  active: ActiveElementLike | null,
+  form: { contains(node: unknown): boolean } | null,
+): boolean {
+  return focusIsLost(active) || (form !== null && form.contains(active))
 }

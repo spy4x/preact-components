@@ -142,6 +142,190 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "CrudEditor: a create that answers after the editor unmounts does not call onCreated",
+    pageId: "crud",
+    run: async (page) => {
+      const card = page.locator("#demo-CrudEditor")
+      const form = card.locator(`[data-e2e="add-demo"] form`)
+      const name = form.getByLabel("Name", { exact: true })
+      const model = card.locator(`[data-e2e="model"]`)
+      const hold = card.locator(`[data-e2e="hold-create"]`)
+
+      await hold.click()
+      await hold.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await name.fill("Night shift")
+      await page.keyboard.press("Tab")
+      await form.getByRole("button", { name: "Save" }).click()
+      await card.locator(`[data-e2e="unmount-editor"]`).click()
+      await form.waitFor({ state: "detached" })
+
+      await hold.click()
+      await model.filter({ hasText: `the create port logged: create #100 "Night shift"` })
+        .waitFor()
+      await page.evaluate(() =>
+        new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      )
+      const said = (await model.locator("p").first().textContent())?.trim()
+      if (said !== "onCreated received: nothing created yet") {
+        throw new Error(`the demo said ${said}`)
+      }
+      return said
+    },
+  },
+  {
+    name:
+      "CrudEditor: text typed while a create is in flight stays in the edit form and reaches onCreated",
+    pageId: "crud",
+    run: async (page) => {
+      const card = page.locator("#demo-CrudEditor")
+      const demo = card.locator(`[data-e2e="add-demo"]`)
+      const form = demo.locator("form")
+      const name = form.getByLabel("Name", { exact: true })
+      const model = card.locator(`[data-e2e="model"]`)
+      const hold = card.locator(`[data-e2e="hold-create"]`)
+      const switchCreated = card.locator(`[data-e2e="switch-to-created"]`)
+
+      await hold.click()
+      await hold.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await switchCreated.click()
+      await switchCreated.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await name.fill("Night shift")
+      await name.press("Enter")
+      await form.and(page.locator(`[aria-busy="true"]`)).waitFor()
+      await name.fill("Night shift v2")
+
+      await hold.dispatchEvent("click")
+      await model.filter({
+        hasText: `onCreated received: #100 "Night shift" (draft: "Night shift v2")`,
+      }).waitFor()
+      await demo.getByRole("heading", { name: "Edit a team", level: 4 }).waitFor()
+      await waitForValue(page, name, "Night shift v2")
+      await page.evaluate(() =>
+        new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      )
+      await waitForValue(page, name, "Night shift v2")
+    },
+  },
+  {
+    name:
+      "CrudEditor: ticking Archived before children load blocks Save when they arrive, and archiving the last child unblocks it",
+    pageId: "crud",
+    run: async (page) => {
+      const demo = page.locator(`#demo-CrudEditor [data-e2e="archive-demo"]`)
+      const save = demo.getByRole("button", { name: "Save the team" })
+      const loadingChildren = demo.locator(`[data-e2e="children-loading"]`)
+      const block = demo.getByRole("alert")
+
+      await waitForValue(page, demo.getByLabel("Name", { exact: true }), "Design")
+      await loadingChildren.click()
+      await loadingChildren.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await demo.getByRole("checkbox").check()
+      await save.and(page.locator(":enabled")).waitFor()
+
+      await loadingChildren.click()
+      await save.and(page.locator(":disabled")).waitFor()
+      await block.filter({ hasText: "Archive these first, then you can archive this Team:" })
+        .filter({ hasText: "Support" }).waitFor()
+
+      await demo.locator(`[data-e2e="archive-child"]`).click()
+      await save.and(page.locator(":enabled")).waitFor()
+      await block.filter({ hasText: "Support" }).waitFor({ state: "detached" })
+    },
+  },
+  {
+    name:
+      "AssociationEditor: moving from record A to record B closes A's dialog, and a late answer to A's delete or restore never changes B's form",
+    pageId: "crud",
+    run: async (page) => {
+      const card = page.locator("#demo-AssociationEditor")
+      const rows = card.locator(`[data-e2e="association-rows"]`)
+      const hold = card.locator(`[data-e2e="hold-answers"]`)
+      const other = card.locator(`[data-e2e="other-association"]`)
+      const field = card.getByLabel("Supplier name")
+      const remove = card.getByRole("button", { name: "Delete", exact: true })
+      const restore = card.getByRole("button", { name: "Restore", exact: true })
+      const deleteDialog = page.getByRole("alertdialog", { name: "Detach this supplier?" })
+      const restoreDialog = page.getByRole("alertdialog", { name: "Attach this supplier again?" })
+
+      // Start deleting row 102 (Print supplier), then move to row 101 (Paper supplier).
+      await card.locator(`[data-e2e="edit-association"]`).click()
+      await waitForValue(page, field, "Print supplier")
+      await hold.click()
+      await hold.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await remove.click()
+      await deleteDialog.locator(`[data-e2e="confirm-dialog-confirm"]`).click()
+      await deleteDialog.locator(`[aria-busy="true"]`).waitFor()
+
+      await other.dispatchEvent("click")
+      await deleteDialog.waitFor({ state: "detached" })
+      await waitForValue(page, field, "Paper supplier")
+      await hold.dispatchEvent("click")
+      await rows.filter({ hasText: "2 of them removed" }).waitFor()
+      await page.evaluate(() =>
+        new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      )
+      await remove.waitFor()
+      if (await card.getByText(/^Detached /).count() !== 0) {
+        throw new Error("row 102's late delete changed row 101's form")
+      }
+
+      // Remove row 101, switch back to the removed row 102, start restoring 102, then return to 101.
+      await remove.click()
+      await deleteDialog.locator(`[data-e2e="confirm-dialog-confirm"]`).click()
+      await rows.filter({ hasText: "3 of them removed" }).waitFor()
+      await restore.waitFor()
+
+      await other.click()
+      await waitForValue(page, field, "Print supplier")
+      await hold.click()
+      await hold.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await restore.click()
+      await restoreDialog.locator(`[data-e2e="confirm-dialog-confirm"]`).click()
+      await restoreDialog.locator(`[aria-busy="true"]`).waitFor()
+
+      await other.dispatchEvent("click")
+      await restoreDialog.waitFor({ state: "detached" })
+      await waitForValue(page, field, "Paper supplier")
+      await hold.dispatchEvent("click")
+      await rows.filter({ hasText: "2 of them removed" }).waitFor()
+      await page.evaluate(() =>
+        new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      )
+      await restore.waitFor()
+    },
+  },
+  {
+    name:
+      "AssociationEditor: a save refused after switching rows reaches onSaveError, not the new row's form",
+    pageId: "crud",
+    run: async (page) => {
+      const card = page.locator("#demo-AssociationEditor")
+      const form = card.locator("form").first()
+      const field = form.getByLabel("Supplier name")
+      const hold = card.locator(`[data-e2e="hold-association-saves"]`)
+      const refuse = card.locator(`[data-e2e="refuse-association-saves"]`)
+      const log = card.locator(`[data-e2e="association-save-error"]`)
+
+      await card.locator(`[data-e2e="edit-association"]`).click()
+      await waitForValue(page, field, "Print supplier")
+      await hold.click()
+      await hold.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await refuse.click()
+      await refuse.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await form.getByRole("button", { name: "Save" }).click()
+      await card.locator(`[data-e2e="other-association"]`).click()
+      await waitForValue(page, field, "Paper supplier")
+
+      await hold.click()
+      await log.filter({
+        hasText: `onSaveError received: #102 "Print supplier" — the server refused the change`,
+      }).waitFor()
+      const alerts = await form.getByRole("alert").count()
+      if (alerts !== 0) throw new Error(`row 101's form shows ${alerts} error alert(s)`)
+      await waitForValue(page, field, "Paper supplier")
+    },
+  },
+  {
     name:
       "CrudEditor: a create refused after the editor left add mode reaches onSaveError, not the form",
     pageId: "crud",
@@ -1142,6 +1326,175 @@ export const specs: readonly Spec[] = [
       if (await notFound.count() !== 0) throw new Error(`"Team not found" shown after the load`)
     },
   },
+  {
+    name:
+      "CrudEditor: remote changes update untouched fields, preserve remote archive, and warn on conflicts without replacing typed text",
+    pageId: "crud",
+    run: async (page) => {
+      const demo = page.locator(`#demo-CrudEditor [data-e2e="archive-demo"]`)
+      const name = demo.getByLabel("Name", { exact: true })
+      const notes = demo.getByLabel("Notes", { exact: true })
+      const stored = demo.locator(`[data-e2e="stored"]`)
+      const save = demo.getByRole("button", { name: "Save the team" })
+      const notice = demo.getByRole("alert").filter({
+        hasText: "This record was changed elsewhere. Your edits were kept.",
+      })
+
+      await waitForValue(page, name, "Design")
+      await waitForValue(page, notes, "Owns the design system.")
+
+      await name.fill("Design local")
+      await demo.locator(`[data-e2e="remote-notes"]`).click()
+      await waitForValue(page, notes, "Updated by a colleague.")
+      await waitForValue(page, name, "Design local")
+      if (await notice.count() !== 0) {
+        throw new Error("conflict notice appeared for an untouched field change")
+      }
+      await save.click()
+      await stored.filter({
+        hasText:
+          `team #1 in the store: "Design local", 4 members, notes "Updated by a colleague.", active`,
+      }).waitFor()
+
+      await demo.locator(`[data-e2e="remote-archive"]`).click()
+      await stored.filter({ hasText: ", archived" }).waitFor()
+      await demo.getByRole("checkbox").and(page.locator(":checked")).waitFor()
+      await name.fill("Design archived")
+      await save.click()
+      await stored.filter({
+        hasText:
+          `team #1 in the store: "Design archived", 4 members, notes "Updated by a colleague.", archived`,
+      }).waitFor()
+
+      await name.fill("Design mine")
+      await demo.locator(`[data-e2e="remote-name"]`).click()
+      await stored.filter({ hasText: `team #1 in the store: "Renamed elsewhere"` }).waitFor()
+      await notice.waitFor()
+      await waitForValue(page, name, "Design mine")
+      const violations = await axeCleanIn(page, "#demo-CrudEditor")
+
+      await demo.locator(`[data-e2e="word-conflict"]`).click()
+      await demo.getByRole("alert").filter({
+        hasText: "Another person edited this team. Your draft stays here.",
+      }).waitFor()
+      await notice.waitFor({ state: "detached" })
+
+      await save.click()
+      await stored.filter({
+        hasText:
+          `team #1 in the store: "Design mine", 4 members, notes "Updated by a colleague.", archived`,
+      }).waitFor()
+      await demo.getByRole("alert").filter({
+        hasText: "Another person edited this team. Your draft stays here.",
+      }).waitFor({ state: "detached" })
+
+      return violations
+    },
+  },
+  {
+    name:
+      "CrudEditor: remote changes during an in-flight save keep continued edits, reverted edits, and unticked archive without a warning",
+    pageId: "crud",
+    run: async (page) => {
+      const demo = page.locator(`#demo-CrudEditor [data-e2e="archive-demo"]`)
+      const form = demo.locator("form").first()
+      const name = demo.getByLabel("Name", { exact: true })
+      const archive = demo.getByRole("checkbox")
+      const stored = demo.locator(`[data-e2e="stored"]`)
+      const hold = demo.locator(`[data-e2e="hold-save"]`)
+      const save = demo.getByRole("button", { name: "Save the team" })
+      const waitFrames = () =>
+        page.evaluate(() =>
+          new Promise((done) =>
+            setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(done)), 0)
+          )
+        )
+      const expectNoAlert = async (step: string) => {
+        const count = await form.getByRole("alert").count()
+        if (count !== 0) throw new Error(`${step}: expected no alert, saw ${count}`)
+      }
+
+      // 1. Continue typing while a save is in flight: keep "Draft 2" with no false warning.
+      await waitForValue(page, name, "Design")
+      await name.fill("Draft 1")
+      await hold.click()
+      await hold.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await save.click()
+      await form.and(page.locator(`[aria-busy="true"]`)).waitFor()
+      await name.fill("Draft 2")
+      await hold.dispatchEvent("click")
+      await stored.filter({ hasText: `update #1 ("Design" → "Draft 1")` }).waitFor()
+      await form.and(page.locator(`:not([aria-busy])`)).waitFor()
+      await waitFrames()
+      await waitForValue(page, name, "Draft 2")
+      await expectNoAlert("continued typing mid-save")
+
+      // Commit "Draft 2" so the next case starts with store and baseline both at "Draft 2".
+      await save.click()
+      await stored.filter({ hasText: `team #1 in the store: "Draft 2"` }).waitFor()
+
+      // 2. Undo a text edit while a save is in flight: keep "Draft 2" instead of reverting to "Temp".
+      await hold.click()
+      await hold.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await name.fill("Temp")
+      await save.click()
+      await form.and(page.locator(`[aria-busy="true"]`)).waitFor()
+      await name.fill("Draft 2")
+      await hold.dispatchEvent("click")
+      await stored.filter({ hasText: `update #1 ("Draft 2" → "Temp")` }).waitFor()
+      await form.and(page.locator(`:not([aria-busy])`)).waitFor()
+      await waitFrames()
+      await waitForValue(page, name, "Draft 2")
+      await expectNoAlert("reverted text edit mid-save")
+
+      // 3. Switch to Support (#2, no archive blockers), tick Archive, save, then untick mid-save.
+      await demo.locator(`[data-e2e="other-row"]`).click()
+      await waitForValue(page, name, "Support")
+      await archive.check()
+      await archive.and(page.locator(":checked")).waitFor()
+      await hold.click()
+      await hold.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await save.click()
+      await form.and(page.locator(`[aria-busy="true"]`)).waitFor()
+      await archive.uncheck()
+      await hold.dispatchEvent("click")
+      await stored.filter({ hasText: `team #2 in the store: "Support"` }).filter({
+        hasText: ", archived",
+      }).waitFor()
+      await form.and(page.locator(`:not([aria-busy])`)).waitFor()
+      await waitFrames()
+      if (await archive.isChecked()) {
+        throw new Error("unticked archive mid-save: checkbox was re-ticked after save resolved")
+      }
+      await expectNoAlert("unticked archive mid-save")
+
+      // 4. Leave the row and come back before a held save settles: the fresh load adopts the
+      // saved Name once the save resolves, so a follow-up Notes edit does not revert it.
+      const other = demo.locator(`[data-e2e="other-row"]`)
+      const notes = demo.getByLabel("Notes", { exact: true })
+      await other.click()
+      await waitForValue(page, name, "Temp")
+      await hold.click()
+      await hold.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await name.fill("Returned")
+      await save.click()
+      await form.and(page.locator(`[aria-busy="true"]`)).waitFor()
+      await other.click()
+      await waitForValue(page, name, "Support")
+      await other.click()
+      await waitForValue(page, name, "Temp")
+      await hold.dispatchEvent("click")
+      await stored.filter({ hasText: `update #1 ("Temp" → "Returned")` }).waitFor()
+      await waitFrames()
+      await waitForValue(page, name, "Returned")
+      await notes.fill("After return")
+      await save.click()
+      await stored.filter({ hasText: `team #1 in the store: "Returned"` }).filter({
+        hasText: `notes "After return"`,
+      }).waitFor()
+      await expectNoAlert("leave and return mid-save")
+    },
+  },
   ...loadingAndNarrowSpecs(),
   ...stringIdAndNumberSpecs(),
   {
@@ -1329,10 +1682,10 @@ function loadingAndNarrowSpecs(): Spec[] {
         await form.and(page.locator(`[aria-busy="true"]`)).waitFor()
         const fields = await form.locator("input:not([type=checkbox]), select, textarea").count()
         if (fields !== 0) throw new Error(`${fields} fields are on the loading form`)
-        // Shaped like the form it stands in for: one field bar per field row (Name and Members),
-        // and no card of its own inside the form's card.
+        // Shaped like the form it stands in for: one field bar per field row (Name, Members and
+        // Notes), and no card of its own inside the form's card.
         const bars = await skeleton.first().locator(".h-12").count()
-        if (bars !== 2) throw new Error(`the skeleton draws ${bars} field bars for 2 fields`)
+        if (bars !== 3) throw new Error(`the skeleton draws ${bars} field bars for 3 fields`)
         const boxes = await skeleton.first().locator("[class*=border]").count()
         if (boxes !== 0) {
           throw new Error(`the skeleton draws ${boxes} bordered boxes inside the card`)

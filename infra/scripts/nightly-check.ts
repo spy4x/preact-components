@@ -12,6 +12,9 @@
 /** Default maximum age of the newest `nightly` run before alerting (26 hours). */
 export const DEFAULT_MAX_AGE_SECONDS = 26 * 3600
 
+/** Default timeout applied to each Woodpecker and ntfy HTTP request (15 seconds). */
+export const DEFAULT_REQUEST_TIMEOUT_MS = 15_000
+
 /** Subset of a Woodpecker pipeline JSON object used to evaluate nightly health. */
 export interface WoodpeckerPipeline {
   number: number
@@ -61,11 +64,85 @@ export interface NightlyCheckDeps {
   nowSeconds?: number
   fetchImpl?: typeof fetch
   log?: (line: string) => void
+  errorLog?: (line: string) => void
+  timeoutMs?: number
+}
+
+/** Optional runtime overrides for {@link runNightlyCheckCli}. */
+export interface NightlyCheckCliOptions {
+  fetchImpl?: typeof fetch
+  log?: (line: string) => void
+  errorLog?: (line: string) => void
+  timeoutMs?: number
+  nowSeconds?: number
 }
 
 const REPO_ID_PATTERN = /^\d+$/
 const PIPELINE_PATH_PATTERN = /^\/repos\/(\d+)\//
 const DEFAULT_CRON_NAME = "nightly"
+const STEP_NAME = "check-nightly"
+
+class RequestTimeoutError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = "RequestTimeoutError"
+  }
+}
+
+function validateTimeoutMs(timeoutMs: number): number {
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+    throw new Error(`Request timeout must be a positive finite number, got "${timeoutMs}".`)
+  }
+  return timeoutMs
+}
+
+function formatSafeError(error: unknown, secret?: string): string {
+  const raw = error instanceof Error && error.message ? error.message : String(error)
+  return secret && raw.includes(secret) ? raw.replaceAll(secret, "<redacted>") : raw
+}
+
+function formatFailureAlert(reason: string): { title: string; body: string } {
+  return {
+    title: `preact-components: ${STEP_NAME} failed`,
+    body: `Nightly check step "${STEP_NAME}" failed: ${reason}`,
+  }
+}
+
+function readOptionalNtfyConfig(
+  getEnv: (name: string) => string | undefined,
+): NtfyConfig | undefined {
+  const url = getEnv("NTFY_URL")?.trim()
+  const topic = getEnv("NTFY_TOPIC")?.trim()
+  const token = getEnv("NTFY_TOKEN")?.trim()
+  if (!url || !topic || !token) return undefined
+  return { url, topic, token }
+}
+
+async function runWithTimeout<T>(
+  timeoutMessage: string,
+  timeoutMs: number,
+  operation: (signal: AbortSignal) => Promise<T>,
+): Promise<T> {
+  const controller = new AbortController()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let onAbort: (() => void) | undefined
+
+  const timeoutPromise = new Promise<never>((_resolve, reject) => {
+    onAbort = () => reject(new RequestTimeoutError(timeoutMessage))
+    controller.signal.addEventListener("abort", onAbort, { once: true })
+    timer = setTimeout(() => controller.abort(), timeoutMs)
+  })
+
+  try {
+    const operationPromise = operation(controller.signal)
+    // Prevent unhandled rejections if the timeout wins before the operation settles.
+    operationPromise.catch(() => {})
+    return await Promise.race([operationPromise, timeoutPromise])
+  } finally {
+    if (timer !== undefined) clearTimeout(timer)
+    if (onAbort) controller.signal.removeEventListener("abort", onAbort)
+  }
+}
 
 function parseHttpUrl(raw: string, envName: string): URL {
   let parsed: URL
@@ -236,7 +313,9 @@ export async function sendNtfyAlert(
   title: string,
   body: string,
   fetchImpl: typeof fetch = fetch,
+  timeoutMs: number = DEFAULT_REQUEST_TIMEOUT_MS,
 ): Promise<void> {
+  const validTimeoutMs = validateTimeoutMs(timeoutMs)
   const url = config.url.trim()
   const topic = config.topic.trim()
   const token = config.token.trim()
@@ -248,15 +327,24 @@ export async function sendNtfyAlert(
   const endpoint = `${url.replace(/\/+$/, "")}/${topic}`
   let res: Response
   try {
-    res = await fetchImpl(endpoint, {
-      method: "POST",
-      headers: {
-        Title: title,
-        Authorization: `Bearer ${token}`,
-      },
-      body,
-    })
-  } catch {
+    res = await runWithTimeout(
+      `ntfy alert request timed out after ${validTimeoutMs}ms.`,
+      validTimeoutMs,
+      (signal) =>
+        fetchImpl(endpoint, {
+          method: "POST",
+          headers: {
+            Title: title,
+            Authorization: `Bearer ${token}`,
+          },
+          body,
+          signal,
+        }),
+    )
+  } catch (error) {
+    if (error instanceof RequestTimeoutError) {
+      throw new Error(error.message)
+    }
     throw new Error("ntfy alert request failed.")
   }
   if (!res.ok) {
@@ -269,29 +357,66 @@ export async function sendNtfyAlert(
  * returns `0` when healthy or `1` after sending an alert.
  */
 export async function runNightlyCheck(deps: NightlyCheckDeps): Promise<number> {
+  const validTimeoutMs = validateTimeoutMs(deps.timeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS)
   const fetchImpl = deps.fetchImpl ?? fetch
   const log = deps.log ?? console.log
+  const errorLog = deps.errorLog ?? console.error
   const baseUrl = deps.baseUrl.replace(/\/+$/, "")
   const endpoint = `${baseUrl}/api/repos/${deps.repoId}/pipelines?event=cron&perPage=20`
   const token = deps.woodpeckerToken?.trim()
   const headers = token ? { Authorization: `Bearer ${token}` } : undefined
 
-  const res = await fetchImpl(endpoint, headers ? { headers } : undefined)
-  if (!res.ok) {
-    throw new Error(`Woodpecker API request failed: ${res.status} ${res.statusText}`)
-  }
-  const payload = await res.json()
-  if (!Array.isArray(payload)) {
-    throw new Error("Woodpecker API response must be a JSON array.")
-  }
+  let evaluation: NightlyEvaluation
+  try {
+    const payload = await runWithTimeout(
+      `Woodpecker API request timed out after ${validTimeoutMs}ms.`,
+      validTimeoutMs,
+      async (signal) => {
+        let res: Response
+        try {
+          res = await fetchImpl(endpoint, headers ? { headers, signal } : { signal })
+        } catch (error) {
+          throw new Error(`Woodpecker API request failed: ${formatSafeError(error, token)}`)
+        }
+        if (!res.ok) {
+          throw new Error(`Woodpecker API request failed: ${res.status} ${res.statusText}`)
+        }
+        try {
+          return await res.json()
+        } catch {
+          throw new Error("Woodpecker API returned invalid JSON.")
+        }
+      },
+    )
+    if (!Array.isArray(payload)) {
+      throw new Error("Woodpecker API response must be a JSON array.")
+    }
 
-  const evaluation = evaluateNightlyPipelines(payload as WoodpeckerPipeline[], {
-    baseUrl,
-    repoId: deps.repoId,
-    cronName: deps.cronName,
-    maxAgeSeconds: deps.maxAgeSeconds,
-    nowSeconds: deps.nowSeconds,
-  })
+    evaluation = evaluateNightlyPipelines(payload as WoodpeckerPipeline[], {
+      baseUrl,
+      repoId: deps.repoId,
+      cronName: deps.cronName,
+      maxAgeSeconds: deps.maxAgeSeconds,
+      nowSeconds: deps.nowSeconds,
+    })
+  } catch (error) {
+    const reason = formatSafeError(error, token)
+    const alert = formatFailureAlert(reason)
+    try {
+      await sendNtfyAlert(deps.ntfy, alert.title, alert.body, fetchImpl, validTimeoutMs)
+    } catch (alertError) {
+      errorLog(
+        `Failed to send ${STEP_NAME} error alert: ${formatSafeError(alertError, token)}`,
+      )
+    }
+    if (error instanceof RequestTimeoutError) {
+      throw new Error(error.message)
+    }
+    if (error instanceof Error && (!token || !error.message.includes(token))) {
+      throw error
+    }
+    throw new Error(reason)
+  }
 
   if (evaluation.ok) {
     log(
@@ -302,25 +427,64 @@ export async function runNightlyCheck(deps: NightlyCheckDeps): Promise<number> {
     return 0
   }
 
-  await sendNtfyAlert(deps.ntfy, evaluation.title, evaluation.message, fetchImpl)
+  await sendNtfyAlert(deps.ntfy, evaluation.title, evaluation.message, fetchImpl, validTimeoutMs)
   log(evaluation.message)
   return 1
 }
 
-if (import.meta.main) {
-  const getEnv = (name: string) => Deno.env.get(name)
-  const { baseUrl, repoId } = parseWoodpeckerTarget(getEnv)
-  const code = await runNightlyCheck({
-    baseUrl,
-    repoId,
-    woodpeckerToken: getEnv("WOODPECKER_TOKEN"),
-    ntfy: {
+/**
+ * Runs the nightly check from environment variables, sends a failure alert for setup errors when
+ * ntfy settings are present, logs failures, and returns a process exit code.
+ */
+export async function runNightlyCheckCli(
+  getEnv: (name: string) => string | undefined,
+  options: NightlyCheckCliOptions = {},
+): Promise<number> {
+  const validTimeoutMs = validateTimeoutMs(options.timeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS)
+  const fetchImpl = options.fetchImpl ?? fetch
+  const errorLog = options.errorLog ?? console.error
+  const optionalNtfy = readOptionalNtfyConfig(getEnv)
+  let enteredRunNightlyCheck = false
+
+  try {
+    const { baseUrl, repoId } = parseWoodpeckerTarget(getEnv)
+    const maxAgeSeconds = parseMaxAgeSeconds(getEnv("NIGHTLY_MAX_AGE_HOURS"))
+    const ntfy: NtfyConfig = {
       url: getRequiredEnv(getEnv, "NTFY_URL"),
       topic: getRequiredEnv(getEnv, "NTFY_TOPIC"),
       token: getRequiredEnv(getEnv, "NTFY_TOKEN"),
-    },
-    cronName: getEnv("NIGHTLY_CRON_NAME")?.trim() || undefined,
-    maxAgeSeconds: parseMaxAgeSeconds(getEnv("NIGHTLY_MAX_AGE_HOURS")),
-  })
-  Deno.exit(code)
+    }
+    enteredRunNightlyCheck = true
+    return await runNightlyCheck({
+      baseUrl,
+      repoId,
+      woodpeckerToken: getEnv("WOODPECKER_TOKEN"),
+      ntfy,
+      cronName: getEnv("NIGHTLY_CRON_NAME")?.trim() || undefined,
+      maxAgeSeconds,
+      nowSeconds: options.nowSeconds,
+      fetchImpl,
+      log: options.log,
+      errorLog,
+      timeoutMs: validTimeoutMs,
+    })
+  } catch (error) {
+    const reason = formatSafeError(error, getEnv("WOODPECKER_TOKEN")?.trim())
+    if (!enteredRunNightlyCheck && optionalNtfy) {
+      const alert = formatFailureAlert(reason)
+      try {
+        await sendNtfyAlert(optionalNtfy, alert.title, alert.body, fetchImpl, validTimeoutMs)
+      } catch (alertError) {
+        errorLog(
+          `Failed to send ${STEP_NAME} error alert: ${formatSafeError(alertError)}`,
+        )
+      }
+    }
+    errorLog(reason)
+    return 1
+  }
+}
+
+if (import.meta.main) {
+  Deno.exit(await runNightlyCheckCli((name) => Deno.env.get(name)))
 }

@@ -12,12 +12,13 @@ import {
   typingState,
 } from "./combobox-internals.ts"
 import { isComposingInput, useComposedQuery } from "./composed-query.ts"
+import { dropdownOpensUp } from "./dropdown-flip.ts"
 import { isImeKeyPress } from "./ime.ts"
 import {
-  listboxClasses,
+  listboxClass,
   listboxHeadingClasses,
   listboxOptionClass,
-  listboxPanelClasses,
+  listboxPanelClass,
 } from "./listbox-parts.tsx"
 import { useDismiss } from "./use-dismiss.ts"
 import { useLabels } from "./i18n.tsx"
@@ -497,9 +498,10 @@ export interface ComboboxProps<T> extends ComboboxNamingProps {
    * `Create “Gym”`, which is highlighted when nothing else matches; `Enter` or a click calls this
    * with the trimmed query. Return the new item (or a promise of it) and it is chosen through
    * `onChange`; return nothing and the list just closes. While a promise is pending the row shows a
-   * spinner and cannot be pressed again; a rejected one (or a throw) keeps the query, marks the field
+   * spinner and cannot be pressed again; picking an item, clearing, typing or disabling while it is
+   * pending ignores its result. A rejected one (or a throw) keeps the query, marks the field
    * invalid and shows {@link ComboboxProps.createErrorMessage} under it until the next keystroke, a
-   * create that succeeds or a chosen item.
+   * clear, a create that succeeds or a chosen item.
    */
   onCreate?: (query: string) => T | void | Promise<T | void>
   /** Text of the Create row. English default, `"Create “Gym”"`; pass your own to translate it. */
@@ -771,16 +773,21 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
   const generatedId = useId()
   const id = props.id ?? generatedId
   const rootRef = useRef<HTMLDivElement>(null)
+  const fieldRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
+  const messageRef = useRef<HTMLParagraphElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   /** Whether the last render had nothing to show, so the next one can tell arrival from a change. */
   const wasEmpty = useRef(true)
   /** Whether the open list has already shown a highlight, so the next one is a move, not an open. */
   const followed = useRef(false)
+  const latestOnChange = useRef(onChange)
+  latestOnChange.current = onChange
   const draftQuery = useSignal("")
   const isOpen = useSignal(false)
+  const autoOpensUp = useSignal(false)
   const activeIndex = useSignal(-1)
-  /** Identity of the current Create attempt, invalidated when the field is disabled. */
+  /** Identity of the current Create attempt, invalidated when disabled, superseded or unmounted. */
   const pendingCreate = useSignal<symbol | null>(null)
   const creating = pendingCreate.value !== null
   /** The failed create's message, shown under the field until the next keystroke. */
@@ -950,6 +957,7 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
     if (disabled) return
     setQuery(text)
     createError.value = null
+    pendingCreate.value = null
     const remaining = visibleItems(text)
     const best = typingState(remaining, isDisabled).activeIndex
     const textRows = sectionsFor(remaining).flatMap(rowsOf)
@@ -988,6 +996,9 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
     createError.value = null
     pendingCreate.value = null
   }, [disabled])
+  useEffect(() => () => {
+    pendingCreate.value = null
+  }, [])
   // Runs once, after hydration. Preact does not overwrite an input's `value` while hydrating, so
   // text typed before the bundle ran is still in the field and unknown to `draft`. Take it as a
   // keystroke. Unfocused, it stays as the draft, but only while no selection hides it.
@@ -1022,6 +1033,7 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
 
   const select = (item: T) => {
     createError.value = null
+    pendingCreate.value = null
     onChange(item)
     close()
   }
@@ -1029,10 +1041,11 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
   /**
    * Hand the trimmed query to `onCreate`, and choose what it returns.
    *
-   * A pending promise blocks a second press, so one `Enter` held down creates one item. A failure,
-   * thrown or rejected, closes the list but keeps the query in the field, so the person sees what
-   * failed, and `ArrowDown` then `Enter` retries it. A create that succeeds, or a chosen item,
-   * clears the error.
+   * A pending promise blocks a second press, so one `Enter` held down creates one item. Picking an
+   * item, clearing, typing, disabling or unmounting invalidates the pending attempt so its late
+   * result is ignored. A failure, thrown or rejected, closes the list but keeps the query in the
+   * field, so the person sees what failed, and `ArrowDown` then `Enter` retries it. A create that
+   * succeeds, a clear, or a chosen item clears the error.
    */
   const create = async () => {
     if (!onCreate || pendingCreate.peek()) return
@@ -1064,7 +1077,7 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
       pendingCreate.value = null
     }
     createError.value = null
-    if (result !== undefined) onChange(result as T)
+    if (result !== undefined) latestOnChange.current(result as T)
     close()
   }
 
@@ -1153,9 +1166,35 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
   // matches" and "Loading…" look like the list's other states. The empty listbox is hidden then,
   // else its border drew a bare line under the field.
   const messageInPanel = isOpen.value && rowCount === 0
+  // Measured before the browser paints the opened panel, so an upward list is never drawn
+  // downward first. Measures the input wrapper rather than `rootRef` so a visible `createError`
+  // below the field never skews the flip decision.
+  useLayoutEffect(() => {
+    if (!isOpen.value) {
+      autoOpensUp.value = false
+      listRef.current?.removeAttribute("data-opens-up")
+      messageRef.current?.removeAttribute("data-opens-up")
+      return
+    }
+    const field = fieldRef.current
+    const panel = messageInPanel ? messageRef.current : listRef.current
+    if (!field || !panel) {
+      autoOpensUp.value = false
+      return
+    }
+    const up = dropdownOpensUp(
+      field.getBoundingClientRect(),
+      panel.offsetHeight,
+      document.documentElement.clientHeight,
+    )
+    autoOpensUp.value = up
+    // Marked now, not by the render this write sets off, so effects read the final placement.
+    panel.toggleAttribute("data-opens-up", up)
+  }, [isOpen.value, messageInPanel, answersLoading, answersEmpty, rows.length, creates])
+
   const messageClass = join(
     "px-3 py-2 text-center text-sm text-muted",
-    messageInPanel && listboxPanelClasses,
+    messageInPanel && listboxPanelClass(autoOpensUp.value),
   )
 
   const searching = isOpen.value || createError.value !== null
@@ -1165,7 +1204,7 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
 
   return (
     <div class={join("relative", props.class)} ref={rootRef}>
-      <div class={join("relative flex items-center", disabled && "opacity-50")}>
+      <div ref={fieldRef} class={join("relative flex items-center", disabled && "opacity-50")}>
         {showStart && (
           <span
             class="pointer-events-none absolute start-3 size-4 text-muted"
@@ -1179,7 +1218,8 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
           ref={inputRef}
           id={id}
           class={join(
-            "pc-input font-normal tracking-normal pe-16 disabled:cursor-not-allowed",
+            "pc-input font-normal tracking-normal disabled:cursor-not-allowed",
+            showClearButton ? "pe-16" : "pe-8",
             showStart && "ps-8",
             props.inputClass,
           )}
@@ -1230,6 +1270,7 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
             // opens, as for any typing, so a render cannot swap the selection's text back in under
             // the input method; the filter and the highlight wait for the composition to end.
             setQuery(text)
+            pendingCreate.value = null
             isOpen.value = true
           }}
           // Focus alone opens nothing, whatever moved it: Tab, `autofocus`, or a form's code that
@@ -1254,6 +1295,8 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
               aria-label={text.clear}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => {
+                createError.value = null
+                pendingCreate.value = null
                 onChange(null)
                 // Clearing is asked for, so it empties a controlled query too; closing would not.
                 setQuery("")
@@ -1281,7 +1324,8 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
         // its `max-h-60` took the `Tab` meant for the next control; closing on that blur hid the
         // list, and focus fell to the page body. Focus stays on the input, as the pattern wants.
         tabIndex={-1}
-        class={join(listboxClasses, props.listboxClass)}
+        data-opens-up={(autoOpensUp.value && !messageInPanel) || undefined}
+        class={join(listboxClass(autoOpensUp.value), props.listboxClass)}
       >
         {sections.map((section, sectionIndex) => {
           const first = rows.indexOf(section.lead ?? section.items[0])
@@ -1331,14 +1375,11 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
             aria-disabled={creating || undefined}
             aria-busy={creating || undefined}
             data-active={active === createIndex || undefined}
-            class={join(
-              listboxOptionClass({
-                active: active === createIndex,
-                selected: false,
-                disabled: creating,
-              }),
-              rows.length > 0 ? "border-t border-subtle" : undefined,
-            )}
+            class={listboxOptionClass({
+              active: active === createIndex,
+              selected: false,
+              disabled: creating,
+            })}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => void create()}
           >
@@ -1371,8 +1412,24 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
       */
       }
       <div id={statusId} role="status" aria-live="polite" aria-atomic="true">
-        {answersLoading && <p class={messageClass}>{text.loading}</p>}
-        {answersEmpty && <p class={messageClass}>{content.emptyMessage}</p>}
+        {answersLoading && (
+          <p
+            ref={messageRef}
+            data-opens-up={autoOpensUp.value || undefined}
+            class={messageClass}
+          >
+            {text.loading}
+          </p>
+        )}
+        {answersEmpty && (
+          <p
+            ref={messageRef}
+            data-opens-up={autoOpensUp.value || undefined}
+            class={messageClass}
+          >
+            {content.emptyMessage}
+          </p>
+        )}
         {announcesCount && <span class="sr-only">{text.count(visible.length)}</span>}
         {answersCreateOnly && <span class="sr-only">{text.createOnly(trimmedQuery)}</span>}
       </div>

@@ -1,5 +1,6 @@
-import { AxeBuilder } from "@axe-core/playwright"
+import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
+import { showArabic } from "./shared.ts"
 
 /** Specs of the dashboard cards: `WidgetCard`, `LayoutCustomiser`, and the picker's preset. */
 const dashboardSpecs: Spec[] = [
@@ -106,8 +107,7 @@ const dashboardSpecs: Spec[] = [
         wideLong,
       )
 
-      const { violations } = await new AxeBuilder({ page }).include("#demo-WidgetStat").analyze()
-      expectThat("the card passes axe", violations.length === 0, violations.map((v) => v.id))
+      await axeCleanIn(page, "#demo-WidgetStat")
 
       // Past the last step the value keeps its smallest size and wraps rather than overflowing.
       await longValue.evaluate((el) => (el.textContent = "₫123,456,789,012,345,678"))
@@ -176,6 +176,218 @@ const dashboardSpecs: Spec[] = [
         .getByText("Shown: Notes over time, Notes, Notes changed", { exact: true }).waitFor()
       await card.locator(`[data-e2e="layout-changes"]`).getByText("Changes: 1", { exact: true })
         .waitFor()
+    },
+  },
+  {
+    name:
+      "LayoutCustomiser: the Move menu reorders a widget, updates change count, announces the move, and keeps focus on the Move trigger",
+    pageId: "ui",
+    run: async (page) => {
+      const card = page.locator("#demo-LayoutCustomiser")
+      await card.locator(`[data-e2e="layout-open"]`).click()
+      const dialog = page.locator(`dialog[data-e2e="layout-customiser"]`)
+      await dialog.waitFor()
+      const live = dialog.locator("[data-sortable-live]")
+      const moveTrigger = (id: string) =>
+        dialog.locator(
+          `[data-sortable-item="${id}"] [data-sortable-move] button[aria-haspopup="menu"]`,
+        )
+      const moveMenu = (id: string) =>
+        dialog.locator(`[data-sortable-item="${id}"] [data-sortable-move] [role="menu"]`)
+
+      await moveTrigger("count").click()
+      let menu = moveMenu("count")
+      await menu.waitFor()
+      if (!(await menu.getByRole("menuitem", { name: "Move up", exact: true }).isDisabled())) {
+        throw new Error("Move up is enabled on the first widget")
+      }
+      await menu.getByRole("menuitem", { name: "Move down", exact: true }).click()
+      await card.locator(`[data-e2e="layout-order"]`)
+        .getByText("Shown: Notes changed, Notes, Notes over time", { exact: true }).waitFor()
+      await card.locator(`[data-e2e="layout-changes"]`).getByText("Changes: 1", { exact: true })
+        .waitFor()
+      await live.filter({ hasText: "Moved Notes to position 2 of 3." }).waitFor()
+      await moveTrigger("count").and(page.locator(":focus")).waitFor()
+
+      await moveTrigger("trend").click()
+      menu = moveMenu("trend")
+      await menu.waitFor()
+      if (!(await menu.getByRole("menuitem", { name: "Move down", exact: true }).isDisabled())) {
+        throw new Error("Move down is enabled on the last widget")
+      }
+      await menu.getByRole("menuitem", { name: "Move up", exact: true }).click()
+      await card.locator(`[data-e2e="layout-order"]`)
+        .getByText("Shown: Notes changed, Notes over time, Notes", { exact: true }).waitFor()
+      await card.locator(`[data-e2e="layout-changes"]`).getByText("Changes: 2", { exact: true })
+        .waitFor()
+      await live.filter({ hasText: "Moved Notes over time to position 2 of 3." }).waitFor()
+      await moveTrigger("trend").and(page.locator(":focus")).waitFor()
+    },
+  },
+  ...(["light", "dark"] as const).map((colorScheme): Spec => ({
+    name:
+      `LayoutCustomiser (${colorScheme}): Move menu and hidden row stack cleanly with 44 px targets, no overflow, and axe-clean at 360 and 390 px`,
+    pageId: "ui",
+    colorScheme,
+    run: async (page) => {
+      if (colorScheme === "dark") {
+        await page.locator("html.dark").waitFor({ state: "attached" })
+      }
+      const card = page.locator("#demo-LayoutCustomiser")
+      await card.locator(`[data-e2e="layout-open"]`).click()
+      const dialog = page.locator(`dialog[data-e2e="layout-customiser"]`)
+      await dialog.waitFor()
+      // Hide the first row so its Hidden badge renders at narrow widths.
+      await dialog.locator(`[data-sortable-item="count"] button[role="switch"]`).click()
+      await dialog.locator(
+        `[data-sortable-item="count"] button[role="switch"][aria-checked="false"]`,
+      )
+        .waitFor()
+
+      const notes: string[] = []
+      for (const width of [360, 390]) {
+        await page.setViewportSize({ width, height: 844 })
+        await page.evaluate(() =>
+          new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+        )
+        const trigger = dialog.locator(
+          `[data-sortable-item="count"] [data-sortable-move] button[aria-haspopup="menu"]`,
+        )
+        const box = await trigger.boundingBox()
+        if (box === null || box.width < 44 || box.height < 44) {
+          throw new Error(
+            `${colorScheme} ${width}px: Move button box ${JSON.stringify(box)}, wanted >= 44`,
+          )
+        }
+        const check = await dialog.evaluate((el) => {
+          const row = el.querySelector(`[data-sortable-item="count"]`)
+          const title = row?.querySelector(`[data-sortable-handle] + div span`)
+          const badge = title?.nextElementSibling
+          const titleRect = title?.getBoundingClientRect()
+          const badgeRect = badge?.getBoundingClientRect()
+          return {
+            pageOverflow: document.documentElement.scrollWidth -
+              document.documentElement.clientWidth,
+            dialogOverflow: el.scrollWidth - el.clientWidth,
+            titleWidth: titleRect?.width ?? 0,
+            badgeBelow: badgeRect !== undefined && titleRect !== undefined &&
+              badgeRect.top >= titleRect.bottom - 1,
+          }
+        })
+        if (
+          check.pageOverflow > 0 || check.dialogOverflow > 0 || check.titleWidth < 40 ||
+          !check.badgeBelow
+        ) {
+          throw new Error(`${colorScheme} ${width}px: ${JSON.stringify(check)}`)
+        }
+        if (width === 390) {
+          const closed = await axeCleanIn(page, `dialog[data-e2e="layout-customiser"]`)
+          await trigger.click()
+          const menu = dialog.locator(
+            `[data-sortable-item="count"] [data-sortable-move] [role="menu"]`,
+          )
+          await menu.waitFor()
+          const open = await axeCleanIn(
+            page,
+            `dialog[data-e2e="layout-customiser"] [data-sortable-item="count"] [data-sortable-move] [role="menu"]`,
+          )
+          await page.keyboard.press("Escape")
+          // Last row's Move menu opens upward so it does not scroll or clip the modal body.
+          const lastTrigger = dialog.locator(
+            `[data-sortable-item="trend"] [data-sortable-move] button[aria-haspopup="menu"]`,
+          )
+          await lastTrigger.click()
+          const lastMenu = dialog.locator(
+            `[data-sortable-item="trend"] [data-sortable-move] [role="menu"]`,
+          )
+          await lastMenu.waitFor()
+          const lastCheck = await dialog.evaluate((el) => {
+            const body = el.querySelector<HTMLElement>(`[role="group"]`)?.parentElement
+              ?.parentElement
+            const menuEl = el.querySelector<HTMLElement>(
+              `[data-sortable-item="trend"] [data-sortable-move] [role="menu"]`,
+            )
+            const bodyRect = body?.getBoundingClientRect()
+            const menuRect = menuEl?.getBoundingClientRect()
+            return {
+              scrollTop: body?.scrollTop ?? -1,
+              clipsTop: bodyRect && menuRect ? menuRect.top < bodyRect.top : true,
+              clipsBottom: bodyRect && menuRect ? menuRect.bottom > bodyRect.bottom : true,
+            }
+          })
+          if (lastCheck.scrollTop !== 0 || lastCheck.clipsTop || lastCheck.clipsBottom) {
+            throw new Error(
+              `${colorScheme} 390px last-row menu scrolled or clipped: ${
+                JSON.stringify(lastCheck)
+              }`,
+            )
+          }
+          await page.keyboard.press("Escape")
+          notes.push(`390px: ${closed}/${open}`)
+        } else {
+          notes.push(`360px: ${Math.round(box.width)}x${Math.round(box.height)}`)
+        }
+      }
+      return notes.join("; ")
+    },
+  })),
+  {
+    name:
+      "LayoutCustomiser (RTL): Move menu and hidden row stack cleanly with 44 px targets, no overflow, and axe-clean at 360 and 390 px",
+    pageId: "ui",
+    run: async (page) => {
+      await showArabic(page, "#demo-LayoutCustomiser")
+      const card = page.locator("#demo-LayoutCustomiser")
+      await card.locator(`[data-e2e="layout-open"]`).click()
+      const dialog = page.locator(`dialog[data-e2e="layout-customiser"]`)
+      await dialog.waitFor()
+      await dialog.locator(`[data-sortable-item="count"] button[role="switch"]`).click()
+      await dialog.locator(
+        `[data-sortable-item="count"] button[role="switch"][aria-checked="false"]`,
+      )
+        .waitFor()
+
+      const notes: string[] = []
+      for (const width of [360, 390]) {
+        await page.setViewportSize({ width, height: 844 })
+        await page.evaluate(() =>
+          new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+        )
+        const trigger = dialog.locator(
+          `[data-sortable-item="count"] [data-sortable-move] button[aria-haspopup="menu"]`,
+        )
+        const box = await trigger.boundingBox()
+        if (box === null || box.width < 44 || box.height < 44) {
+          throw new Error(`RTL ${width}px: Move button box ${JSON.stringify(box)}, wanted >= 44`)
+        }
+        const check = await dialog.evaluate((el) => {
+          const row = el.querySelector(`[data-sortable-item="count"]`)
+          const title = row?.querySelector(`[data-sortable-handle] + div span`)
+          const badge = title?.nextElementSibling
+          const titleRect = title?.getBoundingClientRect()
+          const badgeRect = badge?.getBoundingClientRect()
+          return {
+            pageOverflow: document.documentElement.scrollWidth -
+              document.documentElement.clientWidth,
+            dialogOverflow: el.scrollWidth - el.clientWidth,
+            titleWidth: titleRect?.width ?? 0,
+            badgeBelow: badgeRect !== undefined && titleRect !== undefined &&
+              badgeRect.top >= titleRect.bottom - 1,
+          }
+        })
+        if (
+          check.pageOverflow > 0 || check.dialogOverflow > 0 || check.titleWidth < 40 ||
+          !check.badgeBelow
+        ) {
+          throw new Error(`RTL ${width}px: ${JSON.stringify(check)}`)
+        }
+        if (width === 390) {
+          notes.push(`390px: ${await axeCleanIn(page, `dialog[data-e2e="layout-customiser"]`)}`)
+        } else {
+          notes.push(`360px: ${Math.round(box.width)}x${Math.round(box.height)}`)
+        }
+      }
+      return notes.join("; ")
     },
   },
   {

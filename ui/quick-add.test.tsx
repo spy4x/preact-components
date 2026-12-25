@@ -2,7 +2,12 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { parseQuickAdd, QuickAddPriority } from "@spy4x/platform/universal/quick-add"
 import { render } from "preact-render-to-string"
-import { quickAddDueLabel, quickAddParts, quickAddSucceeded } from "./quick-add-internals.ts"
+import {
+  quickAddDueLabel,
+  quickAddParts,
+  quickAddSucceeded,
+  shouldFocusQuickAdd,
+} from "./quick-add-internals.ts"
 import { defaultQuickAddLabels, QuickAdd, type QuickAddLabels } from "./quick-add.tsx"
 
 const ZONE = "Asia/Ho_Chi_Minh"
@@ -109,6 +114,34 @@ describe("quickAddSucceeded", () => {
   })
 })
 
+describe("shouldFocusQuickAdd", () => {
+  const doc: { body: unknown } = { body: null }
+  const body = { isConnected: true, ownerDocument: doc }
+  doc.body = body
+  const element = (isConnected = true) => ({ isConnected, ownerDocument: doc })
+  const inside = element()
+  const outside = element()
+  const form = { contains: (node: unknown) => node === inside }
+
+  it("returns true when focus is null, on body, or on a disconnected node", () => {
+    expect(shouldFocusQuickAdd(null, form)).toBe(true)
+    expect(shouldFocusQuickAdd(body, form)).toBe(true)
+    expect(shouldFocusQuickAdd(element(false), form)).toBe(true)
+  })
+
+  it("returns true when focus is still inside the form", () => {
+    expect(shouldFocusQuickAdd(inside, form)).toBe(true)
+  })
+
+  it(
+    "returns false when focus is on another connected control outside the form or form is null",
+    () => {
+      expect(shouldFocusQuickAdd(outside, form)).toBe(false)
+      expect(shouldFocusQuickAdd(inside, null)).toBe(false)
+    },
+  )
+})
+
 describe("QuickAdd", () => {
   it("names the field and the button with the English defaults", () => {
     const html = render(<QuickAdd onAdd={() => {}} zone={ZONE} />)
@@ -198,5 +231,11 @@ describe("QuickAdd", () => {
       expect(html).toContain(`data-e2e="${hook}"`)
     }
     expect(html).not.toContain(`data-e2e="quick-add`)
+  })
+
+  it("posts its form so a submit before scripts load never puts typed text in the URL", () => {
+    const html = render(<QuickAdd onAdd={() => {}} zone={ZONE} />)
+
+    expect(html).toMatch(/<form[^>]*\smethod="post"/)
   })
 })

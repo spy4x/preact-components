@@ -373,6 +373,7 @@ export const CLASSES: readonly string[] = [
   "pc-label",
   "pc-link",
   "pc-num",
+  "pc-progress-indeterminate",
   "pc-prose",
   "pc-radio",
   "pc-scroll-pb-tab-bar",

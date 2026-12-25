@@ -47,20 +47,21 @@ async function staysClosed(page: Page, field: Locator) {
   if (expanded !== "false") throw new Error(`focus opened the list (aria-expanded ${expanded})`)
 }
 
-/** Scroll positions of the dialog, the page and the field's popup, with the popup's active row. */
+/** Scroll positions of the modal body, the page and the field's popup, with the popup's active row. */
 function scrolls(page: Page) {
   return page.evaluate((selector) => {
     const dialog = document.querySelector(selector)!
+    const body = dialog.querySelector(":scope > div")!
     const input = dialog.querySelector(`[role="combobox"]`)!
     const list = document.getElementById(input.getAttribute("aria-controls")!)!
     const active = document.getElementById(input.getAttribute("aria-activedescendant") ?? "")
     const box = list.getBoundingClientRect()
     const row = active?.getBoundingClientRect()
-    const shownTop = dialog.getBoundingClientRect().top + dialog.clientTop
-    const shownBottom = shownTop + dialog.clientHeight
+    const shownTop = body.getBoundingClientRect().top + body.clientTop
+    const shownBottom = shownTop + body.clientHeight
     return {
-      dialogTop: dialog.scrollTop,
-      dialogScrolls: dialog.scrollHeight > dialog.clientHeight,
+      dialogTop: body.scrollTop,
+      dialogScrolls: body.scrollHeight > body.clientHeight,
       pageY: globalThis.scrollY,
       listTop: list.scrollTop,
       rowHeight: row?.height ?? 0,

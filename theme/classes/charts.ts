@@ -21,6 +21,7 @@ export const CLASSES: readonly string[] = [
   "[--chart-6:#9a5b00]",
   "[--chart-7:#0b8aa0]",
   "[--chart-8:#6b7a00]",
+  "[background-color:attr(data-bg_type(<color>),var(--color-surface,oklch(1_0_0)))]",
   "[clip-path:inset(0_--spacing(3))]",
   "[color:attr(data-text_type(<color>),var(--color-muted-foreground,oklch(0.551_0.027_264.364)))]",
   "[inset-inline-start:attr(data-at_type(<percentage>))]",

@@ -17,6 +17,8 @@ export default {
   "AttachmentList.removeItem": "Удалить",
   "AttachmentList.retry": "Повторить",
   "AttachmentList.retryFile": "Загрузить {name} ещё раз",
+  "AttachmentList.uploadFailed": "{name}: {reason}",
+  "AttachmentList.uploaded": "Файл {name} загружен.",
   "AttachmentList.uploading": "Загружаем, {percent}%",
   "AttachmentList.uploadingUnknown": "Загружаем",
   "AttachmentList.waiting": "В очереди на загрузку",
@@ -147,6 +149,19 @@ export default {
   "CurrencyField.recent": "Недавние",
   "CurrencyField.required": "Выберите валюту",
   "DataTable.empty": "Строк пока нет",
+  "DataTable.noResults": "Нет результатов",
+  "DataTable.pageRowCount": {
+    "one": "{count} строка, страница {page} из {pages}",
+    "few": "{count} строки, страница {page} из {pages}",
+    "many": "{count} строк, страница {page} из {pages}",
+    "other": "{count} строки, страница {page} из {pages}",
+  },
+  "DataTable.rowCount": {
+    "one": "{count} строка",
+    "few": "{count} строки",
+    "many": "{count} строк",
+    "other": "{count} строки",
+  },
   "DateRangePicker.apply": "Применить",
   "DateRangePicker.cancel": "Отмена",
   "DateRangePicker.earlierOccurrence": "Первый раз, до перевода часов назад",
@@ -378,9 +393,13 @@ export default {
   "KanbanBoard.dropped":
     "Карточка «{item}» перемещена в колонку «{column}», место {position} из {total}.",
   "KanbanBoard.instructions":
-    "Чтобы взять карточку, нажмите Пробел или Enter. Двигайте её стрелками, отпустите Пробелом или Enter, а Esc вернёт её на место.",
+    "Чтобы взять карточку, нажмите Пробел или Enter, чтобы двигать её — стрелки, чтобы отпустить — Пробел или Enter, а чтобы вернуть на место — Esc. Ещё можно воспользоваться меню «Переместить».",
   "KanbanBoard.instructionsWithOpen":
-    "Чтобы открыть карточку, нажмите Enter, а чтобы взять — Пробел. Двигайте её стрелками, отпустите Пробелом, а Esc вернёт её на место.",
+    "Чтобы открыть карточку, нажмите Enter или кликните по ней, а чтобы взять — Пробел. Двигайте её стрелками, отпустите Пробелом, а Esc вернёт её на место. Ещё можно воспользоваться меню «Переместить».",
+  "KanbanBoard.moveDown": "Переместить вниз",
+  "KanbanBoard.moveMenu": "Переместить «{item}»",
+  "KanbanBoard.moveTo": "Переместить в «{column}»",
+  "KanbanBoard.moveUp": "Переместить вверх",
   "KanbanBoard.moved": "«{item}»: колонка «{column}», место {position} из {total}.",
   "KanbanBoard.pickedUp":
     "Вы взяли карточку «{item}». Колонка «{column}», место {position} из {total}.",
@@ -569,7 +588,10 @@ export default {
   "SortableList.dropped": "«{item}» теперь на месте {position} из {total}.",
   "SortableList.handle": "Переместить «{item}»",
   "SortableList.instructions":
-    "Чтобы взять пункт, нажмите Пробел или Enter. Двигайте его стрелками, отпустите Пробелом или Enter, а Esc отменит перемещение.",
+    "Чтобы взять пункт, нажмите Пробел или Enter. Двигайте его стрелками, отпустите Пробелом или Enter, а Esc отменит перемещение. Ещё можно воспользоваться меню «Переместить».",
+  "SortableList.moveDown": "Переместить вниз",
+  "SortableList.moveMenu": "Переместить «{item}»",
+  "SortableList.moveUp": "Переместить вверх",
   "SortableList.moved": "«{item}» на месте {position} из {total}.",
   "SortableList.pickedUp": "Вы взяли «{item}», место {position} из {total}.",
   "StatusMark.archived": "В архиве",

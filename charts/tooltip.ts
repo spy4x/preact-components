@@ -85,6 +85,7 @@ export interface StyleAttrs {
   width?: string
   height?: string
   color?: string
+  backgroundColor?: string
 }
 
 /**
@@ -98,6 +99,7 @@ export function styleProps(styles: StyleAttrs) {
     "data-width": styles.width,
     "data-height": styles.height,
     "data-text": styles.color,
+    "data-bg": styles.backgroundColor,
     ref(element: HTMLElement | SVGElement | null) {
       if (element) Object.assign(element.style, styles)
     },

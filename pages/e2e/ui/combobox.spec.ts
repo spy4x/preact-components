@@ -35,6 +35,7 @@ function comboboxAndFormGapSpecs(): Spec[] {
         }
       },
     },
+    ...lateCreateSpecs(),
     {
       name: "Combobox: Tab skips a disabled field and disabling a search restores the selection",
       pageId: "ui",
@@ -113,13 +114,16 @@ function comboboxAndFormGapSpecs(): Spec[] {
       run: async (page) => {
         const card = page.locator("#demo-Combobox")
         const field = card.locator("#guide-combobox-fetch")
+        const listbox = card.locator("#guide-combobox-fetch-listbox")
         // The field's own clear button, beside the input: every field on the card has one.
         const clear = field.locator("xpath=..").getByRole("button", { name: "Clear selection" })
         const note = card.locator(`[data-e2e="combobox-fetch"]`)
         const cleared = async (expected: number, how: string) => {
-          await note.filter({ hasText: /· nothing selected$/ }).waitFor()
+          // Wait until options finish loading so an open list cannot stay hidden as an empty panel.
+          await note.filter({ hasText: /^\d+ options · nothing selected$/ }).waitFor()
           const calls = await countedCalls(card)
           if (calls !== expected) throw new Error(`${calls} calls after clearing ${how}`)
+          await assertClosed(field, listbox, `clearing ${how}`)
         }
 
         await field.click()
@@ -159,13 +163,50 @@ function comboboxAndFormGapSpecs(): Spec[] {
       pageId: "ui",
       run: async (page) => {
         const field = page.locator("#guide-combobox-coin")
+        const listbox = page.locator("#guide-combobox-coin-listbox")
         const clear = field.locator("xpath=..").getByRole("button", { name: "Clear selection" })
         await clear.click()
         // The button goes with the selection, so its leaving is the sign the click was handled.
         await clear.waitFor({ state: "detached" })
-        const focused = await page.evaluate(() => document.activeElement?.id ?? "nothing")
-        if (focused !== "guide-combobox-coin") throw new Error(`focus is on "${focused}"`)
+        const focusedClosed = await page.evaluate(() => document.activeElement?.id ?? "nothing")
+        if (focusedClosed !== "guide-combobox-coin") {
+          throw new Error(`clearing the closed field left focus on "${focusedClosed}"`)
+        }
+        await assertClosed(field, listbox, "clearing the closed field")
+
+        // Pick with the keyboard so this spec stays independent of option-row clicks.
+        await field.press("ArrowDown")
+        await field.press("Enter")
         await field.and(page.locator(`[aria-expanded="false"]`)).waitFor()
+        await field.click()
+        await field.and(page.locator(`[aria-expanded="true"]`)).waitFor()
+        await listbox.waitFor({ state: "visible" })
+        await clear.click()
+        await clear.waitFor({ state: "detached" })
+        const focusedOpen = await page.evaluate(() => document.activeElement?.id ?? "nothing")
+        if (focusedOpen !== "guide-combobox-coin") {
+          throw new Error(`clearing the open field left focus on "${focusedOpen}"`)
+        }
+        await assertClosed(field, listbox, "clearing the open field")
+      },
+    },
+    {
+      name: "Combobox: clicking an option picks it and closes the list",
+      pageId: "ui",
+      run: async (page) => {
+        const field = page.locator("#guide-combobox-coin")
+        const listbox = page.locator("#guide-combobox-coin-listbox")
+        await field.click()
+        await listbox.waitFor({ state: "visible" })
+        await listbox.getByRole("option", { name: "ETH", exact: true }).click()
+        await page.evaluate(() =>
+          new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+        )
+        const value = await field.inputValue()
+        if (value !== "ETH") {
+          throw new Error(`clicking ETH left input value "${value}", expected "ETH"`)
+        }
+        await assertClosed(field, listbox, "clicking ETH")
       },
     },
     {
@@ -210,6 +251,188 @@ function comboboxAndFormGapSpecs(): Spec[] {
         return `${gap} px`
       },
     })),
+  ]
+}
+
+/**
+ * Waits two animation frames so a promise continuation and any render it triggers have settled.
+ */
+async function flushFrames(page: Page): Promise<void> {
+  await page.evaluate(() =>
+    new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+  )
+}
+
+/**
+ * Picking an item, clearing or typing while `onCreate` is pending cancels it so a late resolve or
+ * reject cannot override the field, and a second create started after typing still applies.
+ */
+function lateCreateSpecs(): Spec[] {
+  const category = (page: Page) => {
+    const card = page.locator("#demo-Combobox")
+    const field = card.locator("#guide-combobox-category")
+    const list = card.locator("#guide-combobox-category-listbox")
+    return {
+      card,
+      field,
+      list,
+      clear: field.locator("xpath=..").getByRole("button", { name: "Clear selection" }),
+      fail: card.getByRole("checkbox", { name: "Make the next create fail" }),
+      note: card.locator(`[data-e2e="controlled-value"]`, { hasText: /^category: / }),
+    }
+  }
+  const waitSettle = async (
+    list: Locator,
+    note: Locator,
+    fail: Locator,
+    name: string,
+    shouldFail: boolean,
+  ) => {
+    if (shouldFail) await fail.and(fail.page().locator(":not(:checked)")).waitFor()
+    else await note.filter({ hasText: `created: ${name}` }).waitFor()
+    await flushFrames(list.page())
+    if (await list.locator('[role="option"][aria-busy="true"]').count() !== 0) {
+      throw new Error(`Create for ${name} stayed busy after settling`)
+    }
+  }
+  return [
+    {
+      name: "Combobox: picking an item during Create ignores a late success or failure",
+      pageId: "ui",
+      run: async (page) => {
+        const { field, list, fail, note } = category(page)
+        for (
+          const { name, match, shouldFail } of [
+            { name: "Gi", match: "Gifts", shouldFail: false },
+            { name: "Ch", match: "Charity", shouldFail: true },
+          ]
+        ) {
+          if (shouldFail) await fail.check()
+          await field.fill(name)
+          const finish = await holdTimer(page, 800)
+          await list.locator('[role="option"]', { hasText: `Create “${name}”` }).click()
+          await list.locator('[role="option"][aria-busy="true"]').waitFor()
+          await list.locator('[role="option"]', { hasText: match }).click()
+          await note.filter({ hasText: new RegExp(`^category: ${match}\\b`) }).waitFor()
+          await finish()
+          await waitSettle(list, note, fail, name, shouldFail)
+          const expected = `${match} (Other)`
+          if (await field.inputValue() !== expected || await field.getAttribute("aria-invalid")) {
+            throw new Error(
+              `Late Create for ${name} overrode picked "${expected}" with "${await field
+                .inputValue()}"`,
+            )
+          }
+          const text = (await note.textContent())?.trim() ?? ""
+          if (!text.startsWith(`category: ${match}`)) {
+            throw new Error(`Late Create for ${name} changed note to "${text}"`)
+          }
+        }
+      },
+    },
+    {
+      name: "Combobox: clearing during Create ignores a late success or failure",
+      pageId: "ui",
+      run: async (page) => {
+        const { field, list, clear, fail, note } = category(page)
+        for (
+          const { name, shouldFail } of [
+            { name: "Gym", shouldFail: false },
+            { name: "Travel", shouldFail: true },
+          ]
+        ) {
+          if (shouldFail) await fail.check()
+          await field.fill(name)
+          const finish = await holdTimer(page, 800)
+          await field.press("Enter")
+          await list.locator('[role="option"][aria-busy="true"]').waitFor()
+          await clear.click()
+          await clear.waitFor({ state: "detached" })
+          await note.filter({ hasText: /^category: \(none\)/ }).waitFor()
+          await finish()
+          await waitSettle(list, note, fail, name, shouldFail)
+          if (await field.inputValue() !== "" || await field.getAttribute("aria-invalid")) {
+            throw new Error(
+              `Late Create for ${name} overrode clear with "${await field.inputValue()}"`,
+            )
+          }
+          const text = (await note.textContent())?.trim() ?? ""
+          if (!text.startsWith("category: (none)")) {
+            throw new Error(`Late Create for ${name} changed note to "${text}"`)
+          }
+        }
+      },
+    },
+    {
+      name:
+        "Combobox: typing during Create ignores a late success or failure, and a second Create wins",
+      pageId: "ui",
+      run: async (page) => {
+        const { field, list, fail, note } = category(page)
+        const selected = (await note.textContent())?.trim() ?? ""
+        for (
+          const { name, typed, shouldFail } of [
+            { name: "Pilates", typed: "Yoga", shouldFail: false },
+            { name: "Boxing", typed: "Swimming", shouldFail: true },
+          ]
+        ) {
+          if (shouldFail) {
+            await field.press("Escape")
+            await field.and(page.locator(`[aria-expanded="false"]`)).waitFor()
+            await fail.check()
+          }
+          await field.fill(name)
+          const finish = await holdTimer(page, 800)
+          await field.press("Enter")
+          await list.locator('[role="option"][aria-busy="true"]').waitFor()
+          await field.fill(typed)
+          await finish()
+          await waitSettle(list, note, fail, name, shouldFail)
+          if (await field.inputValue() !== typed || await field.getAttribute("aria-invalid")) {
+            throw new Error(
+              `Late Create for ${name} overrode typing "${typed}" with "${await field
+                .inputValue()}"`,
+            )
+          }
+          const text = (await note.textContent())?.trim() ?? ""
+          if (!text.startsWith(selected)) {
+            throw new Error(`Late Create for ${name} changed note to "${text}"`)
+          }
+        }
+
+        // Queue two 800 ms timers so the first create resolves while the second is still pending.
+        type Queued = typeof globalThis & { e2eTimerQueue?: Array<() => void> }
+        await page.evaluate(() => {
+          const queue: Array<() => void> = []
+          const realSet = globalThis.setTimeout
+          ;(globalThis as Queued).e2eTimerQueue = queue
+          globalThis.setTimeout = ((handler: TimerHandler, ms?: number, ...rest: unknown[]) => {
+            if (ms !== 800 || typeof handler !== "function") return realSet(handler, ms, ...rest)
+            queue.push(() => handler(...rest))
+            if (queue.length >= 2) globalThis.setTimeout = realSet
+            return 0
+          }) as typeof globalThis.setTimeout
+        })
+        await field.fill("Rowing")
+        await field.press("Enter")
+        await page.waitForFunction(() => ((globalThis as Queued).e2eTimerQueue?.length ?? 0) >= 1)
+        await field.fill("Cycling")
+        await field.press("Enter")
+        await page.waitForFunction(() => ((globalThis as Queued).e2eTimerQueue?.length ?? 0) >= 2)
+        await page.evaluate(() => (globalThis as Queued).e2eTimerQueue?.[0]())
+        await note.filter({ hasText: "created: Rowing" }).waitFor()
+        await flushFrames(page)
+        if (await field.inputValue() !== "Cycling") {
+          throw new Error(`First create replaced "Cycling" with "${await field.inputValue()}"`)
+        }
+        await page.evaluate(() => {
+          const fire = (globalThis as Queued).e2eTimerQueue?.[1]
+          delete (globalThis as Queued).e2eTimerQueue
+          fire?.()
+        })
+        await note.filter({ hasText: /^category: Cycling, created: Cycling$/ }).waitFor()
+      },
+    },
   ]
 }
 
@@ -333,6 +556,18 @@ function openingSpecs(): Spec[] {
       },
     },
   ]
+}
+
+/**
+ * Fails immediately when a combobox still reports `aria-expanded` other than `"false"` or leaves
+ * its listbox visible.
+ */
+async function assertClosed(field: Locator, listbox: Locator, how: string): Promise<void> {
+  const problems: string[] = []
+  const expanded = await field.getAttribute("aria-expanded")
+  if (expanded !== "false") problems.push(`aria-expanded="${expanded}"`)
+  if (await listbox.isVisible()) problems.push("listbox visible")
+  if (problems.length > 0) throw new Error(`${how} left the list open (${problems.join(", ")})`)
 }
 
 /**
@@ -536,6 +771,17 @@ function clearTargetSpecs(): Spec[] {
         const clear = wrapper.getByRole("button")
         const chevron = wrapper.locator("svg[aria-hidden='true']").last()
 
+        const assertChevronOpens = async (widthLabel: string) => {
+          await field.and(page.locator(`[aria-expanded="false"]`)).waitFor()
+          const chevronBox = await chevron.boundingBox()
+          if (!chevronBox) throw new Error(`${dir} ${widthLabel}: chevron has no box`)
+          await page.mouse.click(
+            chevronBox.x + chevronBox.width / 2,
+            chevronBox.y + chevronBox.height / 2,
+          )
+          await field.and(page.locator(`[aria-expanded="true"]`)).waitFor()
+        }
+
         await page.setViewportSize({ width: 1440, height: 900 })
         await field.scrollIntoViewIfNeeded()
         const desktopBox = await clear.boundingBox()
@@ -543,6 +789,9 @@ function clearTargetSpecs(): Spec[] {
           throw new Error(`${dir} 1440 px: clear button is ${JSON.stringify(desktopBox)}`)
         }
         await assertTrailingControls(field, clear, chevron, rtl, `${dir} 1440 px selected`)
+        await assertChevronOpens("1440 px")
+        await field.press("Escape")
+        await field.and(page.locator(`[aria-expanded="false"]`)).waitFor()
 
         for (const width of [390, 360]) {
           await page.setViewportSize({ width, height: 844 })
@@ -572,14 +821,7 @@ function clearTargetSpecs(): Spec[] {
         await assertTrailingControls(field, clear, chevron, rtl, `${dir} 390 px long query`)
 
         await field.press("Escape")
-        await field.and(page.locator(`[aria-expanded="false"]`)).waitFor()
-        const chevronBox = await chevron.boundingBox()
-        if (!chevronBox) throw new Error(`${dir} 390 px: chevron has no box`)
-        await page.mouse.click(
-          chevronBox.x + chevronBox.width / 2,
-          chevronBox.y + chevronBox.height / 2,
-        )
-        await field.and(page.locator(`[aria-expanded="true"]`)).waitFor()
+        await assertChevronOpens("390 px")
 
         await clear.click()
         await clear.waitFor({ state: "detached" })
@@ -615,11 +857,116 @@ function clearTargetSpecs(): Spec[] {
   }]
 }
 
+/**
+ * Checks that `Combobox` flips its listbox and empty-message panel upward near the bottom of a
+ * 390×844 phone viewport (in LTR and RTL) and reopens downward once scrolled to a roomier spot.
+ */
+function flipUpSpecs(): Spec[] {
+  return [{
+    name:
+      "Combobox at 390×844: flips upward near the bottom in LTR and RTL, reopens downward with room, and flips its empty message panel upward too",
+    pageId: "ui",
+    run: async (page) => {
+      const checkDirection = async (rtl: boolean) => {
+        const dir = rtl ? "RTL" : "LTR"
+        if (rtl) {
+          await page.goto(new URL("?dir=rtl#/ui", page.url()).href)
+          await page.locator(`html[dir="rtl"][data-hydrated="true"]`).waitFor()
+        }
+        await page.setViewportSize({ width: 390, height: 844 })
+        const field = page.locator("#guide-combobox-coin")
+        const wrapper = field.locator("xpath=..")
+        const list = page.locator("#guide-combobox-coin-listbox")
+        const emptyMessage = page.locator("#guide-combobox-coin-status p")
+          .filter({ hasText: "No coin matches “zzz”" })
+        await page.evaluate(async () => {
+          document.documentElement.style.scrollBehavior = "auto"
+          await document.fonts.ready
+        })
+
+        const placeAt = async (up: boolean) => {
+          await field.scrollIntoViewIfNeeded()
+          return await wrapper.evaluate(async (el, up) => {
+            const viewport = document.documentElement.clientHeight
+            const rect = el.getBoundingClientRect()
+            globalThis.scrollBy({
+              top: up ? rect.bottom - viewport + 16 : rect.top - 120,
+              behavior: "instant",
+            })
+            await new Promise((resolve) => requestAnimationFrame(resolve))
+            const placed = el.getBoundingClientRect()
+            return { top: placed.top, bottom: placed.bottom, viewport }
+          }, up)
+        }
+
+        const assertPlaced = async (
+          panel: Locator,
+          up: boolean,
+          label: string,
+        ) => {
+          await panel.waitFor()
+          const result = await panel.evaluate((el, fieldEl) => {
+            if (!fieldEl) throw new Error("missing field wrapper")
+            const p = el.getBoundingClientRect()
+            const t = fieldEl.getBoundingClientRect()
+            return {
+              hasAttr: el.hasAttribute("data-opens-up"),
+              panelTop: p.top,
+              panelBottom: p.bottom,
+              panelHeight: p.height,
+              triggerTop: t.top,
+              triggerBottom: t.bottom,
+              viewport: document.documentElement.clientHeight,
+            }
+          }, await wrapper.elementHandle())
+          const needed = result.panelHeight + 8
+          const below = result.viewport - result.triggerBottom
+          const precondition = up ? below < needed && result.triggerTop >= needed : below >= needed
+          const placed = up
+            ? result.hasAttr && result.panelBottom <= result.triggerTop
+            : !result.hasAttr && result.panelTop >= result.triggerBottom
+          const onScreen = result.panelTop >= 0 && result.panelBottom <= result.viewport
+          if (!precondition || !placed || !onScreen) {
+            throw new Error(
+              `${dir} ${label}: expected ${up ? "up" : "down"} on screen, got ${
+                JSON.stringify(result)
+              }`,
+            )
+          }
+        }
+
+        await placeAt(true)
+        await field.click()
+        await assertPlaced(list, true, "listbox near bottom")
+        if (!rtl) await axeCleanIn(page, `div:has(> div > #guide-combobox-coin)`)
+
+        // Narrow to zero matches near the bottom: the message panel flips upward too.
+        await field.pressSequentially("zzz")
+        await assertPlaced(emptyMessage, true, "empty message near bottom")
+
+        await field.press("Escape")
+        await emptyMessage.waitFor({ state: "detached" })
+        await list.waitFor({ state: "hidden" })
+
+        await placeAt(false)
+        await field.click()
+        await assertPlaced(list, false, "listbox with room below")
+        await field.press("Escape")
+        await list.waitFor({ state: "hidden" })
+      }
+
+      await checkDirection(false)
+      await checkDirection(true)
+    },
+  }]
+}
+
 export const specs: readonly Spec[] = [
   ...comboboxAndFormGapSpecs(),
   ...disabledOptionSpecs(),
   ...prehydrationTextSpecs(),
   ...clearTargetSpecs(),
+  ...flipUpSpecs(),
   {
     name: "Combobox: the clear button reached by Tab shows the house focus ring, not an outline",
     pageId: "ui",
