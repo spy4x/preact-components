@@ -410,21 +410,17 @@ describe("attachmentAnnouncement", () => {
 
     const russian = createTranslator({
       language: "ru",
-      catalogs: [{
-        source: en,
-        translation: {
-          ...ru,
-          "AttachmentList.uploaded": "Файл {name} загружен.",
-          "AttachmentList.uploadFailed": "{name}: ошибка — {reason}",
-        },
-      }],
+      catalogs: [{ source: en, translation: ru }],
     })
-    expect(russian.t("AttachmentList.uploaded", { name: "scan.pdf" })).toBe(
-      "Файл scan.pdf загружен.",
-    )
+    const russianWords = {
+      failed: russian.t("AttachmentList.failed"),
+      uploaded: (name: string) => russian.t("AttachmentList.uploaded", { name }),
+      uploadFailed: (name: string, reason: string) =>
+        russian.t("AttachmentList.uploadFailed", { name, reason }),
+    }
     expect(
-      russian.t("AttachmentList.uploadFailed", { name: "scan.pdf", reason: "нет сети" }),
-    ).toBe("scan.pdf: ошибка — нет сети")
+      attachmentAnnouncement(before, [image, { ...pdf, status: "failed" }], russianWords),
+    ).toBe("Файл tickets.png загружен. scan.pdf: Не получилось загрузить.")
   })
 })
 
