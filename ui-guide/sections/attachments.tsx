@@ -6,6 +6,7 @@
 import {
   type AttachmentItem,
   AttachmentList,
+  Button,
   FileInput,
   type FileRejection,
   Stack,
@@ -162,7 +163,22 @@ function AttachmentListDemo() {
           })
         }}
       />
-      <p class="text-xs text-muted" data-e2e="attachments-last">Last action: {last.value}</p>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            patch("019a1f2e-7002-7a10-8b2c-3d4e5f607003", {
+              status: "failed",
+              error: "Connection lost.",
+            })
+            last.value = "failed map.jpg"
+          }}
+        >
+          Simulate failed upload
+        </Button>
+        <p class="text-xs text-muted" data-e2e="attachments-last">Last action: {last.value}</p>
+      </div>
     </Stack>
   )
 }

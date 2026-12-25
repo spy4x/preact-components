@@ -4,9 +4,13 @@ import { describe, it } from "@std/testing/bdd"
 import type { SortRule } from "@spy4x/platform/universal/sort"
 import { type ComponentChild, options, type VNode } from "preact"
 import { render } from "preact-render-to-string"
+import { createTranslator } from "@spy4x/platform/universal/i18n"
+import en from "./i18n/en.ts"
 import {
   DataTable,
+  dataTableAnnouncement,
   type DataTableColumn,
+  type DataTableLabels,
   type DataTableProps,
   rowKeyAttribute,
 } from "./data-table.tsx"
@@ -1087,6 +1091,109 @@ describe("DataTable", () => {
       )
       expect(html).toContain("No rows to show")
     })
+  })
+
+  describe("announcements", () => {
+    it("renders an empty polite live region on initial render, between content and pager", () => {
+      const html = render(
+        <DataTable
+          columns={columns}
+          rows={sevenInvoices}
+          rowKey={(row) => row.id}
+          sort={[]}
+          onSortChange={noop}
+          caption="Invoices"
+          paging={{ page: 1, pageSize: 3, onChange: noop }}
+        />,
+      )
+      const statusTag =
+        '<p class="sr-only" role="status" aria-live="polite" aria-atomic="true" data-e2e="data-table-status"></p>'
+      expect(html).toContain(statusTag)
+      expect(html.indexOf("</table>")).toBeLessThan(html.indexOf(statusTag))
+      expect(html.indexOf(statusTag)).toBeLessThan(html.indexOf("<nav"))
+
+      const emptyHtml = render(
+        <DataTable
+          columns={columns}
+          rows={[]}
+          rowKey={(row) => row.id}
+          sort={[]}
+          onSortChange={noop}
+          caption="Invoices"
+        />,
+      )
+      expect(emptyHtml).toContain(statusTag)
+      expect(emptyHtml).toContain("No rows to show")
+    })
+
+    it("omits the live region when announce is false", () => {
+      const html = render(
+        <DataTable
+          columns={columns}
+          rows={rows}
+          rowKey={(row) => row.id}
+          sort={[]}
+          onSortChange={noop}
+          caption="Invoices"
+          announce={false}
+        />,
+      )
+      expect(html).not.toContain('data-e2e="data-table-status"')
+    })
+  })
+})
+
+describe("dataTableAnnouncement", () => {
+  const words: Required<DataTableLabels> = {
+    noResults: "No results",
+    rowCount: (count) => count === 1 ? "1 row" : `${count} rows`,
+    pageRowCount: (count, page, pages) =>
+      count === 1 ? `1 row, page ${page} of ${pages}` : `${count} rows, page ${page} of ${pages}`,
+  }
+
+  it("formats empty, single-page, and multi-page row counts", () => {
+    expect(dataTableAnnouncement(0, undefined, undefined, words)).toBe("No results")
+    expect(dataTableAnnouncement(0, 1, 0, words)).toBe("No results")
+    expect(dataTableAnnouncement(1, undefined, undefined, words)).toBe("1 row")
+    expect(dataTableAnnouncement(5, undefined, undefined, words)).toBe("5 rows")
+    expect(dataTableAnnouncement(3, 1, 1, words)).toBe("3 rows")
+    expect(dataTableAnnouncement(8, 2, 3, words)).toBe("8 rows, page 2 of 3")
+    expect(dataTableAnnouncement(1, 1, 2, words)).toBe("1 row, page 1 of 2")
+  })
+
+  it("uses custom labels and catalog plural rules", () => {
+    const custom: Required<DataTableLabels> = {
+      noResults: "Nothing found",
+      rowCount: (count) => `${count} items`,
+      pageRowCount: (count, page, pages) => `${count} items (${page}/${pages})`,
+    }
+    expect(dataTableAnnouncement(0, undefined, undefined, custom)).toBe("Nothing found")
+    expect(dataTableAnnouncement(2, 1, 1, custom)).toBe("2 items")
+    expect(dataTableAnnouncement(9, 2, 3, custom)).toBe("9 items (2/3)")
+
+    const translator = createTranslator({
+      language: "en",
+      catalogs: [{ source: en }],
+    })
+    expect(
+      dataTableAnnouncement(1, 1, 2, {
+        noResults: translator.t("DataTable.noResults"),
+        rowCount: (count) => translator.t("DataTable.rowCount", { count }),
+        pageRowCount: (count, page, pages) =>
+          translator.t("DataTable.pageRowCount", { count, page, pages }),
+      }),
+    ).toBe("1 row, page 1 of 2")
+    expect(
+      dataTableAnnouncement(5, 2, 2, {
+        noResults: translator.t("DataTable.noResults"),
+        rowCount: (count) => translator.t("DataTable.rowCount", { count }),
+        pageRowCount: (count, page, pages) =>
+          translator.t("DataTable.pageRowCount", { count, page, pages }),
+      }),
+    ).toBe("5 rows, page 2 of 2")
+    expect(translator.t("DataTable.noResults")).toBe("No results")
+    expect(translator.t("DataTable.rowCount", { count: 1 })).toBe("1 row")
+    expect(translator.t("DataTable.rowCount", { count: 4 })).toBe("4 rows")
   })
 })
 

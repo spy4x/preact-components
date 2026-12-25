@@ -8,9 +8,11 @@ import ru from "./i18n/ru.ts"
 import { I18nContext } from "./i18n.tsx"
 import {
   ATTACHMENT_LIST_LABELS,
+  attachmentAnnouncement,
   attachmentImages,
   type AttachmentItem,
   AttachmentList,
+  type AttachmentStatus,
 } from "./attachment-list.tsx"
 import { viewedIndex } from "./attachment-viewing.ts"
 
@@ -42,8 +44,22 @@ function row(html: string, name: string): string {
 }
 
 describe("AttachmentList", () => {
-  it("renders nothing for no files, so the caller draws its own empty state", () => {
-    expect(render(<AttachmentList id="files" items={[]} />)).toBe("")
+  it("renders only an empty polite status region for no files, so the caller draws its own empty state", () => {
+    const html = render(<AttachmentList id="files" items={[]} />)
+    expect(html).not.toContain("<ul")
+    expect(html).not.toContain("<li")
+    expect(html).toBe(
+      '<p class="sr-only" role="status" aria-live="polite" aria-atomic="true" data-e2e="attachment-list-status"></p>',
+    )
+  })
+
+  it("renders an empty live region on initial render even when items are already ready or failed", () => {
+    const html = render(
+      <AttachmentList id="files" items={[image, { ...pdf, status: "failed" }]} />,
+    )
+    expect(html).toContain(
+      '<p class="sr-only" role="status" aria-live="polite" aria-atomic="true" data-e2e="attachment-list-status"></p>',
+    )
   })
 
   it("is a list named Attachments, one item per file, and takes a list name override", () => {
@@ -313,6 +329,102 @@ describe("ATTACHMENT_LIST_LABELS", () => {
     expect(ATTACHMENT_LIST_LABELS.uploading(44.6)).toBe("Uploading, 45%")
     expect(ATTACHMENT_LIST_LABELS.uploading(140)).toBe("Uploading, 100%")
     expect(ATTACHMENT_LIST_LABELS.uploading(undefined)).toBe("Uploading")
+  })
+})
+
+describe("attachmentAnnouncement", () => {
+  const words = {
+    failed: ATTACHMENT_LIST_LABELS.failed,
+    uploaded: (name: string) => `${name} uploaded.`,
+    uploadFailed: (name: string, reason: string) => `${name}: ${reason}`,
+  }
+  const statuses = (items: readonly AttachmentItem[]) =>
+    new Map<string, AttachmentStatus>(items.map((item) => [item.id, item.status]))
+
+  for (const from of ["uploading", "waiting", "checking", "failed"] as const) {
+    it(`announces when a file moves from ${from} to ready`, () => {
+      const before = statuses([{ ...pdf, status: from }])
+      expect(attachmentAnnouncement(before, [pdf], words)).toBe("scan.pdf uploaded.")
+    })
+  }
+
+  it("announces a failed upload with its own error or the default fallback", () => {
+    const before = statuses([{ ...pdf, status: "uploading" }])
+    expect(
+      attachmentAnnouncement(
+        before,
+        [{ ...pdf, status: "failed", error: "Connection lost." }],
+        words,
+      ),
+    ).toBe("scan.pdf: Connection lost.")
+    expect(attachmentAnnouncement(before, [{ ...pdf, status: "failed" }], words)).toBe(
+      "scan.pdf: Upload failed.",
+    )
+  })
+
+  it("announces a newly added failed item, and stays silent for a newly added ready item", () => {
+    const empty = new Map<string, AttachmentStatus>()
+    expect(
+      attachmentAnnouncement(empty, [{ ...pdf, status: "failed", error: "Too large." }], words),
+    ).toBe("scan.pdf: Too large.")
+    expect(attachmentAnnouncement(empty, [{ ...pdf, status: "failed" }], words)).toBe(
+      "scan.pdf: Upload failed.",
+    )
+    expect(attachmentAnnouncement(empty, [pdf], words)).toBeNull()
+  })
+
+  it("returns null on progress ticks and unchanged statuses so a previous message stays put", () => {
+    const uploading = { ...pdf, status: "uploading" as const, progress: 20 }
+    const before = statuses([uploading])
+    expect(attachmentAnnouncement(before, [{ ...uploading, progress: 80 }], words)).toBeNull()
+    const failed = { ...pdf, status: "failed" as const }
+    expect(attachmentAnnouncement(statuses([failed]), [failed], words)).toBeNull()
+  })
+
+  it("returns an empty string when a failed file clears without another announcement", () => {
+    const before = statuses([{ ...pdf, status: "failed" }])
+    expect(attachmentAnnouncement(before, [{ ...pdf, status: "checking" }], words)).toBe("")
+    expect(attachmentAnnouncement(before, [], words)).toBe("")
+  })
+
+  it("joins multiple changes in item order and supports custom wording and catalogs", () => {
+    const before = statuses([
+      { ...image, status: "uploading" },
+      { ...pdf, status: "uploading" },
+    ])
+    expect(
+      attachmentAnnouncement(before, [
+        image,
+        { ...pdf, status: "failed", error: "Timeout." },
+      ], words),
+    ).toBe("tickets.png uploaded. scan.pdf: Timeout.")
+
+    const french = {
+      failed: "Échec.",
+      uploaded: (name: string) => `${name} envoyé.`,
+      uploadFailed: (name: string, reason: string) => `${name} : ${reason}`,
+    }
+    expect(
+      attachmentAnnouncement(before, [image, { ...pdf, status: "failed" }], french),
+    ).toBe("tickets.png envoyé. scan.pdf : Échec.")
+
+    const russian = createTranslator({
+      language: "ru",
+      catalogs: [{
+        source: en,
+        translation: {
+          ...ru,
+          "AttachmentList.uploaded": "Файл {name} загружен.",
+          "AttachmentList.uploadFailed": "{name}: ошибка — {reason}",
+        },
+      }],
+    })
+    expect(russian.t("AttachmentList.uploaded", { name: "scan.pdf" })).toBe(
+      "Файл scan.pdf загружен.",
+    )
+    expect(
+      russian.t("AttachmentList.uploadFailed", { name: "scan.pdf", reason: "нет сети" }),
+    ).toBe("scan.pdf: ошибка — нет сети")
   })
 })
 

@@ -329,6 +329,35 @@ function fileSpecs(): Spec[] {
         await focused(page, row.getByRole("button", { name: "Download scan.pdf" }))
       },
     },
+    {
+      name: "AttachmentList: live region starts empty and announces completed and failed uploads",
+      pageId: "ui",
+      run: async (page) => {
+        await pauseClock(page)
+        const status = list(page).locator(`[data-e2e="attachment-list-status"]`)
+        await status.waitFor({ state: "attached" })
+        const initial = await status.textContent()
+        if (initial !== "") {
+          throw new Error(`expected empty live region on load, got ${JSON.stringify(initial)}`)
+        }
+        const row = list(page).locator(`[data-e2e="attachment-row"]`, { hasText: "scan.pdf" })
+        await row.getByRole("button", { name: "Retry scan.pdf", exact: true }).click()
+        await row.getByText("Checking…").waitFor()
+        await page.clock.runFor(100)
+        const duringCheck = await status.textContent()
+        if (duringCheck !== "") {
+          throw new Error(
+            `expected empty live region while checking, got ${JSON.stringify(duringCheck)}`,
+          )
+        }
+        await page.clock.runFor(600)
+        await status.filter({ hasText: /^scan\.pdf uploaded\.$/ }).waitFor()
+        await list(page).getByRole("button", { name: "Simulate failed upload", exact: true })
+          .click()
+        await page.clock.runFor(100)
+        await status.filter({ hasText: /^map\.jpg: Connection lost\.$/ }).waitFor()
+      },
+    },
     ...(["light", "dark"] as const).map((palette): Spec => ({
       name:
         `FileInput's button and AttachmentList: axe finds no violation, their text's contrast included, ${palette}`,

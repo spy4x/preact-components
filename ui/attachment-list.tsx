@@ -94,6 +94,15 @@ export interface AttachmentListLabels {
   download: string
   /** The menu item that removes. Default: `"Remove"`. */
   removeItem: string
+  /**
+   * Announced when a file transitions to `"ready"`. Default: `"{name} uploaded."`.
+   */
+  uploaded?: (name: string) => string
+  /**
+   * Announced when a file becomes `"failed"`. Default: `"{name}: {reason}"`, using `item.error`
+   * or `labels.failed`.
+   */
+  uploadFailed?: (name: string, reason: string) => string
 }
 
 /**
@@ -104,7 +113,7 @@ export interface AttachmentListLabels {
  *
  * @param translator The translator to read the messages from.
  */
-function defaultLabels(translator: Translator<string>): AttachmentListLabels {
+function defaultLabels(translator: Translator<string>): Required<AttachmentListLabels> {
   const t = (key: UiKey, english: string, values?: Record<string, string | number>) =>
     translate(translator, key, english, values)
   return {
@@ -134,11 +143,13 @@ function defaultLabels(translator: Translator<string>): AttachmentListLabels {
     actions: (name) => `Actions for ${name}`,
     download: "Download",
     removeItem: "Remove",
+    uploaded: (name) => `${name} uploaded.`,
+    uploadFailed: (name, reason) => `${name}: ${reason}`,
   }
 }
 
 /** The fields of {@link AttachmentListLabels} whose message names the file. */
-const NAMED: LabelParams<AttachmentListLabels> = {
+const NAMED: LabelParams<Required<AttachmentListLabels>> = {
   retryFile: ["name"],
   progress: ["name"],
   checkingProgress: ["name"],
@@ -147,6 +158,8 @@ const NAMED: LabelParams<AttachmentListLabels> = {
   cancel: ["name"],
   remove: ["name"],
   actions: ["name"],
+  uploaded: ["name"],
+  uploadFailed: ["name", "reason"],
 }
 
 /** The English words {@link AttachmentList} shows when the caller passes none and no catalog. */
@@ -157,8 +170,8 @@ export interface AttachmentListProps {
   /** Prefix of the rows' element ids. Required and not generated, as `Field`'s `id` is. */
   id: string
   /**
-   * The files, in the order shown. An empty list renders nothing, so the caller draws its own empty
-   * state.
+   * The files, in the order shown. When empty, only the hidden status live region renders, so the
+   * caller draws its own empty state.
    */
   items: readonly AttachmentItem[]
   /** Downloads a ready file. Left out, a ready file has no download. */
@@ -224,6 +237,44 @@ export function attachmentImages(
 }
 
 /**
+ * Builds the polite status message for {@link AttachmentList} after its items change.
+ * Announces files that became `"failed"` (including newly added failed files) and existing files
+ * that finished and became `"ready"`, joined in item order. Returns `""` when a previously failed
+ * file is no longer failed and no other message fires, so a retry failure with the same reason
+ * re-announces. Returns `null` on unchanged statuses or progress ticks, leaving the current
+ * live-region text intact.
+ *
+ * @param previous Each file's status after the previous commit.
+ * @param items The list's current files, in display order.
+ * @param words Resolved `failed`, `uploaded`, and `uploadFailed` strings.
+ */
+export function attachmentAnnouncement(
+  previous: ReadonlyMap<string, AttachmentStatus>,
+  items: readonly AttachmentItem[],
+  words: Pick<AttachmentListLabels, "failed"> & {
+    uploaded: (name: string) => string
+    uploadFailed: (name: string, reason: string) => string
+  },
+): string | null {
+  const messages: string[] = []
+  const current = new Map<string, AttachmentStatus>()
+  for (const item of items) {
+    current.set(item.id, item.status)
+    const before = previous.get(item.id)
+    if (item.status === "failed" && before !== "failed") {
+      messages.push(words.uploadFailed(item.name, item.error ?? words.failed))
+    } else if (item.status === "ready" && before !== undefined && before !== "ready") {
+      messages.push(words.uploaded(item.name))
+    }
+  }
+  if (messages.length > 0) return messages.join(" ")
+  for (const [id, status] of previous) {
+    if (status === "failed" && current.get(id) !== "failed") return ""
+  }
+  return null
+}
+
+/**
  * The files attached to a record: one row each with a thumbnail or a file icon, the name, its kind
  * and size, and what it is doing — uploading with a bar, waiting, checking, failed with Retry, or
  * ready with a menu (Download, Remove). A ready image opens in {@link Lightbox}, which pages
@@ -234,10 +285,12 @@ export function attachmentImages(
  * before a removal in the caller (`ConfirmDialog`) and pass `removingId` while it runs, so focus
  * lands on the next row instead of the page's body.
  *
- * The list is a `<ul>` named by `labels.list`. Each row has at most two tab stops: the open or
- * download button (thumbnail, name and meta line in one target, described by the meta line) and
- * the row's action. Every icon-only button is named after the file. The only state it keeps is
- * whether the lightbox is open and on which image.
+ * The list is a `<ul>` named by `labels.list`. A visually hidden polite status region is always
+ * rendered, even when `items` is empty, and announces completed and failed uploads after the
+ * initial render (never progress ticks). Each row has at most two tab stops: the open or download
+ * button (thumbnail, name and meta line in one target, described by the meta line) and the row's
+ * action. Every icon-only button is named after the file. The only state it keeps is whether the
+ * lightbox is open and on which image, and the latest announcement.
  *
  * @param props See {@link AttachmentListProps}.
  */
@@ -253,10 +306,18 @@ export function AttachmentList({
   labels,
   lightboxLabels,
   class: className,
-}: AttachmentListProps): JSX.Element | null {
+}: AttachmentListProps): JSX.Element {
   const translator = useT()
-  const words = labelsFrom(translator, "AttachmentList", defaultLabels(translator), labels, NAMED)
+  const words = labelsFrom<Required<AttachmentListLabels>>(
+    translator,
+    "AttachmentList",
+    defaultLabels(translator),
+    labels,
+    NAMED,
+  )
   const list = useRef<HTMLUListElement>(null)
+  const announcement = useSignal("")
+  const previousStatuses = useRef<Map<string, AttachmentStatus> | null>(null)
   // The viewed image's id, never its position, so the lightbox stays on that image when the list
   // changes while it is open.
   const viewing = useSignal<string | null>(null)
@@ -275,48 +336,67 @@ export function AttachmentList({
     const row = list.current?.children[items.findIndex((item) => item.id === lost)]
     if (row instanceof HTMLElement) (row.querySelector<HTMLElement>(ROW_CONTROLS) ?? row).focus()
   }, [lost])
-
-  if (items.length === 0) return null
+  useEffect(() => {
+    const next = new Map(items.map((item) => [item.id, item.status]))
+    if (previousStatuses.current !== null) {
+      const message = attachmentAnnouncement(previousStatuses.current, items, words)
+      if (message !== null) announcement.value = message
+    }
+    previousStatuses.current = next
+  })
 
   return (
-    <Card class={className}>
-      <ul ref={list} aria-label={words.list} class="divide-y divide-subtle">
-        {items.map((item) => {
-          const metaId = `${id}-${item.id}-meta`
-          const opens = images.some((image) => image.id === item.id)
-          const downloads = !opens && item.status === "ready" && onDownload !== undefined &&
-            !isImage(item)
-          return (
-            <Row
-              key={item.id}
-              item={item}
-              words={words}
-              metaId={metaId}
-              label={opens
-                ? words.open(item.name)
-                : downloads
-                ? words.downloadFile(item.name)
-                : undefined}
-              onPress={() => opens ? viewing.value = item.id : onDownload?.(item)}
-              onDownload={onDownload}
-              onRemove={onRemove}
-              onCancel={onCancel}
-              onRetry={onRetry}
+    <>
+      <p
+        class="sr-only"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        data-e2e="attachment-list-status"
+      >
+        {announcement.value}
+      </p>
+      {items.length > 0 && (
+        <Card class={className}>
+          <ul ref={list} aria-label={words.list} class="divide-y divide-subtle">
+            {items.map((item) => {
+              const metaId = `${id}-${item.id}-meta`
+              const opens = images.some((image) => image.id === item.id)
+              const downloads = !opens && item.status === "ready" && onDownload !== undefined &&
+                !isImage(item)
+              return (
+                <Row
+                  key={item.id}
+                  item={item}
+                  words={words}
+                  metaId={metaId}
+                  label={opens
+                    ? words.open(item.name)
+                    : downloads
+                    ? words.downloadFile(item.name)
+                    : undefined}
+                  onPress={() => opens ? viewing.value = item.id : onDownload?.(item)}
+                  onDownload={onDownload}
+                  onRemove={onRemove}
+                  onCancel={onCancel}
+                  onRetry={onRetry}
+                />
+              )
+            })}
+          </ul>
+          {images.length > 0 && (
+            <Lightbox
+              {...lightboxLabels}
+              images={images}
+              index={index ?? 0}
+              open={index !== null}
+              onClose={() => viewing.value = null}
+              onIndexChange={(next) => viewing.value = images[next]?.id ?? null}
             />
-          )
-        })}
-      </ul>
-      {images.length > 0 && (
-        <Lightbox
-          {...lightboxLabels}
-          images={images}
-          index={index ?? 0}
-          open={index !== null}
-          onClose={() => viewing.value = null}
-          onIndexChange={(next) => viewing.value = images[next]?.id ?? null}
-        />
+          )}
+        </Card>
       )}
-    </Card>
+    </>
   )
 }
 
