@@ -104,9 +104,9 @@
        3.06:1 on the canvas, where gray-400 read 2.36:1. --color-border-control stays the lighter
        hairline of a table, a code block and a chart axis. */
     --color-border-strong: oklch(0.64 0.025 264.364);
-    /* A secondary button's edge: gray-500, 4.84:1 on white and 4.39:1 on the canvas. gray-400 reads
-       only 2.36:1 on the canvas, below the 3:1 a control's boundary needs (spy4x/seed#172). */
-    --color-border-button: oklch(0.551 0.027 264.364); /* gray-500 */
+    /* A secondary or outline button's edge shares the strong border, as dark and ink do: 3.37:1 on
+       white and 3.06:1 on the canvas, the lightest neutral that clears 3:1 on both. */
+    --color-border-button: var(--color-border-strong);
     /* The edge of `WindowFrame`'s plain and browser frames: none in light, where a large shadow
        sets the frame off the page; the subtle border in dark, where that shadow does not show. */
     --color-border-frame: transparent;
