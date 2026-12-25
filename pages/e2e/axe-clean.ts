@@ -23,6 +23,36 @@ export async function axeCleanIn(
   return `${passes.length} rules`
 }
 
+/** Parses a CSS alpha token (`0.5`, `.5`, `50%`, `none`) to a number in `[0, ∞)`, defaulting to `0`. */
+function parseAlpha(value: string): number {
+  if (value.endsWith("%")) {
+    const percent = Number(value.slice(0, -1))
+    return Number.isFinite(percent) ? percent / 100 : 0
+  }
+  const ratio = Number(value)
+  return Number.isFinite(ratio) ? ratio : 0
+}
+
+/**
+ * Returns whether a computed `backgroundColor` and `opacity` pair paints a fully opaque surface.
+ *
+ * Rejects non-numeric or `< 1` `opacity`, empty or `transparent` colors, and colors carrying an
+ * alpha below `1` in either legacy comma syntax (`rgba()` / `hsla()`) or CSS Color 4 `/` syntax.
+ */
+export function isOpaqueSurface(backgroundColor: string, opacity: string): boolean {
+  const opacityText = opacity.trim()
+  if (opacityText === "") return false
+  const elementOpacity = Number(opacityText)
+  if (!Number.isFinite(elementOpacity) || elementOpacity < 1) return false
+  const color = backgroundColor.trim().toLowerCase()
+  if (color === "" || color === "transparent") return false
+  const slash = color.match(/\/\s*([^)\s]+)\s*\)$/)
+  if (slash) return parseAlpha(slash[1]) >= 1
+  const legacy = color.match(/^(?:rgba|hsla)\([^,]+,[^,]+,[^,]+,\s*([^)\s]+)\s*\)$/)
+  if (legacy) return parseAlpha(legacy[1]) >= 1
+  return true
+}
+
 /**
  * Checks violations and contrast and returns the passes for per-node assertions.
  * Enabled rules run even when experimental. Only axeCleanIn requires each to have a pass.
@@ -41,11 +71,42 @@ export async function axeCleanPassesIn(
     content: `[class*="bg-[radial-gradient(var(--color-border-subtle)_1px"] ` +
       `{ background-image: none !important; }`,
   })
+  // When every selected element sits inside an opaque modal `<dialog>`, hide `body` during the
+  // scan so unrelated page cards behind the top-layer dialog cannot trigger axe-core's
+  // `elmPartiallyObscuring` across split text nodes.
+  const modalSurfaces = await page.evaluate((list) => {
+    const matched = list.flatMap((sel) => [...document.querySelectorAll(sel)])
+    if (matched.length === 0) return null
+    const dialogs = new Set<Element>()
+    for (const el of matched) {
+      const dialog = el.closest("dialog:modal")
+      if (!dialog) return null
+      dialogs.add(dialog)
+    }
+    return [...dialogs].map((dialog) => {
+      const style = getComputedStyle(dialog)
+      return { backgroundColor: style.backgroundColor, opacity: style.opacity }
+    })
+  }, [...selectors])
+  const isolateModal = modalSurfaces !== null &&
+    modalSurfaces.every(({ backgroundColor, opacity }) => isOpaqueSurface(backgroundColor, opacity))
+  const modalStyle = isolateModal
+    ? await page.addStyleTag({
+      content: "body { visibility: hidden !important; } " +
+        "dialog:modal { visibility: visible !important; }",
+    })
+    : null
   let builder = new AxeBuilder({ page }).options({
     rules: Object.fromEntries(enabledRules.map((rule) => [rule, { enabled: true }])),
   })
   for (const one of selectors) builder = builder.include(one)
-  const { violations, passes, incomplete } = await builder.analyze()
+  let result
+  try {
+    result = await builder.analyze()
+  } finally {
+    await modalStyle?.evaluate((el) => el.parentNode?.removeChild(el))
+  }
+  const { violations, passes, incomplete } = result
   if (violations.length > 0) {
     throw new Error(
       `${name}: ` +
