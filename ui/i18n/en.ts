@@ -362,9 +362,13 @@ export default {
   "KanbanBoard.cancelled": "{item} is back in {column}, position {position} of {total}.",
   "KanbanBoard.dropped": "Dropped {item} in {column}, position {position} of {total}.",
   "KanbanBoard.instructions":
-    "Press Space or Enter to pick the card up. Use the arrow keys to move it, Space or Enter to drop it, and Escape to put it back.",
+    "Press Space or Enter to pick the card up, arrow keys to move it, Space or Enter to drop it, and Escape to put it back. You can also use its Move menu.",
   "KanbanBoard.instructionsWithOpen":
-    "Press Enter to open the card, or Space to pick it up. Use the arrow keys to move it, Space to drop it, and Escape to put it back.",
+    "Press Enter or click to open the card, or Space to pick it up. Use the arrow keys to move it, Space to drop it, and Escape to put it back. You can also use its Move menu.",
+  "KanbanBoard.moveDown": "Move down",
+  "KanbanBoard.moveMenu": "Move {item}",
+  "KanbanBoard.moveTo": "Move to {column}",
+  "KanbanBoard.moveUp": "Move up",
   "KanbanBoard.moved": "{item}: {column}, position {position} of {total}.",
   "KanbanBoard.pickedUp": "Picked up {item}. {column}, position {position} of {total}.",
   "KanbanBoard.roleDescription": "movable card",
