@@ -916,20 +916,22 @@ export const specs: readonly Spec[] = [
         }, media.html)
         const loaded = await dialog.locator(media.tag).evaluate(async (el) => {
           const element = el as HTMLMediaElement
-          if (element.readyState >= 1) {
-            return { readyState: element.readyState, duration: element.duration }
+          if (element.readyState < 1) {
+            await new Promise<void>((resolve, reject) => {
+              const timer = setTimeout(() => reject(new Error("timed out loading metadata")), 5000)
+              element.addEventListener("loadedmetadata", () => {
+                clearTimeout(timer)
+                resolve()
+              }, { once: true })
+              element.addEventListener("error", () => {
+                clearTimeout(timer)
+                reject(new Error(`media error ${element.error?.code ?? "unknown"}`))
+              }, { once: true })
+            })
           }
-          await new Promise<void>((resolve, reject) => {
-            const timer = setTimeout(() => reject(new Error("timed out loading metadata")), 5000)
-            element.addEventListener("loadedmetadata", () => {
-              clearTimeout(timer)
-              resolve()
-            }, { once: true })
-            element.addEventListener("error", () => {
-              clearTimeout(timer)
-              reject(new Error(`media error ${element.error?.code ?? "unknown"}`))
-            }, { once: true })
-          })
+          // Let Chromium's ResizeObserver lay out built-in media controls and clear their initial
+          // inline `display: none`, or Tab skips straight past them (#2477).
+          for (let k = 0; k < 2; k++) await new Promise((resolve) => requestAnimationFrame(resolve))
           return { readyState: element.readyState, duration: element.duration }
         })
         if (loaded.readyState < 1 || !Number.isFinite(loaded.duration) || loaded.duration <= 0) {
