@@ -22,6 +22,9 @@ function inlineEdit(page: Page, which: "ok" | "fail") {
     button,
     focused,
     echo: card.locator(`[data-e2e="inline-edit-saved"]`),
+    opened: card.locator(`[data-e2e="inline-edit-opened"]`),
+    failOpened: card.locator(`[data-e2e="inline-edit-fail-opened"]`),
+    external: card.locator(`[data-e2e="inline-edit-external"]`),
     /** Presses Enter on the value's button and waits for the field to open with the focus. */
     open: async () => {
       await button.press("Enter")
@@ -38,9 +41,36 @@ function inlineEdit(page: Page, which: "ok" | "fail") {
   }
 }
 
-/** The card's echo, word for word, such as `saved: Groceries, saves: 0`. */
-async function echoText(echo: Locator): Promise<string> {
-  return (await echo.textContent() ?? "").trim()
+/** The trimmed text of `locator`, or `"(absent)"` when it is not mounted. */
+async function echoText(locator: Locator): Promise<string> {
+  return await locator.count() === 0 ? "(absent)" : (await locator.textContent() ?? "").trim()
+}
+
+type Counted = typeof globalThis & { e2eSaveTimers?: number }
+
+/**
+ * Counts how many `setTimeout` calls use `SAVE_MS`. A save starts its timer synchronously inside
+ * the key press or blur that asks for it, so zero once the field closes proves no save started.
+ */
+async function countSaveTimers(page: Page): Promise<() => Promise<number>> {
+  await page.evaluate((delay) => {
+    const realSet = globalThis.setTimeout
+    ;(globalThis as Counted).e2eSaveTimers = 0
+    globalThis.setTimeout = ((handler: TimerHandler, ms?: number, ...rest: unknown[]) => {
+      if (ms === delay) (globalThis as Counted).e2eSaveTimers! += 1
+      return realSet(handler, ms, ...rest)
+    }) as typeof globalThis.setTimeout
+  }, SAVE_MS)
+  return async () => await page.evaluate(() => (globalThis as Counted).e2eSaveTimers ?? -1)
+}
+
+/**
+ * Changes the first demo's value from outside using a scripted click, so focus stays inside the
+ * open input as it would on a live update, and waits until the demo re-renders with `expected`.
+ */
+async function changeExternally(edit: ReturnType<typeof inlineEdit>, expected: string) {
+  await edit.external.evaluate((element) => (element as HTMLButtonElement).click())
+  await edit.echo.getByText(`saved: ${expected}, saves: 0`, { exact: true }).waitFor()
 }
 
 /**
@@ -48,9 +78,10 @@ async function echoText(echo: Locator): Promise<string> {
  * each spec on a fresh page. Enter on the value's button opens the field with the whole value
  * selected; Escape closes it with the old value back and focus on the button; Enter saves, shows
  * the busy state while the save runs, then closes with the new value and focus on the button; an
- * empty text closes without saving; Tab away saves without pulling focus back; and a save that
- * rejects keeps the field open with the typed text and an alert. A string render sees none of
- * this: every step is an effect, a key press or a focus move.
+ * empty text closes without saving; Tab away saves without pulling focus back; a save that
+ * rejects keeps the field open with the typed text and an alert; and comparisons and the second
+ * `onSave` argument use the value the field was opened with. A string render sees none of this:
+ * every step is an effect, a key press or a focus move.
  */
 export const specs: readonly Spec[] = [
   {
@@ -119,23 +150,13 @@ export const specs: readonly Spec[] = [
       const echo = await echoText(edit.echo)
       await edit.open()
       await edit.field.fill("   ")
-      // A save starts its timer inside the key press that asks for it, so a count still at zero
-      // once the field has closed proves none started.
-      type Counted = typeof globalThis & { e2eSaveTimers?: number }
-      await page.evaluate((delay) => {
-        const realSet = globalThis.setTimeout
-        ;(globalThis as Counted).e2eSaveTimers = 0
-        globalThis.setTimeout = ((handler: TimerHandler, ms?: number, ...rest: unknown[]) => {
-          if (ms === delay) (globalThis as Counted).e2eSaveTimers! += 1
-          return realSet(handler, ms, ...rest)
-        }) as typeof globalThis.setTimeout
-      }, SAVE_MS)
+      const timers = await countSaveTimers(page)
       await page.keyboard.press("Enter")
       await edit.closedOnButton(before)
-      const timers = await page.evaluate(() => (globalThis as Counted).e2eSaveTimers)
+      const count = await timers()
       const after = await echoText(edit.echo)
-      if (timers !== 0 || after !== echo) {
-        throw new Error(`${timers} save(s) started; echo "${echo}" → "${after}"`)
+      if (count !== 0 || after !== echo) {
+        throw new Error(`${count} save(s) started; echo "${echo}" → "${after}"`)
       }
     },
   },
@@ -171,6 +192,149 @@ export const specs: readonly Spec[] = [
       if (text !== "Old things") throw new Error(`the field reads "${text}" after the rejection`)
       await page.keyboard.press("Escape")
       await edit.closedOnButton(before)
+    },
+  },
+  {
+    name:
+      "InlineEdit: an external value change while open closes without saving on blur and shows the new value",
+    pageId: "ui",
+    run: async (page) => {
+      const edit = inlineEdit(page, "ok")
+      await edit.open()
+      await changeExternally(edit, "Pantry")
+      const timers = await countSaveTimers(page)
+      await page.keyboard.press("Tab")
+      await edit.field.waitFor({ state: "detached" })
+      await edit.focused(edit.card.locator(`[data-e2e="inline-edit-remove"]`))
+      const count = await timers()
+      const shown = await echoText(edit.button)
+      const after = await echoText(edit.echo)
+      if (count !== 0 || shown !== "Pantry" || after !== "saved: Pantry, saves: 0") {
+        throw new Error(`${count} save(s) started; button "${shown}"; echo "${after}"`)
+      }
+    },
+  },
+  {
+    name:
+      "InlineEdit: an external value change while open closes without saving on Enter and shows the new value",
+    pageId: "ui",
+    run: async (page) => {
+      const edit = inlineEdit(page, "ok")
+      await edit.open()
+      await changeExternally(edit, "Pantry")
+      const timers = await countSaveTimers(page)
+      await page.keyboard.press("Enter")
+      await edit.field.waitFor({ state: "detached" })
+      await edit.focused(edit.button)
+      const count = await timers()
+      const shown = await echoText(edit.button)
+      const after = await echoText(edit.echo)
+      if (count !== 0 || shown !== "Pantry" || after !== "saved: Pantry, saves: 0") {
+        throw new Error(`${count} save(s) started; button "${shown}"; echo "${after}"`)
+      }
+    },
+  },
+  {
+    name:
+      "InlineEdit: a typed change after an external update passes the opening value as the second argument",
+    pageId: "ui",
+    run: async (page) => {
+      const edit = inlineEdit(page, "ok")
+      await edit.open()
+      await changeExternally(edit, "Pantry")
+      await page.keyboard.insertText("Market")
+      await page.keyboard.press("Enter")
+      await edit.closedOnButton("Market")
+      await edit.echo.getByText("saved: Market, saves: 1", { exact: true }).waitFor()
+      const opened = await echoText(edit.opened)
+      if (opened !== "opened as: Groceries") {
+        throw new Error(`expected "opened as: Groceries", got "${opened}"`)
+      }
+    },
+  },
+  {
+    name:
+      "InlineEdit: typing the live value while the opening value differs still calls onSave with the opening value",
+    pageId: "ui",
+    run: async (page) => {
+      const edit = inlineEdit(page, "ok")
+      await edit.open()
+      await changeExternally(edit, "Pantry")
+      const timers = await countSaveTimers(page)
+      await page.keyboard.insertText("Pantry")
+      await page.keyboard.press("Enter")
+      await edit.closedOnButton("Pantry")
+      const count = await timers()
+      if (count !== 1) {
+        throw new Error(
+          `expected 1 save when typing live value over a different opening value, got ${count}`,
+        )
+      }
+      await edit.echo.getByText("saved: Pantry, saves: 1", { exact: true }).waitFor()
+      const opened = await echoText(edit.opened)
+      if (opened !== "opened as: Groceries") {
+        throw new Error(`expected "opened as: Groceries", got "${opened}"`)
+      }
+    },
+  },
+  {
+    name: "InlineEdit: a second edit after an external update starts from the value shown then",
+    pageId: "ui",
+    run: async (page) => {
+      const edit = inlineEdit(page, "ok")
+      await edit.open()
+      await changeExternally(edit, "Pantry")
+      await page.keyboard.press("Escape")
+      await edit.closedOnButton("Pantry")
+      await edit.open()
+      const initial = await edit.field.inputValue()
+      if (initial !== "Pantry") throw new Error(`second edit opened with "${initial}"`)
+      const timers = await countSaveTimers(page)
+      await page.keyboard.press("Tab")
+      await edit.field.waitFor({ state: "detached" })
+      await edit.focused(edit.card.locator(`[data-e2e="inline-edit-remove"]`))
+      const count = await timers()
+      const after = await echoText(edit.echo)
+      if (count !== 0 || after !== "saved: Pantry, saves: 0") {
+        throw new Error(`unchanged second edit started ${count} save(s); echo "${after}"`)
+      }
+      await edit.open()
+      await page.keyboard.insertText("Groceries")
+      await page.keyboard.press("Enter")
+      await edit.closedOnButton("Groceries")
+      await edit.echo.getByText("saved: Groceries, saves: 1", { exact: true }).waitFor()
+      const opened = await echoText(edit.opened)
+      if (opened !== "opened as: Pantry") {
+        throw new Error(`expected "opened as: Pantry", got "${opened}"`)
+      }
+    },
+  },
+  {
+    name: "InlineEdit: retrying after a rejected save keeps the first opening value",
+    pageId: "ui",
+    run: async (page) => {
+      const edit = inlineEdit(page, "fail")
+      await edit.open()
+      await page.keyboard.insertText("Old things")
+      await page.keyboard.press("Enter")
+      await edit.card.locator(`[data-e2e="inline-edit-fail"] [role="alert"]`)
+        .filter({ hasText: /\S/ }).waitFor()
+      await edit.focused(edit.field.and(page.locator(`:not([aria-busy]):not([readonly])`)))
+      const first = await echoText(edit.failOpened)
+      if (first !== "opened as: Archive, attempts: 1") {
+        throw new Error(`first attempt saw "${first}"`)
+      }
+      await edit.field.fill("Newer things")
+      await page.keyboard.press("Enter")
+      await edit.failOpened.filter({ hasText: "attempts: 2" }).waitFor()
+      await edit.focused(edit.field.and(page.locator(`:not([aria-busy]):not([readonly])`)))
+      const second = await echoText(edit.failOpened)
+      const text = await edit.field.inputValue()
+      if (second !== "opened as: Archive, attempts: 2" || text !== "Newer things") {
+        throw new Error(`retry saw "${second}" with field "${text}"`)
+      }
+      await page.keyboard.press("Escape")
+      await edit.closedOnButton("Archive")
     },
   },
 ]

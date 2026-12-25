@@ -842,12 +842,16 @@ const coinNote = (option: { code: string }) =>
 /**
  * Two rename fields: one whose save takes a moment and succeeds, one whose save always fails, so
  * the busy state and the kept text of a rejected save can both be seen. The first one's buttons
- * remove it from the page and lock it, the two ways an open field can be taken away from its user.
+ * remove it from the page, lock it, or change its value from outside — the ways an open field can
+ * be interrupted or go stale while someone edits it.
  */
 function InlineEditDemo() {
   const list = useSignal("Groceries")
   const saves = useSignal(0)
+  const lastOpened = useSignal("")
   const offline = useSignal("Archive")
+  const failOpened = useSignal("")
+  const failAttempts = useSignal(0)
   const shown = useSignal(true)
   const locked = useSignal(false)
   const trip = useSignal("Trip to Lisbon")
@@ -870,9 +874,10 @@ function InlineEditDemo() {
             value={list.value}
             inputLabel="List name"
             disabled={locked.value}
-            onSave={async (next) => {
+            onSave={async (next, opened) => {
               await new Promise((done) => setTimeout(done, 400))
               list.value = next
+              lastOpened.value = opened
               saves.value++
             }}
           />
@@ -881,6 +886,11 @@ function InlineEditDemo() {
       <p class="text-xs text-muted" data-e2e="inline-edit-saved">
         saved: {list.value}, saves: {saves.value}
       </p>
+      {saves.value > 0 && (
+        <p class="text-xs text-muted" data-e2e="inline-edit-opened">
+          opened as: {lastOpened.value}
+        </p>
+      )}
       <Cluster gap="sm">
         <Button
           type="button"
@@ -900,15 +910,33 @@ function InlineEditDemo() {
         >
           {locked.value ? "Unlock" : "Lock"}
         </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          data-e2e="inline-edit-external"
+          onClick={() => list.value = list.value === "Pantry" ? "Supplies" : "Pantry"}
+        >
+          Change externally
+        </Button>
       </Cluster>
       <div data-e2e="inline-edit-fail">
         <InlineEdit
           value={offline.value}
           inputLabel="List name"
           errorMessage={() => "The server is offline. Your text is kept; try again later."}
-          onSave={() => Promise.reject(new Error("offline"))}
+          onSave={(_next, opened) => {
+            failOpened.value = opened
+            failAttempts.value++
+            return Promise.reject(new Error("offline"))
+          }}
         />
       </div>
+      {failAttempts.value > 0 && (
+        <p class="text-xs text-muted" data-e2e="inline-edit-fail-opened">
+          opened as: {failOpened.value}, attempts: {failAttempts.value}
+        </p>
+      )}
       <p class="text-xs text-muted">
         The second field's save always fails.
       </p>
@@ -1646,9 +1674,9 @@ export const fieldDemos = {
       { name: "value", type: "string", description: "The saved text." },
       {
         name: "onSave",
-        type: "(value: string) => void | Promise<void>",
+        type: "(value: string, opened: string) => void | Promise<void>",
         description:
-          "Called with the trimmed new text on Enter or blur; not for an empty or unchanged text.",
+          "Called on Enter or blur with the trimmed new text and the value the field was opened with; not for empty text or text matching that opening value.",
       },
       {
         name: "editLabel",
@@ -1695,8 +1723,8 @@ export const fieldDemos = {
 <InlineEdit
   value={list.value}
   inputLabel="List name"
-  onSave={async (next) => {
-    await api.renameList(id, next)
+  onSave={async (next, opened) => {
+    await api.renameList(id, next, opened)
     list.value = next
   }}
 />`,
