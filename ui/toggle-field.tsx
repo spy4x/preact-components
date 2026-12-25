@@ -149,6 +149,7 @@ export function ToggleField({
           id={id}
           aria-labelledby={labelId}
           aria-describedby={describedBy}
+          aria-invalid={message !== undefined ? true : undefined}
         />
       </div>
       <FieldError id={errorId} message={message} />
