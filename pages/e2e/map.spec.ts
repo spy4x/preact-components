@@ -390,7 +390,9 @@ function waitFrames(page: Page, count: number): Promise<void> {
 async function waitForPresentTiles(page: Page, scope: string): Promise<void> {
   await page.waitForFunction((selector) => {
     const tiles = [...document.querySelectorAll<HTMLImageElement>(`${selector} img.leaflet-tile`)]
-    return tiles.every((tile) => tile.complete && tile.naturalWidth > 0)
+    return tiles.every((tile) =>
+      tile.complete && tile.naturalWidth > 0 && tile.classList.contains("leaflet-tile-loaded")
+    )
   }, scope)
 }
 
