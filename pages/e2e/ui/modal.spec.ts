@@ -739,8 +739,25 @@ export const specs: readonly Spec[] = [
         await expectFocus("Close", `opening Modal with ${item.label}`)
         await page.keyboard.press("Tab")
         await expectFocus(item.wanted, `Tab from Close to ${item.label}`)
-        await page.keyboard.press("Tab")
-        await expectFocus("Close", `Tab from ${item.label} back to Close`)
+        if (item.label === "video controls" || item.label === "audio controls") {
+          // Chromium exposes multiple built-in stops inside media controls even without a source.
+          let stepped = 0
+          while (stepped < 15) {
+            await page.keyboard.press("Tab")
+            const actual = await focusName()
+            if (actual === "Close") break
+            if (actual !== item.wanted) {
+              throw new Error(
+                `Tab from ${item.label}: focus went to "${actual}", wanted "${item.wanted}" or "Close"`,
+              )
+            }
+            stepped++
+          }
+          await expectFocus("Close", `Tab from ${item.label} back to Close`)
+        } else {
+          await page.keyboard.press("Tab")
+          await expectFocus("Close", `Tab from ${item.label} back to Close`)
+        }
         await page.keyboard.press("Shift+Tab")
         await expectFocus(item.wanted, `Shift+Tab from Close to ${item.label}`)
         // Keydown inside an iframe never bubbles to the outer dialog, so tab back to Close first.
@@ -791,6 +808,205 @@ export const specs: readonly Spec[] = [
       await expectFocus("Close", "Tab from checked radio back to Close")
       await page.keyboard.press("Escape")
       await dialog.waitFor({ state: "detached" })
+    },
+  },
+  {
+    name: "Tab steps through a trailing date input in a Modal before wrapping",
+    pageId: "ui",
+    run: async (page) => {
+      const focusName = () =>
+        page.evaluate(() => {
+          const el = document.activeElement
+          if (!el) return "nothing"
+          if (el === document.body || el === document.documentElement) return el.tagName
+          return el.getAttribute("aria-label") || el.textContent?.trim() || el.tagName
+        })
+      const expectFocus = async (wanted: string, step: string) => {
+        const actual = await focusName()
+        if (actual !== wanted) {
+          throw new Error(`${step}: focus went to "${actual}", wanted "${wanted}"`)
+        }
+      }
+      await page.locator(`#demo-Modal [data-e2e="modal-uncontrolled-open"]`).click()
+      const dateDialog = page.locator(`dialog[data-e2e="guide-modal-uncontrolled"]`)
+      await dateDialog.waitFor()
+      await dateDialog.evaluate((el) => {
+        el.querySelector("div")?.insertAdjacentHTML(
+          "beforeend",
+          `<input type="date" aria-label="Trip date">`,
+        )
+      })
+      await expectFocus("Close", "opening Modal with trailing date input")
+      for (const part of ["month", "day", "year", "calendar button"]) {
+        await page.keyboard.press("Tab")
+        await expectFocus("Trip date", `Tab into trailing date input (${part})`)
+      }
+      await page.keyboard.press("Tab")
+      await expectFocus("Close", "Tab past trailing date input calendar button")
+      await page.keyboard.press("Escape")
+      await dateDialog.waitFor({ state: "detached" })
+    },
+  },
+  {
+    name: "Tab steps through playable video and audio controls in a Modal before wrapping",
+    pageId: "ui",
+    run: async (page) => {
+      const focusName = () =>
+        page.evaluate(() => {
+          const el = document.activeElement
+          if (!el) return "nothing"
+          if (el === document.body || el === document.documentElement) return el.tagName
+          return el.getAttribute("aria-label") || el.textContent?.trim() || el.tagName
+        })
+      const expectFocus = async (wanted: string, step: string) => {
+        const actual = await focusName()
+        if (actual !== wanted) {
+          throw new Error(`${step}: focus went to "${actual}", wanted "${wanted}"`)
+        }
+      }
+      const audioSrc = await page.evaluate(() => {
+        const sampleRate = 8000
+        const samples = sampleRate
+        const buffer = new ArrayBuffer(44 + samples)
+        const view = new DataView(buffer)
+        const write = (offset: number, text: string) => {
+          for (let i = 0; i < text.length; i++) view.setUint8(offset + i, text.charCodeAt(i))
+        }
+        write(0, "RIFF")
+        view.setUint32(4, 36 + samples, true)
+        write(8, "WAVE")
+        write(12, "fmt ")
+        view.setUint32(16, 16, true)
+        view.setUint16(20, 1, true)
+        view.setUint16(22, 1, true)
+        view.setUint32(24, sampleRate, true)
+        view.setUint32(28, sampleRate, true)
+        view.setUint16(32, 1, true)
+        view.setUint16(34, 8, true)
+        write(36, "data")
+        view.setUint32(40, samples, true)
+        const bytes = new Uint8Array(buffer)
+        bytes.fill(128, 44)
+        let binary = ""
+        for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i])
+        return `data:audio/wav;base64,${btoa(binary)}`
+      })
+      const mediaCases = [
+        {
+          label: "playable video",
+          tag: "video",
+          wanted: "Playable clip",
+          html:
+            `<video aria-label="Playable clip" controls width="320" height="180" preload="metadata" src="video-demo/clip.webm"></video>`,
+        },
+        {
+          label: "playable audio",
+          tag: "audio",
+          wanted: "Playable audio",
+          html:
+            `<audio aria-label="Playable audio" controls preload="metadata" src="${audioSrc}"></audio>`,
+        },
+      ] as const
+      for (const media of mediaCases) {
+        await page.locator(`#demo-Modal [data-e2e="modal-uncontrolled-open"]`).click()
+        const dialog = page.locator(`dialog[data-e2e="guide-modal-uncontrolled"]`)
+        await dialog.waitFor()
+        await dialog.evaluate((el, markup) => {
+          el.querySelector("div")?.insertAdjacentHTML("beforeend", markup)
+        }, media.html)
+        const loaded = await dialog.locator(media.tag).evaluate(async (el) => {
+          const element = el as HTMLMediaElement
+          if (element.readyState >= 1) {
+            return { readyState: element.readyState, duration: element.duration }
+          }
+          await new Promise<void>((resolve, reject) => {
+            const timer = setTimeout(() => reject(new Error("timed out loading metadata")), 5000)
+            element.addEventListener("loadedmetadata", () => {
+              clearTimeout(timer)
+              resolve()
+            }, { once: true })
+            element.addEventListener("error", () => {
+              clearTimeout(timer)
+              reject(new Error(`media error ${element.error?.code ?? "unknown"}`))
+            }, { once: true })
+          })
+          return { readyState: element.readyState, duration: element.duration }
+        })
+        if (loaded.readyState < 1 || !Number.isFinite(loaded.duration) || loaded.duration <= 0) {
+          throw new Error(
+            `${media.label} did not load playable metadata: ${JSON.stringify(loaded)}`,
+          )
+        }
+        await expectFocus("Close", `opening Modal with ${media.label}`)
+        await page.keyboard.press("Tab")
+        await expectFocus(media.wanted, `Tab from Close into ${media.label}`)
+        let innerStops = 1
+        while (innerStops < 15) {
+          await page.keyboard.press("Tab")
+          const actual = await focusName()
+          if (actual === "Close") break
+          if (actual !== media.wanted) {
+            throw new Error(
+              `Tab ${
+                innerStops + 1
+              } in ${media.label}: focus went to "${actual}", wanted "${media.wanted}" or "Close"`,
+            )
+          }
+          innerStops++
+        }
+        if (innerStops <= 1) {
+          throw new Error(
+            `${media.label} wrapped after ${innerStops} Tab stop, skipping built-in controls`,
+          )
+        }
+        await expectFocus("Close", `Tab past last control of ${media.label}`)
+        await page.keyboard.press("Escape")
+        await dialog.waitFor({ state: "detached" })
+      }
+    },
+  },
+  {
+    name: "Tab and Shift+Tab step through a leading date input in a Modal before wrapping",
+    pageId: "ui",
+    run: async (page) => {
+      const focusName = () =>
+        page.evaluate(() => {
+          const el = document.activeElement
+          if (!el) return "nothing"
+          if (el === document.body || el === document.documentElement) return el.tagName
+          return el.getAttribute("aria-label") || el.textContent?.trim() || el.tagName
+        })
+      const expectFocus = async (wanted: string, step: string) => {
+        const actual = await focusName()
+        if (actual !== wanted) {
+          throw new Error(`${step}: focus went to "${actual}", wanted "${wanted}"`)
+        }
+      }
+      await page.locator(`#demo-Modal [data-e2e="modal-uncontrolled-open"]`).click()
+      const leadingDialog = page.locator(`dialog[data-e2e="guide-modal-uncontrolled"]`)
+      await leadingDialog.waitFor()
+      await leadingDialog.evaluate((el) => {
+        el.querySelector("header button")?.remove()
+        const body = el.querySelector("div")
+        body?.insertAdjacentHTML(
+          "afterbegin",
+          `<input type="date" aria-label="Start date"><button type="button">Done</button>`,
+        )
+        ;(body?.querySelector("input") as HTMLInputElement | null)?.focus()
+      })
+      await expectFocus("Start date", "focusing leading date input (month)")
+      await page.keyboard.press("Tab")
+      await expectFocus("Start date", "Tab from month to day")
+      await page.keyboard.press("Tab")
+      await expectFocus("Start date", "Tab from day to year")
+      await page.keyboard.press("Shift+Tab")
+      await expectFocus("Start date", "Shift+Tab from year to day")
+      await page.keyboard.press("Shift+Tab")
+      await expectFocus("Start date", "Shift+Tab from day to month")
+      await page.keyboard.press("Shift+Tab")
+      await expectFocus("Done", "Shift+Tab from month wrapping to Done")
+      await page.keyboard.press("Escape")
+      await leadingDialog.waitFor({ state: "detached" })
     },
   },
 ]

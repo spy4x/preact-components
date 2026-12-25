@@ -13,17 +13,17 @@ import {
   DISMISS_KEY,
   type EscapeCloseHandlers,
   escapeCloseStrategy,
+  focusEdgeStop,
+  guardWrapDirection,
   isBackdropClick,
   isDismissKey,
   isTabWrapEvent,
   platformCloseHandler,
-  type PositionedNode,
   type RadioStop,
   restoreFocus,
   shouldRetargetFocus,
   shouldRetryFocusReturn,
   supportsClosedBy,
-  tabWrapTarget,
 } from "./modal-internals.ts"
 import { applyScrollLock, clientWidthWithoutScrollbar, scrollLockPadding } from "./scroll-lock.ts"
 
@@ -959,82 +959,88 @@ describe("dialogTitleId", () => {
   })
 })
 
-describe("tabWrapTarget", () => {
-  const PRECEDING = 2
-  const FOLLOWING = 4
-  const CONTAINS = 8
-  const CONTAINED_BY = 16
+describe("guardWrapDirection", () => {
+  it("always wraps the trailing guard to the first stop", () => {
+    expect(guardWrapDirection("end", false, false)).toBe("first")
+    expect(guardWrapDirection("end", false, true)).toBe("first")
+    expect(guardWrapDirection("end", true, false)).toBe("first")
+    expect(guardWrapDirection("end", true, true)).toBe("first")
+  })
 
-  /** Build a minimal DOM node stub whose `compareDocumentPosition` answers from a map. */
-  function node(positions: ReadonlyMap<PositionedNode, number> = new Map()): PositionedNode {
-    return {
-      compareDocumentPosition(other) {
-        return positions.get(other) ?? 0
+  it("wraps the leading guard to the first stop only on forward Tab from the dialog", () => {
+    expect(guardWrapDirection("start", true, false)).toBe("first")
+    expect(guardWrapDirection("start", true, true)).toBe("last")
+    expect(guardWrapDirection("start", false, false)).toBe("last")
+    expect(guardWrapDirection("start", false, true)).toBe("last")
+  })
+})
+
+describe("focusEdgeStop", () => {
+  function stop(accepts: boolean, onFocus: (target: object) => void) {
+    const el = {
+      focused: 0,
+      focus() {
+        this.focused++
+        if (accepts) onFocus(el)
       },
     }
+    return el
   }
 
-  it("wraps forward from the last stop to the first", () => {
-    const first = node()
-    const last = node()
-    expect(tabWrapTarget([first, last], last, false)).toBe(first)
+  it("focuses the first stop when wrapping forward", () => {
+    let active: unknown = null
+    const first = stop(true, (el) => {
+      active = el
+    })
+    const last = stop(true, (el) => {
+      active = el
+    })
+    expect(focusEdgeStop([first, last], "first", () => active)).toBe(first)
+    expect(first.focused).toBe(1)
+    expect(last.focused).toBe(0)
   })
 
-  it("wraps backward from the first stop to the last", () => {
-    const first = node()
-    const last = node()
-    expect(tabWrapTarget([first, last], first, true)).toBe(last)
+  it("focuses the last stop when wrapping backward", () => {
+    let active: unknown = null
+    const first = stop(true, (el) => {
+      active = el
+    })
+    const last = stop(true, (el) => {
+      active = el
+    })
+    expect(focusEdgeStop([first, last], "last", () => active)).toBe(last)
+    expect(last.focused).toBe(1)
+    expect(first.focused).toBe(0)
   })
 
-  it("keeps focus on the only stop in either direction", () => {
-    const only = node()
-    expect(tabWrapTarget([only], only, false)).toBe(only)
-    expect(tabWrapTarget([only], only, true)).toBe(only)
+  it("skips stops that refuse focus in either direction", () => {
+    let active: unknown = null
+    const set = (el: object) => {
+      active = el
+    }
+    const refusedStart = stop(false, set)
+    const middle = stop(true, set)
+    const refusedEnd = stop(false, set)
+    expect(focusEdgeStop([refusedStart, middle, refusedEnd], "first", () => active)).toBe(middle)
+    expect(refusedStart.focused).toBe(1)
+    expect(middle.focused).toBe(1)
+    expect(refusedEnd.focused).toBe(0)
+
+    active = null
+    expect(focusEdgeStop([refusedStart, middle, refusedEnd], "last", () => active)).toBe(middle)
+    expect(refusedEnd.focused).toBe(1)
+    expect(middle.focused).toBe(2)
   })
 
-  it("leaves middle stops to the browser", () => {
-    const middle = node()
-    const first = node(new Map([[middle, FOLLOWING]]))
-    const last = node(new Map([[middle, PRECEDING]]))
-    expect(tabWrapTarget([first, middle, last], middle, false)).toBeUndefined()
-    expect(tabWrapTarget([first, middle, last], middle, true)).toBeUndefined()
-  })
-
-  it("wraps forward from a node inside or after the last stop", () => {
-    const first = node()
-    const afterLast = node()
-    const insideLast = node()
-    const last = node(
-      new Map([
-        [afterLast, FOLLOWING],
-        [insideLast, CONTAINED_BY | FOLLOWING],
-      ]),
-    )
-    expect(tabWrapTarget([first, last], afterLast, false)).toBe(first)
-    expect(tabWrapTarget([first, last], insideLast, false)).toBe(first)
-  })
-
-  it("wraps backward from the dialog or a node before the first stop, not forward", () => {
-    const dialog = node()
-    const before = node()
-    const positions = new Map([
-      [dialog, CONTAINS | PRECEDING],
-      [before, PRECEDING],
-    ])
-    const first = node(positions)
-    const last = node(positions)
-    expect(tabWrapTarget([first, last], dialog, true)).toBe(last)
-    expect(tabWrapTarget([first, last], before, true)).toBe(last)
-    expect(tabWrapTarget([first, last], dialog, false)).toBeUndefined()
-    expect(tabWrapTarget([first, last], before, false)).toBeUndefined()
-  })
-
-  it("returns undefined for empty stops or a missing active element", () => {
-    const only = node()
-    expect(tabWrapTarget([], only, false)).toBeUndefined()
-    expect(tabWrapTarget([], only, true)).toBeUndefined()
-    expect(tabWrapTarget([only], null, false)).toBeUndefined()
-    expect(tabWrapTarget([only], null, true)).toBeUndefined()
+  it("returns undefined for empty stops or when no stop accepts focus", () => {
+    let active: unknown = null
+    const refused = stop(false, (el) => {
+      active = el
+    })
+    expect(focusEdgeStop([], "first", () => active)).toBeUndefined()
+    expect(focusEdgeStop([], "last", () => active)).toBeUndefined()
+    expect(focusEdgeStop([refused], "first", () => active)).toBeUndefined()
+    expect(focusEdgeStop([refused], "last", () => active)).toBeUndefined()
   })
 })
 

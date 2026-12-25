@@ -390,16 +390,57 @@ const CONTROL =
 export const TABBABLE = `:is(${CONTROL}, [contenteditable]:not([contenteditable="false"]))` +
   `:not(:disabled, [tabindex^="-"])`
 
-/**
- * Numeric mirrors of `Node.DOCUMENT_POSITION_PRECEDING` and `Node.DOCUMENT_POSITION_FOLLOWING`,
- * kept as literals so {@link tabWrapTarget} runs with no DOM global.
- */
-const DOCUMENT_POSITION_PRECEDING = 2
-const DOCUMENT_POSITION_FOLLOWING = 4
+/** Edge sentinel that received focus inside a dialog's Tab loop. */
+export type TabGuardEdge = "start" | "end"
 
-/** A DOM node shape {@link tabWrapTarget} needs: only `compareDocumentPosition`. */
-export interface PositionedNode {
-  compareDocumentPosition(other: PositionedNode): number
+/** Which end of a dialog's Tab stop list a guard wraps focus to. */
+export type TabWrapDirection = "first" | "last"
+
+/**
+ * Choose which end of a dialog's Tab stops a `[data-tab-guard]` sentinel wraps focus to.
+ *
+ * The trailing sentinel always wraps to the first stop. The leading sentinel wraps to the first
+ * stop only when forward Tab stepped onto it from the `<dialog>` element itself; every other entry
+ * (such as Shift+Tab from the first stop or leaving a leading iframe) wraps to the last stop.
+ *
+ * @param edge Which sentinel received focus.
+ * @param fromDialog Whether `event.relatedTarget` was the `<dialog>` element.
+ * @param lastTabBackward Whether the most recent Tab keydown on the dialog carried Shift.
+ * @returns `"first"` or `"last"`.
+ */
+export function guardWrapDirection(
+  edge: TabGuardEdge,
+  fromDialog: boolean,
+  lastTabBackward: boolean,
+): TabWrapDirection {
+  if (edge === "end") return "first"
+  return fromDialog && !lastTabBackward ? "first" : "last"
+}
+
+/**
+ * Focus the first or last stop in `stops` that accepts focus.
+ *
+ * Iterates inward so a browser that refuses `.focus()` on a stop (such as an unfocusable overflow
+ * container) falls through to the next real stop instead of leaving focus on a guard sentinel.
+ *
+ * @param stops Ordered tabbable stops inside the dialog.
+ * @param direction End of `stops` to start from.
+ * @param getActive Reads the currently focused element (`() => document.activeElement`).
+ * @returns The stop that accepted focus, or `undefined` if none did.
+ */
+export function focusEdgeStop<T extends FocusableElement>(
+  stops: readonly T[],
+  direction: TabWrapDirection,
+  getActive: () => unknown,
+): T | undefined {
+  const start = direction === "first" ? 0 : stops.length - 1
+  const step = direction === "first" ? 1 : -1
+  for (let i = start; i >= 0 && i < stops.length; i += step) {
+    const stop = stops[i]
+    stop.focus()
+    if (getActive() === stop) return stop
+  }
+  return undefined
 }
 
 /** A stop shape {@link collapseRadioGroups} needs: only radio metadata, with no DOM global. */
@@ -504,31 +545,6 @@ function collectTabStops(container: Element): HTMLElement[] {
 }
 
 /**
- * Choose which stop Tab should wrap to, or `undefined` when focus stays in the browser's order.
- *
- * Forward Tab wraps from the last stop (or a node following or contained by it) to the first;
- * Shift+Tab wraps from the first stop (or a node preceding or containing it) to the last. An empty
- * stop list or a missing active element wraps nowhere.
- *
- * @param stops Visible tabbable stops inside the container, in DOM order.
- * @param active Currently focused node (`document.activeElement`).
- * @param backward `true` for Shift+Tab, `false` for forward Tab.
- * @returns The stop to focus, or `undefined` to let the browser handle Tab.
- */
-export function tabWrapTarget<T extends PositionedNode>(
-  stops: readonly T[],
-  active: PositionedNode | null,
-  backward: boolean,
-): T | undefined {
-  const [edge, wrapTo, beyond] = backward
-    ? [stops[0], stops.at(-1), DOCUMENT_POSITION_PRECEDING]
-    : [stops.at(-1), stops[0], DOCUMENT_POSITION_FOLLOWING]
-  if (!edge || !wrapTo || !active) return undefined
-  if (active !== edge && !(edge.compareDocumentPosition(active) & beyond)) return undefined
-  return wrapTo
-}
-
-/**
  * Whether a keyboard event should be checked for Tab wrapping inside a dialog.
  *
  * Ignores closed dialogs, events from a nested `<dialog>` or open popover, IME composition,
@@ -538,7 +554,7 @@ export function tabWrapTarget<T extends PositionedNode>(
  * @param open Whether the dialog is still open.
  * @param ownDialog Whether the event target's nearest `<dialog>` is this dialog.
  * @param insidePopover Whether the event target sits inside an open `:popover-open` element.
- * @returns `true` when {@link keepTabInside} should run.
+ * @returns `true` when the dialog's Tab handler should track direction and block empty-modal Tab.
  */
 export function isTabWrapEvent(
   event: {
@@ -574,23 +590,4 @@ export function modalTabStops(
   backward: boolean,
 ): readonly HTMLElement[] {
   return collapseRadioGroups(collectTabStops(container), active, backward)
-}
-
-/**
- * Keep Tab and Shift+Tab inside `container` by wrapping focus between its first and last visible
- * tabbable stops belonging directly to `container`.
- *
- * @param event The Tab keyboard event.
- * @param container The open `<dialog>` element.
- */
-export function keepTabInside(event: KeyboardEvent, container: Element): void {
-  const stops = modalTabStops(container, document.activeElement, event.shiftKey)
-  if (stops.length === 0) {
-    event.preventDefault()
-    return
-  }
-  const target = tabWrapTarget(stops, document.activeElement, event.shiftKey)
-  if (!target) return
-  event.preventDefault()
-  target.focus()
 }
