@@ -323,8 +323,8 @@ export const specs: readonly Spec[] = [
           } else {
             city.insertAdjacentHTML(
               "beforebegin",
-              `<input hidden><input disabled><input readonly><div inert><input></div>
-               <dialog open><input></dialog><input type="submit">`,
+              `<input hidden><input type="hidden"><input disabled><input readonly><div inert><input></div>
+               <dialog open><input></dialog><input type="submit"><div contenteditable="false" tabindex="0"></div>`,
             )
           }
           reopen = true
