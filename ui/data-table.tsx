@@ -498,7 +498,37 @@ export function DataTable<T, K extends Extract<keyof T, string>>(
   const server = props.mode === "server"
 
   // Server mode: `rows` is already the sorted current page, rendered untouched.
-  const ordered = server ? rows : sortRows([...rows], [...sort])
+  const sortCache = useRef<
+    {
+      rows: readonly T[]
+      sort: SortRule<K>[]
+      ordered: readonly T[]
+    } | null
+  >(null)
+  let ordered: readonly T[]
+  if (server || sort.length === 0) {
+    sortCache.current = null
+    ordered = rows
+  } else {
+    const cached = sortCache.current
+    if (
+      cached !== null &&
+      cached.rows === rows &&
+      cached.sort.length === sort.length &&
+      cached.sort.every((rule, i) =>
+        rule.key === sort[i].key && rule.direction === sort[i].direction
+      )
+    ) {
+      ordered = cached.ordered
+    } else {
+      ordered = sortRows([...rows], [...sort])
+      sortCache.current = {
+        rows,
+        sort: sort.map((rule) => ({ ...rule })),
+        ordered,
+      }
+    }
+  }
   const total = server && props.paging ? props.paging.total : ordered.length
 
   let visible = ordered

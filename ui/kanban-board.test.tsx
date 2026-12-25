@@ -384,3 +384,45 @@ describe("moveKanbanItem", () => {
     expect(moved).not.toBe(tasks)
   })
 })
+
+describe("KanbanBoard indexing work (#2524)", () => {
+  it("indexes columns and item slots linearly instead of scanning per column and per card", () => {
+    let columnReads = 0
+    let idReads = 0
+    const cols: KanbanColumn[] = Array.from({ length: 5 }, (_, i) => ({
+      id: `c${i}`,
+      title: `Col ${i}`,
+    }))
+    const count = 100
+    const items: Task[] = Array.from({ length: count }, (_, i) => {
+      const id = `k${i}`
+      const column = `c${i % cols.length}`
+      return {
+        get id() {
+          idReads++
+          return id
+        },
+        get column() {
+          columnReads++
+          return column
+        },
+        title: `Card ${i}`,
+      }
+    })
+
+    render(
+      <KanbanBoard
+        columns={cols}
+        items={items}
+        renderItem={(task) => <span>{task.title}</span>}
+        itemLabel={(task) => task.title}
+        onMove={() => {}}
+      />,
+    )
+
+    // O(C + N): old itemsByColumn read `column` C times per item (600+ reads here).
+    expect(columnReads).toBeLessThanOrEqual(count * 3)
+    // O(N): old slotOf inside the card render loop read `id` quadratically (5000+ reads here).
+    expect(idReads).toBeLessThanOrEqual(count * 12)
+  })
+})

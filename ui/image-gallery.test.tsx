@@ -758,3 +758,37 @@ describe("ImageGalleryProps", () => {
     expect(strip.layout).toBe("strip")
   })
 })
+
+describe("ImageGallery thumbnail key work (#2524)", () => {
+  it("computes duplicate-safe keys in one pass instead of scanning prior images per item", () => {
+    const count = 100
+    for (const layout of ["grid", "strip"] as const) {
+      let srcReads = 0
+      const imgs: ImageGalleryImage[] = Array.from({ length: count }, (_, i) => {
+        const src = `https://acme.example/img-${i % 10}.png`
+        return {
+          get src() {
+            srcReads++
+            return src
+          },
+          alt: `Image ${i}`,
+        }
+      })
+      const capturedKeys: Array<string | number | undefined> = []
+      const prevVnode = options.vnode
+      options.vnode = (vnode: VNode) => {
+        if (vnode.type === "li") capturedKeys.push(vnode.key as string | number | undefined)
+        prevVnode?.(vnode)
+      }
+      try {
+        render(<ImageGallery images={imgs} layout={layout} />)
+      } finally {
+        options.vnode = prevVnode
+      }
+
+      // Old thumbnailKey(shown, index) inside shown.map read `src` ~5,000 times for 100 images.
+      expect(srcReads).toBeLessThanOrEqual(count * 5)
+      expect(capturedKeys).toEqual(imgs.map((_, index) => thumbnailKey(imgs, index)))
+    }
+  })
+})

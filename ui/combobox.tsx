@@ -1,5 +1,5 @@
 import { join } from "@spy4x/preact-cn/join"
-import { IconPlus, IconSpinner, IconXMark } from "@spy4x/preact-icons"
+import { IconXMark } from "@spy4x/preact-icons"
 import { fold, matchEntry, searchEntries } from "@spy4x/platform/universal/text"
 import { useSignal } from "@preact/signals"
 import type { ComponentChildren, JSX } from "preact"
@@ -11,15 +11,16 @@ import {
   openingState,
   typingState,
 } from "./combobox-internals.ts"
+import {
+  ComboboxListboxItems,
+  comboboxSectionRows,
+  itemIndex,
+  selectionIndex,
+} from "./combobox-listbox.tsx"
 import { isComposingInput, useComposedQuery } from "./composed-query.ts"
 import { dropdownOpensUp } from "./dropdown-flip.ts"
 import { isImeKeyPress } from "./ime.ts"
-import {
-  listboxClass,
-  listboxHeadingClasses,
-  listboxOptionClass,
-  listboxPanelClass,
-} from "./listbox-parts.tsx"
+import { listboxClass, listboxPanelClass } from "./listbox-parts.tsx"
 import { useDismiss } from "./use-dismiss.ts"
 import { useLabels } from "./i18n.tsx"
 
@@ -338,51 +339,6 @@ export function comboboxKeyAction(
   }
 }
 
-/**
- * Index the `items` prop by item identity, in one pass.
- *
- * The listbox asks "is this row the selected one?" once per rendered row. Answering that with
- * `items.indexOf(item)` reads the whole prop per row, so a render costs `n²` identity comparisons:
- * at 5k items that is ~25M of them per keystroke, on top of the DOM work. One `Map` built here
- * answers each row in constant time, which leaves the render loop costing what the DOM costs.
- *
- * First occurrence wins, which is what `indexOf` reports for a repeated item, so the map answers
- * exactly what the lookup it replaced answered.
- *
- * Deliberately unexported: `ui-guide`'s subpath guard requires every `ui` value export to be either
- * barrelled or declared a helper, and neither of those files belongs to this change. The linearity
- * is asserted through the component instead — `combobox.test.tsx`, "Combobox render cost".
- *
- * @param items The item list, in the order it will be rendered.
- * @returns Item to the index of its first occurrence in `items`.
- */
-function itemIndex<T>(items: readonly T[]): ReadonlyMap<T, number> {
-  const positions = new Map<T, number>()
-  for (const [index, item] of items.entries()) {
-    if (!positions.has(item)) positions.set(item, index)
-  }
-  return positions
-}
-
-/**
- * Index of `value` in `items`, or `-1` when it is not one of them: what `items.indexOf(value)`
- * answers, without the scan.
- *
- * `NaN` is guarded explicitly because the two lookups disagree about it: `indexOf` compares with
- * `===`, under which `NaN` matches nothing, while a `Map` keyed on `NaN` finds it. `-0` and `0` are
- * the same value to both. A `null` or missing `value` is "no selection", never an index.
- *
- * @param positions The item index from {@link itemIndex}.
- * @param value Selected item, or `null`/`undefined` for none.
- */
-function selectionIndex<T>(
-  positions: ReadonlyMap<T, number>,
-  value: T | null | undefined,
-): number {
-  if (value === null || value === undefined || Number.isNaN(value)) return -1
-  return positions.get(value) ?? -1
-}
-
 /** What the popup must render: either options with ids, or nothing at all. */
 export interface ComboboxListboxContent<T, M = string> {
   /**
@@ -692,9 +648,9 @@ const COMBOBOX_LABELS = {
  * />
  * ```
  *
- * The popup is in the markup at all times, marked `hidden` when closed, so even the closed-state
- * output carries `aria-controls` and the whole option list. The open and highlighted half of the
- * markup only reaches a browser through a real key press or click.
+ * The popup shell is in the markup at all times, marked `hidden` when closed, so even the
+ * closed-state output carries `aria-controls`; options are filtered, grouped and rendered only
+ * while open.
  *
  * The highlight belongs to the keyboard. Arrow keys move it, the list scrolls to follow it, and no
  * pointer handler writes it — a `mouseenter` that moved `aria-activedescendant` would drag a screen
@@ -799,11 +755,6 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
   /** The list for any query, through the caller's `filter` when given: what the input handler needs. */
   const visibleItems = (text: string) =>
     filter ? filter(items, text) : filterItems(items, text, getText, aliasesOf)
-  /**
-   * A section's lead precedes its members even when only a member matched the query.
-   */
-  const rowsOf = ({ lead, items }: ComboboxSection<T>) =>
-    lead === undefined ? items : [lead, ...items]
   /** Whether a query gets the Create row: a create handler, and no item already called that. */
   const offersCreate = (text: string) => {
     const wanted = fold(text.trim())
@@ -812,13 +763,13 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
   }
   // While an input method composes, the list stays filtered by the text from before it began.
   const query = useComposedQuery(inputRef, draft, (text) => onTyped(text))
-  const visible = visibleItems(query)
   const sectionsFor = (list: readonly T[]) => comboboxSections(list, items, groupOf, isGroupLead)
-  const sections = sectionsFor(visible)
-  const rows = sections.flatMap(rowsOf)
-  const creates = !disabled && !loading && offersCreate(query)
-  /** Index of the Create row: after every option. */
-  const createIndex = rows.length
+  const hasText = draft.length > 0
+  const needsVisible = isOpen.value || hasText
+  const visible = needsVisible ? visibleItems(query) : []
+  const sections = isOpen.value ? sectionsFor(visible) : []
+  const rows = isOpen.value ? sections.flatMap(comboboxSectionRows) : []
+  const creates = needsVisible && !disabled && !loading && offersCreate(query)
   const rowCount = rows.length + (creates ? 1 : 0)
   const trimmedQuery = query.trim()
   const listboxId = comboboxListboxId(id)
@@ -831,8 +782,9 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
   const positions = itemIndex(items)
   const selectedIndex = selectionIndex(positions, value)
   const hasSelection = selectedIndex >= 0
-  const hasText = draft.length > 0
-  const content = listboxContent(visible, query, emptyMessage)
+  const content = needsVisible
+    ? listboxContent(visible, query, emptyMessage)
+    : { options: [], emptyMessage: undefined }
   // "No matches" is an answer, and an answer needs a question. A combobox nobody has opened and
   // nobody has typed in has asked nothing, so it says nothing — which is the whole of the defect
   // this guards: with an empty `items` list, a page whose options are still arriving over the
@@ -904,12 +856,16 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
    * of what is on screen, and `active` above is clamped for exactly that.
    */
   useEffect(() => {
+    if (!isOpen.value) {
+      wasEmpty.current = items.length === 0
+      return
+    }
     const empty = rows.length === 0
     const arrived = wasEmpty.current && !empty
     wasEmpty.current = empty
-    if (!isOpen.value || !arrived || active >= 0) return
+    if (!arrived || active >= 0) return
     activeIndex.value = openingState(items, selectedIndex, rows, isDisabled).activeIndex
-  }, [isOpen.value, rows.length])
+  }, [isOpen.value, rows.length, items.length])
 
   /**
    * Keep the highlighted option on screen.
@@ -960,7 +916,7 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
     pendingCreate.value = null
     const remaining = visibleItems(text)
     const best = typingState(remaining, isDisabled).activeIndex
-    const textRows = sectionsFor(remaining).flatMap(rowsOf)
+    const textRows = sectionsFor(remaining).flatMap(comboboxSectionRows)
     // The best match, wherever its group put it; else the Create row, when it is all there is.
     const highlight = best >= 0
       ? textRows.indexOf(remaining[best])
@@ -1027,7 +983,9 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
   const openList = () => {
     const clears = controlledQuery === undefined && !isOpen.value
     if (clears) setQuery("")
-    const options = clears ? sectionsFor(visibleItems("")).flatMap(rowsOf) : rows
+    const options = !isOpen.value
+      ? sectionsFor(visibleItems(clears ? "" : query)).flatMap(comboboxSectionRows)
+      : rows
     apply(openingState(items, selectedIndex, options, isDisabled))
   }
 
@@ -1094,23 +1052,29 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
     if (replacesLabel(event)) event.currentTarget.select()
     const key = comboboxKey(event)
     if (key === undefined) return
+    const keyRows = isOpen.value
+      ? rows
+      : sectionsFor(visibleItems(query)).flatMap(comboboxSectionRows)
+    const keyCreates = isOpen.value ? creates : !disabled && !loading && offersCreate(query)
+    const keyCreateIndex = keyRows.length
+    const keyRowCount = keyRows.length + (keyCreates ? 1 : 0)
     const action = comboboxKeyAction(
       key,
       {
         activeIndex: active,
         isOpen: isOpen.value,
       },
-      rowCount,
-      (index) => index < rows.length && isDisabled(rows[index]),
+      keyRowCount,
+      (index) => index < keyRows.length && isDisabled(keyRows[index]),
     )
     if (action.preventDefault) event.preventDefault()
     if (action.stopPropagation) event.stopPropagation()
     if (action.select >= 0) {
-      if (creates && action.select === createIndex) {
+      if (keyCreates && action.select === keyCreateIndex) {
         void create()
         return
       }
-      const item = rows[action.select]
+      const item = keyRows[action.select]
       if (item !== undefined && !isDisabled(item)) select(item)
       return
     }
@@ -1122,41 +1086,6 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
     const group = groupOf?.(item)
     if (!group || isGroupLead?.(item)) return getText(item)
     return text.inGroup(getText(item), group.label)
-  }
-
-  /**
-   * One option row.
-   *
-   * @param item The item it offers.
-   * @param index Its place among all option rows, which its id and the highlight use.
-   * @param look Whether it leads its group or sits indented under a lead.
-   */
-  const option = (item: T, index: number, look: { lead: boolean; indent: boolean }) => {
-    // A lookup, not a scan: reading `items` per row is what made this loop quadratic.
-    const selected = positions.get(item) === selectedIndex
-    const isActive = index === active
-    const disabled = isDisabled(item)
-    return (
-      <li
-        key={`${index}-${getText(item)}`}
-        id={comboboxOptionId(id, index)}
-        role="option"
-        aria-selected={selected}
-        aria-disabled={disabled || undefined}
-        data-active={isActive || undefined}
-        class={listboxOptionClass({ active: isActive, selected, disabled, ...look })}
-        onMouseDown={(event) => event.preventDefault()}
-        // No pointer handler moves the highlight. `aria-activedescendant` is where a screen
-        // reader is reading, and writing it from a `mouseenter` drags that reading around
-        // with a pointer its user is not holding. The row under the pointer still lights up
-        // — `hover:bg-hover` in the base classes does that, in CSS, announcing nothing.
-        onClick={() => {
-          if (!disabled) select(item)
-        }}
-      >
-        {renderOption ? renderOption(item, { selected, active: isActive }) : getText(item)}
-      </li>
-    )
   }
 
   // Closed and not being searched: the input shows the selection. Open or mid-query: it shows the
@@ -1199,7 +1128,6 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
 
   const searching = isOpen.value || createError.value !== null
   const showStart = Boolean(start) && hasSelection && !searching
-  const CreateIcon = creating ? IconSpinner : IconPlus
   const inputValue = searching ? draft : hasSelection ? closedText(items[selectedIndex]) : draft
 
   return (
@@ -1327,65 +1255,23 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
         data-opens-up={(autoOpensUp.value && !messageInPanel) || undefined}
         class={join(listboxClass(autoOpensUp.value), props.listboxClass)}
       >
-        {sections.map((section, sectionIndex) => {
-          const first = rows.indexOf(section.lead ?? section.items[0])
-          const lead = section.lead
-          const drawn = rowsOf(section).map((item, offset) =>
-            option(item, first + offset, {
-              lead: lead !== undefined && offset === 0,
-              indent: lead !== undefined && offset > 0,
-            })
-          )
-          if (!section.group) return drawn
-          const headingId = `${id}-group-${sectionIndex}`
-          const hasTopDivider = sectionIndex > 0
-          const hasBottomDivider = sections[sectionIndex + 1] !== undefined &&
-            !sections[sectionIndex + 1].group
-          return (
-            // `role="none"` keeps the `<li>` out of the tree, so the listbox owns the group.
-            <li
-              key={`group-${section.group.id}`}
-              role="none"
-              class={join(
-                hasTopDivider && "border-t",
-                hasBottomDivider && "border-b",
-                (hasTopDivider || hasBottomDivider) && "border-subtle",
-              ) || undefined}
-            >
-              <ul
-                role="group"
-                aria-labelledby={lead === undefined ? headingId : comboboxOptionId(id, first)}
-              >
-                {lead === undefined && (
-                  <li id={headingId} role="presentation" class={listboxHeadingClasses}>
-                    {section.group.label}
-                  </li>
-                )}
-                {drawn}
-              </ul>
-            </li>
-          )
-        })}
-        {creates && (
-          <li
-            key="create"
-            id={comboboxOptionId(id, createIndex)}
-            role="option"
-            aria-selected={false}
-            aria-disabled={creating || undefined}
-            aria-busy={creating || undefined}
-            data-active={active === createIndex || undefined}
-            class={listboxOptionClass({
-              active: active === createIndex,
-              selected: false,
-              disabled: creating,
-            })}
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => void create()}
-          >
-            <CreateIcon class="size-4 shrink-0 text-muted" />
-            <span class="min-w-0">{text.create(trimmedQuery)}</span>
-          </li>
+        {isOpen.value && !messageInPanel && (
+          <ComboboxListboxItems
+            id={id}
+            optionId={(index) => comboboxOptionId(id, index)}
+            sections={sections}
+            positions={positions}
+            selectedIndex={selectedIndex}
+            active={active}
+            creates={creates}
+            creating={creating}
+            createLabel={text.create(trimmedQuery)}
+            getText={getText}
+            isDisabled={isDisabled}
+            renderOption={renderOption}
+            onSelect={select}
+            onCreate={() => void create()}
+          />
         )}
       </ul>
       {
