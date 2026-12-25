@@ -105,7 +105,9 @@ const ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   "island-modal-combobox.tsx": 51_000,
   // A dashboard: a `KpiGrid` of two `Kpi` cards, a `LineChart` and a `DonutChart`, their
   // tooltips and i18n labels included: 41.4 KB (#983).
-  "island-dashboard-charts.tsx": 43_000,
+  // Strict CSP (`#2466`) brought it to 42,939 bytes; isolating `LineChart`'s hover layer
+  // (`#2523` / `#2531`) brings it to 43,780 bytes.
+  "island-dashboard-charts.tsx": 45_000,
 }
 
 /**
