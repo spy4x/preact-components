@@ -642,9 +642,9 @@ function CardDemo() {
 }
 
 /**
- * `Progress` in every tone, then the two readings worth knowing: one past `max`, which fills the
- * track rather than overflowing it, and none at all, which draws a bare track. Last, a bar with no
- * caption, named by `ariaLabel`.
+ * `Progress` in every tone, then the readings worth knowing: one past `max`, which fills the track
+ * rather than overflowing it, zero, and none at all, which draws a diagonal-striped indeterminate
+ * fill. Last, a bar with no caption, named by `ariaLabel`.
  */
 function ProgressDemo() {
   return (
@@ -653,6 +653,7 @@ function ProgressDemo() {
         <Progress key={tone} id={`guide-progress-${tone}`} label={label} value={68} tone={tone} />
       ))}
       <Progress id="guide-progress-clamped" label="Past the maximum (140 of 100)" value={140} />
+      <Progress id="guide-progress-zero" label="Nothing yet (0 of 100)" value={0} />
       <Progress id="guide-progress-indeterminate" label="No reading yet" value={null} />
       <Progress ariaLabel="Uncaptioned upload" value={30} />
     </Stack>
@@ -2413,14 +2414,14 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
   },
   Progress: {
     summary:
-      "A progress bar with an optional caption, which draws a bare track while there is no reading.",
+      "A progress bar with an optional caption, which draws a diagonal-striped indeterminate fill while there is no reading.",
     wide: true,
     props: [
       {
         name: "value",
         type: "number | null",
         description:
-          "The reading, kept between 0 and `max`. A missing reading draws a bare track. Browsers with typed CSS `attr()` show the fill before JavaScript runs even under `style-src 'self'`. Other browsers draw it on mount.",
+          "The reading, kept between 0 and `max`. A missing or unmeasurable reading draws a diagonal-striped indeterminate fill (static under reduced motion). Browsers with typed CSS `attr()` show the fill before JavaScript runs even under `style-src 'self'`. Other browsers draw it on mount.",
       },
       { name: "max", type: "number", default: "100", description: "The value of a full bar." },
       {

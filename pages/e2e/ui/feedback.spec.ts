@@ -1,6 +1,7 @@
 import { AxeBuilder } from "@axe-core/playwright"
 import type { Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
+import { axeCleanIn } from "../axe-clean.ts"
 import { contrast, paintedRgb, skipTransientCatalogue } from "./shared.ts"
 
 /** The bubble's horizontal edges and the viewport's width, for a `Tooltip` inside `selector`. */
@@ -68,7 +69,7 @@ function progressCspSpec(javaScriptEnabled: boolean): Spec {
             )
           })
         )
-        if (widths.join() !== "68,68,68,68,100,30") {
+        if (widths.join() !== "68,68,68,68,100,0,30") {
           throw new Error(`Progress widths with scripts ${javaScriptEnabled}: ${widths}`)
         }
         if (await demo.locator("html[data-blocked-progress]").count()) {
@@ -195,7 +196,7 @@ function feedbackComponentSpecs(): Spec[] {
       pageId: "ui",
       run: async (page) => {
         await page.emulateMedia({ reducedMotion: "reduce" })
-        const fills = page.locator(`#demo-Progress [role="progressbar"] > div`)
+        const fills = page.locator(`#demo-Progress [role="progressbar"] > div[data-fill]`)
         await fills.first().waitFor()
         // Tailwind's `transition-none` clears the property list and leaves the duration, so the
         // property is what says nothing animates.
@@ -240,6 +241,109 @@ function feedbackComponentSpecs(): Spec[] {
         if (trackOnCard < 1.5) throw new Error(`${evidence}; wanted track >= 1.5:1`)
         if (fillOnTrack < 3) throw new Error(`${evidence}; wanted fill >= 3:1`)
         return evidence
+      },
+    },
+    {
+      name:
+        "Progress: indeterminate bar shows moving diagonal stripes distinct from 0% and 100%, static under reduced motion, mirrored in RTL",
+      pageId: "ui",
+      run: async (page) => {
+        const readBar = (id: string) =>
+          page.locator(`#${id}`).evaluate((track) => {
+            const fill = track.firstElementChild as HTMLElement | null
+            if (!fill) {
+              return {
+                hasFill: false,
+                indeterminate: false,
+                width: 0,
+                trackWidth: track.getBoundingClientRect().width,
+                maskImage: "none",
+                animationName: "none",
+                hasInlineStyle: track.hasAttribute("style"),
+                hasValueNow: track.hasAttribute("aria-valuenow"),
+                hasDataFill: false,
+              }
+            }
+            const style = getComputedStyle(fill)
+            return {
+              hasFill: true,
+              indeterminate: fill.hasAttribute("data-indeterminate"),
+              width: fill.getBoundingClientRect().width,
+              trackWidth: track.getBoundingClientRect().width,
+              maskImage: style.maskImage,
+              animationName: style.animationName,
+              hasInlineStyle: track.hasAttribute("style") || fill.hasAttribute("style"),
+              hasValueNow: track.hasAttribute("aria-valuenow"),
+              hasDataFill: fill.hasAttribute("data-fill"),
+            }
+          })
+
+        await page.emulateMedia({ reducedMotion: "no-preference" })
+        const ind = await readBar("guide-progress-indeterminate")
+        const zero = await readBar("guide-progress-zero")
+        const full = await readBar("guide-progress-clamped")
+
+        if (!ind.hasFill || !ind.indeterminate) {
+          throw new Error(`indeterminate bar has no striped fill: ${JSON.stringify(ind)}`)
+        }
+        if (ind.hasValueNow || ind.hasDataFill || ind.hasInlineStyle) {
+          throw new Error(`indeterminate bar attributes invalid: ${JSON.stringify(ind)}`)
+        }
+        if (Math.abs(ind.width - ind.trackWidth) > 1 || ind.width <= 0) {
+          throw new Error(`indeterminate fill width ${ind.width} != track ${ind.trackWidth}`)
+        }
+        if (!ind.maskImage.includes("gradient")) {
+          throw new Error(`indeterminate bar has no stripe mask: ${ind.maskImage}`)
+        }
+        if (ind.animationName === "none") {
+          throw new Error("indeterminate bar does not animate under normal motion")
+        }
+        if (zero.width !== 0 || zero.indeterminate || zero.maskImage !== "none") {
+          throw new Error(`0% bar is not empty/unmasked: ${JSON.stringify(zero)}`)
+        }
+        if (
+          Math.abs(full.width - full.trackWidth) > 1 || full.indeterminate ||
+          full.maskImage !== "none"
+        ) {
+          throw new Error(`100% bar is not solid/unmasked: ${JSON.stringify(full)}`)
+        }
+
+        await page.emulateMedia({ reducedMotion: "reduce" })
+        const reduced = await readBar("guide-progress-indeterminate")
+        if (reduced.animationName !== "none") {
+          throw new Error(
+            `indeterminate bar still animates under reduced motion: ${reduced.animationName}`,
+          )
+        }
+        if (!reduced.maskImage.includes("gradient")) {
+          throw new Error(
+            `indeterminate bar lost its stripes under reduced motion: ${reduced.maskImage}`,
+          )
+        }
+
+        await axeCleanIn(page, "#demo-Progress")
+        await page.evaluate(() => document.documentElement.classList.add("dark"))
+        await page.locator("html.dark").waitFor({ state: "attached" })
+        await axeCleanIn(page, "#demo-Progress")
+        await page.evaluate(() => document.documentElement.setAttribute("data-theme", "ink"))
+        await page.locator(`html.dark[data-theme="ink"]`).waitFor({ state: "attached" })
+        await axeCleanIn(page, "#demo-Progress")
+
+        await page.emulateMedia({ reducedMotion: "no-preference" })
+        await page.goto(new URL("?dir=rtl#/ui", page.url()).href)
+        await page.locator(`html[dir="rtl"][data-hydrated="true"]`).waitFor()
+        const rtl = await readBar("guide-progress-indeterminate")
+        if (rtl.maskImage === ind.maskImage || !rtl.maskImage.includes("gradient")) {
+          throw new Error(
+            `RTL stripe mask did not mirror: LTR=${ind.maskImage} RTL=${rtl.maskImage}`,
+          )
+        }
+        if (rtl.animationName === "none" || rtl.animationName === ind.animationName) {
+          throw new Error(
+            `RTL drift animation did not mirror: LTR=${ind.animationName} RTL=${rtl.animationName}`,
+          )
+        }
+        return `${ind.animationName} / ${rtl.animationName}`
       },
     },
     {

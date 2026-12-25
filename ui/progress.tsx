@@ -128,16 +128,15 @@ export function formatProgressPercent(fraction: number): string {
 }
 
 /**
- * Determinate progress bar, or an indeterminate track when the reading is unknown.
+ * Determinate progress bar, or a striped indeterminate bar when the reading is unknown.
  *
  * CSS reads the fill width from `data-fill` even under `style-src 'self'`. Browsers without typed
  * `attr()` show the empty track until the ref sets the width at mount.
  *
- * There is no separate indeterminate variant: no consumer needs one yet, and an animated
- * indeterminate track would need keyframes in `theme/`, which this package does not own. A
- * caller that has no reading yet passes `value={undefined}` (or `NaN`) and gets the track with
- * `aria-valuenow` omitted, which is the honest DOM. Deterministic consumers want a determinate
- * bar, so that is what this renders.
+ * When the reading is unmeasurable (`null`, `undefined`, `NaN`, or `max <= 0` or non-finite),
+ * `aria-valuenow` and `data-fill` are omitted and the bar renders a diagonal-striped fill using
+ * `pc-progress-indeterminate` from `@spy4x/preact-theme`, which drifts under normal motion and
+ * holds still under `prefers-reduced-motion: reduce`.
  *
  * @see clampProgress for the out-of-range and unmeasurable cases.
  */
@@ -192,15 +191,23 @@ export function Progress({
         aria-valuemin={0}
         aria-valuemax={valuemax}
       >
-        {width !== null && (
-          <div
-            class={cn(fill, toneClasses[tone])}
-            data-fill={width}
-            ref={(element) => {
-              if (element) element.style.width = width
-            }}
-          />
-        )}
+        {width !== null
+          ? (
+            <div
+              class={cn(fill, toneClasses[tone])}
+              data-fill={width}
+              ref={(element) => {
+                if (element) element.style.width = width
+              }}
+            />
+          )
+          : (
+            <div
+              aria-hidden="true"
+              data-indeterminate=""
+              class={cn("h-full w-full pc-progress-indeterminate", toneClasses[tone])}
+            />
+          )}
       </div>
     </div>
   )

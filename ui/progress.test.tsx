@@ -224,6 +224,50 @@ describe("Progress", () => {
     expect(html).not.toContain("data-fill")
   })
 
+  it("renders a striped indeterminate fill for every unmeasurable reading", () => {
+    const cases = [
+      { value: undefined, max: 100 },
+      { value: null, max: 100 },
+      { value: Number.NaN, max: 100 },
+      { value: 5, max: 0 },
+      { value: 5, max: -50 },
+      { value: 5, max: Number.POSITIVE_INFINITY },
+    ]
+    for (const { value, max } of cases) {
+      const html = render(<Progress ariaLabel="Saved" value={value} max={max} />)
+      expect(html).toContain('role="progressbar"')
+      expect(html).toContain("data-indeterminate")
+      expect(html).toContain("pc-progress-indeterminate")
+      expect(html).toContain('aria-hidden="true"')
+      expect(html).toContain("bg-primary")
+      expect(html).not.toContain("aria-valuenow")
+      expect(html).not.toContain("data-fill")
+      expect(html).not.toContain("style=")
+    }
+  })
+
+  it("paints the indeterminate fill with each tone and no hardcoded colour", () => {
+    for (const tone of ["primary", "success", "warning", "danger"] as const) {
+      const html = render(<Progress ariaLabel="Saved" value={null} tone={tone} />)
+      expect(html).toContain("data-indeterminate")
+      expect(html).toContain(`bg-${tone}`)
+      expect(html).not.toContain("bg-gradient")
+      expect(html).not.toContain("bg-red-")
+      expect(html).not.toContain("bg-green-")
+      expect(html).not.toContain("bg-yellow-")
+      expect(html).not.toContain("bg-purple-")
+    }
+  })
+
+  it("does not mark 0% or 100% bars as indeterminate", () => {
+    for (const value of [0, 100]) {
+      const html = render(<Progress ariaLabel="Saved" value={value} />)
+      expect(html).toContain(`data-fill="${value}%"`)
+      expect(html).not.toContain("data-indeterminate")
+      expect(html).not.toContain("pc-progress-indeterminate")
+    }
+  })
+
   it("falls back to ARIA's implicit range when max is unmeasurable", () => {
     const html = render(<Progress ariaLabel="Saved" value={5} max={0} />)
 
