@@ -195,15 +195,12 @@ function dateRangePickerFlipSpecs(): Spec[] {
           await styleEl.evaluate((el) => el.parentNode?.removeChild(el))
         }
 
-        // `DateRangePicker` omits `top-full` when `panelClass` sets an unprefixed `top-` or
-        // `bottom-` class (checked in `ui/date-range-picker.test.tsx`); drop `top-full` here to
-        // match what a picker rendered with `panelClass="bottom-full mb-2"` actually emits.
-        const upClasses = ["bottom-full", "mb-2"]
+        // A caller setting its own `bottom` (such as `bottom-full mb-2` or `sm:bottom-full`) keeps
+        // full height and stays above the trigger without `top-full` collapsing it.
+        const bottomStyle = await page.addStyleTag({
+          content: `#${panelId} { bottom: 100%; margin-bottom: 0.5rem; }`,
+        })
         try {
-          await panel.evaluate((el, classes) => {
-            el.classList.remove("top-full")
-            el.classList.add(...classes)
-          }, upClasses)
           const res = await measure({ edge: "top", offset: 400 })
           const ok = !res.hasAttr &&
             res.panelHeight > 150 &&
@@ -214,10 +211,24 @@ function dateRangePickerFlipSpecs(): Spec[] {
             throw new Error(`forced bottom-full panel broken: ${JSON.stringify(res)}`)
           }
         } finally {
-          await panel.evaluate((el, classes) => {
-            el.classList.remove(...classes)
-            el.classList.add("top-full")
-          }, upClasses)
+          await bottomStyle.evaluate((el) => el.parentNode?.removeChild(el))
+        }
+
+        // A caller setting its own `top` (such as `top-full start-0`) near the bottom must not get
+        // `bottom-full` added beside it, which would collapse the panel to padding height.
+        const topStyle = await page.addStyleTag({
+          content: `#${panelId} { top: 100%; }`,
+        })
+        try {
+          const res = await measure({ edge: "bottom", offset: 16 })
+          const ok = !res.hasAttr && res.panelHeight > 150
+          await page.keyboard.press("Escape")
+          await panel.waitFor({ state: "hidden" })
+          if (!ok) {
+            throw new Error(`forced top-full panel near bottom collapsed: ${JSON.stringify(res)}`)
+          }
+        } finally {
+          await topStyle.evaluate((el) => el.parentNode?.removeChild(el))
         }
       },
     },

@@ -344,7 +344,7 @@ export function DateRangePicker(props: AnyDateRangePickerProps): JSX.Element {
   const apple = useApplePlatform()
   const showsKey = keyshortcuts.length > 0
   const isOpen = useSignal(false)
-  const panelPlacement = useSignal<"down" | "up" | "fixed">("down")
+  const panelPlacement = useSignal<"caller" | "down" | "up" | "fixed">("caller")
   const usingCustom = useSignal(false)
   const draftFrom = useSignal(props.range?.from ?? "")
   const draftTo = useSignal(props.range?.to ?? "")
@@ -451,22 +451,31 @@ export function DateRangePicker(props: AnyDateRangePickerProps): JSX.Element {
   }
 
   // Measured before paint and before focus moves into the panel, so an upward panel is never
-  // drawn downward first.
+  // drawn downward first. Closed renders omit both `top-full` and `bottom-full`, so reading the
+  // computed style on open sees whether `panelClass` itself placed the panel vertically or fixed it.
   useLayoutEffect(() => {
     if (!isOpen.value) {
-      panelPlacement.value = "down"
+      panelPlacement.value = "caller"
       panelRef.current?.removeAttribute("data-opens-up")
       return
     }
     const trigger = triggerRef.current
     const panel = panelRef.current
     if (!trigger || !panel) {
-      panelPlacement.value = "down"
+      panelPlacement.value = "caller"
       panelRef.current?.removeAttribute("data-opens-up")
       return
     }
-    if (getComputedStyle(panel).position === "fixed") {
+    panel.hidden = true
+    const { position, top, bottom } = getComputedStyle(panel)
+    panel.hidden = false
+    if (position === "fixed") {
       panelPlacement.value = "fixed"
+      panel.removeAttribute("data-opens-up")
+      return
+    }
+    if (top !== "auto" || bottom !== "auto") {
+      panelPlacement.value = "caller"
       panel.removeAttribute("data-opens-up")
       return
     }
@@ -626,15 +635,13 @@ export function DateRangePicker(props: AnyDateRangePickerProps): JSX.Element {
     closePanel(true)
   }
 
-  const callerPlacesVertically = panelClass !== undefined &&
-    /(?:^|\s)(?:top|bottom)-/.test(panelClass)
   const verticalClass = panelPlacement.value === "fixed"
     ? undefined
     : panelPlacement.value === "up"
     ? "bottom-full mb-2"
-    : callerPlacesVertically
-    ? "mt-2"
-    : "top-full mt-2"
+    : panelPlacement.value === "down"
+    ? "top-full mt-2"
+    : "mt-2"
 
   return (
     <div
