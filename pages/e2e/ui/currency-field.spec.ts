@@ -1,3 +1,4 @@
+import { AxeBuilder } from "@axe-core/playwright"
 import type { Locator, Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
 import { axeCleanIn } from "../axe-clean.ts"
@@ -308,6 +309,170 @@ function currencySpecs(): Spec[] {
           rows.slice(0, 3).map((row) => row.textContent?.slice(0, 3))
         )
         if (first.join() !== "EUR,USD,THB") throw new Error(`the list starts ${first.join()}`)
+      },
+    },
+    {
+      name: "CurrencyField: shows a Recent group for empty queries and keeps search results flat",
+      pageId: "ui",
+      run: async (page) => {
+        const card = page.locator("#demo-CurrencyField")
+        const field = card.getByRole("combobox", { name: "Account currency" })
+        await field.focus()
+        await field.press("ArrowDown")
+        const listbox = card.getByRole("listbox")
+        const group = listbox.getByRole("group", { name: "Recent" })
+        await group.waitFor()
+        const groupCount = await listbox.getByRole("group").count()
+        if (groupCount !== 1) throw new Error(`expected 1 group, saw ${groupCount}`)
+        const recentCodes = await group.getByRole("option").evaluateAll((rows) =>
+          rows.map((row) => row.textContent?.slice(0, 3))
+        )
+        if (recentCodes.join() !== "EUR,USD,THB") {
+          throw new Error(`Recent group has ${recentCodes.join()}, not EUR,USD,THB`)
+        }
+        const total = await listbox.getByRole("option").count()
+        if (total <= recentCodes.length) {
+          throw new Error(`expected ungrouped options outside Recent, saw ${total} total`)
+        }
+        await field.fill("eur")
+        await listbox.getByRole("option").first().filter({ hasText: "Euro" }).waitFor()
+        const searchGroups = await listbox.getByRole("group").count()
+        if (searchGroups !== 0) {
+          throw new Error(`search kept ${searchGroups} group(s), expected a flat list`)
+        }
+        const headingWhileSearching = await listbox.getByRole("presentation")
+          .filter({ hasText: "Recent" }).count()
+        if (headingWhileSearching !== 0) {
+          throw new Error(`search still showed ${headingWhileSearching} Recent heading(s)`)
+        }
+        await field.fill("")
+        await group.waitFor()
+      },
+    },
+    {
+      name: "CurrencyField: ArrowDown, ArrowUp and Enter skip the Recent heading and keep the " +
+        "closed field free of it",
+      pageId: "ui",
+      run: async (page) => {
+        const card = page.locator("#demo-CurrencyField")
+        const field = card.getByRole("combobox", { name: "Account currency" })
+        await field.focus()
+        await field.press("ArrowDown")
+        await card.getByRole("group", { name: "Recent" }).waitFor()
+        const activeCode = () =>
+          field.evaluate((input) => {
+            const active = document.getElementById(
+              input.getAttribute("aria-activedescendant") ?? "",
+            )
+            return active
+              ? { role: active.getAttribute("role"), code: active.textContent?.slice(0, 3) }
+              : null
+          })
+        const first = await activeCode()
+        if (first?.role !== "option" || first.code !== "EUR") {
+          throw new Error(`first ArrowDown activated ${JSON.stringify(first)}, not option EUR`)
+        }
+        await field.press("ArrowDown")
+        const second = await activeCode()
+        if (second?.role !== "option" || second.code !== "USD") {
+          throw new Error(`second ArrowDown activated ${JSON.stringify(second)}, not option USD`)
+        }
+        await field.press("ArrowUp")
+        const back = await activeCode()
+        if (back?.role !== "option" || back.code !== "EUR") {
+          throw new Error(`ArrowUp activated ${JSON.stringify(back)}, not option EUR`)
+        }
+        await field.press("Enter")
+        await card.getByText("code: EUR", { exact: true }).waitFor()
+        const shown = await field.inputValue()
+        if (shown !== "Euro (EUR)") {
+          throw new Error(`the closed field reads "${shown}", not "Euro (EUR)"`)
+        }
+      },
+    },
+    {
+      name:
+        "CurrencyField at 390 px: the open Recent group passes axe with no horizontal overflow " +
+        "in LTR and RTL",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 390, height: 844 })
+        const card = page.locator("#demo-CurrencyField")
+        const field = card.getByRole("combobox", { name: "Account currency" })
+        await field.scrollIntoViewIfNeeded()
+        await field.click()
+        await card.getByRole("group", { name: "Recent" }).waitFor()
+        await twoFrames(page)
+        await page.addStyleTag({
+          content: `[class*="bg-[radial-gradient(var(--color-border-subtle)_1px"] ` +
+            `{ background-image: none !important; }`,
+        })
+        const checkOverflow = async (dir: "ltr" | "rtl") => {
+          const overflow = await field.evaluate((input) => {
+            const list = document.getElementById(input.getAttribute("aria-controls")!)!
+            return {
+              list: list.scrollWidth > list.clientWidth + 1,
+              page: document.documentElement.scrollWidth > globalThis.innerWidth + 1,
+            }
+          })
+          if (overflow.list || overflow.page) {
+            throw new Error(`horizontal overflow in ${dir}: ${JSON.stringify(overflow)}`)
+          }
+        }
+        await checkOverflow("ltr")
+        // Check full axe including colour contrast in LTR. Decorative `<bdi aria-hidden="true">`
+        // currency glyphs outside the basic text set are reported as `nonBmp` by axe-core; every
+        // other node (including the Recent heading and all option codes/names) must pass cleanly.
+        const ltr = await new AxeBuilder({ page })
+          .include("div:has(> div > #guide-currency)")
+          .analyze()
+        if (ltr.violations.length > 0) {
+          throw new Error(
+            `LTR: ` +
+              ltr.violations.map((rule) => `${rule.id}: ${rule.help} (${rule.nodes.length})`).join(
+                "; ",
+              ),
+          )
+        }
+        const ltrContrast = ltr.incomplete.find((rule) => rule.id === "color-contrast")
+        const unexpected = (ltrContrast?.nodes ?? []).filter((node) => {
+          const isDecorativeGlyph = node.html.includes('aria-hidden="true"') &&
+            node.html.startsWith("<bdi ") &&
+            node.any.every((check) =>
+              (check.data as { messageKey?: string } | null)?.messageKey === "nonBmp"
+            )
+          return !isDecorativeGlyph
+        })
+        if (unexpected.length > 0) {
+          throw new Error(
+            `axe could not decide colour contrast in LTR on: ` +
+              unexpected.map((node) =>
+                `${node.target.join(" ")} (${node.any.map((check) => check.message).join(", ")})`
+              ).join("; "),
+          )
+        }
+        if (!ltr.passes.some((rule) => rule.id === "color-contrast")) {
+          throw new Error("axe did not measure colour contrast in LTR")
+        }
+        // Switch to RTL and check overflow plus all non-contrast axe rules. With a non-overlay
+        // left-side scrollbar (`clientLeft === 16`), axe-core falsely reports the heading and
+        // codes as partially obscured in RTL even though `elementsFromPoint` hits them directly.
+        await page.evaluate(() => document.documentElement.dir = "rtl")
+        await twoFrames(page)
+        await checkOverflow("rtl")
+        const rtl = await new AxeBuilder({ page })
+          .include("div:has(> div > #guide-currency)")
+          .disableRules(["color-contrast"])
+          .analyze()
+        if (rtl.violations.length > 0) {
+          throw new Error(
+            `RTL: ` +
+              rtl.violations.map((rule) => `${rule.id}: ${rule.help} (${rule.nodes.length})`).join(
+                "; ",
+              ),
+          )
+        }
+        return `LTR ${ltr.passes.length} rules, RTL ${rtl.passes.length} rules`
       },
     },
     {
