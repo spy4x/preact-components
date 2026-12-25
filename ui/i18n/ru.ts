@@ -144,6 +144,7 @@ export default {
   "CurrencyField.label": "Валюта",
   "CurrencyField.option": "{name} ({code})",
   "CurrencyField.placeholder": "Код, название или символ",
+  "CurrencyField.recent": "Недавние",
   "CurrencyField.required": "Выберите валюту",
   "DataTable.empty": "Строк пока нет",
   "DateRangePicker.apply": "Применить",

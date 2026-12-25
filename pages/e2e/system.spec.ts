@@ -1419,9 +1419,9 @@ export const specs: readonly Spec[] = [
       await column.scrollIntoViewIfNeeded()
       const box = await column.boundingBox()
       if (!box || Math.abs(box.width - 72) > 1) throw new Error(`the column is ${box?.width} wide`)
-      await expectVisible(rail(page, "rail-shell-demo-switcher-rail"), true, "the rail switcher")
+      await expectVisible(rail(page, "rail-shell-demo-top-rail"), true, "the rail brand link")
       const [top, nav, bottom, frame] = await Promise.all([
-        rail(page, "rail-shell-demo-switcher-rail").boundingBox(),
+        rail(page, "rail-shell-demo-top-rail").boundingBox(),
         rail(page, "rail-shell-rail").boundingBox(),
         rail(page, "rail-shell-demo-account-menu-rail").boundingBox(),
         rail(page, "rail-shell-demo").boundingBox(),
@@ -1452,7 +1452,7 @@ export const specs: readonly Spec[] = [
       await column.scrollIntoViewIfNeeded()
       const box = await column.boundingBox()
       if (!box || Math.abs(box.width - 72) > 1) throw new Error(`the rail is ${box?.width} wide`)
-      await expectVisible(rail(page, "rail-shell-demo-switcher-rail"), true, "the rail switcher")
+      await expectVisible(rail(page, "rail-shell-demo-top-rail"), true, "the rail brand link")
       await expectVisible(
         rail(page, "rail-shell-demo-account-menu-rail"),
         true,
@@ -1533,9 +1533,9 @@ export const specs: readonly Spec[] = [
       const dialog = rail(page, "rail-shell-dialog")
       await dialog.waitFor({ state: "visible" })
       await expectVisible(
-        rail(page, "rail-shell-demo-switcher-overlay"),
+        rail(page, "rail-shell-demo-top-overlay"),
         true,
-        "the switcher in the overlay",
+        "the brand link in the overlay",
       )
       await expectVisible(
         rail(page, "rail-shell-demo-account-menu-overlay"),
@@ -1562,16 +1562,14 @@ export const specs: readonly Spec[] = [
     },
   },
   {
-    name: "RailShell demo: the notifications link in the rail and the workspace switcher in the " +
+    name: "RailShell demo: the notifications link in the rail and the brand link in the " +
       "overlay, reached with Tab, draw the components' focus ring (#1427)",
     pageId: "system",
     run: async (page) => {
       // Without `.theme-base` the preset rings no plain link, so only the demo's classes can.
       await page.evaluate(() => document.body.classList.remove("theme-base"))
       const drawn: string[] = []
-      for (
-        const [width, e2e] of [[900, "notifications-rail"], [390, "switcher-overlay"]] as const
-      ) {
+      for (const [width, e2e] of [[900, "notifications-rail"], [390, "top-overlay"]] as const) {
         await page.setViewportSize({ width, height: 844 })
         if (width === 390) {
           const more = page.locator(RAIL).getByRole("button", { name: "Account, 3 unread" })
@@ -2275,15 +2273,15 @@ export const specs: readonly Spec[] = [
     },
   },
   {
-    name: "RailShell: a switcher in a RailCell gets an entry's tooltip — after 300 ms on a first " +
+    name: "AppShell: a switcher in a RailCell gets an entry's tooltip — after 300 ms on a first " +
       "hover, at once on keyboard focus, in the same place, bubble and focus ring",
     pageId: "system",
     run: async (page) => {
       await page.setViewportSize({ width: 1440, height: 900 })
-      const column = rail(page, "rail-shell-column")
+      const column = inCard(page, APP, "rail-shell-column")
       await column.scrollIntoViewIfNeeded()
-      const cell = rail(page, "rail-shell-demo-switcher-cell")
-      const trigger = rail(page, "rail-shell-demo-switcher-rail")
+      const cell = inCard(page, APP, "app-shell-demo-switcher-cell")
+      const trigger = inCard(page, APP, "app-shell-demo-switcher")
       const tip = cell.locator(`[data-e2e="rail-shell-tooltip"]`)
       // Never hovered before in this page: the tooltip has not been shown once.
       const delay = await firstHoverDelay(page, trigger, tip)

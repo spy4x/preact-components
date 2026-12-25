@@ -1192,6 +1192,28 @@ describe("Combobox markup", () => {
     expect(html).toContain('type="button"')
   })
 
+  it("sizes the clear button for a 44 px touch target on mobile and 36 px from sm", () => {
+    const html = render(<Combobox items={items} value="ETH" onChange={() => {}} />)
+    const input = html.match(/<input[^>]*class="([^"]*)"/)?.[1]?.split(" ") ?? []
+    const wrapper = html.match(/<div class="([^"]*)"><button[^>]*aria-label="Clear selection"/)?.[1]
+      ?.split(" ") ?? []
+    const clear = html.match(/<button[^>]*class="([^"]*)"[^>]*aria-label="Clear selection"/)?.[1]
+      ?.split(" ") ?? []
+
+    expect(input).toContain("pe-16")
+    expect(wrapper).toEqual(expect.arrayContaining(["end-1", "sm:end-3", "pointer-events-none"]))
+    expect(wrapper).not.toContain("gap-1")
+    expect(clear).toEqual(
+      expect.arrayContaining([
+        "size-11",
+        "sm:size-9",
+        "pointer-events-auto",
+        "focus-visible:ring-inset",
+      ]),
+    )
+    expect(clear).not.toContain("size-7")
+  })
+
   it("renders the clear button when only the query has content", () => {
     expect(render(<Combobox items={items} onChange={() => {}} query="bt" />))
       .toContain('aria-label="Clear selection"')
@@ -1572,6 +1594,50 @@ describe("Combobox groups, aliases and Create", () => {
     // Options are numbered without the heading, so the arrow keys never land on it.
     expect(html).toContain(`id="${comboboxOptionId("recent", 0)}" role="option"`)
     expect(html).toContain(">Gym<")
+  })
+
+  it("separates a group from a following ungrouped section without double-bordering adjacent groups", () => {
+    const recentThenRest = render(
+      <Combobox
+        id="mixed"
+        ariaLabel="Mixed"
+        items={["EUR", "USD", "AED", "AFN"]}
+        groupOf={(code) =>
+          code === "EUR" || code === "USD" ? { id: "recent", label: "Recent" } : null}
+        onChange={() => {}}
+      />,
+    )
+    expect(recentThenRest).toMatch(
+      /<li role="none" class="border-b border-subtle"><ul role="group" aria-labelledby="mixed-group-0">/,
+    )
+
+    const twoGroups = render(
+      <Combobox
+        id="two"
+        ariaLabel="Two groups"
+        items={["EUR", "AED"]}
+        groupOf={(code) =>
+          code === "EUR" ? { id: "recent", label: "Recent" } : { id: "other", label: "Other" }}
+        onChange={() => {}}
+      />,
+    )
+    expect(twoGroups).toContain('<li role="none"><ul role="group" aria-labelledby="two-group-0">')
+    expect(twoGroups).toContain(
+      '<li role="none" class="border-t border-subtle"><ul role="group" aria-labelledby="two-group-1">',
+    )
+
+    const middleGroup = render(
+      <Combobox
+        id="mid"
+        ariaLabel="Middle group"
+        items={["A", "B", "C"]}
+        groupOf={(item) => (item === "B" ? { id: "mid", label: "Middle" } : null)}
+        onChange={() => {}}
+      />,
+    )
+    expect(middleGroup).toContain(
+      '<li role="none" class="border-t border-b border-subtle"><ul role="group" aria-labelledby="mid-group-1">',
+    )
   })
 
   it("finds a child by an alias, with its parent above it", () => {
