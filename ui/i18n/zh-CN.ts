@@ -347,9 +347,13 @@ export default {
   "KanbanBoard.cancelled": "{item}已放回{column}，位于第 {position} 个，共 {total} 个。",
   "KanbanBoard.dropped": "已将{item}放到{column}，位于第 {position} 个，共 {total} 个。",
   "KanbanBoard.instructions":
-    "按空格键或 Enter 拿起卡片。用方向键移动，按空格键或 Enter 放下，按 Esc 放回原处。",
+    "按空格键或 Enter 拿起卡片，用方向键移动，按空格键或 Enter 放下，按 Esc 放回原处。你也可以使用卡片的“移动”菜单。",
   "KanbanBoard.instructionsWithOpen":
-    "按 Enter 打开卡片，或按空格键拿起卡片。用方向键移动，按空格键放下，按 Esc 放回原处。",
+    "按 Enter 或点击打开卡片，或按空格键拿起卡片。用方向键移动，按空格键放下，按 Esc 放回原处。你也可以使用卡片的“移动”菜单。",
+  "KanbanBoard.moveDown": "下移",
+  "KanbanBoard.moveMenu": "移动{item}",
+  "KanbanBoard.moveTo": "移至{column}",
+  "KanbanBoard.moveUp": "上移",
   "KanbanBoard.moved": "{item}：{column}，第 {position} 个，共 {total} 个。",
   "KanbanBoard.pickedUp": "已拿起{item}。{column}，第 {position} 个，共 {total} 个。",
   "KanbanBoard.roleDescription": "可移动的卡片",
