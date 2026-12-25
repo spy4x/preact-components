@@ -102,8 +102,10 @@ const PALETTE_MARKERS = ["showModal", " answered "]
 /**
  * A ceiling on a closed `SiteSearch` island, Preact, signals and the hotkeys included: 38.6 KB
  * (15.2 KB gzipped) when the palette moved behind `import()`, from 246 KB with it (#1403).
+ * Keeping Enter, Escape and Backspace and showing a busy trigger while the palette loads brings
+ * the bundle to 41.2 KB (#2422).
  */
-const CLOSED_ISLAND_CEILING_BYTES = 41_000
+const CLOSED_ISLAND_CEILING_BYTES = 42_000
 
 describe("SiteSearch's module graph", () => {
   it("reaches no arktype, statically or dynamically", async () => {
