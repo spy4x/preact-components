@@ -100,7 +100,8 @@ export interface LeafletMapHandle {
     onMarkerClick: (id: string) => void,
     statusLabels: Record<MapMarkerStatus, string>,
   ): void
-  /** Tear the map down — removes every DOM node and listener Leaflet attached. Idempotent. */
+  /** Tear the map down — disconnects its resize observer and removes every DOM node and listener
+   * Leaflet attached. Idempotent. */
   remove(): void
 }
 
@@ -225,6 +226,11 @@ export interface ZoomLabels {
  * two ("Zoom in", "Zoom out") are English-only and would otherwise be the one pair of controls in
  * this component's Tab order with no label prop at all.
  *
+ * When `ResizeObserver` exists, the container is observed after Leaflet finishes setting up, and
+ * `map.invalidateSize()` runs whenever it resizes to a non-zero width and height so maps mounted
+ * while hidden or widened later fill their box. `remove()` disconnects the observer before tearing
+ * down the map, and ignores callbacks queued after removal.
+ *
  * @param L The Leaflet module, already loaded.
  * @param container The element Leaflet mounts into — emptied and owned by Leaflet from this call on.
  * @param tileUrl Tile URL template, handed to `L.tileLayer` unmodified.
@@ -257,6 +263,15 @@ export function createLeafletMap(
   // new listeners.
   let onClick: (id: string) => void = () => {}
   const click = (id: string) => onClick(id)
+  let removed = false
+  const resizeObserver = typeof ResizeObserver === "undefined"
+    ? undefined
+    : new ResizeObserver(() => {
+      if (removed) return
+      if (container.clientWidth === 0 || container.clientHeight === 0) return
+      map.invalidateSize()
+    })
+  resizeObserver?.observe(container)
 
   return {
     setView(nextCenter, nextZoom) {
@@ -278,6 +293,9 @@ export function createLeafletMap(
       }
     },
     remove() {
+      if (removed) return
+      removed = true
+      resizeObserver?.disconnect()
       map.remove()
     },
   }
