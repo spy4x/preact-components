@@ -99,6 +99,16 @@ export interface DecisionCardProps {
   /** Adds "Mark done", pressed with `e`, and is called with the note's trimmed text. */
   onDone?: (note: string) => void
   /**
+   * Initial text for the note (or answer) field, read on mount. Give each item its own `key` so
+   * switching mounts afresh. When non-empty, the note disclosure starts open.
+   */
+  defaultNote?: string
+  /**
+   * Called with the untrimmed note (or answer) text on every edit, including clearing to `""`, and
+   * when text typed before hydration is picked up.
+   */
+  onNote?: (text: string) => void
+  /**
    * A quiet line at the bottom, such as where an answer goes. A function gets the note's trimmed
    * text (the answer's on a card without options), reruns as the person types, and draws no line
    * when it returns a falsy value. The line is not a live region: typing announces nothing.
@@ -209,6 +219,8 @@ export function DecisionCard(
     onChoose,
     onSend,
     onDone,
+    defaultNote = "",
+    onNote,
     notice,
     pending = false,
     headingLevel = 2,
@@ -239,8 +251,8 @@ export function DecisionCard(
 
   // Without options and with `onSend`, the answer field is the card's main action, so it is open.
   const answering = !choosing && onSend !== undefined
-  const noteOpen = useSignal(answering)
-  const text = useSignal("")
+  const noteOpen = useSignal(answering || defaultNote !== "")
+  const text = useSignal(defaultNote)
   const folded = useSignal(true)
   const overflowing = useSignal((context ?? "").split("\n").length > FOLDED_LINES)
   const trimmed = text.value.trim()
@@ -270,7 +282,10 @@ export function DecisionCard(
     const field = noteField.current
     if (field === null) return
     // Text typed before hydration is in the field, and no `input` event tells the signal.
-    if (text.value === "" && field.value !== "") text.value = field.value
+    if (field.value !== text.peek()) {
+      text.value = field.value
+      onNote?.(field.value)
+    }
     if (focusNote.current) {
       focusNote.current = false
       field.focus()
@@ -411,8 +426,14 @@ export function DecisionCard(
             <Textarea
               ref={noteField}
               rows={3}
-              value={text.value}
-              onInput={(event) => text.value = event.currentTarget.value}
+              // `defaultValue`, not `value`: Preact overwrites a hydrated `<textarea>`'s `value`
+              // before effects run, dropping text typed or cleared before hydration.
+              defaultValue={text.value}
+              onInput={(event) => {
+                const next = event.currentTarget.value
+                text.value = next
+                onNote?.(next)
+              }}
             />
           </Field>
         )}

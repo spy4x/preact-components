@@ -1,6 +1,7 @@
 import type { Locator, Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
 import { axeCleanIn } from "../axe-clean.ts"
+import { beforeAndAfterHydration } from "./shared.ts"
 
 /** A key press to send: the character it types, the physical key and the modifiers held. */
 interface Press {
@@ -57,6 +58,8 @@ function decisionCard(page: Page) {
   return {
     card,
     panel: card.locator(`[data-e2e="decision-card"]`),
+    draft: card.locator(`[data-e2e="decision-card-draft"]`),
+    draftSaved: card.locator(`[data-e2e="decision-card-draft-saved"]`),
     dialog,
     open: card.locator(`[data-e2e="decision-card-open"]`),
     last: card.locator(`[data-e2e="decision-card-last"]`),
@@ -252,4 +255,134 @@ export const specs: readonly Spec[] = [
       return axe
     },
   },
+  {
+    name: "DecisionCard: defaultNote and onNote keep an untrimmed draft across unmount/remount, " +
+      "keep whitespace-only open with send disabled, close when cleared, send trimmed, and do " +
+      "not fire onNote on mount or twice per edit",
+    pageId: "ui",
+    run: async (page) => {
+      const { card, panel, draft, draftSaved, dialog, open, last, focusedHeading } = decisionCard(
+        page,
+      )
+      await card.scrollIntoViewIfNeeded()
+
+      const assertCalls = async (target: Locator, expected: string) => {
+        const calls = await target.getAttribute("data-note-calls")
+        if (calls !== expected) {
+          throw new Error(`expected data-note-calls "${expected}", got "${calls}"`)
+        }
+      }
+      await assertCalls(panel, "0")
+      await assertCalls(draft, "0")
+
+      // Normal edits on the draft card call onNote once each, untrimmed, including clearing.
+      const draftField = draft.getByRole("textbox", { name: "Your answer", exact: true })
+      await draftField.fill("  abc  ")
+      await readoutIs(draftSaved, `Saved draft: "  abc  "`)
+      await assertCalls(draft, "1")
+      await draftField.fill("")
+      await readoutIs(draftSaved, "No draft saved.")
+      await assertCalls(draft, "2")
+
+      // Type on the page card, then open the dialog to mount a fresh DecisionCard with defaultNote.
+      await panel.getByRole("button", { name: "Add a note or your own answer" }).click()
+      await panel.getByRole("textbox", { name: "Note or your own answer", exact: true }).fill(
+        "  keep me  ",
+      )
+      await assertCalls(panel, "1")
+      await open.click()
+      await focusedHeading("Release the billing fix today?").waitFor()
+      const dialogNote = dialog.getByRole("textbox", {
+        name: "Note or your own answer",
+        exact: true,
+      })
+      if (await dialogNote.inputValue() !== "  keep me  ") {
+        throw new Error(`expected "  keep me  ", got "${await dialogNote.inputValue()}"`)
+      }
+      await dialog.getByText("Your note stays in this demo too.", { exact: true }).waitFor()
+      const sendOwn = dialog.getByRole("button", { name: "Send own answer", exact: true })
+      if (await sendOwn.isDisabled()) throw new Error("Send own answer must be enabled")
+      await page.keyboard.press("Escape")
+      await dialog.waitFor({ state: "detached" })
+
+      // Reopening keeps the draft; whitespace-only stays open with send disabled and empty notice.
+      await open.click()
+      await focusedHeading("Release the billing fix today?").waitFor()
+      await dialogNote.fill("   ")
+      await page.keyboard.press("Escape")
+      await dialog.waitFor({ state: "detached" })
+      await open.click()
+      await focusedHeading("Release the billing fix today?").waitFor()
+      if (await dialogNote.inputValue() !== "   ") {
+        throw new Error(`expected "   ", got "${await dialogNote.inputValue()}"`)
+      }
+      if (!await sendOwn.isDisabled()) throw new Error("Send own answer must stay disabled")
+      await dialog.getByText("Answers stay in this demo; nothing is sent.", { exact: true })
+        .waitFor()
+
+      // Clearing closes the disclosure on remount.
+      await dialogNote.fill("")
+      await page.keyboard.press("Escape")
+      await dialog.waitFor({ state: "detached" })
+      await open.click()
+      await focusedHeading("Release the billing fix today?").waitFor()
+      await dialog.getByRole("button", { name: "Add a note or your own answer" })
+        .and(page.locator(`[aria-expanded="false"]`))
+        .waitFor()
+
+      // Answering sends trimmed text and clears the draft when the queue cycles back.
+      await dialog.getByRole("button", { name: "Add a note or your own answer" }).click()
+      await dialogNote.fill("  ship it  ")
+      await dialog.getByRole("button", { name: /^Release today/ }).click()
+      await last.getByText("Last answer: Release today (ship it)", { exact: true }).waitFor()
+      await focusedHeading("Which region should the new server run in?").waitFor()
+      await dialog.getByRole("textbox", { name: "Your answer", exact: true }).fill("  Frankfurt  ")
+      await dialog.getByRole("button", { name: "Send answer", exact: true }).click()
+      await last.getByText(`Last answer: "Frankfurt"`, { exact: true }).waitFor()
+      await focusedHeading("Renew the domain before it lapses").waitFor()
+      await dialog.getByRole("button", { name: "Add a note", exact: true }).click()
+      await dialog.getByRole("textbox", { name: "Note", exact: true }).fill("  renewed  ")
+      await dialog.getByRole("button", { name: "Mark done", exact: true }).click()
+      await last.getByText("Last answer: Marked done (renewed)", { exact: true }).waitFor()
+      await focusedHeading("Release the billing fix today?").waitFor()
+      await dialog.getByRole("button", { name: "Add a note or your own answer" })
+        .and(page.locator(`[aria-expanded="false"]`))
+        .waitFor()
+    },
+  },
+  ...["  Frankfurt  ", ""].map((typed): Spec => ({
+    name: `DecisionCard: pre-hydration ${
+      typed === "" ? "clear" : "edit"
+    } is picked up and reported once to onNote`,
+    pageId: "ui",
+    run: async (page) => {
+      const { draft, draftSaved } = decisionCard(page)
+      const field = draft.getByRole("textbox", { name: "Your answer", exact: true })
+      let edited = false
+      await beforeAndAfterHydration(page, async () => {
+        if (edited) return
+        edited = true
+        await field.fill(typed)
+      })
+      await page.evaluate(() =>
+        new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      )
+      if (await field.inputValue() !== typed) {
+        throw new Error(`expected "${typed}" after hydration, got "${await field.inputValue()}"`)
+      }
+      await readoutIs(
+        draftSaved,
+        typed === "" ? "No draft saved." : `Saved draft: "${typed}"`,
+      )
+      const calls = await draft.getAttribute("data-note-calls")
+      if (calls !== "1") throw new Error(`expected data-note-calls "1", got "${calls}"`)
+      const send = draft.getByRole("button", { name: "Send answer", exact: true })
+      if (typed === "") {
+        if (!await send.isDisabled()) throw new Error("Send answer must be disabled when cleared")
+      } else {
+        await send.click()
+        await readoutIs(draftSaved, `Sent: "${typed.trim()}"`)
+      }
+    },
+  })),
 ]
