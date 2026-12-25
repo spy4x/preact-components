@@ -17,6 +17,8 @@ export default {
   "AttachmentList.removeItem": "外す",
   "AttachmentList.retry": "再試行",
   "AttachmentList.retryFile": "{name}を再試行",
+  "AttachmentList.uploadFailed": "{name}：{reason}",
+  "AttachmentList.uploaded": "{name}をアップロードしました。",
   "AttachmentList.uploading": "アップロード中（{percent}%）",
   "AttachmentList.uploadingUnknown": "アップロード中",
   "AttachmentList.waiting": "アップロード待ち",
@@ -133,6 +135,13 @@ export default {
   "CurrencyField.recent": "最近",
   "CurrencyField.required": "通貨を選択してください",
   "DataTable.empty": "表示する行はありません",
+  "DataTable.noResults": "結果はありません",
+  "DataTable.pageRowCount": {
+    "other": "{count}行、{pages}ページ中{page}ページ目",
+  },
+  "DataTable.rowCount": {
+    "other": "{count}行",
+  },
   "DateRangePicker.apply": "適用",
   "DateRangePicker.cancel": "キャンセル",
   "DateRangePicker.earlierOccurrence": "1回目（時計が戻る前）",

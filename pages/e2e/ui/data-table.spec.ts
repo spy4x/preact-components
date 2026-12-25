@@ -17,11 +17,11 @@ function emptyStateSpecs(): Spec[] {
       run: async (page) => {
         await page.setViewportSize({ width: 390, height: 800 })
         const demo = page.locator(EMPTY_DEMO)
-        const status = demo.getByRole("status")
+        const status = demo.locator('div[role="status"]')
         await status.waitFor()
 
         const measured = await demo.evaluate((root) => {
-          const empty = root.querySelector<HTMLElement>('[role="status"]')
+          const empty = root.querySelector<HTMLElement>('div[role="status"]')
           const description = empty?.querySelector("p")
           if (!empty || !description) {
             throw new Error("missing empty status or description in demo")
@@ -92,7 +92,7 @@ function emptyStateSpecs(): Spec[] {
       colorScheme,
       run: async (page) => {
         await page.setViewportSize({ width: 390, height: 800 })
-        await page.locator(EMPTY_DEMO).getByRole("status").waitFor()
+        await page.locator(EMPTY_DEMO).locator('div[role="status"]').waitFor()
         await page.addStyleTag({ content: `[data-card-part="demo"] { background-image: none; }` })
         return await axeCleanIn(page, [EMPTY_DEMO])
       },
@@ -213,7 +213,7 @@ async function jumpToMiddle(page: Page, width: number, css: string, pageScroll =
   // An empty list unmounts the table, so it returns with these styles and nothing measured.
   const filter = demo.getByRole("textbox")
   await filter.fill("missing")
-  await panel.getByRole("status").waitFor()
+  await panel.locator('div[role="status"]').waitFor()
   await page.addStyleTag({
     content: css +
       (pageScroll ? `${HISTORY} { height: auto !important; overflow: visible !important }` : ""),
@@ -452,10 +452,116 @@ function steadyScrollSpecs(): Spec[] {
   ]
 }
 
+function announcementSpecs(): Spec[] {
+  return [
+    {
+      name:
+        "DataTable live region starts empty and announces page changes in client and server modes",
+      pageId: "ui",
+      run: async (page) => {
+        for (
+          const [selector, page2Text, page1Text] of [
+            [
+              '#demo-DataTable [data-e2e="data-table-client"]',
+              "5 rows, page 2 of 2",
+              "5 rows, page 1 of 2",
+            ],
+            [
+              '#demo-DataTable [data-e2e="data-table-server"]',
+              "8 rows, page 2 of 3",
+              "8 rows, page 1 of 3",
+            ],
+          ] as const
+        ) {
+          const demo = page.locator(selector)
+          const status = demo.locator('[data-e2e="data-table-status"]')
+          await status.waitFor({ state: "attached" })
+          const initial = await status.textContent()
+          if (initial !== "") {
+            throw new Error(
+              `${selector}: expected empty live region on load, got ${JSON.stringify(initial)}`,
+            )
+          }
+          await demo.getByRole("button", { name: "Page 2" }).click()
+          await status.filter({ hasText: page2Text }).waitFor()
+          await demo.getByRole("button", { name: "Page 1" }).click()
+          await status.filter({ hasText: page1Text }).waitFor()
+        }
+        const emptyStatus = page.locator(EMPTY_DEMO).locator('[data-e2e="data-table-status"]')
+        await emptyStatus.waitFor({ state: "attached" })
+        const emptyInitial = await emptyStatus.textContent()
+        if (emptyInitial !== "") {
+          throw new Error(
+            `empty demo: expected empty live region on load, got ${JSON.stringify(emptyInitial)}`,
+          )
+        }
+        return "client, server, and empty live regions behaved as expected"
+      },
+    },
+    {
+      name:
+        "DataTable live region announces filter empty results and recovery on the same DOM node",
+      pageId: "ui",
+      run: async (page) => {
+        const demo = page.locator('[data-e2e="windowed-invoices"]')
+        const status = demo.locator('[data-e2e="data-table-status"]')
+        await status.waitFor({ state: "attached" })
+        const initial = await status.textContent()
+        if (initial !== "") {
+          throw new Error(`expected empty live region on load, got ${JSON.stringify(initial)}`)
+        }
+        await status.evaluate((node) => {
+          ;(globalThis as Record<string, unknown>).__pcTableStatusNode = node
+        })
+        const filter = demo.getByRole("textbox")
+        await filter.fill("missing")
+        await status.filter({ hasText: /^No results$/ }).waitFor()
+        const sameWhileEmpty = await status.evaluate((node) =>
+          node === (globalThis as Record<string, unknown>).__pcTableStatusNode
+        )
+        if (!sameWhileEmpty) {
+          throw new Error("the live region DOM node changed when switching to the empty state")
+        }
+        await filter.fill("")
+        await status.filter({ hasText: /^3 rows$/ }).waitFor()
+        const sameAfterRecovery = await status.evaluate((node) =>
+          node === (globalThis as Record<string, unknown>).__pcTableStatusNode
+        )
+        if (!sameAfterRecovery) {
+          throw new Error("the live region DOM node changed when restoring rows")
+        }
+        return "same status element announced No results and 3 rows"
+      },
+    },
+    {
+      name: "DataTable sorting does not announce a row count change",
+      pageId: "ui",
+      run: async (page) => {
+        const demo = page.locator('#demo-DataTable [data-e2e="data-table-client"]')
+        const status = demo.locator('[data-e2e="data-table-status"]')
+        await status.waitFor({ state: "attached" })
+        await demo.getByRole("button", { name: "Merchant" }).click()
+        await demo.locator('th[aria-sort="ascending"]').waitFor()
+        await page.evaluate(() =>
+          new Promise<void>((done) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => done()))
+          )
+        )
+        const text = await status.textContent()
+        if (text !== "") {
+          throw new Error(`sorting unexpectedly announced ${JSON.stringify(text)}`)
+        }
+        return "sorting left the live region empty"
+      },
+    },
+  ]
+}
+
 export const specs: readonly Spec[] = [
   ...emptyStateSpecs(),
   ...scrollFocusSpecs(),
   ...steadyScrollSpecs(),
+  ...announcementSpecs(),
   {
     name: "DataTable moves focus to a new focusKey while another row has focus",
     pageId: "ui",
@@ -655,7 +761,7 @@ export const specs: readonly Spec[] = [
       await demo.getByRole("button", { name: "Load 1,000 invoices" }).click()
       const filter = demo.getByRole("textbox")
       await filter.fill("missing")
-      await demo.locator('[aria-label="Invoice history"]').getByRole("status").waitFor()
+      await demo.locator('[aria-label="Invoice history"]').locator('div[role="status"]').waitFor()
       await page.addStyleTag({ content: css })
       const panel = demo.locator('[aria-label="Invoice history"]')
       await panel.evaluate((node) => {
@@ -769,7 +875,7 @@ export const specs: readonly Spec[] = [
       }
       const filter = demo.getByRole("textbox")
       await filter.fill("missing")
-      await panel.getByRole("status").waitFor()
+      await panel.locator('div[role="status"]').waitFor()
       await filter.fill("")
       await rows.first().waitFor()
       if (!await filter.evaluate((node) => node === document.activeElement)) {

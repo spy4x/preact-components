@@ -17,6 +17,8 @@ export default {
   "AttachmentList.removeItem": "移除",
   "AttachmentList.retry": "重试",
   "AttachmentList.retryFile": "重试 {name}",
+  "AttachmentList.uploadFailed": "{name}：{reason}",
+  "AttachmentList.uploaded": "{name} 已上传。",
   "AttachmentList.uploading": "正在上传，{percent}%",
   "AttachmentList.uploadingUnknown": "正在上传",
   "AttachmentList.waiting": "等待上传",
@@ -132,6 +134,13 @@ export default {
   "CurrencyField.recent": "最近",
   "CurrencyField.required": "请选择一种货币",
   "DataTable.empty": "暂无数据行",
+  "DataTable.noResults": "没有结果",
+  "DataTable.pageRowCount": {
+    "other": "{count} 行，第 {page} 页，共 {pages} 页",
+  },
+  "DataTable.rowCount": {
+    "other": "{count} 行",
+  },
   "DateRangePicker.apply": "应用",
   "DateRangePicker.cancel": "取消",
   "DateRangePicker.earlierOccurrence": "第一次，时钟回拨之前",
