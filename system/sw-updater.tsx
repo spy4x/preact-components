@@ -41,12 +41,14 @@ export interface WorkerLike {
 }
 
 /**
- * Minimal `ServiceWorkerRegistration` port for {@link SWUpdater}, {@link watchForUpdate}, and
- * {@link skipWaiting}: `installing`, `waiting`, and listener methods.
+ * Minimal `ServiceWorkerRegistration` port for {@link SWUpdater}, {@link watchForUpdate},
+ * {@link startUpdates}, and {@link skipWaiting}: `installing`, `waiting`, listener methods, and
+ * optional `update()`.
  */
 export interface RegistrationLike {
   installing: WorkerLike | null
   waiting: WorkerLike | null
+  update?: () => Promise<unknown>
   addEventListener(type: string, listener: () => void): void
   removeEventListener(type: string, listener: () => void): void
 }
@@ -104,10 +106,13 @@ export interface UpdateWatcher {
 /**
  * Watch a registration for an update and report each waiting worker once.
  *
- * Covers both races: a worker already `waiting` at registration time (the tab was closed and
- * reopened after a deploy) and one that becomes `installed` while the page is open. The returned
- * function detaches every listener it added, including the per-worker `statechange`, so an
- * unmounting island leaves no handler behind.
+ * Covers all three cases: a worker already `waiting` at registration time (the tab was closed and
+ * reopened after a deploy), a worker already `installing` when the watch starts (whose
+ * `updatefound` may have already fired — whether it is still installing or already `installed`),
+ * and an `updatefound` arriving while the page is open. An already-installing or later-found
+ * worker is reported only when a worker controls the page, so a first install stays silent. The
+ * returned function detaches every listener it added, including the per-worker `statechange`, so
+ * an unmounting island leaves no handler behind.
  *
  * "Once" is enforced here rather than left to the browser's order of events. A worker is
  * reported at most once however many times its events arrive, only the worker whose `statechange`
@@ -142,6 +147,10 @@ export function watchForUpdate(
     const installing = registration.installing
     if (!installing) return
     unwatch()
+    if (installing.state === "installed") {
+      if (hasController()) report(installing)
+      return
+    }
     // Bound to this worker, so the state read is the state of the worker whose event fired, never
     // that of whichever worker was stored last.
     const listener = () => {
@@ -152,6 +161,7 @@ export function watchForUpdate(
   }
 
   registration.addEventListener("updatefound", onUpdateFound)
+  onUpdateFound()
 
   return () => {
     disposed = true
@@ -215,14 +225,39 @@ export function reloadOnControllerChange(container: ContainerLike, reload: () =>
 }
 
 /**
- * Options for {@link startUpdates}: `scriptUrl`, `scope`, `onRegistered`, `onUpdate`, and
- * `onError`.
+ * Page-visibility port exposing `visibilityState` and `visibilitychange` listeners, satisfied by
+ * `document`.
+ */
+export interface UpdateVisibility {
+  readonly visibilityState: string
+  addEventListener(type: "visibilitychange", listener: () => void): void
+  removeEventListener(type: "visibilitychange", listener: () => void): void
+}
+
+/** Default minimum interval (5 minutes) between visibility-triggered update checks. */
+export const DEFAULT_UPDATE_CHECK_INTERVAL_MS: number = 5 * 60_000
+
+/**
+ * Options for {@link startUpdates}: `scriptUrl`, `scope`, `visibility`, `checkIntervalMs`, `now`,
+ * `onRegistered`, `onUpdate`, and `onError`.
  */
 export interface UpdateStart {
   /** Service-worker script URL. Defaults to `"/sw.js"`. */
   scriptUrl?: string
   /** Registration scope. Omitted entirely when absent, matching `register()`'s own default. */
   scope?: string
+  /**
+   * Whose `visibilitychange` triggers `registration.update()`. Defaults to `globalThis.document`
+   * when it exists; `null` disables visibility checks.
+   */
+  visibility?: UpdateVisibility | null
+  /**
+   * Minimum time in milliseconds between visibility-triggered update checks. Defaults to
+   * {@link DEFAULT_UPDATE_CHECK_INTERVAL_MS}.
+   */
+  checkIntervalMs?: number
+  /** Current timestamp in milliseconds for throttling update checks. Defaults to `Date.now`. */
+  now?: () => number
   /** Called with the registration as soon as it resolves. */
   onRegistered?: (registration: RegistrationLike) => void
   /** Called once as soon as an update is waiting. */
@@ -232,7 +267,7 @@ export interface UpdateStart {
 }
 
 /**
- * Register the service worker and watch that registration for an update.
+ * Register the service worker, watch that registration for an update, and re-check on return.
  *
  * This is the whole body of {@link SWUpdater}'s effect, lifted out of the component on purpose.
  * Every test in this repository renders to an HTML string and therefore runs no effect, so a
@@ -241,15 +276,30 @@ export interface UpdateStart {
  * fake container this is an ordinary function, and the script it registers is an ordinary
  * assertion.
  *
+ * Once registration resolves, if a visibility port is present and `registration.update` is a
+ * function, returning to `"visible"` calls `registration.update()` when at least
+ * `checkIntervalMs` has elapsed since registration resolved or the last check. Failures (rejected
+ * promises or synchronous throws) are ignored and never reach `onError`.
+ *
  * @param container Service-worker container to register with.
- * @param options Script URL, scope, and the three ports.
+ * @param options Script URL, scope, visibility throttling options, and callbacks.
  * @returns A function that detaches every listener and abandons a registration still in flight.
  */
 export function startUpdates(
   container: ContainerLike,
-  { scriptUrl = "/sw.js", scope, onRegistered, onUpdate, onError }: UpdateStart = {},
+  {
+    scriptUrl = "/sw.js",
+    scope,
+    visibility = (globalThis as { document?: UpdateVisibility }).document ?? null,
+    checkIntervalMs = DEFAULT_UPDATE_CHECK_INTERVAL_MS,
+    now = Date.now,
+    onRegistered,
+    onUpdate,
+    onError,
+  }: UpdateStart = {},
 ): () => void {
   let stopWatching: (() => void) | undefined
+  let stopVisibility: (() => void) | undefined
   let cancelled = false
 
   container.register(scriptUrl, scope ? { scope } : undefined)
@@ -262,6 +312,24 @@ export function startUpdates(
         hasController: () => Boolean(container.controller),
         onUpdate: () => onUpdate?.(),
       })
+      const update = registration.update
+      if (visibility && typeof update === "function") {
+        // `register()` just checked, so start the throttle clock from now.
+        let lastChecked = now()
+        const onVisibility = () => {
+          if (cancelled || visibility.visibilityState !== "visible") return
+          const current = now()
+          if (current - lastChecked < checkIntervalMs) return
+          lastChecked = current
+          try {
+            Promise.resolve(update.call(registration)).catch(() => {})
+          } catch {
+            // Ignore synchronous failures (such as offline or an unregistered worker).
+          }
+        }
+        visibility.addEventListener("visibilitychange", onVisibility)
+        stopVisibility = () => visibility.removeEventListener("visibilitychange", onVisibility)
+      }
     })
     .catch((error: unknown) => onError?.(error))
 
@@ -269,6 +337,8 @@ export function startUpdates(
     cancelled = true
     stopWatching?.()
     stopWatching = undefined
+    stopVisibility?.()
+    stopVisibility = undefined
   }
 }
 
