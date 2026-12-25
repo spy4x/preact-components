@@ -190,22 +190,54 @@ function fileSpecs(): Spec[] {
       },
     },
     {
-      name: "FileInput: resetting its enclosing form empties the file list and input.files",
+      name:
+        "FileInput: resetting its enclosing form empties the file list and input.files, clears a refusal, and calls onFiles([]) only when non-empty",
       pageId: "ui",
       run: async (page) => {
         const input = page.locator("#guide-file-input-form")
         const form = page.locator("#demo-FileInput form", { has: input })
+        const rejection = form.locator("#guide-file-input-form-rejection")
+        const onFilesNote = form.locator(`[data-e2e="file-input-form-onfiles"]`)
+        const expectOnFiles = async (expected: string) => {
+          const actual = (await onFilesNote.textContent())?.trim() ?? ""
+          if (actual !== expected) {
+            throw new Error(`expected onFiles note "${expected}", got "${actual}"`)
+          }
+        }
+        // Resetting while already empty must not call onFiles (checked once report.pdf arrives).
+        await form.evaluate((el: HTMLFormElement) => el.reset())
+
         await input.setInputFiles(chosenFile("report.pdf", "application/pdf"))
         const row = form.locator("li", { hasText: "report.pdf" })
         await row.waitFor()
+        await expectOnFiles("calls: 1, files: report.pdf")
         const before = await input.evaluate((el: HTMLInputElement) => el.files?.length ?? -1)
         if (before !== 1) throw new Error(`expected 1 file before reset, got ${before}`)
+
+        // A rejected file on a non-empty single-file picker keeps report.pdf and shows a refusal.
+        await input.setInputFiles(chosenFile("bad.gif", "image/gif"))
+        await rejection.filter({ hasText: /bad\.gif/ }).waitFor()
+        await expectOnFiles("calls: 2, files: report.pdf")
+
         await form.evaluate((el: HTMLFormElement) => el.reset())
         await row.waitFor({ state: "detached" })
+        await expectOnFiles("calls: 3, files: none")
+        const clearedRejection = await rejection.textContent()
+        if (clearedRejection !== "") {
+          throw new Error(`expected refusal to clear on reset, got "${clearedRejection}"`)
+        }
         const after = await input.evaluate((el: HTMLInputElement) => el.files?.length ?? -1)
         if (after !== 0) throw new Error(`expected 0 files after reset, got ${after}`)
         const lists = await form.locator("ul").count()
         if (lists !== 0) throw new Error(`expected no file list after reset, got ${lists}`)
+
+        // A refusal on an empty picker also clears on reset, without calling onFiles again.
+        await input.setInputFiles(chosenFile("bad.gif", "image/gif"))
+        await rejection.filter({ hasText: /bad\.gif/ }).waitFor()
+        await expectOnFiles("calls: 4, files: none")
+        await form.evaluate((el: HTMLFormElement) => el.reset())
+        await rejection.filter({ hasText: /^$/ }).waitFor({ state: "attached" })
+        await expectOnFiles("calls: 4, files: none")
       },
     },
     {
