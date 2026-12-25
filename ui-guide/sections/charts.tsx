@@ -179,7 +179,11 @@ function RankedBarsDemo() {
         <RankedBars
           title="Where visits come from"
           columns={sourceColumns}
-          data={sourceRows.map((row) => ({ ...row, onSelect: () => source.value = row.label }))}
+          data={sourceRows.map((row) => ({
+            ...row,
+            color: source.value === row.label ? "var(--color-foreground)" : undefined,
+            onSelect: () => source.value = row.label,
+          }))}
         />
         <p class="text-xs text-muted" data-e2e="bars-ranked-filter">
           Chart shows: {source.value ?? "All sources"}
@@ -345,7 +349,7 @@ const launchLinks: GraphEdge[] = [
 export const chartsDemos = {
   Bars: {
     summary:
-      "A labelled bar chart drawn as a table of proportions: no d3, no client JavaScript, no width to measure.",
+      "A labelled table of proportional bars. It works without JavaScript under style-src 'self'.",
     wide: false,
     props: [
       {
@@ -383,7 +387,7 @@ export const chartsDemos = {
         type: "string",
         default: "the canvas and muted text tokens",
         description:
-          "The track behind each bar, and the colour of the labels, numbers and reference line.",
+          "The track colour and the text colour for linked labels, numbers and the reference line.",
       },
       {
         name: "reference",
@@ -850,7 +854,7 @@ export const chartsDemos = {
         type: "string",
         default: "the canvas and muted text tokens",
         description:
-          "The track behind each bar, and the colour of the headers, the muted rows and the phone line.",
+          "The track colour and the text colour for headers, muted rows and phone summaries. Both work under style-src 'self'.",
       },
       {
         name: "navigate",
