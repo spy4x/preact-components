@@ -344,7 +344,7 @@ export function DateRangePicker(props: AnyDateRangePickerProps): JSX.Element {
   const apple = useApplePlatform()
   const showsKey = keyshortcuts.length > 0
   const isOpen = useSignal(false)
-  const autoOpensUp = useSignal(false)
+  const panelPlacement = useSignal<"down" | "up" | "fixed">("down")
   const usingCustom = useSignal(false)
   const draftFrom = useSignal(props.range?.from ?? "")
   const draftTo = useSignal(props.range?.to ?? "")
@@ -454,15 +454,20 @@ export function DateRangePicker(props: AnyDateRangePickerProps): JSX.Element {
   // drawn downward first.
   useLayoutEffect(() => {
     if (!isOpen.value) {
-      autoOpensUp.value = false
+      panelPlacement.value = "down"
       panelRef.current?.removeAttribute("data-opens-up")
       return
     }
     const trigger = triggerRef.current
     const panel = panelRef.current
-    if (!trigger || !panel || getComputedStyle(panel).position === "fixed") {
-      autoOpensUp.value = false
+    if (!trigger || !panel) {
+      panelPlacement.value = "down"
       panelRef.current?.removeAttribute("data-opens-up")
+      return
+    }
+    if (getComputedStyle(panel).position === "fixed") {
+      panelPlacement.value = "fixed"
+      panel.removeAttribute("data-opens-up")
       return
     }
     const up = dropdownOpensUp(
@@ -470,7 +475,7 @@ export function DateRangePicker(props: AnyDateRangePickerProps): JSX.Element {
       panel.offsetHeight,
       document.documentElement.clientHeight,
     )
-    autoOpensUp.value = up
+    panelPlacement.value = up ? "up" : "down"
     panel.toggleAttribute("data-opens-up", up)
   }, [isOpen.value])
 
@@ -621,9 +626,19 @@ export function DateRangePicker(props: AnyDateRangePickerProps): JSX.Element {
     closePanel(true)
   }
 
+  const callerPlacesVertically = panelClass !== undefined &&
+    /(?:^|\s)(?:top|bottom)-/.test(panelClass)
+  const verticalClass = panelPlacement.value === "fixed"
+    ? undefined
+    : panelPlacement.value === "up"
+    ? "bottom-full mb-2"
+    : callerPlacesVertically
+    ? "mt-2"
+    : "top-full mt-2"
+
   return (
     <div
-      class={cn("relative inline-block text-start", showsKey && "max-w-full", className)}
+      class={cn("relative inline-flex text-start", showsKey && "max-w-full", className)}
       ref={rootRef}
       onFocusOut={handleFocusOut}
       onKeyDown={handleKeyDown}
@@ -634,7 +649,7 @@ export function DateRangePicker(props: AnyDateRangePickerProps): JSX.Element {
         class={buttonClasses(
           "outline",
           "sm",
-          cn("flex min-w-48 justify-between! truncate", triggerClass),
+          cn("min-w-48 justify-between! truncate", triggerClass),
         )}
         onClick={togglePanel}
         aria-expanded={isOpen.value}
@@ -675,12 +690,8 @@ export function DateRangePicker(props: AnyDateRangePickerProps): JSX.Element {
         hidden={!isOpen.value}
         role="group"
         aria-label={text.menuLabel}
-        data-opens-up={autoOpensUp.value || undefined}
-        class={cn(
-          panelClasses,
-          autoOpensUp.value ? "bottom-full mb-2" : "mt-2",
-          panelClass,
-        )}
+        data-opens-up={panelPlacement.value === "up" || undefined}
+        class={cn(panelClasses, verticalClass, panelClass)}
       >
         <div class="flex flex-wrap gap-1">
           {props.withTime

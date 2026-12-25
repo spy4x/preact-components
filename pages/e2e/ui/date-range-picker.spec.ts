@@ -164,14 +164,15 @@ function dateRangePickerFlipSpecs(): Spec[] {
           }, await trigger.elementHandle())
         }
 
-        const sheetClasses = [
-          "max-sm:fixed",
-          "max-sm:inset-x-0",
-          "max-sm:bottom-0",
-          "max-sm:w-auto",
-        ]
+        const panelId = await panel.getAttribute("id")
+        if (!panelId) throw new Error("DateRangePicker panel has no id")
+        // Use a stylesheet rule instead of `classList.add`: when `panelPlacement` switches to
+        // `"fixed"`, Preact rewrites `class` and would drop classes added directly to the node.
+        const styleEl = await page.addStyleTag({
+          content:
+            `@media (width < 40rem) { #${panelId} { position: fixed; inset-inline: 0; bottom: 0; width: auto; } }`,
+        })
         try {
-          await panel.evaluate((el, classes) => el.classList.add(...classes), sheetClasses)
           for (
             const [label, scroll] of [
               ["near top", { edge: "top", offset: 120 }],
@@ -191,12 +192,18 @@ function dateRangePickerFlipSpecs(): Spec[] {
             }
           }
         } finally {
-          await panel.evaluate((el, classes) => el.classList.remove(...classes), sheetClasses)
+          await styleEl.evaluate((el) => el.parentNode?.removeChild(el))
         }
 
+        // `DateRangePicker` omits `top-full` when `panelClass` sets an unprefixed `top-` or
+        // `bottom-` class (checked in `ui/date-range-picker.test.tsx`); drop `top-full` here to
+        // match what a picker rendered with `panelClass="bottom-full mb-2"` actually emits.
         const upClasses = ["bottom-full", "mb-2"]
         try {
-          await panel.evaluate((el, classes) => el.classList.add(...classes), upClasses)
+          await panel.evaluate((el, classes) => {
+            el.classList.remove("top-full")
+            el.classList.add(...classes)
+          }, upClasses)
           const res = await measure({ edge: "top", offset: 400 })
           const ok = !res.hasAttr &&
             res.panelHeight > 150 &&
@@ -207,7 +214,10 @@ function dateRangePickerFlipSpecs(): Spec[] {
             throw new Error(`forced bottom-full panel broken: ${JSON.stringify(res)}`)
           }
         } finally {
-          await panel.evaluate((el, classes) => el.classList.remove(...classes), upClasses)
+          await panel.evaluate((el, classes) => {
+            el.classList.remove(...classes)
+            el.classList.add("top-full")
+          }, upClasses)
         }
       },
     },
