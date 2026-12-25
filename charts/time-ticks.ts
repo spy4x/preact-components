@@ -140,11 +140,12 @@ export function toWall(time: number, timeZone = "UTC"): number {
   return wall + (((time % 1000) + 1000) % 1000)
 }
 
-/** The instant whose wall clock in `timeZone` reads `wall`; the later one across a DST change. */
+/** The instant whose wall clock in `timeZone` reads `wall`, or the first instant after a spring-forward gap. */
 function fromWall(wall: number, timeZone: string): number {
   if (timeZone === "UTC") return wall
   const guess = wall - (toWall(wall, timeZone) - wall)
-  return wall - (toWall(guess, timeZone) - guess)
+  const resolved = wall - (toWall(guess, timeZone) - guess)
+  return toWall(resolved, timeZone) < wall ? guess : resolved
 }
 
 /** Every instant of `step` inside `[low, high]`. */

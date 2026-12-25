@@ -224,6 +224,7 @@ const LINE_CHART_LABELS = {
   emptyLabel: "No data",
   keyboardHint: "Use the arrow keys to move between points.",
   xLabel: "Point",
+  reference: "Reference",
   chartLabel: (count: number) => `Line chart with ${count} series`,
 }
 
@@ -275,14 +276,21 @@ export function LineChart({
   class: className,
 }: LineChartProps): JSX.Element {
   const yFormat = valueFormat ?? legacyYFormat ?? formatNumber
-  const { missingValuesLabel, loadingLabel, emptyLabel, keyboardHint, xLabel, chartLabel } =
-    useLabels("LineChart", LINE_CHART_LABELS, {
-      missingValuesLabel: missingValuesLabelProp,
-      loadingLabel: loadingLabelProp,
-      emptyLabel: emptyLabelProp,
-      keyboardHint: keyboardHintProp,
-      xLabel: xLabelProp,
-    }, { chartLabel: ["count"] })
+  const {
+    missingValuesLabel,
+    loadingLabel,
+    emptyLabel,
+    keyboardHint,
+    xLabel,
+    reference,
+    chartLabel,
+  } = useLabels("LineChart", LINE_CHART_LABELS, {
+    missingValuesLabel: missingValuesLabelProp,
+    loadingLabel: loadingLabelProp,
+    emptyLabel: emptyLabelProp,
+    keyboardHint: keyboardHintProp,
+    xLabel: xLabelProp,
+  }, { chartLabel: ["count"] })
   const rootRef = useRef<HTMLDivElement>(null)
   const areaRef = useRef<HTMLDivElement>(null)
   const tooltipRef = useRef<HTMLDivElement>(null)
@@ -657,6 +665,18 @@ export function LineChart({
                   </tr>
                 ))}
               </tbody>
+              {hasReference
+                ? (
+                  <tfoot>
+                    <tr>
+                      <th scope="row">{referenceLabel?.trim() ? referenceLabel : reference}</th>
+                      <td colSpan={lines.length > 1 ? lines.length : undefined}>
+                        {yFormat(referenceValue as number)}
+                      </td>
+                    </tr>
+                  </tfoot>
+                )
+                : null}
             </table>
           </div>
         )
@@ -769,10 +789,14 @@ function axisLabels(
   const first = Number(slots[0].key)
   const last = Number(slots[slots.length - 1].key)
   if (first === last) return [{ position: 0.5, label: slots[0].label }]
-  return timeTicks(first, last, { timeZone: context.timeZone }).ticks.map((time) => ({
-    position: (time - first) / (last - first),
-    label: context.xFormat ? context.xFormat(new Date(time)) : formatTimeTick(time, step, context),
-  }))
+  return timeTicks(first, last, { timeZone: context.timeZone }).ticks
+    .map((time) => ({
+      position: (time - first) / (last - first),
+      label: context.xFormat
+        ? context.xFormat(new Date(time))
+        : formatTimeTick(time, step, context),
+    }))
+    .filter((item, index, all) => index === 0 || item.label !== all[index - 1].label)
 }
 
 /** Index runs of consecutive defined values, broken wherever a value is missing. */
