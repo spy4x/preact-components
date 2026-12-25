@@ -2054,7 +2054,9 @@ round a typed amount that has more fraction digits than the currency allows; it 
 way `"1.005"` for a two-decimal currency is refused rather than guessed at as `100` or `101` cents. A
 grouping mark is accepted only where `Intl` itself would place one for that locale, or not at all —
 never stripped wherever it stands, which is what let `"12.50"` typed in a German field (where `.` is
-the grouping mark, not the decimal mark) silently become €1,250.00.
+the grouping mark, not the decimal mark) silently become €1,250.00. In space-grouped locales
+(`fr-FR`, `ru-RU`), ASCII space and no-break spaces (`\u00A0`, `\u202F`) are accepted at `Intl`
+group boundaries, while misplaced spaces such as `"1 2"` are refused.
 
 Both format in the person's region, not the interface language: without a `locale` prop they use
 `useFormat().locale`, the region format the app gives `FormatContext`, so an English interface in a
@@ -2088,7 +2090,9 @@ numeric keyboard on a phone.
 While that message stands, the visible control's own `setCustomValidity` is set to it, so a real
 form submit is refused by the browser — the same way a missing `required` value is. The message
 shows under the field in the small red text of a `Field` error, and the browser's own bubble is
-held back so the two never overlap. The typed text and the message both stay exactly as they are when the
+held back so the two never overlap; because cancelling `invalid` also stops the browser from
+focusing the first invalid control, focus moves to the field (when it is the first invalid control
+in its form, or has no form) so its message is read again. The typed text and the message both stay exactly as they are when the
 field loses focus with a message standing: blur does not silently revert to the last committed
 amount and drop the message, which would otherwise let someone tab past a rejected entry and never
 learn it was thrown away. Blur only reformats the shown text, to `locale`'s canonical form, when the
