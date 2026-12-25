@@ -588,7 +588,10 @@ export default {
   "SortableList.dropped": "«{item}» теперь на месте {position} из {total}.",
   "SortableList.handle": "Переместить «{item}»",
   "SortableList.instructions":
-    "Чтобы взять пункт, нажмите Пробел или Enter. Двигайте его стрелками, отпустите Пробелом или Enter, а Esc отменит перемещение.",
+    "Чтобы взять пункт, нажмите Пробел или Enter. Двигайте его стрелками, отпустите Пробелом или Enter, а Esc отменит перемещение. Ещё можно воспользоваться меню «Переместить».",
+  "SortableList.moveDown": "Переместить вниз",
+  "SortableList.moveMenu": "Переместить «{item}»",
+  "SortableList.moveUp": "Переместить вверх",
   "SortableList.moved": "«{item}» на месте {position} из {total}.",
   "SortableList.pickedUp": "Вы взяли «{item}», место {position} из {total}.",
   "StatusMark.archived": "В архиве",
