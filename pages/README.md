@@ -119,7 +119,7 @@ its own limits (see "How long a run may take"), repeats the static phase and the
 and ends with its own `FILTERED:` line. All three green is a full run; one or two are not.
 
 CI runs `ui` and the nine blocks as one part each, and `e2e` as eight shards
-(see "Shards of the e2e part" below): all at once on a pull request, two at a time in the nightly. On a workstation, use the parts when other browser runs share
+(see "Shards of the e2e part" below): all at once on a pull request, one at a time in the nightly. On a workstation, use the parts when other browser runs share
 the machine: run them one after another, or side by side in three terminals. One command is still
 fine on a quiet machine.
 
