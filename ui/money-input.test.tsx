@@ -309,7 +309,7 @@ describe("MoneyInput", () => {
       <MoneyInput value={1250} currency="USD" name="amount" onChange={() => {}} />,
     )
     const visibleInput = html.match(/<input[^>]*>/)?.[0] ?? ""
-    expect(visibleInput).not.toContain("hidden")
+    expect(visibleInput).not.toContain('type="hidden"')
     expect(visibleInput).not.toMatch(/name="amount"/)
   })
 
@@ -442,5 +442,13 @@ describe("MoneyInput", () => {
   it("disables the visible control when disabled is set", () => {
     const html = render(<MoneyInput value={1250} currency="USD" disabled onChange={() => {}} />)
     expect(html).toContain("disabled")
+  })
+
+  it("keeps the input focus outline in forced colours", () => {
+    const html = render(<MoneyInput value={1250} currency="USD" onChange={() => {}} />)
+    const input = html.match(/<input[^>]*>/)?.[0] ?? ""
+
+    expect(input).toContain("outline-hidden")
+    expect(input).not.toContain("outline-none")
   })
 })

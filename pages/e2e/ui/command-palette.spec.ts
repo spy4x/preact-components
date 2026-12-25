@@ -2355,4 +2355,51 @@ export const specs: readonly Spec[] = [
   ...pinnedRowSpecs(),
   ...customTriggerSpecs(),
   ...iconTriggerSpecs(),
+  {
+    name:
+      "CommandPalette: with forced colours the active row has a solid 2 px outline and the focused search field shows an outline",
+    pageId: "ui",
+    run: async (page) => {
+      await page.emulateMedia({ forcedColors: "active" })
+      const palette = await openCommandsPalette(page, 1440)
+      const readRows = () =>
+        palette.dialog.getByRole("option").evaluateAll((rows) =>
+          rows.map((row) => {
+            const style = getComputedStyle(row)
+            return {
+              selected: row.getAttribute("aria-selected"),
+              outlineStyle: style.outlineStyle,
+              outlineWidth: style.outlineWidth,
+            }
+          })
+        )
+      const initial = await readRows()
+      const active = initial.filter((row) => row.selected === "true")
+      const inactive = initial.filter((row) => row.selected === "false")
+      if (active.length !== 1 || inactive.length === 0) {
+        throw new Error(
+          `expected 1 active and >=1 inactive row, got ${active.length}/${inactive.length}`,
+        )
+      }
+      if (active[0].outlineStyle !== "solid" || active[0].outlineWidth !== "2px") {
+        throw new Error(
+          `active row outline is ${active[0].outlineStyle} ${active[0].outlineWidth}`,
+        )
+      }
+      const stray = inactive.find((row) => row.outlineStyle !== "none")
+      if (stray) {
+        throw new Error(`inactive row outline is ${stray.outlineStyle} ${stray.outlineWidth}`)
+      }
+      const input = await palette.field.evaluate((element) => {
+        const style = getComputedStyle(element)
+        return { outlineStyle: style.outlineStyle, outlineWidth: style.outlineWidth }
+      })
+      if (input.outlineStyle === "none" || parseFloat(input.outlineWidth) <= 0) {
+        throw new Error(`search field outline is ${input.outlineStyle} ${input.outlineWidth}`)
+      }
+      return `active ${active[0].outlineWidth} ${
+        active[0].outlineStyle
+      }, input ${input.outlineWidth} ${input.outlineStyle}`
+    },
+  },
 ]

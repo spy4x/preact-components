@@ -424,6 +424,20 @@ describe("attachmentAnnouncement", () => {
   })
 })
 
+describe("AttachmentList forced colours", () => {
+  it("keeps the row and row open button focus outline in forced colours", () => {
+    const html = render(<AttachmentList id="files" items={[image]} onDownload={noop} />)
+    const target = row(html, "tickets.png")
+    const liTag = html.match(/<li[^>]*data-e2e="attachment-row"[^>]*>/)?.[0] ?? ""
+    const openButton = target.match(/<button[^>]*>/)?.[0] ?? ""
+
+    expect(liTag).toContain("focus-visible:outline-hidden")
+    expect(liTag).not.toContain("outline-none")
+    expect(openButton).toContain("focus-visible:outline-hidden")
+    expect(openButton).not.toContain("outline-none")
+  })
+})
+
 describe("attachmentImages", () => {
   it("keeps only ready images with a full src, named by their file name, in order", () => {
     const second = { ...image, id: "a3", name: "map.jpg", src: "map.jpg" }

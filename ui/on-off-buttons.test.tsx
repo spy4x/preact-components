@@ -118,6 +118,30 @@ describe("OnOffButtons", () => {
     expect(render(<OnOffButtons value onChange={() => {}} amount={{ on: 1, off: 2 }} />))
       .toContain("flex-col")
   })
+
+  it("outlines only the chosen half in forced colours", () => {
+    const buttonClasses = (value?: boolean) =>
+      [
+        ...render(<OnOffButtons value={value} onChange={() => {}} />)
+          .matchAll(/<button[^>]*class="([^"]*)"/g),
+      ].map((match) => match[1])
+
+    const [onWhenTrue, offWhenTrue] = buttonClasses(true)
+    expect(onWhenTrue).toContain("forced-colors:outline-2")
+    expect(onWhenTrue).toContain("forced-colors:outline-solid")
+    expect(onWhenTrue).toContain("forced-colors:outline-[CanvasText]")
+    expect(offWhenTrue).not.toContain("forced-colors:")
+
+    const [onWhenFalse, offWhenFalse] = buttonClasses(false)
+    expect(onWhenFalse).not.toContain("forced-colors:")
+    expect(offWhenFalse).toContain("forced-colors:outline-2")
+    expect(offWhenFalse).toContain("forced-colors:outline-solid")
+    expect(offWhenFalse).toContain("forced-colors:outline-[CanvasText]")
+
+    const [onWhenUnset, offWhenUnset] = buttonClasses(undefined)
+    expect(onWhenUnset).not.toContain("forced-colors:")
+    expect(offWhenUnset).not.toContain("forced-colors:")
+  })
 })
 
 /**

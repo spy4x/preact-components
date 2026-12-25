@@ -55,7 +55,7 @@ const group = "isolate inline-flex"
  * land in.
  */
 const selectedFill =
-  "bg-selected! text-selected-foreground! hover:bg-selected-hover! dark:bg-selected! dark:hover:bg-selected-hover!"
+  "bg-selected! text-selected-foreground! hover:bg-selected-hover! dark:bg-selected! dark:hover:bg-selected-hover! forced-colors:z-10 forced-colors:outline-2 forced-colors:outline-solid forced-colors:outline-[CanvasText] forced-colors:-outline-offset-2"
 
 /**
  * Segmented ON/OFF pair, optionally annotated with counts.

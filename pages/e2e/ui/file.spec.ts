@@ -196,6 +196,36 @@ function fileSpecs(): Spec[] {
     },
     {
       name:
+        "AttachmentList: with forced colours Tab to a row's open button and menu shows an outline on each",
+      pageId: "ui",
+      run: async (page) => {
+        await page.emulateMedia({ forcedColors: "active" })
+        const attach = list(page).getByRole("button", { name: "Attach files", exact: true })
+        const open = list(page).getByRole("button", { name: "Open tickets.png" })
+        const menu = list(page).getByRole("button", { name: "Actions for tickets.png" })
+        const outline = (locator: Locator) =>
+          locator.evaluate((element) => {
+            const style = getComputedStyle(element)
+            return { style: style.outlineStyle, width: style.outlineWidth }
+          })
+        await attach.focus()
+        await page.keyboard.press("Tab")
+        await focused(page, open)
+        const openOutline = await outline(open)
+        if (openOutline.style === "none" || parseFloat(openOutline.width) <= 0) {
+          throw new Error(`open button outline is ${openOutline.style} ${openOutline.width}`)
+        }
+        await page.keyboard.press("Tab")
+        await focused(page, menu)
+        const menuOutline = await outline(menu)
+        if (menuOutline.style === "none" || parseFloat(menuOutline.width) <= 0) {
+          throw new Error(`row menu outline is ${menuOutline.style} ${menuOutline.width}`)
+        }
+        return `open ${openOutline.width} ${openOutline.style}, menu ${menuOutline.width} ${menuOutline.style}`
+      },
+    },
+    {
+      name:
         "AttachmentList: a ready image opens in the lightbox, Right pages to the next image, Escape returns focus",
       pageId: "ui",
       run: async (page) => {
