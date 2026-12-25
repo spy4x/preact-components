@@ -2,7 +2,7 @@ import type { JSX } from "preact"
 import { join } from "@spy4x/preact-cn/join"
 import { useLabels } from "@spy4x/preact-ui/i18n"
 import { Link } from "@spy4x/preact-ui/link"
-import { barTop, barTotal, barTrack } from "./bar-parts.tsx"
+import { barText, barTextProps, barTop, barTotal, barTrack } from "./bar-parts.tsx"
 import type { BarDatum } from "./bars.tsx"
 import { isSafeHref } from "./safe-href.ts"
 import { CHART_PALETTE_CLASS, DEFAULT_TEXT_COLOR, DEFAULT_TRACK_COLOR } from "./colors.ts"
@@ -101,7 +101,7 @@ function printed(value: number | null | undefined, format: (value: number) => st
  * `relative`, and draws the focus ring around it.
  */
 const rowControl =
-  "cursor-pointer text-start outline-hidden after:absolute after:inset-0 after:rounded-sm hover:underline focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-focus"
+  "cursor-pointer text-start outline-hidden after:absolute after:inset-0 after:z-10 after:rounded-sm hover:underline focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-focus"
 
 /** A number cell: right-aligned in tabular figures, level with the label's first line. */
 const numberCell = "py-2 ps-3 text-end align-top tabular-nums whitespace-nowrap"
@@ -157,7 +157,7 @@ export function RankedBars({
     return (
       <div class={join("flex flex-col gap-2", className)}>
         {heading}
-        <p class="text-sm" style={{ color: textColor }}>{emptyLabel}</p>
+        <p class={join("text-sm", barText)} {...barTextProps(textColor)}>{emptyLabel}</p>
       </div>
     )
   }
@@ -169,7 +169,7 @@ export function RankedBars({
       {heading}
       <table class="w-full bg-transparent text-sm" aria-label={ariaLabel ?? title}>
         <thead class="bg-transparent">
-          <tr class="text-xs" style={{ color: textColor }}>
+          <tr class={join("text-xs", barText)} {...barTextProps(textColor)}>
             <th scope="col" class={join("pb-1 text-start align-bottom font-medium", labelStart)}>
               {columns.label}
             </th>
@@ -193,9 +193,9 @@ export function RankedBars({
                 class={join(
                   "border-t border-subtle",
                   interactive && "relative hover:bg-hover",
-                  !row.lowSample && "text-foreground",
+                  row.lowSample ? barText : "text-foreground",
                 )}
-                style={row.lowSample ? { color: textColor } : undefined}
+                {...barTextProps(row.lowSample ? textColor : undefined)}
               >
                 <th
                   scope="row"
@@ -230,8 +230,8 @@ export function RankedBars({
                           : row.label}
                       </span>
                       <span
-                        class={join("text-xs", row.note === undefined && "sm:hidden")}
-                        style={{ color: textColor }}
+                        class={join("text-xs", barText, row.note === undefined && "sm:hidden")}
+                        {...barTextProps(textColor)}
                       >
                         <span class="sm:hidden">
                           {columns.extra.map((column, at) => `${column.label} ${values[at]}`)
@@ -241,7 +241,7 @@ export function RankedBars({
                         {row.note}
                       </span>
                       <span class={join("flex", row.lowSample && "opacity-50")}>
-                        {barTrack(row, index, { top, colors, trackColor })}
+                        {barTrack(row, index, top, trackColor, colors)}
                       </span>
                     </div>
                   </div>

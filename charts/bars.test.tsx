@@ -1,5 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { options } from "preact"
 import { render } from "preact-render-to-string"
 import { type BarDatum, barPercent, Bars, barTotal, type StackedBarDatum } from "./bars.tsx"
 
@@ -34,12 +35,24 @@ describe("barPercent", () => {
 })
 
 describe("Bars", () => {
+  it("keeps custom colours without inline styles under style-src 'self'", () => {
+    const empty = render(<Bars data={[]} textColor="tomato" />)
+    expect(empty).toContain('data-text="tomato"')
+    const html = render(
+      <Bars data={data} textColor="tomato" trackColor="ivory" colors={["teal"]} />,
+    )
+    expect(empty + html).not.toMatch(/ style=|<style/)
+    expect(html).toContain('data-text="tomato"')
+    expect(html).toContain('color="ivory"')
+    expect(html).toContain('color="teal"')
+  })
+
   it("renders one row per datum, scaled against the largest value", () => {
     const html = render(<Bars data={data} />)
 
     expect(count(html, "<tr")).toBe(2)
-    expect(html).toContain("width:100%")
-    expect(html).toContain("width:50%")
+    expect(html).toContain('width="100%"')
+    expect(html).toContain('width="50%"')
     expect(html).toContain("alpha")
     expect(html).toContain("beta")
   })
@@ -66,8 +79,8 @@ describe("Bars", () => {
   it("honours a fixed maximum for cross-list comparison", () => {
     const html = render(<Bars data={data} max={8} />)
 
-    expect(html).toContain("width:50%")
-    expect(html).toContain("width:25%")
+    expect(html).toContain('width="50%"')
+    expect(html).toContain('width="25%"')
   })
 
   it("formats the numeric column through valueFormat", () => {
@@ -138,10 +151,41 @@ describe("Bars", () => {
     expect(count(html, "#abcdef")).toBe(1)
   })
 
+  it("updates the label width, text colour and reference position after mount", () => {
+    const label = { style: { width: "" } }
+    const line = { style: { color: "", insetInlineStart: "" } }
+    const previous = options.vnode
+    options.vnode = (node) => {
+      if (typeof node.ref === "function") {
+        if (node.type === "th") node.ref(label)
+        if ("data-bars-reference" in node.props) node.ref(line)
+      }
+      previous?.(node)
+    }
+    try {
+      render(
+        <Bars
+          data={data}
+          labelWidth="var(--label)"
+          textColor="var(--ink)"
+          reference={{ value: 1, label: "Target" }}
+        />,
+      )
+      expect(label.style.width).toBe("var(--label)")
+      expect(line.style).toEqual({ color: "var(--ink)", insetInlineStart: "25%" })
+      render(<Bars data={data} reference={{ value: 2, label: "Target" }} />)
+      expect(label.style.width).toBe("8rem")
+      expect(line.style.color).toContain("--color-muted-foreground")
+      expect(line.style.insetInlineStart).toBe("50%")
+    } finally {
+      options.vnode = previous
+    }
+  })
+
   it("uses the label width prop", () => {
     const html = render(<Bars data={data} labelWidth="12rem" />)
 
-    expect(html).toContain("width:12rem")
+    expect(html).toContain('data-width="12rem"')
   })
 
   it("renders an empty state without a table", () => {
@@ -154,9 +198,9 @@ describe("Bars", () => {
   it("ignores non-finite values when finding the maximum", () => {
     const html = render(<Bars data={[{ label: "x", value: NaN }, { label: "y", value: 10 }]} />)
 
-    expect(html).toContain("width:0%")
-    expect(html).toContain("width:100%")
-    expect(html).not.toContain("width:NaN")
+    expect(html).toContain('width="0%"')
+    expect(html).toContain('width="100%"')
+    expect(html).not.toContain('width="NaN')
   })
 
   it("names the table for assistive tech", () => {
@@ -224,33 +268,33 @@ describe("barTotal", () => {
 describe("Bars, stacked", () => {
   it("scales each stacked row by its total against the largest total", () => {
     const html = render(<Bars data={stacked} />)
-    expect(html).toContain('<span class="flex h-full" style="width:100%;">')
-    expect(html).toContain('<span class="flex h-full" style="width:50%;">')
-    expect(html).toMatch(/data-series="Rent"[^>]*style="width:75%/)
-    expect(html).toMatch(/data-series="Food"[^>]*style="width:25%/)
+    expect(html).toContain('data-fill="100%"')
+    expect(html).toContain('data-fill="50%"')
+    expect(html).toMatch(/data-series="Rent" width="75%/)
+    expect(html).toMatch(/data-series="Food" width="25%/)
     // April's total is 4: its segments split its own half-length bar, 3 to 1.
     const april = html.slice(html.indexOf("April"))
-    expect(april).toMatch(/data-series="Food"[^>]*style="width:75%/)
-    expect(april).toMatch(/data-series="Fun"[^>]*style="width:25%/)
+    expect(april).toMatch(/data-series="Food" width="75%/)
+    expect(april).toMatch(/data-series="Fun" width="25%/)
   })
 
   it("keeps one colour per series across rows, in order of first appearance", () => {
     const html = render(<Bars data={stacked} colors={["red", "green", "blue"]} />)
-    expect(count(html, 'data-series="Food" class="block h-full" style="width:25%;background:green'))
+    expect(count(html, 'data-series="Food" width="25%" color="green"'))
       .toBe(1)
-    expect(count(html, 'data-series="Food" class="block h-full" style="width:75%;background:green'))
+    expect(count(html, 'data-series="Food" width="75%" color="green"'))
       .toBe(1)
     expect(html).toContain(
-      'data-series="Fun" class="block h-full" style="width:25%;background:blue',
+      'data-series="Fun" width="25%" color="blue"',
     )
   })
 
   it("names every series in words in a legend, beside its colour", () => {
     const html = render(<Bars data={stacked} colors={["red", "green", "blue"]} />)
     const legend = html.slice(html.indexOf("data-bars-legend"))
-    expect(legend).toMatch(/background:red[^>]*><\/span>Rent<\/li>/)
-    expect(legend).toMatch(/background:green[^>]*><\/span>Food<\/li>/)
-    expect(legend).toMatch(/background:blue[^>]*><\/span>Fun<\/li>/)
+    expect(legend).toMatch(/color="red"[^>]*><\/svg>Rent<\/li>/)
+    expect(legend).toMatch(/color="green"[^>]*><\/svg>Food<\/li>/)
+    expect(legend).toMatch(/color="blue"[^>]*><\/svg>Fun<\/li>/)
   })
 
   it("prints the total and reads each segment out after it", () => {
@@ -261,7 +305,7 @@ describe("Bars, stacked", () => {
   it("draws stacked and single rows in one list", () => {
     const html = render(<Bars data={[...stacked, { label: "May", value: 4 }]} />)
     expect(count(html, "<tr")).toBe(3)
-    expect(html).toContain("width:50%;background:var(--color-chart-3")
+    expect(html).toContain('width="50%" color="var(--color-chart-3')
   })
 })
 
@@ -270,7 +314,7 @@ describe("Bars, reference", () => {
     const html = render(<Bars data={data} reference={{ value: 2, label: "Target" }} />)
     expect(count(html, "data-bars-reference")).toBe(2)
     expect(html).toMatch(
-      /data-bars-reference="true" class="[^"]*border-s-2 border-dashed[^"]*" style="inset-inline-start:50%/,
+      /data-bars-reference="true" class="[^"]*border-s-2 border-dashed[^"]*" data-text="[^"]*" data-at="50%/,
     )
     expect(html).toMatch(
       /<li class="flex items-center gap-2"><span[^>]*border-s-2 border-dashed[^>]*><\/span>Target: 2<\/li>/,
@@ -279,17 +323,17 @@ describe("Bars, reference", () => {
 
   it("aligns each row's total to the row's end edge, so it mirrors right to left", () => {
     const html = render(<Bars data={data} />)
-    expect(count(html, `class="min-w-[4.5rem] text-end tabular-nums"`)).toBe(2)
+    expect(count(html, `class="min-w-[4.5rem] text-end tabular-nums `)).toBe(2)
   })
 
   it("stretches the scale so a reference above every bar stays inside the track", () => {
     const html = render(<Bars data={data} reference={{ value: 8, label: "Target" }} />)
-    expect(html).toContain("width:50%")
-    expect(html).toContain("width:25%")
-    expect(html).toMatch(/data-bars-reference="true"[^>]*style="inset-inline-start:100%/)
+    expect(html).toContain('width="50%"')
+    expect(html).toContain('width="25%"')
+    expect(html).toMatch(/data-bars-reference="true" class="[^"]*" data-text="[^"]*" data-at="100%/)
   })
 
   it("draws no legend for a plain list", () => {
-    expect(render(<Bars data={data} />)).not.toContain("data-bars-legend")
+    expect(render(<Bars data={data} />)).not.toMatch(/data-bars-legend|data-bars-reference/)
   })
 })

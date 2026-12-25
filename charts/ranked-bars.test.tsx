@@ -30,9 +30,27 @@ describe("RankedBars", () => {
     return [...row.matchAll(/<td[^>]*>(.*?)<\/td>/g)].map((match) => match[1])
   }
 
+  it("keeps custom colours without inline styles under style-src 'self'", () => {
+    const empty = render(<RankedBars columns={columns} data={[]} textColor="tomato" />)
+    expect(empty).toContain('data-text="tomato"')
+    const html = render(
+      <RankedBars
+        columns={columns}
+        data={sources}
+        textColor="tomato"
+        trackColor="ivory"
+        colors={["teal"]}
+      />,
+    )
+    expect(empty + html).not.toMatch(/ style=|<style/)
+    expect(html).toContain('data-text="tomato"')
+    expect(html).toContain('color="ivory"')
+    expect(html).toContain('color="teal"')
+  })
+
   it("scales each bar against the largest value", () => {
     const rows: RankedBarRow[] = [{ label: "a", value: 40 }, { label: "b", value: 10 }]
-    const widths = (html: string) => [...html.matchAll(/width:([\d.]+)%/g)].map((m) => m[1])
+    const widths = (html: string) => [...html.matchAll(/width="([\d.]+)%"/g)].map((m) => m[1])
 
     expect(widths(render(<RankedBars data={rows} columns={columns} />))).toEqual(["100", "25"])
   })
@@ -79,7 +97,7 @@ describe("RankedBars", () => {
     const [zalo] = bodyRows(html)
 
     expect(zalo).toMatch(
-      /<span class="text-xs sm:hidden" style="color:var\(--color-muted-foreground[^"]*"><span class="sm:hidden">Order clicks 24 · Order rate 5\.0%<\/span><\/span>/,
+      /<span class="text-xs [^"]* sm:hidden" data-text="var\(--color-muted-foreground[^"]*"><span class="sm:hidden">Order clicks 24 · Order rate 5\.0%<\/span><\/span>/,
     )
     const extraCells = (zalo.match(/<td [^>]*>/g) ?? []).slice(1)
     expect(extraCells.length).toBe(2)
@@ -102,6 +120,7 @@ describe("RankedBars", () => {
     for (const row of [link, button]) {
       expect(row).toMatch(/^<tr [^>]*class="[^"]*\brelative\b/)
       expect(row).toMatch(/focus-visible:after:ring-2/)
+      expect(row).toContain("after:z-10")
     }
   })
 
@@ -145,15 +164,35 @@ describe("RankedBars", () => {
   })
 
   it("mutes a low-sample row and fades its bar", () => {
-    const html = render(<RankedBars data={sources} columns={columns} />)
+    const html = render(<RankedBars data={sources} columns={columns} textColor="tomato" />)
     const [zalo, friends] = bodyRows(html)
 
+    expect(html).toMatch(/<thead[^>]*><tr class="[^"]*" data-text="tomato"/)
     expect(friends).toMatch(
-      /^<tr data-low-sample="true" class="(?![^"]*text-foreground)[^"]*" style="color:/,
+      /^<tr data-low-sample="true" class="(?![^"]*text-foreground)[^"]*" data-text="tomato"/,
     )
     expect(friends).toContain('<span class="flex opacity-50">')
     expect(zalo).toMatch(/^<tr class="[^"]*\btext-foreground\b/)
     expect(zalo).not.toContain("opacity-50")
+  })
+
+  it("clears the muted colour when a row gains enough samples", () => {
+    const row = { style: { color: "" } }
+    const previous = options.vnode
+    options.vnode = (node) => {
+      if (node.type === "tr" && "data-low-sample" in node.props && typeof node.ref === "function") {
+        node.ref(row)
+      }
+      previous?.(node)
+    }
+    try {
+      render(<RankedBars data={[sources[1]]} columns={columns} textColor="var(--ink)" />)
+      expect(row.style.color).toBe("var(--ink)")
+      render(<RankedBars data={[{ ...sources[1], lowSample: false }]} columns={columns} />)
+      expect(row.style.color).toBe("")
+    } finally {
+      options.vnode = previous
+    }
   })
 
   it("draws a row's image before its label at 40 px, lazy-loaded", () => {
@@ -187,7 +226,7 @@ describe("RankedBars", () => {
     const [row] = bodyRows(html)
 
     expect(row).toMatch(
-      /Linen shirt<\/span><span class="text-xs" style="color:var\(--color-muted-foreground[^"]*"><span class="sm:hidden">Order clicks 210 · Order rate 4\.0% · <\/span>mostly Zalo A<\/span>/,
+      /Linen shirt<\/span><span class="text-xs [^"]*" data-text="var\(--color-muted-foreground[^"]*"><span class="sm:hidden">Order clicks 210 · Order rate 4\.0% · <\/span>mostly Zalo A<\/span>/,
     )
   })
 
