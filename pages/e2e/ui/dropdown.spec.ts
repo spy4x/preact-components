@@ -1,4 +1,3 @@
-import { AxeBuilder } from "@axe-core/playwright"
 import type { Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
 import { axeCleanIn } from "../axe-clean.ts"
@@ -18,13 +17,12 @@ function dangerItemContrastSpecs(): Spec[] {
     run: async (page: Page) => {
       const item = page.locator(`[data-e2e="dropdown-item-danger"]`)
       const contrast = async (state: string) => {
-        const { violations } = await new AxeBuilder({ page })
-          .include(`[data-e2e="dropdown-item-danger"]`)
-          .withRules(["color-contrast"])
-          .analyze()
-        if (violations.length > 0) {
-          const nodes = violations.flatMap(({ nodes }) => nodes.map((node) => node.failureSummary))
-          throw new Error(`${state}: ${nodes.join("; ")}`)
+        try {
+          await axeCleanIn(page, `[data-e2e="dropdown-item-danger"]`)
+        } catch (error) {
+          throw new Error(`${state}: ${error instanceof Error ? error.message : String(error)}`, {
+            cause: error,
+          })
         }
       }
       await item.hover()

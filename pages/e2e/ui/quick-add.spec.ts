@@ -1,5 +1,5 @@
-import { AxeBuilder } from "@axe-core/playwright"
 import type { Locator, Page } from "playwright-core"
+import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 import { QUICK_ADD_ANNOUNCE_PAUSE_MS } from "../../../ui/quick-add.tsx"
 import { holdTimer } from "./shared.ts"
@@ -61,19 +61,11 @@ function quickAddAxe(colorScheme: "light" | "dark"): Spec {
       await submit.click()
       await chips.locator("li").nth(2).waitFor()
       await notice.waitFor()
-      const { violations, passes } = await new AxeBuilder({ page })
-        .include(`#demo-QuickAdd [data-e2e="quick-add"]`)
-        .include(`#demo-QuickAdd [data-e2e="quick-add-clock"]`)
-        .include(`#demo-QuickAdd [data-e2e="quick-add-worded"]`)
-        .analyze()
-      if (violations.length > 0) {
-        throw new Error(
-          violations.map(({ id, nodes }) =>
-            `${id}: ${nodes.map((node) => node.target.join(" ")).join(", ")}`
-          ).join(" | "),
-        )
-      }
-      return `${passes.length} rules pass`
+      return await axeCleanIn(page, [
+        `#demo-QuickAdd [data-e2e="quick-add"]`,
+        `#demo-QuickAdd [data-e2e="quick-add-clock"]`,
+        `#demo-QuickAdd [data-e2e="quick-add-worded"]`,
+      ])
     },
   }
 }

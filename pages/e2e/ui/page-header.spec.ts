@@ -1,4 +1,3 @@
-import { AxeBuilder } from "@axe-core/playwright"
 import type { Page } from "playwright-core"
 import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
@@ -372,8 +371,7 @@ export const specs: readonly Spec[] = [
       await measure(page, 390, 2, true)
       const layout = await measure(page, 375, 2, true)
       expectThat("every control is a 44 px touch target", layout.smallestTarget >= 44, layout)
-      const { violations } = await new AxeBuilder({ page }).include("#demo-PageHeader").analyze()
-      expectThat("the card passes axe", violations.length === 0, violations.map((v) => v.id))
+      await axeCleanIn(page, "#demo-PageHeader")
       return `title ${layout.title.lines} lines, subtitle ${layout.subtitle.lines} lines, ` +
         `smallest target ${Math.round(layout.smallestTarget)} px`
     },
