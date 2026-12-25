@@ -349,7 +349,7 @@ const launchLinks: GraphEdge[] = [
 export const chartsDemos = {
   Bars: {
     summary:
-      "A labelled table of proportional bars. It works without JavaScript under style-src 'self'.",
+      "A labelled table of proportional bars. It works without JavaScript under style-src 'self'. Stacked segments, reference marks and custom `labelWidth` need browser support for typed CSS `attr()` before JavaScript runs; other browsers apply them on hydration.",
     wide: false,
     props: [
       {
