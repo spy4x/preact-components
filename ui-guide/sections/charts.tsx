@@ -599,7 +599,7 @@ export const chartsDemos = {
   },
   LineChart: {
     summary:
-      "The line chart: drawn complete on the server, with a crosshair and a tooltip that follow the pointer or the arrow keys, over categories or over time.",
+      "The line chart: drawn complete on the server under style-src 'self', with a crosshair and a tooltip that follow the pointer or the arrow keys, over categories or over time.",
     wide: true,
     props: [
       { name: "series", type: "LineSeries[]", description: "Each line: a name and its points." },

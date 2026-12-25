@@ -1,7 +1,9 @@
 import { assert } from "@std/assert"
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { render as mount } from "preact"
 import { render } from "preact-render-to-string"
+import { act } from "preact/test-utils"
 import { LineChart, type LineSeries } from "./line-chart.tsx"
 
 const twoPoints: LineSeries[] = [
@@ -22,9 +24,11 @@ function dashedFlags(html: string): boolean[] {
 
 /** The class list of every legend swatch, in order. */
 function legendSwatches(html: string): string[] {
-  return [...html.matchAll(/<span class="(inline-block [^"]*border-t-2[^"]*)"/g)].map((
-    [, classes],
-  ) => classes)
+  return [
+    ...html.matchAll(
+      /<svg aria-hidden="true" color="[^"]*" class="(inline-block [^"]*border-t-2[^"]*)"><\/svg>/g,
+    ),
+  ].map(([, classes]) => classes)
 }
 
 function count(html: string, needle: string): number {
@@ -49,23 +53,62 @@ function expectInsidePlot(paths: string[]): void {
 /** The `left` of every X label, with its text. */
 function xLabels(html: string): string[] {
   const row = html.slice(html.lastIndexOf(`class="absolute inset-y-0 inset-x-3"`))
-  return [...row.matchAll(/style="left:([^;"]+);?">([^<]+)</g)].map(([, left, text]) =>
+  return [...row.matchAll(/data-left="([^"]+)">([^<]+)</g)].map(([, left, text]) =>
     `${left} ${text}`
   )
 }
 
 /** The text and `top` percentage of every Y label, top to bottom as rendered. */
 function yLabels(html: string): { text: string; top: number }[] {
-  return [...html.matchAll(/-translate-y-1\/2[^"]*" style="top:([-\d.]+)%;?">([^<]+)</g)]
+  return [...html.matchAll(/-translate-y-1\/2[^"]*" data-top="([-\d.]+)%">([^<]+)</g)]
     .map(([, top, text]) => ({ text, top: Number(top) }))
 }
 
 /** The `top` percentage of every grid line. */
 function gridTops(html: string): number[] {
-  return [...html.matchAll(/border-dashed" style="top:([-\d.]+)%/g)].map(([, top]) => Number(top))
+  return [...html.matchAll(/border-dashed border-current top-\[[^"]*" data-top="([-\d.]+)%"/g)]
+    .map(([, top]) => Number(top))
 }
 
 describe("LineChart", () => {
+  it("renders without inline styles under style-src 'self' across states and custom colours", () => {
+    const empty = render(<LineChart series={[]} textColor="plum" />)
+    const loading = render(
+      <LineChart series={[]} isLoading surfaceColor="ivory" textColor="plum" />,
+    )
+    const full = render(
+      <LineChart
+        series={[
+          {
+            name: "Actual",
+            color: "teal",
+            points: [
+              { x: "Jan", y: 2 },
+              { x: "Feb", y: null },
+              { x: "Mar", y: 8, hollow: true },
+            ],
+          },
+          {
+            name: "Forecast",
+            dashed: true,
+            points: [{ x: "Jan", y: 1 }, { x: "Feb", y: 5 }, { x: "Mar", y: 9 }],
+          },
+        ]}
+        axisColor="navy"
+        gridColor="silver"
+        textColor="plum"
+        surfaceColor="ivory"
+        referenceValue={6}
+        referenceLabel="Goal"
+        referenceColor="tomato"
+        showLegend
+      />,
+    )
+    expect(empty).not.toMatch(/ style=|<style/)
+    expect(loading).not.toMatch(/ style=|<style/)
+    expect(full).not.toMatch(/ style=|<style/)
+  })
+
   it("draws each series as a path across the plot, scaled to the Y domain", () => {
     const html = render(<LineChart series={twoPoints} yDomain={[0, 10]} title="Runs" />)
 
@@ -142,7 +185,7 @@ describe("LineChart", () => {
       <LineChart series={twoPoints} yDomain={[0, 10]} referenceValue={90} referenceLabel="Goal" />,
     )
 
-    const top = Number(html.match(/style="top:([-\d.]+)%;[^"]*" data-chart-reference/)?.[1])
+    const top = Number(html.match(/data-top="([-\d.]+)%" data-chart-reference/)?.[1])
     expect(top).toBeGreaterThanOrEqual(0)
     expect(top).toBeLessThanOrEqual(100)
     expect(top).toBe(10)
@@ -381,7 +424,7 @@ describe("LineChart", () => {
 
     expect(html).toMatch(/<path d="[^"]+"[^>]*stroke-dasharray="6 4"/)
     expect(count(html, 'stroke-dasharray="6 4"')).toBe(1)
-    expect(html).toContain("inline-block w-6 border-t-2 border-dashed")
+    expect(html).toContain("inline-block w-6 h-0 border-t-2 border-current border-dashed")
   })
 
   it("draws a dashed series' legend swatch 24 px wide so its dash shows, a solid one 12 px", () => {
@@ -390,15 +433,11 @@ describe("LineChart", () => {
       name: "Last year",
       dashed: true,
     }]
-    const swatches = [
-      ...render(<LineChart series={series} />).matchAll(
-        /<span class="(inline-block [^"]*border-t-2[^"]*)"/g,
-      ),
-    ].map(([, classes]) => classes)
+    const swatches = legendSwatches(render(<LineChart series={series} />))
 
     expect(swatches).toEqual([
-      "inline-block w-3 border-t-2",
-      "inline-block w-6 border-t-2 border-dashed",
+      "inline-block w-3 h-0 border-t-2 border-current",
+      "inline-block w-6 h-0 border-t-2 border-current border-dashed",
     ])
   })
 
@@ -406,7 +445,9 @@ describe("LineChart", () => {
     const html = render(<LineChart series={numbered(9)} />)
 
     expect(dashedFlags(html)).toEqual([...Array(8).fill(false), true])
-    expect(legendSwatches(html).at(-1)).toBe("inline-block w-6 border-t-2 border-dashed")
+    expect(legendSwatches(html).at(-1)).toBe(
+      "inline-block w-6 h-0 border-t-2 border-current border-dashed",
+    )
     expect(legendSwatches(html).filter((swatch) => swatch.includes("border-dashed")).length)
       .toBe(1)
   })
@@ -438,7 +479,7 @@ describe("LineChart", () => {
     }, twoPoints[0]]
     const dashed = [
       ...render(<LineChart series={series} />).matchAll(
-        /<span class="inline-block ([^"]*) border-t-2 border-dashed"/g,
+        /<svg aria-hidden="true" color="[^"]*" class="inline-block ([^"]*) h-0 border-t-2 border-current border-dashed"><\/svg>/g,
       ),
     ].map(([, width]) => width)
 
@@ -454,18 +495,20 @@ describe("LineChart", () => {
     }]
     const html = render(<LineChart series={series} />)
     const dots = [
-      ...html.matchAll(/<span class="([^"]*)" style="([^"]*)" title="([^"]*)"([^>]*)>/g),
-    ]
-      .map(([, classes, style, title, rest]) => ({ classes, style, title, rest }))
+      ...html.matchAll(
+        /<span class="([^"]*)" data-top="[^"]*" data-left="[^"]*" title="([^"]*)"([^>]*)><svg aria-hidden="true" color="([^"]*)" class="([^"]*)"><\/svg><\/span>/g,
+      ),
+    ].map(([, classes, title, rest, color, inner]) => ({ classes, title, rest, color, inner }))
 
     expect(dots.map((dot) => dot.title)).toEqual(["Runs Jan: 0", "Runs Feb: 10"])
-    expect(dots[0].style).toContain("background:teal")
-    expect(dots[0].classes).not.toContain("border-2")
+    expect(dots[0].color).toBe("teal")
+    expect(dots[0].inner).toContain("bg-current")
+    expect(dots[0].inner).not.toContain("border-2")
     expect(dots[0].classes.split(" ")).toContain("size-2")
     expect(dots[0].rest).not.toContain("data-chart-hollow")
-    expect(dots[1].style).toContain("border-color:teal")
-    expect(dots[1].style).toContain("background:none")
-    expect(dots[1].classes).toContain("border-2")
+    expect(dots[1].color).toBe("teal")
+    expect(dots[1].inner).toContain("border-2 border-current")
+    expect(dots[1].inner).not.toContain("bg-current")
     // The ring's 2 px border eats into its inside: 10 px keeps it as visible as a filled dot.
     expect(dots[1].classes.split(" ")).toContain("size-2.5")
     expect(dots[1].classes.split(" ")).not.toContain("size-2")
@@ -477,7 +520,7 @@ describe("LineChart", () => {
       <LineChart series={twoPoints} referenceValue={30} referenceLabel="Target" />,
     )
 
-    const top = html.match(/style="top:([\d.]+)%;[^"]*" data-chart-reference/)?.[1]
+    const top = html.match(/data-top="([\d.]+)%" data-chart-reference/)?.[1]
     // 30 sits in the top half of a domain padded around it, not above the plot at a negative top.
     expect(Number(top)).toBeGreaterThan(0)
     expect(Number(top)).toBeLessThan(50)
@@ -500,9 +543,9 @@ describe("LineChart", () => {
     ]
     const html = render(<LineChart series={series} colors={["tomato", "teal"]} />)
 
-    expect(html).toContain("stroke:tomato")
-    expect(html).toContain("stroke:teal")
-    expect(html).toContain("stroke:red")
+    expect(html).toMatch(/<path[^>]*color="tomato"/)
+    expect(html).toMatch(/<path[^>]*color="teal"/)
+    expect(html).toMatch(/<path[^>]*color="red"/)
   })
 
   it("shows a legend for several series, not for one, unless told otherwise", () => {
@@ -527,18 +570,41 @@ describe("LineChart", () => {
     const html = render(<LineChart series={twoPoints} />)
 
     expect(html).toMatch(
-      /class="[^"]*\binvisible\b[^"]*"[^>]*role="status" data-chart-tooltip><\/div>/,
+      /class="[^"]*\binvisible\b[^"]*"[^>]*role="status" data-chart-tooltip>(?:<svg[^>]*><\/svg>){2}<\/div>/,
     )
   })
 
-  it("takes its axis, grid and text colours from props", () => {
+  it("takes its axis, grid, surface, reference and text colours from props", () => {
     const html = render(
-      <LineChart series={twoPoints} axisColor="navy" gridColor="silver" textColor="plum" />,
+      <LineChart
+        series={twoPoints}
+        axisColor="navy"
+        gridColor="silver"
+        textColor="plum"
+        surfaceColor="ivory"
+        referenceValue={5}
+        referenceLabel="Goal"
+      />,
     )
 
-    expect(html).toContain("border-color:navy")
-    expect(html).toContain("border-color:silver")
-    expect(html).toContain("color:plum")
+    expect(html).toContain('color="navy"')
+    expect(html).toContain('color="silver"')
+    expect(html).toContain('color="ivory"')
+    expect(html).toContain('data-text="plum"')
+    expect(html).toMatch(
+      /data-chart-reference><svg aria-hidden="true" color="plum" class="block w-full h-0 border-t-2 border-current border-dashed"><\/svg>/,
+    )
+    const customRef = render(
+      <LineChart
+        series={twoPoints}
+        textColor="plum"
+        referenceValue={5}
+        referenceColor="tomato"
+      />,
+    )
+    expect(customRef).toMatch(
+      /data-chart-reference><svg aria-hidden="true" color="tomato"/,
+    )
   })
 
   it("prints Y values through valueFormat, and by default with no trailing zeros", () => {
@@ -643,5 +709,200 @@ describe("LineChart", () => {
       <LineChart dataTable={false} series={[{ name: "A", points: [{ x: "a", y: 1 }] }]} />,
     )
     expect(html).not.toContain("<table")
+  })
+
+  it("writes CSSOM styles on mount, on prop changes, and for active crosshair, dots and tooltip", () => {
+    class FakeNode {
+      nodeType: number
+      tagName: string
+      data = ""
+      childNodes: FakeNode[] = []
+      parentNode: FakeNode | null = null
+      attributes = new Map<string, string>()
+      style: Record<string, string> = {}
+      dataset: Record<string, string> = {}
+      className = ""
+      offsetWidth = 100
+      offsetHeight = 40
+      clientWidth = 200
+      clientHeight = 200
+      onfocus = null
+      listeners = new Map<string, ((event: unknown) => void)[]>()
+      constructor(tagName: string, nodeType = 1) {
+        this.tagName = tagName
+        this.nodeType = nodeType
+      }
+      get firstChild(): FakeNode | null {
+        return this.childNodes[0] ?? null
+      }
+      get nextSibling(): FakeNode | null {
+        if (!this.parentNode) return null
+        const idx = this.parentNode.childNodes.indexOf(this)
+        return this.parentNode.childNodes[idx + 1] ?? null
+      }
+      appendChild(child: FakeNode) {
+        return this.insertBefore(child, null)
+      }
+      insertBefore(child: FakeNode, before: FakeNode | null) {
+        child.parentNode?.removeChild(child)
+        child.parentNode = this
+        const idx = before ? this.childNodes.indexOf(before) : -1
+        if (idx === -1) this.childNodes.push(child)
+        else this.childNodes.splice(idx, 0, child)
+        return child
+      }
+      removeChild(child: FakeNode) {
+        const idx = this.childNodes.indexOf(child)
+        if (idx >= 0) this.childNodes.splice(idx, 1)
+        child.parentNode = null
+        return child
+      }
+      setAttribute(name: string, value: string) {
+        this.attributes.set(name, String(value))
+      }
+      setAttributeNS(_ns: string, name: string, value: string) {
+        this.setAttribute(name, value)
+      }
+      removeAttribute(name: string) {
+        this.attributes.delete(name)
+      }
+      removeAttributeNS(_ns: string, name: string) {
+        this.removeAttribute(name)
+      }
+      getAttribute(name: string) {
+        return this.attributes.get(name) ?? null
+      }
+      addEventListener(name: string, handler: (event: unknown) => void) {
+        const list = this.listeners.get(name) ?? []
+        list.push(handler)
+        this.listeners.set(name, list)
+      }
+      removeEventListener(name: string, handler: (event: unknown) => void) {
+        const list = this.listeners.get(name) ?? []
+        this.listeners.set(name, list.filter((fn) => fn !== handler))
+      }
+      getBoundingClientRect() {
+        return { left: 0, top: 0, right: 300, bottom: 200, width: 300, height: 200 }
+      }
+      findAll(predicate: (node: FakeNode) => boolean, out: FakeNode[] = []): FakeNode[] {
+        if (predicate(this)) out.push(this)
+        for (const child of this.childNodes) child.findAll(predicate, out)
+        return out
+      }
+    }
+
+    const body = new FakeNode("body")
+    const savedDocument = (globalThis as { document?: unknown }).document
+    ;(globalThis as { document?: unknown }).document = {
+      body,
+      documentElement: { clientWidth: 800, clientHeight: 600 },
+      createElement: (tag: string) => new FakeNode(tag),
+      createElementNS: (_ns: string, tag: string) => new FakeNode(tag),
+      createTextNode: (text: string) => {
+        const node = new FakeNode("#text", 3)
+        node.data = text
+        return node
+      },
+    }
+    try {
+      const host = document.body
+      act(() => {
+        mount(
+          <LineChart
+            series={twoPoints}
+            yDomain={[0, 10]}
+            height={200}
+            textColor="plum"
+            axisColor="navy"
+            gridColor="silver"
+            surfaceColor="ivory"
+            referenceValue={5}
+            referenceLabel="Goal"
+            colors={["teal"]}
+          />,
+          host,
+        )
+      })
+      const plot = body.findAll((node) => node.getAttribute("data-chart-plot") !== null)[0]
+      const refLine = body.findAll((node) => node.getAttribute("data-chart-reference") !== null)[0]
+      const yAxis = plot.parentNode!.childNodes[0]
+      const xSpacer = body.findAll((node) => node.getAttribute("aria-hidden") === "true")
+        .find((node) => node.tagName === "div" && node.childNodes.length === 2)!.childNodes[0]
+      const xRow = xSpacer.nextSibling!
+      const refLabel = refLine.findAll((node) => node.tagName === "span")[0]
+      const firstGutter = yAxis.style.width
+
+      expect(plot.style.height).toBe("200px")
+      expect(yAxis.style.height).toBe("200px")
+      expect(yAxis.style.color).toBe("plum")
+      expect(xRow.style.color).toBe("plum")
+      expect(refLabel.style.color).toBe("plum")
+      expect(refLine.style.top).toBe("50%")
+      expect(refLine.childNodes[0].getAttribute("color")).toBe("plum")
+
+      // Focus the plot to render crosshair, active dot and visible tooltip.
+      act(() => {
+        const focusHandlers = plot.listeners.get("focusin") ?? plot.listeners.get("focus") ?? []
+        if (focusHandlers.length === 0) {
+          throw new Error(`no focus listener; got ${[...plot.listeners.keys()].join(", ")}`)
+        }
+        const type = plot.listeners.has("focusin") ? "focusin" : "focus"
+        for (const handler of focusHandlers) handler.call(plot, { type })
+      })
+      const crosshair = body.findAll((node) =>
+        node.getAttribute("data-chart-crosshair") !== null
+      )[0]
+      const tooltip = body.findAll((node) => node.getAttribute("data-chart-tooltip") !== null)[0]
+      const activeDot = crosshair.nextSibling!
+      expect(crosshair.style.left).toBe("0%")
+      expect(crosshair.getAttribute("color")).toBe("plum")
+      expect(activeDot.style.left).toBe("0%")
+      expect(activeDot.style.top).toBe("100%")
+      expect(activeDot.childNodes[0].getAttribute("color")).toBe("ivory")
+      expect(activeDot.childNodes[1].getAttribute("color")).toBe("teal")
+      expect(tooltip.className).not.toContain("invisible")
+      expect(tooltip.style.left).toBe("12px")
+      expect(tooltip.dataset.side).toBe("right")
+      expect(tooltip.childNodes[0].getAttribute("color")).toBe("ivory")
+      expect(tooltip.childNodes[1].getAttribute("color")).toBe("navy")
+
+      // Re-render with updated props while active.
+      act(() => {
+        mount(
+          <LineChart
+            series={[{ name: "Big", points: [{ x: "Jan", y: 0 }, { x: "Feb", y: 100000 }] }]}
+            yDomain={[0, 100000]}
+            height={320}
+            textColor="var(--ink)"
+            axisColor="var(--axis)"
+            gridColor="var(--grid)"
+            surfaceColor="var(--surface)"
+            referenceValue={25000}
+            referenceColor="tomato"
+            referenceLabel="Goal"
+            colors={["purple"]}
+          />,
+          host,
+        )
+      })
+      expect(plot.style.height).toBe("320px")
+      expect(yAxis.style.height).toBe("320px")
+      expect(parseFloat(yAxis.style.width)).toBeGreaterThan(parseFloat(firstGutter))
+      expect(xSpacer.style.width).toBe(yAxis.style.width)
+      expect(yAxis.style.color).toBe("var(--ink)")
+      expect(xRow.style.color).toBe("var(--ink)")
+      expect(refLabel.style.color).toBe("var(--ink)")
+      expect(refLine.style.top).toBe("75%")
+      expect(refLine.childNodes[0].getAttribute("color")).toBe("tomato")
+      expect(crosshair.getAttribute("color")).toBe("var(--ink)")
+      expect(activeDot.childNodes[0].getAttribute("color")).toBe("var(--surface)")
+      expect(activeDot.childNodes[1].getAttribute("color")).toBe("purple")
+      expect(tooltip.childNodes[0].getAttribute("color")).toBe("var(--surface)")
+      expect(tooltip.childNodes[1].getAttribute("color")).toBe("var(--axis)")
+      expect(plot.findAll((node) => node.getAttribute("color") === "var(--grid)").length)
+        .toBeGreaterThan(0)
+    } finally {
+      ;(globalThis as { document?: unknown }).document = savedDocument
+    }
   })
 })
