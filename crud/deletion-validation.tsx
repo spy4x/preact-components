@@ -24,7 +24,9 @@ export interface DeletionValidationProps {
  *
  * A row can only be archived once everything pointing at it has been archived, and the store hands
  * back what still points at it. The block scrolls itself into view, because the checkbox that
- * produced it sits in the form footer and the answer appears under the form.
+ * produced it sits in the form footer and the answer appears under the form. It reads
+ * `prefers-reduced-motion: reduce` on each scroll and jumps with `behavior: "instant"` when
+ * reduced motion is requested, or uses `behavior: "smooth"` otherwise.
  *
  * **Scrolling stays in this component rather than becoming a port.** It reacts to one thing only —
  * a new, non-empty dependency list — and every caller wants the same outcome: bring the reason an
@@ -75,7 +77,9 @@ export function DeletionValidation(
     const signature = JSON.stringify(dependencies)
     if (signature !== lastScrolledFor.current) {
       lastScrolledFor.current = signature
-      block.current?.scrollIntoView({ behavior: "smooth" })
+      const reducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ??
+        false
+      block.current?.scrollIntoView({ behavior: reducedMotion ? "instant" : "smooth" })
     }
   })
 

@@ -367,9 +367,10 @@ it, which shows as blank space under the element above. `CrudEditor` avoids this
 region's wrapper out of the flow while the list is empty; a caller that places
 `DeletionValidation` directly in a `Stack` or other gap-spaced parent does the same.
 
-A first render with a non-empty list scrolls the block into view, and so does a later render whose
-non-empty list has different content; a later render that replaces one non-empty list with an
-_equal_ one, without the list ever going empty in between (a caller that rebuilds the array from
+A first render with a non-empty list scrolls the block into view — jumping immediately with
+`behavior: "instant"` when `prefers-reduced-motion: reduce` matches, or scrolling smoothly
+otherwise — and so does a later render whose non-empty list has different content; a later render
+that replaces one non-empty list with an _equal_ one, without the list ever going empty in between (a caller that rebuilds the array from
 scratch on every render, a keystroke elsewhere, a timer), does not move the page; a render that
 replaces an _empty_ list with a non-empty one scrolls again, which is what a second blocked archive
 attempt does for `CrudEditor` — unchecking its archive checkbox empties `dependencies` before

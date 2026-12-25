@@ -1498,6 +1498,127 @@ export const specs: readonly Spec[] = [
   ...loadingAndNarrowSpecs(),
   ...stringIdAndNumberSpecs(),
   {
+    name: "DeletionValidation: jumps into view under reduced motion, scrolls smoothly otherwise, " +
+      "and skips unrelated re-renders",
+    pageId: "crud",
+    run: async (page) => {
+      const card = page.locator("#demo-DeletionValidation")
+      const alert = card.getByRole("alert")
+      const restore = card.getByRole("button", { name: "Restore the dependency list" })
+      const empty = card.getByRole("button", { name: "Empty the dependency list" })
+      const rerender = card.getByRole("button", { name: "Re-render for an unrelated reason" })
+
+      const installSpy = () =>
+        page.evaluate(() => {
+          const probe = globalThis as {
+            e2eDeletionScrolls?: string[]
+            e2eRealScrollIntoView?: typeof Element.prototype.scrollIntoView
+          }
+          if (!probe.e2eRealScrollIntoView) {
+            probe.e2eRealScrollIntoView = Element.prototype.scrollIntoView
+            Element.prototype.scrollIntoView = function (
+              options?: boolean | ScrollIntoViewOptions,
+            ) {
+              if (
+                this.closest("#demo-DeletionValidation") && this.getAttribute("role") === "alert"
+              ) {
+                probe.e2eDeletionScrolls?.push(
+                  typeof options === "object" ? options.behavior ?? "" : "",
+                )
+              }
+              return probe.e2eRealScrollIntoView!.call(this, options)
+            }
+          }
+          probe.e2eDeletionScrolls = []
+        })
+
+      const readScrolls = () =>
+        page.evaluate(() =>
+          (globalThis as { e2eDeletionScrolls?: string[] }).e2eDeletionScrolls ?? []
+        )
+
+      const waitForScroll = () =>
+        page.waitForFunction(
+          () =>
+            ((globalThis as { e2eDeletionScrolls?: string[] }).e2eDeletionScrolls?.length ?? 0) > 0,
+          undefined,
+          { timeout: 10_000 },
+        )
+
+      const assertScrolls = (label: string, got: string[], expected: string[]) => {
+        if (JSON.stringify(got) !== JSON.stringify(expected)) {
+          throw new Error(
+            `${label}: got ${JSON.stringify(got)}, expected ${JSON.stringify(expected)}`,
+          )
+        }
+      }
+
+      try {
+        await page.emulateMedia({ reducedMotion: "reduce" })
+        await restore.waitFor()
+        await installSpy()
+        await page.evaluate(() => globalThis.scrollTo({ top: 0, behavior: "instant" }))
+        await restore.dispatchEvent("click")
+        await alert.filter({ hasText: "Archive these first" }).waitFor()
+        await waitForScroll()
+        assertScrolls(
+          "scrollIntoView behavior under reduced motion",
+          await readScrolls(),
+          ["instant"],
+        )
+        const rect = await alert.evaluate((el) => {
+          const box = el.getBoundingClientRect()
+          return { top: box.top, bottom: box.bottom, innerHeight: globalThis.innerHeight }
+        })
+        if (!(rect.top >= 0 && rect.bottom <= rect.innerHeight)) {
+          throw new Error(
+            `expected alert to be in the viewport immediately, ` +
+              `got top=${rect.top} bottom=${rect.bottom} height=${rect.innerHeight}`,
+          )
+        }
+        const axe = await axeCleanIn(page, "#demo-DeletionValidation")
+
+        await rerender.dispatchEvent("click")
+        await card.getByText("Re-rendered 1 time for an unrelated reason.").waitFor()
+        await page.evaluate(() =>
+          new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+        )
+        assertScrolls(
+          "scrollIntoView behavior after unrelated re-render",
+          await readScrolls(),
+          ["instant"],
+        )
+
+        await page.emulateMedia({ reducedMotion: "no-preference" })
+        await empty.dispatchEvent("click")
+        await alert.and(page.locator(":empty")).waitFor({ state: "attached" })
+        await installSpy()
+        await page.evaluate(() => globalThis.scrollTo({ top: 0, behavior: "instant" }))
+        await restore.dispatchEvent("click")
+        await alert.filter({ hasText: "Archive these first" }).waitFor()
+        await waitForScroll()
+        assertScrolls(
+          "scrollIntoView behavior without reduced motion",
+          await readScrolls(),
+          ["smooth"],
+        )
+        return axe
+      } finally {
+        await page.evaluate(() => {
+          const probe = globalThis as {
+            e2eDeletionScrolls?: string[]
+            e2eRealScrollIntoView?: typeof Element.prototype.scrollIntoView
+          }
+          if (probe.e2eRealScrollIntoView) {
+            Element.prototype.scrollIntoView = probe.e2eRealScrollIntoView
+            delete probe.e2eRealScrollIntoView
+          }
+          delete probe.e2eDeletionScrolls
+        })
+      }
+    },
+  },
+  {
     name: "CrudList right to left: the Search button sits at the search box's left end, inside " +
       "its padding",
     pageId: "crud",
