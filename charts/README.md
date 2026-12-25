@@ -18,9 +18,11 @@ the axis and data helpers behind them.
   classes, mark yours important: `<Kpi class="px-6!">` replaces the card's `px-4`. `Bars` renders a wrapper `<div>` around its heading and table, and `class` goes on
   that wrapper, not on the `<table>`.
 - **Every value is readable without the picture.** `LineChart` prints its points in a visually
-  hidden table after the plot, one row per X position and one column per series, captioned with
+  hidden table after the plot, one row per X position and one column per series (plus a footer row
+  for `referenceValue`, named by `referenceLabel` or the translated `"Reference"`), captioned with
   the chart's accessible name; `xLabel` names the first column and `dataTable={false}` leaves it
-  out.
+  out. `DonutChart` appends non-empty `centerValue` and `centerLabel` text to its ring's
+  accessible name, so screen readers still hear what sits inside `role="img"`.
 - **No charting library.** Nothing here imports d3 or any other: the axis maths is `scales.ts`, the
   time ticks are `time-ticks.ts`, and the hover layer is plain Preact.
 
@@ -77,7 +79,9 @@ Every chart prints its values through `valueFormat`. The older names, `format` o
 when both are passed, `valueFormat` wins. They are removed in the next major.
 
 Helpers: `changeText(change, period, locale?)` (`change`) writes a change against the period before
-as one neutral line, `+3 vs previous 7 days` or `No change vs yesterday`, never a percentage;
+as one neutral line, `+3 vs previous 7 days` or `No change vs yesterday` (also when the difference
+rounds to zero in `locale`, and `"–"` when either value or the difference is non-finite), never a
+percentage;
 `createInViewObserver` (`use-in-view`), `timeSeriesPointSchema` (`payload`), the `TIME_FRAMES` /
 `TimeFrame` / `TimeSeriesPoint` vocabulary (`time-series`), and the axis maths in `scales` —
 `niceStep`, `ticks`, `niceScale`, `paddedDomain`, `extent`.
@@ -90,6 +94,17 @@ because nothing outside this package used them, and nothing inside it does.
 
 ```tsx
 import { Bars, DonutChart, Kpi, KpiGrid, LineChart } from "@spy4x/preact-charts"
+```
+
+Importing from the package root pulls in `./payload` and `arktype` (about 150 KB minified) at import
+time. To keep `arktype` out of a browser bundle, import components and helpers from their subpaths
+instead; `./payload` is the only subpath that imports `arktype`:
+
+```tsx
+import { Bars } from "@spy4x/preact-charts/bars"
+import { DonutChart } from "@spy4x/preact-charts/donut-chart"
+import { Kpi, KpiGrid } from "@spy4x/preact-charts/kpi"
+import { LineChart } from "@spy4x/preact-charts/line-chart"
 ```
 
 Series over categories:

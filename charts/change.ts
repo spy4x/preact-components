@@ -19,7 +19,9 @@ const CHANGE_LABELS = {
  *
  * The difference is written out, never as a percentage, so a change from 1 to 4 reads as `+3`
  * rather than `+300%`. The minus is the typographic `−`, which a screen reader says as "minus".
- * `period` names the window compared with, as it reads after "vs".
+ * `period` names the window compared with, as it reads after "vs". Non-finite values or a
+ * difference that overflows return `"–"`, and a difference that rounds to zero in `locale` reads as
+ * no change.
  *
  * @param change The two values to compare.
  * @param period The earlier window, such as `"previous 30 days"` or `"yesterday"`.
@@ -38,7 +40,14 @@ export function changeText(
     delta: ["change", "period"],
   })
   const delta = change.current - change.previous
-  if (delta === 0) return words.none(period)
+  if (
+    !Number.isFinite(change.current) || !Number.isFinite(change.previous) || !Number.isFinite(delta)
+  ) {
+    return "–"
+  }
+  const formatter = new Intl.NumberFormat(locale)
+  const formatted = formatter.format(Math.abs(delta))
+  if (delta === 0 || formatted === formatter.format(0)) return words.none(period)
   const sign = delta > 0 ? "+" : "−"
-  return words.delta(`${sign}${new Intl.NumberFormat(locale).format(Math.abs(delta))}`, period)
+  return words.delta(`${sign}${formatted}`, period)
 }

@@ -2,7 +2,7 @@ import type { Locator, Page } from "playwright-core"
 import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 import { QUICK_ADD_ANNOUNCE_PAUSE_MS } from "../../../ui/quick-add.tsx"
-import { holdTimer } from "./shared.ts"
+import { beforeAndAfterHydration, holdTimer, withoutScripts } from "./shared.ts"
 
 /** The parts of the first `QuickAdd` on its guide card, and the line that lists what it added. */
 function quickAdd(page: Page) {
@@ -270,6 +270,57 @@ function quickAddSpecs(): Spec[] {
         await part("-input").press("Enter")
         await part("-added").filter({ hasText: "plants" }).waitFor()
         await textIs(part("-added"), "added: Water the plants, due 2026-03-09")
+      },
+    },
+    {
+      name:
+        "QuickAdd: submitting without scripts sends POST and never puts the typed text in the URL",
+      pageId: "ui",
+      run: async (page) => {
+        await withoutScripts(page, async (bare) => {
+          const { input, submit } = quickAdd(bare)
+          await input.fill("secret-note")
+          const requestPromise = bare.waitForRequest((req) => req.isNavigationRequest())
+          const loadPromise = bare.waitForEvent("load")
+          await submit.click()
+          const [request] = await Promise.all([requestPromise, loadPromise])
+          if (request.method() !== "POST") {
+            throw new Error(`submitting without scripts sent ${request.method()} instead of POST`)
+          }
+          if (request.url().includes("secret-note") || bare.url().includes("secret-note")) {
+            throw new Error(
+              `submitting without scripts put the typed text into the URL: ${request.url()}`,
+            )
+          }
+        })
+      },
+    },
+    {
+      name:
+        "QuickAdd: text typed before hydration shows its badges and updated hint after hydration, and can be added",
+      pageId: "ui",
+      run: async (page) => {
+        const { form, input, submit, chips, added } = quickAdd(page)
+        let typed = false
+        await beforeAndAfterHydration(page, async () => {
+          if (typed) return
+          typed = true
+          await input.fill("Call Anna #work 2099-01-05 3pm !high")
+        })
+        if (await input.inputValue() !== "Call Anna #work 2099-01-05 3pm !high") {
+          throw new Error(`the pre-hydration text was lost: "${await input.inputValue()}"`)
+        }
+        for (const badge of ["Tag work", "Due Mon 5 Jan 15:00", "High priority"]) {
+          await chips.locator("li").filter({ hasText: new RegExp(`^${badge}$`) }).waitFor()
+        }
+        await form.locator(`p[id$="-hint"]`).filter({ hasText: /^Added to Scheduled$/ }).waitFor()
+        await submit.click()
+        await added.filter({ hasText: "added 1:" }).waitFor()
+        await textIs(
+          added,
+          `added 1: {"title":"Call Anna","tags":["work"],"contexts":[],` +
+            `"due":{"date":"2099-01-05","time":"15:00"},"priority":1}`,
+        )
       },
     },
     quickAddAxe("light"),

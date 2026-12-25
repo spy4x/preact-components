@@ -162,6 +162,11 @@ export function QuickAdd(
       quickAddDueLabel(date, at, zone, translator === ENGLISH ? undefined : translator.language))
   const field = useRef<HTMLInputElement>(null)
   const line = useSignal("")
+  // Preact keeps text typed before hydration and fires no `input` event for it.
+  useEffect(() => {
+    const value = field.current?.value
+    if (value) line.value = value
+  }, [])
   const id = useId()
   const parsed = parseQuickAdd(line.value, { now: now(), timeZone: zone })
   const parts = quickAddParts(parsed, { now: now(), zone, labels: text, dueLabel: dayLabel })
@@ -223,7 +228,7 @@ export function QuickAdd(
   }
 
   return (
-    <form onSubmit={submit} class="flex flex-col gap-1" data-e2e={dataE2E}>
+    <form method="post" onSubmit={submit} class="flex flex-col gap-1" data-e2e={dataE2E}>
       <div class="flex items-center gap-2">
         <Input
           ref={field}

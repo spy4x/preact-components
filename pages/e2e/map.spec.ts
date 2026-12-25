@@ -10,41 +10,67 @@ const TILE = /map-demo\/tile\.png/
 const ATTRIBUTION = `#demo-LeafletMap [data-e2e="map-attribution"]`
 
 export const specs: readonly Spec[] = [
-  {
-    name:
-      "LeafletMap: the attribution passes axe's colour contrast in the dark palette when no tile " +
-      "has loaded",
-    pageId: "map",
-    colorScheme: "dark",
-    expectedConsoleError: (message) => abortedResource(message, TILE),
-    run: async (page) => {
-      // The runner's page already drew its tiles; load it again with every tile request refused,
-      // which is also what a reader sees when the tile server is down.
-      await page.route(TILE, (route) => route.abort())
-      await page.reload()
-      await page.locator(`html[data-hydrated="true"]`).waitFor()
-      await page.locator("#demo-LeafletMap .leaflet-container").waitFor()
-      await page.locator(ATTRIBUTION).waitFor()
-      // Several tiles share one URL. Wait for the images themselves, even if a request was missed.
-      await page.waitForFunction(() => {
-        const selector = "#demo-LeafletMap img.leaflet-tile"
-        const tiles = [...document.querySelectorAll<HTMLImageElement>(selector)]
-        if (!tiles.length || tiles.some((tile) => !tile.src || !tile.complete)) return false
-        if (tiles.some((tile) => tile.naturalWidth > 0)) throw new Error("a map tile loaded")
-        return true
-      })
+  ...(["light", "dark", "ink"] as const).map((palette): Spec => {
+    const colorScheme = palette === "light" ? "light" : "dark"
+    return {
+      name:
+        `LeafletMap: the attribution passes axe's colour contrast in the ${palette} palette when ` +
+        "no tile has loaded",
+      pageId: "map",
+      colorScheme,
+      expectedConsoleError: (message) => abortedResource(message, TILE),
+      run: async (page) => {
+        // The runner's page already drew its tiles; load it again with every tile request refused,
+        // which is also what a reader sees when the tile server is down.
+        await page.route(TILE, (route) => route.abort())
+        await page.reload()
+        await page.locator(`html[data-hydrated="true"]`).waitFor()
+        const paletteState = await page.evaluate((ink) => {
+          const root = document.documentElement
+          const dark = root.classList.contains("dark")
+          const canvasBefore = getComputedStyle(root).getPropertyValue("--color-canvas").trim()
+          if (ink) root.setAttribute("data-theme", "ink")
+          const canvasAfter = getComputedStyle(root).getPropertyValue("--color-canvas").trim()
+          return { dark, theme: root.getAttribute("data-theme"), canvasBefore, canvasAfter }
+        }, palette === "ink")
+        if (paletteState.dark !== (colorScheme === "dark")) {
+          throw new Error(
+            `the page is drawn ${paletteState.dark ? "dark" : "light"}, not ${colorScheme}`,
+          )
+        }
+        if (palette === "ink") {
+          if (paletteState.theme !== "ink") {
+            throw new Error(`expected data-theme="ink", got ${JSON.stringify(paletteState.theme)}`)
+          }
+          if (
+            !paletteState.canvasAfter || paletteState.canvasAfter === paletteState.canvasBefore
+          ) {
+            throw new Error(
+              `data-theme="ink" did not change --color-canvas ` +
+                `(${JSON.stringify(paletteState.canvasAfter)})`,
+            )
+          }
+        }
+        await page.locator("#demo-LeafletMap .leaflet-container").waitFor()
+        await page.locator(ATTRIBUTION).waitFor()
+        // Several tiles share one URL. Wait for the images themselves, even if a request was missed.
+        await page.waitForFunction(() => {
+          const selector = "#demo-LeafletMap img.leaflet-tile"
+          const tiles = [...document.querySelectorAll<HTMLImageElement>(selector)]
+          if (!tiles.length || tiles.some((tile) => !tile.src || !tile.complete)) return false
+          if (tiles.some((tile) => tile.naturalWidth > 0)) throw new Error("a map tile loaded")
+          return true
+        })
 
-      const axe = await axeCleanIn(page, ATTRIBUTION)
-
-      const state = await page.evaluate(() => ({
-        dark: document.documentElement.classList.contains("dark"),
-        loaded: document.querySelectorAll("#demo-LeafletMap img.leaflet-tile-loaded").length,
-      }))
-      if (!state.dark) throw new Error("the page is drawn light, not dark")
-      if (state.loaded > 0) throw new Error(`${state.loaded} tiles loaded; none should have`)
-      return axe
-    },
-  },
+        const axe = await axeCleanIn(page, ATTRIBUTION)
+        const loaded = await page.evaluate(() =>
+          document.querySelectorAll("#demo-LeafletMap img.leaflet-tile-loaded").length
+        )
+        if (loaded > 0) throw new Error(`${loaded} tiles loaded; none should have`)
+        return `${palette}; ${axe}`
+      },
+    }
+  }),
   // #855: the status in words, and pins that survive a marker update.
   {
     name:

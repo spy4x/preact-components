@@ -1,4 +1,4 @@
-import { AxeBuilder } from "@axe-core/playwright"
+import { axeCleanIn } from "../axe-clean.ts"
 import type { Locator, Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
 
@@ -129,24 +129,6 @@ export async function withoutScripts<T>(page: Page, use: (bare: Page) => Promise
   }
 }
 
-/**
- * Throws with each violation's rule and targets when axe finds any in the given areas. Ignores
- * contrast axe could not decide; new specs call `axeCleanIn` (#2017 removes this).
- */
-export async function axePasses(page: Page, selectors: readonly string[]): Promise<string> {
-  let builder = new AxeBuilder({ page })
-  for (const selector of selectors) builder = builder.include(selector)
-  const { violations, passes } = await builder.analyze()
-  if (violations.length > 0) {
-    throw new Error(
-      violations.map(({ id, nodes }) =>
-        `${id}: ${nodes.map((node) => node.target.join(" ")).join(", ")}`
-      ).join(" | "),
-    )
-  }
-  return `${passes.length} rules pass`
-}
-
 /** The palettes a focus ring has to hold 3:1 in. */
 export const RING_PALETTES = ["light", "dark", "ink"] as const
 
@@ -165,23 +147,6 @@ export function filterBarCard(page: Page) {
     stateHas: (text: string) => state.filter({ hasText: text }).waitFor(),
     /** Waits for the focus to be on one element. */
     focusIsOn: (target: Locator) => target.and(page.locator(":focus")).waitFor(),
-  }
-}
-
-/**
- * Throws when axe finds a violation inside the selected elements. Ignores contrast axe could not
- * decide; new specs call `axeCleanIn` (#2017 removes this).
- *
- * @param page The page.
- * @param selector What to scan.
- */
-export async function axeClean(page: Page, selector: string): Promise<void> {
-  const { violations } = await new AxeBuilder({ page }).include(selector).analyze()
-  if (violations.length > 0) {
-    throw new Error(
-      violations.map(({ id, nodes }) => `${id}: ${nodes.map((n) => n.target.join(" ")).join(", ")}`)
-        .join(" | "),
-    )
   }
 }
 
@@ -313,7 +278,7 @@ export function firstLineSpec(card: "Checkbox" | "Radio"): Spec {
         }
       }
       await root.evaluate((element) => element.removeAttribute("dir"))
-      return `${seen.join("; ")}; ${await axePasses(page, [`#demo-${card}`])}`
+      return `${seen.join("; ")}; ${await axeCleanIn(page, [`#demo-${card}`])}`
     },
   }
 }

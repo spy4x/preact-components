@@ -1,7 +1,8 @@
 import type { Locator, Page } from "playwright-core"
 import { hold } from "../../checks/harness.ts"
+import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
-import { axePasses, startedTour } from "./shared.ts"
+import { startedTour } from "./shared.ts"
 
 /** Where a coachmark spec pins the demo's target: CSS insets from the viewport's edges. */
 interface CoachmarkCorner {
@@ -151,7 +152,7 @@ function coachmarkSpecs(): Spec[] {
             await closed()
           }
         }
-        return await axePasses(page, ["#demo-Coachmark [data-coachmark-mode]"])
+        return await axeCleanIn(page, ["#demo-Coachmark [data-coachmark-mode]"])
       },
     })),
     coachmarkInViewportSpec(1280, 900, [
@@ -619,7 +620,18 @@ function coachmarkSpecs(): Spec[] {
         if (box.borderStyle === "none" || box.borderWidth < 1) {
           throw new Error(`Go to reads as borderless text: ${JSON.stringify(box)}`)
         }
-        const axe = await axePasses(page, ["#demo-Tour [data-coachmark-mode]"])
+        // Hide the page behind the opaque top-layer popover so axe's rect-stack check across
+        // wrapped lines of the body does not collide with differing elements beneath it.
+        const isolation = await page.addStyleTag({
+          content: "body { visibility: hidden !important; } " +
+            "#demo-Tour [data-coachmark-mode] { visibility: visible !important; }",
+        })
+        let axe: string
+        try {
+          axe = await axeCleanIn(page, ["#demo-Tour [data-coachmark-mode]"])
+        } finally {
+          await isolation.evaluate((el) => el.parentNode?.removeChild(el))
+        }
         await skip.click()
         return `border ${box.borderWidth}px ${box.borderStyle} ${box.borderColor}; ${axe}`
       },

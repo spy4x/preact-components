@@ -1,6 +1,7 @@
 import type { Page } from "playwright-core"
+import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
-import { kanbanDemo } from "./shared.ts"
+import { kanbanDemo, showArabic } from "./shared.ts"
 
 /** A phone: 390 px wide, touch emulated, so `(hover: none)` holds and touches are real input. */
 async function asPhone(page: Page) {
@@ -650,7 +651,312 @@ function kanbanLiveUpdateSpecs(): Spec[] {
   ]
 }
 
+/**
+ * `KanbanBoard` moved without dragging: the always-visible Move menu, synthetic clicks without
+ * `onOpen`, and layout/accessibility at phone and desktop widths in light, dark and RTL.
+ */
+function kanbanNoDragSpecs(): Spec[] {
+  const moveButton = (card: ReturnType<Page["locator"]>, id: string) =>
+    card.locator(`[data-kanban-item="${id}"] [data-kanban-move] button[aria-haspopup="menu"]`)
+  const openMoveMenu = async (
+    page: Page,
+    card: ReturnType<Page["locator"]>,
+    id: string,
+  ) => {
+    const trigger = moveButton(card, id)
+    await trigger.scrollIntoViewIfNeeded()
+    await trigger.click()
+    const menu = card.locator(`[data-kanban-item="${id}"] [data-kanban-move] [role="menu"]`)
+    await menu.waitFor()
+    await twoFrames(page)
+    return menu
+  }
+  const menuItem = (menu: ReturnType<Page["locator"]>, name: string) =>
+    menu.getByRole("menuitem", { name, exact: true })
+
+  return [
+    {
+      name: "KanbanBoard: the Move menu moves cards down, to another column, and up by click/tap " +
+        "only, disables boundary items, announces each move, keeps focus on the Move button, and " +
+        "never fires onOpen",
+      pageId: "ui",
+      run: async (page) => {
+        const kanban = await kanbanDemo(page)
+
+        // Check disabled ends on top and bottom cards of To do.
+        let menu = await openMoveMenu(page, kanban.card, "notes")
+        if (!(await menuItem(menu, "Move up").isDisabled())) {
+          throw new Error("Move up is enabled on the first card in To do")
+        }
+        if (await menuItem(menu, "Move down").isDisabled()) {
+          throw new Error("Move down is disabled on the first card in To do")
+        }
+        await menuItem(menu, "Move down").click()
+        await kanban.movedTo("notes to todo at 1")
+        await kanban.liveIs("Write the release notes: To do, position 2 of 3.")
+        try {
+          await moveButton(kanban.card, "notes").and(page.locator(":focus")).waitFor({
+            timeout: 3000,
+          })
+        } catch {
+          const active = await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 120))
+          throw new Error(`after Move down, focus was on: ${active}`)
+        }
+        let after = await kanban.read()
+        if (JSON.stringify(after.columns.todo) !== `["icons","notes","search"]`) {
+          throw new Error(`To do after Move down: ${JSON.stringify(after.columns.todo)}`)
+        }
+        if (after.opened !== "Last card opened through onOpen: none yet") {
+          throw new Error(`Move down fired onOpen: ${after.opened}`)
+        }
+
+        // Last card in To do has Move down disabled.
+        menu = await openMoveMenu(page, kanban.card, "search")
+        if (!(await menuItem(menu, "Move down").isDisabled())) {
+          throw new Error("Move down is enabled on the last card in To do")
+        }
+        await page.keyboard.press("Escape")
+        try {
+          await moveButton(kanban.card, "search").and(page.locator(":focus")).waitFor({
+            timeout: 3000,
+          })
+        } catch {
+          const active = await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 120))
+          throw new Error(`after Escape on search, focus was on: ${active}`)
+        }
+
+        // Cross-column move places the card at the top of the target column and keeps focus.
+        menu = await openMoveMenu(page, kanban.card, "notes")
+        await menuItem(menu, "Move to Doing").click()
+        await kanban.movedTo("notes to doing at 0")
+        await kanban.liveIs("Write the release notes: Doing, position 1 of 2.")
+        try {
+          await moveButton(kanban.card, "notes").and(page.locator(":focus")).waitFor({
+            timeout: 3000,
+          })
+        } catch {
+          const active = await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 120))
+          throw new Error(`after Move to Doing, focus was on: ${active}`)
+        }
+        after = await kanban.read()
+        if (
+          JSON.stringify(after.columns.todo) !== `["icons","search"]` ||
+          JSON.stringify(after.columns.doing) !== `["notes","export"]`
+        ) {
+          throw new Error(`columns after Move to Doing: ${JSON.stringify(after.columns)}`)
+        }
+        if (after.opened !== "Last card opened through onOpen: none yet") {
+          throw new Error(`Move to Doing fired onOpen: ${after.opened}`)
+        }
+
+        // Moving the second card in Doing up puts it at index 0.
+        menu = await openMoveMenu(page, kanban.card, "export")
+        await menuItem(menu, "Move up").click()
+        await kanban.movedTo("export to doing at 0")
+        await kanban.liveIs("Export to CSV: Doing, position 1 of 2.")
+        await moveButton(kanban.card, "export").and(page.locator(":focus")).waitFor()
+        after = await kanban.read()
+        if (JSON.stringify(after.columns.doing) !== `["export","notes"]`) {
+          throw new Error(`Doing after Move up: ${JSON.stringify(after.columns.doing)}`)
+        }
+        if (after.opened !== "Last card opened through onOpen: none yet") {
+          throw new Error(`Move up fired onOpen: ${after.opened}`)
+        }
+
+        // Clicking blank space blurs the Move button to document.body and clears the kept target
+        // via onFocusOut, so a later re-render without moving focus does not pull focus back.
+        await kanban.card.locator(`[data-e2e="kanban-last-move"]`).click()
+        await twoFrames(page)
+        await kanban.change({ columns: ["todo", "doing", "review", "done"] })
+        await twoFrames(page)
+        const afterBlur = await page.evaluate(() => document.activeElement?.tagName ?? "")
+        if (afterBlur !== "BODY") {
+          throw new Error(`after blank-space click and re-render, focus was on: ${afterBlur}`)
+        }
+      },
+    },
+    {
+      name: "KanbanBoard: without onOpen a synthetic click (detail 0) picks up and drops a card " +
+        "with aria-pressed while a plain mouse click does nothing, and with onOpen a click opens it",
+      pageId: "ui",
+      run: async (page) => {
+        const kanban = await kanbanDemo(page)
+        const toggle = kanban.card.locator(`[data-e2e="kanban-open-toggle"]`)
+        await toggle.uncheck()
+        await twoFrames(page)
+
+        const notes = kanban.handle("notes")
+        const readInstructions = () =>
+          notes.evaluate((el) => {
+            const id = el.getAttribute("aria-describedby")
+            return id ? document.getElementById(id)?.textContent?.trim() ?? "" : ""
+          })
+        if (!(await readInstructions()).startsWith("Press Space or Enter to pick the card up")) {
+          throw new Error(`unexpected instructions without onOpen: "${await readInstructions()}"`)
+        }
+        if ((await notes.getAttribute("aria-pressed")) !== "false") {
+          throw new Error("aria-pressed is not false at rest")
+        }
+
+        // Plain mouse click without onOpen does nothing.
+        await notes.click()
+        await twoFrames(page)
+        const plain = await kanban.read()
+        if (
+          plain.live !== "" ||
+          plain.lastMove !== "Last move through onMove: none yet" ||
+          plain.opened !== "Last card opened through onOpen: none yet" ||
+          (await notes.getAttribute("aria-pressed")) !== "false"
+        ) {
+          throw new Error(`plain click without onOpen acted: ${JSON.stringify(plain)}`)
+        }
+
+        // Synthetic click (detail: 0) picks up, ArrowRight moves, second synthetic click drops.
+        await notes.focus()
+        await notes.dispatchEvent("click", { detail: 0, bubbles: true, cancelable: true })
+        await kanban.liveIs("Picked up Write the release notes. To do, position 1 of 3.")
+        if ((await notes.getAttribute("aria-pressed")) !== "true") {
+          throw new Error("aria-pressed did not become true on synthetic pick-up")
+        }
+        await page.keyboard.press("ArrowRight")
+        await kanban.liveIs("Write the release notes: Doing, position 1 of 2.")
+        if ((await notes.getAttribute("aria-pressed")) !== "true") {
+          throw new Error("aria-pressed did not stay true while moved")
+        }
+        await notes.dispatchEvent("click", { detail: 0, bubbles: true, cancelable: true })
+        await kanban.movedTo("notes to doing at 0")
+        await kanban.liveIs("Dropped Write the release notes in Doing, position 1 of 2.")
+        if ((await notes.getAttribute("aria-pressed")) !== "false") {
+          throw new Error("aria-pressed did not return to false after synthetic drop")
+        }
+
+        // Turning onOpen back on updates the spoken instructions and restores plain click opening.
+        await toggle.check()
+        await twoFrames(page)
+        if (!(await readInstructions()).startsWith("Press Enter or click to open the card")) {
+          throw new Error(`unexpected instructions with onOpen: "${await readInstructions()}"`)
+        }
+        await notes.click()
+        await kanban.card.getByText("Last card opened through onOpen: Write the release notes", {
+          exact: true,
+        }).waitFor()
+        if ((await notes.getAttribute("aria-pressed")) !== "false") {
+          throw new Error("aria-pressed changed when opening a card")
+        }
+        // Keyboard Space lift also exposes aria-pressed="true".
+        await notes.focus()
+        await page.keyboard.press("Space")
+        await kanban.liveIs("Picked up Write the release notes. Doing, position 1 of 2.")
+        if ((await notes.getAttribute("aria-pressed")) !== "true") {
+          throw new Error("aria-pressed did not become true on Space lift")
+        }
+        await page.keyboard.press("Escape")
+        if ((await notes.getAttribute("aria-pressed")) !== "false") {
+          throw new Error("aria-pressed did not return to false after Escape")
+        }
+      },
+    },
+    ...(["light", "dark"] as const).map((colorScheme): Spec => ({
+      name:
+        `KanbanBoard Move menu (${colorScheme}): target size and overflow at 360, 390 and 1440 px, ` +
+        "and axe-clean at 390 px",
+      pageId: "ui",
+      colorScheme,
+      run: async (page) => {
+        if (colorScheme === "dark") {
+          await page.locator("html.dark").waitFor({ state: "attached" })
+        }
+        const notes: string[] = []
+        for (const width of [360, 390, 1440]) {
+          await page.setViewportSize({ width, height: 844 })
+          const kanban = await kanbanDemo(page)
+          await twoFrames(page)
+          const trigger = moveButton(kanban.card, "notes")
+          const box = await trigger.boundingBox()
+          const minSize = width < 640 ? 44 : 36
+          if (box === null || box.width < minSize || box.height < minSize) {
+            throw new Error(
+              `${colorScheme} ${width}px: Move button box ${
+                JSON.stringify(box)
+              }, wanted >= ${minSize}`,
+            )
+          }
+          const overflow = await page.evaluate(
+            () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          )
+          if (overflow > 0) {
+            throw new Error(`${colorScheme} ${width}px: page overflows sideways by ${overflow} px`)
+          }
+          if (width === 390) {
+            const passed = await axeCleanIn(page, "#demo-KanbanBoard")
+            const menu = await openMoveMenu(page, kanban.card, "notes")
+            const menuBox = await menu.boundingBox()
+            const boardBox = await kanban.board.boundingBox()
+            const menuBottom = menuBox === null ? 0 : menuBox.y + menuBox.height
+            const boardBottom = boardBox === null ? 0 : boardBox.y + boardBox.height
+            const clipped = menuBox !== null && boardBox !== null && menuBottom > boardBottom + 1
+            const menuSel =
+              `#demo-KanbanBoard [data-kanban-item="notes"] [data-kanban-move] [role="menu"]`
+            const openPassed = await axeCleanIn(page, menuSel)
+            await page.keyboard.press("Escape")
+            notes.push(
+              `${width}px: ${passed}/${openPassed}${
+                clipped
+                  ? ` [board clips open menu bottom ${Math.round(menuBottom)} > ${
+                    Math.round(boardBottom)
+                  }]`
+                  : ""
+              }`,
+            )
+          } else {
+            notes.push(`${width}px: box ${Math.round(box.width)}x${Math.round(box.height)}`)
+          }
+        }
+        return notes.join("; ")
+      },
+    })),
+    {
+      name:
+        "KanbanBoard Move menu (RTL): target size at 360, 390 and 1440 px, board axe-clean at " +
+        "390 px and open menu axe-clean at 1440 px",
+      pageId: "ui",
+      run: async (page) => {
+        await showArabic(page, "#demo-KanbanBoard")
+        const notes: string[] = []
+        for (const width of [360, 390, 1440]) {
+          await page.setViewportSize({ width, height: 844 })
+          const kanban = await kanbanDemo(page)
+          await twoFrames(page)
+          const trigger = moveButton(kanban.card, "notes")
+          const box = await trigger.boundingBox()
+          const minSize = width < 640 ? 44 : 36
+          if (box === null || box.width < minSize || box.height < minSize) {
+            throw new Error(`RTL ${width}px: Move button box ${JSON.stringify(box)}`)
+          }
+          if (width === 360) {
+            notes.push(`360px: box ${Math.round(box.width)}x${Math.round(box.height)}`)
+            continue
+          }
+          if (width === 390) {
+            const passed = await axeCleanIn(page, "#demo-KanbanBoard")
+            notes.push(`390px: ${passed}`)
+          } else {
+            await openMoveMenu(page, kanban.card, "notes")
+            const menuSel =
+              `#demo-KanbanBoard [data-kanban-item="notes"] [data-kanban-move] [role="menu"]`
+            const openPassed = await axeCleanIn(page, menuSel)
+            await page.keyboard.press("Escape")
+            notes.push(`1440px: ${openPassed}`)
+          }
+        }
+        return notes.join("; ")
+      },
+    },
+  ]
+}
+
 export const specs: readonly Spec[] = [
   ...kanbanDragSpecs(),
   ...kanbanLiveUpdateSpecs(),
+  ...kanbanNoDragSpecs(),
 ]

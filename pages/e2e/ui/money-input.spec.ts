@@ -1,6 +1,7 @@
 import type { Route } from "playwright-core"
 import type { Spec } from "../runner.ts"
 import { axeCleanIn } from "../axe-clean.ts"
+import { showArabic } from "./shared.ts"
 
 /**
  * Specs proving `MoneyInput autoFocus` takes focus when the `Modal` around it opens: the native
@@ -385,6 +386,368 @@ export const specs: readonly Spec[] = [
         )
       }
       return await axeCleanIn(page, `#demo-MoneyInput`)
+    },
+  },
+  {
+    name:
+      "MoneyInput: with forced colours only the focused input shows a 2 px outline, and normal mode shows none",
+    pageId: "ui",
+    run: async (page) => {
+      const input = page.locator("#guide-money-input")
+      await input.waitFor()
+      const readOutline = () =>
+        input.evaluate((element) => {
+          const style = getComputedStyle(element)
+          return {
+            style: style.outlineStyle,
+            width: style.outlineWidth,
+            color: style.outlineColor,
+          }
+        })
+      await page.emulateMedia({ forcedColors: "active" })
+      await input.blur()
+      const unfocused = await readOutline()
+      if (unfocused.style !== "none") {
+        throw new Error(
+          `unfocused forced-colors outline is ${unfocused.style} ${unfocused.width}`,
+        )
+      }
+      await input.focus()
+      const focused = await readOutline()
+      if (
+        focused.style !== "solid" ||
+        focused.width !== "2px" ||
+        focused.color === "transparent" ||
+        focused.color === "rgba(0, 0, 0, 0)"
+      ) {
+        throw new Error(
+          `focused forced-colors outline is ${focused.style} ${focused.width} ${focused.color}`,
+        )
+      }
+      await page.emulateMedia({ forcedColors: "none" })
+      const stillFocused = await input.evaluate((element) => document.activeElement === element)
+      if (!stillFocused) throw new Error("input lost focus after turning forced colours off")
+      const normal = await readOutline()
+      if (normal.style !== "none") {
+        throw new Error(`focused normal-mode outline is ${normal.style} ${normal.width}`)
+      }
+      return `unfocused ${unfocused.style}, focused ${focused.width} ${focused.style} ${focused.color}, normal ${normal.style}`
+    },
+  },
+  {
+    name:
+      "MoneyInput currency picker: keyboard selection reformats across decimals and clears decimals errors",
+    pageId: "ui",
+    run: async (page) => {
+      const amount = page.locator("#guide-money-picker")
+      const trigger = page.locator(
+        `#demo-MoneyInput button[aria-controls="guide-money-picker-currency-panel"]`,
+      )
+      const panel = page.locator("#guide-money-picker-currency-panel")
+      const search = page.locator("#guide-money-picker-currency-picker")
+      const readout = page.locator(`#demo-MoneyInput [data-e2e="money-picker-value"]`)
+      const status = page.locator("#guide-money-picker-status")
+
+      const initial = await amount.inputValue()
+      if (!/^12[.,]50$/.test(initial)) {
+        throw new Error(`expected initial EUR amount "12.50" or "12,50", got "${initial}"`)
+      }
+      const decimal = initial[2]
+
+      // Open with Enter, verify focus lands on the search input with its listbox closed.
+      await trigger.focus()
+      await page.keyboard.press("Enter")
+      await panel.waitFor({ state: "visible" })
+      await page.waitForFunction(() =>
+        document.activeElement?.id === "guide-money-picker-currency-picker"
+      )
+      if (await search.getAttribute("aria-expanded") !== "false") {
+        throw new Error("CurrencyField listbox opened on popover open instead of staying closed")
+      }
+      // Verify recentCurrencies are listed first under the Recent group when ArrowDown opens it.
+      await page.keyboard.press("ArrowDown")
+      const recentCodes = await page.locator(
+        `#guide-money-picker-currency-picker-listbox ul[role="group"] li[role="option"]`,
+      ).allTextContents()
+      if (
+        recentCodes.length !== 4 ||
+        !recentCodes[0].startsWith("EUR") ||
+        !recentCodes[1].startsWith("JPY") ||
+        !recentCodes[2].startsWith("KWD") ||
+        !recentCodes[3].startsWith("BTC")
+      ) {
+        throw new Error(`unexpected recent currencies: ${JSON.stringify(recentCodes)}`)
+      }
+
+      // Select JPY (0 decimals).
+      await search.fill("jpy")
+      await search.press("Enter")
+      await panel.waitFor({ state: "hidden" })
+      await page.waitForFunction(() =>
+        document.activeElement?.getAttribute("aria-controls") ===
+          "guide-money-picker-currency-panel"
+      )
+      if (await amount.inputValue() !== "1250") {
+        throw new Error(`expected JPY text "1250", got "${await amount.inputValue()}"`)
+      }
+      await readout.filter({ hasText: "amount: 1250 · currency: JPY · decimals: 0" }).waitFor()
+
+      // Open with ArrowDown and select KWD (3 decimals).
+      await page.keyboard.press("ArrowDown")
+      await panel.waitFor({ state: "visible" })
+      await page.waitForFunction(() =>
+        document.activeElement?.id === "guide-money-picker-currency-picker"
+      )
+      await search.fill("kwd")
+      await search.press("Enter")
+      await panel.waitFor({ state: "hidden" })
+      if (await amount.inputValue() !== `1${decimal}250`) {
+        throw new Error(`expected KWD text "1${decimal}250", got "${await amount.inputValue()}"`)
+      }
+      await readout.filter({ hasText: "amount: 1250 · currency: KWD · decimals: 3" }).waitFor()
+
+      // Open with Enter and select BTC (8 decimals from option, no decimals prop).
+      await page.keyboard.press("Enter")
+      await panel.waitFor({ state: "visible" })
+      await search.fill("btc")
+      await search.press("Enter")
+      await panel.waitFor({ state: "hidden" })
+      if (await amount.inputValue() !== `0${decimal}00001250`) {
+        throw new Error(
+          `expected BTC text "0${decimal}00001250", got "${await amount.inputValue()}"`,
+        )
+      }
+      await readout.filter({ hasText: "amount: 1250 · currency: BTC · decimals: 8" }).waitFor()
+
+      // Switch to JPY, trigger a decimals error, then switch to EUR and confirm it clears.
+      await trigger.click()
+      await panel.waitFor({ state: "visible" })
+      await search.fill("jpy")
+      await search.press("Enter")
+      await panel.waitFor({ state: "hidden" })
+      await amount.fill(`0${decimal}5`)
+      await status.filter({ hasText: "JPY takes whole amounts only" }).waitFor()
+
+      await trigger.click()
+      await panel.waitFor({ state: "visible" })
+      await search.fill("eur")
+      await search.press("Enter")
+      await panel.waitFor({ state: "hidden" })
+      await page.waitForFunction(() =>
+        document.querySelector("#guide-money-picker-status")?.textContent?.trim() === ""
+      )
+      if (await amount.inputValue() !== `12${decimal}50`) {
+        throw new Error(
+          `expected EUR text "12${decimal}50" after clearing JPY error, got "${await amount
+            .inputValue()}"`,
+        )
+      }
+      await readout.filter({ hasText: "amount: 1250 · currency: EUR · decimals: 2" }).waitFor()
+      return await axeCleanIn(page, `#demo-MoneyInput`)
+    },
+  },
+  {
+    name:
+      "MoneyInput currency picker: Escape closes the list then the popover; outside click and Tab out cancel",
+    pageId: "ui",
+    run: async (page) => {
+      const trigger = page.locator(
+        `#demo-MoneyInput button[aria-controls="guide-money-picker-currency-panel"]`,
+      )
+      const panel = page.locator("#guide-money-picker-currency-panel")
+      const search = page.locator("#guide-money-picker-currency-picker")
+      const readout = page.locator(`#demo-MoneyInput [data-e2e="money-picker-value"]`)
+      const outside = page.locator(`#demo-MoneyInput [data-e2e="controlled-value"]`)
+
+      // Record bubbling Escape presses so we verify a surrounding Modal never sees them.
+      await page.evaluate(() => {
+        const w = window as unknown as {
+          __escapedKeys?: number
+          __escapeListener?: (event: KeyboardEvent) => void
+        }
+        w.__escapedKeys = 0
+        w.__escapeListener = (event: KeyboardEvent) => {
+          if (event.key === "Escape" && !event.isComposing) {
+            w.__escapedKeys = (w.__escapedKeys ?? 0) + 1
+          }
+        }
+        document.addEventListener("keydown", w.__escapeListener)
+      })
+
+      try {
+        await trigger.click()
+        await panel.waitFor({ state: "visible" })
+        // An IME-composing Escape must leave the popover open so CJK users can cancel a word.
+        await search.evaluate((input) => {
+          input.dispatchEvent(
+            new KeyboardEvent("keydown", {
+              key: "Escape",
+              isComposing: true,
+              bubbles: true,
+              cancelable: true,
+            }),
+          )
+        })
+        if (!await panel.isVisible()) {
+          throw new Error("IME-composing Escape closed the currency popover")
+        }
+        await page.keyboard.press("ArrowDown")
+        await search.and(page.locator(`[aria-expanded="true"]`)).waitFor()
+
+        // First Escape closes only the listbox; popover stays open and search keeps focus.
+        await page.keyboard.press("Escape")
+        await search.and(page.locator(`[aria-expanded="false"]`)).waitFor()
+        if (!await panel.isVisible()) {
+          throw new Error("first Escape closed the popover instead of only the currency list")
+        }
+        const afterFirst = await page.evaluate(() => ({
+          activeId: document.activeElement?.id,
+          escaped: (window as unknown as { __escapedKeys: number }).__escapedKeys,
+        }))
+        if (afterFirst.activeId !== "guide-money-picker-currency-picker") {
+          throw new Error(`first Escape moved focus to ${afterFirst.activeId}`)
+        }
+        if (afterFirst.escaped !== 0) {
+          throw new Error("first Escape bubbled past the currency list")
+        }
+
+        // Second Escape closes the popover, returns focus to the trigger, and stops bubbling.
+        await page.keyboard.press("Escape")
+        await panel.waitFor({ state: "hidden" })
+        const afterSecond = await page.evaluate(() => ({
+          controls: document.activeElement?.getAttribute("aria-controls"),
+          escaped: (window as unknown as { __escapedKeys: number }).__escapedKeys,
+        }))
+        if (afterSecond.controls !== "guide-money-picker-currency-panel") {
+          throw new Error(
+            `second Escape did not return focus to the unit button: ${afterSecond.controls}`,
+          )
+        }
+        if (afterSecond.escaped !== 0) {
+          throw new Error("second Escape bubbled past the MoneyInput popover")
+        }
+      } finally {
+        await page.evaluate(() => {
+          const w = window as unknown as { __escapeListener?: (event: KeyboardEvent) => void }
+          if (w.__escapeListener) {
+            document.removeEventListener("keydown", w.__escapeListener)
+            delete w.__escapeListener
+          }
+        })
+      }
+
+      // Outside click closes without changing currency or stealing focus back.
+      await trigger.click()
+      await panel.waitFor({ state: "visible" })
+      await outside.click()
+      await panel.waitFor({ state: "hidden" })
+      const afterOutside = await page.evaluate(() =>
+        document.activeElement?.getAttribute("aria-controls")
+      )
+      if (afterOutside === "guide-money-picker-currency-panel") {
+        throw new Error("outside click pulled focus back to the unit button")
+      }
+
+      // Tab out closes without changing currency or pulling focus back.
+      await trigger.click()
+      await panel.waitFor({ state: "visible" })
+      await page.waitForFunction(() =>
+        document.activeElement?.id === "guide-money-picker-currency-picker"
+      )
+      await page.keyboard.press("Tab")
+      await panel.waitFor({ state: "hidden" })
+      const afterTab = await page.evaluate(() =>
+        document.activeElement?.id || document.activeElement?.getAttribute("data-e2e")
+      )
+      if (afterTab === "guide-money-picker-currency-picker") {
+        throw new Error("Tab out left focus inside the closed picker")
+      }
+      await readout.filter({ hasText: "currency: EUR" }).waitFor()
+      return "two-step Escape, outside click, and Tab out cancelled cleanly"
+    },
+  },
+  {
+    name:
+      "MoneyInput currency picker: disabled state disables the unit button and re-enabling restores it",
+    pageId: "ui",
+    run: async (page) => {
+      const lock = page.locator(`#demo-MoneyInput [data-e2e="money-picker-lock"]`)
+      const amount = page.locator("#guide-money-picker")
+      const trigger = page.locator(
+        `#demo-MoneyInput button[aria-controls="guide-money-picker-currency-panel"]`,
+      )
+      const panel = page.locator("#guide-money-picker-currency-panel")
+
+      await lock.click()
+      await amount.and(page.locator(":disabled")).waitFor()
+      await trigger.and(page.locator(":disabled")).waitFor()
+      if (await panel.isVisible()) {
+        throw new Error("popover stayed open when disabled")
+      }
+      // Verify the disabled button is skipped in Tab order.
+      await page.locator("#guide-money-jpy").focus()
+      await page.keyboard.press("Tab")
+      const nextActive = await page.evaluate(() =>
+        document.activeElement?.getAttribute("aria-controls") ??
+          document.activeElement?.getAttribute("data-e2e")
+      )
+      if (nextActive === "guide-money-picker-currency-panel") {
+        throw new Error("Tab landed on the disabled currency trigger button")
+      }
+      const disabledScan = await axeCleanIn(page, `#demo-MoneyInput`)
+
+      await lock.click()
+      await amount.and(page.locator(":enabled")).waitFor()
+      await trigger.and(page.locator(":enabled")).waitFor()
+      await trigger.click()
+      await panel.waitFor({ state: "visible" })
+      const openScan = await axeCleanIn(page, `#guide-money-picker-currency-panel`)
+      return `${disabledScan}; ${openScan}`
+    },
+  },
+  {
+    name: "MoneyInput currency picker: open popover stays within 390px, 360px and RTL viewports",
+    pageId: "ui",
+    run: async (page) => {
+      const assertFits = async (label: string) => {
+        const trigger = page.locator(
+          `#demo-MoneyInput button[aria-controls="guide-money-picker-currency-panel"]`,
+        )
+        const panel = page.locator("#guide-money-picker-currency-panel")
+        await trigger.click()
+        await panel.waitFor({ state: "visible" })
+        const fit = await panel.evaluate((element) => {
+          const rect = element.getBoundingClientRect()
+          return {
+            left: rect.left,
+            right: rect.right,
+            scrollWidth: document.documentElement.scrollWidth,
+            innerWidth: globalThis.innerWidth,
+          }
+        })
+        if (fit.scrollWidth > fit.innerWidth) {
+          throw new Error(`${label} overflowed sideways: ${JSON.stringify(fit)}`)
+        }
+        if (fit.left < 0 || fit.right > fit.innerWidth) {
+          throw new Error(`${label} popover left viewport: ${JSON.stringify(fit)}`)
+        }
+        const scan = await axeCleanIn(page, `#guide-money-picker-currency-panel`)
+        await page.keyboard.press("Escape")
+        await panel.waitFor({ state: "hidden" })
+        return scan
+      }
+
+      await page.setViewportSize({ width: 390, height: 844 })
+      const at390 = await assertFits("390px LTR")
+
+      await page.setViewportSize({ width: 360, height: 800 })
+      const at360 = await assertFits("360px LTR")
+
+      await showArabic(page, "#demo-MoneyInput")
+      await page.setViewportSize({ width: 360, height: 800 })
+      const at360Rtl = await assertFits("360px RTL")
+
+      return `${at390}; ${at360}; ${at360Rtl}`
     },
   },
 ]

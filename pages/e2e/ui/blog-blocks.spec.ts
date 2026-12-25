@@ -1,8 +1,8 @@
 import type { Locator, Page } from "playwright-core"
 import { zonedDateTime } from "@spy4x/time/tz"
 import { hold } from "../../checks/harness.ts"
+import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
-import { axePasses } from "./shared.ts"
 
 /**
  * `Prose`, `TldrBox`, `PostList`, `FactList`, `ListField` and `DateTimeField`: the blocks of a blog
@@ -668,7 +668,7 @@ function blogBlockSpecs(): Spec[] {
       run: async (page) => {
         await page.locator(cards[0]).waitFor()
         await page.addStyleTag({ content: `[data-card-part="demo"] { background-image: none; }` })
-        return await axePasses(page, cards)
+        return await axeCleanIn(page, cards)
       },
     })),
     {

@@ -3,6 +3,7 @@ import { describe, it } from "@std/testing/bdd"
 import { type ComponentChildren, options } from "preact"
 import { render as renderBare } from "preact-render-to-string"
 import { createFormatters } from "@spy4x/time/format"
+import { currencyOptions } from "@spy4x/platform/universal/money-core"
 import { FormatContext } from "./format.tsx"
 import { editableText, MoneyInput, resolveMoneyInputEdit } from "./money-input.tsx"
 
@@ -309,7 +310,7 @@ describe("MoneyInput", () => {
       <MoneyInput value={1250} currency="USD" name="amount" onChange={() => {}} />,
     )
     const visibleInput = html.match(/<input[^>]*>/)?.[0] ?? ""
-    expect(visibleInput).not.toContain("hidden")
+    expect(visibleInput).not.toContain('type="hidden"')
     expect(visibleInput).not.toMatch(/name="amount"/)
   })
 
@@ -442,5 +443,168 @@ describe("MoneyInput", () => {
   it("disables the visible control when disabled is set", () => {
     const html = render(<MoneyInput value={1250} currency="USD" disabled onChange={() => {}} />)
     expect(html).toContain("disabled")
+  })
+
+  describe("currency picker", () => {
+    const btc = { code: "BTC", name: "Bitcoin", symbol: "₿", decimals: 8, aliases: ["BTC", "₿"] }
+    const currencies = [...currencyOptions("en"), btc]
+
+    it("keeps the unit as a plain span with no button or popover by default", () => {
+      const html = render(
+        <MoneyInput value={1250} currency="EUR" id="plain-money" onChange={() => {}} />,
+      )
+      expect(html).not.toContain("<button")
+      expect(html).not.toContain('role="group"')
+      expect(html).toContain('<span id="plain-money-currency"')
+    })
+
+    it("keeps the unit as a plain span when onCurrencyChange is omitted or currencies is empty", () => {
+      const withoutHandler = render(
+        <MoneyInput
+          value={1250}
+          currency="EUR"
+          id="no-handler"
+          currencies={currencies}
+          onChange={() => {}}
+        />,
+      )
+      expect(withoutHandler).not.toContain("<button")
+      expect(withoutHandler).toContain('<span id="no-handler-currency"')
+
+      const emptyList = render(
+        <MoneyInput
+          value={1250}
+          currency="EUR"
+          id="empty-list"
+          currencies={[]}
+          onCurrencyChange={() => {}}
+          onChange={() => {}}
+        />,
+      )
+      expect(emptyList).not.toContain("<button")
+      expect(emptyList).toContain('<span id="empty-list-currency"')
+    })
+
+    it("renders an accessible unit trigger button and separate sr-only amount description when interactive", () => {
+      const html = render(
+        <MoneyInput
+          value={1250}
+          currency="EUR"
+          id="pick-money"
+          currencies={currencies}
+          onCurrencyChange={() => {}}
+          onChange={() => {}}
+        />,
+      )
+      const amountInput = html.match(/<input[^>]*>/)?.[0] ?? ""
+      const trigger = html.match(/<button[^>]*>[\s\S]*?<\/button>/)?.[0] ?? ""
+
+      expect(amountInput).toContain('aria-describedby="pick-money-currency"')
+      expect(html).toContain('<span id="pick-money-currency" class="sr-only">Currency: Euro</span>')
+      expect(trigger).toContain('type="button"')
+      expect(trigger).toContain('aria-expanded="false"')
+      expect(trigger).toContain('aria-controls="pick-money-currency-panel"')
+      expect(trigger).not.toContain("aria-label=")
+      expect(trigger).toContain("<bdi>EUR</bdi>")
+      expect(trigger).toContain('<span class="sr-only">, Euro</span>')
+      // Closed popover mounts no inner combobox DOM on the server.
+      expect(html).toContain('id="pick-money-currency-panel" role="group"')
+      expect(html).toContain("hidden")
+      expect(html).not.toContain('role="combobox"')
+    })
+
+    it("omits the sr-only name on the trigger button for a code Intl has no name for", () => {
+      const html = render(
+        <MoneyInput
+          value={1}
+          currency="BTC"
+          id="pick-btc"
+          currencies={currencies}
+          onCurrencyChange={() => {}}
+          onChange={() => {}}
+        />,
+      )
+      const trigger = html.match(/<button[^>]*>[\s\S]*?<\/button>/)?.[0] ?? ""
+      expect(trigger).toContain("<bdi>BTC</bdi>")
+      expect(trigger).not.toContain("sr-only")
+      expect(html).toContain('<span id="pick-btc-currency" class="sr-only">BTC</span>')
+    })
+
+    it("uses currencyLabel for the picker label and leaves the trigger button label alone", () => {
+      const html = render(
+        <MoneyInput
+          value={1250}
+          currency="EUR"
+          id="pick-labelled"
+          currencies={currencies}
+          currencyLabel="Billing currency"
+          onCurrencyChange={() => {}}
+          onChange={() => {}}
+        />,
+      )
+      const trigger = html.match(/<button[^>]*>[\s\S]*?<\/button>/)?.[0] ?? ""
+      expect(trigger).not.toContain("Billing currency")
+      expect(html).toContain('id="pick-labelled-currency-panel"')
+    })
+
+    it("disables both the amount input and the unit button when disabled is set", () => {
+      const html = render(
+        <MoneyInput
+          value={1250}
+          currency="EUR"
+          id="pick-disabled"
+          currencies={currencies}
+          disabled
+          onCurrencyChange={() => {}}
+          onChange={() => {}}
+        />,
+      )
+      const amountInput = html.match(/<input[^>]*>/)?.[0] ?? ""
+      const trigger = html.match(/<button[^>]*>/)?.[0] ?? ""
+      expect(amountInput).toContain("disabled")
+      expect(trigger).toContain("disabled")
+    })
+
+    it("derives decimals from the matching currency option when decimals is omitted, and lets decimals override it", () => {
+      const fromOption = render(
+        <MoneyInput
+          value={1}
+          currency="BTC"
+          currencies={currencies}
+          onCurrencyChange={() => {}}
+          onChange={() => {}}
+        />,
+      )
+      expect(fromOption).toContain('value="0.00000001"')
+
+      const overridden = render(
+        <MoneyInput
+          value={1}
+          currency="BTC"
+          decimals={2}
+          currencies={currencies}
+          onCurrencyChange={() => {}}
+          onChange={() => {}}
+        />,
+      )
+      expect(overridden).toContain('value="0.01"')
+    })
+
+    it("rounds the unit button's end corners with a compiling utility and respects reduced motion", () => {
+      const html = render(
+        <MoneyInput
+          value={1250}
+          currency="EUR"
+          id="pick-corners"
+          currencies={currencies}
+          onCurrencyChange={() => {}}
+          onChange={() => {}}
+        />,
+      )
+      const trigger = html.match(/<button[^>]*>/)?.[0] ?? ""
+      expect(trigger).toContain("rounded-e-[calc(var(--radius-primary,0.5rem)-1px)]")
+      expect(trigger).not.toContain("rounded-e-primary")
+      expect(trigger).toContain("motion-reduce:transition-none")
+    })
   })
 })

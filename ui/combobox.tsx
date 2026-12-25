@@ -12,12 +12,13 @@ import {
   typingState,
 } from "./combobox-internals.ts"
 import { isComposingInput, useComposedQuery } from "./composed-query.ts"
+import { dropdownOpensUp } from "./dropdown-flip.ts"
 import { isImeKeyPress } from "./ime.ts"
 import {
-  listboxClasses,
+  listboxClass,
   listboxHeadingClasses,
   listboxOptionClass,
-  listboxPanelClasses,
+  listboxPanelClass,
 } from "./listbox-parts.tsx"
 import { useDismiss } from "./use-dismiss.ts"
 import { useLabels } from "./i18n.tsx"
@@ -772,7 +773,9 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
   const generatedId = useId()
   const id = props.id ?? generatedId
   const rootRef = useRef<HTMLDivElement>(null)
+  const fieldRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
+  const messageRef = useRef<HTMLParagraphElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   /** Whether the last render had nothing to show, so the next one can tell arrival from a change. */
   const wasEmpty = useRef(true)
@@ -782,6 +785,7 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
   latestOnChange.current = onChange
   const draftQuery = useSignal("")
   const isOpen = useSignal(false)
+  const autoOpensUp = useSignal(false)
   const activeIndex = useSignal(-1)
   /** Identity of the current Create attempt, invalidated when disabled, superseded or unmounted. */
   const pendingCreate = useSignal<symbol | null>(null)
@@ -1162,9 +1166,35 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
   // matches" and "Loading…" look like the list's other states. The empty listbox is hidden then,
   // else its border drew a bare line under the field.
   const messageInPanel = isOpen.value && rowCount === 0
+  // Measured before the browser paints the opened panel, so an upward list is never drawn
+  // downward first. Measures the input wrapper rather than `rootRef` so a visible `createError`
+  // below the field never skews the flip decision.
+  useLayoutEffect(() => {
+    if (!isOpen.value) {
+      autoOpensUp.value = false
+      listRef.current?.removeAttribute("data-opens-up")
+      messageRef.current?.removeAttribute("data-opens-up")
+      return
+    }
+    const field = fieldRef.current
+    const panel = messageInPanel ? messageRef.current : listRef.current
+    if (!field || !panel) {
+      autoOpensUp.value = false
+      return
+    }
+    const up = dropdownOpensUp(
+      field.getBoundingClientRect(),
+      panel.offsetHeight,
+      document.documentElement.clientHeight,
+    )
+    autoOpensUp.value = up
+    // Marked now, not by the render this write sets off, so effects read the final placement.
+    panel.toggleAttribute("data-opens-up", up)
+  }, [isOpen.value, messageInPanel, answersLoading, answersEmpty, rows.length, creates])
+
   const messageClass = join(
     "px-3 py-2 text-center text-sm text-muted",
-    messageInPanel && listboxPanelClasses,
+    messageInPanel && listboxPanelClass(autoOpensUp.value),
   )
 
   const searching = isOpen.value || createError.value !== null
@@ -1174,7 +1204,7 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
 
   return (
     <div class={join("relative", props.class)} ref={rootRef}>
-      <div class={join("relative flex items-center", disabled && "opacity-50")}>
+      <div ref={fieldRef} class={join("relative flex items-center", disabled && "opacity-50")}>
         {showStart && (
           <span
             class="pointer-events-none absolute start-3 size-4 text-muted"
@@ -1188,7 +1218,8 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
           ref={inputRef}
           id={id}
           class={join(
-            "pc-input font-normal tracking-normal pe-16 disabled:cursor-not-allowed",
+            "pc-input font-normal tracking-normal disabled:cursor-not-allowed",
+            showClearButton ? "pe-16" : "pe-8",
             showStart && "ps-8",
             props.inputClass,
           )}
@@ -1293,7 +1324,8 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
         // its `max-h-60` took the `Tab` meant for the next control; closing on that blur hid the
         // list, and focus fell to the page body. Focus stays on the input, as the pattern wants.
         tabIndex={-1}
-        class={join(listboxClasses, props.listboxClass)}
+        data-opens-up={(autoOpensUp.value && !messageInPanel) || undefined}
+        class={join(listboxClass(autoOpensUp.value), props.listboxClass)}
       >
         {sections.map((section, sectionIndex) => {
           const first = rows.indexOf(section.lead ?? section.items[0])
@@ -1343,14 +1375,11 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
             aria-disabled={creating || undefined}
             aria-busy={creating || undefined}
             data-active={active === createIndex || undefined}
-            class={join(
-              listboxOptionClass({
-                active: active === createIndex,
-                selected: false,
-                disabled: creating,
-              }),
-              rows.length > 0 ? "border-t border-subtle" : undefined,
-            )}
+            class={listboxOptionClass({
+              active: active === createIndex,
+              selected: false,
+              disabled: creating,
+            })}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => void create()}
           >
@@ -1383,8 +1412,24 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
       */
       }
       <div id={statusId} role="status" aria-live="polite" aria-atomic="true">
-        {answersLoading && <p class={messageClass}>{text.loading}</p>}
-        {answersEmpty && <p class={messageClass}>{content.emptyMessage}</p>}
+        {answersLoading && (
+          <p
+            ref={messageRef}
+            data-opens-up={autoOpensUp.value || undefined}
+            class={messageClass}
+          >
+            {text.loading}
+          </p>
+        )}
+        {answersEmpty && (
+          <p
+            ref={messageRef}
+            data-opens-up={autoOpensUp.value || undefined}
+            class={messageClass}
+          >
+            {content.emptyMessage}
+          </p>
+        )}
         {announcesCount && <span class="sr-only">{text.count(visible.length)}</span>}
         {answersCreateOnly && <span class="sr-only">{text.createOnly(trimmedQuery)}</span>}
       </div>

@@ -470,6 +470,126 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name:
+      "TagInput: with forced colours only the focused input shows a 2 px outline, and normal mode shows none",
+    pageId: "ui",
+    run: async (page) => {
+      const input = page.locator("#demo-TagInput #guide-tag-input")
+      await input.waitFor()
+      const readOutline = () =>
+        input.evaluate((element) => {
+          const style = getComputedStyle(element)
+          return {
+            style: style.outlineStyle,
+            width: style.outlineWidth,
+            color: style.outlineColor,
+          }
+        })
+      await page.emulateMedia({ forcedColors: "active" })
+      await input.blur()
+      const unfocused = await readOutline()
+      if (unfocused.style !== "none") {
+        throw new Error(
+          `unfocused forced-colors outline is ${unfocused.style} ${unfocused.width}`,
+        )
+      }
+      await input.focus()
+      const focused = await readOutline()
+      if (
+        focused.style !== "solid" ||
+        focused.width !== "2px" ||
+        focused.color === "transparent" ||
+        focused.color === "rgba(0, 0, 0, 0)"
+      ) {
+        throw new Error(
+          `focused forced-colors outline is ${focused.style} ${focused.width} ${focused.color}`,
+        )
+      }
+      await page.emulateMedia({ forcedColors: "none" })
+      const stillFocused = await input.evaluate((element) => document.activeElement === element)
+      if (!stillFocused) throw new Error("input lost focus after turning forced colours off")
+      const normal = await readOutline()
+      if (normal.style !== "none") {
+        throw new Error(`focused normal-mode outline is ${normal.style} ${normal.width}`)
+      }
+      return `unfocused ${unfocused.style}, focused ${focused.width} ${focused.style} ${focused.color}, normal ${normal.style}`
+    },
+  },
+  {
+    name:
+      "TagInput at 390×844: flips upward directly above the field box near the bottom and reopens downward with room",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      const card = page.locator("#demo-TagInput")
+      const input = card.locator("#guide-tag-input")
+      const field = input.locator("..")
+      const listbox = card.locator("#guide-tag-input-listbox")
+      await page.evaluate(async () => {
+        document.documentElement.style.scrollBehavior = "auto"
+        await document.fonts.ready
+      })
+
+      const placeAt = async (up: boolean) => {
+        await field.scrollIntoViewIfNeeded()
+        await field.evaluate(async (el, up) => {
+          const viewport = document.documentElement.clientHeight
+          const rect = el.getBoundingClientRect()
+          globalThis.scrollBy({
+            top: up ? rect.bottom - viewport + 16 : rect.top - 120,
+            behavior: "instant",
+          })
+          await new Promise((resolve) => requestAnimationFrame(resolve))
+        }, up)
+      }
+
+      const assertPlaced = async (up: boolean, label: string) => {
+        await listbox.waitFor()
+        const result = await listbox.evaluate((el, fieldEl) => {
+          if (!fieldEl) throw new Error("missing TagInput field wrapper")
+          const p = el.getBoundingClientRect()
+          const t = fieldEl.getBoundingClientRect()
+          return {
+            hasAttr: el.hasAttribute("data-opens-up"),
+            panelTop: p.top,
+            panelBottom: p.bottom,
+            panelHeight: p.height,
+            triggerTop: t.top,
+            triggerBottom: t.bottom,
+            viewport: document.documentElement.clientHeight,
+          }
+        }, await field.elementHandle())
+        const needed = result.panelHeight + 8
+        const below = result.viewport - result.triggerBottom
+        const precondition = up ? below < needed && result.triggerTop >= needed : below >= needed
+        const gapAbove = result.triggerTop - result.panelBottom
+        const placed = up
+          ? result.hasAttr && gapAbove >= 0 && gapAbove <= 12
+          : !result.hasAttr && result.panelTop >= result.triggerBottom
+        const onScreen = result.panelTop >= 0 && result.panelBottom <= result.viewport
+        if (!precondition || !placed || !onScreen) {
+          throw new Error(
+            `${label}: expected ${up ? "up" : "down"} on screen, got ${JSON.stringify(result)}`,
+          )
+        }
+      }
+
+      await placeAt(true)
+      await input.click()
+      await assertPlaced(true, "near bottom")
+      // Scan the popup itself: flipped up, it overlaps the label and card header behind it.
+      await axeCleanIn(page, "#guide-tag-input-listbox")
+      await input.press("Escape")
+      await listbox.waitFor({ state: "hidden" })
+
+      await placeAt(false)
+      await input.click()
+      await assertPlaced(false, "with room below")
+      await input.press("Escape")
+      await listbox.waitFor({ state: "hidden" })
+    },
+  },
+  {
     name: "TagInput: Shift+Home and Shift+End select text instead of moving the highlight (#2457)",
     pageId: "ui",
     run: async (page) => {
