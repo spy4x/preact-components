@@ -647,6 +647,7 @@ function CardDemo() {
  * fill. Last, a bar with no caption, named by `ariaLabel`.
  */
 function ProgressDemo() {
+  const reading = useSignal<number | null>(null)
   return (
     <Stack>
       {entries(progressTones).map(([tone, label]) => (
@@ -654,7 +655,20 @@ function ProgressDemo() {
       ))}
       <Progress id="guide-progress-clamped" label="Past the maximum (140 of 100)" value={140} />
       <Progress id="guide-progress-zero" label="Nothing yet (0 of 100)" value={0} />
-      <Progress id="guide-progress-indeterminate" label="No reading yet" value={null} />
+      <Progress id="guide-progress-indeterminate" label="No reading yet" value={reading.value} />
+      <RadioChips
+        legend="Live reading"
+        name="progress-demo-reading"
+        value={reading.value === null ? "none" : String(reading.value)}
+        onChange={(next) => {
+          reading.value = next === "none" ? null : Number(next)
+        }}
+        options={[
+          { value: "none", label: "No reading" },
+          { value: "0", label: "0%" },
+          { value: "30", label: "30%" },
+        ]}
+      />
       <Progress ariaLabel="Uncaptioned upload" value={30} />
     </Stack>
   )

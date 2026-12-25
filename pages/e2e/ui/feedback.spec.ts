@@ -347,6 +347,82 @@ function feedbackComponentSpecs(): Spec[] {
       },
     },
     {
+      name: "Progress: switching a mounted bar from a number to null clears the old width",
+      pageId: "ui",
+      run: async (page) => {
+        const card = page.locator("#demo-Progress")
+        const bar = card.locator("#guide-progress-indeterminate")
+        const group = card.getByRole("group", { name: "Live reading" })
+        const readBar = () =>
+          bar.evaluate((track) => {
+            const fill = track.firstElementChild as HTMLElement | null
+            if (!fill) throw new Error("missing progress fill")
+            return {
+              indeterminate: fill.hasAttribute("data-indeterminate"),
+              dataFill: fill.getAttribute("data-fill"),
+              width: fill.getBoundingClientRect().width,
+              trackWidth: track.getBoundingClientRect().width,
+              hasInlineStyle: track.hasAttribute("style") || fill.hasAttribute("style"),
+              hasValueNow: track.hasAttribute("aria-valuenow"),
+            }
+          })
+        const expectFullIndeterminate = (
+          state: Awaited<ReturnType<typeof readBar>>,
+          from: string,
+        ) => {
+          if (!state.indeterminate) {
+            throw new Error(
+              `after ${from} -> null, missing data-indeterminate: ${JSON.stringify(state)}`,
+            )
+          }
+          if (state.hasValueNow || state.dataFill !== null || state.hasInlineStyle) {
+            throw new Error(
+              `after ${from} -> null, stale attributes remain: ${JSON.stringify(state)}`,
+            )
+          }
+          if (Math.abs(state.width - state.trackWidth) > 1 || state.width <= 0) {
+            throw new Error(
+              `after ${from} -> null, fill width ${state.width} != track ${state.trackWidth}`,
+            )
+          }
+        }
+        const expectThirtyPercent = (state: Awaited<ReturnType<typeof readBar>>, step: string) => {
+          const ratio = state.trackWidth > 0 ? state.width / state.trackWidth : 0
+          if (state.indeterminate || state.dataFill !== "30%" || Math.abs(ratio - 0.3) > 0.02) {
+            throw new Error(
+              `at ${step}, expected ~30% determinate fill: ${JSON.stringify(state)}`,
+            )
+          }
+        }
+
+        await group.getByText("30%", { exact: true }).click()
+        await bar.and(page.locator(`[aria-valuenow="30"]`)).waitFor()
+        expectThirtyPercent(await readBar(), "null -> 30%")
+
+        await group.getByText("No reading", { exact: true }).click()
+        await bar.locator("[data-indeterminate]").waitFor()
+        expectFullIndeterminate(await readBar(), "30%")
+
+        await group.getByText("0%", { exact: true }).click()
+        await bar.and(page.locator(`[aria-valuenow="0"]`)).waitFor()
+        const zero = await readBar()
+        if (zero.indeterminate || zero.dataFill !== "0%" || zero.width !== 0) {
+          throw new Error(`at 0%, expected empty determinate fill: ${JSON.stringify(zero)}`)
+        }
+
+        await group.getByText("No reading", { exact: true }).click()
+        await bar.locator("[data-indeterminate]").waitFor()
+        expectFullIndeterminate(await readBar(), "0%")
+
+        await group.getByText("30%", { exact: true }).click()
+        await bar.and(page.locator(`[aria-valuenow="30"]`)).waitFor()
+        expectThirtyPercent(await readBar(), "null -> 30% again")
+
+        await group.getByText("No reading", { exact: true }).click()
+        await bar.locator("[data-indeterminate]").waitFor()
+      },
+    },
+    {
       name: "ZoomableImages: a second [data-lightbox] container zooms, and a parent re-render " +
         "leaves the focused image focused and its marks untouched",
       pageId: "ui",

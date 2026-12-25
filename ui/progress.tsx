@@ -195,6 +195,7 @@ export function Progress({
         {width !== null
           ? (
             <div
+              key="determinate"
               class={cn(fill, toneClasses[tone])}
               data-fill={width}
               ref={(element) => {
@@ -204,6 +205,7 @@ export function Progress({
           )
           : (
             <div
+              key="indeterminate"
               aria-hidden="true"
               data-indeterminate=""
               class={cn("h-full w-full pc-progress-indeterminate", toneClasses[tone])}
