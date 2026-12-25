@@ -873,6 +873,7 @@ export const CLASSES: readonly string[] = [
   "rounded-b-xl",
   "rounded-card",
   "rounded-control",
+  "rounded-e-[calc(var(--radius-primary,0.5rem)-1px)]",
   "rounded-e-none",
   "rounded-e-sm",
   "rounded-ee-sm",

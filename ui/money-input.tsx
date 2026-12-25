@@ -15,6 +15,7 @@ import { CurrencyField } from "./currency-field.tsx"
 import { dropdownShiftX } from "./dropdown.tsx"
 import { useFormat } from "./format.tsx"
 import { ENGLISH, translate, useT } from "./i18n.tsx"
+import { isPlainEscape } from "./ime.ts"
 import { useDismiss } from "./use-dismiss.ts"
 
 /** The bounds a `MoneyInputRangeMessage` reports, in the currency's smallest unit. */
@@ -578,7 +579,7 @@ export function MoneyInput(
   }
 
   function handleRootKeyDown(event: JSX.TargetedKeyboardEvent<HTMLDivElement>) {
-    if (!open || event.key !== "Escape") return
+    if (!open || !isPlainEscape(event)) return
     event.preventDefault()
     event.stopPropagation()
     closePicker(true)
@@ -684,7 +685,7 @@ export function MoneyInput(
                 disabled={disabled}
                 aria-expanded={open}
                 aria-controls={panelId}
-                class="inline-flex h-full shrink-0 items-center gap-1 rounded-e-primary border-s border-strong px-3 text-sm font-medium tabular-nums text-foreground transition-colors duration-150 ease-out enabled:hover:bg-hover focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus disabled:cursor-not-allowed"
+                class="inline-flex h-full shrink-0 items-center gap-1 rounded-e-[calc(var(--radius-primary,0.5rem)-1px)] border-s border-strong px-3 text-sm font-medium tabular-nums text-foreground transition-colors duration-150 ease-out motion-reduce:transition-none enabled:hover:bg-hover focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus disabled:cursor-not-allowed"
                 onClick={() => {
                   if (disabled) return
                   if (open) closePicker(true)
@@ -715,7 +716,7 @@ export function MoneyInput(
                     <label
                       for={pickerId}
                       id={pickerLabelId}
-                      class="mb-1 block text-xs font-medium text-foreground"
+                      class="mb-2 block text-xs font-medium text-foreground"
                     >
                       {pickerLabel}
                     </label>

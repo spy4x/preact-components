@@ -589,5 +589,22 @@ describe("MoneyInput", () => {
       )
       expect(overridden).toContain('value="0.01"')
     })
+
+    it("rounds the unit button's end corners with a compiling utility and respects reduced motion", () => {
+      const html = render(
+        <MoneyInput
+          value={1250}
+          currency="EUR"
+          id="pick-corners"
+          currencies={currencies}
+          onCurrencyChange={() => {}}
+          onChange={() => {}}
+        />,
+      )
+      const trigger = html.match(/<button[^>]*>/)?.[0] ?? ""
+      expect(trigger).toContain("rounded-e-[calc(var(--radius-primary,0.5rem)-1px)]")
+      expect(trigger).not.toContain("rounded-e-primary")
+      expect(trigger).toContain("motion-reduce:transition-none")
+    })
   })
 })

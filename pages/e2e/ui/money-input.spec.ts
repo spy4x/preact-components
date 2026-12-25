@@ -515,49 +515,79 @@ export const specs: readonly Spec[] = [
 
       // Record bubbling Escape presses so we verify a surrounding Modal never sees them.
       await page.evaluate(() => {
-        const w = window as unknown as { __escapedKeys?: number }
+        const w = window as unknown as {
+          __escapedKeys?: number
+          __escapeListener?: (event: KeyboardEvent) => void
+        }
         w.__escapedKeys = 0
-        document.addEventListener("keydown", (event) => {
-          if (event.key === "Escape") w.__escapedKeys = (w.__escapedKeys ?? 0) + 1
-        })
+        w.__escapeListener = (event: KeyboardEvent) => {
+          if (event.key === "Escape" && !event.isComposing) {
+            w.__escapedKeys = (w.__escapedKeys ?? 0) + 1
+          }
+        }
+        document.addEventListener("keydown", w.__escapeListener)
       })
 
-      await trigger.click()
-      await panel.waitFor({ state: "visible" })
-      await page.keyboard.press("ArrowDown")
-      await search.and(page.locator(`[aria-expanded="true"]`)).waitFor()
+      try {
+        await trigger.click()
+        await panel.waitFor({ state: "visible" })
+        // An IME-composing Escape must leave the popover open so CJK users can cancel a word.
+        await search.evaluate((input) => {
+          input.dispatchEvent(
+            new KeyboardEvent("keydown", {
+              key: "Escape",
+              isComposing: true,
+              bubbles: true,
+              cancelable: true,
+            }),
+          )
+        })
+        if (!await panel.isVisible()) {
+          throw new Error("IME-composing Escape closed the currency popover")
+        }
+        await page.keyboard.press("ArrowDown")
+        await search.and(page.locator(`[aria-expanded="true"]`)).waitFor()
 
-      // First Escape closes only the listbox; popover stays open and search keeps focus.
-      await page.keyboard.press("Escape")
-      await search.and(page.locator(`[aria-expanded="false"]`)).waitFor()
-      if (!await panel.isVisible()) {
-        throw new Error("first Escape closed the popover instead of only the currency list")
-      }
-      const afterFirst = await page.evaluate(() => ({
-        activeId: document.activeElement?.id,
-        escaped: (window as unknown as { __escapedKeys: number }).__escapedKeys,
-      }))
-      if (afterFirst.activeId !== "guide-money-picker-currency-picker") {
-        throw new Error(`first Escape moved focus to ${afterFirst.activeId}`)
-      }
-      if (afterFirst.escaped !== 0) {
-        throw new Error("first Escape bubbled past the currency list")
-      }
+        // First Escape closes only the listbox; popover stays open and search keeps focus.
+        await page.keyboard.press("Escape")
+        await search.and(page.locator(`[aria-expanded="false"]`)).waitFor()
+        if (!await panel.isVisible()) {
+          throw new Error("first Escape closed the popover instead of only the currency list")
+        }
+        const afterFirst = await page.evaluate(() => ({
+          activeId: document.activeElement?.id,
+          escaped: (window as unknown as { __escapedKeys: number }).__escapedKeys,
+        }))
+        if (afterFirst.activeId !== "guide-money-picker-currency-picker") {
+          throw new Error(`first Escape moved focus to ${afterFirst.activeId}`)
+        }
+        if (afterFirst.escaped !== 0) {
+          throw new Error("first Escape bubbled past the currency list")
+        }
 
-      // Second Escape closes the popover, returns focus to the trigger, and stops bubbling.
-      await page.keyboard.press("Escape")
-      await panel.waitFor({ state: "hidden" })
-      const afterSecond = await page.evaluate(() => ({
-        controls: document.activeElement?.getAttribute("aria-controls"),
-        escaped: (window as unknown as { __escapedKeys: number }).__escapedKeys,
-      }))
-      if (afterSecond.controls !== "guide-money-picker-currency-panel") {
-        throw new Error(
-          `second Escape did not return focus to the unit button: ${afterSecond.controls}`,
-        )
-      }
-      if (afterSecond.escaped !== 0) {
-        throw new Error("second Escape bubbled past the MoneyInput popover")
+        // Second Escape closes the popover, returns focus to the trigger, and stops bubbling.
+        await page.keyboard.press("Escape")
+        await panel.waitFor({ state: "hidden" })
+        const afterSecond = await page.evaluate(() => ({
+          controls: document.activeElement?.getAttribute("aria-controls"),
+          escaped: (window as unknown as { __escapedKeys: number }).__escapedKeys,
+        }))
+        if (afterSecond.controls !== "guide-money-picker-currency-panel") {
+          throw new Error(
+            `second Escape did not return focus to the unit button: ${afterSecond.controls}`,
+          )
+        }
+        if (afterSecond.escaped !== 0) {
+          throw new Error("second Escape bubbled past the MoneyInput popover")
+        }
+      } finally {
+        await page.evaluate(() => {
+          const w = window as unknown as { __escapeListener?: (event: KeyboardEvent) => void }
+          if (w.__escapeListener) {
+            document.removeEventListener("keydown", w.__escapeListener)
+            delete w.__escapeListener
+          }
+        })
       }
 
       // Outside click closes without changing currency or stealing focus back.
