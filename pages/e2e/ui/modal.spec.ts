@@ -511,4 +511,176 @@ export const specs: readonly Spec[] = [
   nestedConfirmFocusSpec,
   longTitleWrapSpec,
   ...escapeWithoutClosedBySpecs(),
+  {
+    name: "Tab wraps inside a Modal and Escape closes after wrapping",
+    pageId: "ui",
+    run: async (page) => {
+      const openDefault = async () => {
+        await page.locator("#demo-Modal").getByRole("button", { name: "default dialog" }).click()
+        const dialog = page.locator(`dialog[data-e2e="guide-modal"]`)
+        await dialog.waitFor()
+        return dialog
+      }
+      const focusName = () =>
+        page.evaluate(() => {
+          const el = document.activeElement
+          if (!el) return "nothing"
+          if (el === document.body || el === document.documentElement) return el.tagName
+          return el.getAttribute("aria-label") || el.textContent?.trim() || el.tagName
+        })
+      const expectFocus = async (wanted: string, step: string) => {
+        const actual = await focusName()
+        if (actual !== wanted) {
+          throw new Error(`${step}: focus went to "${actual}", wanted "${wanted}"`)
+        }
+      }
+
+      // Forward Tab across every control, then wrap from Save past unavailable controls to Close.
+      const dialog = await openDefault()
+      await expectFocus("Close", "opening default modal")
+      await dialog.getByRole("button", { name: "Save", exact: true }).evaluate((save) => {
+        save.insertAdjacentHTML(
+          "afterend",
+          `<button type="button" disabled>Disabled</button>` +
+            `<button type="button" tabindex="-1">Skip</button>` +
+            `<button type="button" hidden>Hidden</button>` +
+            `<button type="button" style="visibility: hidden">Ghost</button>` +
+            `<div inert><button type="button">Inert</button></div>` +
+            `<dialog><button type="button">Closed nested</button></dialog>`,
+        )
+      })
+      await page.keyboard.press("Tab")
+      await expectFocus("advance to step 2", "Tab from Close")
+      await page.keyboard.press("Tab")
+      await expectFocus("Cancel", "Tab from advance to step 2")
+      await page.keyboard.press("Tab")
+      await expectFocus("Save", "Tab from Cancel")
+      await page.keyboard.press("Tab")
+      await expectFocus("Close", "Tab from Save")
+      await page.keyboard.press("Escape")
+      await dialog.waitFor({ state: "detached" })
+
+      // Backward Shift+Tab from Close wraps to Save, and Escape closes after wrapping.
+      const reopened = await openDefault()
+      await expectFocus("Close", "reopening default modal")
+      await page.keyboard.press("Shift+Tab")
+      await expectFocus("Save", "Shift+Tab from Close")
+      await page.keyboard.press("Escape")
+      await reopened.waitFor({ state: "detached" })
+    },
+  },
+  {
+    name: "Tab and Shift+Tab keep focus on Close in a single-control Modal",
+    pageId: "ui",
+    run: async (page) => {
+      await page.locator(`#demo-Modal [data-e2e="modal-uncontrolled-open"]`).click()
+      const dialog = page.locator(`dialog[data-e2e="guide-modal-uncontrolled"]`)
+      await dialog.waitFor()
+      const close = dialog.getByRole("button", { name: "Close", exact: true })
+      if (!await close.evaluate((el) => el.matches(":focus"))) {
+        throw new Error("Close did not start focused in the single-control Modal")
+      }
+      await page.keyboard.press("Tab")
+      const afterTab = await page.evaluate(() =>
+        document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.tagName ??
+          "nothing"
+      )
+      if (afterTab !== "Close") {
+        throw new Error(`Tab in single-control Modal moved focus to "${afterTab}", wanted "Close"`)
+      }
+      await page.keyboard.press("Shift+Tab")
+      const afterShiftTab = await page.evaluate(() =>
+        document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.tagName ??
+          "nothing"
+      )
+      if (afterShiftTab !== "Close") {
+        throw new Error(
+          `Shift+Tab in single-control Modal moved focus to "${afterShiftTab}", wanted "Close"`,
+        )
+      }
+      await page.keyboard.press("Escape")
+      await dialog.waitFor({ state: "detached" })
+    },
+  },
+  {
+    name: "Tab wraps inside a nested ConfirmDialog without leaving it for the outer Modal",
+    pageId: "ui",
+    run: async (page) => {
+      const dialog = await openFormDialog(page)
+      await dialog.getByRole("button", { name: "Discard trip", exact: true }).click()
+      const confirm = page.locator(`dialog[data-e2e="guide-modal-form-discard"]`)
+      await page.locator(`dialog[data-e2e="guide-modal-form-discard"]:focus-within`).waitFor()
+      const focusState = () =>
+        page.evaluate(() => {
+          const nested = document.querySelector(`dialog[data-e2e="guide-modal-form-discard"]`)
+          const el = document.activeElement
+          const name = !el
+            ? "nothing"
+            : el === document.body || el === document.documentElement
+            ? el.tagName
+            : el.getAttribute("aria-label") || el.textContent?.trim() || el.tagName
+          return { name, inConfirm: nested?.contains(el) ?? false }
+        })
+      const expectConfirmFocus = async (wanted: string, step: string) => {
+        const state = await focusState()
+        if (!state.inConfirm || state.name !== wanted) {
+          throw new Error(
+            `${step}: focus went to "${state.name}" (inConfirm=${state.inConfirm}), ` +
+              `wanted "${wanted}" inside ConfirmDialog`,
+          )
+        }
+      }
+
+      // Stops in guide-modal-form-discard are Close (header X), Keep editing, Discard trip.
+      await confirm.getByRole("button", { name: "Discard trip", exact: true }).focus()
+      await page.keyboard.press("Tab")
+      await expectConfirmFocus("Close", "Tab from Discard trip in nested ConfirmDialog")
+      await page.keyboard.press("Tab")
+      await expectConfirmFocus("Keep editing", "Tab from Close in nested ConfirmDialog")
+      await page.keyboard.press("Shift+Tab")
+      await expectConfirmFocus("Close", "Shift+Tab from Keep editing in nested ConfirmDialog")
+      await page.keyboard.press("Shift+Tab")
+      await expectConfirmFocus("Discard trip", "Shift+Tab from Close in nested ConfirmDialog")
+      await page.keyboard.press("Escape")
+      await confirm.waitFor({ state: "detached" })
+      await expectStillOpen(dialog, "Escape in nested ConfirmDialog")
+      await page.keyboard.press("Escape")
+      await dialog.waitFor({ state: "detached" })
+    },
+  },
+  {
+    name: "Tab inside an open HelpPopover in a Modal stays in the popover",
+    pageId: "ui",
+    run: async (page) => {
+      const dialog = await openFormDialog(page)
+      await dialog.locator(`[data-e2e="guide-modal-form-help"]`).click()
+      const panel = dialog.locator(`[data-e2e="guide-modal-form-help-panel"]:popover-open`)
+      await panel.waitFor()
+      const inside = () =>
+        page.evaluate(() => {
+          const open = document.querySelector(`[data-e2e="guide-modal-form-help-panel"]`)
+          return {
+            inPanel: open?.contains(document.activeElement) ?? false,
+            active: document.activeElement?.getAttribute("aria-label") ||
+              document.activeElement?.getAttribute("role") ||
+              document.activeElement?.tagName || "nothing",
+          }
+        })
+      // Heading -> Close -> region -> wraps back to Close, all inside the popover panel.
+      for (const step of ["heading to Close", "Close to region", "region back to Close"]) {
+        await page.keyboard.press("Tab")
+        const state = await inside()
+        if (!state.inPanel) {
+          throw new Error(
+            `Tab (${step}) left HelpPopover for "${state.active}" inside the outer Modal`,
+          )
+        }
+      }
+      await page.keyboard.press("Escape")
+      await panel.waitFor({ state: "hidden" })
+      await expectStillOpen(dialog, "Escape closing HelpPopover")
+      await page.keyboard.press("Escape")
+      await dialog.waitFor({ state: "detached" })
+    },
+  },
 ]

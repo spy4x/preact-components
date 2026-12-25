@@ -1,7 +1,8 @@
 /**
  * The decisions behind `Modal` and `Lightbox`: backdrop hit-tests, which event carries Escape on a
- * platform, and where focus goes back to on close. Apart from the component so they can be tested
- * without a browser. Not an entry point of the package: an app imports `./modal.tsx` alone.
+ * platform, Tab wrapping inside an open dialog, and where focus goes back to on close. Apart from
+ * the component so they can be tested without a browser. Not an entry point of the package: an app
+ * imports `./modal.tsx` alone.
  *
  * @module
  */
@@ -380,4 +381,96 @@ export function shouldRetryFocusReturn(
  */
 export function dialogTitleId(base: string): string {
   return `modal-title-${base}`
+}
+
+/** What Tab can stop on: controls that are neither disabled nor removed from the tab order. */
+export const TABBABLE = ":is(a[href], button, input, select, textarea, summary, [tabindex])" +
+  `:not(:disabled, [tabindex^="-"])`
+
+/**
+ * Numeric mirrors of `Node.DOCUMENT_POSITION_PRECEDING` and `Node.DOCUMENT_POSITION_FOLLOWING`,
+ * kept as literals so {@link tabWrapTarget} runs with no DOM global.
+ */
+const DOCUMENT_POSITION_PRECEDING = 2
+const DOCUMENT_POSITION_FOLLOWING = 4
+
+/** A DOM node shape {@link tabWrapTarget} needs: only `compareDocumentPosition`. */
+export interface PositionedNode {
+  compareDocumentPosition(other: PositionedNode): number
+}
+
+/**
+ * Choose which stop Tab should wrap to, or `undefined` when focus stays in the browser's order.
+ *
+ * Forward Tab wraps from the last stop (or a node following or contained by it) to the first;
+ * Shift+Tab wraps from the first stop (or a node preceding or containing it) to the last. An empty
+ * stop list or a missing active element wraps nowhere.
+ *
+ * @param stops Visible tabbable stops inside the container, in DOM order.
+ * @param active Currently focused node (`document.activeElement`).
+ * @param backward `true` for Shift+Tab, `false` for forward Tab.
+ * @returns The stop to focus, or `undefined` to let the browser handle Tab.
+ */
+export function tabWrapTarget<T extends PositionedNode>(
+  stops: readonly T[],
+  active: PositionedNode | null,
+  backward: boolean,
+): T | undefined {
+  const [edge, wrapTo, beyond] = backward
+    ? [stops[0], stops.at(-1), DOCUMENT_POSITION_PRECEDING]
+    : [stops.at(-1), stops[0], DOCUMENT_POSITION_FOLLOWING]
+  if (!edge || !wrapTo || !active) return undefined
+  if (active !== edge && !(edge.compareDocumentPosition(active) & beyond)) return undefined
+  return wrapTo
+}
+
+/**
+ * Whether a keyboard event should be checked for Tab wrapping inside a dialog.
+ *
+ * Ignores closed dialogs, events from a nested `<dialog>` or open popover, IME composition,
+ * already-prevented events, and modified chords (`Ctrl+Tab`, `Meta+Tab`, `Alt+Tab`).
+ *
+ * @param event The keyboard event.
+ * @param open Whether the dialog is still open.
+ * @param ownDialog Whether the event target's nearest `<dialog>` is this dialog.
+ * @param insidePopover Whether the event target sits inside an open `:popover-open` element.
+ * @returns `true` when {@link keepTabInside} should run.
+ */
+export function isTabWrapEvent(
+  event: {
+    key: string
+    isComposing?: boolean
+    defaultPrevented?: boolean
+    ctrlKey?: boolean
+    metaKey?: boolean
+    altKey?: boolean
+  },
+  open: boolean,
+  ownDialog: boolean,
+  insidePopover = false,
+): boolean {
+  if (!open || !ownDialog || insidePopover) return false
+  if (event.isComposing || event.defaultPrevented) return false
+  if (event.ctrlKey || event.metaKey || event.altKey) return false
+  return event.key === "Tab"
+}
+
+/**
+ * Keep Tab and Shift+Tab inside `container` by wrapping focus between its first and last visible
+ * tabbable stops belonging directly to `container`.
+ *
+ * @param event The Tab keyboard event.
+ * @param container The open `<dialog>` element.
+ */
+export function keepTabInside(event: KeyboardEvent, container: Element): void {
+  const stops = [...container.querySelectorAll<HTMLElement>(TABBABLE)].filter(
+    (stop) =>
+      stop.checkVisibility({ visibilityProperty: true }) &&
+      stop.closest("dialog") === container &&
+      !stop.closest("[inert]"),
+  )
+  const target = tabWrapTarget(stops, document.activeElement, event.shiftKey)
+  if (!target) return
+  event.preventDefault()
+  target.focus()
 }

@@ -14,11 +14,14 @@ import {
   escapeCloseStrategy,
   isBackdropClick,
   isDismissKey,
+  isTabWrapEvent,
   platformCloseHandler,
+  type PositionedNode,
   restoreFocus,
   shouldRetargetFocus,
   shouldRetryFocusReturn,
   supportsClosedBy,
+  tabWrapTarget,
 } from "./modal-internals.ts"
 import { applyScrollLock, clientWidthWithoutScrollbar, scrollLockPadding } from "./scroll-lock.ts"
 
@@ -951,5 +954,109 @@ describe("dialogTitleId", () => {
 
   it("names the element it belongs to, and stays a valid id", () => {
     expect(dialogTitleId("P0-7")).toBe("modal-title-P0-7")
+  })
+})
+
+describe("tabWrapTarget", () => {
+  const PRECEDING = 2
+  const FOLLOWING = 4
+  const CONTAINS = 8
+  const CONTAINED_BY = 16
+
+  /** Build a minimal DOM node stub whose `compareDocumentPosition` answers from a map. */
+  function node(positions: ReadonlyMap<PositionedNode, number> = new Map()): PositionedNode {
+    return {
+      compareDocumentPosition(other) {
+        return positions.get(other) ?? 0
+      },
+    }
+  }
+
+  it("wraps forward from the last stop to the first", () => {
+    const first = node()
+    const last = node()
+    expect(tabWrapTarget([first, last], last, false)).toBe(first)
+  })
+
+  it("wraps backward from the first stop to the last", () => {
+    const first = node()
+    const last = node()
+    expect(tabWrapTarget([first, last], first, true)).toBe(last)
+  })
+
+  it("keeps focus on the only stop in either direction", () => {
+    const only = node()
+    expect(tabWrapTarget([only], only, false)).toBe(only)
+    expect(tabWrapTarget([only], only, true)).toBe(only)
+  })
+
+  it("leaves middle stops to the browser", () => {
+    const middle = node()
+    const first = node(new Map([[middle, FOLLOWING]]))
+    const last = node(new Map([[middle, PRECEDING]]))
+    expect(tabWrapTarget([first, middle, last], middle, false)).toBeUndefined()
+    expect(tabWrapTarget([first, middle, last], middle, true)).toBeUndefined()
+  })
+
+  it("wraps forward from a node inside or after the last stop", () => {
+    const first = node()
+    const afterLast = node()
+    const insideLast = node()
+    const last = node(
+      new Map([
+        [afterLast, FOLLOWING],
+        [insideLast, CONTAINED_BY | FOLLOWING],
+      ]),
+    )
+    expect(tabWrapTarget([first, last], afterLast, false)).toBe(first)
+    expect(tabWrapTarget([first, last], insideLast, false)).toBe(first)
+  })
+
+  it("wraps backward from the dialog or a node before the first stop, not forward", () => {
+    const dialog = node()
+    const before = node()
+    const positions = new Map([
+      [dialog, CONTAINS | PRECEDING],
+      [before, PRECEDING],
+    ])
+    const first = node(positions)
+    const last = node(positions)
+    expect(tabWrapTarget([first, last], dialog, true)).toBe(last)
+    expect(tabWrapTarget([first, last], before, true)).toBe(last)
+    expect(tabWrapTarget([first, last], dialog, false)).toBeUndefined()
+    expect(tabWrapTarget([first, last], before, false)).toBeUndefined()
+  })
+
+  it("returns undefined for empty stops or a missing active element", () => {
+    const only = node()
+    expect(tabWrapTarget([], only, false)).toBeUndefined()
+    expect(tabWrapTarget([], only, true)).toBeUndefined()
+    expect(tabWrapTarget([only], null, false)).toBeUndefined()
+    expect(tabWrapTarget([only], null, true)).toBeUndefined()
+  })
+})
+
+describe("isTabWrapEvent", () => {
+  it("accepts plain Tab and Shift+Tab inside the open own dialog", () => {
+    expect(isTabWrapEvent({ key: "Tab" }, true, true)).toBe(true)
+    expect(isTabWrapEvent({ key: "Tab", isComposing: false, defaultPrevented: false }, true, true))
+      .toBe(true)
+  })
+
+  it("refuses closed dialogs, nested dialogs, and open popovers", () => {
+    expect(isTabWrapEvent({ key: "Tab" }, false, true)).toBe(false)
+    expect(isTabWrapEvent({ key: "Tab" }, true, false)).toBe(false)
+    expect(isTabWrapEvent({ key: "Tab" }, true, true, true)).toBe(false)
+  })
+
+  it("refuses composing, prevented, modified, and non-Tab events", () => {
+    expect(isTabWrapEvent({ key: "Tab", isComposing: true }, true, true)).toBe(false)
+    expect(isTabWrapEvent({ key: "Tab", defaultPrevented: true }, true, true)).toBe(false)
+    expect(isTabWrapEvent({ key: "Tab", ctrlKey: true }, true, true)).toBe(false)
+    expect(isTabWrapEvent({ key: "Tab", metaKey: true }, true, true)).toBe(false)
+    expect(isTabWrapEvent({ key: "Tab", altKey: true }, true, true)).toBe(false)
+    for (const key of ["Escape", "Enter", "tab", " "]) {
+      expect(isTabWrapEvent({ key }, true, true), key).toBe(false)
+    }
   })
 })

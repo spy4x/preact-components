@@ -14,6 +14,8 @@ import {
   escapeCloseStrategy,
   type FocusableElement,
   isDismissKey,
+  isTabWrapEvent,
+  keepTabInside,
   platformCloseHandler,
   restoreFocus,
   shouldRetargetFocus,
@@ -152,9 +154,11 @@ export interface ModalProps {
  * moves into it; Escape closes it through the port the parent passed most recently; focus lands
  * back on the trigger; a backdrop click closes it; a `ConfirmDialog` that refuses Escape stays open,
  * with `closedby` honoured and without it; and the scroll lock pads the body, keeps that padding
- * under a second overlay and gives the page its own styles back. No check presses Tab inside an
- * open dialog, so focus containment rests on `showModal()` alone, and none measures that the
- * padding equals the scrollbar's width.
+ * under a second overlay and gives the page its own styles back. Tab from the last stop wraps to
+ * the first, Shift+Tab from the first wraps to the last, and Escape closes the dialog after
+ * wrapping; `pages/e2e/ui/modal.spec.ts` covers that with real Tab presses, plus a single-control
+ * dialog, a nested `ConfirmDialog`, and an open `HelpPopover`. No check measures that the padding
+ * equals the scrollbar's width.
  *
  * **The focus restore, and why it stays.** The `target.focus()` in the effect's cleanup is for an
  * engine that does not hand focus back when a dialog closes. Chromium does, so no check covers the
@@ -389,15 +393,15 @@ export function Modal(
     const onKeyDown = (event: KeyboardEvent) => {
       // The dialog may already be closing down a path that did not refresh this render, which is what
       // the second argument rules out.
-      const ownDialog = (event.target as Element | null)?.closest("dialog") === dialog
-      if (
-        !isDismissKey(
-          event,
-          dialog.open || dialog.matches(":modal"),
-          ownDialog,
-          escapeStrategy.listensForCancel,
-        )
-      ) return
+      const target = event.target as Element | null
+      const ownDialog = target?.closest("dialog") === dialog
+      const isModalOpen = dialog.open || dialog.matches(":modal")
+      const insidePopover = Boolean(target?.closest(":popover-open"))
+      if (isTabWrapEvent(event, isModalOpen, ownDialog, insidePopover)) {
+        keepTabInside(event, dialog)
+        return
+      }
+      if (!isDismissKey(event, isModalOpen, ownDialog, escapeStrategy.listensForCancel)) return
       requestClose(dialog)
     }
 
