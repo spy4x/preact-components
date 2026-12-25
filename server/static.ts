@@ -8,7 +8,7 @@
  *   `StaticFilesOptions.unversionedCacheControl` says otherwise;
  * - an address with another build's id answers `307` to the same address without it;
  * - a `Range` request answers `206` with the requested byte range, or `416` when unsatisfiable,
- *   and every response advertises `Accept-Ranges: bytes`;
+ *   and `200`, `206`, `304` and `416` responses advertise `Accept-Ranges: bytes`;
  * - a method other than `GET` and `HEAD` answers `405`.
  *
  * The server entry hands it the build's list (`setStaticFiles`); without one, as in development,
