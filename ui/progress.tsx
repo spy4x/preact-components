@@ -100,7 +100,8 @@ export function clampProgress(
  *
  * One decimal place, which is all a progress bar paints: `Math.round(0.42 * 1000) / 10` is `42`,
  * and `<Progress value={1} max={3} />` is `33.3` rather than the `33.300000000000004` that
- * `fraction * 100` produces for `1 / 3`. A `null` fraction gives `0`; Progress omits that fill.
+ * `fraction * 100` produces for `1 / 3`. A `null` fraction gives `0`; Progress draws a striped
+ * indeterminate fill instead.
  *
  * @param fraction Completion fraction, `0…1`; clamped here, so a stray value cannot exceed 100.
  * @returns The percentage as a number, safe to interpolate into `width: <n>%`.
