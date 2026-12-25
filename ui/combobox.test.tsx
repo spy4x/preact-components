@@ -1192,6 +1192,28 @@ describe("Combobox markup", () => {
     expect(html).toContain('type="button"')
   })
 
+  it("sizes the clear button for a 44 px touch target on mobile and 36 px from sm", () => {
+    const html = render(<Combobox items={items} value="ETH" onChange={() => {}} />)
+    const input = html.match(/<input[^>]*class="([^"]*)"/)?.[1]?.split(" ") ?? []
+    const wrapper = html.match(/<div class="([^"]*)"><button[^>]*aria-label="Clear selection"/)?.[1]
+      ?.split(" ") ?? []
+    const clear = html.match(/<button[^>]*class="([^"]*)"[^>]*aria-label="Clear selection"/)?.[1]
+      ?.split(" ") ?? []
+
+    expect(input).toContain("pe-16")
+    expect(wrapper).toEqual(expect.arrayContaining(["end-1", "sm:end-3", "pointer-events-none"]))
+    expect(wrapper).not.toContain("gap-1")
+    expect(clear).toEqual(
+      expect.arrayContaining([
+        "size-11",
+        "sm:size-9",
+        "pointer-events-auto",
+        "focus-visible:ring-inset",
+      ]),
+    )
+    expect(clear).not.toContain("size-7")
+  })
+
   it("renders the clear button when only the query has content", () => {
     expect(render(<Combobox items={items} onChange={() => {}} query="bt" />))
       .toContain('aria-label="Clear selection"')

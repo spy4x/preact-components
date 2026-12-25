@@ -444,10 +444,182 @@ function prehydrationTextSpecs(): Spec[] {
   }))
 }
 
+/**
+ * Checks that the clear button and chevron sit inside the input's inline-end padding and border
+ * zone without overlapping the text content box or each other. Returns the chevron's distance from
+ * the input's inline-end outer edge.
+ */
+async function assertTrailingControls(
+  field: Locator,
+  clear: Locator,
+  chevron: Locator,
+  rtl: boolean,
+  state: string,
+): Promise<number> {
+  const layout = await field.evaluate((input, { clearEl, chevronEl }) => {
+    const style = getComputedStyle(input)
+    return {
+      input: input.getBoundingClientRect().toJSON(),
+      clear: clearEl.getBoundingClientRect().toJSON(),
+      chevron: chevronEl.getBoundingClientRect().toJSON(),
+      paddingLeft: Number.parseFloat(style.paddingLeft),
+      paddingRight: Number.parseFloat(style.paddingRight),
+      borderLeft: Number.parseFloat(style.borderLeftWidth),
+      borderRight: Number.parseFloat(style.borderRightWidth),
+    }
+  }, {
+    clearEl: await clear.elementHandle() ?? (() => {
+      throw new Error(`${state}: missing clear button`)
+    })(),
+    chevronEl: await chevron.elementHandle() ?? (() => {
+      throw new Error(`${state}: missing chevron`)
+    })(),
+  })
+
+  if (rtl) {
+    const textEnd = layout.input.left + layout.borderLeft + layout.paddingLeft
+    if (layout.clear.right > textEnd) {
+      throw new Error(
+        `${state}: clear button (${layout.clear.right}) enters RTL text box (end ${textEnd})`,
+      )
+    }
+    if (layout.chevron.right > layout.clear.left) {
+      throw new Error(
+        `${state}: chevron (${layout.chevron.right}) overlaps clear (${layout.clear.left})`,
+      )
+    }
+    if (layout.chevron.left < layout.input.left) {
+      throw new Error(
+        `${state}: chevron (${layout.chevron.left}) leaves input edge (${layout.input.left})`,
+      )
+    }
+    return layout.chevron.left - layout.input.left
+  }
+
+  const textEnd = layout.input.right - layout.borderRight - layout.paddingRight
+  if (layout.clear.left < textEnd) {
+    throw new Error(
+      `${state}: clear button (${layout.clear.left}) enters LTR text box (end ${textEnd})`,
+    )
+  }
+  if (layout.clear.right > layout.chevron.left) {
+    throw new Error(
+      `${state}: clear button (${layout.clear.right}) overlaps chevron (${layout.chevron.left})`,
+    )
+  }
+  if (layout.chevron.right > layout.input.right) {
+    throw new Error(
+      `${state}: chevron (${layout.chevron.right}) leaves input edge (${layout.input.right})`,
+    )
+  }
+  return layout.input.right - layout.chevron.right
+}
+
+/**
+ * Checks that the clear button meets touch-target sizes on mobile and desktop and keeps both
+ * trailing controls clear of the text box and clickable through to the input in LTR and RTL.
+ */
+function clearTargetSpecs(): Spec[] {
+  return [{
+    name:
+      "Combobox: clear button is 44 px on mobile and 36 px on desktop, clear of text in LTR and RTL",
+    pageId: "ui",
+    run: async (page) => {
+      const checkDirection = async (rtl: boolean) => {
+        const dir = rtl ? "RTL" : "LTR"
+        if (rtl) {
+          await page.goto(new URL("?dir=rtl#/ui", page.url()).href)
+          await page.locator(`html[dir="rtl"][data-hydrated="true"]`).waitFor()
+        }
+        const field = page.locator("#guide-combobox-coin")
+        const wrapper = field.locator("xpath=..")
+        const clear = wrapper.getByRole("button")
+        const chevron = wrapper.locator("svg[aria-hidden='true']").last()
+
+        await page.setViewportSize({ width: 1440, height: 900 })
+        await field.scrollIntoViewIfNeeded()
+        const desktopBox = await clear.boundingBox()
+        if (!desktopBox || desktopBox.width < 36 || desktopBox.height < 36) {
+          throw new Error(`${dir} 1440 px: clear button is ${JSON.stringify(desktopBox)}`)
+        }
+        await assertTrailingControls(field, clear, chevron, rtl, `${dir} 1440 px selected`)
+
+        for (const width of [390, 360]) {
+          await page.setViewportSize({ width, height: 844 })
+          await field.scrollIntoViewIfNeeded()
+          const mobileBox = await clear.boundingBox()
+          if (!mobileBox || mobileBox.width < 44 || mobileBox.height < 44) {
+            throw new Error(`${dir} ${width} px: clear button is ${JSON.stringify(mobileBox)}`)
+          }
+          await assertTrailingControls(field, clear, chevron, rtl, `${dir} ${width} px selected`)
+        }
+
+        await page.setViewportSize({ width: 390, height: 844 })
+        await field.scrollIntoViewIfNeeded()
+        const filledOffset = await assertTrailingControls(
+          field,
+          clear,
+          chevron,
+          rtl,
+          `${dir} 390 px filled`,
+        )
+
+        const longQuery = rtl
+          ? "بيتكوين إيثيريوم سولانا كاردانو بولكادوت أفالانش تشينلينك"
+          : "Bitcoin Ethereum Solana Cardano Polkadot Avalanche Chainlink"
+        await field.fill(longQuery)
+        await field.and(page.locator(`[aria-expanded="true"]`)).waitFor()
+        await assertTrailingControls(field, clear, chevron, rtl, `${dir} 390 px long query`)
+
+        await field.press("Escape")
+        await field.and(page.locator(`[aria-expanded="false"]`)).waitFor()
+        const chevronBox = await chevron.boundingBox()
+        if (!chevronBox) throw new Error(`${dir} 390 px: chevron has no box`)
+        await page.mouse.click(
+          chevronBox.x + chevronBox.width / 2,
+          chevronBox.y + chevronBox.height / 2,
+        )
+        await field.and(page.locator(`[aria-expanded="true"]`)).waitFor()
+
+        await clear.click()
+        await clear.waitFor({ state: "detached" })
+        const focused = await page.evaluate(() => document.activeElement?.id ?? "nothing")
+        if (focused !== "guide-combobox-coin") {
+          throw new Error(`${dir} 390 px: clear left focus on "${focused}"`)
+        }
+        await field.and(page.locator(`[aria-expanded="false"]`)).waitFor()
+
+        const emptyOffset = await field.evaluate(
+          (input, chevronEl) => {
+            const inputRect = input.getBoundingClientRect()
+            const chevronRect = chevronEl.getBoundingClientRect()
+            return getComputedStyle(input).direction === "rtl"
+              ? chevronRect.left - inputRect.left
+              : inputRect.right - chevronRect.right
+          },
+          await chevron.elementHandle() ?? (() => {
+            throw new Error(`${dir} 390 px: missing chevron after clear`)
+          })(),
+        )
+        if (Math.abs(emptyOffset - filledOffset) > 0.5) {
+          throw new Error(
+            `${dir} 390 px: chevron moved from ${filledOffset} px to ${emptyOffset} px after clear`,
+          )
+        }
+      }
+
+      await checkDirection(false)
+      await checkDirection(true)
+      return await axeCleanIn(page, `div:has(> div > #guide-combobox-coin)`)
+    },
+  }]
+}
+
 export const specs: readonly Spec[] = [
   ...comboboxAndFormGapSpecs(),
   ...disabledOptionSpecs(),
   ...prehydrationTextSpecs(),
+  ...clearTargetSpecs(),
   {
     name: "Combobox: the clear button reached by Tab shows the house focus ring, not an outline",
     pageId: "ui",

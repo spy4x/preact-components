@@ -931,6 +931,7 @@ export const CLASSES: readonly string[] = [
   "sm:contents",
   "sm:end-1",
   "sm:end-2",
+  "sm:end-3",
   "sm:flex-1",
   "sm:flex-row",
   "sm:flex-wrap",
