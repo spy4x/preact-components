@@ -1,10 +1,13 @@
+import { useSignal } from "@preact/signals"
 import { join } from "@spy4x/preact-cn/join"
-import { hhmmInTz, isoDateInTz, validTimeZoneOr, zonedDateTime, zoneLabel } from "@spy4x/time/tz"
+import { hhmmInTz, isoDateInTz, validTimeZoneOr, zoneLabel } from "@spy4x/time/tz"
 import type { ComponentChildren, JSX } from "preact"
-import { Field } from "./field.tsx"
-import { Input } from "./input.tsx"
-import { useLabels } from "./i18n.tsx"
+import { useEffect, useRef } from "preact/hooks"
 import { Isolated } from "./bdi.tsx"
+import { resolveDateTimeInput } from "./date-time-field-internals.ts"
+import { Field } from "./field.tsx"
+import { useLabels } from "./i18n.tsx"
+import { Input } from "./input.tsx"
 
 /** The words a {@link DateTimeField} shows. */
 export interface DateTimeFieldLabels {
@@ -85,8 +88,36 @@ export function DateTimeField(
   const words = useLabels("DateTimeField", DATE_TIME_FIELD_LABELS, labels, { zone: ["zone"] })
   const zone = validTimeZoneOr(timeZone, "UTC")
   const instant = toInstant(value)
+  const propWall = instant ? wallClock(instant, zone) : ""
+  const draft = useSignal<string | null>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
   const zoneId = `${id}-zone`
   const invalid = typeof error === "string" && error.length > 0
+
+  function applyInput(el: HTMLInputElement) {
+    const next = resolveDateTimeInput(el.value, zone, el.validity.badInput)
+    if (next.kind === "clear") {
+      draft.value = null
+      onChange(null)
+    } else if (next.kind === "commit") {
+      draft.value = null
+      onChange(next.instant)
+    } else {
+      draft.value = next.text
+    }
+  }
+
+  useEffect(() => {
+    draft.value = null
+  }, [value, zone])
+
+  useEffect(() => {
+    const el = inputRef.current
+    if (el && (el.value !== propWall || el.validity.badInput)) {
+      applyInput(el)
+    }
+  }, [])
+
   return (
     <Field
       id={id}
@@ -100,10 +131,11 @@ export function DateTimeField(
       {(wiring) => (
         <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
           <Input
+            ref={inputRef}
             id={wiring.id}
             type="datetime-local"
             step={60}
-            value={instant ? wallClock(instant, zone) : ""}
+            value={draft.value ?? propWall}
             min={localBound(min, zone)}
             max={localBound(max, zone)}
             required={required}
@@ -111,7 +143,14 @@ export function DateTimeField(
             aria-invalid={invalid ? true : undefined}
             aria-describedby={join(zoneId, wiring["aria-describedby"])}
             class="w-auto max-w-full"
-            onInput={(event) => onChange(fromWallClock(event.currentTarget.value, zone))}
+            onInput={(event) => applyInput(event.currentTarget)}
+            onBlur={() => {
+              draft.value = null
+              const el = inputRef.current
+              if (el && (el.value !== propWall || el.validity.badInput)) {
+                el.value = propWall
+              }
+            }}
           />
           <span id={zoneId} class="text-sm text-muted">
             <Isolated message={words.zone} value={zoneLabel(zone, instant ?? new Date())} />
@@ -138,18 +177,4 @@ function wallClock(instant: Date, zone: string): string {
 function localBound(value: string | undefined, zone: string): string | undefined {
   const instant = toInstant(value)
   return instant ? wallClock(instant, zone) : undefined
-}
-
-/**
- * The instant a `datetime-local` value names in `zone`, as an ISO string, or `null` for an empty
- * or unreadable value (a browser that is still between keystrokes reports `""`).
- */
-function fromWallClock(text: string, zone: string): string | null {
-  const match = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec(text)
-  if (!match) return null
-  try {
-    return zonedDateTime(match[1], match[2], zone).toISOString()
-  } catch {
-    return null
-  }
 }

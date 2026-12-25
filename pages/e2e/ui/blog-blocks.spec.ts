@@ -248,6 +248,166 @@ function blogBlockSpecs(): Spec[] {
         return `${wall} in Berlin is ${expected}`
       },
     },
+    {
+      name:
+        "DateTimeField: typing a year digit by digit keeps the date and stores the new instant (#2447)",
+      pageId: "ui",
+      run: async (page) => {
+        const input = page.locator("#guide-publish-at")
+        const stored = page.locator(`[data-e2e="date-time-field-value"]`)
+        await stored.filter({ hasText: "Stored: 2026-10-25T08:30:00.000Z" }).waitFor()
+        // Record every text the stored note shows, so even a transient clear or sub-1000 year fails.
+        await stored.evaluate((node) => {
+          const seen = [node.textContent ?? ""]
+          ;(globalThis as { __dtfSeen?: string[] }).__dtfSeen = seen
+          const observer = new MutationObserver(() => seen.push(node.textContent ?? ""))
+          observer.observe(node, { childList: true, characterData: true, subtree: true })
+          ;(globalThis as { __dtfObserver?: MutationObserver }).__dtfObserver = observer
+        })
+        const yearIndex = await page.evaluate(() => {
+          const parts = new Intl.DateTimeFormat(navigator.language).formatToParts(
+            new Date(2026, 9, 25),
+          ).filter((part) => part.type === "year" || part.type === "month" || part.type === "day")
+          return parts.findIndex((part) => part.type === "year")
+        })
+        if (yearIndex < 0) throw new Error("could not find the year segment for this locale")
+        await input.focus()
+        for (let i = 0; i < yearIndex; i++) await page.keyboard.press("ArrowRight")
+        const snapshots: string[] = []
+        for (const digit of ["2", "0", "2"]) {
+          await page.keyboard.press(digit)
+          const state = await input.evaluate((el: HTMLInputElement) => ({
+            value: el.value,
+            badInput: el.validity.badInput,
+          }))
+          const text = (await stored.innerText()).trim()
+          snapshots.push(
+            `after "${digit}": input="${state.value}" badInput=${state.badInput} stored="${text}"`,
+          )
+          if (text !== "Stored: 2026-10-25T08:30:00.000Z") {
+            throw new Error(`stored changed while typing year (${snapshots.join("; ")})`)
+          }
+        }
+        await page.keyboard.press("7")
+        const expected = zonedDateTime("2027-10-25", "09:30", "Europe/Berlin").toISOString()
+        await stored.filter({ hasText: `Stored: ${expected}` }).waitFor()
+        const wall = await input.inputValue()
+        if (wall !== "2027-10-25T09:30") {
+          throw new Error(
+            `the input shows "${wall}", not "2027-10-25T09:30" (${snapshots.join("; ")})`,
+          )
+        }
+        const seen = await page.evaluate(() => {
+          const w = globalThis as { __dtfSeen?: string[]; __dtfObserver?: MutationObserver }
+          w.__dtfObserver?.disconnect()
+          return w.__dtfSeen ?? []
+        })
+        const bad = seen.filter((text) => text.includes("none") || /\b0\d{3}-/.test(text))
+        if (bad.length > 0) {
+          throw new Error(
+            `stored flashed invalid values: ${JSON.stringify(bad)} (all: ${JSON.stringify(seen)})`,
+          )
+        }
+        return `${snapshots.join("; ")}; final=${wall} -> ${expected}`
+      },
+    },
+    {
+      name: "DateTimeField: blurring after a partial year restores the last stored moment (#2447)",
+      pageId: "ui",
+      run: async (page) => {
+        const input = page.locator("#guide-publish-at")
+        const stored = page.locator(`[data-e2e="date-time-field-value"]`)
+        await stored.filter({ hasText: "Stored: 2026-10-25T08:30:00.000Z" }).waitFor()
+        const yearIndex = await page.evaluate(() => {
+          const parts = new Intl.DateTimeFormat(navigator.language).formatToParts(
+            new Date(2026, 9, 25),
+          ).filter((part) => part.type === "year" || part.type === "month" || part.type === "day")
+          return parts.findIndex((part) => part.type === "year")
+        })
+        await input.focus()
+        for (let i = 0; i < yearIndex; i++) await page.keyboard.press("ArrowRight")
+        await page.keyboard.press("2")
+        await page.keyboard.press("0")
+        const midText = (await stored.innerText()).trim()
+        if (midText !== "Stored: 2026-10-25T08:30:00.000Z") {
+          throw new Error(`stored changed on partial year: "${midText}"`)
+        }
+        await input.blur()
+        const after = await input.evaluate((el: HTMLInputElement) => ({
+          value: el.value,
+          badInput: el.validity.badInput,
+        }))
+        if (after.value !== "2026-10-25T09:30" || after.badInput) {
+          throw new Error(
+            `blur did not restore 2026-10-25T09:30: value="${after.value}" badInput=${after.badInput}`,
+          )
+        }
+        const finalText = (await stored.innerText()).trim()
+        if (finalText !== "Stored: 2026-10-25T08:30:00.000Z") {
+          throw new Error(`stored changed on blur: "${finalText}"`)
+        }
+        return `restored ${after.value}, ${finalText}`
+      },
+    },
+    {
+      name: "DateTimeField: clearing the field reports null (#2447)",
+      pageId: "ui",
+      run: async (page) => {
+        const input = page.locator("#guide-publish-at")
+        const stored = page.locator(`[data-e2e="date-time-field-value"]`)
+        await stored.filter({ hasText: "Stored: 2026-10-25T08:30:00.000Z" }).waitFor()
+        await input.fill("")
+        await stored.filter({ hasText: "Stored: none" }).waitFor()
+        const value = await input.inputValue()
+        if (value !== "") throw new Error(`cleared input holds "${value}"`)
+        return "cleared to Stored: none"
+      },
+    },
+    {
+      name:
+        "DateTimeField: clearing only the year segment keeps the stored moment and blur restores it (#2447)",
+      pageId: "ui",
+      run: async (page) => {
+        const input = page.locator("#guide-publish-at")
+        const stored = page.locator(`[data-e2e="date-time-field-value"]`)
+        await stored.filter({ hasText: "Stored: 2026-10-25T08:30:00.000Z" }).waitFor()
+        const yearIndex = await page.evaluate(() => {
+          const parts = new Intl.DateTimeFormat(navigator.language).formatToParts(
+            new Date(2026, 9, 25),
+          ).filter((part) => part.type === "year" || part.type === "month" || part.type === "day")
+          return parts.findIndex((part) => part.type === "year")
+        })
+        await input.focus()
+        for (let i = 0; i < yearIndex; i++) await page.keyboard.press("ArrowRight")
+        await page.keyboard.press("Backspace")
+        const mid = await input.evaluate((el: HTMLInputElement) => ({
+          value: el.value,
+          badInput: el.validity.badInput,
+        }))
+        const midText = (await stored.innerText()).trim()
+        if (midText !== "Stored: 2026-10-25T08:30:00.000Z") {
+          throw new Error(
+            `clearing year segment changed stored to "${midText}" (value="${mid.value}" badInput=${mid.badInput})`,
+          )
+        }
+        if (!mid.badInput) {
+          throw new Error(
+            `expected badInput=true after clearing year segment, got value="${mid.value}"`,
+          )
+        }
+        await input.blur()
+        const after = await input.evaluate((el: HTMLInputElement) => ({
+          value: el.value,
+          badInput: el.validity.badInput,
+        }))
+        if (after.value !== "2026-10-25T09:30" || after.badInput) {
+          throw new Error(
+            `blur did not restore 2026-10-25T09:30: value="${after.value}" badInput=${after.badInput}`,
+          )
+        }
+        return `during clear: value="${mid.value}" badInput=${mid.badInput}; after blur: ${after.value}`
+      },
+    },
     ...([390, 1280] as const).map((width): Spec => ({
       name: `PostList: a 1000×420 cover shows whole in its own shape, uncropped, at ${width} px` +
         (width === 390 ? ", full width above the text" : ", 224 px wide beside the text"),
