@@ -3,6 +3,12 @@ import { describe, it } from "@std/testing/bdd"
 import { render } from "preact-render-to-string"
 import { Field } from "./field.tsx"
 import { addTags, splitTagText, TagInput, tagInputKeyAction, tagSuggestions } from "./tag-input.tsx"
+import {
+  blurDraftAction,
+  draftToTags,
+  isTagInputMissing,
+  leavesTagInput,
+} from "./tag-input-internals.ts"
 
 /** A key press with no modifier held. */
 const key = (name: string) => ({ key: name, altKey: false, ctrlKey: false, metaKey: false })
@@ -148,6 +154,59 @@ describe("tagInputKeyAction", () => {
 
   it("leaves a letter to the field", () => {
     expect(tagInputKeyAction(key("a"), closed, 0, "")).toBeUndefined()
+  })
+
+  it("ignores Enter and Escape while an input method is composing", () => {
+    const open = { activeIndex: 0, isOpen: true }
+    expect(tagInputKeyAction({ ...key("Enter"), isComposing: true }, open, 2, "wo")).toBeUndefined()
+    expect(
+      tagInputKeyAction({ ...key("Enter"), isComposing: false, keyCode: 229 }, open, 2, "wo"),
+    ).toBeUndefined()
+    expect(tagInputKeyAction({ ...key("Escape"), isComposing: true }, open, 2, "wo"))
+      .toBeUndefined()
+  })
+})
+
+describe("isTagInputMissing", () => {
+  it("reports missing only when required, empty, and the draft has no tags", () => {
+    expect(isTagInputMissing(true, 0, "")).toBe(true)
+    expect(isTagInputMissing(true, 0, "   ")).toBe(true)
+    expect(isTagInputMissing(true, 0, ",")).toBe(true)
+    expect(isTagInputMissing(true, 0, " , , ")).toBe(true)
+    expect(isTagInputMissing(true, 0, "urgent")).toBe(false)
+    expect(isTagInputMissing(true, 1, "")).toBe(false)
+    expect(isTagInputMissing(false, 0, "")).toBe(false)
+  })
+})
+
+describe("blurDraftAction", () => {
+  it("commits on non-pointer blur outside, defers while a pointer press is down, and skips window blur or inside focus", () => {
+    expect(blurDraftAction(true, false, false)).toBe("commit")
+    expect(blurDraftAction(true, false, true)).toBe("defer")
+    expect(blurDraftAction(true, true, false)).toBe("none")
+    expect(blurDraftAction(true, true, true)).toBe("none")
+    expect(blurDraftAction(false, false, false)).toBe("none")
+    expect(blurDraftAction(false, false, true)).toBe("none")
+  })
+})
+
+describe("leavesTagInput", () => {
+  it("treats null and outside targets as leaving, and inside targets as staying", () => {
+    const inside = {} as Node
+    const outside = {} as Node
+    const root = { contains: (node: Node | null) => node === inside }
+    expect(leavesTagInput(root, null)).toBe(true)
+    expect(leavesTagInput(root, outside)).toBe(true)
+    expect(leavesTagInput(root, inside)).toBe(false)
+    expect(leavesTagInput(null, outside)).toBe(false)
+  })
+})
+
+describe("draftToTags", () => {
+  it("trims a single word, drops blank text, and splits comma-separated text", () => {
+    expect(draftToTags("  urgent ")).toEqual(["urgent"])
+    expect(draftToTags("   ")).toEqual([])
+    expect(draftToTags("a, b,, c, ")).toEqual(["a", "b", "c"])
   })
 })
 

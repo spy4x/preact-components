@@ -2796,7 +2796,8 @@ no tag, and the next fresh press does. Pasting `"a, b, c"` adds `a` and `b` and 
 The suggestion list is `Combobox`'s: the same roles, states, option rows and arrow keys, with rows
 44 px tall. Chosen tags are left out of it. Typing does not highlight a suggestion, so Enter adds what was typed unless an
 arrow key chose a suggestion first. Escape on an open list closes it and drops the typed text, as in
-`Combobox`; with no list showing, Escape leaves the text alone. Text still in the field when focus leaves it is not added.
+`Combobox`; with no list showing, Escape leaves the text alone. Text still in the field when focus
+leaves the text field outside the control or the surrounding form submits is added as a tag; blank text is discarded.
 As in `Combobox`, the suggestions wait for a word an input method is still composing, and a comma
 inside it adds no tag until the word is finished.
 
