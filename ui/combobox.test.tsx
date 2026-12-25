@@ -1,6 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import { type ComponentChildren, render as mountRender } from "preact"
+import { render as mountRender } from "preact"
 import { render } from "preact-render-to-string"
 import { act } from "preact/test-utils"
 import {
@@ -28,60 +28,48 @@ import {
   selectableIndex,
   typingState,
 } from "./combobox-internals.ts"
-import { ComboboxListboxItems, itemIndex, selectionIndex } from "./combobox-listbox.tsx"
 
-/** Render the open listbox's items using the internal helper `Combobox` renders while open. */
-function renderOpenListbox<T>(props: {
-  id?: string
-  items: readonly T[]
-  value?: T | null
-  query?: string
-  getLabel?: (item: T) => string
-  filter?: (items: readonly T[], query: string) => readonly T[]
-  aliasesOf?: (item: T) => readonly string[]
-  groupOf?: (item: T) => ComboboxGroup | null | undefined
-  isGroupLead?: (item: T) => boolean
-  onCreate?: (query: string) => void
-  renderOption?: (item: T, state: { selected: boolean; active: boolean }) => unknown
-  isItemDisabled?: (item: T) => boolean
-  active?: number
-  disabled?: boolean
-  loading?: boolean
-}): string {
-  const id = props.id ?? "P0-0"
-  const getText = props.getLabel ?? (defaultGetLabel as (item: T) => string)
-  const query = props.query ?? ""
-  const visible = props.filter
-    ? props.filter(props.items, query)
-    : filterItems(props.items, query, getText, props.aliasesOf)
-  const sections = comboboxSections(visible, props.items, props.groupOf, props.isGroupLead)
-  const positions = itemIndex(props.items)
-  const selectedIndex = selectionIndex(positions, props.value)
-  const wanted = fold(query.trim())
-  const creates = !props.disabled && !props.loading && props.onCreate !== undefined &&
-    wanted !== "" && !props.items.some((item) => fold(getText(item).trim()) === wanted)
-  return render(
-    <ul>
-      <ComboboxListboxItems
-        id={id}
-        optionId={(index) => comboboxOptionId(id, index)}
-        sections={sections}
-        positions={positions}
-        selectedIndex={selectedIndex}
-        active={props.active ?? -1}
-        creates={creates}
-        creating={false}
-        createLabel={`Create “${query.trim()}”`}
-        getText={getText}
-        isDisabled={(item) => props.isItemDisabled?.(item) === true}
-        renderOption={props.renderOption as
-          | ((item: T, state: { selected: boolean; active: boolean }) => ComponentChildren)
-          | undefined}
-        onSelect={() => {}}
-        onCreate={() => {}}
-      />
-    </ul>,
-  )
+/** Mount a real `<Combobox />`, open it with `Alt+ArrowDown`, and return its listbox markup. */
+function renderOpenCombobox<T>(
+  props: Omit<Parameters<typeof Combobox<T>>[0], "onChange"> & {
+    onChange?: (value: T | null) => void
+  },
+): string {
+  const prevDocument = (globalThis as { document?: unknown }).document
+  const doc = new StubDocument()
+  const host = doc.createElement("div")
+  doc.body.appendChild(host)
+  Object.assign(globalThis, { document: doc })
+  try {
+    act(() => {
+      mountRender(
+        <Combobox {...props} onChange={props.onChange ?? (() => {})} />,
+        host as unknown as Element,
+      )
+    })
+    const input = host.findByAttr("role", "combobox")
+    if (!input) throw new Error("combobox input not mounted")
+    act(() => {
+      input.dispatchEvent(
+        Object.assign(new Event("keydown", { cancelable: true }), {
+          key: "ArrowDown",
+          ctrlKey: false,
+          metaKey: false,
+          altKey: true,
+        }),
+      )
+    })
+    if (input.getAttribute("aria-expanded") !== "true") {
+      throw new Error("combobox did not open on Alt+ArrowDown")
+    }
+    const listbox = host.findByAttr("role", "listbox")
+    if (!listbox) throw new Error("combobox listbox not mounted")
+    return listbox.outerHTML
+  } finally {
+    act(() => mountRender(null, host as unknown as Element))
+    if (prevDocument === undefined) delete (globalThis as { document?: unknown }).document
+    else (globalThis as { document?: unknown }).document = prevDocument
+  }
 }
 
 /** Closed, nothing highlighted: the state every reducer case starts from unless it says otherwise. */
@@ -642,6 +630,44 @@ function readsPerRender(count: number): number {
   return reads()
 }
 
+/** Element reads the combobox makes when opening `count` items with the last one selected. */
+function readsWhenOpened(count: number): number {
+  const { items, reads } = countingItems(labels(count))
+  const prevDocument = (globalThis as { document?: unknown }).document
+  const doc = new StubDocument()
+  const host = doc.createElement("div")
+  doc.body.appendChild(host)
+  Object.assign(globalThis, { document: doc })
+  try {
+    act(() => {
+      mountRender(
+        <Combobox items={items} value={items[count - 1]} onChange={() => {}} />,
+        host as unknown as Element,
+      )
+    })
+    const beforeOpen = reads()
+    const input = host.findByAttr("role", "combobox")!
+    act(() => {
+      input.dispatchEvent(
+        Object.assign(new Event("keydown", { cancelable: true }), {
+          key: "ArrowDown",
+          ctrlKey: false,
+          metaKey: false,
+          altKey: true,
+        }),
+      )
+    })
+    if (input.getAttribute("aria-expanded") !== "true") {
+      throw new Error("combobox did not open on Alt+ArrowDown")
+    }
+    return reads() - beforeOpen
+  } finally {
+    act(() => mountRender(null, host as unknown as Element))
+    if (prevDocument === undefined) delete (globalThis as { document?: unknown }).document
+    else (globalThis as { document?: unknown }).document = prevDocument
+  }
+}
+
 describe("Combobox render cost", () => {
   it("reads the item list once per render, not once per option", () => {
     const size = 200
@@ -662,6 +688,25 @@ describe("Combobox render cost", () => {
 
     // Three times the items must not cost nine times the reads: 100 -> 300 items is 9x for a
     // per-row scan and 3x for a single pass.
+    expect(
+      ratio,
+      `3x the items cost ${
+        ratio.toFixed(2)
+      }x the item reads (${small} -> ${large}); a per-row scan costs 9x`,
+    ).toBeLessThanOrEqual(6)
+  })
+
+  it("reads the item list linearly when open, not once per option", () => {
+    const size = 200
+    const total = readsWhenOpened(size)
+    const small = readsWhenOpened(100)
+    const large = readsWhenOpened(300)
+    const ratio = large / small
+
+    expect(
+      total,
+      `opening ${size} options read the item array ${total} times; positions.get keeps it O(n)`,
+    ).toBeLessThanOrEqual(4 * size)
     expect(
       ratio,
       `3x the items cost ${
@@ -781,7 +826,7 @@ describe("Combobox markup", () => {
   })
 
   it("marks the selected option and only that one", () => {
-    const html = renderOpenListbox({ items, value: "ETH" })
+    const html = renderOpenCombobox({ items, value: "ETH" })
 
     expect(html.match(/aria-selected="true"/g)?.length).toBe(1)
     expect(html.match(/aria-selected="false"/g)?.length).toBe(2)
@@ -790,7 +835,7 @@ describe("Combobox markup", () => {
   })
 
   it("marks the selected rows through the item index, duplicates included", () => {
-    const html = renderOpenListbox({ items: ["BTC", "ETH", "BTC"], value: "BTC" })
+    const html = renderOpenCombobox({ items: ["BTC", "ETH", "BTC"], value: "BTC" })
 
     // `items.indexOf("BTC")` reports 0 for both rows, and the index keeps that first-occurrence
     // rule: the duplicate rows stay selected exactly as they did before the lookup changed.
@@ -798,14 +843,14 @@ describe("Combobox markup", () => {
   })
 
   it("treats a NaN selection as no selection, as indexOf does", () => {
-    const html = renderOpenListbox({ items: [1, Number.NaN, 3], value: Number.NaN })
+    const html = renderOpenCombobox({ items: [1, Number.NaN, 3], value: Number.NaN })
 
     expect(html.match(/aria-selected="true"/g)).toBeNull()
     expect(html.match(/aria-selected="false"/g)?.length).toBe(3)
   })
 
   it("paints the selected option, and leaves the unselected ones on the base text colour", () => {
-    const html = renderOpenListbox({ items, value: "ETH" })
+    const html = renderOpenCombobox({ items, value: "ETH" })
 
     expect(html).toContain("bg-selected-soft font-medium text-selected")
     // Each row gets one text colour: the base colour must not reach the selected row beside the
@@ -814,13 +859,13 @@ describe("Combobox markup", () => {
   })
 
   it("darkens the chosen option's fill on hover, so its text keeps its contrast", () => {
-    const html = renderOpenListbox({ items, value: "ETH" })
+    const html = renderOpenCombobox({ items, value: "ETH" })
 
     expect(html).toContain("hover:bg-selected-soft-hover")
   })
 
   it("renders one option per item, in order, with ids derived from the input id", () => {
-    const html = renderOpenListbox({ id: "coins", items })
+    const html = renderOpenCombobox({ id: "coins", items })
 
     for (const [index, item] of items.entries()) {
       expect(html).toContain(`id="${comboboxOptionId("coins", index)}"`)
@@ -848,7 +893,7 @@ describe("Combobox markup", () => {
 
   it("renders labels through getLabel", () => {
     const rows = [{ code: "BTC", name: "Bitcoin" }]
-    const html = renderOpenListbox({ items: rows, getLabel: (row) => row.name })
+    const html = renderOpenCombobox({ items: rows, getLabel: (row) => row.name })
 
     expect(html).toContain("Bitcoin")
     expect(html).not.toContain("BTC")
@@ -1171,7 +1216,7 @@ describe("Combobox markup", () => {
 
   it("shows a numeric selection", () => {
     const html = render(<Combobox items={[1, 2, 3]} value={2} onChange={() => {}} />)
-    const openHtml = renderOpenListbox({ items: [1, 2, 3], value: 2 })
+    const openHtml = renderOpenCombobox({ items: [1, 2, 3], value: 2 })
 
     expect(html).toContain('value="2"')
     expect(openHtml.match(/aria-selected="true"/g)?.length).toBe(1)
@@ -1187,18 +1232,21 @@ describe("Combobox markup", () => {
         getLabel={(row) => row.name}
       />,
     )
-    const openHtml = renderOpenListbox({
+    const openHtml = renderOpenCombobox({
+      id: "rows",
       items: rows,
       value: rows[1],
       getLabel: (row) => row.name,
     })
 
     expect(html).toContain('value="Two"')
-    expect(openHtml).toContain('<li id="P0-0-option-1" role="option" aria-selected="true"')
+    expect(openHtml).toContain(
+      `<li id="${comboboxOptionId("rows", 1)}" role="option" aria-selected="true"`,
+    )
   })
 
   it("filters the option list by the controlled query", () => {
-    const html = renderOpenListbox({ items, query: "et" })
+    const html = renderOpenCombobox({ items, query: "et" })
 
     expect(html.match(/role="option"/g)?.length).toBe(1)
     expect(html).toContain(">ETH</li>")
@@ -1206,7 +1254,7 @@ describe("Combobox markup", () => {
   })
 
   it("takes a custom filter wholesale", () => {
-    const html = renderOpenListbox({
+    const html = renderOpenCombobox({
       items,
       query: "ignored",
       filter: (all) => [...all],
@@ -1216,7 +1264,7 @@ describe("Combobox markup", () => {
   })
 
   it("lets renderOption own the option content", () => {
-    const html = renderOpenListbox({
+    const html = renderOpenCombobox({
       items,
       value: "BTC",
       renderOption: (item, state) => (
@@ -1230,7 +1278,7 @@ describe("Combobox markup", () => {
   })
 
   it("marks a disabled item and leaves the rest alone", () => {
-    const html = renderOpenListbox({
+    const html = renderOpenCombobox({
       items,
       isItemDisabled: (item) => item === "ETH",
     })
@@ -1300,7 +1348,7 @@ describe("Combobox markup", () => {
 
   it("takes an id so a visible label can point at the input", () => {
     const html = render(<Combobox items={items} onChange={() => {}} id="coin" ariaLabel="Coin" />)
-    const openHtml = renderOpenListbox({ id: "coin", items })
+    const openHtml = renderOpenCombobox({ id: "coin", items })
 
     expect(html).toContain('<input id="coin"')
     expect(html).toContain('aria-controls="coin-listbox"')
@@ -1628,8 +1676,8 @@ describe("Combobox groups, aliases and Create", () => {
       />,
     )
 
-  const groupedOpen = (extra: Partial<Parameters<typeof renderOpenListbox<Category>>[0]> = {}) =>
-    renderOpenListbox({
+  const groupedOpen = (extra: Partial<Parameters<typeof renderOpenCombobox<Category>>[0]> = {}) =>
+    renderOpenCombobox({
       id: "category",
       items: CATEGORIES,
       getLabel: nameOf,
@@ -1652,7 +1700,7 @@ describe("Combobox groups, aliases and Create", () => {
   })
 
   it("names a group without a lead by a heading that is not an option", () => {
-    const html = renderOpenListbox({
+    const html = renderOpenCombobox({
       id: "recent",
       items: ["Gym", "Taxi"],
       groupOf: () => ({ id: "recent", label: "Recent" }),
@@ -1665,7 +1713,7 @@ describe("Combobox groups, aliases and Create", () => {
   })
 
   it("separates a group from a following ungrouped section without double-bordering adjacent groups", () => {
-    const recentThenRest = renderOpenListbox({
+    const recentThenRest = renderOpenCombobox({
       id: "mixed",
       items: ["EUR", "USD", "AED", "AFN"],
       groupOf: (code) =>
@@ -1675,7 +1723,7 @@ describe("Combobox groups, aliases and Create", () => {
       /<li role="none" class="border-b border-subtle"><ul role="group" aria-labelledby="mixed-group-0">/,
     )
 
-    const twoGroups = renderOpenListbox({
+    const twoGroups = renderOpenCombobox({
       id: "two",
       items: ["EUR", "AED"],
       groupOf: (code) =>
@@ -1686,7 +1734,7 @@ describe("Combobox groups, aliases and Create", () => {
       '<li role="none" class="border-t border-subtle"><ul role="group" aria-labelledby="two-group-1">',
     )
 
-    const middleGroup = renderOpenListbox({
+    const middleGroup = renderOpenCombobox({
       id: "mid",
       items: ["A", "B", "C"],
       groupOf: (item) => (item === "B" ? { id: "mid", label: "Middle" } : null),
@@ -1782,6 +1830,19 @@ class StubNode extends EventTarget {
   set textContent(value: string) {
     this.childNodes = value ? [new StubNode(this.doc, "#text", 3)] : []
     if (this.childNodes[0]) this.childNodes[0].data = value
+  }
+  get outerHTML(): string {
+    if (this.nodeType === 3) {
+      return this.data.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
+    }
+    let attrs = ""
+    for (const [name, value] of this.attrs) {
+      attrs += value === ""
+        ? ` ${name}`
+        : ` ${name}="${value.replaceAll("&", "&amp;").replaceAll('"', "&quot;")}"`
+    }
+    const inner = this.childNodes.map((child) => child.outerHTML).join("")
+    return `<${this.localName}${attrs}>${inner}</${this.localName}>`
   }
   get className(): string {
     return this.attrs.get("class") ?? ""
@@ -2156,6 +2217,54 @@ describe("Combobox closed list work (#2524)", () => {
       expect(input().getAttribute("aria-expanded")).toBe("true")
       expect(countOptions(host)).toBe(1)
       expect(input().getAttribute("aria-activedescendant")).toBe("kbd-open-option-0")
+    } finally {
+      act(() => mountRender(null, host as unknown as Element))
+      if (prevDocument === undefined) delete (globalThis as { document?: unknown }).document
+      else (globalThis as { document?: unknown }).document = prevDocument
+    }
+  })
+
+  it("skips filtering for closed non-opening keys and filters only once on Alt+ArrowDown", () => {
+    const prevDocument = (globalThis as { document?: unknown }).document
+    const doc = new StubDocument()
+    const host = doc.createElement("div")
+    doc.body.appendChild(host)
+    Object.assign(globalThis, { document: doc })
+    let filterCalls = 0
+    const key = (k: string, altKey = false) => {
+      act(() => {
+        host.findByAttr("role", "combobox")!.dispatchEvent(
+          Object.assign(new Event("keydown", { cancelable: true }), {
+            key: k,
+            ctrlKey: false,
+            metaKey: false,
+            altKey,
+          }),
+        )
+      })
+    }
+    try {
+      act(() => {
+        mountRender(
+          <Combobox
+            id="closed-keys"
+            ariaLabel="Coin"
+            items={["BTC", "ETH", "USD"]}
+            onChange={() => {}}
+            filter={(all, q) => {
+              filterCalls++
+              return filterItems(all, q)
+            }}
+          />,
+          host as unknown as Element,
+        )
+      })
+      for (const k of ["Enter", "Escape", "Home", "End"]) key(k)
+      key("ArrowUp", true)
+      expect(filterCalls).toBe(0)
+
+      key("ArrowDown", true)
+      expect(filterCalls).toBe(1)
     } finally {
       act(() => mountRender(null, host as unknown as Element))
       if (prevDocument === undefined) delete (globalThis as { document?: unknown }).document

@@ -788,7 +788,11 @@ describe("ImageGallery thumbnail key work (#2524)", () => {
 
       // Old thumbnailKey(shown, index) inside shown.map read `src` ~5,000 times for 100 images.
       expect(srcReads).toBeLessThanOrEqual(count * 5)
-      expect(capturedKeys).toEqual(imgs.map((_, index) => thumbnailKey(imgs, index)))
+      const expectedKeys = Array.from(
+        { length: count },
+        (_, i) => `https://acme.example/img-${i % 10}.png#${Math.floor(i / 10)}`,
+      )
+      expect(capturedKeys).toEqual(expectedKeys)
     }
   })
 })
