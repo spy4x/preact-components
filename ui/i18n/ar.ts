@@ -398,9 +398,13 @@ export default {
   "KanbanBoard.cancelled": "عادت البطاقة «{item}» إلى {column}، في الموضع {position} من {total}.",
   "KanbanBoard.dropped": "وُضعت البطاقة «{item}» في {column}، في الموضع {position} من {total}.",
   "KanbanBoard.instructions":
-    "اضغط مسافة أو Enter لالتقاط البطاقة. حرّكها بمفاتيح الأسهم، واضغط مسافة أو Enter لإفلاتها، أو Escape لإعادتها إلى مكانها.",
+    "اضغط مسافة أو Enter لالتقاط البطاقة، ومفاتيح الأسهم لتحريكها، ومسافة أو Enter لإفلاتها، وEscape لإعادتها إلى مكانها. يمكنك أيضًا استخدام قائمة «نقل» الخاصة بها.",
   "KanbanBoard.instructionsWithOpen":
-    "اضغط Enter لفتح البطاقة، أو مسافة لالتقاطها. حرّكها بمفاتيح الأسهم، واضغط مسافة لإفلاتها، أو Escape لإعادتها إلى مكانها.",
+    "اضغط Enter أو انقر لفتح البطاقة، أو مسافة لالتقاطها. حرّكها بمفاتيح الأسهم، واضغط مسافة لإفلاتها، وEscape لإعادتها إلى مكانها. يمكنك أيضًا استخدام قائمة «نقل» الخاصة بها.",
+  "KanbanBoard.moveDown": "نقل لأسفل",
+  "KanbanBoard.moveMenu": "نقل «{item}»",
+  "KanbanBoard.moveTo": "نقل إلى {column}",
+  "KanbanBoard.moveUp": "نقل لأعلى",
   "KanbanBoard.moved": "البطاقة «{item}» الآن في {column}، في الموضع {position} من {total}.",
   "KanbanBoard.pickedUp":
     "التقطتَ البطاقة «{item}». هي الآن في {column}، في الموضع {position} من {total}.",

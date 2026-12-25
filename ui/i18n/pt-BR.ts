@@ -366,9 +366,13 @@ export default {
   "KanbanBoard.cancelled": "{item} voltou para {column}, posição {position} de {total}.",
   "KanbanBoard.dropped": "{item} foi solto em {column}, posição {position} de {total}.",
   "KanbanBoard.instructions":
-    "Pressione Espaço ou Enter para pegar o cartão. Use as setas para movê-lo, Espaço ou Enter para soltá-lo e Esc para devolvê-lo ao lugar.",
+    "Pressione Espaço ou Enter para pegar o cartão, as setas para movê-lo, Espaço ou Enter para soltá-lo e Esc para devolvê-lo ao lugar. Você também pode usar o menu Mover.",
   "KanbanBoard.instructionsWithOpen":
-    "Pressione Enter para abrir o cartão ou Espaço para pegá-lo. Use as setas para movê-lo, Espaço para soltá-lo e Esc para devolvê-lo ao lugar.",
+    "Pressione Enter ou clique para abrir o cartão, ou Espaço para pegá-lo. Use as setas para movê-lo, Espaço para soltá-lo e Esc para devolvê-lo ao lugar. Você também pode usar o menu Mover.",
+  "KanbanBoard.moveDown": "Mover para baixo",
+  "KanbanBoard.moveMenu": "Mover {item}",
+  "KanbanBoard.moveTo": "Mover para {column}",
+  "KanbanBoard.moveUp": "Mover para cima",
   "KanbanBoard.moved": "{item}: {column}, posição {position} de {total}.",
   "KanbanBoard.pickedUp": "Você pegou {item}. {column}, posição {position} de {total}.",
   "KanbanBoard.roleDescription": "cartão móvel",

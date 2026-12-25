@@ -119,7 +119,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `Isolated` (`bdi`): `message` (the sentence, as a label function of the value), `value` — the value drawn in a `<bdi translate="no">`; `isolate(value)` does the same for plain text
 - `Kbd` (`kbd`): `keys` (`"mod+k"`, `"g t"`) or `children`, `apple?`, `labels?`
 - `InlineEdit` (`inline-edit`): `value`, `onSave(value, opened)` (may return a promise; `opened` is the value when the field opened), `editLabel?`, `inputLabel?`, `savingLabel?`, `errorMessage?`, `disabled?`, `textId?` (names a heading around it), `dataE2E?`
-- `KanbanBoard` (`kanban-board`): `columns`, `items`, `renderItem`, `itemLabel`, `onMove`, `onOpen?`, `labels?`, `headingLevel?` — controlled; touch or mouse drag, and keyboard moves
+- `KanbanBoard` (`kanban-board`): `columns`, `items`, `renderItem`, `itemLabel`, `onMove`, `onOpen?`, `labels?`, `headingLevel?` — controlled; Move menu, touch or mouse drag, and keyboard moves
 - `LayoutCustomiser` (`layout-customiser`): `open`, `onClose`, `title`, `items` (`{ id, title, hidden }[]`), `onChange(layout)`, `onReset?`, `error?`, `labels?` (`close` names the header's ✕), `sortableListLabels?` (the inner `SortableList`'s words: handle names, instructions, announcements)
 - `Lightbox` (`lightbox`): `images`, `index`, `open`, `onClose`, `onIndexChange`, `label?`, `closeLabel?`, `previousLabel?`, `nextLabel?`, `videoErrorLabel?`, `openFileLabel?`, `counterLabel?`, `controls?`, `caption?`, `renderHeaderActions?`
 - `Link` (`link`): `href`, `navigate?` (router port), `class`, native anchor attrs — a real `<a>`; a plain click goes through `navigate`
@@ -2962,6 +2962,13 @@ top and the column's remaining length is the bottom. Within a column, cards show
 />
 ```
 
+- **Move menu**: every card that can move (more than one column, or more than one card in its
+  column) carries an always-visible Move menu button beside the card handle. It offers Move up and
+  Move down within a multi-card column (disabling the first and last ends), a divider when other
+  columns exist, and Move to each other column (placing the card at index `0`). Choosing an item
+  clears any keyboard pick-up, calls `onMove` without firing `onOpen`, announces `labels.moved`,
+  and keeps focus on the moved card's Move button. A single-column, single-card board omits the
+  menu (and omits `aria-describedby` when `onOpen` is also absent).
 - **Touch and mouse**: pointer events, no drag library, on the same mechanism as `SortableList`. A
   mouse drag starts once the pointer moves a few pixels. A finger rests on a card for a quarter of
   a second first, so a finger that moves at once still scrolls the page and the board; once the
@@ -2971,20 +2978,23 @@ top and the column's remaining length is the bottom. Within a column, cards show
   Near the board's left or right edge the board scrolls sideways, and near the top or bottom of the
   scrolling area the area scrolls. Released off the board, or on Escape or a touch the browser
   cancels, the card goes back. The click that ends a drag does not open the card.
-- **Keyboard**: every card is a tab stop. Space or Enter picks it up; the arrow keys move it (Left
+- **Keyboard**: every card is a tab stop with `aria-pressed` (`"true"` while picked up or dragged,
+  `"false"` at rest). Space or Enter picks it up; the arrow keys move it (Left
   and Right between columns, Up and Down within one); Space or Enter drops it, and Escape puts it
   back. Moving focus away while holding a card, with Tab or a click elsewhere, also
   puts it back. Focus stays on the card after the drop, once
   the caller's `items` show it in its new column.
 - **Announcements**: a polite live region (`role="status"`, as `SortableList` uses) says when a
   card is picked up, each move, the drop and a cancel, by any input.
-  `labels` overrides any of them and the visible strings; `itemLabel` names a card in them and is
+  `labels` overrides any of them and the visible strings (including optional `moveMenu`, `moveUp`,
+  `moveDown` and `moveTo`); `itemLabel` names a card in them and is
   required, because only the caller knows what a card is called.
 - The columns are a list named by `labels.board`, each column a list named by its heading; the
   board scrolls sideways when the columns do not fit, rather than squeezing them.
 - **Opening a card**: pass `onOpen(item)`. A click that is not a drag opens the card, and Enter
   opens it while Space still picks it up; the instructions a card is described by say so
-  (`labels.instructionsWithOpen`). Without `onOpen`, Enter picks a card up like Space.
+  (`labels.instructionsWithOpen`). Without `onOpen`, Enter picks a card up like Space, and a
+  synthetic click (`detail === 0`) picks it up or drops it while a plain mouse click does nothing.
 - **A move the caller refuses**: the board shows the card where `items` puts it. Focus stays on
   the dropped card until it arrives in its new column or the reader moves focus somewhere else;
   the board never pulls focus back after that.
@@ -2992,7 +3002,8 @@ top and the column's remaining length is the bottom. Within a column, cards show
   is added, removed, moved or reordered, the hold ends with no `onMove`. The card shows where
   `items` puts it and the cancel is announced; a held card that is gone is announced by nothing.
 - A card's body comes from `renderItem`, inside the card's own focusable control, so keep buttons
-  and links out of it.
+  and links out of it. The Move menu is rendered as a sibling of that control inside the card's
+  `<li>`, so no interactive element is nested inside `role="button"`.
 
 Helpers:
 
