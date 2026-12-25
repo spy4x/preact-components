@@ -943,6 +943,91 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "AuthForm: when busy ends in the same render as a step change, an error hand-off wins " +
+      "over the new step's first field, and without an error focus moves to that field (#2490)",
+    pageId: "system",
+    run: async (page) => {
+      const demo = page.locator(`[data-e2e="auth-form-round-trip"]`)
+      const login = demo.locator(`[data-e2e="auth-form-login"]`)
+      const password = demo.locator(`[data-e2e="auth-form-password"]`)
+      const code = demo.locator(`[data-e2e="auth-form-code"]`)
+      const submit = demo.locator(`[data-e2e="auth-form-submit"]`)
+      const error = demo.locator(`[data-e2e="auth-form-error"]`)
+      const settle = () =>
+        page.evaluate(async () => {
+          // Two frames and a task: past the point Preact runs the focus effect.
+          await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+          await new Promise((done) => setTimeout(done))
+        })
+      const activeE2E = () =>
+        page.evaluate(() =>
+          document.activeElement?.getAttribute("data-e2e") ??
+            document.activeElement?.tagName ?? "none"
+        )
+      const problems: string[] = []
+
+      const toCodeStep = async () => {
+        await login.scrollIntoViewIfNeeded()
+        await login.fill("code")
+        await password.fill("hunter2")
+        await submit.focus()
+        await page.keyboard.press("Enter")
+        await code.waitFor()
+        await submit.and(page.locator(":enabled")).waitFor()
+        await error.waitFor({ state: "detached" })
+        await settle()
+      }
+
+      const cases = [
+        {
+          label: "form-level error",
+          value: "123456",
+          message: "That code expired. Sign in again.",
+          expected: "auth-form-error",
+        },
+        {
+          label: "password field error",
+          value: "000000",
+          message: "Session expired — re-enter your password.",
+          expected: "auth-form-password",
+        },
+        {
+          label: "code field error absent on credentials",
+          value: "111111",
+          message: "That code expired. Sign in again.",
+          expected: "auth-form-error",
+        },
+      ]
+
+      for (const entry of cases) {
+        await toCodeStep()
+        if (entry === cases[0]) {
+          const onCode = await activeE2E()
+          if (onCode !== "auth-form-code") {
+            problems.push(`credentials -> one-time-code without error focused ${onCode}`)
+          }
+        }
+        await code.fill(entry.value)
+        await submit.focus()
+        await page.keyboard.press("Enter")
+        await login.waitFor()
+        await submit.and(page.locator(":enabled")).waitFor()
+        await error.filter({ hasText: entry.message }).waitFor({ state: "attached" })
+        await settle()
+        const after = await activeE2E()
+        if (after !== entry.expected) {
+          problems.push(
+            `one-time-code -> credentials with ${entry.label}: ` +
+              `focused ${after}, expected ${entry.expected}`,
+          )
+        }
+      }
+
+      if (problems.length > 0) throw new Error(problems.join("; "))
+      await axeCleanIn(page, `[data-e2e="auth-form-round-trip"]`)
+    },
+  },
+  {
     name:
       "MailedCodeStep: opens with focus in the field and passes axe; a typed code with spaces " +
       "reaches onSubmit without them, dashes and underscores kept, only on Continue; a refused code puts focus back " +
