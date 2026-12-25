@@ -287,6 +287,53 @@ const nestedConfirmFocusSpec: Spec = {
   },
 }
 
+/**
+ * At 320 px, a 60-letter word without spaces in a `Modal` title stays inside the dialog box and
+ * does not push Close outside, in both LTR and RTL.
+ */
+const longTitleWrapSpec: Spec = {
+  name: "Modal at 320 px: a 60-letter title word stays inside the dialog with Close in LTR and RTL",
+  pageId: "ui",
+  run: async (page: Page) => {
+    await page.setViewportSize({ width: 320, height: 800 })
+    const word = "M".repeat(60)
+    for (const dir of ["ltr", "rtl"] as const) {
+      if (dir === "rtl") {
+        const url = new URL(page.url())
+        url.searchParams.set("dir", "rtl")
+        await page.goto(url.href)
+        await page.locator(`html[dir="rtl"][data-hydrated="true"]`).waitFor()
+        await page.locator(`html[data-shown-page="ui"]`).waitFor({ state: "attached" })
+      }
+      await page.locator("#demo-Modal").getByRole("button", { name: "default dialog" }).click()
+      const dialog = page.locator(`dialog[data-e2e="guide-modal"]`)
+      await dialog.waitFor()
+      await dialog.locator("h2").evaluate((heading, text) => {
+        heading.textContent = text
+      }, word)
+      const fit = await dialog.evaluate((element) => {
+        const box = element.getBoundingClientRect()
+        const heading = element.querySelector("h2")!
+        const hRect = heading.getBoundingClientRect()
+        const close = element.querySelector<HTMLButtonElement>("header button")!
+        const cRect = close.getBoundingClientRect()
+        return {
+          dialogOverflow: element.scrollWidth > element.clientWidth + 0.5,
+          headingOverflow: heading.scrollWidth > heading.clientWidth + 0.5,
+          headingOutside: hRect.left < box.left - 0.5 || hRect.right > box.right + 0.5,
+          closeOutside: cRect.left < box.left - 0.5 || cRect.right > box.right + 0.5 ||
+            cRect.top < box.top - 0.5 || cRect.bottom > box.bottom + 0.5,
+        }
+      })
+      if (fit.dialogOverflow || fit.headingOverflow || fit.headingOutside || fit.closeOutside) {
+        throw new Error(`Modal title overflow at 320 px ${dir}: ${JSON.stringify(fit)}`)
+      }
+      await dialog.getByRole("button", { name: "Close", exact: true }).click()
+      await dialog.waitFor({ state: "detached" })
+    }
+  },
+}
+
 export const specs: readonly Spec[] = [
   {
     name: "Modal opens with focus on City and its list closed",
@@ -368,4 +415,5 @@ export const specs: readonly Spec[] = [
   desktopCloseSpec,
   nestedDialogSpec,
   nestedConfirmFocusSpec,
+  longTitleWrapSpec,
 ]

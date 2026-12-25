@@ -198,8 +198,8 @@ Each line: the component, its subpath, then its ports and key props.
 - `LinkChips` (`link-chips`): `options` (`{ href, label, count?, current? }[]`), `ariaLabel`, `countUnit?`, `class?` — a `<nav>` of link chips for a server-rendered filter, plain links without JavaScript; the current one has `aria-current="page"`; scrolls focused and current chips clear of the phone fade when hydrated or paired with `LinkChipsScroll`
 - `LinkChipsScroll` (`link-chips-scroll`): renders nothing; wires every server-rendered `LinkChips` row on the page through `enhanceLinkChips`, as a tiny island under a strict CSP
 - `Turnstile` (`turnstile`): `siteKey?` (empty renders nothing), `onToken?(token | null)`, `resetKey?`, `theme?` (`auto`/`light`/`dark`), `language?`, `action?`, `error?`, `label?`, `loadError?`, `failedMessage?`, `expiredMessage?`, `class?` — Cloudflare's bot check for a public form; `turnstileField(siteKey, options?)` is the server-rendered form
-- `ToggleField` (`toggle-field`): `id`, `label`, `value`, `onChange` (deprecated `onToggle`), `description?`, `error?`
-- `ToggleSwitch` (`toggle-switch`): `value`, `onChange` (deprecated `onToggle`), `disabled`, `ariaLabel` (deprecated `label`), `aria-invalid?`; no `required`: a switch is never empty
+- `ToggleField` (`toggle-field`): `id`, `label`, `value`, `onChange` (deprecated `onToggle`), `description?`, `error?`, `name?` (handed to the switch)
+- `ToggleSwitch` (`toggle-switch`): `value`, `onChange` (deprecated `onToggle`), `disabled`, `ariaLabel` (deprecated `label`), `aria-invalid?`, `name?` (posts `name=on` through a hidden input while on and enabled, nothing otherwise, like a checkbox); no `required`: a switch is never empty
 - `Tooltip` (`tooltip`): `content`, `ariaLabel` (deprecated `label`), `placement`, `focusable`
 - `Tour` (`tour`): `steps` (`{ id, target, title, body?, placement? }`), `open`, `index`, `onIndexChange`, `onClose` (`"done"`, `"skip"`, `"escape"` or `"goto"`), `nextLabel?`, `backLabel?`, `skipLabel?`, `doneLabel?`, `stepLabel?`, `closeLabel?`, `goToLabel?`
 - `UpgradePrompt` (`billing`): `href`, `navigate?` (router port), `labels?` (`title`, `message`, `action`) — draws no box, so it sits inside a card
@@ -1636,7 +1636,10 @@ bar; `action` is never defaulted, since an endpoint is always the caller's to na
 While a background submit is outstanding, `children` sits inside a disabled `<fieldset>` (or the
 `sending` slot replaces it, when given); `done`/`failed` replace it once the promise settles.
 Omitting `done`/`failed` keeps `children` on screen, re-enabled, so a caller that wants a retry gets
-one without any extra wiring. A second click, or a `form.requestSubmit()`, while a submit is
+one without any extra wiring. A given `failed` unmounts the fields, so every value the caller does
+not hold is lost, and a form that keeps its own state stays `"failed"` until the page reloads; to
+offer a retry with it, drive `status` and keep the fields' values in your own state, as the guide's
+"Try again" demo does. A second click, or a `form.requestSubmit()`, while a submit is
 outstanding does nothing: a ref checked synchronously, before either branch of the submit handler
 runs, catches what the disabled fieldset has not repainted yet. The sending state always ends — on
 success, on a rejection, on a synchronous throw from `onSubmit`, and on a `pageshow` with
@@ -1647,6 +1650,16 @@ overwriting a newer submit already in progress.
 
 An `onSubmit` that throws or rejects is not swallowed: the error goes to the global `reportError`,
 so it reaches the console and the app's `error` listener, and the status still ends at `"failed"`.
+
+`onSubmit(data)` holds only what controls post under a `name`. Given a `name`, these post their
+value: `Input`, `Textarea`, `Select`, `PasswordInput`, `Checkbox`, `Radio`, `RadioGroup`,
+`RadioChips`, `SwatchChips`, `Slider`, `IconPicker`, `FileInput` (in its drop-zone look only;
+`appearance="button"` posts no file), `ListField` (one entry per line), `MoneyInput` (the amount
+in the smallest unit), `ToggleSwitch` and `ToggleField` (`"on"` while on and enabled, nothing
+while off or disabled), and `ColorField` (the chosen `#rrggbb` in lower case, or empty when none
+is chosen). These have no `name` and post nothing, so read their values from your own state:
+`TagInput`, `Combobox`, `CurrencyField`, `DateTimeField`, `DateRangePicker`, `NumberStepper`,
+`OnOffButtons`, `SegmentedControl` and `ToggleChips`.
 
 The result is announced through one `role="status"` region, present and empty from the first
 render — the same rule `Toastr` and `AuthForm` follow. The slot sits in a wrapper of its own:

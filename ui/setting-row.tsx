@@ -58,7 +58,7 @@ export function SettingRow(
     : "col-start-2 row-span-2 row-start-1"
   return (
     <div
-      class={`grid ${columns} items-center gap-x-4 gap-y-1 px-4 py-4 sm:px-6`}
+      class={`grid ${columns} items-start gap-x-4 gap-y-1 px-4 py-4 sm:px-6`}
       data-e2e={dataE2E}
     >
       {/* Name, value, action in reading order; the grid draws the action at the end. */}
