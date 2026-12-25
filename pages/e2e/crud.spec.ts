@@ -142,6 +142,190 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "CrudEditor: a create that answers after the editor unmounts does not call onCreated",
+    pageId: "crud",
+    run: async (page) => {
+      const card = page.locator("#demo-CrudEditor")
+      const form = card.locator(`[data-e2e="add-demo"] form`)
+      const name = form.getByLabel("Name", { exact: true })
+      const model = card.locator(`[data-e2e="model"]`)
+      const hold = card.locator(`[data-e2e="hold-create"]`)
+
+      await hold.click()
+      await hold.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await name.fill("Night shift")
+      await page.keyboard.press("Tab")
+      await form.getByRole("button", { name: "Save" }).click()
+      await card.locator(`[data-e2e="unmount-editor"]`).click()
+      await form.waitFor({ state: "detached" })
+
+      await hold.click()
+      await model.filter({ hasText: `the create port logged: create #100 "Night shift"` })
+        .waitFor()
+      await page.evaluate(() =>
+        new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      )
+      const said = (await model.locator("p").first().textContent())?.trim()
+      if (said !== "onCreated received: nothing created yet") {
+        throw new Error(`the demo said ${said}`)
+      }
+      return said
+    },
+  },
+  {
+    name:
+      "CrudEditor: text typed while a create is in flight stays in the edit form and reaches onCreated",
+    pageId: "crud",
+    run: async (page) => {
+      const card = page.locator("#demo-CrudEditor")
+      const demo = card.locator(`[data-e2e="add-demo"]`)
+      const form = demo.locator("form")
+      const name = form.getByLabel("Name", { exact: true })
+      const model = card.locator(`[data-e2e="model"]`)
+      const hold = card.locator(`[data-e2e="hold-create"]`)
+      const switchCreated = card.locator(`[data-e2e="switch-to-created"]`)
+
+      await hold.click()
+      await hold.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await switchCreated.click()
+      await switchCreated.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await name.fill("Night shift")
+      await name.press("Enter")
+      await form.and(page.locator(`[aria-busy="true"]`)).waitFor()
+      await name.fill("Night shift v2")
+
+      await hold.dispatchEvent("click")
+      await model.filter({
+        hasText: `onCreated received: #100 "Night shift" (draft: "Night shift v2")`,
+      }).waitFor()
+      await demo.getByRole("heading", { name: "Edit a team", level: 4 }).waitFor()
+      await waitForValue(page, name, "Night shift v2")
+      await page.evaluate(() =>
+        new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      )
+      await waitForValue(page, name, "Night shift v2")
+    },
+  },
+  {
+    name:
+      "CrudEditor: ticking Archived before children load blocks Save when they arrive, and archiving the last child unblocks it",
+    pageId: "crud",
+    run: async (page) => {
+      const demo = page.locator(`#demo-CrudEditor [data-e2e="archive-demo"]`)
+      const save = demo.getByRole("button", { name: "Save the team" })
+      const loadingChildren = demo.locator(`[data-e2e="children-loading"]`)
+      const block = demo.getByRole("alert")
+
+      await waitForValue(page, demo.getByLabel("Name", { exact: true }), "Design")
+      await loadingChildren.click()
+      await loadingChildren.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await demo.getByRole("checkbox").check()
+      await save.and(page.locator(":enabled")).waitFor()
+
+      await loadingChildren.click()
+      await save.and(page.locator(":disabled")).waitFor()
+      await block.filter({ hasText: "Archive these first, then you can archive this Team:" })
+        .filter({ hasText: "Support" }).waitFor()
+
+      await demo.locator(`[data-e2e="archive-child"]`).click()
+      await save.and(page.locator(":enabled")).waitFor()
+      await block.filter({ hasText: "Support" }).waitFor({ state: "detached" })
+    },
+  },
+  {
+    name:
+      "AssociationEditor: moving from record A to record B closes A's dialog, and a late answer to A's delete or restore never changes B's form",
+    pageId: "crud",
+    run: async (page) => {
+      const card = page.locator("#demo-AssociationEditor")
+      const rows = card.locator(`[data-e2e="association-rows"]`)
+      const hold = card.locator(`[data-e2e="hold-answers"]`)
+      const other = card.locator(`[data-e2e="other-association"]`)
+      const field = card.getByLabel("Supplier name")
+      const remove = card.getByRole("button", { name: "Delete", exact: true })
+      const restore = card.getByRole("button", { name: "Restore", exact: true })
+      const deleteDialog = page.getByRole("alertdialog", { name: "Detach this supplier?" })
+      const restoreDialog = page.getByRole("alertdialog", { name: "Attach this supplier again?" })
+
+      // Start deleting row 102 (Print supplier), then move to row 101 (Paper supplier).
+      await card.locator(`[data-e2e="edit-association"]`).click()
+      await waitForValue(page, field, "Print supplier")
+      await hold.click()
+      await hold.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await remove.click()
+      await deleteDialog.locator(`[data-e2e="confirm-dialog-confirm"]`).click()
+      await deleteDialog.locator(`[aria-busy="true"]`).waitFor()
+
+      await other.dispatchEvent("click")
+      await deleteDialog.waitFor({ state: "detached" })
+      await waitForValue(page, field, "Paper supplier")
+      await hold.dispatchEvent("click")
+      await rows.filter({ hasText: "2 of them removed" }).waitFor()
+      await page.evaluate(() =>
+        new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      )
+      await remove.waitFor()
+      if (await card.getByText(/^Detached /).count() !== 0) {
+        throw new Error("row 102's late delete changed row 101's form")
+      }
+
+      // Remove row 101, switch back to the removed row 102, start restoring 102, then return to 101.
+      await remove.click()
+      await deleteDialog.locator(`[data-e2e="confirm-dialog-confirm"]`).click()
+      await rows.filter({ hasText: "3 of them removed" }).waitFor()
+      await restore.waitFor()
+
+      await other.click()
+      await waitForValue(page, field, "Print supplier")
+      await hold.click()
+      await hold.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await restore.click()
+      await restoreDialog.locator(`[data-e2e="confirm-dialog-confirm"]`).click()
+      await restoreDialog.locator(`[aria-busy="true"]`).waitFor()
+
+      await other.dispatchEvent("click")
+      await restoreDialog.waitFor({ state: "detached" })
+      await waitForValue(page, field, "Paper supplier")
+      await hold.dispatchEvent("click")
+      await rows.filter({ hasText: "2 of them removed" }).waitFor()
+      await page.evaluate(() =>
+        new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      )
+      await restore.waitFor()
+    },
+  },
+  {
+    name:
+      "AssociationEditor: a save refused after switching rows reaches onSaveError, not the new row's form",
+    pageId: "crud",
+    run: async (page) => {
+      const card = page.locator("#demo-AssociationEditor")
+      const form = card.locator("form").first()
+      const field = form.getByLabel("Supplier name")
+      const hold = card.locator(`[data-e2e="hold-association-saves"]`)
+      const refuse = card.locator(`[data-e2e="refuse-association-saves"]`)
+      const log = card.locator(`[data-e2e="association-save-error"]`)
+
+      await card.locator(`[data-e2e="edit-association"]`).click()
+      await waitForValue(page, field, "Print supplier")
+      await hold.click()
+      await hold.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await refuse.click()
+      await refuse.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await form.getByRole("button", { name: "Save" }).click()
+      await card.locator(`[data-e2e="other-association"]`).click()
+      await waitForValue(page, field, "Paper supplier")
+
+      await hold.click()
+      await log.filter({
+        hasText: `onSaveError received: #102 "Print supplier" — the server refused the change`,
+      }).waitFor()
+      const alerts = await form.getByRole("alert").count()
+      if (alerts !== 0) throw new Error(`row 101's form shows ${alerts} error alert(s)`)
+      await waitForValue(page, field, "Paper supplier")
+    },
+  },
+  {
     name:
       "CrudEditor: a create refused after the editor left add mode reaches onSaveError, not the form",
     pageId: "crud",
