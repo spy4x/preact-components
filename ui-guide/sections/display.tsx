@@ -4287,7 +4287,15 @@ function CommandPaletteDemo() {
       <Cluster justify="center">
         <Labelled caption="Icon trigger">
           <CommandPalette
-            options={paletteOptions}
+            options={[
+              ...paletteOptions,
+              {
+                id: "billing-section",
+                label: "Jump to Billing",
+                group: "Pages",
+                run: () => location.assign("#billing"),
+              },
+            ]}
             trigger="icon"
             hotkeys={["mod+shift+k"]}
             dataE2E="palette-icon"

@@ -287,6 +287,144 @@ const nestedConfirmFocusSpec: Spec = {
   },
 }
 
+/**
+ * https://github.com/spy4x/preact-components/issues/2420: on a full-height body (`html, body {
+ * height: 100% }`), opening and closing a `Modal` keeps the scroll position and locks the page
+ * behind it.
+ */
+const fullHeightScrollLockSpec: Spec = {
+  name: "Modal on a full-height body: keeps the scroll position and locks the page behind",
+  pageId: "ui",
+  run: async (page: Page) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.evaluate(() => {
+      const style = document.createElement("style")
+      style.id = "e2e-full-height-body"
+      style.textContent = "html, body { height: 100% }"
+      document.head.append(style)
+    })
+    try {
+      const trigger = page.locator(`#demo-Modal [data-e2e="modal-form-open"]`)
+      await trigger.evaluate((element) =>
+        element.scrollIntoView({ behavior: "instant", block: "center" })
+      )
+      const scrollBefore = await page.evaluate(async () => {
+        for (let i = 0; i < 3; i++) await new Promise((done) => requestAnimationFrame(done))
+        return globalThis.scrollY
+      })
+      if (scrollBefore < 200) {
+        throw new Error(`expected scrollY >= 200 before opening Modal, got ${scrollBefore}`)
+      }
+      await trigger.click()
+      const dialog = page.locator(`dialog[data-e2e="guide-modal-form"]`)
+      await dialog.and(page.locator(":modal")).waitFor()
+      const openState = await page.evaluate(async () => {
+        for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done))
+        return {
+          scrollY: globalThis.scrollY,
+          overflow: getComputedStyle(document.scrollingElement!).overflowY,
+          bodyOverflow: document.body.style.overflow,
+        }
+      })
+      if (openState.scrollY !== scrollBefore) {
+        throw new Error(
+          `opening Modal moved scrollY from ${scrollBefore} to ${openState.scrollY}`,
+        )
+      }
+      if (openState.overflow !== "hidden") {
+        throw new Error(`scrollingElement overflowY while open is "${openState.overflow}"`)
+      }
+      if (openState.bodyOverflow !== "") {
+        throw new Error(`expected body.style.overflow untouched, got "${openState.bodyOverflow}"`)
+      }
+      await page.mouse.move(8, 700)
+      await page.mouse.wheel(0, -600)
+      const scrollAfterWheel = await page.evaluate(async () => {
+        for (let i = 0; i < 4; i++) await new Promise((done) => requestAnimationFrame(done))
+        return globalThis.scrollY
+      })
+      if (scrollAfterWheel !== scrollBefore) {
+        throw new Error(
+          `wheel while Modal open moved scrollY from ${scrollBefore} to ${scrollAfterWheel}`,
+        )
+      }
+      await page.keyboard.press("Escape")
+      await dialog.waitFor({ state: "detached" })
+      const scrollAfterClose = await page.evaluate(async () => {
+        for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done))
+        return globalThis.scrollY
+      })
+      if (scrollAfterClose !== scrollBefore) {
+        throw new Error(
+          `closing Modal moved scrollY from ${scrollBefore} to ${scrollAfterClose}`,
+        )
+      }
+      // Body-scrolling layout: `html` hides overflow and `body` scrolls itself.
+      await page.evaluate(() => {
+        const style = document.getElementById("e2e-full-height-body") as HTMLStyleElement
+        style.textContent =
+          "html { height: 100%; overflow: hidden } body { height: 100%; overflow-y: auto }"
+      })
+      await trigger.evaluate((element) =>
+        element.scrollIntoView({ behavior: "instant", block: "center" })
+      )
+      const bodyBefore = await page.evaluate(async () => {
+        for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done))
+        return document.body.scrollTop
+      })
+      if (bodyBefore < 200) {
+        throw new Error(`expected body.scrollTop >= 200 before opening Modal, got ${bodyBefore}`)
+      }
+      await trigger.click()
+      await dialog.and(page.locator(":modal")).waitFor()
+      const bodyOpen = await page.evaluate(async () => {
+        for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done))
+        return {
+          scrollTop: document.body.scrollTop,
+          overflow: getComputedStyle(document.body).overflowY,
+        }
+      })
+      if (bodyOpen.scrollTop !== bodyBefore) {
+        throw new Error(
+          `opening Modal on body scroller moved scrollTop from ${bodyBefore} to ${bodyOpen.scrollTop}`,
+        )
+      }
+      if (bodyOpen.overflow !== "hidden") {
+        throw new Error(`body overflowY while open is "${bodyOpen.overflow}"`)
+      }
+      await page.mouse.move(8, 700)
+      await page.mouse.wheel(0, -600)
+      const bodyAfterWheel = await page.evaluate(async () => {
+        for (let i = 0; i < 4; i++) await new Promise((done) => requestAnimationFrame(done))
+        return document.body.scrollTop
+      })
+      if (bodyAfterWheel !== bodyBefore) {
+        throw new Error(
+          `wheel on body scroller moved scrollTop from ${bodyBefore} to ${bodyAfterWheel}`,
+        )
+      }
+      await page.keyboard.press("Escape")
+      await dialog.waitFor({ state: "detached" })
+      const bodyAfterClose = await page.evaluate(async () => {
+        for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done))
+        return {
+          scrollTop: document.body.scrollTop,
+          overflow: getComputedStyle(document.body).overflowY,
+        }
+      })
+      if (bodyAfterClose.scrollTop !== bodyBefore || bodyAfterClose.overflow !== "auto") {
+        throw new Error(
+          `closing Modal on body scroller gave ${
+            JSON.stringify(bodyAfterClose)
+          }, wanted ${bodyBefore} / auto`,
+        )
+      }
+    } finally {
+      await page.evaluate(() => document.getElementById("e2e-full-height-body")?.remove())
+    }
+  },
+}
+
 export const specs: readonly Spec[] = [
   ...escapeInsideModalSpecs(),
   ...focusedHintSpecs(),
@@ -295,4 +433,5 @@ export const specs: readonly Spec[] = [
   desktopCloseSpec,
   nestedDialogSpec,
   nestedConfirmFocusSpec,
+  fullHeightScrollLockSpec,
 ]
