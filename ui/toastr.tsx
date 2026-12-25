@@ -534,9 +534,9 @@ function Toast({ toast, paused, onDismiss, returnFocus, dismissLabel, enterFrom 
       )}
     >
       <div class="flex justify-between gap-4">
-        <div class="flex gap-2 text-sm">
+        <div class="flex min-w-0 gap-2 text-sm">
           <ToastGlyph variant={variant} />
-          <div class="min-w-0">
+          <div class="min-w-0 wrap-anywhere">
             {toast.title ? <p class="font-semibold">{toast.title}</p> : null}
             <p>{toast.body}</p>
             {action === undefined ? null : (
@@ -549,7 +549,7 @@ function Toast({ toast, paused, onDismiss, returnFocus, dismissLabel, enterFrom 
               <button
                 type="button"
                 data-e2e={action.dataE2E}
-                class={`mt-1 rounded py-1 text-start font-semibold underline underline-offset-4 break-words ${TOUCH_TARGET}`}
+                class={`mt-1 rounded py-1 text-start font-semibold underline underline-offset-4 ${TOUCH_TARGET}`}
                 onClick={runAction}
               >
                 {action.label}

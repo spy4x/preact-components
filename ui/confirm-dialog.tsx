@@ -223,6 +223,7 @@ export function ConfirmDialog(
         <>
           <Button
             variant="outline"
+            autofocus
             disabled={busy}
             data-e2e={cancelDataE2E}
             onClick={() => onCancel()}

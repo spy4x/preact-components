@@ -1636,7 +1636,10 @@ bar; `action` is never defaulted, since an endpoint is always the caller's to na
 While a background submit is outstanding, `children` sits inside a disabled `<fieldset>` (or the
 `sending` slot replaces it, when given); `done`/`failed` replace it once the promise settles.
 Omitting `done`/`failed` keeps `children` on screen, re-enabled, so a caller that wants a retry gets
-one without any extra wiring. A second click, or a `form.requestSubmit()`, while a submit is
+one without any extra wiring. A given `failed` unmounts the fields, so every value the caller does
+not hold is lost, and a form that keeps its own state stays `"failed"` until the page reloads; to
+offer a retry with it, drive `status` and keep the fields' values in your own state, as the guide's
+"Try again" demo does. A second click, or a `form.requestSubmit()`, while a submit is
 outstanding does nothing: a ref checked synchronously, before either branch of the submit handler
 runs, catches what the disabled fieldset has not repainted yet. The sending state always ends — on
 success, on a rejection, on a synchronous throw from `onSubmit`, and on a `pageshow` with
@@ -1647,6 +1650,16 @@ overwriting a newer submit already in progress.
 
 An `onSubmit` that throws or rejects is not swallowed: the error goes to the global `reportError`,
 so it reaches the console and the app's `error` listener, and the status still ends at `"failed"`.
+
+`onSubmit(data)` holds only what controls post under a `name`. Given a `name`, these post their
+value: `Input`, `Textarea`, `Select`, `PasswordInput`, `Checkbox`, `Radio`, `RadioGroup`,
+`RadioChips`, `SwatchChips`, `Slider`, `IconPicker`, `FileInput` (in its drop-zone look only;
+`appearance="button"` posts no file), `ListField` (one entry per line), `MoneyInput` (the amount
+in the smallest unit), `ToggleSwitch` and `ToggleField` (`"on"` while on and enabled, nothing
+while off or disabled), and `ColorField` (the chosen `#rrggbb` in lower case, or empty when none
+is chosen). These have no `name` and post nothing, so read their values from your own state:
+`TagInput`, `Combobox`, `CurrencyField`, `DateTimeField`, `DateRangePicker`, `NumberStepper`,
+`OnOffButtons`, `SegmentedControl` and `ToggleChips`.
 
 The result is announced through one `role="status"` region, present and empty from the first
 render — the same rule `Toastr` and `AuthForm` follow. The slot sits in a wrapper of its own:
@@ -1666,9 +1679,9 @@ when it is on screen — only when both hold, and only once per submit: focus wa
 the moment the visitor submitted — a real click or keypress on the submit button leaves it there,
 a `form.requestSubmit()` called from outside the form, or a submit that started while focus was
 already elsewhere, does not — and the browser has since dropped focus to `<body>`, which is what
-disabling the fieldset for `"sending"` does. A region hidden from sighted people (`sr-only`, or a
-caller's class such as `SubscribeForm`'s while sending) never takes focus; the next status
-recovers it instead. The moment that recovery happens, the first condition is cleared, so a
+disabling the fieldset for `"sending"` does. A region hidden from sighted people (`sr-only`, a
+caller's class such as `SubscribeForm`'s while sending, or an empty region) never takes focus; the
+next status recovers it instead. The moment that recovery happens, the first condition is cleared, so a
 visitor who then clicks on plain text — landing on `<body>` again — and moves on to reading
 something else is not pulled back a second time once the same submit later reaches `done` or
 `failed`. A submit nobody focused, or a visitor who has moved focus somewhere specific of their
@@ -1683,8 +1696,8 @@ refused while the caller's `status` reads `"sending"`, as well as while the prom
 returned is outstanding, so a caller whose `onSubmit` returns at once is still guarded. An empty
 string for a key of `labels` makes the region say nothing in that status, and
 `labels={{ sending: "", done: "", failed: "" }}` silences it entirely, for a caller whose own text
-— the server's error, say — is the only message. The region still renders, empty, and still takes
-focus when the visitor's submit button is disabled under them.
+— the server's error, say — is the only message. The region still renders, empty, and does not
+take focus when the visitor's submit button is disabled under them.
 
 An empty required control says so in the app's language rather than the browser's. The browser's
 own check stays on, but when it reports a control whose value is missing and whose component set

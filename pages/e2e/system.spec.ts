@@ -201,6 +201,9 @@ async function appShellAdmin(page: Page): Promise<void> {
 /** A name longer than any account menu is wide. */
 const LONG_NAME = "Maximiliana Konstantinopolskaya-Vandenberghe of Northumberland"
 
+/** The `AppShell` demo's e-mail, too long for the menu's or the phone sheet's header. */
+const LONG_EMAIL = "uma.lee.konstantinopoulou@accounts.northwindtraders.example.com"
+
 /** What {@link measureAccountMenu} reads off the open menu, in CSS pixels. */
 interface AccountMenuWidths {
   panel: number
@@ -1433,7 +1436,7 @@ export const specs: readonly Spec[] = [
         )
       }
       // The tab bar and the closed overlay are not drawn at this width, so the rail's is the one.
-      const notes = rail(page, "rail-shell-rail").getByRole("link", { name: "Notes, 3 unread" })
+      const notes = rail(page, "rail-shell-rail").getByRole("link", { name: "Notes, 5 unread" })
       await notes.waitFor({ state: "visible" })
       return `column ${box.width} px; slots at y ${top.y} and ${bottom.y}`
     },
@@ -1482,7 +1485,7 @@ export const specs: readonly Spec[] = [
         )
       }
       const notes = page.locator(`${RAIL} [data-e2e="rail-shell-rail"]`).getByRole("link", {
-        name: "Notes, 3 unread",
+        name: "Notes, 5 unread",
         exact: true,
       })
       const tip = tipOf(notes)
@@ -1559,6 +1562,47 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "RailShell demo: the notifications link in the rail and the workspace switcher in the " +
+      "overlay, reached with Tab, draw the components' focus ring (#1427)",
+    pageId: "system",
+    run: async (page) => {
+      // Without `.theme-base` the preset rings no plain link, so only the demo's classes can.
+      await page.evaluate(() => document.body.classList.remove("theme-base"))
+      const drawn: string[] = []
+      for (
+        const [width, e2e] of [[900, "notifications-rail"], [390, "switcher-overlay"]] as const
+      ) {
+        await page.setViewportSize({ width, height: 844 })
+        if (width === 390) {
+          const more = page.locator(RAIL).getByRole("button", { name: "Account, 3 unread" })
+          await more.scrollIntoViewIfNeeded()
+          await more.click()
+          await rail(page, "rail-shell-dialog").waitFor({ state: "visible" })
+        }
+        const control = rail(page, `rail-shell-demo-${e2e}`)
+        await control.scrollIntoViewIfNeeded()
+        await control.focus()
+        await page.keyboard.press("Tab")
+        await page.keyboard.press("Shift+Tab")
+        await control.and(page.locator(":focus-visible")).waitFor()
+        const { style, colour, ring } = await control.evaluate((element) => {
+          const probe = document.createElement("span")
+          probe.style.color = "var(--color-ring)"
+          element.after(probe)
+          const ring = getComputedStyle(probe).color
+          probe.remove()
+          const style = getComputedStyle(element)
+          return { style: style.outlineStyle, colour: style.outlineColor, ring }
+        })
+        if (style !== "solid" || colour !== ring) {
+          throw new Error(`the ${e2e} focused draws a ${style} ${colour} outline, not ${ring}`)
+        }
+        drawn.push(`${e2e} ${style} ${colour}`)
+      }
+      return drawn.join("; ")
+    },
+  },
+  {
     name: "RailShell: AccountMenu theme items keep unique data-e2e names across the rail and " +
       "the overlay (#1801)",
     pageId: "system",
@@ -1632,7 +1676,7 @@ export const specs: readonly Spec[] = [
     },
   },
   {
-    name: "RailShell below md: a nine-letter tab label fits its tab at 390 px, " +
+    name: "RailShell below md: a nine-letter tab label fits its tab at 390 and 375 px, " +
       "and every tab stays a 44 px target",
     pageId: "system",
     run: async (page) => {
@@ -1674,6 +1718,9 @@ export const specs: readonly Spec[] = [
             `left, ${last ? pageWidth - last.x - last.width : undefined} px on the right`,
         )
       }
+      await page.setViewportSize({ width: 375, height: 844 })
+      const narrow = await label.evaluate((element) => element.scrollWidth - element.clientWidth)
+      if (narrow > 0) throw new Error(`"Dashboard" is clipped by ${narrow} px at 375 px (#1427)`)
       return `"Dashboard" needs ${fit.scroll} px and has ${fit.client} px; five tabs of 44 px or more`
     },
   },
@@ -1801,8 +1848,8 @@ export const specs: readonly Spec[] = [
             (span) => span.textContent = "W".repeat(200),
           )
         }
-        // The demo's Notes tab, the fourth of five, counts 3.
-        const notes = bar.getByRole("link", { name: "Notes, 3" })
+        // The demo's Notes tab, the fourth of five, counts 5.
+        const notes = bar.getByRole("link", { name: "Notes, 5" })
         const tab = await notes.boundingBox()
         const badge = await notes.locator(`[data-e2e="rail-shell-counter"]`).boundingBox()
         if (!tab || !badge) throw new Error("the Notes tab or its badge is not drawn")
@@ -1864,8 +1911,8 @@ export const specs: readonly Spec[] = [
   },
   {
     name: "RailShell: the focus ring of an entry and of the account menu's trigger stands 3:1 or " +
-      "more off the rail, as do the primary action's edge and a counter badge, in light, dark " +
-      "and ink at 900 and 1440 px, and axe passes there",
+      "more off the rail, as do the primary action's edge, a counter badge and the demo's " +
+      "notifications badge (#1427), in light, dark and ink at 900 and 1440 px, and axe passes there",
     pageId: "system",
     run: async (page) => {
       // Entries ease their colours, the ring's among them; without motion every colour read below
@@ -1897,6 +1944,10 @@ export const specs: readonly Spec[] = [
             "primary fill": [`[data-e2e="rail-shell-entry"]`, "background-color"],
             "primary border": [`[data-e2e="rail-shell-entry"]`, "border-top-color"],
             "badge": [`[data-e2e="rail-shell-counter"]`, "background-color"],
+            "notifications badge": [
+              `[data-e2e="rail-shell-demo-notifications-rail"] > span:last-child`,
+              "background-color",
+            ],
           })
           const borderWidth = await entries.first().evaluate((element) =>
             parseFloat(getComputedStyle(element).borderTopWidth)
@@ -1905,6 +1956,7 @@ export const specs: readonly Spec[] = [
             ...ring,
             ...accountRing,
             badge: fills.badge,
+            "notifications badge": fills["notifications badge"],
             "primary edge": Math.max(
               fills["primary fill"],
               borderWidth >= 1 ? fills["primary border"] : 1,
@@ -2082,13 +2134,32 @@ export const specs: readonly Spec[] = [
       await entries.nth(1).focus()
       await page.keyboard.press("Tab")
       const focused = column.locator(`[data-e2e="rail-shell-entry"]:focus`)
-      const ring = () => focused.evaluate((element) => getComputedStyle(element).outlineColor)
-      const first = await ring()
-      // A fade would change the colour within this time; nothing should change.
-      await hold(400)
-      const settled = await ring()
-      if (first !== settled) throw new Error(`the ring was ${first} at first, ${settled} later`)
-      return `the ring is ${settled} from the start`
+      // A fade would show as a running animation or a transition on the outline with a duration,
+      // and either would leave the colour short of the ring's: no wait decides any of it.
+      const seen = await focused.evaluate((element) => {
+        const probe = element.appendChild(document.createElement("span"))
+        probe.style.color = "var(--color-ring)"
+        const ring = getComputedStyle(probe).color
+        probe.remove()
+        const style = getComputedStyle(element)
+        const durations = style.transitionDuration.split(", ")
+        const fades = style.transitionProperty.split(", ").filter((property, index) =>
+          ["all", "outline", "outline-color"].includes(property) &&
+          parseFloat(durations[index % durations.length]) > 0
+        )
+        return {
+          outline: style.outlineColor,
+          ring,
+          animations: element.getAnimations().length,
+          fades,
+        }
+      })
+      const text = `outline ${seen.outline}, ring ${seen.ring}, ${seen.animations} animations, ` +
+        `outline transitions [${seen.fades.join(", ")}]`
+      if (seen.outline !== seen.ring || seen.animations > 0 || seen.fades.length > 0) {
+        throw new Error(`right after focus: ${text}`)
+      }
+      return `right after focus: ${text}`
     },
   },
   {
@@ -2407,7 +2478,7 @@ export const specs: readonly Spec[] = [
     [
       "Rail below md: the primary action takes the tab bar's centre slot and More the last",
       RAIL,
-      ["Dashboard", "Projects", "Write", "Notes, 3 unread", "Account, 3 unread"],
+      ["Dashboard", "Projects", "Write", "Notes, 5 unread", "Account, 3 unread"],
     ],
     [
       "Rail below md: a personal site's tab bar holds four destinations and More last, with no " +
@@ -2689,7 +2760,7 @@ export const specs: readonly Spec[] = [
       const column = inCard(page, APP, "rail-shell-column")
       await column.scrollIntoViewIfNeeded()
       const account = column.getByRole("button", {
-        name: "Account: Uma Lee (uma@example.com), Admin",
+        name: `Account: Uma Lee (${LONG_EMAIL}), Admin`,
         exact: true,
       })
       const badge = account.getByText("Admin", { exact: true })
@@ -3025,6 +3096,49 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "AppShell: the phone sheet breaks a long e-mail only after the @ or before a dot, and " +
+      "heads the switcher with Workspace",
+    pageId: "system",
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      const tab = page.locator(APP).getByRole("button", { name: "Account, 3 unread" })
+      await tab.scrollIntoViewIfNeeded()
+      await tab.click()
+      const dialog = inCard(page, APP, "rail-shell-dialog")
+      await dialog.getByRole("group", { name: "Workspace", exact: true }).waitFor()
+      const email = inCard(page, APP, "app-shell-sheet-account-header")
+        .getByText(LONG_EMAIL, { exact: true })
+      // Each drawn line of the address, read from where each of its characters lands.
+      const lines = await email.evaluate((span) => {
+        const lines: string[] = []
+        let top = -Infinity
+        const walker = document.createTreeWalker(span, NodeFilter.SHOW_TEXT)
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const text = node.textContent ?? ""
+          for (let index = 0; index < text.length; index++) {
+            const range = document.createRange()
+            range.setStart(node, index)
+            range.setEnd(node, index + 1)
+            const { top: charTop } = range.getBoundingClientRect()
+            if (charTop > top + 1) lines.push("")
+            top = Math.max(top, charTop)
+            lines[lines.length - 1] += text[index]
+          }
+        }
+        return lines
+      })
+      const seen = lines.join(" | ")
+      if (lines.length < 2 || lines.join("") !== LONG_EMAIL) {
+        throw new Error(`the e-mail is not drawn on several lines: ${seen}`)
+      }
+      const misplaced = lines.slice(0, -1)
+        .filter((line, index) => !line.endsWith("@") && !lines[index + 1].startsWith("."))
+      if (misplaced.length > 0) throw new Error(`a line ends mid-part: ${seen}`)
+      const axe = await axeCleanIn(page, `${APP} [data-e2e="rail-shell-dialog"]`)
+      return `${seen}; ${axe}`
+    },
+  },
+  {
     name: "AppShell: the theme choice in the phone sheet and in the desktop menu are the same " +
       "radio set with the same checked item, before and after a choice",
     pageId: "system",
@@ -3052,7 +3166,7 @@ export const specs: readonly Spec[] = [
         await closeSheet()
         await page.setViewportSize({ width: 1440, height: 900 })
         const trigger = inCard(page, APP, "rail-shell-column")
-          .getByRole("button", { name: "Account: Uma Lee (uma@example.com)", exact: true })
+          .getByRole("button", { name: `Account: Uma Lee (${LONG_EMAIL})`, exact: true })
         await trigger.scrollIntoViewIfNeeded()
         await trigger.click()
         await menuTheme.getByRole("menuitemradio", { name: checked, checked: true }).waitFor()
