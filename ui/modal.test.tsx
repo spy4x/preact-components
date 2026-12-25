@@ -6,15 +6,20 @@ import {
   backdropClickDismisses,
   type BackdropHitTarget,
   bindEscapeClose,
+  collapseRadioGroups,
   dialogHeldFocus,
   type DialogRect,
   dialogTitleId,
   DISMISS_KEY,
   type EscapeCloseHandlers,
   escapeCloseStrategy,
+  focusEdgeStop,
+  guardWrapDirection,
   isBackdropClick,
   isDismissKey,
+  isTabWrapEvent,
   platformCloseHandler,
+  type RadioStop,
   restoreFocus,
   shouldRetargetFocus,
   shouldRetryFocusReturn,
@@ -951,5 +956,187 @@ describe("dialogTitleId", () => {
 
   it("names the element it belongs to, and stays a valid id", () => {
     expect(dialogTitleId("P0-7")).toBe("modal-title-P0-7")
+  })
+})
+
+describe("guardWrapDirection", () => {
+  it("always wraps the trailing guard to the first stop", () => {
+    expect(guardWrapDirection("end", false, false)).toBe("first")
+    expect(guardWrapDirection("end", false, true)).toBe("first")
+    expect(guardWrapDirection("end", true, false)).toBe("first")
+    expect(guardWrapDirection("end", true, true)).toBe("first")
+  })
+
+  it("wraps the leading guard to the first stop only on forward Tab from the dialog", () => {
+    expect(guardWrapDirection("start", true, false)).toBe("first")
+    expect(guardWrapDirection("start", true, true)).toBe("last")
+    expect(guardWrapDirection("start", false, false)).toBe("last")
+    expect(guardWrapDirection("start", false, true)).toBe("last")
+  })
+})
+
+describe("focusEdgeStop", () => {
+  function stop(accepts: boolean, onFocus: (target: object) => void) {
+    const el = {
+      focused: 0,
+      focus() {
+        this.focused++
+        if (accepts) onFocus(el)
+      },
+    }
+    return el
+  }
+
+  it("focuses the first stop when wrapping forward", () => {
+    let active: unknown = null
+    const first = stop(true, (el) => {
+      active = el
+    })
+    const last = stop(true, (el) => {
+      active = el
+    })
+    expect(focusEdgeStop([first, last], "first", () => active)).toBe(first)
+    expect(first.focused).toBe(1)
+    expect(last.focused).toBe(0)
+  })
+
+  it("focuses the last stop when wrapping backward", () => {
+    let active: unknown = null
+    const first = stop(true, (el) => {
+      active = el
+    })
+    const last = stop(true, (el) => {
+      active = el
+    })
+    expect(focusEdgeStop([first, last], "last", () => active)).toBe(last)
+    expect(last.focused).toBe(1)
+    expect(first.focused).toBe(0)
+  })
+
+  it("skips stops that refuse focus in either direction", () => {
+    let active: unknown = null
+    const set = (el: object) => {
+      active = el
+    }
+    const refusedStart = stop(false, set)
+    const middle = stop(true, set)
+    const refusedEnd = stop(false, set)
+    expect(focusEdgeStop([refusedStart, middle, refusedEnd], "first", () => active)).toBe(middle)
+    expect(refusedStart.focused).toBe(1)
+    expect(middle.focused).toBe(1)
+    expect(refusedEnd.focused).toBe(0)
+
+    active = null
+    expect(focusEdgeStop([refusedStart, middle, refusedEnd], "last", () => active)).toBe(middle)
+    expect(refusedEnd.focused).toBe(1)
+    expect(middle.focused).toBe(2)
+  })
+
+  it("returns undefined for empty stops or when no stop accepts focus", () => {
+    let active: unknown = null
+    const refused = stop(false, (el) => {
+      active = el
+    })
+    expect(focusEdgeStop([], "first", () => active)).toBeUndefined()
+    expect(focusEdgeStop([], "last", () => active)).toBeUndefined()
+    expect(focusEdgeStop([refused], "first", () => active)).toBeUndefined()
+    expect(focusEdgeStop([refused], "last", () => active)).toBeUndefined()
+  })
+})
+
+describe("isTabWrapEvent", () => {
+  it("accepts plain Tab and Shift+Tab inside the open own dialog", () => {
+    expect(isTabWrapEvent({ key: "Tab" }, true, true)).toBe(true)
+    expect(isTabWrapEvent({ key: "Tab", isComposing: false, defaultPrevented: false }, true, true))
+      .toBe(true)
+  })
+
+  it("refuses closed dialogs, nested dialogs, and open popovers", () => {
+    expect(isTabWrapEvent({ key: "Tab" }, false, true)).toBe(false)
+    expect(isTabWrapEvent({ key: "Tab" }, true, false)).toBe(false)
+    expect(isTabWrapEvent({ key: "Tab" }, true, true, true)).toBe(false)
+  })
+
+  it("refuses composing, prevented, modified, and non-Tab events", () => {
+    expect(isTabWrapEvent({ key: "Tab", isComposing: true }, true, true)).toBe(false)
+    expect(isTabWrapEvent({ key: "Tab", defaultPrevented: true }, true, true)).toBe(false)
+    expect(isTabWrapEvent({ key: "Tab", ctrlKey: true }, true, true)).toBe(false)
+    expect(isTabWrapEvent({ key: "Tab", metaKey: true }, true, true)).toBe(false)
+    expect(isTabWrapEvent({ key: "Tab", altKey: true }, true, true)).toBe(false)
+    for (const key of ["Escape", "Enter", "tab", " "]) {
+      expect(isTabWrapEvent({ key }, true, true), key).toBe(false)
+    }
+  })
+})
+
+describe("collapseRadioGroups", () => {
+  const button = (): RadioStop => ({ tagName: "BUTTON", type: "button" })
+  const radio = (name: string, checked = false, form?: unknown): RadioStop => ({
+    tagName: "INPUT",
+    type: "radio",
+    name,
+    checked,
+    form,
+  })
+
+  it("keeps only the checked radio whether it is first, middle, or last", () => {
+    const close = button()
+    for (const checkedIndex of [0, 1, 2]) {
+      const radios = [0, 1, 2].map((i) => radio("plan", i === checkedIndex))
+      const stops = [close, ...radios]
+      expect(collapseRadioGroups(stops, close, false)).toEqual([close, radios[checkedIndex]])
+      expect(collapseRadioGroups(stops, close, true)).toEqual([close, radios[checkedIndex]])
+    }
+  })
+
+  it("keeps the checked radio even when focus sits on another radio in the group", () => {
+    const a = radio("plan", true)
+    const b = radio("plan", false)
+    const c = radio("plan", false)
+    expect(collapseRadioGroups([a, b, c], b, false)).toEqual([a])
+    expect(collapseRadioGroups([a, b, c], b, true)).toEqual([a])
+  })
+
+  it("picks the first unchecked radio forward and the last backward", () => {
+    const close = button()
+    const a = radio("plan")
+    const b = radio("plan")
+    const c = radio("plan")
+    expect(collapseRadioGroups([close, a, b, c], close, false)).toEqual([close, a])
+    expect(collapseRadioGroups([close, a, b, c], close, true)).toEqual([close, c])
+  })
+
+  it("keeps the focused radio in an unchecked group regardless of direction", () => {
+    const close = button()
+    const a = radio("plan")
+    const b = radio("plan")
+    const c = radio("plan")
+    expect(collapseRadioGroups([close, a, b, c], b, false)).toEqual([close, b])
+    expect(collapseRadioGroups([close, a, b, c], b, true)).toEqual([close, b])
+  })
+
+  it("separates groups by name and by form, treating null and undefined as the same", () => {
+    const formA = { id: "a" }
+    const formB = { id: "b" }
+    const a1 = radio("plan", true, formA)
+    const a2 = radio("plan", false, formA)
+    const b1 = radio("plan", false, formB)
+    const b2 = radio("plan", true, formB)
+    const other1 = radio("tier", false, formA)
+    const other2 = radio("tier", true, formA)
+    const looseNull = radio("free", true, null)
+    const looseUndef = radio("free", false, undefined)
+    expect(
+      collapseRadioGroups([a1, a2, b1, b2, other1, other2, looseNull, looseUndef], null, false),
+    ).toEqual([a1, b2, other2, looseNull])
+  })
+
+  it("keeps unnamed radios as individual stops in DOM order", () => {
+    const close = button()
+    const u1 = radio("")
+    const u2 = radio("")
+    const stops = [close, u1, u2]
+    expect(collapseRadioGroups(stops, close, false)).toEqual(stops)
+    expect(collapseRadioGroups(stops, close, true)).toEqual(stops)
   })
 })

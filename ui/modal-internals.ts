@@ -1,7 +1,8 @@
 /**
  * The decisions behind `Modal` and `Lightbox`: backdrop hit-tests, which event carries Escape on a
- * platform, and where focus goes back to on close. Apart from the component so they can be tested
- * without a browser. Not an entry point of the package: an app imports `./modal.tsx` alone.
+ * platform, Tab wrapping inside an open dialog, and where focus goes back to on close. Apart from
+ * the component so they can be tested without a browser. Not an entry point of the package: an app
+ * imports `./modal.tsx` alone.
  *
  * @module
  */
@@ -380,4 +381,213 @@ export function shouldRetryFocusReturn(
  */
 export function dialogTitleId(base: string): string {
   return `modal-title-${base}`
+}
+
+const CONTROL =
+  "a[href], button, input, select, textarea, summary, iframe, audio[controls], video[controls], [tabindex]"
+
+/** What Tab can stop on: controls that are neither disabled nor removed from the tab order. */
+export const TABBABLE = `:is(${CONTROL}, [contenteditable]:not([contenteditable="false"]))` +
+  `:not(:disabled, [tabindex^="-"])`
+
+/** Edge sentinel that received focus inside a dialog's Tab loop. */
+export type TabGuardEdge = "start" | "end"
+
+/** Which end of a dialog's Tab stop list a guard wraps focus to. */
+export type TabWrapDirection = "first" | "last"
+
+/**
+ * Choose which end of a dialog's Tab stops a `[data-tab-guard]` sentinel wraps focus to.
+ *
+ * The trailing sentinel always wraps to the first stop. The leading sentinel wraps to the first
+ * stop only when forward Tab stepped onto it from the `<dialog>` element itself; every other entry
+ * (such as Shift+Tab from the first stop or leaving a leading iframe) wraps to the last stop.
+ *
+ * @param edge Which sentinel received focus.
+ * @param fromDialog Whether `event.relatedTarget` was the `<dialog>` element.
+ * @param lastTabBackward Whether the most recent Tab keydown on the dialog carried Shift.
+ * @returns `"first"` or `"last"`.
+ */
+export function guardWrapDirection(
+  edge: TabGuardEdge,
+  fromDialog: boolean,
+  lastTabBackward: boolean,
+): TabWrapDirection {
+  if (edge === "end") return "first"
+  return fromDialog && !lastTabBackward ? "first" : "last"
+}
+
+/**
+ * Focus the first or last stop in `stops` that accepts focus.
+ *
+ * Iterates inward so a browser that refuses `.focus()` on a stop (such as an unfocusable overflow
+ * container) falls through to the next real stop instead of leaving focus on a guard sentinel.
+ *
+ * @param stops Ordered tabbable stops inside the dialog.
+ * @param direction End of `stops` to start from.
+ * @param getActive Reads the currently focused element (`() => document.activeElement`).
+ * @returns The stop that accepted focus, or `undefined` if none did.
+ */
+export function focusEdgeStop<T extends FocusableElement>(
+  stops: readonly T[],
+  direction: TabWrapDirection,
+  getActive: () => unknown,
+): T | undefined {
+  const start = direction === "first" ? 0 : stops.length - 1
+  const step = direction === "first" ? 1 : -1
+  for (let i = start; i >= 0 && i < stops.length; i += step) {
+    const stop = stops[i]
+    stop.focus()
+    if (getActive() === stop) return stop
+  }
+  return undefined
+}
+
+/** A stop shape {@link collapseRadioGroups} needs: only radio metadata, with no DOM global. */
+export interface RadioStop {
+  tagName?: string
+  type?: string
+  name?: string
+  checked?: boolean
+  form?: unknown
+}
+
+/**
+ * Collapse each named `<input type="radio">` group into its single Tab stop.
+ *
+ * Groups are keyed by `(form, name)` when `name` is non-empty; unnamed radios stay separate. A
+ * group with a checked radio keeps only the last checked one. An unchecked group keeps `active` if
+ * focus is already in the group, else the first radio when tabbing forward or the last when
+ * tabbing backward.
+ *
+ * @param stops Visible tabbable stops in DOM order.
+ * @param active Currently focused node (`document.activeElement`).
+ * @param backward `true` for Shift+Tab, `false` for forward Tab.
+ * @returns `stops` in DOM order with each named radio group reduced to one stop.
+ */
+export function collapseRadioGroups<T extends RadioStop>(
+  stops: readonly T[],
+  active: unknown,
+  backward: boolean,
+): readonly T[] {
+  const isNamedRadio = (stop: T) =>
+    stop.tagName === "INPUT" && stop.type === "radio" && Boolean(stop.name)
+  const groups = new Map<unknown, Map<string, T[]>>()
+  for (const stop of stops) {
+    if (!isNamedRadio(stop)) continue
+    const form = stop.form ?? null
+    let byName = groups.get(form)
+    if (!byName) {
+      byName = new Map()
+      groups.set(form, byName)
+    }
+    const name = stop.name!
+    const list = byName.get(name)
+    if (list) list.push(stop)
+    else byName.set(name, [stop])
+  }
+  if (groups.size === 0) return stops
+  const chosen = new Set<T>()
+  for (const byName of groups.values()) {
+    for (const group of byName.values()) {
+      const checked = group.findLast((radio) => radio.checked)
+      if (checked) chosen.add(checked)
+      else {
+        const focused = group.find((radio) => radio === active)
+        chosen.add(focused ?? (backward ? group.at(-1)! : group[0]))
+      }
+    }
+  }
+  return stops.filter((stop) => !isNamedRadio(stop) || chosen.has(stop))
+}
+
+const isScroll = (overflow: string) => overflow === "auto" || overflow === "scroll"
+
+function isOverflowingScroller(el: Element): boolean {
+  if (el.matches('[tabindex^="-"]')) return false
+  const scrollY = el.scrollHeight > el.clientHeight
+  const scrollX = el.scrollWidth > el.clientWidth
+  if (!scrollY && !scrollX) return false
+  const style = getComputedStyle(el)
+  return (scrollY && isScroll(style.overflowY)) || (scrollX && isScroll(style.overflowX))
+}
+
+function collectTabStops(container: Element): HTMLElement[] {
+  const raw: HTMLElement[] = []
+  const scrollers = new Set<Element>()
+  for (const el of container.querySelectorAll<HTMLElement>("*")) {
+    if (el.hasAttribute("data-tab-guard")) continue
+    const tabbable = el.matches(TABBABLE) &&
+      (!el.hasAttribute("contenteditable") || el.isContentEditable || el.matches(CONTROL))
+    const scroller = !tabbable && isOverflowingScroller(el)
+    if (!tabbable && !scroller) continue
+    if (
+      !el.checkVisibility({ visibilityProperty: true }) ||
+      el.closest("dialog") !== container ||
+      el.closest("[inert]")
+    ) continue
+    raw.push(el)
+    if (scroller) scrollers.add(el)
+  }
+  if (scrollers.size === 0) return raw
+  const ancestors = new Set<Element>()
+  const kept: HTMLElement[] = []
+  for (let i = raw.length - 1; i >= 0; i--) {
+    const el = raw[i]
+    if (scrollers.has(el) && ancestors.has(el)) continue
+    kept.push(el)
+    for (let p = el.parentElement; p && p !== container; p = p.parentElement) {
+      if (ancestors.has(p)) break
+      ancestors.add(p)
+    }
+  }
+  return kept.reverse()
+}
+
+/**
+ * Whether a keyboard event should be checked for Tab wrapping inside a dialog.
+ *
+ * Ignores closed dialogs, events from a nested `<dialog>` or open popover, IME composition,
+ * already-prevented events, and modified chords (`Ctrl+Tab`, `Meta+Tab`, `Alt+Tab`).
+ *
+ * @param event The keyboard event.
+ * @param open Whether the dialog is still open.
+ * @param ownDialog Whether the event target's nearest `<dialog>` is this dialog.
+ * @param insidePopover Whether the event target sits inside an open `:popover-open` element.
+ * @returns `true` when the dialog's Tab handler should track direction and block empty-modal Tab.
+ */
+export function isTabWrapEvent(
+  event: {
+    key: string
+    isComposing?: boolean
+    defaultPrevented?: boolean
+    ctrlKey?: boolean
+    metaKey?: boolean
+    altKey?: boolean
+  },
+  open: boolean,
+  ownDialog: boolean,
+  insidePopover = false,
+): boolean {
+  if (!open || !ownDialog || insidePopover) return false
+  if (event.isComposing || event.defaultPrevented) return false
+  if (event.ctrlKey || event.metaKey || event.altKey) return false
+  return event.key === "Tab"
+}
+
+/**
+ * Return visible tabbable stops belonging directly to `container`, with each named radio group
+ * collapsed to its single stop and `[data-tab-guard]` sentinels excluded.
+ *
+ * @param container The open `<dialog>` element.
+ * @param active Currently focused node (`document.activeElement`).
+ * @param backward `true` for Shift+Tab, `false` for forward Tab.
+ * @returns Ordered tabbable stops inside `container`.
+ */
+export function modalTabStops(
+  container: Element,
+  active: unknown,
+  backward: boolean,
+): readonly HTMLElement[] {
+  return collapseRadioGroups(collectTabStops(container), active, backward)
 }
