@@ -245,6 +245,29 @@ describe("ConfirmDialog", () => {
     expect(cancel).toContain("border-button")
   })
 
+  it("places autofocus on the cancel button only", () => {
+    const html = render(dialog())
+    const cancel = buttonTagged(html, "confirm-dialog-cancel")
+    const confirm = buttonTagged(html, "confirm-dialog-confirm")
+    const close = html.match(/<button[^>]*aria-label="Close"[^>]*>/)?.[0] ?? ""
+
+    expect(cancel).toMatch(/\sautofocus[\s=>]/)
+    expect(confirm).not.toMatch(/\sautofocus[\s=>]/)
+    expect(close).not.toMatch(/\sautofocus[\s=>]/)
+  })
+
+  it("keeps autofocus on cancel in a three-way panel and disables it while busy", () => {
+    const three = render(threeWay())
+    expect(buttonTagged(three, "confirm-dialog-cancel")).toMatch(/\sautofocus[\s=>]/)
+    expect(buttonTagged(three, "confirm-dialog-secondary")).not.toMatch(/\sautofocus[\s=>]/)
+    expect(buttonTagged(three, "confirm-dialog-confirm")).not.toMatch(/\sautofocus[\s=>]/)
+
+    const busy = render(dialog({ busy: true }))
+    const cancel = buttonTagged(busy, "confirm-dialog-cancel")
+    expect(cancel).toMatch(/\sautofocus[\s=>]/)
+    expect(cancel).toMatch(/\sdisabled[\s=>]/)
+  })
+
   it("mounts a dialog the client can make modal", () => {
     // The panel renders the element closed — `<dialog open>` is non-modal and `showModal()` refuses
     // such an element — so `Modal` is what opens it, on mount. Both actions render with their ports
