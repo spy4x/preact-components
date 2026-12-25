@@ -2282,6 +2282,12 @@ export const inputDemos = {
           "Which way the menu opens and which edge it lines up with. `auto` prefers down: it flips up only when the menu fits above but not below, and otherwise scrolls the page to show it. `start` and `end` follow the reading direction; `left` and `right` are their old names. A menu that would run off a side of the screen moves back onto it.",
       },
       {
+        name: "containerClasses",
+        type: "string",
+        description:
+          "Classes for the root container; defaults to `relative inline-flex text-start`.",
+      },
+      {
         name: "scrimClasses",
         type: "string",
         description:
