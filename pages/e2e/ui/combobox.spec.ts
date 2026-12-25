@@ -857,11 +857,116 @@ function clearTargetSpecs(): Spec[] {
   }]
 }
 
+/**
+ * Checks that `Combobox` flips its listbox and empty-message panel upward near the bottom of a
+ * 390×844 phone viewport (in LTR and RTL) and reopens downward once scrolled to a roomier spot.
+ */
+function flipUpSpecs(): Spec[] {
+  return [{
+    name:
+      "Combobox at 390×844: flips upward near the bottom in LTR and RTL, reopens downward with room, and flips its empty message panel upward too",
+    pageId: "ui",
+    run: async (page) => {
+      const checkDirection = async (rtl: boolean) => {
+        const dir = rtl ? "RTL" : "LTR"
+        if (rtl) {
+          await page.goto(new URL("?dir=rtl#/ui", page.url()).href)
+          await page.locator(`html[dir="rtl"][data-hydrated="true"]`).waitFor()
+        }
+        await page.setViewportSize({ width: 390, height: 844 })
+        const field = page.locator("#guide-combobox-coin")
+        const wrapper = field.locator("xpath=..")
+        const list = page.locator("#guide-combobox-coin-listbox")
+        const emptyMessage = page.locator("#guide-combobox-coin-status p")
+          .filter({ hasText: "No coin matches “zzz”" })
+        await page.evaluate(async () => {
+          document.documentElement.style.scrollBehavior = "auto"
+          await document.fonts.ready
+        })
+
+        const placeAt = async (up: boolean) => {
+          await field.scrollIntoViewIfNeeded()
+          return await wrapper.evaluate(async (el, up) => {
+            const viewport = document.documentElement.clientHeight
+            const rect = el.getBoundingClientRect()
+            globalThis.scrollBy({
+              top: up ? rect.bottom - viewport + 16 : rect.top - 120,
+              behavior: "instant",
+            })
+            await new Promise((resolve) => requestAnimationFrame(resolve))
+            const placed = el.getBoundingClientRect()
+            return { top: placed.top, bottom: placed.bottom, viewport }
+          }, up)
+        }
+
+        const assertPlaced = async (
+          panel: Locator,
+          up: boolean,
+          label: string,
+        ) => {
+          await panel.waitFor()
+          const result = await panel.evaluate((el, fieldEl) => {
+            if (!fieldEl) throw new Error("missing field wrapper")
+            const p = el.getBoundingClientRect()
+            const t = fieldEl.getBoundingClientRect()
+            return {
+              hasAttr: el.hasAttribute("data-opens-up"),
+              panelTop: p.top,
+              panelBottom: p.bottom,
+              panelHeight: p.height,
+              triggerTop: t.top,
+              triggerBottom: t.bottom,
+              viewport: document.documentElement.clientHeight,
+            }
+          }, await wrapper.elementHandle())
+          const needed = result.panelHeight + 8
+          const below = result.viewport - result.triggerBottom
+          const precondition = up ? below < needed && result.triggerTop >= needed : below >= needed
+          const placed = up
+            ? result.hasAttr && result.panelBottom <= result.triggerTop
+            : !result.hasAttr && result.panelTop >= result.triggerBottom
+          const onScreen = result.panelTop >= 0 && result.panelBottom <= result.viewport
+          if (!precondition || !placed || !onScreen) {
+            throw new Error(
+              `${dir} ${label}: expected ${up ? "up" : "down"} on screen, got ${
+                JSON.stringify(result)
+              }`,
+            )
+          }
+        }
+
+        await placeAt(true)
+        await field.click()
+        await assertPlaced(list, true, "listbox near bottom")
+        if (!rtl) await axeCleanIn(page, `div:has(> div > #guide-combobox-coin)`)
+
+        // Narrow to zero matches near the bottom: the message panel flips upward too.
+        await field.pressSequentially("zzz")
+        await assertPlaced(emptyMessage, true, "empty message near bottom")
+
+        await field.press("Escape")
+        await emptyMessage.waitFor({ state: "detached" })
+        await list.waitFor({ state: "hidden" })
+
+        await placeAt(false)
+        await field.click()
+        await assertPlaced(list, false, "listbox with room below")
+        await field.press("Escape")
+        await list.waitFor({ state: "hidden" })
+      }
+
+      await checkDirection(false)
+      await checkDirection(true)
+    },
+  }]
+}
+
 export const specs: readonly Spec[] = [
   ...comboboxAndFormGapSpecs(),
   ...disabledOptionSpecs(),
   ...prehydrationTextSpecs(),
   ...clearTargetSpecs(),
+  ...flipUpSpecs(),
   {
     name: "Combobox: the clear button reached by Tab shows the house focus ring, not an outline",
     pageId: "ui",

@@ -30,7 +30,8 @@ const TAG_INPUT_STATE = `(() => {
   const card = document.querySelector("#demo-TagInput")
   const input = card?.querySelector("#guide-tag-input") ?? null
   if (input === null) return null
-  const root = input.closest("div.relative")
+  const root = input.closest("div.relative")?.parentElement ?? null
+  if (root === null) return null
   const listbox = document.getElementById(input.getAttribute("aria-controls") ?? "")
   const activeId = input.getAttribute("aria-activedescendant")
   const active = activeId === null ? null : document.getElementById(activeId)
