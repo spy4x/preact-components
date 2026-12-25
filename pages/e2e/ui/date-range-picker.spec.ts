@@ -1,4 +1,5 @@
 import type { Spec } from "../runner.ts"
+import { axeCleanIn } from "../axe-clean.ts"
 
 /**
  * The week presets of `DateRangePicker` (#1162): a Sunday-start "This week" is the week from that
@@ -28,6 +29,134 @@ function dateRangePickerWeekSpecs(): Spec[] {
   ]
 }
 
+/**
+ * Checks that `DateRangePicker` flips upward near the bottom at 390×844, reopens downward when
+ * there is room below, and inside `FilterBar` flips upward on desktop while staying a bottom sheet
+ * on a phone.
+ */
+function dateRangePickerFlipSpecs(): Spec[] {
+  const placeAndAssert = async (
+    page: Parameters<Spec["run"]>[0],
+    triggerSelector: string,
+    viewport: { width: number; height: number },
+    up: boolean,
+    label: string,
+  ) => {
+    await page.setViewportSize(viewport)
+    const trigger = page.locator(triggerSelector)
+    const panel = trigger.locator("xpath=..").locator(`[role="group"]`)
+    await page.evaluate(async () => {
+      document.documentElement.style.scrollBehavior = "auto"
+      await document.fonts.ready
+    })
+    await trigger.scrollIntoViewIfNeeded()
+    await trigger.evaluate(async (el, up) => {
+      const view = document.documentElement.clientHeight
+      const rect = el.getBoundingClientRect()
+      globalThis.scrollBy({
+        top: up ? rect.bottom - view + 16 : rect.top - 120,
+        behavior: "instant",
+      })
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+    }, up)
+    await trigger.click()
+    await panel.waitFor()
+    const result = await panel.evaluate((el, triggerEl) => {
+      if (!triggerEl) throw new Error("missing trigger")
+      const p = el.getBoundingClientRect()
+      const t = triggerEl.getBoundingClientRect()
+      return {
+        hasAttr: el.hasAttribute("data-opens-up"),
+        panelTop: p.top,
+        panelBottom: p.bottom,
+        panelHeight: p.height,
+        triggerTop: t.top,
+        triggerBottom: t.bottom,
+        viewport: document.documentElement.clientHeight,
+      }
+    }, await trigger.elementHandle())
+    const needed = result.panelHeight + 8
+    const below = result.viewport - result.triggerBottom
+    const precondition = up ? below < needed && result.triggerTop >= needed : below >= needed
+    const placed = up
+      ? result.hasAttr && result.panelBottom <= result.triggerTop
+      : !result.hasAttr && result.panelTop >= result.triggerBottom
+    const onScreen = result.panelTop >= 0 && result.panelBottom <= result.viewport
+    if (!precondition || !placed || !onScreen) {
+      throw new Error(
+        `${label}: expected ${up ? "up" : "down"} on screen, got ${JSON.stringify(result)}`,
+      )
+    }
+    return { trigger, panel }
+  }
+
+  return [
+    {
+      name:
+        "DateRangePicker at 390×844: flips upward near the bottom and reopens downward with room",
+      pageId: "ui",
+      run: async (page) => {
+        const up = await placeAndAssert(
+          page,
+          `[data-e2e="guide-date-range"]`,
+          { width: 390, height: 844 },
+          true,
+          "standalone near bottom",
+        )
+        const panelId = await up.panel.getAttribute("id")
+        if (!panelId) throw new Error("DateRangePicker panel has no id")
+        // Scan the panel itself: flipped up, it overlaps the heading behind it.
+        await axeCleanIn(page, `#${panelId}`)
+        await page.keyboard.press("Escape")
+        await up.panel.waitFor({ state: "hidden" })
+
+        const down = await placeAndAssert(
+          page,
+          `[data-e2e="guide-date-range"]`,
+          { width: 390, height: 844 },
+          false,
+          "standalone with room below",
+        )
+        await page.keyboard.press("Escape")
+        await down.panel.waitFor({ state: "hidden" })
+      },
+    },
+    {
+      name:
+        "DateRangePicker in FilterBar: flips upward on desktop and stays a bottom sheet at 390×844",
+      pageId: "ui",
+      run: async (page) => {
+        const desktopUp = await placeAndAssert(
+          page,
+          `[data-e2e="filter-dates"]`,
+          { width: 1280, height: 520 },
+          true,
+          "FilterBar desktop near bottom",
+        )
+        await page.keyboard.press("Escape")
+        await desktopUp.panel.waitFor({ state: "hidden" })
+
+        await page.setViewportSize({ width: 390, height: 844 })
+        const trigger = page.locator(`[data-e2e="filter-dates"]`)
+        const panel = trigger.locator("xpath=..").locator(`[role="group"]`)
+        await trigger.scrollIntoViewIfNeeded()
+        await trigger.click()
+        await panel.waitFor()
+        const sheet = await panel.evaluate((el) => {
+          const rect = el.getBoundingClientRect()
+          return { bottom: rect.bottom, viewport: document.documentElement.clientHeight }
+        })
+        if (Math.abs(sheet.bottom - sheet.viewport) > 1) {
+          throw new Error(`FilterBar phone sheet is not pinned to bottom: ${JSON.stringify(sheet)}`)
+        }
+        await page.keyboard.press("Escape")
+        await panel.waitFor({ state: "hidden" })
+      },
+    },
+  ]
+}
+
 export const specs: readonly Spec[] = [
   ...dateRangePickerWeekSpecs(),
+  ...dateRangePickerFlipSpecs(),
 ]

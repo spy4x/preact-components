@@ -2,7 +2,7 @@ import { join } from "@spy4x/preact-cn/join"
 import { IconXMark } from "@spy4x/preact-icons"
 import { useSignal } from "@preact/signals"
 import type { ComponentChildren, JSX } from "preact"
-import { useEffect, useId, useRef } from "preact/hooks"
+import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks"
 import {
   activeDescendant,
   comboboxKeyAction,
@@ -20,8 +20,9 @@ import {
 } from "./tag-input-internals.ts"
 import { fieldErrorClass } from "./field-internals.ts"
 import { isComposingInput, useComposedQuery } from "./composed-query.ts"
+import { dropdownOpensUp } from "./dropdown-flip.ts"
 import { isImeKeyPress } from "./ime.ts"
-import { listboxClasses, listboxOptionClass } from "./listbox-parts.tsx"
+import { listboxClass, listboxOptionClass } from "./listbox-parts.tsx"
 import { useDismiss } from "./use-dismiss.ts"
 import { useLabels } from "./i18n.tsx"
 
@@ -376,6 +377,7 @@ export function TagInput({
   const generatedId = useId()
   const id = callerId ?? generatedId
   const rootRef = useRef<HTMLDivElement>(null)
+  const fieldRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
   /** Always points at the latest `commitDraft` for the capture-phase form `submit` listener. */
@@ -388,6 +390,7 @@ export function TagInput({
   const blurCommitTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const draft = useSignal("")
   const isOpen = useSignal(false)
+  const autoOpensUp = useSignal(false)
   const activeIndex = useSignal(-1)
   const announcement = useSignal("")
 
@@ -463,6 +466,29 @@ export function TagInput({
   }, [])
 
   useDismiss(rootRef, isOpen.value, () => close())
+
+  // Measured before the browser paints the opened list, so an upward list is never drawn downward
+  // first.
+  useLayoutEffect(() => {
+    if (!shown) {
+      autoOpensUp.value = false
+      listRef.current?.removeAttribute("data-opens-up")
+      return
+    }
+    const field = fieldRef.current
+    const list = listRef.current
+    if (!field || !list) {
+      autoOpensUp.value = false
+      return
+    }
+    const up = dropdownOpensUp(
+      field.getBoundingClientRect(),
+      list.offsetHeight,
+      document.documentElement.clientHeight,
+    )
+    autoOpensUp.value = up
+    list.toggleAttribute("data-opens-up", up)
+  }, [shown, visible.length])
 
   // Keep the highlighted suggestion on screen, as `Combobox` does.
   useEffect(() => {
@@ -575,139 +601,143 @@ export function TagInput({
           {label}
         </label>
       )}
-      <div
-        class={join(
-          fieldClasses,
-          invalid ? "border-danger" : "border-control",
-          disabled && "opacity-50",
-        )}
-        // A press on the field's empty space or on a chip's text puts the caret in the text field
-        // and opens the suggestions, as a click inside a plain input would; a chip's remove button
-        // leaves them closed.
-        onMouseDown={(event) => {
-          const target = event.target as Element
-          if (target === inputRef.current || target.closest("button") !== null) return
-          event.preventDefault()
-          inputRef.current?.focus()
-        }}
-        onClick={(event) => {
-          if ((event.target as Element).closest("button") !== null) return
-          open()
-        }}
-      >
-        {value.length > 0 && (
-          <ul
-            aria-label={tagsLabel}
-            // A disabled field is dimmed as a whole; this tells assistive technology, and a
-            // contrast scan, that its chips are inactive and not merely faint.
-            aria-disabled={disabled ? "true" : undefined}
-            class="flex min-w-0 max-w-full flex-wrap gap-1"
-          >
-            {value.map((tag, index) => (
-              <li key={`${index}-${tag}`} class={chipClasses}>
-                <span class="truncate">{tag}</span>
-                <button
-                  type="button"
-                  class={removeClasses}
-                  aria-label={removeLabel(tag)}
-                  disabled={disabled}
-                  // Focus stays in the text field: the button is about to disappear.
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => removeAt(index)}
-                >
-                  <IconXMark class="size-4" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <input
-          ref={inputRef}
-          id={id}
-          class={inputClasses}
-          type="text"
-          role="combobox"
-          value={draft.value}
-          placeholder={placeholder}
-          disabled={disabled}
-          aria-label={ariaLabel}
-          aria-describedby={describedBy}
-          aria-invalid={invalid || undefined}
-          aria-required={required || undefined}
-          aria-expanded={shown}
-          aria-controls={listboxId}
-          aria-activedescendant={activeDescendant(id, { activeIndex: active, isOpen: shown })}
-          aria-autocomplete="list"
-          autocomplete="off"
-          onInput={(event) => {
-            const text = event.currentTarget.value
-            // A step of a word an input method is still building is only shown: no comma ends a
-            // tag and the list does not move until the composition ends.
-            if (isComposingInput(event)) {
-              draft.value = text
-              syncValidity(value.length, text)
-            } else {
-              onTyped(text)
-            }
+      <div class="relative">
+        <div
+          ref={fieldRef}
+          class={join(
+            fieldClasses,
+            invalid ? "border-danger" : "border-control",
+            disabled && "opacity-50",
+          )}
+          // A press on the field's empty space or on a chip's text puts the caret in the text field
+          // and opens the suggestions, as a click inside a plain input would; a chip's remove button
+          // leaves them closed.
+          onMouseDown={(event) => {
+            const target = event.target as Element
+            if (target === inputRef.current || target.closest("button") !== null) return
+            event.preventDefault()
+            inputRef.current?.focus()
           }}
-          // Focus alone opens nothing, whatever moved it (matching `Combobox`): Tab, a removal
-          // returning focus, or a form's code focusing an invalid field after a refused save. A
-          // click, typing, or an arrow key opens the list.
-          onFocus={clearPendingBlurCommit}
-          onKeyDown={handleKeyDown}
-          onBlur={(event) => {
-            const related = event.relatedTarget as Node | null
-            const leavesControl = leavesTagInput(rootRef.current, related)
-            const action = blurDraftAction(
-              leavesControl,
-              document.activeElement === event.currentTarget,
-              pointerDown.current,
-            )
-            if (leavesControl || leavesCombobox(event.currentTarget, related)) close()
-            if (action === "commit") {
-              commitDraft()
-            } else if (action === "defer") {
-              // Blank or comma-only drafts add no chip and cannot shift the layout, so clear them
-              // now rather than deferring past a required-form `invalid` refocus that cancels it.
-              if (draftToTags(draft.value).length === 0) commitDraft()
-              else pendingBlurCommit.current = true
-            }
+          onClick={(event) => {
+            if ((event.target as Element).closest("button") !== null) return
+            open()
           }}
-        />
-      </div>
-      <ul
-        id={listboxId}
-        ref={listRef}
-        role="listbox"
-        aria-label={suggestionsLabel}
-        hidden={!shown}
-        // Out of the Tab order. Chrome makes a box that scrolls a tab stop, so a list longer than
-        // its `max-h-60` took the `Tab` meant for the next control. Focus stays on the input, as the
-        // pattern wants.
-        tabIndex={-1}
-        class={listboxClasses}
-      >
-        {visible.map((suggestion, index) => {
-          const isActive = index === active
-          return (
-            <li
-              key={suggestion}
-              id={comboboxOptionId(id, index)}
-              role="option"
-              aria-selected={isActive}
-              data-active={isActive || undefined}
-              class={listboxOptionClass({ active: isActive, selected: false, disabled: false })}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => {
-                commitTexts([suggestion])
-                close()
-              }}
+        >
+          {value.length > 0 && (
+            <ul
+              aria-label={tagsLabel}
+              // A disabled field is dimmed as a whole; this tells assistive technology, and a
+              // contrast scan, that its chips are inactive and not merely faint.
+              aria-disabled={disabled ? "true" : undefined}
+              class="flex min-w-0 max-w-full flex-wrap gap-1"
             >
-              {suggestion}
-            </li>
-          )
-        })}
-      </ul>
+              {value.map((tag, index) => (
+                <li key={`${index}-${tag}`} class={chipClasses}>
+                  <span class="truncate">{tag}</span>
+                  <button
+                    type="button"
+                    class={removeClasses}
+                    aria-label={removeLabel(tag)}
+                    disabled={disabled}
+                    // Focus stays in the text field: the button is about to disappear.
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => removeAt(index)}
+                  >
+                    <IconXMark class="size-4" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <input
+            ref={inputRef}
+            id={id}
+            class={inputClasses}
+            type="text"
+            role="combobox"
+            value={draft.value}
+            placeholder={placeholder}
+            disabled={disabled}
+            aria-label={ariaLabel}
+            aria-describedby={describedBy}
+            aria-invalid={invalid || undefined}
+            aria-required={required || undefined}
+            aria-expanded={shown}
+            aria-controls={listboxId}
+            aria-activedescendant={activeDescendant(id, { activeIndex: active, isOpen: shown })}
+            aria-autocomplete="list"
+            autocomplete="off"
+            onInput={(event) => {
+              const text = event.currentTarget.value
+              // A step of a word an input method is still building is only shown: no comma ends a
+              // tag and the list does not move until the composition ends.
+              if (isComposingInput(event)) {
+                draft.value = text
+                syncValidity(value.length, text)
+              } else {
+                onTyped(text)
+              }
+            }}
+            // Focus alone opens nothing, whatever moved it (matching `Combobox`): Tab, a removal
+            // returning focus, or a form's code focusing an invalid field after a refused save. A
+            // click, typing, or an arrow key opens the list.
+            onFocus={clearPendingBlurCommit}
+            onKeyDown={handleKeyDown}
+            onBlur={(event) => {
+              const related = event.relatedTarget as Node | null
+              const leavesControl = leavesTagInput(rootRef.current, related)
+              const action = blurDraftAction(
+                leavesControl,
+                document.activeElement === event.currentTarget,
+                pointerDown.current,
+              )
+              if (leavesControl || leavesCombobox(event.currentTarget, related)) close()
+              if (action === "commit") {
+                commitDraft()
+              } else if (action === "defer") {
+                // Blank or comma-only drafts add no chip and cannot shift the layout, so clear them
+                // now rather than deferring past a required-form `invalid` refocus that cancels it.
+                if (draftToTags(draft.value).length === 0) commitDraft()
+                else pendingBlurCommit.current = true
+              }
+            }}
+          />
+        </div>
+        <ul
+          id={listboxId}
+          ref={listRef}
+          role="listbox"
+          aria-label={suggestionsLabel}
+          hidden={!shown}
+          // Out of the Tab order. Chrome makes a box that scrolls a tab stop, so a list longer than
+          // its `max-h-60` took the `Tab` meant for the next control. Focus stays on the input, as the
+          // pattern wants.
+          tabIndex={-1}
+          data-opens-up={autoOpensUp.value || undefined}
+          class={listboxClass(autoOpensUp.value)}
+        >
+          {visible.map((suggestion, index) => {
+            const isActive = index === active
+            return (
+              <li
+                key={suggestion}
+                id={comboboxOptionId(id, index)}
+                role="option"
+                aria-selected={isActive}
+                data-active={isActive || undefined}
+                class={listboxOptionClass({ active: isActive, selected: false, disabled: false })}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  commitTexts([suggestion])
+                  close()
+                }}
+              >
+                {suggestion}
+              </li>
+            )
+          })}
+        </ul>
+      </div>
       {message !== undefined && <p id={errorId} class={fieldErrorClass}>{message}</p>}
       <div role="status" aria-live="polite" aria-atomic="true" class="sr-only">
         {announcement.value}

@@ -2,8 +2,9 @@ import { cn } from "@spy4x/preact-cn"
 import { IconChevronDown } from "@spy4x/preact-icons"
 import { useSignal } from "@preact/signals"
 import type { JSX } from "preact"
-import { useEffect, useId, useRef } from "preact/hooks"
+import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks"
 import { Button, buttonClasses } from "./button.tsx"
+import { dropdownOpensUp } from "./dropdown-flip.ts"
 import { HotkeyHint } from "./hotkey-hint.tsx"
 import { ariaKeyShortcutList, useApplePlatform } from "./hotkeys.ts"
 import type { KbdLabels } from "./kbd-keys.tsx"
@@ -233,7 +234,7 @@ export interface DateRangePickerTimeProps extends DateRangePickerSharedProps {
 export type AnyDateRangePickerProps = DateRangePickerProps | DateRangePickerTimeProps
 
 const panelClasses =
-  "absolute z-10 mt-2 w-80 rounded-md bg-surface pc-focus-offset-surface p-3 shadow-popover ring-1 ring-subtle"
+  "absolute z-10 w-80 rounded-md bg-surface pc-focus-offset-surface p-3 shadow-popover ring-1 ring-subtle"
 
 /**
  * The From and To fields. They carry their own utilities rather than the theme's `.pc-input`, which is
@@ -343,6 +344,7 @@ export function DateRangePicker(props: AnyDateRangePickerProps): JSX.Element {
   const apple = useApplePlatform()
   const showsKey = keyshortcuts.length > 0
   const isOpen = useSignal(false)
+  const autoOpensUp = useSignal(false)
   const usingCustom = useSignal(false)
   const draftFrom = useSignal(props.range?.from ?? "")
   const draftTo = useSignal(props.range?.to ?? "")
@@ -443,8 +445,33 @@ export function DateRangePicker(props: AnyDateRangePickerProps): JSX.Element {
     if (panel === null) return
     const pressed = panel.querySelector<HTMLElement>('button[aria-pressed="true"]')
     const target = pressed ?? panel.querySelector<HTMLElement>("button, input") ?? panel
-    target.focus()
+    // `useLayoutEffect` marks `data-opens-up` before the re-render applies `bottom-full`; without
+    // `preventScroll`, Chromium scrolls the page to the stale downward panel before it flips up.
+    target.focus({ preventScroll: panel.hasAttribute("data-opens-up") })
   }
+
+  // Measured before paint and before focus moves into the panel, so an upward panel is never
+  // drawn downward first.
+  useLayoutEffect(() => {
+    if (!isOpen.value) {
+      autoOpensUp.value = false
+      panelRef.current?.removeAttribute("data-opens-up")
+      return
+    }
+    const trigger = triggerRef.current
+    const panel = panelRef.current
+    if (!trigger || !panel) {
+      autoOpensUp.value = false
+      return
+    }
+    const up = dropdownOpensUp(
+      trigger.getBoundingClientRect(),
+      panel.offsetHeight,
+      document.documentElement.clientHeight,
+    )
+    autoOpensUp.value = up
+    panel.toggleAttribute("data-opens-up", up)
+  }, [isOpen.value])
 
   // Focus has to move *after* the render that reveals the panel. The panel is rendered with
   // `hidden`, so while it is closed its subtree is `display: none`, and Chromium refuses to focus
@@ -647,7 +674,12 @@ export function DateRangePicker(props: AnyDateRangePickerProps): JSX.Element {
         hidden={!isOpen.value}
         role="group"
         aria-label={text.menuLabel}
-        class={cn(panelClasses, panelClass)}
+        data-opens-up={autoOpensUp.value || undefined}
+        class={cn(
+          panelClasses,
+          autoOpensUp.value ? "bottom-full mb-2" : "top-full mt-2",
+          panelClass,
+        )}
       >
         <div class="flex flex-wrap gap-1">
           {props.withTime

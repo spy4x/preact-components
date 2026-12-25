@@ -94,7 +94,9 @@ const ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   // Chips, a listbox of suggestions and the combobox behaviour they share, after `join`: 36.1 KB.
   // `matchEntry` from `@spy4x/platform` 1.140 returning label runs and a corrected query: 37.6 KB
   // (#1970, #1237).
-  "island-tag-input.tsx": 39_000,
+  // Upward-flip placement via `dropdownOpensUp` brings the bundle from 38,963 B to 39,588 B,
+  // still without `tailwind-merge` (#1709, #2475).
+  "island-tag-input.tsx": 40_500,
   // A modal around a combobox, after the modal's close button stopped rendering `Button`: 44.0 KB
   // (#1477).
   // `matchEntry` from `@spy4x/platform` 1.146 returning label runs and a corrected query: 46.6 KB
