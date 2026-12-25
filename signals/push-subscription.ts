@@ -274,8 +274,10 @@ export function createPushSubscription(
   let active: Promise<void> | null = null
   /** Count of queued or running `reset()` calls so `refresh()` leaves state alone during sign-out. */
   let resetting = 0
-  /** The owner id recorded in this page load, used even when storage is unavailable or blocked. */
+  /** The owner id recorded in this page load, used when storage is unavailable or fails. */
   let owner: string | null = null
+  /** `true` after a storage read, write, or remove throws, until a write or remove succeeds. */
+  let storageBroken = false
 
   function ownerStorage(): KeyValueStore | null {
     const given = read().storage
@@ -291,34 +293,42 @@ export function createPushSubscription(
     return read().storageKey ?? DEFAULT_OWNER_KEY
   }
 
-  function readOwner(): string | null {
-    try {
-      return ownerStorage()?.getItem(ownerKey()) || null
-    } catch {
-      return null
-    }
-  }
-
   function writeOwner(userId: string): void {
     owner = userId
+    const store = ownerStorage()
+    if (!store) return
     try {
-      ownerStorage()?.setItem(ownerKey(), userId)
+      store.setItem(ownerKey(), userId)
+      storageBroken = false
     } catch {
-      // Blocked or full storage still keeps the owner in memory for this page load.
+      storageBroken = true
     }
   }
 
   function clearOwner(): void {
     owner = null
+    const store = ownerStorage()
+    if (!store) return
     try {
-      ownerStorage()?.removeItem(ownerKey())
+      store.removeItem(ownerKey())
+      storageBroken = false
     } catch {
-      // Storage may be missing or blocked.
+      storageBroken = true
     }
   }
 
   function knownOwner(): string | null {
-    return owner ?? readOwner()
+    if (!storageBroken) {
+      const store = ownerStorage()
+      if (store) {
+        try {
+          return store.getItem(ownerKey()) || null
+        } catch {
+          storageBroken = true
+        }
+      }
+    }
+    return owner
   }
 
   const serviceWorker = (): PushServiceWorker | null =>
