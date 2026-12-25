@@ -158,7 +158,7 @@ export function DateTimeField(
                 return
               }
               draft.value = null
-              if (el && (el.value !== propWall || el.validity.badInput)) {
+              if (el && (el.value !== propWall || (propWall !== "" && el.validity.badInput))) {
                 el.value = propWall
               }
             }}

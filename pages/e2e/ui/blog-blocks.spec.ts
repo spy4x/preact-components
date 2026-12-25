@@ -448,6 +448,46 @@ function blogBlockSpecs(): Spec[] {
         return `cleared in ${steps} segments; before blur "${beforeBlur}"; after blur "${after.value}"`
       },
     },
+    {
+      name:
+        "DateTimeField: blurring a half-filled empty field keeps badInput and blocks submit (#2447)",
+      pageId: "ui",
+      run: async (page) => {
+        const input = page.locator("#guide-publish-at")
+        const stored = page.locator(`[data-e2e="date-time-field-value"]`)
+        await stored.filter({ hasText: "Stored: 2026-10-25T08:30:00.000Z" }).waitFor()
+        await input.fill("")
+        await stored.filter({ hasText: "Stored: none" }).waitFor()
+        await input.evaluate((el: HTMLInputElement) => {
+          el.required = false
+        })
+        await input.focus()
+        await page.keyboard.type("11252027")
+        const before = await input.evaluate((el: HTMLInputElement) => ({
+          value: el.value,
+          badInput: el.validity.badInput,
+          valid: el.checkValidity(),
+        }))
+        if (!before.badInput || before.valid) {
+          throw new Error(
+            `expected badInput=true valid=false before blur, got value="${before.value}" badInput=${before.badInput} valid=${before.valid}`,
+          )
+        }
+        await input.blur()
+        const after = await input.evaluate((el: HTMLInputElement) => ({
+          value: el.value,
+          badInput: el.validity.badInput,
+          valid: el.checkValidity(),
+        }))
+        if (!after.badInput || after.valid) {
+          throw new Error(
+            `blur erased half-filled empty field: value="${after.value}" badInput=${after.badInput} valid=${after.valid}`,
+          )
+        }
+        await stored.filter({ hasText: "Stored: none" }).waitFor()
+        return `before blur badInput=${before.badInput}; after blur badInput=${after.badInput} valid=${after.valid}`
+      },
+    },
     ...([390, 1280] as const).map((width): Spec => ({
       name: `PostList: a 1000×420 cover shows whole in its own shape, uncropped, at ${width} px` +
         (width === 390 ? ", full width above the text" : ", 224 px wide beside the text"),
