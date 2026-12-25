@@ -223,7 +223,7 @@ export function QuickAdd(
   }
 
   return (
-    <form onSubmit={submit} class="flex flex-col gap-1" data-e2e={dataE2E}>
+    <form method="post" onSubmit={submit} class="flex flex-col gap-1" data-e2e={dataE2E}>
       <div class="flex items-center gap-2">
         <Input
           ref={field}

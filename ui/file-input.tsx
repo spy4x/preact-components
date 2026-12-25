@@ -2,7 +2,7 @@ import { cn } from "@spy4x/preact-cn"
 import { IconImage, IconXMark } from "@spy4x/preact-icons"
 import { type Signal, useSignal } from "@preact/signals"
 import type { ComponentChildren, JSX } from "preact"
-import { useEffect, useRef, useState } from "preact/hooks"
+import { useEffect, useRef } from "preact/hooks"
 import { formatBytes } from "@spy4x/platform/universal/format-number"
 import { Button, type ButtonVariant } from "./button.tsx"
 import { translate, useT } from "./i18n.tsx"
@@ -129,7 +129,10 @@ export interface FileInputProps {
    * and every remaining one is revoked on unmount — see {@link FileInput}'s own doc.
    */
   previews?: boolean
-  /** Called with the full accepted file list after a selection, a drop, or a removal. */
+  /**
+   * Called with the full accepted file list after a selection, a drop, a removal, or a form reset
+   * (when the list was non-empty).
+   */
   onFiles?: (files: File[]) => void
   /** Called with what a selection or a drop refused, and why. Not called when nothing was refused. */
   onReject?: (reasons: FileRejection[]) => void
@@ -210,7 +213,7 @@ const dropZoneDisabled = "cursor-not-allowed opacity-50"
  *
  * **Previews.** Every image file in the list gets a `URL.createObjectURL` thumbnail, tracked in a
  * `Map` kept in a ref (mutating it does not itself re-render, so an effect that changes it also
- * bumps a counter state to force the repaint the new URL needs). The same effect revokes a preview
+ * bumps a counter signal to force the repaint the new URL needs). The same effect revokes a preview
  * the instant its file is no longer in the list, and an unmount effect revokes every preview still
  * outstanding — both are what `URL.revokeObjectURL` is for, and both are counted by mutation in
  * this component's `pages/checks/ui.ts` proof, since neither can be seen in a render-to-string test.
@@ -248,6 +251,11 @@ const dropZoneDisabled = "cursor-not-allowed opacity-50"
  * an attachment list that uploads each choice at once, or a profile picture's "Change". It keeps
  * no list, so every choice reaches `onFiles` alone, and the input is emptied after each one.
  *
+ * **Pre-hydration and reset.** On mount, any files already on the native input (chosen before
+ * hydration) go through the same checks, sync and callbacks as a normal choice; in zone mode, an
+ * enclosing form's `reset` event clears the list, cancels any pending refusal announcement and
+ * calls `onFiles([])` when the list was non-empty.
+ *
  * `document`, `File`, `DataTransfer` and `URL` are only touched inside effects and event handlers,
  * so the component still server-renders with an empty file list and an empty live region.
  */
@@ -276,21 +284,23 @@ export function FileInput(
     "aria-invalid": callerInvalid,
   }: FileInputProps,
 ): JSX.Element {
-  const [files, setFiles] = useState<File[]>([])
-  const [dragging, setDragging] = useState(false)
-  const [rejectionMessage, setRejectionMessage] = useState("")
+  const files = useSignal<File[]>([])
+  const dragging = useSignal(false)
+  const rejectionMessage = useSignal("")
   const inputRef = useRef<HTMLInputElement>(null)
   const previewUrls = useRef<Map<File, string>>(new Map())
   // Preview URLs the browser could not decode; each one is revoked with its file like any other.
   const failedPreviews = useSignal<ReadonlySet<string>>(new Set())
   const rejectionTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  const [, forceRender] = useState(0)
+  const previewVersion = useSignal(0)
   const list = useRef<HTMLUListElement>(null)
   // The key of the file a remove button just took out, so only that removal moves focus.
   const removing = useSignal<string | null>(null)
+  const onFilesRef = useRef(onFiles)
+  onFilesRef.current = onFiles
 
   // The list is not drawn without files, so the input takes focus when the last one goes.
-  useFocusAfterRemoval(list, files.map(fileKey), removing.value, {
+  useFocusAfterRemoval(list, files.value.map(fileKey), removing.value, {
     fallback: () => inputRef.current,
   })
   // Cleared once the move is done, so removing the same file again after choosing it moves focus.
@@ -301,10 +311,11 @@ export function FileInput(
   // Creates a preview for every image newly in `files`, revokes one for every file that left it.
   // `previews={false}` leaves the map empty, so nothing here creates a URL to revoke either.
   useEffect(() => {
+    const current = files.value
     const map = previewUrls.current
     let changed = false
     if (previews) {
-      for (const file of files) {
+      for (const file of current) {
         if (!map.has(file) && file.type.startsWith("image/")) {
           map.set(file, URL.createObjectURL(file))
           changed = true
@@ -312,14 +323,14 @@ export function FileInput(
       }
     }
     for (const [file, url] of [...map]) {
-      if (!files.includes(file)) {
+      if (!current.includes(file)) {
         URL.revokeObjectURL(url)
         map.delete(file)
         changed = true
       }
     }
-    if (changed) forceRender((n) => n + 1)
-  }, [files, previews])
+    if (changed) previewVersion.value = previewVersion.peek() + 1
+  }, [files.value, previews])
 
   // Revokes whatever is still outstanding when the component leaves the page — the instance the
   // effect above closed over at mount would otherwise miss anything created after that.
@@ -352,12 +363,22 @@ export function FileInput(
     tooMany: tooManyLabel,
   } = resolveLabels(labels, translator)
 
+  const clearRejection = () => {
+    if (rejectionTimer.current !== undefined) {
+      clearTimeout(rejectionTimer.current)
+      rejectionTimer.current = undefined
+    }
+    rejectionMessage.value = ""
+  }
+
   const announceRejection = (text: string) => {
     // Cleared, then set on the next tick, so a second refusal with the exact same text is a real
     // DOM mutation and not a silent no-op a screen reader never hears.
-    if (rejectionTimer.current !== undefined) clearTimeout(rejectionTimer.current)
-    setRejectionMessage("")
-    rejectionTimer.current = setTimeout(() => setRejectionMessage(text), 0)
+    clearRejection()
+    rejectionTimer.current = setTimeout(() => {
+      rejectionMessage.value = text
+      rejectionTimer.current = undefined
+    }, 0)
   }
 
   const syncInputFiles = (list: File[]) => {
@@ -368,7 +389,17 @@ export function FileInput(
     input.files = transfer.files
   }
 
+  const handleButtonChoice = (input: HTMLInputElement | null, selected: File[]) => {
+    // Emptied so choosing the same file again, after a refusal or a failed upload, still fires
+    // `change`: this mode keeps no list, so the input holds nothing worth keeping.
+    if (input !== null) input.value = ""
+    const { accepted, rejected } = classifyFiles(selected, { accept, maxSize, multiple })
+    if (accepted.length > 0) onFiles?.(accepted)
+    if (rejected.length > 0) onReject?.(rejected)
+  }
+
   const handleFiles = (selected: File[]) => {
+    const current = files.peek()
     const { accepted: keep, rejected } = classifyFiles(selected, { accept, maxSize, multiple })
 
     // Without `multiple`, a batch that accepts nothing new (every file in it refused) leaves the
@@ -376,8 +407,8 @@ export function FileInput(
     // native input's own `.files` for the refused selection by the time this runs, so `files`
     // itself is the only place the earlier file still exists; `syncInputFiles` below writes it
     // back onto the input.
-    const next = multiple ? dedupeFiles([...files, ...keep]) : keep.length > 0 ? keep : files
-    setFiles(next)
+    const next = multiple ? dedupeFiles([...current, ...keep]) : keep.length > 0 ? keep : current
+    files.value = next
     syncInputFiles(next)
     onFiles?.(next)
 
@@ -392,15 +423,45 @@ export function FileInput(
       announceRejection(text)
       onReject?.(rejected)
     } else {
-      setRejectionMessage("")
+      clearRejection()
     }
   }
 
+  // Preact keeps files chosen before hydration and fires no `change` for them.
+  useEffect(() => {
+    const input = inputRef.current
+    const early = input?.files ? Array.from(input.files) : []
+    if (early.length === 0) return
+    if (appearance === "button") {
+      handleButtonChoice(input, early)
+      return
+    }
+    handleFiles(early)
+  }, [])
+
+  // Clears the zone's list and stale refusal when its enclosing form resets; the browser itself
+  // empties `input.files` after the event unless another listener prevents default.
+  useEffect(() => {
+    if (appearance !== "zone") return
+    const form = inputRef.current?.form
+    if (!form) return
+    const handleReset = (event: Event) => {
+      if (event.defaultPrevented) return
+      clearRejection()
+      if (files.peek().length > 0) {
+        files.value = []
+        onFilesRef.current?.([])
+      }
+    }
+    form.addEventListener("reset", handleReset)
+    return () => form.removeEventListener("reset", handleReset)
+  }, [appearance])
+
   const removeFile = (file: File) => {
-    const next = files.filter((candidate) => candidate !== file)
+    const next = files.peek().filter((candidate) => candidate !== file)
     // Set with `files`, so the row leaves in the render that names the removal.
     removing.value = fileKey(file)
-    setFiles(next)
+    files.value = next
     syncInputFiles(next)
     onFiles?.(next)
   }
@@ -412,7 +473,7 @@ export function FileInput(
 
   const handleDrop = (event: JSX.TargetedDragEvent<HTMLDivElement>) => {
     event.preventDefault()
-    setDragging(false)
+    dragging.value = false
     if (disabled) return
     const dropped = event.dataTransfer ? Array.from(event.dataTransfer.files) : []
     if (dropped.length > 0) handleFiles(dropped)
@@ -427,12 +488,7 @@ export function FileInput(
     const handleChoice = (event: JSX.TargetedEvent<HTMLInputElement>) => {
       const input = event.currentTarget
       const selected = input.files ? Array.from(input.files) : []
-      // Emptied so choosing the same file again, after a refusal or a failed upload, still fires
-      // `change`: this mode keeps no list, so the input holds nothing worth keeping.
-      input.value = ""
-      const { accepted, rejected } = classifyFiles(selected, { accept, maxSize, multiple })
-      if (accepted.length > 0) onFiles?.(accepted)
-      if (rejected.length > 0) onReject?.(rejected)
+      handleButtonChoice(input, selected)
     }
     return (
       <>
@@ -486,20 +542,20 @@ export function FileInput(
         class={cn(
           dropZoneBase,
           disabled ? dropZoneDisabled : dropZoneInteractive,
-          dragging && !disabled && dropZoneDragging,
+          dragging.value && !disabled && dropZoneDragging,
           "mt-2",
         )}
         onClick={handleZoneClick}
         onDragEnter={(event) => {
           event.preventDefault()
-          if (!disabled) setDragging(true)
+          if (!disabled) dragging.value = true
         }}
         onDragOver={(event) => event.preventDefault()}
         onDragLeave={(event) => {
           event.preventDefault()
           const next = event.relatedTarget as Node | null
           if (next !== null && event.currentTarget.contains(next)) return
-          setDragging(false)
+          dragging.value = false
         }}
         onDrop={handleDrop}
       >
@@ -521,14 +577,14 @@ export function FileInput(
         <span class="text-sm font-medium text-foreground">{resolvedBrowse}</span>
         <span class="text-xs text-muted">{resolvedDropHint}</span>
       </div>
-      {files.length > 0 && (
+      {files.value.length > 0 && (
         <ul ref={list} class="mt-3 space-y-2">
-          {files.map((file) => (
+          {files.value.map((file) => (
             <li
               key={fileKey(file)}
               class="flex items-center gap-3 rounded-md border border-subtle py-1 ps-3 pe-1"
             >
-              {previews && previewUrls.current.has(file) && (
+              {previews && previewVersion.value >= 0 && previewUrls.current.has(file) && (
                 <Preview
                   src={previewUrls.current.get(file) ?? ""}
                   failed={failedPreviews}
@@ -557,9 +613,9 @@ export function FileInput(
         id={rejectionId}
         role="status"
         aria-live="polite"
-        class={rejectionMessage.length > 0 ? fieldErrorClass : undefined}
+        class={rejectionMessage.value.length > 0 ? fieldErrorClass : undefined}
       >
-        {rejectionMessage}
+        {rejectionMessage.value}
       </p>
       <FieldError id={errorId} message={message} />
       {hintId !== undefined && <p id={hintId} class={fieldHintClass}>{hint}</p>}

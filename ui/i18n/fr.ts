@@ -381,9 +381,13 @@ export default {
     "La carte {item} est revenue dans {column}, position {position} sur {total}.",
   "KanbanBoard.dropped": "Carte {item} déposée dans {column}, position {position} sur {total}.",
   "KanbanBoard.instructions":
-    "Appuyez sur Espace ou Enter pour saisir la carte. Déplacez-la avec les flèches, déposez-la avec Espace ou Enter, et appuyez sur Esc pour la remettre à sa place.",
+    "Appuyez sur Espace ou Enter pour saisir la carte, sur les flèches pour la déplacer, sur Espace ou Enter pour la déposer, et sur Esc pour la remettre à sa place. Vous pouvez aussi utiliser son menu Déplacer.",
   "KanbanBoard.instructionsWithOpen":
-    "Appuyez sur Enter pour ouvrir la carte, ou sur Espace pour la saisir. Déplacez-la avec les flèches, déposez-la avec Espace, et appuyez sur Esc pour la remettre à sa place.",
+    "Appuyez sur Enter ou cliquez pour ouvrir la carte, ou appuyez sur Espace pour la saisir. Déplacez-la avec les flèches, déposez-la avec Espace et appuyez sur Esc pour la remettre à sa place. Vous pouvez aussi utiliser son menu Déplacer.",
+  "KanbanBoard.moveDown": "Déplacer vers le bas",
+  "KanbanBoard.moveMenu": "Déplacer {item}",
+  "KanbanBoard.moveTo": "Déplacer vers {column}",
+  "KanbanBoard.moveUp": "Déplacer vers le haut",
   "KanbanBoard.moved": "{item} : {column}, position {position} sur {total}.",
   "KanbanBoard.pickedUp": "Carte {item} saisie. {column}, position {position} sur {total}.",
   "KanbanBoard.roleDescription": "carte déplaçable",
@@ -571,7 +575,10 @@ export default {
   "SortableList.dropped": "Élément {item} déposé en position {position} sur {total}.",
   "SortableList.handle": "Réorganiser {item}",
   "SortableList.instructions":
-    "Appuyez sur Espace ou Enter pour saisir l’élément. Déplacez-le avec les flèches, déposez-le avec Espace ou Enter, et appuyez sur Esc pour annuler.",
+    "Appuyez sur Espace ou Enter pour saisir l’élément. Déplacez-le avec les flèches, déposez-le avec Espace ou Enter, et appuyez sur Esc pour annuler. Vous pouvez aussi utiliser son menu Déplacer.",
+  "SortableList.moveDown": "Déplacer vers le bas",
+  "SortableList.moveMenu": "Déplacer {item}",
+  "SortableList.moveUp": "Déplacer vers le haut",
   "SortableList.moved": "Élément {item} déplacé en position {position} sur {total}.",
   "SortableList.pickedUp": "Élément {item} saisi, position {position} sur {total}.",
   "StatusMark.archived": "Archivé",

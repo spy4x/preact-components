@@ -193,6 +193,169 @@ describe("buildModelStore list selectors", () => {
     expect(store.state.value.list.map((r) => r.name)).toEqual(["Beta", "Alpha"])
   })
 
+  it("does not re-sort or notify list selectors on unrelated operation-slot patches", async () => {
+    const { impl, pending } = deferredFetch()
+    let sortCalls = 0
+    const store = buildStore({
+      fetch: impl,
+      sort: (a, b) => {
+        sortCalls++
+        return a.name.localeCompare(b.name)
+      },
+    })
+    const deletedAt = new Date("2024-02-01T00:00:00.000Z")
+    await store.onWs(
+      [row(1, "Charlie"), row(2, "Alpha", deletedAt), row(3, "Bravo")],
+      RemoteEvent.LIST,
+    )
+
+    let allRuns = 0
+    let deletedRuns = 0
+    let nonDeletedRuns = 0
+    const stopAll = effect(() => {
+      void store.list.all.value
+      allRuns++
+    })
+    const stopDeleted = effect(() => {
+      void store.list.deleted.value
+      deletedRuns++
+    })
+    const stopNonDeleted = effect(() => {
+      void store.list.nonDeleted.value
+      nonDeletedRuns++
+    })
+
+    try {
+      expect(sortCalls).toBeGreaterThan(0)
+      sortCalls = 0
+      allRuns = 0
+      deletedRuns = 0
+      nonDeletedRuns = 0
+
+      // Start all four operation slots while `state.value.list` stays untouched.
+      const updating = store.update(1, { name: "Updated" })
+      const deleting = store.delete(3)
+      const undeleting = store.undelete(2)
+      const creating = store.create({ name: "Created" })
+      // Trigger create validation error and malformed LIST event.
+      await store.create({ name: "" })
+      await store.onWs(["malformed"], RemoteEvent.LIST)
+
+      // Settle every in-flight operation with an error so the slots patch again without touching list.
+      for (const call of pending) {
+        call.settle(new Response("server error", { status: 500 }))
+      }
+      await Promise.all([updating, deleting, undeleting, creating])
+
+      expect({ sortCalls, allRuns, deletedRuns, nonDeletedRuns }).toEqual({
+        sortCalls: 0,
+        allRuns: 0,
+        deletedRuns: 0,
+        nonDeletedRuns: 0,
+      })
+    } finally {
+      stopAll()
+      stopDeleted()
+      stopNonDeleted()
+    }
+  })
+
+  it("updates and re-sorts list selectors on every list-mutating path", async () => {
+    const { impl } = queueFetch(
+      Response.json(row(4, "Delta")),
+      Response.json(row(3, "Echo")),
+      Response.json(row(1, "Alpha", new Date("2024-02-01T00:00:00.000Z"))),
+      Response.json(row(1, "Alpha")),
+    )
+    const store = buildStore({ fetch: impl, sort: (a, b) => a.name.localeCompare(b.name) })
+    await store.onWs([row(1, "Charlie"), row(2, "Bravo")], RemoteEvent.LIST)
+    expect(store.list.all.value.map((r) => r.name)).toEqual(["Bravo", "Charlie"])
+
+    await store.onWs([row(3, "Zulu")], RemoteEvent.CREATED)
+    expect(store.list.all.value.map((r) => r.name)).toEqual(["Bravo", "Charlie", "Zulu"])
+
+    await store.onWs([row(1, "Alpha")], RemoteEvent.UPDATED)
+    expect(store.list.all.value.map((r) => r.name)).toEqual(["Alpha", "Bravo", "Zulu"])
+
+    const archivedAt = new Date("2024-03-01T00:00:00.000Z")
+    await store.onWs([row(2, "Bravo", archivedAt)], RemoteEvent.DELETED)
+    expect(store.list.deleted.value.map((r) => r.id)).toEqual([2])
+    expect(store.list.nonDeleted.value.map((r) => r.name)).toEqual(["Alpha", "Zulu"])
+
+    await store.create({ name: "Delta" })
+    expect(store.list.all.value.map((r) => r.name)).toEqual(["Alpha", "Bravo", "Delta", "Zulu"])
+
+    await store.update(3, { name: "Echo" })
+    expect(store.list.all.value.map((r) => r.name)).toEqual(["Alpha", "Bravo", "Delta", "Echo"])
+
+    await store.delete(1)
+    expect(store.list.deleted.value.map((r) => r.id)).toEqual([1, 2])
+    expect(store.list.nonDeleted.value.map((r) => r.name)).toEqual(["Delta", "Echo"])
+
+    await store.undelete(1)
+    expect(store.list.deleted.value.map((r) => r.id)).toEqual([2])
+    expect(store.list.nonDeleted.value.map((r) => r.name)).toEqual(["Alpha", "Delta", "Echo"])
+
+    store.remove(4)
+    expect(store.list.all.value.map((r) => r.id)).toEqual([1, 2, 3])
+
+    store.reset()
+    expect(store.list.all.value).toEqual([])
+    expect(store.list.deleted.value).toEqual([])
+    expect(store.list.nonDeleted.value).toEqual([])
+  })
+
+  it("keeps unsorted list selectors quiet on unrelated operation-slot patches", async () => {
+    const { impl, pending } = deferredFetch()
+    const store = buildStore({ fetch: impl })
+    const deletedAt = new Date("2024-02-01T00:00:00.000Z")
+    await store.onWs([row(1, "Beta"), row(2, "Alpha", deletedAt)], RemoteEvent.LIST)
+
+    const beforeAll = store.list.all.value
+    let allRuns = 0
+    let deletedRuns = 0
+    let nonDeletedRuns = 0
+    const stopAll = effect(() => {
+      void store.list.all.value
+      allRuns++
+    })
+    const stopDeleted = effect(() => {
+      void store.list.deleted.value
+      deletedRuns++
+    })
+    const stopNonDeleted = effect(() => {
+      void store.list.nonDeleted.value
+      nonDeletedRuns++
+    })
+
+    try {
+      allRuns = 0
+      deletedRuns = 0
+      nonDeletedRuns = 0
+
+      const updating = store.update(1, { name: "Updated" })
+      const deleting = store.delete(1)
+      const undeleting = store.undelete(2)
+      const creating = store.create({ name: "Created" })
+      await store.onWs(["malformed"], RemoteEvent.LIST)
+      for (const call of pending) {
+        call.settle(new Response("server error", { status: 500 }))
+      }
+      await Promise.all([updating, deleting, undeleting, creating])
+
+      expect(store.list.all.value).toBe(beforeAll)
+      expect({ allRuns, deletedRuns, nonDeletedRuns }).toEqual({
+        allRuns: 0,
+        deletedRuns: 0,
+        nonDeletedRuns: 0,
+      })
+    } finally {
+      stopAll()
+      stopDeleted()
+      stopNonDeleted()
+    }
+  })
+
   it("keeps source order when no sort is configured", () => {
     const { impl } = queueFetch()
     const store = buildStore({ fetch: impl })

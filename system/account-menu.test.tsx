@@ -438,6 +438,23 @@ describe("AccountMenu", () => {
     expect(runs).toBe(1)
     expect(submitSignOut({ label: "Sign out", action: "/sign-out", busy: false })).toBe(false)
   })
+
+  it("defaults horizontal to start, accepts start and end, and keeps left and right as aliases", () => {
+    const panelClasses = (html: string): string[] =>
+      (html.match(/<div[^>]*class="([^"]*shadow-popover[^"]*)"/)?.[1] ?? "").split(/\s+/)
+    const omitted = render(<AccountMenu user={user} />)
+    const start = render(<AccountMenu user={user} horizontal="start" />)
+    const end = render(<AccountMenu user={user} horizontal="end" />)
+    const left = render(<AccountMenu user={user} horizontal="left" />)
+    const right = render(<AccountMenu user={user} horizontal="right" />)
+    expect(panelClasses(omitted)).toContain("start-0")
+    expect(panelClasses(omitted)).not.toContain("end-0")
+    expect(omitted).toBe(start)
+    expect(panelClasses(end)).toContain("end-0")
+    expect(panelClasses(end)).not.toContain("start-0")
+    expect(left).toBe(start)
+    expect(right).toBe(end)
+  })
 })
 
 /**

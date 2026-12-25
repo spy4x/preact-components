@@ -639,16 +639,18 @@ works; when its socket delivers a record another device saved, it calls `apply(r
 - `record` is the last record the server confirmed; `value` is that record with every change still
   on its way applied on top, so a UI bound to `value` changes at once.
 - Changes go out one at a time, each on the version the answer before it confirmed.
-- A save refused as a conflict rolls back to the record that won, drops every change still waiting
-  and puts that record in `conflict`, so a UI can say "Updated on another device". A save the
-  transport could not deliver is dropped and `record` stays as it was.
+- A save refused as a conflict keeps whichever record has the higher version (the answer or the
+  one already held), drops every change still waiting and puts that record in `conflict`, so a UI
+  can say "Updated on another device". A save the transport could not deliver is dropped and
+  `record` stays as it was.
 - When a save fails for any reason other than a conflict (no network, invalid, too large), no
   signal says it failed: `value` goes back and `saving` turns false, just as after a success, so
   the person may not notice. The promise `save()` returns is the only place that says so, so an
   app shows that failure from it, and leaves a conflict to `conflict`:
   `const outcome = await settings.save(patch); if (!outcome.ok && outcome.reason !== "conflict") showError(outcome)`.
 - `apply` and `load` ignore a record no newer than the one held, so the echo of a device's own save
-  changes nothing. `reset()` is for sign-out: defaults, not loaded, and late answers ignored.
+  changes nothing. `apply` is also ignored until `load` has finished, including after `reset()`.
+  `reset()` is for sign-out: defaults, not loaded, and late answers ignored.
 
 `syncThemeWithSettings(theme, settings, key)` connects a `createThemeStore` to one key of such a
 store. The theme keeps its copy in storage, so it paints before sign-in and while offline. After

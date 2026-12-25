@@ -943,6 +943,91 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name: "AuthForm: when busy ends in the same render as a step change, an error hand-off wins " +
+      "over the new step's first field, and without an error focus moves to that field (#2490)",
+    pageId: "system",
+    run: async (page) => {
+      const demo = page.locator(`[data-e2e="auth-form-round-trip"]`)
+      const login = demo.locator(`[data-e2e="auth-form-login"]`)
+      const password = demo.locator(`[data-e2e="auth-form-password"]`)
+      const code = demo.locator(`[data-e2e="auth-form-code"]`)
+      const submit = demo.locator(`[data-e2e="auth-form-submit"]`)
+      const error = demo.locator(`[data-e2e="auth-form-error"]`)
+      const settle = () =>
+        page.evaluate(async () => {
+          // Two frames and a task: past the point Preact runs the focus effect.
+          await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+          await new Promise((done) => setTimeout(done))
+        })
+      const activeE2E = () =>
+        page.evaluate(() =>
+          document.activeElement?.getAttribute("data-e2e") ??
+            document.activeElement?.tagName ?? "none"
+        )
+      const problems: string[] = []
+
+      const toCodeStep = async () => {
+        await login.scrollIntoViewIfNeeded()
+        await login.fill("code")
+        await password.fill("hunter2")
+        await submit.focus()
+        await page.keyboard.press("Enter")
+        await code.waitFor()
+        await submit.and(page.locator(":enabled")).waitFor()
+        await error.waitFor({ state: "detached" })
+        await settle()
+      }
+
+      const cases = [
+        {
+          label: "form-level error",
+          value: "123456",
+          message: "That code expired. Sign in again.",
+          expected: "auth-form-error",
+        },
+        {
+          label: "password field error",
+          value: "000000",
+          message: "Session expired — re-enter your password.",
+          expected: "auth-form-password",
+        },
+        {
+          label: "code field error absent on credentials",
+          value: "111111",
+          message: "That code expired. Sign in again.",
+          expected: "auth-form-error",
+        },
+      ]
+
+      for (const entry of cases) {
+        await toCodeStep()
+        if (entry === cases[0]) {
+          const onCode = await activeE2E()
+          if (onCode !== "auth-form-code") {
+            problems.push(`credentials -> one-time-code without error focused ${onCode}`)
+          }
+        }
+        await code.fill(entry.value)
+        await submit.focus()
+        await page.keyboard.press("Enter")
+        await login.waitFor()
+        await submit.and(page.locator(":enabled")).waitFor()
+        await error.filter({ hasText: entry.message }).waitFor({ state: "attached" })
+        await settle()
+        const after = await activeE2E()
+        if (after !== entry.expected) {
+          problems.push(
+            `one-time-code -> credentials with ${entry.label}: ` +
+              `focused ${after}, expected ${entry.expected}`,
+          )
+        }
+      }
+
+      if (problems.length > 0) throw new Error(problems.join("; "))
+      await axeCleanIn(page, `[data-e2e="auth-form-round-trip"]`)
+    },
+  },
+  {
     name:
       "MailedCodeStep: opens with focus in the field and passes axe; a typed code with spaces " +
       "reaches onSubmit without them, dashes and underscores kept, only on Continue; a refused code puts focus back " +
@@ -2996,6 +3081,115 @@ export const specs: readonly Spec[] = [
       await shell.locator(`[data-e2e="shell-demo-path"]`).filter({ hasText: /^\/profile$/ })
         .waitFor()
       return "Your profile routed to /profile"
+    },
+  },
+  {
+    name: "AccountMenu and Shell: logical alignment mirrors in ltr and rtl",
+    pageId: "system",
+    run: async (page) => {
+      const shellSel = `#demo-Shell [data-e2e="shell-demo"]`
+      const shellHeaderSel = `${shellSel} [data-e2e="shell-header"]`
+      const shell = page.locator(shellSel)
+      const shellTrigger = shell.locator(`[data-e2e="shell-user-menu-button"]`)
+      const shellMenu = shell.getByRole("menu")
+      const accountSel = `[data-e2e="account-menu-demo"]`
+      const account = page.locator(accountSel)
+      const accountTrigger = account.locator(`[data-e2e="account-menu-button"]`)
+      const accountMenu = account.getByRole("menu")
+      const openMenu = async (trigger: Locator, menu: Locator) => {
+        await trigger.evaluate((element) =>
+          element.scrollIntoView({ block: "center", behavior: "instant" })
+        )
+        await page.waitForFunction((element) => {
+          const { top, bottom } = element.getBoundingClientRect()
+          return top > innerHeight / 4 && bottom < innerHeight * 3 / 4
+        }, await trigger.elementHandle())
+        await trigger.click()
+        await menu.waitFor({ state: "visible" })
+        const [menuBox, triggerBox] = await Promise.all([menu.boundingBox(), trigger.boundingBox()])
+        if (!menuBox || !triggerBox) throw new Error("missing menu or trigger bounding box")
+        const offsets = await menu.evaluate((element) => {
+          const style = getComputedStyle(element)
+          return { left: style.left, right: style.right }
+        })
+        return { menuBox, triggerBox, offsets }
+      }
+      const closeMenu = async (menu: Locator) => {
+        await page.keyboard.press("Escape")
+        await menu.waitFor({ state: "hidden" })
+      }
+      const setDir = (container: Locator, dir: string | null) =>
+        container.evaluate((element, value) => {
+          if (value === null) element.removeAttribute("dir")
+          else element.setAttribute("dir", value)
+        }, dir)
+      const shellOrigDir = await shell.getAttribute("dir")
+      try {
+        const ltr = await openMenu(shellTrigger, shellMenu)
+        if (
+          Math.abs(
+              (ltr.menuBox.x + ltr.menuBox.width) - (ltr.triggerBox.x + ltr.triggerBox.width),
+            ) >
+            1 ||
+          ltr.menuBox.x >= ltr.triggerBox.x
+        ) {
+          throw new Error(
+            `Shell ltr end alignment failed: menu=${JSON.stringify(ltr.menuBox)} ` +
+              `trigger=${JSON.stringify(ltr.triggerBox)}`,
+          )
+        }
+        await closeMenu(shellMenu)
+        await setDir(shell, "rtl")
+        const rtl = await openMenu(shellTrigger, shellMenu)
+        if (
+          Math.abs(rtl.menuBox.x - rtl.triggerBox.x) > 1 ||
+          rtl.menuBox.x + rtl.menuBox.width <= rtl.triggerBox.x + rtl.triggerBox.width
+        ) {
+          throw new Error(
+            `Shell rtl end alignment failed: menu=${JSON.stringify(rtl.menuBox)} ` +
+              `trigger=${JSON.stringify(rtl.triggerBox)}`,
+          )
+        }
+        await closeMenu(shellMenu)
+      } finally {
+        await setDir(shell, shellOrigDir)
+      }
+      await axeCleanIn(page, shellHeaderSel)
+
+      // `InDemoLanguage` wraps `AccountMenu` in its own `<div lang dir>`, so flip `dir` there.
+      const accountDir = account.locator(`:scope > [dir]`)
+      const accountOrigDir = await accountDir.getAttribute("dir")
+      try {
+        const ltr = await openMenu(accountTrigger, accountMenu)
+        if (
+          Math.abs(ltr.menuBox.x - ltr.triggerBox.x) > 1 ||
+          ltr.offsets.left !== "0px"
+        ) {
+          throw new Error(
+            `AccountMenu ltr start alignment failed: menu=${JSON.stringify(ltr.menuBox)} ` +
+              `trigger=${JSON.stringify(ltr.triggerBox)} offsets=${JSON.stringify(ltr.offsets)}`,
+          )
+        }
+        await closeMenu(accountMenu)
+        await setDir(accountDir, "rtl")
+        const rtl = await openMenu(accountTrigger, accountMenu)
+        if (
+          Math.abs(
+              (rtl.menuBox.x + rtl.menuBox.width) - (rtl.triggerBox.x + rtl.triggerBox.width),
+            ) > 1 ||
+          rtl.offsets.right !== "0px"
+        ) {
+          throw new Error(
+            `AccountMenu rtl start alignment failed: menu=${JSON.stringify(rtl.menuBox)} ` +
+              `trigger=${JSON.stringify(rtl.triggerBox)} offsets=${JSON.stringify(rtl.offsets)}`,
+          )
+        }
+        await closeMenu(accountMenu)
+      } finally {
+        await setDir(accountDir, accountOrigDir)
+      }
+      await axeCleanIn(page, accountSel)
+      return "Shell end and AccountMenu start mirrored in ltr and rtl; axe clean"
     },
   },
   {

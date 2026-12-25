@@ -1,6 +1,7 @@
 import type { Page } from "playwright-core"
+import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
-import { axePasses, holdTimer } from "./shared.ts"
+import { holdTimer } from "./shared.ts"
 
 /**
  * `Combobox` with `groupOf`, `isGroupLead`, `aliasesOf` and `onCreate`, on the card's category
@@ -137,6 +138,44 @@ function comboboxGroupSpecs(): Spec[] {
         }
       },
     },
+    {
+      name: "Combobox: the Create row has no top border in dark mode with or without matches",
+      pageId: "ui",
+      colorScheme: "dark",
+      run: async (page) => {
+        for (
+          const { query, expectMatches } of [
+            { query: "Eat", expectMatches: true },
+            { query: "Gym", expectMatches: false },
+          ]
+        ) {
+          await open(page)
+          await field(page).fill(query)
+          const create = list(page).getByRole("option", { name: `Create “${query}”`, exact: true })
+          await create.waitFor()
+          const count = await list(page).getByRole("option").count()
+          if (expectMatches ? count <= 1 : count !== 1) {
+            throw new Error(
+              `expected ${expectMatches ? "> 1" : "1"} options for "${query}", got ${count}`,
+            )
+          }
+          const borders = await create.evaluate((element) => ({
+            top: getComputedStyle(element).borderTopWidth,
+            prevBottom: element.previousElementSibling
+              ? getComputedStyle(element.previousElementSibling).borderBottomWidth
+              : "0px",
+          }))
+          if (borders.top !== "0px" || borders.prevBottom !== "0px") {
+            throw new Error(
+              `expected Create “${query}” borderTopWidth "0px" and previous borderBottomWidth "0px", got ${
+                JSON.stringify(borders)
+              }`,
+            )
+          }
+          await field(page).press("Escape")
+        }
+      },
+    },
     ...(["light", "dark"] as const).map((colorScheme): Spec => ({
       name:
         `Combobox: axe finds no violation on the open grouped list with its Create row, at 390 and 1440 px, ${colorScheme}`,
@@ -149,7 +188,14 @@ function comboboxGroupSpecs(): Spec[] {
           await open(page)
           await field(page).fill("gi")
           await list(page).getByRole("option", { name: "Create “gi”", exact: true }).waitFor()
-          results.push(`${width}: ${await axePasses(page, ["#demo-Combobox"])}`)
+          // The open listbox covers the checkboxes and readout below it, so scan the field and
+          // the open listbox together.
+          results.push(
+            `${width}: ${await axeCleanIn(page, [
+              "#guide-combobox-category",
+              "#guide-combobox-category-listbox",
+            ])}`,
+          )
           await field(page).press("Escape")
         }
         return results.join("; ")

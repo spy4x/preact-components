@@ -92,6 +92,17 @@ because nothing outside this package used them, and nothing inside it does.
 import { Bars, DonutChart, Kpi, KpiGrid, LineChart } from "@spy4x/preact-charts"
 ```
 
+Importing from the package root pulls in `./payload` and `arktype` (about 150 KB minified) at import
+time. To keep `arktype` out of a browser bundle, import components and helpers from their subpaths
+instead; `./payload` is the only subpath that imports `arktype`:
+
+```tsx
+import { Bars } from "@spy4x/preact-charts/bars"
+import { DonutChart } from "@spy4x/preact-charts/donut-chart"
+import { Kpi, KpiGrid } from "@spy4x/preact-charts/kpi"
+import { LineChart } from "@spy4x/preact-charts/line-chart"
+```
+
 Series over categories:
 
 ```tsx

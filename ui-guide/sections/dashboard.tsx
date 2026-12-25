@@ -308,7 +308,7 @@ export const dashboardDemos = {
         type: "Partial<SortableListLabels>",
         default: "English",
         description:
-          "The inner list's words: each handle's name, the keyboard instructions and the announcements.",
+          "The inner list's words: each handle's name, its Move menu, the keyboard instructions and the announcements.",
       },
     ],
     snippet: `<LayoutCustomiser
