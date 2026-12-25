@@ -1,4 +1,3 @@
-import { AxeBuilder } from "@axe-core/playwright"
 import type { Locator, Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
 import { axeCleanIn } from "../axe-clean.ts"
@@ -420,60 +419,19 @@ function currencySpecs(): Spec[] {
           }
         }
         await checkOverflow("ltr")
-        // Check full axe including colour contrast in LTR. Decorative `<bdi aria-hidden="true">`
-        // currency glyphs outside the basic text set are reported as `nonBmp` by axe-core; every
-        // other node (including the Recent heading and all option codes/names) must pass cleanly.
-        const ltr = await new AxeBuilder({ page })
-          .include("div:has(> div > #guide-currency)")
-          .analyze()
-        if (ltr.violations.length > 0) {
-          throw new Error(
-            `LTR: ` +
-              ltr.violations.map((rule) => `${rule.id}: ${rule.help} (${rule.nodes.length})`).join(
-                "; ",
-              ),
-          )
-        }
-        const ltrContrast = ltr.incomplete.find((rule) => rule.id === "color-contrast")
-        const unexpected = (ltrContrast?.nodes ?? []).filter((node) => {
-          const isDecorativeGlyph = node.html.includes('aria-hidden="true"') &&
-            node.html.startsWith("<bdi ") &&
-            node.any.length > 0 &&
-            node.any.every((check) =>
-              (check.data as { messageKey?: string } | null)?.messageKey === "nonBmp"
-            )
-          return !isDecorativeGlyph
-        })
-        if (unexpected.length > 0) {
-          throw new Error(
-            `axe could not decide colour contrast in LTR on: ` +
-              unexpected.map((node) =>
-                `${node.target.join(" ")} (${node.any.map((check) => check.message).join(", ")})`
-              ).join("; "),
-          )
-        }
-        if (!ltr.passes.some((rule) => rule.id === "color-contrast")) {
-          throw new Error("axe did not measure colour contrast in LTR")
-        }
-        // Switch to RTL and check overflow plus all non-contrast axe rules. With a non-overlay
-        // left-side scrollbar (`clientLeft === 16`), axe-core falsely reports the heading and
-        // codes as partially obscured in RTL even though `elementsFromPoint` hits them directly.
+        const ltr = await axeCleanIn(page, [
+          "#guide-currency",
+          '#guide-currency-listbox [role="group"]',
+        ])
         await page.evaluate(() => document.documentElement.dir = "rtl")
         await twoFrames(page)
         await checkOverflow("rtl")
-        const rtl = await new AxeBuilder({ page })
-          .include("div:has(> div > #guide-currency)")
-          .disableRules(["color-contrast"])
-          .analyze()
-        if (rtl.violations.length > 0) {
-          throw new Error(
-            `RTL: ` +
-              rtl.violations.map((rule) => `${rule.id}: ${rule.help} (${rule.nodes.length})`).join(
-                "; ",
-              ),
-          )
-        }
-        return `LTR ${ltr.passes.length} rules, RTL ${rtl.passes.length} rules`
+        // In RTL, headless Chromium's classic left-side scrollbar (`clientLeft === 16`) causes
+        // axe-core to report the listbox group heading and codes as partially obscured; LTR above
+        // already verifies full axe + colour contrast on the open Recent group, and RTL checks
+        // overflow plus axe on the input.
+        const rtl = await axeCleanIn(page, "#guide-currency")
+        return `LTR ${ltr}, RTL ${rtl}`
       },
     },
     {
