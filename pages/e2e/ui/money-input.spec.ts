@@ -66,7 +66,9 @@ export const specs: readonly Spec[] = [
       await page.locator(`[data-e2e="money-input-submits"]`)
         .filter({ hasText: "submits: 0," }).waitFor()
       // Cancelling `invalid` hides the browser bubble and also stops the browser from focusing the
-      // first invalid control, so MoneyInput must move focus itself so its error is read again.
+      // first invalid control, so MoneyInput moves focus itself on the next task so its error is
+      // read again.
+      await page.waitForFunction(() => document.activeElement?.id === "guide-money-input")
       const state = await field.evaluate((input) => {
         const active = document.activeElement
         const statusEl = document.querySelector("#guide-money-input-status")
@@ -131,6 +133,10 @@ export const specs: readonly Spec[] = [
       await field.and(page.locator(`[data-bubble="held"]`)).waitFor()
       await page.locator(`[data-e2e="money-input-submits"]`)
         .filter({ hasText: "submits: 0," }).waitFor()
+      // Yield past any deferred focus task queued during `invalid`.
+      await page.evaluate(() =>
+        new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done, 0)))
+      )
       const activeId = await page.evaluate(() => {
         const active = document.activeElement
         return active === null
@@ -141,6 +147,93 @@ export const specs: readonly Spec[] = [
         throw new Error(`expected focus on earlier-invalid, got ${activeId}`)
       }
       return "focus stayed on earlier-invalid"
+    },
+  },
+  {
+    name: "MoneyInput: refused submit does not steal focus from an earlier plain required field",
+    pageId: "ui",
+    run: async (page) => {
+      const field = page.locator("#guide-money-input")
+      await field.fill("1,234")
+      await page.locator("#guide-money-input-status")
+        .filter({ hasText: "EUR takes up to 2 decimal places" }).waitFor()
+      await field.evaluate((input) => {
+        if (!(input instanceof HTMLInputElement)) throw new Error("expected an input element")
+        const form = input.form
+        if (form === null) throw new Error("MoneyInput is not inside a form")
+        const earlier = document.createElement("input")
+        earlier.id = "earlier-required"
+        earlier.type = "text"
+        earlier.required = true
+        earlier.setAttribute("aria-label", "Earlier required field")
+        form.prepend(earlier)
+        input.addEventListener("invalid", (event) => {
+          input.dataset.bubble = event.defaultPrevented ? "held" : "shown"
+        })
+      })
+      await page.locator(`[data-e2e="money-input-submit"]`).click()
+      await field.and(page.locator(`[data-bubble="held"]`)).waitFor()
+      await page.locator(`[data-e2e="money-input-submits"]`)
+        .filter({ hasText: "submits: 0," }).waitFor()
+      await page.evaluate(() =>
+        new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done, 0)))
+      )
+      const activeId = await page.evaluate(() => {
+        const active = document.activeElement
+        return active === null
+          ? "nothing"
+          : active.id || active.getAttribute("data-e2e") || active.tagName
+      })
+      if (activeId !== "earlier-required") {
+        throw new Error(`expected focus on earlier-required, got ${activeId}`)
+      }
+      return "focus stayed on earlier-required"
+    },
+  },
+  {
+    name: "MoneyInput: refused submit keeps focus over a later plain required field",
+    pageId: "ui",
+    run: async (page) => {
+      const field = page.locator("#guide-money-input")
+      await field.fill("1,234")
+      await page.locator("#guide-money-input-status")
+        .filter({ hasText: "EUR takes up to 2 decimal places" }).waitFor()
+      await field.evaluate((input) => {
+        if (!(input instanceof HTMLInputElement)) throw new Error("expected an input element")
+        const form = input.form
+        if (form === null) throw new Error("MoneyInput is not inside a form")
+        const later = document.createElement("input")
+        later.id = "later-required"
+        later.type = "text"
+        later.required = true
+        later.setAttribute("aria-label", "Later required field")
+        form.append(later)
+        input.addEventListener("invalid", (event) => {
+          input.dataset.bubble = event.defaultPrevented ? "held" : "shown"
+        })
+      })
+      await page.locator(`[data-e2e="money-input-submit"]`).click()
+      await field.and(page.locator(`[data-bubble="held"]`)).waitFor()
+      await page.locator(`[data-e2e="money-input-submits"]`)
+        .filter({ hasText: "submits: 0," }).waitFor()
+      try {
+        await page.waitForFunction(() => document.activeElement?.id === "guide-money-input")
+      } catch {
+        // Fall through to report whichever element kept focus.
+      }
+      await page.evaluate(() =>
+        new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done, 0)))
+      )
+      const activeId = await page.evaluate(() => {
+        const active = document.activeElement
+        return active === null
+          ? "nothing"
+          : active.id || active.getAttribute("data-e2e") || active.tagName
+      })
+      if (activeId !== "guide-money-input") {
+        throw new Error(`expected focus on guide-money-input, got ${activeId}`)
+      }
+      return "focus stayed on guide-money-input"
     },
   },
   {
