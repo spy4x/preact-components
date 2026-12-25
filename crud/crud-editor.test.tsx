@@ -6,9 +6,11 @@ import type { ValidationModel } from "@spy4x/validation/model"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import type { CrudEditorStore } from "./store.ts"
 import {
+  archiveBlockers,
   CrudEditor,
   type CrudSaveRouteInput,
   editorState,
+  mergeCreatedDraft,
   reconcileRemoteRow,
   routeSaveOutcome,
   submitEditor,
@@ -219,6 +221,18 @@ describe("routeSaveOutcome", () => {
     })
   })
 
+  it("does not call onCreated for a create that answers after the editor unmounted", () => {
+    const outcome = { created: region({ id: 9 }), updated: false, error: null }
+    expect(route({ savedKey: "add", currentKey: "add", mounted: false, outcome })).toEqual({
+      kind: "none",
+    })
+  })
+
+  it("does not reload an update that answers after the editor unmounted", () => {
+    const outcome = { created: null, updated: true, error: null }
+    expect(route({ mounted: false, outcome })).toEqual({ kind: "none" })
+  })
+
   it("calls onCreated for a create answered while add mode is still on screen", () => {
     const row = region({ id: 9 })
     const outcome = { created: row, updated: false, error: null }
@@ -226,6 +240,41 @@ describe("routeSaveOutcome", () => {
       kind: "created",
       row,
     })
+  })
+
+  it("carries edits typed while a create was in flight onto the created draft", () => {
+    const created = region({ id: 9, name: "South", deletedAt: null })
+    const typed = region({ id: 0, name: "South v2", deletedAt: null })
+    const outcome = { created, updated: false, error: null }
+    expect(
+      route({
+        savedKey: "add",
+        currentKey: "add",
+        sent: region({ id: 0, name: "South" }),
+        current: typed,
+        formUnchanged: false,
+        outcome,
+      }),
+    ).toEqual({
+      kind: "created",
+      row: created,
+      draft: region({ id: 9, name: "South v2", deletedAt: null }),
+    })
+  })
+
+  it("omits draft when edits made during a create return to the values sent", () => {
+    const created = region({ id: 9, name: "South" })
+    const outcome = { created, updated: false, error: null }
+    expect(
+      route({
+        savedKey: "add",
+        currentKey: "add",
+        sent: region({ id: 0, name: "South" }),
+        current: region({ id: 0, name: "South" }),
+        formUnchanged: false,
+        outcome,
+      }),
+    ).toEqual({ kind: "created", row: created })
   })
 
   it("reloads an updated row whose form is unchanged since Save", () => {
@@ -237,6 +286,58 @@ describe("routeSaveOutcome", () => {
   it("does nothing for an update that answers after editId changed", () => {
     const outcome = { created: null, updated: true, error: null }
     expect(route({ currentKey: "edit:number:4", outcome })).toEqual({ kind: "none" })
+  })
+})
+
+describe("mergeCreatedDraft", () => {
+  it("preserves server fields and copies only fields changed since Save", () => {
+    const sent = { id: 0, name: "North", deletedAt: null, count: Number.NaN }
+    const created = { id: 12, name: "North", deletedAt: null, count: 1 }
+    const current = { id: 0, name: "North updated", deletedAt: null, count: Number.NaN }
+
+    expect(mergeCreatedDraft(created, sent, current)).toEqual({
+      id: 12,
+      name: "North updated",
+      deletedAt: null,
+      count: 1,
+    })
+  })
+
+  it("returns undefined when every own key still matches what was sent", () => {
+    const sent = region({ id: 0, name: "North" })
+    const created = region({ id: 12, name: "North" })
+    const current = region({ id: 0, name: "North" })
+
+    expect(mergeCreatedDraft(created, sent, current)).toBeUndefined()
+  })
+})
+
+describe("archiveBlockers", () => {
+  const blockers: DeletionDependency[] = [
+    { kind: "Zones", values: [{ title: "North gate", url: "/zones/4/edit" }] },
+  ]
+  const archivedAt = new Date("2025-01-01T00:00:00Z")
+
+  it("returns blockers when a live row is newly archived", () => {
+    expect(archiveBlockers(region({ deletedAt: archivedAt }), region(), () => blockers))
+      .toEqual(blockers)
+    expect(archiveBlockers(region({ deletedAt: archivedAt }), undefined, () => blockers))
+      .toEqual(blockers)
+  })
+
+  it("returns no blockers when editing a row that is already archived", () => {
+    expect(
+      archiveBlockers(
+        region({ deletedAt: archivedAt }),
+        region({ deletedAt: archivedAt }),
+        () => blockers,
+      ),
+    ).toEqual([])
+  })
+
+  it("returns no blockers while un-archived or when no dependency port is given", () => {
+    expect(archiveBlockers(region(), region(), () => blockers)).toEqual([])
+    expect(archiveBlockers(region({ deletedAt: archivedAt }), region())).toEqual([])
   })
 })
 
