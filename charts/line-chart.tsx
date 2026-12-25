@@ -224,6 +224,7 @@ const LINE_CHART_LABELS = {
   emptyLabel: "No data",
   keyboardHint: "Use the arrow keys to move between points.",
   xLabel: "Point",
+  reference: "Reference",
   chartLabel: (count: number) => `Line chart with ${count} series`,
 }
 
@@ -275,14 +276,21 @@ export function LineChart({
   class: className,
 }: LineChartProps): JSX.Element {
   const yFormat = valueFormat ?? legacyYFormat ?? formatNumber
-  const { missingValuesLabel, loadingLabel, emptyLabel, keyboardHint, xLabel, chartLabel } =
-    useLabels("LineChart", LINE_CHART_LABELS, {
-      missingValuesLabel: missingValuesLabelProp,
-      loadingLabel: loadingLabelProp,
-      emptyLabel: emptyLabelProp,
-      keyboardHint: keyboardHintProp,
-      xLabel: xLabelProp,
-    }, { chartLabel: ["count"] })
+  const {
+    missingValuesLabel,
+    loadingLabel,
+    emptyLabel,
+    keyboardHint,
+    xLabel,
+    reference,
+    chartLabel,
+  } = useLabels("LineChart", LINE_CHART_LABELS, {
+    missingValuesLabel: missingValuesLabelProp,
+    loadingLabel: loadingLabelProp,
+    emptyLabel: emptyLabelProp,
+    keyboardHint: keyboardHintProp,
+    xLabel: xLabelProp,
+  }, { chartLabel: ["count"] })
   const rootRef = useRef<HTMLDivElement>(null)
   const areaRef = useRef<HTMLDivElement>(null)
   const labelRowRef = useRef<HTMLDivElement>(null)
@@ -349,10 +357,23 @@ export function LineChart({
   const y = resolveYDomain(yDomain, bounds ?? [0, 1], yTicks)
   const toFraction = (value: number) => y.max === y.min ? 0.5 : (y.max - value) / (y.max - y.min)
   const gutter = Math.max(24, ...y.ticks.map((tick) => yFormat(tick).length * 7 + 4))
-  const xLabels = fitXLabels(
-    axisLabels(slots, step, xAxis, xStride, { xFormat, timeZone, locale }),
-    labelWidth,
-  )
+  const rawXLabels = axisLabels(slots, step, xAxis, xStride, { xFormat, timeZone, locale })
+  let xLabels: AxisLabel[] = fitXLabels(rawXLabels, labelWidth)
+  if (xAxis === "time" && hasAdjacentDuplicate(xLabels)) {
+    if (!xFormat && step && (step.unit === "minute" || step.unit === "hour")) {
+      const dayLabels = dedupeAdjacent(
+        rawXLabels.map((item) => ({
+          position: item.position,
+          label: item.time === undefined
+            ? item.label
+            : formatTimeTick(item.time, { unit: "day", count: 1 }, { timeZone, locale }),
+        })),
+      )
+      xLabels = dedupeAdjacent(fitXLabels(dayLabels, labelWidth))
+    } else {
+      xLabels = dedupeAdjacent(xLabels)
+    }
+  }
   const bridged = lines.some((line) => bridges(line.values, isDefined).length > 0)
   const legend = showLegend ?? series.length > 1
 
@@ -620,6 +641,18 @@ export function LineChart({
                   </tr>
                 ))}
               </tbody>
+              {hasReference
+                ? (
+                  <tfoot>
+                    <tr>
+                      <th scope="row">{referenceLabel?.trim() ? referenceLabel : reference}</th>
+                      <td colSpan={lines.length > 1 ? lines.length : undefined}>
+                        {yFormat(referenceValue as number)}
+                      </td>
+                    </tr>
+                  </tfoot>
+                )
+                : null}
             </table>
           </div>
         )
@@ -689,6 +722,18 @@ function buildSlots(
   }
 }
 
+interface TimedAxisLabel extends AxisLabel {
+  time?: number
+}
+
+function hasAdjacentDuplicate(labels: readonly AxisLabel[]): boolean {
+  return labels.some((item, index) => index > 0 && item.label === labels[index - 1].label)
+}
+
+function dedupeAdjacent<T extends AxisLabel>(labels: readonly T[]): T[] {
+  return labels.filter((item, index) => index === 0 || item.label !== labels[index - 1].label)
+}
+
 /**
  * The candidate labels under the plot: every category (every n-th with a stride), or the time
  * axis's round instants. {@link fitXLabels} then keeps the ones that fit the axis.
@@ -699,18 +744,23 @@ function axisLabels(
   xAxis: "category" | "time",
   stride: number | undefined,
   context: FormatContext,
-): AxisLabel[] {
+): TimedAxisLabel[] {
   if (xAxis === "category" || !step || slots.length === 0) {
     const every = stride && stride >= 1 ? Math.floor(stride) : 1
     return slots.filter((_, index) => index % every === 0 || index === slots.length - 1)
   }
   const first = Number(slots[0].key)
   const last = Number(slots[slots.length - 1].key)
-  if (first === last) return [{ position: 0.5, label: slots[0].label }]
-  return timeTicks(first, last, { timeZone: context.timeZone }).ticks.map((time) => ({
-    position: (time - first) / (last - first),
-    label: context.xFormat ? context.xFormat(new Date(time)) : formatTimeTick(time, step, context),
-  }))
+  if (first === last) return [{ position: 0.5, label: slots[0].label, time: first }]
+  return dedupeAdjacent(
+    timeTicks(first, last, { timeZone: context.timeZone }).ticks.map((time) => ({
+      position: (time - first) / (last - first),
+      label: context.xFormat
+        ? context.xFormat(new Date(time))
+        : formatTimeTick(time, step, context),
+      time,
+    })),
+  )
 }
 
 /** Index runs of consecutive defined values, broken wherever a value is missing. */

@@ -941,6 +941,103 @@ describe("LineChart", () => {
     expect(html).not.toContain("<table")
   })
 
+  it("lists the reference line in the hidden table's footer", () => {
+    const single = render(
+      <LineChart
+        valueFormat={(value) => `${value} km`}
+        referenceValue={0}
+        referenceLabel="Target"
+        series={[{ name: "Run", points: [{ x: "Mon", y: 3 }] }]}
+      />,
+    )
+    expect(single).toContain('<tfoot><tr><th scope="row">Target</th><td>0 km</td></tr></tfoot>')
+
+    const multi = render(
+      <LineChart
+        referenceValue={5}
+        series={[
+          { name: "This week", points: [{ x: "Mon", y: 3 }] },
+          { name: "Last week", points: [{ x: "Mon", y: 4 }] },
+        ]}
+      />,
+    )
+    expect(multi).toContain(
+      '<tfoot><tr><th scope="row">Reference</th><td colspan="2">5</td></tr></tfoot>',
+    )
+    const refMarker = multi.match(/data-chart-reference>.*?<\/div>/)?.[0] ?? ""
+    expect(refMarker).not.toContain("Reference")
+
+    const blankLabel = render(
+      <LineChart
+        referenceValue={5}
+        referenceLabel="   "
+        series={[{ name: "Run", points: [{ x: "Mon", y: 3 }] }]}
+      />,
+    )
+    expect(blankLabel).toContain('<tfoot><tr><th scope="row">Reference</th><td>5</td></tr></tfoot>')
+
+    for (const referenceValue of [undefined, Number.NaN, Number.POSITIVE_INFINITY]) {
+      const html = render(<LineChart referenceValue={referenceValue} series={twoPoints} />)
+      expect(html).not.toContain("<tfoot")
+    }
+  })
+
+  it("never prints the same time-axis label twice in a row", () => {
+    const havana = render(
+      <LineChart
+        xAxis="time"
+        timeZone="America/Havana"
+        series={[{
+          name: "Orders",
+          points: [
+            { x: "2026-03-06T00:00:00Z", y: 1 },
+            { x: "2026-03-11T00:00:00Z", y: 5 },
+          ],
+        }]}
+      />,
+    )
+    const havanaLabels = xLabels(havana).map((entry) => entry.replace(/^[\d.]+% /, ""))
+    expect(havanaLabels.length).toBeGreaterThanOrEqual(2)
+    for (let index = 1; index < havanaLabels.length; index++) {
+      expect(havanaLabels[index]).not.toBe(havanaLabels[index - 1])
+    }
+
+    const collapsed = render(
+      <LineChart
+        xAxis="time"
+        xFormat={() => "Same"}
+        series={[{
+          name: "Orders",
+          points: [
+            { x: "2026-03-01T00:00:00Z", y: 1 },
+            { x: "2026-03-06T00:00:00Z", y: 5 },
+          ],
+        }]}
+      />,
+    )
+    expect(xLabels(collapsed).map((entry) => entry.replace(/^[\d.]+% /, ""))).toEqual(["Same"])
+
+    for (const end of ["2026-03-03T12:00:00Z", "2026-03-04T12:00:00Z"]) {
+      const noon = render(
+        <LineChart
+          xAxis="time"
+          series={[{
+            name: "Orders",
+            points: [
+              { x: "2026-03-01T12:00:00Z", y: 1 },
+              { x: end, y: 5 },
+            ],
+          }]}
+        />,
+      )
+      const labels = xLabels(noon).map((entry) => entry.replace(/^[\d.]+% /, ""))
+      expect(labels.length).toBeGreaterThanOrEqual(2)
+      for (let index = 1; index < labels.length; index++) {
+        expect(labels[index]).not.toBe(labels[index - 1])
+      }
+    }
+  })
+
   it("writes CSSOM styles on mount, on prop changes, and for active crosshair, dots and tooltip", () => {
     withFakeDocument(({ body }) => {
       const host = document.body
