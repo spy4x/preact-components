@@ -324,7 +324,11 @@ export function Modal(
         ":scope > div :is(input, select, textarea, [contenteditable]):not(:disabled, [readonly])",
       )
       for (const field of fields) {
-        if (field.closest("dialog") !== dialog || field.closest("[hidden], [inert]")) continue
+        if (
+          field.tabIndex < 0 ||
+          field.closest("dialog") !== dialog ||
+          field.closest(`[hidden], [inert], [aria-hidden="true"]`)
+        ) continue
         if (field.matches("input:is([type=button], [type=submit], [type=reset], [type=image])")) {
           continue
         }

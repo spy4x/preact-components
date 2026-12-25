@@ -645,19 +645,25 @@ function ModalFormDialog({ onClose }: { onClose: () => void }) {
             <IconInformationCircle class="size-5" />
           </Tooltip>
         </div>
-        <Tooltip
-          ariaLabel="City"
-          content="Where the trip starts"
-          focusable={false}
-          class="flex w-full flex-col"
-        >
-          <Combobox
-            items={formCities}
-            value={city.value}
-            onChange={(next) => city.value = next}
+        <div class="flex flex-col gap-1">
+          <label for="guide-modal-form-city" class="text-sm font-medium text-foreground">
+            City
+          </label>
+          <Tooltip
             ariaLabel="City"
-          />
-        </Tooltip>
+            content="Where the trip starts"
+            focusable={false}
+            class="flex w-full flex-col"
+          >
+            <Combobox
+              id="guide-modal-form-city"
+              items={formCities}
+              value={city.value}
+              onChange={(next) => city.value = next}
+              ariaLabel="City"
+            />
+          </Tooltip>
+        </div>
         <Tooltip
           ariaLabel="Tags"
           content="Pick from the list or type your own"
