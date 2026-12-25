@@ -156,6 +156,12 @@ describe("tagInputKeyAction", () => {
     expect(tagInputKeyAction(key("a"), closed, 0, "")).toBeUndefined()
   })
 
+  it("leaves Shift+Home and Shift+End to text selection in the field", () => {
+    const open = { activeIndex: 1, isOpen: true }
+    expect(tagInputKeyAction({ ...key("Home"), shiftKey: true }, open, 3, "wo")).toBeUndefined()
+    expect(tagInputKeyAction({ ...key("End"), shiftKey: true }, open, 3, "wo")).toBeUndefined()
+  })
+
   it("ignores Enter and Escape while an input method is composing", () => {
     const open = { activeIndex: 0, isOpen: true }
     expect(tagInputKeyAction({ ...key("Enter"), isComposing: true }, open, 2, "wo")).toBeUndefined()

@@ -17,8 +17,10 @@ import { isRightToLeft } from "./direction.ts"
 import { buttonClassesJoined } from "./button-classes.ts"
 import { FrameChrome } from "./frame-chrome.tsx"
 import { Lightbox } from "./lightbox.tsx"
-import { nextTabIndex } from "./tabs.tsx"
+import { nextStepIndex, screenTourNextIndex } from "./screen-tour-internals.ts"
 import { useLabels } from "./i18n.tsx"
+
+export { nextStepIndex }
 
 /** The screenshot of one {@link ScreenTourStep}. */
 export interface ScreenTourImage {
@@ -156,29 +158,6 @@ function panelId(id: string): string {
   return `${id}-panel`
 }
 
-/**
- * Index of the step a key press on the tab at `current` moves to: `Tabs`' {@link nextTabIndex},
- * with Up and Down stepping like Left and Right, because the list is a column from 1024 px and a
- * row below it. Wraps at both ends; Home and End jump. In a right-to-left page Left and Right swap,
- * and Up and Down still go to the previous and the next step.
- *
- * @param key Value of `KeyboardEvent.key`.
- * @param current Index of the focused tab.
- * @param count Number of steps.
- * @param rtl Whether the list lays out right to left. Defaults to `false`.
- * @returns The index to move to, or `undefined` for a key the tour does not own.
- */
-export function nextStepIndex(
-  key: string,
-  current: number,
-  count: number,
-  rtl = false,
-): number | undefined {
-  const [back, forward] = rtl ? ["ArrowRight", "ArrowLeft"] : ["ArrowLeft", "ArrowRight"]
-  const rowKey = key === "ArrowUp" ? back : key === "ArrowDown" ? forward : key
-  return nextTabIndex(rowKey, current, count, [], rtl)
-}
-
 /** The English words of `ScreenTour`, each one a prop of its own. */
 const SCREEN_TOUR_LABELS: Required<Pick<ScreenTourProps, "label" | "viewFullSizeLabel">> = {
   label: "Screens",
@@ -273,7 +252,7 @@ export function ScreenTour(
 
   const handleKeyDown = (event: KeyboardEvent, index: number) => {
     const rtl = isRightToLeft(event.currentTarget as Element)
-    const next = nextStepIndex(event.key, index, steps.length, rtl)
+    const next = screenTourNextIndex(event, index, steps.length, rtl)
     if (next === undefined) return
     event.preventDefault()
     moveTo(next)

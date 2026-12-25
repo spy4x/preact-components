@@ -4,7 +4,7 @@ import type { ComponentChildren, JSX } from "preact"
 import { useLayoutEffect, useRef } from "preact/hooks"
 import { Button } from "./button.tsx"
 import { FieldError } from "./field-error.tsx"
-import { isImeKeyPress } from "./ime.ts"
+import { listFieldKeyAction } from "./list-field-internals.ts"
 import { Input, Textarea } from "./input.tsx"
 import { type FocusTarget, focusTarget, type PendingFocus } from "./list-field-focus.ts"
 import { TOUCH_HEIGHT, TOUCH_TARGET } from "./touch-target.ts"
@@ -174,11 +174,11 @@ export function ListField(
   (
     event: JSX.TargetedKeyboardEvent<HTMLInputElement | HTMLTextAreaElement>,
   ) => {
-    if (isImeKeyPress(event)) return
-    if (event.key === "Enter") {
+    const action = listFieldKeyAction(event, index, event.currentTarget.value)
+    if (action === "insert") {
       event.preventDefault()
       insertAfter(index)
-    } else if (event.key === "Backspace" && index > 0 && event.currentTarget.value === "") {
+    } else if (action === "remove") {
       event.preventDefault()
       remove(index, "previous")
     }

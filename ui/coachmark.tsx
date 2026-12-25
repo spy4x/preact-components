@@ -4,6 +4,7 @@ import { useSignal } from "@preact/signals"
 import type { ComponentChildren, JSX, RefObject } from "preact"
 import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks"
 import { Button } from "./button.tsx"
+import { coachmarkClosesOnKey } from "./coachmark-internals.ts"
 import { type CoachmarkPlacement, placeCoachmark } from "./coachmark-place.ts"
 import { translate, useLabels, useT } from "./i18n.tsx"
 
@@ -363,7 +364,7 @@ export function Coachmark(
   // for the race in #252), so an Escape in the same task as opening is not lost.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || !openRef.current || event.defaultPrevented) return
+      if (!coachmarkClosesOnKey(event, openRef.current)) return
       // A dialog's Escape is the dialog's. The dialog may have closed before the key reaches
       // `document`, so a key from inside any dialog is ignored too, not only one while a modal is
       // open.

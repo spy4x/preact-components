@@ -11,6 +11,7 @@ import {
   dropdownShiftX,
   nextMenuIndex,
 } from "./dropdown.tsx"
+import { dropdownKeyAction } from "./dropdown-internals.ts"
 
 /** The value of `name` on the first tag in `html` that matches `tag`, unescaped, or `undefined`. */
 function attrOf(html: string, tag: RegExp, name: string): string | undefined {
@@ -821,5 +822,27 @@ describe("DropdownItem newTab", () => {
     anchorClick(<DropdownItem href="/a" newTab busy>Docs</DropdownItem>)(event)
 
     expect(event.cancelled).toBe(true)
+  })
+})
+
+describe("dropdownKeyAction", () => {
+  it("closes on plain Escape and navigates on plain movement keys", () => {
+    expect(dropdownKeyAction({ key: "Escape" }, false)).toBe("close")
+    for (const key of ["ArrowDown", "ArrowUp", "Home", "End"]) {
+      expect(dropdownKeyAction({ key }, false)).toBe("navigate")
+    }
+  })
+
+  it("leaves Home and End alone inside a header field", () => {
+    expect(dropdownKeyAction({ key: "Home" }, true)).toBeUndefined()
+    expect(dropdownKeyAction({ key: "End" }, true)).toBeUndefined()
+    expect(dropdownKeyAction({ key: "ArrowDown" }, true)).toBe("navigate")
+  })
+
+  it("ignores Escape and navigation keys while an input method is composing", () => {
+    for (const key of ["Escape", "ArrowDown", "ArrowUp", "Home", "End"]) {
+      expect(dropdownKeyAction({ key, isComposing: true }, false)).toBeUndefined()
+      expect(dropdownKeyAction({ key, isComposing: false, keyCode: 229 }, false)).toBeUndefined()
+    }
   })
 })

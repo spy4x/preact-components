@@ -1,4 +1,5 @@
 import type { Locator, Page } from "playwright-core"
+import { hold } from "../../checks/harness.ts"
 import type { Spec } from "../runner.ts"
 import { axePasses, startedTour } from "./shared.ts"
 
@@ -623,6 +624,36 @@ function coachmarkSpecs(): Spec[] {
         return `border ${box.borderWidth}px ${box.borderStyle} ${box.borderColor}; ${axe}`
       },
     })),
+    {
+      name: "Coachmark: Escape from an input method leaves the coachmark open (#2457)",
+      pageId: "ui",
+      run: async (page) => {
+        const { surface, open, closed } = await coachmarkCard(page, 1440, 900)
+        await open("bottom")
+        await page.evaluate(() => {
+          document.dispatchEvent(
+            new KeyboardEvent("keydown", {
+              key: "Escape",
+              isComposing: true,
+              bubbles: true,
+              cancelable: true,
+            }),
+          )
+          document.dispatchEvent(
+            new KeyboardEvent("keydown", {
+              key: "Escape",
+              keyCode: 229,
+              bubbles: true,
+              cancelable: true,
+            }),
+          )
+        })
+        await hold(300)
+        await surface.and(page.locator(":popover-open")).waitFor()
+        await page.keyboard.press("Escape")
+        await closed()
+      },
+    },
   ]
 }
 
