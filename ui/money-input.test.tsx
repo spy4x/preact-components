@@ -358,7 +358,7 @@ describe("MoneyInput", () => {
     const html = render(
       <MoneyInput value={1250} currency="USD" class="max-w-xs" onChange={() => {}} />,
     )
-    expect(html).toMatch(/<div class="[^"]*border-control[^"]*max-w-xs"><input/)
+    expect(html).toMatch(/<div class="[^"]*border-strong[^"]*max-w-xs"><input/)
   })
 
   it("shows the currency code and describes the input with the currency's name alone", () => {
@@ -427,7 +427,7 @@ describe("MoneyInput", () => {
       <MoneyInput value={1250} currency="USD" aria-invalid onChange={() => {}} />,
     )
     expect(html).toContain("border-danger")
-    expect(html).not.toContain("border-control")
+    expect(html).not.toContain("border-strong")
   })
 
   it("marks the field invalid when the caller passes aria-invalid as the string true", () => {
@@ -435,7 +435,7 @@ describe("MoneyInput", () => {
       <MoneyInput value={1250} currency="USD" aria-invalid="true" onChange={() => {}} />,
     )
     expect(html).toContain("border-danger")
-    expect(html).not.toContain("border-control")
+    expect(html).not.toContain("border-strong")
     expect(html).toContain('aria-invalid="true"')
   })
 
