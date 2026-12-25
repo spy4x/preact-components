@@ -1142,6 +1142,71 @@ export const specs: readonly Spec[] = [
       if (await notFound.count() !== 0) throw new Error(`"Team not found" shown after the load`)
     },
   },
+  {
+    name:
+      "CrudEditor: remote changes update untouched fields, preserve remote archive, and warn on conflicts without replacing typed text",
+    pageId: "crud",
+    run: async (page) => {
+      const demo = page.locator(`#demo-CrudEditor [data-e2e="archive-demo"]`)
+      const name = demo.getByLabel("Name", { exact: true })
+      const notes = demo.getByLabel("Notes", { exact: true })
+      const stored = demo.locator(`[data-e2e="stored"]`)
+      const save = demo.getByRole("button", { name: "Save the team" })
+      const notice = demo.getByRole("alert").filter({
+        hasText: "This record was changed elsewhere. Your edits were kept.",
+      })
+
+      await waitForValue(page, name, "Design")
+      await waitForValue(page, notes, "Owns the design system.")
+
+      await name.fill("Design local")
+      await demo.locator(`[data-e2e="remote-notes"]`).click()
+      await waitForValue(page, notes, "Updated by a colleague.")
+      await waitForValue(page, name, "Design local")
+      if (await notice.count() !== 0) {
+        throw new Error("conflict notice appeared for an untouched field change")
+      }
+      await save.click()
+      await stored.filter({
+        hasText:
+          `team #1 in the store: "Design local", 4 members, notes "Updated by a colleague.", active`,
+      }).waitFor()
+
+      await demo.locator(`[data-e2e="remote-archive"]`).click()
+      await stored.filter({ hasText: ", archived" }).waitFor()
+      await demo.getByRole("checkbox").and(page.locator(":checked")).waitFor()
+      await name.fill("Design archived")
+      await save.click()
+      await stored.filter({
+        hasText:
+          `team #1 in the store: "Design archived", 4 members, notes "Updated by a colleague.", archived`,
+      }).waitFor()
+
+      await name.fill("Design mine")
+      await demo.locator(`[data-e2e="remote-name"]`).click()
+      await stored.filter({ hasText: `team #1 in the store: "Renamed elsewhere"` }).waitFor()
+      await notice.waitFor()
+      await waitForValue(page, name, "Design mine")
+      const violations = await axeCleanIn(page, "#demo-CrudEditor")
+
+      await demo.locator(`[data-e2e="word-conflict"]`).click()
+      await demo.getByRole("alert").filter({
+        hasText: "Another person edited this team. Your draft stays here.",
+      }).waitFor()
+      await notice.waitFor({ state: "detached" })
+
+      await save.click()
+      await stored.filter({
+        hasText:
+          `team #1 in the store: "Design mine", 4 members, notes "Updated by a colleague.", archived`,
+      }).waitFor()
+      await demo.getByRole("alert").filter({
+        hasText: "Another person edited this team. Your draft stays here.",
+      }).waitFor({ state: "detached" })
+
+      return violations
+    },
+  },
   ...loadingAndNarrowSpecs(),
   ...stringIdAndNumberSpecs(),
   {
