@@ -512,10 +512,28 @@ export function MoneyInput(
           onFocus={handleFocus}
           onBlur={handleBlur}
           // The message under the field already says what is wrong; the browser's own bubble
-          // would only cover it. Submit stays refused. An empty `required` field has no message
-          // of its own, so the browser still says that one.
+          // would only cover it. Cancelling `invalid` also stops the browser from focusing the
+          // first invalid control, so focus this one when it is first (or outside a form) so its
+          // message is read again. An empty `required` field has no message of its own, so the
+          // browser still says that one.
           onInvalid={(event) => {
-            if (message.value !== undefined) event.preventDefault()
+            if (message.value === undefined) return
+            event.preventDefault()
+            const input = event.currentTarget
+            const elements = input.form?.elements
+            if (!elements) {
+              input.focus()
+              return
+            }
+            // Skip wrappers like `<fieldset>`, which match `:invalid` in `querySelector` when a
+            // descendant is invalid but have `willValidate === false`.
+            for (const element of elements) {
+              const control = element as Partial<HTMLInputElement>
+              if (control.willValidate && !control.validity?.valid) {
+                if (element === input) input.focus()
+                return
+              }
+            }
           }}
         />
         <span
