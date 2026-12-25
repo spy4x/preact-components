@@ -386,7 +386,7 @@ export function TagInput({
   const pointerDown = useRef(false)
   /** Set when blur deferred a draft commit behind an active pointer press. */
   const pendingBlurCommit = useRef(false)
-  /** Macrotask timer scheduled on `pointerup`/`pointercancel` so `click` fires before committing. */
+  /** Macrotask timer scheduled on `mouseup`/`pointercancel` so `click` fires before committing. */
   const blurCommitTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const draft = useSignal("")
   const isOpen = useSignal(false)
