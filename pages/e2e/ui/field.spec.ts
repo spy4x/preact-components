@@ -119,18 +119,19 @@ function requiredFieldSpecs(): Spec[] {
     },
     {
       name:
-        "Field required around TagInput: text typed but not made a tag is refused, and so is a submit after the last tag is removed",
+        "Field required around TagInput: whitespace-only text is refused, typed text commits on submit, and a submit after the last tag is removed is refused",
       pageId: "ui",
       run: async (page) => {
         const { form, control, refusedAt, submittedTimes, submit, submitInPlace } =
           await formWithOneEmpty(page, "TagInput")
-        await control.pressSequentially("draft")
+        await control.pressSequentially("   ")
         await submitInPlace()
         await refusedAt(0)
-        await control.press(",")
+        await control.fill("")
+        await control.pressSequentially("draft")
+        await submitInPlace()
         const remove = form.getByRole("button", { name: "Remove tag draft", exact: true })
         await remove.waitFor()
-        await submit.click()
         await submittedTimes(1)
         await remove.click()
         await remove.waitFor({ state: "detached" })

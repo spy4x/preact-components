@@ -12,6 +12,7 @@ import {
   filterItems,
 } from "./combobox.tsx"
 import { comboboxKey, leavesCombobox } from "./combobox-internals.ts"
+import { draftToTags, isTagInputMissing, leavesTagInput } from "./tag-input-internals.ts"
 import { fieldErrorClass } from "./field-internals.ts"
 import { isComposingInput, useComposedQuery } from "./composed-query.ts"
 import { isImeKeyPress } from "./ime.ts"
@@ -153,11 +154,19 @@ export interface TagInputKeyAction {
  * @returns The action, or `undefined` for a key the field leaves to the browser.
  */
 export function tagInputKeyAction(
-  event: Pick<KeyboardEvent, "key" | "altKey" | "ctrlKey" | "metaKey"> & { repeat?: boolean },
+  event: Pick<KeyboardEvent, "key" | "altKey" | "ctrlKey" | "metaKey"> & {
+    repeat?: boolean
+    isComposing?: boolean
+    keyCode?: number
+  },
   state: ComboboxState,
   count: number,
   text: string,
 ): TagInputKeyAction | undefined {
+  // An input method confirms or cancels a word with Enter and Escape; the word is not finished.
+  if (isImeKeyPress({ isComposing: event.isComposing === true, keyCode: event.keyCode ?? 0 })) {
+    return undefined
+  }
   if (event.ctrlKey || event.metaKey) return undefined
   const closed: ComboboxState = { activeIndex: -1, isOpen: false }
   const none = { pick: -1, commit: false, removeLast: false, stopPropagation: false }
@@ -292,11 +301,12 @@ const TAG_INPUT_LABELS: Required<
  * `Combobox`: here Enter adds what was typed unless an arrow key chose a suggestion first, because a
  * new tag is a normal answer rather than a miss.
  *
- * Tags are trimmed and kept once, compared without regard to case ({@link addTags}). Backspace in
- * the empty field removes the last chip. Every remove button is named `"Remove tag <name>"` and is
- * 44 px square, and after a removal focus goes back to the text field, so the keyboard is never
- * left on a button that no longer exists. Each addition and removal is announced through one
- * polite live region rendered with the field.
+ * Tags are trimmed and kept once, compared without regard to case ({@link addTags}). Text left in
+ * the field is committed as a tag when focus leaves the control or the surrounding form submits.
+ * Backspace in the empty field removes the last chip. Every remove button is named
+ * `"Remove tag <name>"` and is 44 px square, and after a removal focus goes back to the text field,
+ * so the keyboard is never left on a button that no longer exists. Each addition and removal is
+ * announced through one polite live region rendered with the field.
  *
  * It has no `name` and posts nothing in a form: read its value from the caller's own state, not
  * from the form's data.
@@ -365,6 +375,8 @@ export function TagInput({
   const listRef = useRef<HTMLUListElement>(null)
   /** Set while focus is moved back after a removal, so that focus does not open the list. */
   const quietFocus = useRef(false)
+  /** Always points at the latest `commitDraft` for the capture-phase form `submit` listener. */
+  const commitDraftRef = useRef<() => void>(() => {})
   const draft = useSignal("")
   const isOpen = useSignal(false)
   const activeIndex = useSignal(-1)
@@ -380,10 +392,17 @@ export function TagInput({
   const errorId = message === undefined ? undefined : `${id}-error`
   const describedBy = [callerDescribedBy, errorId].filter(Boolean).join(" ") || undefined
   const invalid = message !== undefined || callerInvalid === true || callerInvalid === "true"
-  const missing = required && value.length === 0
+  const missing = isTagInputMissing(required, value.length, draft.value)
+
+  const syncValidity = (tagCount: number, text: string) => {
+    inputRef.current?.setCustomValidity(
+      isTagInputMissing(required, tagCount, text) ? requiredMessage : "",
+    )
+  }
 
   // The browser's own validation carries the rule, as it does for a native `required`: while a
-  // required field holds no tag, the form does not submit and the browser shows the message.
+  // required field holds no tag and no non-blank draft, the form does not submit and the browser
+  // shows the message.
   useEffect(() => {
     inputRef.current?.setCustomValidity(missing ? requiredMessage : "")
   }, [missing, requiredMessage])
@@ -392,7 +411,20 @@ export function TagInput({
     // Text typed before the bundle ran is in the field but not in the draft: Preact keeps a field's
     // value while hydrating and fires no `input` event for it.
     const typed = inputRef.current?.value ?? ""
-    if (typed !== "" && draft.value === "") draft.value = typed
+    if (typed !== "" && draft.value === "") {
+      draft.value = typed
+      syncValidity(value.length, typed)
+    }
+  }, [])
+
+  // Commit uncommitted draft text in the capture phase so form submit handlers (e.g. via
+  // `form.requestSubmit()` or `Ctrl+Enter` while focused) see the committed tag and empty input.
+  useEffect(() => {
+    const form = inputRef.current?.form
+    if (!form) return
+    const onFormSubmit = () => commitDraftRef.current()
+    form.addEventListener("submit", onFormSubmit, true)
+    return () => form.removeEventListener("submit", onFormSubmit, true)
   }, [])
 
   useDismiss(rootRef, isOpen.value, () => close())
@@ -418,19 +450,31 @@ export function TagInput({
   /** Follow a finished keystroke: add what a comma ended, and open the list, nothing highlighted. */
   const onTyped = (text: string) => {
     const split = splitTagText(text)
-    if (split.tags.length > 0) add(split.tags)
+    const nextCount = split.tags.length > 0 ? add(split.tags) : value.length
     setDraft(split.rest)
+    syncValidity(nextCount, split.rest)
     // The list follows the text, with nothing highlighted: Enter adds what was typed.
     isOpen.value = true
     activeIndex.value = -1
   }
 
-  const add = (texts: readonly string[]) => {
+  const add = (texts: readonly string[]): number => {
     const result = addTags(value, texts)
     if (result.added.length > 0) onChange([...result.tags])
     const said = [...result.added.map(addedMessage), ...result.duplicates.map(duplicateMessage)]
     if (said.length > 0) announce(said.join(". "))
+    return result.tags.length
   }
+
+  /** Commit any text left in the field as tags (splitting commas for pre-hydrated text). */
+  const commitDraft = () => {
+    if (disabled || draft.value === "") return
+    const parts = draftToTags(draft.value)
+    const nextCount = parts.length > 0 ? add(parts) : value.length
+    syncValidity(nextCount, "")
+    setDraft("")
+  }
+  commitDraftRef.current = commitDraft
 
   /**
    * Say `text` in the live region. The same words twice in a row would leave the region's DOM as it
@@ -444,7 +488,9 @@ export function TagInput({
   const removeAt = (index: number) => {
     const tag = value[index]
     if (tag === undefined) return
-    onChange(value.filter((_, position) => position !== index))
+    const next = value.filter((_, position) => position !== index)
+    onChange(next)
+    syncValidity(next.length, draft.value)
     announce(removedMessage(tag))
     if (inputRef.current && document.activeElement !== inputRef.current) {
       quietFocus.current = true
@@ -459,8 +505,6 @@ export function TagInput({
   }
 
   const handleKeyDown = (event: KeyboardEvent) => {
-    // An input method confirms or cancels a word with Enter and Escape; the word is not finished.
-    if (isImeKeyPress(event)) return
     const action = tagInputKeyAction(
       event,
       // What is on screen, not the open flag: typing sets the flag even when nothing matches, and
@@ -474,16 +518,19 @@ export function TagInput({
     if (action.stopPropagation) event.stopPropagation()
     if (action.pick >= 0) {
       const picked = visible[action.pick]
-      if (picked !== undefined) add([picked])
+      const nextCount = picked !== undefined ? add([picked]) : value.length
+      syncValidity(nextCount, "")
       setDraft("")
     } else if (action.commit) {
-      add([draft.value])
+      const nextCount = add([draft.value])
+      syncValidity(nextCount, "")
       setDraft("")
     } else if (action.removeLast) {
       removeAt(value.length - 1)
     } else if (!action.state.isOpen && shown) {
       // Closing drops the query with the list, as in `Combobox`.
       setDraft("")
+      syncValidity(value.length, "")
     }
     isOpen.value = action.state.isOpen
     activeIndex.value = action.state.activeIndex
@@ -559,14 +606,24 @@ export function TagInput({
             const text = event.currentTarget.value
             // A step of a word an input method is still building is only shown: no comma ends a
             // tag and the list does not move until the composition ends.
-            if (isComposingInput(event)) draft.value = text
-            else onTyped(text)
+            if (isComposingInput(event)) {
+              draft.value = text
+              syncValidity(value.length, text)
+            } else {
+              onTyped(text)
+            }
           }}
           onFocus={open}
           onClick={open}
           onKeyDown={handleKeyDown}
           onBlur={(event) => {
-            if (leavesCombobox(event.currentTarget, event.relatedTarget as Node | null)) close()
+            const related = event.relatedTarget as Node | null
+            if (leavesTagInput(rootRef.current, related)) {
+              commitDraft()
+              close()
+            } else if (leavesCombobox(event.currentTarget, related)) {
+              close()
+            }
           }}
         />
       </div>
@@ -594,7 +651,8 @@ export function TagInput({
               class={listboxOptionClass({ active: isActive, selected: false, disabled: false })}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => {
-                add([suggestion])
+                const nextCount = add([suggestion])
+                syncValidity(nextCount, "")
                 setDraft("")
                 close()
               }}

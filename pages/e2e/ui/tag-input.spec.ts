@@ -52,4 +52,150 @@ export const specs: readonly Spec[] = [
       if (landed !== "") throw new Error(`Tab from the field moved focus to ${landed}`)
     },
   },
+  {
+    name:
+      "TagInput: required field refuses blank draft, commits draft on requestSubmit and Save click without Enter (#2136)",
+    pageId: "ui",
+    run: async (page) => {
+      const form = page.locator(`[data-e2e="required-form"]`)
+      const input = form.locator("#guide-required-tags")
+      const submits = form.locator(`[data-e2e="required-submits"]`)
+      const submit = form.locator(`[data-e2e="required-submit"]`)
+      await form.locator(`[data-e2e="required-reset"]`).click()
+      const base = Number(((await submits.textContent()) ?? "").replace("submits:", "").trim())
+      await form.locator("#guide-required-price").fill("12")
+      await form.locator("#guide-required-city").click()
+      await form.getByRole("option", { name: "Lisbon", exact: true }).click()
+      await form.getByRole("radio", { name: "Express", exact: true }).check()
+
+      // Whitespace-only draft is cleared on blur and still refused when no tags exist.
+      await input.click()
+      await input.pressSequentially("   ")
+      await submit.click()
+      await input.and(form.locator(":invalid:focus")).waitFor()
+      const afterBlank = await input.inputValue()
+      if (afterBlank !== "") throw new Error(`blank draft left "${afterBlank}" in the field`)
+      const refused = (await submits.textContent())?.trim()
+      if (refused !== `submits: ${base}`) throw new Error(`blank submit left "${refused}"`)
+
+      // Calling requestSubmit() while focused commits the draft before the bubble submit handler.
+      await input.pressSequentially("next")
+      const valueAtSubmit = await form.evaluate((node) => {
+        const formEl = node as HTMLFormElement
+        const field = formEl.querySelector("#guide-required-tags") as HTMLInputElement | null
+        let seen: string | null = null
+        formEl.addEventListener("submit", () => {
+          seen = field?.value ?? null
+        }, { once: true })
+        formEl.requestSubmit()
+        return seen
+      })
+      if (valueAtSubmit !== "") {
+        throw new Error(`bubble submit saw "${valueAtSubmit}" in the field instead of ""`)
+      }
+      const removeNext = form.getByRole("button", { name: "Remove tag next", exact: true })
+      await removeNext.waitFor()
+      await submits.getByText(`submits: ${base + 1}`, { exact: true }).waitFor()
+
+      // Remove the tag so the required field is empty again, then click Save with only a draft.
+      await removeNext.click()
+      await removeNext.waitFor({ state: "detached" })
+      await input.pressSequentially("urgent")
+      await submit.click()
+      await form.getByRole("button", { name: "Remove tag urgent", exact: true }).waitFor()
+      await submits.getByText(`submits: ${base + 2}`, { exact: true }).waitFor()
+      const afterSave = await input.inputValue()
+      if (afterSave !== "") throw new Error(`Save click left "${afterSave}" in the field`)
+
+      await form.locator(`[data-e2e="required-reset"]`).click()
+    },
+  },
+  {
+    name:
+      "TagInput: blurring outside commits the draft, while Shift+Tab to a chip remove button leaves it (#2136)",
+    pageId: "ui",
+    run: async (page) => {
+      const card = page.locator("#demo-TagInput")
+      const input = card.locator("#guide-tag-input")
+      const tags = card.locator(`[data-e2e="controlled-value"]`)
+      await tags.getByText("tags: work", { exact: true }).waitFor()
+
+      await input.click()
+      await input.pressSequentially("draft")
+      await page.keyboard.press("Shift+Tab")
+      await card.locator('#guide-tag-input[aria-expanded="false"]').waitFor()
+      const draftKept = await input.inputValue()
+      if (draftKept !== "draft") {
+        throw new Error(`Shift+Tab to remove button left "${draftKept}" instead of "draft"`)
+      }
+      const tagsUnchanged = (await tags.innerText()).trim()
+      if (tagsUnchanged !== "tags: work") {
+        throw new Error(`Shift+Tab to remove button changed tags to "${tagsUnchanged}"`)
+      }
+
+      await input.click()
+      await tags.click()
+      await tags.getByText("tags: work, draft", { exact: true }).waitFor()
+      const left = await input.inputValue()
+      if (left !== "") throw new Error(`blur outside left "${left}" in the field`)
+
+      await card.getByRole("button", { name: "Remove tag draft", exact: true }).click()
+      await tags.getByText("tags: work", { exact: true }).waitFor()
+    },
+  },
+  {
+    name:
+      "TagInput: Enter during IME composition commits no tag and leaves the draft intact (#2136)",
+    pageId: "ui",
+    run: async (page) => {
+      const card = page.locator("#demo-TagInput")
+      const input = card.locator("#guide-tag-input")
+      const tags = card.locator(`[data-e2e="controlled-value"]`)
+      await tags.getByText("tags: work", { exact: true }).waitFor()
+
+      const frames = () =>
+        page.evaluate(() =>
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+          )
+        )
+      const press = (key: string, init: KeyboardEventInit) =>
+        input.evaluate((el, [k, options]) => {
+          el.dispatchEvent(
+            new KeyboardEvent("keydown", {
+              key: k as string,
+              ...options as KeyboardEventInit,
+              bubbles: true,
+              cancelable: true,
+            }),
+          )
+        }, [key, init])
+
+      await input.click()
+      await input.pressSequentially("draft")
+      for (
+        const [key, init] of [
+          ["Enter", { isComposing: true }],
+          ["Enter", { isComposing: false, keyCode: 229 }],
+        ] as const
+      ) {
+        await press(key, init)
+        await frames()
+        const left = await input.inputValue()
+        if (left !== "draft") throw new Error(`composing ${key} left "${left}" in the field`)
+        const current = (await tags.innerText()).trim()
+        if (current !== "tags: work") {
+          throw new Error(`composing ${key} changed tags to "${current}"`)
+        }
+      }
+
+      await input.press("Enter")
+      await tags.getByText("tags: work, draft", { exact: true }).waitFor()
+      const left = await input.inputValue()
+      if (left !== "") throw new Error(`plain Enter left "${left}" in the field`)
+
+      await card.getByRole("button", { name: "Remove tag draft", exact: true }).click()
+      await tags.getByText("tags: work", { exact: true }).waitFor()
+    },
+  },
 ]
