@@ -167,7 +167,7 @@ export function RankedBars({
   return (
     <div class={join("flex flex-col gap-2", CHART_PALETTE_CLASS, className)}>
       {heading}
-      <table class="w-full bg-transparent text-sm" aria-label={ariaLabel ?? title}>
+      <table class="isolate w-full bg-transparent text-sm" aria-label={ariaLabel ?? title}>
         <thead class="bg-transparent">
           <tr class={join("text-xs", barText)} {...barTextProps(textColor)}>
             <th scope="col" class={join("pb-1 text-start align-bottom font-medium", labelStart)}>
