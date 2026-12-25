@@ -123,7 +123,7 @@ export function ToggleSwitch(
       class={cn(
         track,
         hitArea,
-        value ? "bg-selected" : "bg-track",
+        value ? "bg-selected" : "bg-[var(--color-border-strong,oklch(0.64_0.025_264.364))]",
         className,
       )}
       role="switch"

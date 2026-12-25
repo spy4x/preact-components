@@ -864,3 +864,114 @@ describe("CommandPalette match highlight and correction line", () => {
     expect(correction(html)).toBeUndefined()
   })
 })
+
+describe("CommandPalette cut list", () => {
+  /** `count` options: the first 60 are invoices and commands, the first 3 are overdue. */
+  const many = (count: number) =>
+    Array.from(
+      { length: count },
+      (_, at) =>
+        option(`${at < 60 ? "Invoice" : "Receipt"} ${1001 + at}`, {
+          ...at < 60 ? { run: () => {} } : {},
+          ...at < 3 ? { detail: "overdue" } : {},
+        }),
+    )
+
+  const drawn = (props: Partial<Parameters<typeof CommandPalette>[0]>, count = 120) => {
+    const html = render(
+      <CommandPalette
+        {...{
+          options: many(count),
+          onSelect: () => {},
+          dataE2E: "palette",
+          ...props,
+        } as Parameters<
+          typeof CommandPalette
+        >[0]}
+      />,
+    )
+    return {
+      rows: html.match(/role="option"/g)?.length ?? 0,
+      line: html.match(/<p data-e2e="palette-cut"[^>]*>([^<]*)<\/p>/)?.[1],
+    }
+  }
+  const says = (shown: number, total: number) => `Showing ${shown} of ${total}. Type to narrow.`
+
+  const cases: {
+    name: string
+    count?: number
+    props?: Partial<Parameters<typeof CommandPalette>[0]>
+    rows: number
+    line?: string
+  }[] = [
+    { name: "no option", count: 0, rows: 0 },
+    { name: "exactly 50", count: 50, rows: 50 },
+    { name: "51", count: 51, rows: 50, line: says(50, 51) },
+    { name: "120 on the empty query", rows: 50, line: says(50, 120) },
+    {
+      name: "a query that matches 60",
+      props: { defaultQuery: "invoice" },
+      rows: 50,
+      line: says(50, 60),
+    },
+    { name: "a query that matches 3", props: { defaultQuery: "overdue" }, rows: 3 },
+    {
+      name: "rankOptions as filter",
+      props: { filter: rankOptions },
+      rows: 50,
+      line: says(50, 120),
+    },
+    {
+      name: "rankOptions as filter with a query that matches 60",
+      props: { filter: rankOptions, defaultQuery: "invoice" },
+      rows: 50,
+      line: says(50, 60),
+    },
+    {
+      name: "matchOptions as filter",
+      props: { filter: matchOptions },
+      rows: 50,
+      line: says(50, 120),
+    },
+    { name: "60 commands after a >", props: { defaultQuery: ">" }, rows: 50, line: says(50, 60) },
+    {
+      name: "a custom filter that returns 60",
+      props: { filter: (all) => all.slice(0, 60) },
+      rows: 60,
+    },
+    {
+      name: "a custom filter around matchOptions",
+      props: { filter: (all, query) => matchOptions(all, query) },
+      rows: 50,
+    },
+  ]
+  for (const { name, count, props = {}, rows, line } of cases) {
+    it(`lists ${rows} rows and says ${line ? "how many there are" : "no line"}: ${name}`, () => {
+      expect(drawn(props, count)).toEqual({ rows, line })
+    })
+  }
+
+  it("takes the line's words from labels", () => {
+    const labels = { showingSome: (shown: number, total: number) => `${shown} sur ${total}` }
+    expect(drawn({ labels }).line).toBe("50 sur 120")
+  })
+
+  it("says the line in Arabic with both numbers", () => {
+    const arabic = createTranslator({ language: "ar", catalogs: [{ source: en, translation: ar }] })
+    const html = render(
+      <I18nContext.Provider value={arabic}>
+        <CommandPalette options={many(120)} dataE2E="palette" onSelect={() => {}} />
+      </I18nContext.Provider>,
+    )
+    expect(html.match(/<p data-e2e="palette-cut"[^>]*>([^<]*)<\/p>/)?.[1]).toBe(
+      "المعروض \u206850\u2069 من أصل \u2068120\u2069. اكتب لتضييق النتائج.",
+    )
+  })
+
+  it("keeps both built-in filters at 50 results when called without a limit", () => {
+    for (const filter of [matchOptions, rankOptions]) {
+      expect(filter(many(120), "")).toHaveLength(50)
+      expect(filter(many(120), "10")).toHaveLength(50)
+    }
+  })
+})

@@ -122,6 +122,12 @@ const entryPlace: Record<Exclude<EntryPlace, "rail">, string> = {
 }
 
 /**
+ * A tab's label, More's included: medium even on the current tab, see {@link labelClasses}. Its
+ * 1 px of side padding counts in its tab's width, so two neighbouring labels never touch.
+ */
+export const tabLabel = "min-w-0 max-w-full truncate px-px tracking-tight font-medium"
+
+/**
  * The label's text in a desktop cell, centred under the icon. It wraps only between words, and a
  * single word wider than the cell, such as "Notifications", is hyphenated where the browser has a
  * dictionary for the page's `lang`; it is never split between two letters with no hyphen. In the
@@ -129,9 +135,6 @@ const entryPlace: Record<Exclude<EntryPlace, "rail">, string> = {
  * with no hover, the label is shown the same way and reaches 4 px past each side of its 64 px
  * cell, the column's full 72 px, so a word such as "Notifications" fits centred without a hyphen.
  */
-/** A tab's label, More's included: medium even on the current tab, see {@link labelClasses}. */
-export const tabLabel = "min-w-0 max-w-full truncate tracking-tight font-medium"
-
 const cellLabelText =
   "min-w-0 max-w-full text-center leading-4 tracking-tight line-clamp-2 break-normal hyphens-auto text-ellipsis"
 
@@ -145,13 +148,18 @@ function labelClasses(place: EntryPlace, variant: RailVariant, hasIcon: boolean)
   if (place === "tab") return tabLabel
   if (place === "sheet") return "min-w-0 flex-1 truncate"
   if (variant === "labels" || !hasIcon) return cellLabelText
-  // Hidden only where the screen can hover, so on a touch screen nothing undoes `sr-only` and the
-  // label keeps the clamp's `overflow: hidden`.
-  return cn(
-    cellLabelText,
-    "[@media(hover:hover)]:sr-only [@media(hover:none)]:-mx-1 [@media(hover:none)]:max-w-none [@media(hover:none)]:self-stretch",
-  )
+  return iconsCellLabel
 }
+
+/**
+ * The label of an icons-variant cell with an icon, such as the connection's. Hidden only where the
+ * screen can hover, so on a touch screen nothing undoes `sr-only` and the label keeps the clamp's
+ * `overflow: hidden`.
+ */
+export const iconsCellLabel = cn(
+  cellLabelText,
+  "[@media(hover:hover)]:sr-only [@media(hover:none)]:-mx-1 [@media(hover:none)]:max-w-none [@media(hover:none)]:self-stretch",
+)
 
 /**
  * A counter's badge: the accent in light, step 400 with dark text in the dark palettes. A ring in
@@ -161,10 +169,25 @@ const badge =
   "h-5 min-w-5 shrink-0 rounded-full bg-accent-900 px-1 text-center text-xs leading-5 font-semibold text-accent-foreground dark:bg-accent-400 dark:text-canvas"
 const badgeRing = "ring-2 ring-surface"
 
-/** Where the badge sits: on the icon's top-right corner, or at the end of a sheet row. */
-function badgeClasses(place: EntryPlace, variant: RailVariant): string {
+/**
+ * Where the badge sits: on the icon's top-right corner, or at the end of a sheet row. In the tab
+ * bar's last slot, nothing past it to spill into, the badge's start stops 20 px before its target's
+ * end, or 28 px for "99+" (29 px wide), so with its 2 px ring it ends inside the slot's 4 px end
+ * padding: on a narrow last tab it slides over its icon instead of off the page.
+ */
+function badgeClasses(place: EntryPlace, variant: RailVariant, text: string): string {
   if (place === "sheet") return cn(badge, "ms-auto")
-  if (place === "tab" || variant === "labels") {
+  if (place === "tab") {
+    return cn(
+      badge,
+      badgeRing,
+      "absolute top-1 start-1/2 ms-2",
+      text.length > 2
+        ? "[li:last-child>*>&]:start-[min(50%,100%_-_2.25rem)]"
+        : "[li:last-child>*>&]:start-[min(50%,100%_-_1.75rem)]",
+    )
+  }
+  if (variant === "labels") {
     return cn(badge, badgeRing, "absolute top-1 start-1/2 ms-2")
   }
   return cn(badge, badgeRing, "absolute top-1 end-1")
@@ -278,9 +301,14 @@ export function countedName(
 export function CounterBadge(
   { count, place, variant = "icons" }: { count: number; place: EntryPlace; variant?: RailVariant },
 ): JSX.Element {
+  const text = badgeText(count)
   return (
-    <span class={badgeClasses(place, variant)} aria-hidden="true" data-e2e="rail-shell-counter">
-      {badgeText(count)}
+    <span
+      class={badgeClasses(place, variant, text)}
+      aria-hidden="true"
+      data-e2e="rail-shell-counter"
+    >
+      {text}
     </span>
   )
 }

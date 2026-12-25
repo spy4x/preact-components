@@ -25,19 +25,17 @@ import { type Model, RemoteEvent, type ToastPort } from "./types.ts"
 /**
  * `@spy4x/preact-signals/build-model-store` — a signals CRUD store for one REST collection.
  *
- * Ported from a source application's shared helpers module, with these changes, none of them
- * cosmetic:
+ * Design choices:
  *
  * - **arktype in, not zod.** Schemas are arktype `Type`s, a payload is parsed once rather than
  *   twice, and the row type is derived from the full schema instead of declared beside it.
  * - **Immutable updates.** Per-row operation state lives in `Map`s that are copied on every write,
  *   so a signal's value never mutates in place and a consumer can compare identity to know what
  *   changed.
- * - **No domain in the generic type.** `turn`, `dimming`, `resetEnergy`, `resetRunningTime`,
- *   `switchControlBySensor` and `setPassword` were hardcoded into the "generic" store; they are
- *   gone, and `extraOps` is where they belong.
+ * - **No domain in the generic type.** Domain operations such as `archive` or `publish` belong in
+ *   `extraOps`, not on the generic store type.
  * - **Honest lookups.** `op.delete` is not optional, and `one.byId` says `undefined` when the row is
- *   absent, which is what removed the nine `as XStore & {op: …}` casts downstream.
+ *   absent, so callers do not need type casts.
  * - **Ordered by request, not by arrival.** Every write to a row is numbered, and an answer that
  *   belongs to a request older than one already answered is dropped rather than applied. Without
  *   it, two quick edits leave whichever answer came back last in the store, and an operation's
@@ -60,7 +58,7 @@ import { type Model, RemoteEvent, type ToastPort } from "./types.ts"
  *   is exactly the bug this rule exists to close. See {@link applyRemoteDelete}.
  */
 
-/** Payload and row schemas for a model. */
+/** Arktype `full` row, `create` payload, and `update` payload schemas for a model store. */
 export interface ModelSchemas<F extends Type<Model>, C extends Type, U extends Type> {
   /** Full row: every response body and every remote item is parsed through it. */
   full: F
@@ -80,7 +78,8 @@ export interface ModelSchemas<F extends Type<Model>, C extends Type, U extends T
 export type InputError = ValidationError | RequestError
 
 /**
- * State a model store keeps.
+ * Signal state held by a model store: the row `list`, collection and create operation states, and
+ * per-row update and delete maps.
  *
  * The store owns this shape. An application adds its own signals for its own operations rather than
  * widening this one — widening is what forced the casts the original type needed.
@@ -117,7 +116,8 @@ export type StoreStateOf<F extends Type<Model>> = ModelStoreState<
 >
 
 /**
- * Fetch, parse and normalise one request. Never throws, never returns a partial result.
+ * Request port that fetches, parses with an arktype schema, and returns an `OperationResult`
+ * without throwing.
  *
  * `schema` parses the body, so a response whose shape drifted from the model is reported as a
  * payload error instead of reaching the UI as a mistyped row.
@@ -166,7 +166,7 @@ export interface ModelStoreContext<F extends Type<Model>> {
   isCurrentGeneration: (captured: number) => boolean
   /** The notification port the store reports through. */
   toast: ToastPort
-  /** Entity name used in copy, for example `"zone"`. */
+  /** Entity name used in copy, for example `"article"`. */
   model: string
   /** Collection endpoint. */
   endpoint: string
@@ -201,7 +201,7 @@ export interface ModelStoreMessages {
   connectionFailed: (model: string) => string
 }
 
-/** English defaults of {@link ModelStoreMessages}. */
+/** English default toast messages used by {@link buildModelStore} for CRUD outcomes and request errors. */
 export const DEFAULT_MODEL_STORE_MESSAGES: ModelStoreMessages = {
   created: (model) => `${model} was created`,
   updated: (model) => `${model} was updated`,
@@ -267,9 +267,9 @@ export interface BuildModelStoreConfig<
   Extra = object,
   Selected = object,
 > {
-  /** Entity name used in notification copy, for example `"zone"`. */
+  /** Entity name used in notification copy, for example `"article"`. */
   model: string
-  /** Collection endpoint, for example `"/api/zones"`. */
+  /** Collection endpoint, for example `"/api/articles"`. */
   endpoint: string
   /** Payload and row schemas. */
   schemas: ModelSchemas<F, C, U>
@@ -323,9 +323,7 @@ export interface BuildModelStoreConfig<
    * Session flag watched by `init()` — a signal, or a getter.
    *
    * While it is truthy the store is considered live. When it goes falsy after having been truthy,
-   * `init`'s effect clears the store. This collapses the seventeen byte-identical `init()` bodies in
-   * that source application's own state module into one watched flag, and — unlike them — the
-   * effect has a disposer.
+   * `init`'s effect clears the store, and `init()` returns the effect's disposer.
    */
   session?: ReadonlySignal<unknown> | (() => unknown)
   /**
@@ -343,7 +341,7 @@ export interface BuildModelStoreConfig<
   selectors?: (context: ModelStoreContext<F>) => Selected
 }
 
-/** The part of a model store that is the same for every model. */
+/** Built-in CRUD store surface shared by every model: reactive `list`/`one`/`op` signals, REST actions, `onWs`, `reset`, `init`, and `dispose`. */
 export interface ModelStoreBase<F extends Type<Model>, C extends Type, U extends Type> {
   /** Read-only state, for code that needs more than the signals below. */
   state: ReadonlySignal<StoreStateOf<F>>
@@ -422,27 +420,60 @@ export type ModelStore<
 const silentToast: ToastPort = { success: () => {}, error: () => {} }
 
 /**
- * Build a CRUD store for one collection.
+ * Build a signals-based CRUD store for one REST collection with arktype validation, ordered request
+ * handling, soft deletes, remote event sync, and optional toast reporting.
  *
  * The row type is derived from `schemas.full`, so no type arguments are needed: the schemas are
  * passed as values and inference does the rest.
  *
  * @example
  * ```ts
- * const dateSchema = type("Date | string.date.iso.parse")
- * const zoneSchema = type({ id: "number", createdAt: dateSchema, deletedAt: dateSchema.or("null"), name: "string" })
- * const zoneCreateSchema = type({ name: "1 <= string <= 255" })
- * const zoneUpdateSchema = type({ name: "string?" })
+ * import { type } from "arktype"
+ * import { buildModelStore } from "@spy4x/preact-signals/build-model-store"
+ * import { createToastStore } from "@spy4x/preact-signals/toast"
  *
- * export const zone = buildModelStore({
- *   model: "zone",
- *   endpoint: "/api/zones",
- *   schemas: { full: zoneSchema, create: zoneCreateSchema, update: zoneUpdateSchema },
+ * const toast = createToastStore()
+ * const dateSchema = type("Date | string.date.iso.parse")
+ *
+ * const articleSchema = type({
+ *   id: "number",
+ *   createdAt: dateSchema,
+ *   updatedAt: dateSchema,
+ *   deletedAt: dateSchema.or("null"),
+ *   title: "1 <= string <= 255",
+ *   published: "boolean",
+ * })
+ * const articleCreateSchema = articleSchema.omit(
+ *   "id",
+ *   "createdAt",
+ *   "updatedAt",
+ *   "deletedAt",
+ *   "published",
+ * )
+ * const articleUpdateSchema = articleCreateSchema.partial()
+ *
+ * export const article = buildModelStore({
+ *   model: "article",
+ *   endpoint: "/api/articles",
+ *   schemas: { full: articleSchema, create: articleCreateSchema, update: articleUpdateSchema },
  *   toast,
- *   sort: (a, b) => a.name.localeCompare(b.name),
- *   session: () => auth.user.value,
- *   extraOps: ({ request, setUpdateOp }) => ({
- *     turn: async (id: string | number, isOn: boolean) => { … },
+ *   sort: (a, b) => a.title.localeCompare(b.title),
+ *   session: () => currentUser.value !== null,
+ *   extraOps: ({ request, setUpdateOp, pathFor }) => ({
+ *     publish: async (id: string | number, published: boolean) => {
+ *       setUpdateOp(id, { inProgress: true, error: null, result: null })
+ *       const outcome = await request(`${pathFor(id)}/publish`, {
+ *         method: "POST",
+ *         headers: { "Content-Type": "application/json" },
+ *         body: JSON.stringify({ published }),
+ *       }, articleSchema)
+ *       if (outcome.error) {
+ *         setUpdateOp(id, { inProgress: false, error: outcome.error, result: null })
+ *         return false
+ *       }
+ *       setUpdateOp(id, { inProgress: false, error: null, result: outcome.result })
+ *       return true
+ *     },
  *   }),
  * })
  * ```

@@ -39,10 +39,15 @@ import { useLabels, useT } from "@spy4x/preact-ui/i18n"
 import { translate } from "./i18n.ts"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 
-/** Why a day cannot be picked. */
+/**
+ * Reason a `Calendar` day is disabled: `"past"`, `"after"`, `"none-left"`, or `"unavailable"`.
+ */
 export type CalendarDayReason = "past" | "after" | "none-left" | "unavailable"
 
-/** One cell of the grid, resolved. Passed to `labels.day` and exported so callers can wrap it. */
+/**
+ * Resolved `Calendar` grid cell passed to `labels.day`: `date`, `label`, `inMonth`, `disabled`,
+ * `reason`, `availableCount`, `selected`, and `today`.
+ */
 export interface CalendarDay {
   /** `YYYY-MM-DD` of the cell, including the blank cells that lead and trail the month. */
   date: string
@@ -59,7 +64,10 @@ export interface CalendarDay {
   today: boolean
 }
 
-/** Copy the calendar renders. Override per key through the `labels` prop. */
+/**
+ * Copy overrides for `Calendar`: `previousMonth`, `nextMonth`, and the `day` accessible-description
+ * formatter.
+ */
 export interface CalendarLabels {
   previousMonth: string
   nextMonth: string
@@ -67,7 +75,10 @@ export interface CalendarLabels {
   day: (day: CalendarDay) => string
 }
 
-/** Default day description: the date as the locale writes it, then why it cannot be picked. */
+/**
+ * Default `Calendar` day description: formats `day.label` followed by its availability count or
+ * disabled reason.
+ */
 export function describeCalendarDay(day: CalendarDay): string {
   switch (day.reason) {
     case "past":
@@ -213,9 +224,9 @@ const cellBase =
   "relative flex size-full items-center justify-center rounded-lg text-sm tabular-nums transition-colors select-none"
 const focusRing =
   "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 ring-offset-surface"
-// 44 px below `sm`, the phone tap target; 32 px from `sm` up, where a pointer is precise.
+// Month arrows meet the touch target minimum of 44 px below `sm` and 36 px from `sm` up.
 const arrowBase =
-  "inline-flex size-11 items-center justify-center rounded-lg sm:size-8 border border-subtle text-muted transition-colors"
+  "inline-flex size-11 items-center justify-center rounded-lg sm:size-9 border border-subtle text-muted transition-colors"
 const arrowEnabled = "hover:bg-hover hover:text-foreground"
 const arrowDisabled = "cursor-not-allowed opacity-30"
 
@@ -358,13 +369,10 @@ export function Calendar(
               role="columnheader"
               aria-colindex={column + 1}
               aria-label={weekday.long}
-              data-narrow={narrow?.[column]}
-              class={cn(
-                "py-1 text-center text-xs font-medium tracking-wide text-placeholder uppercase",
-                narrow && "max-sm:before:content-[attr(data-narrow)]",
-              )}
+              class="py-1 text-center text-xs font-medium tracking-wide text-placeholder uppercase"
             >
               <span class={narrow && "max-sm:hidden"}>{weekday.short}</span>
+              {narrow && <span class="sm:hidden">{narrow[column]}</span>}
             </div>
           ))}
         </div>

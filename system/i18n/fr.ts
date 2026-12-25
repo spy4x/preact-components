@@ -85,8 +85,14 @@ export default {
     "Ce code ne ressemble pas à celui que nous avons envoyé. Vérifiez-le et réessayez.",
   "MailedCodeStep.resend": "demandez un nouveau code",
   "MailedCodeStep.resent": "Un nouveau code est en route.",
+  "MailedCodeStep.spam": "Rien reçu ? Vérifiez vos spams.",
   "MailedCodeStep.submit": "Continuer",
   "MailedCodeStep.title": "Consultez votre boîte de réception",
+  "MailedCodeStep.waiting": {
+    "one": "Vous pourrez le renvoyer dans {count} seconde.",
+    "many": "Vous pourrez le renvoyer dans {count} secondes.",
+    "other": "Vous pourrez le renvoyer dans {count} secondes.",
+  },
   "MailedCodeStep.wrongEmail": "Mauvaise adresse e-mail ?",
   "PushSettings.blocked":
     "Les notifications sont bloquées pour cette application. Pour les autoriser, ouvrez les paramètres de votre navigateur pour ce site (ou les paramètres de notification de votre appareil), réglez Notifications sur Autoriser, puis revenez ici.",

@@ -1,9 +1,23 @@
+import { expectFitsInLanguages, expectNotCovered } from "@spy4x/preact-playwright"
 import type { Locator, Page } from "playwright-core"
 import { hold } from "../../checks/harness.ts"
 import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 
 const TOAST_CORNERS = ["top-left", "top-right", "bottom-left", "bottom-right"] as const
+const TOAST_STACK_SELECTOR = '[data-e2e="guide-toastr"]'
+const CORNER_SELECTORS: Record<typeof TOAST_CORNERS[number] | "default", string> = {
+  "default": `${TOAST_STACK_SELECTOR}:not([class~="static!"]):not([class~="start-4!"])` +
+    '[class~="sm:bottom-auto"]',
+  "top-left": `${TOAST_STACK_SELECTOR}:not([class~="static!"])[class~="top-(--toastr-gap)"]` +
+    '[class~="start-(--toastr-gap)"]',
+  "top-right": `${TOAST_STACK_SELECTOR}:not([class~="static!"])[class~="top-(--toastr-gap)"]` +
+    '[class~="end-(--toastr-gap)"]',
+  "bottom-left": `${TOAST_STACK_SELECTOR}:not([class~="static!"]):not([class~="sm:bottom-auto"])` +
+    ':not([class~="top-(--toastr-gap)"])[class~="start-(--toastr-gap)"]',
+  "bottom-right": `${TOAST_STACK_SELECTOR}:not([class~="static!"]):not([class~="sm:bottom-auto"])` +
+    ':not([class~="top-(--toastr-gap)"])[class~="end-(--toastr-gap)"]',
+}
 
 /** The `Toastr` card at a window 800 px tall and as wide as asked, with its stack and its picker. */
 async function toastrCard(page: Page, width: number) {
@@ -50,11 +64,11 @@ async function toastrCard(page: Page, width: number) {
       await toast.waitFor({ state: "detached" })
     },
     /** Puts the stack in a corner. A dispatched click: a toast may lie over the radio by now. */
-    moveTo: async (corner: typeof TOAST_CORNERS[number]) => {
+    moveTo: async (corner: typeof TOAST_CORNERS[number] | "default") => {
       await card.locator(`input[name="guide-toastr-corner"][value="${corner}"]`)
         .dispatchEvent("click")
       // An empty stack has no height, so it is attached and never "visible".
-      await stack.and(page.locator(":not(.static)")).waitFor({ state: "attached" })
+      await page.locator(CORNER_SELECTORS[corner]).waitFor({ state: "attached" })
     },
     /** The window's width without the page's own scrollbar, which a desktop browser draws. */
     innerWidth: () => page.evaluate(() => document.documentElement.clientWidth),
@@ -63,29 +77,49 @@ async function toastrCard(page: Page, width: number) {
 
 /**
  * The card's auto-dismiss toast, pushed with a real click so the page has had one and a scripted
- * `focus()` fires focus events, and focused at once on its Dismiss button, which pauses its timer
- * before a slow host can run it out. The pointer is left on the push button, outside the stack.
+ * `focus()` fires focus events, and focused on its Dismiss button, which pauses its timer. The
+ * page's clock is paused, so no timer time passes while the host is slow: `settle` moves it on a
+ * little, enough to run Preact's effects, which wait for a frame. The pointer is left on the push
+ * button, outside the stack.
+ *
+ * The stack is pinned to the window's top right: in the card's page flow, a scroll or a layout
+ * shift moves it under a still pointer, and the hover that should hold the toast is lost.
  */
 async function pushAutoToastFocused(page: Page) {
-  await page.setViewportSize({ width: 1440, height: 800 })
+  const { stack, moveTo } = await toastrCard(page, 1440)
+  await moveTo("top-right")
+  await page.clock.install()
+  await page.clock.pauseAt(Date.now() + 60_000)
+  const settle = () => page.clock.runFor(100)
   const card = page.locator("#demo-Toastr")
-  const stack = page.locator(`[data-e2e="guide-toastr"]`)
   const pushButton = card.locator(`[data-e2e="toast-auto"]`)
   const duration = Number(await pushButton.getAttribute("data-duration"))
   if (!(duration > 0)) throw new Error(`the auto-dismiss button names no duration`)
   await pushButton.click()
+  await settle()
   const toast = stack.locator(`[role="status"]`)
   const dismiss = toast.getByRole("button", { name: "Dismiss" })
+  // Mid-slide the toast can move out from under the pointer (#1833).
+  await toast.evaluate((element) =>
+    Promise.all(element.getAnimations().map((animation) => animation.finished))
+  )
   await dismiss.focus()
+  await settle()
   const hovered = () => stack.evaluate((element) => element.matches(":hover"))
   const focused = () => stack.evaluate((element) => element.contains(document.activeElement))
-  return { toast, dismiss, pushButton, duration, hovered, focused }
+  return { stack, toast, dismiss, pushButton, duration, hovered, focused, settle }
 }
 
-/** Throws unless the toast is still in the document after `ms`: its timer held. */
-async function heldFor(toast: Locator, ms: number, why: string) {
-  const left = await toast.waitFor({ state: "detached", timeout: ms }).then(() => true, () => false)
-  if (left) throw new Error(`the toast left within ${ms}ms ${why}`)
+/** Throws unless the toast is still in the document once the page's clock ran `ms`: it held. */
+async function heldFor(page: Page, toast: Locator, ms: number, why: string) {
+  await page.clock.runFor(ms)
+  if (await toast.count() === 0) throw new Error(`the toast left within ${ms}ms ${why}`)
+}
+
+/** Throws if the toast is still in the document once the page's clock ran `ms`: it never resumed. */
+async function goneAfter(page: Page, toast: Locator, ms: number, why: string) {
+  await page.clock.runFor(ms)
+  if (await toast.count() !== 0) throw new Error(`the toast stayed ${ms}ms ${why}`)
 }
 
 /** A locator's box, or an error naming what had none. */
@@ -118,12 +152,100 @@ function toastSlideSpec(width: number): Spec {
   }
 }
 
+/** Switches the document direction and rewrites the guide toast to match `language`. */
+function setToastLanguage(toast: Locator, language: string) {
+  return toast.evaluate((element, lang) => {
+    document.documentElement.lang = lang
+    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr"
+    const [title, body] = element.querySelectorAll("p")
+    title.textContent = lang === "ar" ? "معلومات" : "Info"
+    body.textContent = lang === "ar"
+      ? "تم حفظ جميع التغييرات في قائمة المهام المشتركة."
+      : "All changes to the shared task list have been saved."
+  }, language)
+}
+
 /**
  * `Toastr` on a phone and from `sm` up: where the stack sits in each corner, which side a toast
  * slides in from, and how large the dismiss button is.
  */
 function toastrSpecs(): Spec[] {
   return [
+    {
+      name: "Toastr: the default on phones leaves the header usable",
+      pageId: "ui",
+      run: async (page, operation) => {
+        operation("pushing the default toast")
+        const { stack, toast, push, moveTo } = await toastrCard(page, 390)
+        await moveTo("default")
+        await push()
+        const card = page.locator("#demo-PageHeader")
+        const action = card.getByRole("button", { name: "New task", exact: true })
+        const title = card.locator('[data-e2e="page-header-long-title"]')
+        for (const width of [390, 360]) {
+          operation(`checking the default toast at ${width} px`)
+          await page.setViewportSize({ width, height: 800 })
+          await expectFitsInLanguages(page, {
+            width,
+            languages: ["en", "ar"],
+            target: () => toast,
+            open: async (language) => {
+              await setToastLanguage(toast, language)
+              const box = await boxOf(stack, "default stack")
+              await title.evaluate((node) => {
+                // Leave the guide's own fixed toolbar above the page title.
+                node.style.scrollMarginTop = "64px"
+                node.scrollIntoView({ block: "start", behavior: "instant" })
+              })
+              const heading = await boxOf(title, "page title")
+              if (box.y < heading.y + heading.height) {
+                throw new Error(
+                  `${width} ${language}: toast at ${box.y} covers title ending at ${
+                    heading.y + heading.height
+                  }`,
+                )
+              }
+              if (Math.abs(800 - box.y - box.height - 16) > 1) {
+                throw new Error(
+                  `${width} ${language}: unexpected toast bottom ${box.y + box.height}`,
+                )
+              }
+              await expectNotCovered(action)
+              await action.click()
+            },
+          })
+        }
+        operation("running axe on the default toast")
+        await axeCleanIn(page, '[data-e2e="guide-toastr"]')
+      },
+    },
+    {
+      name: "Toastr: the default moves to the top end from sm",
+      pageId: "ui",
+      run: async (page, operation) => {
+        operation("pushing the default toast")
+        const { stack, toast, push, moveTo, innerWidth } = await toastrCard(page, 640)
+        await moveTo("default")
+        await push()
+        for (const width of [640, 1440]) {
+          operation(`checking the default toast at ${width} px`)
+          await page.setViewportSize({ width, height: 800 })
+          await expectFitsInLanguages(page, {
+            width,
+            languages: ["en", "ar"],
+            target: () => toast,
+            open: async (language) => {
+              await setToastLanguage(toast, language)
+              const box = await boxOf(stack, "default stack")
+              const end = language === "ar" ? box.x : await innerWidth() - box.x - box.width
+              if (Math.abs(box.y - 32) > 1 || Math.abs(end - 32) > 1) {
+                throw new Error(`${width} ${language}: default gaps top ${box.y}, end ${end}`)
+              }
+            },
+          })
+        }
+      },
+    },
     ...([320, 414] as const).map((width): Spec => ({
       name:
         `Toastr: at ${width} px wide, in each of the four corners, a toast is inside the window, 16 px from the left, the right and the corner's top or bottom edge`,
@@ -145,6 +267,33 @@ function toastrSpecs(): Spec[] {
         }
       },
     })),
+    {
+      name: "Toastr: start-4! end-auto! keeps both 16 px gutters at 320 px even with long text",
+      pageId: "ui",
+      run: async (page) => {
+        const { toast, push, innerWidth } = await toastrCard(page, 320)
+        await push()
+        await page.locator('input[name="guide-toastr-corner"][value="custom"]')
+          .dispatchEvent("click")
+        await page.locator(`${TOAST_STACK_SELECTOR}[class~="start-4!"][class~="end-auto!"]`)
+          .waitFor()
+        const body = toast.locator("p").last()
+        const inner = await innerWidth()
+        await body.evaluate((node) => node.textContent = "A long notification. ".repeat(8))
+        const long = await boxOf(toast, "long toast")
+        const right = inner - long.x - long.width
+        if (Math.abs(long.x - 16) > 0.5 || Math.abs(right - 16) > 0.5) {
+          throw new Error(`long toast: ${long.x}px to the left and ${right}px to the right`)
+        }
+        // A short toast shrinks only if end-auto! actually releases the far edge.
+        await body.evaluate((node) => node.textContent = "Saved")
+        const short = await boxOf(toast, "short toast")
+        if (Math.abs(short.x - 16) > 0.5 || short.width >= long.width) {
+          throw new Error(`short toast: ${short.x}px to the left and ${short.width}px wide`)
+        }
+        await axeCleanIn(page, '[data-e2e="guide-toastr"]')
+      },
+    },
     {
       name:
         "Toastr: at 320 px wide the dismiss button is at least 44 px each way inside its toast, and Enter on it closes the toast",
@@ -278,19 +427,81 @@ function toastrSpecs(): Spec[] {
     },
     {
       name:
+        "Toastr: hovering Undo holds the toast without changing its text or children, and leaving resumes the timer",
+      pageId: "ui",
+      run: async (page) => {
+        const { stack } = await toastrCard(page, 1440)
+        await page.clock.install()
+        await page.clock.pauseAt(Date.now() + 60_000)
+        const push = page.locator('#demo-Toastr [data-e2e="toast-undo"]')
+        const duration = Number(await push.getAttribute("data-duration"))
+        const label = await push.getAttribute("data-label")
+        if (!Number.isFinite(duration) || duration <= 0 || !label?.trim()) {
+          throw new Error("the Undo button needs a positive duration and an action label")
+        }
+        await push.click()
+        await page.clock.runFor(100)
+        const toast = stack.locator('[data-e2e="guide-toast-undo"]:only-child')
+        const original = await toast.evaluateHandle((element) => {
+          const state = { element, changes: 0 }
+          new MutationObserver((records) => state.changes += records.length)
+            .observe(element, { childList: true, characterData: true, subtree: true })
+          return state
+        })
+        // Mid-slide the action can move out from under the pointer (#1833).
+        await toast.evaluate((element) =>
+          Promise.all(element.getAnimations().map((animation) => animation.finished))
+        )
+        const action = toast.getByRole("button", { name: label, exact: true })
+        await action.hover()
+        await action.and(page.locator(":hover")).waitFor()
+        if (await stack.evaluate((element) => element.contains(document.activeElement))) {
+          throw new Error("focus inside the stack would pause the timer on its own")
+        }
+        await heldFor(page, toast, Math.round(duration * 1.5), "with the pointer on Undo")
+        // Let axe run its timers while the pointer still holds the toast.
+        await page.clock.resume()
+        await axeCleanIn(page, '[data-e2e="guide-toastr"]')
+        await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 60_000)
+        if (!await toast.evaluate((element, state) => element === state.element, original)) {
+          throw new Error("the original Undo toast left the stack")
+        }
+        const changes = await original.evaluate((state) => state.changes)
+        if (changes) {
+          throw new Error(`the hovered toast's text or children changed ${changes} times`)
+        }
+        await push.hover()
+        await page.locator(`${TOAST_STACK_SELECTOR}:not(:hover)`).waitFor()
+        await page.clock.runFor(duration * 3)
+        if (await original.evaluate((state) => state.element.isConnected)) {
+          throw new Error(`the Undo toast remained ${duration * 3}ms after the pointer left`)
+        }
+      },
+    },
+    {
+      name:
         "Toastr: with focus inside the stack, the pointer passing over and leaving does not resume the timer; focus leaving does",
       pageId: "ui",
       run: async (page) => {
-        const { toast, pushButton, duration, hovered, focused } = await pushAutoToastFocused(page)
+        const { toast, pushButton, duration, focused, settle } = await pushAutoToastFocused(
+          page,
+        )
         await toast.hover()
-        if (!await hovered()) throw new Error(`the pointer never rested on the stack`)
+        await page.locator(`${TOAST_STACK_SELECTOR}:hover`).waitFor()
+        await settle()
         await pushButton.hover()
-        if (await hovered()) throw new Error(`the pointer did not leave the stack`)
+        await page.locator(`${TOAST_STACK_SELECTOR}:not(:hover)`).waitFor()
         if (!await focused()) throw new Error(`focus is not inside the stack`)
         const hold = Math.round(duration * 2.5)
-        await heldFor(toast, hold, `of the pointer leaving, with focus still inside the stack`)
+        await settle()
+        await heldFor(
+          page,
+          toast,
+          hold,
+          `of the pointer leaving, with focus still inside the stack`,
+        )
         await pushButton.focus()
-        await toast.waitFor({ state: "detached", timeout: duration * 4 })
+        await goneAfter(page, toast, duration * 2, `of focus leaving, with the pointer gone`)
         return `a ${duration}ms toast held ${hold}ms after the pointer left, and went once focus did`
       },
     },
@@ -299,15 +510,20 @@ function toastrSpecs(): Spec[] {
         "Toastr: with the pointer over the stack, focus entering and leaving does not resume the timer; the pointer leaving does",
       pageId: "ui",
       run: async (page) => {
-        const { toast, pushButton, duration, hovered, focused } = await pushAutoToastFocused(page)
+        const { toast, pushButton, duration, hovered, focused, settle } =
+          await pushAutoToastFocused(page)
         await toast.hover()
+        await page.locator(`${TOAST_STACK_SELECTOR}:hover`).waitFor()
+        await settle()
         await pushButton.focus()
+        await settle()
         if (await focused()) throw new Error(`focus did not leave the stack`)
         if (!await hovered()) throw new Error(`the pointer is not over the stack`)
         const hold = Math.round(duration * 2.5)
-        await heldFor(toast, hold, `of focus leaving, with the pointer still over the stack`)
+        await heldFor(page, toast, hold, `of focus leaving, with the pointer still over the stack`)
         await pushButton.hover()
-        await toast.waitFor({ state: "detached", timeout: duration * 4 })
+        await page.locator(`${TOAST_STACK_SELECTOR}:not(:hover)`).waitFor()
+        await goneAfter(page, toast, duration * 2, `of the pointer leaving, with focus gone`)
         return `a ${duration}ms toast held ${hold}ms after focus left, and went once the pointer did`
       },
     },

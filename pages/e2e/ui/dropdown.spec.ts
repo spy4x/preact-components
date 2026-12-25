@@ -2,6 +2,7 @@ import { AxeBuilder } from "@axe-core/playwright"
 import type { Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
 import { axeCleanIn } from "../axe-clean.ts"
+import { hold } from "../../checks/harness.ts"
 import { beforeAndAfterHydration, filterBarCard, holdTimer } from "./shared.ts"
 
 /**
@@ -37,6 +38,73 @@ function dangerItemContrastSpecs(): Spec[] {
 }
 
 /**
+ * A `DropdownItem` focused with the keyboard draws the house ring, 2 px of `--color-ring` inside
+ * its row, whether it is a link or a button, in each palette. The ring's box stays inside the menu,
+ * and its corners take the menu's own radius, so a row at the menu's rounded corner keeps its ring
+ * inside that curve.
+ */
+function itemFocusRingSpecs(): Spec[] {
+  return (["light", "dark"] as const).map((colorScheme) => ({
+    name: `DropdownItem focused with the keyboard in the ${colorScheme} palette: a link item and ` +
+      "a button item draw the same 2 px --color-ring ring inside the menu",
+    pageId: "ui",
+    colorScheme,
+    run: async (page: Page) => {
+      const card = page.locator("#demo-Dropdown")
+      await card.getByRole("button", { name: "Row actions", exact: true }).first().focus()
+      await page.keyboard.press("Enter")
+      const menu = card.getByRole("menu", { name: "Row actions", exact: true })
+      const ring = async (name: string) => {
+        const item = menu.getByRole("menuitem", { name, exact: true })
+        await item.and(page.locator(":focus-visible")).waitFor()
+        return await item.evaluate((element) => {
+          const panel = element.closest('[role="menu"]')!
+          const probe = panel.appendChild(document.createElement("span"))
+          probe.style.color = "var(--color-ring)"
+          const expectedColor = getComputedStyle(probe).color
+          probe.remove()
+          const style = getComputedStyle(element)
+          const reach = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset)
+          const row = element.getBoundingClientRect()
+          const box = panel.getBoundingClientRect()
+          return {
+            tag: element.tagName.toLowerCase(),
+            ring: {
+              style: style.outlineStyle,
+              width: style.outlineWidth,
+              offset: style.outlineOffset,
+              color: style.outlineColor,
+              radius: style.borderRadius,
+            },
+            expectedColor,
+            panelRadius: getComputedStyle(panel).borderRadius,
+            inside: row.left - reach >= box.left && row.right + reach <= box.right &&
+              row.top - reach >= box.top && row.bottom + reach <= box.bottom,
+          }
+        })
+      }
+      const link = await ring("View profile")
+      await page.keyboard.press("ArrowDown")
+      await page.keyboard.press("ArrowDown")
+      const button = await ring("Delete")
+      const seen = JSON.stringify({ link, button })
+      for (const item of [link, button]) {
+        const { style, width, offset, color, radius } = item.ring
+        if (
+          style !== "solid" || width !== "2px" || offset !== "-2px" ||
+          color !== item.expectedColor || radius !== item.panelRadius || !item.inside
+        ) throw new Error(`the ${item.tag} item's ring: ${seen}`)
+      }
+      if (link.tag !== "a" || button.tag !== "button") throw new Error(`item kinds: ${seen}`)
+      if (JSON.stringify(link.ring) !== JSON.stringify(button.ring)) {
+        throw new Error(`the two items draw different rings: ${seen}`)
+      }
+      return `both items: ${JSON.stringify(link.ring)}`
+    },
+  }))
+}
+
+/**
  * A Dropdown sheet whose items overflow it: at 390 by 480 px the FilterBar's Tags sheet, capped at
  * 70% of the window's height, scrolls (#967). Throws when it does not, so a taller sheet cannot
  * turn the specs below into checks of a menu that never scrolls.
@@ -67,6 +135,80 @@ async function openScrollingTagsSheet(page: Page) {
       )
     )
   return { ...bar, size, tabStops }
+}
+
+/** Check the room at Enter, before focusing an item can scroll the previous placement into view. */
+const autoDirectionSpec: Spec = {
+  name: "Dropdown opens up near the bottom and reopens down near the top with Enter",
+  pageId: "ui",
+  run: async (page) => {
+    await page.setViewportSize({ width: 1280, height: 493 })
+    const selector = `#demo-Dropdown [role="menu"][aria-label="Bulk actions"]`
+    const menu = page.locator(selector)
+    const trigger = menu.locator("..").locator("button[aria-haspopup]")
+    await page.evaluate(async () => {
+      // Let the menu's own revealBelow finish synchronously if focus scrolls the page.
+      document.documentElement.style.scrollBehavior = "auto"
+      await document.fonts.ready
+    })
+    await trigger.evaluate((button) => button.focus({ preventScroll: true }))
+
+    for (const up of [true, false]) {
+      const before = await trigger.evaluate(async (button, up) => {
+        const viewport = document.documentElement.clientHeight
+        let box = button.getBoundingClientRect()
+        const offset = up ? box.bottom - viewport + 16 : box.top - 120
+        globalThis.scrollBy({ top: offset, behavior: "instant" })
+        // Check the actual trigger, including focus restored by Escape on the second pass.
+        for (let frame = 0; frame < 2; frame++) {
+          await new Promise((resolve) => requestAnimationFrame(resolve))
+          box = button.getBoundingClientRect()
+          const gap = up ? viewport - box.bottom : box.top
+          if (!button.matches(":focus") || Math.abs(gap - (up ? 16 : 120)) > 1) {
+            throw new Error(
+              `Expected focus and ${up ? "16px below" : "120px above"}, got ` +
+                `focus ${button.matches(":focus")}, gap ${gap}px in ${viewport}px`,
+            )
+          }
+        }
+        return { above: box.top, below: viewport - box.bottom }
+      }, up)
+      await page.keyboard.press("Enter")
+      await menu.locator('[role="menuitem"]:focus').waitFor()
+      const after = await menu.evaluate((panel) => {
+        const button = panel.parentElement?.querySelector("button[aria-haspopup]")
+        if (!button) throw new Error("The open menu lost its trigger")
+        const trigger = button.getBoundingClientRect()
+        const { top, bottom, height } = panel.getBoundingClientRect()
+        return {
+          expanded: button.getAttribute("aria-expanded"),
+          triggerTop: trigger.top,
+          triggerBottom: trigger.bottom,
+          top,
+          bottom,
+          height,
+          viewport: document.documentElement.clientHeight,
+        }
+      })
+      const needed = after.height + 8
+      const below = after.viewport - after.triggerBottom
+      const room = up
+        ? before.below < needed && before.above >= needed && below < needed
+        : before.below >= needed && below >= needed
+      const placed = up ? after.bottom <= after.triggerTop : after.top >= after.triggerBottom
+      if (
+        !room || !placed || after.expanded !== "true" || after.height <= 0 ||
+        after.top < 0 || after.bottom > after.viewport
+      ) {
+        throw new Error(
+          `Expected menu to open ${up ? "up" : "down"}: ${JSON.stringify({ before, after })}`,
+        )
+      }
+      await axeCleanIn(page, selector)
+      await page.keyboard.press("Escape")
+      await menu.waitFor({ state: "hidden" })
+    }
+  },
 }
 
 /**
@@ -138,6 +280,66 @@ const opensDownSpec: Spec = {
         `the menu runs past the window: ${JSON.stringify(await bar.tagsMenu.boundingBox())}`,
       )
     })
+  },
+}
+
+/**
+ * Dropdown on a phone (#1146): a start-aligned menu whose trigger ends its row would open past the
+ * right edge of a 320 px screen. Once hydrated it moves back onto the screen; reopened where it
+ * fits, it lines up with its trigger again, with no shift left over from the last open.
+ */
+const fitsPhoneSpec: Spec = {
+  name: "Dropdown at 320 by 640 px, a start-aligned menu whose trigger ends its row: the menu is " +
+    "capped at the screen less 32 px, opens fully on screen, and reopened where it fits lines up " +
+    "with its trigger with no shift left over",
+  pageId: "ui",
+  run: async (page) => {
+    await page.setViewportSize({ width: 320, height: 640 })
+    const card = page.locator("#demo-Dropdown")
+    const trigger = card.getByRole("button", { name: "Start-anchored actions", exact: true })
+    const menu = card.locator(`[role="menu"][aria-label="Start-anchored actions"]`)
+    const boxes = () =>
+      menu.evaluate((panel) => {
+        const m = panel.getBoundingClientRect()
+        const t = panel.parentElement?.querySelector("button")?.getBoundingClientRect()
+        return {
+          left: m.left,
+          right: m.right,
+          screen: document.documentElement.clientWidth,
+          triggerLeft: t?.left,
+          translate: panel.style.translate,
+        }
+      })
+
+    await trigger.scrollIntoViewIfNeeded()
+    await trigger.click()
+    await menu.waitFor()
+    const shifted = await boxes()
+    if (shifted.left < 0 || shifted.right > shifted.screen) {
+      throw new Error(`the menu runs off the screen: ${JSON.stringify(shifted)}`)
+    }
+
+    await page.keyboard.press("Escape")
+    await menu.waitFor({ state: "hidden" })
+    // The trigger moves to the start of its row, where the menu fits as it is.
+    await trigger.evaluate((button) => {
+      const row = button.parentElement?.parentElement
+      if (!row) throw new Error("the trigger has no row")
+      row.style.flexDirection = "row-reverse"
+    })
+    await trigger.click()
+    await menu.waitFor()
+    const reopened = await boxes()
+    if (
+      reopened.translate !== "" || reopened.triggerLeft === undefined ||
+      Math.abs(reopened.left - reopened.triggerLeft) > 1
+    ) {
+      throw new Error(`the reopened menu kept a shift: ${JSON.stringify(reopened)}`)
+    }
+    // The cap is what holds the width without JavaScript, where nothing can move the menu.
+    const maxWidth = await menu.evaluate((panel) => getComputedStyle(panel).maxWidth)
+    if (maxWidth !== "288px") throw new Error(`the menu's max-width is ${maxWidth}, not 288px`)
+    return `shifted ${JSON.stringify(shifted)}, reopened ${JSON.stringify(reopened)}`
   },
 }
 
@@ -398,6 +600,67 @@ const rowHeightSpec: Spec = {
   },
 }
 
+/**
+ * Escape pressed with no wait after the click that opens the menu, before the effect that moves
+ * focus into it has run, still hands focus back to the trigger (#1399).
+ *
+ * Whether real input lands before that effect hangs on the machine's speed: on a busy one every
+ * press came after it and the bug never showed. So the first try clicks and presses Escape in one
+ * task of the page, which always comes before the effect; the untrusted key event still reaches
+ * the menu's own listener. Then 40 tries with real input, as a person would press.
+ *
+ * It drives `AppShell`'s account menu, where the bug was found. On the `ui` page's Dropdown cards
+ * focus was already inside the menu one microtask after the click, before any Escape could arrive:
+ * a second render in the same flush ran the pending focus effect at once.
+ */
+const earlyEscapeSpec: Spec = {
+  name: "Dropdown: Escape straight after the click that opens the menu closes it and leaves " +
+    "focus on its trigger, in one page task and in 40 tries with real input",
+  pageId: "system",
+  run: async (page) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const card = page.locator("#demo-AppShell")
+    const trigger = card.locator(`[data-e2e="account-menu-button"]`)
+    // The first row of the menu, shown only while it is open.
+    const menuHeader = card.locator(`[data-e2e="account-menu-header"]`)
+    await trigger.scrollIntoViewIfNeeded()
+    const focusOnTrigger = async (how: string) => {
+      await menuHeader.waitFor({ state: "hidden" })
+      const active = await trigger.evaluate((element) =>
+        element === document.activeElement ? "" : document.activeElement?.tagName ?? "nothing"
+      )
+      if (active) throw new Error(`${how}: focus went to ${active}, not the trigger`)
+    }
+
+    // Escape goes in once the render has shown the menu, a microtask after the click, while the
+    // effect that moves focus into it still waits for a frame.
+    const atEscape = await trigger.evaluate(async (element: HTMLElement) => {
+      element.focus()
+      element.click()
+      for (let i = 0; i < 20 && element.getAttribute("aria-expanded") !== "true"; i++) {
+        await Promise.resolve()
+      }
+      const state = `expanded ${element.getAttribute("aria-expanded")}, focus on ` +
+        (document.activeElement === element ? "the trigger" : document.activeElement?.tagName)
+      element.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
+      return state
+    })
+    if (atEscape !== "expanded true, focus on the trigger") {
+      throw new Error(`the one-task try did not press Escape before the focus move: ${atEscape}`)
+    }
+    await focusOnTrigger("click and Escape in one page task")
+
+    const tries = 40
+    for (let i = 1; i <= tries; i++) {
+      await trigger.focus()
+      await trigger.click()
+      await page.keyboard.press("Escape")
+      await focusOnTrigger(`real input, try ${i} of ${tries}`)
+    }
+    return `focus on the trigger after the one-task try and ${tries} of ${tries} real tries`
+  },
+}
+
 /** The busy demo's Sign out works this long; `holdTimer` keeps it busy until a spec releases it. */
 const SIGN_OUT_MS = 3000
 
@@ -504,14 +767,141 @@ function busySpecs(): Spec[] {
   ]
 }
 
+/**
+ * Once hydrated, opening a menu closes an unrelated open `MENU_GROUP` member but not one that holds
+ * it, such as `SiteHeader`'s mobile menu; the spec builds both members around the guide's
+ * start-anchored menu. The fallback's side, no group name when nested, is a server-render test.
+ */
+const nestedSpecs: Spec[] = [
+  {
+    name:
+      "Dropdown once hydrated: opening it closes an unrelated open pc-menu details but leaves " +
+      "an open pc-menu details around it open",
+    pageId: "ui",
+    run: async (page) => {
+      const card = page.locator("#demo-Dropdown")
+      const trigger = card.getByRole("button", { name: "Start-anchored actions", exact: true })
+      const menu = card.getByRole("menu", { name: "Start-anchored actions", exact: true })
+      await page.evaluate(() => {
+        const other = document.createElement("details")
+        other.name = "pc-menu"
+        other.dataset.e2e = "unrelated-member"
+        other.innerHTML = "<summary>Other menu</summary>"
+        document.body.append(other)
+        other.open = true
+      })
+      await trigger.click()
+      await menu.waitFor()
+      await page.locator(`[data-e2e="unrelated-member"]:not([open])`).waitFor({ state: "attached" })
+      await page.keyboard.press("Escape")
+      await menu.waitFor({ state: "hidden" })
+
+      await trigger.evaluate((button) => {
+        const root = button.parentElement
+        if (!root) throw new Error("the trigger has no dropdown root")
+        const host = document.createElement("details")
+        host.name = "pc-menu"
+        host.dataset.e2e = "ancestor-member"
+        host.innerHTML = "<summary>Host menu</summary>"
+        root.before(host)
+        host.append(root)
+        host.open = true
+      })
+      await trigger.click()
+      await menu.waitFor()
+      await hold(300)
+      const hostOpen = await page.locator(`[data-e2e="ancestor-member"]`).evaluate((host) =>
+        (host as HTMLDetailsElement).open
+      )
+      if (!hostOpen) throw new Error("opening the menu closed the details around it")
+      return "unrelated member closed, ancestor stayed open"
+    },
+  },
+]
+
 export const specs: readonly Spec[] = [
+  ...nestedSpecs,
   ...dropdownSheetSpecs(),
+  earlyEscapeSpec,
   ...openFocusSpecs(),
   ...busySpecs(),
   rowHeightSpec,
+  autoDirectionSpec,
   opensDownSpec,
   flipsUpSpec,
+  fitsPhoneSpec,
   ...dangerItemContrastSpecs(),
+  ...itemFocusRingSpecs(),
+  ...[true, false].map((open): Spec => ({
+    name: open
+      ? "Dropdown opened before hydration focuses its first item until Escape returns focus to " +
+        "the trigger and leaves a named vertical menu with its items out of the tab order"
+      : "Dropdown trigger focused before hydration keeps focus as a menu button",
+    pageId: "ui",
+    run: async (page) => {
+      const card = page.locator("#demo-Dropdown")
+      const summary = 'summary[aria-label="Row actions"]'
+      let acted = false
+      await beforeAndAfterHydration(page, async () => {
+        if (acted) return
+        acted = true
+        if (open) {
+          await card.locator(summary).click()
+          await card.locator(`details[open] > ${summary} + div`).waitFor()
+        } else {
+          await card.locator(summary).focus()
+          await card.locator(`${summary}:focus`).waitFor()
+        }
+      })
+
+      const trigger = 'button[aria-haspopup="menu"][aria-label="Row actions"]'
+      const collapsed = card.locator(`${trigger}[aria-expanded="false"]:focus`)
+      if (!open) return await collapsed.waitFor()
+
+      const panel = `#demo-Dropdown ${trigger} + div[role="menu"][aria-label="Row actions"]`
+      await card.locator(`${trigger}[aria-expanded="true"]`).waitFor()
+      await page.locator(panel).locator("a, button").first().and(
+        page.locator('[role="menuitem"]:focus'),
+      ).waitFor()
+      await axeCleanIn(page, panel)
+      await page.keyboard.press("Escape")
+      await collapsed.waitFor()
+      const menu = page.locator(`${panel}[aria-orientation="vertical"]`)
+      await menu.waitFor({ state: "attached" })
+      await menu.waitFor({ state: "hidden" })
+      const items = menu.locator("a, button")
+      const total = await items.count()
+      const correct = await items.and(page.locator('[role="menuitem"][tabindex="-1"]')).count()
+      if (total !== 3 || correct !== total) {
+        throw new Error(
+          `${correct} of ${total} items are menuitems out of the tab order, expected 3`,
+        )
+      }
+    },
+  })),
+  {
+    name: "DropdownItem newTab: the link is a menu item that opens in a new tab, is announced " +
+      "as doing so, and the menu passes axe",
+    pageId: "ui",
+    run: async (page) => {
+      const menu = page.locator(`#demo-DropdownItem [role="menu"][aria-label="Item shapes"]`)
+      const item = menu.getByRole("menuitem", { name: /opens in a new tab/ })
+      await item.waitFor()
+      const seen = await item.evaluate((element) => ({
+        e2e: element.getAttribute("data-e2e"),
+        target: element.getAttribute("target"),
+        rel: element.getAttribute("rel"),
+      }))
+      if (
+        seen.e2e !== "dropdown-item-new-tab" || seen.target !== "_blank" ||
+        !seen.rel?.includes("noopener")
+      ) {
+        throw new Error(`the new-tab item: ${JSON.stringify(seen)}`)
+      }
+      await axeCleanIn(page, `#demo-DropdownItem [role="menu"][aria-label="Item shapes"]`)
+      return JSON.stringify(seen)
+    },
+  },
   {
     name:
       "DropdownItem: in a menu capped at 240 px a 30-character label wraps onto a second line " +

@@ -26,7 +26,7 @@ import { buttonClasses } from "@spy4x/preact-ui/button"
 import { Stack } from "@spy4x/preact-ui/layout"
 import { useSignal } from "@preact/signals"
 import type { ComponentChildren, JSX } from "preact"
-import { useEffect, useId, useMemo, useRef } from "preact/hooks"
+import { useEffect, useId, useLayoutEffect, useMemo, useRef } from "preact/hooks"
 import { DEFAULT_CARD_LABELS, DemoCard, type DemoCardLabels, MissingDemoBanner } from "./card.tsx"
 import { type GuideAuthor, GuideFooter } from "./footer.tsx"
 import { IconGallery } from "./icons.tsx"
@@ -452,22 +452,42 @@ export function UIGuide(
   }
 
   /**
-   * Focus the content column, as the skip link does. It is focusable only while it holds focus: a
-   * column that stayed focusable would take the focus of every click on a non-focusable spot
-   * inside it, which a menu reads as focus leaving it, and closes.
+   * Focus an element that takes no focus of its own. It is focusable only while it holds focus: a
+   * column or card that stayed focusable would take the focus of every click on a non-focusable
+   * spot inside it, which a menu reads as focus leaving it, and closes.
    *
+   * @param target The element, or `null` for none.
    * @param options Passed to `focus()`.
    */
-  const focusContent = (options?: FocusOptions) => {
-    const target = content.current
+  const focusUntilBlur = (target: HTMLElement | null, options?: FocusOptions) => {
     if (!target) return
     target.tabIndex = -1
     target.addEventListener("blur", () => target.removeAttribute("tabindex"), { once: true })
     target.focus(options)
   }
+  /** Focus the content column, as the skip link does. */
+  const focusContent = (options?: FocusOptions) => focusUntilBlur(content.current, options)
+  // The address a search pick went to, so the route effect it causes moves focus to what was
+  // picked, and the next Tab goes on from there rather than from the header's search button. Any
+  // other route, such as one a host's port refused the pick for, leaves focus alone.
+  const picked = useRef<string | undefined>(undefined)
+  /**
+   * Focus what a search pick opened: the card a demo route names, otherwise the content column.
+   *
+   * @param target The route picked.
+   * @param options Passed to `focus()`.
+   */
+  const focusPick = (target: RouteMatch, options?: FocusOptions) => {
+    if (target.kind !== "demo") return focusContent(options)
+    focusUntilBlur(document.getElementById(`demo-${target.name}`), options)
+  }
 
-  useEffect(() => {
+  // A layout effect, so a new page is drawn already scrolled to where its route points: an effect
+  // runs after the browser has painted the new page once at the old page's position.
+  useLayoutEffect(() => {
     if (hash === undefined) return
+    const pick = picked.current === hash
+    picked.current = undefined
     closeNavForPage()
 
     for (const marked of document.querySelectorAll("[data-deep-link]")) {
@@ -486,7 +506,13 @@ export function UIGuide(
       const card = document.getElementById(`demo-${route.name}`)
       if (!card) return
       card.setAttribute("data-deep-link", "")
-      card.scrollIntoView({ block: "start" })
+      // At once on a new page, as a page's route below: a smooth scroll would first show the top
+      // of the page just drawn and then everything between it and the card.
+      card.scrollIntoView({
+        block: "start",
+        behavior: pageChanged || firstRead ? "instant" : "auto",
+      })
+      if (pick) focusPick(route, { preventScroll: true })
       return
     }
     // A section that shares its page's id (`#/crud`) is that page's own route, so it opens the page
@@ -513,6 +539,7 @@ export function UIGuide(
     // was just replaced shows nothing but the wrong content moving, and by the page's own scroll
     // for the page already showing. A fresh load starts at the top.
     globalThis.scrollTo({ top: 0, behavior: pageChanged || firstRead ? "instant" : "auto" })
+    if (pick) focusPick(route, { preventScroll: true })
   }, [hash])
 
   const follow = (href: string, event: JSX.TargetedMouseEvent<HTMLAnchorElement>) => {
@@ -521,9 +548,13 @@ export function UIGuide(
     event.preventDefault()
     navigate(href)
   }
-  // A search result is not a link, so it changes the address itself when no port is given.
+  // A search result is not a link, so it changes the address itself when no port is given. The
+  // route effect then focuses what was picked; a pick of the route showing changes no address, so
+  // it is focused here, which `CommandPalette` leaves in place as it closes.
   const go = (href: string) => {
     closeNavForPage()
+    if (href === hash) return focusPick(route)
+    picked.current = href
     if (navigate) navigate(href)
     else globalThis.location.hash = href.slice(1)
   }

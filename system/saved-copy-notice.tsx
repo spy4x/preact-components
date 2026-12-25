@@ -14,7 +14,7 @@ import type { JSX } from "preact"
 import { useMemo } from "preact/hooks"
 import { useLabels } from "@spy4x/preact-ui/i18n"
 
-/** Every word {@link SavedCopyNotice} shows. */
+/** Copy overrides for {@link SavedCopyNotice}: `title` and the `body(time)` formatter. */
 export interface SavedCopyNoticeLabels {
   /** The first line, in a heavier weight. Defaults to `"Saved copy"`; an empty string drops it. */
   title: string
@@ -99,18 +99,18 @@ export function SavedCopyNotice(
       aria-atomic="true"
       data-saved-at={time === null ? undefined : new Date(time).toISOString()}
       class={time === null ? "sr-only" : cn(
-        "flex flex-wrap items-start gap-3 rounded-lg border border-warning bg-warning-soft p-4 text-sm text-foreground",
+        "flex flex-col gap-3 rounded-lg border border-warning bg-warning-soft p-4 text-sm text-foreground sm:flex-row sm:items-start",
         className,
       )}
     >
       {time === null ? null : (
-        <>
+        <div class="flex min-w-0 flex-1 items-start gap-3 sm:self-center">
           <IconAlertTriangle class="size-5 text-warning" />
           <div class="min-w-0 flex-1">
             {words.title && <p class="font-medium">{words.title}</p>}
             <p class={words.title ? "mt-1" : undefined}>{words.body(worded)}</p>
           </div>
-        </>
+        </div>
       )}
     </div>
   )

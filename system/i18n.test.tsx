@@ -25,7 +25,7 @@ import systemEs from "./i18n/es.ts"
 import systemPtBr from "./i18n/pt-BR.ts"
 import systemRu from "./i18n/ru.ts"
 import { DEFAULT_INSTALL_PROMPT_LABELS } from "./install-prompt.tsx"
-import { DEFAULT_MAILED_CODE_STEP_LABELS } from "./mailed-code-step.tsx"
+import { DEFAULT_MAILED_CODE_STEP_LABELS, MailedCodeStep } from "./mailed-code-step.tsx"
 import { DEFAULT_PUSH_SETTINGS_LABELS } from "./push-settings.tsx"
 import { Rail, RailEntry } from "./rail.tsx"
 import { DEFAULT_SAVED_COPY_NOTICE_LABELS } from "./saved-copy-notice.tsx"
@@ -103,6 +103,24 @@ function dayNames(html: string): Record<string, string> {
 }
 
 describe("the system components under a translator", () => {
+  it("shows the translated spam hint unless the caller overrides it", () => {
+    const noop = () => {}
+    for (const spam of [undefined, "Schau im Junk-Ordner nach."]) {
+      const html = inGerman(
+        <MailedCodeStep
+          sentence="Wir haben dir einen Code geschickt."
+          readyAt={Date.now() + 60_000}
+          onSubmit={noop}
+          onResend={noop}
+          onChangeEmail={noop}
+          labels={{ spam }}
+        />,
+      )
+      expect(html).toContain(`>${spam ?? systemDe["MailedCodeStep.spam"]}<`)
+      expect(html).toMatch(/>Erneut senden kannst du in \d+ Sekunden\.</)
+    }
+  })
+
   it("name each calendar day by its reason in the translator's words", () => {
     const html = inGerman(
       <Calendar
@@ -274,6 +292,7 @@ describe("system English defaults match system/i18n/en.ts", () => {
     }
     for (const count of [1, 2]) {
       check("MailedCodeStep.expires", DEFAULT_MAILED_CODE_STEP_LABELS.expires(count), { count })
+      check("MailedCodeStep.waiting", DEFAULT_MAILED_CODE_STEP_LABELS.waiting(count), { count })
     }
 
     check("SavedCopyNotice.title", DEFAULT_SAVED_COPY_NOTICE_LABELS.title)

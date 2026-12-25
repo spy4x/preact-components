@@ -9,6 +9,7 @@ import { translate, useT } from "./i18n.tsx"
 import { TOUCH_TARGET } from "./touch-target.ts"
 import { isolate } from "./bdi.tsx"
 import { classifyFiles, matchesAccept, resolveLabels } from "./file-input-internals.ts"
+import { FieldError } from "./field-error.tsx"
 import { fieldErrorClass, fieldHintClass } from "./field-internals.ts"
 import { useFocusAfterRemoval } from "./use-focus-after-removal.ts"
 
@@ -552,9 +553,7 @@ export function FileInput(
       <p id={rejectionId} role="status" aria-live="polite" class={fieldErrorClass}>
         {rejectionMessage}
       </p>
-      {message !== undefined && (
-        <p id={errorId} class={fieldErrorClass} aria-live="polite">{message}</p>
-      )}
+      <FieldError id={errorId} message={message} />
       {hintId !== undefined && <p id={hintId} class={fieldHintClass}>{hint}</p>}
     </div>
   )

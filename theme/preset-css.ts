@@ -432,7 +432,7 @@ export const PRESET_CSS: string = `/*
 
 /* A secondary button's edge, at 3:1 or more against the page and a card in every palette. */
 @utility border-button {
-  border-color: var(--color-border-button, oklch(0.551 0.027 264.364));
+  border-color: var(--color-border-button, oklch(0.64 0.025 264.364));
 }
 
 @utility decoration-control {
@@ -633,6 +633,13 @@ export const PRESET_CSS: string = `/*
   & :where(a:hover) {
     @apply decoration-2;
   }
+  /* Give the ring one box around the block image instead of two empty inline fragments. */
+  & :where(a:has(> img:only-child:not([class~="inline"], [class~="inline-block"]))) {
+    @apply block w-fit max-w-full rounded-primary;
+    &:hover > :where(img) {
+      @apply opacity-90;
+    }
+  }
   & :where(a:focus-visible) {
     @apply outline-hidden ring-2 ring-focus ring-offset-2 ring-offset-focus;
   }
@@ -758,6 +765,21 @@ export const PRESET_CSS: string = `/*
   & :where([data-prose-table]) {
     @apply relative overflow-x-auto rounded-sm;
   }
+  /* Keep the shades on the region, composed with its focus ring. Putting a gradient behind
+     the text instead would prevent contrast checks from reading the cells' background. */
+  & :where([data-prose-table]:has(> table)) {
+    --table-ground: var(--color-canvas, oklch(0.967 0.003 264.542));
+    --table-shade: color-mix(in oklab, currentColor 24%, transparent);
+    --table-shadows:
+      inset 14px 0 12px -12px var(--table-shade), inset -14px 0 12px -12px var(--table-shade);
+    @apply shadow-(--table-shadows);
+    background-color: var(--table-ground);
+  }
+  /* Each cover travels with the table and hides the shade when its edge is in view. */
+  & :where([data-prose-table] > table) {
+    box-shadow:
+      inset 28px 0 12px -12px var(--table-ground), inset -28px 0 12px -12px var(--table-ground);
+  }
   & :where([data-prose-table]:focus-visible) {
     @apply outline-hidden ring-2 ring-focus ring-offset-2 ring-offset-focus;
   }
@@ -778,8 +800,14 @@ export const PRESET_CSS: string = `/*
   & :where([data-prose-heading]) + :where(*) {
     @apply mt-3;
   }
+  /*
+   * A 44 px touch target under a coarse pointer, as \`SectionHeading\`'s anchor; the negative block
+   * margin takes back what the box adds to the 28 px line, so the anchor adds no height to it. Its
+   * wider box can still wrap a heading that only just fits one line.
+   */
   & [data-prose-anchor] {
-    @apply rounded-sm px-1 font-normal text-muted no-underline opacity-0;
+    @apply inline-flex items-center justify-center rounded-sm px-1 font-normal text-muted
+      no-underline opacity-0 pointer-coarse:-my-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11;
   }
   & [data-prose-heading]:hover [data-prose-anchor],
   & [data-prose-anchor]:focus-visible {

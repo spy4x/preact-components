@@ -4,8 +4,8 @@ import { axeCleanIn } from "../axe-clean.ts"
 /**
  * Specs proving `MoneyInput autoFocus` takes focus when the `Modal` around it opens: the native
  * `<dialog>` focuses the element carrying `autofocus` in `showModal()`, so the attribute has to
- * reach the visible input after hydration, or focus lands on the dialog's close button and Enter
- * closes the dialog instead of saving. The others prove what a refused amount shows, that blur
+ * reach the visible input after hydration. Check the attribute too, since the first field can
+ * receive focus without it. The others prove what a refused amount shows, that blur
  * re-formats with the caller's `decimals`, and that a disabled field posts no amount.
  */
 export const specs: readonly Spec[] = [
@@ -22,6 +22,9 @@ export const specs: readonly Spec[] = [
         return active.id || active.getAttribute("aria-label") || active.tagName
       })
       if (focused !== "guide-money-dialog-amount") throw new Error(`focus is on ${focused}`)
+      if (await page.locator("#guide-money-dialog-amount").getAttribute("autofocus") === null) {
+        throw new Error("MoneyInput did not forward autofocus to the amount field")
+      }
       return await axeCleanIn(page, `dialog[data-e2e="guide-money-dialog"]`)
     },
   },

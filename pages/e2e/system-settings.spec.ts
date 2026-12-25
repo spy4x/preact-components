@@ -2,8 +2,8 @@
  * Playwright specs for `SettingsLayout` and `AccountMenu`'s linked header (`system/`), on the
  * `SettingsLayout` and `AccountMenu` cards of the guide's System page.
  */
-import { AxeBuilder } from "@axe-core/playwright"
 import type { Locator, Page } from "playwright-core"
+import { axeCleanIn } from "./axe-clean.ts"
 import type { Spec } from "./runner.ts"
 
 const DEMO = `[data-e2e="settings-layout-demo"]`
@@ -41,30 +41,16 @@ async function expectFocused(locator: Locator, what: string): Promise<void> {
   }
 }
 
-/** Throws when axe finds a violation in the element `selector` names, or measured no contrast. */
-async function expectAxeClean(page: Page, selector: string): Promise<string> {
-  const { violations, passes } = await new AxeBuilder({ page }).include(selector).analyze()
-  if (violations.length > 0) {
-    throw new Error(
-      violations.map((rule) => `${rule.id}: ${rule.help} (${rule.nodes.length})`).join("; "),
-    )
-  }
-  if (!passes.some((rule) => rule.id === "color-contrast")) {
-    throw new Error(`axe did not measure colour contrast in ${selector}`)
-  }
-  return `${passes.length} axe rules passed`
-}
-
 /** Both widths in one palette: axe at 1440 px with the nav, then at 390 px on the phone list. */
 async function settingsAxeClean(page: Page): Promise<string> {
   const view = settings(page)
   await page.setViewportSize({ width: 1440, height: 900 })
   await view.root.scrollIntoViewIfNeeded()
-  const wide = await expectAxeClean(page, DEMO)
+  const wide = await axeCleanIn(page, DEMO)
   await page.setViewportSize({ width: 390, height: 844 })
   await view.back.click()
   await view.item("Account").waitFor({ state: "visible" })
-  const phone = await expectAxeClean(page, DEMO)
+  const phone = await axeCleanIn(page, DEMO)
   return `1440 px: ${wide}; 390 px list: ${phone}`
 }
 

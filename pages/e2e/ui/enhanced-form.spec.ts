@@ -167,6 +167,23 @@ export const specs: Spec[] = [
     },
   },
   {
+    name:
+      "EnhancedForm: onSubmit's data holds the pressed submit button, and Enter takes the first",
+    pageId: "ui",
+    run: async (page) => {
+      const demo = page.locator(`[data-e2e="submitter-form"]`)
+      const last = demo.locator(`[data-e2e="submitter-form-last"]`)
+      await demo.getByRole("button", { name: "Publish", exact: true }).click()
+      await last.getByText("last: publish", { exact: true }).waitFor()
+      await demo.getByRole("button", { name: "Save draft", exact: true }).click()
+      await last.getByText("last: draft", { exact: true }).waitFor()
+      await demo.getByRole("button", { name: "Publish", exact: true }).click()
+      await last.getByText("last: publish", { exact: true }).waitFor()
+      await demo.getByRole("textbox", { name: "Title" }).press("Enter")
+      await last.getByText("last: draft", { exact: true }).waitFor()
+    },
+  },
+  {
     name: "EnhancedForm: a required field holding a wrong value keeps the browser's own message",
     pageId: "ui",
     run: async (page) => {
