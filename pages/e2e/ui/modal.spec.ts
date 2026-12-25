@@ -1281,7 +1281,7 @@ export const specs: readonly Spec[] = [
     pageId: "ui",
     colorScheme,
     run: async (page) => {
-      await page.setViewportSize({ width: 1280, height: 528 })
+      await page.setViewportSize({ width: 1280, height: 500 })
       if (colorScheme === "dark") {
         await page.locator("html.dark").waitFor({ state: "attached" })
       }
