@@ -681,7 +681,9 @@ own list.
 **Create.** With `onCreate`, a query that names no item adds a last row, `Create “Gym”` (`createLabel`),
 which is highlighted when nothing else matches, so Enter creates. `onCreate(query)` may return the
 new item, which is then chosen, or a promise of it: the row shows a spinner until it settles, and a
-failure shows `createErrorMessage` under the field and keeps the query.
+failure shows `createErrorMessage` under the field and keeps the query. Picking another item,
+clearing, typing or disabling the field while the promise is pending cancels it so a late answer
+never overrides the field, and a settled create calls the latest `onChange`.
 
 Enter and Escape pressed while an input method is still composing a word neither select an option
 nor close the list: the key belongs to the input method. The list is not filtered while the word is
@@ -2768,8 +2770,10 @@ text.
 
 `onAdd` may return a promise, such as the request that saves the item. Until it settles the form
 acts as if `busy`, so a second Enter adds nothing. Resolved, the field empties; rejected, the typed
-line stays and focus returns to the field, so a failed save can be tried again. The rejection is
-caught, so no unhandled rejection is raised; show the error message yourself.
+line stays so a failed save can be tried again. Either way, focus returns to the field only when it
+is still inside the form or was lost to the page body, leaving focus alone if the person moved to
+another control. The rejection is caught, so no unhandled rejection is raised; show the error
+message yourself.
 
 `zone` is the IANA time zone "tomorrow" and "3pm" are read in; it defaults to the device's own.
 `now` is the clock, for a test to fix. Every string is a prop with an English default: `label`
