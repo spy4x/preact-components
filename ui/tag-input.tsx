@@ -271,7 +271,7 @@ const chipClasses =
 const removeClasses =
   "inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full hover:bg-selected-soft-hover focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus disabled:cursor-not-allowed"
 const inputClasses =
-  "h-11 min-w-32 flex-1 bg-transparent px-2 text-foreground outline-none placeholder:text-placeholder disabled:cursor-not-allowed"
+  "h-11 min-w-32 flex-1 bg-transparent px-2 text-foreground focus:outline-hidden placeholder:text-placeholder disabled:cursor-not-allowed"
 
 /** The English words of `TagInput`, each one a prop of its own. */
 const TAG_INPUT_LABELS: Required<
