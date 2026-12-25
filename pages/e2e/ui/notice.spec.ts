@@ -320,8 +320,10 @@ export const specs: readonly Spec[] = [
       const dismissed = await page.evaluate(() => {
         const state = (window as LateWatchWindow).__noticeLate
         const current = document.querySelector(`[data-e2e="notice-late"]`)
+        const trigger = document.querySelector(`[data-e2e="notice-late-show"]`)
         return {
           sameElement: state !== undefined && current === state.el,
+          focusReturned: document.activeElement === trigger,
           buttons: current?.querySelectorAll("button").length ?? -1,
           svgs: current?.querySelectorAll("svg").length ?? -1,
           role: current?.getAttribute("role"),
@@ -330,6 +332,9 @@ export const specs: readonly Spec[] = [
         }
       })
       if (!dismissed.sameElement) throw new Error("notice-late was replaced when dismissed")
+      if (!dismissed.focusReturned) {
+        throw new Error("dismissing notice-late did not return focus to notice-late-show")
+      }
       if (dismissed.buttons !== 0 || dismissed.svgs !== 0) {
         throw new Error(
           `dismissed notice-late kept ${dismissed.buttons} buttons and ${dismissed.svgs} svgs`,

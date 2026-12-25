@@ -1143,17 +1143,11 @@ function DismissibleNoticeDemo() {
  */
 function LateNoticeDemo() {
   const shown = useSignal(false)
+  const triggerRef = useRef<HTMLButtonElement>(null)
   return (
     <>
-      <Notice
-        keepRegion
-        tone="success"
-        data-e2e="notice-late"
-        onDismiss={() => shown.value = false}
-      >
-        {shown.value ? "Changes saved to this device." : null}
-      </Notice>
       <Button
+        ref={triggerRef}
         size="sm"
         variant="outline"
         class="self-start"
@@ -1162,6 +1156,17 @@ function LateNoticeDemo() {
       >
         {shown.value ? "Hide late notice" : "Show late notice"}
       </Button>
+      <Notice
+        keepRegion
+        tone="success"
+        data-e2e="notice-late"
+        onDismiss={() => {
+          shown.value = false
+          triggerRef.current?.focus()
+        }}
+      >
+        {shown.value ? "Changes saved to this device." : null}
+      </Notice>
     </>
   )
 }
