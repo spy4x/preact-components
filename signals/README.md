@@ -533,8 +533,8 @@ install.watch()
 `PushSettings` in `@spy4x/preact-system` takes: `status`, `busy`, `failed`, `sent`, `onEnable`,
 `onDisable` and, when `sendTest` is given, `onTest`. `createPushSubscription(options)` is the same
 store outside a component, with `status`, `busy`, `failed` and `sent` as signals and `refresh()`,
-`enable()`, `disable()`, `test()` and `start()`; no action ever rejects, and `onError` hears what
-went wrong.
+`enable()`, `disable()`, `reset()`, `test()` and `start()`; no action ever rejects, and `onError`
+hears what went wrong.
 
 - `status` is `checking` until the browser was read, then `unsupported`, `needs-install` (an
   iPhone or iPad in a browser tab, where push exists only in the home-screen app; told apart with
@@ -558,6 +558,21 @@ went wrong.
   time the page becomes visible.
 - **Turning off** calls `remove(endpoint)`, then unsubscribes. A failed `remove` leaves both in
   place. `remove` must succeed for a subscription that is already gone.
+- **Sign-out** calls `await push.reset()` before ending the session: it waits for any in-flight
+  sync or action, calls `remove` and unsubscribes even when `remove` fails, and clears the store
+  and stored owner id. `usePushSubscription` returns `PushSettingsState` (no `reset`), so an app
+  that signs out creates one store with `createPushSubscription(() => ({ ... }))` (function options
+  so `userId` stays current), calls `push.start()` and re-reads with `push.refresh()` whenever the
+  signed-in user changes (for example in an `effect`, so a profile that loads after startup still
+  reads and repairs the subscription), passes its signals and actions to `PushSettings`, and calls
+  `await push.reset()` before ending the session. Pass `userId` (the signed-in person's id, or
+  `null` when signed out or while the profile loads — `undefined` turns owner scoping off) so a
+  subscription recorded for another person is reported `off` and never saved for the new one. An
+  existing browser subscription with no recorded owner shows `off` until the person turns
+  notifications on again or signs out with `reset()`. `storage` (defaults to `localStorage`, `null`
+  for memory only) and `storageKey` (defaults to `"push-subscription-owner"`) control where that
+  owner id is stored across reloads; readable storage is the source of truth across tabs, with
+  in-memory fallback only when storage is `null`, unavailable, or throws.
 - The permission is read again each time the page becomes visible, so a change made in the
   browser's settings shows when the person comes back. The browser drops the subscription itself
   then, and the store calls `remove` for the endpoint it last saved. That call, like the one after
@@ -578,14 +593,38 @@ went wrong.
 how it names the device, is the app's choice.
 
 ```tsx
-function NotificationSettings({ publicKey }: { publicKey: string | null | undefined }) {
-  const push = usePushSubscription({
-    publicKey,
-    save: (subscription) => server.savePushSubscription(subscription),
-    remove: (endpoint) => server.removePushSubscription(endpoint),
-    sendTest: () => server.sendTestPush(),
-  })
-  return <PushSettings {...push} />
+export const push = createPushSubscription(() => ({
+  publicKey: config.pushPublicKey ?? null,
+  userId: currentUser.value?.id ?? null,
+  save: (subscription) => server.savePushSubscription(subscription),
+  remove: (endpoint) => server.removePushSubscription(endpoint),
+  sendTest: () => server.sendTestPush(),
+}))
+// Start once, and re-read whenever the signed-in user changes so a profile that loads after
+// startup still repairs a lost subscription and reports `on`.
+push.start()
+effect(() => {
+  void currentUser.value?.id
+  void push.refresh()
+})
+
+async function signOut() {
+  await push.reset()
+  await server.signOut()
+}
+
+function NotificationSettings() {
+  return (
+    <PushSettings
+      status={push.status.value}
+      busy={push.busy.value}
+      failed={push.failed.value}
+      sent={push.sent.value}
+      onEnable={push.enable}
+      onDisable={push.disable}
+      onTest={push.test}
+    />
+  )
 }
 ```
 
