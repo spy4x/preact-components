@@ -248,14 +248,15 @@ function liveAxe(colorScheme: "light" | "dark"): Spec {
       await tl.scrollBox("top")
       await tl.step()
       await tl.jump.filter({ hasText: "1 new event" }).waitFor()
-      // The jump button sticks to the bottom of the box: scan the box with it in place. axe waits
-      // on timers of its own, so the clock runs again first.
+      // The jump button sticks to the bottom of the box: scan the toolbar and button with it in
+      // place, then dismiss it and unclip the box. axe waits on timers of its own, so the clock
+      // runs again first.
       await page.clock.resume()
       const toolbar = await axeCleanIn(
         page,
         `#demo-Timeline [data-e2e="timeline-live"] > div:first-child`,
       )
-      const jump = await axeCleanIn(page, `#demo-Timeline [data-timeline-jump]`)
+      const jump = await axeCleanIn(page, "#demo-Timeline [data-timeline-jump]")
       // Dismiss the floating jump button and unclip the fixed-height scroll box so axe can
       // measure every entry's contrast along with the rest of the box rules.
       await tl.jump.click()
