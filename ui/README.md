@@ -3200,7 +3200,8 @@ discarded. With two forms that share a `LeaveGuard`, that happens when the last 
 A guard that unmounts while `when` is still `true` drops the navigation instead.
 
 One page with two dirty forms that share a `LeaveGuard` still shows one dialog: the `UnsavedGuard`
-that became dirty first draws it, and "Leave" calls only that guard's `onDiscard`.
+that became dirty first draws it, and "Leave" calls every dirty guard's `onDiscard` before
+navigating.
 
 ## OnboardingChecklist
 
