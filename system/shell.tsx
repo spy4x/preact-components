@@ -451,7 +451,7 @@ export function Shell(props: ShellProps): JSX.Element {
               navigate={navigate}
               display="avatar"
               vertical="auto"
-              horizontal="right"
+              horizontal="end"
               dataE2E="shell-user-menu-button"
               labels={{ menu: userMenuLabel }}
             />
