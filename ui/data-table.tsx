@@ -493,6 +493,9 @@ export function DataTable<T, K extends Extract<keyof T, string>>(
       content = (
         <WindowedTable
           {...table}
+          columnKey={JSON.stringify(
+            columns.map((column) => [columnId(column), column.header, column.sortable]),
+          )}
           rows={visible}
           cursor={cursor}
           renderRow={renderRow}

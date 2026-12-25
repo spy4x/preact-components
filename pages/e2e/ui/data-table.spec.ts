@@ -1,4 +1,5 @@
 import type { Page } from "playwright-core"
+import { expectNotCovered } from "@spy4x/preact-playwright"
 import type { Spec } from "../runner.ts"
 import { axeCleanIn } from "../axe-clean.ts"
 
@@ -452,7 +453,216 @@ function steadyScrollSpecs(): Spec[] {
   ]
 }
 
+/** Look for a band taller than 30% of the panel without text in Chromium's painted frames. */
+async function paintedGaps(page: Page) {
+  const panel = page.locator(HISTORY)
+  await panel.evaluate((node) => node.scrollIntoView({ block: "center", behavior: "instant" }))
+  const box = (await panel.boundingBox())!
+  const { x, y } = box
+  await page.mouse.move(x + 10, y + 100)
+  const client = await page.context().newCDPSession(page)
+  const frames: string[] = []
+  client.on("Page.screencastFrame", ({ data, sessionId }) => {
+    frames.push(data)
+    void client.send("Page.screencastFrameAck", { sessionId })
+  })
+  await client.send("Page.startScreencast", { format: "jpeg" })
+  for (let i = 0; i < 20; i++) await page.mouse.wheel(0, 600)
+  await page.waitForFunction(
+    (selector) => document.querySelector(selector)!.scrollTop > 11000,
+    HISTORY,
+  )
+  await client.send("Page.stopScreencast")
+  await client.detach()
+  if (frames.length < 10) throw new Error(`Only ${frames.length} frames captured`)
+  const blank = await page.evaluate(async ({ frames, box: { x, y, width, height } }) => {
+    const context = new OffscreenCanvas(width, height).getContext("2d")!
+    let blank = 0
+    for (const data of frames) {
+      const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0))
+      const frame = await createImageBitmap(new Blob([bytes], { type: "image/jpeg" }))
+      context.drawImage(frame, -Math.round(x), -Math.round(y))
+      frame.close()
+      const pixels = context.getImageData(0, 0, width, height)
+      let band = 0
+      for (let row = 0; row < height; row++) {
+        const start = row * pixels.width * 4
+        const background = pixels.data[start + 40]
+        let ink = false
+        for (let col = 16; col < pixels.width - 16; col++) {
+          if (Math.abs(pixels.data[start + col * 4] - background) > 60) {
+            ink = true
+            break
+          }
+        }
+        band = ink ? 0 : band + 1
+        if (band > height * 0.3) {
+          blank++
+          break
+        }
+      }
+    }
+    return blank
+  }, { frames, box })
+  return { blank, frames: frames.length }
+}
+
 export const specs: readonly Spec[] = [
+  {
+    name: "DataTable window size exposes both actions in a row menu",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      const { panel } = await loadInvoices(page)
+      await panel.evaluate((node) => {
+        const menu = document.querySelector('#demo-MoreMenu [aria-haspopup="menu"]')!
+        const row = node.querySelectorAll("tbody tr:has(td)")[1]
+        row.lastElementChild!.replaceChildren(menu.parentElement!)
+      })
+      const trigger = panel.getByRole("button", { name: "Actions for Ada Lovelace" })
+      await expectNotCovered(trigger)
+      await trigger.click()
+      await expectNotCovered(trigger)
+      for (const name of ["Make owner", "Remove"]) {
+        await expectNotCovered(panel.getByRole("menuitem", { name }))
+      }
+      await axeCleanIn(page, [`${HISTORY} [role="menu"]`])
+      await page.keyboard.press("Escape")
+      return await axeCleanIn(page, [HISTORY])
+    },
+  },
+  {
+    name: "DataTable window size keeps a wide child out of the next column",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 800 })
+      const { panel } = await loadInvoices(page)
+      await panel.evaluate((node) => {
+        const cell = node.querySelector("td")!
+        cell.scrollIntoView({ block: "center" })
+        const child = document.createElement("div")
+        child.style.width = "600px"
+        child.textContent = "Delivery and installation"
+        cell.replaceChildren(child)
+        const { right, top, height } = cell.getBoundingClientRect()
+        if (document.elementFromPoint(right + 2, top + height / 2) === child) {
+          throw new Error("Wide child covers the next column")
+        }
+        cell.scrollLeft = cell.scrollWidth
+        if (child.getBoundingClientRect().right > right + 1) {
+          throw new Error("Cannot scroll to the end of the wide child")
+        }
+      })
+      return "Wide content stays readable inside its column"
+    },
+  },
+  {
+    name: "DataTable window size wraps a long unbroken label inside its column",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 800 })
+      const { panel } = await loadInvoices(page)
+      await panel.evaluate((node) => {
+        const cell = node.querySelector("td")!
+        const label = document.createElement("bdi")
+        label.className = "whitespace-nowrap"
+        label.textContent = "international-distribution-reference-2026"
+        cell.replaceChildren(label)
+        if (cell.scrollWidth > cell.clientWidth || label.getClientRects().length < 2) {
+          throw new Error(`Label needs ${cell.scrollWidth}px in a ${cell.clientWidth}px cell`)
+        }
+      })
+      return "Long label wraps"
+    },
+  },
+  ...[1440, 390].map((width): Spec => ({
+    name: `DataTable window size keeps columns stable at ${width}px through 300 varied invoices`,
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width, height: 900 })
+      await page.getByRole("button", { name: "Load 300 varied invoices" }).click()
+      const panel = page.locator(HISTORY)
+      await panel.hover()
+      const widths = await panel.evaluate((node) =>
+        Array.from(node.querySelectorAll("th"), (cell) => cell.getBoundingClientRect().width)
+      )
+      for (let i = 0; i < 100; i++) {
+        const before = await panel.evaluate((node) => node.scrollTop)
+        await page.mouse.wheel(0, 300)
+        await page.waitForFunction(
+          ({ selector, before }) => document.querySelector(selector)!.scrollTop > before,
+          { selector: HISTORY, before },
+        )
+        if (i === 4) await panel.locator("a").first().dispatchEvent("click")
+        const end = await panel.evaluate((node, widths) => {
+          for (const [i, cell] of node.querySelectorAll("th").entries()) {
+            const actual = cell.getBoundingClientRect().width
+            if (actual !== widths[i]) {
+              throw new Error(`Column ${i} moved from ${widths[i]} to ${actual}`)
+            }
+          }
+          return node.scrollHeight - node.clientHeight - node.scrollTop <= 1 &&
+            !!node.querySelector('[data-key="300"]')
+        }, widths)
+        if (end) return await axeCleanIn(page, [HISTORY])
+      }
+      throw new Error("Did not reach invoice 300")
+    },
+  })),
+  ...[1440, 390].map((width): Spec => ({
+    name: `DataTable window size limits painted gaps at ${width}px during 600px wheel steps`,
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width, height: 1000 })
+      await page.addStyleTag({ content: `${HISTORY} { height: 800px }` })
+      await page.getByRole("button", { name: "Load 300 varied invoices" }).click()
+      const panel = page.locator(HISTORY)
+      await panel.hover()
+      const windowed = await paintedGaps(page)
+      await page.getByText("Render all 300 rows").click()
+      await panel.locator("tbody tr").nth(299).waitFor()
+      await panel.evaluate((node) => node.scrollTop = 0)
+      await panel.hover()
+      const plain = await paintedGaps(page)
+      const result = JSON.stringify({ windowed, plain })
+      if (windowed.blank > plain.blank) throw new Error(result)
+      return result
+    },
+  })),
+  {
+    name: "DataTable window size bounds mounted rows to three viewports of 1,000 invoices",
+    pageId: "ui",
+    run: async (page) => {
+      await page.addStyleTag({ content: `${HISTORY} { height: 800px }` })
+      const { panel } = await loadInvoices(page)
+      const counts = []
+      for (const fraction of [0, 0.5, 1]) {
+        counts.push(
+          await panel.evaluate(async (node, fraction) => {
+            node.scrollTop = fraction * node.scrollHeight
+            for (let i = 0; i < 6; i++) await new Promise(requestAnimationFrame)
+            const rows = node.querySelectorAll("tr[data-key]")
+            const start = rows[0].getBoundingClientRect().top
+            const end = rows[rows.length - 1].getBoundingClientRect().bottom
+            const height = node.clientHeight
+            const top = node.getBoundingClientRect().top
+            if (
+              end - start > 3 * height + 150 || (fraction && top - start < height * 0.7) ||
+              (fraction < 1 && end - top < height * 1.7)
+            ) {
+              throw new Error(
+                `At ${fraction}: ${rows.length} rows span ${start - top} to ${
+                  end - top
+                } for ${height}px`,
+              )
+            }
+            return rows.length
+          }, fraction),
+        )
+      }
+      return `Rows mounted: ${counts}`
+    },
+  },
   ...emptyStateSpecs(),
   ...scrollFocusSpecs(),
   ...steadyScrollSpecs(),

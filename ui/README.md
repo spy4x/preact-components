@@ -1586,7 +1586,9 @@ stamped as `data-row-key` on each row's first cell, exported as `rowKeyAttribute
 browser check can point at a specific row without depending on its rendered text.
 
 **Windowing long pages.** Pass `windowing={{ rowHeight: 64, focusKey: firstNewId.value }}` to
-build cells only near the viewport, with two extra rows on either side. The table measures rows
+build cells only near the viewport. After measuring the viewport, the table buffers about 80% of
+its height beyond each edge. The headers and initial rows set the column widths. Longer text
+wraps as you scroll. The table measures rows
 as they appear, using `rowHeight` (a positive pixel estimate) for unseen rows. It follows the
 nearest vertical scroll area or the page. Rows on screen stay in place while rows above them are
 measured. The cursor still covers the whole ordered page.
