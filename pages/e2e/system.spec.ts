@@ -1845,8 +1845,8 @@ export const specs: readonly Spec[] = [
             (span) => span.textContent = "W".repeat(200),
           )
         }
-        // The demo's Notes tab, the fourth of five, counts 3.
-        const notes = bar.getByRole("link", { name: "Notes, 3" })
+        // The demo's Notes tab, the fourth of five, counts 5.
+        const notes = bar.getByRole("link", { name: "Notes, 5" })
         const tab = await notes.boundingBox()
         const badge = await notes.locator(`[data-e2e="rail-shell-counter"]`).boundingBox()
         if (!tab || !badge) throw new Error("the Notes tab or its badge is not drawn")
