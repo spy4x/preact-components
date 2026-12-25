@@ -492,7 +492,7 @@ export function MoneyInput(
       <div
         class={cn(
           "flex h-12 w-full items-center gap-2 rounded-primary border bg-surface pe-3 focus-within:ring-2 focus-within:ring-focus focus-within:ring-offset-2 focus-within:ring-offset-focus",
-          invalid ? "border-danger" : "border-control",
+          invalid ? "border-danger" : "border-strong",
           disabled && "opacity-50",
           className,
         )}

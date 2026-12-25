@@ -7,6 +7,7 @@ import { Button, buttonClasses } from "./button.tsx"
 import { HotkeyHint } from "./hotkey-hint.tsx"
 import { ariaKeyShortcutList, useApplePlatform } from "./hotkeys.ts"
 import type { KbdLabels } from "./kbd-keys.tsx"
+import { TOUCH_HEIGHT } from "./touch-target.ts"
 import { useDismiss } from "./use-dismiss.ts"
 import { type DateRange, isValidDateRange } from "@spy4x/time/date"
 import {
@@ -236,13 +237,13 @@ const panelClasses =
   "absolute z-10 mt-2 w-80 rounded-md bg-surface pc-focus-offset-surface p-3 shadow-popover ring-1 ring-subtle"
 
 /**
- * The From and To fields. They carry their own utilities rather than the theme's `.pc-input`, which is
- * `h-12` and would crowd a compact popover, so they also set the dark `color-scheme` themselves: the
- * browser draws a native date field's calendar icon from it, and without it the icon is black on
- * the dark field.
+ * The From and To fields. They carry their own utilities and `TOUCH_HEIGHT` (44 px on a phone,
+ * 36 px from `sm`) rather than the theme's `.pc-input`, which is `h-12` and would crowd a compact
+ * popover, so they also set the dark `color-scheme` themselves: the browser draws a native date
+ * field's calendar icon from it, and without it the icon is black on the dark field.
  */
 const dateInputClasses =
-  "mt-1 block w-full rounded-md border border-control bg-surface px-2 py-1 text-sm text-foreground dark:[color-scheme:dark]"
+  `mt-1 block w-full rounded-md border border-strong bg-surface px-2 py-1 text-sm text-foreground dark:[color-scheme:dark] ${TOUCH_HEIGHT}`
 
 const fieldLabelClasses = "block text-xs font-medium text-foreground"
 
