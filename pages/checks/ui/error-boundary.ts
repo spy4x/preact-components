@@ -1,4 +1,4 @@
-import { centreInView, check, type Devtools, pointerToCorner, poll } from "../harness.ts"
+import { centreInView, check, type Devtools, hold, pointerToCorner, poll } from "../harness.ts"
 import { aimAt, clickAt } from "./shared.ts"
 
 /** The `ErrorBoundary` card, read in one round trip. */
@@ -77,7 +77,7 @@ export async function errorBoundaryChecks(devtools: Devtools): Promise<void> {
     2_000,
   )
   // Long enough for a second report, from a re-render that threw again, to land.
-  if (shown) await new Promise((resolve) => setTimeout(resolve, 300))
+  if (shown) await hold(300)
   const caught = await devtools.evaluate<ErrorBoundaryCard>(ERROR_BOUNDARY_CARD)
 
   check(
@@ -137,7 +137,7 @@ export async function errorBoundaryChecks(devtools: Devtools): Promise<void> {
   const rebroke = againAim?.onTarget ? await clickAt(devtools, againAim, view) : null
   const again = rebroke?.onTarget === true &&
     await poll(() => devtools.evaluate<boolean>(`${reload} !== null`), 2_000)
-  if (again) await new Promise((resolve) => setTimeout(resolve, 300))
+  if (again) await hold(300)
   const second = await devtools.evaluate<ErrorBoundaryCard>(ERROR_BOUNDARY_CARD)
   check(
     "an `ErrorBoundary` remounted by a `key` change catches a second throw and reports it once",

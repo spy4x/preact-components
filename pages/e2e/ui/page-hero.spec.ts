@@ -1,7 +1,7 @@
 import type { Locator, Page, Route } from "playwright-core"
 import { hold } from "../../checks/harness.ts"
 import type { Spec } from "../runner.ts"
-import { axePasses } from "./shared.ts"
+import { axeCleanIn } from "../axe-clean.ts"
 
 /** What the home hero demo can hold, by its chip's label. */
 type HeroMedia = "Demo video" | "Loop" | "Screenshot" | "Portrait screenshot"
@@ -345,22 +345,31 @@ function motionAndPosterSpecs(): Spec[] {
 
 /** axe on the page hero and both home placements, in light and dark. */
 function axeSpecs(): Spec[] {
-  return (["light", "dark"] as const).map((colorScheme): Spec => ({
-    name: `PageHero page and home, below and side: axe finds no violation, ${colorScheme}`,
-    pageId: "ui",
-    colorScheme,
-    run: async (page) => {
-      await page.addStyleTag({ content: `[data-card-part="demo"] { background-image: none; }` })
-      const card = "#demo-PageHero"
-      await page.locator(card).scrollIntoViewIfNeeded()
-      const results = [await axePasses(page, [card])]
-      for (const media of ["Demo video", "Portrait screenshot"] as const) {
-        await homeHero(page, media)
-        results.push(await axePasses(page, [card]))
-      }
-      return results.join(", ")
-    },
-  }))
+  const layouts = [
+    ["page", null],
+    ["home below", "Demo video"],
+    ["home side", "Portrait screenshot"],
+  ] as const
+  return (["light", "dark"] as const).flatMap((colorScheme) =>
+    layouts.map(([layout, media]): Spec => ({
+      name: `PageHero ${layout}: axe finds no violation, ${colorScheme}`,
+      pageId: "ui",
+      colorScheme,
+      run: async (page, operation) => {
+        operation("removing the demo background")
+        await page.addStyleTag({ content: `[data-card-part="demo"] { background-image: none; }` })
+        const card = "#demo-PageHero"
+        operation("scrolling to PageHero")
+        await page.locator(card).scrollIntoViewIfNeeded()
+        if (media) {
+          operation(`selecting ${media}`)
+          await homeHero(page, media)
+        }
+        operation("running axe")
+        return axeCleanIn(page, [card])
+      },
+    }))
+  )
 }
 
 export const specs: readonly Spec[] = [

@@ -15,13 +15,17 @@ import { useId } from "preact/hooks"
 import { useLabels } from "@spy4x/preact-ui/i18n"
 
 /**
- * Where the dialog stands. `ask` is before the person chose; the other three are while the caller
- * waits for the changes to go out: `sending` (a send is running), `offline` (no connection, it
- * waits for one) and `retrying` (the last send failed and the caller tries again on its own).
+ * State shown by {@link UnsentChangesDialog}: `"ask"`, `"sending"`, `"offline"`, or `"retrying"`.
+ * `ask` is before the person chose; the other three are while the caller waits for the changes to
+ * go out: `sending` (a send is running), `offline` (no connection, it waits for one) and `retrying`
+ * (the last send failed and the caller tries again on its own).
  */
 export type UnsentChangesState = "ask" | "sending" | "offline" | "retrying"
 
-/** Every word {@link UnsentChangesDialog} shows. The counted ones are functions of the counts. */
+/**
+ * Copy overrides for {@link UnsentChangesDialog}: titles, body/conflict copy, status lines,
+ * progress formatter, and action button labels.
+ */
 export interface UnsentChangesDialogLabels {
   /** The title while some changes can still be sent. Defaults to `"You have 3 unsent changes"`. */
   title: (unsent: number) => string

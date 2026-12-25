@@ -157,6 +157,19 @@ describe("NumberStepper", () => {
     expect(html).not.toContain("Decrease")
   })
 
+  it("shows the minimum, not NaN, for a value that is not a number", () => {
+    const html = stepper({ value: NaN, min: 2 })
+    expect(spinbutton(html)).toContain(`aria-valuenow="2"`)
+    expect(html).not.toContain("NaN")
+  })
+
+  it("disables both buttons and shows no NaN when min is above max", () => {
+    const html = stepper({ min: 8, max: 2 })
+    expect(isDisabled(button(html, "Decrease"))).toBe(true)
+    expect(isDisabled(button(html, "Increase"))).toBe(true)
+    expect(html).not.toContain("NaN")
+  })
+
   it("keeps its English defaults equal to the catalog", () => {
     for (const [field, text] of Object.entries(numberStepperLabels)) {
       expect(en[`NumberStepper.${field}` as keyof typeof en]).toBe(text)
@@ -207,5 +220,67 @@ describe("numberStepperKey", () => {
     for (const key of ["Tab", "Enter", " ", "a", "Shift", "-", "+", "10", "٣"]) {
       expect(numberStepperKey(key, 4, RANGE, false)).toBeUndefined()
     }
+  })
+
+  it("rounds a fractional step up to at least 1", () => {
+    expect(numberStepperKey("ArrowUp", 4, { ...RANGE, step: 0.4 }, false)).toBe(5)
+  })
+
+  it("rounds a fractional step to the nearest whole number", () => {
+    expect(numberStepperKey("ArrowUp", 4, { ...RANGE, step: 2.6 }, false)).toBe(7)
+  })
+
+  it("steps by 1 when step is not a number", () => {
+    expect(numberStepperKey("ArrowUp", 4, { ...RANGE, step: NaN }, false)).toBe(5)
+  })
+
+  it("never lets the default large step fall below step", () => {
+    const range = { min: 0, max: 10, step: 3 }
+    expect(numberStepperKey("PageUp", 0, range, false)).toBe(3)
+  })
+
+  it("defaults the large step to a tenth of the range", () => {
+    const range = { min: 0, max: 100, step: 1 }
+    expect(numberStepperKey("PageUp", 0, range, false)).toBe(10)
+  })
+
+  it("raises a given large step that is below step to step", () => {
+    expect(numberStepperKey("PageUp", 0, { ...RANGE, step: 3, largeStep: 2 }, false)).toBe(3)
+  })
+
+  it("uses the default large step when largeStep is not a number", () => {
+    const range = { min: 0, max: 100, step: 1, largeStep: NaN }
+    expect(numberStepperKey("PageUp", 0, range, false)).toBe(10)
+  })
+
+  it("treats a value that is not a number as the minimum", () => {
+    expect(numberStepperKey("ArrowUp", NaN, RANGE, false)).toBe(1)
+    expect(numberStepperKey("Home", NaN, RANGE, false)).toBe(0)
+    for (const key of ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", "5"]) {
+      expect(numberStepperKey(key, NaN, RANGE, false)).not.toBeNaN()
+    }
+  })
+
+  it("changes nothing when min is above max", () => {
+    const range = { ...RANGE, min: 8, max: 2 }
+    for (const key of ["Home", "End", "ArrowUp", "PageUp", "5"]) {
+      expect(numberStepperKey(key, 3, range, false)).toBeUndefined()
+    }
+  })
+
+  it("changes nothing when min or max is not a finite number", () => {
+    for (const range of [{ ...RANGE, min: NaN }, { ...RANGE, max: Infinity }]) {
+      for (const key of ["Home", "End", "ArrowUp"]) {
+        expect(numberStepperKey(key, 3, range, false)).toBeUndefined()
+      }
+    }
+  })
+
+  it("rounds a fractional min up and a fractional max down", () => {
+    const range = { ...RANGE, min: 0.5, max: 9.5 }
+    expect(numberStepperKey("Home", 3, range, false)).toBe(1)
+    expect(numberStepperKey("End", 3, range, false)).toBe(9)
+    expect(numberStepperKey("0", 3, range, false)).toBeUndefined()
+    expect(numberStepperKey("9", 3, range, false)).toBe(9)
   })
 })

@@ -3,7 +3,7 @@ import { IconPlus, IconSpinner, IconXMark } from "@spy4x/preact-icons"
 import { fold, matchEntry, searchEntries } from "@spy4x/platform/universal/text"
 import { useSignal } from "@preact/signals"
 import type { ComponentChildren, JSX } from "preact"
-import { useEffect, useId, useRef } from "preact/hooks"
+import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks"
 import {
   comboboxKey,
   leavesCombobox,
@@ -34,6 +34,9 @@ import { useLabels } from "./i18n.tsx"
  * An `Escape` that closes an open list also stops there: it does not bubble on to a surrounding
  * `Modal`, so the first press closes the list and the second closes the dialog. A closed combobox
  * lets `Escape` bubble, so the dialog around it still closes on one press.
+ *
+ * Focus alone never opens the list, whether Tab, `autofocus` or code moved it; a click on the
+ * input, typing or an opening key below does.
  *
  * | Key                   | Closed                                    | Open                                    |
  * | --------------------- | ----------------------------------------- | --------------------------------------- |
@@ -236,12 +239,12 @@ export function nextComboboxState(
   const empty = count === 0
   const first = 0
   const last = count - 1
-  const keep = (): ComboboxKeyResult => ({ activeIndex, isOpen, handled: true })
   const next = (active: number, open: boolean): ComboboxKeyResult => ({
     activeIndex: active,
     isOpen: open,
     handled: true,
   })
+  const keep = () => next(activeIndex, isOpen)
   /** The first enabled index from `start` on, stepping by `step` and wrapping; `-1` for none. */
   const enabled = (start: number, step: 1 | -1) => {
     for (let i = 0; i < count; i++) {
@@ -321,19 +324,17 @@ export function comboboxKeyAction(
   count: number,
   isDisabled: (index: number) => boolean = () => false,
 ): ComboboxKeyAction {
-  const target = nextComboboxState(state, key, count, isDisabled)
-  const next: ComboboxState = { activeIndex: target.activeIndex, isOpen: target.isOpen }
+  const { activeIndex, isOpen } = nextComboboxState(state, key, count, isDisabled)
   const caret = key === "Home" || key === "End"
-  if (key === "Escape") {
-    return { state: next, preventDefault: true, stopPropagation: state.isOpen, select: -1 }
-  }
-  if (key === "Enter") {
-    const chosen = state.isOpen && state.activeIndex >= 0 && !isDisabled(state.activeIndex)
+  return {
+    state: { activeIndex, isOpen },
+    preventDefault: !caret || state.isOpen,
+    stopPropagation: key === "Escape" && state.isOpen,
+    // Enter leaves the list open when the highlighted row is disabled.
+    select: key === "Enter" && state.isOpen && !isOpen && state.activeIndex >= 0
       ? state.activeIndex
-      : -1
-    return { state: next, preventDefault: true, stopPropagation: false, select: chosen }
+      : -1,
   }
-  return { state: next, preventDefault: !caret || state.isOpen, stopPropagation: false, select: -1 }
 }
 
 /**
@@ -517,12 +518,15 @@ export interface ComboboxProps<T> extends ComboboxNamingProps {
    * and neither a click nor `Enter` selects it.
    */
   isItemDisabled?: (item: T) => boolean
+  /** Locks the whole field, closes the list and ignores any pending Create result. */
+  disabled?: boolean
+  /** Decorative icon before the selected label. Hidden while searching or empty. */
+  start?: ComponentChildren
   /** Shown in the input while nothing is selected. English default, `"Choose…"`; override at will. */
   placeholder?: string
   /**
-   * Renders `autofocus` on the input, so a `Modal` focuses it on open. That first focus leaves the
-   * list closed, so it does not cover the dialog; typing, an arrow key or a click opens it, and
-   * every later focus opens it as usual.
+   * Renders `autofocus` on the input, so a `Modal` focuses it on open. Like any focus, it leaves
+   * the list closed; typing, an arrow key or a click opens it.
    */
   autoFocus?: boolean
   /**
@@ -721,53 +725,40 @@ const COMBOBOX_LABELS = {
  * It has no `name` and posts nothing in a form: read its value from the caller's own state, not
  * from the form's data.
  */
-export function Combobox<T>({
-  items,
-  value = null,
-  onChange,
-  getLabel,
-  filter,
-  aliasesOf,
-  groupOf,
-  isGroupLead,
-  groupedLabel: groupedLabelProp,
-  onCreate,
-  createLabel: createLabelProp,
-  createOnlyMessage: createOnlyMessageProp,
-  createErrorMessage: createErrorMessageProp,
-  renderOption,
-  isItemDisabled,
-  placeholder: placeholderProp,
-  autoFocus,
-  emptyMessage: emptyMessageProp,
-  countMessage: countMessageProp,
-  loading = false,
-  loadingMessage: loadingMessageProp,
-  id: callerId,
-  ariaLabel,
-  "aria-labelledby": ariaLabelledBy,
-  showClearButton = true,
-  clearLabel: clearLabelProp,
-  query: controlledQuery,
-  onQueryChange,
-  required = false,
-  requiredMessage: requiredMessageProp,
-  "aria-describedby": callerDescribedBy,
-  "aria-invalid": callerInvalid,
-  class: className,
-  inputClass,
-  listboxClass,
-}: ComboboxProps<T>): JSX.Element {
+export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
+  const {
+    items,
+    value = null,
+    onChange,
+    getLabel,
+    filter,
+    aliasesOf,
+    groupOf,
+    isGroupLead,
+    onCreate,
+    renderOption,
+    isItemDisabled,
+    disabled = false,
+    start,
+    loading = false,
+    ariaLabel,
+    "aria-labelledby": ariaLabelledBy,
+    showClearButton = true,
+    query: controlledQuery,
+    onQueryChange,
+    required = false,
+    "aria-invalid": callerInvalid,
+  } = props
   const text = useLabels("Combobox", COMBOBOX_LABELS, {
-    placeholder: placeholderProp,
-    count: countMessageProp,
-    loading: loadingMessageProp,
-    clear: clearLabelProp,
-    required: requiredMessageProp,
-    create: createLabelProp,
-    createOnly: createOnlyMessageProp,
-    createError: createErrorMessageProp,
-    inGroup: groupedLabelProp,
+    placeholder: props.placeholder,
+    count: props.countMessage,
+    loading: props.loadingMessage,
+    clear: props.clearLabel,
+    required: props.requiredMessage,
+    create: props.createLabel,
+    createOnly: props.createOnlyMessage,
+    createError: props.createErrorMessage,
+    inGroup: props.groupedLabel,
   }, {
     count: ["count"],
     create: ["query"],
@@ -775,21 +766,13 @@ export function Combobox<T>({
     createError: ["query"],
     inGroup: ["label", "group"],
   })
-  const placeholder = text.placeholder
-  const emptyMessage = emptyMessageProp ?? text.empty
-  const countMessage = text.count
-  const loadingMessage = text.loading
-  const clearLabel = text.clear
+  const emptyMessage = props.emptyMessage ?? text.empty
   const requiredMessage = text.required
   const generatedId = useId()
-  const id = callerId ?? generatedId
+  const id = props.id ?? generatedId
   const rootRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
-  /** `true` while the clear button moves focus back to the input, which then opens nothing. */
-  const quietFocus = useRef(false)
-  /** `true` until the first focus of an `autoFocus` input, the one `autofocus` gives it. */
-  const autofocusPending = useRef(autoFocus === true)
   /** Whether the last render had nothing to show, so the next one can tell arrival from a change. */
   const wasEmpty = useRef(true)
   /** Whether the open list has already shown a highlight, so the next one is a move, not an open. */
@@ -797,29 +780,23 @@ export function Combobox<T>({
   const draftQuery = useSignal("")
   const isOpen = useSignal(false)
   const activeIndex = useSignal(-1)
-  /** `true` while a promise `onCreate` returned is pending. */
-  const creating = useSignal(false)
+  /** Identity of the current Create attempt, invalidated when the field is disabled. */
+  const pendingCreate = useSignal<symbol | null>(null)
+  const creating = pendingCreate.value !== null
   /** The failed create's message, shown under the field until the next keystroke. */
   const createError = useSignal<string | null>(null)
   const getText = getLabel ?? defaultGetLabel
   const isDisabled = (item: T) => isItemDisabled?.(item) === true
 
-  const draft = controlledQuery ?? draftQuery.value
+  const draft = disabled ? "" : controlledQuery ?? draftQuery.value
   /** The list for any query, through the caller's `filter` when given: what the input handler needs. */
   const visibleItems = (text: string) =>
-    (filter ?? ((all: readonly T[], query: string) => filterItems(all, query, getText, aliasesOf)))(
-      items,
-      text,
-    )
+    filter ? filter(items, text) : filterItems(items, text, getText, aliasesOf)
   /**
-   * The option rows for a filtered list, in the order they are drawn: each section's lead, then its
-   * members. A lead the query did not match is among them as context, so the rows can outnumber the
-   * matches.
+   * A section's lead precedes its members even when only a member matched the query.
    */
-  const rowsOf = (list: readonly T[]) =>
-    comboboxSections(list, items, groupOf, isGroupLead).flatMap((section) =>
-      section.lead === undefined ? section.items : [section.lead, ...section.items]
-    )
+  const rowsOf = ({ lead, items }: ComboboxSection<T>) =>
+    lead === undefined ? items : [lead, ...items]
   /** Whether a query gets the Create row: a create handler, and no item already called that. */
   const offersCreate = (text: string) => {
     const wanted = fold(text.trim())
@@ -829,11 +806,10 @@ export function Combobox<T>({
   // While an input method composes, the list stays filtered by the text from before it began.
   const query = useComposedQuery(inputRef, draft, (text) => onTyped(text))
   const visible = visibleItems(query)
-  const sections = comboboxSections(visible, items, groupOf, isGroupLead)
-  const rows = sections.flatMap((section) =>
-    section.lead === undefined ? section.items : [section.lead, ...section.items]
-  )
-  const creates = !loading && offersCreate(query)
+  const sectionsFor = (list: readonly T[]) => comboboxSections(list, items, groupOf, isGroupLead)
+  const sections = sectionsFor(visible)
+  const rows = sections.flatMap(rowsOf)
+  const creates = !disabled && !loading && offersCreate(query)
   /** Index of the Create row: after every option. */
   const createIndex = rows.length
   const rowCount = rows.length + (creates ? 1 : 0)
@@ -894,8 +870,7 @@ export function Combobox<T>({
    * below — none of them fires on the way down, because there is nothing for them to do.
    */
   const active = activeIndex.value >= rowCount ? -1 : activeIndex.value
-  // Which channel names this combobox, so each of the two labelled elements picks a consistent one.
-  const named = naming({ ariaLabel, "aria-labelledby": ariaLabelledBy })
+  const named = naming(props)
   const missing = required && !hasSelection
 
   // The browser's own validation carries the rule, as it does for a native `required`: while a
@@ -972,11 +947,12 @@ export function Combobox<T>({
    * item the new query still leaves. Without this, Enter right after typing would select nothing.
    */
   const onTyped = (text: string) => {
+    if (disabled) return
     setQuery(text)
     createError.value = null
     const remaining = visibleItems(text)
     const best = typingState(remaining, isDisabled).activeIndex
-    const textRows = rowsOf(remaining)
+    const textRows = sectionsFor(remaining).flatMap(rowsOf)
     // The best match, wherever its group put it; else the Create row, when it is all there is.
     const highlight = best >= 0
       ? textRows.indexOf(remaining[best])
@@ -1003,6 +979,24 @@ export function Combobox<T>({
   }
 
   const close = () => apply({ isOpen: false, activeIndex: -1 })
+  // Disabling cancels the interaction without asking a search caller to fetch again.
+  useLayoutEffect(() => {
+    if (!disabled) return
+    isOpen.value = false
+    activeIndex.value = -1
+    draftQuery.value = ""
+    createError.value = null
+    pendingCreate.value = null
+  }, [disabled])
+  // Runs once, after hydration. Preact does not overwrite an input's `value` while hydrating, so
+  // text typed before the bundle ran is still in the field and unknown to `draft`. Take it as a
+  // keystroke. Unfocused, it stays as the draft, but only while no selection hides it.
+  useEffect(() => {
+    const text = inputRef.current?.value ?? ""
+    if (disabled || controlledQuery !== undefined || text === inputValue) return
+    if (document.activeElement === inputRef.current) onTyped(text)
+    else if (!hasSelection) setQuery(text)
+  }, [])
   useDismiss(rootRef, isOpen.value, close)
 
   /**
@@ -1022,7 +1016,8 @@ export function Combobox<T>({
   const openList = () => {
     const clears = controlledQuery === undefined && !isOpen.value
     if (clears) setQuery("")
-    apply(openingState(items, selectedIndex, clears ? rowsOf(visibleItems("")) : rows, isDisabled))
+    const options = clears ? sectionsFor(visibleItems("")).flatMap(rowsOf) : rows
+    apply(openingState(items, selectedIndex, options, isDisabled))
   }
 
   const select = (item: T) => {
@@ -1040,7 +1035,7 @@ export function Combobox<T>({
    * clears the error.
    */
   const create = async () => {
-    if (!onCreate || creating.value) return
+    if (!onCreate || pendingCreate.peek()) return
     const wanted = trimmedQuery
     const fail = () => {
       createError.value = text.createError(wanted)
@@ -1054,14 +1049,19 @@ export function Combobox<T>({
       return fail()
     }
     if (result instanceof Promise) {
-      creating.value = true
+      const attempt = Symbol()
+      pendingCreate.value = attempt
       try {
         result = await result
       } catch {
-        return fail()
-      } finally {
-        creating.value = false
+        if (pendingCreate.peek() === attempt) {
+          pendingCreate.value = null
+          fail()
+        }
+        return
       }
+      if (pendingCreate.peek() !== attempt) return
+      pendingCreate.value = null
     }
     createError.value = null
     if (result !== undefined) onChange(result as T)
@@ -1158,24 +1158,37 @@ export function Combobox<T>({
     messageInPanel && listboxPanelClasses,
   )
 
-  const inputValue = isOpen.value || createError.value !== null
-    ? draft
-    : hasSelection
-    ? closedText(items[selectedIndex])
-    : draft
+  const searching = isOpen.value || createError.value !== null
+  const showStart = Boolean(start) && hasSelection && !searching
+  const CreateIcon = creating ? IconSpinner : IconPlus
+  const inputValue = searching ? draft : hasSelection ? closedText(items[selectedIndex]) : draft
 
   return (
-    <div class={join("relative", className)} ref={rootRef}>
-      <div class="relative flex items-center">
+    <div class={join("relative", props.class)} ref={rootRef}>
+      <div class={join("relative flex items-center", disabled && "opacity-50")}>
+        {showStart && (
+          <span
+            class="pointer-events-none absolute start-3 size-4 text-muted"
+            inert
+            aria-hidden="true"
+          >
+            {start}
+          </span>
+        )}
         <input
           ref={inputRef}
           id={id}
-          class={join("pc-input font-normal tracking-normal pe-16", inputClass)}
+          class={join(
+            "pc-input font-normal tracking-normal pe-16 disabled:cursor-not-allowed",
+            showStart && "ps-8",
+            props.inputClass,
+          )}
+          disabled={disabled}
           type="text"
           role="combobox"
           value={inputValue}
-          placeholder={placeholder}
-          autofocus={autoFocus}
+          placeholder={text.placeholder}
+          autofocus={props.autoFocus}
           aria-label={ariaLabel}
           aria-labelledby={ariaLabelledBy}
           // Described by the region while the empty message is what it holds, and never while the
@@ -1190,7 +1203,7 @@ export function Combobox<T>({
           // never carries a count, so while `answersEmpty` holds the region's text is exactly the
           // empty message and nothing else.
           aria-describedby={[
-            callerDescribedBy,
+            props["aria-describedby"],
             answersEmpty ? statusId : undefined,
             createError.value !== null ? errorId : undefined,
           ].filter(Boolean).join(" ") || undefined}
@@ -1207,6 +1220,9 @@ export function Combobox<T>({
           })}
           aria-autocomplete="list"
           autocomplete="off"
+          // The input holds an option's label or a search query, never prose: a spell-check
+          // underline there only marks codes and names as typos.
+          spellcheck={false}
           onInput={(event) => {
             const text = event.currentTarget.value
             if (!isComposingInput(event)) return onTyped(text)
@@ -1216,36 +1232,26 @@ export function Combobox<T>({
             setQuery(text)
             isOpen.value = true
           }}
-          onFocus={() => {
-            // Focus opens the list with the same starting highlight, which is what makes a click on
-            // the input behave like the ARIA combobox pattern expects. The focus `autofocus` gives
-            // on mount, or when a `Modal` opens, is no request for the list: opened there, it
-            // covered the dialog's buttons. A click still opens it, through `onClick`.
-            if (autofocusPending.current) {
-              autofocusPending.current = false
-              return
-            }
-            if (!quietFocus.current) openList()
-          }}
-          onClick={() => {
-            // A second click while the input already has focus fires no `onFocus`, so reopening has
-            // to hang off the click as well.
-            openList()
-          }}
+          // Focus alone opens nothing, whatever moved it: Tab, `autofocus`, or a form's code that
+          // focuses an invalid field after a refused save, where an open list covered the error
+          // and emptied the field. A click, typing or an arrow key is the request, as in the ARIA
+          // editable combobox examples and a native select.
+          onClick={openList}
           onKeyDown={handleKeyDown}
           // Only one thing counts as "still here": focus staying on the input. A `Tab` from the input
           // can land on a descendant, the clear button, and that is a leave, not a stay.
           onBlur={(event) => {
+            if (event.currentTarget.disabled) return
             if (!leavesCombobox(event.currentTarget, event.relatedTarget as Node | null)) return
             close()
           }}
         />
         <div class="absolute inset-y-0 end-3 flex items-center gap-1">
-          {showClearButton && (hasSelection || hasText) && (
+          {!disabled && showClearButton && (hasSelection || hasText) && (
             <button
               type="button"
-              class="btn-input-icon size-7 text-placeholder hover:text-muted"
-              aria-label={clearLabel}
+              class="btn-input-icon size-7 text-placeholder hover:text-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus"
+              aria-label={text.clear}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => {
                 onChange(null)
@@ -1253,10 +1259,8 @@ export function Combobox<T>({
                 setQuery("")
                 if (isOpen.value) close()
                 // The button goes with the selection, so focus would fall to the page. It returns
-                // to the input, without opening the list: this render still holds the old choice.
-                quietFocus.current = true
+                // to the input, where focus opens nothing.
                 inputRef.current?.focus()
-                quietFocus.current = false
               }}
             >
               <IconXMark class="size-4" />
@@ -1269,8 +1273,7 @@ export function Combobox<T>({
         id={listboxId}
         ref={listRef}
         role="listbox"
-        aria-label={named === "aria-label" ? ariaLabel : undefined}
-        aria-labelledby={named === "aria-labelledby" ? ariaLabelledBy : undefined}
+        {...(named && { [named]: ariaLabelledBy || ariaLabel })}
         // The `hidden` attribute, not a `hidden` utility: the popup then disappears on markup alone,
         // without the stylesheet, and cannot be shown by a utility the caller adds.
         hidden={!isOpen.value || messageInPanel}
@@ -1278,13 +1281,12 @@ export function Combobox<T>({
         // its `max-h-60` took the `Tab` meant for the next control; closing on that blur hid the
         // list, and focus fell to the page body. Focus stays on the input, as the pattern wants.
         tabIndex={-1}
-        class={join(listboxClasses, listboxClass)}
+        class={join(listboxClasses, props.listboxClass)}
       >
         {sections.map((section, sectionIndex) => {
           const first = rows.indexOf(section.lead ?? section.items[0])
           const lead = section.lead
-          const options = lead === undefined ? section.items : [lead, ...section.items]
-          const drawn = options.map((item, offset) =>
+          const drawn = rowsOf(section).map((item, offset) =>
             option(item, first + offset, {
               lead: lead !== undefined && offset === 0,
               indent: lead !== undefined && offset > 0,
@@ -1319,23 +1321,21 @@ export function Combobox<T>({
             id={comboboxOptionId(id, createIndex)}
             role="option"
             aria-selected={false}
-            aria-disabled={creating.value || undefined}
-            aria-busy={creating.value || undefined}
+            aria-disabled={creating || undefined}
+            aria-busy={creating || undefined}
             data-active={active === createIndex || undefined}
             class={join(
               listboxOptionClass({
                 active: active === createIndex,
                 selected: false,
-                disabled: creating.value,
+                disabled: creating,
               }),
               rows.length > 0 ? "border-t border-subtle" : undefined,
             )}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => void create()}
           >
-            {creating.value
-              ? <IconSpinner class="size-4 shrink-0 text-muted" />
-              : <IconPlus class="size-4 shrink-0 text-muted" />}
+            <CreateIcon class="size-4 shrink-0 text-muted" />
             <span class="min-w-0">{text.create(trimmedQuery)}</span>
           </li>
         )}
@@ -1364,9 +1364,9 @@ export function Combobox<T>({
       */
       }
       <div id={statusId} role="status" aria-live="polite" aria-atomic="true">
-        {answersLoading && <p class={messageClass}>{loadingMessage}</p>}
+        {answersLoading && <p class={messageClass}>{text.loading}</p>}
         {answersEmpty && <p class={messageClass}>{content.emptyMessage}</p>}
-        {announcesCount && <span class="sr-only">{countMessage(visible.length)}</span>}
+        {announcesCount && <span class="sr-only">{text.count(visible.length)}</span>}
         {answersCreateOnly && <span class="sr-only">{text.createOnly(trimmedQuery)}</span>}
       </div>
       {createError.value !== null && (

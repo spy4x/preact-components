@@ -1,7 +1,9 @@
 import type { CurrencyOption } from "@spy4x/platform/universal/money-core"
 import { searchEntries } from "@spy4x/platform/universal/text"
 import type { JSX } from "preact"
+import { useContext } from "preact/hooks"
 import { Combobox } from "./combobox.tsx"
+import { FieldLabelTarget } from "./field-internals.ts"
 import { useLabels } from "./i18n.tsx"
 
 /** A query with a letter or a digit; anything else is symbols, which a word search folds away. */
@@ -153,7 +155,11 @@ export interface CurrencyFieldProps {
   recent?: readonly string[]
   /** `id` of the search input, for a `<label for>`; `Field` sets it. */
   id?: string
-  /** Accessible name when no visible label names the field. Default `"Currency"`, translated. */
+  /**
+   * Accessible name when no visible label names the field. Default `"Currency"`, translated. Left
+   * off while `aria-labelledby` is set or a `Field`'s label points at `id`, so the name a person
+   * hears is the label they see.
+   */
   ariaLabel?: string
   /** `id` of the visible label that names the field; it wins over `ariaLabel`. */
   "aria-labelledby"?: string
@@ -166,8 +172,8 @@ export interface CurrencyFieldProps {
   /** Shown while nothing is chosen. Default `"Code, name or symbol"`, translated. */
   placeholder?: string
   /**
-   * Renders `autofocus` on the input, so a `Modal` focuses it on open. That first focus leaves the
-   * list closed; typing, an arrow key or a click opens it.
+   * Renders `autofocus` on the input, so a `Modal` focuses it on open. Like any focus, it leaves
+   * the list closed; typing, an arrow key or a click opens it.
    */
   autoFocus?: boolean
   /** How a chosen currency reads in the closed field. Default `"Euro (EUR)"`, translated. */
@@ -234,6 +240,8 @@ export function CurrencyField(
     clear: clearLabel,
     required: requiredMessage,
   }, { option: ["name", "code"], empty: ["query"], count: ["count"] })
+  const fieldLabelTarget = useContext(FieldLabelTarget)
+  const named = labelledBy !== undefined || (id !== undefined && fieldLabelTarget === id)
   const chosen = value === null ? null : options.find((option) => option.code === value) ?? null
   return (
     <Combobox<CurrencyOption>
@@ -245,6 +253,8 @@ export function CurrencyField(
       renderOption={(option) => {
         const note = optionNote?.(option)
         const symbol = rowSymbolOf(option)
+        // `bdi` isolates the symbol and takes its direction from its first strong letter, so "A$"
+        // stays "A$" on a right-to-left page and an Arabic symbol stays right to left.
         return (
           <span class="flex w-full items-baseline gap-3">
             <span class="min-w-[4ch] font-medium tabular-nums">{option.code}</span>
@@ -252,12 +262,12 @@ export function CurrencyField(
               <span class="block">{option.name}</span>
               {note && <span class="block text-sm font-normal text-muted" data-note>{note}</span>}
             </span>
-            {symbol && <span class="text-muted" aria-hidden="true">{symbol}</span>}
+            {symbol && <bdi class="text-muted" aria-hidden="true">{symbol}</bdi>}
           </span>
         )
       }}
       id={id}
-      ariaLabel={labelledBy ? undefined : text.label}
+      ariaLabel={named ? undefined : text.label}
       aria-labelledby={labelledBy}
       required={required}
       requiredMessage={text.required}

@@ -35,10 +35,11 @@ Need → component → where to see it used. `ui/` is `@spy4x/preact-ui`, `syste
 - A form → `EnhancedForm` (`ui/enhanced-form.tsx`). Example: `ui-guide/sections/enhanced-forms.tsx`.
   Its `onSubmit(data)` holds only controls with a `name`: `Input`, `Textarea`, `Select`,
   `PasswordInput`, `Checkbox`, `Radio`, `RadioGroup`, `RadioChips`, `SwatchChips`, `Slider`,
-  `IconPicker`, `FileInput` (not with `appearance="button"`), `ListField`, `MoneyInput` and `ColorField` (a swatch only). `TagInput`,
-  `Combobox`, `CurrencyField`, `ToggleSwitch`, `ToggleField`, `DateTimeField`, `DateRangePicker`,
-  `NumberStepper`, `OnOffButtons`, `SegmentedControl` and `ToggleChips` post nothing: read them from
-  your own state.
+  `IconPicker`, `FileInput` (not with `appearance="button"`), `ListField`, `MoneyInput`,
+  `ToggleSwitch` and `ToggleField` (`"on"` while on and enabled), and `ColorField` (the chosen
+  `#rrggbb`, empty when none). `TagInput`, `Combobox`, `CurrencyField`, `DateTimeField`,
+  `DateRangePicker`, `NumberStepper`, `OnOffButtons`, `SegmentedControl` and `ToggleChips` post
+  nothing: read them from your own state.
 - An email sign-up on a public page → `SubscribeForm` (`ui/subscribe-form.tsx`). Example:
   `ui-guide/sections/enhanced-forms.tsx`.
 - A bot check on a public form that mails a typed address → `Turnstile`, or `turnstileField` on a
@@ -70,6 +71,10 @@ Need → component → where to see it used. `ui/` is `@spy4x/preact-ui`, `syste
 - How a page or a setting works, with worked examples, read and closed → `HelpPopover`
   (`ui/help-popover.tsx`); no JavaScript needed. A form or a decision is a `Modal`; one short hint
   on a control is a `Tooltip` (`ui/tooltip.tsx`). Example: `ui-guide/sections/feedback.tsx`.
+- Facts and quick actions for a named thing in a list, shown when a mouse rests on its name →
+  `HoverCard` (`ui/hover-card.tsx`): the thing's name as a title, facts the row does not show,
+  ghost-button actions, none destructive. Never the only way to an action, since touch never opens
+  it: the row's menu has them too. Example: `ui-guide/sections/hover-card.tsx`.
 - A menu of actions → `Dropdown` and `DropdownItem` (`ui/dropdown.tsx`). Example:
   `ui-guide/sections/crud.tsx`.
 - A toast → `Toastr` (`ui/toastr.tsx`) fed by `createToastStore` (`signals/toast.ts`). Example:
@@ -97,5 +102,7 @@ Need → component → where to see it used. `ui/` is `@spy4x/preact-ui`, `syste
   (`ui/error-state.tsx`). Example: `ui-guide/sections/feedback.tsx`.
 - One item of a queue to answer (a decision, a question, a to-do) → `DecisionCard`
   (`ui/decision-card.tsx`). Example: `ui-guide/sections/decision-card.tsx`.
+- Many rows to work through, each with a next step → the "work queue" pattern, built from
+  `Dropdown`, `Field` and `Toastr`: [design language](./design-language.md#component-patterns).
 - A record's details → `FactList` (`ui/fact-list.tsx`). Example:
   `ui-guide/sections/content-blocks.tsx`.

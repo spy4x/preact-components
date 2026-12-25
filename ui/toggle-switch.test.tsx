@@ -14,9 +14,11 @@ describe("ToggleSwitch", () => {
     expect(off).toContain('aria-checked="false"')
   })
 
-  it("colours the track by state", () => {
+  it("uses the strong border colour for the off track and the selected fill for on", () => {
     expect(render(<ToggleSwitch value onChange={() => {}} />)).toMatch(/[" ]bg-selected[" ]/)
-    expect(render(<ToggleSwitch value={false} onChange={() => {}} />)).toContain("bg-track")
+    expect(render(<ToggleSwitch value={false} onChange={() => {}} />)).toContain(
+      "bg-[var(--color-border-strong,oklch(0.64_0.025_264.364))]",
+    )
   })
 
   it("slides the knob by state", () => {
@@ -139,7 +141,43 @@ describe("ToggleSwitch", () => {
   it("defaults to type button so it never submits a form", () => {
     expect(render(<ToggleSwitch value onChange={() => {}} />)).toContain('type="button"')
   })
+
+  it("posts on under its name while on, through a hidden input beside the button", () => {
+    const html = render(<ToggleSwitch value name="x" onChange={() => {}} />)
+    const inputs = hiddenInputs(html)
+
+    expect(inputs).toHaveLength(1)
+    expect(inputs[0]).toContain('name="x"')
+    expect(inputs[0]).toContain('value="on"')
+    expect(inputs[0]).not.toContain("disabled")
+    // A sibling, never a child: an input inside a `<button>` is invalid markup.
+    expect(html).toMatch(/<\/button><input\b/)
+  })
+
+  it("posts nothing while off, as an unchecked checkbox does", () => {
+    expect(hiddenInputs(render(<ToggleSwitch value={false} name="x" onChange={() => {}} />)))
+      .toEqual([])
+  })
+
+  it("posts nothing while disabled, as a disabled checkbox does", () => {
+    expect(hiddenInputs(render(<ToggleSwitch value disabled name="x" onChange={() => {}} />)))
+      .toEqual([])
+  })
+
+  it("posts nothing without a name", () => {
+    expect(hiddenInputs(render(<ToggleSwitch value onChange={() => {}} />))).toEqual([])
+  })
 })
+
+/**
+ * The hidden inputs in a rendered switch.
+ *
+ * @param html The switch rendered to a string.
+ * @returns Each `<input type="hidden" …>` opening tag, in document order; empty when there is none.
+ */
+function hiddenInputs(html: string): string[] {
+  return [...html.matchAll(/<input\b[^>]*type="hidden"[^>]*>/g)].map((match) => match[0])
+}
 
 /**
  * The click handler the switch put on its `<button>`.

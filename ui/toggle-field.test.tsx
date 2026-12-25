@@ -281,6 +281,14 @@ describe("ToggleField", () => {
     expect(html.indexOf("Archive</label>")).toBeLessThan(html.indexOf("<button"))
     expect(html.indexOf("<button")).toBeLessThan(html.indexOf("Hidden from the active list"))
   })
+
+  it("hands its name to the switch, so an on row posts under it", () => {
+    const html = render(
+      <ToggleField id="archive" label="Archive" name="archived" value onChange={onChange} />,
+    )
+
+    expect(html).toMatch(/<input\b[^>]*type="hidden"[^>]*name="archived"[^>]*value="on"/)
+  })
 })
 
 /**

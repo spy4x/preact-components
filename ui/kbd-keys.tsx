@@ -46,10 +46,31 @@ export interface KbdLabels {
   right: string
   /** The word between the presses of a sequence such as `"g t"`, read as "G then T". */
   then: string
+  /**
+   * The `+` key's text outside Apple platforms, so Ctrl and `+` read "Ctrl+Plus", not "Ctrl++";
+   * on Apple platforms the name of its `+` glyph. Optional, so a full set written before it
+   * existed still type-checks; left out, it is "Plus".
+   */
+  plus?: string
+  /**
+   * The Page Up key's text. Optional, so a full set written before it existed still type-checks;
+   * left out, it is "Page Up".
+   */
+  pageUp?: string
+  /**
+   * The Page Down key's text. Optional, so a full set written before it existed still type-checks;
+   * left out, it is "Page Down".
+   */
+  pageDown?: string
+  /**
+   * The context menu key's text. Optional, so a full set written before it existed still
+   * type-checks; left out, it is "Menu".
+   */
+  contextMenu?: string
 }
 
 /** English defaults for every {@link KbdLabels} entry. */
-export const KBD_LABELS: Readonly<KbdLabels> = {
+export const KBD_LABELS: Readonly<Required<KbdLabels>> = {
   command: "Command",
   control: "Control",
   option: "Option",
@@ -68,6 +89,10 @@ export const KBD_LABELS: Readonly<KbdLabels> = {
   left: "Left arrow",
   right: "Right arrow",
   then: "then",
+  plus: "Plus",
+  pageUp: "Page Up",
+  pageDown: "Page Down",
+  contextMenu: "Menu",
 }
 
 /** How one key of a combination is drawn: what is on the key, and its name when that is a glyph. */
@@ -86,6 +111,9 @@ const WORD_KEYS: Readonly<Record<string, keyof KbdLabels>> = {
   tab: "tab",
   backspace: "backspace",
   delete: "delete",
+  pageup: "pageUp",
+  pagedown: "pageDown",
+  contextmenu: "contextMenu",
 }
 
 /** Arrow keys: the glyph on the key and the label that names it. */
@@ -100,7 +128,8 @@ const ARROW_KEYS: Readonly<Record<string, [string, keyof KbdLabels]>> = {
  * The faces of every key in a combination, modifiers first, in the order the platform
  * writes them: ⌃ ⌥ ⇧ ⌘ on Apple platforms, Ctrl Alt Shift Meta elsewhere.
  *
- * `mod` becomes ⌘ (named "Command") on Apple platforms and Ctrl elsewhere.
+ * `mod` becomes ⌘ (named "Command") on Apple platforms and Ctrl elsewhere. The `+` key is the
+ * word Plus outside Apple platforms, and the glyph `+` named Plus on them: see {@link KbdLabels.plus}.
  *
  * @param keys The combination, such as `"mod+shift+k"`, written the way `useHotkeys` takes it.
  * @param apple Whether to draw Apple's modifier glyphs.
@@ -123,7 +152,7 @@ export function keyFaces(keys: string, apple: boolean, labels: KbdLabels = KBD_L
     if (hotkey.shift) faces.push({ text: labels.shift })
     if (meta) faces.push({ text: labels.meta })
   }
-  faces.push(keyFace(hotkey.key, labels))
+  faces.push(keyFace(hotkey.key, apple, labels))
   return faces
 }
 
@@ -139,9 +168,13 @@ export function sequenceSteps(keys: string): string[] {
 }
 
 /** The face of the one key that is not a modifier. */
-function keyFace(key: string, labels: KbdLabels): KeyFace {
+function keyFace(key: string, apple: boolean, labels: KbdLabels): KeyFace {
+  if (key === "+") {
+    const plus = labels.plus ?? KBD_LABELS.plus
+    return apple ? { text: "+", name: plus } : { text: plus }
+  }
   const word = WORD_KEYS[key]
-  if (word !== undefined) return { text: labels[word] }
+  if (word !== undefined) return { text: labels[word] ?? KBD_LABELS[word] }
   const arrow = ARROW_KEYS[key]
   if (arrow !== undefined) return { text: arrow[0], name: labels[arrow[1]] }
   if (key.length === 1 || /^f\d+$/.test(key)) return { text: key.toUpperCase() }
@@ -150,10 +183,13 @@ function keyFace(key: string, labels: KbdLabels): KeyFace {
 
 /** The classes of one key. */
 export const KEY_CLASS =
-  "inline-flex h-6 min-w-6 items-center justify-center rounded border border-control bg-canvas px-1 font-mono text-xs font-medium text-foreground shadow-raised"
+  "inline-flex h-6 min-w-6 items-center justify-center rounded border border-control bg-canvas px-1 font-mono whitespace-nowrap text-xs font-medium text-foreground shadow-raised"
+
+/** Layout of a combination, before choosing the separator's colour. */
+export const GROUP_LAYOUT = "inline-flex items-center gap-1 text-xs"
 
 /** The classes of the outer `<kbd>` around a combination of several keys. */
-export const GROUP_CLASS = "inline-flex items-center gap-1 text-xs text-muted"
+export const GROUP_CLASS = `${GROUP_LAYOUT} text-muted`
 
 /** The classes of the outer `<kbd>` around a sequence of presses. */
 export const SEQUENCE_CLASS = "text-xs text-muted"
@@ -191,9 +227,11 @@ export function KbdKeys({ faces, apple, singleClass, groupClass }: KbdKeysProps)
 function KeyCap({ face, class: className }: { face: KeyFace; class: string }): JSX.Element {
   // Left to right whatever the page's direction: a right-to-left page would mirror [ into ].
   if (face.name === undefined) return <kbd class={className} dir="ltr">{face.text}</kbd>
+  // Request text presentation: without it axe cannot judge the contrast of ⌘ ⇧ ⌥ ⌃ and arrows.
+  const glyph = face.text === "+" ? face.text : face.text + "\uFE0E"
   return (
     <kbd class={className} dir="ltr" title={face.name}>
-      <span aria-hidden="true">{face.text}</span>
+      <span aria-hidden="true">{glyph}</span>
       <span class="sr-only">{face.name}</span>
     </kbd>
   )

@@ -30,6 +30,12 @@ interface ToggleSwitchBaseProps {
    * switch is on or off, never empty, so `Field`'s `required` does nothing here.
    */
   "aria-invalid"?: boolean | string
+  /**
+   * Form field name. When given, a hidden input beside the button posts `name=on` while the switch
+   * is on and enabled, and nothing while it is off or disabled, the way a native checkbox posts.
+   * Without it nothing is posted.
+   */
+  name?: string
   class?: string
 }
 
@@ -101,8 +107,9 @@ const knobOffDark = "dark:bg-foreground"
  * control is a *hint* rather than a constraint, and a caller who forwarded `onChange` into a store
  * would flip it. The control owns this because it is the only thing that knows its own `disabled`.
  *
- * It has no `name` and posts nothing in a form: read its value from the caller's own state, not
- * from the form's data.
+ * **A named switch posts like a checkbox.** A `<button>` posts nothing, so `name` adds a hidden
+ * input beside it. That input needs no wait for hydration: before hydration a click does nothing,
+ * so the server-rendered state is the one the person sees and the one that posts.
  */
 export function ToggleSwitch(
   {
@@ -116,17 +123,18 @@ export function ToggleSwitch(
     "aria-labelledby": ariaLabelledBy,
     "aria-describedby": ariaDescribedBy,
     "aria-invalid": ariaInvalid,
+    name,
     class: className,
   }: ToggleSwitchProps,
 ): JSX.Element {
-  return (
+  const control = (
     <button
       type="button"
       id={id}
       class={cn(
         track,
         hitArea,
-        value ? "bg-selected" : "bg-track",
+        value ? "bg-selected" : "bg-[var(--color-border-strong,oklch(0.64_0.025_264.364))]",
         className,
       )}
       role="switch"
@@ -152,5 +160,12 @@ export function ToggleSwitch(
         )}
       />
     </button>
+  )
+  if (name === undefined) return control
+  return (
+    <>
+      {control}
+      {value && !disabled && <input type="hidden" name={name} value="on" />}
+    </>
   )
 }

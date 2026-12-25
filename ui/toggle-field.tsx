@@ -62,6 +62,8 @@ interface ToggleFieldBaseProps {
   required?: boolean
   /** Dims the label and disables the switch itself. */
   disabled?: boolean
+  /** Form field name, handed to the switch: the row posts `name=on` while on and enabled. */
+  name?: string
   /** Extra utilities on the wrapper, typically the grid span of the row. */
   class?: string
 }
@@ -84,9 +86,6 @@ const hintText = "mt-2 text-sm text-muted"
  *
  * No `@throws`: the control is a component, not a cloned element, so there is no child to validate —
  * unlike `Field`, whose `wireElement` throws when it is handed something it cannot put an `id` on.
- *
- * It has no `name` and posts nothing in a form: read its value from the caller's own state, not
- * from the form's data.
  */
 export function ToggleField({
   id,
@@ -98,6 +97,7 @@ export function ToggleField({
   error,
   required,
   disabled,
+  name,
   class: className,
 }: ToggleFieldProps): JSX.Element {
   const message = typeof error === "string" && error.length > 0 ? error : undefined
@@ -145,6 +145,7 @@ export function ToggleField({
           value={value}
           onChange={report}
           disabled={disabled}
+          name={name}
           id={id}
           aria-labelledby={labelId}
           aria-describedby={describedBy}

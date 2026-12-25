@@ -41,7 +41,7 @@ describe("keyFaces", () => {
         { text: "Space" },
         { text: "Enter" },
         { text: "F2" },
-        { text: "Pagedown" },
+        { text: "Page Down" },
         { text: "?" },
       ])
   })
@@ -50,6 +50,41 @@ describe("keyFaces", () => {
     const labels = { ...KBD_LABELS, command: "Befehl", ctrl: "Strg" }
     expect(keyFaces("mod+k", true, labels)[0]).toEqual({ text: "⌘", name: "Befehl" })
     expect(keyFaces("mod+k", false, labels)[0]).toEqual({ text: "Strg" })
+  })
+
+  it("orders two modifiers on Apple platforms as ⇧ then ⌘, each named", () => {
+    expect(keyFaces("mod+shift+k", true)).toEqual([
+      { text: "⇧", name: "Shift" },
+      { text: "⌘", name: "Command" },
+      { text: "K" },
+    ])
+  })
+
+  it("names the plus key Plus: as its text off Apple platforms, as the glyph's name on them", () => {
+    expect(keyFaces("mod+plus", false)).toEqual([{ text: "Ctrl" }, { text: "Plus" }])
+    expect(keyFaces("mod+plus", true)).toEqual([
+      { text: "⌘", name: "Command" },
+      { text: "+", name: "Plus" },
+    ])
+    // A full set of labels written before the plus label existed still draws the key.
+    const { plus: _, ...older } = KBD_LABELS
+    expect(keyFaces("mod+plus", false, older)[1]).toEqual({ text: "Plus" })
+  })
+
+  it("writes Page Up, Page Down and Menu in full, from the labels when they name them", () => {
+    const keys = ["pageup", "pagedown", "contextmenu"]
+    expect(keys.map((key) => keyFaces(key, false)[0].text)).toEqual([
+      "Page Up",
+      "Page Down",
+      "Menu",
+    ])
+    const labels = { ...KBD_LABELS, pageUp: "Bild auf", pageDown: "Bild ab", contextMenu: "Menü" }
+    expect(keys.map((key) => keyFaces(key, true, labels)[0].text))
+      .toEqual(["Bild auf", "Bild ab", "Menü"])
+    // A full set of labels written before these labels existed still draws the English words.
+    const { pageUp: _up, pageDown: _down, contextMenu: _menu, ...older } = KBD_LABELS
+    expect(keys.map((key) => keyFaces(key, false, older)[0].text))
+      .toEqual(["Page Up", "Page Down", "Menu"])
   })
 })
 
@@ -65,9 +100,15 @@ describe("Kbd", () => {
   it("hides the ⌘ glyph from screen readers and says Command instead", () => {
     const html = render(<Kbd keys="mod+k" apple />)
     expect(html).toContain(
-      '<span aria-hidden="true">⌘</span><span class="sr-only">Command</span>',
+      '<span aria-hidden="true">⌘\uFE0E</span><span class="sr-only">Command</span>',
     )
     expect(html).not.toContain("<span>+</span>")
+  })
+
+  it("asks for the text form of every other named glyph, so axe can judge its contrast", () => {
+    const html = render(<Kbd keys="ctrl+alt+shift+left right up down" apple />)
+    const glyphs = [...html.matchAll(/<span aria-hidden="true">([^<]*)<\/span>/g)].map((m) => m[1])
+    expect(glyphs).toEqual(["⌃", "⌥", "⇧", "←", "→", "↑", "↓"].map((glyph) => glyph + "\uFE0E"))
   })
 
   it("draws Ctrl on the server when the platform is left to the browser, even on a Mac", () => {
@@ -107,6 +148,18 @@ describe("Kbd", () => {
     expect(textWithoutGlyphs(render(<Kbd keys="g mod+k" apple={false} />))).toBe("G then Ctrl+K")
   })
 
+  it("draws the plus key as a Plus cap off Apple platforms and as + named Plus on them", () => {
+    const off = render(<Kbd keys="mod+plus" apple={false} />)
+    expect(textWithoutGlyphs(off)).toBe("Ctrl+Plus")
+    expect(off).toMatch(/dir="ltr">Plus<\/kbd><\/kbd>$/)
+    const on = render(<Kbd keys="mod+plus" apple />)
+    expect(on).toContain('<span aria-hidden="true">+</span><span class="sr-only">Plus</span>')
+  })
+
+  it("writes the plus key of a sequence as Plus", () => {
+    expect(textWithoutGlyphs(render(<Kbd keys="g plus" apple={false} />))).toBe("G then Plus")
+  })
+
   it("takes the word between presses from its labels", () => {
     expect(textWithoutGlyphs(render(<Kbd keys="g t" labels={{ then: "dann" }} />))).toBe("G dann T")
   })
@@ -141,5 +194,6 @@ describe("Kbd", () => {
   it("passes its labels through to the keys", () => {
     expect(render(<Kbd keys="mod+k" apple labels={{ command: "Befehl" }} />))
       .toContain('<span class="sr-only">Befehl</span>')
+    expect(render(<Kbd keys="pageup" labels={{ pageUp: "Bild auf" }} />)).toContain(">Bild auf<")
   })
 })

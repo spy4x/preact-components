@@ -25,13 +25,16 @@ import {
 
 export { TAB_BAR_SLOTS, tabBarSlots, type TabBarSplit }
 
-/** One destination in {@link RailShellProps.items}: a `Rail` item. */
+/** Type alias of `RailItem` for {@link RailShellProps.items}. */
 export type RailShellItem = RailItem
 
-/** Where a sidebar slot is being drawn: the desktop column, or the phone overlay. */
+/**
+ * Where a `RailShell` sidebar slot is drawn: `"rail"` (desktop column) or `"overlay"` (phone
+ * sheet).
+ */
 export type RailShellSidebarPlace = "rail" | "overlay"
 
-/** {@link RailShellProps.moreTab}: a `Rail` more tab. */
+/** Type alias of `RailMoreTab` for {@link RailShellProps.moreTab}. */
 export type RailShellMoreTab = RailMoreTab
 
 /** Every string `RailShell` prints that is not data the caller supplied: `Rail`'s labels. */
@@ -79,7 +82,10 @@ function oldPlace(place: RailPlace): RailShellSidebarPlace {
   return place === "sheet" ? "overlay" : "rail"
 }
 
-/** `<Rail variant="icons">` with `sidebarTop` and `sidebarBottom` as its `top` and `bottom`. */
+/**
+ * Apps draw `AppShell`; this is the earlier icons-only `Rail` alias (`sidebarTop`/`sidebarBottom`
+ * mapped to `top`/`bottom`), forbidden in app code by `DEFAULT_FORBIDDEN_NAMES`.
+ */
 export function RailShell(props: RailShellProps): JSX.Element {
   const { sidebarTop, sidebarBottom, ...rest } = props
   return (

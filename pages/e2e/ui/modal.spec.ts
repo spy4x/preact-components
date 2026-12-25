@@ -1,5 +1,6 @@
 import type { Locator, Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
+import { axeCleanIn } from "../axe-clean.ts"
 /** A field in the Modal card's form dialog that opens a popup, and how a spec opens it. */
 interface PopupField {
   /** The component, in the spec's name. */
@@ -119,7 +120,8 @@ const focusedHints: readonly FocusedHint[] = [
   {
     name: "A Tooltip around a Combobox with its list closed",
     trigger: (dialog) => dialog.getByRole("group", { name: "City" }),
-    // Focus opens the list, so a pick closes it again and leaves focus, and the hint, on the field.
+    // ArrowDown opens the list and Enter picks, which closes it and leaves focus, and the hint, on
+    // the field.
     focus: async (dialog) => {
       const control = dialog.getByRole("combobox", { name: "City" })
       await control.focus()
@@ -193,7 +195,7 @@ const phoneLayoutSpec: Spec = {
       throw new Error(`the dialog spans ${box.left}…${box.right}, wanted 16…374`)
     }
     // A title long enough to wrap: the close button must keep its full square beside it.
-    await dialog.locator("h2").evaluate((element) => {
+    await dialog.getByRole("heading", { name: "Plan a trip" }).evaluate((element) => {
       element.textContent = "Delete invoice INV-0007 and every payment record attached to it?"
     })
     const close = dialog.getByRole("button", { name: "Close", exact: true })
@@ -217,7 +219,7 @@ const desktopCloseSpec: Spec = {
   run: async (page: Page) => {
     await page.setViewportSize({ width: 1024, height: 800 })
     const dialog = await openFormDialog(page)
-    await dialog.locator("h2").evaluate((element) => {
+    await dialog.getByRole("heading", { name: "Plan a trip" }).evaluate((element) => {
       element.textContent = "Delete invoice INV-0007 and every payment record attached to it, " +
         "including the refunds issued since the first of the month?"
     })
@@ -232,10 +234,138 @@ const desktopCloseSpec: Spec = {
   },
 }
 
+/**
+ * https://github.com/spy4x/preact-components/issues/1337: Escape in a `ConfirmDialog` nested inside
+ * a `Modal` closes only the question, so the form behind it survives; the next Escape closes the
+ * `Modal`.
+ */
+const nestedDialogSpec: Spec = {
+  name: "A ConfirmDialog inside a Modal: the first Escape closes only it, the second the Modal",
+  pageId: "ui",
+  run: async (page: Page) => {
+    const dialog = await openFormDialog(page)
+    await dialog.getByRole("button", { name: "Discard trip", exact: true }).click()
+    const confirm = page.locator(`dialog[data-e2e="guide-modal-form-discard"]`)
+    // Focus in the question, where `showModal()` put it, so Escape starts from the nested dialog.
+    await page.locator(`dialog[data-e2e="guide-modal-form-discard"]:focus-within`).waitFor()
+    await axeCleanIn(page, `dialog[data-e2e="guide-modal-form-discard"]`)
+
+    await page.keyboard.press("Escape")
+    await confirm.waitFor({ state: "detached" })
+    await expectStillOpen(dialog, "the Escape that closed the nested ConfirmDialog")
+
+    await page.keyboard.press("Escape")
+    await dialog.waitFor({ state: "detached" })
+  },
+}
+
+/**
+ * https://github.com/spy4x/preact-components/issues/2114: confirming a `ConfirmDialog` that closes
+ * the `Modal` around it unmounts both in one render, and focus goes back to the button that opened
+ * the `Modal`, not to the page.
+ */
+const nestedConfirmFocusSpec: Spec = {
+  name: "A ConfirmDialog that closes its Modal: focus returns to the Modal's opener",
+  pageId: "ui",
+  run: async (page: Page) => {
+    const dialog = await openFormDialog(page)
+    await dialog.getByRole("button", { name: "Discard trip", exact: true }).click()
+    const confirm = page.locator(`dialog[data-e2e="guide-modal-form-discard"]`)
+    await page.locator(`dialog[data-e2e="guide-modal-form-discard"]:focus-within`).waitFor()
+
+    await confirm.getByRole("button", { name: "Discard trip", exact: true }).press("Enter")
+    await confirm.waitFor({ state: "detached" })
+    await dialog.waitFor({ state: "detached" })
+    const focused = await page.evaluate(() => {
+      const active = document.activeElement
+      if (active?.matches(`#demo-Modal [data-e2e="modal-form-open"]`)) return null
+      return active?.getAttribute("data-e2e") ?? active?.tagName ?? "nothing"
+    })
+    if (focused !== null) {
+      throw new Error(`focus went to ${focused}, not to the button that opened the Modal`)
+    }
+  },
+}
+
 export const specs: readonly Spec[] = [
+  {
+    name: "Modal opens with focus on City and its list closed",
+    pageId: "ui",
+    run: async (page) => {
+      const dialog = await openFormDialog(page)
+      const city = dialog.getByRole("combobox", { name: "City" })
+      if (!await city.evaluate((field) => field.matches(":focus"))) {
+        throw new Error("City did not receive focus when the form opened")
+      }
+      if (await city.getAttribute("aria-expanded") !== "false") {
+        throw new Error("Focusing City opened its list")
+      }
+      await page.keyboard.type("Pa")
+      if (await city.inputValue() !== "Pa") throw new Error("City missed the first keystrokes")
+    },
+  },
+  {
+    name: "Modal opens with focus past unavailable fields and respects autofocus on reopen",
+    pageId: "ui",
+    run: async (page) => {
+      // Supply fields before the browser chooses focus, without adding test controls to the guide.
+      await page.evaluate(() => {
+        const show = HTMLDialogElement.prototype.showModal
+        let reopen = false
+        HTMLDialogElement.prototype.showModal = function () {
+          const city = this.querySelector("input[role=combobox]")
+          if (!city) throw new Error("No City field in the form")
+          if (reopen) {
+            city.insertAdjacentHTML(
+              "afterend",
+              `<textarea autofocus aria-label="Notes"></textarea>`,
+            )
+          } else {
+            city.insertAdjacentHTML(
+              "beforebegin",
+              `<input hidden><input type="hidden"><input disabled><input readonly><div inert><input></div>
+               <div class="sr-only" aria-hidden="true"><input type="text" tabindex="-1"></div>
+               <div aria-hidden="true"><input type="text"></div>
+               <input type="text" tabindex="-1"><dialog open><input></dialog>
+               <input type="button"><input type="submit"><input type="reset"><input type="image" alt="Go">
+               <div contenteditable="false" tabindex="0"></div>`,
+            )
+          }
+          reopen = true
+          show.call(this)
+        }
+      })
+      const dialog = await openFormDialog(page)
+      const city = dialog.getByRole("combobox", { name: "City" })
+      if (!await city.evaluate((field) => field.matches(":focus"))) {
+        throw new Error("An unavailable field took focus before City")
+      }
+      await dialog.getByRole("button", { name: "Close", exact: true }).click()
+      await dialog.waitFor({ state: "detached" })
+      await openFormDialog(page)
+      if (!await dialog.locator("textarea").evaluate((field) => field.matches(":focus"))) {
+        throw new Error("The later field with autofocus lost focus to City")
+      }
+    },
+  },
+  {
+    name: "Modal opens with focus on Close when it has no fields",
+    pageId: "ui",
+    run: async (page) => {
+      await page.locator("#demo-Modal").getByRole("button", { name: "default dialog" }).click()
+      const dialog = page.locator(`dialog[data-e2e="guide-modal"]`)
+      await dialog.waitFor()
+      const close = dialog.getByRole("button", { name: "Close", exact: true })
+      if (!await close.evaluate((button) => button.matches(":focus"))) {
+        throw new Error("Close did not receive focus when the fieldless dialog opened")
+      }
+    },
+  },
   ...escapeInsideModalSpecs(),
   ...focusedHintSpecs(),
   pointerOnlyHintSpec,
   phoneLayoutSpec,
   desktopCloseSpec,
+  nestedDialogSpec,
+  nestedConfirmFocusSpec,
 ]

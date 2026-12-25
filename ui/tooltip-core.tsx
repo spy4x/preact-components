@@ -1,12 +1,17 @@
 import { type Signal, useSignal } from "@preact/signals"
 import type { JSX } from "preact"
-import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks"
+import { useEffect, useId, useLayoutEffect, useMemo, useRef } from "preact/hooks"
 import { hintBubbleClasses, shiftIntoView } from "./hint-bubble.ts"
-import { isImeKeyPress } from "./ime.ts"
+import { isPlainEscape } from "./ime.ts"
 import type { TooltipPlacement, TooltipProps } from "./tooltip.tsx"
 
+/**
+ * The trigger wrapper. A named group, `group/tooltip`, which the surface's `group-hover/tooltip:`
+ * and `group-focus-within/tooltip:` answer to: an unnamed `group-hover:` matches a hover on any
+ * ancestor `.group`, so a caller's hoverable card would show every hint inside it.
+ */
 const triggerBase =
-  "relative inline-flex cursor-help rounded-sm group focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus focus-visible:outline-hidden"
+  "relative inline-flex cursor-help rounded-sm group/tooltip focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus focus-visible:outline-hidden"
 
 /**
  * The anchored surface: where the hint sits, when it is revealed, and the bridge that reaches it.
@@ -22,7 +27,7 @@ const triggerBase =
  * keeps the wrapper's `:hover` and the hint stays up long enough to be read.
  */
 const surfaceBase =
-  "invisible absolute z-50 w-max max-w-xs opacity-0 transition-opacity duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100"
+  "invisible absolute z-50 w-max max-w-xs opacity-0 transition-opacity duration-150 group-hover/tooltip:visible group-hover/tooltip:opacity-100 group-focus-within/tooltip:visible group-focus-within/tooltip:opacity-100"
 
 /**
  * The visible bubble, inside the surface.
@@ -69,7 +74,7 @@ export function hidesHint(
   event: Pick<KeyboardEvent, "key" | "isComposing" | "keyCode">,
   visible: boolean,
 ): boolean {
-  return visible && event.key === "Escape" && !isImeKeyPress(event)
+  return visible && isPlainEscape(event)
 }
 
 /**
@@ -82,6 +87,7 @@ export function hidesHint(
 export function TooltipCore(
   {
     merge,
+    dismissals,
     children,
     content,
     ariaLabel,
@@ -100,6 +106,8 @@ export function TooltipCore(
     /** Deprecated alias of `ariaLabel`. */
     label?: string
     merge: (...classes: (string | undefined)[]) => string
+    /** A containing card can claim Escape when focus is outside the hovered trigger. */
+    dismissals?: WeakSet<KeyboardEvent>
   },
 ): JSX.Element {
   const name = ariaLabel ?? label
@@ -109,30 +117,30 @@ export function TooltipCore(
   const dismissed = useSignal(false)
   const wrapperRef = useRef<HTMLElement>(null)
   const surfaceRef = useRef<HTMLSpanElement>(null)
-  const bubbleRef = useRef<HTMLSpanElement>(null)
+  const enabled = !dismissals || content !== undefined
   // Counts engagements from nothing; each one measures the bubble again, after the render that may
   // have just un-hidden a dismissed surface.
   const engagements = useSignal(0)
 
-  // The Escape press that hid this hint, so the wrapper can claim that press and no other.
-  const hidingPress = useRef<KeyboardEvent | null>(null)
+  // A press outside the wrapper never bubbles through it. Do not retain its target.
+  const hidingPresses = useMemo(() => dismissals ?? new WeakSet<KeyboardEvent>(), [dismissals])
 
-  // Empty dependency array, deliberately: this attaches once on mount rather than reacting to
+  // The set is stable, so this attaches once on mount rather than reacting to
   // whether the trigger is engaged, and reads the signals straight off at press time instead of
   // closing over a render's value of that condition. The capture phase runs before any control
   // inside the trigger can stop the press, so a Combobox closing its list still hides the hint.
   // See `Tooltip`'s "Dismissible" bullet.
   useEffect(() => {
     const dismiss = (event: KeyboardEvent) => {
-      const visible = (hovered.value || focused.value) && !dismissed.value
+      const visible = !!surfaceRef.current && (hovered.value || focused.value) && !dismissed.value
       if (!hidesHint(event, visible)) return
       dismissed.value = true
-      hidingPress.current = event
+      hidingPresses.add(event)
     }
     document.addEventListener("keydown", dismiss, true)
 
     return () => document.removeEventListener("keydown", dismiss, true)
-  }, [])
+  }, [hidingPresses])
 
   /**
    * Mark one channel — the pointer or focus — engaged.
@@ -158,13 +166,13 @@ export function TooltipCore(
   const engagement = engagements.value
   useLayoutEffect(() => {
     const surface = surfaceRef.current
-    const bubble = bubbleRef.current
+    const bubble = surface?.firstElementChild
     if (engagement === 0 || !surface || !bubble) return
     surface.style.transform = ""
     const box = bubble.getBoundingClientRect()
     const shift = shiftIntoView(box.left, box.right, document.documentElement.clientWidth)
     if (shift !== 0) surface.style.transform = `translateX(${shift}px)`
-  }, [engagement])
+  }, [engagement, enabled])
 
   const hidden = dismissed.value
 
@@ -182,7 +190,7 @@ export function TooltipCore(
     }
   }, [focusable, hidden, name, tooltipId])
 
-  const surface = (
+  const surface = enabled && (
     <span
       ref={surfaceRef}
       id={tooltipId}
@@ -190,7 +198,7 @@ export function TooltipCore(
       hidden={hidden}
       class={merge(surfaceBase, placementClasses[placement], contentClass)}
     >
-      <span ref={bubbleRef} class={bubbleBase}>{content}</span>
+      <span class={bubbleBase}>{content}</span>
     </span>
   )
   const wrapper = {
@@ -202,8 +210,7 @@ export function TooltipCore(
     onFocusOut: () => focused.value = false,
     // Bubble phase, so it runs before a `Modal` or `Drawer` around the trigger hears the press.
     onKeyDown: (event: KeyboardEvent) => {
-      if (event !== hidingPress.current) return
-      hidingPress.current = null
+      if (!hidingPresses.delete(event)) return
       event.preventDefault()
       event.stopPropagation()
     },

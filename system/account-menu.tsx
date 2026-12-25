@@ -3,7 +3,7 @@
  * the caller's items, an optional language item, an optional theme choice and an optional
  * "Sign out".
  *
- * Extracted from `Shell`'s built-in user menu (#756) so `RailShell`'s sidebar can carry the same
+ * Extracted from `Shell`'s built-in user menu so `RailShell`'s sidebar can carry the same
  * menu at its bottom: `Shell` draws it as an avatar in its header, a sidebar draws it as the avatar,
  * name and e-mail on one wide button whose menu opens upward. It is `ui/`'s `Dropdown` underneath,
  * so the keyboard, the no-JavaScript `<details>` fallback and the focus moves are that component's.
@@ -25,7 +25,7 @@ import { translate } from "./i18n.ts"
 
 export { AccountTag }
 
-/** The signed-in person {@link AccountMenu} names and draws. */
+/** Signed-in person displayed by {@link AccountMenu}: `name`, optional `email`, and `avatarUrl`. */
 export interface AccountMenuUser {
   /** Visible on the wide trigger, and the avatar trigger's accessible name, via `Avatar`. */
   name: string
@@ -69,6 +69,14 @@ export interface AccountMenuItem {
    * such as `"g x"` is shown, "G then X", but not announced: the attribute has no syntax for one.
    */
   keyshortcuts?: readonly string[]
+  /**
+   * Work the item started is still running, such as a sign-out that first checks for unsent
+   * changes. Given at all, `true` or `false`, the item keeps the menu, and `AppShell`'s phone
+   * sheet, open when pressed, so the press that starts the work does not close it. While `true`
+   * the item shows a spinner before its label, says it is busy and unavailable, ignores presses,
+   * and an {@link action} item does not post; it stays focusable with its label unchanged.
+   */
+  busy?: boolean
   /** `data-e2e` on the rendered menu item, for an app's end-to-end tests. */
   dataE2E?: string
 }
@@ -79,7 +87,10 @@ export interface AccountMenuItem {
  */
 export type AccountMenuLanguage = Omit<LanguageDialogProps, "open" | "onClose">
 
-/** The theme preferences {@link AccountMenu} offers; `"system"` follows the device. */
+/**
+ * Theme preference offered by {@link AccountMenu}: `"system"` (follows the device), `"light"`, or
+ * `"dark"`.
+ */
 export type AccountMenuTheme = "system" | "light" | "dark"
 
 /** Every string {@link AccountMenu} prints that is not data the caller supplied. */
@@ -285,7 +296,7 @@ export function AccountMenu(props: AccountMenuProps): JSX.Element {
             class="mb-1 gap-3 border-b border-subtle"
             dataE2E={`${e2ePrefix}-header`}
           >
-            <AccountIdentity user={user} tag={tag} />
+            <AccountIdentity user={user} tag={tag} wrap />
           </DropdownItem>
         )}
         {header && headerHref === undefined && (
@@ -294,7 +305,7 @@ export function AccountMenu(props: AccountMenuProps): JSX.Element {
             class="mb-1 flex items-center gap-3 border-b border-subtle px-4 py-2"
             data-e2e={`${e2ePrefix}-header`}
           >
-            <AccountIdentity user={user} tag={tag} />
+            <AccountIdentity user={user} tag={tag} wrap />
           </div>
         )}
         {items.map((item, index) => (

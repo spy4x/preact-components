@@ -4,8 +4,8 @@ import chartsEn from "@spy4x/preact-charts/i18n/en"
 import type { Page } from "playwright-core"
 import { axeCleanIn } from "./axe-clean.ts"
 import type { Spec } from "./runner.ts"
-import { scrollRegionSpec } from "./scroll-region.ts"
-import { contrast, paintedRgb } from "./ui/shared.ts"
+import { checkEdges, scrollRegionSpec } from "./scroll-region.ts"
+import { contrast, paintedRgb, showArabic } from "./ui/shared.ts"
 
 /** The left and right edge of one X label, in pixels, with its text. */
 interface LabelBox {
@@ -139,7 +139,66 @@ function statsPieceSpecs(): Spec[] {
     },
   })
 
+  /** spy4x/preact-components#1082: the inset ring sat on the label's first letter. */
+  const ringClearanceSpec = (colorScheme: "light" | "dark"): Spec => ({
+    name: "RankedBars: a focused row's ring clears its label and its last number by 2 px, " +
+      `and the row keeps its box, at 390 and 1440 px in the ${colorScheme} palette`,
+    pageId: "charts",
+    colorScheme,
+    run: async (page) => {
+      const said: string[] = []
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: 900 })
+        const ranked = page.locator(`[data-e2e="bars-ranked"]`)
+        await ranked.scrollIntoViewIfNeeded()
+        for (const label of ["Zalo group A", "Linen shirt, sand"]) {
+          const row = ranked.getByRole("row").filter({ hasText: label })
+          // The row's box on the page, not the viewport: focus may scroll it into view.
+          const box = () =>
+            row.evaluate((tr) => {
+              const { left, top, width, height } = tr.getBoundingClientRect()
+              return [left + scrollX, top + scrollY, width, height].join(" ")
+            })
+          const before = await box()
+          await row.locator("a, button").first().focus()
+          const after = await box()
+          const where = `${width} px ${label}`
+          if (before !== after) {
+            throw new Error(`${where}: focus moved the row ${before} → ${after}`)
+          }
+          const read = await row.evaluate((tr: HTMLTableRowElement) => {
+            const edges = (node: Node) => {
+              const range = document.createRange()
+              range.selectNodeContents(node)
+              return range.getBoundingClientRect()
+            }
+            const shown = [...tr.cells].filter((cell) => cell.getClientRects().length > 0)
+            const { left, right } = tr.getBoundingClientRect()
+            return {
+              left,
+              right,
+              // The label cell's content: the photo, else the label's own text.
+              start: edges(tr.cells[0].firstElementChild!).left,
+              end: edges(shown.at(-1)!).right,
+              focused: tr.querySelector(":focus-visible") !== null,
+            }
+          })
+          if (!read.focused) throw new Error(`${where}: the row's control is not focus-visible`)
+          // The ring is `ring-2`, drawn inside the row's edges.
+          const startGap = read.start - read.left - 2
+          const endGap = read.right - 2 - read.end
+          if (startGap < 2) throw new Error(`${where}: the label is ${startGap} px from the ring`)
+          if (endGap < 2) throw new Error(`${where}: the last number is ${endGap} px from the ring`)
+          said.push(`${where}: ${startGap} px / ${endGap} px`)
+        }
+      }
+      return said.join("; ")
+    },
+  })
+
   return [
+    ringClearanceSpec("light"),
+    ringClearanceSpec("dark"),
     {
       name: "RankedBars: a row's button sets the filter by Enter and by a click anywhere " +
         "on its row, and its focus ring is drawn",
@@ -532,6 +591,34 @@ function dependencyGraphSpecs(): Spec[] {
       },
     })),
     ...(["light", "dark", "ink"] as const).map(dimmedContrastSpec),
+    ...(["light", "dark", "ink"] as const).map((palette): Spec => ({
+      name: `DependencyGraph: only edges hiding columns are shaded in LTR and RTL, ${palette}`,
+      pageId: "charts",
+      colorScheme: palette === "light" ? "light" : "dark",
+      run: async (page) => {
+        if (palette === "ink") {
+          await page.evaluate(() => document.documentElement.setAttribute("data-theme", "ink"))
+        }
+        const frame = page.locator(`${GRAPH} [data-graph]`)
+        await page.setViewportSize({ width: 390, height: 844 })
+        for (const dir of DIRS) {
+          const rtl = dir === "rtl"
+          if (rtl) await rightToLeft(page)
+          const end = await frame.evaluate((box) => box.scrollWidth - box.clientWidth) *
+            (rtl ? -1 : 1)
+          if (Math.abs(end) < 64) throw new Error(`only ${end}px to scroll in ${dir}`)
+          await checkEdges(frame, rtl, !rtl)
+          await frame.evaluate((box, end) => box.scrollLeft = end / 2, end)
+          await checkEdges(frame, true, true)
+          await frame.evaluate((box, end) => box.scrollLeft = end, end)
+          await checkEdges(frame, !rtl, rtl)
+          await page.setViewportSize({ width: 1440, height: 844 })
+          await checkEdges(frame, false, false)
+          await page.setViewportSize({ width: 390, height: 844 })
+          await checkEdges(frame, rtl, !rtl)
+        }
+      },
+    })),
     {
       name: "DependencyGraph: at 1440 px the guide's graph fits its frame",
       pageId: "charts",
@@ -721,9 +808,8 @@ function lineChartTranslatorSpec(): Spec {
       if (!before.endsWith(chartsEn["LineChart.keyboardHint"])) {
         throw new Error(`English plot aria-label is ${JSON.stringify(before)}`)
       }
-      await card.locator(`[data-e2e="line-chart-arabic"]`).check()
-      const arabic = `#demo-LineChart [data-e2e="line-chart-direction"][dir="rtl"]`
-      const arabicPlot = page.locator(`${arabic} [data-chart-plot][tabindex]`).first()
+      const stage = await showArabic(page, "#demo-LineChart")
+      const arabicPlot = stage.locator(`[data-chart-plot][tabindex]`).first()
       await arabicPlot.waitFor()
       const after = await arabicPlot.getAttribute("aria-label") ?? ""
       if (!after.endsWith(chartsAr["LineChart.keyboardHint"])) {
@@ -735,16 +821,178 @@ function lineChartTranslatorSpec(): Spec {
         )
       }
       // Scan the 30-day chart (no reference line overlapping the plot) under the Arabic provider.
-      const axe = await axeCleanIn(page, `${arabic} [data-e2e="chart-30-days"]`)
+      const axe = await axeCleanIn(
+        page,
+        `#demo-LineChart [data-card-part="demo"][lang="ar"] [data-e2e="chart-30-days"]`,
+      )
       return `aria-label "${after}"; ${axe}`
     },
   }
+}
+
+/** Resolves after two frames, so a resize has been measured and the chart drawn again. */
+const twoFrames = (page: Page) =>
+  page.evaluate(() =>
+    new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  )
+
+/**
+ * #1879: a `LineChart` that mounts with no data and gets it later still measures its X axis, so at
+ * a desktop width it shows the same labels as a chart that had its data from the start, not the
+ * few the server's phone-width guess leaves.
+ */
+function lateDataSpec(): Spec {
+  return {
+    name: "LineChart: a chart that mounts empty and gets its data later shows as many date " +
+      "labels at 1280 px as one that had its data from the start",
+    pageId: "charts",
+    run: async (page) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      const card = page.locator("#demo-LineChart")
+      const early = card.locator(`[data-e2e="chart-30-days"]`)
+      const late = card.locator(`[data-e2e="chart-loads-late"]`)
+      // The chart mounted empty; the plot appears once the button hands it its data.
+      await late.locator(`[data-e2e="chart-load"]`).click()
+      await late.locator(`[data-chart="line"]`).waitFor()
+      for (const frame of [early, late]) {
+        await frame.evaluate((element) => {
+          ;(element as HTMLElement).style.width = "1280px"
+        })
+      }
+      await twoFrames(page)
+      // The plot and the label row both sit in an `inset-x-3` box; the label row is the last one.
+      const labels = (frame: typeof late) =>
+        frame.locator(`[data-chart="line"] .inset-x-3`).last().evaluate((row) =>
+          [...row.querySelectorAll("span")].map((span) => span.textContent ?? "")
+        )
+      const want = await labels(early)
+      const got = await labels(late)
+      if (got.join(", ") !== want.join(", ")) {
+        throw new Error(
+          `the chart that got its data late shows ${got.length} labels (${got.join(", ")}); ` +
+            `the one that had it from the start shows ${want.length} (${want.join(", ")})`,
+        )
+      }
+      return `${got.length} labels: ${got.join(", ")}`
+    },
+  }
+}
+
+/**
+ * #1879: each `DotPlot` dot sits at its value on the scale, counted from the end that the scale
+ * labels with the domain's start. Right to left that end is the right one, and the dot follows it.
+ */
+function dotPlotPlacementSpecs(): Spec[] {
+  return DIRS.map((dir) => ({
+    name: `DotPlot: each dot sits at its value, counted from the scale end labelled with the ` +
+      `domain's start${on(dir)}`,
+    pageId: "charts",
+    run: async (page) => {
+      if (dir === "rtl") await rightToLeft(page)
+      const plot = page.locator("#demo-DotPlot")
+      await plot.locator("[data-dot]").first().waitFor()
+      const seen = await plot.evaluate((root) => {
+        const ends = [...root.querySelectorAll(".justify-between.tabular-nums > span")]
+        const [from, to] = ends.map((end) => parseFloat(end.textContent ?? ""))
+        const low = ends[0].getBoundingClientRect()
+        const lowCentre = low.left + low.width / 2
+        return [...root.querySelectorAll<HTMLElement>("[data-dot]")].map((dot) => {
+          const track = dot.parentElement!.getBoundingClientRect()
+          const startsLeft = Math.abs(lowCentre - track.left) < Math.abs(lowCentre - track.right)
+          const value = parseFloat(dot.closest("li")!.lastElementChild!.textContent ?? "")
+          const along = (value - from) / (to - from) * track.width
+          const box = dot.getBoundingClientRect()
+          return {
+            value,
+            startsLeft,
+            want: startsLeft ? track.left + along : track.right - along,
+            got: box.left + box.width / 2,
+          }
+        })
+      })
+      if (seen.length < 2) throw new Error(`only ${seen.length} dot drawn`)
+      if (seen.some((dot) => dot.startsLeft !== (dir === "ltr"))) {
+        throw new Error(`the scale's start label is not at the ${dir} start edge`)
+      }
+      const off = seen.filter((dot) => Math.abs(dot.got - dot.want) > 1)
+      if (off.length > 0) {
+        throw new Error(
+          off.map((dot) =>
+            `the dot for ${dot.value} is centred at ${dot.got.toFixed(1)}px, its value is at ` +
+            `${dot.want.toFixed(1)}px`
+          ).join("; "),
+        )
+      }
+      return `${seen.length} dots within 1 px of their value`
+    },
+  }))
+}
+
+/**
+ * #1879: the `Bars` reference line stands at the reference value on the scale of the bar beside
+ * it, measured from the edge the bar grows from, in both directions.
+ */
+function barsReferenceSpecs(): Spec[] {
+  return DIRS.map((dir) => ({
+    name: `Bars: the reference line stands at its value on each row's bar, counted from the edge ` +
+      `the bar grows from${on(dir)}`,
+    pageId: "charts",
+    run: async (page) => {
+      if (dir === "rtl") await rightToLeft(page)
+      const chart = page.locator("#demo-Bars")
+      await chart.locator("[data-bars-reference]").first().waitFor()
+      const seen = await chart.evaluate((root) => {
+        const legend = root.querySelector("[data-bars-legend] li:last-child")?.textContent ?? ""
+        const reference = Number(legend.split(": ").at(-1))
+        const lines = [...root.querySelectorAll<HTMLElement>("[data-bars-reference]")]
+        const rows = lines.map((line) => ({
+          line: line.getBoundingClientRect(),
+          track: line.previousElementSibling!.getBoundingClientRect(),
+          fill: line.previousElementSibling!.firstElementChild!.getBoundingClientRect(),
+          // A row's total is the first text in its value cell; a hidden breakdown follows it.
+          total: Number(
+            line.closest("tr")!.querySelector("td .tabular-nums")!.firstChild!.textContent,
+          ),
+        }))
+        // Every bar touches the edge it grows from; a full bar touches both, so ask all of them.
+        const growsRight = rows.every(({ fill, track }) => Math.abs(fill.left - track.left) < 0.5)
+        return {
+          growsRight,
+          rows: rows.map(({ line, fill, total }) => {
+            const along = fill.width * reference / total
+            return {
+              total,
+              want: growsRight ? fill.left + along : fill.right - along,
+              got: line.left + line.width / 2,
+            }
+          }),
+        }
+      })
+      if (seen.rows.length < 2) throw new Error(`only ${seen.rows.length} reference line drawn`)
+      if (seen.growsRight !== (dir === "ltr")) {
+        throw new Error(`the bars do not grow from the ${dir} start edge`)
+      }
+      const off = seen.rows.filter((row) => Math.abs(row.got - row.want) > 1.5)
+      if (off.length > 0) {
+        throw new Error(
+          off.map((row) =>
+            `beside the bar of ${row.total} the line is at ${row.got.toFixed(1)}px, the ` +
+            `reference value at ${row.want.toFixed(1)}px`
+          ).join("; "),
+        )
+      }
+      return `${seen.rows.length} reference lines within 1.5 px of the value`
+    },
+  }))
 }
 
 export const specs: readonly Spec[] = [
   ...wrappedLabelSpecs(),
   labelsApartSpec(320),
   labelsApartSpec(1280),
+  lateDataSpec(),
+  ...dotPlotPlacementSpecs(),
+  ...barsReferenceSpecs(),
   arrowDownSpec("LineChart", "[data-chart-plot]"),
   arrowDownSpec("DonutChart", "[data-chart-ring]"),
   hiddenTableSpec(),

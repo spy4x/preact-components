@@ -1,6 +1,7 @@
 import type { Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
-import { axePasses, contrast, paintedRgb } from "./shared.ts"
+import { axeCleanIn } from "../axe-clean.ts"
+import { contrast, paintedRgb } from "./shared.ts"
 
 /** The accents the guide's header switch offers (`pages/src/accent-switch.tsx`). */
 const ACCENTS = ["purple", "blue", "green", "rose"] as const
@@ -110,7 +111,55 @@ function expectHitArea(edges: HitEdges, height: number): string {
   return `${height} px box hits at both edges, track ${edges.track} px, hit area ${edges.hitArea}`
 }
 
+/**
+ * What a form holding the switch's row would post as `archived`. The guide renders the row outside
+ * a form, so a clone of it goes into a fresh detached `<form>` and a real `FormData` reads it.
+ */
+async function postedArchived(
+  control: ReturnType<Page["locator"]>,
+): Promise<FormDataEntryValue | null> {
+  return await control.evaluate((element) => {
+    const row = element.parentElement
+    if (!row) throw new Error("the switch has no parent row")
+    const form = document.createElement("form")
+    form.append(row.cloneNode(true))
+    return new FormData(form).get("archived")
+  })
+}
+
 export const specs: readonly Spec[] = [
+  ...(["light", "dark"] as const).map((colorScheme): Spec => ({
+    name:
+      `ToggleSwitch: in ${colorScheme} mode the off track contrasts 3:1 with page, card and knob`,
+    pageId: "ui",
+    colorScheme,
+    run: async (page) => {
+      await stopTransitions(page)
+      const control = page.locator("#demo-ToggleSwitch").getByRole("switch", {
+        name: "Show archived",
+        checked: false,
+      })
+      const fills = await control.evaluate((button, expected) => {
+        const scheme = getComputedStyle(document.documentElement).colorScheme
+        if (scheme !== expected) throw new Error(`expected ${expected}, got ${scheme}`)
+        const knob = button.querySelector("span")
+        if (!knob) throw new Error("the off switch lost its knob")
+        const card = button.closest("#demo-ToggleSwitch")!
+        return [document.body, card, button, knob].map((
+          node,
+        ) => [getComputedStyle(node).backgroundColor])
+      }, colorScheme)
+      const [canvas, card, track, knob] = await paintedRgb(page, fills)
+      const boundary = contrast(track, canvas)
+      const surface = contrast(track, card)
+      const inside = contrast(track, knob)
+      const result = `track against page ${boundary.toFixed(2)}:1, card ${
+        surface.toFixed(2)
+      }:1, knob ${inside.toFixed(2)}:1`
+      if (Math.min(boundary, surface, inside) < 3) throw new Error(result)
+      return `${result}; axe: ${await axeCleanIn(page, ["#demo-ToggleSwitch"])}`
+    },
+  })),
   {
     name:
       "ToggleSwitch: at 390 px a tap at the top or bottom edge of a 44 px box around the 24 px track " +
@@ -178,7 +227,7 @@ export const specs: readonly Spec[] = [
         if (knobs.onContrast < 3) low.push(line)
       }
       if (low.length > 0) throw new Error(`knob below 3:1 — ${low.join("; ")}`)
-      const axe = await axePasses(page, ["#demo-ToggleSwitch"])
+      const axe = await axeCleanIn(page, ["#demo-ToggleSwitch"])
       return `${read.join("; ")}; axe: ${axe}`
     },
   },
@@ -206,6 +255,22 @@ export const specs: readonly Spec[] = [
         throw new Error(`off knob ${knobs.offKnob}, foreground ${knobs.foreground}`)
       }
       return `off knob ${knobs.offKnob}, the foreground colour`
+    },
+  },
+  {
+    // The repo has no DOM library for unit tests, so only a browser can build a real `FormData`.
+    name: "ToggleSwitch: a named switch posts nothing while off and on once switched on",
+    pageId: "ui",
+    run: async (page) => {
+      const archived = (checked: boolean) =>
+        page.locator("#demo-ToggleSwitch").getByRole("switch", { name: "Show archived", checked })
+      const off = await postedArchived(archived(false))
+      if (off !== null) throw new Error(`off, the switch posts ${JSON.stringify(off)}`)
+      await archived(false).click()
+      await archived(true).waitFor({ timeout: 2000 })
+      const on = await postedArchived(archived(true))
+      if (on !== "on") throw new Error(`on, the switch posts ${JSON.stringify(on)}`)
+      return `off posts null, on posts "on"`
     },
   },
 ]
