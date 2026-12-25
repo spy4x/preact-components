@@ -1,3 +1,4 @@
+import { useSignal } from "@preact/signals"
 import type { CurrencyOption } from "@spy4x/platform/universal/money-core"
 import { searchEntries } from "@spy4x/platform/universal/text"
 import type { JSX } from "preact"
@@ -83,8 +84,8 @@ function rowSymbolOf(option: CurrencyOption): string | null {
 /**
  * The options `CurrencyField` lists for `query`, best first.
  *
- * - An empty query lists the codes in `recent`, in that order, then every other option in its own
- *   order.
+ * - An empty query lists the codes in `recent`, once each in first-seen order, skipping unknown
+ *   codes, then every other option in its own order.
  * - A query with a letter or a digit puts the option whose code it is first, then those whose
  *   symbol or symbol alias it is in any case (`R$`, `r$` → BRL), then the rest as `searchEntries`
  *   ranks them over the name and the aliases (the code, the English name and the symbols): `eur`,
@@ -100,8 +101,19 @@ export function filterCurrencies(
 ): CurrencyOption[] {
   const typed = query.trim()
   if (!typed) {
-    const first = recent.flatMap((code) => options.find((option) => option.code === code) ?? [])
-    return [...first, ...options.filter((option) => !first.includes(option))]
+    const byCode = new Map<string, CurrencyOption>()
+    for (const option of options) {
+      if (!byCode.has(option.code)) byCode.set(option.code, option)
+    }
+    const seen = new Set<CurrencyOption>()
+    const first: CurrencyOption[] = []
+    for (const code of recent) {
+      const option = byCode.get(code)
+      if (!option || seen.has(option)) continue
+      seen.add(option)
+      first.push(option)
+    }
+    return [...first, ...options.filter((option) => !seen.has(option))]
   }
   if (!WORDS.test(typed)) {
     const bySymbol = options.filter((option) => option.symbol === typed)
@@ -134,6 +146,7 @@ export function filterCurrencies(
 const CURRENCY_FIELD_LABELS = {
   label: "Currency",
   placeholder: "Code, name or symbol",
+  recent: "Recent",
   option: (name: string, code: string) => `${name} (${code})`,
   empty: (query: string) => `No currency matches “${query}”. Try its 3-letter code, such as EUR.`,
   count: (count: number) => count === 1 ? "1 currency" : `${count} currencies`,
@@ -151,8 +164,13 @@ export interface CurrencyFieldProps {
    * interface language and sorted by them, plus any coin the app adds.
    */
   options: readonly CurrencyOption[]
-  /** Codes the person used lately, listed first, in this order, while nothing is typed. */
+  /**
+   * Codes the person used lately, grouped first under the recent heading in this order while
+   * nothing is typed.
+   */
   recent?: readonly string[]
+  /** Heading over the `recent` currencies while nothing is typed. Default `"Recent"`, translated. */
+  recentLabel?: string
   /** `id` of the search input, for a `<label for>`; `Field` sets it. */
   id?: string
   /**
@@ -200,10 +218,11 @@ export interface CurrencyFieldProps {
  * Picks a currency by its code, its name or its symbol: a {@link Combobox} of `options`.
  *
  * Typing `euro`, `eur` or `€` puts the euro first and highlighted, so Enter picks it; with nothing
- * typed, the `recent` codes come first. A row shows the code in a fixed column, the name, and the
- * symbol at the end when it differs from the code, else the narrow symbol (฿ for THB) when there is
- * one (hidden from screen readers, which hear the name), with an `optionNote` muted under the
- * name. The closed field reads `Euro (EUR)`. Every word is a prop with a translated default.
+ * typed, the `recent` codes come first under a `Recent` heading (omitted when none match). A row
+ * shows the code in a fixed column, the name, and the symbol at the end when it differs from the
+ * code, else the narrow symbol (฿ for THB) when there is one (hidden from screen readers, which
+ * hear the name), with an `optionNote` muted under the name. The closed field reads `Euro (EUR)`.
+ * Every word is a prop with a translated default.
  *
  * It has no `name` and posts nothing in a form: read its value from the caller's own state, not
  * from the form's data.
@@ -214,6 +233,7 @@ export function CurrencyField(
     onChange,
     options,
     recent,
+    recentLabel,
     id,
     ariaLabel,
     "aria-labelledby": labelledBy,
@@ -234,6 +254,7 @@ export function CurrencyField(
   const text = useLabels("CurrencyField", CURRENCY_FIELD_LABELS, {
     label: ariaLabel,
     placeholder,
+    recent: recentLabel,
     option: optionLabel,
     empty: emptyMessage,
     count: countMessage,
@@ -243,6 +264,21 @@ export function CurrencyField(
   const fieldLabelTarget = useContext(FieldLabelTarget)
   const named = labelledBy !== undefined || (id !== undefined && fieldLabelTarget === id)
   const chosen = value === null ? null : options.find((option) => option.code === value) ?? null
+  const query = useSignal("")
+  const recentCodes = new Set<string>()
+  if (recent?.length) {
+    const available = new Set(options.map((option) => option.code))
+    for (const code of recent) {
+      if (available.has(code)) recentCodes.add(code)
+    }
+  }
+  const recentGroup = { id: "recent", label: text.recent }
+  // Read `query.peek()` inside `groupOf` so `Combobox`'s synchronous `onTyped` sees the updated
+  // draft immediately and keeps search results flat without stale highlight indices.
+  const groupOf = recentCodes.size > 0 && query.value.trim() === ""
+    ? (option: CurrencyOption) =>
+      query.peek().trim() === "" && recentCodes.has(option.code) ? recentGroup : undefined
+    : undefined
   return (
     <Combobox<CurrencyOption>
       items={options}
@@ -250,6 +286,11 @@ export function CurrencyField(
       onChange={(option) => onChange(option?.code ?? null)}
       getLabel={(option) => text.option(option.name, option.code)}
       filter={(items, query) => filterCurrencies(items, query, recent)}
+      groupOf={groupOf}
+      groupedLabel={(label) => label}
+      onQueryChange={(next) => {
+        query.value = next
+      }}
       renderOption={(option) => {
         const note = optionNote?.(option)
         const symbol = rowSymbolOf(option)

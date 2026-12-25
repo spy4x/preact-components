@@ -1622,7 +1622,7 @@ export const fieldDemos = {
   },
   CurrencyField: {
     summary:
-      "Picks a currency by its code, its name or its symbol, with the ones used lately first.",
+      "Picks a currency by its code, its name or its symbol, with the ones used lately under a Recent heading.",
     wide: false,
     props: [
       { name: "value", type: "string | null", description: "The chosen code, such as `EUR`." },
@@ -1639,7 +1639,13 @@ export const fieldDemos = {
       {
         name: "recent",
         type: "string[]",
-        description: "Codes listed first while nothing is typed.",
+        description: "Codes listed first under a Recent heading while nothing is typed.",
+      },
+      {
+        name: "recentLabel",
+        type: "string",
+        default: '"Recent"',
+        description: "Heading over the recent currencies while nothing is typed.",
       },
       {
         name: "autoFocus",
