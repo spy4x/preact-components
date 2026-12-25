@@ -24,10 +24,21 @@ const DARK = [
 ]
 
 describe("DEFAULT_CHART_PALETTE", () => {
-  it("lists eight series colours in draw order, each falling back to its light step", () => {
-    expect(DEFAULT_CHART_PALETTE).toEqual(
-      LIGHT.map((light, index) =>
-        `var(--color-chart-${index + 1}, var(--chart-${index + 1}, ${light}))`
+  it("prefers the first slot override, then the app accent, theme step and standalone blue", () => {
+    expect(seriesColor(0)).toBe(
+      "var(--color-chart-1, var(--color-primary-muted, var(--chart-1, #2a78d6)))",
+    )
+  })
+
+  it("uses a caller's palette when supplied and the default for an empty palette", () => {
+    expect(seriesColor(0, ["red"])).toBe("red")
+    expect(seriesColor(0, [])).toBe(DEFAULT_CHART_PALETTE[0])
+  })
+
+  it("keeps the other seven slots independent of the app accent", () => {
+    expect(DEFAULT_CHART_PALETTE.slice(1)).toEqual(
+      LIGHT.slice(1).map((light, index) =>
+        `var(--color-chart-${index + 2}, var(--chart-${index + 2}, ${light}))`
       ),
     )
   })

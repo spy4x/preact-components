@@ -10,7 +10,7 @@
  */
 
 /**
- * The eight series colours, light and dark, in draw order: blue, orange, green, violet, magenta,
+ * The eight fallback colours, light and dark, in draw order: blue, orange, green, violet, magenta,
  * amber, teal, olive.
  *
  * Each pair was chosen with a palette validator, not by eye. Every colour reaches 3:1 against its
@@ -48,12 +48,14 @@ export const CHART_PALETTE_CLASS =
  * Series colours, in draw order. Consumed through {@link seriesColor}.
  *
  * An app recolours a slot by setting `--color-chart-1` … `--color-chart-8`, in both of its palettes.
- * Without that, a chart's root sets `--chart-N` ({@link CHART_PALETTE_CLASS}); outside a chart the
- * light step is the last fallback.
+ * The first slot then uses the app's accent tone (`--color-primary-muted`). Each slot falls back
+ * to the chart's `--chart-N` ({@link CHART_PALETTE_CLASS}), then to its standalone light step.
  */
-export const DEFAULT_CHART_PALETTE: readonly string[] = SERIES_STEPS.map(([light], index) =>
-  `var(--color-chart-${index + 1}, var(--chart-${index + 1}, ${light}))`
-)
+export const DEFAULT_CHART_PALETTE: readonly string[] = SERIES_STEPS.map(([light], index) => {
+  const step = `var(--chart-${index + 1}, ${light})`
+  const fallback = index === 0 ? `var(--color-primary-muted, ${step})` : step
+  return `var(--color-chart-${index + 1}, ${fallback})`
+})
 
 /** Axis and frame line colour. */
 export const DEFAULT_AXIS_COLOR = "var(--color-border-control, oklch(0.872 0.01 258.338))"

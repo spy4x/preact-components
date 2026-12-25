@@ -83,11 +83,11 @@ export function Kpi(
   return (
     <div
       class={join(
-        "flex flex-col gap-1 rounded-lg border border-subtle px-4 py-3 dark:bg-surface",
+        "flex flex-col gap-1 rounded-card border border-subtle px-4 py-3 dark:bg-surface",
         className,
       )}
     >
-      <div class="text-xs tracking-wide uppercase text-muted">{label}</div>
+      <div class="line-clamp-2 text-sm font-medium text-foreground">{label}</div>
       <div
         class={`text-2xl font-bold tabular-nums ${change ? "text-foreground" : toneClasses[tone]}`}
       >
