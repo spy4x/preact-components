@@ -1,7 +1,9 @@
 import { cn } from "@spy4x/preact-cn"
+import { IconChevronDown } from "@spy4x/preact-icons"
 import { useSignal } from "@preact/signals"
 import {
   currencyDecimals,
+  type CurrencyOption,
   formatMoney,
   moneyDecimalString,
   parseMoney,
@@ -9,8 +11,11 @@ import {
 import type { JSX } from "preact"
 import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks"
 import type { Translator } from "@spy4x/platform/universal/i18n"
+import { CurrencyField } from "./currency-field.tsx"
+import { dropdownShiftX } from "./dropdown.tsx"
 import { useFormat } from "./format.tsx"
 import { ENGLISH, translate, useT } from "./i18n.tsx"
+import { useDismiss } from "./use-dismiss.ts"
 
 /** The bounds a `MoneyInputRangeMessage` reports, in the currency's smallest unit. */
 export interface MoneyInputBounds {
@@ -29,6 +34,26 @@ export interface MoneyInputProps {
    * inside the field, at its inline end.
    */
   currency: string
+  /**
+   * Currencies the unit button offers when paired with `onCurrencyChange`. Left out or empty, the
+   * unit stays a plain non-interactive label.
+   */
+  currencies?: readonly CurrencyOption[]
+  /**
+   * Called with the newly picked currency code when the visitor chooses one from the unit popover.
+   * Requires a non-empty `currencies` list to turn the unit into a button.
+   */
+  onCurrencyChange?: (currency: string) => void
+  /**
+   * Codes listed first under a Recent heading inside the currency picker popover while the search
+   * input is empty.
+   */
+  recentCurrencies?: readonly string[]
+  /**
+   * Visible label of the currency picker inside the popover. English default: `"Currency"`,
+   * translated through `CurrencyField.label`.
+   */
+  currencyLabel?: string
   /**
    * BCP 47 locale used to format the shown text and to parse what is typed. Defaults to the region
    * format of the nearest `FormatContext` (`useFormat().locale`), so `1.234,56` reads as `123456`
@@ -339,6 +364,10 @@ export function MoneyInput(
     value,
     onChange,
     currency,
+    currencies,
+    onCurrencyChange,
+    recentCurrencies,
+    currencyLabel: currencyLabelProp,
     locale: localeProp,
     decimals,
     min,
@@ -362,12 +391,16 @@ export function MoneyInput(
   // Read whether or not `locale` is given: a hook is never called conditionally.
   const region = useFormat().locale
   const locale = localeProp ?? region
+  const effectiveDecimals = decimals ??
+    currencies?.find((option) => option.code === currency)?.decimals
+  const picker = currencies?.length && onCurrencyChange ? { currencies, onCurrencyChange } : null
+  const interactive = picker !== null
   const invalidMessage = invalidMessageProp ??
     translate(translator, "MoneyInput.invalidMessage", "Enter a valid amount")
   const rangeMessage: MoneyInputRangeMessage = rangeMessageProp ??
     ((bounds, code, format, digits) => rangeWords(translator, bounds, code, format, digits))
   const editOptions: MoneyInputEditOptions = {
-    decimals,
+    decimals: effectiveDecimals,
     decimalsMessage: decimalsMessageProp ??
       ((digits, code) => decimalsWords(translator, digits, code)),
     tooLargeMessage: tooLargeMessageProp ??
@@ -377,17 +410,73 @@ export function MoneyInput(
   const id = callerId ?? generatedId
   const statusId = `${id}-status`
   const currencyId = `${id}-currency`
-  const currencyLabel = currencyName(currency, translator.language)
+  const panelId = `${id}-currency-panel`
+  const pickerId = `${id}-currency-picker`
+  const pickerLabelId = `${id}-currency-picker-label`
+  const currencyNameText = currencyName(currency, translator.language)
+  const pickerLabel = currencyLabelProp ??
+    translate(translator, "CurrencyField.label", "Currency")
+  const currencyDescription = currencyNameText === undefined ? currency : translate(
+    translator,
+    "MoneyInput.currency",
+    `Currency: ${currencyNameText}`,
+    { name: currencyNameText, code: currency },
+  )
 
+  const rootRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const focusTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  const draft = useSignal(editableText(value, currency, locale, decimals))
+  const focusOutTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const returnsFocus = useRef(false)
+  const pickerOpen = useSignal(false)
+  const open = interactive && pickerOpen.value
+  const draft = useSignal(editableText(value, currency, locale, effectiveDecimals))
   const message = useSignal<string | undefined>(undefined)
   const focused = useRef(false)
-  const synced = useRef({ value, currency, locale, decimals })
+  const synced = useRef({ value, currency, locale, decimals: effectiveDecimals })
   const mounted = useSignal(false)
 
-  useEffect(() => () => clearTimeout(focusTimer.current), [])
+  useEffect(() => () => {
+    clearTimeout(focusTimer.current)
+    clearTimeout(focusOutTimer.current)
+  }, [])
+
+  const closePicker = (returnFocus: boolean) => {
+    clearTimeout(focusOutTimer.current)
+    focusOutTimer.current = undefined
+    returnsFocus.current = returnFocus
+    pickerOpen.value = false
+  }
+
+  useEffect(() => {
+    if (open) {
+      panelRef.current?.querySelector<HTMLInputElement>("input")?.focus()
+      return
+    }
+    if (!returnsFocus.current) return
+    returnsFocus.current = false
+    triggerRef.current?.focus()
+  }, [open])
+
+  useLayoutEffect(() => {
+    const panel = panelRef.current
+    if (!panel) return
+    panel.style.translate = ""
+    if (!open) return
+    const dx = dropdownShiftX(
+      panel.getBoundingClientRect(),
+      document.documentElement.clientWidth,
+    )
+    if (dx !== 0) panel.style.translate = `${dx}px 0`
+  }, [open])
+
+  useLayoutEffect(() => {
+    if ((disabled || !interactive) && pickerOpen.value) closePicker(false)
+  }, [disabled, interactive])
+
+  useDismiss(rootRef, open, () => closePicker(false))
 
   // Keeps the browser's own constraint validation in sync with `message`: while a message stands,
   // a real form submit through this control is refused, the same way a missing `required` value
@@ -425,10 +514,10 @@ export function MoneyInput(
     inputRef.current?.setCustomValidity(edit.message ?? "")
     if ("value" in edit) {
       const resolved = edit.value as number | null
-      synced.current = { value: resolved, currency, locale, decimals }
+      synced.current = { value: resolved, currency, locale, decimals: effectiveDecimals }
       if (resolved !== value) onChange(resolved)
     } else {
-      synced.current = { value, currency, locale, decimals }
+      synced.current = { value, currency, locale, decimals: effectiveDecimals }
     }
     mounted.value = true
   }, [])
@@ -450,12 +539,12 @@ export function MoneyInput(
       last.value === value &&
       last.currency === currency &&
       last.locale === locale &&
-      last.decimals === decimals
+      last.decimals === effectiveDecimals
     ) return
-    draft.value = editableText(value, currency, locale, decimals)
+    draft.value = editableText(value, currency, locale, effectiveDecimals)
     message.value = undefined
-    synced.current = { value, currency, locale, decimals }
-  }, [value, currency, locale, decimals])
+    synced.current = { value, currency, locale, decimals: effectiveDecimals }
+  }, [value, currency, locale, effectiveDecimals])
 
   function handleInput(event: JSX.TargetedEvent<HTMLInputElement>) {
     const text = withoutBlankText(event.currentTarget)
@@ -483,9 +572,35 @@ export function MoneyInput(
     // Only re-format when the last edit resolved cleanly. A standing message means the typed text
     // was refused (or fell outside min/max), and blur must not discard it — see the class doc.
     if (message.value === undefined) {
-      draft.value = editableText(value, currency, locale, decimals)
-      synced.current = { value, currency, locale, decimals }
+      draft.value = editableText(value, currency, locale, effectiveDecimals)
+      synced.current = { value, currency, locale, decimals: effectiveDecimals }
     }
+  }
+
+  function handleRootKeyDown(event: JSX.TargetedKeyboardEvent<HTMLDivElement>) {
+    if (!open || event.key !== "Escape") return
+    event.preventDefault()
+    event.stopPropagation()
+    closePicker(true)
+  }
+
+  function handleRootFocusOut(event: JSX.TargetedFocusEvent<HTMLDivElement>) {
+    if (!open) return
+    const next = event.relatedTarget as Node | null
+    if (next !== null) {
+      if (!rootRef.current?.contains(next)) closePicker(false)
+      return
+    }
+    clearTimeout(focusOutTimer.current)
+    focusOutTimer.current = setTimeout(() => {
+      focusOutTimer.current = undefined
+      const root = rootRef.current
+      if (!pickerOpen.peek() || root === null) return
+      const active = document.activeElement
+      if (active !== null && active !== document.body && !root.contains(active)) {
+        closePicker(false)
+      }
+    }, 0)
   }
 
   const describedBy = [callerDescribedBy, currencyId, message.value ? statusId : undefined]
@@ -495,12 +610,17 @@ export function MoneyInput(
   return (
     <>
       <div
+        ref={interactive ? rootRef : undefined}
         class={cn(
-          "flex h-12 w-full items-center gap-2 rounded-primary border bg-surface pe-3 focus-within:ring-2 focus-within:ring-focus focus-within:ring-offset-2 focus-within:ring-offset-focus",
+          interactive
+            ? "relative flex h-12 w-full items-center gap-2 rounded-primary border bg-surface has-[>input:focus]:ring-2 has-[>input:focus]:ring-focus has-[>input:focus]:ring-offset-2 has-[>input:focus]:ring-offset-focus"
+            : "flex h-12 w-full items-center gap-2 rounded-primary border bg-surface pe-3 focus-within:ring-2 focus-within:ring-focus focus-within:ring-offset-2 focus-within:ring-offset-focus",
           invalid ? "border-danger" : "border-strong",
           disabled && "opacity-50",
           className,
         )}
+        onKeyDown={interactive ? handleRootKeyDown : undefined}
+        onFocusOut={interactive ? handleRootFocusOut : undefined}
       >
         <input
           ref={inputRef}
@@ -552,30 +672,89 @@ export function MoneyInput(
             }
           }}
         />
-        <span
-          id={currencyId}
-          class="shrink-0 select-none text-sm tabular-nums text-muted"
-          // A pointer on the unit means the field; it is text, not a control, so the keyboard
-          // never stops here.
-          onMouseDown={(event) => {
-            event.preventDefault()
-            inputRef.current?.focus()
-          }}
-        >
-          {currencyLabel === undefined ? currency : (
+        {picker
+          ? (
             <>
-              <span aria-hidden="true">{currency}</span>
-              <span class="sr-only">
-                {translate(
-                  translator,
-                  "MoneyInput.currency",
-                  `Currency: ${currencyLabel}`,
-                  { name: currencyLabel, code: currency },
-                )}
+              <span id={currencyId} class="sr-only">
+                {currencyDescription}
               </span>
+              <button
+                ref={triggerRef}
+                type="button"
+                disabled={disabled}
+                aria-expanded={open}
+                aria-controls={panelId}
+                class="inline-flex h-full shrink-0 items-center gap-1 rounded-e-primary border-s border-strong px-3 text-sm font-medium tabular-nums text-foreground transition-colors duration-150 ease-out enabled:hover:bg-hover focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus disabled:cursor-not-allowed"
+                onClick={() => {
+                  if (disabled) return
+                  if (open) closePicker(true)
+                  else pickerOpen.value = true
+                }}
+                onKeyDown={(event) => {
+                  if (disabled || open || event.key !== "ArrowDown") return
+                  event.preventDefault()
+                  pickerOpen.value = true
+                }}
+              >
+                <bdi>{currency}</bdi>
+                {currencyNameText !== undefined && (
+                  <span class="sr-only">{`, ${currencyNameText}`}</span>
+                )}
+                <IconChevronDown class="size-4 text-muted" aria-hidden="true" />
+              </button>
+              <div
+                ref={panelRef}
+                id={panelId}
+                role="group"
+                aria-labelledby={open ? pickerLabelId : undefined}
+                hidden={!open}
+                class="absolute end-0 top-full z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-md bg-surface pc-focus-offset-surface p-3 shadow-popover ring-1 ring-subtle"
+              >
+                {open && (
+                  <>
+                    <label
+                      for={pickerId}
+                      id={pickerLabelId}
+                      class="mb-1 block text-xs font-medium text-foreground"
+                    >
+                      {pickerLabel}
+                    </label>
+                    <CurrencyField
+                      id={pickerId}
+                      aria-labelledby={pickerLabelId}
+                      value={currency}
+                      options={picker.currencies}
+                      recent={recentCurrencies}
+                      showClearButton={false}
+                      onChange={(code) => {
+                        if (code !== null && code !== currency) picker.onCurrencyChange(code)
+                        closePicker(true)
+                      }}
+                    />
+                  </>
+                )}
+              </div>
             </>
+          )
+          : (
+            <span
+              id={currencyId}
+              class="shrink-0 select-none text-sm tabular-nums text-muted"
+              // A pointer on the unit means the field; it is text, not a control, so the keyboard
+              // never stops here.
+              onMouseDown={(event) => {
+                event.preventDefault()
+                inputRef.current?.focus()
+              }}
+            >
+              {currencyNameText === undefined ? currency : (
+                <>
+                  <span aria-hidden="true">{currency}</span>
+                  <span class="sr-only">{currencyDescription}</span>
+                </>
+              )}
+            </span>
           )}
-        </span>
       </div>
       {name !== undefined && (
         <input

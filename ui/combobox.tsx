@@ -1188,7 +1188,8 @@ export function Combobox<T>(props: ComboboxProps<T>): JSX.Element {
           ref={inputRef}
           id={id}
           class={join(
-            "pc-input font-normal tracking-normal pe-16 disabled:cursor-not-allowed",
+            "pc-input font-normal tracking-normal disabled:cursor-not-allowed",
+            showClearButton ? "pe-16" : "pe-8",
             showStart && "ps-8",
             props.inputClass,
           )}
