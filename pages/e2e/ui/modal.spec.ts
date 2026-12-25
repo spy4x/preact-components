@@ -359,6 +359,84 @@ const fullHeightScrollLockSpec: Spec = {
           `closing Modal moved scrollY from ${scrollBefore} to ${scrollAfterClose}`,
         )
       }
+      // Viewport-propagated body overflow: `body { overflow-x: hidden }` computes `overflow-y:
+      // auto`, so locking `html` would collapse the viewport scroll position. `position: relative`
+      // on `body` keeps the guide's own `.sr-only` (`position: absolute`) nodes inside `body` so
+      // they do not mask the collapse by holding `documentElement.scrollHeight` open.
+      await page.evaluate(() => {
+        const style = document.getElementById("e2e-full-height-body") as HTMLStyleElement
+        style.textContent =
+          "html, body { height: 100%; scroll-behavior: auto !important } body { overflow-x: hidden; position: relative }"
+      })
+      await trigger.evaluate((element) =>
+        element.scrollIntoView({ behavior: "instant", block: "center" })
+      )
+      const hiddenBefore = await page.evaluate(async () => {
+        for (let i = 0; i < 3; i++) await new Promise((done) => requestAnimationFrame(done))
+        return globalThis.scrollY
+      })
+      if (hiddenBefore < 200) {
+        throw new Error(
+          `expected scrollY >= 200 with body { overflow-x: hidden }, got ${hiddenBefore}`,
+        )
+      }
+      await trigger.click()
+      await dialog.and(page.locator(":modal")).waitFor()
+      const hiddenOpen = await page.evaluate(async () => {
+        for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done))
+        return {
+          scrollY: globalThis.scrollY,
+          bodyOverflow: getComputedStyle(document.body).overflowY,
+          htmlInlineOverflow: document.documentElement.style.overflow,
+        }
+      })
+      if (hiddenOpen.scrollY !== hiddenBefore) {
+        throw new Error(
+          `opening Modal with body { overflow-x: hidden } moved scrollY from ${hiddenBefore} to ${hiddenOpen.scrollY}`,
+        )
+      }
+      if (hiddenOpen.bodyOverflow !== "hidden") {
+        throw new Error(
+          `body overflowY with body { overflow-x: hidden } while open is "${hiddenOpen.bodyOverflow}"`,
+        )
+      }
+      if (hiddenOpen.htmlInlineOverflow !== "") {
+        throw new Error(
+          `expected html.style.overflow untouched with body { overflow-x: hidden }, got "${hiddenOpen.htmlInlineOverflow}"`,
+        )
+      }
+      await page.mouse.move(8, 700)
+      await page.mouse.wheel(0, -600)
+      const hiddenAfterWheel = await page.evaluate(async () => {
+        for (let i = 0; i < 4; i++) await new Promise((done) => requestAnimationFrame(done))
+        return globalThis.scrollY
+      })
+      if (hiddenAfterWheel !== hiddenBefore) {
+        throw new Error(
+          `wheel with body { overflow-x: hidden } moved scrollY from ${hiddenBefore} to ${hiddenAfterWheel}`,
+        )
+      }
+      await dialog.getByRole("button", { name: "Close" }).click()
+      await dialog.waitFor({ state: "detached" })
+      const hiddenAfterClose = await page.evaluate(async () => {
+        for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done))
+        return {
+          scrollY: globalThis.scrollY,
+          bodyInlineOverflow: document.body.style.overflow,
+          bodyOverflow: getComputedStyle(document.body).overflowY,
+        }
+      })
+      if (
+        hiddenAfterClose.scrollY !== hiddenBefore ||
+        hiddenAfterClose.bodyInlineOverflow !== "" ||
+        hiddenAfterClose.bodyOverflow !== "auto"
+      ) {
+        throw new Error(
+          `closing Modal with body { overflow-x: hidden } gave ${
+            JSON.stringify(hiddenAfterClose)
+          }, wanted ${hiddenBefore} / "" / auto`,
+        )
+      }
       // Body-scrolling layout: `html` hides overflow and `body` scrolls itself.
       await page.evaluate(() => {
         const style = document.getElementById("e2e-full-height-body") as HTMLStyleElement

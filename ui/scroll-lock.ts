@@ -113,19 +113,21 @@ export function applyScrollLock(
 ): ScrollLock {
   const { scrollingElement: scroller, body } = document
   const locksBody = !scroller || scroller === body || lockBody
-  const previousScrollerOverflow = scroller?.style.overflow
-  const previousBodyOverflow = body.style.overflow
-  const previousPadding = body.style.paddingRight
+  const scrollerStyle = scroller?.style
+  const bodyStyle = body.style
+  const previousScrollerOverflow = scrollerStyle ? scrollerStyle.overflow : ""
+  const previousBodyOverflow = bodyStyle.overflow
+  const previousPadding = bodyStyle.paddingRight
 
-  if (scroller) scroller.style.overflow = "hidden"
-  if (locksBody) body.style.overflow = "hidden"
-  body.style.paddingRight = `${padding}px`
+  if (scrollerStyle) scrollerStyle.overflow = "hidden"
+  if (locksBody) bodyStyle.overflow = "hidden"
+  bodyStyle.paddingRight = `${padding}px`
 
   return {
     release: () => {
-      if (scroller) scroller.style.overflow = previousScrollerOverflow ?? ""
-      if (locksBody) body.style.overflow = previousBodyOverflow
-      body.style.paddingRight = previousPadding
+      if (scrollerStyle) scrollerStyle.overflow = previousScrollerOverflow
+      if (locksBody) bodyStyle.overflow = previousBodyOverflow
+      bodyStyle.paddingRight = previousPadding
     },
   }
 }
@@ -221,19 +223,23 @@ const browserPage: ScrollLockPage = {
   lock: () => {
     // Measure the scrollbar without toggling `overflow`: clamping before padding is written forces
     // an unpadded layout pass whose scroll-anchoring shift sticks after the lock.
-    const { html, body: bodyY } = readPageOverflow()
-    const bodyScrolls = scrolls(bodyY)
+    const page = readPageOverflow()
+    const bodyScrolls = scrolls(page.body)
     const { documentElement, body } = document
-    const ownBody = bodyScrolls && html !== "visible"
+    const ownBody = bodyScrolls && page.html !== "visible"
+    // While `html` is `visible`, CSS propagates `body`'s overflow to the viewport: locking `html`
+    // breaks that propagation and collapses a full-height body's scroll position to 0.
     // The cast is the DOM's own gap: `Document.scrollingElement` is typed `Element | null` even
     // though the spec makes it an element with inline styles.
     return applyScrollLock(
-      document as unknown as ScrollLockTarget,
+      bodyScrolls && !ownBody
+        ? { scrollingElement: null, body }
+        : document as unknown as ScrollLockTarget,
       scrollLockPadding(
         (ownBody ? body : documentElement).clientWidth,
         ownBody ? body.offsetWidth : innerWidth,
       ),
-      bodyScrolls,
+      ownBody,
     )
   },
 }
