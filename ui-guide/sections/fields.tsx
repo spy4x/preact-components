@@ -43,6 +43,7 @@ import { useEffect, useRef } from "preact/hooks"
 import { IconSearch } from "@spy4x/preact-icons"
 import type { IconName } from "@spy4x/preact-icons/registry"
 import { createTranslator, type Translator } from "@spy4x/platform/universal/i18n"
+import uiAr from "@spy4x/preact-ui/i18n/ar"
 import uiEn from "@spy4x/preact-ui/i18n/en"
 import uiRu from "@spy4x/preact-ui/i18n/ru"
 import type { DemoFragment } from "../registry.ts"
@@ -1148,17 +1149,24 @@ const russian: Translator<string> = createTranslator({
   catalogs: [{ source: uiEn, translation: uiRu }],
 })
 
+/** The picker's own words and icon names in Arabic, which sets `dir="rtl"` on the demo wrapper. */
+const arabic: Translator<string> = createTranslator({
+  language: "ar",
+  catalogs: [{ source: uiEn, translation: uiAr }],
+})
+
 /**
  * A category's icon in a real `<form>`, so a browser check can prove Enter in the search box chooses
- * and never submits. The language chips switch the picker to Russian: its names, its search and
- * the tiles' accessible names follow, and English words still find an icon.
+ * and never submits. The language chips switch the picker to Russian or Arabic (right to left):
+ * its names, its search and the tiles' accessible names follow, and English words still find an
+ * icon.
  */
 function IconPickerDemo() {
   const icon = useSignal<IconName | null>("car")
   const language = useSignal("en")
   const saves = useSignal(0)
   const outer = useT()
-  const translator = language.value === "ru" ? russian : outer
+  const translator = language.value === "ru" ? russian : language.value === "ar" ? arabic : outer
   return (
     <form
       onSubmit={(event) => {
@@ -1175,6 +1183,7 @@ function IconPickerDemo() {
           options={[
             { value: "en", label: <span lang="en">English</span> },
             { value: "ru", label: <span lang="ru">Русский</span> },
+            { value: "ar", label: <span lang="ar">العربية</span> },
           ]}
         />
         <I18nContext.Provider value={translator}>

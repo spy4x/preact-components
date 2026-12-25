@@ -255,7 +255,7 @@ export default {
   "IconPicker.aliases.shirt": "Kleidung, Mode, Schuhe",
   "IconPicker.aliases.shopping-bag": "Shopping, Einkäufe, Laden, Einkaufszentrum",
   "IconPicker.aliases.shopping-cart": "Lebensmittel, Supermarkt, Einkauf, Einkaufen, Wocheneinkauf",
-  "IconPicker.aliases.smartphone": "Mobilfunk, Telefon, Handyvertrag, Datenvolumen",
+  "IconPicker.aliases.smartphone": "Mobilfunk, Telefon, Handyvertrag, Datenvolumen, Smartphone",
   "IconPicker.aliases.sprout": "Garten, Pflanzen, Wachstum, Spross",
   "IconPicker.aliases.tag": "Preisschild, Rabatt, Angebot, Tags, Label",
   "IconPicker.aliases.trending-up": "Investitionen, Aktien, Geldanlage, Rendite",

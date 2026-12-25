@@ -137,6 +137,39 @@ function comboboxGroupSpecs(): Spec[] {
         }
       },
     },
+    {
+      name: "Combobox: the Create row has no top border in dark mode with or without matches",
+      pageId: "ui",
+      colorScheme: "dark",
+      run: async (page) => {
+        for (
+          const { query, expectMatches } of [
+            { query: "Eat", expectMatches: true },
+            { query: "Gym", expectMatches: false },
+          ]
+        ) {
+          await open(page)
+          await field(page).fill(query)
+          const create = list(page).getByRole("option", { name: `Create “${query}”`, exact: true })
+          await create.waitFor()
+          const count = await list(page).getByRole("option").count()
+          if (expectMatches ? count <= 1 : count !== 1) {
+            throw new Error(
+              `expected ${expectMatches ? "> 1" : "1"} options for "${query}", got ${count}`,
+            )
+          }
+          const borderTopWidth = await create.evaluate((element) =>
+            getComputedStyle(element).borderTopWidth
+          )
+          if (borderTopWidth !== "0px") {
+            throw new Error(
+              `expected Create “${query}” borderTopWidth "0px", got "${borderTopWidth}"`,
+            )
+          }
+          await field(page).press("Escape")
+        }
+      },
+    },
     ...(["light", "dark"] as const).map((colorScheme): Spec => ({
       name:
         `Combobox: axe finds no violation on the open grouped list with its Create row, at 390 and 1440 px, ${colorScheme}`,
