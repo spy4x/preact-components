@@ -438,6 +438,7 @@ function currencySpecs(): Spec[] {
         const unexpected = (ltrContrast?.nodes ?? []).filter((node) => {
           const isDecorativeGlyph = node.html.includes('aria-hidden="true"') &&
             node.html.startsWith("<bdi ") &&
+            node.any.length > 0 &&
             node.any.every((check) =>
               (check.data as { messageKey?: string } | null)?.messageKey === "nonBmp"
             )

@@ -164,7 +164,10 @@ export interface CurrencyFieldProps {
    * interface language and sorted by them, plus any coin the app adds.
    */
   options: readonly CurrencyOption[]
-  /** Codes the person used lately, listed first, in this order, while nothing is typed. */
+  /**
+   * Codes the person used lately, grouped first under the recent heading in this order while
+   * nothing is typed.
+   */
   recent?: readonly string[]
   /** Heading over the `recent` currencies while nothing is typed. Default `"Recent"`, translated. */
   recentLabel?: string
