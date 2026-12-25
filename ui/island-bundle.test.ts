@@ -100,8 +100,9 @@ const ISLAND_CEILINGS: Readonly<Record<string, number>> = {
   // `matchEntry` from `@spy4x/platform` 1.146 returning label runs and a corrected query: 46.6 KB
   // (#1970).
   // Focusing the modal's first field on open brings the bundle to 47.4 KB (#1815).
-  // Wrapping Tab inside an open modal brings the bundle to 48,366 bytes (#1996).
-  "island-modal-combobox.tsx": 49_000,
+  // Wrapping Tab inside an open modal (including media, contentEditable, scrolling areas, and
+  // radio groups) brings the bundle to 49,995 bytes (#1996).
+  "island-modal-combobox.tsx": 51_000,
   // A dashboard: a `KpiGrid` of two `Kpi` cards, a `LineChart` and a `DonutChart`, their
   // tooltips and i18n labels included: 41.4 KB (#983).
   "island-dashboard-charts.tsx": 43_000,

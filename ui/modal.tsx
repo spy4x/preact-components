@@ -16,6 +16,7 @@ import {
   isDismissKey,
   isTabWrapEvent,
   keepTabInside,
+  modalTabStops,
   platformCloseHandler,
   restoreFocus,
   shouldRetargetFocus,
@@ -431,8 +432,20 @@ export function Modal(
       cancel: onCancel,
     })
 
+    // Keydown events inside an iframe never bubble to the dialog, so a trailing sentinel catches
+    // forward Tab leaving an iframe at the end of the modal and wraps focus back to the first stop.
+    const endGuard = document.createElement("span")
+    endGuard.tabIndex = 0
+    endGuard.setAttribute("data-tab-guard", "")
+    endGuard.className = "sr-only"
+    endGuard.addEventListener("focus", () => {
+      modalTabStops(dialog, null, false)[0]?.focus()
+    })
+    dialog.append(endGuard)
+
     return () => {
       disposed = true
+      endGuard.remove()
       dialog.removeEventListener("close", reshow)
       unbindEscape()
       lock.release()

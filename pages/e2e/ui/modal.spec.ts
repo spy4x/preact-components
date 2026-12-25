@@ -683,4 +683,114 @@ export const specs: readonly Spec[] = [
       await dialog.waitFor({ state: "detached" })
     },
   },
+  {
+    name: "Tab reaches trailing iframe, video controls, contentEditable, and scroller in a Modal",
+    pageId: "ui",
+    run: async (page) => {
+      const cases: readonly { label: string; html: string; wanted: string }[] = [
+        {
+          label: "iframe",
+          html: `<iframe aria-label="Frame" title="Frame" src="about:blank"></iframe>`,
+          wanted: "Frame",
+        },
+        {
+          label: "video controls",
+          html: `<video aria-label="Clip" controls width="200" height="40"></video>`,
+          wanted: "Clip",
+        },
+        {
+          label: "audio controls",
+          html: `<audio aria-label="Audio" controls></audio>`,
+          wanted: "Audio",
+        },
+        {
+          label: "contentEditable",
+          html: `<div contenteditable="true" aria-label="Editable">Note</div>`,
+          wanted: "Editable",
+        },
+        {
+          label: "scrolling area",
+          html:
+            `<div aria-label="Scroller" style="height: 40px; overflow-y: auto"><p style="height: 120px">Long scrolling content</p></div>`,
+          wanted: "Scroller",
+        },
+      ]
+      const focusName = () =>
+        page.evaluate(() => {
+          const el = document.activeElement
+          if (!el) return "nothing"
+          if (el === document.body || el === document.documentElement) return el.tagName
+          return el.getAttribute("aria-label") || el.textContent?.trim() || el.tagName
+        })
+      const expectFocus = async (wanted: string, step: string) => {
+        const actual = await focusName()
+        if (actual !== wanted) {
+          throw new Error(`${step}: focus went to "${actual}", wanted "${wanted}"`)
+        }
+      }
+
+      for (const item of cases) {
+        await page.locator(`#demo-Modal [data-e2e="modal-uncontrolled-open"]`).click()
+        const dialog = page.locator(`dialog[data-e2e="guide-modal-uncontrolled"]`)
+        await dialog.waitFor()
+        await dialog.evaluate((el, markup) => {
+          el.querySelector("div")?.insertAdjacentHTML("beforeend", markup)
+        }, item.html)
+        await expectFocus("Close", `opening Modal with ${item.label}`)
+        await page.keyboard.press("Tab")
+        await expectFocus(item.wanted, `Tab from Close to ${item.label}`)
+        await page.keyboard.press("Tab")
+        await expectFocus("Close", `Tab from ${item.label} back to Close`)
+        await page.keyboard.press("Shift+Tab")
+        await expectFocus(item.wanted, `Shift+Tab from Close to ${item.label}`)
+        // Keydown inside an iframe never bubbles to the outer dialog, so tab back to Close first.
+        if (item.label === "iframe") {
+          await page.keyboard.press("Tab")
+          await expectFocus("Close", "Tab from iframe back to Close before Escape")
+        }
+        await page.keyboard.press("Escape")
+        await dialog.waitFor({ state: "detached" })
+      }
+    },
+  },
+  {
+    name: "Tab wraps around a trailing radio group in a Modal and Escape closes after wrapping",
+    pageId: "ui",
+    run: async (page) => {
+      const focusName = () =>
+        page.evaluate(() => {
+          const el = document.activeElement
+          if (!el) return "nothing"
+          if (el === document.body || el === document.documentElement) return el.tagName
+          return el.getAttribute("aria-label") || el.textContent?.trim() || el.tagName
+        })
+      const expectFocus = async (wanted: string, step: string) => {
+        const actual = await focusName()
+        if (actual !== wanted) {
+          throw new Error(`${step}: focus went to "${actual}", wanted "${wanted}"`)
+        }
+      }
+
+      await page.locator(`#demo-Modal [data-e2e="modal-uncontrolled-open"]`).click()
+      const dialog = page.locator(`dialog[data-e2e="guide-modal-uncontrolled"]`)
+      await dialog.waitFor()
+      await dialog.evaluate((el) => {
+        el.querySelector("div")?.insertAdjacentHTML(
+          "beforeend",
+          `<form>` +
+            `<input type="radio" name="plan" value="a" aria-label="Plan A" checked>` +
+            `<input type="radio" name="plan" value="b" aria-label="Plan B">` +
+            `<input type="radio" name="plan" value="c" aria-label="Plan C">` +
+            `</form>`,
+        )
+      })
+      await expectFocus("Close", "opening Modal with radio group")
+      await page.keyboard.press("Shift+Tab")
+      await expectFocus("Plan A", "Shift+Tab from Close to checked radio")
+      await page.keyboard.press("Tab")
+      await expectFocus("Close", "Tab from checked radio back to Close")
+      await page.keyboard.press("Escape")
+      await dialog.waitFor({ state: "detached" })
+    },
+  },
 ]

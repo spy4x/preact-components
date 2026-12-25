@@ -6,6 +6,7 @@ import {
   backdropClickDismisses,
   type BackdropHitTarget,
   bindEscapeClose,
+  collapseRadioGroups,
   dialogHeldFocus,
   type DialogRect,
   dialogTitleId,
@@ -17,6 +18,7 @@ import {
   isTabWrapEvent,
   platformCloseHandler,
   type PositionedNode,
+  type RadioStop,
   restoreFocus,
   shouldRetargetFocus,
   shouldRetryFocusReturn,
@@ -1058,5 +1060,77 @@ describe("isTabWrapEvent", () => {
     for (const key of ["Escape", "Enter", "tab", " "]) {
       expect(isTabWrapEvent({ key }, true, true), key).toBe(false)
     }
+  })
+})
+
+describe("collapseRadioGroups", () => {
+  const button = (): RadioStop => ({ tagName: "BUTTON", type: "button" })
+  const radio = (name: string, checked = false, form?: unknown): RadioStop => ({
+    tagName: "INPUT",
+    type: "radio",
+    name,
+    checked,
+    form,
+  })
+
+  it("keeps only the checked radio whether it is first, middle, or last", () => {
+    const close = button()
+    for (const checkedIndex of [0, 1, 2]) {
+      const radios = [0, 1, 2].map((i) => radio("plan", i === checkedIndex))
+      const stops = [close, ...radios]
+      expect(collapseRadioGroups(stops, close, false)).toEqual([close, radios[checkedIndex]])
+      expect(collapseRadioGroups(stops, close, true)).toEqual([close, radios[checkedIndex]])
+    }
+  })
+
+  it("keeps the checked radio even when focus sits on another radio in the group", () => {
+    const a = radio("plan", true)
+    const b = radio("plan", false)
+    const c = radio("plan", false)
+    expect(collapseRadioGroups([a, b, c], b, false)).toEqual([a])
+    expect(collapseRadioGroups([a, b, c], b, true)).toEqual([a])
+  })
+
+  it("picks the first unchecked radio forward and the last backward", () => {
+    const close = button()
+    const a = radio("plan")
+    const b = radio("plan")
+    const c = radio("plan")
+    expect(collapseRadioGroups([close, a, b, c], close, false)).toEqual([close, a])
+    expect(collapseRadioGroups([close, a, b, c], close, true)).toEqual([close, c])
+  })
+
+  it("keeps the focused radio in an unchecked group regardless of direction", () => {
+    const close = button()
+    const a = radio("plan")
+    const b = radio("plan")
+    const c = radio("plan")
+    expect(collapseRadioGroups([close, a, b, c], b, false)).toEqual([close, b])
+    expect(collapseRadioGroups([close, a, b, c], b, true)).toEqual([close, b])
+  })
+
+  it("separates groups by name and by form, treating null and undefined as the same", () => {
+    const formA = { id: "a" }
+    const formB = { id: "b" }
+    const a1 = radio("plan", true, formA)
+    const a2 = radio("plan", false, formA)
+    const b1 = radio("plan", false, formB)
+    const b2 = radio("plan", true, formB)
+    const other1 = radio("tier", false, formA)
+    const other2 = radio("tier", true, formA)
+    const looseNull = radio("free", true, null)
+    const looseUndef = radio("free", false, undefined)
+    expect(
+      collapseRadioGroups([a1, a2, b1, b2, other1, other2, looseNull, looseUndef], null, false),
+    ).toEqual([a1, b2, other2, looseNull])
+  })
+
+  it("keeps unnamed radios as individual stops in DOM order", () => {
+    const close = button()
+    const u1 = radio("")
+    const u2 = radio("")
+    const stops = [close, u1, u2]
+    expect(collapseRadioGroups(stops, close, false)).toEqual(stops)
+    expect(collapseRadioGroups(stops, close, true)).toEqual(stops)
   })
 })
