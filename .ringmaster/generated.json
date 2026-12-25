@@ -1,0 +1,17 @@
+{
+  "files": ["llms/", "theme/classes/", "theme/component-classes.ts", "icons/provenance.lock"],
+  "run": [
+    [
+      "deno",
+      "run",
+      "--allow-read",
+      "--allow-write",
+      "--allow-env",
+      "--allow-ffi",
+      "theme/generate-classes.ts"
+    ],
+    ["deno", "fmt", "theme/component-classes.ts", "theme/classes/"],
+    ["deno", "task", "llms"],
+    ["deno", "task", "--cwd", "icons", "provenance"]
+  ]
+}

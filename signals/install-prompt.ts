@@ -29,7 +29,7 @@ export interface InstallPromptEvent {
   readonly userChoice: Promise<{ outcome: "accepted" | "dismissed" }>
 }
 
-/** Event port. `window` satisfies it. */
+/** Event target port for `beforeinstallprompt` and `appinstalled` listeners, satisfied by `window`. */
 export interface InstallPromptTarget {
   addEventListener(
     type: "beforeinstallprompt" | "appinstalled",
@@ -50,10 +50,10 @@ export interface InstallPromptNavigator {
   readonly standalone?: boolean
 }
 
-/** `matchMedia` port. `globalThis.matchMedia` satisfies it. */
+/** Display-mode media query port returning `{ matches }` for a CSS query, satisfied by `window.matchMedia`. */
 export type InstallPromptMatchMedia = (query: string) => { readonly matches: boolean }
 
-/** Everything the store needs from the outside. All optional; defaults are the browser ones. */
+/** Optional browser ports (`window`, `navigator`, `window.matchMedia`) and the dismissed-flag port for {@link createInstallPrompt}. */
 export interface InstallPromptPorts {
   /** Where the two events arrive. Defaults to `globalThis.window` when it exists. */
   target?: InstallPromptTarget | null
@@ -69,7 +69,8 @@ export interface InstallPromptPorts {
 }
 
 /**
- * How the app can be installed here.
+ * Installability state for this browser and device: `prompt`, `ios`, `ios-in-app`, `installed`, or
+ * `unavailable`.
  *
  * - `prompt`: the browser offered an install dialog; {@link InstallPromptStore.install} opens it.
  * - `ios`: iPhone or iPad, which has no dialog; show the Share, then Add to Home Screen steps.
@@ -80,7 +81,7 @@ export interface InstallPromptPorts {
  */
 export type InstallPromptMode = "prompt" | "ios" | "ios-in-app" | "installed" | "unavailable"
 
-/** What the install dialog came to. `unavailable` means there was no dialog to open. */
+/** Outcome of calling {@link InstallPromptStore.install}: `accepted`, `dismissed`, or `unavailable` when no dialog exists. */
 export type InstallOutcome = "accepted" | "dismissed" | "unavailable"
 
 /** The install state, and the wiring that keeps it current. */
@@ -173,8 +174,9 @@ function memoryFlag(): OnboardingDismissedPort {
 }
 
 /**
- * Create an install prompt store. It reads the standalone state and the device once, and listens to
- * nothing until {@link InstallPromptStore.watch} runs.
+ * Create a reactive store tracking PWA installability, the `beforeinstallprompt` dialog, and a
+ * dismissed flag. It reads the standalone state and the device once, and listens to nothing until
+ * {@link InstallPromptStore.watch} runs.
  *
  * @example
  * ```ts

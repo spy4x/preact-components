@@ -68,6 +68,46 @@ function decisionCard(page: Page) {
 
 export const specs: readonly Spec[] = [
   {
+    name: "DecisionCard at 390 px: hover and Tab reveal shortcuts, Escape hides the hint " +
+      "without moving focus, a second Escape closes the dialog, and axe passes",
+    pageId: "ui",
+    run: async (page) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      const { open, dialog, focusedHeading } = decisionCard(page)
+      await open.click()
+      await focusedHeading("Release the billing fix today?").waitFor()
+      const first = dialog.getByRole("button", {
+        name: "Release today Recommended Goes out at 18:00.",
+        exact: true,
+      })
+      const hint = dialog.getByRole("tooltip")
+      await first.hover()
+      await hint.filter({ hasText: /^1$/ }).waitFor()
+      await page.keyboard.press("Escape")
+      await hint.waitFor({ state: "hidden" })
+      await focusedHeading("Release the billing fix today?").waitFor()
+      await page.keyboard.press("Escape")
+      await dialog.waitFor({ state: "detached" })
+      await page.mouse.move(0, 0)
+
+      await open.click()
+      await focusedHeading("Release the billing fix today?").waitFor()
+      await dialog.getByRole("button", { name: "More", exact: true }).focus()
+      await page.keyboard.press("Tab")
+      await first.and(page.locator(":focus")).waitFor()
+      await hint.filter({ hasText: /^1$/ }).waitFor()
+      const axe = await axeCleanIn(page, [`[data-e2e="decision-card-dialog"]`])
+      await page.keyboard.press("Escape")
+      await hint.waitFor({ state: "hidden" })
+      await first.and(page.locator(":focus")).waitFor()
+      await page.keyboard.press("Tab")
+      await dialog.getByRole("button", { name: /^Wait a week/ }).and(page.locator(":focus"))
+        .waitFor()
+      await hint.filter({ hasText: /^2$/ }).waitFor()
+      return axe
+    },
+  },
+  {
     name:
       "DecisionCard: in a Modal the question takes focus on open; 1 to 9, n and e work by the " +
       "physical key (AZERTY's & on Digit1, Cyrillic т and у on N and E), a modifier or a press in " +
@@ -152,23 +192,31 @@ export const specs: readonly Spec[] = [
       await card.scrollIntoViewIfNeeded()
       const empty = panel.getByText("Answers stay in this demo; nothing is sent.", { exact: true })
       const typed = panel.getByText("Your note stays in this demo too.", { exact: true })
+      async function checkNotice(line: Locator, action: string) {
+        await line.waitFor()
+        const id = await line.getAttribute("id")
+        const button = panel.getByRole("button", { name: action, exact: true })
+        if (!id || await button.getAttribute("aria-describedby") !== id) {
+          throw new Error(`${action} must refer to the current notice`)
+        }
+      }
       await empty.waitFor()
       await panel.getByRole("button", { name: "Add a note or your own answer" }).click()
       const note = panel.getByRole("textbox", { name: "Note or your own answer", exact: true })
       await note.fill("   ")
       await empty.waitFor()
       await note.fill("  remark  ")
-      await typed.waitFor()
+      await checkNotice(typed, "Send own answer")
       await note.fill("")
-      await empty.waitFor()
+      await checkNotice(empty, "Send own answer")
 
       await panel.getByRole("button", { name: /^Wait a week/ }).click()
       const answer = panel.getByRole("textbox", { name: "Your answer", exact: true })
       await empty.waitFor()
       await answer.fill("Falkenstein")
-      await typed.waitFor()
+      await checkNotice(typed, "Send answer")
       await answer.fill("")
-      await empty.waitFor()
+      await checkNotice(empty, "Send answer")
     },
   },
   {

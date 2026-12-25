@@ -6,6 +6,7 @@ import en from "./i18n/en.ts"
 import de from "./i18n/de.ts"
 import { I18nContext } from "./i18n.tsx"
 import { UsageMeter, usageMeterLabels, usageReading } from "./usage-meter.tsx"
+import { markerPosition } from "./usage-meter-marker.ts"
 
 const euros = (amount: number) => `€${amount}`
 
@@ -183,5 +184,137 @@ describe("UsageMeter", () => {
       english.t("UsageMeter.valueTextNear", { used: "a", limit: "b", percent: "c", left: "d" }),
     )
     expect(usageMeterLabels.reached).toBe(english.t("UsageMeter.reached"))
+  })
+})
+
+/** What `main` rendered for this meter before `marker` and `tone` existed (19.1.1). */
+const UNMARKED =
+  `<div role="meter" aria-labelledby="P0-0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="96" aria-valuetext="€96 of €100, 96%, close to the limit, €4 left" data-state="near" class="flex min-w-0 flex-col gap-1"><div class="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2"><span id="P0-0" class="line-clamp-2 min-w-0 break-words text-sm font-medium">Fuel</span><span aria-hidden="true" class="pc-num ms-auto min-w-0 break-words text-balance text-end text-xs font-semibold">€96 of €100, 96%</span></div><div aria-hidden="true" class="relative h-2 w-full overflow-hidden rounded-full bg-track dark:bg-hover [[data-theme=ink]_&amp;]:bg-track"><div class="h-full rounded-full motion-safe:transition-[width] motion-safe:duration-300 motion-safe:ease-out bg-warning" style="width:96%;"></div></div><p aria-hidden="true" class="flex min-w-0 items-center gap-1 text-xs text-warning"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" class="shrink-0 size-4"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z"></path></svg><span class="min-w-0">Close to the limit, €4 left</span></p></div>`
+
+/** A meter of 0 to 100 with a marker at `at`. */
+function marked(at: number, used = 46, limit = 100): string {
+  return render(
+    <UsageMeter
+      used={used}
+      limit={limit}
+      format={euros}
+      label="Quota"
+      marker={{ at, label: "57% of week" }}
+    />,
+  )
+}
+
+const hasTick = (html: string) => html.includes("data-marker-tick")
+
+describe("markerPosition", () => {
+  it("is the marker's percent of the limit, not the number itself", () => {
+    expect(markerPosition(57, 46, 100)).toBe(57)
+    expect(markerPosition(150, 100, 500)).toBe(30)
+  })
+
+  it("is at either end for a marker at 0 or at the limit", () => {
+    expect(markerPosition(0, 46, 100)).toBe(0)
+    expect(markerPosition(500, 46, 500)).toBe(100)
+  })
+
+  it("clamps a marker below 0 to the start", () => {
+    expect(markerPosition(-5, 46, 100)).toBe(0)
+    expect(markerPosition(-Infinity, 46, 100)).toBe(0)
+  })
+
+  it("clamps a marker above the limit to the end", () => {
+    expect(markerPosition(140, 46, 100)).toBe(100)
+    expect(markerPosition(Infinity, 46, 100)).toBe(100)
+  })
+
+  it("is null for a marker that is NaN", () => {
+    expect(markerPosition(NaN, 46, 100)).toBeNull()
+  })
+
+  it("is null for a limit of 0 or less", () => {
+    expect(markerPosition(0, 0, 0)).toBeNull()
+    expect(markerPosition(0, -20, -10)).toBeNull()
+  })
+
+  it("is null past the limit", () => {
+    expect(markerPosition(57, 101, 100)).toBeNull()
+  })
+
+  it("is the same whatever is used up to the limit", () => {
+    expect(markerPosition(46, 46, 100)).toBe(46)
+    expect(markerPosition(57, 0, 100)).toBe(57)
+    expect(markerPosition(57, 100, 100)).toBe(57)
+  })
+})
+
+describe("UsageMeter marker", () => {
+  it("renders the markup main renders when neither marker nor tone is given", () => {
+    expect(render(<UsageMeter used={96} limit={100} format={euros} label="Fuel" />)).toBe(UNMARKED)
+  })
+
+  it("draws a tick for a marker, also on an empty bar", () => {
+    expect(hasTick(marked(57))).toBe(true)
+    expect(hasTick(marked(57, 0))).toBe(true)
+  })
+
+  it("ends the valuetext with the marker's label", () => {
+    expect(attribute(marked(57), "aria-valuetext")).toBe(
+      "€46 of €100, 46%, €54 left, 57% of week",
+    )
+  })
+
+  it("draws and announces no marker where it has no position", () => {
+    for (const html of [marked(NaN), marked(0, 0, 0), marked(57, 120)]) {
+      expect(hasTick(html)).toBe(false)
+      expect(html).not.toContain("57% of week")
+    }
+  })
+
+  for (
+    const [language, joint] of [["en", ", "], ["ja", "、"], ["de", ", "], ["es", ", "], [
+      "ar",
+      " و",
+    ]] as const
+  ) {
+    it(`joins the marker's label as ${language} lists items`, () => {
+      const translator = createTranslator({ language, catalogs: [{ source: en }] })
+      const html = render(
+        <I18nContext.Provider value={translator}>
+          <UsageMeter
+            used={46}
+            limit={100}
+            format={euros}
+            label="Quota"
+            marker={{ at: 57, label: "MARK" }}
+          />
+        </I18nContext.Provider>,
+      )
+      expect(attribute(html, "aria-valuetext")?.endsWith(`left${joint}MARK`)).toBe(true)
+    })
+  }
+
+  for (const [state, used] of [["near", 92], ["reached", 100], ["over", 120]] as const) {
+    it(`shows no icon on a neutral meter when ${state}, and keeps its state`, () => {
+      const html = render(
+        <UsageMeter used={used} limit={100} format={euros} label="Quota" tone="neutral" />,
+      )
+      expect(html).not.toContain("<svg")
+      expect(attribute(html, "data-state")).toBe(state)
+    })
+  }
+
+  it("still shows the warning icon when the tone is status and a marker is set", () => {
+    const html = render(
+      <UsageMeter
+        used={92}
+        limit={100}
+        format={euros}
+        label="Quota"
+        tone="status"
+        marker={{ at: 40, label: "MARK" }}
+      />,
+    )
+    expect(hasTick(html)).toBe(true)
+    expect(html).toContain("<svg")
   })
 })

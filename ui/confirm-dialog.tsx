@@ -187,10 +187,20 @@ export function ConfirmDialog(
   const second = secondText === "" ? undefined : secondaryAction
   const secondBusy = busy && busyAction === "secondary" && second !== undefined
   const confirmBusy = busy && !secondBusy
-  // No two buttons of the panel share a name: `Modal` draws no corner control without a label.
-  const cornerLabel = [cancelText, confirmText, secondText].includes(closeText)
-    ? undefined
-    : closeText
+  // Compare names in the interface language without changing the text on the buttons.
+  function buttonName(label: string) {
+    const text = label.trim()
+    try {
+      return text.toLocaleLowerCase(translator.language)
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error
+      return text.toLowerCase()
+    }
+  }
+  const cornerLabel =
+    [cancelText, confirmText, secondText].map(buttonName).includes(buttonName(closeText))
+      ? undefined
+      : closeText
   // The question's own id, from the framework's hook for the same reason `Modal`'s title id is:
   // unique on a page, and the same string in the server's render and the browser's.
   const questionId = `confirm-question-${useId()}`

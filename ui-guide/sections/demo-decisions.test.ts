@@ -116,7 +116,7 @@ describe("dateTimeRangeTouched", () => {
   it("reports a range whose ends read the same minute, the ambiguous-hour case", () => {
     // `withTime`'s own edge case: `rangeForTimePreset`'s `"last-hour"` can answer a from and a to
     // that print the identical minute on the day a zone falls back, and `isValidDateTimeRange`
-    // still accepts the pair — see `date-range.ts`'s own note on `DateTimeRange`.
+    // still accepts the pair — see `DateTimeRange` in `@spy4x/time/date-range`.
     expect(dateTimeRangeTouched({ from: "2026-10-25T02:30", to: "2026-10-25T02:30" })).toBe(
       "2026-10-25T02:30 → 2026-10-25T02:30",
     )

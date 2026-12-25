@@ -66,7 +66,7 @@ export interface PushRegistrationLike {
   readonly pushManager?: PushManagerLike
 }
 
-/** Service-worker port. `navigator.serviceWorker` satisfies it. */
+/** Service-worker port exposing `getRegistration()` and `ready`, satisfied by `navigator.serviceWorker`. */
 export interface PushServiceWorker {
   /** The page's registration, or `undefined` when the app registered no service worker. */
   getRegistration(): Promise<PushRegistrationLike | undefined>
@@ -74,7 +74,7 @@ export interface PushServiceWorker {
   readonly ready: Promise<PushRegistrationLike>
 }
 
-/** Permission port. The global `Notification` satisfies it. */
+/** Notification permission port exposing `permission` and `requestPermission()`, satisfied by the global `Notification`. */
 export interface PushNotificationPort {
   /** `"default"` (not asked yet, or dismissed), `"granted"` or `"denied"`. */
   readonly permission: string
@@ -82,7 +82,7 @@ export interface PushNotificationPort {
   requestPermission(): Promise<string>
 }
 
-/** Page-visibility port. `document` satisfies it. */
+/** Page-visibility port exposing `visibilityState` and `visibilitychange` listeners, satisfied by `document`. */
 export interface PushVisibility {
   readonly visibilityState: string
   addEventListener(type: "visibilitychange", listener: () => void): void
@@ -206,8 +206,9 @@ function port<T>(given: T | null | undefined, fallback: () => T | undefined): T 
 }
 
 /**
- * Create the push store of this device. It touches no browser API until `refresh`, `start` or an
- * action runs, so it can be created on a server.
+ * Create a reactive store managing browser Web Push permission, subscription lifecycle, and server
+ * sync for this device. It touches no browser API until `refresh`, `start` or an action runs, so it
+ * can be created on a server.
  *
  * @param options The options, or a function that returns them. A function is read again on every
  * call, so a key that arrives later, or a new `save`, is picked up; {@link usePushSubscription}

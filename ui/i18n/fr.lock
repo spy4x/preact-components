@@ -86,6 +86,7 @@ CommandPalette.recent	690dbe9dc0993c42
 CommandPalette.results	44c59fe6d10e0678
 CommandPalette.search	49c266baaaa70981
 CommandPalette.showingResultsFor	2f8c4013fcf7b5e0
+CommandPalette.showingSome	a5505b7e01108549
 CommandPalette.stateChanged	e2acd428ea254ea4
 CommandPalette.textNeeded	585a4b5808c2820f
 CommandPalette.textPlaceholder	00b85420b216d5b6
@@ -317,6 +318,7 @@ KanbanBoard.roleDescription	fee0e2ef602726e7
 Kbd.alt	c91da2e0203bbe90
 Kbd.backspace	292fffe328d07afd
 Kbd.command	713166971d730f81
+Kbd.contextMenu	99af6606ff9d6cd5
 Kbd.control	32d7e82082479b8c
 Kbd.ctrl	e2ee2909fe279f5c
 Kbd.delete	e2d0a54968ead24e
@@ -326,6 +328,8 @@ Kbd.escape	52f878edb34fa14f
 Kbd.left	fe87c8960e788915
 Kbd.meta	4f749de7c24fe967
 Kbd.option	45aaacba7ea1a668
+Kbd.pageDown	a80390cb496911cb
+Kbd.pageUp	6412aa4504ecb157
 Kbd.plus	8a7843789f8d740a
 Kbd.right	0611d42891c547b7
 Kbd.shift	2e544a292f6979ed
@@ -352,7 +356,9 @@ Lightbox.closeLabel	7d9eb7acb13e2462
 Lightbox.counterLabel	ed1d4b77ff7f229e
 Lightbox.label	ba0b6b597391cc87
 Lightbox.nextLabel	a4903f732746e9e1
+Lightbox.openFileLabel	4190c0c7ec727064
 Lightbox.previousLabel	f0a859a7ecd77183
+Lightbox.videoErrorLabel	f118cba33f30df06
 ListField.add	d1a0b329a72b8f16
 ListField.count	60ed39d6ebb6de57
 ListField.item	a5c57ae3b1e7a395

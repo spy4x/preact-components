@@ -1,6 +1,6 @@
 import type { Locator, Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
-import { axePasses } from "./shared.ts"
+import { axePasses, startedTour } from "./shared.ts"
 
 /** Where a coachmark spec pins the demo's target: CSS insets from the viewport's edges. */
 interface CoachmarkCorner {
@@ -117,29 +117,6 @@ interface ScrollTrace {
   sheet: number
   /** Frames with the coachmark outside the window, or over its target while a side had room. */
   wrong: string[]
-}
-
-/**
- * The `Tour` card's parts, in a 1280x900 window unless told otherwise, with the tour started by
- * Enter on Start.
- */
-async function startedTour(page: Page, width = 1280, height = 900) {
-  await page.setViewportSize({ width, height })
-  const card = page.locator("#demo-Tour")
-  const step = card.locator("[data-coachmark-mode]")
-  const start = card.locator(`[data-e2e="tour-start"]`)
-  await start.press("Enter")
-  await step.and(page.locator(":popover-open")).getByRole("heading", { name: "Search everything" })
-    .waitFor()
-  return {
-    step,
-    search: card.locator(`[data-e2e="tour-search"]`),
-    newProject: card.locator(`[data-e2e="tour-new"]`),
-    help: card.locator(`[data-e2e="tour-help"]`),
-    helpCompact: card.locator(`[data-e2e="tour-help-compact"]`),
-    next: step.getByRole("button", { name: "Next", exact: true }),
-    skip: step.getByRole("button", { name: "Skip tour", exact: true }),
-  }
 }
 
 /** `Coachmark` and `Tour`: where the step is drawn while the page, its target or its text change. */
@@ -437,8 +414,8 @@ function coachmarkSpecs(): Spec[] {
       pageId: "ui",
       run: async (page) => {
         const { step, search, skip } = await startedTour(page)
-        await step.and(page.locator(`:not([data-coachmark-mode="sheet"])`)).waitFor()
-        await step.getByRole("heading", { name: "Search everything" }).and(page.locator(":focus"))
+        await step.and(page.locator(`:popover-open[data-coachmark-mode="measured"]`))
+          .getByRole("heading", { name: "Search everything" }).and(page.locator(":focus"))
           .waitFor()
         await step.getByText("Step 1 of 4", { exact: true }).waitFor()
         await page.waitForFunction((gap) => {
@@ -453,6 +430,41 @@ function coachmarkSpecs(): Spec[] {
         const where = await describeBoxes(step, search)
         await skip.click()
         return where
+      },
+    },
+    {
+      name: "Tour: Start scrolls an offscreen first target into view and opens the step beside it",
+      pageId: "ui",
+      run: async (page) => {
+        await page.setViewportSize({ width: 1280, height: 900 })
+        const card = page.locator("#demo-Tour")
+        const start = card.locator(`[data-e2e="tour-start"]`)
+        const search = card.locator(`[data-e2e="tour-search"]`)
+        const step = card.locator("[data-coachmark-mode]")
+        // Start sits flush with the bottom edge, which leaves Search, in the row below, outside.
+        await start.evaluate((element) => {
+          element.focus({ preventScroll: true })
+          element.scrollIntoView({ block: "end", behavior: "instant" })
+        })
+        const from = await start.boundingBox()
+        const before = await search.boundingBox()
+        // 901: the scroll position is rounded, so Start can end a fraction of a pixel past 900.
+        if (!from || !before || from.y < 0 || from.y + from.height > 901 || before.y < 900) {
+          throw new Error(
+            `Search is not offscreen under a visible Start: ${JSON.stringify({ from, before })}`,
+          )
+        }
+        // Not `start.press`, which may scroll on its own.
+        await page.keyboard.press("Enter")
+        await step.and(page.locator(":popover-open"))
+          .getByRole("heading", { name: "Search everything" }).waitFor()
+        const after = await search.boundingBox()
+        if (!after || after.y < 0 || after.y + after.height > 900) {
+          throw new Error(`Search is not in view after Start: ${JSON.stringify({ before, after })}`)
+        }
+        await step.and(page.locator(`[data-coachmark-mode="measured"]`)).waitFor()
+        await step.getByRole("button", { name: "Skip tour", exact: true }).click()
+        return `Search before ${JSON.stringify(before)}, after ${JSON.stringify(after)}`
       },
     },
     {

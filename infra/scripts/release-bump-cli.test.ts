@@ -7,7 +7,14 @@ Deno.test("release-bump writes every package config and stale doc example to dis
     const scripts = `${root}/infra/scripts`
     await Deno.mkdir(scripts, { recursive: true })
     for (
-      const name of ["release-bump", "docs-claims", "private-names", "release-tag", "workspace"]
+      const name of [
+        "release-bump",
+        "docs-claims",
+        "private-names",
+        "release-tag",
+        "version-only",
+        "workspace",
+      ]
     ) {
       await Deno.copyFile(new URL(`./${name}.ts`, import.meta.url), `${scripts}/${name}.ts`)
     }

@@ -1,0 +1,323 @@
+/**
+ * `Tour`, on its catalogue card. The tour's four steps point at a Search field that carries the
+ * app's own `anchor-name` and `aria-describedby`, at a New project button that opens a `Modal`, at
+ * an element the page does not have, and at a Help link. Where the first step opens, what it adds to
+ * its target, and Go to are in `coachmark.spec.ts`.
+ */
+import type { Locator, Page } from "playwright-core"
+import { CONTRAST_HELPERS } from "../../checks/harness.ts"
+import { axeCleanIn } from "../axe-clean.ts"
+import type { Spec } from "../runner.ts"
+import { startedTour } from "./shared.ts"
+
+/** Waits until one element has focus. */
+function focused(target: Locator): Promise<void> {
+  return target.and(target.page().locator(":focus")).waitFor()
+}
+
+/** Waits for the open step with this title to have focus on its heading. */
+function onStep(step: Locator, title: string): Promise<void> {
+  return focused(
+    step.and(step.page().locator(":popover-open")).getByRole("heading", { name: title }),
+  )
+}
+
+/** Waits until the tour is closed, the demo has this `onClose` reason, and focus is on `back`. */
+async function closedWith(step: Locator, reason: string, back: Locator): Promise<void> {
+  const page = step.page()
+  await step.and(page.locator(":popover-open")).waitFor({ state: "detached" })
+  await page.locator(`#demo-Tour [data-e2e="tour-closed"]`)
+    .getByText(`onClose last said: ${reason}.`, { exact: true }).waitFor()
+  await focused(back)
+}
+
+/** Waits two animation frames, so a layout or a close scheduled for the next frame has run. */
+function twoFrames(page: Page): Promise<void> {
+  return page.evaluate(() =>
+    new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))
+  )
+}
+
+/** The open step's box and buttons, two frames on. */
+async function stepLayout(page: Page) {
+  await twoFrames(page)
+  return page.evaluate(() => {
+    const surface = document.querySelector("#demo-Tour [data-coachmark-mode]")!
+    const box = surface.getBoundingClientRect()
+    const bodyId = surface.querySelector(`[id$="-body"]`)!.id
+    return {
+      open: surface.matches(":popover-open"),
+      mode: surface.getAttribute("data-coachmark-mode"),
+      bottom: Math.round(box.bottom),
+      left: Math.round(box.left),
+      width: Math.round(box.width),
+      view: { width: document.documentElement.clientWidth, height: innerHeight },
+      goTo: [...surface.querySelectorAll("button")].map((button) => button.textContent!.trim())
+        .find((text) => text.startsWith("Go to")) ?? null,
+      describedByBody: [...document.querySelectorAll("[aria-describedby]")].filter((element) =>
+        element !== surface &&
+        element.getAttribute("aria-describedby")!.split(" ").includes(bodyId)
+      ).length,
+    }
+  })
+}
+
+/** Whether a {@link stepLayout} is a full-width sheet on the viewport's bottom edge. */
+function isBottomSheet(layout: Awaited<ReturnType<typeof stepLayout>>): boolean {
+  return layout.open && layout.mode === "sheet" && layout.bottom === layout.view.height &&
+    layout.left === 0 && layout.width === layout.view.width
+}
+
+/** Whether a dialog and the tour are open, and what the demo last heard, two frames on. */
+async function tourUnderModal(page: Page) {
+  await twoFrames(page)
+  return page.evaluate(() => {
+    const card = document.querySelector("#demo-Tour")!
+    const surface = card.querySelector("[data-coachmark-mode]")!
+    return {
+      modal: document.querySelector("dialog:modal") !== null,
+      open: surface.matches(":popover-open"),
+      title: surface.querySelector("h2")?.textContent?.trim(),
+      closed: card.querySelector(`[data-e2e="tour-closed"]`)!.textContent!.trim(),
+    }
+  })
+}
+
+export const specs: Spec[] = [
+  {
+    name: "Tour: a screen reader hears the step's text and count, Tab leaves the open step, and " +
+      "Next moves focus to the next heading beside its target, handing the first target back",
+    pageId: "ui",
+    run: async (page) => {
+      // Tab out of the step scrolls smoothly to the next control, and that scroll can win over the
+      // one that brings step 2's target into view.
+      await page.emulateMedia({ reducedMotion: "reduce" })
+      const { step, next, newProject } = await startedTour(page)
+      await onStep(step, "Search everything")
+
+      const session = await page.context().newCDPSession(page)
+      await session.send("Accessibility.enable")
+      const { root } = await session.send("DOM.getDocument", { depth: 1 })
+      const { nodeId } = await session.send("DOM.querySelector", {
+        nodeId: root.nodeId,
+        selector: "#demo-Tour [data-coachmark-mode]",
+      })
+      const { nodes: [node] } = await session.send("Accessibility.getPartialAXTree", {
+        nodeId,
+        fetchRelatives: false,
+      })
+      const description = String(node?.description?.value)
+      if (
+        node?.role?.value !== "dialog" || node.name?.value !== "Search everything" ||
+        !description.includes("Type a name to find a project") ||
+        !description.includes("Step 1 of 4")
+      ) {
+        throw new Error(
+          `the step is a ${node?.role?.value} named "${node?.name?.value}", ` +
+            `described as "${description}"`,
+        )
+      }
+
+      for (const name of ["Close", "Skip tour", "Next", "Go to Search"]) {
+        await page.keyboard.press("Tab")
+        await focused(step.getByRole("button", { name, exact: true }))
+      }
+      await page.keyboard.press("Tab")
+      await page.waitForFunction(() =>
+        !document.querySelector("#demo-Tour [data-coachmark-mode]")!
+          .contains(document.activeElement)
+      )
+      await step.and(page.locator(":popover-open")).waitFor()
+
+      await next.press("Enter")
+      await onStep(step, "Start a project")
+      await step.getByText("Step 2 of 4", { exact: true }).waitFor()
+      await page.waitForFunction(() => {
+        const card = document.querySelector("#demo-Tour")!
+        const box = card.querySelector("[data-coachmark-mode]")!.getBoundingClientRect()
+        const target = card.querySelector(`[data-e2e="tour-new"]`)!
+        const on = target.getBoundingClientRect()
+        const ring = getComputedStyle(target)
+        return ring.outlineStyle !== "none" && parseFloat(ring.outlineWidth) > 0 &&
+          (box.left >= on.right || box.right <= on.left)
+      }).catch(async () => {
+        throw new Error(
+          `step 2 is not beside an outlined New project: ${
+            JSON.stringify([await step.boundingBox(), await newProject.boundingBox()])
+          }`,
+        )
+      })
+      await page.waitForFunction(() => {
+        const search = document.querySelector<HTMLElement>(`#demo-Tour [data-e2e="tour-search"]`)!
+        return search.style.getPropertyValue("anchor-name") === "--demo-search" &&
+          search.getAttribute("aria-describedby") === "tour-search-hint" &&
+          search.style.outline === ""
+      }).catch(() => {
+        throw new Error("Search did not get its anchor-name, description and outline back")
+      })
+    },
+  },
+  ...(["light", "dark"] as const).map((palette): Spec => ({
+    name: `Tour: in the ${palette} palette the step's text and count pass axe and the target's ` +
+      "outline is 3:1 or more against the page",
+    pageId: "ui",
+    colorScheme: palette,
+    run: async (page) => {
+      const { step, next } = await startedTour(page)
+      await onStep(step, "Search everything")
+      await next.press("Enter")
+      await onStep(step, "Start a project")
+      await step.getByText("Step 2 of 4", { exact: true }).waitFor()
+      await page.waitForFunction(
+        (dark) => document.documentElement.classList.contains("dark") === dark,
+        palette === "dark",
+      )
+      // The target is a Button, whose colour transition covers its outline: read once every finite
+      // transition has finished.
+      await twoFrames(page)
+      await page.waitForFunction(() =>
+        document.getAnimations().every((animation) =>
+          animation.playState !== "running" ||
+          animation.effect?.getComputedTiming().endTime === Infinity
+        )
+      )
+      const axe = await axeCleanIn(page, "#demo-Tour [data-coachmark-mode]")
+      const ratio = await page.evaluate<number>(`(() => {
+        ${CONTRAST_HELPERS}
+        const target = document.querySelector('#demo-Tour [data-e2e="tour-new"]')
+        return seenRatio(target, getComputedStyle(target).outlineColor, { outside: true })
+      })()`)
+      if (!(ratio >= 3)) throw new Error(`outline against the page: ${ratio.toFixed(2)}:1`)
+      return `${axe}; outline ${ratio.toFixed(2)}:1`
+    },
+  })),
+  {
+    name:
+      "Tour: Escape for a modal dialog the step opened, from inside it or from the page body, " +
+      "leaves the tour open",
+    pageId: "ui",
+    run: async (page) => {
+      const { step, next, newProject } = await startedTour(page)
+      await onStep(step, "Search everything")
+      await next.press("Enter")
+      await onStep(step, "Start a project")
+      const modal = page.locator("dialog:modal")
+      const kept = {
+        open: true,
+        title: "Start a project",
+        closed: "onClose last said: nothing yet.",
+      }
+
+      await newProject.press("Enter")
+      await modal.waitFor()
+      await page.keyboard.press("Escape")
+      await modal.waitFor({ state: "detached" })
+      const inside = await tourUnderModal(page)
+      if (JSON.stringify(inside) !== JSON.stringify({ modal: false, ...kept })) {
+        throw new Error(`Escape inside the dialog: ${JSON.stringify(inside)}`)
+      }
+
+      await newProject.press("Enter")
+      await modal.waitFor()
+      const onBody = await page.evaluate(() => {
+        ;(document.activeElement as HTMLElement | null)?.blur()
+        return document.activeElement === document.body
+      })
+      if (!onBody) throw new Error("focus did not move to the page body")
+      await page.keyboard.press("Escape")
+      const outside = await tourUnderModal(page)
+      if (JSON.stringify(outside) !== JSON.stringify({ modal: true, ...kept })) {
+        throw new Error(`Escape with focus on the body: ${JSON.stringify(outside)}`)
+      }
+      await modal.getByRole("button", { name: "Close", exact: true }).first().click()
+      await modal.waitFor({ state: "detached" })
+    },
+  },
+  {
+    name: "Tour: a step whose target is missing is a full-width bottom sheet with no Go to, and " +
+      "Done closes the tour and puts focus back on Start",
+    pageId: "ui",
+    run: async (page) => {
+      const { step, next } = await startedTour(page)
+      await onStep(step, "Search everything")
+      await next.press("Enter")
+      await onStep(step, "Start a project")
+      await next.press("Enter")
+      await onStep(step, "A step with no target")
+      const missing = await stepLayout(page)
+      if (!isBottomSheet(missing) || missing.goTo !== null || missing.describedByBody !== 0) {
+        throw new Error(`the step with no target: ${JSON.stringify(missing)}`)
+      }
+      await next.press("Enter")
+      await onStep(step, "Ask for help")
+      await step.getByRole("button", { name: "Done", exact: true }).press("Enter")
+      await closedWith(step, "done", page.locator(`#demo-Tour [data-e2e="tour-start"]`))
+    },
+  },
+  {
+    name: "Tour: Escape closes the tour with the reason escape and puts focus back on Start",
+    pageId: "ui",
+    run: async (page) => {
+      const { step } = await startedTour(page)
+      await onStep(step, "Search everything")
+      await page.keyboard.press("Escape")
+      await closedWith(step, "escape", page.locator(`#demo-Tour [data-e2e="tour-start"]`))
+    },
+  },
+  {
+    name: "Tour: closing a tour that opened with nothing focused puts focus on the step's target",
+    pageId: "ui",
+    run: async (page) => {
+      const card = page.locator("#demo-Tour")
+      const step = card.locator("[data-coachmark-mode]")
+      const search = card.locator(`[data-e2e="tour-search"]`)
+      await search.click({ trial: true })
+      await card.locator(`[data-e2e="tour-start"]`).evaluate((start: HTMLElement) => {
+        ;(document.activeElement as HTMLElement | null)?.blur()
+        start.click()
+      })
+      await onStep(step, "Search everything")
+      await step.getByRole("button", { name: "Close", exact: true }).press("Enter")
+      await closedWith(step, "skip", search)
+    },
+  },
+  {
+    name: "Tour: the step is measured into place 8 px below its target, and follows it on scroll",
+    pageId: "ui",
+    run: async (page) => {
+      const { step, search } = await startedTour(page)
+      await onStep(step, "Search everything")
+      /** Waits for the measured step 8 px below a Search whose top is not `movedFrom`. */
+      const below = (movedFrom: number | null) =>
+        page.waitForFunction((from) => {
+          const card = document.querySelector("#demo-Tour")!
+          const surface = card.querySelector("[data-coachmark-mode]")!
+          const on = card.querySelector(`[data-e2e="tour-search"]`)!.getBoundingClientRect()
+          return surface.getAttribute("data-coachmark-mode") === "measured" &&
+            Math.round(surface.getBoundingClientRect().top) - Math.round(on.bottom) === 8 &&
+            Math.round(on.top) !== from
+        }, movedFrom).catch(async () => {
+          throw new Error(
+            `not measured 8 px below Search ${movedFrom === null ? "" : "after a scroll"}: ` +
+              JSON.stringify([await step.boundingBox(), await search.boundingBox()]),
+          )
+        })
+      await below(null)
+      const top = await search.evaluate((on) => Math.round(on.getBoundingClientRect().top))
+      await page.evaluate(() => scrollBy({ top: 40, behavior: "instant" }))
+      await below(top)
+    },
+  },
+  {
+    name: "Tour: on a 375 px screen the step is a full-width sheet on the bottom edge with Go to",
+    pageId: "ui",
+    run: async (page) => {
+      const { step } = await startedTour(page, 375, 812)
+      await onStep(step, "Search everything")
+      const phone = await stepLayout(page)
+      if (!isBottomSheet(phone) || phone.goTo !== "Go to Search") {
+        throw new Error(`the step on a phone: ${JSON.stringify(phone)}`)
+      }
+    },
+  },
+]

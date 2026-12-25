@@ -2,7 +2,7 @@ import type { Page } from "playwright-core"
 import { hold, poll } from "../../checks/harness.ts"
 import type { Spec } from "../runner.ts"
 import { axeCleanIn } from "../axe-clean.ts"
-import { axePasses } from "./shared.ts"
+import { axePasses, skipTransientCatalogue } from "./shared.ts"
 import { observeTimelineEnd } from "./timeline-end.ts"
 import { TIMELINE_ANNOUNCE_MS } from "../../../ui/timeline.tsx"
 import {
@@ -54,7 +54,7 @@ async function livePage(page: Page, { short = false }: { short?: boolean } = {})
       realClear(id)
     }) as typeof globalThis.clearInterval
   }, LIVE_TIMELINE_TICK_MS)
-  await page.reload()
+  await skipTransientCatalogue(page, () => page.reload())
   await page.locator(`html[data-hydrated="true"]`).waitFor()
   const card = page.locator("#demo-Timeline")
   const box = card.locator(`[data-e2e="timeline-live-box"]`)
