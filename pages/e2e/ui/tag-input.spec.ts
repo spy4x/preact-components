@@ -243,6 +243,55 @@ export const specs: readonly Spec[] = [
     },
   },
   {
+    name:
+      "TagInput: tapping Save once on a touchscreen submits when committing the draft wraps the field taller (#2136)",
+    pageId: "ui",
+    run: async (page) => {
+      const browser = page.context().browser()
+      if (browser === null) throw new Error("the spec's page has no browser to open a context in")
+      const context = await browser.newContext({
+        hasTouch: true,
+        viewport: { width: 375, height: 812 },
+      })
+      try {
+        const touch = await context.newPage()
+        await touch.goto(page.url())
+        const form = touch.locator(`[data-e2e="required-form"]`)
+        const input = form.locator("#guide-required-tags")
+        const field = input.locator("..")
+        const submits = form.locator(`[data-e2e="required-submits"]`)
+        const submit = form.locator(`[data-e2e="required-submit"]`)
+        await form.locator(`[data-e2e="required-reset"]`).tap()
+        const base = Number(((await submits.textContent()) ?? "").replace("submits:", "").trim())
+        await form.locator("#guide-required-price").fill("12")
+        await form.locator("#guide-required-city").tap()
+        await form.getByRole("option", { name: "Lisbon", exact: true }).tap()
+        await form.getByRole("radio", { name: "Express", exact: true }).tap()
+
+        const tag = "wrapping-tag-name-forces-second-row"
+        await input.tap()
+        await input.pressSequentially(tag)
+        const before = await field.boundingBox()
+        if (before === null) throw new Error("TagInput field has no bounding box")
+
+        await submit.tap({ position: { x: 16, y: 4 } })
+        await form.getByRole("button", { name: `Remove tag ${tag}`, exact: true }).waitFor()
+        await submits.getByText(`submits: ${base + 1}`, { exact: true }).waitFor()
+        const after = await field.boundingBox()
+        if (after === null) throw new Error("TagInput field has no bounding box after tap")
+        if (after.height <= before.height) {
+          throw new Error(
+            `expected field to wrap taller (${before.height} -> ${after.height})`,
+          )
+        }
+        const left = await input.inputValue()
+        if (left !== "") throw new Error(`Save tap left "${left}" in the field`)
+      } finally {
+        await context.close()
+      }
+    },
+  },
+  {
     name: "TagInput: window blur keeps the draft uncommitted while input stays active (#2136)",
     pageId: "ui",
     run: async (page) => {

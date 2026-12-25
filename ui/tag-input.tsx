@@ -307,8 +307,8 @@ const TAG_INPUT_LABELS: Required<
  * new tag is a normal answer rather than a miss.
  *
  * Tags are trimmed and kept once, compared without regard to case ({@link addTags}). Text left in
- * the field is committed as a tag when focus leaves the control or the surrounding form submits.
- * Backspace in the empty field removes the last chip. Every remove button is named
+ * the field is committed as a tag when focus leaves the text field outside the control or the
+ * surrounding form submits. Backspace in the empty field removes the last chip. Every remove button is named
  * `"Remove tag <name>"` and is 44 px square, and after a removal focus goes back to the text field,
  * so the keyboard is never left on a button that no longer exists. Each addition and removal is
  * announced through one polite live region rendered with the field.
@@ -439,8 +439,9 @@ export function TagInput({
     const onFormSubmit = () => commitDraftRef.current()
     form?.addEventListener("submit", onFormSubmit, true)
 
-    // Track active pointer presses in the capture phase so blur caused by pressing a button outside
-    // the control can defer committing the draft until after `click` fires at the button's position.
+    // Track active presses in the capture phase via `mousedown`/`mouseup` (not `pointerdown`/
+    // `pointerup`, which finish before synthetic `mousedown`/`blur` on touchscreens) so blur caused
+    // by pressing or tapping a button outside the control defers committing until after `click`.
     const onPointerDown = () => {
       pointerDown.current = true
     }
@@ -452,12 +453,12 @@ export function TagInput({
         if (pendingBlurCommit.current) commitDraftRef.current()
       }, 0)
     }
-    const pointerEndEvents = ["pointerup", "pointercancel"] as const
-    globalThis.addEventListener("pointerdown", onPointerDown, true)
+    const pointerEndEvents = ["mouseup", "pointercancel"] as const
+    globalThis.addEventListener("mousedown", onPointerDown, true)
     for (const type of pointerEndEvents) globalThis.addEventListener(type, onPointerEnd, true)
     return () => {
       form?.removeEventListener("submit", onFormSubmit, true)
-      globalThis.removeEventListener("pointerdown", onPointerDown, true)
+      globalThis.removeEventListener("mousedown", onPointerDown, true)
       for (const type of pointerEndEvents) globalThis.removeEventListener(type, onPointerEnd, true)
       clearPendingBlurCommit()
     }
