@@ -21,7 +21,8 @@ import {
   timeTicks,
 } from "./time-ticks.ts"
 import { stepIndex } from "./keys.ts"
-import { positionTooltip, TOOLTIP_TEXT_COLOR } from "./tooltip.ts"
+import { barText } from "./bar-parts.tsx"
+import { positionTooltip } from "./tooltip.ts"
 
 /** A point's place on the X axis: a label, or — on a time axis — an instant. */
 export type LineX = string | number | Date
@@ -145,9 +146,58 @@ const SPAN = 1000
  */
 const ASSUMED_LABEL_WIDTH = 200
 
+const TOP_CLASS = "top-[attr(data-top_type(<percentage>))]"
+const LEFT_CLASS = "left-[attr(data-left_type(<percentage>))]"
+const WIDTH_CLASS = "w-[attr(data-width_type(<length-percentage>),8rem)]"
+const HEIGHT_CLASS = "h-[attr(data-height_type(<length-percentage>),240px)]"
+const FILL_CLASS = "absolute inset-0 -z-10 size-full"
+const FULL_BG_CLASS = `${FILL_CLASS} bg-current`
+const ROUND_MD_CLASS = `${FILL_CLASS} rounded-md`
+const DOT_CLASS = "block size-full rounded-full"
+const DOT_BG_CLASS = `${DOT_CLASS} bg-current`
+const DOT_RING_CLASS = `${DOT_CLASS} border-2 border-current`
+const CENTER_CLASS = "absolute -translate-x-1/2 -translate-y-1/2"
+const POS_CLASS = `${CENTER_CLASS} ${LEFT_CLASS} ${TOP_CLASS}`
+const AXIS_LINE_CLASS = "absolute inset-x-0 h-0 w-full border-t"
+const SOLID_LINE_CLASS = "h-0 border-t-2 border-current"
+const DASH_LINE_CLASS = `${SOLID_LINE_CLASS} border-dashed`
+const DASH_SWATCH_CLASS = `inline-block w-6 ${DASH_LINE_CLASS}`
+const TEXT_XS_CLASS = `text-xs ${barText}`
+const X_LABEL_CLASS = `absolute top-0 whitespace-nowrap ${LEFT_CLASS}`
+
+/** An aria-hidden `<svg>` coloured via presentation attribute, resolving `var()` under strict CSP. */
+function paint(color: string, cls: string): JSX.Element {
+  return <svg aria-hidden="true" {...{ color }} class={cls} />
+}
+
 /** The tooltip box; hidden with `invisible` while no point is active. */
 const TOOLTIP_CLASSES =
-  "pointer-events-none absolute top-0 left-0 z-10 flex max-w-64 flex-col gap-1 rounded-md border px-2 py-1 text-xs shadow-sm"
+  "pointer-events-none absolute top-0 left-0 z-10 flex max-w-64 flex-col gap-1 rounded-md px-2 py-1 text-xs shadow-sm text-[var(--color-foreground,oklch(0.13_0.028_261.692))]"
+
+interface StyleAttrs {
+  top?: string
+  left?: string
+  width?: string
+  height?: string
+  color?: string
+}
+
+/**
+ * Typed `attr()` attributes for no-JS renders plus CSSOM writes so `var()` colours and dynamic
+ * updates work under `style-src 'self'`.
+ */
+function styleProps(styles: StyleAttrs) {
+  return {
+    "data-top": styles.top,
+    "data-left": styles.left,
+    "data-width": styles.width,
+    "data-height": styles.height,
+    "data-text": styles.color,
+    ref(element: HTMLElement | SVGElement | null) {
+      if (element) Object.assign(element.style, styles)
+    },
+  }
+}
 
 /** One X position: its key, where it sits (`0…1`), and how it is printed. */
 interface Slot {
@@ -342,16 +392,23 @@ export function LineChart({
     })
   })
 
+  const textP = styleProps({ color: textColor })
+  const gutterPx = `${gutter}px`
+  const heightPx = `${height}px`
+  const topOf = (value: number) => percent(toFraction(value))
+  const heading = title ? <Heading class="text-sm font-medium">{title}</Heading> : null
+
   if (!hasPlot) {
     return (
       <div class={join("flex flex-col gap-2", className)}>
-        {title ? <Heading class="text-sm font-medium">{title}</Heading> : null}
-        <p class="text-sm" style={{ color: textColor }}>{emptyLabel}</p>
+        {heading}
+        <p class={`text-sm ${barText}`} {...textP}>{emptyLabel}</p>
       </div>
     )
   }
 
   const activeSlot = active === null ? undefined : slots[active]
+  const activeLeft = activeSlot ? percent(activeSlot.position) : ""
 
   return (
     <div
@@ -360,26 +417,26 @@ export function LineChart({
       data-chart="line"
       aria-busy={isLoading ? "true" : undefined}
     >
-      {title ? <Heading class="text-sm font-medium">{title}</Heading> : null}
+      {heading}
       <div class="flex gap-2 pt-2">
         <div
-          class="relative shrink-0 text-xs"
-          style={{ width: `${gutter}px`, height: `${height}px`, color: textColor }}
+          class={`relative shrink-0 ${WIDTH_CLASS} ${HEIGHT_CLASS} ${TEXT_XS_CLASS}`}
+          {...styleProps({ width: gutterPx, height: heightPx, color: textColor })}
           aria-hidden="true"
         >
           {y.ticks.map((tick) => (
             <span
-              key={`y-${tick}`}
-              class="absolute right-0 -translate-y-1/2 whitespace-nowrap tabular-nums"
-              style={{ top: percent(toFraction(tick)) }}
+              key={tick}
+              class={`absolute right-0 -translate-y-1/2 whitespace-nowrap tabular-nums ${TOP_CLASS}`}
+              {...styleProps({ top: topOf(tick) })}
             >
               {yFormat(tick)}
             </span>
           ))}
         </div>
         <div
-          class="relative min-w-0 flex-1 rounded-sm outline-offset-2"
-          style={{ height: `${height}px`, background: surfaceColor }}
+          class={`relative isolate min-w-0 flex-1 rounded-sm outline-offset-2 ${HEIGHT_CLASS}`}
+          {...styleProps({ height: heightPx })}
           role="img"
           aria-label={interactive ? `${label}. ${keyboardHint}` : label}
           tabIndex={interactive && slots.length > 0 ? 0 : undefined}
@@ -393,31 +450,29 @@ export function LineChart({
           onBlur={() => setActive(null)}
           onKeyDown={onKeyDown}
         >
+          {paint(surfaceColor, `${FULL_BG_CLASS} rounded-sm`)}
           {y.ticks.map((tick) => (
-            <div
-              key={`grid-${tick}`}
-              class="absolute inset-x-0 border-t border-dashed"
-              style={{ top: percent(toFraction(tick)), borderColor: gridColor }}
+            <svg
+              key={tick}
+              aria-hidden="true"
+              {...{ color: gridColor }}
+              class={`${AXIS_LINE_CLASS} border-dashed border-current ${TOP_CLASS}`}
+              {...styleProps({ top: topOf(tick) })}
             />
           ))}
-          <div class="absolute inset-x-0 bottom-0 border-t" style={{ borderColor: axisColor }} />
+          {paint(axisColor, `${AXIS_LINE_CLASS} bottom-0 border-current`)}
           <div ref={areaRef} class="absolute inset-y-0 inset-x-3">
             {hasReference
               ? (
                 <div
-                  class="absolute -inset-x-3 border-t-2 border-dashed"
-                  style={{
-                    top: percent(toFraction(referenceValue as number)),
-                    borderColor: referenceColor ?? textColor,
-                  }}
+                  class={`absolute -inset-x-3 ${TOP_CLASS}`}
+                  {...styleProps({ top: topOf(referenceValue as number) })}
                   data-chart-reference=""
                 >
+                  {paint(referenceColor ?? textColor, `block w-full ${DASH_LINE_CLASS}`)}
                   {referenceLabel
                     ? (
-                      <span
-                        class="absolute right-1 bottom-1 text-xs"
-                        style={{ color: textColor }}
-                      >
+                      <span class={`absolute right-1 bottom-1 ${TEXT_XS_CLASS}`} {...textP}>
                         {referenceLabel}
                       </span>
                     )
@@ -429,19 +484,20 @@ export function LineChart({
               class="absolute inset-0 size-full overflow-visible"
               viewBox={`0 0 ${SPAN} ${SPAN}`}
               preserveAspectRatio="none"
+              fill="none"
+              stroke="currentColor"
               aria-hidden="true"
             >
               {lines.map((line, lineIndex) => (
-                <g key={`line-${lineIndex}`}>
+                <g key={lineIndex}>
                   {bridges(line.values, isDefined).map(([from, to]) => (
                     <path
                       key={`bridge-${from}`}
                       d={pathOf([from, to], slots, line.values, toFraction)}
-                      fill="none"
                       stroke-width="1.5"
                       stroke-dasharray="2 3"
                       vector-effect="non-scaling-stroke"
-                      style={{ stroke: textColor }}
+                      {...{ color: textColor }}
                       data-chart-bridge=""
                     />
                   ))}
@@ -449,13 +505,12 @@ export function LineChart({
                     <path
                       key={`run-${run[0]}`}
                       d={pathOf(run, slots, line.values, toFraction)}
-                      fill="none"
                       stroke-width="2"
                       stroke-linecap="round"
                       stroke-linejoin="round"
                       stroke-dasharray={line.dashed ? "6 4" : undefined}
                       vector-effect="non-scaling-stroke"
-                      style={{ stroke: line.color }}
+                      {...{ color: line.color }}
                     />
                   ))}
                 </g>
@@ -468,23 +523,21 @@ export function LineChart({
                     ? (
                       <span
                         key={`dot-${lineIndex}-${slotIndex}`}
-                        class={[
-                          "absolute -translate-x-1/2 -translate-y-1/2 rounded-full",
-                          interactive ? "pointer-events-none" : "",
+                        class={`${POS_CLASS}${interactive ? " pointer-events-none" : ""} ${
                           // A ring's border eats its inside: 10 px keeps it as visible as an 8 px dot.
-                          line.hollow[slotIndex] ? "size-2.5 border-2" : "size-2",
-                        ].filter(Boolean).join(" ")}
-                        style={{
+                          line.hollow[slotIndex] ? "size-2.5" : "size-2"}`}
+                        {...styleProps({
                           left: percent(slots[slotIndex].position),
-                          top: percent(toFraction(value)),
-                          // A hollow dot is a ring: the series colour on its border, nothing inside.
-                          ...(line.hollow[slotIndex]
-                            ? { borderColor: line.color, background: "none" }
-                            : { background: line.color }),
-                        }}
+                          top: topOf(value),
+                        })}
                         title={`${line.name} ${slots[slotIndex].label}: ${yFormat(value)}`}
                         data-chart-hollow={line.hollow[slotIndex] ? "" : undefined}
-                      />
+                      >
+                        {paint(
+                          line.color,
+                          line.hollow[slotIndex] ? DOT_RING_CLASS : DOT_BG_CLASS,
+                        )}
+                      </span>
                     )
                     : null
                 )
@@ -493,9 +546,11 @@ export function LineChart({
             {activeSlot
               ? (
                 <>
-                  <div
-                    class="pointer-events-none absolute inset-y-0 w-px -translate-x-1/2"
-                    style={{ left: percent(activeSlot.position), background: textColor }}
+                  <svg
+                    aria-hidden="true"
+                    {...{ color: textColor }}
+                    class={`pointer-events-none absolute inset-y-0 h-full w-px -translate-x-1/2 bg-current ${LEFT_CLASS}`}
+                    {...styleProps({ left: activeLeft })}
                     data-chart-crosshair=""
                   />
                   {lines.map((line, lineIndex) => {
@@ -504,14 +559,15 @@ export function LineChart({
                       ? (
                         <span
                           key={`active-${lineIndex}`}
-                          class="pointer-events-none absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2"
-                          style={{
-                            left: percent(activeSlot.position),
-                            top: percent(toFraction(value)),
-                            borderColor: line.color,
-                            background: surfaceColor,
-                          }}
-                        />
+                          class={`pointer-events-none size-3 ${POS_CLASS}`}
+                          {...styleProps({
+                            left: activeLeft,
+                            top: topOf(value),
+                          })}
+                        >
+                          {paint(surfaceColor, DOT_BG_CLASS)}
+                          {paint(line.color, `absolute inset-0 ${DOT_RING_CLASS}`)}
+                        </span>
                       )
                       : null
                   })}
@@ -522,9 +578,10 @@ export function LineChart({
           {isLoading
             ? (
               <div
-                class="absolute inset-0 flex items-center justify-center text-sm"
-                style={{ background: surfaceColor, color: textColor }}
+                class={`absolute inset-0 isolate flex items-center justify-center text-sm ${barText}`}
+                {...textP}
               >
+                {paint(surfaceColor, FULL_BG_CLASS)}
                 {loadingLabel}
               </div>
             )
@@ -532,18 +589,18 @@ export function LineChart({
         </div>
       </div>
       <div class="flex gap-2" aria-hidden="true">
-        <div class="shrink-0" style={{ width: `${gutter}px` }} />
-        <div class="relative h-4 min-w-0 flex-1 text-xs" style={{ color: textColor }}>
+        <div class={`shrink-0 ${WIDTH_CLASS}`} {...styleProps({ width: gutterPx })} />
+        <div class={`relative h-4 min-w-0 flex-1 ${TEXT_XS_CLASS}`} {...textP}>
           <div ref={labelRowRef} class="absolute inset-y-0 inset-x-3">
             {xLabels.map((tick) => (
               <span
-                key={`x-${tick.position}`}
+                key={tick.position}
                 class={tick.position < 0.05
-                  ? "absolute top-0 whitespace-nowrap"
+                  ? X_LABEL_CLASS
                   : tick.position > 0.95
-                  ? "absolute top-0 -translate-x-full whitespace-nowrap"
-                  : "absolute top-0 -translate-x-1/2 whitespace-nowrap"}
-                style={{ left: percent(tick.position) }}
+                  ? `${X_LABEL_CLASS} -translate-x-full`
+                  : `${X_LABEL_CLASS} -translate-x-1/2`}
+                {...styleProps({ left: percent(tick.position) })}
               >
                 {tick.label}
               </span>
@@ -553,16 +610,14 @@ export function LineChart({
       </div>
       {legend || bridged
         ? (
-          <div class="flex flex-wrap gap-4 text-xs" style={{ color: textColor }}>
+          <div class={`flex flex-wrap gap-4 ${TEXT_XS_CLASS}`} {...textP}>
             {legend
               ? lines.map((line, lineIndex) => (
-                <span key={`legend-${lineIndex}`} class="inline-flex items-center gap-1">
-                  <span
-                    class={line.dashed
-                      ? "inline-block w-6 border-t-2 border-dashed"
-                      : "inline-block w-3 border-t-2"}
-                    style={{ borderColor: line.color }}
-                  />
+                <span key={lineIndex} class="inline-flex items-center gap-1">
+                  {paint(
+                    line.color,
+                    line.dashed ? DASH_SWATCH_CLASS : `inline-block w-3 ${SOLID_LINE_CLASS}`,
+                  )}
                   {line.name}
                 </span>
               ))
@@ -570,10 +625,7 @@ export function LineChart({
             {bridged
               ? (
                 <span class="inline-flex items-center gap-1">
-                  <span
-                    class="inline-block w-6 border-t-2 border-dashed"
-                    style={{ borderColor: textColor }}
-                  />
+                  {paint(textColor, DASH_SWATCH_CLASS)}
                   {missingValuesLabel}
                 </span>
               )
@@ -591,20 +643,16 @@ export function LineChart({
               <thead>
                 <tr>
                   <th scope="col">{xLabel}</th>
-                  {lines.map((line, lineIndex) => (
-                    <th key={`th-${lineIndex}`} scope="col">{line.name}</th>
-                  ))}
+                  {lines.map((line, lineIndex) => <th key={lineIndex} scope="col">{line.name}</th>)}
                 </tr>
               </thead>
               <tbody>
                 {slots.map((slot, slotIndex) => (
-                  <tr key={`tr-${slot.key}`}>
+                  <tr key={slot.key}>
                     <th scope="row">{slot.label}</th>
                     {lines.map((line, lineIndex) => {
                       const value = line.values[slotIndex]
-                      return (
-                        <td key={`td-${lineIndex}`}>{isDefined(value) ? yFormat(value) : "–"}</td>
-                      )
+                      return <td key={lineIndex}>{isDefined(value) ? yFormat(value) : "–"}</td>
                     })}
                   </tr>
                 ))}
@@ -616,10 +664,11 @@ export function LineChart({
       <div
         ref={tooltipRef}
         class={activeSlot === undefined ? `invisible ${TOOLTIP_CLASSES}` : TOOLTIP_CLASSES}
-        style={{ background: surfaceColor, borderColor: axisColor, color: TOOLTIP_TEXT_COLOR }}
         role="status"
         data-chart-tooltip=""
       >
+        {paint(surfaceColor, `${ROUND_MD_CLASS} bg-current`)}
+        {paint(axisColor, `${ROUND_MD_CLASS} border border-current`)}
         {activeSlot
           ? (
             <>
@@ -627,8 +676,8 @@ export function LineChart({
               {lines.map((line, lineIndex) => {
                 const value = line.values[active as number]
                 return (
-                  <span key={`row-${lineIndex}`} class="flex items-center gap-2">
-                    <span class="size-2 shrink-0 rounded-full" style={{ background: line.color }} />
+                  <span key={lineIndex} class="flex items-center gap-2">
+                    {paint(line.color, "size-2 shrink-0 rounded-full bg-current")}
                     <span class="flex-1">{line.name}</span>
                     <span class="tabular-nums">{isDefined(value) ? yFormat(value) : "–"}</span>
                   </span>
