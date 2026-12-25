@@ -1,4 +1,3 @@
-import { AxeBuilder } from "@axe-core/playwright"
 import { Buffer } from "node:buffer"
 import type { Locator, Page } from "playwright-core"
 import { CONTRAST_HELPERS } from "../../checks/harness.ts"
@@ -171,11 +170,7 @@ function requiredFieldSpecs(): Spec[] {
         await city.and(
           page.locator(`[aria-invalid="true"][aria-describedby~="guide-required-city-error"]`),
         ).waitFor()
-        const { violations } = await new AxeBuilder({ page })
-          .include(`[data-e2e="required-form"]`).analyze()
-        if (violations.length > 0) {
-          throw new Error(violations.map((found) => `${found.id}: ${found.help}`).join("; "))
-        }
+        await axeCleanIn(page, `[data-e2e="required-form"]`)
       },
     },
   ]
