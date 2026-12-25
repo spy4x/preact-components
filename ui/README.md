@@ -175,7 +175,7 @@ Each line: the component, its subpath, then its ports and key props.
 - `SettingList` (`setting-row`): `children` (`SettingRow`s) — a card with a rule between rows
 - `SettingRow` (`setting-row`): `label`, `value`, `action?` (stays beside the text on a phone), `stack?` (below `sm`, the action goes on its own line under the text, at the start; for a wide control), `dataE2E?`
 - `ShortcutsDialog` (`shortcuts-dialog`): `open`, `onClose`, `shortcuts`, `title?`, `closeLabel?`, `defaultGroup?`, `apple?`, `kbdLabels?`
-- `SiteSearch` (`site-search`): `fetch` (the page's `fetch`, a port), `src?` (default `/search.json`, a serialised `@spy4x/search` index), `commands?`, `groupOrder?`, `labels?`, `onSearched?({ query, results, chosenPosition?, chosenKind?, correction? })`, `trigger?` (`"field"` or `"icon"`), `searchPage?` (the search page's address up to `q=`, default `/search?q=`), `hotkeys?`, `kbdLabels?`, `dataE2E?`, `class?` — a website's search, built on `CommandPalette`; a link to `searchPage` until hydration; `openSiteSearch(query?)` opens it from elsewhere on the page through the `SITE_SEARCH_OPEN_EVENT` it dispatches
+- `SiteSearch` (`site-search`): `fetch` (the page's `fetch`, a port), `src?` (default `/search.json`, a serialised `@spy4x/search` index), `commands?`, `groupOrder?`, `labels?`, `onSearched?({ query, results, chosenPosition?, chosenKind?, correction? })`, `trigger?` (`"field"` or `"icon"`), `searchPage?` (the search page's address up to `q=`, default `/search?q=`), `hotkeys?`, `kbdLabels?`, `dataE2E?`, `class?` — a website's search, built on `CommandPalette`; a link to `searchPage` until hydration; `openSiteSearch(query?)` opens it from elsewhere on the page through `SITE_SEARCH_OPEN_EVENT`, and `SITE_SEARCH_BUSY_EVENT` reports when an open starts or stops waiting for the palette (all exported from `@spy4x/preact-ui/site-search`)
 - `Slider` (`slider`): `label`, `value`, `min?`, `max?`, `step?`, `onInput?(value)`, `format?`, `valueText?` (`aria-valuetext`), `marks?` (at most two `{ value, label }`), `hint?`, `disabled?`, `id?`, `name?` — a native `<input type="range">`
 - `SortableList` (`sortable-list`): `items` (`{ id }[]`), `renderItem`, `itemLabel`, `onMove(from, to)`, `labels?`, `class?` — controlled; drag a handle (touch or mouse) or use the keyboard
 - `Stack` (`layout`): `gap?` (default `md`), `as?`, `class?` — a column
@@ -2655,9 +2655,16 @@ it opens. A site supplies only its index and its commands.
 - **Loading.** A page loads only the trigger and the hotkey listener up front. The palette's code,
   `CommandPalette` and the index code with it, loads with `import()` when the pointer reaches the
   trigger, when it takes focus, or on the first click, hotkey or key typed on it; that opening
-  happens once the code has loaded, with the keys typed meanwhile in the field. If the code fails
-  to load, an opening goes to the search page (the `searchPage` prop, default `/search?q=`) with
-  what was typed. The index is fetched as the
+  happens once the code has loaded, with the keys typed meanwhile in the field. While an explicit
+  open waits (never on hover or focus prefetch), the trigger keeps its size and stays enabled, sets
+  `aria-busy="true"`, swaps its magnifier for a spinner, and dispatches `SITE_SEARCH_BUSY_EVENT`
+  (`"site-search:busy"`, exported from `@spy4x/preact-ui/site-search`) on `document` with `detail`
+  set to `true`, then `false` when it opens, cancels, fails or unmounts. While waiting, printable
+  keys and spaces append, `Backspace` drops the last Unicode code point (a no-op when empty),
+  `Enter` (with any modifier) is swallowed without changing the query or activating the focused
+  element, plain `Escape` cancels the open, and IME composition events are ignored. If the code
+  fails to load, an opening goes to the search page (the `searchPage` prop, default `/search?q=`)
+  with what was typed. The index is fetched as the
   palette's code loads, then kept. A failed fetch shows "Search couldn't load. Check your
   connection and type again." in the danger colour, and the next keystroke fetches again, as does
   the pointer or focus coming back onto the trigger; moving inside the open palette does not. Two
