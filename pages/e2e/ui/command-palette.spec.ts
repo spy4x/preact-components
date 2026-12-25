@@ -2389,6 +2389,7 @@ export const specs: readonly Spec[] = [
             outlineStyle: style.outlineStyle,
             outlineWidth: style.outlineWidth,
             outlineColor: style.outlineColor,
+            outlineOffset: style.outlineOffset,
           }
         })
       const initial = await readRows()
@@ -2419,10 +2420,11 @@ export const specs: readonly Spec[] = [
         focusedInput.outlineStyle === "none" ||
         parseFloat(focusedInput.outlineWidth) <= 0 ||
         focusedInput.outlineColor === "transparent" ||
-        focusedInput.outlineColor === "rgba(0, 0, 0, 0)"
+        focusedInput.outlineColor === "rgba(0, 0, 0, 0)" ||
+        focusedInput.outlineOffset !== "-2px"
       ) {
         throw new Error(
-          `focused search field outline is ${focusedInput.outlineStyle} ${focusedInput.outlineWidth} ${focusedInput.outlineColor}`,
+          `focused search field outline is ${focusedInput.outlineStyle} ${focusedInput.outlineWidth} ${focusedInput.outlineColor} offset ${focusedInput.outlineOffset}`,
         )
       }
       const closeButton = palette.dialog.locator(`[data-e2e="palette-commands-close"]`)

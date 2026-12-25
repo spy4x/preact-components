@@ -366,6 +366,7 @@ export const CLASSES: readonly string[] = [
   "forced-colors:border-[ButtonText]",
   "forced-colors:border-[Highlight]",
   "forced-colors:focus-visible:outline-[CanvasText]",
+  "forced-colors:focus:-outline-offset-2",
   "forced-colors:forced-color-adjust-none",
   "forced-colors:hover:bg-[Highlight]!",
   "forced-colors:outline-2",
