@@ -671,7 +671,7 @@ won over an app's own `@theme --font-sans`. An app that wants that font sets it 
 
 **Arabic.** Under `:lang(ar)`, inside `.theme-base`, the preset sets letter-spacing to 0 (every
 `tracking-*` step reads 0 there), gives each `text-*` size a line about a quarter rem taller and the
-body 1.75rem, and keeps `em`, `i` and `italic` upright. The face is the app's to self-host, like
+body 1.75, and keeps `em`, `i` and `italic` upright. The face is the app's to self-host, like
 Geist: [`docs/design-language.md`](../docs/design-language.md) → "Type" has the `@font-face` with
 its `unicode-range`, so a page without an Arabic letter never downloads it. The guide does the same
 in `pages/styles.css`, and `pages/e2e/theme.spec.ts` checks it on `pages/src/type-page.ts`'s pages.

@@ -2,11 +2,13 @@ import { cn } from "@spy4x/preact-cn"
 import { IconChevronDown } from "@spy4x/preact-icons"
 import { useSignal } from "@preact/signals"
 import type { JSX } from "preact"
-import { useEffect, useId, useRef } from "preact/hooks"
+import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks"
 import { Button, buttonClasses } from "./button.tsx"
+import { dropdownOpensUp } from "./dropdown-flip.ts"
 import { HotkeyHint } from "./hotkey-hint.tsx"
 import { ariaKeyShortcutList, useApplePlatform } from "./hotkeys.ts"
 import type { KbdLabels } from "./kbd-keys.tsx"
+import { TOUCH_HEIGHT } from "./touch-target.ts"
 import { useDismiss } from "./use-dismiss.ts"
 import { type DateRange, isValidDateRange } from "@spy4x/time/date"
 import {
@@ -233,16 +235,16 @@ export interface DateRangePickerTimeProps extends DateRangePickerSharedProps {
 export type AnyDateRangePickerProps = DateRangePickerProps | DateRangePickerTimeProps
 
 const panelClasses =
-  "absolute z-10 mt-2 w-80 rounded-md bg-surface pc-focus-offset-surface p-3 shadow-popover ring-1 ring-subtle"
+  "absolute z-10 w-80 rounded-md bg-surface pc-focus-offset-surface p-3 shadow-popover ring-1 ring-subtle"
 
 /**
- * The From and To fields. They carry their own utilities rather than the theme's `.pc-input`, which is
- * `h-12` and would crowd a compact popover, so they also set the dark `color-scheme` themselves: the
- * browser draws a native date field's calendar icon from it, and without it the icon is black on
- * the dark field.
+ * The From and To fields. They carry their own utilities and `TOUCH_HEIGHT` (44 px on a phone,
+ * 36 px from `sm`) rather than the theme's `.pc-input`, which is `h-12` and would crowd a compact
+ * popover, so they also set the dark `color-scheme` themselves: the browser draws a native date
+ * field's calendar icon from it, and without it the icon is black on the dark field.
  */
 const dateInputClasses =
-  "mt-1 block w-full rounded-md border border-control bg-surface px-2 py-1 text-sm text-foreground dark:[color-scheme:dark]"
+  `mt-1 block w-full rounded-md border border-strong bg-surface px-2 py-1 text-sm text-foreground dark:[color-scheme:dark] ${TOUCH_HEIGHT}`
 
 const fieldLabelClasses = "block text-xs font-medium text-foreground"
 
@@ -322,6 +324,9 @@ function rangeText<R extends { from: string; to: string }>(
  * included, holds in that mode too: it is driven by open/closed and by where focus is, neither of
  * which `withTime` touches.
  *
+ * It has no `name`, so a form posts none of the range: read it from the caller's own state, not
+ * from the form's data.
+ *
  * @param props See {@link AnyDateRangePickerProps}.
  */
 export function DateRangePicker(props: AnyDateRangePickerProps): JSX.Element {
@@ -340,6 +345,7 @@ export function DateRangePicker(props: AnyDateRangePickerProps): JSX.Element {
   const apple = useApplePlatform()
   const showsKey = keyshortcuts.length > 0
   const isOpen = useSignal(false)
+  const panelPlacement = useSignal<"caller" | "down" | "up" | "fixed">("caller")
   const usingCustom = useSignal(false)
   const draftFrom = useSignal(props.range?.from ?? "")
   const draftTo = useSignal(props.range?.to ?? "")
@@ -440,8 +446,48 @@ export function DateRangePicker(props: AnyDateRangePickerProps): JSX.Element {
     if (panel === null) return
     const pressed = panel.querySelector<HTMLElement>('button[aria-pressed="true"]')
     const target = pressed ?? panel.querySelector<HTMLElement>("button, input") ?? panel
-    target.focus()
+    // `useLayoutEffect` marks `data-opens-up` before the re-render applies `bottom-full`; without
+    // `preventScroll`, Chromium scrolls the page to the stale downward panel before it flips up.
+    target.focus({ preventScroll: panel.hasAttribute("data-opens-up") })
   }
+
+  // Measured before paint and before focus moves into the panel, so an upward panel is never
+  // drawn downward first. Closed renders omit both `top-full` and `bottom-full`, so reading the
+  // computed style on open sees whether `panelClass` itself placed the panel vertically or fixed it.
+  useLayoutEffect(() => {
+    if (!isOpen.value) {
+      panelPlacement.value = "caller"
+      panelRef.current?.removeAttribute("data-opens-up")
+      return
+    }
+    const trigger = triggerRef.current
+    const panel = panelRef.current
+    if (!trigger || !panel) {
+      panelPlacement.value = "caller"
+      panelRef.current?.removeAttribute("data-opens-up")
+      return
+    }
+    panel.hidden = true
+    const { position, top, bottom } = getComputedStyle(panel)
+    panel.hidden = false
+    if (position === "fixed") {
+      panelPlacement.value = "fixed"
+      panel.removeAttribute("data-opens-up")
+      return
+    }
+    if (top !== "auto" || bottom !== "auto") {
+      panelPlacement.value = "caller"
+      panel.removeAttribute("data-opens-up")
+      return
+    }
+    const up = dropdownOpensUp(
+      trigger.getBoundingClientRect(),
+      panel.offsetHeight,
+      document.documentElement.clientHeight,
+    )
+    panelPlacement.value = up ? "up" : "down"
+    panel.toggleAttribute("data-opens-up", up)
+  }, [isOpen.value])
 
   // Focus has to move *after* the render that reveals the panel. The panel is rendered with
   // `hidden`, so while it is closed its subtree is `display: none`, and Chromium refuses to focus
@@ -590,6 +636,14 @@ export function DateRangePicker(props: AnyDateRangePickerProps): JSX.Element {
     closePanel(true)
   }
 
+  const verticalClass = panelPlacement.value === "fixed"
+    ? undefined
+    : panelPlacement.value === "up"
+    ? "bottom-full mb-2"
+    : panelPlacement.value === "down"
+    ? "top-full mt-2"
+    : "mt-2"
+
   return (
     <div
       class={cn("relative inline-flex text-start", showsKey && "max-w-full", className)}
@@ -644,7 +698,8 @@ export function DateRangePicker(props: AnyDateRangePickerProps): JSX.Element {
         hidden={!isOpen.value}
         role="group"
         aria-label={text.menuLabel}
-        class={cn(panelClasses, panelClass)}
+        data-opens-up={panelPlacement.value === "up" || undefined}
+        class={cn(panelClasses, verticalClass, panelClass)}
       >
         <div class="flex flex-wrap gap-1">
           {props.withTime

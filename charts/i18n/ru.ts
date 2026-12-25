@@ -23,6 +23,7 @@ export default {
   "LineChart.keyboardHint": "Переходите между точками стрелками.",
   "LineChart.loadingLabel": "Загружаем…",
   "LineChart.missingValuesLabel": "Серым пунктиром отмечены пропуски в данных.",
+  "LineChart.reference": "Ориентир",
   "LineChart.xLabel": "Точка",
   "changeText.delta": "{change} относительно {period}",
   "changeText.none": "Без изменений относительно {period}",

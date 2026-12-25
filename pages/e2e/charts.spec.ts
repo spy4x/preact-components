@@ -122,7 +122,7 @@ function hiddenTableSpec(): Spec {
 /** `RankedBars` and `Kpi`'s change line, both drawn for spy4x/seed#485. */
 function statsPieceSpecs(): Spec[] {
   const axeSpec = (colorScheme: "light" | "dark"): Spec => ({
-    name: "RankedBars and Kpi's change line: axe finds no violation at 390 and 1440 px " +
+    name: "Bars, RankedBars and Kpi's change line: axe finds no violation at 390 and 1440 px " +
       `in the ${colorScheme} palette`,
     pageId: "charts",
     colorScheme,
@@ -130,7 +130,9 @@ function statsPieceSpecs(): Spec[] {
       const said: string[] = []
       for (const width of [1440, 390]) {
         await page.setViewportSize({ width, height: 900 })
-        for (const selector of [`[data-e2e="bars-ranked"]`, `[data-e2e="kpi-change"]`]) {
+        for (
+          const selector of ["#demo-Bars", `[data-e2e="bars-ranked"]`, `[data-e2e="kpi-change"]`]
+        ) {
           await page.locator(selector).scrollIntoViewIfNeeded()
           said.push(`${width} px ${selector}: ${await axeCleanIn(page, selector)}`)
         }
@@ -210,6 +212,20 @@ function statsPieceSpecs(): Spec[] {
         const shows = (name: string) =>
           filter.getByText(`Chart shows: ${name}`, { exact: true }).waitFor()
         await ranked.scrollIntoViewIfNeeded()
+        const isolations = await ranked.locator("table").evaluateAll((tables) =>
+          tables.map((table) => ({
+            label: table.getAttribute("aria-label") ?? "(unlabelled)",
+            isolation: getComputedStyle(table).isolation,
+          }))
+        )
+        if (isolations.length === 0) throw new Error("RankedBars rendered no table")
+        for (const { label, isolation } of isolations) {
+          if (isolation !== "isolate") {
+            throw new Error(
+              `RankedBars table "${label}" isolation is "${isolation}", expected "isolate"`,
+            )
+          }
+        }
         const zalo = ranked.getByRole("button", { name: "Zalo group A", exact: true })
         await zalo.focus()
         await page.keyboard.press("Enter")
@@ -229,6 +245,12 @@ function statsPieceSpecs(): Spec[] {
         if (!box) throw new Error("Instagram's last cell has no box")
         await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
         await shows("Instagram")
+        const bar = ranked.locator("table svg[width]").first()
+        await bar.scrollIntoViewIfNeeded()
+        const fill = await bar.boundingBox()
+        if (!fill) throw new Error("Zalo's bar has no box")
+        await page.mouse.click(fill.x + fill.width / 2, fill.y + fill.height / 2)
+        await shows("Zalo group A")
         return `ring ${ring}`
       },
     },
@@ -986,7 +1008,375 @@ function barsReferenceSpecs(): Spec[] {
   }))
 }
 
+/** Compare painted bars in the server document and the interactive guide, with and without CSP. */
+async function barPolicy(page: Page) {
+  const browser = page.context().browser()
+  if (!browser) throw new Error("the page has no browser")
+  for (const javaScriptEnabled of [false, true]) {
+    let baseline = ""
+    for (const strict of [false, true]) {
+      const context = await browser.newContext({ javaScriptEnabled })
+      try {
+        const demo = await context.newPage()
+        if (strict) {
+          await demo.addInitScript(() => {
+            document.addEventListener("securitypolicyviolation", ({ target }) => {
+              if (
+                target instanceof Element &&
+                target.closest("#demo-Bars, #demo-RankedBars, #explorable-fee table")
+              ) {
+                document.documentElement.dataset.blockedBar = "true"
+              }
+            })
+          })
+          await demo.route(page.url().split("#")[0], async (route) => {
+            const response = await route.fetch()
+            await route.fulfill({
+              response,
+              headers: { ...response.headers(), "content-security-policy": "style-src 'self'" },
+            })
+          })
+        }
+        const response = await demo.goto(page.url())
+        if (strict && response?.headers()["content-security-policy"] !== "style-src 'self'") {
+          throw new Error("missing style policy")
+        }
+        if (javaScriptEnabled) {
+          await demo.locator('html[data-shown-page="charts"]').waitFor({ state: "attached" })
+        }
+        const result = await demo.evaluate(async () => {
+          await document.fonts.ready
+          const bars = document.querySelectorAll("#demo-Bars table")
+          const ranked = document.querySelector("#demo-RankedBars table")!
+          const ratios = (root: Element, selector: string) =>
+            [...root.querySelectorAll(selector)].map((fill) => {
+              const track = fill.parentElement!
+              return 100 * fill.getBoundingClientRect().width / track.getBoundingClientRect().width
+            })
+          const widths = [
+            ratios(bars[0], "svg[width]"),
+            ratios(bars[1], "[data-fill]"),
+            ratios(bars[1], "[data-series]"),
+            ratios(ranked, "svg[width]"),
+          ]
+          const expected = [
+            [100, 65.85, 29.27, 14.63],
+            [96.67, 99.33, 100],
+            [62.07, 28.97, 8.97, 60.4, 25.5, 14.09, 60, 34, 6],
+            [100, 64.58, 18.75, 1.67, 75],
+          ]
+          for (const [index, row] of widths.entries()) {
+            const want = expected[index]
+            if (
+              row.length !== want.length ||
+              row.some((width, i) => !Number.isFinite(width) || Math.abs(width - want[i]) > 0.1)
+            ) {
+              throw new Error(`expected ${want} percent, saw ${row}`)
+            }
+          }
+          const paint = (node: Element) => getComputedStyle(node).backgroundColor
+          const fills = [...bars[0].querySelectorAll("svg[width]")].map(paint)
+          const legend = [...document.querySelectorAll("#demo-Bars [data-bars-legend] svg")].map(
+            paint,
+          )
+          const segments = [...bars[1].querySelectorAll("[data-series]")].map(paint)
+          if (new Set(fills).size !== 4 || segments.some((color, i) => color !== legend[i % 3])) {
+            throw new Error("missing palette or inconsistent segment and legend colours")
+          }
+          const line = bars[1].querySelector("[data-bars-reference]")!
+          const label = bars[1].querySelector("th")!
+          const muted = ranked.querySelector("thead tr")!
+          if (
+            getComputedStyle(line).borderInlineStartStyle !== "dashed" ||
+            getComputedStyle(muted).color !==
+              getComputedStyle(ranked.querySelector("[data-low-sample]")!).color
+          ) {
+            throw new Error("missing reference dash or muted row colour")
+          }
+          return {
+            fills,
+            legend,
+            label: label.getBoundingClientRect().width,
+            track: paint(bars[0].querySelector("svg:last-child")!),
+            text: getComputedStyle(muted).color,
+          }
+        })
+        if (!strict) baseline = JSON.stringify(result)
+        else if (JSON.stringify(result) !== baseline) {
+          throw new Error(`CSP changed bars: ${baseline} vs ${JSON.stringify(result)}`)
+        }
+        if (javaScriptEnabled && strict) {
+          const ranked = demo.locator("#demo-RankedBars")
+          const fill = ranked.locator("table svg[width]").first()
+          const before = await fill.evaluate((node) => getComputedStyle(node).backgroundColor)
+          await ranked.getByRole("button", { name: "Zalo group A" }).press("Enter")
+          await ranked.getByText("Chart shows: Zalo group A").waitFor()
+          if (await fill.evaluate((node) => getComputedStyle(node).backgroundColor) === before) {
+            throw new Error("selection did not recolour the bar")
+          }
+          await demo.goto(page.url().split("#")[0] + "#/ui")
+          const savings = demo.locator('#explorable-fee[data-live="true"]')
+          await savings.waitFor()
+          const widths = () =>
+            savings.locator("table svg[width]").evaluateAll((fills) =>
+              fills.map((bar) => bar.getBoundingClientRect().width)
+            )
+          const [full, reduced] = await widths()
+          await savings.getByRole("slider", { name: "Yearly fee" }).press("Home")
+          await savings.getByText("0.0% fee", { exact: true }).waitFor()
+          const [first, second] = await widths()
+          if (!(full > reduced && first > 0 && first === second)) {
+            throw new Error("zero fee did not bring both savings bars to full width")
+          }
+        }
+        if (await demo.locator("html[data-blocked-bar]").count()) {
+          throw new Error("blocked bar style")
+        }
+      } finally {
+        await context.close()
+      }
+    }
+  }
+}
+
+/** Compare painted line charts in the server document and the interactive guide, with and without CSP. */
+async function linePolicy(page: Page) {
+  const browser = page.context().browser()
+  if (!browser) throw new Error("the page has no browser")
+  for (const javaScriptEnabled of [false, true]) {
+    let baseline = ""
+    for (const strict of [false, true]) {
+      const context = await browser.newContext({ javaScriptEnabled })
+      try {
+        const demo = await context.newPage()
+        if (strict) {
+          await demo.addInitScript(() => {
+            document.addEventListener("securitypolicyviolation", ({ target }) => {
+              if (target instanceof Element && target.closest("#demo-LineChart")) {
+                document.documentElement.dataset.blockedLine = "true"
+              }
+            })
+          })
+          await demo.route(page.url().split("#")[0], async (route) => {
+            const response = await route.fetch()
+            await route.fulfill({
+              response,
+              headers: { ...response.headers(), "content-security-policy": "style-src 'self'" },
+            })
+          })
+        }
+        const response = await demo.goto(page.url())
+        if (strict && response?.headers()["content-security-policy"] !== "style-src 'self'") {
+          throw new Error("missing style policy")
+        }
+        if (javaScriptEnabled) {
+          await demo.locator('html[data-shown-page="charts"]').waitFor({ state: "attached" })
+        }
+        const result = await demo.evaluate(async () => {
+          await document.fonts.ready
+          const round = (value: number) => Math.round(value * 10) / 10
+          const chart = document.querySelector("#demo-LineChart [data-chart='line']")!
+          const plot = chart.querySelector("[data-chart-plot]")!
+          const plotBox = plot.getBoundingClientRect()
+          const bg = getComputedStyle(plot.firstElementChild!).backgroundColor
+          const grids = [...plot.querySelectorAll(":scope > svg[class*='border-dashed']")].map(
+            (el) => ({
+              top: round(el.getBoundingClientRect().top - plotBox.top),
+              color: getComputedStyle(el).borderTopColor,
+              style: getComputedStyle(el).borderTopStyle,
+            }),
+          )
+          const axisEl = plot.querySelector(":scope > svg[class*='bottom-0']")!
+          const axis = {
+            color: getComputedStyle(axisEl).borderTopColor,
+            style: getComputedStyle(axisEl).borderTopStyle,
+          }
+          const refEl = chart.querySelector("[data-chart-reference]")!
+          const refLine = refEl.firstElementChild!
+          const refLabel = refEl.querySelector("span")!
+          const reference = {
+            top: round(refEl.getBoundingClientRect().top - plotBox.top),
+            color: getComputedStyle(refLine).borderTopColor,
+            style: getComputedStyle(refLine).borderTopStyle,
+            label: refLabel.textContent ?? "",
+            labelColor: getComputedStyle(refLabel).color,
+          }
+          const paths = [...chart.querySelectorAll("path")].map((path) => ({
+            d: path.getAttribute("d"),
+            bridge: path.hasAttribute("data-chart-bridge"),
+            stroke: getComputedStyle(path).stroke,
+            dash: getComputedStyle(path).strokeDasharray,
+          }))
+          const dots = [...plot.querySelectorAll("span[title]")].map((dot) => {
+            const box = dot.getBoundingClientRect()
+            const inner = dot.firstElementChild!
+            const style = getComputedStyle(inner)
+            return {
+              title: dot.getAttribute("title"),
+              hollow: dot.hasAttribute("data-chart-hollow"),
+              left: round(box.left + box.width / 2 - plotBox.left),
+              top: round(box.top + box.height / 2 - plotBox.top),
+              width: round(box.width),
+              height: round(box.height),
+              bg: style.backgroundColor,
+              border: style.borderTopColor,
+            }
+          })
+          const swatches = [...chart.querySelectorAll("svg[class*='inline-block']")].map((el) => ({
+            width: round(el.getBoundingClientRect().width),
+            height: round(el.getBoundingClientRect().height),
+            style: getComputedStyle(el).borderTopStyle,
+            color: getComputedStyle(el).borderTopColor,
+          }))
+          const yTicks = [...chart.querySelectorAll("div[aria-hidden='true'] > span")].map((
+            el,
+          ) => ({
+            text: el.textContent ?? "",
+            top: round(el.getBoundingClientRect().top - plotBox.top),
+          }))
+          const xTicks = [...chart.querySelectorAll(".inset-x-3")].at(-1)!
+          const xLabels = [...xTicks.querySelectorAll("span")].map((el) => ({
+            text: el.textContent ?? "",
+            left: round(el.getBoundingClientRect().left - xTicks.getBoundingClientRect().left),
+          }))
+          const emptyColor = getComputedStyle(
+            document.querySelector("#demo-LineChart [data-e2e='chart-loads-late'] p")!,
+          ).color
+          const tooltipSvgs = [...chart.querySelectorAll("[data-chart-tooltip] > svg")]
+          const tooltip = {
+            bg: getComputedStyle(tooltipSvgs[0]).backgroundColor,
+            border: getComputedStyle(tooltipSvgs[1]).borderTopColor,
+            text: getComputedStyle(chart.querySelector("[data-chart-tooltip]")!).color,
+          }
+          const seriesStrokes = paths.filter((p) => !p.bridge).map((p) => p.stroke)
+          if (
+            plotBox.height !== 240 ||
+            new Set(seriesStrokes).size !== 2 ||
+            !paths.some((p) => p.bridge) ||
+            !(reference.top > 0 && reference.top < plotBox.height) ||
+            reference.style !== "dashed" ||
+            grids.length < 2 ||
+            grids.some((g) => g.style !== "dashed") ||
+            axis.style !== "solid" ||
+            !dots.some((d) => d.hollow && d.width === 10 && d.bg === "rgba(0, 0, 0, 0)") ||
+            !dots.some((d) => !d.hollow && d.width === 8 && d.bg !== "rgba(0, 0, 0, 0)") ||
+            swatches.filter((s) => s.style === "dashed" && s.width === 24).length < 1 ||
+            swatches.filter((s) => s.style === "solid" && s.width === 12).length < 1
+          ) {
+            throw new Error(
+              `unexpected LineChart geometry or paint: height=${plotBox.height}, ` +
+                `strokes=${seriesStrokes.length}, refTop=${reference.top}, grids=${grids.length}, ` +
+                `dots=${dots.length}, swatches=${JSON.stringify(swatches)}`,
+            )
+          }
+          return {
+            height: round(plotBox.height),
+            bg,
+            grids,
+            axis,
+            reference,
+            paths,
+            dots,
+            swatches,
+            yTicks,
+            xLabels,
+            emptyColor,
+            tooltip,
+          }
+        })
+        if (!strict) baseline = JSON.stringify(result)
+        else if (JSON.stringify(result) !== baseline) {
+          throw new Error(`CSP changed LineChart: ${baseline} vs ${JSON.stringify(result)}`)
+        }
+        if (javaScriptEnabled && strict) {
+          const card = demo.locator("#demo-LineChart")
+          const plot = card.locator("[data-chart-plot][tabindex]").first()
+          const tooltip = card.locator("[data-chart-tooltip]").first()
+          const crosshair = card.locator("[data-chart-crosshair]").first()
+          await plot.focus()
+          await tooltip.locator("strong").waitFor()
+          const first = await crosshair.evaluate((el) => {
+            const dot = el.nextElementSibling!
+            const active = [...dot.children].map((svg) => getComputedStyle(svg))
+            const box = el.getBoundingClientRect()
+            return {
+              left: box.left,
+              height: box.height,
+              bg: getComputedStyle(el).backgroundColor,
+              dotFill: active[0].backgroundColor,
+              dotBorder: active[1].borderTopColor,
+            }
+          })
+          const firstHeading = await tooltip.locator("strong").textContent()
+          await plot.press("ArrowRight")
+          await tooltip.locator("strong").filter({ hasNotText: firstHeading ?? "" }).waitFor()
+          const secondLeft = await crosshair.evaluate((el) => el.getBoundingClientRect().left)
+          if (
+            !(first.height > 0 && secondLeft > first.left &&
+              first.bg !== "rgba(0, 0, 0, 0)" &&
+              first.dotFill !== "rgba(0, 0, 0, 0)" &&
+              first.dotBorder !== "rgba(0, 0, 0, 0)")
+          ) {
+            throw new Error(
+              `interactive LineChart update failed: ${JSON.stringify({ first, secondLeft })}`,
+            )
+          }
+          const late = card.locator(`[data-e2e="chart-loads-late"]`)
+          await late.locator(`[data-e2e="chart-load"]`).click()
+          const latePlot = late.locator("[data-chart-plot]")
+          await latePlot.waitFor()
+          const lateHeight = await latePlot.evaluate((el) => el.getBoundingClientRect().height)
+          if (lateHeight !== 160) {
+            throw new Error(`late-loaded LineChart height is ${lateHeight}, expected 160`)
+          }
+        }
+        if (await demo.locator("html[data-blocked-line]").count()) {
+          throw new Error("blocked LineChart style")
+        }
+      } finally {
+        await context.close()
+      }
+    }
+  }
+}
+
 export const specs: readonly Spec[] = [
+  {
+    name:
+      "LineChart retains geometry, labels, colours and updates under style-src 'self' with and without JavaScript",
+    pageId: "charts",
+    run: linePolicy,
+  },
+  {
+    name:
+      "Bars and RankedBars retain widths and colours under style-src 'self' with and without JavaScript",
+    pageId: "charts",
+    run: barPolicy,
+  },
+  {
+    name: "Bars: every dark palette fill reaches 3:1 against its track",
+    pageId: "charts",
+    colorScheme: "dark",
+    run: async (page) => {
+      const chart = page.locator("#demo-Bars table").first()
+      await chart.scrollIntoViewIfNeeded()
+      const pairs = await chart.locator("svg[width]").evaluateAll((bars) =>
+        bars.map((bar) => [
+          getComputedStyle(bar.nextElementSibling!).backgroundColor,
+          getComputedStyle(bar).backgroundColor,
+        ])
+      )
+      const colors = await paintedRgb(
+        page,
+        pairs.flatMap(([track, fill]) => [[track], [track, fill]]),
+      )
+      if (
+        pairs.length !== 4 || pairs.some((_, i) => contrast(colors[2 * i], colors[2 * i + 1]) < 3)
+      ) {
+        throw new Error(`low contrast or missing bars: ${JSON.stringify(pairs)}`)
+      }
+    },
+  },
   ...wrappedLabelSpecs(),
   labelsApartSpec(320),
   labelsApartSpec(1280),

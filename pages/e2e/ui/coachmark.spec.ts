@@ -1,6 +1,7 @@
 import type { Locator, Page } from "playwright-core"
+import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
-import { axePasses, startedTour } from "./shared.ts"
+import { startedTour } from "./shared.ts"
 
 /** Where a coachmark spec pins the demo's target: CSS insets from the viewport's edges. */
 interface CoachmarkCorner {
@@ -122,6 +123,37 @@ interface ScrollTrace {
 /** `Coachmark` and `Tour`: where the step is drawn while the page, its target or its text change. */
 function coachmarkSpecs(): Spec[] {
   return [
+    ...(["light", "dark"] as const).map((palette): Spec => ({
+      name:
+        `Coachmark (${palette}): start and end follow the target's inherited direction while open`,
+      pageId: "ui",
+      colorScheme: palette,
+      run: async (page) => {
+        const { target, surface, pin, open, close, closed } = await coachmarkCard(page, 1440, 900)
+        await pin("top: 400px; left: 50%; transform: translateX(-50%)")
+        for (const side of ["start", "end"]) {
+          await open(side)
+          for (const dir of ["ltr", "rtl"]) {
+            await target.evaluate((node, dir) => node.parentElement!.dir = dir, dir)
+            await page.waitForFunction(({ right, gap }) => {
+              const card = document.querySelector("#demo-Coachmark")!
+              const box = card.querySelector("[data-coachmark-mode]")!.getBoundingClientRect()
+              const on = card.querySelector('[data-e2e="coachmark-target"]')!
+                .getBoundingClientRect()
+              return Math.abs((right ? box.left - on.right : on.left - box.right) - gap) <= 1
+            }, { right: dir === "ltr" ? side === "end" : side === "start", gap: COACHMARK_MARGIN })
+              .catch(async () => {
+                throw new Error(`${side} in ${dir}: ${await describeBoxes(surface, target)}`)
+              })
+          }
+          if (side === "start") {
+            await close.press("Enter")
+            await closed()
+          }
+        }
+        return await axeCleanIn(page, ["#demo-Coachmark [data-coachmark-mode]"])
+      },
+    })),
     coachmarkInViewportSpec(1280, 900, [
       { name: "top left", style: "top: 12px; left: 12px" },
       { name: "top right", style: "top: 12px; right: 12px" },
@@ -587,7 +619,18 @@ function coachmarkSpecs(): Spec[] {
         if (box.borderStyle === "none" || box.borderWidth < 1) {
           throw new Error(`Go to reads as borderless text: ${JSON.stringify(box)}`)
         }
-        const axe = await axePasses(page, ["#demo-Tour [data-coachmark-mode]"])
+        // Hide the page behind the opaque top-layer popover so axe's rect-stack check across
+        // wrapped lines of the body does not collide with differing elements beneath it.
+        const isolation = await page.addStyleTag({
+          content: "body { visibility: hidden !important; } " +
+            "#demo-Tour [data-coachmark-mode] { visibility: visible !important; }",
+        })
+        let axe: string
+        try {
+          axe = await axeCleanIn(page, ["#demo-Tour [data-coachmark-mode]"])
+        } finally {
+          await isolation.evaluate((el) => el.parentNode?.removeChild(el))
+        }
         await skip.click()
         return `border ${box.borderWidth}px ${box.borderStyle} ${box.borderColor}; ${axe}`
       },

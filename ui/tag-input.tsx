@@ -2,7 +2,7 @@ import { join } from "@spy4x/preact-cn/join"
 import { IconXMark } from "@spy4x/preact-icons"
 import { useSignal } from "@preact/signals"
 import type { ComponentChildren, JSX } from "preact"
-import { useEffect, useId, useRef } from "preact/hooks"
+import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks"
 import {
   activeDescendant,
   comboboxKeyAction,
@@ -12,10 +12,17 @@ import {
   filterItems,
 } from "./combobox.tsx"
 import { comboboxKey, leavesCombobox } from "./combobox-internals.ts"
+import {
+  blurDraftAction,
+  draftToTags,
+  isTagInputMissing,
+  leavesTagInput,
+} from "./tag-input-internals.ts"
 import { fieldErrorClass } from "./field-internals.ts"
 import { isComposingInput, useComposedQuery } from "./composed-query.ts"
+import { dropdownOpensUp } from "./dropdown-flip.ts"
 import { isImeKeyPress } from "./ime.ts"
-import { listboxClasses, listboxOptionClass } from "./listbox-parts.tsx"
+import { listboxClass, listboxOptionClass } from "./listbox-parts.tsx"
 import { useDismiss } from "./use-dismiss.ts"
 import { useLabels } from "./i18n.tsx"
 
@@ -153,11 +160,19 @@ export interface TagInputKeyAction {
  * @returns The action, or `undefined` for a key the field leaves to the browser.
  */
 export function tagInputKeyAction(
-  event: Pick<KeyboardEvent, "key" | "altKey" | "ctrlKey" | "metaKey"> & { repeat?: boolean },
+  event: Pick<KeyboardEvent, "key" | "altKey" | "ctrlKey" | "metaKey"> & {
+    repeat?: boolean
+    isComposing?: boolean
+    keyCode?: number
+  },
   state: ComboboxState,
   count: number,
   text: string,
 ): TagInputKeyAction | undefined {
+  // An input method confirms or cancels a word with Enter and Escape; the word is not finished.
+  if (isImeKeyPress({ isComposing: event.isComposing === true, keyCode: event.keyCode ?? 0 })) {
+    return undefined
+  }
   if (event.ctrlKey || event.metaKey) return undefined
   const closed: ComboboxState = { activeIndex: -1, isOpen: false }
   const none = { pick: -1, commit: false, removeLast: false, stopPropagation: false }
@@ -292,11 +307,15 @@ const TAG_INPUT_LABELS: Required<
  * `Combobox`: here Enter adds what was typed unless an arrow key chose a suggestion first, because a
  * new tag is a normal answer rather than a miss.
  *
- * Tags are trimmed and kept once, compared without regard to case ({@link addTags}). Backspace in
- * the empty field removes the last chip. Every remove button is named `"Remove tag <name>"` and is
- * 44 px square, and after a removal focus goes back to the text field, so the keyboard is never
- * left on a button that no longer exists. Each addition and removal is announced through one
- * polite live region rendered with the field.
+ * Tags are trimmed and kept once, compared without regard to case ({@link addTags}). Text left in
+ * the field is committed as a tag when focus leaves the text field outside the control or the
+ * surrounding form submits. Backspace in the empty field removes the last chip. Every remove button is named
+ * `"Remove tag <name>"` and is 44 px square, and after a removal focus goes back to the text field,
+ * so the keyboard is never left on a button that no longer exists. Each addition and removal is
+ * announced through one polite live region rendered with the field.
+ *
+ * It has no `name` and posts nothing in a form: read its value from the caller's own state, not
+ * from the form's data.
  *
  * ```tsx
  * <Field id="tags" label="Tags">
@@ -358,14 +377,28 @@ export function TagInput({
   const generatedId = useId()
   const id = callerId ?? generatedId
   const rootRef = useRef<HTMLDivElement>(null)
+  const fieldRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
-  /** Set while focus is moved back after a removal, so that focus does not open the list. */
-  const quietFocus = useRef(false)
+  /** Always points at the latest `commitDraft` for the capture-phase form `submit` listener. */
+  const commitDraftRef = useRef<() => void>(() => {})
+  /** True while a pointer button is pressed so blur defers committing until after `click`. */
+  const pointerDown = useRef(false)
+  /** Set when blur deferred a draft commit behind an active pointer press. */
+  const pendingBlurCommit = useRef(false)
+  /** Macrotask timer scheduled on `mouseup`/`pointercancel` so `click` fires before committing. */
+  const blurCommitTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const draft = useSignal("")
   const isOpen = useSignal(false)
+  const autoOpensUp = useSignal(false)
   const activeIndex = useSignal(-1)
   const announcement = useSignal("")
+
+  const clearPendingBlurCommit = () => {
+    pendingBlurCommit.current = false
+    clearTimeout(blurCommitTimer.current)
+    blurCommitTimer.current = undefined
+  }
 
   // While an input method composes, the suggestions stay those of the text from before it began.
   const query = useComposedQuery(inputRef, draft.value, (text) => onTyped(text))
@@ -377,10 +410,17 @@ export function TagInput({
   const errorId = message === undefined ? undefined : `${id}-error`
   const describedBy = [callerDescribedBy, errorId].filter(Boolean).join(" ") || undefined
   const invalid = message !== undefined || callerInvalid === true || callerInvalid === "true"
-  const missing = required && value.length === 0
+  const missing = isTagInputMissing(required, value.length, draft.value)
+
+  const syncValidity = (tagCount: number, text: string) => {
+    inputRef.current?.setCustomValidity(
+      isTagInputMissing(required, tagCount, text) ? requiredMessage : "",
+    )
+  }
 
   // The browser's own validation carries the rule, as it does for a native `required`: while a
-  // required field holds no tag, the form does not submit and the browser shows the message.
+  // required field holds no tag and no non-blank draft, the form does not submit and the browser
+  // shows the message.
   useEffect(() => {
     inputRef.current?.setCustomValidity(missing ? requiredMessage : "")
   }, [missing, requiredMessage])
@@ -389,10 +429,66 @@ export function TagInput({
     // Text typed before the bundle ran is in the field but not in the draft: Preact keeps a field's
     // value while hydrating and fires no `input` event for it.
     const typed = inputRef.current?.value ?? ""
-    if (typed !== "" && draft.value === "") draft.value = typed
+    if (typed !== "" && draft.value === "") {
+      draft.value = typed
+      syncValidity(value.length, typed)
+    }
+
+    // Commit uncommitted draft text in the capture phase so form submit handlers (e.g. via
+    // `form.requestSubmit()` or `Ctrl+Enter` while focused) see the committed tag and empty input.
+    const form = inputRef.current?.form
+    const onFormSubmit = () => commitDraftRef.current()
+    form?.addEventListener("submit", onFormSubmit, true)
+
+    // Track active presses in the capture phase via `mousedown`/`mouseup` (not `pointerdown`/
+    // `pointerup`, which finish before synthetic `mousedown`/`blur` on touchscreens) so blur caused
+    // by pressing or tapping a button outside the control defers committing until after `click`.
+    const onPointerDown = () => {
+      pointerDown.current = true
+    }
+    const onPointerEnd = () => {
+      pointerDown.current = false
+      if (!pendingBlurCommit.current) return
+      clearTimeout(blurCommitTimer.current)
+      blurCommitTimer.current = setTimeout(() => {
+        if (pendingBlurCommit.current) commitDraftRef.current()
+      }, 0)
+    }
+    const pointerEndEvents = ["mouseup", "pointercancel"] as const
+    globalThis.addEventListener("mousedown", onPointerDown, true)
+    for (const type of pointerEndEvents) globalThis.addEventListener(type, onPointerEnd, true)
+    return () => {
+      form?.removeEventListener("submit", onFormSubmit, true)
+      globalThis.removeEventListener("mousedown", onPointerDown, true)
+      for (const type of pointerEndEvents) globalThis.removeEventListener(type, onPointerEnd, true)
+      clearPendingBlurCommit()
+    }
   }, [])
 
   useDismiss(rootRef, isOpen.value, () => close())
+
+  // Measured before the browser paints the opened list, so an upward list is never drawn downward
+  // first.
+  useLayoutEffect(() => {
+    if (!shown) {
+      autoOpensUp.value = false
+      listRef.current?.removeAttribute("data-opens-up")
+      return
+    }
+    const field = fieldRef.current
+    const list = listRef.current
+    if (!field || !list) {
+      autoOpensUp.value = false
+      return
+    }
+    const up = dropdownOpensUp(
+      field.getBoundingClientRect(),
+      list.offsetHeight,
+      document.documentElement.clientHeight,
+    )
+    autoOpensUp.value = up
+    list.toggleAttribute("data-opens-up", up)
+  }, [shown, visible.length])
 
   // Keep the highlighted suggestion on screen, as `Combobox` does.
   useEffect(() => {
@@ -415,19 +511,34 @@ export function TagInput({
   /** Follow a finished keystroke: add what a comma ended, and open the list, nothing highlighted. */
   const onTyped = (text: string) => {
     const split = splitTagText(text)
-    if (split.tags.length > 0) add(split.tags)
+    const nextCount = split.tags.length > 0 ? add(split.tags) : value.length
     setDraft(split.rest)
+    syncValidity(nextCount, split.rest)
     // The list follows the text, with nothing highlighted: Enter adds what was typed.
     isOpen.value = true
     activeIndex.value = -1
   }
 
-  const add = (texts: readonly string[]) => {
+  const add = (texts: readonly string[]): number => {
     const result = addTags(value, texts)
     if (result.added.length > 0) onChange([...result.tags])
     const said = [...result.added.map(addedMessage), ...result.duplicates.map(duplicateMessage)]
     if (said.length > 0) announce(said.join(". "))
+    return result.tags.length
   }
+
+  const commitTexts = (texts: readonly string[]) => {
+    syncValidity(texts.length > 0 ? add(texts) : value.length, "")
+    setDraft("")
+  }
+
+  /** Commit any text left in the field as tags (splitting commas for pre-hydrated text). */
+  const commitDraft = () => {
+    clearPendingBlurCommit()
+    if (disabled || draft.value === "") return
+    commitTexts(draftToTags(draft.value))
+  }
+  commitDraftRef.current = commitDraft
 
   /**
    * Say `text` in the live region. The same words twice in a row would leave the region's DOM as it
@@ -441,23 +552,21 @@ export function TagInput({
   const removeAt = (index: number) => {
     const tag = value[index]
     if (tag === undefined) return
-    onChange(value.filter((_, position) => position !== index))
+    const next = value.filter((_, position) => position !== index)
+    onChange(next)
+    syncValidity(next.length, draft.value)
     announce(removedMessage(tag))
     if (inputRef.current && document.activeElement !== inputRef.current) {
-      quietFocus.current = true
       inputRef.current.focus()
-      quietFocus.current = false
     }
   }
 
   const open = () => {
-    if (quietFocus.current || disabled) return
+    if (disabled) return
     isOpen.value = true
   }
 
   const handleKeyDown = (event: KeyboardEvent) => {
-    // An input method confirms or cancels a word with Enter and Escape; the word is not finished.
-    if (isImeKeyPress(event)) return
     const action = tagInputKeyAction(
       event,
       // What is on screen, not the open flag: typing sets the flag even when nothing matches, and
@@ -471,16 +580,15 @@ export function TagInput({
     if (action.stopPropagation) event.stopPropagation()
     if (action.pick >= 0) {
       const picked = visible[action.pick]
-      if (picked !== undefined) add([picked])
-      setDraft("")
+      commitTexts(picked !== undefined ? [picked] : [])
     } else if (action.commit) {
-      add([draft.value])
-      setDraft("")
+      commitTexts([draft.value])
     } else if (action.removeLast) {
       removeAt(value.length - 1)
     } else if (!action.state.isOpen && shown) {
       // Closing drops the query with the list, as in `Combobox`.
       setDraft("")
+      syncValidity(value.length, "")
     }
     isOpen.value = action.state.isOpen
     activeIndex.value = action.state.activeIndex
@@ -493,114 +601,143 @@ export function TagInput({
           {label}
         </label>
       )}
-      <div
-        class={join(
-          fieldClasses,
-          invalid ? "border-danger" : "border-control",
-          disabled && "opacity-50",
-        )}
-        // A press on the field's empty space or on a chip's text puts the caret in the text field,
-        // as a click inside a plain input would.
-        onMouseDown={(event) => {
-          const target = event.target as Element
-          if (target === inputRef.current || target.closest("button") !== null) return
-          event.preventDefault()
-          inputRef.current?.focus()
-        }}
-      >
-        {value.length > 0 && (
-          <ul
-            aria-label={tagsLabel}
-            // A disabled field is dimmed as a whole; this tells assistive technology, and a
-            // contrast scan, that its chips are inactive and not merely faint.
-            aria-disabled={disabled ? "true" : undefined}
-            class="flex min-w-0 max-w-full flex-wrap gap-1"
-          >
-            {value.map((tag, index) => (
-              <li key={`${index}-${tag}`} class={chipClasses}>
-                <span class="truncate">{tag}</span>
-                <button
-                  type="button"
-                  class={removeClasses}
-                  aria-label={removeLabel(tag)}
-                  disabled={disabled}
-                  // Focus stays in the text field: the button is about to disappear.
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => removeAt(index)}
-                >
-                  <IconXMark class="size-4" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <input
-          ref={inputRef}
-          id={id}
-          class={inputClasses}
-          type="text"
-          role="combobox"
-          value={draft.value}
-          placeholder={placeholder}
-          disabled={disabled}
-          aria-label={ariaLabel}
-          aria-describedby={describedBy}
-          aria-invalid={invalid || undefined}
-          aria-required={required || undefined}
-          aria-expanded={shown}
-          aria-controls={listboxId}
-          aria-activedescendant={activeDescendant(id, { activeIndex: active, isOpen: shown })}
-          aria-autocomplete="list"
-          autocomplete="off"
-          onInput={(event) => {
-            const text = event.currentTarget.value
-            // A step of a word an input method is still building is only shown: no comma ends a
-            // tag and the list does not move until the composition ends.
-            if (isComposingInput(event)) draft.value = text
-            else onTyped(text)
+      <div class="relative">
+        <div
+          ref={fieldRef}
+          class={join(
+            fieldClasses,
+            invalid ? "border-danger" : "border-strong",
+            disabled && "opacity-50",
+          )}
+          // A press on the field's empty space or on a chip's text puts the caret in the text field
+          // and opens the suggestions, as a click inside a plain input would; a chip's remove button
+          // leaves them closed.
+          onMouseDown={(event) => {
+            const target = event.target as Element
+            if (target === inputRef.current || target.closest("button") !== null) return
+            event.preventDefault()
+            inputRef.current?.focus()
           }}
-          onFocus={open}
-          onClick={open}
-          onKeyDown={handleKeyDown}
-          onBlur={(event) => {
-            if (leavesCombobox(event.currentTarget, event.relatedTarget as Node | null)) close()
+          onClick={(event) => {
+            if ((event.target as Element).closest("button") !== null) return
+            open()
           }}
-        />
-      </div>
-      <ul
-        id={listboxId}
-        ref={listRef}
-        role="listbox"
-        aria-label={suggestionsLabel}
-        hidden={!shown}
-        // Out of the Tab order. Chrome makes a box that scrolls a tab stop, so a list longer than
-        // its `max-h-60` took the `Tab` meant for the next control. Focus stays on the input, as the
-        // pattern wants.
-        tabIndex={-1}
-        class={listboxClasses}
-      >
-        {visible.map((suggestion, index) => {
-          const isActive = index === active
-          return (
-            <li
-              key={suggestion}
-              id={comboboxOptionId(id, index)}
-              role="option"
-              aria-selected={isActive}
-              data-active={isActive || undefined}
-              class={listboxOptionClass({ active: isActive, selected: false, disabled: false })}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => {
-                add([suggestion])
-                setDraft("")
-                close()
-              }}
+        >
+          {value.length > 0 && (
+            <ul
+              aria-label={tagsLabel}
+              // A disabled field is dimmed as a whole; this tells assistive technology, and a
+              // contrast scan, that its chips are inactive and not merely faint.
+              aria-disabled={disabled ? "true" : undefined}
+              class="flex min-w-0 max-w-full flex-wrap gap-1"
             >
-              {suggestion}
-            </li>
-          )
-        })}
-      </ul>
+              {value.map((tag, index) => (
+                <li key={`${index}-${tag}`} class={chipClasses}>
+                  <span class="truncate">{tag}</span>
+                  <button
+                    type="button"
+                    class={removeClasses}
+                    aria-label={removeLabel(tag)}
+                    disabled={disabled}
+                    // Focus stays in the text field: the button is about to disappear.
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => removeAt(index)}
+                  >
+                    <IconXMark class="size-4" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <input
+            ref={inputRef}
+            id={id}
+            class={inputClasses}
+            type="text"
+            role="combobox"
+            value={draft.value}
+            placeholder={placeholder}
+            disabled={disabled}
+            aria-label={ariaLabel}
+            aria-describedby={describedBy}
+            aria-invalid={invalid || undefined}
+            aria-required={required || undefined}
+            aria-expanded={shown}
+            aria-controls={listboxId}
+            aria-activedescendant={activeDescendant(id, { activeIndex: active, isOpen: shown })}
+            aria-autocomplete="list"
+            autocomplete="off"
+            onInput={(event) => {
+              const text = event.currentTarget.value
+              // A step of a word an input method is still building is only shown: no comma ends a
+              // tag and the list does not move until the composition ends.
+              if (isComposingInput(event)) {
+                draft.value = text
+                syncValidity(value.length, text)
+              } else {
+                onTyped(text)
+              }
+            }}
+            // Focus alone opens nothing, whatever moved it (matching `Combobox`): Tab, a removal
+            // returning focus, or a form's code focusing an invalid field after a refused save. A
+            // click, typing, or an arrow key opens the list.
+            onFocus={clearPendingBlurCommit}
+            onKeyDown={handleKeyDown}
+            onBlur={(event) => {
+              const related = event.relatedTarget as Node | null
+              const leavesControl = leavesTagInput(rootRef.current, related)
+              const action = blurDraftAction(
+                leavesControl,
+                document.activeElement === event.currentTarget,
+                pointerDown.current,
+              )
+              if (leavesControl || leavesCombobox(event.currentTarget, related)) close()
+              if (action === "commit") {
+                commitDraft()
+              } else if (action === "defer") {
+                // Blank or comma-only drafts add no chip and cannot shift the layout, so clear them
+                // now rather than deferring past a required-form `invalid` refocus that cancels it.
+                if (draftToTags(draft.value).length === 0) commitDraft()
+                else pendingBlurCommit.current = true
+              }
+            }}
+          />
+        </div>
+        <ul
+          id={listboxId}
+          ref={listRef}
+          role="listbox"
+          aria-label={suggestionsLabel}
+          hidden={!shown}
+          // Out of the Tab order. Chrome makes a box that scrolls a tab stop, so a list longer than
+          // its `max-h-60` took the `Tab` meant for the next control. Focus stays on the input, as the
+          // pattern wants.
+          tabIndex={-1}
+          data-opens-up={autoOpensUp.value || undefined}
+          class={listboxClass(autoOpensUp.value)}
+        >
+          {visible.map((suggestion, index) => {
+            const isActive = index === active
+            return (
+              <li
+                key={suggestion}
+                id={comboboxOptionId(id, index)}
+                role="option"
+                aria-selected={isActive}
+                data-active={isActive || undefined}
+                class={listboxOptionClass({ active: isActive, selected: false, disabled: false })}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  commitTexts([suggestion])
+                  close()
+                }}
+              >
+                {suggestion}
+              </li>
+            )
+          })}
+        </ul>
+      </div>
       {message !== undefined && <p id={errorId} class={fieldErrorClass}>{message}</p>}
       <div role="status" aria-live="polite" aria-atomic="true" class="sr-only">
         {announcement.value}

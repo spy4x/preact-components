@@ -589,6 +589,53 @@ const overflowXBothScrollLockSpec: Spec = {
 }
 
 /**
+ * At 320 px, a 60-letter word without spaces in a `Modal` title stays inside the dialog box and
+ * does not push Close outside, in both LTR and RTL.
+ */
+const longTitleWrapSpec: Spec = {
+  name: "Modal at 320 px: a 60-letter title word stays inside the dialog with Close in LTR and RTL",
+  pageId: "ui",
+  run: async (page: Page) => {
+    await page.setViewportSize({ width: 320, height: 800 })
+    const word = "M".repeat(60)
+    for (const dir of ["ltr", "rtl"] as const) {
+      if (dir === "rtl") {
+        const url = new URL(page.url())
+        url.searchParams.set("dir", "rtl")
+        await page.goto(url.href)
+        await page.locator(`html[dir="rtl"][data-hydrated="true"]`).waitFor()
+        await page.locator(`html[data-shown-page="ui"]`).waitFor({ state: "attached" })
+      }
+      await page.locator("#demo-Modal").getByRole("button", { name: "default dialog" }).click()
+      const dialog = page.locator(`dialog[data-e2e="guide-modal"]`)
+      await dialog.waitFor()
+      await dialog.locator("h2").evaluate((heading, text) => {
+        heading.textContent = text
+      }, word)
+      const fit = await dialog.evaluate((element) => {
+        const box = element.getBoundingClientRect()
+        const heading = element.querySelector("h2")!
+        const hRect = heading.getBoundingClientRect()
+        const close = element.querySelector<HTMLButtonElement>("header button")!
+        const cRect = close.getBoundingClientRect()
+        return {
+          dialogOverflow: element.scrollWidth > element.clientWidth + 0.5,
+          headingOverflow: heading.scrollWidth > heading.clientWidth + 0.5,
+          headingOutside: hRect.left < box.left - 0.5 || hRect.right > box.right + 0.5,
+          closeOutside: cRect.left < box.left - 0.5 || cRect.right > box.right + 0.5 ||
+            cRect.top < box.top - 0.5 || cRect.bottom > box.bottom + 0.5,
+        }
+      })
+      if (fit.dialogOverflow || fit.headingOverflow || fit.headingOutside || fit.closeOutside) {
+        throw new Error(`Modal title overflow at 320 px ${dir}: ${JSON.stringify(fit)}`)
+      }
+      await dialog.getByRole("button", { name: "Close", exact: true }).click()
+      await dialog.waitFor({ state: "detached" })
+    }
+  },
+}
+
+/**
  * https://github.com/spy4x/preact-components/issues/2420: on a 390 px mobile viewport with a
  * 600 px overflowing child, `innerWidth` grows to the overflowing width while `clientWidth` stays
  * 390 px, so measuring against `innerWidth` squeezes the page with 210 px of padding.
@@ -657,6 +704,100 @@ const mobileOverflowScrollLockSpec: Spec = {
       await cdp.detach().catch(() => {})
     }
   },
+}
+
+/**
+ * https://github.com/spy4x/preact-components/issues/2111: where `closedby` is ignored (Safari), a
+ * closed `Combobox` or `TagInput` calls `preventDefault()` without `stopPropagation()` on Escape so
+ * Safari does not clear the input, which stops the platform's `cancel` event. Chromium stands in
+ * for that engine by removing `closedBy` from `HTMLDialogElement.prototype` before opening the
+ * dialog and removing `closedby` from the open element.
+ */
+function escapeWithoutClosedBySpecs(): Spec[] {
+  return popupFields
+    .filter((field) => field.name === "Combobox" || field.name === "TagInput")
+    .map((field) => ({
+      name: `${field.name} inside a Modal without closedby: the first Escape closes only its ` +
+        `${field.popup} and its hint, the second closes the dialog`,
+      pageId: "ui",
+      run: async (page: Page) => {
+        const hidden = await page.evaluate(() => {
+          const proto = HTMLDialogElement.prototype
+          const descriptor = Object.getOwnPropertyDescriptor(proto, "closedBy")
+          if (descriptor === undefined) return false
+          Object.assign(globalThis, { e2eClosedBy: descriptor })
+          delete (proto as Partial<HTMLDialogElement>).closedBy
+          return !("closedBy" in proto)
+        })
+        if (!hidden) throw new Error("HTMLDialogElement.prototype has no closedBy to take away")
+        try {
+          const dialog = await openFormDialog(page)
+          await dialog.evaluate((element) => {
+            const probe = { cancelCount: 0, escapePrevented: null as boolean | null }
+            Object.assign(globalThis, { e2eEscapeProbe: probe })
+            element.removeAttribute("closedby")
+            element.addEventListener("cancel", () => {
+              probe.cancelCount++
+            })
+            element.addEventListener("keydown", (event) => {
+              if (event instanceof KeyboardEvent && event.key === "Escape") {
+                probe.escapePrevented = event.defaultPrevented
+              }
+            })
+          })
+
+          const control = field.control(dialog)
+          await field.open(control)
+          await control.and(page.locator(`[aria-expanded="true"]`)).waitFor()
+          const hint = field.hint!(dialog)
+          await hintSurface(hint, true).waitFor()
+
+          await page.keyboard.press("Escape")
+          await control.and(page.locator(`[aria-expanded="false"]`)).waitFor()
+          await hintSurface(hint, false).waitFor({ state: "attached" })
+          await expectStillOpen(dialog, `the first Escape, closing the ${field.popup},`)
+
+          await page.keyboard.press("Escape")
+          const seen = await page.evaluate(async () => {
+            const probe = (globalThis as {
+              e2eEscapeProbe?: { cancelCount: number; escapePrevented: boolean | null }
+            }).e2eEscapeProbe
+            for (let k = 0; k < 2; k++) {
+              await new Promise((resolve) => requestAnimationFrame(resolve))
+            }
+            return {
+              open: document.querySelector(`dialog[data-e2e="guide-modal-form"]`)
+                ?.matches(":modal") ?? false,
+              cancelCount: probe?.cancelCount ?? -1,
+              escapePrevented: probe?.escapePrevented ?? null,
+            }
+          })
+          if (seen.escapePrevented !== true || seen.cancelCount !== 0) {
+            throw new Error(
+              `expected a defaultPrevented Escape with no cancel event, got ${
+                JSON.stringify(seen)
+              }`,
+            )
+          }
+          if (seen.open) {
+            throw new Error(`the second Escape from a closed ${field.name} left the Modal open`)
+          }
+          await dialog.waitFor({ state: "detached" })
+        } finally {
+          await page.evaluate(() => {
+            const stored = globalThis as {
+              e2eClosedBy?: PropertyDescriptor
+              e2eEscapeProbe?: unknown
+            }
+            if (stored.e2eClosedBy) {
+              Object.defineProperty(HTMLDialogElement.prototype, "closedBy", stored.e2eClosedBy)
+              delete stored.e2eClosedBy
+            }
+            delete stored.e2eEscapeProbe
+          })
+        }
+      },
+    }))
 }
 
 export const specs: readonly Spec[] = [
@@ -743,4 +884,667 @@ export const specs: readonly Spec[] = [
   fullHeightScrollLockSpec,
   overflowXBothScrollLockSpec,
   mobileOverflowScrollLockSpec,
+  longTitleWrapSpec,
+  ...escapeWithoutClosedBySpecs(),
+  {
+    name: "Tab wraps inside a Modal and Escape closes after wrapping",
+    pageId: "ui",
+    run: async (page) => {
+      const openDefault = async () => {
+        await page.locator("#demo-Modal").getByRole("button", { name: "default dialog" }).click()
+        const dialog = page.locator(`dialog[data-e2e="guide-modal"]`)
+        await dialog.waitFor()
+        return dialog
+      }
+      const focusName = () =>
+        page.evaluate(() => {
+          const el = document.activeElement
+          if (!el) return "nothing"
+          if (el === document.body || el === document.documentElement) return el.tagName
+          return el.getAttribute("aria-label") || el.textContent?.trim() || el.tagName
+        })
+      const expectFocus = async (wanted: string, step: string) => {
+        const actual = await focusName()
+        if (actual !== wanted) {
+          throw new Error(`${step}: focus went to "${actual}", wanted "${wanted}"`)
+        }
+      }
+
+      // Forward Tab across every control, then wrap from Save past unavailable controls to Close.
+      const dialog = await openDefault()
+      await expectFocus("Close", "opening default modal")
+      await dialog.getByRole("button", { name: "Save", exact: true }).evaluate((save) => {
+        save.insertAdjacentHTML(
+          "afterend",
+          `<button type="button" disabled>Disabled</button>` +
+            `<button type="button" tabindex="-1">Skip</button>` +
+            `<button type="button" hidden>Hidden</button>` +
+            `<button type="button" style="visibility: hidden">Ghost</button>` +
+            `<div inert><button type="button">Inert</button></div>` +
+            `<dialog><button type="button">Closed nested</button></dialog>`,
+        )
+      })
+      await page.keyboard.press("Tab")
+      await expectFocus("advance to step 2", "Tab from Close")
+      await page.keyboard.press("Tab")
+      await expectFocus("Cancel", "Tab from advance to step 2")
+      await page.keyboard.press("Tab")
+      await expectFocus("Save", "Tab from Cancel")
+      await page.keyboard.press("Tab")
+      await expectFocus("Close", "Tab from Save")
+      await page.keyboard.press("Escape")
+      await dialog.waitFor({ state: "detached" })
+
+      // Backward Shift+Tab from Close wraps to Save, and Escape closes after wrapping.
+      const reopened = await openDefault()
+      await expectFocus("Close", "reopening default modal")
+      await page.keyboard.press("Shift+Tab")
+      await expectFocus("Save", "Shift+Tab from Close")
+      await page.keyboard.press("Escape")
+      await reopened.waitFor({ state: "detached" })
+    },
+  },
+  {
+    name: "Tab and Shift+Tab keep focus on Close in a single-control Modal",
+    pageId: "ui",
+    run: async (page) => {
+      await page.locator(`#demo-Modal [data-e2e="modal-uncontrolled-open"]`).click()
+      const dialog = page.locator(`dialog[data-e2e="guide-modal-uncontrolled"]`)
+      await dialog.waitFor()
+      const close = dialog.getByRole("button", { name: "Close", exact: true })
+      if (!await close.evaluate((el) => el.matches(":focus"))) {
+        throw new Error("Close did not start focused in the single-control Modal")
+      }
+      await page.keyboard.press("Tab")
+      const afterTab = await page.evaluate(() =>
+        document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.tagName ??
+          "nothing"
+      )
+      if (afterTab !== "Close") {
+        throw new Error(`Tab in single-control Modal moved focus to "${afterTab}", wanted "Close"`)
+      }
+      await page.keyboard.press("Shift+Tab")
+      const afterShiftTab = await page.evaluate(() =>
+        document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.tagName ??
+          "nothing"
+      )
+      if (afterShiftTab !== "Close") {
+        throw new Error(
+          `Shift+Tab in single-control Modal moved focus to "${afterShiftTab}", wanted "Close"`,
+        )
+      }
+      await page.keyboard.press("Escape")
+      await dialog.waitFor({ state: "detached" })
+    },
+  },
+  {
+    name: "Tab wraps inside a nested ConfirmDialog without leaving it for the outer Modal",
+    pageId: "ui",
+    run: async (page) => {
+      const dialog = await openFormDialog(page)
+      await dialog.getByRole("button", { name: "Discard trip", exact: true }).click()
+      const confirm = page.locator(`dialog[data-e2e="guide-modal-form-discard"]`)
+      await page.locator(`dialog[data-e2e="guide-modal-form-discard"]:focus-within`).waitFor()
+      const focusState = () =>
+        page.evaluate(() => {
+          const nested = document.querySelector(`dialog[data-e2e="guide-modal-form-discard"]`)
+          const el = document.activeElement
+          const name = !el
+            ? "nothing"
+            : el === document.body || el === document.documentElement
+            ? el.tagName
+            : el.getAttribute("aria-label") || el.textContent?.trim() || el.tagName
+          return { name, inConfirm: nested?.contains(el) ?? false }
+        })
+      const expectConfirmFocus = async (wanted: string, step: string) => {
+        const state = await focusState()
+        if (!state.inConfirm || state.name !== wanted) {
+          throw new Error(
+            `${step}: focus went to "${state.name}" (inConfirm=${state.inConfirm}), ` +
+              `wanted "${wanted}" inside ConfirmDialog`,
+          )
+        }
+      }
+
+      // Stops in guide-modal-form-discard are Close (header X), Keep editing, Discard trip.
+      await confirm.getByRole("button", { name: "Discard trip", exact: true }).focus()
+      await page.keyboard.press("Tab")
+      await expectConfirmFocus("Close", "Tab from Discard trip in nested ConfirmDialog")
+      await page.keyboard.press("Tab")
+      await expectConfirmFocus("Keep editing", "Tab from Close in nested ConfirmDialog")
+      await page.keyboard.press("Shift+Tab")
+      await expectConfirmFocus("Close", "Shift+Tab from Keep editing in nested ConfirmDialog")
+      await page.keyboard.press("Shift+Tab")
+      await expectConfirmFocus("Discard trip", "Shift+Tab from Close in nested ConfirmDialog")
+      await page.keyboard.press("Escape")
+      await confirm.waitFor({ state: "detached" })
+      await expectStillOpen(dialog, "Escape in nested ConfirmDialog")
+      await page.keyboard.press("Escape")
+      await dialog.waitFor({ state: "detached" })
+    },
+  },
+  {
+    name: "Tab inside an open HelpPopover in a Modal stays in the popover",
+    pageId: "ui",
+    run: async (page) => {
+      const dialog = await openFormDialog(page)
+      await dialog.locator(`[data-e2e="guide-modal-form-help"]`).click()
+      const panel = dialog.locator(`[data-e2e="guide-modal-form-help-panel"]:popover-open`)
+      await panel.waitFor()
+      const inside = () =>
+        page.evaluate(() => {
+          const open = document.querySelector(`[data-e2e="guide-modal-form-help-panel"]`)
+          return {
+            inPanel: open?.contains(document.activeElement) ?? false,
+            active: document.activeElement?.getAttribute("aria-label") ||
+              document.activeElement?.getAttribute("role") ||
+              document.activeElement?.tagName || "nothing",
+          }
+        })
+      // Heading -> Close -> region -> wraps back to Close, all inside the popover panel.
+      for (const step of ["heading to Close", "Close to region", "region back to Close"]) {
+        await page.keyboard.press("Tab")
+        const state = await inside()
+        if (!state.inPanel) {
+          throw new Error(
+            `Tab (${step}) left HelpPopover for "${state.active}" inside the outer Modal`,
+          )
+        }
+      }
+      await page.keyboard.press("Escape")
+      await panel.waitFor({ state: "hidden" })
+      await expectStillOpen(dialog, "Escape closing HelpPopover")
+      await page.keyboard.press("Escape")
+      await dialog.waitFor({ state: "detached" })
+    },
+  },
+  {
+    name: "Tab reaches trailing iframe, video controls, contentEditable, and scroller in a Modal",
+    pageId: "ui",
+    run: async (page) => {
+      const cases: readonly { label: string; html: string; wanted: string }[] = [
+        {
+          label: "iframe",
+          html: `<iframe aria-label="Frame" title="Frame" src="about:blank"></iframe>`,
+          wanted: "Frame",
+        },
+        {
+          label: "video controls",
+          html: `<video aria-label="Clip" controls width="200" height="40"></video>`,
+          wanted: "Clip",
+        },
+        {
+          label: "audio controls",
+          html: `<audio aria-label="Audio" controls></audio>`,
+          wanted: "Audio",
+        },
+        {
+          label: "contentEditable",
+          html: `<div contenteditable="true" aria-label="Editable">Note</div>`,
+          wanted: "Editable",
+        },
+        {
+          label: "scrolling area",
+          html:
+            `<div aria-label="Scroller" style="height: 40px; overflow-y: auto"><p style="height: 120px">Long scrolling content</p></div>`,
+          wanted: "Scroller",
+        },
+      ]
+      const focusName = () =>
+        page.evaluate(() => {
+          const el = document.activeElement
+          if (!el) return "nothing"
+          if (el === document.body || el === document.documentElement) return el.tagName
+          return el.getAttribute("aria-label") || el.textContent?.trim() || el.tagName
+        })
+      const expectFocus = async (wanted: string, step: string) => {
+        const actual = await focusName()
+        if (actual !== wanted) {
+          throw new Error(`${step}: focus went to "${actual}", wanted "${wanted}"`)
+        }
+      }
+
+      for (const item of cases) {
+        await page.locator(`#demo-Modal [data-e2e="modal-uncontrolled-open"]`).click()
+        const dialog = page.locator(`dialog[data-e2e="guide-modal-uncontrolled"]`)
+        await dialog.waitFor()
+        await dialog.evaluate((el, markup) => {
+          el.querySelector("div")?.insertAdjacentHTML("beforeend", markup)
+        }, item.html)
+        await expectFocus("Close", `opening Modal with ${item.label}`)
+        await page.keyboard.press("Tab")
+        await expectFocus(item.wanted, `Tab from Close to ${item.label}`)
+        if (item.label === "video controls" || item.label === "audio controls") {
+          // Chromium exposes multiple built-in stops inside media controls even without a source.
+          let stepped = 0
+          while (stepped < 15) {
+            await page.keyboard.press("Tab")
+            const actual = await focusName()
+            if (actual === "Close") break
+            if (actual !== item.wanted) {
+              throw new Error(
+                `Tab from ${item.label}: focus went to "${actual}", wanted "${item.wanted}" or "Close"`,
+              )
+            }
+            stepped++
+          }
+          await expectFocus("Close", `Tab from ${item.label} back to Close`)
+        } else {
+          await page.keyboard.press("Tab")
+          await expectFocus("Close", `Tab from ${item.label} back to Close`)
+        }
+        await page.keyboard.press("Shift+Tab")
+        await expectFocus(item.wanted, `Shift+Tab from Close to ${item.label}`)
+        // Keydown inside an iframe never bubbles to the outer dialog, so tab back to Close first.
+        if (item.label === "iframe") {
+          await page.keyboard.press("Tab")
+          await expectFocus("Close", "Tab from iframe back to Close before Escape")
+        }
+        await page.keyboard.press("Escape")
+        await dialog.waitFor({ state: "detached" })
+      }
+    },
+  },
+  {
+    name: "Tab wraps around a trailing radio group in a Modal and Escape closes after wrapping",
+    pageId: "ui",
+    run: async (page) => {
+      const focusName = () =>
+        page.evaluate(() => {
+          const el = document.activeElement
+          if (!el) return "nothing"
+          if (el === document.body || el === document.documentElement) return el.tagName
+          return el.getAttribute("aria-label") || el.textContent?.trim() || el.tagName
+        })
+      const expectFocus = async (wanted: string, step: string) => {
+        const actual = await focusName()
+        if (actual !== wanted) {
+          throw new Error(`${step}: focus went to "${actual}", wanted "${wanted}"`)
+        }
+      }
+
+      await page.locator(`#demo-Modal [data-e2e="modal-uncontrolled-open"]`).click()
+      const dialog = page.locator(`dialog[data-e2e="guide-modal-uncontrolled"]`)
+      await dialog.waitFor()
+      await dialog.evaluate((el) => {
+        el.querySelector("div")?.insertAdjacentHTML(
+          "beforeend",
+          `<form>` +
+            `<input type="radio" name="plan" value="a" aria-label="Plan A" checked>` +
+            `<input type="radio" name="plan" value="b" aria-label="Plan B">` +
+            `<input type="radio" name="plan" value="c" aria-label="Plan C">` +
+            `</form>`,
+        )
+      })
+      await expectFocus("Close", "opening Modal with radio group")
+      await page.keyboard.press("Shift+Tab")
+      await expectFocus("Plan A", "Shift+Tab from Close to checked radio")
+      await page.keyboard.press("Tab")
+      await expectFocus("Close", "Tab from checked radio back to Close")
+      await page.keyboard.press("Escape")
+      await dialog.waitFor({ state: "detached" })
+    },
+  },
+  {
+    name: "Tab steps through a trailing date input in a Modal before wrapping",
+    pageId: "ui",
+    run: async (page) => {
+      const focusName = () =>
+        page.evaluate(() => {
+          const el = document.activeElement
+          if (!el) return "nothing"
+          if (el === document.body || el === document.documentElement) return el.tagName
+          return el.getAttribute("aria-label") || el.textContent?.trim() || el.tagName
+        })
+      const expectFocus = async (wanted: string, step: string) => {
+        const actual = await focusName()
+        if (actual !== wanted) {
+          throw new Error(`${step}: focus went to "${actual}", wanted "${wanted}"`)
+        }
+      }
+      await page.locator(`#demo-Modal [data-e2e="modal-uncontrolled-open"]`).click()
+      const dateDialog = page.locator(`dialog[data-e2e="guide-modal-uncontrolled"]`)
+      await dateDialog.waitFor()
+      await dateDialog.evaluate((el) => {
+        el.querySelector("div")?.insertAdjacentHTML(
+          "beforeend",
+          `<input type="date" aria-label="Trip date">`,
+        )
+      })
+      await expectFocus("Close", "opening Modal with trailing date input")
+      for (const part of ["month", "day", "year", "calendar button"]) {
+        await page.keyboard.press("Tab")
+        await expectFocus("Trip date", `Tab into trailing date input (${part})`)
+      }
+      await page.keyboard.press("Tab")
+      await expectFocus("Close", "Tab past trailing date input calendar button")
+      await page.keyboard.press("Escape")
+      await dateDialog.waitFor({ state: "detached" })
+    },
+  },
+  {
+    name: "Tab steps through playable video and audio controls in a Modal before wrapping",
+    pageId: "ui",
+    run: async (page) => {
+      const focusName = () =>
+        page.evaluate(() => {
+          const el = document.activeElement
+          if (!el) return "nothing"
+          if (el === document.body || el === document.documentElement) return el.tagName
+          return el.getAttribute("aria-label") || el.textContent?.trim() || el.tagName
+        })
+      const expectFocus = async (wanted: string, step: string) => {
+        const actual = await focusName()
+        if (actual !== wanted) {
+          throw new Error(`${step}: focus went to "${actual}", wanted "${wanted}"`)
+        }
+      }
+      const audioSrc = await page.evaluate(() => {
+        const sampleRate = 8000
+        const samples = sampleRate
+        const buffer = new ArrayBuffer(44 + samples)
+        const view = new DataView(buffer)
+        const write = (offset: number, text: string) => {
+          for (let i = 0; i < text.length; i++) view.setUint8(offset + i, text.charCodeAt(i))
+        }
+        write(0, "RIFF")
+        view.setUint32(4, 36 + samples, true)
+        write(8, "WAVE")
+        write(12, "fmt ")
+        view.setUint32(16, 16, true)
+        view.setUint16(20, 1, true)
+        view.setUint16(22, 1, true)
+        view.setUint32(24, sampleRate, true)
+        view.setUint32(28, sampleRate, true)
+        view.setUint16(32, 1, true)
+        view.setUint16(34, 8, true)
+        write(36, "data")
+        view.setUint32(40, samples, true)
+        const bytes = new Uint8Array(buffer)
+        bytes.fill(128, 44)
+        let binary = ""
+        for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i])
+        return `data:audio/wav;base64,${btoa(binary)}`
+      })
+      const mediaCases = [
+        {
+          label: "playable video",
+          tag: "video",
+          wanted: "Playable clip",
+          html:
+            `<video aria-label="Playable clip" controls width="320" height="180" preload="metadata" src="video-demo/clip.webm"></video>`,
+        },
+        {
+          label: "playable audio",
+          tag: "audio",
+          wanted: "Playable audio",
+          html:
+            `<audio aria-label="Playable audio" controls preload="metadata" src="${audioSrc}"></audio>`,
+        },
+      ] as const
+      for (const media of mediaCases) {
+        await page.locator(`#demo-Modal [data-e2e="modal-uncontrolled-open"]`).click()
+        const dialog = page.locator(`dialog[data-e2e="guide-modal-uncontrolled"]`)
+        await dialog.waitFor()
+        await dialog.evaluate((el, markup) => {
+          el.querySelector("div")?.insertAdjacentHTML("beforeend", markup)
+        }, media.html)
+        const loaded = await dialog.locator(media.tag).evaluate(async (el) => {
+          const element = el as HTMLMediaElement
+          if (element.readyState < 1) {
+            await new Promise<void>((resolve, reject) => {
+              const timer = setTimeout(() => reject(new Error("timed out loading metadata")), 5000)
+              element.addEventListener("loadedmetadata", () => {
+                clearTimeout(timer)
+                resolve()
+              }, { once: true })
+              element.addEventListener("error", () => {
+                clearTimeout(timer)
+                reject(new Error(`media error ${element.error?.code ?? "unknown"}`))
+              }, { once: true })
+            })
+          }
+          // Let Chromium's ResizeObserver lay out built-in media controls and clear their initial
+          // inline `display: none`, or Tab skips straight past them (#2477).
+          for (let k = 0; k < 2; k++) await new Promise((resolve) => requestAnimationFrame(resolve))
+          return { readyState: element.readyState, duration: element.duration }
+        })
+        if (loaded.readyState < 1 || !Number.isFinite(loaded.duration) || loaded.duration <= 0) {
+          throw new Error(
+            `${media.label} did not load playable metadata: ${JSON.stringify(loaded)}`,
+          )
+        }
+        await expectFocus("Close", `opening Modal with ${media.label}`)
+        await page.keyboard.press("Tab")
+        await expectFocus(media.wanted, `Tab from Close into ${media.label}`)
+        let innerStops = 1
+        while (innerStops < 15) {
+          await page.keyboard.press("Tab")
+          const actual = await focusName()
+          if (actual === "Close") break
+          if (actual !== media.wanted) {
+            throw new Error(
+              `Tab ${
+                innerStops + 1
+              } in ${media.label}: focus went to "${actual}", wanted "${media.wanted}" or "Close"`,
+            )
+          }
+          innerStops++
+        }
+        if (innerStops <= 1) {
+          throw new Error(
+            `${media.label} wrapped after ${innerStops} Tab stop, skipping built-in controls`,
+          )
+        }
+        await expectFocus("Close", `Tab past last control of ${media.label}`)
+        await page.keyboard.press("Escape")
+        await dialog.waitFor({ state: "detached" })
+      }
+    },
+  },
+  {
+    name: "Tab and Shift+Tab step through a leading date input in a Modal before wrapping",
+    pageId: "ui",
+    run: async (page) => {
+      const focusName = () =>
+        page.evaluate(() => {
+          const el = document.activeElement
+          if (!el) return "nothing"
+          if (el === document.body || el === document.documentElement) return el.tagName
+          return el.getAttribute("aria-label") || el.textContent?.trim() || el.tagName
+        })
+      const expectFocus = async (wanted: string, step: string) => {
+        const actual = await focusName()
+        if (actual !== wanted) {
+          throw new Error(`${step}: focus went to "${actual}", wanted "${wanted}"`)
+        }
+      }
+      await page.locator(`#demo-Modal [data-e2e="modal-uncontrolled-open"]`).click()
+      const leadingDialog = page.locator(`dialog[data-e2e="guide-modal-uncontrolled"]`)
+      await leadingDialog.waitFor()
+      await leadingDialog.evaluate((el) => {
+        el.querySelector("header button")?.remove()
+        const body = el.querySelector("div")
+        body?.insertAdjacentHTML(
+          "afterbegin",
+          `<input type="date" aria-label="Start date"><button type="button">Done</button>`,
+        )
+        ;(body?.querySelector("input") as HTMLInputElement | null)?.focus()
+      })
+      await expectFocus("Start date", "focusing leading date input (month)")
+      await page.keyboard.press("Tab")
+      await expectFocus("Start date", "Tab from month to day")
+      await page.keyboard.press("Tab")
+      await expectFocus("Start date", "Tab from day to year")
+      await page.keyboard.press("Shift+Tab")
+      await expectFocus("Start date", "Shift+Tab from year to day")
+      await page.keyboard.press("Shift+Tab")
+      await expectFocus("Start date", "Shift+Tab from day to month")
+      await page.keyboard.press("Shift+Tab")
+      await expectFocus("Done", "Shift+Tab from month wrapping to Done")
+      await page.keyboard.press("Escape")
+      await leadingDialog.waitFor({ state: "detached" })
+    },
+  },
+  ...(["light", "dark"] as const).map((colorScheme): Spec => ({
+    name:
+      `Modal at 375x500: tall body scrolls alone while header and footer stay in view (${colorScheme})`,
+    pageId: "ui",
+    colorScheme,
+    run: async (page) => {
+      await page.setViewportSize({ width: 375, height: 500 })
+      if (colorScheme === "dark") {
+        await page.locator("html.dark").waitFor({ state: "attached" })
+      }
+      for (const dir of ["ltr", "rtl"] as const) {
+        if (dir === "rtl") {
+          const url = new URL(page.url())
+          url.searchParams.set("dir", "rtl")
+          await page.goto(url.href)
+          await page.locator(`html[dir="rtl"][data-hydrated="true"]`).waitFor()
+          await page.locator(`html[data-shown-page="ui"]`).waitFor({ state: "attached" })
+          if (colorScheme === "dark") {
+            await page.locator("html.dark").waitFor({ state: "attached" })
+          }
+        }
+        await page.locator("#demo-Modal").getByRole("button", { name: "default dialog" }).click()
+        const dialog = page.locator(`dialog[data-e2e="guide-modal"]`)
+        await dialog.waitFor()
+
+        const shortCheck = await dialog.evaluate((el) => {
+          const body = el.querySelector<HTMLElement>(":scope > div")!
+          return {
+            bodyOverflow: body.scrollHeight > body.clientHeight + 0.5,
+            dialogOverflow: el.scrollHeight > el.clientHeight + 0.5,
+            colorScheme: getComputedStyle(el).colorScheme,
+          }
+        })
+        if (shortCheck.bodyOverflow || shortCheck.dialogOverflow) {
+          throw new Error(
+            `short Modal overflowed at 375x500 (${colorScheme}, ${dir}): ` +
+              JSON.stringify(shortCheck),
+          )
+        }
+        if (colorScheme === "dark" && shortCheck.colorScheme !== "dark") {
+          throw new Error(
+            `Modal colorScheme in dark mode (${dir}) was "${shortCheck.colorScheme}", wanted "dark"`,
+          )
+        }
+        await axeCleanIn(page, `dialog[data-e2e="guide-modal"]`)
+
+        const before = await dialog.evaluate((el) => {
+          const body = el.querySelector<HTMLElement>(":scope > div")!
+          for (let i = 1; i <= 20; i++) {
+            const p = document.createElement("p")
+            p.textContent =
+              `Paragraph ${i}: long scrolling content inside the modal body so it exceeds a short phone screen.`
+            body.append(p)
+          }
+          const header = el.querySelector<HTMLElement>(":scope > header")!
+          const footer = el.querySelector<HTMLElement>(":scope > footer")!
+          const box = (node: Element) => {
+            const r = node.getBoundingClientRect()
+            return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }
+          }
+          const buttons = [...footer.querySelectorAll("button")].map((button) => {
+            const r = button.getBoundingClientRect()
+            const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+            return {
+              label: button.textContent?.trim() ?? button.tagName,
+              top: r.top,
+              bottom: r.bottom,
+              hitInside: hit !== null && button.contains(hit),
+            }
+          })
+          return {
+            dialog: box(el),
+            header: box(header),
+            footer: box(footer),
+            buttons,
+            bodyScrollHeight: body.scrollHeight,
+            bodyClientHeight: body.clientHeight,
+          }
+        })
+
+        const context = `375x500 (${colorScheme}, ${dir})`
+        if (
+          Math.abs(before.dialog.top - 16) > 1 || Math.abs(before.dialog.bottom - 484) > 1
+        ) {
+          throw new Error(
+            `dialog rect ${before.dialog.top}…${before.dialog.bottom} did not fill the 16…484 viewport cap at ${context}`,
+          )
+        }
+        if (before.header.top < 16 - 0.5 || before.header.bottom > 484 + 0.5) {
+          throw new Error(
+            `header rect ${before.header.top}…${before.header.bottom} fell outside 16…484 at ${context}`,
+          )
+        }
+        if (before.footer.top < 16 - 0.5 || before.footer.bottom > 484 + 0.5) {
+          throw new Error(
+            `footer rect ${before.footer.top}…${before.footer.bottom} fell outside 16…484 at ${context}`,
+          )
+        }
+        for (const button of before.buttons) {
+          if (
+            button.top < before.footer.top - 0.5 || button.bottom > before.footer.bottom + 0.5 ||
+            button.top < 16 - 0.5 || button.bottom > 484 + 0.5 || !button.hitInside
+          ) {
+            throw new Error(
+              `footer button "${button.label}" is not wholly visible without scrolling at ${context}: ` +
+                JSON.stringify(button),
+            )
+          }
+        }
+        if (before.bodyScrollHeight <= before.bodyClientHeight) {
+          throw new Error(
+            `tall Modal body did not overflow (${before.bodyScrollHeight} <= ${before.bodyClientHeight}) at ${context}`,
+          )
+        }
+
+        const after = await dialog.evaluate((el) => {
+          const body = el.querySelector<HTMLElement>(":scope > div")!
+          const header = el.querySelector<HTMLElement>(":scope > header")!
+          const footer = el.querySelector<HTMLElement>(":scope > footer")!
+          body.scrollTop = body.scrollHeight
+          return {
+            bodyScrollTop: body.scrollTop,
+            dialogScrollTop: el.scrollTop,
+            headerTop: header.getBoundingClientRect().top,
+            footerTop: footer.getBoundingClientRect().top,
+          }
+        })
+        if (after.bodyScrollTop <= 0) {
+          throw new Error(
+            `tall Modal body did not scroll (scrollTop=${after.bodyScrollTop}) at ${context}`,
+          )
+        }
+        if (after.dialogScrollTop !== 0) {
+          throw new Error(`dialog scrolled (scrollTop=${after.dialogScrollTop}) at ${context}`)
+        }
+        if (
+          Math.abs(after.headerTop - before.header.top) > 0.5 ||
+          Math.abs(after.footerTop - before.footer.top) > 0.5
+        ) {
+          throw new Error(
+            `header/footer moved on body scroll at ${context}: ` +
+              JSON.stringify({
+                beforeHeaderTop: before.header.top,
+                beforeFooterTop: before.footer.top,
+                after,
+              }),
+          )
+        }
+        // Scan header and footer separately while scrolled: axe leaves paragraphs clipped across
+        // an `overflow-y-auto` edge as `incomplete` for `color-contrast`, while the whole short
+        // dialog was scanned above.
+        await axeCleanIn(page, [
+          `dialog[data-e2e="guide-modal"] > header`,
+          `dialog[data-e2e="guide-modal"] > footer`,
+        ])
+
+        await dialog.getByRole("button", { name: "Close", exact: true }).click()
+        await dialog.waitFor({ state: "detached" })
+      }
+    },
+  })),
 ]

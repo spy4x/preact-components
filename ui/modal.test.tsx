@@ -6,15 +6,20 @@ import {
   backdropClickDismisses,
   type BackdropHitTarget,
   bindEscapeClose,
+  collapseRadioGroups,
   dialogHeldFocus,
   type DialogRect,
   dialogTitleId,
   DISMISS_KEY,
   type EscapeCloseHandlers,
   escapeCloseStrategy,
+  focusEdgeStop,
+  guardWrapDirection,
   isBackdropClick,
   isDismissKey,
+  isTabWrapEvent,
   platformCloseHandler,
+  type RadioStop,
   restoreFocus,
   shouldRetargetFocus,
   shouldRetryFocusReturn,
@@ -93,6 +98,13 @@ describe("Modal", () => {
 
     expect(referenced).toBeTruthy()
     expect(html).toContain(`<h2 id="${referenced}"`)
+  })
+
+  it("lets a long unbroken title shrink and wrap inside the header", () => {
+    const html = render(<Modal open title={"A".repeat(60)}>body</Modal>)
+    const heading = /<h2 [^>]*class="([^"]*)"/.exec(html)?.[1].split(" ") ?? []
+
+    expect(heading).toEqual(expect.arrayContaining(["min-w-0", "wrap-anywhere"]))
   })
 
   it("leaves exactly one element carrying the referenced id", () => {
@@ -286,6 +298,14 @@ describe("Modal", () => {
   it("starts closed when only a default is given, so a closed modal renders no dialog", () => {
     expect(render(<Modal defaultOpen={false} title="Delete">body</Modal>)).toBe("")
   })
+
+  it("keeps the body as a direct child without an unconditional tabindex", () => {
+    const html = render(<Modal open title="Delete" footer={<span>actions</span>}>body</Modal>)
+    const bodyMatch = /<\/header><div([^>]*)>body<\/div><footer/.exec(html)
+
+    expect(bodyMatch).not.toBeNull()
+    expect(bodyMatch?.[1] ?? "").not.toContain("tabindex=")
+  })
 })
 
 describe("Modal's backdrop policy", () => {
@@ -388,6 +408,37 @@ describe("isDismissKey", () => {
   it("refuses an Escape an input method uses to cancel a word", () => {
     expect(isDismissKey({ key: "Escape", isComposing: true }, true, true)).toBe(false)
   })
+
+  it("accepts only defaultPrevented Escape when onlyPrevented is true", () => {
+    // https://github.com/spy4x/preact-components/issues/2111: where `closedby` is ignored,
+    // uncancelled Escape is handled by the platform's `cancel` event, so keydown handles only an
+    // Escape that a closed child (such as Combobox or TagInput) prevented without stopping.
+    expect(isDismissKey({ key: "Escape", defaultPrevented: true }, true, true, true)).toBe(true)
+    expect(isDismissKey({ key: "Escape", defaultPrevented: false }, true, true, true)).toBe(false)
+    expect(isDismissKey({ key: "Escape" }, true, true, true)).toBe(false)
+  })
+
+  it("still refuses closed, nested, and composing Escape when onlyPrevented is true", () => {
+    expect(
+      isDismissKey({ key: "Escape", defaultPrevented: true }, false, true, true),
+    ).toBe(false)
+    expect(
+      isDismissKey(
+        { key: "Escape", defaultPrevented: true, isComposing: false },
+        true,
+        false,
+        true,
+      ),
+    ).toBe(false)
+    expect(
+      isDismissKey({ key: "Escape", defaultPrevented: true, isComposing: true }, true, true, true),
+    ).toBe(false)
+  })
+
+  it("ignores defaultPrevented when onlyPrevented is false", () => {
+    expect(isDismissKey({ key: "Escape", defaultPrevented: true }, true, true, false)).toBe(true)
+    expect(isDismissKey({ key: "Escape", defaultPrevented: false }, true, true, false)).toBe(true)
+  })
 })
 
 describe("supportsClosedBy", () => {
@@ -438,34 +489,33 @@ describe("escapeCloseStrategy", () => {
     })
   })
 
-  it("listens for the platform's own close where it does not", () => {
+  it("listens for both keydown and cancel where closedby is ignored", () => {
     expect(escapeCloseStrategy(false)).toEqual({
-      listensForKeydown: false,
+      listensForKeydown: true,
       listensForCancel: true,
       refusalHolds: false,
     })
   })
 
-  it("never asks for both listeners, which would report one Escape twice", () => {
-    // Mutual exclusion is the point: a refused `keydown` request followed by the platform's `cancel`
-    // for the same keystroke would call the caller's close port twice for one dismissal.
+  it("always listens for keydown, and adds cancel only where closedby is ignored", () => {
+    // On platforms without `closedby`, `keydown` covers `defaultPrevented` Escape (which never
+    // fires `cancel`) and `cancel` covers uncancelled Escape (which `keydown` skips).
     for (const supported of [true, false]) {
       const strategy = escapeCloseStrategy(supported)
 
-      expect(strategy.listensForKeydown, String(supported)).toBe(supported)
+      expect(strategy.listensForKeydown, String(supported)).toBe(true)
       expect(strategy.listensForCancel, String(supported)).toBe(!supported)
     }
   })
 
-  it("lets a refusal hold exactly where the keydown path is in charge", () => {
-    // The claim the fallback rests on. Where `cancel` is the event the dialog is already closing —
-    // `preventDefault()` inside it is a no-op — so a port answering `false` must not be recorded as
-    // having refused: that phantom is the state desync this fix removes.
+  it("lets a refusal hold exactly where cancel is not registered", () => {
+    // Where `cancel` is registered, uncancelled Escape already closes the dialog — `preventDefault()`
+    // inside `cancel` is a no-op — so a port answering `false` cannot be reported as holding.
     for (const supported of [true, false]) {
       const strategy = escapeCloseStrategy(supported)
 
-      expect(strategy.refusalHolds, String(supported)).toBe(strategy.listensForKeydown)
       expect(strategy.refusalHolds, String(supported)).toBe(!strategy.listensForCancel)
+      expect(strategy.refusalHolds, String(supported)).toBe(supported)
     }
   })
 })
@@ -495,33 +545,46 @@ describe("bindEscapeClose", () => {
     expect(target.calls).toEqual(["keydown", handlers.keydown])
   })
 
-  it("registers the cancel listener where it does not", () => {
+  it("registers both keydown and cancel where closedby is ignored", () => {
     const target = recordingTarget()
 
     bindEscapeClose(target, escapeCloseStrategy(false), handlers)
 
-    expect(target.calls).toEqual(["cancel", handlers.cancel])
+    expect(target.calls).toEqual(["keydown", handlers.keydown, "cancel", handlers.cancel])
   })
 
-  it("registers exactly one listener, so one Escape is not routed twice", () => {
-    for (const supported of [true, false]) {
-      const target = recordingTarget()
+  it("registers only keydown with closedby, and both keydown and cancel without it", () => {
+    const withClosedBy = recordingTarget()
+    bindEscapeClose(withClosedBy, escapeCloseStrategy(true), handlers)
+    expect(withClosedBy.calls.length).toBe(2)
 
-      bindEscapeClose(target, escapeCloseStrategy(supported), handlers)
-
-      expect(target.calls.length, String(supported)).toBe(2)
-    }
+    const withoutClosedBy = recordingTarget()
+    bindEscapeClose(withoutClosedBy, escapeCloseStrategy(false), handlers)
+    expect(withoutClosedBy.calls.length).toBe(4)
   })
 
-  it("unbinds the very listener it bound", () => {
-    const target = recordingTarget()
-    const unbind = bindEscapeClose(target, escapeCloseStrategy(false), handlers)
+  it("unbinds every listener it bound", () => {
+    const withClosedBy = recordingTarget()
+    bindEscapeClose(withClosedBy, escapeCloseStrategy(true), handlers)()
+    expect(withClosedBy.calls).toEqual(["keydown", handlers.keydown, "-keydown", handlers.keydown])
+
+    const withoutClosedBy = recordingTarget()
+    const unbind = bindEscapeClose(withoutClosedBy, escapeCloseStrategy(false), handlers)
 
     unbind()
 
-    // Same event and the same function reference. A mismatch leaks a live listener, and a listener
-    // left on a dialog whose render is gone routes Escape into a port that no longer exists.
-    expect(target.calls).toEqual(["cancel", handlers.cancel, "-cancel", handlers.cancel])
+    // Same events and the same function references. A mismatch leaks a live listener, and a
+    // listener left on a dialog whose render is gone routes Escape into a port that no longer exists.
+    expect(withoutClosedBy.calls).toEqual([
+      "keydown",
+      handlers.keydown,
+      "cancel",
+      handlers.cancel,
+      "-keydown",
+      handlers.keydown,
+      "-cancel",
+      handlers.cancel,
+    ])
   })
 })
 
@@ -924,5 +987,187 @@ describe("dialogTitleId", () => {
 
   it("names the element it belongs to, and stays a valid id", () => {
     expect(dialogTitleId("P0-7")).toBe("modal-title-P0-7")
+  })
+})
+
+describe("guardWrapDirection", () => {
+  it("always wraps the trailing guard to the first stop", () => {
+    expect(guardWrapDirection("end", false, false)).toBe("first")
+    expect(guardWrapDirection("end", false, true)).toBe("first")
+    expect(guardWrapDirection("end", true, false)).toBe("first")
+    expect(guardWrapDirection("end", true, true)).toBe("first")
+  })
+
+  it("wraps the leading guard to the first stop only on forward Tab from the dialog", () => {
+    expect(guardWrapDirection("start", true, false)).toBe("first")
+    expect(guardWrapDirection("start", true, true)).toBe("last")
+    expect(guardWrapDirection("start", false, false)).toBe("last")
+    expect(guardWrapDirection("start", false, true)).toBe("last")
+  })
+})
+
+describe("focusEdgeStop", () => {
+  function stop(accepts: boolean, onFocus: (target: object) => void) {
+    const el = {
+      focused: 0,
+      focus() {
+        this.focused++
+        if (accepts) onFocus(el)
+      },
+    }
+    return el
+  }
+
+  it("focuses the first stop when wrapping forward", () => {
+    let active: unknown = null
+    const first = stop(true, (el) => {
+      active = el
+    })
+    const last = stop(true, (el) => {
+      active = el
+    })
+    expect(focusEdgeStop([first, last], "first", () => active)).toBe(first)
+    expect(first.focused).toBe(1)
+    expect(last.focused).toBe(0)
+  })
+
+  it("focuses the last stop when wrapping backward", () => {
+    let active: unknown = null
+    const first = stop(true, (el) => {
+      active = el
+    })
+    const last = stop(true, (el) => {
+      active = el
+    })
+    expect(focusEdgeStop([first, last], "last", () => active)).toBe(last)
+    expect(last.focused).toBe(1)
+    expect(first.focused).toBe(0)
+  })
+
+  it("skips stops that refuse focus in either direction", () => {
+    let active: unknown = null
+    const set = (el: object) => {
+      active = el
+    }
+    const refusedStart = stop(false, set)
+    const middle = stop(true, set)
+    const refusedEnd = stop(false, set)
+    expect(focusEdgeStop([refusedStart, middle, refusedEnd], "first", () => active)).toBe(middle)
+    expect(refusedStart.focused).toBe(1)
+    expect(middle.focused).toBe(1)
+    expect(refusedEnd.focused).toBe(0)
+
+    active = null
+    expect(focusEdgeStop([refusedStart, middle, refusedEnd], "last", () => active)).toBe(middle)
+    expect(refusedEnd.focused).toBe(1)
+    expect(middle.focused).toBe(2)
+  })
+
+  it("returns undefined for empty stops or when no stop accepts focus", () => {
+    let active: unknown = null
+    const refused = stop(false, (el) => {
+      active = el
+    })
+    expect(focusEdgeStop([], "first", () => active)).toBeUndefined()
+    expect(focusEdgeStop([], "last", () => active)).toBeUndefined()
+    expect(focusEdgeStop([refused], "first", () => active)).toBeUndefined()
+    expect(focusEdgeStop([refused], "last", () => active)).toBeUndefined()
+  })
+})
+
+describe("isTabWrapEvent", () => {
+  it("accepts plain Tab and Shift+Tab inside the open own dialog", () => {
+    expect(isTabWrapEvent({ key: "Tab" }, true, true)).toBe(true)
+    expect(isTabWrapEvent({ key: "Tab", isComposing: false, defaultPrevented: false }, true, true))
+      .toBe(true)
+  })
+
+  it("refuses closed dialogs, nested dialogs, and open popovers", () => {
+    expect(isTabWrapEvent({ key: "Tab" }, false, true)).toBe(false)
+    expect(isTabWrapEvent({ key: "Tab" }, true, false)).toBe(false)
+    expect(isTabWrapEvent({ key: "Tab" }, true, true, true)).toBe(false)
+  })
+
+  it("refuses composing, prevented, modified, and non-Tab events", () => {
+    expect(isTabWrapEvent({ key: "Tab", isComposing: true }, true, true)).toBe(false)
+    expect(isTabWrapEvent({ key: "Tab", defaultPrevented: true }, true, true)).toBe(false)
+    expect(isTabWrapEvent({ key: "Tab", ctrlKey: true }, true, true)).toBe(false)
+    expect(isTabWrapEvent({ key: "Tab", metaKey: true }, true, true)).toBe(false)
+    expect(isTabWrapEvent({ key: "Tab", altKey: true }, true, true)).toBe(false)
+    for (const key of ["Escape", "Enter", "tab", " "]) {
+      expect(isTabWrapEvent({ key }, true, true), key).toBe(false)
+    }
+  })
+})
+
+describe("collapseRadioGroups", () => {
+  const button = (): RadioStop => ({ tagName: "BUTTON", type: "button" })
+  const radio = (name: string, checked = false, form?: unknown): RadioStop => ({
+    tagName: "INPUT",
+    type: "radio",
+    name,
+    checked,
+    form,
+  })
+
+  it("keeps only the checked radio whether it is first, middle, or last", () => {
+    const close = button()
+    for (const checkedIndex of [0, 1, 2]) {
+      const radios = [0, 1, 2].map((i) => radio("plan", i === checkedIndex))
+      const stops = [close, ...radios]
+      expect(collapseRadioGroups(stops, close, false)).toEqual([close, radios[checkedIndex]])
+      expect(collapseRadioGroups(stops, close, true)).toEqual([close, radios[checkedIndex]])
+    }
+  })
+
+  it("keeps the checked radio even when focus sits on another radio in the group", () => {
+    const a = radio("plan", true)
+    const b = radio("plan", false)
+    const c = radio("plan", false)
+    expect(collapseRadioGroups([a, b, c], b, false)).toEqual([a])
+    expect(collapseRadioGroups([a, b, c], b, true)).toEqual([a])
+  })
+
+  it("picks the first unchecked radio forward and the last backward", () => {
+    const close = button()
+    const a = radio("plan")
+    const b = radio("plan")
+    const c = radio("plan")
+    expect(collapseRadioGroups([close, a, b, c], close, false)).toEqual([close, a])
+    expect(collapseRadioGroups([close, a, b, c], close, true)).toEqual([close, c])
+  })
+
+  it("keeps the focused radio in an unchecked group regardless of direction", () => {
+    const close = button()
+    const a = radio("plan")
+    const b = radio("plan")
+    const c = radio("plan")
+    expect(collapseRadioGroups([close, a, b, c], b, false)).toEqual([close, b])
+    expect(collapseRadioGroups([close, a, b, c], b, true)).toEqual([close, b])
+  })
+
+  it("separates groups by name and by form, treating null and undefined as the same", () => {
+    const formA = { id: "a" }
+    const formB = { id: "b" }
+    const a1 = radio("plan", true, formA)
+    const a2 = radio("plan", false, formA)
+    const b1 = radio("plan", false, formB)
+    const b2 = radio("plan", true, formB)
+    const other1 = radio("tier", false, formA)
+    const other2 = radio("tier", true, formA)
+    const looseNull = radio("free", true, null)
+    const looseUndef = radio("free", false, undefined)
+    expect(
+      collapseRadioGroups([a1, a2, b1, b2, other1, other2, looseNull, looseUndef], null, false),
+    ).toEqual([a1, b2, other2, looseNull])
+  })
+
+  it("keeps unnamed radios as individual stops in DOM order", () => {
+    const close = button()
+    const u1 = radio("")
+    const u2 = radio("")
+    const stops = [close, u1, u2]
+    expect(collapseRadioGroups(stops, close, false)).toEqual(stops)
+    expect(collapseRadioGroups(stops, close, true)).toEqual(stops)
   })
 })

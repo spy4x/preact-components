@@ -22,6 +22,7 @@ export default {
   "LineChart.loadingLabel": "Chargement…",
   "LineChart.missingValuesLabel":
     "Les lignes grises en pointillés signalent des données manquantes.",
+  "LineChart.reference": "Référence",
   "LineChart.xLabel": "Point",
   "changeText.delta": "{change} par rapport à {period}",
   "changeText.none": "Aucun changement par rapport à {period}",

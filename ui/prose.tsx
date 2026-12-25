@@ -106,6 +106,75 @@ function enhanceInlineCode(html: string): string {
 /** The copy button's three glyphs, rendered once: at rest, after a copy, after a failure. */
 let glyphs: string | undefined
 
+/** Whether `code` is an ASCII letter (`A-Z` or `a-z`). */
+function isAsciiLetter(code: number): boolean {
+  return (code >= 65 && code <= 90) || (code >= 97 && code <= 122)
+}
+
+/** Whether `code` is ASCII whitespace recognised by the HTML tokenizer. */
+function isAsciiSpace(code: number): boolean {
+  return code === 32 || code === 9 || code === 10 || code === 12 || code === 13
+}
+
+/**
+ * `html` with `<` and `>` escaped inside double- and single-quoted start-tag attribute values,
+ * scanned in one linear pass so later enhancers leave quoted values untouched. Comments, closing
+ * tags, quotes in normal text, and `<` not followed by an ASCII letter are copied as written.
+ */
+function escapeTagAttributes(html: string): string {
+  const len = html.length
+  let parts: string[] | undefined
+  let last = 0
+  let i = 0
+  while (i < len) {
+    if (html.charCodeAt(i) !== 60) {
+      i++
+      continue
+    }
+    if (html.startsWith("<!--", i)) {
+      const end = html.indexOf("-->", i + 4)
+      i = end === -1 ? len : end + 3
+      continue
+    }
+    if (i + 1 >= len || !isAsciiLetter(html.charCodeAt(i + 1))) {
+      i++
+      continue
+    }
+    i += 2
+    // Tag-body states: 0 normal, 1 after "=", 2 unquoted value, 34/39 quoted value.
+    let state = 0
+    while (i < len) {
+      const code = html.charCodeAt(i)
+      if (state === 34 || state === 39) {
+        if (code === state) {
+          state = 0
+        } else if (code === 60 || code === 62) {
+          parts ??= []
+          parts.push(html.slice(last, i), code === 60 ? "&lt;" : "&gt;")
+          last = i + 1
+        }
+      } else if (code === 62) {
+        i++
+        break
+      } else if (state === 1) {
+        if (code === 34 || code === 39) {
+          state = code
+        } else if (!isAsciiSpace(code)) {
+          state = 2
+        }
+      } else if (state === 2) {
+        if (isAsciiSpace(code)) state = 0
+      } else if (code === 61) {
+        state = 1
+      }
+      i++
+    }
+  }
+  if (parts === undefined) return html
+  parts.push(html.slice(last))
+  return parts.join("")
+}
+
 /** `value` escaped for a double-quoted attribute. */
 function attribute(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;")
@@ -258,7 +327,11 @@ export function Prose(
         class={classes}
         data-prose=""
         dangerouslySetInnerHTML={{
-          __html: enhanceCode(enhanceInlineCode(enhance(html, anchors, words)), copyCode, words),
+          __html: enhanceCode(
+            enhanceInlineCode(enhance(escapeTagAttributes(html), anchors, words)),
+            copyCode,
+            words,
+          ),
         }}
       />
     )

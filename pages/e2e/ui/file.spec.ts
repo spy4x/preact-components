@@ -157,6 +157,59 @@ function fileSpecs(): Spec[] {
     },
     {
       name:
+        "FileInput: files chosen before hydration reach onFiles and onReject, sync input.files, and merge with a later choice",
+      pageId: "ui",
+      run: async (page) => {
+        const card = page.locator("#demo-FileInput")
+        const input = page.locator("#guide-file-input")
+        let picked = false
+        await beforeAndAfterHydration(page, async () => {
+          if (picked) return
+          picked = true
+          await input.setInputFiles([
+            chosenFile("early.png", "image/png"),
+            chosenFile("bad.gif", "image/gif"),
+          ])
+        })
+        await card.locator(`[data-e2e="file-input-chosen"]`)
+          .filter({ hasText: /^chosen: early\.png$/ }).waitFor()
+        await card.locator(`[data-e2e="file-input-refused"]`)
+          .filter({ hasText: /^refused: bad\.gif \(wrong-type\)$/ }).waitFor()
+        await card.locator("li", { hasText: "early.png" }).waitFor()
+        const synced = await input.evaluate((el: HTMLInputElement) =>
+          Array.from(el.files ?? [], (f) => f.name)
+        )
+        if (synced.join(",") !== "early.png") {
+          throw new Error(`expected input.files to hold only early.png, got ${synced.join(",")}`)
+        }
+        await input.setInputFiles(chosenFile("second.png", "image/png"))
+        await card.locator(`[data-e2e="file-input-chosen"]`)
+          .filter({ hasText: /^chosen: early\.png, second\.png$/ }).waitFor()
+        await card.locator("li", { hasText: "early.png" }).waitFor()
+        await card.locator("li", { hasText: "second.png" }).waitFor()
+      },
+    },
+    {
+      name: "FileInput: resetting its enclosing form empties the file list and input.files",
+      pageId: "ui",
+      run: async (page) => {
+        const input = page.locator("#guide-file-input-form")
+        const form = page.locator("#demo-FileInput form", { has: input })
+        await input.setInputFiles(chosenFile("report.pdf", "application/pdf"))
+        const row = form.locator("li", { hasText: "report.pdf" })
+        await row.waitFor()
+        const before = await input.evaluate((el: HTMLInputElement) => el.files?.length ?? -1)
+        if (before !== 1) throw new Error(`expected 1 file before reset, got ${before}`)
+        await form.evaluate((el: HTMLFormElement) => el.reset())
+        await row.waitFor({ state: "detached" })
+        const after = await input.evaluate((el: HTMLInputElement) => el.files?.length ?? -1)
+        if (after !== 0) throw new Error(`expected 0 files after reset, got ${after}`)
+        const lists = await form.locator("ul").count()
+        if (lists !== 0) throw new Error(`expected no file list after reset, got ${lists}`)
+      },
+    },
+    {
+      name:
         "AttachmentList: Attach files adds every choice and empties its input, so the same file can come again",
       pageId: "ui",
       run: async (page) => {
@@ -329,17 +382,44 @@ function fileSpecs(): Spec[] {
         await focused(page, row.getByRole("button", { name: "Download scan.pdf" }))
       },
     },
+    {
+      name: "AttachmentList: live region starts empty and announces completed and failed uploads",
+      pageId: "ui",
+      run: async (page) => {
+        await pauseClock(page)
+        const status = list(page).locator(`[data-e2e="attachment-list-status"]`)
+        await status.waitFor({ state: "attached" })
+        const initial = await status.textContent()
+        if (initial !== "") {
+          throw new Error(`expected empty live region on load, got ${JSON.stringify(initial)}`)
+        }
+        const row = list(page).locator(`[data-e2e="attachment-row"]`, { hasText: "scan.pdf" })
+        await row.getByRole("button", { name: "Retry scan.pdf", exact: true }).click()
+        await row.getByText("Checking…").waitFor()
+        await page.clock.runFor(100)
+        const duringCheck = await status.textContent()
+        if (duringCheck !== "") {
+          throw new Error(
+            `expected empty live region while checking, got ${JSON.stringify(duringCheck)}`,
+          )
+        }
+        await page.clock.runFor(600)
+        await status.filter({ hasText: /^scan\.pdf uploaded\.$/ }).waitFor()
+        await list(page).getByRole("button", { name: "Simulate failed upload", exact: true })
+          .click()
+        await page.clock.runFor(100)
+        await status.filter({ hasText: /^map\.jpg: Connection lost\.$/ }).waitFor()
+      },
+    },
     ...(["light", "dark"] as const).map((palette): Spec => ({
       name:
-        `FileInput's button and AttachmentList: axe finds no violation, their text's contrast included, ${palette}`,
+        `FileInput and AttachmentList: axe finds no violation, their text's contrast included, ${palette}`,
       pageId: "ui",
       colorScheme: palette,
       run: async (page) => {
         await list(page).waitFor()
         await page.addStyleTag({ content: `[data-card-part="demo"] { background-image: none; }` })
-        // The button alone of the FileInput card: its disabled zone is a known contrast finding
-        // that `ui-guide.spec.ts` already counts.
-        return await axeCleanIn(page, ["#demo-AttachmentList", "#guide-file-input-button"])
+        return await axeCleanIn(page, ["#demo-AttachmentList", "#demo-FileInput"])
       },
     })),
   ]

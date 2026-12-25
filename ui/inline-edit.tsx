@@ -1,7 +1,8 @@
 import { cn } from "@spy4x/preact-cn"
 import { IconPencilSquare } from "@spy4x/preact-icons"
+import { useSignal } from "@preact/signals"
 import type { JSX } from "preact"
-import { useEffect, useId, useRef, useState } from "preact/hooks"
+import { useEffect, useId, useRef } from "preact/hooks"
 import { buttonClasses } from "./button.tsx"
 import { isImeKeyPress } from "./ime.ts"
 import { Input } from "./input.tsx"
@@ -11,11 +12,14 @@ export interface InlineEditProps {
   /** The saved text. The field shows it, and an edit starts from it. */
   value: string
   /**
-   * Called with the trimmed new text when an edit is saved. Never called for an empty text or for
-   * the text `value` already holds. Return a promise to keep the field busy until it settles; a
-   * rejection keeps the field open with the typed text and shows {@link errorMessage}.
+   * Called with the trimmed new text and the value the field was opened with when an edit is
+   * saved. Never called for empty text or for text matching the value the field was opened with
+   * once trimmed.
+   * Existing one-argument callbacks keep working. Return a promise to keep the field busy until it
+   * settles; a rejection keeps the field open with the typed text and its first opening value, and
+   * shows {@link errorMessage}.
    */
-  onSave: (value: string) => void | Promise<void>
+  onSave: (value: string, opened: string) => void | Promise<void>
   /** Accessible name of the button that starts an edit. Defaults to `` `Edit ${value}` ``. */
   editLabel?: (value: string) => string
   /** Accessible name of the text field. Defaults to `"New name"`. */
@@ -42,7 +46,7 @@ export interface InlineEditProps {
 
 /**
  * What an edit saves: the trimmed draft, or `null` when there is nothing to save because the draft
- * is empty or matches the current value.
+ * is empty or matches the opening value once trimmed.
  *
  * @param draft The text in the field.
  * @param value The value the field was opened with.
@@ -50,7 +54,7 @@ export interface InlineEditProps {
  */
 export function inlineEditCommit(draft: string, value: string): string | null {
   const next = draft.trim()
-  return next === "" || next === value ? null : next
+  return next === "" || next === value.trim() ? null : next
 }
 
 /** The English words of `InlineEdit`, each one a prop of its own. */
@@ -64,14 +68,19 @@ const INLINE_EDIT_LABELS: Required<Pick<InlineEditProps, "inputLabel" | "savingL
  * column where it stands.
  *
  * Pressing the text opens the field with the whole value selected. Enter saves, and so does moving
- * focus away; Escape cancels and puts the old value back. An empty or unchanged text closes the
- * field without calling `onSave`. When the field closes while it holds focus — Enter, Escape, a
- * save that finishes while focus stayed — focus goes back to the text button; after a save that
- * started because focus moved away, focus stays where the user put it.
+ * focus away; Escape cancels and puts the old value back. An empty text, or text matching the value
+ * the field was opened with once trimmed, closes the field on the live `value` without calling
+ * `onSave`.
+ * Otherwise `onSave` receives the trimmed new text and that opening value as its second argument,
+ * so an app can guard against a concurrent change; existing one-argument callbacks keep working.
+ * When the field closes while it holds focus — Enter, Escape, a save that finishes while focus
+ * stayed — focus goes back to the text button; after a save that started because focus moved away,
+ * focus stays where the user put it.
  *
  * While a promise returned by `onSave` runs, the field is read-only, `aria-busy`, and says
  * {@link InlineEditProps.savingLabel}; Enter, Escape and blur are ignored. A rejected promise leaves
- * the field open with the typed text and an error under it, so the user can retry or cancel.
+ * the field open with the typed text, its first opening value, and an error under it, so the user
+ * can retry or cancel.
  *
  * Inside a heading, pass {@link InlineEditProps.textId} and point the heading's `aria-labelledby` at
  * it: the button's own name, which says what pressing it does, then stays out of the heading's.
@@ -110,10 +119,11 @@ export function InlineEdit(
     INLINE_EDIT_LABELS,
     { inputLabel: inputLabelProp, savingLabel: savingLabelProp },
   )
-  const [editing, setEditing] = useState(false)
-  const [draft, setDraft] = useState(value)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const editing = useSignal(false)
+  const draft = useSignal(value)
+  const busy = useSignal(false)
+  const error = useSignal<string | null>(null)
+  const opened = useRef(value)
   const field = useRef<HTMLInputElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   // Refs, not state, because a blur can arrive between a state update and the render that shows
@@ -131,55 +141,57 @@ export function InlineEdit(
   useEffect(() => {
     if (disabled && open.current && !saving.current) {
       open.current = false
-      setError(null)
-      setEditing(false)
+      error.value = null
+      editing.value = false
     }
   }, [disabled])
 
   useEffect(() => {
-    if (editing) {
+    if (editing.value) {
       field.current?.focus()
       field.current?.select()
     } else if (returnFocus.current) {
       returnFocus.current = false
       trigger.current?.focus()
     }
-  }, [editing])
+  }, [editing.value])
 
   function start(): void {
+    opened.current = value
     open.current = true
-    setDraft(value)
-    setError(null)
-    setEditing(true)
+    draft.value = value
+    error.value = null
+    editing.value = true
   }
 
   function close(): void {
     returnFocus.current = field.current !== null && document.activeElement === field.current
     open.current = false
-    setError(null)
-    setEditing(false)
+    error.value = null
+    editing.value = false
   }
 
   async function save(): Promise<void> {
     // `mounted` first: the blur Chromium fires on a focused field being removed arrives after the
     // effect cleanups have run, and it must not save.
     if (!mounted.current || !open.current || saving.current) return
-    const next = inlineEditCommit(field.current?.value ?? draft, value)
+    const opening = opened.current
+    const next = inlineEditCommit(field.current?.value ?? draft.value, opening)
     if (next === null) return close()
     saving.current = true
-    setBusy(true)
-    setError(null)
+    busy.value = true
+    error.value = null
     try {
-      await onSave(next)
+      await onSave(next, opening)
       if (!mounted.current) return
       saving.current = false
-      setBusy(false)
+      busy.value = false
       close()
     } catch (reason) {
       if (!mounted.current) return
       saving.current = false
-      setBusy(false)
-      setError(errorMessage(reason))
+      busy.value = false
+      error.value = errorMessage(reason)
     }
   }
 
@@ -198,7 +210,7 @@ export function InlineEdit(
     }
   }
 
-  if (!editing) {
+  if (!editing.value) {
     return (
       <span class={cn("inline-flex max-w-full min-w-0", className)} data-e2e={dataE2E}>
         <button
@@ -223,24 +235,24 @@ export function InlineEdit(
       <Input
         ref={field}
         type="text"
-        value={draft}
+        value={draft.value}
         aria-label={inputLabel}
-        aria-busy={busy ? "true" : undefined}
-        aria-invalid={error === null ? undefined : "true"}
-        aria-describedby={error === null ? undefined : errorId}
-        readOnly={busy}
+        aria-busy={busy.value ? "true" : undefined}
+        aria-invalid={error.value === null ? undefined : "true"}
+        aria-describedby={error.value === null ? undefined : errorId}
+        readOnly={busy.value}
         onInput={(event) =>
-          setDraft(event.currentTarget.value)}
+          draft.value = event.currentTarget.value}
         onKeyDown={onKeyDown}
         onBlur={() =>
           void save()}
       />
-      <span role="status" class={busy ? "text-sm text-muted" : "sr-only"}>
-        {busy ? savingLabel : ""}
+      <span role="status" class={busy.value ? "text-sm text-muted" : "sr-only"}>
+        {busy.value ? savingLabel : ""}
       </span>
-      {error !== null && (
+      {error.value !== null && (
         <span id={errorId} role="alert" class="text-sm text-danger">
-          {error}
+          {error.value}
         </span>
       )}
     </span>

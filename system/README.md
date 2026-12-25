@@ -460,12 +460,26 @@ who put one version away was never told about any version after it.
 
 **Each waiting worker is reported once.** `watchForUpdate(registration, { hasController, onUpdate })`
 is the function underneath the bar, exported so a host that owns its registration logic can use it
-alone: it calls `onUpdate` for a worker already waiting, and for one that reaches `installed` while
-a worker controls the page, and stays silent on a first install. It reports a given worker at most
-once, whatever order its events arrive in, asks only the worker whose `statechange` fired for its
-state, and takes its listener off a worker a later `updatefound` superseded. That is what keeps a
+alone. It covers all three cases: a worker already `waiting` at registration time, a worker already
+`installing` when the watch starts (whether it still waits for `statechange` or has already reached
+`installed`), and an `updatefound` arriving while the page is open. For a worker already
+`installing` or found through `updatefound`, it calls `onUpdate` only when a worker controls the
+page, so a first install stays silent. It reports a given worker at most once,
+whatever order its events arrive in, asks only the worker whose `statechange` fired for its state,
+and takes its listener off a worker a later `updatefound` superseded. That is what keeps a
 dismissal meaning something: a second report of the same worker would bring back the bar the
 visitor put away for it. It returns a function that removes every listener it added.
+
+**Returning to an open page checks for an update.** After registration resolves, `startUpdates`
+(and therefore `SWUpdater`) listens for `visibilitychange` when a visibility port is available
+(`globalThis.document` by default; `null` disables it) and the registration exposes `update()`.
+The check clock starts when registration resolves, because `register()` just checked. When the page
+becomes `"visible"` and at least `checkIntervalMs` (default `DEFAULT_UPDATE_CHECK_INTERVAL_MS`, 5
+minutes) has elapsed since the last check, it records the timestamp and calls
+`registration.update()`. Becoming `"hidden"` does nothing and does not advance the clock. Rejected
+promises (such as being offline) and synchronous throws are ignored and never reach `onError`. The
+returned stop function (called on unmount) removes the `visibilitychange` listener and ignores
+subsequent events; calling it twice is harmless.
 
 ## The `AuthForm` contract
 
@@ -507,20 +521,29 @@ button is also `disabled` while busy, and a visually hidden, always-present `rol
 announces it — the same always-present pattern as the error region below, applied to a fact that
 is not an error.
 
-**The one-time-code step moves the focus to its field, and nowhere else does this component take
-focus on its own initiative** — the same rule `Calendar` follows for the one focus move it makes
-without a key press behind it. The effect fires on `step` becoming `"one-time-code"` and on no
-other render, whether that transition comes from a real round trip through an app's server or from
-a caller flipping the prop in a demo.
+**Changing steps moves the focus to the new step's first field, and nowhere else does this
+component take focus on its own initiative** — the same rule `Calendar` follows for the focus move
+it makes without a key press behind it. Mounting on `"credentials"` moves no focus; mounting on
+`"one-time-code"` focuses the code field. Moving to `"one-time-code"` focuses the code field,
+moving back to `"credentials"` focuses the login field, and re-renders on the same step leave focus
+alone. When a step change and `busy` ending happen in the same render, an error hand-off wins over
+the new step's first field; without an error, the step change wins over returning focus to the
+submit button. Each step branch carries its own `key`, so Preact mounts fresh inputs instead of
+carrying the typed value across steps.
 
 **When `busy` ends, focus the submit button lost is handed on.** `busy` disables the submit button,
 and a disabled button drops the focus of the reader who pressed it to the page body. So when `busy`
 turns off while focus is on the body or still on that button, it moves to the error the answer
-brought: the named field for a field error, the message (`auth-form-error`) for a form-level one,
-and back to the submit button when there is no error. Focus the reader put anywhere else stays. An
-app that clears `busy` first and sets the error in a later render gets the same hand-off: when
-focus went back to the submit button, the next change of the error moves it on from there or the
-body, and that next change, or `busy` turning on, ends the wait.
+brought: the named field (if rendered in the current step) for a field error, the message
+(`auth-form-error`) for a form-level one or one naming a field absent from the current step, and
+back to the submit button when there is no error and the step did not change. When the step changed
+in the same render, the error hand-off still wins over the new step's first field; without an
+error, focus moves to the new step's first field instead of the submit button, and no late hand-off
+is kept waiting. Focus the reader put anywhere else stays there (unless the step changed, in which
+case the new step's first field takes focus). An app that clears `busy` first and sets the error in
+a later render gets the same hand-off: when focus went back to the submit button, the next change
+of the error moves it on from there or the body, and that next change, a step change, or `busy`
+turning on ends the wait.
 
 **`error` accepts a plain string or `{ message, field? }`.** Most auth errors — a wrong password, a
 network the app could not reach — are not more about one field than the other, so a string is the
@@ -1205,9 +1228,10 @@ plain values and callbacks, so they work with any outbox and ship on their own.
   `headingLevel` to fit the dialog's own title. When a choice removes the item whose button had
   focus, focus moves to the next item, or to the heading once none is left. "All conflicts
   resolved" is said once: by that heading taking focus, or else by a polite live region. A
-  callback may return a promise: its item's buttons stay busy until it settles, and a rejection
-  shows `labels.failed` under the item and announces it after the item's label, so a second
-  item's failure is announced too, with nothing left uncaught. Focus follows the chosen item by its
+  callback may return a promise: its item's buttons stay busy until it settles, and a rejection or
+  synchronous throw shows `labels.failed` under each failed item (earlier failures stay visible)
+  and announces the latest one after its item's label, so a second item's failure is announced too,
+  with nothing left uncaught. Focus follows the chosen item by its
   `id`, so a parent that hands over a new `conflicts` array while the choice saves still gets the
   focus move once the item leaves.
   `DEFAULT_CONFLICT_CHOOSER_LABELS` holds its English words; `labels` replaces any of them, per
@@ -1254,8 +1278,13 @@ plain values and callbacks, so they work with any outbox and ship on their own.
   `role="status"` region announces "turned on", "turned off", a failure and a sent test, and
   nothing on page load. Turn on and Turn off are one button, so focus stays on it; when the
   button leaves because the browser blocked notifications, focus moves to the explanation, and
-  the region stays empty then so the explanation is heard once. The
-  block has no frame of its own: pass `class="pc-card p-4"` for a card.
+  the region stays empty then so the explanation is heard once. `usePushSubscription` returns
+  `PushSettingsState` (no `reset`), so an app that signs out should create one store with
+  `createPushSubscription(() => ({ ... }))` (function options so `userId` stays current), call
+  `push.start()` and `push.refresh()` whenever the signed-in user changes (for example in an
+  `effect`), pass its signals and actions to `PushSettings`, and call `await push.reset()` before
+  ending the session so the subscription is removed and cleared for the next person on that device.
+  The block has no frame of its own: pass `class="pc-card p-4"` for a card.
   `DEFAULT_PUSH_SETTINGS_LABELS` holds its English words.
 - The update banner is `SWUpdater`, above; there is no second one.
 
@@ -1346,6 +1375,10 @@ component's subpath.
   `tabBarSlots(items, primary?, reserveMore?)` splits the entries between the bar and the sheet.
 - `serviceWorkerContainer(host)` returns `host.serviceWorker`, by default from
   `globalThis.navigator`, or `undefined` where there is none, such as on the server.
+- `startUpdates(container, options)` registers the worker, watches it with `watchForUpdate`, and
+  calls `registration.update()` when the page becomes visible again after `checkIntervalMs`
+  (default `DEFAULT_UPDATE_CHECK_INTERVAL_MS`, 5 minutes), ignoring failures and removing all
+  listeners on stop.
 - `skipWaiting(registration, message)` posts `message` (by default `DEFAULT_UPDATE_MESSAGE`,
   `{ action: "skipWaiting" }`) to the registration's waiting worker, and returns `false` when no
   worker is waiting. `reloadOnControllerChange(container, reload)` calls `reload` once a new worker

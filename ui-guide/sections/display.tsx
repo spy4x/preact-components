@@ -642,18 +642,33 @@ function CardDemo() {
 }
 
 /**
- * `Progress` in every tone, then the two readings worth knowing: one past `max`, which fills the
- * track rather than overflowing it, and none at all, which draws a bare track. Last, a bar with no
- * caption, named by `ariaLabel`.
+ * `Progress` in every tone, then the readings worth knowing: one past `max`, which fills the track
+ * rather than overflowing it, zero, and none at all, which draws a diagonal-striped indeterminate
+ * fill. Last, a bar with no caption, named by `ariaLabel`.
  */
 function ProgressDemo() {
+  const reading = useSignal<number | null>(null)
   return (
     <Stack>
       {entries(progressTones).map(([tone, label]) => (
         <Progress key={tone} id={`guide-progress-${tone}`} label={label} value={68} tone={tone} />
       ))}
       <Progress id="guide-progress-clamped" label="Past the maximum (140 of 100)" value={140} />
-      <Progress id="guide-progress-indeterminate" label="No reading yet" value={null} />
+      <Progress id="guide-progress-zero" label="Nothing yet (0 of 100)" value={0} />
+      <Progress id="guide-progress-indeterminate" label="No reading yet" value={reading.value} />
+      <RadioChips
+        legend="Live reading"
+        name="progress-demo-reading"
+        value={reading.value === null ? "none" : String(reading.value)}
+        onChange={(next) => {
+          reading.value = next === "none" ? null : Number(next)
+        }}
+        options={[
+          { value: "none", label: "No reading" },
+          { value: "0", label: "0%" },
+          { value: "30", label: "30%" },
+        ]}
+      />
       <Progress ariaLabel="Uncaptioned upload" value={30} />
     </Stack>
   )
@@ -2413,14 +2428,14 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
   },
   Progress: {
     summary:
-      "A progress bar with an optional caption, which draws a bare track while there is no reading.",
+      "A progress bar with an optional caption, which draws a diagonal-striped indeterminate fill while there is no reading.",
     wide: true,
     props: [
       {
         name: "value",
         type: "number | null",
         description:
-          "The reading, kept between 0 and `max`. A missing reading draws a bare track. Browsers with typed CSS `attr()` show the fill before JavaScript runs even under `style-src 'self'`. Other browsers draw it on mount.",
+          "The reading, kept between 0 and `max`. A missing or unmeasurable reading draws a diagonal-striped indeterminate fill (static under reduced motion). Browsers with typed CSS `attr()` show the fill before JavaScript runs even under `style-src 'self'`. Other browsers draw it on mount.",
       },
       { name: "max", type: "number", default: "100", description: "The value of a full bar." },
       {
@@ -2456,7 +2471,11 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
     wide: true,
     props: [
       { name: "used", type: "number", description: "The amount used so far." },
-      { name: "limit", type: "number", description: "The amount allowed, in the same unit." },
+      {
+        name: "limit",
+        type: "number",
+        description: "The amount allowed, in the same unit. A negative limit is treated as 0.",
+      },
       {
         name: "format",
         type: "(amount: number) => string",
@@ -2692,6 +2711,19 @@ const cursor = useRowCursor({ count: jobs.length, onOpen: (index) => open(jobs[i
         type: "boolean",
         default: "false",
         description: "Hides the caption from sight and keeps it for screen readers.",
+      },
+      {
+        name: "announce",
+        type: "boolean",
+        default: "true",
+        description:
+          "Announces row-count, empty-result and page changes in a hidden polite status region. Pass false when a wrapper already announces them.",
+      },
+      {
+        name: "labels",
+        type: "Partial<DataTableLabels>",
+        description:
+          "Overrides for the announced status messages (`noResults`, `rowCount`, `pageRowCount`).",
       },
     ],
     snippet: `<DataTable
@@ -3491,7 +3523,7 @@ const rows = [
   },
   KanbanBoard: {
     summary:
-      "Columns of cards a reader moves by touch, mouse or keyboard; the board reports each move through `onMove` and never reorders the data itself.",
+      "Columns of cards a reader moves by Move menu, touch, mouse or keyboard; the board reports each move through `onMove` and never reorders the data itself.",
     wide: true,
     props: [
       {
@@ -3503,23 +3535,24 @@ const rows = [
         name: "onMove",
         type: "(move: KanbanMove) => void",
         description:
-          "Called with `itemId`, `toColumn` and `toIndex` once per drop; `moveKanbanItem` applies it.",
+          "Called with `itemId`, `toColumn` and `toIndex` once per drop or Move-menu choice; `moveKanbanItem` applies it.",
       },
       {
         name: "onOpen",
         type: "(item) => void",
         description:
-          "Optional. A click that is not a drag, or Enter, opens the card; Space picks it up.",
+          "Optional. A click that is not a drag, or Enter, opens the card; Space picks it up. Omitted, a synthetic click (`detail === 0`) picks up or drops the card while a plain mouse click does nothing.",
       },
       {
         name: "itemLabel",
         type: "(item) => string",
-        description: "A card's name in the announcements.",
+        description: "A card's name in its Move menu and announcements.",
       },
       {
         name: "labels",
         type: "Partial<KanbanBoardLabels>",
-        description: "Overrides for the board's name, the instructions and every announcement.",
+        description:
+          "Overrides for the board's name, Move menu items (`moveMenu`, `moveUp`, `moveDown`, `moveTo`), instructions and announcements.",
       },
       {
         name: "headingLevel",
@@ -3544,7 +3577,7 @@ const rows = [
   },
   SortableList: {
     summary:
-      "A list a reader reorders by dragging a handle, by touch or mouse, or from the keyboard; it reports each move through `onMove` and never reorders the data itself.",
+      "A list a reader reorders by dragging a handle, by touch or mouse, through each row's Move menu, or from the keyboard; it reports each move through `onMove` and never reorders the data itself.",
     wide: false,
     props: [
       {
@@ -3555,18 +3588,20 @@ const rows = [
       {
         name: "onMove",
         type: "(from: number, to: number) => void",
-        description: "Called once per drop that changes the order, with the old and new index.",
+        description:
+          "Called once per drop or menu move that changes the order, with the old and new index.",
       },
       {
         name: "itemLabel",
         type: "(item) => string",
         description:
-          "An item's name: its handle reads `Reorder <name>`, and so do the announcements.",
+          "An item's name: its handle reads `Reorder <name>`, its menu reads `Move <name>`, and so do the announcements.",
       },
       {
         name: "labels",
         type: "Partial<SortableListLabels>",
-        description: "Overrides for the handle name, the instructions and every announcement.",
+        description:
+          "Overrides for the handle name, the Move menu, the instructions and every announcement.",
       },
     ],
     snippet: `<SortableList
@@ -3812,6 +3847,7 @@ function KanbanBoardDemo() {
   const last = useSignal("none yet")
   const opened = useSignal("none yet")
   const refuse = useSignal(false)
+  const openOnClick = useSignal(true)
 
   // A browser spec changes the board's data while a card is held, as a live update would, without
   // moving focus: an event with `{ columns?: column ids, removeItem?: item id, moveItem?: { id,
@@ -3851,7 +3887,7 @@ function KanbanBoardDemo() {
           last.value = `${move.itemId} to ${move.toColumn} at ${move.toIndex}`
           if (!refuse.value) tasks.value = moveKanbanItem(tasks.value, move)
         }}
-        onOpen={(task) => opened.value = task.title}
+        onOpen={openOnClick.value ? (task) => opened.value = task.title : undefined}
       />
       <Cluster justify="between">
         <Stack gap="xs">
@@ -3859,6 +3895,13 @@ function KanbanBoardDemo() {
           <DemoNote e2e="kanban-opened">Last card opened through onOpen: {opened.value}</DemoNote>
         </Stack>
         <Cluster>
+          <Checkbox
+            data-e2e="kanban-open-toggle"
+            checked={openOnClick.value}
+            onChange={(event) => openOnClick.value = event.currentTarget.checked}
+          >
+            Open on click
+          </Checkbox>
           <Checkbox
             data-e2e="kanban-refuse"
             checked={refuse.value}
@@ -3875,6 +3918,7 @@ function KanbanBoardDemo() {
               last.value = "none yet"
               opened.value = "none yet"
               refuse.value = false
+              openOnClick.value = true
             }}
           >
             Reset

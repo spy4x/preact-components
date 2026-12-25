@@ -52,7 +52,7 @@ ClusterAlign	type	@spy4x/preact-ui	How a `Cluster`'s children line up across the
 ClusterJustify	type	@spy4x/preact-ui	Where a `Cluster`'s children sit along the row.
 Coachmark	component	@spy4x/preact-ui	One hint anchored to one element of the page, shown while the app says `open`.
 CoachmarkCloseReason	type	@spy4x/preact-ui	Why a coachmark asked to close: Escape anywhere on the page, its own × button, or its Go to button, which has just clicked the target.
-CoachmarkPlacement	type	@spy4x/preact-ui	Side of the target a coachmark sits on.
+CoachmarkPlacement	type	@spy4x/preact-ui	A physical side or the start or end of the target's text direction.
 CoachmarkTarget	type	@spy4x/preact-ui	The element a coachmark points at: a CSS selector, which names its first visible match, or a ref the app holds.
 ColorField	component	@spy4x/preact-ui	A colour picker: preset swatches, an optional "None", and a "Custom" swatch that opens a native colour input and a hex text field.
 ColorFieldLabels	type	@spy4x/preact-ui	The words of a `ColorField`, each with an English default.
@@ -99,6 +99,7 @@ DataTableColumnAlign	type	@spy4x/preact-ui	Horizontal alignment of one column's 
 DataTableCursor	type	@spy4x/preact-ui	`DataTableBaseProps.cursor`: what Enter does, and whether the keys listen.
 DataTableDataColumn	type	@spy4x/preact-ui	A column that reads one field of a row, and may be sorted by it.
 DataTableDisplayColumn	type	@spy4x/preact-ui	A column with no field of its own — an actions column, typically — that only ever renders what `render` returns.
+DataTableLabels	type	@spy4x/preact-ui	The polite status messages a `DataTable` announces when rows or the page change.
 DataTableMode	type	@spy4x/preact-ui	Where a `DataTable`'s rows are sorted and paged.
 DataTablePaging	type	@spy4x/preact-ui	Client-mode paging, all of it caller-owned like `sort` — see `DataTableProps`.
 DataTablePagingBase	type	@spy4x/preact-ui	What both paging shapes share: the caller-owned page, its size, and the pager's labels.
@@ -222,7 +223,7 @@ LanguageDialog	component	@spy4x/preact-ui	A `Modal` holding the `LanguagePicker`
 LanguageDialogLabels	type	@spy4x/preact-ui	Every string `LanguageDialog` shows besides the picker's own.
 LanguagePicker	component	@spy4x/preact-ui	The language picker: every language by its own name, as a listbox (`mode="list"`) or as links (`mode="links"`).
 LanguagePickerLabels	type	@spy4x/preact-ui	Every string `LanguagePicker` shows that is not a language's own name.
-LayoutCustomiser	component	@spy4x/preact-ui	A dialog that reorders and hides the parts of a page: a `SortableList` (drag a handle, or use the keyboard) with a switch per row.
+LayoutCustomiser	component	@spy4x/preact-ui	A dialog that reorders and hides the parts of a page: a `SortableList` (drag a handle, use its Move menu, or use the keyboard) with a switch per row.
 LayoutCustomiserItem	type	@spy4x/preact-ui	One row of the `LayoutCustomiser`: an entry and the name the person knows it by.
 LayoutCustomiserLabels	type	@spy4x/preact-ui	The words of a `LayoutCustomiser`.
 LayoutElement	type	@spy4x/preact-ui	The block elements a layout component may render as.
@@ -308,7 +309,7 @@ PrevNextLink	type	@spy4x/preact-ui	One neighbour of a `PrevNext`.
 PricingPlan	type	@spy4x/preact-ui	One plan of a `PricingTable`.
 PricingTable	component	@spy4x/preact-ui	Plans side by side, each with its price, its features and a "Choose" button.
 PricingTableLabels	type	@spy4x/preact-ui	Words `PricingTable` shows or announces.
-Progress	component	@spy4x/preact-ui	Determinate progress bar, or an indeterminate track when the reading is unknown.
+Progress	component	@spy4x/preact-ui	Determinate progress bar, or a striped indeterminate bar when the reading is unknown.
 ProgressTone	type	@spy4x/preact-ui	Semantic colour of the filled portion, mapped onto the `theme/` colour atoms.
 Prose	component	@spy4x/preact-ui	The typography of an article: rendered Markdown (headings `h2` to `h4`, paragraphs, lists, code, quotes, tables, images, links and rules) set from the design tokens, at most `max-w-2xl` wide (about 88 characters; a `max-w-lg` column around it gives about 65), in light and dark.
 ProseCodeCopy	component	@spy4x/preact-ui	Renders nothing; once mounted, wires every copy button `Prose` drew with `copyCode` on the page, through `enhanceCodeCopy`, and unwires them when it unmounts.
@@ -370,7 +371,7 @@ SliderMark	type	@spy4x/preact-ui	One labelled point under a `Slider`'s track, su
 SortDirection	type	@spy4x/preact-ui	Which way a sorted list runs: ascending or descending.
 SortableBox	type	@spy4x/preact-ui	One row's place inside the list, measured when an item is picked up.
 SortableItem	type	@spy4x/preact-ui	The one field the list reads off an item.
-SortableList	component	@spy4x/preact-ui	A list whose items are reordered by dragging a handle, by touch or mouse, or from the keyboard.
+SortableList	component	@spy4x/preact-ui	A list whose items are reordered by dragging a handle, by touch or mouse, through its Move menu, or from the keyboard.
 SortableListLabels	type	@spy4x/preact-ui	Every string the list shows to assistive technology.
 SortablePlace	type	@spy4x/preact-ui	Where an item is, as the announcements describe it.
 SpinnerSize	type	@spy4x/preact-ui	Rendered size of a `LoadingSpinner`.
@@ -463,6 +464,7 @@ addTags	helper	@spy4x/preact-ui	Add typed texts to a tag list: each is trimmed, 
 applyScrollLock	helper	@spy4x/preact-ui	Lock page scrolling without moving the page, and hand back how to undo it.
 ariaKeyShortcutList	helper	@spy4x/preact-ui	The `aria-keyshortcuts` value of a control the app reaches with several keys: each single press through `ariaKeyShortcuts`, separated by spaces, or `undefined` when none is left.
 ariaKeyShortcuts	helper	@spy4x/preact-ui	A combination written the way `useHotkeys` takes it (`"mod+k"`), in the syntax of the `aria-keyshortcuts` attribute (`"Control+K"`): modifiers first, named as `KeyboardEvent.key` names them, joined by `+`.
+attachmentAnnouncement	helper	@spy4x/preact-ui	Builds the polite status message for `AttachmentList` after its items change.
 attachmentImages	helper	@spy4x/preact-ui	The images of `items` the lightbox can show, in order: ready images with a `src`, named by their file name.
 avatarFace	helper	@spy4x/preact-ui	Pick an avatar's face: the image while it is usable, then the initials, then the generic icon.
 badgeClasses	helper	@spy4x/preact-ui	Compose a badge's class list without rendering one, so a pill that is not a `Badge` — a pressable chip, say — draws from the same palette.
@@ -482,6 +484,7 @@ createHotkeyListener	helper	@spy4x/preact-ui	The `keydown` listener `useHotkeys`
 createLeaveGuard	helper	@spy4x/preact-ui	Creates a `LeaveGuard`: the "leave with unsaved changes?" question for navigation an app starts from code, such as a sidebar button or a redirect.
 dashboardRows	helper	@spy4x/preact-ui	Groups widgets into rows, in order: each run of consecutive stats is one row, and each full widget is a row of its own.
 dataAttributes	helper	@spy4x/preact-ui	Pick the `data-*` keys out of an object, such as a component's props, so a component can spread a caller's analytics or test hooks onto its root without spreading every other prop with them.
+dataTableAnnouncement	helper	@spy4x/preact-ui	Formats the polite announcement for a `DataTable` after its rows or page change.
 dateRangePresets	helper	@spy4x/preact-ui	Canonical presentation order: single days and rolling day counts, then the last 12 months, then calendar periods from the shortest (weeks) to the longest, then custom.
 defaultCommandPaletteLabels	helper	@spy4x/preact-ui	English defaults for every `CommandPaletteLabels` entry.
 defaultCommandPaletteMatchLabels	helper	@spy4x/preact-ui	English defaults for the words `showMatch` puts beside a result, one per `CommandPaletteMatchKind`.
@@ -525,7 +528,7 @@ honeypotField	helper	@spy4x/preact-ui	Deprecated: Use `honeypotInput`, which tak
 honeypotInput	helper	@spy4x/preact-ui	A field simple bots fill in and people never see: off-screen rather than `display: none` or `type="hidden"`, since a scraper that already skips those two is exactly the bot this stops nothing against, and a sighted visitor tabbing past it never lands on it — `tabindex="-1"` keeps it out of the tab order on top of being off-screen, and `aria-hidden` keeps a screen reader from ever announcing it.
 hotkeyActionBinding	helper	@spy4x/preact-ui	The `useHotkeys` binding that runs `action` directly, by the rules of `hotkeyClickBinding` but with no element that has to be rendered: the same chords fire in a text field, and the field keeps its editing chords.
 hotkeyClickBinding	helper	@spy4x/preact-ui	The `useHotkeys` binding that clicks an element through `clickByHotkey`.
-inlineEditCommit	helper	@spy4x/preact-ui	What an edit saves: the trimmed draft, or `null` when there is nothing to save because the draft is empty or matches the current value.
+inlineEditCommit	helper	@spy4x/preact-ui	What an edit saves: the trimmed draft, or `null` when there is nothing to save because the draft is empty or matches the opening value once trimmed.
 isPlainClick	helper	@spy4x/preact-ui	Whether a click is one the page may take over: the primary button with no modifier.
 isSingleKey	helper	@spy4x/preact-ui	Whether a switch for single-key shortcuts turns these keys off: every press types a character, such as `"?"`, `"n"`, `"shift+n"`, `"space"` or `"g i"`.
 isValidDateTimeRange	helper	@spy4x/preact-ui	Whether a `DateTimeRange` is two well-formed wall-clock values, in order — not necessarily two real ones: nothing here checks whether a named local time actually occurs in any zone, since this function is not handed one.

@@ -6,6 +6,27 @@ const view = { width: 1000, height: 800 }
 const target = { top: 300, left: 400, width: 100, height: 40 }
 
 describe("placeCoachmark", () => {
+  for (
+    const [placement, rtl, side] of [
+      ["start", false, "left"],
+      ["end", false, "right"],
+      ["start", true, "right"],
+      ["end", true, "left"],
+    ] as const
+  ) {
+    it(`places ${placement} on the ${side} in ${rtl ? "RTL" : "LTR"}`, () => {
+      expect(placeCoachmark(placement, target, 200, 100, view, rtl)).toEqual(
+        placeCoachmark(side, target, 200, 100, view),
+      )
+    })
+  }
+
+  it("keeps physical sides in RTL", () => {
+    for (const side of ["top", "bottom", "left", "right"] as const) {
+      expect(placeCoachmark(side, target, 200, 100, view, true).side).toBe(side)
+    }
+  })
+
   it("sits below the target, centred on it, one gap away", () => {
     expect(placeCoachmark("bottom", target, 200, 100, view)).toEqual({
       top: 340 + COACHMARK_GAP,

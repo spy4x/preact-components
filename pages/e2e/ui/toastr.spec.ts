@@ -296,6 +296,58 @@ function toastrSpecs(): Spec[] {
     },
     {
       name:
+        "Toastr at 320 px: a 60-letter title and body stay inside the toast with Dismiss in LTR and RTL",
+      pageId: "ui",
+      run: async (page) => {
+        const titleWord = "T".repeat(60)
+        const bodyWord = "B".repeat(60)
+        for (const dir of ["ltr", "rtl"] as const) {
+          if (dir === "rtl") {
+            const url = new URL(page.url())
+            url.searchParams.set("dir", "rtl")
+            await page.goto(url.href)
+            await page.locator(`html[dir="rtl"][data-hydrated="true"]`).waitFor()
+            await page.locator(`html[data-shown-page="ui"]`).waitFor({ state: "attached" })
+          }
+          const { toast, push, clear } = await toastrCard(page, 320)
+          await push()
+          await toast.evaluate((element, [title, body]) => {
+            const paragraphs = element.querySelectorAll("p")
+            paragraphs[0].textContent = title
+            paragraphs[1].textContent = body
+          }, [titleWord, bodyWord] as const)
+          const fit = await toast.evaluate((element) => {
+            const box = element.getBoundingClientRect()
+            const paragraphs = [...element.querySelectorAll("p")].map((p) => {
+              const r = p.getBoundingClientRect()
+              return {
+                overflow: p.scrollWidth > p.clientWidth + 0.5,
+                outside: r.left < box.left - 0.5 || r.right > box.right + 0.5,
+              }
+            })
+            const dismiss = element.querySelector<HTMLButtonElement>("button[aria-label]")!
+            const dRect = dismiss.getBoundingClientRect()
+            return {
+              toastOverflow: element.scrollWidth > element.clientWidth + 0.5,
+              onScreen: box.left >= 0 && box.right <= document.documentElement.clientWidth + 0.5,
+              paragraphs,
+              dismissOutside: dRect.left < box.left - 0.5 || dRect.right > box.right + 0.5 ||
+                dRect.top < box.top - 0.5 || dRect.bottom > box.bottom + 0.5,
+            }
+          })
+          if (
+            fit.toastOverflow || !fit.onScreen || fit.dismissOutside ||
+            fit.paragraphs.some((p) => p.overflow || p.outside)
+          ) {
+            throw new Error(`Toastr overflow at 320 px ${dir}: ${JSON.stringify(fit)}`)
+          }
+          await axeCleanIn(page, '[data-e2e="guide-toastr"]')
+          await clear()
+        }
+      },
+    },
+    {
+      name:
         "Toastr: at 320 px wide the dismiss button is at least 44 px each way inside its toast, and Enter on it closes the toast",
       pageId: "ui",
       run: async (page) => {

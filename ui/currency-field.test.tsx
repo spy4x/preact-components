@@ -1,9 +1,13 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { render } from "preact-render-to-string"
+import { createTranslator } from "@spy4x/platform/universal/i18n"
 import { type CurrencyOption, currencyOptions } from "@spy4x/platform/universal/money-core"
 import { CurrencyField, filterCurrencies } from "./currency-field.tsx"
 import { Field } from "./field.tsx"
+import { I18nContext } from "./i18n.tsx"
+import uiEn from "./i18n/en.ts"
+import uiFr from "./i18n/fr.ts"
 
 const OPTIONS = currencyOptions("en")
 const codes = (query: string, recent?: string[]) =>
@@ -46,6 +50,13 @@ describe("filterCurrencies", () => {
 
   it("skips a recent code that is not among the options", () => {
     expect(codes("", ["XYZ", "EUR"])[0]).toBe("EUR")
+  })
+
+  it("deduplicates repeated recent codes in first-seen order", () => {
+    const listed = codes("", ["XYZ", "EUR", "EUR", "USD", "EUR"])
+    expect(listed.slice(0, 2)).toEqual(["EUR", "USD"])
+    expect(listed.filter((code) => code === "EUR").length).toBe(1)
+    expect(listed.length).toBe(OPTIONS.length)
   })
 
   it("matches a symbol-only query on symbols rather than listing everything", () => {
@@ -230,10 +241,122 @@ describe("CurrencyField", () => {
     })
   })
 
+  describe("recent group", () => {
+    const optionCodes = (html: string) =>
+      [...html.matchAll(/<li[^>]*role="option"[^>]*>(?:(?!<\/li>).)*?>([A-Z0-9]+)</g)]
+        .map((match) => match[1])
+    const recentGroup = (html: string) => {
+      const match = html.match(/<ul role="group" aria-labelledby="([^"]+)">([\s\S]*?)<\/ul>/)
+      if (!match) return null
+      const [, labelledBy, body] = match
+      const heading = body.match(/<li id="([^"]+)" role="presentation"[^>]*>([^<]*)<\/li>/)
+      return {
+        labelledBy,
+        headingId: heading?.[1],
+        headingText: heading?.[2],
+        codes: optionCodes(body),
+      }
+    }
+
+    it("groups known recent options under a Recent heading ahead of ungrouped options", () => {
+      const html = render(
+        <CurrencyField
+          value={null}
+          onChange={() => {}}
+          options={OPTIONS}
+          recent={["THB", "EUR"]}
+        />,
+      )
+      const group = recentGroup(html)
+      expect(group).not.toBeNull()
+      expect(group!.headingId).toBe(group!.labelledBy)
+      expect(group!.headingText).toBe("Recent")
+      expect(group!.codes).toEqual(["THB", "EUR"])
+      expect(html.match(/role="group"/g)?.length).toBe(1)
+      const afterGroup = html.slice(html.indexOf("</ul>"))
+      const restCodes = optionCodes(afterGroup)
+      expect(restCodes.length).toBe(OPTIONS.length - 2)
+      expect(restCodes).not.toContain("THB")
+      expect(restCodes).not.toContain("EUR")
+    })
+
+    it("omits the Recent group when recent is absent, empty or contains only unknown codes", () => {
+      for (const recent of [undefined, [], ["XYZ"]]) {
+        const html = render(
+          <CurrencyField value={null} onChange={() => {}} options={OPTIONS} recent={recent} />,
+        )
+        expect(html).not.toContain('role="group"')
+        expect(html).not.toContain('role="presentation"')
+      }
+    })
+
+    it("deduplicates repeated codes and drops unknown codes inside the Recent group", () => {
+      const html = render(
+        <CurrencyField
+          value={null}
+          onChange={() => {}}
+          options={OPTIONS}
+          recent={["XYZ", "EUR", "EUR", "USD"]}
+        />,
+      )
+      expect(recentGroup(html)?.codes).toEqual(["EUR", "USD"])
+      expect(optionCodes(html).length).toBe(OPTIONS.length)
+    })
+
+    it("overrides the Recent heading with recentLabel", () => {
+      const html = render(
+        <CurrencyField
+          value={null}
+          onChange={() => {}}
+          options={OPTIONS}
+          recent={["EUR"]}
+          recentLabel="Used lately"
+        />,
+      )
+      expect(recentGroup(html)?.headingText).toBe("Used lately")
+    })
+
+    it("translates the Recent heading from the I18nContext catalog", () => {
+      const french = createTranslator({
+        language: "fr",
+        catalogs: [{ source: uiEn, translation: uiFr }],
+      })
+      const html = render(
+        <I18nContext.Provider value={french}>
+          <CurrencyField value={null} onChange={() => {}} options={OPTIONS} recent={["EUR"]} />
+        </I18nContext.Provider>,
+      )
+      expect(recentGroup(html)?.headingText).toBe("Récentes")
+    })
+
+    it("keeps the closed field text free of the Recent heading for a chosen recent currency", () => {
+      const html = render(
+        <CurrencyField value="EUR" onChange={() => {}} options={OPTIONS} recent={["EUR"]} />,
+      )
+      expect(html).toContain('value="Euro (EUR)"')
+      expect(html).not.toContain("(Recent)")
+    })
+  })
+
   it("shows an empty field for a code that is not among the options", () => {
     const html = render(<CurrencyField value="XYZ" onChange={() => {}} options={OPTIONS} />)
     const input = html.match(/<input[^>]*>/)?.[0] ?? ""
     expect(input).toMatch(/ value /)
     expect(input).not.toContain('value="')
+  })
+
+  it("omits the clear button and narrows end padding when showClearButton is false", () => {
+    const html = render(
+      <CurrencyField
+        value="EUR"
+        onChange={() => {}}
+        options={OPTIONS}
+        showClearButton={false}
+      />,
+    )
+    const input = html.match(/<input[^>]*class="([^"]*)"/)?.[1]?.split(" ") ?? []
+    expect(html).not.toContain('aria-label="Clear currency"')
+    expect(input).toContain("pe-8")
+    expect(input).not.toContain("pe-16")
   })
 })

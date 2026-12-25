@@ -21,7 +21,8 @@ import {
   timeTicks,
 } from "./time-ticks.ts"
 import { stepIndex } from "./keys.ts"
-import { positionTooltip, TOOLTIP_TEXT_COLOR } from "./tooltip.ts"
+import { barText } from "./bar-parts.tsx"
+import { positionTooltip } from "./tooltip.ts"
 
 /** A point's place on the X axis: a label, or — on a time axis — an instant. */
 export type LineX = string | number | Date
@@ -145,9 +146,58 @@ const SPAN = 1000
  */
 const ASSUMED_LABEL_WIDTH = 200
 
+const TOP_CLASS = "top-[attr(data-top_type(<percentage>))]"
+const LEFT_CLASS = "left-[attr(data-left_type(<percentage>))]"
+const WIDTH_CLASS = "w-[attr(data-width_type(<length-percentage>),8rem)]"
+const HEIGHT_CLASS = "h-[attr(data-height_type(<length-percentage>),240px)]"
+const FILL_CLASS = "absolute inset-0 -z-10 size-full"
+const FULL_BG_CLASS = `${FILL_CLASS} bg-current`
+const ROUND_MD_CLASS = `${FILL_CLASS} rounded-md`
+const DOT_CLASS = "block size-full rounded-full"
+const DOT_BG_CLASS = `${DOT_CLASS} bg-current`
+const DOT_RING_CLASS = `${DOT_CLASS} border-2 border-current`
+const CENTER_CLASS = "absolute -translate-x-1/2 -translate-y-1/2"
+const POS_CLASS = `${CENTER_CLASS} ${LEFT_CLASS} ${TOP_CLASS}`
+const AXIS_LINE_CLASS = "absolute inset-x-0 h-0 w-full border-t"
+const SOLID_LINE_CLASS = "h-0 border-t-2 border-current"
+const DASH_LINE_CLASS = `${SOLID_LINE_CLASS} border-dashed`
+const DASH_SWATCH_CLASS = `inline-block w-6 ${DASH_LINE_CLASS}`
+const TEXT_XS_CLASS = `text-xs ${barText}`
+const X_LABEL_CLASS = `absolute top-0 whitespace-nowrap ${LEFT_CLASS}`
+
+/** An aria-hidden `<svg>` coloured via presentation attribute, resolving `var()` under strict CSP. */
+function paint(color: string, cls: string): JSX.Element {
+  return <svg aria-hidden="true" {...{ color }} class={cls} />
+}
+
 /** The tooltip box; hidden with `invisible` while no point is active. */
 const TOOLTIP_CLASSES =
-  "pointer-events-none absolute top-0 left-0 z-10 flex max-w-64 flex-col gap-1 rounded-md border px-2 py-1 text-xs shadow-sm"
+  "pointer-events-none absolute top-0 left-0 z-10 flex max-w-64 flex-col gap-1 rounded-md px-2 py-1 text-xs shadow-sm text-[var(--color-foreground,oklch(0.13_0.028_261.692))]"
+
+interface StyleAttrs {
+  top?: string
+  left?: string
+  width?: string
+  height?: string
+  color?: string
+}
+
+/**
+ * Typed `attr()` attributes for no-JS renders plus CSSOM writes so `var()` colours and dynamic
+ * updates work under `style-src 'self'`.
+ */
+function styleProps(styles: StyleAttrs) {
+  return {
+    "data-top": styles.top,
+    "data-left": styles.left,
+    "data-width": styles.width,
+    "data-height": styles.height,
+    "data-text": styles.color,
+    ref(element: HTMLElement | SVGElement | null) {
+      if (element) Object.assign(element.style, styles)
+    },
+  }
+}
 
 /** One X position: its key, where it sits (`0…1`), and how it is printed. */
 interface Slot {
@@ -174,6 +224,7 @@ const LINE_CHART_LABELS = {
   emptyLabel: "No data",
   keyboardHint: "Use the arrow keys to move between points.",
   xLabel: "Point",
+  reference: "Reference",
   chartLabel: (count: number) => `Line chart with ${count} series`,
 }
 
@@ -225,30 +276,37 @@ export function LineChart({
   class: className,
 }: LineChartProps): JSX.Element {
   const yFormat = valueFormat ?? legacyYFormat ?? formatNumber
-  const { missingValuesLabel, loadingLabel, emptyLabel, keyboardHint, xLabel, chartLabel } =
-    useLabels("LineChart", LINE_CHART_LABELS, {
-      missingValuesLabel: missingValuesLabelProp,
-      loadingLabel: loadingLabelProp,
-      emptyLabel: emptyLabelProp,
-      keyboardHint: keyboardHintProp,
-      xLabel: xLabelProp,
-    }, { chartLabel: ["count"] })
+  const {
+    missingValuesLabel,
+    loadingLabel,
+    emptyLabel,
+    keyboardHint,
+    xLabel,
+    reference,
+    chartLabel,
+  } = useLabels("LineChart", LINE_CHART_LABELS, {
+    missingValuesLabel: missingValuesLabelProp,
+    loadingLabel: loadingLabelProp,
+    emptyLabel: emptyLabelProp,
+    keyboardHint: keyboardHintProp,
+    xLabel: xLabelProp,
+  }, { chartLabel: ["count"] })
   const rootRef = useRef<HTMLDivElement>(null)
   const areaRef = useRef<HTMLDivElement>(null)
-  const tooltipRef = useRef<HTMLDivElement>(null)
   const labelRowRef = useRef<HTMLDivElement>(null)
+  const hoverRef = useRef<HoverStore | null>(null)
+  if (!hoverRef.current) hoverRef.current = createHoverStore()
+  const hover = hoverRef.current
   // The server cannot measure, so the first render assumes a phone's axis; the browser then
   // measures the real one and keeps as many labels as fit it.
   const [labelWidth, setLabelWidth] = useState(ASSUMED_LABEL_WIDTH)
   const [interactive, setInteractive] = useState(false)
-  const [chosen, setActive] = useState<number | null>(null)
   useEffect(() => setInteractive(true), [])
 
   const isDefined = (value: number | null | undefined): value is number =>
     typeof value === "number" && Number.isFinite(value) && !(ignoreZeroes && value === 0)
 
-  // Slots carry a formatted heading per point; they change only with the data and its format, not
-  // with each pointer step that re-renders the chart.
+  // Slots carry a formatted heading per point; keep them stable across unrelated parent re-renders.
   const { slots, step } = useMemo(
     () => buildSlots(series, xAxis, { xFormat, timeZone, locale }),
     [series, xAxis, xFormat, timeZone, locale],
@@ -299,15 +357,25 @@ export function LineChart({
   const y = resolveYDomain(yDomain, bounds ?? [0, 1], yTicks)
   const toFraction = (value: number) => y.max === y.min ? 0.5 : (y.max - value) / (y.max - y.min)
   const gutter = Math.max(24, ...y.ticks.map((tick) => yFormat(tick).length * 7 + 4))
-  const xLabels = fitXLabels(
-    axisLabels(slots, step, xAxis, xStride, { xFormat, timeZone, locale }),
-    labelWidth,
-  )
+  const rawXLabels = axisLabels(slots, step, xAxis, xStride, { xFormat, timeZone, locale })
+  let xLabels: AxisLabel[] = fitXLabels(rawXLabels, labelWidth)
+  if (xAxis === "time" && hasAdjacentDuplicate(xLabels)) {
+    if (!xFormat && step && (step.unit === "minute" || step.unit === "hour")) {
+      const dayLabels = dedupeAdjacent(
+        rawXLabels.map((item) => ({
+          position: item.position,
+          label: item.time === undefined
+            ? item.label
+            : formatTimeTick(item.time, { unit: "day", count: 1 }, { timeZone, locale }),
+        })),
+      )
+      xLabels = dedupeAdjacent(fitXLabels(dayLabels, labelWidth))
+    } else {
+      xLabels = dedupeAdjacent(xLabels)
+    }
+  }
   const bridged = lines.some((line) => bridges(line.values, isDefined).length > 0)
   const legend = showLegend ?? series.length > 1
-
-  // A point chosen before the data shrank may no longer exist; it then counts as none.
-  const active = chosen !== null && chosen < slots.length ? chosen : null
 
   const pick = (clientX: number): number | null => {
     const area = areaRef.current
@@ -322,36 +390,39 @@ export function LineChart({
   }
 
   const onKeyDown = (event: KeyboardEvent) => {
-    const next = stepIndex(event.key, active, slots.length)
+    const next = stepIndex(event.key, clampActive(hover.active, slots.length), slots.length)
     if (next === undefined) return
     event.preventDefault()
-    setActive(next)
+    hover.set(next)
   }
 
-  useLayoutEffect(() => {
-    const root = rootRef.current
-    const area = areaRef.current
-    const tooltip = tooltipRef.current
-    if (active === null || !root || !area || !tooltip) return
-    const box = area.getBoundingClientRect()
-    const values = lines.map((line) => line.values[active]).filter(isDefined)
-    const top = values.length > 0 ? Math.min(...values.map(toFraction)) : 0.5
-    positionTooltip(root, tooltip, {
-      x: box.left + slots[active].position * box.width,
-      y: box.top + top * box.height,
-    })
-  })
+  const textP = styleProps({ color: textColor })
+  const gutterPx = `${gutter}px`
+  const heightPx = `${height}px`
+  const topOf = (value: number) => percent(toFraction(value))
+  const heading = title ? <Heading class="text-sm font-medium">{title}</Heading> : null
 
   if (!hasPlot) {
     return (
       <div class={join("flex flex-col gap-2", className)}>
-        {title ? <Heading class="text-sm font-medium">{title}</Heading> : null}
-        <p class="text-sm" style={{ color: textColor }}>{emptyLabel}</p>
+        {heading}
+        <p class={`text-sm ${barText}`} {...textP}>{emptyLabel}</p>
       </div>
     )
   }
 
-  const activeSlot = active === null ? undefined : slots[active]
+  const hoverView: HoverView = {
+    slots,
+    lines,
+    isDefined,
+    toFraction,
+    yFormat,
+    textColor,
+    surfaceColor,
+    axisColor,
+    rootRef,
+    areaRef,
+  }
 
   return (
     <div
@@ -360,64 +431,62 @@ export function LineChart({
       data-chart="line"
       aria-busy={isLoading ? "true" : undefined}
     >
-      {title ? <Heading class="text-sm font-medium">{title}</Heading> : null}
+      {heading}
       <div class="flex gap-2 pt-2">
         <div
-          class="relative shrink-0 text-xs"
-          style={{ width: `${gutter}px`, height: `${height}px`, color: textColor }}
+          class={`relative shrink-0 ${WIDTH_CLASS} ${HEIGHT_CLASS} ${TEXT_XS_CLASS}`}
+          {...styleProps({ width: gutterPx, height: heightPx, color: textColor })}
           aria-hidden="true"
         >
           {y.ticks.map((tick) => (
             <span
-              key={`y-${tick}`}
-              class="absolute right-0 -translate-y-1/2 whitespace-nowrap tabular-nums"
-              style={{ top: percent(toFraction(tick)) }}
+              key={tick}
+              class={`absolute right-0 -translate-y-1/2 whitespace-nowrap tabular-nums ${TOP_CLASS}`}
+              {...styleProps({ top: topOf(tick) })}
             >
               {yFormat(tick)}
             </span>
           ))}
         </div>
         <div
-          class="relative min-w-0 flex-1 rounded-sm outline-offset-2"
-          style={{ height: `${height}px`, background: surfaceColor }}
+          class={`relative isolate min-w-0 flex-1 rounded-sm outline-offset-2 ${HEIGHT_CLASS}`}
+          {...styleProps({ height: heightPx })}
           role="img"
           aria-label={interactive ? `${label}. ${keyboardHint}` : label}
           tabIndex={interactive && slots.length > 0 ? 0 : undefined}
           data-chart-plot=""
-          onPointerMove={(event) => setActive(pick(event.clientX))}
-          onPointerDown={(event) => setActive(pick(event.clientX))}
+          onPointerMove={(event) => hover.set(pick(event.clientX))}
+          onPointerDown={(event) => hover.set(pick(event.clientX))}
           onPointerLeave={(event) => {
-            if (event.pointerType !== "touch") setActive(null)
+            if (event.pointerType !== "touch") hover.set(null)
           }}
-          onFocus={() => setActive((current) => current ?? 0)}
-          onBlur={() => setActive(null)}
+          onFocus={() => hover.set(clampActive(hover.active, slots.length) ?? 0)}
+          onBlur={() => hover.set(null)}
           onKeyDown={onKeyDown}
         >
+          {paint(surfaceColor, `${FULL_BG_CLASS} rounded-sm`)}
           {y.ticks.map((tick) => (
-            <div
-              key={`grid-${tick}`}
-              class="absolute inset-x-0 border-t border-dashed"
-              style={{ top: percent(toFraction(tick)), borderColor: gridColor }}
+            <svg
+              key={tick}
+              aria-hidden="true"
+              {...{ color: gridColor }}
+              class={`${AXIS_LINE_CLASS} border-dashed border-current ${TOP_CLASS}`}
+              {...styleProps({ top: topOf(tick) })}
             />
           ))}
-          <div class="absolute inset-x-0 bottom-0 border-t" style={{ borderColor: axisColor }} />
+          {paint(axisColor, `${AXIS_LINE_CLASS} bottom-0 border-current`)}
           <div ref={areaRef} class="absolute inset-y-0 inset-x-3">
             {hasReference
               ? (
                 <div
-                  class="absolute -inset-x-3 border-t-2 border-dashed"
-                  style={{
-                    top: percent(toFraction(referenceValue as number)),
-                    borderColor: referenceColor ?? textColor,
-                  }}
+                  class={`absolute -inset-x-3 ${TOP_CLASS}`}
+                  {...styleProps({ top: topOf(referenceValue as number) })}
                   data-chart-reference=""
                 >
+                  {paint(referenceColor ?? textColor, `block w-full ${DASH_LINE_CLASS}`)}
                   {referenceLabel
                     ? (
-                      <span
-                        class="absolute right-1 bottom-1 text-xs"
-                        style={{ color: textColor }}
-                      >
+                      <span class={`absolute right-1 bottom-1 ${TEXT_XS_CLASS}`} {...textP}>
                         {referenceLabel}
                       </span>
                     )
@@ -429,19 +498,20 @@ export function LineChart({
               class="absolute inset-0 size-full overflow-visible"
               viewBox={`0 0 ${SPAN} ${SPAN}`}
               preserveAspectRatio="none"
+              fill="none"
+              stroke="currentColor"
               aria-hidden="true"
             >
               {lines.map((line, lineIndex) => (
-                <g key={`line-${lineIndex}`}>
+                <g key={lineIndex}>
                   {bridges(line.values, isDefined).map(([from, to]) => (
                     <path
                       key={`bridge-${from}`}
                       d={pathOf([from, to], slots, line.values, toFraction)}
-                      fill="none"
                       stroke-width="1.5"
                       stroke-dasharray="2 3"
                       vector-effect="non-scaling-stroke"
-                      style={{ stroke: textColor }}
+                      {...{ color: textColor }}
                       data-chart-bridge=""
                     />
                   ))}
@@ -449,13 +519,12 @@ export function LineChart({
                     <path
                       key={`run-${run[0]}`}
                       d={pathOf(run, slots, line.values, toFraction)}
-                      fill="none"
                       stroke-width="2"
                       stroke-linecap="round"
                       stroke-linejoin="round"
                       stroke-dasharray={line.dashed ? "6 4" : undefined}
                       vector-effect="non-scaling-stroke"
-                      style={{ stroke: line.color }}
+                      {...{ color: line.color }}
                     />
                   ))}
                 </g>
@@ -468,63 +537,35 @@ export function LineChart({
                     ? (
                       <span
                         key={`dot-${lineIndex}-${slotIndex}`}
-                        class={[
-                          "absolute -translate-x-1/2 -translate-y-1/2 rounded-full",
-                          interactive ? "pointer-events-none" : "",
+                        class={`${POS_CLASS}${interactive ? " pointer-events-none" : ""} ${
                           // A ring's border eats its inside: 10 px keeps it as visible as an 8 px dot.
-                          line.hollow[slotIndex] ? "size-2.5 border-2" : "size-2",
-                        ].filter(Boolean).join(" ")}
-                        style={{
+                          line.hollow[slotIndex] ? "size-2.5" : "size-2"}`}
+                        {...styleProps({
                           left: percent(slots[slotIndex].position),
-                          top: percent(toFraction(value)),
-                          // A hollow dot is a ring: the series colour on its border, nothing inside.
-                          ...(line.hollow[slotIndex]
-                            ? { borderColor: line.color, background: "none" }
-                            : { background: line.color }),
-                        }}
+                          top: topOf(value),
+                        })}
                         title={`${line.name} ${slots[slotIndex].label}: ${yFormat(value)}`}
                         data-chart-hollow={line.hollow[slotIndex] ? "" : undefined}
-                      />
+                      >
+                        {paint(
+                          line.color,
+                          line.hollow[slotIndex] ? DOT_RING_CLASS : DOT_BG_CLASS,
+                        )}
+                      </span>
                     )
                     : null
                 )
                 : null
             )}
-            {activeSlot
-              ? (
-                <>
-                  <div
-                    class="pointer-events-none absolute inset-y-0 w-px -translate-x-1/2"
-                    style={{ left: percent(activeSlot.position), background: textColor }}
-                    data-chart-crosshair=""
-                  />
-                  {lines.map((line, lineIndex) => {
-                    const value = line.values[active as number]
-                    return isDefined(value)
-                      ? (
-                        <span
-                          key={`active-${lineIndex}`}
-                          class="pointer-events-none absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2"
-                          style={{
-                            left: percent(activeSlot.position),
-                            top: percent(toFraction(value)),
-                            borderColor: line.color,
-                            background: surfaceColor,
-                          }}
-                        />
-                      )
-                      : null
-                  })}
-                </>
-              )
-              : null}
+            <LineChartCrosshair hover={hover} view={hoverView} />
           </div>
           {isLoading
             ? (
               <div
-                class="absolute inset-0 flex items-center justify-center text-sm"
-                style={{ background: surfaceColor, color: textColor }}
+                class={`absolute inset-0 isolate flex items-center justify-center text-sm ${barText}`}
+                {...textP}
               >
+                {paint(surfaceColor, FULL_BG_CLASS)}
                 {loadingLabel}
               </div>
             )
@@ -532,18 +573,18 @@ export function LineChart({
         </div>
       </div>
       <div class="flex gap-2" aria-hidden="true">
-        <div class="shrink-0" style={{ width: `${gutter}px` }} />
-        <div class="relative h-4 min-w-0 flex-1 text-xs" style={{ color: textColor }}>
+        <div class={`shrink-0 ${WIDTH_CLASS}`} {...styleProps({ width: gutterPx })} />
+        <div class={`relative h-4 min-w-0 flex-1 ${TEXT_XS_CLASS}`} {...textP}>
           <div ref={labelRowRef} class="absolute inset-y-0 inset-x-3">
             {xLabels.map((tick) => (
               <span
-                key={`x-${tick.position}`}
+                key={tick.position}
                 class={tick.position < 0.05
-                  ? "absolute top-0 whitespace-nowrap"
+                  ? X_LABEL_CLASS
                   : tick.position > 0.95
-                  ? "absolute top-0 -translate-x-full whitespace-nowrap"
-                  : "absolute top-0 -translate-x-1/2 whitespace-nowrap"}
-                style={{ left: percent(tick.position) }}
+                  ? `${X_LABEL_CLASS} -translate-x-full`
+                  : `${X_LABEL_CLASS} -translate-x-1/2`}
+                {...styleProps({ left: percent(tick.position) })}
               >
                 {tick.label}
               </span>
@@ -553,16 +594,14 @@ export function LineChart({
       </div>
       {legend || bridged
         ? (
-          <div class="flex flex-wrap gap-4 text-xs" style={{ color: textColor }}>
+          <div class={`flex flex-wrap gap-4 ${TEXT_XS_CLASS}`} {...textP}>
             {legend
               ? lines.map((line, lineIndex) => (
-                <span key={`legend-${lineIndex}`} class="inline-flex items-center gap-1">
-                  <span
-                    class={line.dashed
-                      ? "inline-block w-6 border-t-2 border-dashed"
-                      : "inline-block w-3 border-t-2"}
-                    style={{ borderColor: line.color }}
-                  />
+                <span key={lineIndex} class="inline-flex items-center gap-1">
+                  {paint(
+                    line.color,
+                    line.dashed ? DASH_SWATCH_CLASS : `inline-block w-3 ${SOLID_LINE_CLASS}`,
+                  )}
                   {line.name}
                 </span>
               ))
@@ -570,10 +609,7 @@ export function LineChart({
             {bridged
               ? (
                 <span class="inline-flex items-center gap-1">
-                  <span
-                    class="inline-block w-6 border-t-2 border-dashed"
-                    style={{ borderColor: textColor }}
-                  />
+                  {paint(textColor, DASH_SWATCH_CLASS)}
                   {missingValuesLabel}
                 </span>
               )
@@ -591,53 +627,37 @@ export function LineChart({
               <thead>
                 <tr>
                   <th scope="col">{xLabel}</th>
-                  {lines.map((line, lineIndex) => (
-                    <th key={`th-${lineIndex}`} scope="col">{line.name}</th>
-                  ))}
+                  {lines.map((line, lineIndex) => <th key={lineIndex} scope="col">{line.name}</th>)}
                 </tr>
               </thead>
               <tbody>
                 {slots.map((slot, slotIndex) => (
-                  <tr key={`tr-${slot.key}`}>
+                  <tr key={slot.key}>
                     <th scope="row">{slot.label}</th>
                     {lines.map((line, lineIndex) => {
                       const value = line.values[slotIndex]
-                      return (
-                        <td key={`td-${lineIndex}`}>{isDefined(value) ? yFormat(value) : "–"}</td>
-                      )
+                      return <td key={lineIndex}>{isDefined(value) ? yFormat(value) : "–"}</td>
                     })}
                   </tr>
                 ))}
               </tbody>
+              {hasReference
+                ? (
+                  <tfoot>
+                    <tr>
+                      <th scope="row">{referenceLabel?.trim() ? referenceLabel : reference}</th>
+                      <td colSpan={lines.length > 1 ? lines.length : undefined}>
+                        {yFormat(referenceValue as number)}
+                      </td>
+                    </tr>
+                  </tfoot>
+                )
+                : null}
             </table>
           </div>
         )
         : null}
-      <div
-        ref={tooltipRef}
-        class={activeSlot === undefined ? `invisible ${TOOLTIP_CLASSES}` : TOOLTIP_CLASSES}
-        style={{ background: surfaceColor, borderColor: axisColor, color: TOOLTIP_TEXT_COLOR }}
-        role="status"
-        data-chart-tooltip=""
-      >
-        {activeSlot
-          ? (
-            <>
-              <strong class="font-medium">{activeSlot.label}</strong>
-              {lines.map((line, lineIndex) => {
-                const value = line.values[active as number]
-                return (
-                  <span key={`row-${lineIndex}`} class="flex items-center gap-2">
-                    <span class="size-2 shrink-0 rounded-full" style={{ background: line.color }} />
-                    <span class="flex-1">{line.name}</span>
-                    <span class="tabular-nums">{isDefined(value) ? yFormat(value) : "–"}</span>
-                  </span>
-                )
-              })}
-            </>
-          )
-          : null}
-      </div>
+      <LineChartTooltip hover={hover} view={hoverView} />
     </div>
   )
 }
@@ -702,6 +722,18 @@ function buildSlots(
   }
 }
 
+interface TimedAxisLabel extends AxisLabel {
+  time?: number
+}
+
+function hasAdjacentDuplicate(labels: readonly AxisLabel[]): boolean {
+  return labels.some((item, index) => index > 0 && item.label === labels[index - 1].label)
+}
+
+function dedupeAdjacent<T extends AxisLabel>(labels: readonly T[]): T[] {
+  return labels.filter((item, index) => index === 0 || item.label !== labels[index - 1].label)
+}
+
 /**
  * The candidate labels under the plot: every category (every n-th with a stride), or the time
  * axis's round instants. {@link fitXLabels} then keeps the ones that fit the axis.
@@ -712,18 +744,23 @@ function axisLabels(
   xAxis: "category" | "time",
   stride: number | undefined,
   context: FormatContext,
-): AxisLabel[] {
+): TimedAxisLabel[] {
   if (xAxis === "category" || !step || slots.length === 0) {
     const every = stride && stride >= 1 ? Math.floor(stride) : 1
     return slots.filter((_, index) => index % every === 0 || index === slots.length - 1)
   }
   const first = Number(slots[0].key)
   const last = Number(slots[slots.length - 1].key)
-  if (first === last) return [{ position: 0.5, label: slots[0].label }]
-  return timeTicks(first, last, { timeZone: context.timeZone }).ticks.map((time) => ({
-    position: (time - first) / (last - first),
-    label: context.xFormat ? context.xFormat(new Date(time)) : formatTimeTick(time, step, context),
-  }))
+  if (first === last) return [{ position: 0.5, label: slots[0].label, time: first }]
+  return dedupeAdjacent(
+    timeTicks(first, last, { timeZone: context.timeZone }).ticks.map((time) => ({
+      position: (time - first) / (last - first),
+      label: context.xFormat
+        ? context.xFormat(new Date(time))
+        : formatTimeTick(time, step, context),
+      time,
+    })),
+  )
 }
 
 /** Index runs of consecutive defined values, broken wherever a value is missing. */
@@ -800,4 +837,156 @@ function resolveYDomain(
   }
 
   return niceScale(bounds[0], bounds[1], { target })
+}
+
+/** Per-instance active point store so pointer and keyboard steps skip re-rendering `LineChart`. */
+interface HoverStore {
+  active: number | null
+  listeners: Set<() => void>
+  set(next: number | null): void
+}
+
+function createHoverStore(): HoverStore {
+  const store: HoverStore = {
+    active: null,
+    listeners: new Set(),
+    set(next) {
+      if (store.active === next) return
+      store.active = next
+      for (const listener of store.listeners) listener()
+    },
+  }
+  return store
+}
+
+function useHoverIndex(hover: HoverStore): number | null {
+  const [chosen, setChosen] = useState<number | null>(hover.active)
+  useEffect(() => {
+    setChosen(hover.active)
+    const listener = () => setChosen(hover.active)
+    hover.listeners.add(listener)
+    return () => {
+      hover.listeners.delete(listener)
+    }
+  }, [hover])
+  return chosen
+}
+
+// A point chosen before the data shrank may no longer exist; it then counts as none.
+function clampActive(chosen: number | null, count: number): number | null {
+  return chosen !== null && chosen < count ? chosen : null
+}
+
+interface HoverView {
+  slots: readonly Slot[]
+  lines: readonly Line[]
+  isDefined: (value: number | null | undefined) => value is number
+  toFraction: (value: number) => number
+  yFormat: (value: number) => string
+  textColor: string
+  surfaceColor: string
+  axisColor: string
+  rootRef: { readonly current: HTMLDivElement | null }
+  areaRef: { readonly current: HTMLDivElement | null }
+}
+
+interface HoverLayerProps {
+  hover: HoverStore
+  view: HoverView
+}
+
+function LineChartCrosshair({ hover, view }: HoverLayerProps): JSX.Element | null {
+  const { slots, lines, isDefined, toFraction, textColor, surfaceColor } = view
+  const active = clampActive(useHoverIndex(hover), slots.length)
+  if (active === null) return null
+  const activeLeft = percent(slots[active].position)
+  return (
+    <>
+      <svg
+        aria-hidden="true"
+        {...{ color: textColor }}
+        class={`pointer-events-none absolute inset-y-0 h-full w-px -translate-x-1/2 bg-current ${LEFT_CLASS}`}
+        {...styleProps({ left: activeLeft })}
+        data-chart-crosshair=""
+      />
+      {lines.map((line, lineIndex) => {
+        const value = line.values[active]
+        return isDefined(value)
+          ? (
+            <span
+              key={`active-${lineIndex}`}
+              class={`pointer-events-none size-3 ${POS_CLASS}`}
+              {...styleProps({
+                left: activeLeft,
+                top: percent(toFraction(value)),
+              })}
+            >
+              {paint(surfaceColor, DOT_BG_CLASS)}
+              {paint(line.color, `absolute inset-0 ${DOT_RING_CLASS}`)}
+            </span>
+          )
+          : null
+      })}
+    </>
+  )
+}
+
+function LineChartTooltip({ hover, view }: HoverLayerProps): JSX.Element {
+  const {
+    slots,
+    lines,
+    isDefined,
+    toFraction,
+    yFormat,
+    surfaceColor,
+    axisColor,
+    rootRef,
+    areaRef,
+  } = view
+  const tooltipRef = useRef<HTMLDivElement>(null)
+  const active = clampActive(useHoverIndex(hover), slots.length)
+  const activeSlot = active === null ? undefined : slots[active]
+
+  useLayoutEffect(() => {
+    const root = rootRef.current
+    const area = areaRef.current
+    const tooltip = tooltipRef.current
+    if (active === null || !root || !area || !tooltip) return
+    const box = area.getBoundingClientRect()
+    const values = lines.map((line) => line.values[active]).filter(isDefined)
+    const top = values.length > 0 ? Math.min(...values.map(toFraction)) : 0.5
+    positionTooltip(root, tooltip, {
+      x: box.left + slots[active].position * box.width,
+      y: box.top + top * box.height,
+    })
+  })
+
+  return (
+    <div
+      ref={tooltipRef}
+      class={activeSlot === undefined ? `invisible ${TOOLTIP_CLASSES}` : TOOLTIP_CLASSES}
+      role="status"
+      data-chart-tooltip=""
+    >
+      {paint(surfaceColor, `${ROUND_MD_CLASS} bg-current`)}
+      {paint(axisColor, `${ROUND_MD_CLASS} border border-current`)}
+      {activeSlot
+        ? (
+          <>
+            <strong class="font-medium">{activeSlot.label}</strong>
+            {lines.map((line, lineIndex) => {
+              const value = line.values[active as number]
+              return (
+                <span key={lineIndex} class="flex items-center gap-2">
+                  {paint(line.color, "size-2 shrink-0 rounded-full bg-current")}
+                  <span class="flex-1">{line.name}</span>
+                  <span class="tabular-nums">{isDefined(value) ? yFormat(value) : "–"}</span>
+                </span>
+              )
+            })}
+          </>
+        )
+        : null}
+    </div>
+  )
 }

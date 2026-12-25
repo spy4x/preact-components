@@ -202,6 +202,7 @@ function ToggleSwitchDemo() {
           value={archived.value}
           onChange={(next) => archived.value = next}
           ariaLabel="Show archived"
+          name="archived"
         />
         <span class="text-sm text-muted">
           archived: {archived.value ? "on" : "off"}
@@ -1931,6 +1932,12 @@ export const inputDemos = {
         type: "boolean",
         description: "Marks the switch invalid; `Field` sets it while it carries an error.",
       },
+      {
+        name: "name",
+        type: "string",
+        description: "Form field name: posts `on` while the switch is on and enabled, " +
+          "nothing otherwise, like a checkbox.",
+      },
     ],
     snippet: `<ToggleSwitch
   value={archived.value}
@@ -2233,6 +2240,11 @@ export const inputDemos = {
       },
       { name: "description", type: "ComponentChildren", description: "A hint under the row." },
       { name: "error", type: "string | null", description: "An error under the row, announced." },
+      {
+        name: "name",
+        type: "string",
+        description: "Form field name, handed to the switch: the row posts `on` while on.",
+      },
     ],
     snippet: `<ToggleField
   id="show-archived"
@@ -2268,6 +2280,12 @@ export const inputDemos = {
         default: `"auto" / "end"`,
         description:
           "Which way the menu opens and which edge it lines up with. `auto` prefers down: it flips up only when the menu fits above but not below, and otherwise scrolls the page to show it. `start` and `end` follow the reading direction; `left` and `right` are their old names. A menu that would run off a side of the screen moves back onto it.",
+      },
+      {
+        name: "containerClasses",
+        type: "string",
+        description:
+          "Classes for the root container; defaults to `relative inline-flex text-start`.",
       },
       {
         name: "scrimClasses",

@@ -1,6 +1,6 @@
 {
   "name": "@spy4x/preact-ui",
-  "version": "19.5.2",
+  "version": "19.8.0",
   "exports": {
     ".": "./+index.ts",
     "./attachment-list": "./attachment-list.tsx",

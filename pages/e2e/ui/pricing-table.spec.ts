@@ -1,4 +1,3 @@
-import { AxeBuilder } from "@axe-core/playwright"
 import type { Page } from "playwright-core"
 import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
@@ -97,10 +96,7 @@ export const specs: readonly Spec[] = [
       ) {
         throw new Error(`outer radius does not equal inner radius + padding: ${evidence}`)
       }
-      const { violations } = await new AxeBuilder({ page }).include(SWITCH).analyze()
-      if (violations.length > 0) {
-        throw new Error(violations.map((v) => `${v.id}: ${v.help}`).join("; "))
-      }
+      await axeCleanIn(page, SWITCH)
       return evidence
     },
   },

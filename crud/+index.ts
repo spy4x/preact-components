@@ -20,6 +20,7 @@ export {
   type StatusFilterLabels,
 } from "./crud-list.tsx"
 export {
+  archiveBlockers,
   type ArchiveConfig,
   type ArchiveToggleState,
   CrudEditor,
@@ -36,6 +37,9 @@ export {
   type EditorState,
   editorState,
   type EditorStateInput,
+  mergeCreatedDraft,
+  reconcileRemoteRow,
+  type ReconcileResult,
   routeSaveOutcome,
   submitEditor,
   toggleArchiveState,
@@ -62,11 +66,13 @@ export {
   AssociationEditor,
   type AssociationEditorBaseProps,
   type AssociationEditorProps,
+  type AssociationOutcomeCheck,
   CONFLICT,
   type ConflictInput,
   conflictIssue,
   type CrudAssociationStore,
   isRestorable,
+  shouldApplyAssociationOutcome,
 } from "./association-editor.tsx"
 export type { CrudEditorStore, CrudListStore } from "./store.ts"
 export type {

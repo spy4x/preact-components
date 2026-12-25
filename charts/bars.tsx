@@ -8,7 +8,15 @@ import {
   seriesColor,
 } from "./colors.ts"
 import { isSafeHref } from "./safe-href.ts"
-import { barPercent, barTop, barTotal, barTrack, isStacked } from "./bar-parts.tsx"
+import {
+  barPercent,
+  barText,
+  barTextProps,
+  barTop,
+  barTotal,
+  barTrack,
+  isStacked,
+} from "./bar-parts.tsx"
 
 export { barPercent, barTotal } from "./bar-parts.tsx"
 
@@ -131,11 +139,12 @@ export function Bars({
   })
   const Heading = `h${headingLevel}` as "h3"
   const heading = title ? <Heading class="text-sm font-medium">{title}</Heading> : null
+  const textProps = barTextProps(textColor)
   if (data.length === 0) {
     return (
       <div class={join("flex flex-col gap-2", className)}>
         {heading}
-        <p class="text-sm" style={{ color: textColor }}>{emptyLabel}</p>
+        <p class={`text-sm ${barText}`} {...textProps}>{emptyLabel}</p>
       </div>
     )
   }
@@ -146,6 +155,7 @@ export function Bars({
       data.flatMap((datum) => isStacked(datum) ? datum.segments.map((s) => s.series) : []),
     ),
   ]
+  const at = reference && `${barPercent(reference.value, top)}%`
   const colorOf = (name: string) => seriesColor(series.indexOf(name), colors)
 
   return (
@@ -154,9 +164,8 @@ export function Bars({
       <table class="w-full bg-transparent text-sm" aria-label={ariaLabel ?? title}>
         <tbody>
           {data.map((datum, index) => {
-            const stacked = isStacked(datum)
             const total = barTotal(datum)
-            const bar = barTrack(datum, index, { top, colors, trackColor, colorOf })
+            const bar = barTrack(datum, index, top, trackColor, colors, colorOf)
             return (
               <tr
                 key={`${datum.label}-${index}`}
@@ -164,12 +173,19 @@ export function Bars({
               >
                 <th
                   scope="row"
-                  class="py-1 pe-3 text-start font-normal"
-                  style={{ width: labelWidth }}
+                  class="py-1 pe-3 text-start font-normal w-[attr(data-width_type(<length-percentage>),8rem)]"
+                  data-width={labelWidth}
+                  ref={(element) => {
+                    if (element) element.style.width = labelWidth
+                  }}
                 >
                   {isSafeHref(datum.href)
                     ? (
-                      <a href={datum.href} class="hover:underline" style={{ color: textColor }}>
+                      <a
+                        href={datum.href}
+                        class={`hover:underline ${barText}`}
+                        {...textProps}
+                      >
                         {datum.label}
                       </a>
                     )
@@ -177,28 +193,25 @@ export function Bars({
                 </th>
                 <td class="w-full py-1">
                   <div class="flex items-center justify-end gap-2">
-                    {reference
+                    {at
                       ? (
                         <span class="relative flex flex-1 items-center self-stretch">
                           {bar}
                           <span
                             aria-hidden="true"
                             data-bars-reference
-                            class="absolute -inset-y-1 border-s-2 border-dashed"
-                            style={{
-                              insetInlineStart: `${barPercent(reference.value, top)}%`,
-                              borderColor: textColor,
-                            }}
+                            class={`absolute -inset-y-1 border-s-2 border-dashed border-current [inset-inline-start:attr(data-at_type(<percentage>))] ${barText}`}
+                            {...barTextProps(textColor, at)}
                           />
                         </span>
                       )
                       : bar}
                     <span
-                      class="min-w-[4.5rem] text-end tabular-nums"
-                      style={{ color: textColor }}
+                      class={`min-w-[4.5rem] text-end tabular-nums ${barText}`}
+                      {...textProps}
                     >
                       {format(total)}
-                      {stacked && (
+                      {isStacked(datum) && (
                         <span class="sr-only">
                           {` (${
                             datum.segments.map((segment) =>
@@ -218,16 +231,16 @@ export function Bars({
       {(series.length > 0 || reference) && (
         <ul
           role="list"
-          class="flex flex-wrap gap-x-4 gap-y-1 text-xs"
-          style={{ color: textColor }}
+          class={`flex flex-wrap gap-x-4 gap-y-1 text-xs ${barText}`}
+          {...textProps}
           data-bars-legend
         >
           {series.map((name) => (
             <li key={name} class="flex items-center gap-2">
-              <span
+              <svg
                 aria-hidden="true"
-                class="size-3 rounded-sm"
-                style={{ background: colorOf(name) }}
+                class="size-3 rounded-sm bg-current"
+                {...{ color: colorOf(name) }}
               />
               {name}
             </li>
@@ -236,8 +249,7 @@ export function Bars({
             <li class="flex items-center gap-2">
               <span
                 aria-hidden="true"
-                class="h-4 border-s-2 border-dashed"
-                style={{ borderColor: textColor }}
+                class="h-4 border-s-2 border-dashed border-current"
               />
               {`${reference.label}: ${format(reference.value)}`}
             </li>

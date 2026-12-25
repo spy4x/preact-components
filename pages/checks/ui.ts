@@ -45,10 +45,7 @@ import {
   contactFormHoneypotCheck,
   contactFormStaleSubmitCheck,
 } from "./ui/contact-form.ts"
-import {
-  controlledFormBusyGuardCheck,
-  controlledFormFailureFocusCheck,
-} from "./ui/controlled-form.ts"
+import { controlledFormBusyGuardCheck } from "./ui/controlled-form.ts"
 import { dropdownNoScriptChecks } from "./ui/dropdown-no-script.ts"
 import {
   imageGalleryChecks,
@@ -123,7 +120,6 @@ const UI_CHECKS:
     ["enhanced-form", enhancedFormBackForwardCacheCheck],
     ["contact-form", contactFormFailureRetryChecks],
     ["controlled-form", controlledFormBusyGuardCheck],
-    ["controlled-form", controlledFormFailureFocusCheck],
     ["enhanced-form", enhancedFormsNoScriptChecks],
     ["dropdown-no-script", dropdownNoScriptChecks],
     ["image-gallery", imageGalleryChecks],

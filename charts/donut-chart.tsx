@@ -260,6 +260,11 @@ export function DonutChart({
   }
 
   const label = ariaLabel ?? title ?? chartLabel(data.length)
+  const centerText = [centerValue, centerLabel]
+    .map((part) => part === undefined ? "" : String(part).trim())
+    .filter((part) => part.length > 0)
+    .join(" ")
+  const namedLabel = centerText ? `${label}: ${centerText}` : label
   const activeSegment = active === null ? undefined : geometry.segments[active]
 
   return (
@@ -273,7 +278,9 @@ export function DonutChart({
         ref={ringRef}
         class="relative size-40 shrink-0 rounded-full outline-offset-4"
         role="img"
-        aria-label={interactive && slices.length > 0 ? `${label}. ${keyboardHint}` : label}
+        aria-label={interactive && slices.length > 0
+          ? `${namedLabel}. ${keyboardHint}`
+          : namedLabel}
         tabIndex={interactive && slices.length > 0 ? 0 : undefined}
         style={{ background: geometry.gradient }}
         data-chart-ring=""
@@ -366,7 +373,7 @@ export function DonutChart({
 /**
  * A slice's colour: its own, else the palette's. The palette wraps, so a last slice that would take
  * the first slice's colour, right next to it on the ring, takes the palette's middle step instead: with
- * the default palette that is magenta, which colour-blind readers tell apart from olive before it
+ * the standalone palette that is magenta, which colour-blind readers tell apart from olive before it
  * and blue after it, where the next step, orange, looks like olive to them.
  */
 function sliceColor(

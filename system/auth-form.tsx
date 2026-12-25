@@ -32,21 +32,30 @@
  * or JavaScript off entirely — sends the password into the URL. There is no spelling of `method`
  * left to reject, because there is nothing left for a caller to spell.
  *
- * **The one-time-code step moves the focus to its field**, and nowhere else does this component
- * take focus on its own initiative — the same rule `Calendar` follows for the one focus move it
- * makes without a key press behind it (`system/README.md`, "It never takes the focus from
- * somewhere the reader chose"). Whether a reader reaches the code step by a real round trip through
- * an app's server or by a caller flipping `step` in a demo, the effect fires on the same
- * transition, `step` becoming `"one-time-code"`, and on no other render.
+ * **Changing steps moves the focus to the new step's first field**, and nowhere else does this
+ * component take focus on its own initiative — the same rule `Calendar` follows for the focus move
+ * it makes without a key press behind it (`system/README.md`, "It never takes the focus from
+ * somewhere the reader chose"). Mounting on `"credentials"` moves no focus; mounting on
+ * `"one-time-code"` focuses the code field. Moving to `"one-time-code"` focuses the code field,
+ * moving back to `"credentials"` focuses the login field, and re-renders on the same step leave
+ * focus alone. When a step change and `busy` ending happen in the same render, an error hand-off
+ * wins over the new step's first field; without an error, the step change wins over returning
+ * focus to the submit button. Each step branch carries its own `key`, so Preact mounts fresh inputs
+ * instead of carrying the typed value across steps.
  *
  * **When `busy` ends, focus the submit button lost is handed on.** `busy` disables the submit
  * button, which drops the focus of a reader who pressed it to the page body. So when `busy` turns
  * off while focus is on the body or still on that button, it moves to the error the answer
- * brought: the named field for a field error, the message itself for a form-level one, and back to
- * the submit button when there is no error. Focus the reader put anywhere else stays there. An
- * app that clears `busy` first and sets the error in a later render gets the same hand-off: when
- * focus went back to the submit button, the next change of the error moves it on from there or
- * the body, and that next change, or `busy` turning on, ends the wait.
+ * brought: the named field (if rendered in the current step) for a field error, the message itself
+ * for a form-level one or one naming a field absent from the current step, and back to the submit
+ * button when there is no error and the step did not change. When the step changed in the same
+ * render, the error hand-off still wins over the new step's first field; without an error, focus
+ * moves to the new step's first field instead of the submit button, and no late hand-off is kept
+ * waiting. Focus the reader put anywhere else stays there (unless the step changed, in which case
+ * the new step's first field takes focus). An app that clears `busy` first and sets the error in a
+ * later render gets the same hand-off: when focus went back to the submit button, the next change
+ * of the error moves it on from there or the body, and that next change, a step change, or `busy`
+ * turning on ends the wait.
  *
  * **The error live region is in the page before there is anything to announce**, the same pattern
  * `SWUpdater` and `Combobox` use and `system/README.md`'s "A live region is always present and
@@ -107,7 +116,7 @@ import { Field } from "@spy4x/preact-ui/field"
 import { Input } from "@spy4x/preact-ui/input"
 import { PasswordInput } from "@spy4x/preact-ui/password-input"
 import { followLinkClick } from "@spy4x/preact-ui/link"
-import type { ComponentChildren, JSX } from "preact"
+import { type ComponentChildren, Fragment, type JSX } from "preact"
 import { useEffect, useId, useRef } from "preact/hooks"
 import { useLabels } from "@spy4x/preact-ui/i18n"
 
@@ -362,35 +371,55 @@ export function AuthForm(
   const passwordId = `${baseId}-password`
   const codeId = `${baseId}-code`
 
+  const loginRef = useRef<HTMLInputElement>(null)
   const codeRef = useRef<HTMLInputElement>(null)
   const formRef = useRef<HTMLFormElement>(null)
   const messageRef = useRef<HTMLParagraphElement>(null)
+  const prevStep = useRef<AuthStep | null>(step === "one-time-code" ? null : step)
   const wasBusy = useRef(busy)
   const lateHandOff = useRef(false)
 
-  // The one focus move this component makes on its own initiative, and only on this one
-  // transition — see the module doc for why that mirrors `Calendar`'s own rule.
+  // Moves focus on a step change, or hands on focus a disabled submit button dropped when `busy`
+  // ends (or when a late error arrives). When both happen in the same render, an error hand-off
+  // wins over the new step's first field; without an error, the step change wins over returning to
+  // submit — see the module doc. Every run spends a hand-off still due.
   useEffect(() => {
-    if (step === "one-time-code") codeRef.current?.focus()
-  }, [step])
-
-  // Hands on the focus a disabled submit button dropped, also to an error that comes one change
-  // after `busy` ended; see the module doc. Every run spends a hand-off still due.
-  useEffect(() => {
+    const stepChanged = prevStep.current !== step
+    prevStep.current = step
     const ended = wasBusy.current && !busy
     wasBusy.current = busy
     const late = lateHandOff.current && problem !== null
     lateHandOff.current = false
-    const form = formRef.current
-    if (!(ended || late) || !form) return
-    const submit = form.querySelector<HTMLButtonElement>(`button[type="submit"]`)
-    const active = document.activeElement
-    if (active !== null && active !== document.body && active !== submit) return
-    const field = problem?.field && form.elements.namedItem(fieldNames[problem.field])
-    const target = field instanceof HTMLElement ? field : problem ? messageRef.current : submit
-    lateHandOff.current = target === submit
-    target?.focus()
-  }, [busy, problem?.message, problem?.field])
+
+    const focusStepField = () => {
+      if (step === "one-time-code") codeRef.current?.focus()
+      else loginRef.current?.focus()
+    }
+
+    if (ended || late) {
+      const form = formRef.current
+      const submit = form?.querySelector<HTMLButtonElement>(`button[type="submit"]`) ?? null
+      const active = document.activeElement
+      const dropped = active === null || active === document.body || active === submit
+      if (dropped && form) {
+        if (problem !== null) {
+          const field = problem.field && form.elements.namedItem(fieldNames[problem.field])
+          const target = field instanceof HTMLElement ? field : messageRef.current
+          target?.focus()
+          return
+        }
+        if (stepChanged) {
+          focusStepField()
+          return
+        }
+        lateHandOff.current = submit !== null
+        submit?.focus()
+        return
+      }
+    }
+
+    if (stepChanged) focusStepField()
+  }, [step, busy, problem?.message, problem?.field])
 
   const handleSubmit = (event: JSX.TargetedEvent<HTMLFormElement, SubmitEvent>) => {
     // Checked before anything else, and before either branch below picks a callback: a busy
@@ -460,7 +489,7 @@ export function AuthForm(
 
       {step === "credentials"
         ? (
-          <>
+          <Fragment key="credentials">
             <Field
               id={loginId}
               label={copy.login}
@@ -468,6 +497,7 @@ export function AuthForm(
               error={problem?.field === "login" ? problem.message : undefined}
             >
               <Input
+                ref={loginRef}
                 name={fieldNames.login}
                 autocomplete={passkeyAutofill && mode === "sign-in"
                   ? "username webauthn"
@@ -542,10 +572,10 @@ export function AuthForm(
                   </Button>
                 )}
             </div>
-          </>
+          </Fragment>
         )
         : (
-          <>
+          <Fragment key="one-time-code">
             <Field
               id={codeId}
               label={copy.code}
@@ -570,7 +600,7 @@ export function AuthForm(
             <Button type="submit" disabled={busy} data-e2e="auth-form-submit">
               {copy.submitCode}
             </Button>
-          </>
+          </Fragment>
         )}
 
       {footer !== undefined && footer !== null && footer !== false
