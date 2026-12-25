@@ -947,9 +947,12 @@ function InlineEditDemo() {
 /** 01:00 on Sunday 8 March 2026 in Ho Chi Minh, when it is still Saturday the 7th in UTC. */
 const QUICK_ADD_DEMO_NOW = new Date("2026-03-07T18:00:00Z")
 
+/** How long a slow demo add waits before resolving or rejecting, so a spec can move focus first. */
+const QUICK_ADD_SLOW_MS = 800
+
 /**
- * Three add fields. The first lists what `onAdd` received and has a button that holds it busy, so
- * a refused send can be seen, and one that makes `onAdd` reject, so a failed add keeps the line.
+ * Three add fields. The first lists what `onAdd` received and has buttons that hold it busy, make
+ * `onAdd` reject, or delay `onAdd` by {@link QUICK_ADD_SLOW_MS} ms.
  * The second reads its line on a fixed clock in a fixed time zone, so "tomorrow" is the same day
  * for every visitor. The third words its badges, its button and its due day itself.
  */
@@ -957,6 +960,7 @@ function QuickAddDemo() {
   const added = useSignal<string[]>([])
   const busy = useSignal(false)
   const refuse = useSignal(false)
+  const slow = useSignal(false)
   const dated = useSignal("")
   return (
     <Stack gap="sm">
@@ -966,8 +970,14 @@ function QuickAddDemo() {
         hint={(parsed) => parsed.due ? "Added to Scheduled" : "Added to Inbox"}
         busy={busy.value}
         onAdd={({ title, tags, contexts, due, priority }) => {
-          if (refuse.value) return Promise.reject(new Error("refused"))
-          added.value = [...added.value, JSON.stringify({ title, tags, contexts, due, priority })]
+          const save = () => {
+            if (refuse.value) return Promise.reject(new Error("refused"))
+            added.value = [...added.value, JSON.stringify({ title, tags, contexts, due, priority })]
+          }
+          if (slow.value) {
+            return new Promise((done) => setTimeout(done, QUICK_ADD_SLOW_MS)).then(save)
+          }
+          return save()
         }}
       />
       <p class="text-xs text-muted" data-e2e="quick-add-added">
@@ -991,6 +1001,15 @@ function QuickAddDemo() {
           onClick={() => refuse.value = !refuse.value}
         >
           {refuse.value ? "Accept adds" : "Refuse adds"}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          data-e2e="quick-add-slow"
+          onClick={() => slow.value = !slow.value}
+        >
+          {slow.value ? "Fast adds" : "Slow adds"}
         </Button>
       </Cluster>
       <QuickAdd

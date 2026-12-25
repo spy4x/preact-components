@@ -10,7 +10,12 @@ import { useEffect, useId, useRef } from "preact/hooks"
 import { Badge } from "./badge.tsx"
 import { Button } from "./button.tsx"
 import { Input } from "./input.tsx"
-import { quickAddDueLabel, quickAddParts, quickAddSucceeded } from "./quick-add-internals.ts"
+import {
+  quickAddDueLabel,
+  quickAddParts,
+  quickAddSucceeded,
+  shouldFocusQuickAdd,
+} from "./quick-add-internals.ts"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { ENGLISH, translate, type UiKey, useLabels, useT } from "./i18n.tsx"
 
@@ -76,9 +81,10 @@ export interface QuickAddProps {
    * contexts, due and priority. Never called while `busy` or when the line leaves no title.
    *
    * A returned promise keeps the line, and the form busy, until it settles: resolved, the field
-   * empties; rejected, the line stays for another try and focus returns to the field. The
-   * rejection is caught, so the app shows its own message and no unhandled rejection is raised.
-   * Any other return value counts as added, and the field empties at once.
+   * empties; rejected, the line stays for another try. Either way, focus returns to the field
+   * unless the person moved it to another control. The rejection is caught, so the app shows its
+   * own message and no unhandled rejection is raised. Any other return value counts as added, and
+   * the field empties at once.
    */
   onAdd: (parsed: QuickAddResult) => unknown
   /**
@@ -182,12 +188,12 @@ export function QuickAdd(
     return () => clearTimeout(timer)
   }, [spoken])
 
-  /** Empties the field after an add and keeps the focus in it for the next one. */
-  const empty = (input: HTMLInputElement) => {
+  /** Empties the field after an add, returning focus to it when `focus` is true. */
+  const empty = (input: HTMLInputElement, focus = true) => {
     input.value = ""
     line.value = ""
     notice.value = ""
-    input.focus()
+    if (focus) input.focus()
   }
 
   const submit = (event: JSX.TargetedEvent<HTMLFormElement, SubmitEvent>) => {
@@ -209,8 +215,10 @@ export function QuickAdd(
     pending.value = true
     succeeded.then((added) => {
       pending.value = false
-      if (added) empty(input)
-      else input.focus()
+      const mayFocus = input.isConnected &&
+        shouldFocusQuickAdd(input.ownerDocument.activeElement, input.form)
+      if (added) empty(input, mayFocus)
+      else if (mayFocus) input.focus()
     })
   }
 

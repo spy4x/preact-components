@@ -2,6 +2,7 @@ import { AxeBuilder } from "@axe-core/playwright"
 import type { Locator, Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
 import { QUICK_ADD_ANNOUNCE_PAUSE_MS } from "../../../ui/quick-add.tsx"
+import { holdTimer } from "./shared.ts"
 
 /** The parts of the first `QuickAdd` on its guide card, and the line that lists what it added. */
 function quickAdd(page: Page) {
@@ -19,6 +20,7 @@ function quickAdd(page: Page) {
     added: part("-added"),
     busy: part("-busy"),
     refuse: part("-refuse"),
+    slow: part("-slow"),
   }
 }
 
@@ -222,6 +224,48 @@ function quickAddSpecs(): Spec[] {
         await input.and(page.locator(":focus:placeholder-shown")).waitFor()
       },
     },
+    ...[false, true].map((refused): Spec => ({
+      name: `QuickAdd: a slow add that ${
+        refused ? "rejects keeps the line" : "resolves empties the field"
+      } without pulling focus back from another control`,
+      pageId: "ui",
+      run: async (page) => {
+        const { card, input, submit, added, refuse, slow } = quickAdd(page)
+        const other = card.locator(`[data-e2e="quick-add-clock-input"]`)
+        await slow.click()
+        await slow.filter({ hasText: /^Fast adds$/ }).waitFor()
+        if (refused) {
+          await refuse.click()
+          await refuse.filter({ hasText: /^Accept adds$/ }).waitFor()
+        }
+        await input.fill("Call Anna #work")
+        const finish = await holdTimer(page, 800)
+        await submit.click()
+        await input.and(page.locator("[readonly]")).waitFor()
+        await other.click()
+        await other.and(page.locator(":focus")).waitFor()
+        await finish()
+        await input.and(page.locator(":not([readonly])")).waitFor()
+        const focused = await page.evaluate(() =>
+          document.activeElement?.getAttribute("data-e2e") ?? "nothing"
+        )
+        if (focused !== "quick-add-clock-input") {
+          throw new Error(`the settled add pulled focus to "${focused}"`)
+        }
+        if (refused) {
+          if (await input.inputValue() !== "Call Anna #work") {
+            throw new Error(`the field holds "${await input.inputValue()}" after a refused add`)
+          }
+          await textIs(added, "added 0: ")
+        } else {
+          if (await input.inputValue() !== "") {
+            throw new Error(`the field still holds "${await input.inputValue()}" after an add`)
+          }
+          await added.filter({ hasText: `added 1: {"title":"Call Anna","tags":["work"]` })
+            .waitFor()
+        }
+      },
+    })),
     {
       name:
         "QuickAdd: at 01:00 in the given zone, a day ahead of UTC, 'tomorrow' is that zone's tomorrow in the badge and in what is added",
