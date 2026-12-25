@@ -1283,6 +1283,32 @@ export const specs: readonly Spec[] = [
         throw new Error("unticked archive mid-save: checkbox was re-ticked after save resolved")
       }
       await expectNoAlert("unticked archive mid-save")
+
+      // 4. Leave the row and come back before a held save settles: the fresh load adopts the
+      // saved Name once the save resolves, so a follow-up Notes edit does not revert it.
+      const other = demo.locator(`[data-e2e="other-row"]`)
+      const notes = demo.getByLabel("Notes", { exact: true })
+      await other.click()
+      await waitForValue(page, name, "Temp")
+      await hold.click()
+      await hold.and(page.locator(`[aria-pressed="true"]`)).waitFor()
+      await name.fill("Returned")
+      await save.click()
+      await form.and(page.locator(`[aria-busy="true"]`)).waitFor()
+      await other.click()
+      await waitForValue(page, name, "Support")
+      await other.click()
+      await waitForValue(page, name, "Temp")
+      await hold.dispatchEvent("click")
+      await stored.filter({ hasText: `update #1 ("Temp" → "Returned")` }).waitFor()
+      await waitFrames()
+      await waitForValue(page, name, "Returned")
+      await notes.fill("After return")
+      await save.click()
+      await stored.filter({ hasText: `team #1 in the store: "Returned"` }).filter({
+        hasText: `notes "After return"`,
+      }).waitFor()
+      await expectNoAlert("leave and return mid-save")
     },
   },
   ...loadingAndNarrowSpecs(),
@@ -1472,10 +1498,10 @@ function loadingAndNarrowSpecs(): Spec[] {
         await form.and(page.locator(`[aria-busy="true"]`)).waitFor()
         const fields = await form.locator("input:not([type=checkbox]), select, textarea").count()
         if (fields !== 0) throw new Error(`${fields} fields are on the loading form`)
-        // Shaped like the form it stands in for: one field bar per field row (Name and Members),
-        // and no card of its own inside the form's card.
+        // Shaped like the form it stands in for: one field bar per field row (Name, Members and
+        // Notes), and no card of its own inside the form's card.
         const bars = await skeleton.first().locator(".h-12").count()
-        if (bars !== 2) throw new Error(`the skeleton draws ${bars} field bars for 2 fields`)
+        if (bars !== 3) throw new Error(`the skeleton draws ${bars} field bars for 3 fields`)
         const boxes = await skeleton.first().locator("[class*=border]").count()
         if (boxes !== 0) {
           throw new Error(`the skeleton draws ${boxes} bordered boxes inside the card`)

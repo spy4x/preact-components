@@ -596,9 +596,13 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
   // id.
   const rowKey = props.mode === "add" ? "add" : `edit:${typeof props.editId}:${props.editId}`
   const loadedKey = useRef(rowKey)
+  // Incremented on every row/mode switch so a save from an earlier load of the same row (leave
+  // row 1, come back to row 1 before the save answers) is not mistaken for the current load.
+  const loadGeneration = useRef(0)
   useLayoutEffect(() => {
     if (loadedKey.current === rowKey) return
     loadedKey.current = rowKey
+    loadGeneration.current += 1
     vm.value = structuredClone(blank)
     vl.value = {}
     missing.value = false
@@ -771,8 +775,10 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
     event.preventDefault()
     if (!readyToSave()) return
     saveError.value = ""
-    // The row this save belongs to. The editor may show another row by the time the store answers.
+    // The row and load this save belongs to. The editor may switch away (or away and back) before
+    // the store answers.
     const savedKey = loadedKey.current
+    const savedGeneration = loadGeneration.current
     // Read now, not after the await: by then the props may name another row.
     const savedId = props.mode === "edit" ? props.editId : undefined
     // The fields stay editable while the save is in flight. Reconcile against the store's latest
@@ -796,7 +802,7 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
           blocked: blocked.value.length,
         })
     } finally {
-      if (savedKey === loadedKey.current) savingInFlight.current = false
+      if (savedGeneration === loadGeneration.current) savingInFlight.current = false
     }
 
     const action = routeSaveOutcome({
@@ -815,14 +821,15 @@ export function CrudEditor<M extends CrudRow>(props: CrudEditorProps<M>): JSX.El
     }
     if (action.kind === "report-error") onSaveError?.(action.failure)
     if (savedId !== undefined && savedKey === loadedKey.current && mounted.current) {
-      if (action.kind === "reload") {
+      const sameLoad = savedGeneration === loadGeneration.current
+      if (sameLoad && action.kind === "reload") {
         loadFromStore()
-      } else if (outcome.error === null && outcome.updated) {
+      } else if (sameLoad && outcome.error === null && outcome.updated) {
         baseline.current = structuredClone(sent)
         changedElsewhere.value = false
         const after = store.one.byId(savedId).peek()
         if (after !== undefined) reconcileWith(after)
-      } else if (outcome.error !== null) {
+      } else if (outcome.error !== null || (!sameLoad && outcome.updated)) {
         const after = store.one.byId(savedId).peek()
         if (after !== undefined) reconcileWith(after)
       }
