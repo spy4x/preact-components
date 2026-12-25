@@ -1356,6 +1356,7 @@ export const specs: readonly Spec[] = [
             if (r.bottom > bodyRect.bottom || r.top < bodyRect.top) return []
             return [{
               ...entry,
+              inBody: true,
               top: r.top,
               bottom: r.bottom,
               bodyTop: bodyRect.top,
