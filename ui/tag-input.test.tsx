@@ -3,7 +3,12 @@ import { describe, it } from "@std/testing/bdd"
 import { render } from "preact-render-to-string"
 import { Field } from "./field.tsx"
 import { addTags, splitTagText, TagInput, tagInputKeyAction, tagSuggestions } from "./tag-input.tsx"
-import { draftToTags, isTagInputMissing, leavesTagInput } from "./tag-input-internals.ts"
+import {
+  blurDraftAction,
+  draftToTags,
+  isTagInputMissing,
+  leavesTagInput,
+} from "./tag-input-internals.ts"
 
 /** A key press with no modifier held. */
 const key = (name: string) => ({ key: name, altKey: false, ctrlKey: false, metaKey: false })
@@ -163,12 +168,25 @@ describe("tagInputKeyAction", () => {
 })
 
 describe("isTagInputMissing", () => {
-  it("reports missing only when required, empty, and the draft is blank", () => {
+  it("reports missing only when required, empty, and the draft has no tags", () => {
     expect(isTagInputMissing(true, 0, "")).toBe(true)
     expect(isTagInputMissing(true, 0, "   ")).toBe(true)
+    expect(isTagInputMissing(true, 0, ",")).toBe(true)
+    expect(isTagInputMissing(true, 0, " , , ")).toBe(true)
     expect(isTagInputMissing(true, 0, "urgent")).toBe(false)
     expect(isTagInputMissing(true, 1, "")).toBe(false)
     expect(isTagInputMissing(false, 0, "")).toBe(false)
+  })
+})
+
+describe("blurDraftAction", () => {
+  it("commits on non-pointer blur outside, defers while a pointer press is down, and skips window blur or inside focus", () => {
+    expect(blurDraftAction(true, false, false)).toBe("commit")
+    expect(blurDraftAction(true, false, true)).toBe("defer")
+    expect(blurDraftAction(true, true, false)).toBe("none")
+    expect(blurDraftAction(true, true, true)).toBe("none")
+    expect(blurDraftAction(false, false, false)).toBe("none")
+    expect(blurDraftAction(false, false, true)).toBe("none")
   })
 })
 

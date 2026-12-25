@@ -12,7 +12,12 @@ import {
   filterItems,
 } from "./combobox.tsx"
 import { comboboxKey, leavesCombobox } from "./combobox-internals.ts"
-import { draftToTags, isTagInputMissing, leavesTagInput } from "./tag-input-internals.ts"
+import {
+  blurDraftAction,
+  draftToTags,
+  isTagInputMissing,
+  leavesTagInput,
+} from "./tag-input-internals.ts"
 import { fieldErrorClass } from "./field-internals.ts"
 import { isComposingInput, useComposedQuery } from "./composed-query.ts"
 import { isImeKeyPress } from "./ime.ts"
@@ -377,10 +382,24 @@ export function TagInput({
   const quietFocus = useRef(false)
   /** Always points at the latest `commitDraft` for the capture-phase form `submit` listener. */
   const commitDraftRef = useRef<() => void>(() => {})
+  /** True while a pointer button is pressed so blur defers committing until after `click`. */
+  const pointerDown = useRef(false)
+  /** Set when blur deferred a draft commit behind an active pointer press. */
+  const pendingBlurCommit = useRef(false)
+  /** Macrotask timer scheduled on `pointerup`/`pointercancel` so `click` fires before committing. */
+  const blurCommitTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const draft = useSignal("")
   const isOpen = useSignal(false)
   const activeIndex = useSignal(-1)
   const announcement = useSignal("")
+
+  const clearPendingBlurCommit = () => {
+    pendingBlurCommit.current = false
+    if (blurCommitTimer.current !== undefined) {
+      clearTimeout(blurCommitTimer.current)
+      blurCommitTimer.current = undefined
+    }
+  }
 
   // While an input method composes, the suggestions stay those of the text from before it began.
   const query = useComposedQuery(inputRef, draft.value, (text) => onTyped(text))
@@ -427,6 +446,34 @@ export function TagInput({
     return () => form.removeEventListener("submit", onFormSubmit, true)
   }, [])
 
+  // Track active pointer presses in the capture phase so blur caused by pressing a button outside
+  // the control can defer committing the draft until after `click` fires at the button's position.
+  useEffect(() => {
+    const onPointerDown = () => {
+      pointerDown.current = true
+    }
+    const onPointerEnd = () => {
+      pointerDown.current = false
+      if (!pendingBlurCommit.current) return
+      if (blurCommitTimer.current !== undefined) clearTimeout(blurCommitTimer.current)
+      blurCommitTimer.current = setTimeout(() => {
+        blurCommitTimer.current = undefined
+        if (!pendingBlurCommit.current) return
+        pendingBlurCommit.current = false
+        commitDraftRef.current()
+      }, 0)
+    }
+    globalThis.addEventListener("pointerdown", onPointerDown, true)
+    globalThis.addEventListener("pointerup", onPointerEnd, true)
+    globalThis.addEventListener("pointercancel", onPointerEnd, true)
+    return () => {
+      globalThis.removeEventListener("pointerdown", onPointerDown, true)
+      globalThis.removeEventListener("pointerup", onPointerEnd, true)
+      globalThis.removeEventListener("pointercancel", onPointerEnd, true)
+      clearPendingBlurCommit()
+    }
+  }, [])
+
   useDismiss(rootRef, isOpen.value, () => close())
 
   // Keep the highlighted suggestion on screen, as `Combobox` does.
@@ -468,6 +515,7 @@ export function TagInput({
 
   /** Commit any text left in the field as tags (splitting commas for pre-hydrated text). */
   const commitDraft = () => {
+    clearPendingBlurCommit()
     if (disabled || draft.value === "") return
     const parts = draftToTags(draft.value)
     const nextCount = parts.length > 0 ? add(parts) : value.length
@@ -613,16 +661,28 @@ export function TagInput({
               onTyped(text)
             }
           }}
-          onFocus={open}
+          onFocus={() => {
+            clearPendingBlurCommit()
+            open()
+          }}
           onClick={open}
           onKeyDown={handleKeyDown}
           onBlur={(event) => {
             const related = event.relatedTarget as Node | null
-            if (leavesTagInput(rootRef.current, related)) {
+            const leavesControl = leavesTagInput(rootRef.current, related)
+            const action = blurDraftAction(
+              leavesControl,
+              document.activeElement === event.currentTarget,
+              pointerDown.current,
+            )
+            if (leavesControl || leavesCombobox(event.currentTarget, related)) close()
+            if (action === "commit") {
               commitDraft()
-              close()
-            } else if (leavesCombobox(event.currentTarget, related)) {
-              close()
+            } else if (action === "defer") {
+              // Blank or comma-only drafts add no chip and cannot shift the layout, so clear them
+              // now rather than deferring past a required-form `invalid` refocus that cancels it.
+              if (draftToTags(draft.value).length === 0) commitDraft()
+              else pendingBlurCommit.current = true
             }
           }}
         />

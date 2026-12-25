@@ -198,4 +198,81 @@ export const specs: readonly Spec[] = [
       await tags.getByText("tags: work", { exact: true }).waitFor()
     },
   },
+  {
+    name:
+      "TagInput: clicking Save once submits when committing the draft wraps the field taller (#2136)",
+    pageId: "ui",
+    run: async (page) => {
+      const previous = page.viewportSize()
+      const form = page.locator(`[data-e2e="required-form"]`)
+      const input = form.locator("#guide-required-tags")
+      const field = input.locator("..")
+      const submits = form.locator(`[data-e2e="required-submits"]`)
+      const submit = form.locator(`[data-e2e="required-submit"]`)
+      try {
+        await page.setViewportSize({ width: 375, height: 812 })
+        await form.locator(`[data-e2e="required-reset"]`).click()
+        const base = Number(((await submits.textContent()) ?? "").replace("submits:", "").trim())
+        await form.locator("#guide-required-price").fill("12")
+        await form.locator("#guide-required-city").click()
+        await form.getByRole("option", { name: "Lisbon", exact: true }).click()
+        await form.getByRole("radio", { name: "Express", exact: true }).check()
+
+        const tag = "wrapping-tag-name-forces-second-row"
+        await input.click()
+        await input.pressSequentially(tag)
+        const before = await field.boundingBox()
+        if (before === null) throw new Error("TagInput field has no bounding box")
+
+        await submit.click()
+        await form.getByRole("button", { name: `Remove tag ${tag}`, exact: true }).waitFor()
+        await submits.getByText(`submits: ${base + 1}`, { exact: true }).waitFor()
+        const after = await field.boundingBox()
+        if (after === null) throw new Error("TagInput field has no bounding box after submit")
+        if (after.height <= before.height) {
+          throw new Error(
+            `expected field to wrap taller (${before.height} -> ${after.height})`,
+          )
+        }
+        const left = await input.inputValue()
+        if (left !== "") throw new Error(`Save click left "${left}" in the field`)
+      } finally {
+        await form.locator(`[data-e2e="required-reset"]`).click()
+        if (previous !== null) await page.setViewportSize(previous)
+      }
+    },
+  },
+  {
+    name: "TagInput: window blur keeps the draft uncommitted while input stays active (#2136)",
+    pageId: "ui",
+    run: async (page) => {
+      const card = page.locator("#demo-TagInput")
+      const input = card.locator("#guide-tag-input")
+      const tags = card.locator(`[data-e2e="controlled-value"]`)
+      await tags.getByText("tags: work", { exact: true }).waitFor()
+
+      await input.click()
+      await input.pressSequentially("draft")
+      const stayedActive = await input.evaluate((el) => {
+        const activeBefore = document.activeElement === el
+        el.dispatchEvent(new FocusEvent("blur", { relatedTarget: null }))
+        return activeBefore && document.activeElement === el
+      })
+      if (!stayedActive) throw new Error("input was not activeElement during simulated window blur")
+      await page.evaluate(() =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+        )
+      )
+      const kept = await input.inputValue()
+      if (kept !== "draft") throw new Error(`window blur left "${kept}" instead of "draft"`)
+      const tagsUnchanged = (await tags.innerText()).trim()
+      if (tagsUnchanged !== "tags: work") {
+        throw new Error(`window blur changed tags to "${tagsUnchanged}"`)
+      }
+
+      await input.fill("")
+      await input.blur()
+    },
+  },
 ]

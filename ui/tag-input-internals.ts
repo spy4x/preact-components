@@ -1,14 +1,15 @@
 /**
  * Small pure decisions behind `TagInput`: whether a required field is empty, whether focus left the
- * whole control, and how an uncommitted draft splits into tags. Apart from the component so they
- * can be tested without a browser. Not an entry point of the package: an app imports
- * `./tag-input.tsx` alone.
+ * whole control, what blur should do with a draft, and how an uncommitted draft splits into tags.
+ * Apart from the component so they can be tested without a browser. Not an entry point of the
+ * package: an app imports `./tag-input.tsx` alone.
  *
  * @module
  */
 
 /**
- * Whether a required `TagInput` has nothing to submit: no committed tags and only blank draft text.
+ * Whether a required `TagInput` has nothing to submit: no committed tags and no non-empty tags in
+ * the draft (including comma-only text such as `","`).
  *
  * Non-blank draft text counts as present because blur and form submit commit it as a tag, so the
  * browser must not refuse a submit with "Add at least one tag" while a tag is typed in the field.
@@ -18,7 +19,7 @@
  * @param draft The text currently in the input.
  */
 export function isTagInputMissing(required: boolean, tagCount: number, draft: string): boolean {
-  return required && tagCount === 0 && draft.trim() === ""
+  return required && tagCount === 0 && draftToTags(draft).length === 0
 }
 
 /**
@@ -37,6 +38,32 @@ export function leavesTagInput(
   relatedTarget: Node | null,
 ): boolean {
   return relatedTarget === null || (root !== null && !root.contains(relatedTarget))
+}
+
+/** What `onBlur` should do with uncommitted draft text. */
+export type BlurDraftAction = "commit" | "defer" | "none"
+
+/**
+ * Decide whether `onBlur` commits the draft immediately, defers it until after a pointer press
+ * finishes, or skips committing altogether.
+ *
+ * A window blur (Alt+Tab) leaves `document.activeElement` on the input itself, so it skips
+ * committing to avoid turning a half-typed word into a tag. A blur caused by pressing a pointer
+ * button outside the control defers committing until after `click`: committing synchronously
+ * between `mousedown` and `mouseup` can wrap the chips onto a new row and shift a submit button
+ * out from under the pointer.
+ *
+ * @param leavesControl Whether focus moved outside the control (or to `null`).
+ * @param isWindowBlur Whether `document.activeElement === event.currentTarget`.
+ * @param pointerDown Whether a pointer button is currently pressed.
+ */
+export function blurDraftAction(
+  leavesControl: boolean,
+  isWindowBlur: boolean,
+  pointerDown: boolean,
+): BlurDraftAction {
+  if (!leavesControl || isWindowBlur) return "none"
+  return pointerDown ? "defer" : "commit"
 }
 
 /**
