@@ -1679,9 +1679,9 @@ when it is on screen — only when both hold, and only once per submit: focus wa
 the moment the visitor submitted — a real click or keypress on the submit button leaves it there,
 a `form.requestSubmit()` called from outside the form, or a submit that started while focus was
 already elsewhere, does not — and the browser has since dropped focus to `<body>`, which is what
-disabling the fieldset for `"sending"` does. A region hidden from sighted people (`sr-only`, or a
-caller's class such as `SubscribeForm`'s while sending) never takes focus; the next status
-recovers it instead. The moment that recovery happens, the first condition is cleared, so a
+disabling the fieldset for `"sending"` does. A region hidden from sighted people (`sr-only`, a
+caller's class such as `SubscribeForm`'s while sending, or an empty region) never takes focus; the
+next status recovers it instead. The moment that recovery happens, the first condition is cleared, so a
 visitor who then clicks on plain text — landing on `<body>` again — and moves on to reading
 something else is not pulled back a second time once the same submit later reaches `done` or
 `failed`. A submit nobody focused, or a visitor who has moved focus somewhere specific of their
@@ -1696,8 +1696,8 @@ refused while the caller's `status` reads `"sending"`, as well as while the prom
 returned is outstanding, so a caller whose `onSubmit` returns at once is still guarded. An empty
 string for a key of `labels` makes the region say nothing in that status, and
 `labels={{ sending: "", done: "", failed: "" }}` silences it entirely, for a caller whose own text
-— the server's error, say — is the only message. The region still renders, empty, and still takes
-focus when the visitor's submit button is disabled under them.
+— the server's error, say — is the only message. The region still renders, empty, and does not
+take focus when the visitor's submit button is disabled under them.
 
 An empty required control says so in the app's language rather than the browser's. The browser's
 own check stays on, but when it reports a control whose value is missing and whose component set
