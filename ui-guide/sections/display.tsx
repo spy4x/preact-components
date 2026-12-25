@@ -3508,7 +3508,7 @@ const rows = [
   },
   KanbanBoard: {
     summary:
-      "Columns of cards a reader moves by touch, mouse or keyboard; the board reports each move through `onMove` and never reorders the data itself.",
+      "Columns of cards a reader moves by Move menu, touch, mouse or keyboard; the board reports each move through `onMove` and never reorders the data itself.",
     wide: true,
     props: [
       {
@@ -3520,23 +3520,24 @@ const rows = [
         name: "onMove",
         type: "(move: KanbanMove) => void",
         description:
-          "Called with `itemId`, `toColumn` and `toIndex` once per drop; `moveKanbanItem` applies it.",
+          "Called with `itemId`, `toColumn` and `toIndex` once per drop or Move-menu choice; `moveKanbanItem` applies it.",
       },
       {
         name: "onOpen",
         type: "(item) => void",
         description:
-          "Optional. A click that is not a drag, or Enter, opens the card; Space picks it up.",
+          "Optional. A click that is not a drag, or Enter, opens the card; Space picks it up. Omitted, a synthetic click (`detail === 0`) picks up or drops the card while a plain mouse click does nothing.",
       },
       {
         name: "itemLabel",
         type: "(item) => string",
-        description: "A card's name in the announcements.",
+        description: "A card's name in its Move menu and announcements.",
       },
       {
         name: "labels",
         type: "Partial<KanbanBoardLabels>",
-        description: "Overrides for the board's name, the instructions and every announcement.",
+        description:
+          "Overrides for the board's name, Move menu items (`moveMenu`, `moveUp`, `moveDown`, `moveTo`), instructions and announcements.",
       },
       {
         name: "headingLevel",
@@ -3829,6 +3830,7 @@ function KanbanBoardDemo() {
   const last = useSignal("none yet")
   const opened = useSignal("none yet")
   const refuse = useSignal(false)
+  const openOnClick = useSignal(true)
 
   // A browser spec changes the board's data while a card is held, as a live update would, without
   // moving focus: an event with `{ columns?: column ids, removeItem?: item id, moveItem?: { id,
@@ -3868,7 +3870,7 @@ function KanbanBoardDemo() {
           last.value = `${move.itemId} to ${move.toColumn} at ${move.toIndex}`
           if (!refuse.value) tasks.value = moveKanbanItem(tasks.value, move)
         }}
-        onOpen={(task) => opened.value = task.title}
+        onOpen={openOnClick.value ? (task) => opened.value = task.title : undefined}
       />
       <Cluster justify="between">
         <Stack gap="xs">
@@ -3876,6 +3878,13 @@ function KanbanBoardDemo() {
           <DemoNote e2e="kanban-opened">Last card opened through onOpen: {opened.value}</DemoNote>
         </Stack>
         <Cluster>
+          <Checkbox
+            data-e2e="kanban-open-toggle"
+            checked={openOnClick.value}
+            onChange={(event) => openOnClick.value = event.currentTarget.checked}
+          >
+            Open on click
+          </Checkbox>
           <Checkbox
             data-e2e="kanban-refuse"
             checked={refuse.value}
@@ -3892,6 +3901,7 @@ function KanbanBoardDemo() {
               last.value = "none yet"
               opened.value = "none yet"
               refuse.value = false
+              openOnClick.value = true
             }}
           >
             Reset

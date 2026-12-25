@@ -316,8 +316,12 @@ InlineEdit.savingLabel	23e39291d6135814
 KanbanBoard.board	4816cbfd74aa8297
 KanbanBoard.cancelled	94919f641d17c4de
 KanbanBoard.dropped	9c2013485a5a3852
-KanbanBoard.instructions	1d415da3bd52ac8d
-KanbanBoard.instructionsWithOpen	8853c5bbc1b4be10
+KanbanBoard.instructions	de92231206bc9545
+KanbanBoard.instructionsWithOpen	e5d6bb151afe1ecf
+KanbanBoard.moveDown	40bb50da160cdc21
+KanbanBoard.moveMenu	cf7aa1590caeaccc
+KanbanBoard.moveTo	e95aac3bf3d1e802
+KanbanBoard.moveUp	c66feb5eb8f217c7
 KanbanBoard.moved	d626a66dc4414215
 KanbanBoard.pickedUp	073f7bb2bf6b60d6
 KanbanBoard.roleDescription	fee0e2ef602726e7

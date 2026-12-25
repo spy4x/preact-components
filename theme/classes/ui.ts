@@ -970,6 +970,7 @@ export const CLASSES: readonly string[] = [
   "sm:mt-px",
   "sm:overflow-visible",
   "sm:overflow-y-auto",
+  "sm:p-1",
   "sm:p-6",
   "sm:p-8",
   "sm:pe-0",
