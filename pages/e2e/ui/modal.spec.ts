@@ -1,7 +1,6 @@
-import { AxeBuilder } from "@axe-core/playwright"
 import type { Locator, Page } from "playwright-core"
 import type { Spec } from "../runner.ts"
-import { axeCleanIn } from "../axe-clean.ts"
+import { axeCleanIn, axeCleanPassesIn } from "../axe-clean.ts"
 /** A field in the Modal card's form dialog that opens a popup, and how a spec opens it. */
 interface PopupField {
   /** The component, in the spec's name. */
@@ -1227,11 +1226,13 @@ export const specs: readonly Spec[] = [
         }
       })
       if (
-        beforeEscape.bodyTabIndex !== null || beforeEscape.bodyRole !== null ||
-        beforeEscape.bodyLabelledBy !== null
+        !beforeEscape.onBody || beforeEscape.bodyTabIndex !== null ||
+        beforeEscape.bodyRole !== null || beforeEscape.bodyLabelledBy !== null
       ) {
         throw new Error(
-          `loaded short dialog body kept scroll attributes: ${JSON.stringify(beforeEscape)}`,
+          `loaded short dialog body kept scroll attributes or did not drop focus to body: ${
+            JSON.stringify(beforeEscape)
+          }`,
         )
       }
       await page.keyboard.press("Escape")
@@ -1280,7 +1281,7 @@ export const specs: readonly Spec[] = [
     pageId: "ui",
     colorScheme,
     run: async (page) => {
-      await page.setViewportSize({ width: 1280, height: 500 })
+      await page.setViewportSize({ width: 1280, height: 528 })
       if (colorScheme === "dark") {
         await page.locator("html.dark").waitFor({ state: "attached" })
       }
@@ -1308,68 +1309,10 @@ export const specs: readonly Spec[] = [
         throw new Error(`expected no focusable elements in list body: ${JSON.stringify(state)}`)
       }
       await dialog.getByRole("switch", { name: "Show hints" }).waitFor()
-      // Scan header and footer with `axeCleanIn`, then scan the whole dialog so
-      // `scrollable-region-focusable` and every other rule run on the overflowing body while only
-      // rows clipped across the scroll edge are allowed in `incomplete` for `color-contrast`.
-      await axeCleanIn(page, [
-        `dialog[data-e2e="guide-modal-list"] > header`,
-        `dialog[data-e2e="guide-modal-list"] > footer`,
-      ])
-      const modalStyle = await page.addStyleTag({
-        content: "body { visibility: hidden !important; } " +
-          "dialog:modal { visibility: visible !important; }",
-      })
-      const result = await new AxeBuilder({ page })
-        .include(`dialog[data-e2e="guide-modal-list"]`)
-        .analyze()
-        .finally(() => modalStyle.evaluate((el) => el.parentNode?.removeChild(el)))
-      if (result.violations.length > 0) {
-        throw new Error(
-          `guide-modal-list (${colorScheme}): ` +
-            result.violations.map((rule) => `${rule.id}: ${rule.help}`).join("; "),
-        )
-      }
-      if (!result.passes.some((rule) => rule.id === "scrollable-region-focusable")) {
+      const passes = await axeCleanPassesIn(page, `dialog[data-e2e="guide-modal-list"]`)
+      if (!passes.some((rule) => rule.id === "scrollable-region-focusable")) {
         throw new Error(
           `axe did not pass scrollable-region-focusable on guide-modal-list (${colorScheme})`,
-        )
-      }
-      if (!result.passes.some((rule) => rule.id === "color-contrast")) {
-        throw new Error(`axe did not pass color-contrast on guide-modal-list (${colorScheme})`)
-      }
-      const incompleteNodes = result.incomplete
-        .filter((rule) => rule.id === "color-contrast")
-        .flatMap((rule) =>
-          rule.nodes.map((node) => ({
-            target: node.target.map(String),
-            reason: node.any[0]?.message ?? "",
-          }))
-        )
-      const unclippedIncomplete = await dialog.evaluate(
-        (el, entries: { target: string[]; reason: string }[]) => {
-          const body = el.querySelector<HTMLElement>(":scope > div")!
-          const bodyRect = body.getBoundingClientRect()
-          return entries.flatMap((entry) => {
-            const node = entry.target.length === 1 ? document.querySelector(entry.target[0]) : null
-            if (!node || !body.contains(node)) return [{ ...entry, inBody: false }]
-            const r = node.getBoundingClientRect()
-            if (r.bottom > bodyRect.bottom || r.top < bodyRect.top) return []
-            return [{
-              ...entry,
-              inBody: true,
-              top: r.top,
-              bottom: r.bottom,
-              bodyTop: bodyRect.top,
-              bodyBottom: bodyRect.bottom,
-            }]
-          })
-        },
-        incompleteNodes,
-      )
-      if (unclippedIncomplete.length > 0) {
-        throw new Error(
-          `axe could not decide colour contrast on unclipped nodes in guide-modal-list ` +
-            `(${colorScheme}): ${JSON.stringify(unclippedIncomplete)}`,
         )
       }
       if (

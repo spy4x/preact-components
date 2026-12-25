@@ -120,10 +120,37 @@ export async function axeCleanPassesIn(
   }
   const unsure = incomplete.filter((rule) => rule.id === "color-contrast")
   if (unsure.length > 0) {
-    throw new Error(
-      `${name}: axe could not decide colour contrast on ` +
-        `${unsure[0].nodes.map((node) => node.target.join(" ")).join(", ")}`,
-    )
+    // Nodes clipped across an overflowing `overflow: auto|scroll` container's edge are reported as
+    // `incomplete` by axe-core (`elmPartiallyObscuring` against a sibling footer or the scroll
+    // box edge); keep throwing for every unclipped node.
+    const targets = unsure.flatMap((rule) => rule.nodes.map((node) => node.target.map(String)))
+    const unclipped = await page.evaluate((list) => {
+      const isScroll = (value: string) => value === "auto" || value === "scroll"
+      const isClippedByScroller = (el: Element): boolean => {
+        const rect = el.getBoundingClientRect()
+        for (let p = el.parentElement; p; p = p.parentElement) {
+          const style = getComputedStyle(p)
+          const scrollsY = isScroll(style.overflowY) && p.scrollHeight > p.clientHeight
+          const scrollsX = isScroll(style.overflowX) && p.scrollWidth > p.clientWidth
+          if (!scrollsY && !scrollsX) continue
+          const box = p.getBoundingClientRect()
+          if (scrollsY && (rect.bottom > box.bottom || rect.top < box.top)) return true
+          if (scrollsX && (rect.right > box.right || rect.left < box.left)) return true
+        }
+        return false
+      }
+      return list.filter((sel) => {
+        if (sel.length !== 1) return true
+        const el = document.querySelector(sel[0])
+        return !el || !isClippedByScroller(el)
+      })
+    }, targets)
+    if (unclipped.length > 0) {
+      throw new Error(
+        `${name}: axe could not decide colour contrast on ` +
+          `${unclipped.map((target) => target.join(" ")).join(", ")}`,
+      )
+    }
   }
   if (!passes.some((rule) => rule.id === "color-contrast")) {
     throw new Error(`axe did not measure colour contrast in ${name}`)
