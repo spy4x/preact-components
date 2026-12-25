@@ -3085,7 +3085,7 @@ export const specs: readonly Spec[] = [
       const misplaced = lines.slice(0, -1)
         .filter((line, index) => !line.endsWith("@") && !lines[index + 1].startsWith("."))
       if (misplaced.length > 0) throw new Error(`a line ends mid-part: ${seen}`)
-      const axe = await expectAxeClean(page, `${APP} [data-e2e="rail-shell-dialog"]`)
+      const axe = await axeCleanIn(page, `${APP} [data-e2e="rail-shell-dialog"]`)
       return `${seen}; ${axe}`
     },
   },
