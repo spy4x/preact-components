@@ -70,6 +70,236 @@ function gridTops(html: string): number[] {
     .map(([, top]) => Number(top))
 }
 
+/** A minimal DOM node for mounting `LineChart` and counting DOM mutations in unit tests. */
+class FakeNode {
+  nodeType: number
+  tagName: string
+  #data = ""
+  childNodes: FakeNode[] = []
+  parentNode: FakeNode | null = null
+  attributes = new Map<string, string>()
+  style: Record<string, string> = {}
+  dataset: Record<string, string> = {}
+  className = ""
+  offsetWidth = 100
+  offsetHeight = 40
+  clientWidth = 200
+  clientHeight = 200
+  onfocus = null
+  listeners = new Map<string, ((event: unknown) => void)[]>()
+  onMutate?: (node: FakeNode, kind: string, detail?: string) => void
+
+  constructor(
+    tagName: string,
+    nodeType = 1,
+    onMutate?: (node: FakeNode, kind: string, detail?: string) => void,
+  ) {
+    this.tagName = tagName
+    this.nodeType = nodeType
+    this.onMutate = onMutate
+  }
+
+  get data(): string {
+    return this.#data
+  }
+  set data(value: string) {
+    this.#data = value
+    this.onMutate?.(this, "data")
+  }
+  get firstChild(): FakeNode | null {
+    return this.childNodes[0] ?? null
+  }
+  get nextSibling(): FakeNode | null {
+    if (!this.parentNode) return null
+    const idx = this.parentNode.childNodes.indexOf(this)
+    return this.parentNode.childNodes[idx + 1] ?? null
+  }
+  get textContent(): string {
+    if (this.nodeType === 3) return this.#data
+    return this.childNodes.map((child) => child.textContent).join("")
+  }
+  appendChild(child: FakeNode): FakeNode {
+    return this.insertBefore(child, null)
+  }
+  insertBefore(child: FakeNode, before: FakeNode | null): FakeNode {
+    child.parentNode?.removeChild(child)
+    child.parentNode = this
+    const idx = before ? this.childNodes.indexOf(before) : -1
+    if (idx === -1) this.childNodes.push(child)
+    else this.childNodes.splice(idx, 0, child)
+    this.onMutate?.(this, "insertBefore")
+    return child
+  }
+  removeChild(child: FakeNode): FakeNode {
+    const idx = this.childNodes.indexOf(child)
+    if (idx >= 0) this.childNodes.splice(idx, 1)
+    child.parentNode = null
+    this.onMutate?.(this, "removeChild")
+    return child
+  }
+  setAttribute(name: string, value: string): void {
+    const str = String(value)
+    this.attributes.set(name, str)
+    if (name === "class") this.className = str
+    this.onMutate?.(this, "setAttribute", name)
+  }
+  setAttributeNS(_ns: string, name: string, value: string): void {
+    this.setAttribute(name, value)
+  }
+  removeAttribute(name: string): void {
+    this.attributes.delete(name)
+    if (name === "class") this.className = ""
+    this.onMutate?.(this, "removeAttribute", name)
+  }
+  removeAttributeNS(_ns: string, name: string): void {
+    this.removeAttribute(name)
+  }
+  getAttribute(name: string): string | null {
+    return this.attributes.get(name) ?? null
+  }
+  addEventListener(name: string, handler: (event: unknown) => void): void {
+    const list = this.listeners.get(name) ?? []
+    list.push(handler)
+    this.listeners.set(name, list)
+  }
+  removeEventListener(name: string, handler: (event: unknown) => void): void {
+    const list = this.listeners.get(name) ?? []
+    this.listeners.set(name, list.filter((fn) => fn !== handler))
+  }
+  getBoundingClientRect(): {
+    left: number
+    top: number
+    right: number
+    bottom: number
+    width: number
+    height: number
+  } {
+    return { left: 0, top: 0, right: 300, bottom: 200, width: 300, height: 200 }
+  }
+  findAll(predicate: (node: FakeNode) => boolean, out: FakeNode[] = []): FakeNode[] {
+    if (predicate(this)) out.push(this)
+    for (const child of this.childNodes) child.findAll(predicate, out)
+    return out
+  }
+}
+
+function isInsideTable(node: FakeNode): boolean {
+  let cursor: FakeNode | null = node
+  while (cursor) {
+    if (cursor.tagName === "table") return true
+    cursor = cursor.parentNode
+  }
+  return false
+}
+
+const TABLE_TAGS = new Set(["table", "tr", "th", "td"])
+
+interface MutationCounts {
+  pathUpdates: number
+  tableUpdates: number
+  styleAttrWrites: number
+  tooltipUpdates: number
+}
+
+/** Installs a fake `document` for one test, returning mutation counters and a `reset` function. */
+function withFakeDocument(
+  run: (ctx: {
+    body: FakeNode
+    counts: MutationCounts
+    resetCounts: () => void
+  }) => void,
+): void {
+  const counts: MutationCounts = {
+    pathUpdates: 0,
+    tableUpdates: 0,
+    styleAttrWrites: 0,
+    tooltipUpdates: 0,
+  }
+  const onMutate = (node: FakeNode, kind: string, detail?: string) => {
+    if (kind === "setAttribute" && detail === "style") counts.styleAttrWrites++
+    if (node.tagName === "path" && (kind === "setAttribute" || kind === "removeAttribute")) {
+      counts.pathUpdates++
+    }
+    if (isInsideTable(node)) counts.tableUpdates++
+    let cursor: FakeNode | null = node
+    while (cursor) {
+      if (cursor.getAttribute("data-chart-tooltip") !== null) {
+        counts.tooltipUpdates++
+        break
+      }
+      cursor = cursor.parentNode
+    }
+  }
+  const body = new FakeNode("body", 1, onMutate)
+  const savedDocument = (globalThis as { document?: unknown }).document
+  ;(globalThis as { document?: unknown }).document = {
+    body,
+    documentElement: { clientWidth: 800, clientHeight: 600 },
+    createElement: (tag: string) => {
+      if (TABLE_TAGS.has(tag)) counts.tableUpdates++
+      return new FakeNode(tag, 1, onMutate)
+    },
+    createElementNS: (_ns: string, tag: string) => {
+      if (tag === "path") counts.pathUpdates++
+      return new FakeNode(tag, 1, onMutate)
+    },
+    createTextNode: (text: string) => {
+      const node = new FakeNode("#text", 3, onMutate)
+      node.data = text
+      return node
+    },
+  }
+  const resetCounts = () => {
+    counts.pathUpdates = 0
+    counts.tableUpdates = 0
+    counts.styleAttrWrites = 0
+    counts.tooltipUpdates = 0
+  }
+  try {
+    run({ body, counts, resetCounts })
+  } finally {
+    ;(globalThis as { document?: unknown }).document = savedDocument
+  }
+}
+
+/** Dispatches a registered event on a `FakeNode`, failing if no matching listener exists. */
+function fire(
+  node: FakeNode,
+  names: readonly string[],
+  event: Record<string, unknown> = {},
+): void {
+  for (const name of names) {
+    const lower = name.toLowerCase()
+    const entry = [...node.listeners.entries()].find(([key]) => key.toLowerCase() === lower)
+    if (entry && entry[1].length > 0) {
+      act(() => {
+        for (const handler of entry[1]) handler.call(node, { type: entry[0], ...event })
+      })
+      return
+    }
+  }
+  throw new Error(
+    `no listener for ${names.join("/")}; got ${[...node.listeners.keys()].join(", ")}`,
+  )
+}
+
+/** `pointsPerSeries` points per series across two named series. */
+function largeDataset(pointsPerSeries: number): LineSeries[] {
+  return [
+    {
+      name: "Primary",
+      points: Array.from({ length: pointsPerSeries }, (_, i) => ({ x: `P${i}`, y: i })),
+    },
+    {
+      name: "Secondary",
+      points: Array.from({ length: pointsPerSeries }, (_, i) => ({
+        x: `P${i}`,
+        y: pointsPerSeries - i,
+      })),
+    },
+  ]
+}
+
 describe("LineChart", () => {
   it("renders without inline styles under style-src 'self' across states and custom colours", () => {
     const empty = render(<LineChart series={[]} textColor="plum" />)
@@ -809,99 +1039,7 @@ describe("LineChart", () => {
   })
 
   it("writes CSSOM styles on mount, on prop changes, and for active crosshair, dots and tooltip", () => {
-    class FakeNode {
-      nodeType: number
-      tagName: string
-      data = ""
-      childNodes: FakeNode[] = []
-      parentNode: FakeNode | null = null
-      attributes = new Map<string, string>()
-      style: Record<string, string> = {}
-      dataset: Record<string, string> = {}
-      className = ""
-      offsetWidth = 100
-      offsetHeight = 40
-      clientWidth = 200
-      clientHeight = 200
-      onfocus = null
-      listeners = new Map<string, ((event: unknown) => void)[]>()
-      constructor(tagName: string, nodeType = 1) {
-        this.tagName = tagName
-        this.nodeType = nodeType
-      }
-      get firstChild(): FakeNode | null {
-        return this.childNodes[0] ?? null
-      }
-      get nextSibling(): FakeNode | null {
-        if (!this.parentNode) return null
-        const idx = this.parentNode.childNodes.indexOf(this)
-        return this.parentNode.childNodes[idx + 1] ?? null
-      }
-      appendChild(child: FakeNode) {
-        return this.insertBefore(child, null)
-      }
-      insertBefore(child: FakeNode, before: FakeNode | null) {
-        child.parentNode?.removeChild(child)
-        child.parentNode = this
-        const idx = before ? this.childNodes.indexOf(before) : -1
-        if (idx === -1) this.childNodes.push(child)
-        else this.childNodes.splice(idx, 0, child)
-        return child
-      }
-      removeChild(child: FakeNode) {
-        const idx = this.childNodes.indexOf(child)
-        if (idx >= 0) this.childNodes.splice(idx, 1)
-        child.parentNode = null
-        return child
-      }
-      setAttribute(name: string, value: string) {
-        this.attributes.set(name, String(value))
-      }
-      setAttributeNS(_ns: string, name: string, value: string) {
-        this.setAttribute(name, value)
-      }
-      removeAttribute(name: string) {
-        this.attributes.delete(name)
-      }
-      removeAttributeNS(_ns: string, name: string) {
-        this.removeAttribute(name)
-      }
-      getAttribute(name: string) {
-        return this.attributes.get(name) ?? null
-      }
-      addEventListener(name: string, handler: (event: unknown) => void) {
-        const list = this.listeners.get(name) ?? []
-        list.push(handler)
-        this.listeners.set(name, list)
-      }
-      removeEventListener(name: string, handler: (event: unknown) => void) {
-        const list = this.listeners.get(name) ?? []
-        this.listeners.set(name, list.filter((fn) => fn !== handler))
-      }
-      getBoundingClientRect() {
-        return { left: 0, top: 0, right: 300, bottom: 200, width: 300, height: 200 }
-      }
-      findAll(predicate: (node: FakeNode) => boolean, out: FakeNode[] = []): FakeNode[] {
-        if (predicate(this)) out.push(this)
-        for (const child of this.childNodes) child.findAll(predicate, out)
-        return out
-      }
-    }
-
-    const body = new FakeNode("body")
-    const savedDocument = (globalThis as { document?: unknown }).document
-    ;(globalThis as { document?: unknown }).document = {
-      body,
-      documentElement: { clientWidth: 800, clientHeight: 600 },
-      createElement: (tag: string) => new FakeNode(tag),
-      createElementNS: (_ns: string, tag: string) => new FakeNode(tag),
-      createTextNode: (text: string) => {
-        const node = new FakeNode("#text", 3)
-        node.data = text
-        return node
-      },
-    }
-    try {
+    withFakeDocument(({ body }) => {
       const host = document.body
       act(() => {
         mount(
@@ -938,14 +1076,7 @@ describe("LineChart", () => {
       expect(refLine.childNodes[0].getAttribute("color")).toBe("plum")
 
       // Focus the plot to render crosshair, active dot and visible tooltip.
-      act(() => {
-        const focusHandlers = plot.listeners.get("focusin") ?? plot.listeners.get("focus") ?? []
-        if (focusHandlers.length === 0) {
-          throw new Error(`no focus listener; got ${[...plot.listeners.keys()].join(", ")}`)
-        }
-        const type = plot.listeners.has("focusin") ? "focusin" : "focus"
-        for (const handler of focusHandlers) handler.call(plot, { type })
-      })
+      fire(plot, ["focusin", "focus"])
       const crosshair = body.findAll((node) =>
         node.getAttribute("data-chart-crosshair") !== null
       )[0]
@@ -978,6 +1109,7 @@ describe("LineChart", () => {
             referenceColor="tomato"
             referenceLabel="Goal"
             colors={["purple"]}
+            valueFormat={(value) => `$${value}`}
           />,
           host,
         )
@@ -996,10 +1128,224 @@ describe("LineChart", () => {
       expect(activeDot.childNodes[1].getAttribute("color")).toBe("purple")
       expect(tooltip.childNodes[0].getAttribute("color")).toBe("var(--surface)")
       expect(tooltip.childNodes[1].getAttribute("color")).toBe("var(--axis)")
+      expect(tooltip.textContent).toContain("$0")
       expect(plot.findAll((node) => node.getAttribute("color") === "var(--grid)").length)
         .toBeGreaterThan(0)
-    } finally {
-      ;(globalThis as { document?: unknown }).document = savedDocument
-    }
+    })
+  })
+
+  it("does not re-render paths or the table when stepping the pointer across 1,000 points", () => {
+    withFakeDocument(({ body, counts, resetCounts }) => {
+      const series = largeDataset(500)
+      let formatCalls = 0
+      const valueFormat = (value: number) => {
+        formatCalls++
+        return `${value}`
+      }
+      act(() => {
+        mount(
+          <LineChart series={series} yDomain={[0, 500]} valueFormat={valueFormat} />,
+          document.body,
+        )
+      })
+      const plot = body.findAll((node) => node.getAttribute("data-chart-plot") !== null)[0]
+      const steps = 10
+      formatCalls = 0
+      resetCounts()
+
+      for (let i = 0; i < steps; i++) {
+        // Spread pointer steps across 10 distinct slots on the 300 px wide plot.
+        fire(plot, ["pointermove"], { clientX: 15 + i * 30 })
+      }
+      expect({
+        formatCallsPerStep: formatCalls / steps,
+        pathUpdates: counts.pathUpdates,
+        tableUpdates: counts.tableUpdates,
+        styleAttrWrites: counts.styleAttrWrites,
+      }).toEqual({
+        formatCallsPerStep: series.length,
+        pathUpdates: 0,
+        tableUpdates: 0,
+        styleAttrWrites: 0,
+      })
+
+      const tooltip = body.findAll((node) => node.getAttribute("data-chart-tooltip") !== null)[0]
+      expect(tooltip.className).not.toContain("invisible")
+      expect(tooltip.textContent).toContain("P474")
+    })
+  })
+
+  it("treats a pointer move within the same slot as a no-op", () => {
+    withFakeDocument(({ body, counts, resetCounts }) => {
+      let formatCalls = 0
+      const valueFormat = (value: number) => {
+        formatCalls++
+        return `${value}`
+      }
+      act(() => {
+        mount(<LineChart series={largeDataset(50)} valueFormat={valueFormat} />, document.body)
+      })
+      const plot = body.findAll((node) => node.getAttribute("data-chart-plot") !== null)[0]
+      fire(plot, ["pointermove"], { clientX: 60 })
+      formatCalls = 0
+      resetCounts()
+
+      fire(plot, ["pointermove"], { clientX: 60 })
+      expect({
+        formatCalls,
+        tooltipUpdates: counts.tooltipUpdates,
+        pathUpdates: counts.pathUpdates,
+        tableUpdates: counts.tableUpdates,
+      }).toEqual({
+        formatCalls: 0,
+        tooltipUpdates: 0,
+        pathUpdates: 0,
+        tableUpdates: 0,
+      })
+    })
+  })
+
+  it("keeps the active point on touch pointerleave and clears it on mouse pointerleave", () => {
+    withFakeDocument(({ body }) => {
+      act(() => {
+        mount(<LineChart series={twoPoints} />, document.body)
+      })
+      const plot = body.findAll((node) => node.getAttribute("data-chart-plot") !== null)[0]
+      const tooltip = body.findAll((node) => node.getAttribute("data-chart-tooltip") !== null)[0]
+
+      fire(plot, ["pointerdown"], { clientX: 300 })
+      expect(tooltip.className).not.toContain("invisible")
+      expect(tooltip.textContent).toContain("Feb")
+
+      fire(plot, ["pointerleave"], { pointerType: "touch" })
+      expect(tooltip.className).not.toContain("invisible")
+      expect(body.findAll((node) => node.getAttribute("data-chart-crosshair") !== null))
+        .toHaveLength(
+          1,
+        )
+
+      fire(plot, ["pointerleave"], { pointerType: "mouse" })
+      expect(tooltip.className).toContain("invisible")
+      expect(body.findAll((node) => node.getAttribute("data-chart-crosshair") !== null))
+        .toHaveLength(
+          0,
+        )
+    })
+  })
+
+  it("steps through points with the keyboard without updating paths or the table", () => {
+    withFakeDocument(({ body, counts, resetCounts }) => {
+      const series: LineSeries[] = [{
+        name: "Runs",
+        points: ["a", "b", "c", "d"].map((x, y) => ({ x, y })),
+      }]
+      let formatCalls = 0
+      const valueFormat = (value: number) => {
+        formatCalls++
+        return `${value}`
+      }
+      act(() => {
+        mount(<LineChart series={series} valueFormat={valueFormat} />, document.body)
+      })
+      const plot = body.findAll((node) => node.getAttribute("data-chart-plot") !== null)[0]
+      const tooltip = body.findAll((node) => node.getAttribute("data-chart-tooltip") !== null)[0]
+      formatCalls = 0
+      resetCounts()
+
+      const press = (key: string) => {
+        let prevented = false
+        fire(plot, ["keydown"], {
+          key,
+          preventDefault: () => {
+            prevented = true
+          },
+        })
+        expect(prevented).toBe(true)
+      }
+
+      fire(plot, ["focusin", "focus"])
+      expect(tooltip.textContent).toContain("a")
+      press("ArrowRight")
+      expect(tooltip.textContent).toContain("b")
+      press("ArrowDown")
+      expect(tooltip.textContent).toContain("c")
+      press("End")
+      expect(tooltip.textContent).toContain("d")
+      press("ArrowLeft")
+      expect(tooltip.textContent).toContain("c")
+      press("ArrowUp")
+      expect(tooltip.textContent).toContain("b")
+      press("Home")
+      expect(tooltip.textContent).toContain("a")
+      press("Escape")
+      expect(tooltip.className).toContain("invisible")
+      fire(plot, ["focusin", "focus"])
+      expect(tooltip.className).not.toContain("invisible")
+      fire(plot, ["focusout", "blur"])
+      expect(tooltip.className).toContain("invisible")
+      // 8 active steps (focus, 6 arrows/home/end, focus) format 1 series value each; Escape and
+      // blur format none.
+      expect({ formatCalls, pathUpdates: counts.pathUpdates, tableUpdates: counts.tableUpdates })
+        .toEqual({ formatCalls: 8, pathUpdates: 0, tableUpdates: 0 })
+    })
+  })
+
+  it("clamps the active point to none when the series shrinks past it", () => {
+    withFakeDocument(({ body }) => {
+      const five: LineSeries[] = [{
+        name: "Runs",
+        points: ["a", "b", "c", "d", "e"].map((x, y) => ({ x, y })),
+      }]
+      const two: LineSeries[] = [{
+        name: "Runs",
+        points: ["x", "y"].map((x, y) => ({ x, y })),
+      }]
+      act(() => {
+        mount(<LineChart series={five} />, document.body)
+      })
+      const plot = body.findAll((node) => node.getAttribute("data-chart-plot") !== null)[0]
+      const tooltip = body.findAll((node) => node.getAttribute("data-chart-tooltip") !== null)[0]
+      fire(plot, ["focusin", "focus"])
+      fire(plot, ["keydown"], { key: "End", preventDefault: () => {} })
+      expect(tooltip.textContent).toContain("e")
+
+      act(() => {
+        mount(<LineChart series={two} />, document.body)
+      })
+      expect(tooltip.className).toContain("invisible")
+      expect(body.findAll((node) => node.getAttribute("data-chart-crosshair") !== null))
+        .toHaveLength(
+          0,
+        )
+
+      fire(plot, ["keydown"], { key: "ArrowRight", preventDefault: () => {} })
+      expect(tooltip.className).not.toContain("invisible")
+      expect(tooltip.textContent).toContain("x")
+    })
+  })
+
+  it("updates the tooltip without a data table and across empty-to-data transitions", () => {
+    withFakeDocument(({ body, counts, resetCounts }) => {
+      act(() => {
+        mount(<LineChart series={[]} dataTable={false} />, document.body)
+      })
+      expect(body.textContent).toContain("No data")
+
+      act(() => {
+        mount(<LineChart series={twoPoints} dataTable={false} />, document.body)
+      })
+      const plot = body.findAll((node) => node.getAttribute("data-chart-plot") !== null)[0]
+      const tooltip = body.findAll((node) => node.getAttribute("data-chart-tooltip") !== null)[0]
+      resetCounts()
+      fire(plot, ["pointermove"], { clientX: 300 })
+      expect(tooltip.className).not.toContain("invisible")
+      expect(tooltip.textContent).toContain("Feb")
+      expect(counts.pathUpdates).toBe(0)
+
+      act(() => {
+        mount(<LineChart series={[]} dataTable={false} />, document.body)
+      })
+      expect(body.textContent).toContain("No data")
+    })
   })
 })

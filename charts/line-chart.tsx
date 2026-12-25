@@ -293,20 +293,20 @@ export function LineChart({
   }, { chartLabel: ["count"] })
   const rootRef = useRef<HTMLDivElement>(null)
   const areaRef = useRef<HTMLDivElement>(null)
-  const tooltipRef = useRef<HTMLDivElement>(null)
   const labelRowRef = useRef<HTMLDivElement>(null)
+  const hoverRef = useRef<HoverStore | null>(null)
+  if (!hoverRef.current) hoverRef.current = createHoverStore()
+  const hover = hoverRef.current
   // The server cannot measure, so the first render assumes a phone's axis; the browser then
   // measures the real one and keeps as many labels as fit it.
   const [labelWidth, setLabelWidth] = useState(ASSUMED_LABEL_WIDTH)
   const [interactive, setInteractive] = useState(false)
-  const [chosen, setActive] = useState<number | null>(null)
   useEffect(() => setInteractive(true), [])
 
   const isDefined = (value: number | null | undefined): value is number =>
     typeof value === "number" && Number.isFinite(value) && !(ignoreZeroes && value === 0)
 
-  // Slots carry a formatted heading per point; they change only with the data and its format, not
-  // with each pointer step that re-renders the chart.
+  // Slots carry a formatted heading per point; keep them stable across unrelated parent re-renders.
   const { slots, step } = useMemo(
     () => buildSlots(series, xAxis, { xFormat, timeZone, locale }),
     [series, xAxis, xFormat, timeZone, locale],
@@ -377,9 +377,6 @@ export function LineChart({
   const bridged = lines.some((line) => bridges(line.values, isDefined).length > 0)
   const legend = showLegend ?? series.length > 1
 
-  // A point chosen before the data shrank may no longer exist; it then counts as none.
-  const active = chosen !== null && chosen < slots.length ? chosen : null
-
   const pick = (clientX: number): number | null => {
     const area = areaRef.current
     if (!area || slots.length === 0) return null
@@ -393,25 +390,11 @@ export function LineChart({
   }
 
   const onKeyDown = (event: KeyboardEvent) => {
-    const next = stepIndex(event.key, active, slots.length)
+    const next = stepIndex(event.key, clampActive(hover.active, slots.length), slots.length)
     if (next === undefined) return
     event.preventDefault()
-    setActive(next)
+    hover.set(next)
   }
-
-  useLayoutEffect(() => {
-    const root = rootRef.current
-    const area = areaRef.current
-    const tooltip = tooltipRef.current
-    if (active === null || !root || !area || !tooltip) return
-    const box = area.getBoundingClientRect()
-    const values = lines.map((line) => line.values[active]).filter(isDefined)
-    const top = values.length > 0 ? Math.min(...values.map(toFraction)) : 0.5
-    positionTooltip(root, tooltip, {
-      x: box.left + slots[active].position * box.width,
-      y: box.top + top * box.height,
-    })
-  })
 
   const textP = styleProps({ color: textColor })
   const gutterPx = `${gutter}px`
@@ -428,8 +411,18 @@ export function LineChart({
     )
   }
 
-  const activeSlot = active === null ? undefined : slots[active]
-  const activeLeft = activeSlot ? percent(activeSlot.position) : ""
+  const hoverView: HoverView = {
+    slots,
+    lines,
+    isDefined,
+    toFraction,
+    yFormat,
+    textColor,
+    surfaceColor,
+    axisColor,
+    rootRef,
+    areaRef,
+  }
 
   return (
     <div
@@ -462,13 +455,13 @@ export function LineChart({
           aria-label={interactive ? `${label}. ${keyboardHint}` : label}
           tabIndex={interactive && slots.length > 0 ? 0 : undefined}
           data-chart-plot=""
-          onPointerMove={(event) => setActive(pick(event.clientX))}
-          onPointerDown={(event) => setActive(pick(event.clientX))}
+          onPointerMove={(event) => hover.set(pick(event.clientX))}
+          onPointerDown={(event) => hover.set(pick(event.clientX))}
           onPointerLeave={(event) => {
-            if (event.pointerType !== "touch") setActive(null)
+            if (event.pointerType !== "touch") hover.set(null)
           }}
-          onFocus={() => setActive((current) => current ?? 0)}
-          onBlur={() => setActive(null)}
+          onFocus={() => hover.set(clampActive(hover.active, slots.length) ?? 0)}
+          onBlur={() => hover.set(null)}
           onKeyDown={onKeyDown}
         >
           {paint(surfaceColor, `${FULL_BG_CLASS} rounded-sm`)}
@@ -564,37 +557,7 @@ export function LineChart({
                 )
                 : null
             )}
-            {activeSlot
-              ? (
-                <>
-                  <svg
-                    aria-hidden="true"
-                    {...{ color: textColor }}
-                    class={`pointer-events-none absolute inset-y-0 h-full w-px -translate-x-1/2 bg-current ${LEFT_CLASS}`}
-                    {...styleProps({ left: activeLeft })}
-                    data-chart-crosshair=""
-                  />
-                  {lines.map((line, lineIndex) => {
-                    const value = line.values[active as number]
-                    return isDefined(value)
-                      ? (
-                        <span
-                          key={`active-${lineIndex}`}
-                          class={`pointer-events-none size-3 ${POS_CLASS}`}
-                          {...styleProps({
-                            left: activeLeft,
-                            top: topOf(value),
-                          })}
-                        >
-                          {paint(surfaceColor, DOT_BG_CLASS)}
-                          {paint(line.color, `absolute inset-0 ${DOT_RING_CLASS}`)}
-                        </span>
-                      )
-                      : null
-                  })}
-                </>
-              )
-              : null}
+            <LineChartCrosshair hover={hover} view={hoverView} />
           </div>
           {isLoading
             ? (
@@ -694,32 +657,7 @@ export function LineChart({
           </div>
         )
         : null}
-      <div
-        ref={tooltipRef}
-        class={activeSlot === undefined ? `invisible ${TOOLTIP_CLASSES}` : TOOLTIP_CLASSES}
-        role="status"
-        data-chart-tooltip=""
-      >
-        {paint(surfaceColor, `${ROUND_MD_CLASS} bg-current`)}
-        {paint(axisColor, `${ROUND_MD_CLASS} border border-current`)}
-        {activeSlot
-          ? (
-            <>
-              <strong class="font-medium">{activeSlot.label}</strong>
-              {lines.map((line, lineIndex) => {
-                const value = line.values[active as number]
-                return (
-                  <span key={lineIndex} class="flex items-center gap-2">
-                    {paint(line.color, "size-2 shrink-0 rounded-full bg-current")}
-                    <span class="flex-1">{line.name}</span>
-                    <span class="tabular-nums">{isDefined(value) ? yFormat(value) : "–"}</span>
-                  </span>
-                )
-              })}
-            </>
-          )
-          : null}
-      </div>
+      <LineChartTooltip hover={hover} view={hoverView} />
     </div>
   )
 }
@@ -899,4 +837,156 @@ function resolveYDomain(
   }
 
   return niceScale(bounds[0], bounds[1], { target })
+}
+
+/** Per-instance active point store so pointer and keyboard steps skip re-rendering `LineChart`. */
+interface HoverStore {
+  active: number | null
+  listeners: Set<() => void>
+  set(next: number | null): void
+}
+
+function createHoverStore(): HoverStore {
+  const store: HoverStore = {
+    active: null,
+    listeners: new Set(),
+    set(next) {
+      if (store.active === next) return
+      store.active = next
+      for (const listener of store.listeners) listener()
+    },
+  }
+  return store
+}
+
+function useHoverIndex(hover: HoverStore): number | null {
+  const [chosen, setChosen] = useState<number | null>(hover.active)
+  useEffect(() => {
+    setChosen(hover.active)
+    const listener = () => setChosen(hover.active)
+    hover.listeners.add(listener)
+    return () => {
+      hover.listeners.delete(listener)
+    }
+  }, [hover])
+  return chosen
+}
+
+// A point chosen before the data shrank may no longer exist; it then counts as none.
+function clampActive(chosen: number | null, count: number): number | null {
+  return chosen !== null && chosen < count ? chosen : null
+}
+
+interface HoverView {
+  slots: readonly Slot[]
+  lines: readonly Line[]
+  isDefined: (value: number | null | undefined) => value is number
+  toFraction: (value: number) => number
+  yFormat: (value: number) => string
+  textColor: string
+  surfaceColor: string
+  axisColor: string
+  rootRef: { readonly current: HTMLDivElement | null }
+  areaRef: { readonly current: HTMLDivElement | null }
+}
+
+interface HoverLayerProps {
+  hover: HoverStore
+  view: HoverView
+}
+
+function LineChartCrosshair({ hover, view }: HoverLayerProps): JSX.Element | null {
+  const { slots, lines, isDefined, toFraction, textColor, surfaceColor } = view
+  const active = clampActive(useHoverIndex(hover), slots.length)
+  if (active === null) return null
+  const activeLeft = percent(slots[active].position)
+  return (
+    <>
+      <svg
+        aria-hidden="true"
+        {...{ color: textColor }}
+        class={`pointer-events-none absolute inset-y-0 h-full w-px -translate-x-1/2 bg-current ${LEFT_CLASS}`}
+        {...styleProps({ left: activeLeft })}
+        data-chart-crosshair=""
+      />
+      {lines.map((line, lineIndex) => {
+        const value = line.values[active]
+        return isDefined(value)
+          ? (
+            <span
+              key={`active-${lineIndex}`}
+              class={`pointer-events-none size-3 ${POS_CLASS}`}
+              {...styleProps({
+                left: activeLeft,
+                top: percent(toFraction(value)),
+              })}
+            >
+              {paint(surfaceColor, DOT_BG_CLASS)}
+              {paint(line.color, `absolute inset-0 ${DOT_RING_CLASS}`)}
+            </span>
+          )
+          : null
+      })}
+    </>
+  )
+}
+
+function LineChartTooltip({ hover, view }: HoverLayerProps): JSX.Element {
+  const {
+    slots,
+    lines,
+    isDefined,
+    toFraction,
+    yFormat,
+    surfaceColor,
+    axisColor,
+    rootRef,
+    areaRef,
+  } = view
+  const tooltipRef = useRef<HTMLDivElement>(null)
+  const active = clampActive(useHoverIndex(hover), slots.length)
+  const activeSlot = active === null ? undefined : slots[active]
+
+  useLayoutEffect(() => {
+    const root = rootRef.current
+    const area = areaRef.current
+    const tooltip = tooltipRef.current
+    if (active === null || !root || !area || !tooltip) return
+    const box = area.getBoundingClientRect()
+    const values = lines.map((line) => line.values[active]).filter(isDefined)
+    const top = values.length > 0 ? Math.min(...values.map(toFraction)) : 0.5
+    positionTooltip(root, tooltip, {
+      x: box.left + slots[active].position * box.width,
+      y: box.top + top * box.height,
+    })
+  })
+
+  return (
+    <div
+      ref={tooltipRef}
+      class={activeSlot === undefined ? `invisible ${TOOLTIP_CLASSES}` : TOOLTIP_CLASSES}
+      role="status"
+      data-chart-tooltip=""
+    >
+      {paint(surfaceColor, `${ROUND_MD_CLASS} bg-current`)}
+      {paint(axisColor, `${ROUND_MD_CLASS} border border-current`)}
+      {activeSlot
+        ? (
+          <>
+            <strong class="font-medium">{activeSlot.label}</strong>
+            {lines.map((line, lineIndex) => {
+              const value = line.values[active as number]
+              return (
+                <span key={lineIndex} class="flex items-center gap-2">
+                  {paint(line.color, "size-2 shrink-0 rounded-full bg-current")}
+                  <span class="flex-1">{line.name}</span>
+                  <span class="tabular-nums">{isDefined(value) ? yFormat(value) : "–"}</span>
+                </span>
+              )
+            })}
+          </>
+        )
+        : null}
+    </div>
+  )
 }

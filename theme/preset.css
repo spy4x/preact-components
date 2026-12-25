@@ -1301,6 +1301,65 @@
   vertical-align: middle;
 }
 
+@keyframes pc-progress-drift {
+  from {
+    mask-position: 0 0;
+  }
+  to {
+    mask-position: 1rem 0;
+  }
+}
+
+@keyframes pc-progress-drift-rtl {
+  from {
+    mask-position: 0 0;
+  }
+  to {
+    mask-position: -1rem 0;
+  }
+}
+
+/*
+ * Diagonal-striped mask for an indeterminate `Progress` bar. The fill stays at full opacity so its
+ * contrast against the track matches the determinate bar; motion runs only when reduced motion is
+ * not requested, and both angle and drift mirror under `dir="rtl"`.
+ */
+@utility pc-progress-indeterminate {
+  mask-image: linear-gradient(
+    -45deg,
+    oklch(0 0 0) 25%,
+    transparent 25%,
+    transparent 50%,
+    oklch(0 0 0) 50%,
+    oklch(0 0 0) 75%,
+    transparent 75%,
+    transparent
+  );
+  mask-size: 1rem 1rem;
+  mask-repeat: repeat;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: pc-progress-drift 1s linear infinite;
+  }
+
+  &:dir(rtl) {
+    mask-image: linear-gradient(
+      45deg,
+      oklch(0 0 0) 25%,
+      transparent 25%,
+      transparent 50%,
+      oklch(0 0 0) 50%,
+      oklch(0 0 0) 75%,
+      transparent 75%,
+      transparent
+    );
+
+    @media (prefers-reduced-motion: no-preference) {
+      animation: pc-progress-drift-rtl 1s linear infinite;
+    }
+  }
+}
+
 /* #endregion Data display */
 
 /* #region Map */

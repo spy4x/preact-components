@@ -619,7 +619,10 @@ export default {
   "SortableList.dropped": "وُضع العنصر «{item}» في الموضع {position} من {total}.",
   "SortableList.handle": "تغيير موضع «{item}»",
   "SortableList.instructions":
-    "اضغط مسافة أو Enter لالتقاط العنصر. حرّكه بمفاتيح الأسهم، واضغط مسافة أو Enter لإفلاته، أو Escape للإلغاء.",
+    "اضغط مسافة أو Enter لالتقاط العنصر. حرّكه بمفاتيح الأسهم، واضغط مسافة أو Enter لإفلاته، أو Escape للإلغاء. يمكنك أيضًا استخدام قائمة «نقل» الخاصة به.",
+  "SortableList.moveDown": "نقل لأسفل",
+  "SortableList.moveMenu": "نقل «{item}»",
+  "SortableList.moveUp": "نقل لأعلى",
   "SortableList.moved": "نُقل العنصر «{item}» إلى الموضع {position} من {total}.",
   "SortableList.pickedUp": "التقطتَ العنصر «{item}»، وهو في الموضع {position} من {total}.",
   "StatusMark.archived": "مؤرشف",

@@ -2,7 +2,7 @@ import type { Locator, Page } from "playwright-core"
 import { axeCleanIn } from "../axe-clean.ts"
 import type { Spec } from "../runner.ts"
 import { QUICK_ADD_ANNOUNCE_PAUSE_MS } from "../../../ui/quick-add.tsx"
-import { holdTimer } from "./shared.ts"
+import { holdTimer, withoutScripts } from "./shared.ts"
 
 /** The parts of the first `QuickAdd` on its guide card, and the line that lists what it added. */
 function quickAdd(page: Page) {
@@ -270,6 +270,29 @@ function quickAddSpecs(): Spec[] {
         await part("-input").press("Enter")
         await part("-added").filter({ hasText: "plants" }).waitFor()
         await textIs(part("-added"), "added: Water the plants, due 2026-03-09")
+      },
+    },
+    {
+      name:
+        "QuickAdd: submitting without scripts sends POST and never puts the typed text in the URL",
+      pageId: "ui",
+      run: async (page) => {
+        await withoutScripts(page, async (bare) => {
+          const { input, submit } = quickAdd(bare)
+          await input.fill("secret-note")
+          const requestPromise = bare.waitForRequest((req) => req.isNavigationRequest())
+          const loadPromise = bare.waitForEvent("load")
+          await submit.click()
+          const [request] = await Promise.all([requestPromise, loadPromise])
+          if (request.method() !== "POST") {
+            throw new Error(`submitting without scripts sent ${request.method()} instead of POST`)
+          }
+          if (request.url().includes("secret-note") || bare.url().includes("secret-note")) {
+            throw new Error(
+              `submitting without scripts put the typed text into the URL: ${request.url()}`,
+            )
+          }
+        })
       },
     },
     quickAddAxe("light"),

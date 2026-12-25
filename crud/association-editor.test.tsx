@@ -12,6 +12,7 @@ import {
   conflictIssue,
   type CrudAssociationStore,
   isRestorable,
+  shouldApplyAssociationOutcome,
 } from "./association-editor.tsx"
 import { TextField } from "./field.tsx"
 import type { CrudRow, OperationState } from "./types.ts"
@@ -132,6 +133,18 @@ describe("isRestorable", () => {
     expect(isRestorable(undefined)).toBe(false)
     expect(isRestorable(row({ id: 5 }))).toBe(false)
     expect(isRestorable(row({ id: 5, deletedAt: new Date() }))).toBe(true)
+  })
+})
+
+describe("shouldApplyAssociationOutcome", () => {
+  const base = { error: null, mounted: true, currentId: 101, requestedId: 101 }
+
+  it("applies only a successful answer while mounted on the same row", () => {
+    expect(shouldApplyAssociationOutcome(base)).toBe(true)
+    expect(shouldApplyAssociationOutcome({ ...base, error: { message: "refused" } })).toBe(false)
+    expect(shouldApplyAssociationOutcome({ ...base, mounted: false })).toBe(false)
+    expect(shouldApplyAssociationOutcome({ ...base, currentId: 102 })).toBe(false)
+    expect(shouldApplyAssociationOutcome({ ...base, currentId: "101" })).toBe(false)
   })
 })
 

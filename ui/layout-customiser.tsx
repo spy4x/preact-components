@@ -127,8 +127,9 @@ export interface LayoutCustomiserProps {
   error?: string | null
   labels?: Partial<LayoutCustomiserLabels>
   /**
-   * Words of the list inside the dialog: each handle's name and the keyboard instructions and
-   * announcements, so a translated dialog can translate them too. Any key left out stays English.
+   * Words of the list inside the dialog: each handle's name, its Move menu, the keyboard
+   * instructions and announcements, so a translated dialog can translate them too. Any key left out
+   * stays English.
    */
   sortableListLabels?: Partial<SortableListLabels>
   /** Stamps `data-e2e` on the dialog. */
@@ -136,10 +137,11 @@ export interface LayoutCustomiserProps {
 }
 
 /**
- * A dialog that reorders and hides the parts of a page: a `SortableList` (drag a handle, or use the
- * keyboard) with a switch per row. Every change goes to `onChange` at once, so the page behind
- * follows it and the caller saves it. Nothing needs confirming, so it has no Cancel or Save: a ✕ in
- * the header and "Done" both close it, and "Reset to default" puts the default layout back. A failed save shows `error` under the list.
+ * A dialog that reorders and hides the parts of a page: a `SortableList` (drag a handle, use its
+ * Move menu, or use the keyboard) with a switch per row. Every change goes to `onChange` at once,
+ * so the page behind follows it and the caller saves it. Nothing needs confirming, so it has no
+ * Cancel or Save: a ✕ in the header and "Done" both close it, and "Reset to default" puts the
+ * default layout back. A failed save shows `error` under the list.
  *
  * @param props See {@link LayoutCustomiserProps}.
  */
@@ -188,14 +190,18 @@ export function LayoutCustomiser(
             onMove={(from, to) => onChange(moveLayoutEntry(layout, from, to))}
             renderItem={(item) => (
               <div class="flex min-h-11 items-center gap-2">
-                <span
-                  class={item.hidden
-                    ? "min-w-0 flex-1 truncate text-muted"
-                    : "min-w-0 flex-1 truncate"}
-                >
-                  {item.title}
-                </span>
-                {item.hidden ? <Badge tone="neutral" variant="outline">{text.hidden}</Badge> : null}
+                <div class="flex min-w-0 flex-1 flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-2">
+                  <span
+                    class={item.hidden
+                      ? "w-full min-w-0 truncate text-muted sm:w-auto sm:flex-1"
+                      : "w-full min-w-0 truncate sm:w-auto sm:flex-1"}
+                  >
+                    {item.title}
+                  </span>
+                  {item.hidden
+                    ? <Badge tone="neutral" variant="outline">{text.hidden}</Badge>
+                    : null}
+                </div>
                 <ToggleSwitch
                   value={!item.hidden}
                   ariaLabel={text.show(item.title)}
